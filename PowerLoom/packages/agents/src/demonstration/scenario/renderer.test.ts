@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { encodeGif } from "../media/gif";
+import { composeFrames } from "./composeFrames";
+import { fakeScenarioBrowser, solid } from "./fakeScenarioBrowser";
+import type { RenderedShot } from "./models/RenderedShot";
+import { ScenarioRenderer } from "./ScenarioRenderer";
+import { scenarioSchema } from "./scenarioSchema";
+import { planScenario } from "./framePlan";
+import { GIF_WIDTH, VIEWPORT } from "./timing";
+
+const scenario = scenarioSchema.parse({
+  name: "save-hosts",
+  title: "Save the package hosts",
+  startUrl: "https://app.example.test/settings",
+  steps: [
+    { action: "type", target: { label: "Package hosts" }, text: "packages.example.test", caption: "List the hosts" },
+    { action: "click", target: { role: "button", name: "Save" } },
+    { action: "wait", text: "Saved." },
+  ],
+  endState: { path: "/settings", visibleText: ["Saved."] },
+});
+
+const fakeBrowser = fakeScenarioBrowser;
+
+describe("scenario renderer", () => {
+  it("runs the fixed setup, then every step through the browser tools with role and label selectors", async () => {
+    const browser = fakeBrowser();
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, [{ name: "powerloom_vault", value: "demo" }]).render(scenario);
+    const names = browser.calls.map((call) => call.name);
+    const typed = browser.calls.filter((call) => call.name === "browser_type").map((call) => call.input.text);
+
+    assert.deepEqual(result.problems, []);
+    assert.ok(result.steps.every((step) => step.ok));
+    assert.deepEqual(names.slice(0, 6), ["browser_open", "browser_navigate", "browser_resize", "browser_emulate_media", "browser_evaluate", "browser_navigate"]);
+    assert.deepEqual(browser.calls[2].input, VIEWPORT);
+    assert.match(browser.calls[4].input.function, /powerloom_vault=demo/);
+    assert.equal(names.at(-1), "browser_close");
+    assert.equal(typed.at(-1), "packages.example.test");
+    assert.ok(typed.every((text, index) => index === 0 || text.startsWith(typed[index - 1])));
+    assert.ok(browser.calls.some((call) => call.name === "browser_click" && call.input.target === "internal:role=button[name=\"Save\"i]"));
+    assert.ok(browser.calls.some((call) => call.name === "browser_wait_for" && call.input.text === "Saved."));
+    assert.deepEqual(result.endState, { path: "/settings", missingText: [] });
+  });
+
+  it("takes exactly the screenshots of the frame plan, with the planned frames on each", async () => {
+    const browser = fakeBrowser();
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);
+    const plan = planScenario(scenario, [{ x: 140, y: 60 }, { x: 140, y: 60 }, null]);
+
+    assert.deepEqual(result.shots.map(({ step, moment, frames }) => ({ step, moment, frames })), plan);
+  });
+
+  it("stops at a target it cannot find, runs nothing after it and still closes the case", async () => {
+    const browser = fakeBrowser({ missing: "internal:role=button[name=\"Save\"i]" });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);
+
+    assert.equal(result.steps.length, 2);
+    assert.equal(result.steps[1].ok, false);
+    assert.match(result.steps[1].problem!, /Target not found: button "Save"/);
+    assert.equal(browser.calls.some((call) => call.name === "browser_wait_for" && call.input.text === "Saved."), false);
+    assert.equal(result.endState, null);
+    assert.equal(browser.calls.at(-1)!.name, "browser_close");
+  });
+
+  it("never types into a password field", async () => {
+    const browser = fakeBrowser({ password: "internal:label=\"Package hosts\"i" });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);
+
+    assert.match(result.steps[0].problem!, /password field/);
+    assert.equal(browser.calls.some((call) => call.name === "browser_type"), false);
+  });
+});
+
+describe("GIF frames", () => {
+  function shot(value: number, frames: RenderedShot["frames"]): RenderedShot {
+    return { step: 0, moment: "before", frames, raster: solid(VIEWPORT.width, VIEWPORT.height, value), masks: 0, sha256: "0".repeat(64) };
+  }
+
+  it("scales to the GIF width, draws the cursor where planned and merges repeated frames", () => {
+    const frames = composeFrames([shot(200, [
+      { cursor: { x: 640, y: 400 }, pulse: null, delayMs: 900 },
+      { cursor: { x: 640, y: 400 }, pulse: null, delayMs: 40 },
+      { cursor: { x: 700, y: 420 }, pulse: null, delayMs: 40 },
+    ])]);
+    const tip = (frames[0].raster.data.readUInt32LE(((400 * 0.75) * GIF_WIDTH + 640 * 0.75) * 4));
+
+    assert.equal(frames.length, 2);
+    assert.equal(frames[0].delayMs, 940);
+    assert.equal(frames[0].raster.width, GIF_WIDTH);
+    assert.notEqual(tip, frames[0].raster.data.readUInt32LE(0), "the cursor's tip is drawn at the scaled point");
+  });
+
+  it("encodes only the changed pixels after the first frame", () => {
+    const busy = shot(0, Array.from({ length: 10 }, (_, index) => ({ cursor: { x: 100 + index * 40, y: 300 }, pulse: null, delayMs: 40 })));
+
+    busy.raster.data.forEach((_, offset) => { busy.raster.data[offset] = offset % 4 === 3 ? 255 : (offset * 7919) % 251; });
+
+    const glide = composeFrames([busy]);
+    const single = encodeGif(glide.slice(0, 1));
+    const animated = encodeGif(glide);
+
+    assert.equal(animated.subarray(0, 6).toString("latin1"), "GIF89a");
+    assert.ok(animated.length < single.length * 3, `${animated.length} bytes for 10 frames vs ${single.length} for one`);
+  });
+});

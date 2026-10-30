@@ -258,5 +258,7 @@ export * from "./logs";
 
 export * from "./demonstrations/request";
 export * from "./demonstrations/models";
+export type { GuideGateReport } from "./demonstrations/models/GuideGateReport";
+export type { GuideGateStep } from "./demonstrations/models/GuideGateStep";
 export * from "./demonstrations/zip";
 export * from "./demonstrations/markdown";

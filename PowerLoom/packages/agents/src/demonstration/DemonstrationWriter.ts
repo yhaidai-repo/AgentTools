@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { defineTool } from "@agenttools/runtime";
 import { guideAsset, localItem } from "@powerloom/db";
-import { guideMediaTypeOf, guideReportSchema, readGuideRequest, type GuideImage, type GuideReport, type GuideRequest } from "@powerloom/core";
+import { guideMediaTypeOf, guideReportSchema, readGuideRequest, type GuideGateReport, type GuideImage, type GuideReport, type GuideRequest } from "@powerloom/core";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { TaskContext } from "../models/TaskContext";
@@ -10,12 +10,12 @@ import type { WriterTarget } from "../toolset/models/WriterTarget";
 import type { WriterRunContext } from "../toolset/models/WriterRunContext";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import { GuideCapture } from "./capture/GuideCapture";
-import { gifTools } from "./gifTools";
 import { imageTools } from "./imageTools";
 import type { GuideCheckpoint } from "./models/GuideCheckpoint";
-import type { GuideMediaHost } from "./models/GuideMediaHost";
 import type { NewGuideMedia } from "./models/NewGuideMedia";
+import type { ScenarioHost } from "./models/ScenarioHost";
 import { buildGuidePackage } from "./package";
+import { renderTool } from "./renderTool";
 import { guideProblems } from "./validation";
 import { referencedImages } from "./referencedImages";
 import { hasBrowserSwitch } from "../browser/browserToolset";
@@ -26,7 +26,7 @@ const MAX_PACKAGE_BYTES = 32 * 1024 * 1024;
 const MAX_BYTES = { "image/png": 4 * 1024 * 1024, "image/gif": 8 * 1024 * 1024 };
 type Task = typeof localItem.$inferSelect;
 
-export class DemonstrationWriter implements RunWriter, GuideMediaHost {
+export class DemonstrationWriter implements RunWriter, ScenarioHost {
   readonly integration = DEMONSTRATION_INTEGRATION;
   readonly capture = new GuideCapture();
   private task: Task | null = null;
@@ -67,7 +67,17 @@ export class DemonstrationWriter implements RunWriter, GuideMediaHost {
   tools(log: ReadLog) {
     this.log = log;
 
-    return [...imageTools(this, log), ...gifTools(this), this.writeGuideTool(log)];
+    return [...imageTools(this, log), renderTool(this), this.writeGuideTool(log)];
+  }
+
+  get guideRequest(): GuideRequest | null {
+    return this.request;
+  }
+
+  /** The scenario's latest verdict replaces its earlier one: a passing render clears a failed one. */
+  async recordGate(report: GuideGateReport): Promise<void> {
+    this.checkpoint.gateReports = [...(this.checkpoint.gateReports ?? []).filter((kept) => kept.scenario !== report.scenario), report];
+    await this.saveCheckpoint();
   }
 
   mediaProblem(): string | null {
@@ -128,7 +138,7 @@ export class DemonstrationWriter implements RunWriter, GuideMediaHost {
     const images = referencedImages(report, this.checkpoint.images);
     const contents = await this.assetContents(target, images);
     const id = "SG-" + target.runId;
-    const pkg = buildGuidePackage({ packageId: id, taskId: target.task.id, runId: target.runId, pbiId: target.task.pbiId, vault: target.task.vault, request: this.request, guide: report, images, contents, commits: target.repos.commits });
+    const pkg = buildGuidePackage({ packageId: id, taskId: target.task.id, runId: target.runId, pbiId: target.task.pbiId, vault: target.task.vault, request: this.request, guide: report, images, contents, commits: target.repos.commits, gateReports: this.checkpoint.gateReports ?? [] });
 
     await target.deps.db.insert(localItem).values({
       id, kind: "demonstration-result", pbiId: target.task.pbiId, vault: target.task.vault, parentId: target.task.id,
@@ -142,6 +152,12 @@ export class DemonstrationWriter implements RunWriter, GuideMediaHost {
   settlement(): WriterSettlement | null {
     if (this.inputProblem) {
       return { kind: "missing", output: this.inputProblem };
+    }
+
+    const failedGates = (this.checkpoint.gateReports ?? []).filter((report) => !report.passed);
+
+    if (failedGates.length > 0) {
+      return { kind: "blocked", reason: failedGates.map(gateFailure).join(" ") };
     }
 
     return this.checkpoint.report?.status === "ready" ? null : { kind: "missing", output: "a ready demonstration guide (write_demonstration)" };
@@ -176,7 +192,7 @@ export class DemonstrationWriter implements RunWriter, GuideMediaHost {
     const saved = (task.data as { guideCheckpoint?: GuideCheckpoint } | null)?.guideCheckpoint;
 
     if (saved?.requestHash !== requestHash) {
-      return { requestHash, images: [], report: null };
+      return { requestHash, images: [], report: null, gateReports: [] };
     }
 
     if (!saved.report) {
@@ -227,7 +243,7 @@ export class DemonstrationWriter implements RunWriter, GuideMediaHost {
     }
 
     if (content.length > MAX_BYTES[mediaType]) {
-      return `${media.name} is ${content.length} bytes; the limit for ${mediaType} is ${MAX_BYTES[mediaType]}. Crop, lower maxWidth or record fewer steps.`;
+      return `${media.name} is ${content.length} bytes; the limit for ${mediaType} is ${MAX_BYTES[mediaType]}. Crop the image, or render a scenario with fewer steps.`;
     }
 
     if (kept.reduce((n, i) => n + i.bytes, 0) + content.length > MAX_PACKAGE_BYTES) {
@@ -250,6 +266,10 @@ export class DemonstrationWriter implements RunWriter, GuideMediaHost {
 
     await this.context.deps.db.update(localItem).set({ data }).where(eq(localItem.id, this.task!.id));
   }
+}
+
+function gateFailure(report: GuideGateReport): string {
+  return `The demonstration GIF ${report.scenario} failed the quality gate: ${report.problems.join(" ")}`;
 }
 
 function assetId(seed: string): string {

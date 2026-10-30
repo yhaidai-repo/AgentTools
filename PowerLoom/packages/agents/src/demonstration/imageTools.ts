@@ -68,7 +68,7 @@ export function imageTools(host: GuideMediaHost, log: ReadLog) {
     }),
     defineTool({
       name: "approve_guide_image",
-      description: "Approve a saved image or GIF after viewing its preview. Approval belongs to these exact bytes: any new add_guide_image/add_guide_gif under the name needs a new approval, and a ready guide must be written again.",
+      description: "Approve a saved image after viewing its preview. Approval belongs to these exact bytes: any new add_guide_image under the name needs a new approval, and a ready guide must be written again. Rendered GIFs are approved by their quality gate.",
       input: { name: z.string().regex(/^[a-z0-9][a-z0-9-]*\.(?:png|gif)$/), sha256: z.string().regex(/^[a-f0-9]{64}$/) },
       handler: async (input) => {
         const blocked = host.mediaProblem();
