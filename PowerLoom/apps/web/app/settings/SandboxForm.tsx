@@ -5,6 +5,7 @@ import { KeptForm } from "@/components/KeptForm";
 import { ResultLine } from "@/components/ResultLine";
 import { SettingsHead } from "@/components/SettingsHead";
 import type { SandboxSetting } from "@/lib/sandboxSettings";
+import { useFreshResult } from "@/lib/useFreshResult";
 import type { ActionResult } from "@/models/ActionResult";
 import type { SandboxImageOption } from "@/models/SandboxImageOption";
 import { saveSandboxAction } from "./actions";
@@ -13,6 +14,7 @@ import { saveSandboxAction } from "./actions";
 // and the image its sandboxes start from. Which agents get a sandbox is each agent's own switch.
 export function SandboxForm({ setting, images }: { setting: SandboxSetting | null; images: SandboxImageOption[] }) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveSandboxAction, null);
+  const { shown, edited } = useFreshResult(result);
 
   if (!setting) {
     return <p className="hint text-warn">Sandbox: unknown, PowerLoom isn't reachable.</p>;
@@ -22,7 +24,7 @@ export function SandboxForm({ setting, images }: { setting: SandboxSetting | nul
   const image = setting.image ?? "";
 
   return (
-    <KeptForm action={action} clearOn={result} className="panel settings-card">
+    <KeptForm action={action} clearOn={result} className="panel settings-card" onInput={edited}>
       <SettingsHead title="Sandbox" description="Agents with the sandbox switched on run commands in an isolated container with no network. Only sandbox_restore goes out, to fetch the packages a repo declares, and only to the hosts listed here. This vault's own Azure DevOps feeds are added on their own, with its token." />
       <div className="settings-body">
         <div className="field-grid">
@@ -35,7 +37,7 @@ export function SandboxForm({ setting, images }: { setting: SandboxSetting | nul
         </div>
       </div>
       <div className="settings-foot">
-        <ResultLine result={result} />
+        <ResultLine result={shown} />
         <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : "Save"}</button>
       </div>
     </KeptForm>
