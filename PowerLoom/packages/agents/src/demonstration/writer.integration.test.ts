@@ -47,14 +47,6 @@ it("persists inspected image bytes/checkpoints/packages and prevents a resumed r
     const approve = tools.find(t => t.name === "approve_guide_image")!;
     assert.equal((await approve.handler({ name: "masked.png", sha256: "0".repeat(64) } as any)).isError, true);
     assert.equal((await approve.handler({ name: "masked.png", sha256: sha } as any)).isError, undefined);
-    assert.equal(writer.capture.startGif("view-form"), null);
-    await browserTools[3].handler({ target: "e1", element: "Open" });
-    await tools.find(t => t.name === "stop_guide_gif")!.handler({ name: "view-form" } as any);
-    const gif = await tools.find(t => t.name === "add_guide_gif")!.handler({ name: "view-form", caption: "Open the form", alt: "Opening the form", buildIdentity: "unknown", regions: [], maxWidth: 960 } as any);
-    assert.equal(gif.isError, undefined, gif.text);
-    const [storedGif] = await db.select().from(guideAsset).where(eq(guideAsset.name, "view-form.gif"));
-    assert.equal(storedGif.mediaType, "image/gif");
-    assert.equal(storedGif.content.subarray(0, 6).toString("latin1"), "GIF89a");
     const report = { title: "Demo guide", status: "ready", summary: "Observed form", markdown: "## Overview\nView the form.\n## Before you begin\nSupport access.\n## Procedure\n1. Open the form.\n![Form](images/form.png)\n## Confirm completion\nForm visible.", buildIdentity: "unknown", buildSource: observed, releaseVerified: false, verifiedAt: new Date().toISOString(), configuration: "support/en/1280", workflows: [{ id: "form", title: "View form", state: "observed", steps: ["Open"], expected: "Form visible", observed: "Form visible", source: observed, images: ["form.png"] }], rules: [], blockers: [], verification: "Observed a synthetic test page." };
     assert.equal((await tools.find(t => t.name === "write_demonstration")!.handler(report as any)).isError, undefined);
     const [checkpointed] = await db.select().from(localItem).where(eq(localItem.id, taskId));

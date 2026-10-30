@@ -1,0 +1,47 @@
+import type { ToolDefinition } from "@agenttools/runtime";
+import type { Raster } from "../media/models/Raster";
+import type { FrameCamera } from "./models/FrameCamera";
+
+type Call = { name: string; input: Record<string, any> };
+type Options = { missing?: string; password?: string; masks?: number; endPath?: string; missingText?: string[]; frame?: (shot: number) => Raster };
+
+const NAMES = ["browser_open", "browser_close", "browser_navigate", "browser_resize", "browser_emulate_media", "browser_evaluate", "browser_click", "browser_type", "browser_press_key", "browser_select_option", "browser_wait_for"];
+
+// Tests only: a browser that answers like the Playwright MCP tools (a box for a known selector, an error for the one
+// configured missing) and a camera that returns numbered solid frames; every call is recorded.
+export function fakeScenarioBrowser(options: Options = {}) {
+  const calls: Call[] = [];
+  const tools: ToolDefinition<any>[] = NAMES.map((name) => ({
+    name, description: "", input: {},
+    handler: async (input: Record<string, any>) => {
+      calls.push({ name, input });
+
+      return name === "browser_evaluate" ? evaluate(input, options) : { text: "done" };
+    },
+  }));
+  let shots = 0;
+  const frame = options.frame ?? ((shot: number) => solid(64, 40, shot));
+  const camera: FrameCamera = { captureFrame: async () => ({ raster: frame(++shots), masks: options.masks ?? 0, sha256: String(shots).padStart(64, "0") }) };
+
+  return { tools, camera, calls };
+}
+
+export function solid(width: number, height: number, value: number): Raster {
+  return { width, height, data: Buffer.alloc(width * height * 4, value) };
+}
+
+function evaluate(input: Record<string, any>, options: Options) {
+  const script = String(input.function);
+
+  if (script.includes("scrollIntoView")) {
+    return input.target === options.missing
+      ? { text: "### Error\nError: strict mode violation: no element", isError: true }
+      : { text: `### Result\n{ "x": 100, "y": 50, "width": 80, "height": 20, "visible": true, "secret": ${input.target === options.password} }` };
+  }
+
+  if (script.includes("missing:")) {
+    return { text: `### Result\n${JSON.stringify({ path: options.endPath ?? "/settings", missing: options.missingText ?? [] })}` };
+  }
+
+  return { text: "### Result\n{ \"ok\": true }" };
+}

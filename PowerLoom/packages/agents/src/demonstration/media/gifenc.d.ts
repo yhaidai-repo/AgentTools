@@ -2,8 +2,17 @@
 declare module "gifenc" {
   export type Palette = number[][];
 
+  export interface FrameOptions {
+    palette?: Palette;
+    delay?: number;
+    repeat?: number;
+    dispose?: number;
+    transparent?: boolean;
+    transparentIndex?: number;
+  }
+
   export interface Encoder {
-    writeFrame(index: Uint8Array, width: number, height: number, options?: { palette?: Palette; delay?: number; repeat?: number; dispose?: number }): void;
+    writeFrame(index: Uint8Array, width: number, height: number, options?: FrameOptions): void;
     finish(): void;
     bytes(): Uint8Array;
   }

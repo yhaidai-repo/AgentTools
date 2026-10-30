@@ -5,6 +5,15 @@ const url = z.string().url().refine(value => {
   const u = new URL(value);
   return ["http:", "https:"].includes(u.protocol) && !u.username && !u.password && !u.hash && !u.search;
 }, "Use an http(s) URL without credentials, query parameters or fragments");
+const startCookie = z.object({
+  name: z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/, "A cookie name of letters, digits, _ . -"),
+  value: z.string().regex(/^[A-Za-z0-9_.@:-]{0,128}$/, "A cookie value of letters, digits, _ . @ : -"),
+});
+
+/** "name=value, name=value" as the task form writes start cookies. */
+export function parseStartCookies(text: string): { name: string; value: string }[] {
+  return text.split(",").map((pair) => pair.trim()).filter(Boolean).map((pair) => ({ name: pair.split("=")[0].trim(), value: pair.split("=").slice(1).join("=").trim() }));
+}
 export const guideRequestSchema = z.object({
   mode: z.enum(["local-stack", "remote-url"]), url, allowedOrigins: z.array(url).min(1).max(12),
   branch: z.string().default(""), services: z.array(z.string().min(1)).default([]),
@@ -15,6 +24,9 @@ export const guideRequestSchema = z.object({
   build: z.string().trim().default(""),
   // CSS selectors masked solid in every screenshot before the agent sees it; password inputs always are.
   maskSelectors: z.array(z.string().min(1).max(200)).max(20).default([]),
+  // Cookies the GIF renderer sets on the entry origin before the first frame, to select seeded demonstration data
+  // (e.g. powerloom_vault=demo); plain names and values only, never a session or a secret.
+  startCookies: z.array(startCookie).max(5).default([]),
   destination: z.discriminatedUnion("action", [
     z.object({ action: z.literal("unspecified") }),
     z.object({ action: z.literal("create"), site: url, space: z.string().min(1), title: z.string().min(1), parentId: z.string().regex(/^\d+$/) }),

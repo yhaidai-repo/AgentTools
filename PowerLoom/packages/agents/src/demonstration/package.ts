@@ -1,12 +1,14 @@
-import { GUIDE_CHECKSUM_ALGORITHM, guideChecksum, type GuideImage, type GuidePackageData, type GuideReport, type GuideRequest, type ArchiveFile } from "@powerloom/core";
+import { GUIDE_CHECKSUM_ALGORITHM, guideChecksum, type GuideGateReport, type GuideImage, type GuidePackageData, type GuideReport, type GuideRequest, type ArchiveFile } from "@powerloom/core";
 
 export function buildGuidePackage(input: {
   packageId: string; taskId: string; runId: number; pbiId: number | null; vault: string;
   request: GuideRequest; guide: GuideReport; images: GuideImage[]; contents: Map<string, Buffer>; commits: Record<string, string>;
+  gateReports?: GuideGateReport[];
 }): GuidePackageData {
+  const gateReports = input.gateReports ?? [];
   const contents: ArchiveFile[] = [
     { path: "guide.md", content: Buffer.from(input.guide.markdown) },
-    { path: "verification.md", content: Buffer.from(statedIdentityNote(input.guide) + input.guide.verification) },
+    { path: "verification.md", content: Buffer.from(statedIdentityNote(input.guide) + input.guide.verification + gateSection(gateReports)) },
     ...input.images.map(i => ({ path: "images/" + i.name, content: input.contents.get(i.id)! })),
   ];
   if (contents.some(f => !f.content)) throw new Error("Missing image bytes");
@@ -19,13 +21,30 @@ export function buildGuidePackage(input: {
     configuration: input.guide.configuration, workflows: input.guide.workflows, rules: input.guide.rules, blockers: input.guide.blockers,
     images: input.images, contentChecksum, checksumAlgorithm: GUIDE_CHECKSUM_ALGORITHM, checksumScope: contents.map(f => f.path),
     retention: "Publication assets stay in database history; DevHub recordings have independent retention.",
+    gateReports,
   };
   const files = [
     ...contents.filter(f => !f.path.startsWith("images/")).map(f => ({ path: f.path, text: f.content.toString("utf8") })),
     { path: "manifest.json", text: JSON.stringify(manifest, null, 2) },
     { path: "publish-task.md", text: ready ? publishTask(input.request, input.packageId, contentChecksum, input.images) : "Publication blocked: finish the guide and supply its create/update destination. This is a checkpoint." },
   ];
-  return { schemaVersion: 1, packageId: input.packageId, taskId: input.taskId, runId: input.runId, pbiId: input.pbiId, vault: input.vault, guide: input.guide, images: input.images, files, contentChecksum, publicationStatus: ready ? "pending" : "awaiting-details" };
+  return { schemaVersion: 1, packageId: input.packageId, taskId: input.taskId, runId: input.runId, pbiId: input.pbiId, vault: input.vault, guide: input.guide, images: input.images, files, contentChecksum, publicationStatus: ready ? "pending" : "awaiting-details", gateReports };
+}
+
+// Every rendered scenario's verdict, so a reader of the evidence sees what the GIFs were checked against.
+function gateSection(reports: GuideGateReport[]): string {
+  if (reports.length === 0) {
+    return "";
+  }
+
+  return "\n\n## Quality gate\n" + reports.map(gateLine).join("\n");
+}
+
+function gateLine(report: GuideGateReport): string {
+  const verdict = report.passed ? "passed" : "failed: " + report.problems.join(" ");
+  const ending = report.endState.matched ? "end state shown" : "end state not shown";
+
+  return `- ${report.scenario}: ${verdict} (${report.steps.length} steps, ${report.frames} frames, ${(report.durationMs / 1000).toFixed(1)} s, ${report.bytes} bytes, ${ending}, checked ${report.checkedAt})`;
 }
 // A reader of the evidence must see that the build and release were the task's word, not something the browser showed.
 function statedIdentityNote(guide: GuideReport): string {

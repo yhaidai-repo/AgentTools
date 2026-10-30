@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { GuideGateReport } from "./models/GuideGateReport";
 export const guideReportSchema = z.object({
   title: z.string().min(1).max(120), status: z.enum(["partial", "blocked", "ready"]), summary: z.string().min(1),
   markdown: z.string().max(120_000), buildIdentity: z.string().min(1).describe("Resolved commits or verified remote deployment identity; 'unknown' if unavailable"),
@@ -30,6 +31,8 @@ export interface GuideImage {
   transform?: GuideTransform;
   /** GIF only: the recorded actions, one per step, with their frame timing. */
   timeline?: GuideTimelineStep[];
+  /** A rendered scenario's GIF and final frame: the quality gate's report that let them in. */
+  gate?: GuideGateReport;
 }
 export interface GuideRegion { x: number; y: number; width: number; height: number; style: "solid" | "blur"; frames?: number[] }
 export interface GuideTransform { sourceSha256: string[]; captureMasks: number; regions: GuideRegion[]; crop: { x: number; y: number; width: number; height: number } | null; scale: number; zooms?: { frames: number[]; x: number; y: number; width: number; height: number }[] }
@@ -39,6 +42,8 @@ export interface GuidePackageData {
   guide: GuideReport; images: GuideImage[]; files: { path: string; text: string }[]; contentChecksum: string;
   publicationStatus: "awaiting-details" | "pending" | "published" | "failed";
   publication?: { url: string; version: number; checkedAt: string };
+  /** Every rendered scenario's latest quality-gate report, passed or not; missing on packages before scenarios. */
+  gateReports?: GuideGateReport[];
 }
 
 // A publishable image name, as Markdown references it under images/ (user-chosen names; never a host path).

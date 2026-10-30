@@ -20,9 +20,6 @@ export function maskBoxesScript(selectors: string[]): string {
   }`;
 }
 
-/** browser_evaluate source run on an element: its centre in the viewport, where the drawn pointer goes. */
-export const POINTER_SCRIPT = "(element) => { const r = element.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }";
-
 /** The object a browser_evaluate result prints, or null when its text holds none. */
 export function evaluatedObject(text: string): Record<string, unknown> | null {
   const section = text.split(/^### /m).find((part) => part.startsWith("Result")) ?? text;

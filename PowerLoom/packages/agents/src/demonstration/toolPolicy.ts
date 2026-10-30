@@ -4,7 +4,8 @@ import { guideUrlAllowed, readGuideRequest } from "@powerloom/core";
 import { GuideCapture } from "./capture/GuideCapture";
 
 // Task-scoped UI boundary. DevHub remains a browser host in remote mode, without local stack control. The capture
-// boundary (masked screenshots, GIF frames) sits inside it: the policy checks the page before a capture runs.
+// boundary (masked screenshots, renderer frames) sits inside it: the policy checks the page before a capture runs, and
+// the scenario renderer drives these same policy-bound tools.
 export function demonstrationTools(tools: ToolDefinition<any>[], body: string, capture = new GuideCapture(), owner = "", client: DevHubClient | null = null): ToolDefinition<any>[] {
   let request;
   try { request = readGuideRequest(body); } catch { return []; }
@@ -12,7 +13,7 @@ export function demonstrationTools(tools: ToolDefinition<any>[], body: string, c
   const origins = request.allowedOrigins;
   const snapshot = tools.find(tool => tool.name === "browser_snapshot");
   const scoped = tools.filter(tool => tool.name !== "http_request").filter(tool => request.mode !== "remote-url" || !["list_services", "start_stack", "stack_status", "stack_logs", "stop_stack"].includes(tool.name));
-  return capture.wrap(scoped).map(tool => ({
+  const bounded = capture.wrap(scoped).map(tool => ({
     ...tool,
     handler: async (input: any) => {
       if (tool.name === "start_stack" && (input.branch !== request.branch || input.services.some((s: string) => !request.services.includes(s)))) return denied("Start only the requested branch and services.");
@@ -30,6 +31,8 @@ export function demonstrationTools(tools: ToolDefinition<any>[], body: string, c
       return result;
     },
   }));
+  capture.attach(bounded);
+  return bounded;
 }
 function pageAllowed(text: string, origins: string[]): boolean {
   const url = /Page URL:\s*(\S+)/.exec(text)?.[1];
