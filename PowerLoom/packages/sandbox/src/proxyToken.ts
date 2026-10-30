@@ -4,7 +4,8 @@ const VERSION = "v1";
 
 // A restore's pass through the egress proxy (phase 3b): the vault's host list and an expiry, signed by the sandbox
 // service with the secret it shares with the proxy. The proxy needs no state and no admin API a restore container could
-// reach; a pass that is changed, expired or signed with another secret opens nothing.
+// reach; a pass that is changed, expired or signed with another secret opens nothing. The browser service signs its
+// cases' passes the same way, with origins instead of hosts and its own secret (docs/browser-service.md).
 export function proxyTokenOf(secret: string, hosts: string[], expiresAt: Date): string {
   const payload = Buffer.from(JSON.stringify({ h: hosts, e: Math.floor(expiresAt.getTime() / 1000) }), "utf8").toString("base64url");
 

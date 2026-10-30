@@ -1,9 +1,9 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { connect, type Socket } from "node:net";
+import type { Socket } from "node:net";
 import type { RequestAllowlist } from "./requestAllowlist";
+import { openTunnel, tunnelTargetOf } from "./tunnel";
 
 const HTTPS_PORT = 443;
-const CONNECT_TIMEOUT_MS = 30_000;
 // A client sends its pass only after the proxy asks (.NET's HttpClient does).
 const ASK_FOR_PASS = "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"powerloom-sandbox\"\r\n\r\n";
 
@@ -28,7 +28,7 @@ export class EgressProxy {
   }
 
   private tunnel(request: IncomingMessage, client: Socket, head: Buffer): void {
-    const { host, port } = targetOf(request.url ?? "");
+    const { host, port } = tunnelTargetOf(request.url ?? "");
     const from = client.remoteAddress ?? "unknown";
     const allowlist = this.allowlistOf(request);
 
@@ -47,27 +47,8 @@ export class EgressProxy {
     }
 
     console.log(`tunnel ${host}:${port} for ${from}`);
-    this.open(host, port, client, head);
+    openTunnel({ host, port }, client, head);
   }
-
-  private open(host: string, port: number, client: Socket, head: Buffer): void {
-    const upstream = connect({ host, port, timeout: CONNECT_TIMEOUT_MS }, () => {
-      client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-      upstream.write(head);
-      upstream.pipe(client);
-      client.pipe(upstream);
-    });
-
-    upstream.on("timeout", () => upstream.destroy(new Error("timed out")));
-    upstream.on("error", (error) => client.end(`HTTP/1.1 502 Bad Gateway\r\n\r\n${error.message}\r\n`));
-    client.on("error", () => upstream.destroy());
-  }
-}
-
-function targetOf(url: string): { host: string; port: number } {
-  const separator = url.lastIndexOf(":");
-
-  return separator < 0 ? { host: url, port: HTTPS_PORT } : { host: url.slice(0, separator).replace(/^\[|\]$/g, ""), port: Number(url.slice(separator + 1)) };
 }
 
 // Plain HTTP would let the proxy see (and the client send) a token in the clear: only tunnels are served.

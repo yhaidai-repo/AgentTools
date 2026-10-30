@@ -21,7 +21,7 @@ import { RestoreTracker } from "../restore/RestoreTracker";
 import { runWithStaleLockFallback } from "../restore/staleLockFile";
 import { ContainerExec } from "./ContainerExec";
 import { deadlineAfter, underTimeout } from "./execDeadlines";
-import { proxyTokenOf } from "../proxy/proxyToken";
+import { proxyTokenOf } from "@powerloom/sandbox";
 import type { RestoreQueue } from "./RestoreQueue";
 import { RESTORE_WORK, restoreContainerOptions } from "./sandboxContainerOptions";
 

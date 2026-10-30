@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
 import { HostAllowlist } from "./HostAllowlist";
-import { readProxyToken } from "./proxyToken";
+import { readProxyToken } from "@powerloom/sandbox";
 
 /** Which hosts a tunnel request may reach; null asks the client for its pass (407). */
 export type RequestAllowlist = (request: IncomingMessage) => HostAllowlist | null;
@@ -21,7 +21,7 @@ export function fixedAllowlist(list: string): RequestAllowlist {
   return () => allowlist;
 }
 
-function passwordOf(header: string | undefined): string {
+export function passwordOf(header: string | undefined): string {
   if (!header?.startsWith("Basic ")) {
     return "";
   }

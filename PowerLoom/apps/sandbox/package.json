@@ -5,6 +5,7 @@
   "scripts": {
     "start": "tsx src/main.ts",
     "proxy": "tsx src/proxy/proxyMain.ts",
+    "proxy:browser": "tsx src/proxy/browserProxyMain.ts",
     "typecheck": "tsc -p .",
     "test": "tsx --test \"src/**/*.test.ts\""
   },

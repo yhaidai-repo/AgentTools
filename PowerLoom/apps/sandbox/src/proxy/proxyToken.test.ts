@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { IncomingMessage } from "node:http";
 import { test } from "node:test";
-import { proxyTokenOf, readProxyToken } from "./proxyToken";
+import { proxyTokenOf, readProxyToken } from "@powerloom/sandbox";
 import { signedAllowlist } from "./requestAllowlist";
 
 const inAnHour = new Date(Date.now() + 3_600_000);
