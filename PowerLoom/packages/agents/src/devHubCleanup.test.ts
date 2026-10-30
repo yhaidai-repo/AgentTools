@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { StackPhase, StackStatus } from "@powerloom/devhub";
-import { closeOrphanedBrowser, closeOrphanedChatBrowser, closeRunBrowser, stopOrphanedChatStack, stopOrphanedStack, stopRunStack } from "./devHubCleanup";
+import { stopOrphanedChatStack, stopOrphanedStack, stopRunStack } from "./devHubCleanup";
 
 function devHubWith(phase: StackPhase, owner: string | null) {
   const stops: string[] = [];
@@ -61,49 +61,6 @@ describe("stopOrphanedStack", () => {
   });
 });
 
-function browserWith(owner: string | null) {
-  const closes: string[] = [];
-
-  const client = {
-    browserStatus: async () => ({ ok: true as const, value: { open: owner !== null, owner, case: owner ? "login" : null, headless: true, startedAt: null, expiresAt: null, mcpSessionKnown: owner !== null } }),
-    closeBrowser: async (name: string) => {
-      closes.push(name);
-
-      return { ok: true as const, value: { case: "login", artifacts: [] } };
-    },
-  };
-
-  return { client, closes };
-}
-
-describe("closeRunBrowser", () => {
-  it("closes the case the run opened and leaves others alone", async () => {
-    const own = browserWith("powerloom-run-7");
-    const other = browserWith("powerloom-run-8");
-    const none = browserWith(null);
-
-    const note = await closeRunBrowser(own.client, 7);
-    await closeRunBrowser(other.client, 7);
-    await closeRunBrowser(none.client, 7);
-
-    assert.equal(note, "closed the browser case of powerloom-run-7");
-    assert.deepEqual([...own.closes, ...other.closes, ...none.closes], ["powerloom-run-7"]);
-  });
-});
-
-describe("closeOrphanedBrowser", () => {
-  it("closes any run's case but not a person's", async () => {
-    const run = browserWith("powerloom-run-3");
-    const person = browserWith("someone");
-
-    await closeOrphanedBrowser(run.client);
-    await closeOrphanedBrowser(person.client);
-
-    assert.deepEqual(run.closes, ["powerloom-run-3"]);
-    assert.deepEqual(person.closes, []);
-  });
-});
-
 describe("the MCP server's start", () => {
   it("stops a stack a chat session left behind, and leaves a run's or a person's stack alone", async () => {
     const chat = devHubWith("ready", "powerloom-chat-0b5f");
@@ -117,22 +74,5 @@ describe("the MCP server's start", () => {
 
     assert.equal(note, "stopped the local stack of powerloom-chat-0b5f");
     assert.deepEqual([...chat.stops, ...run.stops, ...person.stops], ["powerloom-chat-0b5f"]);
-  });
-
-  it("closes a chat's browser case only", async () => {
-    const closed: string[] = [];
-    const browserOf = (owner: string) => ({
-      browserStatus: async () => ({ ok: true as const, value: { open: true, owner } }) as never,
-      closeBrowser: async (name: string) => {
-        closed.push(name);
-
-        return { ok: true as const, value: {} } as never;
-      },
-    });
-
-    await closeOrphanedChatBrowser(browserOf("powerloom-chat-0b5f"));
-    await closeOrphanedChatBrowser(browserOf("powerloom-run-7"));
-
-    assert.deepEqual(closed, ["powerloom-chat-0b5f"]);
   });
 });

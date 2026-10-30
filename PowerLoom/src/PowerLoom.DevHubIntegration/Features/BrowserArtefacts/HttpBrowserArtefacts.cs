@@ -1,45 +1,47 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.Extensions.Options;
 using PowerLoom.DevHubIntegration.Features.BrowserArtefacts.Models;
-using PowerLoom.DevHubIntegration.Features.DevHub.Models;
 
 namespace PowerLoom.DevHubIntegration.Features.BrowserArtefacts;
 
-// Calls DevHub on the Windows host directly (host.docker.internal, like the agent-runner does) with the vault's token.
-public sealed class HttpDevHubBrowserArtefacts(IHttpClientFactory clients, ILogger<HttpDevHubBrowserArtefacts> logger) : IDevHubBrowserArtefacts
+// Calls the browser service (compose service `browser`, docs/browser-service.md) with its token.
+public sealed class HttpBrowserArtefacts(IHttpClientFactory clients, IOptions<BrowserServiceOptions> options, ILogger<HttpBrowserArtefacts> logger) : IBrowserArtefacts
 {
-    public const string HttpClientName = "devhub";
+    public const string HttpClientName = "browser";
     private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(30);
 
-    public Task<IReadOnlyList<OwnerArtefacts>?> ListOwnersAsync(DevHubTarget target, CancellationToken cancellation) =>
-        SendAsync<IReadOnlyList<OwnerArtefacts>>(target, HttpMethod.Get, "/browser/artifacts/owners", cancellation);
+    public bool IsConfigured => options.Value.IsConfigured;
 
-    public Task<DeletedArtefacts?> DeleteOwnerAsync(DevHubTarget target, string owner, bool dryRun, CancellationToken cancellation) =>
-        SendAsync<DeletedArtefacts>(target, HttpMethod.Delete, $"/browser/artifacts/{Uri.EscapeDataString(owner)}?dryRun={(dryRun ? "true" : "false")}", cancellation);
+    public Task<IReadOnlyList<OwnerArtefacts>?> ListOwnersAsync(CancellationToken cancellation) =>
+        SendAsync<IReadOnlyList<OwnerArtefacts>>(HttpMethod.Get, "/artifacts/owners", cancellation);
 
-    private async Task<T?> SendAsync<T>(DevHubTarget target, HttpMethod method, string path, CancellationToken cancellation)
+    public Task<DeletedArtefacts?> DeleteOwnerAsync(string owner, bool dryRun, CancellationToken cancellation) =>
+        SendAsync<DeletedArtefacts>(HttpMethod.Delete, $"/artifacts/{Uri.EscapeDataString(owner)}?dryRun={(dryRun ? "true" : "false")}", cancellation);
+
+    private async Task<T?> SendAsync<T>(HttpMethod method, string path, CancellationToken cancellation)
         where T : class
     {
         try
         {
-            return await SendOrThrowAsync<T>(target, method, path, cancellation);
+            return await SendOrThrowAsync<T>(method, path, cancellation);
         }
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            logger.LogWarning("DevHub {Method} {Path} didn't answer: {Error}", method, path, error.Message);
+            logger.LogWarning("The browser service's {Method} {Path} didn't answer: {Error}", method, path, error.Message);
 
             return null;
         }
     }
 
-    private async Task<T?> SendOrThrowAsync<T>(DevHubTarget target, HttpMethod method, string path, CancellationToken cancellation)
+    private async Task<T?> SendOrThrowAsync<T>(HttpMethod method, string path, CancellationToken cancellation)
         where T : class
     {
         using var http = clients.CreateClient(HttpClientName);
         http.Timeout = CallTimeout;
 
-        using var request = new HttpRequestMessage(method, $"{target.Url.TrimEnd('/')}{path}");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", target.Token);
+        using var request = new HttpRequestMessage(method, $"{options.Value.Url.TrimEnd('/')}{path}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Value.Token);
 
         using var response = await http.SendAsync(request, cancellation);
 

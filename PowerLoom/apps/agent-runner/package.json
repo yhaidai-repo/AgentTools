@@ -18,6 +18,7 @@
     "@powerloom/confluence": "*",
     "@powerloom/core": "*",
     "@powerloom/db": "*",
+    "@powerloom/browser": "*",
     "@powerloom/devhub": "*",
     "@powerloom/sandbox": "*",
     "@powerloom/mongo": "*",

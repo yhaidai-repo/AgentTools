@@ -11,7 +11,7 @@ import { limitInput, periodInput, vaultInput } from "./inputs";
 // A request is shown as sent, cut for a chat (the log keeps it whole).
 const MAX_REQUEST_CHARS = 300;
 
-const DATA_ACCESS_KINDS = ["sql", "azure", "cosmos", "mongo", "serviceBus", "confluence", "localStack", "ado", "repo", "docs", "web", "skills", "internal", "other"] as const satisfies readonly DataAccessKind[];
+const DATA_ACCESS_KINDS = ["sql", "azure", "cosmos", "mongo", "serviceBus", "confluence", "localStack", "browser", "ado", "repo", "docs", "web", "skills", "internal", "other"] as const satisfies readonly DataAccessKind[];
 
 const input = z.object({
   vault: vaultInput,

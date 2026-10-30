@@ -2,8 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.DevHubIntegration.Features.BrowserArtefacts;
 using PowerLoom.DevHubIntegration.Features.BrowserArtefacts.Models;
-using PowerLoom.DevHubIntegration.Features.DevHub.Models;
-using PowerLoom.DevHubIntegration.Settings;
 using PowerLoom.Features.Cleanup;
 using PowerLoom.Features.Cleanup.Models;
 using PowerLoom.Persistence;
@@ -27,8 +25,6 @@ public sealed class ChatBrowserRetentionTests(PowerLoomHost host)
         var b = $"chat-b-{suffix}";
         db.Vaults.AddRange(new Vault { Name = a, Features = "{}" }, new Vault { Name = b, Features = "{}" });
         await db.SaveChangesAsync();
-        var settings = new DevHubSettingsStore(db);
-        await settings.SaveAsync(a, new DevHubSettings { Enabled = true, Token = "synthetic" }, CancellationToken.None);
         var now = DateTimeOffset.UtcNow;
         var old = now.AddDays(-30).UtcDateTime;
         var active = now.AddMinutes(5).UtcDateTime;
@@ -42,7 +38,7 @@ public sealed class ChatBrowserRetentionTests(PowerLoomHost host)
         var artefacts = new FixtureArtefacts(failure);
         foreach (var owner in new[] { expired, closed, live, other, unknown }) artefacts.Owners.Add(new OwnerArtefacts(owner, 42, old));
         artefacts.Owners.Add(new OwnerArtefacts(recent, 42, now.UtcDateTime));
-        var cleaner = new BrowserArtefactsCleaner(db, settings, artefacts);
+        var cleaner = new BrowserArtefactsCleaner(db, artefacts);
         var result = await cleaner.CleanAsync(new CleanupContext(a, new CleanupSettings { DryRun = dryRun, BrowserArtefactDays = 14 }, now), CancellationToken.None);
         Assert.Equal(new[] { expired, closed }.Order(), result.Actions.Select(action => action.Target).Order());
         Assert.All(result.Actions, action => { Assert.Equal(!dryRun && !failure, action.Deleted); Assert.Equal(failure, action.Error is not null); });
@@ -50,12 +46,13 @@ public sealed class ChatBrowserRetentionTests(PowerLoomHost host)
         Assert.All(artefacts.Deletes, entry => Assert.Equal(dryRun, entry.DryRun));
     }
 
-    private sealed class FixtureArtefacts(bool failure) : IDevHubBrowserArtefacts
+    private sealed class FixtureArtefacts(bool failure) : IBrowserArtefacts
     {
+        public bool IsConfigured => true;
         public List<OwnerArtefacts> Owners { get; } = [];
         public List<(string Owner, bool DryRun)> Deletes { get; } = [];
-        public Task<IReadOnlyList<OwnerArtefacts>?> ListOwnersAsync(DevHubTarget target, CancellationToken cancellation) => Task.FromResult<IReadOnlyList<OwnerArtefacts>?>(Owners);
-        public Task<DeletedArtefacts?> DeleteOwnerAsync(DevHubTarget target, string owner, bool dryRun, CancellationToken cancellation)
+        public Task<IReadOnlyList<OwnerArtefacts>?> ListOwnersAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<OwnerArtefacts>?>(Owners);
+        public Task<DeletedArtefacts?> DeleteOwnerAsync(string owner, bool dryRun, CancellationToken cancellation)
         {
             Deletes.Add((owner, dryRun));
             return Task.FromResult(failure ? null : new DeletedArtefacts(owner, 1, 42, dryRun));

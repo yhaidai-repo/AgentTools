@@ -1,34 +1,47 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { PgDialect } from "drizzle-orm/pg-core";
-import type { DevHubClient, McpEndpoint } from "@powerloom/devhub";
+import type { BrowserClient, McpEndpoint } from "@powerloom/browser";
+import type { DevHubClient } from "@powerloom/devhub";
 import type { DataAccessLog } from "../DataAccessLog";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { DataAccessEntry } from "../models/DataAccessEntry";
+import type { DevHubAccess } from "../models/DevHubAccess";
 import { createBrowserTools } from "./browserTools";
 import type { McpCallResult } from "./models/McpCallResult";
 
 const context = { vault: "work-projects", agentId: "autotest", runId: 7, owner: "powerloom-run-7", taskId: "TT-1-001", pbiId: 1 };
-const status = { open: true, owner: "powerloom-run-7", case: "TC-1234", headless: true, startedAt: null, expiresAt: null, mcpSessionKnown: false };
+const status = { owner: "powerloom-run-7", case: "TC-1234", runId: 7, startedAt: "", expiresAt: "", mcpSessionKnown: false };
+const ORIGINS = ["http://localhost:5000"];
 
-function harness(answers: Record<string, McpCallResult> = {}) {
+function devHubAnswering(): DevHubAccess {
+  const client = {
+    secretValue: async (name: string) => ({ ok: true as const, value: { value: `value-of-${name}` } }),
+    redactionValues: async () => ({ ok: true as const, value: { values: ["pa55word"] } }),
+  } as unknown as DevHubClient;
+
+  return { client, url: "http://devhub" };
+}
+
+function harness(answers: Record<string, McpCallResult> = {}, devHub: DevHubAccess | null = devHubAnswering()) {
   const entries: DataAccessEntry[] = [];
   const outputs: string[][] = [];
   const calls: { name: string; args: Record<string, unknown> }[] = [];
-  const devHub: Record<string, unknown> = {};
+  const service: Record<string, unknown> = {};
   const log = { record: async (entry: DataAccessEntry) => { entries.push(entry); } } as unknown as DataAccessLog;
   const db = { update: () => ({ set: (row: { outputs: Parameters<PgDialect["sqlToQuery"]>[0] }) => ({ where: async () => { outputs.push(JSON.parse(new PgDialect().sqlToQuery(row.outputs).params[0] as string)); } }) }) };
   const deps = { outside: { log, requests: { request: async () => ({ id: "HT-1-001", created: true }) } }, db } as unknown as AgentDeps;
   const client = {
-    openBrowser: async (request: unknown) => { devHub.opened = request; return { ok: true as const, value: status }; },
-    closeBrowser: async (owner: string) => { devHub.closed = owner; return { ok: true as const, value: { case: "TC-1234", artifacts: ["D:/x/TC-1234/video.webm", "D:/x/TC-1234/trace.zip"] } }; },
-    typeSecret: async (request: unknown) => { devHub.typed = request; return { ok: true as const, value: { text: "Typed.", isError: false } }; },
-    mcpEndpoint: (): McpEndpoint => ({ url: "http://devhub/browser/mcp", headers: { Authorization: "Bearer t" } }),
-  } as unknown as DevHubClient;
+    openCase: async (request: unknown) => { service.opened = request; return { ok: true as const, value: status }; },
+    closeCase: async (owner: string) => { service.closed = owner; return { ok: true as const, value: { case: "TC-1234", artifacts: ["/recordings/powerloom-run-7/TC-1234/video.webm", "/recordings/powerloom-run-7/TC-1234/trace.zip"] } }; },
+    typeText: async (owner: string, request: unknown) => { service.typed = { owner, request }; return { ok: true as const, value: { text: "Typed <secret>.", isError: false } }; },
+    mcpEndpoint: (owner: string): McpEndpoint => ({ url: `http://browser/cases/${owner}/mcp`, headers: { Authorization: "Bearer t" } }),
+  } as unknown as BrowserClient;
   const mcp = { call: async (name: string, args: Record<string, unknown>) => { calls.push({ name, args }); return answers[name] ?? { text: `${name} done`, images: [], isError: false }; }, close: async () => {} };
-  const tools = createBrowserTools(deps, context, { client, url: "http://devhub" }, "powerloom-run-7", true, async () => mcp);
+  const connected: McpEndpoint[] = [];
+  const tools = createBrowserTools(deps, context, { client, url: "http://browser:3400", allowedOrigins: ORIGINS }, devHub, "powerloom-run-7", async (endpoint) => { connected.push(endpoint); return mcp; });
 
-  return { tool: (name: string) => tools.find((tool) => tool.name === name)!, tools, entries, outputs, calls, devHub };
+  return { tool: (name: string) => tools.find((tool) => tool.name === name)!, tools, entries, outputs, calls, service, connected };
 }
 
 describe("createBrowserTools", () => {
@@ -47,15 +60,25 @@ describe("createBrowserTools", () => {
     assert.match(result.text, /browser_open first/);
   });
 
-  it("opens a case on DevHub as the run's owner, connects and starts the recordings", async () => {
-    const { tool, calls, devHub, entries } = harness();
+  it("opens the run's case with the vault's origins and DevHub's redaction values, connects to its MCP and starts the recordings", async () => {
+    const { tool, calls, service, entries, connected } = harness();
 
     const result = await tool("browser_open").handler({ case: "TC-1234" });
 
-    assert.deepEqual(devHub.opened, { owner: "powerloom-run-7", case: "TC-1234", headless: true });
+    assert.deepEqual(service.opened, { owner: "powerloom-run-7", case: "TC-1234", runId: 7, allowedOrigins: ORIGINS, redact: ["pa55word"] });
+    assert.equal(connected[0].url, "http://browser/cases/powerloom-run-7/mcp");
     assert.deepEqual(calls.map((call) => call.name), ["browser_start_video", "browser_start_tracing"]);
     assert.match(result.text, /^Case TC-1234 is open/);
     assert.equal(entries[0].resource, "browser:TC-1234");
+    assert.equal(entries[0].kind, "browser");
+  });
+
+  it("opens without redaction values while DevHub is off", async () => {
+    const { tool, service } = harness({}, null);
+
+    await tool("browser_open").handler({ case: "TC-1234" });
+
+    assert.deepEqual((service.opened as { redact: string[] }).redact, []);
   });
 
   it("passes an MCP tool's text and images on, and logs what was done but not what was typed", async () => {
@@ -69,25 +92,36 @@ describe("createBrowserTools", () => {
     assert.equal(entries.at(-1)?.request, "browser_type element=User name target=e5");
   });
 
-  it("types a secret through DevHub, never through the MCP", async () => {
-    const { tool, calls, devHub } = harness();
+  it("types a DevHub value through the browser service, never through the agent's MCP session", async () => {
+    const { tool, calls, service } = harness();
     await tool("browser_open").handler({ case: "TC-1234" });
 
-    const result = await tool("browser_type_secret").handler({ element: "Password", target: "e6", valueName: "pos-dev-password-tester1" });
+    const result = await tool("browser_type_secret").handler({ element: "Password", target: "e6", valueName: "app-dev-password" });
 
-    assert.deepEqual(devHub.typed, { element: "Password", target: "e6", valueName: "pos-dev-password-tester1" });
+    assert.deepEqual(service.typed, { owner: "powerloom-run-7", request: { element: "Password", target: "e6", text: "value-of-app-dev-password", submit: false } });
     assert.ok(!calls.some((call) => call.name === "browser_type"));
-    assert.equal(result.text, "Typed.");
+    assert.equal(result.text, "Typed <secret>.");
   });
 
-  it("closes the case on DevHub and lists the recording among the run's outputs", async () => {
-    const { tool, outputs, devHub } = harness();
+  it("says secrets need DevHub while it is off", async () => {
+    const { tool, service } = harness({}, null);
+    await tool("browser_open").handler({ case: "TC-1234" });
+
+    const result = await tool("browser_type_secret").handler({ element: "Password", target: "e6", valueName: "app-dev-password" });
+
+    assert.equal(result.isError, true);
+    assert.match(result.text, /^Secrets need DevHub/);
+    assert.equal(service.typed, undefined);
+  });
+
+  it("closes the case and lists the recording among the run's outputs", async () => {
+    const { tool, outputs, service } = harness();
     await tool("browser_open").handler({ case: "TC-1234" });
 
     const result = await tool("browser_close").handler({});
 
-    assert.equal(devHub.closed, "powerloom-run-7");
-    assert.deepEqual(outputs, [["D:/x/TC-1234/video.webm", "D:/x/TC-1234/trace.zip"]]);
+    assert.equal(service.closed, "powerloom-run-7");
+    assert.deepEqual(outputs, [["/recordings/powerloom-run-7/TC-1234/video.webm", "/recordings/powerloom-run-7/TC-1234/trace.zip"]]);
     assert.match(result.text, /^Closed TC-1234\./);
   });
 });

@@ -1,11 +1,11 @@
 import type { ToolDefinition } from "@agenttools/runtime";
-import type { DevHubClient } from "@powerloom/devhub";
+import type { BrowserClient } from "@powerloom/browser";
 import { guideUrlAllowed, readGuideRequest } from "@powerloom/core";
 import { GuideCapture } from "./capture/GuideCapture";
 
 // Task-scoped UI boundary. DevHub remains a browser host in remote mode, without local stack control. The capture
 // boundary (masked screenshots, GIF frames) sits inside it: the policy checks the page before a capture runs.
-export function demonstrationTools(tools: ToolDefinition<any>[], body: string, capture = new GuideCapture(), owner = "", client: DevHubClient | null = null): ToolDefinition<any>[] {
+export function demonstrationTools(tools: ToolDefinition<any>[], body: string, capture = new GuideCapture(), owner = "", client: BrowserClient | null = null): ToolDefinition<any>[] {
   let request;
   try { request = readGuideRequest(body); } catch { return []; }
   capture.bind(owner, client, request.maskSelectors);

@@ -19,6 +19,7 @@ import { AUTOTEST_INTEGRATION, AutotestWriter } from "../autotest/AutotestWriter
 import { ownTools } from "./ownTools";
 import { CONFLUENCE_INTEGRATION, createConfluenceTools } from "../confluenceTools";
 import { DEVHUB_INTEGRATION, createDevHubTools } from "../devHubTools";
+import { BROWSER_INTEGRATION, createBrowserToolset } from "../browser/browserToolset";
 import { SANDBOX_INTEGRATION, createSandboxTools } from "../sandbox/sandboxTools";
 import { LiveTestRun } from "../liveTest/LiveTestRun";
 import { LIVE_TEST_INTEGRATION } from "../liveTest/liveTestTools";
@@ -285,16 +286,15 @@ export class AgentToolset {
   }
 
   // A Demonstration run gets its task-scoped browser boundary, with the writer's capture so screenshots are masked.
-  private devHubTools(access: OutsideAccessContext): ToolDefinition<any>[] {
-    const { deps, agent } = this.context;
-    const tools = createDevHubTools(deps, agent, access);
+  private demonstrationScoped(tools: ToolDefinition<any>[], access: OutsideAccessContext): ToolDefinition<any>[] {
+    const { deps } = this.context;
     const guideWriter = this.writers.find((writer): writer is DemonstrationWriter => writer instanceof DemonstrationWriter);
 
     if (!guideWriter) {
       return tools;
     }
 
-    return demonstrationTools(tools, this.task.body ?? "", guideWriter.capture, access.owner, deps.devHub?.client ?? null);
+    return demonstrationTools(tools, this.task.body ?? "", guideWriter.capture, access.owner, deps.browser?.client ?? null);
   }
 
   private readingGroups(): ToolGroup[] {
@@ -311,7 +311,8 @@ export class AgentToolset {
       { source: grantSource(agent, GITHUB_READ_INTEGRATION), tools: createGitHubReadTools(deps, agent, access) },
       { source: grantSource(agent, GITHUB_WRITE_INTEGRATION), tools: createGitHubWriteTools(deps, agent, access, this.gitHub) },
       { source: READ_AZURE_SOURCE, tools: createAzureTools(deps, agent, access) },
-      { source: grantSource(agent, DEVHUB_INTEGRATION), tools: this.devHubTools(access) },
+      { source: grantSource(agent, DEVHUB_INTEGRATION), tools: this.demonstrationScoped(createDevHubTools(deps, agent, access), access) },
+      { source: grantSource(agent, BROWSER_INTEGRATION), tools: this.demonstrationScoped(createBrowserToolset(deps, agent, access), access) },
       { source: grantSource(agent, SANDBOX_INTEGRATION), tools: createSandboxTools(deps, agent, access, this.input.repos) },
       { source: grantSource(agent, ADO_INTEGRATION), tools: createAdoTools(deps, agent, access) },
       { source: EVERY_AGENT, tools: createFetchDocumentTools(this.webDocuments, this.webPages) },

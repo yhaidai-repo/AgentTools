@@ -2,6 +2,7 @@
 import { AGENT_DEFAULTS, AgentDepsFactory, CodexDeviceLogin, CodexHome, GLOBAL_DEFAULTS, clearReviewCheckouts, closeOrphanedBrowser, closeRunBrowser, createAzureUserLogin, depsEnvFromProcess, devHubsOfVaults, recoverInterruptedRuns, removeOrphanedSandboxes, removeRunSandbox, requireEnv, runAgentTask, spawnCodexLogin, stopOrphanedStack, stopRunStack, type AgentDeps, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
 import { captureConsoleErrors, saveClaudeEnvTokenReport, type AgentRunJob } from "@powerloom/core";
 import { OUTSIDE_KINDS, createDb, dataAccess, localItem, runFailureReport } from "@powerloom/db";
+import { BrowserClient } from "@powerloom/browser";
 import { DevHubClient, checkDevHub } from "@powerloom/devhub";
 import { SandboxClient } from "@powerloom/sandbox";
 import { SqlReader } from "@powerloom/sql";
@@ -50,6 +51,8 @@ const azureLogin = createAzureUserLogin(db);
 const deps = await AgentDepsFactory.create(db, pool, env, { azureLogin, runtimes });
 // The host's sandbox service, for the runs' sandbox cleanup; null where SANDBOX_URL / SANDBOX_TOKEN aren't set.
 const sandbox = env.sandbox ? new SandboxClient(env.sandbox.url, env.sandbox.token) : null;
+// PowerLoom's browser service, for the runs' browser cases; null where BROWSER_URL / BROWSER_TOKEN aren't set.
+const browser = env.browser ? new BrowserClient(env.browser.url, env.browser.token) : null;
 
 // PowerLoom dispatches the tasks and takes the one callback per run (the vault's adoa-backend-delivery note, phase 5).
 const powerloom = new PowerLoomCallback(env.powerloomUrl);
@@ -94,7 +97,7 @@ async function runAndReport(job: AgentRunJob, stop: AbortSignal): Promise<void> 
       return result ? { runId: result.runId, outcome: result.outcome, error: result.error ?? null } : null;
     },
     cleanups: [
-      async (completed) => { if (devHub && completed.runId !== null) logStackNote(await closeRunBrowser(devHub.client, completed.runId)); },
+      async (completed) => { if (browser && completed.runId !== null) logStackNote(await closeRunBrowser(browser, completed.runId)); },
       async (completed) => { if (devHub && completed.runId !== null) logStackNote(await stopRunStack(devHub.client, completed.runId)); },
       async (completed) => { if (sandbox && completed.runId !== null) logStackNote(await removeRunSandbox(sandbox, completed.runId)); },
       async () => { await deps.closeAzure(azure); },
@@ -111,11 +114,14 @@ function workspaceResolver(runDeps: AgentDeps, runWorktree: RunWorktreeSlot, run
   return new WorkspaceResolver(runDeps.repoCache, new GsdWorktreePreparer(), { worktreeRoot, gsdCore: process.env.GSD_CORE_DIR ?? null, identity }, runWorktree, runShellRoute);
 }
 
-// At start no run is in progress: a stack a run left behind (the runner stopped mid-run) is stopped on every DevHub a
-// vault points at.
+// At start no run is in progress: a browser case a run left behind (the runner stopped mid-run) is closed, and its
+// stack is stopped on every DevHub a vault points at.
 async function stopOrphanedStacks(): Promise<void> {
+  if (browser) {
+    logStackNote(await closeOrphanedBrowser(browser));
+  }
+
   for (const client of await devHubsOfVaults(db)) {
-    logStackNote(await closeOrphanedBrowser(client));
     logStackNote(await stopOrphanedStack(client));
   }
 }

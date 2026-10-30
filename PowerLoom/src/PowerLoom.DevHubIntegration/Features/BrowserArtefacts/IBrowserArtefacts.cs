@@ -1,13 +1,15 @@
 using PowerLoom.DevHubIntegration.Features.BrowserArtefacts.Models;
-using PowerLoom.DevHubIntegration.Features.DevHub.Models;
 
 namespace PowerLoom.DevHubIntegration.Features.BrowserArtefacts;
 
-// DevHub's browser recordings on the PC (`<stack>/browser/<owner>/<case>/`), which the container can't reach itself.
-// Null answers mean DevHub didn't answer: the cleanup tries again the next day.
-public interface IDevHubBrowserArtefacts
+// The browser service's recordings (its browser-recordings volume, `<owner>/<case>/`), which this container can't reach
+// itself. Null answers mean the service didn't answer: the cleanup tries again the next day.
+public interface IBrowserArtefacts
 {
-    Task<IReadOnlyList<OwnerArtefacts>?> ListOwnersAsync(DevHubTarget target, CancellationToken cancellation);
+    // False while Browser__Url / Browser__Token aren't set: there is no browser service to clean.
+    bool IsConfigured { get; }
 
-    Task<DeletedArtefacts?> DeleteOwnerAsync(DevHubTarget target, string owner, bool dryRun, CancellationToken cancellation);
+    Task<IReadOnlyList<OwnerArtefacts>?> ListOwnersAsync(CancellationToken cancellation);
+
+    Task<DeletedArtefacts?> DeleteOwnerAsync(string owner, bool dryRun, CancellationToken cancellation);
 }

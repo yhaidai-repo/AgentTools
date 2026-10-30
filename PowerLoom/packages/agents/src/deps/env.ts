@@ -51,13 +51,19 @@ export function depsEnvFromProcess(azureTokenUrl: string): DepsEnv {
     confluenceSite: process.env.CONFLUENCE_SITE?.trim().replace(/\/+$/, "") || null,
     captureHome: process.env.VAULT_CAPTURE_HOME,
     sandbox: sandboxEnv(),
+    browser: serviceEnv("BROWSER_URL", "BROWSER_TOKEN"),
   };
 }
 
 // The sandbox service is the host's, not a vault's: both variables set, or no sandbox tools.
 function sandboxEnv(): DepsEnv["sandbox"] {
-  const url = process.env.SANDBOX_URL?.trim().replace(/\/+$/, "");
-  const token = process.env.SANDBOX_TOKEN?.trim();
+  return serviceEnv("SANDBOX_URL", "SANDBOX_TOKEN");
+}
+
+// A compose service of the host reached with a token (the sandbox, the browser): both variables set, or none.
+function serviceEnv(urlName: string, tokenName: string): { url: string; token: string } | null {
+  const url = process.env[urlName]?.trim().replace(/\/+$/, "");
+  const token = process.env[tokenName]?.trim();
 
   return url && token ? { url, token } : null;
 }

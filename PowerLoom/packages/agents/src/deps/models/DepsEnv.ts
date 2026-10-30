@@ -19,4 +19,6 @@ export interface DepsEnv {
   captureHome: string | undefined;
   /** SANDBOX_URL and SANDBOX_TOKEN; null = no sandbox tools. */
   sandbox: { url: string; token: string } | null;
+  /** BROWSER_URL and BROWSER_TOKEN; null = no browser tools. */
+  browser: { url: string; token: string } | null;
 }

@@ -7,6 +7,7 @@ import { createAzureTools } from "../azure/azureTools";
 import { commandTools } from "../commandTool";
 import { chatTestCaseTools } from "../testCases/testCaseTools";
 import { CONFLUENCE_INTEGRATION, createConfluenceTools } from "../confluenceTools";
+import { BROWSER_INTEGRATION, createBrowserToolset } from "../browser/browserToolset";
 import { chatOwner, createDevHubTools, DEVHUB_INTEGRATION } from "../devHubTools";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { OutsideAccessContext } from "../models/OutsideAccessContext";
@@ -52,8 +53,8 @@ function withoutTaken(commands: ToolDefinition<any>[], readers: ToolDefinition<a
   return commands.filter((tool) => !taken.has(tool.name));
 }
 
-// The readers that change something outside: a stack on DevHub, a request from the host. DevHub's other tools (the
-// browser, secrets) act on what runs there, so they count as changing unless a tool says otherwise (its annotations).
+// The readers that change something outside: a stack on DevHub, a request through the browser egress. The browser's
+// other tools act on what runs there, so they count as changing unless a tool says otherwise (its annotations).
 const WRITING_READERS = new Set(["start_stack", "stop_stack", "http_request"]);
 
 // read_pbi is left out: the chat has the same command as pbi_read. The tools a run binds to its task's PBI
@@ -67,6 +68,7 @@ function readingGroups(deps: AgentDeps, agent: AgentDefinition, access: OutsideA
     { source: grantSource(agent, GITHUB_READ_INTEGRATION), tools: createGitHubReadTools(deps, agent, access) },
     { source: READ_AZURE_SOURCE, tools: createAzureTools(deps, agent, access) },
     { source: grantSource(agent, DEVHUB_INTEGRATION), tools: createDevHubTools(deps, agent, access).map(actingUnlessSaid) },
+    { source: grantSource(agent, BROWSER_INTEGRATION), tools: createBrowserToolset(deps, agent, access).map(actingUnlessSaid) },
     { source: grantSource(agent, ADO_INTEGRATION), tools: createAdoTools(deps, agent, access, chatTestCaseTools) },
   ];
 

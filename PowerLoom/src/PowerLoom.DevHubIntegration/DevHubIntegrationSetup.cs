@@ -15,8 +15,10 @@ public static class DevHubIntegrationSetup
         builder.Services.AddScoped<DevHubConnection>();
         builder.Services.AddSingleton<IDevHubTester, RunnerDevHubTester>();
         builder.Services.AddScoped<ILocalBranches, DevHubLocalBranches>();
-        builder.Services.AddHttpClient(HttpDevHubBrowserArtefacts.HttpClientName);
-        builder.Services.AddSingleton<IDevHubBrowserArtefacts, HttpDevHubBrowserArtefacts>();
+        // The browser's recordings are the browser service's since 2026-10-30; their cleanup stays here with the runs'.
+        builder.Services.AddOptions<BrowserServiceOptions>().BindConfiguration(BrowserServiceOptions.Section);
+        builder.Services.AddHttpClient(HttpBrowserArtefacts.HttpClientName);
+        builder.Services.AddSingleton<IBrowserArtefacts, HttpBrowserArtefacts>();
         builder.Services.AddScoped<IArtefactCleaner, BrowserArtefactsCleaner>();
 
         return builder;

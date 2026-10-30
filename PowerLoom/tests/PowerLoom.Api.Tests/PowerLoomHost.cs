@@ -117,8 +117,8 @@ public sealed class PowerLoomHost : IAsyncLifetime
         services.AddSingleton<ISqlConnectionTester>(provider => provider.GetRequiredService<FakeSqlConnectionTester>());
         services.AddSingleton<FakeDevHubTester>();
         services.AddSingleton<IDevHubTester>(provider => provider.GetRequiredService<FakeDevHubTester>());
-        services.AddSingleton<FakeDevHubBrowserArtefacts>();
-        services.AddSingleton<IDevHubBrowserArtefacts>(provider => provider.GetRequiredService<FakeDevHubBrowserArtefacts>());
+        services.AddSingleton<FakeBrowserArtefacts>();
+        services.AddSingleton<IBrowserArtefacts>(provider => provider.GetRequiredService<FakeBrowserArtefacts>());
         services.AddSingleton<IChatLauncher, ProbeChatLauncher>();
         services.AddSingleton<FakeCodexLogin>();
         services.AddSingleton<ICodexLogin>(provider => provider.GetRequiredService<FakeCodexLogin>());

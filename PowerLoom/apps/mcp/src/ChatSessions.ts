@@ -111,6 +111,7 @@ export class ChatSessions {
       const results = await Promise.allSettled([
         session.server.close(),
         stopDevHubOfSession(session),
+        closeBrowserOfSession(session),
         this.host.deps.closeAzure(session.deps.azure),
         closeBrowserOwner(this.host.db, chatOwner(session.id)),
       ]);
@@ -146,8 +147,16 @@ async function stopDevHubOfSession(session: ChatSession): Promise<void> {
     return;
   }
 
-  logNote(await closeOwnedBrowser(session.deps.devHub.client, chatOwner(session.id)));
   logNote(await stopOwnedStack(session.deps.devHub.client, chatOwner(session.id)));
+}
+
+// The session's browser case closes with it, so its recording is written.
+async function closeBrowserOfSession(session: ChatSession): Promise<void> {
+  if (!session.deps.browser) {
+    return;
+  }
+
+  logNote(await closeOwnedBrowser(session.deps.browser.client, chatOwner(session.id)));
 }
 
 function logNote(note: string | null): void {

@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Api.Tests.Probes;
 using PowerLoom.DevHubIntegration.Features.BrowserArtefacts;
 using PowerLoom.DevHubIntegration.Features.BrowserArtefacts.Models;
-using PowerLoom.DevHubIntegration.Settings;
 using PowerLoom.Features.Cleanup;
 using PowerLoom.Features.Cleanup.Cleaners;
 using PowerLoom.Features.Cleanup.Models;
@@ -25,7 +24,6 @@ public sealed class CleanupJobTests(PowerLoomHost host)
     private const int OpenPbi = 68002;
     private static readonly string ClosedFolder = $"pbi/PBI-{ClosedPbi}-closed-one";
     private static readonly string OpenFolder = $"pbi/PBI-{OpenPbi}-open-one";
-    private const string Token = "0123456789abcdef0123456789abcdef";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
     private static readonly DateTime LongAgo = DateTime.UtcNow.AddDays(-100);
 
@@ -35,7 +33,7 @@ public sealed class CleanupJobTests(PowerLoomHost host)
     [Fact]
     public async Task A_dry_run_reports_every_store_without_removing_anything_and_a_real_run_removes_it()
     {
-        var devHub = host.Host.Services.GetRequiredService<FakeDevHubBrowserArtefacts>();
+        var devHub = host.Host.Services.GetRequiredService<FakeBrowserArtefacts>();
         var (oldRun, failedRun) = await SeedAsync();
         var trashed = TrashFile("cleanup/old.md", LongAgo);
         var failedImport = FailedImportFile("stale.json", LongAgo);
@@ -90,9 +88,9 @@ public sealed class CleanupJobTests(PowerLoomHost host)
     }
 
     [Fact]
-    public async Task A_store_set_to_zero_days_is_off_and_unreachable_DevHub_is_tried_again_tomorrow()
+    public async Task A_store_set_to_zero_days_is_off_and_unreachable_browser_service_is_tried_again_tomorrow()
     {
-        var devHub = host.Host.Services.GetRequiredService<FakeDevHubBrowserArtefacts>();
+        var devHub = host.Host.Services.GetRequiredService<FakeBrowserArtefacts>();
 
         devHub.Reachable = false;
         await SaveSettingsAsync(dryRun: true, trashDays: 0);
@@ -110,7 +108,7 @@ public sealed class CleanupJobTests(PowerLoomHost host)
         var stores = status!.LastReport!.Stores.ToDictionary(store => store.Store);
 
         Assert.Equal("off (0 days)", stores[TrashCleaner.StoreName].Note);
-        Assert.Contains("DevHub", stores[BrowserArtefactsCleaner.StoreName].Note);
+        Assert.Contains("browser service", stores[BrowserArtefactsCleaner.StoreName].Note);
     }
 
     [Fact]
@@ -152,7 +150,6 @@ public sealed class CleanupJobTests(PowerLoomHost host)
         db.LocalItems.Add(new LocalItem { Id = $"TR-{ClosedPbi}-001", Vault = PowerLoomHost.Vault, PbiId = ClosedPbi, Kind = ItemKinds.TestReport, Status = ItemStatus.Done, Title = "report", Assignee = "autotest", HeldBy = "[]", CreatedByRun = failedRun.Id, Data = """{"report":{"results":[{"case":"TC-1","verdict":"fail"}]}}""", CreatedAt = LongAgo, UpdatedAt = LongAgo });
         await db.SaveChangesAsync();
         await SeedUsageAsync(db, oldRun.Id);
-        await scope.ServiceProvider.GetRequiredService<DevHubSettingsStore>().SaveAsync(PowerLoomHost.Vault, new DevHubSettings { Enabled = true, Token = Token }, CancellationToken.None);
 
         WriteBacklogFile($"{ClosedFolder}/PBI-{ClosedPbi}.md", "# PBI\n\nbody\n\n## Notes\n\nKeep me.\n");
         WriteBacklogFile($"{ClosedFolder}/tasks/RT-{ClosedPbi}-001.md", "task");
