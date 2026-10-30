@@ -1,0 +1,106 @@
+# Demonstration rendering: scenario, renderer, demo vault, quality gate
+
+Design note for the Demonstration agent's GIF pipeline (2026-10-30). It replaces the recorded slideshow
+(`start_guide_gif` / `stop_guide_gif` / `add_guide_gif`), whose output the user rejected: one masked screenshot per step,
+crops, zooms and masks chosen by the model per frame, live vault data hidden under solid boxes, and nothing between the
+model's choices and the person.
+
+## The four parts
+1. **Scenario**: the agent describes the walkthrough as data (start URL, steps, end state). It no longer drives the
+   browser step by step for a GIF.
+2. **Renderer**: PowerLoom executes the scenario in a fresh browser case with fixed viewport, theme, timing, cursor
+   motion, click pulse, typing rate and captions, and encodes the GIF the same way every time.
+3. **Demo vault**: demonstrations run against a vault seeded with neutral data, so no frame needs a mask.
+4. **Quality gate**: a deterministic check of the render. A failing render is never saved as media; the gate report is
+   stored, and the task ends blocked with the reasons unless a later render of the same scenario passes.
+
+## Scenario (`packages/agents/src/demonstration/scenario/scenarioSchema.ts`)
+```json
+{
+  "name": "save-package-hosts",
+  "title": "Save the sandbox package hosts",
+  "startUrl": "http://localhost:3100/settings",
+  "steps": [
+    { "action": "click", "target": { "role": "tab", "name": "Data access" }, "caption": "Open Data access" },
+    { "action": "type", "target": { "label": "Package hosts" }, "text": "api.nuget.org", "caption": "List the hosts" },
+    { "action": "click", "target": { "role": "button", "name": "Save" }, "caption": "Save" },
+    { "action": "wait", "text": "Saved." }
+  ],
+  "endState": { "path": "/settings", "visibleText": ["Saved."] }
+}
+```
+| Action | Fields | What the renderer does |
+|---|---|---|
+| `navigate` | `url` (allowed origin) | loads the page; the cursor stays |
+| `click` | `target` | moves the cursor to the target's centre, pulses, clicks |
+| `type` | `target`, `text`, `submit?` | moves and clicks into the field, types at a fixed rate |
+| `select` | `target`, `value` | moves, pulses, selects the option |
+| `press` | `key` | presses the key (Enter, Escape, Tab, arrows) |
+| `wait` | `text` | waits until the text is on the page (at most 10 s) |
+| `highlight` | `target` | outlines the target and holds |
+| `caption` | `text` | holds the current view with the caption |
+
+- Every step but `wait` takes an optional `caption` (at most 80 characters) shown in a band at the bottom of the frame.
+- A **target** is `{ role, name }` (accessible role and name), `{ label }` (a form field's label) or `{ text }` (visible
+  text). Never coordinates, never snapshot refs: the renderer resolves the target itself, and it must match exactly one
+  visible element.
+- At most 12 steps. `endState` states the result the GIF must end on: optional `path` (the page's path) and 1–5 texts
+  that must be visible in the final frame.
+- Validation (`validateScenario.ts`) parses the shape with zod, then refuses URLs outside the task's allowed origins,
+  a `type` without text, an end state without text, and a plan whose worst-case duration or frame count exceeds the limits.
+
+## Renderer (`scenario/ScenarioRenderer.ts`, `scenario/framePlan.ts`, `scenario/timing.ts`)
+- Uses only the browser tool interface (`browser_open`, Playwright MCP calls, the masked screenshot of the capture
+  boundary, `browser_close`); nothing under `packages/agents/src/browser/` changes. Targets become Playwright selectors
+  (`internal:role=button[name="Save"i]`, `internal:label=…`, `internal:text=…`) passed as the tools' `target`.
+- Fixed setup, every render: a new case, viewport 1280×800, light colour scheme, reduced motion, the task's start
+  cookies on the entry origin (how the demo vault is selected), then the start URL.
+- Per step: scroll the target into view and read its box; take one screenshot with the caption (and highlight) drawn
+  by the page; plan the frames on it (hold, eased cursor motion, click pulse); perform the action; wait a fixed settle
+  time. Typing fills the field in at most 8 growing prefixes, one screenshot each, timed at a fixed rate per character.
+- After the last step: settle, final screenshot without caption, end-state probe (path, visible texts), final hold.
+- Composition draws the cursor and pulse on the downscaled screenshot (960 px wide). Encoding: one palette per frame,
+  unchanged pixels transparent over the previous frame (small files), identical frames merged into one longer frame,
+  loops forever, no metadata.
+- All timings and limits live in `scenario/timing.ts`; the frame plan is a pure function, unit-tested without a browser.
+
+## Demo vault (`scripts/seed-demo-vault.mts`)
+- Creates (or refreshes) a vault named `demo` with neutral content only: local PBIs with generic titles (DEMO project
+  keys), a few agent tasks, sandbox settings with public package hosts, and two sample problem reports. No customer,
+  project or person names. Idempotent: fixed ids, re-running restores the seeded state (renders may change it).
+- A demonstration selects it through the task's start cookies (`powerloom_vault=demo` for the PowerLoom UI), set by the
+  renderer before the first frame. The task form has a field for them.
+- The vault's folder comes from the templates through the normal Add vault path when the backend is reachable; the
+  script reports what it did.
+
+## Quality gate (`gate/qualityGate.ts`)
+The render passes only when all hold:
+- every step ran without a tool error and every target resolved to exactly one visible element;
+- no frame needed a mask (no password field, no task mask selector on screen);
+- frames ≤ 400, duration ≤ 45 s, GIF ≤ 8 MB, every screenshot the fixed viewport size;
+- the final page's path matches `endState.path` (when given) and every `endState.visibleText` is visible;
+- the final frame is not blank (more than one colour).
+
+Result: `GuideGateReport` (core `demonstrations/models`) with the checks, per-step outcomes and problems. It is kept in
+the task's checkpoint, in the package (`manifest.json` `gateReports`, `verification.md`) and on each saved GIF.
+A failing report blocks the task with its reasons (writer settlement `blocked`), unless a later render of the same
+scenario name passes. A passing render saves `images/<name>.gif` and `images/<name>-result.png` (the final frame), both
+approved by the gate.
+
+## What the agent decides
+- Which workflow to show, its steps, targets, typed values, captions and the stated end state.
+- The guide text, the static screenshots it takes besides the render, and the report.
+- Whether to re-render after reading a gate failure (fix the scenario, not the frames).
+
+## What the agent no longer decides
+- Crops, zooms, camera moves, per-frame masks or regions, frame timing, cursor positions, pulse placement, GIF width,
+  palette or approval of a GIF. `start_guide_gif`, `stop_guide_gif` and `add_guide_gif` are gone.
+
+## Limits and open points
+- The selector syntax is Playwright's (`internal:role`, `internal:label`, `internal:text`); a Playwright MCP that refuses
+  it fails the step, so the gate blocks rather than ships.
+- Captions and highlights are drawn by the page (an injected overlay); a page with a strict content security policy for
+  inline styles may refuse them, and the step then fails.
+- Motion is the cursor's: the page itself is captured at fixed moments (before an action, during typing, after
+  settling), not as video.
+- Static screenshots outside the scenario keep the existing capture boundary (masks, regions, approval).
