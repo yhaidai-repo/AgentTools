@@ -1,3 +1,4 @@
+import type { BrowserSettings } from "./BrowserSettings";
 import type { CleanupSettings } from "./CleanupSettings";
 import type { ImportSettings } from "./ImportSettings";
 import type { ImportSourceActivity } from "./ImportSourceActivity";
@@ -16,6 +17,7 @@ export interface VaultSettingsView {
   pullRequests: PullRequestSettings;
   repos: { id: string; name: string; kind: string; enabled: boolean; defaultBranch: string | null; build: string | null; test: string | null }[];
   sandbox: SandboxSettingsView;
+  browser: BrowserSettings;
   readSql: { enabled: boolean; connections: { name: string; server: string; database: string; enabled: boolean }[] };
   readAzure: { enabledKinds: Record<string, boolean | undefined>; subscription: string; signedInAs: string | null; resources: { name: string; kind: string; display: string; enabled: boolean }[] };
   devHub: { enabled: boolean; url: string; hasToken: boolean };

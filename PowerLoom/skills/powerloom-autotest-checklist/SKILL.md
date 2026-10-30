@@ -43,7 +43,7 @@ description: How the PowerLoom Autotest agent validates or creates local test ca
 ## Browser
 - One `browser_open` … `browser_close` per case: the recording belongs to the case.
 - Sign in with `browser_type_secret` (`list_secret_names` shows the value names; your environment's rules say which account is for what); never type a secret with `browser_type`.
-- API cases: `http_request` from the host with `{{secret:<api key value name>|basic}}` as the Authorization header; the body comes back redacted.
+- API cases: `http_request` (through the browser's egress, to the vault's browser origins) with `{{secret:<api key value name>|basic}}` as the Authorization header; the body comes back redacted.
 - Never select credential columns (`ApiKey`, `Password`, keys, tokens) with `sql_query`; look up the value name instead and use it by name.
 - Act on the snapshot's refs; after each action read the new snapshot before the next step.
 - Take a screenshot at the step where the criterion is visible; it is evidence for the verdict and the bug.

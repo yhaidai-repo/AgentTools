@@ -26,6 +26,7 @@ COPY PowerLoom/packages/sql/package.json PowerLoom/packages/sql/
 COPY PowerLoom/packages/azure/package.json PowerLoom/packages/azure/
 COPY PowerLoom/packages/mongo/package.json PowerLoom/packages/mongo/
 COPY PowerLoom/packages/devhub/package.json PowerLoom/packages/devhub/
+COPY PowerLoom/packages/browser/package.json PowerLoom/packages/browser/
 COPY PowerLoom/packages/sandbox/package.json PowerLoom/packages/sandbox/
 COPY PowerLoom/packages/vault/package.json PowerLoom/packages/vault/
 COPY PowerLoom/packages/attachments/package.json PowerLoom/packages/attachments/
@@ -36,6 +37,7 @@ COPY PowerLoom/apps/agent-runner/package.json PowerLoom/apps/agent-runner/
 COPY PowerLoom/apps/web/package.json PowerLoom/apps/web/
 COPY PowerLoom/apps/mcp/package.json PowerLoom/apps/mcp/
 COPY PowerLoom/apps/sandbox/package.json PowerLoom/apps/sandbox/
+COPY PowerLoom/apps/browser/package.json PowerLoom/apps/browser/
 RUN npm ci --no-fund --no-audit
 # Codex runs its CLI's Linux binary (an optional platform package of @openai/codex, musl-static): fail the build when
 # npm skipped it, instead of the first Codex run.

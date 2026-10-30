@@ -1,15 +1,17 @@
 import type { ToolDefinition } from "@agenttools/runtime";
 import type { AzureMcpInputSchema } from "@powerloom/azure";
-import type { McpEndpoint } from "@powerloom/devhub";
+import type { McpEndpoint } from "@powerloom/browser";
 import { z } from "zod";
 import { jsonSchemaShape } from "../azure/jsonSchemaShape";
 import type { AgentDeps } from "../models/AgentDeps";
+import type { BrowserAccess } from "../models/BrowserAccess";
 import type { DevHubAccess } from "../models/DevHubAccess";
 import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 import type { OutsideResource } from "../models/OutsideResource";
 import type { OutsideToolResult } from "../models/OutsideToolResult";
 import { defineOutsideTool } from "../outsideAccess";
 import { addRunOutputs } from "../tasks/runOutputs";
+import { redactionValues, SECRETS_NEED_DEVHUB } from "./devHubSecrets";
 import type { BrowserCase } from "./models/BrowserCase";
 import type { PlaywrightMcpTool } from "./models/PlaywrightMcpTool";
 import { PlaywrightMcpClient } from "./PlaywrightMcpClient";
@@ -24,48 +26,49 @@ const VIDEO_SIZE = { width: 1280, height: 720 };
 export type McpConnect = (endpoint: McpEndpoint) => Promise<Pick<PlaywrightMcpClient, "call" | "close">>;
 const MAX_ANSWER_CHARS = 60_000;
 
-// The browser tools (user decisions 2026-10-20): the official Playwright MCP, started by DevHub on the host per case
-// and driven through DevHub's proxy, headless or in a window; video + trace per case; a password typed by DevHub from
-// a dev-secrets value. Every call goes to the data access log under the DevHub kind.
-export function createBrowserTools(deps: AgentDeps, context: OutsideAccessContext, access: DevHubAccess, owner: string, headless: boolean, connect: McpConnect = PlaywrightMcpClient.connect): ToolDefinition<any>[] {
+// The browser tools (user decisions 2026-10-20, moved to PowerLoom 2026-10-30): the official Playwright MCP, started
+// per case by PowerLoom's browser service and driven through its proxy, headless; video + trace per case; only the
+// vault's browser origins are reachable; a password is typed from a DevHub value the agent never sees. Every call goes
+// to the data access log under the browser kind.
+export function createBrowserTools(deps: AgentDeps, context: OutsideAccessContext, access: BrowserAccess, devHub: DevHubAccess | null, owner: string, connect: McpConnect = PlaywrightMcpClient.connect): ToolDefinition<any>[] {
   const open: BrowserCase = { name: null, client: null };
 
   return [
-    browserOpenTool(deps, context, access, owner, headless, open, connect),
+    browserOpenTool(deps, context, access, devHub, owner, open, connect),
     browserCloseTool(deps, context, access, owner, open),
-    typeSecretTool(deps, context, access, open),
+    typeSecretTool(deps, context, access, devHub, owner, open),
     ...PLAYWRIGHT_MCP_TOOLS.filter((tool) => !HIDDEN_TOOLS.has(tool.name)).map((tool) => proxiedTool(deps, context, access, open, tool)),
   ];
 }
 
-function browserOpenTool(deps: AgentDeps, context: OutsideAccessContext, access: DevHubAccess, owner: string, headless: boolean, open: BrowserCase, connect: McpConnect) {
+function browserOpenTool(deps: AgentDeps, context: OutsideAccessContext, access: BrowserAccess, devHub: DevHubAccess | null, owner: string, open: BrowserCase, connect: McpConnect) {
   return defineOutsideTool(deps.outside, context, {
     name: "browser_open",
-    description: `Open a recorded browser case on the host (${headless ? "headless" : "a window on the host's screen"}; video + trace saved under the case's name) before any other browser_* tool. One case at a time: browser_close it before the next. Local services are at their URLs from list_services.`,
+    description: `Open a recorded browser case (headless; video + trace saved under the case's name) before any other browser_* tool. One case at a time: browser_close it before the next. The browser reaches only the vault's browser origins: ${originsText(access)}. localhost is the host PC: local services are at their URLs from list_services.`,
     input: { case: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/).describe("A short name for the recording, e.g. TC-1234 or login-happy-path") },
     resource: (input) => resourceOf(access, `browser:${input.case}`),
     request: (input) => `open ${input.case}`,
     handler: async (input) => {
-      const opened = await access.client.openBrowser({ owner, case: input.case, headless });
+      const opened = await access.client.openCase({ owner, case: input.case, runId: context.runId, allowedOrigins: access.allowedOrigins, redact: await redactionValues(devHub) });
 
       if (!opened.ok) {
         return failure(opened);
       }
 
       open.name = input.case;
-      open.client = await connect(access.client.mcpEndpoint());
+      open.client = await connect(access.client.mcpEndpoint(owner));
 
       const recording = await startRecordings(open.client);
 
-      return { text: `Case ${input.case} is open (${headless ? "headless" : "visible on the host"}); recording started.${recording}` };
+      return { text: `Case ${input.case} is open (headless); recording started.${recording}` };
     },
   });
 }
 
-function browserCloseTool(deps: AgentDeps, context: OutsideAccessContext, access: DevHubAccess, owner: string, open: BrowserCase) {
+function browserCloseTool(deps: AgentDeps, context: OutsideAccessContext, access: BrowserAccess, owner: string, open: BrowserCase) {
   return defineOutsideTool(deps.outside, context, {
     name: "browser_close",
-    description: "Close the open browser case: the video and trace are written on the host and listed with your run's outputs. Close every case you open, before the next one and before your report.",
+    description: "Close the open browser case: the video and trace are written and listed with your run's outputs. Close every case you open, before the next one and before your report.",
     input: {},
     resource: () => resourceOf(access, `browser:${open.name ?? "none"}`),
     request: () => `close ${open.name ?? "none"}`,
@@ -73,7 +76,7 @@ function browserCloseTool(deps: AgentDeps, context: OutsideAccessContext, access
       await open.client?.close();
       open.client = null;
 
-      const closed = await access.client.closeBrowser(owner);
+      const closed = await access.client.closeCase(owner);
 
       if (!closed.ok) {
         return failure(closed);
@@ -85,16 +88,15 @@ function browserCloseTool(deps: AgentDeps, context: OutsideAccessContext, access
         await addRunOutputs(deps.db, context.runId, closed.value.artifacts);
       }
 
-
-      return { text: `Closed ${closed.value.case}. Recording on the host:\n${closed.value.artifacts.join("\n")}`, rows: closed.value.artifacts.length };
+      return { text: `Closed ${closed.value.case}. Recording:\n${closed.value.artifacts.join("\n")}`, rows: closed.value.artifacts.length };
     },
   });
 }
 
-function typeSecretTool(deps: AgentDeps, context: OutsideAccessContext, access: DevHubAccess, open: BrowserCase) {
+function typeSecretTool(deps: AgentDeps, context: OutsideAccessContext, access: BrowserAccess, devHub: DevHubAccess | null, owner: string, open: BrowserCase) {
   return defineOutsideTool(deps.outside, context, {
     name: "browser_type_secret",
-    description: "Type a dev-secrets value (a password, a key) into a field without seeing it: DevHub types it on the host. Use it instead of browser_type for any secret. The field is the snapshot's ref, e.g. e12.",
+    description: "Type a dev-secrets value (a password, a key) into a field without seeing it: the value comes from DevHub and is typed by the browser service. Use it instead of browser_type for any secret. The field is the snapshot's ref, e.g. e12.",
     input: {
       element: z.string().min(1).describe("Human-readable description of the field, e.g. 'Password box of the sign-in form'"),
       target: z.string().min(1).describe("The field's ref from the snapshot, e.g. e12"),
@@ -108,18 +110,24 @@ function typeSecretTool(deps: AgentDeps, context: OutsideAccessContext, access: 
         return noCase();
       }
 
-      const answer = await access.client.typeSecret(input);
-
-      if (!answer.ok) {
-        return failure(answer);
+      if (!devHub) {
+        return { text: SECRETS_NEED_DEVHUB, isError: true };
       }
 
-      return { text: answer.value.text, isError: answer.value.isError };
+      const value = await devHub.client.secretValue(input.valueName);
+
+      if (!value.ok) {
+        return failure(value);
+      }
+
+      const typed = await access.client.typeText(owner, { element: input.element, target: input.target, text: value.value.value, submit: input.submit ?? false });
+
+      return typed.ok ? { text: typed.value.text, isError: typed.value.isError } : failure(typed);
     },
   });
 }
 
-function proxiedTool(deps: AgentDeps, context: OutsideAccessContext, access: DevHubAccess, open: BrowserCase, tool: PlaywrightMcpTool) {
+function proxiedTool(deps: AgentDeps, context: OutsideAccessContext, access: BrowserAccess, open: BrowserCase, tool: PlaywrightMcpTool) {
   return defineOutsideTool(deps.outside, context, {
     name: tool.name,
     description: tool.name === "browser_type" ? `${tool.description} Never type a password or key here: use browser_type_secret.` : tool.description,
@@ -156,6 +164,10 @@ function requestOf(tool: PlaywrightMcpTool, input: Record<string, unknown>): str
   return `${tool.name} ${shown.join(" ")}`.trim();
 }
 
+function originsText(access: BrowserAccess): string {
+  return access.allowedOrigins.length > 0 ? access.allowedOrigins.join(", ") : "none yet (Settings → Data access → Browser)";
+}
+
 function noCase(): OutsideToolResult {
   return { text: "No browser case is open: call browser_open first.", isError: true };
 }
@@ -164,6 +176,6 @@ function failure(answer: { message: string; denied: boolean }): OutsideToolResul
   return { text: answer.message, isError: true, denied: answer.denied };
 }
 
-function resourceOf(access: DevHubAccess, resource: string): OutsideResource {
-  return { kind: "localStack", resource, target: access.url };
+function resourceOf(access: BrowserAccess, resource: string): OutsideResource {
+  return { kind: "browser", resource, target: access.url };
 }

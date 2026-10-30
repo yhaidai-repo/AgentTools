@@ -1,12 +1,4 @@
-import type { BrowserClosed } from "./models/BrowserClosed";
-import type { BrowserStatus } from "./models/BrowserStatus";
 import type { DevHubAnswer } from "./models/DevHubAnswer";
-import type { McpEndpoint } from "./models/McpEndpoint";
-import type { McpToolAnswer } from "./models/McpToolAnswer";
-import type { OpenBrowserRequest } from "./models/OpenBrowserRequest";
-import type { SecretHttpRequest } from "./models/SecretHttpRequest";
-import type { SecretHttpResponse } from "./models/SecretHttpResponse";
-import type { TypeSecretRequest } from "./models/TypeSecretRequest";
 import type { StackLog } from "./models/StackLog";
 import type { StackServiceInfo } from "./models/StackServiceInfo";
 import type { StackStatus } from "./models/StackStatus";
@@ -17,8 +9,9 @@ import type { StartStackRequest } from "./models/StartStackRequest";
 const REQUEST_TIMEOUT_MS = 90_000;
 const DEVHUB_SCRIPT = "D:/Projects/AgentTools/DevSecrets/Start-DevHub.ps1";
 
-// DevHub on the Windows host (DevSecrets DevHub): it runs Start-/Get-/Stop-LocalStack.ps1 for agents,
-// which can't run them from Docker. Every call carries the vault's token.
+// DevHub on the Windows host (DevSecrets DevHub): it runs Start-/Get-/Stop-LocalStack.ps1 for agents, which can't run
+// them from Docker, and hands out the dev secrets PowerLoom's browser types or fills in. Every call carries the vault's
+// token.
 export class DevHubClient {
   constructor(
     private readonly url: string,
@@ -50,37 +43,18 @@ export class DevHubClient {
     return this.call("DELETE", `/stack?owner=${encodeURIComponent(owner)}`);
   }
 
-  openBrowser(request: OpenBrowserRequest): Promise<DevHubAnswer<BrowserStatus>> {
-    return this.call("POST", "/browser", request);
-  }
-
-  browserImage(owner: string, caseName: string, file: string): Promise<DevHubAnswer<{ base64: string }>> {
-    return this.call("GET", "/browser/image?owner=" + encodeURIComponent(owner) + "&caseName=" + encodeURIComponent(caseName) + "&file=" + encodeURIComponent(file));
-  }
-
-  browserStatus(): Promise<DevHubAnswer<BrowserStatus>> {
-    return this.call("GET", "/browser");
-  }
-
-  // The open case's Playwright MCP, behind DevHub's token (the MCP itself accepts only localhost).
-  mcpEndpoint(): McpEndpoint {
-    return { url: `${this.url}/browser/mcp`, headers: { Authorization: `Bearer ${this.token}` } };
-  }
-
-  typeSecret(request: TypeSecretRequest): Promise<DevHubAnswer<McpToolAnswer>> {
-    return this.call("POST", "/browser/type-secret", request);
-  }
-
   secretNames(): Promise<DevHubAnswer<{ names: string[] }>> {
-    return this.call("GET", "/browser/secret-names");
+    return this.call("GET", "/secrets/names");
   }
 
-  httpRequest(request: SecretHttpRequest): Promise<DevHubAnswer<SecretHttpResponse>> {
-    return this.call("POST", "/browser/http-request", request);
+  // One value, for PowerLoom to type into its browser or fill into an http_request; never shown to an agent.
+  secretValue(name: string): Promise<DevHubAnswer<{ value: string }>> {
+    return this.call("GET", `/secrets/value?name=${encodeURIComponent(name)}`);
   }
 
-  closeBrowser(owner: string): Promise<DevHubAnswer<BrowserClosed>> {
-    return this.call("DELETE", `/browser?owner=${encodeURIComponent(owner)}`);
+  // Every value PowerLoom's browser replaces in what it answers (not the URLs).
+  redactionValues(): Promise<DevHubAnswer<{ values: string[] }>> {
+    return this.call("GET", "/secrets/redaction");
   }
 
   private async call<T>(method: string, path: string, body?: unknown): Promise<DevHubAnswer<T>> {

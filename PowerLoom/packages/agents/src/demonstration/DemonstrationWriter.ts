@@ -18,6 +18,7 @@ import type { NewGuideMedia } from "./models/NewGuideMedia";
 import { buildGuidePackage } from "./package";
 import { guideProblems } from "./validation";
 import { referencedImages } from "./referencedImages";
+import { hasBrowserSwitch } from "../browser/browserToolset";
 
 export const DEMONSTRATION_INTEGRATION = "writeDemonstrations";
 const MAX_MEDIA = 20;
@@ -74,8 +75,8 @@ export class DemonstrationWriter implements RunWriter, GuideMediaHost {
       return "Resolve guide input first.";
     }
 
-    if (!this.context.deps.devHub || !this.context.agent.capabilities.integrations?.localStack) {
-      return "DevHub access is required.";
+    if (!this.context.deps.browser || !hasBrowserSwitch(this.context.agent)) {
+      return "Browser access is required.";
     }
 
     return null;

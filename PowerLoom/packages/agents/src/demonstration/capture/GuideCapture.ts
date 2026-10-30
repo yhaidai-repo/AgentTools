@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ToolDefinition, ToolResult } from "@agenttools/runtime";
-import type { DevHubClient } from "@powerloom/devhub";
+import type { BrowserClient } from "@powerloom/browser";
 import type { CaptureRecord } from "../models/CaptureRecord";
 import type { CapturedFrame } from "../models/CapturedFrame";
 import type { GifRecording } from "../models/GifRecording";
@@ -17,10 +17,10 @@ const SEGMENT_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
 type Captured = { record: CaptureRecord; raster: Raster; page: string | null } | { problem: string };
 
 // The run's screenshot boundary (Demonstration): every screenshot is masked before the agent sees it, the raw file
-// stays on the DevHub host, and what was masked is remembered for the derivatives. Also records GIF segments.
+// stays in the browser service, and what was masked is remembered for the derivatives. Also records GIF segments.
 export class GuideCapture {
   private owner: string | null = null;
-  private client: DevHubClient | null = null;
+  private client: BrowserClient | null = null;
   private selectors: string[] = ALWAYS_MASKED;
   private openCase: string | null = null;
   private screenshotTool: ToolDefinition<any> | null = null;
@@ -29,7 +29,7 @@ export class GuideCapture {
   private recording: GifRecording | null = null;
   private shotNumber = 0;
 
-  bind(owner: string, client: DevHubClient | null, maskSelectors: string[]): void {
+  bind(owner: string, client: BrowserClient | null, maskSelectors: string[]): void {
     this.owner = owner;
     this.client = client;
     this.selectors = [...ALWAYS_MASKED, ...maskSelectors];
@@ -224,7 +224,7 @@ export class GuideCapture {
   // Fails closed: without the mask boxes or the file's bytes, nothing is shown or recorded.
   private async capture(file: string, fullPage: boolean): Promise<Captured> {
     if (!this.owner || !this.client || !this.screenshotTool || !this.evaluateTool) {
-      return { problem: "DevHub screenshots and browser_evaluate are required." };
+      return { problem: "Browser screenshots and browser_evaluate are required." };
     }
 
     if (!this.openCase) {

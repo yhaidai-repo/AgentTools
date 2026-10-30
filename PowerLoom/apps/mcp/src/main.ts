@@ -1,4 +1,5 @@
 // First import: @powerloom/agents patches dns.lookup, and imports run in order, so no client is created before it.
+import { BrowserClient } from "@powerloom/browser";
 import { AGENT_DEFAULTS, AgentDepsFactory, GLOBAL_DEFAULTS, closeOrphanedChatBrowser, createAzureUserLogin, depsEnvFromProcess, devHubsOfVaults, requireEnv, stopOrphanedChatStack } from "@powerloom/agents";
 import { createPowerLoomClient, createPowerLoomPort } from "@powerloom/client";
 import { captureConsoleErrors, readVaults, type HostFolder } from "@powerloom/core";
@@ -59,11 +60,14 @@ function hostFolders(): HostFolder[] {
   return folders.filter((folder) => folder.hostRoot.trim().length > 0);
 }
 
-// No session survives a restart, so a stack or browser case a chat left behind is orphaned on every DevHub a vault
-// points at (the agent-runner does the same for runs).
+// No session survives a restart, so a browser case a chat left behind is orphaned in the browser service, and a stack
+// on every DevHub a vault points at (the agent-runner does the same for runs).
 async function stopOrphanedChatStacks(): Promise<void> {
+  if (env.browser) {
+    logNote(await closeOrphanedChatBrowser(new BrowserClient(env.browser.url, env.browser.token)));
+  }
+
   for (const client of await devHubsOfVaults(db)) {
-    logNote(await closeOrphanedChatBrowser(client));
     logNote(await stopOrphanedChatStack(client));
   }
 }

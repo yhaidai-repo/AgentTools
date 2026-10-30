@@ -60,6 +60,9 @@ services:
       # The agents' sandboxes (the `sandbox` profile): both set, or agents get no sandbox tools. URL: http://sandbox:3300
       SANDBOX_URL: ${SANDBOX_URL:-}
       SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}
+      # The agents' browser (the `browser` profile, docs/browser-service.md): both set, or agents get no browser tools.
+      BROWSER_URL: ${BROWSER_URL:-}
+      BROWSER_TOKEN: ${BROWSER_TOKEN:-}
       # GSD for coding runs: `@opengsd/gsd-core` 1.19.0 as the container sees it, e.g. under /repos; empty = no GSD workspace
       GSD_CORE_DIR: ${GSD_CORE_DIR:-}
     volumes:
@@ -75,6 +78,7 @@ services:
       - ./agent-homes/codex:/codex-home  # git-ignored; the install script creates it
       # Local repositories (Settings → Repositories): git checkouts under REPOS_ROOT, cloned from here (user decision 2026-10-06).
       - ${REPOS_ROOT:?set in .env}:/repos:ro
+    networks: [default, browser-egress]  # reaches the browser service
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3200/health"]
       interval: 30s
@@ -146,6 +150,9 @@ services:
       # PC paths of the two mounts below: pbi_attach takes a file by its PC path and reads it through them.
       VAULTS_HOST_ROOT: ${VAULTS_ROOT:-}
       REPOS_HOST_ROOT: ${REPOS_ROOT:-}
+      # A chat's browser tools, as the agent-runner's (the `browser` profile).
+      BROWSER_URL: ${BROWSER_URL:-}
+      BROWSER_TOKEN: ${BROWSER_TOKEN:-}
     ports:
       - "127.0.0.1:${MCP_PORT:-3110}:3110"
     volumes:
@@ -156,6 +163,7 @@ services:
       - ../DevSecrets/skills:/app/DevSecrets/skills:ro
       - repo-cache:/repo-cache
       - ${REPOS_ROOT:?set in .env}:/repos:ro
+    networks: [default, browser-egress]  # reaches the browser service
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3110/health"]
       interval: 30s
@@ -219,6 +227,55 @@ services:
     networks: [default, sandbox-egress]
     restart: unless-stopped
 
+  # The agents' browser (docs/browser-service.md, user decision 2026-10-30): one headless Chromium driven by its own
+  # Playwright MCP per run or chat session, recorded (video, trace, screenshots) into the browser-recordings volume. The
+  # agent-runner and the MCP server reach it with BROWSER_TOKEN; it sits on an internal network whose only way out is
+  # browser-egress, which lets each case reach its vault's origins only (Settings → Data access → Browser). Off unless
+  # COMPOSE_PROFILES has `browser`.
+  browser:
+    image: powerloom-browser
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: PowerLoom/Dockerfile.browser
+    profiles: ["browser"]
+    environment:
+      BROWSER_TOKEN: ${BROWSER_TOKEN:-}  # required: the service refuses to start without it
+      BROWSER_PROXY_SECRET: ${BROWSER_PROXY_SECRET:-}  # signs each case's pass; the same value as browser-egress's
+      BROWSER_PORT: "3400"
+      BROWSER_PROXY_URL: http://browser-egress:3129
+      BROWSER_MAX_CASES: ${BROWSER_MAX_CASES:-4}
+      BROWSER_IDLE_MINUTES: ${BROWSER_IDLE_MINUTES:-30}
+    volumes:
+      - browser-recordings:/recordings
+    networks: [browser-egress]
+    shm_size: 1gb  # Chromium's shared memory; Docker's 64 MB default crashes tabs
+    init: true  # reaps the Chromium processes a closed case leaves
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3400/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      - browser-egress
+    restart: unless-stopped
+
+  # The browser cases' only way out: plain HTTP and tunnels to the origins a case's signed pass lists, every request
+  # logged. localhost is the PC (host.docker.internal; Docker Desktop forwards to services bound to loopback there);
+  # PowerLoom's own UI is http://web:3000.
+  browser-egress:
+    <<: *app
+    profiles: ["browser"]
+    command: ["npm", "run", "proxy:browser", "-w", "@powerloom/sandbox-service"]
+    environment:
+      BROWSER_PROXY_SECRET: ${BROWSER_PROXY_SECRET:-}
+      BROWSER_PROXY_PORT: "3129"
+      BROWSER_LOOPBACK_HOST: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # Docker Desktop has it already; Linux engines need the mapping
+    networks: [default, browser-egress]
+    restart: unless-stopped
+
   # The Docker API for the sandbox service only, cut down to what it uses (containers, exec, images, volumes); on an
   # internal network no other service is on.
   docker-proxy:
@@ -271,6 +328,9 @@ services:
       # The MCP server as the PC sees it and its token: written into every vault's .mcp.json (Add vault, every start).
       Mcp__Url: http://127.0.0.1:${MCP_PORT:-3110}/mcp
       Mcp__Token: ${MCP_TOKEN:-}
+      # The browser service: the daily cleanup deletes old browser recordings there; empty = the cleanup skips them.
+      Browser__Url: ${BROWSER_URL:-}
+      Browser__Token: ${BROWSER_TOKEN:-}
     ports:
       - "127.0.0.1:${POWERLOOM_PORT:-5180}:8080"
     volumes:
@@ -289,6 +349,7 @@ services:
       - ${CODEX_DESKTOP_SESSIONS_PATH:-./desktop-chats/codex/sessions}:/desktop-chats/codex/sessions:ro
       - ${CODEX_DESKTOP_INDEX_PATH:-./desktop-chats/codex/session_index.jsonl}:/desktop-chats/codex/session_index.jsonl:ro
       - ${CLAUDE_DESKTOP_SESSIONS_PATH:-./desktop-chats/claude}:/desktop-chats/claude:ro
+    networks: [default, browser-egress]  # reaches the browser service
     depends_on:
       db:
         condition: service_healthy
@@ -359,6 +420,10 @@ networks:
   sandbox-egress:
     internal: true
     name: powerloom-sandbox-egress
+  # The browser service, its egress proxy and the services that call it; the browser's only way out is the proxy.
+  browser-egress:
+    internal: true
+    name: powerloom-browser-egress
 
 volumes:
   # Named after the old compose project (adoa): the volumes keep their data across the rename to powerloom.
@@ -370,6 +435,10 @@ volumes:
   # Agent run transcripts (CLAUDE_CONFIG_DIR of the agent-runner); a task's are deleted when it succeeds.
   agent-sessions:
     name: powerloom_agent-sessions
+  # The browser cases' recordings (video, trace, screenshots), one folder per run or chat session; the daily cleanup
+  # deletes them past Settings' buffer.
+  browser-recordings:
+    name: powerloom_browser-recordings
   # external: `docker compose down -v` cannot delete it. First run: docker volume create adoa_pgdata
   pgdata:
     external: true

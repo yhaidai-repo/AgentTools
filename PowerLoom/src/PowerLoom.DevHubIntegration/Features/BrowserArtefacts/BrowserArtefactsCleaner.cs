@@ -1,8 +1,6 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.DevHubIntegration.Features.BrowserArtefacts.Models;
-using PowerLoom.DevHubIntegration.Features.DevHub.Models;
-using PowerLoom.DevHubIntegration.Settings;
 using PowerLoom.Features.Cleanup;
 using PowerLoom.Features.Cleanup.Models;
 using PowerLoom.Persistence;
@@ -10,10 +8,10 @@ using PowerLoom.Persistence.Items;
 
 namespace PowerLoom.DevHubIntegration.Features.BrowserArtefacts;
 
-// A run's browser recordings on the PC (video, trace, screenshots) past the buffer; a run whose test report has a failed
-// case or that reported a bug keeps them longer. DevHub lists the owners and deletes; off or silent, nothing happens
-// until the next day. The test report (verdicts, cases, file names) stays in the database.
-public sealed partial class BrowserArtefactsCleaner(PowerLoomDbContext db, DevHubSettingsStore settings, IDevHubBrowserArtefacts artefacts) : IArtefactCleaner
+// A run's browser recordings (video, trace, screenshots) past the buffer; a run whose test report has a failed case or
+// that reported a bug keeps them longer. The browser service lists the owners and deletes; unset or silent, nothing
+// happens until the next day. The test report (verdicts, cases, file names) stays in the database.
+public sealed partial class BrowserArtefactsCleaner(PowerLoomDbContext db, IBrowserArtefacts artefacts) : IArtefactCleaner
 {
     public const string StoreName = "browser-artefacts";
     private const string OwnerPrefix = "powerloom-run-";
@@ -25,21 +23,18 @@ public sealed partial class BrowserArtefactsCleaner(PowerLoomDbContext db, DevHu
         if (context.CutoffOf(context.Settings.BrowserArtefactDays) is null)
             return CleanerResult.Off;
 
-        var devHub = await settings.ReadAsync(context.Vault, cancellation);
+        if (!artefacts.IsConfigured)
+            return CleanerResult.Skipped("the browser service isn't set (BROWSER_URL, BROWSER_TOKEN)");
 
-        if (!devHub.Enabled)
-            return CleanerResult.Skipped("DevHub is off for this vault");
-
-        var target = new DevHubTarget(devHub.Url, devHub.Token);
-        var owners = await artefacts.ListOwnersAsync(target, cancellation);
+        var owners = await artefacts.ListOwnersAsync(cancellation);
 
         if (owners is null)
-            return CleanerResult.Skipped("DevHub didn't answer; tried again tomorrow");
+            return CleanerResult.Skipped("the browser service didn't answer; tried again tomorrow");
 
-        return new CleanerResult(await CleanOwnersAsync(context, target, owners, cancellation));
+        return new CleanerResult(await CleanOwnersAsync(context, owners, cancellation));
     }
 
-    private async Task<List<CleanupAction>> CleanOwnersAsync(CleanupContext context, DevHubTarget target, IReadOnlyList<OwnerArtefacts> owners, CancellationToken cancellation)
+    private async Task<List<CleanupAction>> CleanOwnersAsync(CleanupContext context, IReadOnlyList<OwnerArtefacts> owners, CancellationToken cancellation)
     {
         var actions = new List<CleanupAction>();
 
@@ -50,7 +45,7 @@ public sealed partial class BrowserArtefactsCleaner(PowerLoomDbContext db, DevHu
                 : owner.Owner.StartsWith("powerloom-chat-", StringComparison.Ordinal) && await ChatIsDueAsync(context, owner, cancellation);
 
             if (due)
-                actions.Add(await DeleteAsync(context, target, owner, cancellation));
+                actions.Add(await DeleteAsync(context, owner, cancellation));
         }
 
         return actions;
@@ -102,12 +97,12 @@ public sealed partial class BrowserArtefactsCleaner(PowerLoomDbContext db, DevHu
         return run.PbiId is not null && await db.Bugs.AnyAsync(bug => bug.PbiId == run.PbiId && bug.CreatedAt >= run.StartedAt && bug.CreatedAt <= run.EndedAt, cancellation);
     }
 
-    private async Task<CleanupAction> DeleteAsync(CleanupContext context, DevHubTarget target, OwnerArtefacts owner, CancellationToken cancellation)
+    private async Task<CleanupAction> DeleteAsync(CleanupContext context, OwnerArtefacts owner, CancellationToken cancellation)
     {
-        var deleted = await artefacts.DeleteOwnerAsync(target, owner.Owner, context.DryRun, cancellation);
+        var deleted = await artefacts.DeleteOwnerAsync(owner.Owner, context.DryRun, cancellation);
 
         if (deleted is null)
-            return CleanupAction.Failed(StoreName, owner.Owner, owner.Bytes, "DevHub didn't answer");
+            return CleanupAction.Failed(StoreName, owner.Owner, owner.Bytes, "the browser service didn't answer");
 
         return context.DryRun ? CleanupAction.Planned(StoreName, owner.Owner, deleted.Bytes) : CleanupAction.Removed(StoreName, owner.Owner, deleted.Bytes);
     }

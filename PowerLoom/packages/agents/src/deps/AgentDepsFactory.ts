@@ -1,8 +1,9 @@
 import { AdoClient } from "@powerloom/ado";
 import { AzureMcpServer, CosmosConnectionStrings, ServiceBusPeeker, type AzureMcpStart, type AzureUserLogin } from "@powerloom/azure";
-import { isAdoActive, isGitHubActive, isGoogleDriveReady, isWebSearchReady, readAdoSettings, readAzureUserAccount, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readReadAzureSettings, readReadSqlSettings, readSandboxSettings, readWebSearchSettings, vaultBacklogRoot } from "@powerloom/core";
+import { isAdoActive, isGitHubActive, isGoogleDriveReady, isWebSearchReady, readAdoSettings, readBrowserSettings, readAzureUserAccount, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readReadAzureSettings, readReadSqlSettings, readSandboxSettings, readWebSearchSettings, vaultBacklogRoot } from "@powerloom/core";
 import { ConfluenceClient } from "@powerloom/confluence";
 import type { PowerLoomDb } from "@powerloom/db";
+import { BrowserClient } from "@powerloom/browser";
 import { DevHubClient } from "@powerloom/devhub";
 import { SandboxClient } from "@powerloom/sandbox";
 import { MongoReader } from "@powerloom/mongo";
@@ -37,7 +38,7 @@ import { withShippedFields, withShippedFramework } from "./shippedDefaults";
 
 const REPO_REFRESH_MINUTES = 30;
 
-type SharedDeps = Omit<AgentDeps, "repoCache" | "docsRoot" | "vaultRoot" | "docsVault" | "docsVaultName" | "listRegister" | "docUsageLog" | "sql" | "github" | "googleDrive" | "azure" | "devHub" | "ado" | "sandbox" | "webSearch">;
+type SharedDeps = Omit<AgentDeps, "repoCache" | "docsRoot" | "vaultRoot" | "docsVault" | "docsVaultName" | "listRegister" | "docUsageLog" | "sql" | "github" | "googleDrive" | "azure" | "devHub" | "browser" | "ado" | "sandbox" | "webSearch">;
 
 // Builds what a run or a chat session needs for one vault (the runner's deps, shared with the MCP server since the
 // powerloom-mcp design, 2026-10-23): the vault's docs and backlog, its repo cache, and every integration the vault has
@@ -53,6 +54,7 @@ export class AgentDepsFactory {
   // Each vault's git sign-in as its last run read it; its cache reads it on every git command.
   private readonly repoAuth = new Map<string, string[]>();
   private sandboxClient: SandboxClient | null = null;
+  private browserClient: BrowserClient | null = null;
   // The Azure MCP server per vault when the host serves many short sessions (the MCP server); null: one per run.
   private readonly sharedAzure: SharedAzureServers<AzureMcpServer> | null;
   // One pace for every run of this host: the searches all leave from this machine.
@@ -131,6 +133,7 @@ export class AgentDepsFactory {
       googleDrive: await this.googleDriveAccessOf(vault),
       azure: await this.azureAccessOf(vault),
       devHub: await this.devHubAccessOf(vault),
+      browser: await this.browserAccessOf(vault),
       ado: await this.adoAccessOf(vault),
       sandbox: await this.sandboxAccessOf(vault),
       webSearch: await this.webSearchAccess(),
@@ -198,6 +201,19 @@ export class AgentDepsFactory {
     const settings = await readDevHubSettings(this.db, vault);
 
     return settings.enabled && settings.token ? { client: new DevHubClient(settings.url, settings.token), url: settings.url } : null;
+  }
+
+  // The host's browser service while the vault's Browser integration is on, with the origins its cases may reach.
+  private async browserAccessOf(vault: string): Promise<AgentDeps["browser"]> {
+    const settings = await readBrowserSettings(this.db, vault);
+
+    if (!this.env.browser || !settings.enabled) {
+      return null;
+    }
+
+    const client = this.browserClient ??= new BrowserClient(this.env.browser.url, this.env.browser.token);
+
+    return { client, url: this.env.browser.url, allowedOrigins: settings.allowedOrigins };
   }
 
   // The vault's Azure DevOps, read only.

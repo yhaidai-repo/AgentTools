@@ -14,6 +14,7 @@
     "@openai/codex": "0.164.0",
     "@powerloom/ado": "*",
     "@powerloom/attachments": "*",
+    "@powerloom/browser": "*",
     "@powerloom/azure": "*",
     "@powerloom/client": "*",
     "@powerloom/confluence": "*",

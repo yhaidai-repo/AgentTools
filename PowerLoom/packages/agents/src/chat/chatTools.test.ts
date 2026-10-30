@@ -107,7 +107,7 @@ describe("a chat session's tools", () => {
   it("mark the tools that act or save as not read-only, the browser's from its catalog", () => {
     const base = AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!;
     const chat = { ...base, capabilities: { ...base.capabilities, integrations: { ...base.capabilities.integrations, [DEVHUB_INTEGRATION]: true, [ADO_INTEGRATION]: true } } };
-    const deps = { ...fakeDeps(), devHub: { client: {} }, ado: { client: {} } } as unknown as AgentDeps;
+    const deps = { ...fakeDeps(), devHub: { client: {} }, browser: { client: {}, url: "http://browser:3400", allowedOrigins: [] }, ado: { client: {} } } as unknown as AgentDeps;
     const readOnly = new Map(chatTools(deps, chat, { vault: "work", client: "test", sessionId: "s1" }, {} as CommandContext).map((tool) => [tool.name, tool.annotations?.readOnly]));
 
     assert.deepEqual(["browser_click", "browser_type", "browser_fill_form", "browser_open", "browser_type_secret", "http_request", "start_stack", "read_test_cases"].map((name) => [name, readOnly.get(name)]).filter(([, value]) => value !== false), []);

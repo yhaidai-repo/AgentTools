@@ -149,6 +149,21 @@ To prepare a host and a vault:
    `repoCommands`.
 6. Agents page: switch on the agent's Sandbox integration.
 
+## Browser for agents
+Agents drive PowerLoom's own recorded headless browser (`apps/browser`, design in `docs/browser-service.md`): one
+Playwright MCP with Chromium per run or chat session, video and trace in the `browser-recordings` volume, reachable
+only through the `browser-egress` proxy, which lets a case reach its vault's origins only. `localhost` in a URL is this
+PC (Docker Desktop forwards to apps bound to loopback); PowerLoom itself is `http://web:3000`. `http_request` goes
+through the same proxy. Secrets stay in DevHub: with the vault's DevHub on, `browser_type_secret` types a value and
+`http_request` fills `{{secret:<name>}}` without the agent seeing it.
+
+To prepare a host and a vault:
+1. `.env`: `browser` in `COMPOSE_PROFILES`, `BROWSER_URL=http://browser:3400`, `BROWSER_TOKEN` and
+   `BROWSER_PROXY_SECRET` (long random values), then `docker compose up -d` (builds `powerloom-browser`).
+2. Settings → Data access → Browser (or the MCP tool `browser_saveSettings`; `settings_get` shows it): switch it on and
+   list the origins, e.g. `http://localhost:5000`, `https://localhost:5001`. Stored as the vault setting `browser`.
+3. Agents page: switch on the agent's Browser integration (agents saved with DevHub on keep the browser).
+
 The cache volume is `powerloom-packages-<vault>-<hash>` (label `powerloom.package-cache`); it outlives the sandboxes so
 a vault's next run builds without fetching again, and restores into it take turns. Remove it with `docker volume rm` to
 start the cache over. A package a repo doesn't reference yet is fetched with `sandbox_restore`'s `packages` (the restore

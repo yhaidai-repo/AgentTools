@@ -5,6 +5,7 @@ import { AZURE_ACCESS_INTEGRATION, AZURE_INTEGRATIONS, AZURE_INTEGRATION_SPECS, 
 import { CHAT_AGENT_ID } from "./chat/models/ChatPrincipal";
 import { READ_REPOS_INTEGRATION } from "./repos/openRepos";
 import { DEVHUB_INTEGRATION } from "./devHubTools";
+import { BROWSER_INTEGRATION } from "./browser/browserToolset";
 import { SANDBOX_INTEGRATION } from "./sandbox/sandboxTools";
 import { ADO_INTEGRATION } from "./ado/adoTools";
 import { READ_SQL_INTEGRATION } from "./sqlTools";
@@ -84,15 +85,6 @@ function withToolsetOptions(specs: AgentOptionSpec[]): AgentOptionSpec[] {
 
   return [...specs, ...TOOLSET_OPTIONS.filter((spec) => !declared.has(spec.key))];
 }
-
-// The browser DevHub drives for a test: hidden (1), or a window on the host to watch (0) (user request 2026-10-20).
-const HEADLESS_OPTION: AgentOptionSpec = {
-  key: "headless",
-  label: "Headless browser",
-  description: "1: the test browser runs hidden on the host. 0: a browser window opens on the host, so you can watch the test; recordings are made either way.",
-  min: 0,
-  max: 1,
-};
 
 const BETTER_RESEARCH_OPTIONS: AgentOptionSpec[] = [
   batchSizeOption("Tasks"),
@@ -288,6 +280,11 @@ const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: DEVHUB_INTEGRATION,
     label: "DevHub (run services)",
     description: "The agent may start, inspect and stop a chain of the vault's services on the Windows host (Settings → DevHub) during its runs, e.g. a web app with the services it calls, for a test. One stack at a time; it stops when the run or chat session that started it ends.",
+  },
+  {
+    key: BROWSER_INTEGRATION,
+    label: "Browser (recorded)",
+    description: "The agent may drive PowerLoom's headless browser (video, trace and screenshots per case) and send API calls with http_request, only to the vault's browser origins (Settings → Data access → Browser). Secrets are typed or filled in from DevHub without the agent seeing them. Pages go to the model provider. Agents saved with DevHub on keep the browser too.",
   },
   {
     key: SANDBOX_INTEGRATION,
@@ -534,11 +531,11 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     model: { provider: "anthropic", model: "claude-opus-5-5" },
     limits: { maxTurns: 120, timeoutMinutes: 45 },
     budgets: { perRunUsd: 10, dailyUsd: 20 },
-    // DevHub (the stack and the browser) and the ADO test cases are its job (user decisions 2026-10-20).
-    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: true, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [AUTOTEST_INTEGRATION]: true } },
+    // DevHub (the stack), the browser and the ADO test cases are its job (user decisions 2026-10-20, 2026-10-30).
+    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: true, [BROWSER_INTEGRATION]: true, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [AUTOTEST_INTEGRATION]: true } },
     skills: ["powerloom-autotest-checklist"],
-    options: { batchSize: 1, maxFailures: 3, maxDepth: 3, maxTasksPerRun: 8, maxTasksPerPbi: 20, repoRefreshMinutes: 30, headless: 1 },
-    optionSpecs: withToolsetOptions([...BETTER_RESEARCH_OPTIONS, HEADLESS_OPTION]),
+    options: { batchSize: 1, maxFailures: 3, maxDepth: 3, maxTasksPerRun: 8, maxTasksPerPbi: 20, repoRefreshMinutes: 30 },
+    optionSpecs: withToolsetOptions(BETTER_RESEARCH_OPTIONS),
     integrationSpecs: INTEGRATIONS,
     canAssign: ["research", "refinement"],
     handles: ["test"],

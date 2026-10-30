@@ -1,14 +1,14 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { ToolImage } from "@agenttools/runtime";
-import type { McpEndpoint } from "@powerloom/devhub";
+import type { McpEndpoint } from "@powerloom/browser";
 import type { McpCallResult } from "./models/McpCallResult";
 
 // A call waits this long for the MCP (its own action and navigation timeouts are shorter).
 const CALL_TIMEOUT_MS = 120_000;
 
-// The open case's Playwright MCP, reached through DevHub's proxy with the vault's token. One session per case: the
-// MCP keeps the browser, DevHub keeps the session id for its own calls (typing secrets, closing gracefully).
+// The open case's Playwright MCP, reached through the browser service's proxy with its token. One session per case: the
+// MCP keeps the browser, the service keeps the session id for its own calls (typing secrets, closing gracefully).
 export class PlaywrightMcpClient {
   private constructor(private readonly client: Client) {}
 

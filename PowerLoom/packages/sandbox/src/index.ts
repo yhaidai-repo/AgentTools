@@ -28,3 +28,4 @@ export type { SessionOutput } from "./models/SessionOutput";
 export type { SessionStartRequest } from "./models/SessionStartRequest";
 export type { StdinRequest } from "./models/StdinRequest";
 export type { WriteFileRequest } from "./models/WriteFileRequest";
+export { proxyTokenOf, readProxyToken } from "./proxyToken";
