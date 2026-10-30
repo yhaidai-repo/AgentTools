@@ -3,6 +3,8 @@ export interface BrowserConfig {
   token: string;
   port: number;
   recordingsRoot: string;
+  /** Where each case's MCP config and secrets file live until it closes; never under the recordings. */
+  settingsRoot: string;
   mcpCli: string;
   firstMcpPort: number;
   maxCases: number;

@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { BrowserConfig } from "./models/BrowserConfig";
 
@@ -7,6 +8,7 @@ export function configFromEnv(): BrowserConfig {
     token: required("BROWSER_TOKEN"),
     port: number("BROWSER_PORT", 3400),
     recordingsRoot: process.env.BROWSER_RECORDINGS || "/recordings",
+    settingsRoot: join(tmpdir(), "powerloom-browser"),
     mcpCli: process.env.BROWSER_MCP_CLI || pinnedMcpCli(),
     firstMcpPort: number("BROWSER_MCP_FIRST_PORT", 8931),
     maxCases: number("BROWSER_MAX_CASES", 4),

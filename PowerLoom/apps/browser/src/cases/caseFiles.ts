@@ -1,6 +1,5 @@
 import { execFile } from "node:child_process";
 import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { mcpConfigOf, secretsFileText } from "./mcpLaunch";
@@ -16,8 +15,8 @@ export interface CaseSettings {
 }
 
 // The case's MCP config (its proxy pass) and secrets file live outside the recordings, in a folder removed at close.
-export async function writeCaseSettings(owner: string, proxyServer: string, pass: string, redact: string[]): Promise<CaseSettings> {
-  const dir = join(tmpdir(), "powerloom-browser", owner);
+export async function writeCaseSettings(root: string, owner: string, proxyServer: string, pass: string, redact: string[]): Promise<CaseSettings> {
+  const dir = join(root, owner);
   const configFile = join(dir, "mcp-config.json");
   const secretsFile = redact.length > 0 ? join(dir, "mcp-secrets.env") : null;
 
