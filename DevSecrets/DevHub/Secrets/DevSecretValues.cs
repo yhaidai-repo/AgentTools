@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using DevSecrets.DevHub.Config;
@@ -29,17 +28,6 @@ public sealed partial class DevSecretValues(DevSecretsFiles files)
     public string[] RedactionValues() =>
         AllValues().Where(pair => pair.Value.Length >= MinRedactedLength && !IsUrlValue(pair.Key)).Select(pair => pair.Value).Distinct(StringComparer.Ordinal).ToArray();
 
-    // The MCP's `--secrets` file of DevHub's own browser case, until that browser is removed.
-    public string Write(string folder)
-    {
-        var path = Path.Combine(folder, "mcp-secrets.env");
-        var lines = AllValues().Where(pair => pair.Value.Length >= MinRedactedLength && !IsUrlValue(pair.Key)).Select(pair => $"{EnvName(pair.Key)}={pair.Value}");
-
-        File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(false));
-
-        return path;
-    }
-
     // Local values first (they extend dev), then dev.
     public Dictionary<string, string> AllValues()
     {
@@ -63,12 +51,7 @@ public sealed partial class DevSecretValues(DevSecretsFiles files)
         }
     }
 
-    private static string EnvName(string key) => NonEnvCharacters().Replace(key, "_").ToUpperInvariant();
-
     private static bool IsUrlValue(string key) => UrlValueName().IsMatch(key);
-
-    [GeneratedRegex("[^A-Za-z0-9_]")]
-    private static partial Regex NonEnvCharacters();
 
     [GeneratedRegex("-url(-[0-9]+)?$")]
     private static partial Regex UrlValueName();
