@@ -111,12 +111,24 @@ and secrets calls only.
 
 ## Migration
 
-1. `.env`: `COMPOSE_PROFILES` gains `browser`; set `BROWSER_TOKEN` and `BROWSER_PROXY_SECRET` (long random values).
+1. `.env`: `COMPOSE_PROFILES` gains `browser`; set `BROWSER_URL=http://browser:3400`, `BROWSER_TOKEN` and
+   `BROWSER_PROXY_SECRET` (long random values).
 2. Build `powerloom-browser` (compose builds it) and start the two services; recreate agent-runner, mcp and powerloom.
 3. Settings → Data access → Browser of each vault: switch it on, list the origins (e.g. `http://localhost:5000`,
    `https://localhost:5001`, `http://web:3000`).
 4. Restart DevHub from the PC so it serves `/secrets/*`; it no longer has `/browser/*`.
 5. Recordings already on the PC (DevHub's folder) stay there; nothing reads them any more, delete them by hand.
+
+## Implementation notes
+
+- The MCP checks the Host header; the service starts it with `--allowed-hosts 127.0.0.1:<port>` and calls it there.
+- A case's MCP config (its proxy pass) and secrets file are in a folder outside the recordings, removed at close. A
+  case's pass lives 24 hours (the idle timeout ends a forgotten case first); an `http_request` pass, 5 minutes.
+- The data access log has its own kind `browser` (Tools tab: Browser) for the browser tools and `http_request`.
+- The agent option "Headless browser" is gone: the container has no screen.
+- Smoke-tested 2026-10-30 with the built image and the proxy on the host: allowed origin reached at the host through
+  the proxy, other origins refused (HTTP 403, HTTPS tunnel refused), redaction file applied, a secret typed and
+  redacted, screenshot served by `/image`, `http_request` allowed and refused, close wrote the video and `trace.zip`.
 
 ## Out of scope: browsing an app inside a run's sandbox
 
