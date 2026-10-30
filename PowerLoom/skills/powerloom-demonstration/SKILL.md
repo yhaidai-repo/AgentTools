@@ -7,6 +7,15 @@ description: Use when documenting a user or support workflow from a local DevHub
 Read [guideline.md](guideline.md) and use [page-template.md](page-template.md).
 Observe the requested build and workflows; separate runtime evidence from code-supported rules.
 Only inspected, approved screenshots and GIFs enter the package. Screenshots are masked before you see them; remove remaining values with solid regions (blur is not removal). Secret substitution in tool text does not redact pixels.
+
+## Rendered GIFs
+Write a scenario for render_demonstration_gif instead of recording steps. Composition, timing, cursor and approval are PowerLoom's; yours are the steps and the stated end state.
+- One workflow, 3–8 steps from a known page to its visible result; no navigation tour.
+- Targets as a reader sees them: `{ "role": "button", "name": "Save" }`, `{ "label": "Package hosts" }`, `{ "text": "Data access" }`. Each must match one visible element; check names in a browser_snapshot first.
+- Add a `wait` for the text a save or load shows before the next step. Captions are short imperatives (at most 80 characters).
+- `endState.visibleText` is what proves the result (a success message, the new value); `path` when the page matters.
+- Run against the demo vault (the task's start cookies); demo data only, never a secret. Renders change that data: make the scenario repeatable, or reset the vault with the seed script.
+- A gate failure lists the step or check that failed: fix that and render again.
 Ready guide and published page are independent states. The author prepares a publisher handoff and does not write Confluence.
 
 ## Instruction maintenance
