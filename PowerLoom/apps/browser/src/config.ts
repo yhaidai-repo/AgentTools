@@ -1,0 +1,38 @@
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import type { BrowserConfig } from "./models/BrowserConfig";
+
+export function configFromEnv(): BrowserConfig {
+  return {
+    token: required("BROWSER_TOKEN"),
+    port: number("BROWSER_PORT", 3400),
+    recordingsRoot: process.env.BROWSER_RECORDINGS || "/recordings",
+    mcpCli: process.env.BROWSER_MCP_CLI || pinnedMcpCli(),
+    firstMcpPort: number("BROWSER_MCP_FIRST_PORT", 8931),
+    maxCases: number("BROWSER_MAX_CASES", 4),
+    idleMinutes: number("BROWSER_IDLE_MINUTES", 30),
+    proxyUrl: process.env.BROWSER_PROXY_URL || "http://browser-egress:3129",
+    proxySecret: required("BROWSER_PROXY_SECRET"),
+  };
+}
+
+// The MCP this package pins (package.json), started per case.
+function pinnedMcpCli(): string {
+  return join(dirname(createRequire(import.meta.url).resolve("@playwright/mcp/package.json")), "cli.js");
+}
+
+function required(name: string): string {
+  const value = process.env[name];
+
+  if (!value) {
+    throw new Error(`${name} is not set`);
+  }
+
+  return value;
+}
+
+function number(name: string, fallback: number): number {
+  const value = Number(process.env[name]);
+
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}

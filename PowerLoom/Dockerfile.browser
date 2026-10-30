@@ -1,0 +1,46 @@
+# The browser service's image (docs/browser-service.md): the pinned Playwright MCP, its Chromium and the service. Debian,
+# not the app image's Alpine: Playwright's Chromium doesn't run on musl. Build context: the AgentTools folder (see
+# docker-compose.yml).
+FROM node:24-bookworm-slim
+ENV NODE_OPTIONS=--no-network-family-autoselection \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+# zip: a closed case's trace folder becomes trace.zip for the trace viewer.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends zip ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+# Every workspace's package.json, so the lock file matches; only the service's own dependencies are installed.
+COPY package.json package-lock.json ./
+COPY AgentConfig/package.json AgentConfig/
+COPY AgentRuntime/package.json AgentRuntime/
+COPY AgentUsage/package.json AgentUsage/
+COPY PowerLoom/packages/db/package.json PowerLoom/packages/db/
+COPY PowerLoom/packages/core/package.json PowerLoom/packages/core/
+COPY PowerLoom/packages/ado/package.json PowerLoom/packages/ado/
+COPY PowerLoom/packages/confluence/package.json PowerLoom/packages/confluence/
+COPY PowerLoom/packages/sql/package.json PowerLoom/packages/sql/
+COPY PowerLoom/packages/azure/package.json PowerLoom/packages/azure/
+COPY PowerLoom/packages/mongo/package.json PowerLoom/packages/mongo/
+COPY PowerLoom/packages/devhub/package.json PowerLoom/packages/devhub/
+COPY PowerLoom/packages/browser/package.json PowerLoom/packages/browser/
+COPY PowerLoom/packages/sandbox/package.json PowerLoom/packages/sandbox/
+COPY PowerLoom/packages/vault/package.json PowerLoom/packages/vault/
+COPY PowerLoom/packages/attachments/package.json PowerLoom/packages/attachments/
+COPY PowerLoom/packages/notes/package.json PowerLoom/packages/notes/
+COPY PowerLoom/packages/agents/package.json PowerLoom/packages/agents/
+COPY PowerLoom/packages/client/package.json PowerLoom/packages/client/
+COPY PowerLoom/apps/agent-runner/package.json PowerLoom/apps/agent-runner/
+COPY PowerLoom/apps/web/package.json PowerLoom/apps/web/
+COPY PowerLoom/apps/mcp/package.json PowerLoom/apps/mcp/
+COPY PowerLoom/apps/sandbox/package.json PowerLoom/apps/sandbox/
+COPY PowerLoom/apps/browser/package.json PowerLoom/apps/browser/
+RUN npm ci --no-fund --no-audit -w @powerloom/browser-service
+# The Chromium the MCP's Playwright expects, with the system libraries it needs.
+RUN node node_modules/playwright/cli.js install --with-deps chromium
+COPY PowerLoom/tsconfig.base.json PowerLoom/
+COPY PowerLoom/packages/sandbox PowerLoom/packages/sandbox
+COPY PowerLoom/apps/browser PowerLoom/apps/browser
+# The recordings volume takes this folder's owner when it is first created.
+RUN mkdir /recordings && chown node:node /recordings
+USER node
+CMD ["npm", "run", "start", "-w", "@powerloom/browser-service"]
