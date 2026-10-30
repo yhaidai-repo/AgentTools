@@ -1,5 +1,7 @@
 import type { ResultDraft } from "./models/ResultDraft";
 
+const NEW_REF = /^new:(\d+)$/;
+
 // The result one run recorded with write_result: the latest call counts. It is written with the run's other outputs once
 // the run succeeds.
 export class RunResult {
@@ -17,4 +19,24 @@ export class RunResult {
   record(result: ResultDraft): void {
     this.recorded = result;
   }
+
+  /** Once the run's created tasks are written: each new:<n> the result waits for becomes the id written for it. One
+   *  without an id is dropped; the hand-off it named makes the task wait on its own (settleTask). */
+  resolveCreated(taskIds: readonly string[]): void {
+    if (this.recorded) {
+      this.recorded = { ...this.recorded, waitingFor: this.recorded.waitingFor.flatMap((ref) => createdId(ref, taskIds)) };
+    }
+  }
+}
+
+function createdId(ref: string, taskIds: readonly string[]): string[] {
+  const created = NEW_REF.exec(ref);
+
+  if (!created) {
+    return [ref];
+  }
+
+  const id = taskIds[Number(created[1]) - 1];
+
+  return id ? [id] : [];
 }

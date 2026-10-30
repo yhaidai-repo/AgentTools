@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { defineTool } from "@agenttools/runtime";
 import { guideAsset, localItem } from "@powerloom/db";
-import { guideMediaTypeOf, guideReportSchema, readGuideRequest, type GuideImage, type GuideReport, type GuideRequest } from "@powerloom/core";
+import { guideMediaTypeOf, guideReportSchema, guideRequestProblem, readGuideRequest, type GuideImage, type GuideReport, type GuideRequest } from "@powerloom/core";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { TaskContext } from "../models/TaskContext";
@@ -20,6 +20,7 @@ import { guideProblems } from "./validation";
 import { referencedImages } from "./referencedImages";
 
 export const DEMONSTRATION_INTEGRATION = "writeDemonstrations";
+const CANT_START = "The demonstration can't start: ";
 const MAX_MEDIA = 20;
 const MAX_PACKAGE_BYTES = 32 * 1024 * 1024;
 const MAX_BYTES = { "image/png": 4 * 1024 * 1024, "image/gif": 8 * 1024 * 1024 };
@@ -32,10 +33,16 @@ export class DemonstrationWriter implements RunWriter, GuideMediaHost {
   private request: GuideRequest | null = null;
   private runId = 0;
   private checkpoint: GuideCheckpoint = { requestHash: "", images: [], report: null };
-  private inputProblem: string | null = null;
+  private requestProblem: string | null = null;
   private log: ReadLog | null = null;
 
   constructor(private readonly context: TaskContext) {}
+
+  inputProblem(task: Task): string | null {
+    const problem = guideRequestProblem(task.body ?? "");
+
+    return problem === null ? null : `${CANT_START}${problem} Recreate the task with its demonstration inputs, then Re-run.`;
+  }
 
   commitDraft(): unknown {
     return this.checkpoint;
@@ -45,13 +52,13 @@ export class DemonstrationWriter implements RunWriter, GuideMediaHost {
     this.task = task;
     this.runId = run.runId;
 
-    try {
-      this.request = readGuideRequest(task.body ?? "");
-    } catch (e) {
-      this.inputProblem = String(e);
+    this.requestProblem = guideRequestProblem(task.body ?? "");
 
-      return ["Demonstration input blocked: " + String(e)];
+    if (this.requestProblem) {
+      return ["Demonstration input blocked: " + this.requestProblem];
     }
+
+    this.request = readGuideRequest(task.body ?? "");
 
     this.checkpoint = this.restoredCheckpoint(task);
 
@@ -139,8 +146,8 @@ export class DemonstrationWriter implements RunWriter, GuideMediaHost {
   }
 
   settlement(): WriterSettlement | null {
-    if (this.inputProblem) {
-      return { kind: "missing", output: this.inputProblem };
+    if (this.requestProblem) {
+      return { kind: "blocked", reason: CANT_START + this.requestProblem };
     }
 
     return this.checkpoint.report?.status === "ready" ? null : { kind: "missing", output: "a ready demonstration guide (write_demonstration)" };
@@ -153,7 +160,7 @@ export class DemonstrationWriter implements RunWriter, GuideMediaHost {
       input: guideReportSchema.shape,
       handler: async (input) => {
         if (!this.request) {
-          return error(this.inputProblem ?? "Guide input missing.");
+          return error(this.requestProblem ?? "Guide input missing.");
         }
 
         const problems = guideProblems(input, this.request, referencedImages(input, this.checkpoint.images), log, this.capture.runOwner ?? "powerloom-run-" + this.runId);

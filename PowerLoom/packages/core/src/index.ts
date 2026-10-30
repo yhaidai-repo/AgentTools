@@ -254,6 +254,7 @@ export type { CaptureWorkPort } from "./models/CaptureWorkPort";
 export * from "./logs";
 
 export * from "./demonstrations/request";
+export * from "./demonstrations/taskInput";
 export * from "./demonstrations/models";
 export * from "./demonstrations/zip";
 export * from "./demonstrations/markdown";

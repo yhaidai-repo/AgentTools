@@ -1,7 +1,6 @@
 "use server";
 
-import { guideRequestBlock, guideRequestSchema, readGuideRequest } from "@powerloom/core";
-import { createTaskCommand, saveScheduleCommand } from "@powerloom/core";
+import { createTaskCommand, saveScheduleCommand, DEMONSTRATION_TASK_TYPE } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { runWebCommand } from "@/lib/commandContext";
@@ -25,19 +24,8 @@ export async function saveTaskAction(_previous: TaskActionResult | null, form: F
   return { ...saved, values: submittedValues(form) };
 }
 
-// zod is not a dependency of the web app, so its error is recognised by shape: issues as "path: message".
 function errorText(error: unknown): string {
-  if (!(error instanceof Error)) {
-    return "Invalid guide inputs.";
-  }
-
-  const issues = (error as { issues?: { path?: PropertyKey[]; message: string }[] }).issues;
-
-  if (error.name !== "ZodError" || !Array.isArray(issues)) {
-    return error.message;
-  }
-
-  return issues.map(issue => (issue.path?.length ? issue.path.map(String).join(".") + ": " : "") + issue.message).join("; ");
+  return error instanceof Error ? error.message : "The task could not be saved.";
 }
 
 // The new task's page opens.
@@ -56,7 +44,7 @@ async function createTask(form: FormData): Promise<ActionResult> {
 async function saveSchedule(form: FormData): Promise<ActionResult> {
   const id = formText(form, "scheduleId") === null ? null : Number(formText(form, "scheduleId"));
   const task = readTask(form);
-  const saved = await runWebCommand(saveScheduleCommand, { id, vault: await requireVault(), name: task.title, cron: formText(form, "cron") ?? "", enabled: form.get("enabled") === "on", type: task.type, description: task.description, acceptanceCriteria: task.acceptanceCriteria, pbi: task.pbi, repos: task.repos });
+  const saved = await runWebCommand(saveScheduleCommand, { id, vault: await requireVault(), name: task.title, cron: formText(form, "cron") ?? "", enabled: form.get("enabled") === "on", type: task.type, description: task.description, acceptanceCriteria: task.acceptanceCriteria, pbi: task.pbi, repos: task.repos, demonstration: task.demonstration });
 
   if (!saved.ok) {
     return { ok: false, message: saved.error };
@@ -70,10 +58,11 @@ function readTask(form: FormData) {
   return {
     type: formText(form, "type") ?? "",
     title: formText(form, "title") ?? "",
-    description: guideDescription(form),
+    description: formText(form, "description") ?? "",
     acceptanceCriteria: formText(form, "acceptanceCriteria") ?? "",
     pbi: formText(form, "pbi"),
     repos: form.getAll("repos").map(String).filter(Boolean),
+    demonstration: guideInputs(form),
   };
 }
 
@@ -96,10 +85,13 @@ function submittedValues(form: FormData): TaskFormValues {
   };
 }
 
-function guideDescription(form: FormData): string {
-  const description = formText(form, "description") ?? "";
-  if (formText(form, "type") !== "demonstration") return description;
-  if (!form.has("guideMode")) { readGuideRequest(description); return description; }
+// The demonstration form's fields as task_create takes them; PowerLoom checks them and writes the task's input block.
+// Null without the form: the description's own input block is checked instead.
+function guideInputs(form: FormData) {
+  if (formText(form, "type") !== DEMONSTRATION_TASK_TYPE || !form.has("guideMode")) {
+    return null;
+  }
+
   const value = (key: string) => String(form.get(key) ?? "").trim();
   const list = (key: string) => value(key).split(",").map(v => v.trim()).filter(Boolean);
   const action = value("guidePublishAction");
@@ -108,12 +100,12 @@ function guideDescription(form: FormData): string {
     : action === "update"
       ? { action, site: value("guideSite"), space: value("guideSpace"), title: value("guidePageTitle"), pageId: value("guidePageId"), version: Number(value("guidePageVersion")), sections: value("guideSections") }
       : { action: "unspecified" };
-  const request = guideRequestSchema.parse({
+
+  return {
     mode: value("guideMode"), url: value("guideUrl"),
-    allowedOrigins: list("guideOrigins").length ? list("guideOrigins") : [new URL(value("guideUrl")).origin],
+    allowedOrigins: list("guideOrigins").length ? list("guideOrigins") : undefined,
     branch: value("guideBranch"), services: list("guideServices"),
     audience: value("guideAudience"), environment: value("guideEnvironment"), permittedActions: value("guideActions"),
     data: value("guideData"), owner: value("guideOwner"), release: value("guideRelease"), maskSelectors: list("guideMasks"), destination,
-  });
-  return description.replace(/\x60{3}demonstration\s*\n[\s\S]*?\n\x60{3}/g, "").trim() + guideRequestBlock(request);
+  };
 }

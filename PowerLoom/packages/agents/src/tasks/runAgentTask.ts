@@ -10,6 +10,7 @@ import { runGenericTask } from "../generic/runGenericTask";
 import { loadAgentPrompt } from "../prompts";
 import { dailyGuard, loadStageSkills, numberOption } from "../stage";
 import { blockTask, endTask, failAfterError, releaseTask } from "./endTask";
+import { taskInputProblem } from "./taskInputProblem";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -42,6 +43,17 @@ async function runChecked(deps: AgentDeps, agentId: string, task: ItemRow): Prom
 
   if (refusal) {
     await releaseTask(deps.db, task, refusal);
+
+    return null;
+  }
+
+  // Input the agent's work can't do without (a demonstration's environment): no run would get its tools, so the task is
+  // blocked with what is missing instead of running and ending as if it had worked.
+  const inputProblem = taskInputProblem(context, task);
+
+  if (inputProblem) {
+    console.log(`${agentId} ${task.id}: ${inputProblem}`);
+    await blockTask(deps.db, task, inputProblem, undefined);
 
     return null;
   }

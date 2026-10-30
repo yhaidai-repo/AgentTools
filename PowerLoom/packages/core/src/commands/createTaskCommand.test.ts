@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { z } from "zod";
+import { readGuideRequest } from "../demonstrations/request";
+import type { CommandContext } from "../models/CommandContext";
+import { createTaskCommand } from "./createTaskCommand";
+import { runCommand } from "./runCommand";
+import { saveScheduleCommand } from "./saveScheduleCommand";
+
+const task = { vault: "work", type: "demonstration", title: "Guide the admin flow", description: "Show turning the setting on and off.", acceptanceCriteria: "A ready guide" };
+const demonstration = { mode: "local-stack", url: "http://localhost:5000/admin", branch: "feature/example", services: ["web"], audience: "Support", environment: "local", permittedActions: "view, toggle the setting", data: "seeded test data", owner: "Support" };
+
+function recordingContext(sent: { description: string }[]): CommandContext {
+  const created = async (value: { description: string }) => {
+    sent.push(value);
+
+    return { ok: true, value: { id: "XT-1", pbiId: null, name: "Guide", cron: "0 7 * * 1", enabled: true } };
+  };
+
+  return { actor: "human", db: null, powerloom: { createTask: created, saveSchedule: created } } as unknown as CommandContext;
+}
+
+describe("task_create for a demonstration", () => {
+  it("writes the demonstration inputs into the new task's description", async () => {
+    const sent: { description: string }[] = [];
+
+    const created = await runCommand(createTaskCommand, recordingContext(sent), { ...task, demonstration });
+
+    assert.equal(created.ok, true);
+    assert.deepEqual(readGuideRequest(sent[0].description).services, ["web"]);
+  });
+
+  it("refuses the task without its inputs, creating nothing", async () => {
+    const sent: { description: string }[] = [];
+
+    const created = await runCommand(createTaskCommand, recordingContext(sent), task);
+
+    assert.equal(created.ok, false);
+    assert.match(created.ok ? "" : created.error, /needs its inputs/);
+    assert.equal(sent.length, 0);
+  });
+
+  it("gives a schedule's tasks the same input block", async () => {
+    const sent: { description: string }[] = [];
+
+    const saved = await runCommand(saveScheduleCommand, recordingContext(sent), { vault: "work", name: task.title, cron: "0 7 * * 1", type: task.type, description: task.description, acceptanceCriteria: task.acceptanceCriteria, demonstration });
+
+    assert.equal(saved.ok, true);
+    assert.equal(readGuideRequest(sent[0].description).branch, "feature/example");
+  });
+
+  it("describes the inputs to MCP clients", () => {
+    const schema = JSON.stringify(z.toJSONSchema(createTaskCommand.input, { io: "input" }));
+
+    assert.match(schema, /local DevHub stack/);
+  });
+});
