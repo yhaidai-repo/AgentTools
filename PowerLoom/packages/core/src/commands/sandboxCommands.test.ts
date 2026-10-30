@@ -41,6 +41,7 @@ describe("sandbox.saveSettings", () => {
 
     assert.equal(badHost.ok, false);
     assert.match(badHost.ok ? "" : badHost.error, /scheme or a path/);
+    assert.equal(badHost.ok ? "" : badHost.error, "Not a host name: https://api.nuget.org has a scheme or a path; give names like api.nuget.org, or *.example.com for every host under it.");
     assert.equal(badImage.ok, false);
     assert.match(badImage.ok ? "" : badImage.error, /image name/);
     assert.equal(store.size, 0);
