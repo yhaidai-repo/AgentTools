@@ -1,6 +1,6 @@
 "use server";
 
-import { guideRequestBlock, guideRequestSchema, readGuideRequest } from "@powerloom/core";
+import { guideRequestBlock, guideRequestSchema, parseStartCookies, readGuideRequest } from "@powerloom/core";
 import { createTaskCommand, saveScheduleCommand } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
@@ -113,7 +113,7 @@ function guideDescription(form: FormData): string {
     allowedOrigins: list("guideOrigins").length ? list("guideOrigins") : [new URL(value("guideUrl")).origin],
     branch: value("guideBranch"), services: list("guideServices"),
     audience: value("guideAudience"), environment: value("guideEnvironment"), permittedActions: value("guideActions"),
-    data: value("guideData"), owner: value("guideOwner"), release: value("guideRelease"), maskSelectors: list("guideMasks"), destination,
+    data: value("guideData"), owner: value("guideOwner"), release: value("guideRelease"), maskSelectors: list("guideMasks"), startCookies: parseStartCookies(value("guideCookies")), destination,
   });
   return description.replace(/\x60{3}demonstration\s*\n[\s\S]*?\n\x60{3}/g, "").trim() + guideRequestBlock(request);
 }
