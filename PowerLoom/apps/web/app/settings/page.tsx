@@ -1,4 +1,4 @@
-import { FRAMEWORK_ID, isAdoActive, isGitHubActive, listVaultRepos, readGitHubCheckStatus, readAdoSettings, readCleanupSettings, readConfluenceStatus, readCurrentSprint, readImportSettings, readImportSourceActivity, readImportStatus, readAzureUserAccount, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readPullRequestSettings, readReadAzureSettings, readReadSqlSettings, readRepoCommandSettings, readSyncSettings, readVault, type AdoSettings, type ConfluenceStatus, type GitHubSettings, type GoogleDriveSettings, type ReadAzureSettings, type ReadSqlSettings, type RepoRow } from "@powerloom/core";
+import { FRAMEWORK_ID, isAdoActive, readBrowserSettings, isGitHubActive, listVaultRepos, readGitHubCheckStatus, readAdoSettings, readCleanupSettings, readConfluenceStatus, readCurrentSprint, readImportSettings, readImportSourceActivity, readImportStatus, readAzureUserAccount, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readPullRequestSettings, readReadAzureSettings, readReadSqlSettings, readRepoCommandSettings, readSyncSettings, readVault, type AdoSettings, type ConfluenceStatus, type GitHubSettings, type GoogleDriveSettings, type ReadAzureSettings, type ReadSqlSettings, type RepoRow } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import { NoVault } from "@/components/NoVault";
 import { getAgentConfig } from "@/lib/agentConfig";
@@ -21,6 +21,7 @@ import { AdoIntegrationForm } from "./AdoIntegrationForm";
 import { ChatAppForm } from "./ChatAppForm";
 import { ClaudeTokenForm } from "./ClaudeTokenForm";
 import { SandboxForm } from "./SandboxForm";
+import { BrowserForm } from "./BrowserForm";
 import { WebSearchForm } from "./WebSearchForm";
 import { CodexConnectForm } from "./CodexConnectForm";
 import { CleanupSettingsForm } from "./CleanupSettingsForm";
@@ -164,6 +165,7 @@ async function DataTab({ db, current, readSql, readAzure, driveMessage }: { db: 
       <GoogleDrivePanel key={`drive-${current}`} values={googleDriveValues(await readGoogleDriveSettings(db, current))} message={driveMessage} />
       <WebSearchForm setting={await loadWebSearch()} />
       <SandboxForm key={`sandbox-${current}`} setting={await loadSandbox(current)} images={loadImageOptions()} />
+      <BrowserForm key={`browser-${current}`} settings={await readBrowserSettings(db, current)} />
     </>
   );
 }

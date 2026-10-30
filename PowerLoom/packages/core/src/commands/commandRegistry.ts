@@ -88,6 +88,7 @@ import { addLocalRepoCommand } from "./addLocalRepoCommand";
 import { removeRepoCommand } from "./removeRepoCommand";
 import { saveRepoCommandsCommand } from "./saveRepoCommandsCommand";
 import { saveSandboxSettingsCommand } from "./saveSandboxSettingsCommand";
+import { saveBrowserSettingsCommand } from "./saveBrowserSettingsCommand";
 import { savePackageFeedCommand } from "./savePackageFeedCommand";
 import { removePackageFeedCommand } from "./removePackageFeedCommand";
 import { addVaultCommand } from "./addVaultCommand";
@@ -163,6 +164,7 @@ export const COMMANDS: readonly Command<any, any>[] = [
   removeRepoCommand,
   saveRepoCommandsCommand,
   saveSandboxSettingsCommand,
+  saveBrowserSettingsCommand,
   savePackageFeedCommand,
   removePackageFeedCommand,
   addVaultCommand,

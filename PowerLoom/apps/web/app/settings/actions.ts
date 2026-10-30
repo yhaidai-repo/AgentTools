@@ -1,6 +1,6 @@
 "use server";
 
-import { addLocalRepoCommand, enableRepoCommand, removeRepoCommand, runCleanupCommand, saveRepoCommandsCommand, saveSandboxSettingsCommand, syncPullRequestsCommand, type RepoBuildCommands } from "@powerloom/core";
+import { addLocalRepoCommand, enableRepoCommand, removeRepoCommand, runCleanupCommand, saveRepoCommandsCommand, saveBrowserSettingsCommand, saveSandboxSettingsCommand, syncPullRequestsCommand, type RepoBuildCommands } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { runWebCommand } from "@/lib/commandContext";
 import { requireVault } from "@/lib/currentVault";
@@ -382,6 +382,22 @@ export async function saveSandboxAction(_previous: ActionResult | null, form: Fo
   revalidatePath("/settings");
 
   return saved.ok ? { ok: true, message: "Saved. The vault's next sandboxes and restores use it." } : { ok: false, message: saved.error };
+}
+
+// Settings → Data access → Browser of the vault: counts from each run's next browser case. The same command as the MCP
+// tool browser_saveSettings, so the origins are checked in one place.
+export async function saveBrowserAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const enabled = isEnabled(form);
+  const allowedOrigins = field(form, "allowedOrigins").split(/[\s,]+/);
+  const saved = await runWebCommand(saveBrowserSettingsCommand, { vault: await requireVault(), enabled, allowedOrigins });
+
+  revalidatePath("/settings");
+
+  if (!saved.ok) {
+    return { ok: false, message: saved.error };
+  }
+
+  return { ok: true, message: enabled ? "Saved. Agents with the browser switched on reach these origins from their next case." : "Saved. The browser is off: no agent of this vault gets it." };
 }
 
 // The app chats open in: "Continue with …" and "Configure with …" follow it.

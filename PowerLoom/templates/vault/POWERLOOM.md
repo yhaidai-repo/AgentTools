@@ -97,6 +97,7 @@ at most 200 rows. Every read goes to the data access log.
 | `vault_add`, `vault_remove`, `vault_trashRestore`, `vault_trashDelete` | adds or removes a vault (its folder stays), restores or deletes a trashed note |
 | `repo_enable`, `repo_addLocal`, `repo_remove`, `repo_saveCommands`, `cleanup_run` | the vault's repo catalogue and a repo's build and test commands; runs the vault's cleanup |
 | `sandbox_saveSettings`, `sandbox_savePackageFeed`, `sandbox_removePackageFeed` | the vault's sandbox package hosts and image; adds or removes a private package feed |
+| `browser_saveSettings` | the vault's Browser integration: whether agents get the browser, and the origins it may reach |
 | `vault_capture` | saves verified facts this vault lacks as a draft in draft/, for a person to verify and merge (always this chat's vault) |
 | `register_add`, `register_close` | records an open question or known issue in a project's register; closes a record the user settled (always this chat's vault) |
 | `www_create` | adds a What-went-wrong record |

@@ -1,4 +1,5 @@
 import type { PowerLoomDb } from "@powerloom/db";
+import { readBrowserSettings } from "./browserSettings";
 import type { VaultSettingsView } from "./models/VaultSettingsView";
 import type { RepoCommandSettings } from "./models/RepoCommandSettings";
 import type { RepoRow } from "./models/RepoRow";
@@ -26,6 +27,7 @@ export async function readVaultSettingsView(db: PowerLoomDb, vault: string): Pro
     pullRequests: await readPullRequestSettings(db, vault),
     repos: reposView(await listVaultRepos(db, vault), await readRepoCommandSettings(db, vault)),
     sandbox: await sandboxView(db, vault),
+    browser: await readBrowserSettings(db, vault),
     readSql: sqlView(await readReadSqlSettings(db, vault)),
     readAzure: azureView(await readReadAzureSettings(db, vault), (await readAzureUserAccount(db, vault))?.username ?? null),
     devHub: { enabled: devHub.enabled, url: devHub.url, hasToken: devHub.token.length > 0 },
