@@ -15,7 +15,8 @@ import type { BetterReviewContext } from "./models/BetterReviewContext";
 import type { BetterReviewRun } from "./models/BetterReviewRun";
 import type { ReviewMode } from "./models/ReviewMode";
 import { renderSummary } from "./renderSummary";
-import { appendReviewRules, parseReviewRules, reviewRulesPath } from "./reviewRules";
+import { parseReviewRules, reviewRulesPath } from "@powerloom/core";
+import { appendReviewRules } from "./reviewRules";
 import { followUpScope } from "./reviewScope";
 import { commentKeys, lastCommentIds, reviewerNotesWithCarried } from "./threadsSeen";
 
@@ -161,6 +162,29 @@ describe("review rules note", () => {
     assert.match(second.text, /^title: Review rules – Repo$/m);
   });
 
+  it("keeps one lesson taken from five threads as one rule with five sources", () => {
+    const lesson = { kind: "lesson" as const, rule: "Flag value tuples in added code; ask for a small record", appliesTo: "C# code added by a PR", reason: "the team's style", sourceText: "use a record" };
+    const drafts = [41, 42, 43, 44, 45].map((thread) => ({ ...lesson, source: `PR 9, ADO thread ${thread} by Dana (RUN-5)` }));
+    const appended = appendReviewRules(null, "Repo", drafts, "2026-10-29");
+    const rules = parseReviewRules(appended.text);
+
+    assert.deepEqual(appended.ids, ["RV-001", "RV-001", "RV-001", "RV-001", "RV-001"]);
+    assert.equal(rules.length, 1);
+    assert.equal(appended.rewrite, false);
+    assert.match(rules[0].text, /^- Source: PR 9, ADO thread 41 by Dana \(RUN-5\); .*ADO thread 45 by Dana \(RUN-5\)$/m);
+  });
+
+  it("adds a source to the active rule the note has, never to a retired one", () => {
+    const decision = { kind: "decision" as const, rule: "Don't ask for paging on admin lists", appliesTo: "Api/Admin", reason: "small", source: "PR 1, RC-1-001", sourceText: "small" };
+    const retired = appendReviewRules(null, "Repo", [decision], "2026-10-16").text.replace("> **Active**", "> **Retired**");
+    const first = appendReviewRules(retired, "Repo", [{ ...decision, source: "PR 2, RC-2-001" }], "2026-10-17");
+    const second = appendReviewRules(first.text, "Repo", [{ ...decision, rule: "don't ask for paging on admin lists.", source: "PR 3, RC-3-001" }], "2026-10-18");
+
+    assert.deepEqual([first.ids, first.rewrite], [["RV-002"], false]);
+    assert.deepEqual([second.ids, second.rewrite, second.suffix], [["RV-002"], true, ""]);
+    assert.match(second.text, /^- Source: PR 2, RC-2-001; PR 3, RC-3-001$/m);
+  });
+
   it("keeps a repo name safe as a file name", () => {
     assert.equal(reviewRulesPath("POS Internal/x"), "review-rules/POS-Internal-x.md");
   });
@@ -218,6 +242,27 @@ describe("Better Review tools", () => {
     assert.ok(!(await assess.handler({ thread_id: 31, verdict: "missed", note: "real", rule: { rule: "Check AdminOnly on new admin endpoints", applies_to: "Api/Admin", reason: "missed in PR 7" } })).isError);
     assert.equal(run.draft.rules[0].kind, "lesson");
     assert.match(run.draft.rules[0].source, /ADO thread 31 by Dana/);
+  });
+
+  it("takes the same lesson from a second thread as a source of the first, and names the rule the repo has", async () => {
+    const rules = appendReviewRules(null, "Repo", [{ kind: "lesson", rule: "Check AdminOnly on new admin endpoints", appliesTo: "Api/Admin", reason: "missed", source: "PR 1, ADO thread 1 by Dana", sourceText: "policy?" }], "2026-10-16").text;
+    const run = await runWith({ threads: [thread(31, "No policy?"), thread(32, "Still no policy?"), thread(33, "Tuples again")], rules });
+    const assess = tool(run, "assess_reviewer_comment");
+    const tuples = { rule: "Flag value tuples in added code", applies_to: "Api", reason: "style" };
+
+    assert.match((await assess.handler({ thread_id: 31, verdict: "missed", note: "real", rule: { rule: "Check AdminOnly on new admin endpoints", applies_to: "Api/Admin", reason: "again" } })).text, /the rule is RV-001/);
+    assert.ok(!(await assess.handler({ thread_id: 33, verdict: "missed", note: "real", rule: tuples })).isError);
+    assert.match((await assess.handler({ thread_id: 32, verdict: "missed", note: "real", rule: tuples })).text, /the rule is the rule from PR 7, ADO thread 33/);
+    assert.match((await assess.handler({ thread_id: 32, verdict: "missed", note: "real", rule: { ...tuples, rule: "Flag value tuples in all added code" } })).text, /already says this.*word for word/);
+    assert.equal(run.draft.rules.length, 3);
+  });
+
+  it("names the rules a new one may contradict", async () => {
+    const rules = appendReviewRules(null, "Repo", [{ kind: "lesson", rule: "Return service errors without HTTP status codes", appliesTo: "Services", reason: "layering", source: "PR 1, ADO thread 1 by Dana", sourceText: "no codes" }], "2026-10-16").text;
+    const run = await runWith({ threads: [thread(31, "Use a 409 here")], rules });
+    const result = await tool(run, "assess_reviewer_comment").handler({ thread_id: 31, verdict: "missed", note: "real", rule: { rule: "Build service errors with HTTP status codes 400/409", applies_to: "Services", reason: "clients" } });
+
+    assert.match(result.text, /may contradict RV-001/);
   });
 
   it("writes the summary only once answers are decided and threads weighed", async () => {

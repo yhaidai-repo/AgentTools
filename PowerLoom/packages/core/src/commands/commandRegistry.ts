@@ -59,6 +59,7 @@ import { getReviewCommand } from "./getReviewCommand";
 import { listVaultNotesCommand } from "./listVaultNotesCommand";
 import { getVaultUsageCommand } from "./getVaultUsageCommand";
 import { getVaultRegistersCommand } from "./getVaultRegistersCommand";
+import { checkReviewRulesCommand } from "./checkReviewRulesCommand";
 import { listVaultTrashCommand } from "./listVaultTrashCommand";
 import { listSkillsCommand } from "./listSkillsCommand";
 import { getSkillCommand } from "./getSkillCommand";
@@ -207,6 +208,7 @@ export const COMMANDS: readonly Command<any, any>[] = [
   listVaultNotesCommand,
   getVaultUsageCommand,
   getVaultRegistersCommand,
+  checkReviewRulesCommand,
   listVaultTrashCommand,
   listSkillsCommand,
   getSkillCommand,

@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { parseReviewRules } from "@powerloom/core";
 import { codeReview } from "@powerloom/db";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { BetterReviewRun } from "./models/BetterReviewRun";
 import { commitBetterReview, saveRules } from "./commitBetterReview";
-import { parseReviewRules } from "./reviewRules";
+import { appendReviewRules } from "./reviewRules";
 
-function fixture() {
-  let note = "# Existing rules\n\nHuman text.\n";
+function fixture(initialNote = "# Existing rules\n\nHuman text.\n") {
+  let note = initialNote;
+  let editsAfterRead = 0;
   let failWrite = false;
   let failDb = false;
   let concurrentEdit = false;
@@ -24,16 +26,30 @@ function fixture() {
     },
   };
   const deps = { db, docsVaultName: "demo", docsVault: {
-    readNote: async () => note,
+    readNote: async () => {
+      const read = note;
+
+      if (editsAfterRead > 0) {
+        note += "\nHuman edit after the read.\n";
+        editsAfterRead--;
+      }
+
+      return read;
+    },
     appendNote: async (_path: string, suffix: string) => {
       if (failWrite) throw new Error("synthetic note failure");
       if (concurrentEdit) { note += "\nConcurrent human edit.\n"; concurrentEdit = false; }
       note += suffix;
     },
+    writeNote: async (_path: string, content: string) => {
+      note = content;
+    },
   } } as unknown as AgentDeps;
   const run = { context: { pr: { id: 7, sourceCommit: "head", iteration: 1, origin: "github" }, repo: { name: "Demo" }, rules: { path: "review-rules/Demo.md" }, otherReviews: {} }, checkout: { sourceCommit: "head" }, outdatedIds: [], mode: "full", draft: { comments: [], updates: [], reviewerNotes: [], result: { assessment: "Synthetic", verdict: "ready", goals: [], criteria: [], risks: [], notReviewed: [], businessLogic: "Synthetic" }, rules: [{ kind: "decision", rule: "Synthetic decision", appliesTo: "Demo", reason: "Synthetic", source: "PR 7, RC-7-001", sourceText: "Synthetic answer" }] } } as unknown as BetterReviewRun;
-  return { deps, run, note: () => note, failWrite: (value: boolean) => { failWrite = value; }, failDb: (value: boolean) => { failDb = value; }, edit: () => { concurrentEdit = true; } };
+  return { deps, run, note: () => note, failWrite: (value: boolean) => { failWrite = value; }, failDb: (value: boolean) => { failDb = value; }, edit: () => { concurrentEdit = true; }, editAfterReads: (count: number) => { editsAfterRead = count; } };
 }
+
+const SAME_DECISION = { kind: "decision" as const, rule: "Synthetic decision", appliesTo: "Demo", reason: "Synthetic", source: "PR 6, RC-6-001", sourceText: "Synthetic answer" };
 
 it("recovers publication after a later review DB failure without duplicating the rule", async () => {
   const state = fixture();
@@ -57,4 +73,27 @@ it("retries a note-write failure and serializes same-decision publication", asyn
   const receipts = await Promise.all([saveRules(state.deps, state.run, 1, "RT-7"), saveRules(state.deps, state.run, 2, "RT-7")]);
   assert.deepEqual(receipts.map(receipt => receipt.ids), [["RV-001"], ["RV-001"]]);
   assert.equal(parseReviewRules(state.note()).length, 1);
+});
+
+it("adds the source to the same rule the note has, once, and keeps a person's edit made after the read", async () => {
+  const state = fixture(appendReviewRules(null, "Demo", [SAME_DECISION], "2026-10-16").text);
+
+  state.editAfterReads(1);
+
+  const receipt = await saveRules(state.deps, state.run, 3, "RT-7");
+  const again = await saveRules(state.deps, state.run, 4, "RT-7");
+  const rules = parseReviewRules(state.note());
+
+  assert.deepEqual([receipt.ids, again.ids], [["RV-001"], ["RV-001"]]);
+  assert.equal(rules.length, 1);
+  assert.match(rules[0].text, /^- Source: PR 6, RC-6-001; PR 7, RC-7-001 \(RUN-3\)$/m);
+  assert.match(state.note(), /Human edit after the read/);
+});
+
+it("gives up when the note keeps changing before a rewrite", async () => {
+  const state = fixture(appendReviewRules(null, "Demo", [SAME_DECISION], "2026-10-16").text);
+
+  state.editAfterReads(10);
+
+  await assert.rejects(saveRules(state.deps, state.run, 3, "RT-7"), /kept changing/);
 });

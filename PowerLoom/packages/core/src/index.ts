@@ -14,6 +14,7 @@ export * from "./failureReports";
 export { commandToolName } from "./commandToolName";
 export * from "./results";
 export * from "./reviews";
+export * from "./reviewRules";
 export * from "./vaultPage";
 export * from "./skills";
 export type { Period } from "./models/Period";

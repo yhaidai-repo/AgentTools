@@ -1,4 +1,4 @@
-import { textSimilarity } from "@powerloom/core";
+import { conflictsWith, findSameReviewRule, findSimilarReviewRule, ruleStatement, type ReviewRuleWording } from "@powerloom/core";
 import type { AdoPrThread } from "@powerloom/ado";
 import { reviewSeverity, type reviewComment } from "@powerloom/db";
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
@@ -11,6 +11,7 @@ import { recordReads } from "../evidence/recordReads";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { BetterReviewRun } from "./models/BetterReviewRun";
 import type { BetterReviewSummary } from "./models/BetterReviewSummary";
+import type { KnownRule } from "./models/KnownRule";
 import type { ReviewerNote } from "./models/ReviewerNote";
 import type { ReviewRuleDraft } from "./models/ReviewRuleDraft";
 import { renderSummary } from "./renderSummary";
@@ -20,15 +21,13 @@ type CommentRow = typeof reviewComment.$inferSelect;
 
 const MAX_COMMENT_LINES = 40;
 const MAX_QUOTE = 400;
-// Rules are short instructions; a rule this close to one the repo has says the same thing again.
-const SAME_RULE = 0.6;
 
 export const SUMMARY_TOOL = "write_review_summary";
 
 export const COMMENT_CATEGORIES = ["business-logic", "correctness", "style", "data", "performance", "security", "tests", "design"] as const;
 
 const ruleInput = z.object({
-  rule: z.string().min(1).describe("One line, as an instruction to every later review of this repo, e.g. \"Don't ask for paging on admin-only lists: they hold < 100 rows\""),
+  rule: z.string().min(1).describe("One line, as an instruction to every later review of this repo, e.g. \"Don't ask for paging on admin-only lists: they hold < 100 rows\". A rule the repo or this run has already: give its rule and applies_to word for word, and this source is added to it instead of a new rule"),
   applies_to: z.string().min(1).describe("Where it applies: paths, a layer, a kind of change; 'all' when everywhere"),
   reason: z.string().min(1).describe("Why, in one or two sentences"),
 });
@@ -122,16 +121,18 @@ function updateCommentTool(run: BetterReviewRun) {
       const anchor = input.start_line ? await anchorOf(run, earlier!, input.start_line, input.end_line ?? input.start_line) : null;
       const source = `PR ${run.context!.pr.id}, ${earlier!.id}`;
       const rule = input.decision_rule ? decisionRule(source, earlier!, input.decision_rule) : null;
-      const ruleProblem = rule ? duplicateRule(run, rule) : null;
+      const ruleProblem = rule ? similarRuleProblem(run, rule) : null;
 
       if (ruleProblem) {
         return { text: ruleProblem, isError: true };
       }
 
+      const ruleNote = rule ? ruleNoteOf(run, rule) : "";
+
       run.draft.updates = [...run.draft.updates.filter((update) => update.id !== input.id), { id: input.id, action: input.action, reply: input.reply, body: input.body ?? null, anchor }];
       run.draft.rules = [...run.draft.rules.filter((draft) => draft.source !== source), ...(rule ? [rule] : [])];
 
-      return { text: `${input.id}: ${input.action} noted${rule ? ", with a decision rule" : ""}.` };
+      return { text: `${input.id}: ${input.action} noted${ruleNote}.` };
     },
     replayOnResume: true,
   });
@@ -211,18 +212,19 @@ function assessTool(run: BetterReviewRun) {
       const rule: ReviewRuleDraft | null = input.rule
         ? { kind: input.verdict === "missed" ? "lesson" : "decision", rule: input.rule.rule, appliesTo: input.rule.applies_to, reason: input.rule.reason, source, sourceText: clip(first?.content ?? "") }
         : null;
-      const ruleProblem = rule ? duplicateRule(run, rule) : null;
+      const ruleProblem = rule ? similarRuleProblem(run, rule) : null;
 
       if (ruleProblem) {
         return { text: ruleProblem, isError: true };
       }
 
+      const ruleNote = rule ? ruleNoteOf(run, rule) : "";
       const note: ReviewerNote = { threadId: input.thread_id, verdict: input.verdict, coveredBy: input.covered_by ?? null, note: input.note };
 
       run.draft.reviewerNotes = [...run.draft.reviewerNotes.filter((entry) => entry.threadId !== input.thread_id), note];
       run.draft.rules = [...run.draft.rules.filter((draft) => draft.source !== source), ...(rule ? [rule] : [])];
 
-      return { text: `Thread ${input.thread_id}: ${input.verdict} noted${rule ? `, with a ${rule.kind} rule` : ""}.` };
+      return { text: `Thread ${input.thread_id}: ${input.verdict} noted${ruleNote}.` };
     },
     replayOnResume: true,
   });
@@ -247,10 +249,44 @@ function assessProblem(run: BetterReviewRun, input: { verdict: string; covered_b
   return known ? null : `${input.covered_by} isn't an earlier comment of this review or a new:<n> of this run.`;
 }
 
-function duplicateRule(run: BetterReviewRun, rule: ReviewRuleDraft): string | null {
-  const existing = run.context!.rules.rules.filter((entry) => entry.active).find((entry) => textSimilarity(entry.title, rule.rule) >= SAME_RULE);
+// A rule worded almost like a known one, but not word for word: the agent either drops it or repeats the known wording,
+// so the commit's same-rule match (code, not judgment) adds this source to that rule.
+function similarRuleProblem(run: BetterReviewRun, rule: ReviewRuleDraft): string | null {
+  const known = knownRules(run, rule.source);
+  const wording = wordingOf(rule);
+  const similar = findSameReviewRule(known, wording) ? null : findSimilarReviewRule(known, wording);
 
-  return existing ? `${existing.id} already says this ("${existing.title}"): leave the rule out.` : null;
+  return similar
+    ? `${similar.ref} already says this ("${similar.title}", applies to: ${similar.appliesTo || "not given"}): leave the rule out, or give its rule and applies_to word for word to add this source to it.`
+    : null;
+}
+
+// What the tool answers about the rule: the known rule it is (whose Source gets this one), or the known rules it may
+// contradict, for the agent to confirm.
+function ruleNoteOf(run: BetterReviewRun, rule: ReviewRuleDraft): string {
+  const known = knownRules(run, rule.source);
+  const same = findSameReviewRule(known, wordingOf(rule));
+
+  if (same) {
+    return `; the rule is ${same.ref}, so this source is added to it instead of a new rule`;
+  }
+
+  const conflicts = conflictsWith(ruleStatement({ id: "new", title: rule.rule }), known.map((entry) => ruleStatement({ id: entry.ref, title: entry.title })));
+  const listed = conflicts.map((conflict) => `${conflict.second} ("${conflict.secondText}")`).join("; ");
+
+  return `, with a ${rule.kind} rule${listed ? `. It may contradict ${listed}: if it does, say which in your note, for a person to settle` : ""}`;
+}
+
+// The repo's active rules first, then the ones this run drafted from other sources.
+function knownRules(run: BetterReviewRun, source: string): KnownRule[] {
+  const repo = run.context!.rules.rules.filter((entry) => entry.active).map((entry) => ({ ref: entry.id, title: entry.title, appliesTo: entry.appliesTo }));
+  const drafted = run.draft.rules.filter((draft) => draft.source !== source).map((draft) => ({ ref: `the rule from ${draft.source}`, ...wordingOf(draft) }));
+
+  return [...repo, ...drafted];
+}
+
+function wordingOf(rule: ReviewRuleDraft): ReviewRuleWording {
+  return { title: rule.rule, appliesTo: rule.appliesTo };
 }
 
 const criterionInput = z.object({

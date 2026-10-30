@@ -12,7 +12,7 @@ export function textSimilarity(a: string, b: string): number {
   return union === 0 ? 0 : shared / union;
 }
 
-function significantWords(text: string): Set<string> {
+export function significantWords(text: string): Set<string> {
   const words = text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
 
   return new Set(words.filter((word) => word.length > 2 && !STOP_WORDS.has(word)));

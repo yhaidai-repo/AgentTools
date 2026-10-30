@@ -1,53 +1,77 @@
-import type { ReviewRule } from "./models/ReviewRule";
+import { findSameReviewRule, parseReviewRules, ruleNumber, type ReviewRule } from "@powerloom/core";
+import type { AppendedReviewRules } from "./models/AppendedReviewRules";
 import type { ReviewRuleDraft } from "./models/ReviewRuleDraft";
 
-const RULES_FOLDER = "review-rules";
-const RECORD_HEADING = /^## (\[RESOLVED\] )?(RV-(\d+))\b[ \t]*(.*)$/gm;
-const STATUS_LINE = /^> \*\*(\w+)\*\*/m;
-const ACTIVE = "active";
+const SOURCE_LINE = /^- Source:[ \t]*(.*)$/m;
+const RUN_SUFFIX = / \(RUN-\d+\)$/;
 
-// The project rules of one repo (user decision 2026-10-16): a register note in the vault, `review-rules/<repo>.md`.
-// Better Review reads it at the start of every review of the repo and appends what a run learned; the user edits or
-// retires a rule in the note (`[RESOLVED]` in the heading, or a status other than Active).
-export function reviewRulesPath(repoName: string): string {
-  return `${RULES_FOLDER}/${repoName.replaceAll(/[^A-Za-z0-9._-]+/g, "-")}.md`;
-}
-
-export function parseReviewRules(noteText: string): ReviewRule[] {
-  const headings = [...noteText.matchAll(RECORD_HEADING)];
-
-  return headings.map((heading, index) => {
-    const text = noteText.slice(heading.index, headings[index + 1]?.index).trim();
-    const status = STATUS_LINE.exec(text)?.[1]?.toLowerCase() ?? ACTIVE;
-
-    return { id: heading[2], title: heading[4].trim(), active: heading[1] === undefined && status === ACTIVE, text };
-  });
-}
-
-// The note with the new rules appended, each with the next free id (never reused); a missing note starts from its header.
-export function appendReviewRules(noteText: string | null, repoName: string, drafts: ReviewRuleDraft[], today: string, identities: string[] = []): { text: string; ids: string[]; suffix: string } {
-  let text = (noteText ?? header(repoName, today)).trimEnd();
-  let last = lastNumber(text);
+// The note with what the drafts add, each in turn: a draft that is the same rule as an active one (same rule and
+// applies_to, the drafts before it included) adds its source to that rule; any other gets the next free id (never
+// reused). A missing note starts from its header. Code decides the match, so one lesson taken from several threads stays
+// one rule (five copies of one lesson came from one run once).
+export function appendReviewRules(noteText: string | null, repoName: string, drafts: ReviewRuleDraft[], today: string, identities: string[] = []): AppendedReviewRules {
+  const original = (noteText ?? header(repoName, today)).trimEnd();
+  let text = original;
   const ids: string[] = [];
-  const additions: string[] = [];
 
   for (const [index, draft] of drafts.entries()) {
-    const marker = identities[index] ? `<!-- powerloom-rule:${identities[index]} -->` : "";
-    const existing = marker ? parseReviewRules(text).find(rule => rule.text.includes(marker)) : null;
-    if (existing) { ids.push(existing.id); continue; }
-    const id = `RV-${String(++last).padStart(3, "0")}`;
+    const added = addRule(text, draft, today, identities[index] ?? "");
 
-    ids.push(id);
-    const addition = `\n\n${renderRule(id, draft, today)}${marker ? `\n${marker}` : ""}`;
-    additions.push(addition);
-    text += addition;
+    text = added.text;
+    ids.push(added.id);
   }
 
-  return { text: `${text}\n`, ids, suffix: additions.length === 0 ? "" : `${noteText === null ? header(repoName, today) : ""}${additions.join("")}\n` };
+  const rewrite = !text.startsWith(original);
+  const suffix = rewrite || text === original ? "" : `${noteText === null ? original : ""}${text.slice(original.length)}\n`;
+
+  return { text: `${text}\n`, ids, suffix, rewrite };
 }
 
-function lastNumber(text: string): number {
-  return Math.max(0, ...[...text.matchAll(RECORD_HEADING)].map((match) => Number(match[3])));
+// A draft already published (its identity marker is in a rule) keeps that rule's id, so a retried publication adds nothing.
+function addRule(text: string, draft: ReviewRuleDraft, today: string, identity: string): { text: string; id: string } {
+  const marker = identity ? `<!-- powerloom-rule:${identity} -->` : "";
+  const rules = parseReviewRules(text);
+  const published = marker ? rules.find((rule) => rule.text.includes(marker)) : undefined;
+
+  if (published) {
+    return { text, id: published.id };
+  }
+
+  const same = findSameReviewRule(rules.filter((rule) => rule.active), { title: oneLine(draft.rule), appliesTo: oneLine(draft.appliesTo) });
+
+  return same ? { text: withSource(text, same, draft.source, marker), id: same.id } : withNewRule(text, rules, draft, today, marker);
+}
+
+function withNewRule(text: string, rules: ReviewRule[], draft: ReviewRuleDraft, today: string, marker: string): { text: string; id: string } {
+  const id = `RV-${String(Math.max(0, ...rules.map((rule) => ruleNumber(rule.id))) + 1).padStart(3, "0")}`;
+
+  return { text: `${text}\n\n${renderRule(id, draft, today)}${marker ? `\n${marker}` : ""}`, id };
+}
+
+function withSource(text: string, rule: ReviewRule, source: string, marker: string): string {
+  const start = text.indexOf(rule.text);
+  const updated = `${sourceAdded(rule.text, oneLine(source))}${marker ? `\n${marker}` : ""}`;
+
+  return `${text.slice(0, start)}${updated}${text.slice(start + rule.text.length)}`;
+}
+
+// The thread is listed once, whichever run met it.
+function sourceAdded(ruleText: string, source: string): string {
+  const line = SOURCE_LINE.exec(ruleText);
+
+  if (!line) {
+    return `${ruleText}\n- Source: ${source}`;
+  }
+
+  if (listedSources(line[1]).includes(source.replace(RUN_SUFFIX, ""))) {
+    return ruleText;
+  }
+
+  return ruleText.replace(line[0], () => `${line[0]}; ${source}`);
+}
+
+function listedSources(sourceLine: string): string[] {
+  return sourceLine.split(";").map((source) => source.trim().replace(RUN_SUFFIX, ""));
 }
 
 function header(repoName: string, today: string): string {
@@ -62,7 +86,7 @@ function header(repoName: string, today: string): string {
     "---",
     `# Review rules – ${repoName}`,
     "",
-    `What every review of ${repoName} follows. Better Review adds a **decision** when you decline a fix and it accepts your reason, and a **lesson** when another reviewer caught something it missed.`,
+    `What every review of ${repoName} follows. Better Review adds a **decision** when you decline a fix and it accepts your reason, and a **lesson** when another reviewer caught something it missed; the same rule learned again gets the new thread in its Source.`,
     "Edit a rule here as you like; retire one with `[RESOLVED]` in its heading or `> **Retired**` as its status line.",
   ].join("\n");
 }

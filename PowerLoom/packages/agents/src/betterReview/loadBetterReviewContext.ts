@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { backlogMountOf, buildPbiContext } from "@powerloom/core";
+import { backlogMountOf, buildPbiContext, parseReviewRules, reviewRulesPath } from "@powerloom/core";
 import { codeReview, localItem, workItem, type PowerLoomDb, type pullRequest } from "@powerloom/db";
 import type { RepoRef } from "@agenttools/runtime";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -17,7 +17,6 @@ import type { OtherReviews } from "./models/OtherReviews";
 import type { ResearchFollowUp } from "./models/ResearchFollowUp";
 import type { ReviewerNote } from "./models/ReviewerNote";
 import type { ReviewRules } from "./models/ReviewRules";
-import { parseReviewRules, reviewRulesPath } from "./reviewRules";
 
 type PullRequestRow = typeof pullRequest.$inferSelect;
 
