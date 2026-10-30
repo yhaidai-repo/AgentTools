@@ -6,11 +6,13 @@ const CAPABILITIES = "devtools,vision";
 const PROXY_USER = "case";
 
 // Headless only (the container has no screen). HTTPS errors are ignored: local apps use dev certificates the container
-// doesn't trust, and the egress proxy, not the certificate, decides where the browser may go.
+// doesn't trust, and the egress proxy, not the certificate, decides where the browser may go. The MCP checks the Host
+// header; the service calls it at the loopback address it listens on.
 export function mcpArguments(launch: McpLaunch): string[] {
   const secrets = launch.secretsFile ? ["--secrets", launch.secretsFile] : [];
+  const address = `127.0.0.1:${launch.port}`;
 
-  return [launch.cli, "--browser", "chromium", "--headless", "--host", "127.0.0.1", "--port", String(launch.port), "--output-dir", launch.folder, "--isolated", "--caps", CAPABILITIES, "--ignore-https-errors", "--config", launch.configFile, ...secrets];
+  return [launch.cli, "--browser", "chromium", "--headless", "--host", "127.0.0.1", "--port", String(launch.port), "--allowed-hosts", address, "--output-dir", launch.folder, "--isolated", "--caps", CAPABILITIES, "--ignore-https-errors", "--config", launch.configFile, ...secrets];
 }
 
 // The part of the MCP's config the CLI can't carry: the proxy with the case's signed pass.
