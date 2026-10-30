@@ -3,27 +3,16 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using DevSecrets.DevHub.Config;
 
-namespace DevSecrets.DevHub.Browser;
+namespace DevSecrets.DevHub.Secrets;
 
-// The MCP's `--secrets` file: every dev-secrets value, so the MCP replaces any of them that shows up in a tool answer
-// (a page that echoes a key, a typed password in the "ran code" block). Written per case next to nothing an agent
-// reads, deleted when the case closes. Resolves one value by name for DevHub's own typing.
-public sealed partial class SecretsFile(DevSecretsFiles files)
+// The dev-secrets values DevHub hands out with its token: names for an agent, one value for PowerLoom to type into its
+// browser, and the redaction list PowerLoom's browser replaces in every answer (user decision 2026-10-30: the browser
+// moved to PowerLoom, the secrets stay here).
+public sealed partial class DevSecretValues(DevSecretsFiles files)
 {
     private const string LocalValuesFile = "local";
     private const string RemoteValuesFile = "dev";
     private const int MinRedactedLength = 4;
-
-    public string Write(string folder)
-    {
-        var path = Path.Combine(folder, "mcp-secrets.env");
-        // Not the URLs (<app>-url, -url-2): an agent must see where a page is, and an address is no secret.
-        var lines = AllValues().Where(pair => pair.Value.Length >= MinRedactedLength && !IsUrlValue(pair.Key)).Select(pair => $"{EnvName(pair.Key)}={pair.Value}");
-
-        File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(false));
-
-        return path;
-    }
 
     public string? Resolve(string valueName)
     {
@@ -32,8 +21,24 @@ public sealed partial class SecretsFile(DevSecretsFiles files)
         return values.TryGetValue(valueName, out var value) ? value : null;
     }
 
-    // The names an agent may use (never the values): for type-secret and http-request placeholders.
+    // The names an agent may use (never the values): for typing and http_request placeholders.
     public string[] Names() => AllValues().Keys.Order(StringComparer.Ordinal).ToArray();
+
+    // Every value worth redacting. Not the URLs (<app>-url, -url-2): an agent must see where a page is, and an address
+    // is no secret. Shorter values would turn ordinary words into <secret>.
+    public string[] RedactionValues() =>
+        AllValues().Where(pair => pair.Value.Length >= MinRedactedLength && !IsUrlValue(pair.Key)).Select(pair => pair.Value).Distinct(StringComparer.Ordinal).ToArray();
+
+    // The MCP's `--secrets` file of DevHub's own browser case, until that browser is removed.
+    public string Write(string folder)
+    {
+        var path = Path.Combine(folder, "mcp-secrets.env");
+        var lines = AllValues().Where(pair => pair.Value.Length >= MinRedactedLength && !IsUrlValue(pair.Key)).Select(pair => $"{EnvName(pair.Key)}={pair.Value}");
+
+        File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(false));
+
+        return path;
+    }
 
     // Local values first (they extend dev), then dev.
     public Dictionary<string, string> AllValues()

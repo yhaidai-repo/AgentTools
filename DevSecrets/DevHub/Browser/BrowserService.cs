@@ -1,13 +1,14 @@
 using System.IO.Compression;
 using System.Text.RegularExpressions;
 using DevSecrets.DevHub.Models;
+using DevSecrets.DevHub.Secrets;
 using Microsoft.Extensions.Options;
 
 namespace DevSecrets.DevHub.Browser;
 
 // One browser case at a time, like one stack: a Playwright MCP process the agent drives through `/browser/mcp`. The
 // case belongs to its owner, closes when idle too long, and leaves its video, trace and screenshots on the host.
-public sealed partial class BrowserService(SecretsFile secrets, IOptions<DevHubOptions> options, TimeProvider time, ILogger<BrowserService> logger) : IAsyncDisposable
+public sealed partial class BrowserService(DevSecretValues secrets, IOptions<DevHubOptions> options, TimeProvider time, ILogger<BrowserService> logger) : IAsyncDisposable
 {
     private const string TracesFolder = "traces";
     private const string TraceZip = "trace.zip";

@@ -4,6 +4,7 @@ using DevSecrets.DevHub;
 using DevSecrets.DevHub.Browser;
 using DevSecrets.DevHub.Config;
 using DevSecrets.DevHub.Models;
+using DevSecrets.DevHub.Secrets;
 
 // The UI's files are copied next to the binary; dotnet run's working directory is wherever the script was started.
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
@@ -30,7 +31,7 @@ builder.Services.AddSingleton<SecretEditor>();
 builder.Services.AddSingleton<ScriptCheck>();
 builder.Services.AddSingleton<ConfigEditor>();
 builder.Services.AddHostedService<StackExpiryService>();
-builder.Services.AddSingleton<SecretsFile>();
+builder.Services.AddSingleton<DevSecretValues>();
 builder.Services.AddSingleton<LocalRepoBranches>();
 builder.Services.AddSingleton<SecretHttpClient>();
 builder.Services.AddSingleton<BrowserService>();
@@ -47,5 +48,6 @@ app.UseHubToken();
 app.MapGet("/", () => Results.Redirect("/ui/"));
 app.MapStackEndpoints();
 app.MapConfigEndpoints();
+app.MapSecretEndpoints();
 app.MapBrowserEndpoints();
 app.Run();

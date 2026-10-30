@@ -2,13 +2,14 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.RegularExpressions;
 using DevSecrets.DevHub.Models;
+using DevSecrets.DevHub.Secrets;
 
 namespace DevSecrets.DevHub.Browser;
 
 // An agent's API call that needs a key (user request 2026-10-20: the API cases of a test): DevHub fills the
 // `{{secret:<name>}}` placeholders and sends the request from the host, where the local services and Azure dev are
 // reachable; the answer comes back with every known secret redacted. Local dev certificates are accepted.
-public sealed partial class SecretHttpClient(SecretsFile secrets) : IDisposable
+public sealed partial class SecretHttpClient(DevSecretValues secrets) : IDisposable
 {
     private const int MaxBodyChars = 60_000;
     private const string Redacted = "<secret>";

@@ -74,4 +74,22 @@ describe("DevHubClient", () => {
     assert.equal(seen.url, "http://devhub:1/stack?owner=run%207");
     assert.equal(seen.init?.method, "DELETE");
   });
+
+  it("asks for secret names, one value by name and the redaction values", async () => {
+    const seen: { url?: string; init?: RequestInit } = {};
+    const client = clientAnswering(200, JSON.stringify({ value: "pa55word" }), seen);
+
+    const value = await client.secretValue("app dev-password");
+
+    assert.equal(value.ok && value.value.value, "pa55word");
+    assert.equal(seen.url, "http://devhub:1/secrets/value?name=app%20dev-password");
+
+    await client.secretNames();
+
+    assert.equal(seen.url, "http://devhub:1/secrets/names");
+
+    await client.redactionValues();
+
+    assert.equal(seen.url, "http://devhub:1/secrets/redaction");
+  });
 });

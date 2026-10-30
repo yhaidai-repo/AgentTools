@@ -72,7 +72,17 @@ export class DevHubClient {
   }
 
   secretNames(): Promise<DevHubAnswer<{ names: string[] }>> {
-    return this.call("GET", "/browser/secret-names");
+    return this.call("GET", "/secrets/names");
+  }
+
+  // One value, for PowerLoom to type into its browser or fill into an http_request; never shown to an agent.
+  secretValue(name: string): Promise<DevHubAnswer<{ value: string }>> {
+    return this.call("GET", `/secrets/value?name=${encodeURIComponent(name)}`);
+  }
+
+  // Every value PowerLoom's browser replaces in what it answers (not the URLs).
+  redactionValues(): Promise<DevHubAnswer<{ values: string[] }>> {
+    return this.call("GET", "/secrets/redaction");
   }
 
   httpRequest(request: SecretHttpRequest): Promise<DevHubAnswer<SecretHttpResponse>> {
