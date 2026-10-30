@@ -126,8 +126,8 @@ and secrets calls only.
   case's pass lives 24 hours (the idle timeout ends a forgotten case first); an `http_request` pass, 5 minutes.
 - The data access log has its own kind `browser` (Tools tab: Browser) for the browser tools and `http_request`.
 - The agent option "Headless browser" is gone: the container has no screen.
-- Smoke-tested 2026-10-30 with the built image and the proxy on the host: allowed origin reached at the host through
-  the proxy, other origins refused (HTTP 403, HTTPS tunnel refused), redaction file applied, a secret typed and
+- Smoke-tested 2026-10-30 with the built image on an internal Docker network (no direct internet) and the proxy as a
+  container: an app bound to the PC's 127.0.0.1 reached as `localhost` through the proxy and `host.docker.internal`, other origins refused (HTTP 403, HTTPS tunnel refused), redaction file applied, a secret typed and
   redacted, screenshot served by `/image`, `http_request` allowed and refused, close wrote the video and `trace.zip`.
 
 ## Out of scope: browsing an app inside a run's sandbox
