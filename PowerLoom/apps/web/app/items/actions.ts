@@ -7,7 +7,7 @@ import type { UploadedFile } from "@powerloom/attachments";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { afterItemChange } from "@/lib/afterItemChange";
-import { runWebCommand, uploadAttachments, webCommandContext } from "@/lib/commandContext";
+import { runWebCommand, uploadAttachments, uploadTaskFiles, webCommandContext } from "@/lib/commandContext";
 import { getDb } from "@/lib/db";
 import { formAdoId, formLines, formText, readUploads } from "@/lib/formFields";
 import { answersFromForm } from "@/lib/humanTaskAnswers";
@@ -109,13 +109,27 @@ export async function cancelTaskAction(adoId: number | null, itemId: string): Pr
   return { ok: true, message: `${itemId} cancelled.` };
 }
 
-// Uploads belong to a PBI, so an item without one takes a text answer only.
-async function storeItemFiles(files: UploadedFile[], request: CloseItemRequest, sourceUrl: string | null): Promise<string | null> {
-  if (request.adoId === null) {
-    return "Files are attached to a PBI; this item has none.";
+// "Attach" on a task's page: the files go on the task (and its PBI); a running agent reads them on its next run.
+export async function attachTaskFiles(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const files = await readUploads(form, "file");
+  const itemId = String(form.get("itemId") ?? "");
+
+  if (files.length === 0) {
+    return { ok: false, message: "Choose, paste or drop a file." };
   }
 
-  const stored = await uploadAttachments(request.adoId, files, { itemId: request.itemId, sourceUrl });
+  const stored = await uploadTaskFiles(itemId, files);
+
+  revalidateItemPages(formAdoId(form));
+
+  return stored.ok ? { ok: true, message: `Attached ${stored.value.join(", ")}.` } : { ok: false, message: stored.error };
+}
+
+// An item of a PBI stores its files on the PBI; an item without one keeps them on itself.
+async function storeItemFiles(files: UploadedFile[], request: CloseItemRequest, sourceUrl: string | null): Promise<string | null> {
+  const stored = request.adoId === null
+    ? await uploadTaskFiles(request.itemId, files)
+    : await uploadAttachments(request.adoId, files, { itemId: request.itemId, sourceUrl });
 
   return stored.ok ? null : stored.error;
 }

@@ -486,7 +486,7 @@ export const testCase = pgTable("test_case", {
 
 export const attachment = pgTable("attachment", {
   id: serial("id").primaryKey(),
-  pbiId: integer("pbi_id").notNull().references(() => workItem.adoId),
+  pbiId: integer("pbi_id").references(() => workItem.adoId), // null for a file of a task no PBI is behind
   itemId: text("item_id").references(() => localItem.id),
   sourceUrl: text("source_url"), // the linked document whose content this is
   origin: attachmentOrigin("origin").notNull().default("upload"),
@@ -498,7 +498,7 @@ export const attachment = pgTable("attachment", {
   text: text("text"), // null when agents can't read it (images)
   vaultPath: text("vault_path"),
   createdAt: createdAt(),
-}, (t) => [index("attachment_pbi_idx").on(t.pbiId)]);
+}, (t) => [index("attachment_pbi_idx").on(t.pbiId), index("attachment_item_idx").on(t.itemId)]);
 
 // Earlier versions of skills edited in the web UI (the personal skills folder has no git history); newest last.
 

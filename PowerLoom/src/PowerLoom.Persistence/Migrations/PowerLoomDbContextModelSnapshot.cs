@@ -228,7 +228,7 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnName("origin")
                         .HasDefaultValueSql("'upload'::attachment_origin");
 
-                    b.Property<int>("PbiId")
+                    b.Property<int?>("PbiId")
                         .HasColumnType("integer")
                         .HasColumnName("pbi_id");
 
@@ -255,9 +255,14 @@ namespace PowerLoom.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("attachment_pkey");
 
+                    b.HasIndex(new[] { "ItemId" }, "attachment_item_idx");
+
                     b.HasIndex(new[] { "PbiId" }, "attachment_pbi_idx");
 
-                    b.ToTable("attachment", (string)null);
+                    b.ToTable("attachment", null, t =>
+                        {
+                            t.HasCheckConstraint("attachment_owner_ck", "pbi_id IS NOT NULL OR item_id IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.Bug", b =>
@@ -2291,7 +2296,6 @@ namespace PowerLoom.Persistence.Migrations
                     b.HasOne("PowerLoom.Persistence.Entities.WorkItem", "Pbi")
                         .WithMany("Attachments")
                         .HasForeignKey("PbiId")
-                        .IsRequired()
                         .HasConstraintName("attachment_pbi_id_work_item_ado_id_fk");
 
                     b.Navigation("Item");

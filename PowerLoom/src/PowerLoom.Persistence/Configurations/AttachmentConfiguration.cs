@@ -11,7 +11,9 @@ public partial class AttachmentConfiguration : IEntityTypeConfiguration<Attachme
     {
         entity.HasKey(e => e.Id).HasName("attachment_pkey");
 
-        entity.ToTable("attachment");
+        entity.ToTable("attachment", table => table.HasCheckConstraint("attachment_owner_ck", "pbi_id IS NOT NULL OR item_id IS NOT NULL"));
+
+        entity.HasIndex(e => e.ItemId, "attachment_item_idx");
 
         entity.HasIndex(e => e.PbiId, "attachment_pbi_idx");
 

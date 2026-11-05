@@ -8,6 +8,7 @@ import type { AgentRunInput } from "./models/AgentRunInput";
 import type { AgentRunResult } from "./models/AgentRunResult";
 import { isEarlyStop } from "./limits/earlyStops";
 import { withPbiContext } from "./pbiContext/withPbiContext";
+import { filesSinceBlock, withTaskFiles } from "./pbiContext/withTaskFiles";
 import { continuationMessage, loadPreviousRunFacts, PreviousCommitStateError } from "./resume/continuationMessage";
 import type { ConversationPlan } from "./resume/models/ConversationPlan";
 import type { PreviousRun } from "./resume/models/PreviousRun";
@@ -74,7 +75,8 @@ export class AgentRunSession {
   /** Prepares and runs the agent; a failure anywhere returns a `failed` result instead of throwing. */
   async execute(info: AgentRunInfo, prepare: () => Promise<AgentRunInput>): Promise<AgentRunResult> {
     try {
-      const input = await withPbiContext(this.deps, info.pbiId, await prepare());
+      const prepared = await withPbiContext(this.deps, info.pbiId, await prepare());
+      const input = await withTaskFiles(this.deps, info, prepared);
 
       return await this.runAgent(info, input);
     } catch (error) {
@@ -112,7 +114,7 @@ export class AgentRunSession {
     const observer = new RunObserver(this.tracker, guard, (event) => this.record(event), tools);
 
     const runtime = this.deps.runtimes.get(info.model.provider);
-    const opening = await this.opening(runtime.conversations, input);
+    const opening = await this.opening(runtime.conversations, input, info);
 
     this.observer = observer;
     this.deps.stop?.addEventListener("abort", () => observer.stopByUser(), { once: true });
@@ -139,7 +141,7 @@ export class AgentRunSession {
 
   // A continued run first rebuilds its draft from the earlier conversation, then opens with the continuation note. If the
   // earlier conversation can't be read, the run starts fresh after all and no longer counts as continuing it.
-  private async opening(conversations: ConversationStore | null, input: AgentRunInput): Promise<RunOpening> {
+  private async opening(conversations: ConversationStore | null, input: AgentRunInput, info: AgentRunInfo): Promise<RunOpening> {
     const fresh = { firstMessage: input.firstMessage, conversation: this.plan.id ? { id: this.plan.id, continues: null } : undefined };
     const previous = this.plan.continues;
 
@@ -148,7 +150,7 @@ export class AgentRunSession {
     }
 
     try {
-      return await this.continuation(conversations, input, previous, this.plan.id);
+      return await this.continuation(conversations, input, previous, this.plan.id, info.itemId);
     } catch (error) {
       if (error instanceof PreviousCommitStateError) throw error;
       await this.phase("resume", { from: previous.id, freshBecause: errorMessage(error) });
@@ -158,14 +160,15 @@ export class AgentRunSession {
     }
   }
 
-  private async continuation(conversations: ConversationStore, input: AgentRunInput, previous: PreviousRun, id: string): Promise<RunOpening> {
+  private async continuation(conversations: ConversationStore, input: AgentRunInput, previous: PreviousRun, id: string, itemId: string | undefined): Promise<RunOpening> {
     const before = await loadPreviousRunFacts(this.deps.usageStore, previous);
     const replay = await replayDraft(conversations, previous.conversationId, input.tools, { observe: input.observe, withDrafts: !before.committed });
+    const newFiles = await filesSinceBlock(this.deps, itemId, previous.startedAt);
 
     await this.phase("resume", { from: previous.id, conversation: previous.conversationId, draftSaved: before.committed, replayed: replay.replayed, restoredReads: replay.restored, failed: replay.failed });
 
     return {
-      firstMessage: continuationMessage(previous, before, input.limits, input.perRunBudgetUsd, replay),
+      firstMessage: [continuationMessage(previous, before, input.limits, input.perRunBudgetUsd, replay), newFiles].filter(Boolean).join("\n\n"),
       conversation: { id, continues: previous.conversationId },
     };
   }

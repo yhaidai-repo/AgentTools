@@ -53,6 +53,7 @@ public static class ReviewDeletion
             await db.LocalItems.Where(item => itemIds.Contains(item.Id)).ExecuteUpdateAsync(set => set.SetProperty(item => item.CreatedByRun, (long?)null), cancellation);
             await db.StatusHistories.Where(row => itemIds.Contains(row.EntityId)).ExecuteDeleteAsync(cancellation);
             await db.AgentRuns.Where(run => run.ItemId != null && itemIds.Contains(run.ItemId)).ExecuteDeleteAsync(cancellation);
+            await db.Attachments.Where(row => row.ItemId != null && itemIds.Contains(row.ItemId)).ExecuteDeleteAsync(cancellation);
             await db.LocalItems.Where(item => itemIds.Contains(item.Id)).ExecuteDeleteAsync(cancellation);
         }
 

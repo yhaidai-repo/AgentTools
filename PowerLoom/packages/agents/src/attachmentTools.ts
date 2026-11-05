@@ -3,6 +3,7 @@ import { attachment, type PowerLoomDb } from "@powerloom/db";
 import { defineTool, type ToolDefinition, type ToolResult } from "@agenttools/runtime";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import type { AttachmentOwner } from "./models/AttachmentOwner";
 import { PAGE_CHARS, textPage } from "./textPages";
 
 const attachmentInput = {
@@ -16,7 +17,17 @@ export function createAttachmentTool(db: PowerLoomDb, adoId: number): ToolDefini
     name: "read_attachment",
     description: `Read a file the user uploaded for this PBI (listed in <attachments>), as text, ${PAGE_CHARS} characters per call.`,
     input: attachmentInput,
-    handler: (input) => readAttachment(db, adoId, input.id, input.offset),
+    handler: (input) => readAttachment(db, pbiOwner(adoId), input.id, input.offset),
+  });
+}
+
+// A task without a PBI reads its own files only (user decision 2026-11-06).
+export function createTaskAttachmentTool(db: PowerLoomDb, itemId: string): ToolDefinition<any> {
+  return defineTool({
+    name: "read_attachment",
+    description: `Read a file the user attached to this task (listed in <attachments>), as text, ${PAGE_CHARS} characters per call.`,
+    input: attachmentInput,
+    handler: (input) => readAttachment(db, { condition: eq(attachment.itemId, itemId), name: itemId }, input.id, input.offset),
   });
 }
 
@@ -27,16 +38,20 @@ export function createChatAttachmentTool(db: PowerLoomDb): ToolDefinition<any> {
     description: `Read a file the user uploaded for a PBI (pbi_read lists them as ATT-<n>), as text, ${PAGE_CHARS} characters per call.`,
     input: { pbiId: z.number().int().positive().describe("The PBI's id, e.g. 38519"), ...attachmentInput },
     annotations: { readOnly: true },
-    handler: (input) => readAttachment(db, input.pbiId, input.id, input.offset),
+    handler: (input) => readAttachment(db, pbiOwner(input.pbiId), input.id, input.offset),
   });
 }
 
-async function readAttachment(db: PowerLoomDb, adoId: number, ref: string, offset: number): Promise<ToolResult> {
+function pbiOwner(adoId: number): AttachmentOwner {
+  return { condition: eq(attachment.pbiId, adoId), name: `PBI-${adoId}` };
+}
+
+async function readAttachment(db: PowerLoomDb, owner: AttachmentOwner, ref: string, offset: number): Promise<ToolResult> {
   const id = parseAttachmentRef(ref);
-  const [row] = id === null ? [] : await db.select({ text: attachment.text, fileName: attachment.fileName }).from(attachment).where(and(eq(attachment.id, id), eq(attachment.pbiId, adoId)));
+  const [row] = id === null ? [] : await db.select({ text: attachment.text, fileName: attachment.fileName }).from(attachment).where(and(eq(attachment.id, id), owner.condition));
 
   if (!row) {
-    return { text: `No attachment ${ref} on PBI-${adoId}.`, isError: true };
+    return { text: `No attachment ${ref} on ${owner.name}.`, isError: true };
   }
 
   if (row.text === null) {

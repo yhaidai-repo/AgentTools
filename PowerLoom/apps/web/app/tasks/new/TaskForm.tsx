@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { DEMONSTRATION_LABEL } from "@powerloom/core/demonstrations";
+import { FileInput } from "@/components/FileInput";
 import { GuideFields } from "./GuideFields";
 import { useActionState, useState, type FormEvent } from "react";
 import type { TaskActionResult } from "@/models/TaskActionResult";
@@ -30,8 +31,8 @@ const REQUIRED_FIELDS = [
 // on the left, its type, PBI, repos and schedule on the right, Create in a bar that stays on screen; an empty field is
 // told inline.
 // `customTypes`: the types agents made in the UI brought (user decision 2026-10-24); like research, they read repos when
-// the task has no PBI.
-export function TaskForm({ values, types, customTypes = [], repos }: { values: TaskFormValues; types: string[]; customTypes?: string[]; repos: string[] }) {
+// the task has no PBI. `accept`: the file types a new task takes (user decision 2026-11-06); a schedule takes none.
+export function TaskForm({ values, types, customTypes = [], repos, accept }: { values: TaskFormValues; types: string[]; customTypes?: string[]; repos: string[]; accept?: string }) {
   const [result, action, isSaving] = useActionState<TaskActionResult | null, FormData>(saveTaskAction, null);
   const shown = result?.values ?? values;
   const [type, setType] = useState(values.type);
@@ -74,6 +75,12 @@ export function TaskForm({ values, types, customTypes = [], repos }: { values: T
             {pbiHint && <Field label="PBI" hint={pbiHint}><input name="pbi" value={pbi} onChange={(event) => setPbi(event.target.value)} placeholder="id or Azure DevOps link" /></Field>}
           </div>
           {readsRepos && <RepoChoices repos={repos} checked={shown.repos} />}
+          {accept && !isScheduled && (
+            <div className="panel new-pbi-side">
+              <span className="field-label">Files <small>optional; the agent reads them</small></span>
+              <FileInput name="file" accept={accept} />
+            </div>
+          )}
           <div className="panel new-pbi-side">
             <Field label="Schedule" hint={isEditing ? "cron required; creates this task on each tick" : "cron, optional: creates this task on each tick, none while the last one still waits; empty = one task now"}><input name="cron" value={cron} onChange={(event) => setCron(event.target.value)} placeholder="0 7 * * 1" /></Field>
             {isScheduled && <label className="inline"><input type="checkbox" name="enabled" defaultChecked={shown.enabled} />Enabled (off = only &quot;Create now&quot;)</label>}

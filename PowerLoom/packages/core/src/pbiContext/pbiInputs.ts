@@ -1,6 +1,6 @@
 import { attachmentRef } from "../attachmentIds";
 import { attachment, localItem, type PowerLoomDb } from "@powerloom/db";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, sql, type SQL } from "drizzle-orm";
 import type { AttachmentSummary } from "../models/AttachmentSummary";
 import type { ExistingItem } from "../models/ExistingItem";
 import type { PbiInputs } from "../models/PbiInputs";
@@ -8,9 +8,16 @@ import type { PbiInputs } from "../models/PbiInputs";
 export const LISTED_KINDS = ["question", "human", "research"] as const;
 
 export async function loadPbiInputs(db: PowerLoomDb, adoId: number): Promise<PbiInputs> {
-  const attachments = await loadAttachments(db, adoId);
+  const attachments = await loadAttachments(db, eq(attachment.pbiId, adoId));
 
   return { attachments, items: await loadItems(db, adoId, attachments) };
+}
+
+// A task's own files (for a task without a PBI, the only files its agent has); with `since`, only those attached after it.
+export function loadTaskAttachments(db: PowerLoomDb, itemId: string, since?: Date): Promise<AttachmentSummary[]> {
+  const ofTask = eq(attachment.itemId, itemId);
+
+  return loadAttachments(db, since ? and(ofTask, gt(attachment.createdAt, since))! : ofTask);
 }
 
 export function attachmentsBlock(attachments: AttachmentSummary[]): string {
@@ -43,11 +50,11 @@ function itemLine(item: ExistingItem): string {
   return `- ${item.id} (${item.kind}, ${status}): ${item.text}${answer}`;
 }
 
-async function loadAttachments(db: PowerLoomDb, adoId: number): Promise<AttachmentSummary[]> {
+async function loadAttachments(db: PowerLoomDb, owner: SQL): Promise<AttachmentSummary[]> {
   const rows = await db
     .select({ id: attachment.id, fileName: attachment.fileName, sourceUrl: attachment.sourceUrl, itemId: attachment.itemId, textChars: sql<number | null>`length(${attachment.text})` })
     .from(attachment)
-    .where(eq(attachment.pbiId, adoId))
+    .where(owner)
     .orderBy(attachment.id);
 
   return rows.map((row) => ({ ...row, id: attachmentRef(row.id) }));

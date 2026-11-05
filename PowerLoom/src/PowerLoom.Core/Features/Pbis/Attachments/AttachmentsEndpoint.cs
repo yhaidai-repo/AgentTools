@@ -29,11 +29,7 @@ public static class AttachmentsEndpoint
         if (!await db.WorkItems.AnyAsync(row => row.AdoId == adoId, cancellation))
             return Problem.NotFound($"PBI-{adoId} isn't in PowerLoom.").ToProblemResult();
 
-        var uploads = new List<UploadedFile>();
-
-        foreach (var file in files)
-            uploads.Add(await ReadAsync(file, cancellation));
-
+        var uploads = await FormUploads.ReadAsync(files, cancellation);
         var stored = await AttachmentStore.StoreAsync(db, uploads, new AttachmentTarget(adoId, Text(itemId), Text(sourceUrl)), cancellation);
 
         if (!stored.Ok)
@@ -42,15 +38,6 @@ public static class AttachmentsEndpoint
         await PbiChanges.PublishAsync(db, bus, adoId, Actor, cancellation);
 
         return TypedResults.Ok(new StoredAttachments(stored.Value!, stored.Value!.Select(BacklogPaths.AttachmentRef).ToList()));
-    }
-
-    private static async Task<UploadedFile> ReadAsync(IFormFile file, CancellationToken cancellation)
-    {
-        using var stream = new MemoryStream();
-
-        await file.CopyToAsync(stream, cancellation);
-
-        return new UploadedFile(Path.GetFileName(file.FileName), file.ContentType, stream.ToArray());
     }
 
     private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

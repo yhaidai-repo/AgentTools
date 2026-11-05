@@ -9,7 +9,7 @@ public partial class Attachment
 {
     public int Id { get; set; }
 
-    public int PbiId { get; set; }
+    public int? PbiId { get; set; }
 
     public string? ItemId { get; set; }
 
@@ -35,5 +35,5 @@ public partial class Attachment
 
     public virtual LocalItem? Item { get; set; }
 
-    public virtual WorkItem Pbi { get; set; } = null!;
+    public virtual WorkItem? Pbi { get; set; }
 }

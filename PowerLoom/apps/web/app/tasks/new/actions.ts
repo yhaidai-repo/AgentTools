@@ -1,12 +1,13 @@
 "use server";
 
 import { guideRequestBlock, guideRequestSchema, parseStartCookies, readGuideRequest } from "@powerloom/core";
-import { createTaskCommand, saveScheduleCommand } from "@powerloom/core";
+import { createTaskCommand, saveScheduleCommand, type Outcome } from "@powerloom/core";
+import type { UploadedFile } from "@powerloom/attachments";
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
-import { runWebCommand } from "@/lib/commandContext";
+import { runWebCommand, uploadTaskFiles } from "@/lib/commandContext";
 import { requireVault } from "@/lib/currentVault";
-import { formText } from "@/lib/formFields";
+import { formText, readUploads } from "@/lib/formFields";
 import { itemPath } from "@/lib/items";
 import type { ActionResult } from "@/models/ActionResult";
 import type { TaskActionResult } from "@/models/TaskActionResult";
@@ -40,16 +41,34 @@ function errorText(error: unknown): string {
   return issues.map(issue => (issue.path?.length ? issue.path.map(String).join(".") + ": " : "") + issue.message).join("; ");
 }
 
-// The new task's page opens.
+// The new task's page opens, with the chosen files attached. Files the backend refuses leave the task as created: the
+// message says so, so the user attaches them on its page instead of creating it again.
 async function createTask(form: FormData): Promise<ActionResult> {
+  const files = await readUploads(form, "file");
   const created = await runWebCommand(createTaskCommand, { ...readTask(form), vault: await requireVault(), cron: null });
 
   if (!created.ok || created.value.taskId === null) {
     return { ok: false, message: created.ok ? created.value.message : created.error };
   }
 
+  const taskId = created.value.taskId;
+  const attached = await attachNewTaskFiles(taskId, files);
+
   revalidatePath("/tasks");
-  redirect(itemPath({ id: created.value.taskId, pbiId: created.value.pbiId }));
+
+  if (!attached.ok) {
+    return { ok: false, message: `${taskId} was created, but its files weren't attached: ${attached.error} Attach them on its page.` };
+  }
+
+  redirect(itemPath({ id: taskId, pbiId: created.value.pbiId }));
+}
+
+function attachNewTaskFiles(taskId: string, files: UploadedFile[]): Promise<Outcome<string[]>> {
+  if (files.length === 0) {
+    return Promise.resolve({ ok: true, value: [] });
+  }
+
+  return uploadTaskFiles(taskId, files);
 }
 
 // A schedule keeps its vault; a new one belongs to the vault selected in the top bar.

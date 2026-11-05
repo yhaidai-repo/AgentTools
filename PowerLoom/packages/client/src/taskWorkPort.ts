@@ -1,6 +1,7 @@
 import type { TaskWorkPort } from "@powerloom/core";
 import { accepted } from "./accepted";
 import type { PowerLoomClient } from "./createPowerLoomClient";
+import { filesForm } from "./filesForm";
 import { powerloomFailure } from "./powerloomFailure";
 
 export function taskWorkPort(powerloom: PowerLoomClient): TaskWorkPort {
@@ -32,6 +33,11 @@ export function taskWorkPort(powerloom: PowerLoomClient): TaskWorkPort {
       const { data, error, response } = await powerloom.PUT("/api/tasks/{id}", { params: { path: { id: itemId } }, body: edit });
 
       return data ? { ok: true, value: data.id } : powerloomFailure(error, response);
+    },
+    async attachToTask(itemId, files) {
+      const { data, error, response } = await powerloom.POST("/api/tasks/{id}/attachments", { params: { path: { id: itemId } }, body: filesForm(files) as never, bodySerializer: (body) => body as unknown as FormData });
+
+      return data ? { ok: true, value: data.refs } : powerloomFailure(error, response);
     },
   };
 }

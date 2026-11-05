@@ -1,3 +1,4 @@
+import type { AttachmentFile } from "./AttachmentFile";
 import type { CreatedTask } from "./CreatedTask";
 import type { NewTask } from "./NewTask";
 import type { Outcome } from "./Outcome";
@@ -16,4 +17,6 @@ export interface TaskWorkPort {
   saveTaskNotes(itemId: string, text: string, loadedText: string): Promise<Outcome<string>>;
   // An agent task's title, description and acceptance criteria, while it isn't running; its id.
   editTask(edit: TaskEdit): Promise<Outcome<string>>;
+  // Stores files on a task that is still to do (and on its PBI, when it has one); their refs (ATT-nnn).
+  attachToTask(itemId: string, files: AttachmentFile[]): Promise<Outcome<string[]>>;
 }

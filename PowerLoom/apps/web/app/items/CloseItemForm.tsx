@@ -13,7 +13,7 @@ const BUTTONS: Record<string, { decision: string; label: string; secondary?: boo
   finding: [{ decision: "answer", label: "Close with answer" }, { decision: "dismiss", label: "Dismiss", secondary: true }],
 };
 
-// One open question, human task or finding: a text answer and/or files (items of a PBI only), then the decision button.
+// One open question, human task or finding: a text answer and/or files, then the decision button.
 // A structured human task gets one card per step with its answer box inside (user decisions 2026-10-05, 2026-10-18), the
 // free box becomes a note. The step views come rendered from the server (they read @powerloom/core, which a client
 // component can't import).
@@ -34,7 +34,7 @@ export function CloseItemForm({ adoId, itemId, kind, accept, steps = [], stepVie
         </div>
       ))}
       <textarea name="resolution" rows={3} placeholder={resolutionPlaceholder(kind, steps.length > 0)} />
-      {adoId !== null && <FileInput name="file" accept={accept} />}
+      <FileInput name="file" accept={accept} />
       <div className="actions">
         {BUTTONS[kind]?.map((button) => (
           <button key={button.decision} type="submit" name="decision" value={button.decision} disabled={isPending} className={button.secondary ? "secondary" : undefined}>

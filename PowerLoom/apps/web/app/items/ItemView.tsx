@@ -2,10 +2,11 @@ import { attachmentRef, isEditableTask, isHumanTaskData, type FindingData } from
 import { ACCEPTED_EXTENSIONS } from "@powerloom/attachments";
 import Link from "next/link";
 import { MarkdownBlock } from "@/components/MarkdownBlock";
-import { isOpen, itemPath } from "@/lib/items";
+import { attachmentPath, isOpen, itemPath, takesFiles } from "@/lib/items";
 import type { ItemDetail } from "@/lib/pbiDetail";
 import { writtenNotes } from "@/lib/writtenNotes";
 import { DocLink } from "../vault/DocLink";
+import { AttachTaskFilesForm } from "./AttachTaskFilesForm";
 import { CloseItemForm } from "./CloseItemForm";
 import { EditTaskForm } from "./EditTaskForm";
 import { ItemHeader } from "./ItemHeader";
@@ -30,6 +31,7 @@ export function ItemView({ detail, chosen }: { detail: ItemDetail; chosen: strin
       {showsHandoff(item) && <HandoffSection item={item} />}
       <ItemContent item={item} editable={isEditableTask(item)} />
       <TaskNotes detail={detail} />
+      <TaskFiles detail={detail} />
       <AgentResult detail={detail} />
       <DocsResult detail={detail} />
       <TaskResultSets detail={detail} chosen={chosen} />
@@ -72,6 +74,39 @@ function TaskNotes({ detail }: { detail: ItemDetail }) {
       <p className="hint">The test agent reads these on every run: test data, the environment, cases to check first.</p>
       <TaskNotesForm itemId={item.id} path={itemPath(item)} text={((item.data ?? {}) as { userNotes?: string }).userNotes ?? ""} />
     </>
+  );
+}
+
+// An agent task's files (user decision 2026-11-06): added while it is still to do, read by its agent on its next run.
+function TaskFiles({ detail }: { detail: ItemDetail }) {
+  const { item, attachments } = detail;
+
+  if (item.assignee === "human" || item.status === "deleted") {
+    return null;
+  }
+
+  if (attachments.length === 0 && !takesFiles(item)) {
+    return null;
+  }
+
+  return (
+    <>
+      <h2>Files</h2>
+      <AttachmentList item={item} attachments={attachments} />
+      {takesFiles(item) && <AttachTaskFilesForm adoId={item.pbiId} itemId={item.id} accept={ACCEPT} />}
+    </>
+  );
+}
+
+function AttachmentList({ item, attachments }: { item: ItemDetail["item"]; attachments: ItemDetail["attachments"] }) {
+  if (attachments.length === 0) {
+    return null;
+  }
+
+  return (
+    <ul>
+      {attachments.map((entry) => <li key={entry.id}><a href={attachmentPath(item, entry.id)}>{attachmentRef(entry.id)} {entry.fileName}</a></li>)}
+    </ul>
   );
 }
 
@@ -177,11 +212,7 @@ function ClosedOutcome({ detail }: { detail: ItemDetail }) {
       <h2>{item.kind === "human" ? "Outcome" : "Answer"}</h2>
       <p>{item.status}</p>
       {item.resolution && <ResolutionText text={item.resolution} />}
-      {attachments.length > 0 && (
-        <ul>
-          {attachments.map((entry) => <li key={entry.id}><a href={`/pbis/${item.pbiId}/attachments/${entry.id}`}>{attachmentRef(entry.id)} {entry.fileName}</a></li>)}
-        </ul>
-      )}
+      <AttachmentList item={item} attachments={attachments} />
     </>
   );
 }

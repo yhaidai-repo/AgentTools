@@ -177,6 +177,7 @@ export { readPbiCommand } from "./commands/readPbiCommand";
 export { buildPbiContext, hasPbiContext, pbiContextBlocks } from "./pbiContext/buildPbiContext";
 export type { PbiContextBlock } from "./models/PbiContextBlock";
 export { readPbiReference } from "./pbiContext/readPbiReference";
+export { attachmentsBlock, loadTaskAttachments } from "./pbiContext/pbiInputs";
 export { relatedBlock } from "./pbiContext/relatedBlock";
 export { estimateText, latestPbiEstimate, latestRunEstimate } from "./pbiEstimates";
 export { latestPlan, planById, planLines } from "./planning/latestPlan";

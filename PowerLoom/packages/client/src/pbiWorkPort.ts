@@ -1,6 +1,7 @@
 import type { AttachmentFile, AttachmentTarget, PbiWorkPort } from "@powerloom/core";
 import { accepted } from "./accepted";
 import type { PowerLoomClient } from "./createPowerLoomClient";
+import { filesForm } from "./filesForm";
 import { powerloomFailure } from "./powerloomFailure";
 
 export function pbiWorkPort(powerloom: PowerLoomClient): PbiWorkPort {
@@ -44,11 +45,9 @@ export function pbiWorkPort(powerloom: PowerLoomClient): PbiWorkPort {
   };
 }
 
-// The attachments endpoint takes a multipart form: the files, and what they answer or replace.
+// The PBI's attachments endpoint takes the files, and what they answer or replace.
 function uploadForm(files: AttachmentFile[], target: AttachmentTarget): FormData {
-  const form = new FormData();
-
-  files.forEach((file) => form.append("files", new Blob([new Uint8Array(file.bytes)], { type: file.contentType || "application/octet-stream" }), file.fileName));
+  const form = filesForm(files);
 
   if (target.itemId) {
     form.append("itemId", target.itemId);

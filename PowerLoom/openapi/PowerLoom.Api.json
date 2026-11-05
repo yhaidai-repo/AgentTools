@@ -661,6 +661,69 @@
         }
       }
     },
+    "/api/tasks/{id}/attachments": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Tasks.AttachToTask.TaskAttachmentsEndpoint"
+        ],
+        "summary": "POST_api_tasks_id_attachments",
+        "description": "POST_api_tasks_id_attachments",
+        "operationId": "POST_api_tasks_id_attachments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "required": [
+                  "files"
+                ],
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "$ref": "#/components/schemas/IFormFileCollection"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "files"
+                ],
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "$ref": "#/components/schemas/IFormFileCollection"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredAttachments"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/status": {
       "get": {
         "tags": [
@@ -8486,6 +8549,9 @@
     },
     {
       "name": "PowerLoom.Features.Tasks.CloseItem.CloseItemEndpoint"
+    },
+    {
+      "name": "PowerLoom.Features.Tasks.AttachToTask.TaskAttachmentsEndpoint"
     },
     {
       "name": "PowerLoom.Features.Status.StatusEndpoint"
