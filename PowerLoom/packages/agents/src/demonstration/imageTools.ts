@@ -47,7 +47,7 @@ export function imageTools(host: GuideMediaHost, log: ReadLog) {
         const saved = await host.saveMedia({
           name: input.name, mediaType: "image/png", width: derived.raster.width, height: derived.raster.height, caption: input.caption, alt: input.alt,
           source: input.source, sourceCase: input.case, buildIdentity: input.buildIdentity, approved,
-          transform: { sourceSha256: [read.record.rawSha256], captureMasks: read.record.masks.length, regions, crop: input.crop ?? null, scale: 1 },
+          transform: { sourceSha256: [read.record.rawSha256], captureMasks: read.record.masks.length, hiddenRegions: read.record.hidden.length, regions, crop: input.crop ?? null, scale: 1 },
         }, content);
 
         if ("problem" in saved) {

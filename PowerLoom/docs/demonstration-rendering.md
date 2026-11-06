@@ -83,7 +83,8 @@ model's choices and the person.
 The render passes only when all hold:
 - every step ran without a tool error and every target resolved to exactly one visible element;
 - no frame needed a mask (no filled password field, no task mask selector on screen). An empty password field doesn't count:
-  a render's case is new, with no saved password to autofill. Static screenshots still mask every password field;
+  a render's case is new, with no saved password to autofill. Static screenshots still mask every password field. Sensitive
+  values hidden with a solid blur don't count: they are reported as `hiddenRegions`, apart from `maskedRegions`;
 - frames ≤ 400, duration ≤ 45 s, GIF ≤ 8 MB, every screenshot the fixed viewport size;
 - the final page's path matches `endState.path` (when given) and every `endState.visibleText` is visible;
 - the final frame is not blank (more than one colour).
@@ -110,14 +111,21 @@ approved by the gate.
   palette or approval of a GIF. `start_guide_gif`, `stop_guide_gif` and `add_guide_gif` are gone.
 
 ## Sensitive data types
-PowerLoom will hide sensitive data in screenshots and GIFs by type. Only the list exists so far: nothing detects or hides
-by it yet, and no screenshot or GIF changes (detection comes in a later stage).
+PowerLoom hides sensitive data in screenshots and GIFs by type.
 - Known types: `server-names`, `hostnames`, `real-names`, `secrets`, `addresses`, `phi`. Any other value is refused.
 - Global types, always on, no setting turns them off: `server-names`, `hostnames`, `real-names`, `secrets`, `addresses`.
 - A vault adds types in Settings → Data access → Sensitive data (`sensitive_saveSettings`, setting `sensitive`); a task adds
   types with `sensitiveTypes` in its demonstration input.
 - Effective list = global + vault + task, in that order, without repeats (`effectiveSensitiveTypes`). Nobody can remove a
-  type. The writer computes it at the start of a run and hands it to the run's `GuideCapture` (`sensitiveTypes`).
+  type. The writer computes it at the start of a run and hands it to the run's `GuideCapture` (`sensitiveTypes`); before that it holds the global types, so a capture is never unprotected.
+- Every screenshot and GIF frame is checked with `sensitiveBoxesScript` before it is taken. The boxes are padded, clipped and
+  stored on the capture record as `hidden`; the values are hidden with a solid blur (`applySolidBlur`): one colour computed
+  only from a ring of pixels just outside the box, shifted slightly toward mid grey, so no pixel inside the box influences
+  it and the same page always gives the same fill. This is not the mosaic blur of `add_guide_image` regions.
+- The same hiding runs when a screenshot is read again for an import or crop (`readMasked`), so derivatives never show raw
+  values.
+- If the detection fails (tool error, unreadable answer or an `error` from the script) the capture is refused: no screenshot
+  is taken or recorded and the answer says sensitive data couldn't be checked.
 
 ## Limits and open points
 - The selector syntax is Playwright's (`internal:role`, `internal:label`, `internal:text`); a Playwright MCP that refuses

@@ -6,7 +6,7 @@ description: Use when documenting a user or support workflow from a local DevHub
 # Demonstration authoring
 Read [guideline.md](guideline.md) and use [page-template.md](page-template.md).
 Observe the requested build and workflows; separate runtime evidence from code-supported rules.
-Only inspected, approved screenshots and GIFs enter the package. Screenshots are masked before you see them; remove remaining values with solid regions (blur is not removal). Secret substitution in tool text does not redact pixels.
+Only inspected, approved screenshots and GIFs enter the package. Screenshots are masked before you see them, and sensitive values (hostnames, server names, names, secrets, addresses and what the vault adds) are hidden too; remove remaining values with solid regions (blur is not removal). Secret substitution in tool text does not redact pixels.
 
 ## Rendered GIFs
 Write a scenario for render_demonstration_gif instead of recording steps. Composition, timing, cursor and approval are PowerLoom's; yours are the steps and the stated end state.

@@ -6,7 +6,7 @@ import { MAX_DURATION_MS, MAX_FRAMES, MAX_GIF_BYTES, VIEWPORT } from "../scenari
 import type { EncodedGif } from "./models/EncodedGif";
 
 // The quality gate (docs/demonstration-rendering.md): a render passes only when every step ran on a found target, no
-// frame needed a mask, the GIF stays within its limits and the final frame shows the scenario's stated end state.
+// frame needed a mask (hidden sensitive values don't count), the GIF stays within its limits and the final frame shows the scenario's stated end state.
 export function gateReport(scenario: Scenario, render: RenderResult, gif: EncodedGif, checkedAt: string): GuideGateReport {
   const problems = [
     ...render.problems,
@@ -19,6 +19,7 @@ export function gateReport(scenario: Scenario, render: RenderResult, gif: Encode
   return {
     scenario: scenario.name, passed: problems.length === 0, checkedAt, problems, steps: render.steps, ...gif,
     maskedRegions: render.shots.reduce((sum, shot) => sum + shot.masks, 0),
+    hiddenRegions: render.shots.reduce((sum, shot) => sum + shot.hidden, 0),
     endState: endStateOf(scenario, render),
   };
 }

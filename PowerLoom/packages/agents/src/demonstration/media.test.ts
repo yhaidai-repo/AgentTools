@@ -1,17 +1,20 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ToolDefinition } from "@agenttools/runtime";
-import { guideZip } from "@powerloom/core";
+import { GLOBAL_SENSITIVE_TYPES, guideZip } from "@powerloom/core";
 import { GuideCapture } from "./capture/GuideCapture";
 import { deriveImage } from "./media/derive";
 import type { Raster } from "./media/models/Raster";
 import { decodePng, encodePng } from "./media/raster";
+import { SOLID_BLUR_SHIFT, applySolidBlur } from "./media/regions";
 
 const SECRET = [200, 30, 40, 255];
+const SENSITIVE = [30, 200, 60, 255];
 const PAGE = [250, 250, 250, 255];
 const OWNER = "powerloom-run-9";
 
-// 120×80 page with a "secret" block at 20,20 40×10 (the password field the page script reports).
+// 120×80 page with a "secret" block at 20,20 40×10 (the password field the mask script reports) and a "sensitive" block
+// at 70,50 30×10 (what the sensitive script reports once a test sets its box).
 function page(): Raster {
   const raster = { width: 120, height: 80, data: Buffer.alloc(120 * 80 * 4) };
 
@@ -19,8 +22,9 @@ function page(): Raster {
     const x = pixel % 120;
     const y = Math.floor(pixel / 120);
     const inside = x >= 20 && x < 60 && y >= 20 && y < 30;
+    const sensitive = x >= 70 && x < 100 && y >= 50 && y < 60;
 
-    (inside ? SECRET : PAGE).forEach((value, channel) => { raster.data[pixel * 4 + channel] = value; });
+    (inside ? SECRET : sensitive ? SENSITIVE : PAGE).forEach((value, channel) => { raster.data[pixel * 4 + channel] = value; });
   }
 
   return raster;
@@ -37,14 +41,32 @@ function countColor(raster: Raster, color: number[]): number {
   return count;
 }
 
-function browser(files: Map<string, Buffer>, calls: string[]) {
+const SENSITIVE_BOX = [[70, 50, 30, 10]];
+
+// What the page's two scripts answer: the mask script's boxes and the sensitive script's raw answer (it contains markTextNodes).
+type PageAnswers = { masks: number[][]; sensitive: string };
+
+function sensitiveAnswer(boxes: number[][]): string {
+  return `### Result\n{ "boxes": ${JSON.stringify(boxes)}, "scrollX": 0, "scrollY": 0 }`;
+}
+
+function browser(files: Map<string, Buffer>, calls: string[], answers: Partial<PageAnswers> = {}) {
+  const pageAnswers = { masks: [[20, 20, 40, 10]], sensitive: sensitiveAnswer([]), ...answers };
   const tool = (name: string, handler: (input: any) => Promise<{ text: string; isError?: boolean; images?: { data: string; mimeType: string }[] }>): ToolDefinition<any> => ({ name, description: "", input: {}, handler });
   const tools = [
     tool("browser_open", async () => ({ text: "open" })),
     tool("browser_close", async () => ({ text: "closed" })),
-    tool("browser_evaluate", async (input) => input.target
-      ? { text: "### Result\n{ \"x\": 40, \"y\": 25 }" }
-      : { text: "### Result\n{ \"boxes\": [[20, 20, 40, 10]], \"scrollX\": 0, \"scrollY\": 0, \"page\": \"https://app.example.test/form\" }" }),
+    tool("browser_evaluate", async (input) => {
+      if (input.target) {
+        return { text: "### Result\n{ \"x\": 40, \"y\": 25 }" };
+      }
+
+      if (String(input.function).includes("markTextNodes")) {
+        return { text: pageAnswers.sensitive };
+      }
+
+      return { text: `### Result\n{ "boxes": ${JSON.stringify(pageAnswers.masks)}, "scrollX": 0, "scrollY": 0, "page": "https://app.example.test/form" }` };
+    }),
     tool("browser_take_screenshot", async (input) => {
       files.set(input.filename, encodePng(page()));
       return { text: "Saved " + input.filename, images: [{ data: "RAW-SCREENSHOT", mimeType: "image/png" }] };
@@ -57,9 +79,9 @@ function browser(files: Map<string, Buffer>, calls: string[]) {
   return { tools, client };
 }
 
-async function openCapture(files = new Map<string, Buffer>(), calls: string[] = []) {
+async function openCapture(files = new Map<string, Buffer>(), calls: string[] = [], answers: Partial<PageAnswers> = {}) {
   const capture = new GuideCapture();
-  const { tools, client } = browser(files, calls);
+  const { tools, client } = browser(files, calls, answers);
 
   capture.bind(OWNER, client as any, []);
 
@@ -98,6 +120,68 @@ describe("solid and blur regions", () => {
   });
 });
 
+describe("solid blur", () => {
+  const BOX = { x: 16, y: 16, width: 48, height: 18 };
+
+  function withInsideChanged(): Raster {
+    const raster = page();
+
+    for (let y = BOX.y; y < BOX.y + BOX.height; y++) {
+      raster.data.fill(y, (y * raster.width + BOX.x) * 4, (y * raster.width + BOX.x + BOX.width) * 4);
+    }
+
+    return raster;
+  }
+
+  it("leaves no secret colour in the box and fills it with one colour shifted toward grey", () => {
+    const raster = page();
+
+    applySolidBlur(raster, BOX);
+
+    const expected = [PAGE[0], PAGE[1], PAGE[2]].map((value) => Math.round(value + (128 - value) * SOLID_BLUR_SHIFT));
+
+    assert.equal(countColor(raster, SECRET), 0);
+    assert.equal(countColor(raster, [...expected, 255]), BOX.width * BOX.height);
+    assert.ok(expected[0] < PAGE[0]);
+  });
+
+  it("is not influenced by any pixel inside the box", () => {
+    const original = page();
+    const changed = withInsideChanged();
+
+    applySolidBlur(original, BOX);
+    applySolidBlur(changed, BOX);
+
+    assert.ok(original.data.equals(changed.data));
+  });
+
+  it("gives the same output for the same input", () => {
+    const first = page();
+    const second = page();
+
+    applySolidBlur(first, BOX);
+    applySolidBlur(second, BOX);
+
+    assert.ok(first.data.equals(second.data));
+  });
+
+  it("falls back to the solid colour when no pixel lies outside the box", () => {
+    const raster = page();
+
+    applySolidBlur(raster, { x: 0, y: 0, width: 120, height: 80 });
+
+    assert.equal(countColor(raster, [32, 32, 32, 255]), 120 * 80);
+  });
+
+  it("takes the colour from the visible side when the box touches the image edge", () => {
+    const raster = page();
+
+    applySolidBlur(raster, { x: 0, y: 0, width: 30, height: 30 });
+
+    assert.equal(countColor(raster, SECRET), 40 * 10 - 10 * 10);
+  });
+});
+
 describe("capture boundary", () => {
   it("masks the screenshot before the agent sees it and never passes the raw image through", async () => {
     const { run, capture } = await openCapture();
@@ -109,6 +193,56 @@ describe("capture boundary", () => {
     assert.equal(countColor(decodePng(Buffer.from(result.images![0].data, "base64")), SECRET), 0);
     assert.match(result.text, /01-form\.png/);
     assert.equal(capture.record("demo.case", "01-form.png")!.masks.length, 1);
+  });
+
+  it("starts with the global sensitive types, so a capture is never unprotected", () => {
+    assert.deepEqual(new GuideCapture().sensitiveTypes, [...GLOBAL_SENSITIVE_TYPES]);
+  });
+
+  it("hides a sensitive value in the screenshot the agent sees and says how many", async () => {
+    const { run, capture } = await openCapture(new Map(), [], { sensitive: sensitiveAnswer(SENSITIVE_BOX) });
+    const result = await run("browser_take_screenshot", { filename: "01-form.png" });
+    const seen = decodePng(Buffer.from(result.images![0].data, "base64"));
+
+    assert.equal(countColor(seen, SENSITIVE), 0);
+    assert.match(result.text, /1 sensitive value\(s\) hidden/);
+    assert.equal(capture.record("demo.case", "01-form.png")!.hidden.length, 1);
+    assert.equal(capture.record("demo.case", "01-form.png")!.masks.length, 1);
+  });
+
+  it("leaves the page alone when nothing on it is sensitive", async () => {
+    const { run } = await openCapture();
+    const result = await run("browser_take_screenshot", { filename: "01-form.png" });
+
+    assert.ok(countColor(decodePng(Buffer.from(result.images![0].data, "base64")), SENSITIVE) > 0);
+  });
+
+  it("hides the sensitive value again when the capture is read for an import", async () => {
+    const { run, capture } = await openCapture(new Map(), [], { sensitive: sensitiveAnswer(SENSITIVE_BOX) });
+
+    await run("browser_take_screenshot", { filename: "01-form.png" });
+
+    const read = await capture.readMasked("demo.case", "01-form.png");
+
+    assert.ok("raster" in read);
+    assert.equal(countColor(read.raster, SENSITIVE), 0);
+    assert.equal(countColor(read.raster, SECRET), 0);
+  });
+
+  it("refuses the capture, and records no file, when sensitive data can't be checked", async () => {
+    const failures = ["no object", "### Result\n{ \"error\": \"Sensitive data detection failed: boom\" }"];
+
+    for (const sensitive of failures) {
+      const { run, capture, files } = await openCapture(new Map(), [], { sensitive });
+      const result = await run("browser_take_screenshot", { filename: "01-form.png" });
+
+      assert.equal(result.isError, true);
+      assert.equal(result.images, undefined);
+      assert.match(result.text, /sensitive data/);
+      assert.match(result.text, /screenshot refused/);
+      assert.equal(files.size, 0);
+      assert.equal(capture.record("demo.case", "01-form.png"), null);
+    }
   });
 
   it("re-reads the masked capture and refuses a changed file", async () => {
@@ -129,8 +263,19 @@ describe("capture boundary", () => {
 
     assert.ok("raster" in frame);
     assert.equal(frame.masks, 1);
+    assert.equal(frame.hidden, 0);
     assert.equal(countColor(frame.raster, SECRET), 0);
     assert.match(frame.sha256, /^[a-f0-9]{64}$/);
+  });
+
+  it("reports hidden sensitive values apart from masks in a renderer frame", async () => {
+    const { capture } = await openCapture(new Map(), [], { sensitive: sensitiveAnswer(SENSITIVE_BOX) });
+    const frame = await capture.captureFrame("render-demo-00.png");
+
+    assert.ok("raster" in frame);
+    assert.equal(frame.masks, 1);
+    assert.equal(frame.hidden, 1);
+    assert.equal(countColor(frame.raster, SENSITIVE), 0);
   });
 
   it("lets only a renderer frame skip an empty password field", async () => {
@@ -156,8 +301,11 @@ describe("capture boundary", () => {
     await run("browser_take_screenshot", { filename: "01-form.png" });
     await capture.captureFrame("render-demo-00.png");
 
-    assert.match(scripts[0], /const skipEmptyPasswords = false;/);
-    assert.match(scripts[1], /const skipEmptyPasswords = true;/);
+    const maskScripts = scripts.filter((script) => script.includes("skipEmptyPasswords"));
+
+    assert.equal(scripts.length, 4);
+    assert.match(maskScripts[0], /const skipEmptyPasswords = false;/);
+    assert.match(maskScripts[1], /const skipEmptyPasswords = true;/);
   });
 
   it("refuses element screenshots, path filenames and an unknown mask location", async () => {

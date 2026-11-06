@@ -149,7 +149,7 @@ describe("scenario renderer", () => {
 
 describe("GIF frames", () => {
   function shot(value: number, frames: RenderedShot["frames"]): RenderedShot {
-    return { step: 0, moment: "before", frames, raster: solid(VIEWPORT.width, VIEWPORT.height, value), masks: 0, sha256: "0".repeat(64) };
+    return { step: 0, moment: "before", frames, raster: solid(VIEWPORT.width, VIEWPORT.height, value), masks: 0, hidden: 0, sha256: "0".repeat(64) };
   }
 
   it("scales to the GIF width, draws the cursor where planned and merges repeated frames", () => {
