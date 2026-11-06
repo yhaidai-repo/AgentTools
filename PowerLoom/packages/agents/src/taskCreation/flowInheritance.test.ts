@@ -14,18 +14,18 @@ describe("commitCreatedTasks and flow executions", () => {
     evidence: [], blocking: false, dependsOn: [], options: [], steps: [], docPath: null, handoff: null,
   } as unknown as CreatedTask;
 
-  // trigger → plan (required); plan → research (optional, scout); plan → design (optional, architect).
+  // trigger → plan (required); plan → research (optional, scout); plan → test (optional, tester).
   const definition: FlowDefinition = {
     nodes: [
       { id: TRIGGER_NODE_ID, type: "trigger", position: { x: 0, y: 0 } },
       { id: "plan", type: "agent", agent: "planner", kind: "planning", title: "Plan", position: { x: 1, y: 0 } },
       { id: "scout", type: "agent", agent: "scout", kind: "research", title: "Research", position: { x: 2, y: 0 } },
-      { id: "architect", type: "agent", agent: "architect", kind: "design", title: "Design", position: { x: 2, y: 1 } },
+      { id: "tester", type: "agent", agent: "tester", kind: "test", title: "Test", position: { x: 2, y: 1 } },
     ],
     edges: [
       { id: "e1", from: TRIGGER_NODE_ID, to: "plan", kind: "required" },
       { id: "e2", from: "plan", to: "scout", kind: "optional" },
-      { id: "e3", from: "plan", to: "architect", kind: "optional" },
+      { id: "e3", from: "plan", to: "tester", kind: "optional" },
     ],
   };
 
@@ -56,12 +56,12 @@ describe("commitCreatedTasks and flow executions", () => {
 
   it("pins what a run created inside an execution to the agent the flow sets for its kind", async () => {
     const saved: Record<string, any>[] = [];
-    const design = { ...task, assignee: "design", title: "Design it" } as CreatedTask;
+    const test = { ...task, assignee: "test", title: "Test it" } as CreatedTask;
     const refinement = { ...task, assignee: "refinement", title: "Refine it" } as CreatedTask;
 
-    await commitCreatedTasks(fakeDb(saved), { ...context, flow: { flowExecutionId: "FX-001", flowNodeId: "plan" } }, [task, design, refinement]);
+    await commitCreatedTasks(fakeDb(saved), { ...context, flow: { flowExecutionId: "FX-001", flowNodeId: "plan" } }, [task, test, refinement]);
 
-    assert.deepEqual(saved.map((row) => [row.kind, row.assignee]), [["research", "agent:scout"], ["design", "agent:architect"], ["refinement", "agent:*"]]);
+    assert.deepEqual(saved.map((row) => [row.kind, row.assignee]), [["research", "agent:scout"], ["test", "agent:tester"], ["refinement", "agent:*"]]);
   });
 
   it("leaves the task for any agent when the creating node reaches no node of its kind by an optional edge", async () => {
