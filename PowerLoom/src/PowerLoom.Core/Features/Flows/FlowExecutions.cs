@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks;
+using PowerLoom.Features.Agents.Dispatch;
 using PowerLoom.Features.Flows.Engine;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Features.Tasks;
@@ -13,10 +14,11 @@ using Wolverine;
 
 namespace PowerLoom.Features.Flows;
 
-// A flow's executions: started here with the definition as it is now (the engine creates the first nodes' tasks at once
-// and the rest as their predecessors finish: FlowAdvancer), cancelled by the user (its waiting agent tasks with it; a
-// running one finishes its run first, as a person's cancel works today).
-public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer, IMessageBus bus)
+// A flow's executions: started here with the definition as it is now (a task target becomes the first agent's task in the
+// same transaction; the engine creates the other first nodes' tasks at once and the rest as their predecessors finish:
+// FlowAdvancer), cancelled by the user (its waiting agent tasks with it; a running one finishes its run first, as a
+// person's cancel works today).
+public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer, FlowRunTargets targets, IMessageBus bus)
 {
     private const string IdPrefix = "FX";
     private const string CancelActor = "human";
@@ -30,30 +32,21 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         if (flow is null)
             return Failure(Problem.NotFound($"Flow {flowId} isn't in vault {input.Vault}."));
 
-        var target = await TargetProblemAsync(input.Vault, input.Target, cancellation);
+        var graph = FlowGraph.Of(FlowJson.Parse(flow.Definition));
+        var problem = await targets.ProblemAsync(input.Vault, input.Target, graph, cancellation);
 
-        if (target is not null)
-            return Failure(target);
+        if (problem is not null)
+            return Failure(problem);
 
-        var execution = new FlowExecution
-        {
-            Id = await ItemIds.NextGlobalAsync(db, IdPrefix, cancellation),
-            FlowId = flow.Id,
-            FlowVersion = flow.Version,
-            Definition = flow.Definition,
-            Vault = flow.Vault,
-            TargetKind = input.Target.Kind,
-            PbiId = input.Target.Kind == FlowTargetKinds.Pbi ? input.Target.PbiId : null,
-            ItemId = input.Target.Kind == FlowTargetKinds.Task ? input.Target.ItemId : null,
-            Status = FlowStatuses.Running,
-            StartedAt = DateTime.UtcNow,
-        };
+        var started = await StartAsync(flow, input.Target, graph, cancellation);
 
-        db.FlowExecutions.Add(execution);
-        await db.SaveChangesAsync(cancellation);
-        await advancer.AdvanceAsync(execution.Id, cancellation);
+        if (!started.Ok)
+            return started;
 
-        return Outcome<FlowExecution>.Success(execution);
+        await advancer.AdvanceAsync(started.Value.Id, cancellation);
+        await HandToFirstAgentAsync(started.Value, graph, cancellation);
+
+        return started;
     }
 
     public async Task<Outcome<FlowExecution>> CancelAsync(string id, CancellationToken cancellation)
@@ -88,24 +81,68 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         return new FlowExecutionView(row.Id, row.FlowId, row.FlowVersion, row.Vault, row.TargetKind, row.PbiId, row.ItemId, row.Status, row.Error, row.StartedAt, row.FinishedAt, FlowJson.Parse(row.Definition), steps);
     }
 
-    // The target is a PBI or a task of the flow's vault (a deleted task doesn't count).
-    private async Task<Problem?> TargetProblemAsync(string vault, FlowTargetInput target, CancellationToken cancellation)
+    // The execution row and, for a task target, the task becoming the first agent's: one transaction, so a task that
+    // can't be taken leaves no execution behind. A new task is created in it too, and is recorded as a task target.
+    private async Task<Outcome<FlowExecution>> StartAsync(Flow flow, FlowTargetInput target, FlowGraph graph, CancellationToken cancellation)
     {
-        switch (target.Kind)
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+
+        var (itemId, problem) = await TargetTaskIdAsync(flow.Vault, target, graph, cancellation);
+
+        if (problem is not null)
+            return Failure(problem);
+
+        var execution = await NewExecutionAsync(flow, target, itemId, cancellation);
+
+        db.FlowExecutions.Add(execution);
+        await db.SaveChangesAsync(cancellation);
+
+        var claim = itemId is null ? null : await targets.ClaimAsync(execution, graph.StartNodes[0], itemId, cancellation);
+
+        if (claim is not null)
+            return Failure(claim);
+
+        await transaction.CommitAsync(cancellation);
+
+        return Outcome<FlowExecution>.Success(execution);
+    }
+
+    // The task the run is for: the target task, a task created now for a new-task target, none for a PBI.
+    private async Task<(string? ItemId, Problem? Problem)> TargetTaskIdAsync(string vault, FlowTargetInput target, FlowGraph graph, CancellationToken cancellation)
+    {
+        if (target.Kind != FlowTargetKinds.NewTask)
+            return (target.Kind == FlowTargetKinds.Task ? target.ItemId : null, null);
+
+        var created = await targets.CreateTaskAsync(vault, target, graph.StartNodes[0], cancellation);
+
+        return created.Ok ? (created.Value, null) : (null, created.Problem);
+    }
+
+    private async Task<FlowExecution> NewExecutionAsync(Flow flow, FlowTargetInput target, string? itemId, CancellationToken cancellation)
+    {
+        return new FlowExecution
         {
-            case FlowTargetKinds.Pbi:
-                if (target.PbiId is not { } pbiId)
-                    return Problem.Invalid("A PBI target needs pbiId.");
+            Id = await ItemIds.NextGlobalAsync(db, IdPrefix, cancellation),
+            FlowId = flow.Id,
+            FlowVersion = flow.Version,
+            Definition = flow.Definition,
+            Vault = flow.Vault,
+            TargetKind = itemId is null ? FlowTargetKinds.Pbi : FlowTargetKinds.Task,
+            PbiId = target.Kind == FlowTargetKinds.Pbi ? target.PbiId : null,
+            ItemId = itemId,
+            Status = FlowStatuses.Running,
+            StartedAt = DateTime.UtcNow,
+        };
+    }
 
-                return await db.WorkItems.AnyAsync(pbi => pbi.AdoId == pbiId && pbi.Vault == vault, cancellation) ? null : Problem.NotFound($"PBI {pbiId} isn't in vault {vault}.");
-            case FlowTargetKinds.Task:
-                if (string.IsNullOrWhiteSpace(target.ItemId))
-                    return Problem.Invalid("A task target needs itemId.");
+    // The claimed task is dispatched to its agent at once, as the tasks the engine creates are.
+    private async Task HandToFirstAgentAsync(FlowExecution execution, FlowGraph graph, CancellationToken cancellation)
+    {
+        if (execution.ItemId is null)
+            return;
 
-                return await db.LocalItems.AnyAsync(item => item.Id == target.ItemId && item.Vault == vault && item.Status != ItemStatus.Deleted, cancellation) ? null : Problem.NotFound($"Task {target.ItemId} isn't in vault {vault}.");
-            default:
-                return Problem.Invalid($"Target kind \"{target.Kind}\" isn't \"{FlowTargetKinds.Pbi}\" or \"{FlowTargetKinds.Task}\".");
-        }
+        await bus.PublishAsync(new DispatchAgent(graph.StartNodes[0].Agent!));
+        await PbiChanges.PublishAsync(db, bus, await FlowAdvancer.TargetPbiIdAsync(db, execution, cancellation), FlowAdvancer.Actor, cancellation);
     }
 
     private static Outcome<FlowExecution> Failure(Problem problem) => Outcome<FlowExecution>.Failure(problem);

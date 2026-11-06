@@ -30,9 +30,11 @@ public sealed class FlowExecutionTasks
 
     public bool IsEngineTask(LocalItem task) => EngineTaskIds.Contains(task.Id);
 
+    // Deleted tasks are loaded too: a deleted node task still stands for its node (the execution fails on it), or the
+    // engine would create the node's task again and meet the unique key.
     public static async Task<FlowExecutionTasks> LoadAsync(PowerLoomDbContext db, FlowExecution execution, FlowGraph graph, CancellationToken cancellation)
     {
-        var all = await LoadAllAsync(db, execution.Id, cancellation);
+        var all = await ItemsOf(db, execution.Id).ToListAsync(cancellation);
         var byNode = new Dictionary<string, LocalItem>();
         var engineTaskIds = new HashSet<string>();
 
@@ -50,7 +52,7 @@ public sealed class FlowExecutionTasks
         foreach (var node in graph.AgentNodes.Where(node => !byNode.ContainsKey(node.Id) && graph.IsOptionalOnly(node.Id)))
         {
             var parents = graph.OptionalPredecessors(node.Id).Select(pred => byNode.GetValueOrDefault(pred.Id)?.Id).OfType<string>().ToHashSet();
-            var attributed = all.Where(task => task.Kind == node.Kind && task.ParentId is not null && parents.Contains(task.ParentId) && !engineTaskIds.Contains(task.Id)).OrderBy(task => task.CreatedAt).ThenBy(task => task.Id).FirstOrDefault();
+            var attributed = all.Where(task => task.Status != ItemStatus.Deleted && task.Kind == node.Kind && task.ParentId is not null && parents.Contains(task.ParentId) && !engineTaskIds.Contains(task.Id)).OrderBy(task => task.CreatedAt).ThenBy(task => task.Id).FirstOrDefault();
 
             if (attributed is not null)
                 byNode[node.Id] = attributed;
@@ -59,10 +61,15 @@ public sealed class FlowExecutionTasks
         return new FlowExecutionTasks(all, byNode, engineTaskIds);
     }
 
-    // Tracked: the caller may close them (a cancel). A deleted item is gone for the flow too.
+    // Tracked: the caller may close them (a cancel). Deleted items are left out: there is nothing to cancel.
     public static Task<List<LocalItem>> LoadAllAsync(PowerLoomDbContext db, string executionId, CancellationToken cancellation)
     {
-        return db.LocalItems.FromSql($"select * from local_item where data->>'flowExecutionId' = {executionId}").Where(task => task.Status != ItemStatus.Deleted).OrderBy(task => task.CreatedAt).ThenBy(task => task.Id).ToListAsync(cancellation);
+        return ItemsOf(db, executionId).Where(task => task.Status != ItemStatus.Deleted).ToListAsync(cancellation);
+    }
+
+    private static IOrderedQueryable<LocalItem> ItemsOf(PowerLoomDbContext db, string executionId)
+    {
+        return db.LocalItems.FromSql($"select * from local_item where data->>'flowExecutionId' = {executionId}").OrderBy(task => task.CreatedAt).ThenBy(task => task.Id);
     }
 
     public static async Task<Dictionary<string, int>> RunCountsAsync(PowerLoomDbContext db, IEnumerable<string> taskIds, CancellationToken cancellation)

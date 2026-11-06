@@ -96,12 +96,27 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         return length is 0 || length > max ? Problem.Invalid($"{field}: 1 to {max} characters required.") : null;
     }
 
+    // For the callers that create tasks without this service (the flow engine): refuses a kind that needs a PBI when there is none.
+    public async Task<Problem?> MissingPbiProblemAsync(string kind, int? pbiId, CancellationToken cancellation)
+    {
+        var type = (await TypesAsync(cancellation)).FirstOrDefault(candidate => candidate.Kind == kind);
+
+        return type is null ? null : MissingPbiProblem(type, pbiId);
+    }
+
     private static Problem? PbiProblem(NewTask task, UserTaskType type)
     {
-        if (type.Pbi == PbiUse.Required && task.PbiId is null)
-            return Problem.Invalid($"A {type.Name} task needs a PBI.");
+        var missing = MissingPbiProblem(type, task.PbiId);
+
+        if (missing is not null)
+            return missing;
 
         return type.Pbi == PbiUse.None && task.PbiId is not null ? Problem.Invalid($"A {type.Name} task takes no PBI.") : null;
+    }
+
+    private static Problem? MissingPbiProblem(UserTaskType type, int? pbiId)
+    {
+        return type.Pbi == PbiUse.Required && pbiId is null ? Problem.Invalid($"A {type.Name} task needs a PBI.") : null;
     }
 
     // Each type is checked against what it works on: its PBI, or the repos it may read.

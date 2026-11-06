@@ -20,11 +20,14 @@ namespace PowerLoom.Features.Flows.Engine;
 // execution is still open. Advancing is idempotent: one advance at a time per execution (an advisory lock), and a node's
 // task is found by its key before it is created (the unique index (pbi_id, data->>'key') is the backstop on a PBI).
 // A blocked task doesn't fail the execution: the person Re-runs it as today and the execution goes on (assumption).
+// A task target is the first start node's task from the start (FlowExecutions claims it with the node's key); the other
+// start nodes get their own tasks with a hand-off from the target carrying its description and acceptance criteria.
 public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger<FlowAdvancer> logger)
 {
     public const string Actor = "flow";
 
     private const string Continue = "continue";
+    private const string Paragraphs = "\n\n";
 
     private static readonly ItemStatus[] Failing = [ItemStatus.Cancelled, ItemStatus.Dismissed, ItemStatus.Deleted];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -140,6 +143,9 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
         foreach (var predecessor in predecessors)
             await InsertHandoffAsync(flowName, task, title, predecessor, cancellation);
 
+        if (predecessors.Count == 0 && execution.ItemId is not null)
+            await InsertTargetHandoffAsync(flowName, task, title, execution.ItemId, cancellation);
+
         return task;
     }
 
@@ -158,9 +164,30 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
         var lastSuccessId = runs.FirstOrDefault(run => run.Outcome == RunOutcome.Success)?.Id;
         var agent = AgentStages.AgentIdOf(predecessor.Assignee) ?? predecessor.Assignee;
         var body = $"{flowName} → {title}: continue with the result of {predecessor.Title}";
-        var refs = JsonSerializer.Serialize(new { results = lastSuccessId is null ? [] : new[] { $"RUN-{lastSuccessId}" }, items = new[] { predecessor.Id }, notes = Array.Empty<string>() }, Json);
 
-        await db.Database.ExecuteSqlAsync($"insert into handoff (from_task_id, from_agent, from_run_id, to_kind, to_item_id, intent, gate, body, refs, status) values ({predecessor.Id}, {agent}, {lastRunId}, 'agent', {task.Id}, {Continue}, 'none', {body}, {refs}::jsonb, 'open')", cancellation);
+        await InsertHandoffRowAsync(predecessor.Id, agent, lastRunId, task.Id, body, RefsOf(predecessor.Id, lastSuccessId), cancellation);
+    }
+
+    // The target task is the sender; it has no run of its own to hand off yet, so its description and acceptance criteria
+    // travel in the body.
+    private async Task InsertTargetHandoffAsync(string flowName, LocalItem task, string title, string targetId, CancellationToken cancellation)
+    {
+        var target = await db.LocalItems.AsNoTracking().SingleAsync(item => item.Id == targetId, cancellation);
+        var criteria = ItemData.StringOf(target.Data, "doneWhen") ?? ItemData.StringOf(target.Data, "goal");
+        var lines = new[] { $"{flowName} → {title}: continue with the task {target.Title}", target.Body, criteria is null ? null : $"Acceptance criteria: {criteria}" };
+        var agent = AgentStages.AgentIdOf(target.Assignee) ?? target.Assignee;
+
+        await InsertHandoffRowAsync(target.Id, agent, null, task.Id, string.Join(Paragraphs, lines.Where(line => !string.IsNullOrWhiteSpace(line))), RefsOf(target.Id, null), cancellation);
+    }
+
+    private static string RefsOf(string itemId, long? resultRunId)
+    {
+        return JsonSerializer.Serialize(new { results = resultRunId is null ? [] : new[] { $"RUN-{resultRunId}" }, items = new[] { itemId }, notes = Array.Empty<string>() }, Json);
+    }
+
+    private Task InsertHandoffRowAsync(string fromTaskId, string fromAgent, long? fromRunId, string toTaskId, string body, string refs, CancellationToken cancellation)
+    {
+        return db.Database.ExecuteSqlAsync($"insert into handoff (from_task_id, from_agent, from_run_id, to_kind, to_item_id, intent, gate, body, refs, status) values ({fromTaskId}, {fromAgent}, {fromRunId}, 'agent', {toTaskId}, {Continue}, 'none', {body}, {refs}::jsonb, 'open')", cancellation);
     }
 
     // Failed on the first node task a person cancelled (or deleted); done once every node that can have a task has one

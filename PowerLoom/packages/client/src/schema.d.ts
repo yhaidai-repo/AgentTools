@@ -2594,6 +2594,9 @@ export interface components {
             /** Format: int32 */
             pbiId: null | number;
             itemId: null | string;
+            title?: null | string;
+            description?: null | string;
+            acceptanceCriteria?: null | string;
         };
         GitHubCheck: {
             ok: boolean;

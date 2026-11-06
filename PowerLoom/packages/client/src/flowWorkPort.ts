@@ -1,4 +1,4 @@
-import type { Flow, FlowExecution, FlowWorkPort } from "@powerloom/core";
+import type { Flow, FlowExecution, FlowTarget, FlowWorkPort } from "@powerloom/core";
 import type { PowerLoomClient } from "./createPowerLoomClient";
 import type { components } from "./schema";
 import { powerloomFailure } from "./powerloomFailure";
@@ -17,7 +17,7 @@ export function flowWorkPort(powerloom: PowerLoomClient): FlowWorkPort {
       return data ? { ok: true, value: data.name } : powerloomFailure(error, response);
     },
     async runFlow(id, vault, target) {
-      const body = { vault, target: target.kind === "pbi" ? { kind: "pbi", pbiId: target.pbiId, itemId: null } : { kind: "task", pbiId: null, itemId: target.itemId } };
+      const body = { vault, target: targetBody(target) };
       const { data, error, response } = await powerloom.POST("/api/flows/{id}/run", { params: { path: { id } }, body });
 
       return data ? { ok: true, value: executionOf(data) } : powerloomFailure(error, response);
@@ -31,6 +31,16 @@ export function flowWorkPort(powerloom: PowerLoomClient): FlowWorkPort {
 }
 
 type DefinitionBody = components["schemas"]["FlowDefinitionInput"];
+
+const NO_TEXT = { title: null, description: null, acceptanceCriteria: null };
+
+function targetBody(target: FlowTarget): components["schemas"]["FlowTargetInput"] {
+  switch (target.kind) {
+    case "pbi": return { kind: "pbi", pbiId: target.pbiId, itemId: null, ...NO_TEXT };
+    case "task": return { kind: "task", pbiId: null, itemId: target.itemId, ...NO_TEXT };
+    case "new-task": return { kind: "new-task", pbiId: null, itemId: null, title: target.title, description: target.description, acceptanceCriteria: target.acceptanceCriteria };
+  }
+}
 
 // The API's flat node record: the trigger node sends no agent fields.
 function definitionBody(definition: Flow["definition"]): DefinitionBody {

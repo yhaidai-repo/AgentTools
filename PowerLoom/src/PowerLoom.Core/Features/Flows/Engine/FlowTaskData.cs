@@ -38,20 +38,29 @@ public static class FlowTaskData
 
     public static string Serialize(FlowExecution execution, FlowNodeInput node, string goal, IReadOnlyList<string> dependsOn)
     {
-        var data = new Dictionary<string, object?>
+        var data = Markers(execution, node);
+
+        data["goal"] = goal;
+        data["depth"] = 0;
+        data["dependsOn"] = dependsOn;
+        data["createdBy"] = CreatedBy;
+
+        return JsonSerializer.Serialize(data, Json);
+    }
+
+    // What makes a task the node's task: the execution and node, the flow and version, and the key the engine finds it by.
+    public static string MarkersJson(FlowExecution execution, FlowNodeInput node) => JsonSerializer.Serialize(Markers(execution, node), Json);
+
+    private static Dictionary<string, object?> Markers(FlowExecution execution, FlowNodeInput node)
+    {
+        return new()
         {
             [ExecutionId] = execution.Id,
             [NodeId] = node.Id,
             [FlowId] = execution.FlowId,
             [FlowVersion] = execution.FlowVersion,
             [Key] = KeyOf(execution.Id, node.Id),
-            ["goal"] = goal,
-            ["depth"] = 0,
-            ["dependsOn"] = dependsOn,
-            ["createdBy"] = CreatedBy,
         };
-
-        return JsonSerializer.Serialize(data, Json);
     }
 
     // The node's title with its placeholders filled: {kind}, {agent}, {flow}, {pbi} (PBI-<id>, or nothing) and {target}

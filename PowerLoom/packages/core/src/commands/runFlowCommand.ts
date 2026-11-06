@@ -4,6 +4,7 @@ import type { FlowExecution } from "../models/FlowExecution";
 import type { FlowTarget } from "../models/FlowTarget";
 import { flowIdInput } from "./flowInputs";
 import { pbiIdInput, vaultInput } from "./inputs";
+import { taskFields } from "./taskFields";
 import { mapOutcome } from "./mapOutcome";
 
 const input = z.object({
@@ -11,16 +12,18 @@ const input = z.object({
   vault: vaultInput,
   target: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("pbi"), pbiId: pbiIdInput }),
-    z.object({ kind: z.literal("task"), itemId: z.string().trim().min(1).describe("The task's id, e.g. GT-001 (task_list)") }),
-  ]).describe("What the flow runs for: a PBI or a task of the vault"),
+    z.object({ kind: z.literal("task"), itemId: z.string().trim().min(1).describe("The open agent task's id, e.g. GT-001 (task_list); it becomes the task of the flow's first agent") }),
+    z.object({ kind: z.literal("new-task"), title: taskFields.title, description: taskFields.description, acceptanceCriteria: taskFields.acceptanceCriteria }),
+  ]).describe("What the flow runs for: a PBI (the vault needs Azure DevOps), an open agent task of the vault, or a new task made for the run (title, description, acceptance criteria)"),
 });
 
 type RunFlowInput = z.infer<typeof input>;
 
-// Phase 1 records the execution with the flow's current definition; phase 2's engine creates the nodes' tasks from it.
+// Records the execution with the flow's current definition; the engine creates the nodes' tasks from it. A task target is
+// the first agent's task.
 export const runFlowCommand: Command<RunFlowInput, FlowExecution> = {
   name: "flow.run",
-  description: "Run a flow for a PBI or a task of its vault: records an execution with the flow as it is now (the tasks of its agent nodes follow once the flow engine exists). Confirm with the user first, naming the flow and the target.",
+  description: "Run a flow for a PBI (only in a vault with Azure DevOps), an open agent task of its vault (it becomes the task of the flow's first agent) or a new task made for the run: records an execution with the flow as it is now and the engine creates the tasks of its agent nodes. Confirm with the user first, naming the flow and the target.",
   input,
   async run(context, input) {
     return mapOutcome(await context.powerloom.runFlow(input.id, input.vault, input.target as FlowTarget), (execution) => execution);

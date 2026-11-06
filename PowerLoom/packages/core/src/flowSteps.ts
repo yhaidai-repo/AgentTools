@@ -47,7 +47,7 @@ export function flowStepsOf(executionId: string, status: FlowExecutionStatus, de
   for (const node of nodes) {
     if (byNode.has(node.id) || !optionalOnly.has(node.id)) continue;
     const parents = new Set(definition.edges.filter((edge) => edge.to === node.id && edge.kind === "optional").map((edge) => own.get(edge.from)?.id).filter((id): id is string => id !== undefined));
-    const attributed = tasks.find((row) => row.kind === node.kind && row.parentId !== null && parents.has(row.parentId) && !own.has(row.id));
+    const attributed = tasks.find((row) => row.status !== "deleted" && row.kind === node.kind && row.parentId !== null && parents.has(row.parentId) && !own.has(row.id));
 
     if (attributed) byNode.set(node.id, attributed);
   }

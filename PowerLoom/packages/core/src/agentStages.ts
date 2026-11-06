@@ -24,6 +24,11 @@ export function workerLabel(assignee: string, kind: string): string {
   return assignee === ANY_AGENT ? `any agent taking ${kind} tasks` : (agentIdOf(assignee) ?? assignee);
 }
 
+/** The assignee that pins one agent. */
+export function assigneeOfAgent(agentId: string): string {
+  return `agent:${agentId}`;
+}
+
 export function agentIdOf(assignee: string): string | null {
   return assignee.startsWith("agent:") ? assignee.slice("agent:".length) : null;
 }

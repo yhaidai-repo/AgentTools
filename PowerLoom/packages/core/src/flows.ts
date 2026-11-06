@@ -1,5 +1,5 @@
 import { agentRun, flow, flowExecution, localItem, type PowerLoomDb } from "@powerloom/db";
-import { and, count, desc, eq, inArray, max, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, max, sql } from "drizzle-orm";
 import { flowStepsOf, type FlowTaskRow } from "./flowSteps";
 import type { Flow } from "./models/Flow";
 import { flowDefinitionSchema, type FlowDefinition } from "./models/FlowDefinition";
@@ -40,6 +40,14 @@ export async function readFlowExecution(db: PowerLoomDb, id: string, vault: stri
   return executionOf(row, tasks.get(row.id) ?? []);
 }
 
+// The definition an execution started from; null when the execution is gone or its row no longer parses.
+export async function readExecutionDefinition(db: PowerLoomDb, id: string): Promise<FlowDefinition | null> {
+  const [row] = await db.select({ definition: flowExecution.definition }).from(flowExecution).where(eq(flowExecution.id, id));
+  const parsed = row ? flowDefinitionSchema.safeParse(row.definition) : null;
+
+  return parsed?.success ? parsed.data : null;
+}
+
 export function flowOf(row: typeof flow.$inferSelect): Flow {
   return { id: row.id, vault: row.vault, name: row.name, version: row.version, definition: definitionOf(row.definition), createdAt: row.createdAt, updatedAt: row.updatedAt };
 }
@@ -64,8 +72,8 @@ export function executionOf(row: typeof flowExecution.$inferSelect, tasks: reado
   };
 }
 
-// Every task of the executions (a deleted one is gone for the flow too) with its run count and latest run, by execution,
-// oldest first.
+// Every task of the executions, a deleted one too (it still stands for its node, and the execution fails on it), with its
+// run count and latest run, by execution, oldest first.
 async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Promise<Map<string, FlowTaskRow[]>> {
   const byExecution = new Map<string, FlowTaskRow[]>();
 
@@ -76,7 +84,7 @@ async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Prom
     .select({ id: localItem.id, kind: localItem.kind, status: localItem.status, assignee: localItem.assignee, parentId: localItem.parentId, data: localItem.data, executionId, runs: count(agentRun.id), lastRunId: max(agentRun.id) })
     .from(localItem)
     .leftJoin(agentRun, eq(agentRun.itemId, localItem.id))
-    .where(and(inArray(executionId, executionIds), ne(localItem.status, "deleted")))
+    .where(inArray(executionId, executionIds))
     .groupBy(localItem.id)
     .orderBy(localItem.createdAt, localItem.id);
 
