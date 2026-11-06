@@ -41,7 +41,7 @@ export function ExecutionView({ initial, agents }: { initial: View; agents: Flow
   }, [running, execution.id]);
 
   const cancel = async () => {
-    if (!window.confirm(`Cancel execution ${execution.id}? Tasks it already created stay as they are.`)) return;
+    if (!window.confirm(`Cancel execution ${execution.id}? Its waiting tasks are cancelled; a running one finishes its run.`)) return;
     setBusy(true);
 
     const outcome = await cancelExecutionAction(execution.id);

@@ -1,4 +1,5 @@
 import { PostgresAgentConfigStore, type AgentDefinition } from "@agenttools/config";
+import { withoutRetiredAgents } from "@powerloom/core";
 import type { FlowAgent } from "@/models/FlowAgent";
 import { getPool } from "./db";
 
@@ -20,10 +21,15 @@ export async function loadAgentPalette(): Promise<AgentPalette> {
   try {
     const definitions = await new PostgresAgentConfigStore(getPool()).list();
 
-    return { agents: definitions.map(toFlowAgent), source: "database", error: null };
+    return { agents: paletteAgentsOf(definitions), source: "database", error: null };
   } catch (error) {
     return { agents: [], source: "database", error: error instanceof Error ? error.message : String(error) };
   }
+}
+
+/** The agents a flow can use: every stored agent but the retired ones, whose stored copy stays for the runs that name it. */
+export function paletteAgentsOf(definitions: AgentDefinition[]): FlowAgent[] {
+  return withoutRetiredAgents(definitions).map(toFlowAgent);
 }
 
 function toFlowAgent(agent: AgentDefinition): FlowAgent {

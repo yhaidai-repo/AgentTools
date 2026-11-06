@@ -1,6 +1,6 @@
 import { AdoClient } from "@powerloom/ado";
 import { AzureMcpServer, CosmosConnectionStrings, ServiceBusPeeker, type AzureMcpStart, type AzureUserLogin } from "@powerloom/azure";
-import { isAdoActive, isGitHubActive, isGoogleDriveReady, isWebSearchReady, readAdoSettings, readBrowserSettings, readAzureUserAccount, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readReadAzureSettings, readReadSqlSettings, readSandboxSettings, readWebSearchSettings, vaultBacklogRoot } from "@powerloom/core";
+import { RETIRED_AGENT_IDS, isAdoActive, isGitHubActive, isGoogleDriveReady, isWebSearchReady, readAdoSettings, readBrowserSettings, readAzureUserAccount, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readReadAzureSettings, readReadSqlSettings, readSandboxSettings, readWebSearchSettings, vaultBacklogRoot } from "@powerloom/core";
 import { ConfluenceClient } from "@powerloom/confluence";
 import type { PowerLoomDb } from "@powerloom/db";
 import { BrowserClient } from "@powerloom/browser";
@@ -31,7 +31,7 @@ import { repoGitAuth } from "./env";
 import { SearchThrottle } from "../webSearch/SearchThrottle";
 import { SearxngClient } from "../webSearch/SearxngClient";
 import type { DepsEnv } from "./models/DepsEnv";
-import { RETIRED_AGENT_IDS, disableRetiredAgents } from "./retiredAgents";
+import { disableRetiredAgents } from "./retiredAgents";
 import { migrateReviewSkills } from "./migrateReviewSkills";
 import { restoreReleasedAgents } from "./restoreReleasedAgents";
 import { renameStoredDemonstration } from "./demonstrationRename/renameStoredDemonstration";

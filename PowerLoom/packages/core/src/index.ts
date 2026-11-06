@@ -56,6 +56,7 @@ export type { CreateSkillInput } from "./models/CreateSkillInput";
 export { createAgentCommand, prepareAgentCreation } from "./commands/createAgentCommand";
 export { createSkillCommand } from "./commands/createSkillCommand";
 export { newAgentTemplate } from "./agents/newAgentTemplate";
+export { RETIRED_AGENT_IDS, withoutRetiredAgents } from "./agents/retiredAgents";
 export { providerOfModel, withModelProvider } from "./agents/modelProvider";
 export { readPromptFile } from "./agents/promptFiles";
 export { loadPromptVersions } from "./agents/promptVersions";

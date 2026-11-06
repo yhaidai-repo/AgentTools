@@ -1,3 +1,4 @@
+import { withoutRetiredAgents } from "@powerloom/core";
 import type { ReactNode } from "react";
 import { PeriodPicker } from "@/components/PeriodPicker";
 import { getAgentConfig } from "@/lib/agentConfig";
@@ -16,7 +17,7 @@ import { SubscriptionMeters } from "./SubscriptionMeters";
 export async function OverviewTab({ vault, params, tabs, paused }: { vault: string; params: { range?: string }; tabs: ReactNode; paused: boolean }) {
   const range = periodOf(params.range);
   const since = await periodStart(range, vault);
-  const agents = await getAgentConfig().list();
+  const agents = withoutRetiredAgents(await getAgentConfig().list());
 
   return (
     <>

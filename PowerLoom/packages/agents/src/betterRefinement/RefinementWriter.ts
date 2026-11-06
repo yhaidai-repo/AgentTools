@@ -3,7 +3,7 @@ import { localItem, workItem } from "@powerloom/db";
 import { createListSkillsTool, listSkills, type ToolDefinition } from "@agenttools/runtime";
 import { eq } from "drizzle-orm";
 import { documentedRepos } from "../docsRepos";
-import type { RunEstimate } from "../estimate/RunEstimate";
+import { withEstimateFirst } from "../estimate/withEstimateFirst";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { TaskContext } from "../models/TaskContext";
 import { buildPbiMessage } from "../refinement/pbiMessage";
@@ -69,11 +69,4 @@ export class RefinementWriter implements RunWriter {
   settlement(): WriterSettlement | null {
     return this.draft.refinement ? null : { kind: "missing", output: "a refinement (write_refinement)" };
   }
-}
-
-function withEstimateFirst(tool: ToolDefinition<any>, estimate: RunEstimate): ToolDefinition<any> {
-  return {
-    ...tool,
-    handler: async (input) => (estimate.isMissing ? { text: "Not saved: record the estimate first (record_estimate, both values), then call write_refinement again.", isError: true } : tool.handler(input)),
-  };
 }
