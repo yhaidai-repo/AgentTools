@@ -165,6 +165,7 @@ export type { FlowDefinition, FlowNode, FlowAgentNode, FlowTriggerNode, FlowEdge
 export type { Flow } from "./models/Flow";
 export type { FlowExecution } from "./models/FlowExecution";
 export type { FlowExecutionRun } from "./models/FlowExecutionRun";
+export type { FlowRunEstimate } from "./models/FlowRunEstimate";
 export type { FlowExecutionStep, FlowStepStatus } from "./models/FlowExecutionStep";
 export { flowStepsOf, flowMarkersOf } from "./flowSteps";
 export type { FlowMarkers, FlowTaskRow } from "./flowSteps";

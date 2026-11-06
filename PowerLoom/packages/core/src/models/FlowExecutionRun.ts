@@ -1,4 +1,5 @@
 import type { runOutcome } from "@powerloom/db";
+import type { FlowRunEstimate } from "./FlowRunEstimate";
 
 // One agent run of a task that belongs to an execution (a node's own task, or one an agent created inside it), with what
 // it produced: the result it wrote through write_result, the result items it made, its outputs (the Flow app's execution page).
@@ -21,4 +22,6 @@ export interface FlowExecutionRun {
   resultItemsBody: string | null;
   /** What the run listed as made: item ids, note names. */
   outputs: string[];
+  /** The run's task's latest estimate; null when neither it nor its PBI has one. */
+  estimate: FlowRunEstimate | null;
 }

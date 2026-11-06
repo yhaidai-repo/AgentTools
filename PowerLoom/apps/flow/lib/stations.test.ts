@@ -32,7 +32,7 @@ function step(nodeId: string, agent: string, status: StepView["status"], itemId:
 }
 
 function run(runId: number, nodeId: string, seconds: number): RunView {
-  return { runId, agent: "a", taskId: "t", taskTitle: "t", nodeId, outcome: "success", error: null, startedAt: "", endedAt: null, resultStatus: null, resultBody: null, resultItemsBody: null, outputs: [], seconds, taskUrl: "", runUrl: "" };
+  return { runId, agent: "a", taskId: "t", taskTitle: "t", nodeId, outcome: "success", error: null, startedAt: "", endedAt: null, resultStatus: null, resultBody: null, resultItemsBody: null, outputs: [], estimate: null, seconds, taskUrl: "", runUrl: "" };
 }
 
 function execution(status: ExecutionView["status"], steps: StepView[], runs: RunView[] = []): ExecutionView {
