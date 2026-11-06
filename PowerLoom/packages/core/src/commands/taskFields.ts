@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { USER_TASK_TYPES } from "../agentStages";
+import { demonstrationInput } from "../demonstrations/taskInput";
 
 // What a new task and a schedule by task type share (the Tasks page's form), described once for both commands.
 export const taskFields = {
@@ -9,4 +10,5 @@ export const taskFields = {
   acceptanceCriteria: z.string().trim().min(1).describe("When it is done"),
   pbi: z.string().trim().min(1).nullable().default(null).describe("The PBI (id or ADO link): refinement, design and test need one; research and custom types read repos without one"),
   repos: z.array(z.string().trim().min(1)).default([]).describe("Repos to read when there is no PBI (list_repos)"),
+  demonstration: demonstrationInput.nullable().default(null).describe("Type demonstration only, and required for it unless the description already has a demonstration input block: the app the guide shows (local DevHub stack or remote URL), who it is for and what the agent may do there. The flows to show go in the description"),
 };

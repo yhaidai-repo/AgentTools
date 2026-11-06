@@ -207,6 +207,7 @@ export class AgentToolset {
       }));
     }
     if (!this.input.tasks) await joinAskedToReceivers(deps.db, this.tasks, taskIds);
+    this.result.resolveCreated(taskIds);
     const captureIds: string[] = [];
     if (!this.input.captures && this.task.pbiId !== null) for (const capture of this.captures) {
       captureIds.push(...await commitStep(deps.db, root, runId, "capture", capture, async tx => {
@@ -352,7 +353,7 @@ export class AgentToolset {
     // A writer's tool with a shared tool's name gives way to it.
     const own = this.writers.map((writer) => ({ source: grantSource(agent, writer.integration), tools: ownTools(writer.tools(log, { estimate: this.estimate, tasks: this.tasks }), toolsOf(shared)) }));
 
-    return [...shared, ...own, { source: EVERY_AGENT, tools: [createResultTool(this.result, log)] }];
+    return [...shared, ...own, { source: EVERY_AGENT, tools: [createResultTool(this.result, log, this.tasks)] }];
   }
 }
 

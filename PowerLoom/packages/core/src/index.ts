@@ -258,6 +258,7 @@ export type { CaptureWorkPort } from "./models/CaptureWorkPort";
 export * from "./logs";
 
 export * from "./demonstrations/request";
+export * from "./demonstrations/taskInput";
 export * from "./demonstrations/models";
 export type { GuideGateReport } from "./demonstrations/models/GuideGateReport";
 export type { GuideGateStep } from "./demonstrations/models/GuideGateStep";

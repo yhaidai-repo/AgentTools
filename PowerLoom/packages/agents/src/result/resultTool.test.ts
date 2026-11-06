@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ReadLog } from "../evidence/ReadLog";
+import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import { z } from "zod";
 import { RESULT_TOOL, createResultTool } from "./resultTool";
 import { RunResult } from "./RunResult";
@@ -35,6 +36,27 @@ describe(RESULT_TOOL, () => {
 
     assert.deepEqual(result.latest?.waitingFor, ["Q-30474-004"]);
     assert.equal(RESULT_INPUT.safeParse({ status: "blocked", body: "x", waiting_for: ["the approval question"] }).success, false);
+  });
+
+  it("takes new:<n> of a task or hand-off made earlier in the run and refuses one not made yet", async () => {
+    const result = new RunResult();
+    const tool = createResultTool(result, new ReadLog("x"), [{ title: "Grant DevHub access" } as CreatedTask]);
+
+    const refused = await tool.handler(RESULT_INPUT.parse({ status: "blocked", body: "Waits for access", waiting_for: ["new:2"] }));
+    await tool.handler(RESULT_INPUT.parse({ status: "blocked", body: "Waits for access", waiting_for: ["new:1", "Q-30474-004"] }));
+
+    assert.equal(refused.isError, true);
+    assert.match(refused.text, /new:2 is not a task or hand-off made earlier in this run \(1 so far\)/);
+    assert.deepEqual(result.latest?.waitingFor, ["new:1", "Q-30474-004"]);
+  });
+
+  it("waits for the ids written for its new:<n> once the run commits", () => {
+    const result = new RunResult();
+
+    result.record({ status: "blocked", body: "Waits", data: null, evidence: [], waitingFor: ["new:1", "Q-30474-004", "new:3"] });
+    result.resolveCreated(["HT-30474-001"]);
+
+    assert.deepEqual(result.latest?.waitingFor, ["HT-30474-001", "Q-30474-004"]);
   });
 
   it("refuses evidence the run never read and keeps the earlier result", async () => {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Command } from "../models/Command";
 import type { CommandContext } from "../models/CommandContext";
+import { demonstrationTaskDescription, type DemonstrationInput } from "../demonstrations/taskInput";
 import { vaultInput } from "./inputs";
 import { mapOutcome } from "./mapOutcome";
 import { taskFields } from "./taskFields";
@@ -13,6 +14,7 @@ interface CreateTaskInput {
   acceptanceCriteria: string;
   pbi: string | null;
   repos: string[];
+  demonstration: DemonstrationInput | null;
   cron: string | null;
   enabled: boolean;
 }
@@ -27,7 +29,7 @@ interface CreatedTaskOrSchedule {
 // The Tasks page's New task: one task now, or with a cron a schedule by task type (user decision 2026-10-14).
 export const createTaskCommand: Command<CreateTaskInput, CreatedTaskOrSchedule> = {
   name: "task.create",
-  description: "Create a task for any agent taking its type (the Tasks page's New task), or with a cron a schedule that creates it on each tick (none while the last one still waits). PowerLoom checks it against its type (PBI, repos). Ask the user for the type (offer the types this tool lists), the one-line title, what to do and when it is done, and the PBI where the type needs one; never invent them. Show the user the task before creating it.",
+  description: "Create a task for any agent taking its type (the Tasks page's New task), or with a cron a schedule that creates it on each tick (none while the last one still waits). PowerLoom checks it against its type (PBI, repos). Ask the user for the type (offer the types this tool lists), the one-line title, what to do and when it is done, and the PBI where the type needs one, and for a demonstration its inputs (demonstration) and the flows to show; never invent them. Show the user the task before creating it.",
   input: z.object({
     vault: vaultInput,
     ...taskFields,
@@ -35,7 +37,15 @@ export const createTaskCommand: Command<CreateTaskInput, CreatedTaskOrSchedule> 
     enabled: z.boolean().default(true).describe("A schedule's switch (off: only schedule_tick creates its task)"),
   }),
   async run(context, input) {
-    return input.cron === null ? createTask(context, input) : createSchedule(context, input, input.cron);
+    const description = demonstrationTaskDescription(input.type, input.description, input.demonstration);
+
+    if (!description.ok) {
+      return description;
+    }
+
+    const described = { ...input, description: description.value };
+
+    return input.cron === null ? createTask(context, described) : createSchedule(context, described, input.cron);
   },
 };
 

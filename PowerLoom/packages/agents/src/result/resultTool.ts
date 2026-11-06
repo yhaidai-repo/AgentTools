@@ -3,6 +3,7 @@ import { z } from "zod";
 import { optionalEvidenceInput } from "../evidence/evidenceInput";
 import { evidenceProblems } from "../evidence/evidenceProblems";
 import type { ReadLog } from "../evidence/ReadLog";
+import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { ResultDraft } from "./models/ResultDraft";
 import type { RunResult } from "./RunResult";
 
@@ -10,25 +11,26 @@ type Input = z.infer<z.ZodObject<typeof INPUT>>;
 
 export const RESULT_TOOL = "write_result";
 
-const ITEM_ID = /^[A-Z]{1,3}-\d+(-\d+)?$/;
+const ITEM_REF = /^([A-Z]{1,3}-\d+(-\d+)?|new:\d+)$/;
+const NEW_REF = /^new:(\d+)$/;
 
 const INPUT = {
   status: z.enum(["complete", "partial", "blocked"]).describe("complete: the task is done (also when a bounded search found nothing and that answers it: your own result tool's not_found); partial: what you have so far, or a search cut short; blocked: something stops you, named in the result (the question or task you created)"),
   body: z.string().min(1).describe("The result in Markdown, in the sections your instructions ask for; the first line is its one-line summary"),
   data: z.record(z.string(), z.unknown()).optional().describe("The structured result, when your instructions ask for one"),
   evidence: optionalEvidenceInput.describe("Every source the result relies on"),
-  waiting_for: z.array(z.string().regex(ITEM_ID, "an item id such as Q-30474-004")).optional().describe("For status partial or blocked: the ids of existing open items (questions, tasks) the result waits for, when you cite one instead of creating a new one. The task runs again once they close; a result that isn't complete with nothing created and nothing named here ends blocked for a person"),
+  waiting_for: z.array(z.string().regex(ITEM_REF, "an item id such as Q-30474-004, or new:<n> of a task or hand-off made earlier in this run")).optional().describe("For status partial or blocked: the ids of open items (questions, tasks) the result waits for, or new:<n> of a task or hand-off you made earlier in this run. The task runs again once they close; a result that isn't complete with nothing created and nothing named here ends blocked for a person"),
 };
 
 // The one way any agent records what its run produced (user decision 2026-10-22): one result per run, kept as the task's
 // history and rendered under the task in the backlog vault. Agents with a result tool of their own call this one too.
-export function createResultTool(result: RunResult, readLog: ReadLog): ToolDefinition<any> {
+export function createResultTool(result: RunResult, readLog: ReadLog, created: readonly CreatedTask[] = []): ToolDefinition<any> {
   return defineTool({
     name: RESULT_TOOL,
     description: "Record this run's result: its status, the result in Markdown and the evidence behind it. Before long work, record it with status partial, so a run cut short keeps what it has; each call replaces the earlier one, and the last one, after your role's own output, is the run's. A question or task you created for what blocks you is reported here with status blocked.",
     input: INPUT,
     handler: async (input: Input) => {
-      const problems = evidenceProblems(input.evidence, readLog);
+      const problems = [...evidenceProblems(input.evidence, readLog), ...unknownNewRefs(input.waiting_for ?? [], created.length)];
 
       if (problems.length > 0) {
         return { text: `Result not recorded, fix and call again:\n- ${problems.join("\n- ")}`, isError: true };
@@ -40,6 +42,19 @@ export function createResultTool(result: RunResult, readLog: ReadLog): ToolDefin
     },
     replayOnResume: true,
   });
+}
+
+// A new:<n> names the n-th task or hand-off made so far; the id written for it replaces it when the run commits.
+function unknownNewRefs(waitingFor: string[], createdCount: number): string[] {
+  return waitingFor
+    .filter((ref) => isUnknownNewRef(ref, createdCount))
+    .map((ref) => `waiting_for ${ref} is not a task or hand-off made earlier in this run (${createdCount} so far)`);
+}
+
+function isUnknownNewRef(ref: string, createdCount: number): boolean {
+  const created = NEW_REF.exec(ref);
+
+  return created !== null && (Number(created[1]) < 1 || Number(created[1]) > createdCount);
 }
 
 function toDraft(input: Input): ResultDraft {
