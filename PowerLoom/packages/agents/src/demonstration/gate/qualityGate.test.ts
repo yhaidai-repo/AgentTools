@@ -30,7 +30,7 @@ function raster(varied = true, width = VIEWPORT.width, height = VIEWPORT.height)
 }
 
 function shot(moment: RenderedShot["moment"], overrides: Partial<RenderedShot> = {}): RenderedShot {
-  return { step: moment === "final" ? null : 0, moment, frames: [], raster: raster(), masks: 0, sha256: "a".repeat(64), ...overrides };
+  return { step: moment === "final" ? null : 0, moment, frames: [], raster: raster(), masks: 0, hidden: 0, sha256: "a".repeat(64), ...overrides };
 }
 
 function render(overrides: Partial<RenderResult> = {}): RenderResult {
@@ -74,6 +74,18 @@ describe("quality gate", () => {
     assert.match(masked.problems.join(" "), /2 region\(s\) would need a mask/);
     assert.equal(masked.maskedRegions, 2);
     assert.match(resized.problems.join(" "), /800×600, not the fixed 1280×800/);
+  });
+
+  it("passes with hidden sensitive values, reports them apart from masks, and still fails on masks", () => {
+    const hiddenOnly = gateReport(scenario, render({ shots: [shot("before", { hidden: 3 }), shot("final", { hidden: 1 })] }), GIF, "now");
+    const both = gateReport(scenario, render({ shots: [shot("before", { hidden: 3, masks: 1 }), shot("final")] }), GIF, "now");
+
+    assert.equal(hiddenOnly.passed, true);
+    assert.equal(hiddenOnly.hiddenRegions, 4);
+    assert.equal(hiddenOnly.maskedRegions, 0);
+    assert.equal(both.passed, false);
+    assert.equal(both.hiddenRegions, 3);
+    assert.match(both.problems.join(" "), /1 region\(s\) would need a mask/);
   });
 
   it("fails past the frame, duration and size limits", () => {

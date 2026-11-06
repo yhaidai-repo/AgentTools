@@ -3,7 +3,7 @@ import type { Raster } from "../media/models/Raster";
 import type { FrameCamera } from "./models/FrameCamera";
 
 type Call = { name: string; input: Record<string, any> };
-type Options = { failing?: string; missing?: string; password?: string; masks?: number; endPath?: string; missingText?: string[]; frame?: (shot: number) => Raster };
+type Options = { failing?: string; missing?: string; password?: string; masks?: number; hidden?: number; endPath?: string; missingText?: string[]; frame?: (shot: number) => Raster };
 
 const NAMES = ["browser_open", "browser_close", "browser_navigate", "browser_resize", "browser_emulate_media", "browser_evaluate", "browser_click", "browser_type", "browser_type_secret", "browser_press_key", "browser_select_option", "browser_wait_for"];
 
@@ -25,7 +25,7 @@ export function fakeScenarioBrowser(options: Options = {}) {
   }));
   let shots = 0;
   const frame = options.frame ?? ((shot: number) => solid(64, 40, shot));
-  const camera: FrameCamera = { captureFrame: async () => ({ raster: frame(++shots), masks: options.masks ?? 0, sha256: String(shots).padStart(64, "0") }) };
+  const camera: FrameCamera = { captureFrame: async () => ({ raster: frame(++shots), masks: options.masks ?? 0, hidden: options.hidden ?? 0, sha256: String(shots).padStart(64, "0") }) };
 
   return { tools, camera, calls };
 }

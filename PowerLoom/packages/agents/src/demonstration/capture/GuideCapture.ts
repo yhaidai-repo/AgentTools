@@ -1,26 +1,31 @@
 import { createHash } from "node:crypto";
 import type { ToolDefinition, ToolResult } from "@agenttools/runtime";
 import type { BrowserClient } from "@powerloom/browser";
-import type { SensitiveType } from "@powerloom/core";
+import { GLOBAL_SENSITIVE_TYPES, type SensitiveType } from "@powerloom/core";
 import type { CaptureRecord } from "../models/CaptureRecord";
 import type { Raster } from "../media/models/Raster";
 import { encodePng, tryDecodePng } from "../media/raster";
-import { applyRegion } from "../media/regions";
+import { applyRegion, applySolidBlur } from "../media/regions";
 import type { FrameCamera } from "../scenario/models/FrameCamera";
 import { ALWAYS_MASKED, evaluatedObject, maskBoxes, maskBoxesScript } from "./pageScripts";
+import { loadNameLists, NAME_RUNS_SCRIPT, namesIn } from "./nameDetection";
+import type { VaultRulesResult } from "./models/VaultRulesResult";
+import { NO_VAULT_RULES } from "./sensitiveRules";
+import { sensitiveBoxesScript } from "./sensitiveScript";
 
 const SIMPLE_FILE = /^[A-Za-z0-9][A-Za-z0-9_-]*\.png$/;
 
 type Captured = { record: CaptureRecord; raster: Raster; page: string | null } | { problem: string };
 
-// The run's screenshot boundary (Demonstration): every screenshot is masked before the agent sees it, the raw file
-// stays in the browser service, and what was masked is remembered for the derivatives. The scenario renderer takes its
+// The run's screenshot boundary (Demonstration): every screenshot is masked and its sensitive values are hidden before
+// the agent sees it, the raw file stays in the browser service, and what was hidden is remembered for the derivatives. The scenario renderer takes its
 // frames through the same boundary, with the run's browser tools behind the task's policy.
 export class GuideCapture implements FrameCamera {
   private owner: string | null = null;
   private client: BrowserClient | null = null;
   private selectors: string[] = ALWAYS_MASKED;
-  private types: SensitiveType[] = [];
+  private types: SensitiveType[] = [...GLOBAL_SENSITIVE_TYPES];
+  private vaultRules: VaultRulesResult = { rules: NO_VAULT_RULES };
   private openCase: string | null = null;
   private screenshotTool: ToolDefinition<any> | null = null;
   private evaluateTool: ToolDefinition<any> | null = null;
@@ -36,6 +41,11 @@ export class GuideCapture implements FrameCamera {
 
   useSensitiveTypes(types: SensitiveType[]): void {
     this.types = types;
+  }
+
+  /** The vault's own rules for its sensitive types; when they couldn't be read, every capture is refused with the reason. */
+  useVaultRules(rules: VaultRulesResult): void {
+    this.vaultRules = rules;
   }
 
   get sensitiveTypes(): SensitiveType[] {
@@ -89,21 +99,22 @@ export class GuideCapture implements FrameCamera {
       return { problem: `${file} changed since it was captured; take the screenshot again.` };
     }
 
-    record.masks.forEach((box) => applyRegion(raster, { ...box, style: "solid" }));
+    this.hideIn(raster, record);
 
     return { record, raster };
   }
 
-  /** A renderer frame: the open case's viewport, masked like any screenshot; how many regions needed a mask. A render's
+  /** A renderer frame: the open case's viewport, masked like any screenshot; how many regions needed a mask and how many
+   *  sensitive values were hidden. A render's
    *  case is new, with no saved password to autofill, so an empty password field has nothing to show and needs no mask. */
-  async captureFrame(file: string): Promise<{ raster: Raster; masks: number; sha256: string } | { problem: string }> {
+  async captureFrame(file: string): Promise<{ raster: Raster; masks: number; hidden: number; sha256: string } | { problem: string }> {
     const captured = await this.capture(file, false, true);
 
     if ("problem" in captured) {
       return captured;
     }
 
-    return { raster: captured.raster, masks: captured.record.masks.length, sha256: captured.record.rawSha256 };
+    return { raster: captured.raster, masks: captured.record.masks.length, hidden: captured.record.hidden.length, sha256: captured.record.rawSha256 };
   }
 
   private handlerFor(tool: ToolDefinition<any>): (input: any) => Promise<ToolResult> {
@@ -135,9 +146,10 @@ export class GuideCapture implements FrameCamera {
     }
 
     const masked = captured.record.masks.length;
+    const hidden = captured.record.hidden.length;
 
     return {
-      text: `Screenshot saved as ${file} in case ${captured.record.caseName} (${captured.raster.width}×${captured.raster.height} CSS px); ${masked} region(s) masked solid before you saw it. Import it with add_guide_image.`,
+      text: `Screenshot saved as ${file} in case ${captured.record.caseName} (${captured.raster.width}×${captured.raster.height} CSS px); ${masked} region(s) masked solid and ${hidden} sensitive value(s) hidden before you saw it. Import it with add_guide_image.`,
       images: [{ data: encodePng(captured.raster).toString("base64"), mimeType: "image/png" }],
     };
   }
@@ -171,16 +183,58 @@ export class GuideCapture implements FrameCamera {
       return { problem: `Could not locate the masked fields${located?.error ? ": " + located.error : ""}; screenshot refused.` };
     }
 
+    const sensitive = await this.locateSensitive();
+
+    if ("problem" in sensitive) {
+      return sensitive;
+    }
+
     const shot = await this.screenshotTool.handler({ type: "png", scale: "css", filename: file, ...(fullPage ? { fullPage: true } : {}) });
 
     if (shot.isError) {
       return { problem: shot.text };
     }
 
-    return this.maskedFile(file, fullPage, located);
+    return this.maskedFile(file, fullPage, located, sensitive.located);
   }
 
-  private async maskedFile(file: string, fullPage: boolean, located: Record<string, unknown>): Promise<Captured> {
+  private async namesOnPage(): Promise<{ found: string[] } | { problem: string }> {
+    if (!this.types.includes("real-names")) {
+      return { found: [] };
+    }
+
+    const answer = await this.evaluateTool!.handler({ function: NAME_RUNS_SCRIPT });
+    const located = answer.isError ? null : evaluatedObject(answer.text);
+
+    if (!Array.isArray(located?.runs)) {
+      return { problem: `Could not check the page for names${typeof located?.error === "string" ? ": " + located.error : ""}; screenshot refused.` };
+    }
+
+    return { found: namesIn(located.runs.map(String), await loadNameLists()) };
+  }
+
+  private async locateSensitive(): Promise<{ located: Record<string, unknown> } | { problem: string }> {
+    if ("problem" in this.vaultRules) {
+      return { problem: `Could not load the sensitive data rules: ${this.vaultRules.problem}; screenshot refused.` };
+    }
+
+    const names = await this.namesOnPage();
+
+    if ("problem" in names) {
+      return names;
+    }
+
+    const answer = await this.evaluateTool!.handler({ function: sensitiveBoxesScript(this.types, names.found, this.vaultRules.rules) });
+    const located = answer.isError ? null : evaluatedObject(answer.text);
+
+    if (!located || typeof located.error === "string") {
+      return { problem: `Could not check the page for sensitive data${located?.error ? ": " + located.error : ""}; screenshot refused.` };
+    }
+
+    return { located };
+  }
+
+  private async maskedFile(file: string, fullPage: boolean, located: Record<string, unknown>, sensitive: Record<string, unknown>): Promise<Captured> {
     const caseName = this.openCase!;
     const answer = await this.client!.browserImage(this.owner!, caseName, file);
 
@@ -195,15 +249,21 @@ export class GuideCapture implements FrameCamera {
     if (!raster) {
       return { problem: "The screenshot is not a readable PNG." };
     }
+
     const masks = maskBoxes(located, fullPage, raster.width, raster.height);
+    const hidden = maskBoxes(sensitive, fullPage, raster.width, raster.height);
+    const record = { caseName, file, rawSha256: sha256(bytes), width: raster.width, height: raster.height, masks, hidden };
 
-    masks.forEach((box) => applyRegion(raster, { ...box, style: "solid" }));
-
-    const record = { caseName, file, rawSha256: sha256(bytes), width: raster.width, height: raster.height, masks };
-
+    this.hideIn(raster, record);
     this.records.set(caseName + "/" + file, record);
 
     return { record, raster, page: typeof located.page === "string" ? located.page : null };
+  }
+
+  // Solid blur for the sensitive values first, then the solid masks; every path that shows or derives pixels goes through here.
+  private hideIn(raster: Raster, record: CaptureRecord): void {
+    record.hidden.forEach((box) => applySolidBlur(raster, box));
+    record.masks.forEach((box) => applyRegion(raster, { ...box, style: "solid" }));
   }
 }
 

@@ -1,15 +1,20 @@
 import type { SensitiveType } from "@powerloom/core";
-import { detectionOf } from "./sensitiveRules";
+import type { VaultRules } from "./models/VaultRules";
+import { detectionWithNames, NO_VAULT_RULES } from "./sensitiveRules";
+
+// What a section keeps readable so it stays recognizable: headings, labels and the tab buttons.
+const SECTION_LABELS = "h1,h2,h3,h4,h5,h6,label,th,dt,legend,button,a[role=tab],[class*=\"title\"],[class*=\"label\"],[class*=\"header\"]";
 
 /** browser_evaluate source: the boxes of what `types` hide, in CSS pixels of the viewport, as tight as the text allows: the
  *  matched characters, a field's own box, the text beside a label. An iframe can't be read, so its whole box counts. Any
  *  failure comes back as `error`, so a caller can refuse the capture instead of taking it unchecked. */
-export function sensitiveBoxesScript(types: readonly SensitiveType[]): string {
+export function sensitiveBoxesScript(types: readonly SensitiveType[], names: readonly string[] = [], vaultRules: VaultRules = NO_VAULT_RULES): string {
   return `() => {
-    const { patterns, labels } = ${JSON.stringify(detectionOf(types))};
+    const { patterns, labels, valueSelectors, sectionSelectors, wholeSelectors } = ${JSON.stringify(detectionWithNames(types, names, vaultRules))};
     const boxes = [];
     const regexes = () => patterns.map((pattern) => new RegExp(pattern.source, pattern.flags));
-    const names = labels.map((label) => label.replace(/[-]/g, "\\\\-").replace(/\\s+/g, "\\\\s+")).join("|");
+    const escapeRegex = (text) => text.replace(/[.*+?^\${}()|[\\]\\\\-]/g, "\\\\$&");
+    const names = labels.map((label) => escapeRegex(label).replace(/\\s+/g, "\\\\s+")).join("|");
     const wholeLabel = new RegExp("^\\\\s*(?:" + names + ")\\\\s*[*#]?\\\\s*:?\\\\s*$", "i");
     const inlineLabel = new RegExp("^\\\\s*(?:" + names + ")\\\\s*:\\\\s*(\\\\S.*)$", "i");
     const skippedFields = new Set(["hidden", "checkbox", "radio", "button", "submit", "reset", "file", "range", "color", "password"]);
@@ -35,7 +40,12 @@ export function sensitiveBoxesScript(types: readonly SensitiveType[]): string {
       if (!isField(element)) return markContents(element);
       if (fieldText(element).trim()) keep(element.getBoundingClientRect());
     };
-    const valueBeside = (element) => element.closest("label")?.control ?? element.nextElementSibling;
+    const inHeaderRow = (element) => element.closest('th, thead, [role="columnheader"], [class*="header"]') !== null;
+    const siblingValue = (element) => {
+      const sibling = element.nextElementSibling;
+      return sibling && !wholeLabel.test(sibling.textContent) ? sibling : null;
+    };
+    const valueBeside = (element) => element.closest("label")?.control ?? (inHeaderRow(element) ? null : siblingValue(element));
     const markLabelled = (node, parent) => {
       if (!names) return;
       const text = node.textContent;
@@ -69,10 +79,28 @@ export function sensitiveBoxesScript(types: readonly SensitiveType[]): string {
         if (shown(frame)) keep(frame.getBoundingClientRect());
       }
     };
+    const sectionSkipped = ${JSON.stringify(SECTION_LABELS)};
+    const elementsMatching = (selectors) => selectors.flatMap((selector) => Array.from(document.querySelectorAll(selector)));
+    const markValueSelectors = () => elementsMatching(valueSelectors).forEach((element) => markValueOf(element));
+    const isSectionValue = (node) => {
+      const text = node.textContent.trim();
+      return text !== "" && !text.endsWith(":") && readable(node.parentElement) && !node.parentElement.matches(sectionSkipped);
+    };
+    const markSectionTexts = (section) => {
+      const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (isSectionValue(node)) markText(node, 0, node.textContent.length);
+      }
+    };
+    const markSections = () => elementsMatching(sectionSelectors).forEach(markSectionTexts);
+    const markWholeSelectors = () => elementsMatching(wholeSelectors).filter(shown).forEach((element) => keep(element.getBoundingClientRect()));
     try {
       markTextNodes();
       markFields();
       markFrames();
+      markValueSelectors();
+      markSections();
+      markWholeSelectors();
     } catch (error) {
       return { error: "Sensitive data detection failed: " + error };
     }

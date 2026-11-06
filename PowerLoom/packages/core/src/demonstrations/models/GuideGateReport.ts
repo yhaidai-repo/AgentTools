@@ -14,5 +14,6 @@ export interface GuideGateReport {
   width: number;
   height: number;
   maskedRegions: number;
+  hiddenRegions: number;
   endState: { expectedPath: string | null; actualPath: string | null; missingText: string[]; matched: boolean };
 }

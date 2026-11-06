@@ -61,15 +61,19 @@ async function saveRender(host: ScenarioHost, scenario: Scenario, rendered: Rend
 
 function gifMedia(scenario: Scenario, rendered: RenderedScenario, input: MediaText): NewGuideMedia {
   const shots = rendered.render.shots.map((shot) => shot.sha256);
-  const transform = { sourceSha256: shots, captureMasks: 0, regions: [], crop: null, scale: GIF_WIDTH / VIEWPORT.width };
+  const transform = { sourceSha256: shots, captureMasks: 0, hiddenRegions: hiddenIn(rendered.render.shots), regions: [], crop: null, scale: GIF_WIDTH / VIEWPORT.width };
 
   return { ...renderedFrom(scenario, rendered, input), name: scenario.name + ".gif", mediaType: "image/gif", width: rendered.report.width, height: rendered.report.height, caption: input.caption, transform };
 }
 
 function finalFrameMedia(scenario: Scenario, rendered: RenderedScenario, input: MediaText): NewGuideMedia {
-  const transform = { sourceSha256: rendered.render.shots.slice(-1).map((shot) => shot.sha256), captureMasks: 0, regions: [], crop: null, scale: 1 };
+  const transform = { sourceSha256: rendered.render.shots.slice(-1).map((shot) => shot.sha256), captureMasks: 0, hiddenRegions: hiddenIn(rendered.render.shots.slice(-1)), regions: [], crop: null, scale: 1 };
 
   return { ...renderedFrom(scenario, rendered, input), name: scenario.name + "-result.png", mediaType: "image/png", width: VIEWPORT.width, height: VIEWPORT.height, caption: scenario.title, transform };
+}
+
+function hiddenIn(shots: { hidden: number }[]): number {
+  return shots.reduce((sum, shot) => sum + shot.hidden, 0);
 }
 
 function renderedFrom(scenario: Scenario, rendered: RenderedScenario, input: MediaText) {
