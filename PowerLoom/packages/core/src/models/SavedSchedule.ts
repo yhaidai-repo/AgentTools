@@ -3,4 +3,5 @@ export interface SavedSchedule {
   name: string;
   cron: string;
   enabled: boolean;
+  flowId: string | null;
 }

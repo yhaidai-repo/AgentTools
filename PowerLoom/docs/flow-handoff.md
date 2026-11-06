@@ -32,7 +32,7 @@ Nothing is deployed. The compose image was never rebuilt from these branches and
 | 3 | Flow app on the real API (reads, server actions, run dialog, executions, web flow tag) | **code complete, builds and unit tests green, never run against a migrated database, no browser check** | `04e7185c` and the commit that adds this file |
 | 4 | Project entity (holds PBIs and tasks; Flow picks targets per project) | not started | – |
 | 5 | Parallel agent runs (`RUNNER_MAX_PARALLEL_RUNS`) | done on its own branch, suites green, **no live run** | `5698a9e9` |
-| 6 | Triggers (ADO events, schedule, manual, custom) | deferred by the user, design open | – |
+| 6 | Triggers (ADO events, schedule, manual, custom) | schedule built (a `task_schedule` with a `flow_id`; the trigger node's panel in the editor), suites green, **no live run**; ADO events and custom deferred by the user, design open | – |
 | 7 | Configuration and Management apps | not started | – |
 
 ## What to do next, in order
