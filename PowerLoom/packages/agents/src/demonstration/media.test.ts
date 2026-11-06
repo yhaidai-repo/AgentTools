@@ -133,6 +133,33 @@ describe("capture boundary", () => {
     assert.match(frame.sha256, /^[a-f0-9]{64}$/);
   });
 
+  it("lets only a renderer frame skip an empty password field", async () => {
+    const { tools, client } = browser(new Map(), []);
+    const evaluate = tools.find((tool) => tool.name === "browser_evaluate")!;
+    const answer = evaluate.handler;
+    const scripts: string[] = [];
+
+    evaluate.handler = async (input) => {
+      scripts.push(String(input.function));
+
+      return answer(input);
+    };
+
+    const capture = new GuideCapture();
+
+    capture.bind(OWNER, client as any, []);
+
+    const wrapped = capture.wrap(tools);
+    const run = (name: string, input: Record<string, unknown> = {}) => wrapped.find((tool) => tool.name === name)!.handler(input);
+
+    await run("browser_open", { case: "demo.case" });
+    await run("browser_take_screenshot", { filename: "01-form.png" });
+    await capture.captureFrame("render-demo-00.png");
+
+    assert.match(scripts[0], /const skipEmptyPasswords = false;/);
+    assert.match(scripts[1], /const skipEmptyPasswords = true;/);
+  });
+
   it("refuses element screenshots, path filenames and an unknown mask location", async () => {
     const { run } = await openCapture();
 

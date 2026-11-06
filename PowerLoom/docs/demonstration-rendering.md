@@ -76,7 +76,8 @@ model's choices and the person.
 ## Quality gate (`gate/qualityGate.ts`)
 The render passes only when all hold:
 - every step ran without a tool error and every target resolved to exactly one visible element;
-- no frame needed a mask (no password field, no task mask selector on screen);
+- no frame needed a mask (no filled password field, no task mask selector on screen). An empty password field doesn't count:
+  a render's case is new, with no saved password to autofill. Static screenshots still mask every password field;
 - frames ≤ 400, duration ≤ 45 s, GIF ≤ 8 MB, every screenshot the fixed viewport size;
 - the final page's path matches `endState.path` (when given) and every `endState.visibleText` is visible;
 - the final frame is not blank (more than one colour).

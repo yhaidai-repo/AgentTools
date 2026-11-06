@@ -5,13 +5,15 @@ export const ALWAYS_MASKED = ["input[type=password]"];
 const MASK_PADDING = 2;
 
 /** browser_evaluate source: the boxes of the selectors' visible elements, in CSS pixels of the page (viewport + scroll). */
-export function maskBoxesScript(selectors: string[]): string {
+export function maskBoxesScript(selectors: string[], skipEmptyPasswords = false): string {
   return `() => {
+    const skipEmptyPasswords = ${skipEmptyPasswords};
     const boxes = [];
     for (const selector of ${JSON.stringify(selectors)}) {
       let nodes = [];
       try { nodes = Array.from(document.querySelectorAll(selector)); } catch (error) { return { error: "Invalid selector: " + selector }; }
       for (const node of nodes) {
+        if (skipEmptyPasswords && node.matches("input[type=password]") && !node.value) continue;
         const r = node.getBoundingClientRect();
         if (r.width > 0 && r.height > 0) boxes.push([r.x, r.y, r.width, r.height]);
       }

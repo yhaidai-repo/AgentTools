@@ -84,9 +84,10 @@ export class GuideCapture implements FrameCamera {
     return { record, raster };
   }
 
-  /** A renderer frame: the open case's viewport, masked like any screenshot; how many regions needed a mask. */
+  /** A renderer frame: the open case's viewport, masked like any screenshot; how many regions needed a mask. A render's
+   *  case is new, with no saved password to autofill, so an empty password field has nothing to show and needs no mask. */
   async captureFrame(file: string): Promise<{ raster: Raster; masks: number; sha256: string } | { problem: string }> {
-    const captured = await this.capture(file, false);
+    const captured = await this.capture(file, false, true);
 
     if ("problem" in captured) {
       return captured;
@@ -144,7 +145,7 @@ export class GuideCapture implements FrameCamera {
   }
 
   // Fails closed: without the mask boxes or the file's bytes, nothing is shown or recorded.
-  private async capture(file: string, fullPage: boolean): Promise<Captured> {
+  private async capture(file: string, fullPage: boolean, skipEmptyPasswords = false): Promise<Captured> {
     if (!this.owner || !this.client || !this.screenshotTool || !this.evaluateTool) {
       return { problem: "Browser screenshots and browser_evaluate are required." };
     }
@@ -153,7 +154,7 @@ export class GuideCapture implements FrameCamera {
       return { problem: "Open a browser case first." };
     }
 
-    const boxes = await this.evaluateTool.handler({ function: maskBoxesScript(this.selectors) });
+    const boxes = await this.evaluateTool.handler({ function: maskBoxesScript(this.selectors, skipEmptyPasswords) });
     const located = boxes.isError ? null : evaluatedObject(boxes.text);
 
     if (!located || typeof located.error === "string") {

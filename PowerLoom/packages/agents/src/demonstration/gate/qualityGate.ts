@@ -34,7 +34,7 @@ function captureProblems(render: RenderResult): string[] {
   const masked = render.shots.reduce((sum, shot) => sum + shot.masks, 0);
   const sizes = render.shots.filter((shot) => shot.raster.width !== VIEWPORT.width || shot.raster.height !== VIEWPORT.height)
     .map((shot) => `A screenshot is ${shot.raster.width}×${shot.raster.height}, not the fixed ${VIEWPORT.width}×${VIEWPORT.height} viewport.`);
-  const problems = masked > 0 ? [`${masked} region(s) would need a mask (a password field or a task mask selector is on screen); run against the demo vault's data.`] : [];
+  const problems = masked > 0 ? [`${masked} region(s) would need a mask (a filled password field or a task mask selector is on screen); run against the demo vault's data.`] : [];
 
   return [...problems, ...sizes.slice(0, 1)];
 }
