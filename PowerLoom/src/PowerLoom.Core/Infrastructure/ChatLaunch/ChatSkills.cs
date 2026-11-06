@@ -4,7 +4,7 @@ namespace PowerLoom.Infrastructure.ChatLaunch;
 // have no use_skill, so the setup chat copies these from the repo's skills folder on the PC.
 public static class ChatSkills
 {
-    private static readonly string[] Names = ["powerloom-delegate-work"];
+    private static readonly string[] Names = ["powerloom-delegate-work", "powerloom-one-by-one"];
 
     public static string SetupStep(string agentTools, string appSkillsFolder)
     {

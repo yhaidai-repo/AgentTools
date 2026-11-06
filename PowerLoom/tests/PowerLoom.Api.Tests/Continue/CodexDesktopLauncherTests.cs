@@ -67,6 +67,7 @@ public sealed class CodexDesktopLauncherTests
         var install = steps.Single(step => step.Contains("D:/tools/PowerLoom/skills/powerloom-delegate-work"));
 
         Assert.Contains("into ~/.agents/skills", install);
+        Assert.Contains("D:/tools/PowerLoom/skills/powerloom-one-by-one", install);
         Assert.Contains("ask me before overwriting", install);
         Assert.True(steps.ToList().IndexOf(install) < steps.ToList().FindIndex(step => step.Contains("status_get")), "the skills are in place before the connection check");
     }
