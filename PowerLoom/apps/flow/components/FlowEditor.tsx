@@ -25,6 +25,7 @@ import { DEFAULT_TITLE, fromSavedDefinition, newNodeId, toSavedDefinition, trigg
 import type { FlowAgent } from "@/models/FlowAgent";
 import { AgentNode } from "./AgentNode";
 import { FlowEdgeView } from "./FlowEdgeView";
+import { FlowSchedulesPanel } from "./FlowSchedulesPanel";
 import { DRAG_TYPE, Palette } from "./Palette";
 import { RunDialog } from "./RunDialog";
 import { TriggerNode } from "./TriggerNode";
@@ -63,6 +64,7 @@ function Editor({ flow, palette }: { flow: EditorFlow | null; palette: AgentPale
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [runOpen, setRunOpen] = useState(false);
+  const [schedulesOpen, setSchedulesOpen] = useState(false);
   const { screenToFlowPosition } = useReactFlow();
 
   const definition = useMemo(() => toSavedDefinition(nodes, edges), [nodes, edges]);
@@ -168,6 +170,7 @@ function Editor({ flow, palette }: { flow: EditorFlow | null; palette: AgentPale
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            onNodeClick={(_event, node) => node.type === "trigger" && setSchedulesOpen(true)}
             onDragOver={onDragOver}
             onDrop={onDrop}
             deleteKeyCode={["Backspace", "Delete"]}
@@ -181,6 +184,7 @@ function Editor({ flow, palette }: { flow: EditorFlow | null; palette: AgentPale
           </ReactFlow>
         </div>
       </div>
+      {schedulesOpen && <FlowSchedulesPanel flowId={saved?.id ?? null} onClose={() => setSchedulesOpen(false)} />}
       {runOpen && <RunDialog flowId={saved?.id ?? "FL-000"} flowName={saved?.name ?? name} onClose={() => setRunOpen(false)} />}
     </div>
   );

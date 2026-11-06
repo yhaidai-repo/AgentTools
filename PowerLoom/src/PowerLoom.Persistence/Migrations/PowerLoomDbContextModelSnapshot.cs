@@ -781,6 +781,10 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("pbi_id");
 
+                    b.Property<int?>("ScheduleId")
+                        .HasColumnType("integer")
+                        .HasColumnName("schedule_id");
+
                     b.Property<DateTime>("StartedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -804,6 +808,9 @@ namespace PowerLoom.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("flow_execution_pkey");
+
+                    b.HasIndex(new[] { "ScheduleId" }, "flow_execution_schedule_idx")
+                        .HasFilter("(schedule_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "Vault", "StartedAt" }, "flow_execution_vault_started_idx")
                         .IsDescending(false, true);
@@ -1873,6 +1880,10 @@ namespace PowerLoom.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("enabled");
 
+                    b.Property<string>("FlowId")
+                        .HasColumnType("text")
+                        .HasColumnName("flow_id");
+
                     b.Property<string>("LastResult")
                         .HasColumnType("text")
                         .HasColumnName("last_result");
@@ -2580,6 +2591,12 @@ namespace PowerLoom.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("flow_execution_flow_id_flow_id_fk");
 
+                    b.HasOne("PowerLoom.Persistence.Entities.TaskSchedule", null)
+                        .WithMany()
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("flow_execution_schedule_id_task_schedule_id_fk");
+
                     b.Navigation("Flow");
                 });
 
@@ -2823,6 +2840,12 @@ namespace PowerLoom.Persistence.Migrations
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.TaskSchedule", b =>
                 {
+                    b.HasOne("PowerLoom.Persistence.Entities.Flow", null)
+                        .WithMany()
+                        .HasForeignKey("FlowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("task_schedule_flow_id_flow_id_fk");
+
                     b.HasOne("PowerLoom.Persistence.Entities.Vault", "VaultNavigation")
                         .WithMany("TaskSchedules")
                         .HasForeignKey("Vault")

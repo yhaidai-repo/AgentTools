@@ -4,6 +4,10 @@ An N8N-like canvas for agent workflows: a fixed **Trigger** node, today's agents
 **optional** (dashed) edges. A flow runs for a PBI or a task; the execution is the group of tasks the flow engine
 creates, one per agent node. Design and plan: the vault notes `powerloom-flow-design` and `powerloom-flow-plan`.
 
+**Schedules:** click the Trigger node to schedule the saved flow. A schedule is a task schedule with a flow (the Tasks page
+lists it too): on its cron it runs the flow for a new task made from its text, none while its last execution still runs;
+Create now runs it at once, also when it is off. A flow with a schedule can't be deleted.
+
 ## Run
 - Dev, against the compose stack's database and API: at the repo root
   `DATABASE_URL=postgres://<user>:<password>@127.0.0.1:5442/<db> POWERLOOM_URL=http://127.0.0.1:5180 npm run powerloom:dev:flow`

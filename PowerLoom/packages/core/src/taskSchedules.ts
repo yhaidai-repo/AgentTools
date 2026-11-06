@@ -13,6 +13,11 @@ export async function listVaultTaskSchedules(db: PowerLoomDb, vault: string): Pr
   return db.select().from(taskSchedule).where(eq(taskSchedule.vault, vault)).orderBy(asc(taskSchedule.name), asc(taskSchedule.id));
 }
 
+// The schedules that run a flow (Flow's trigger panel), by name.
+export async function listFlowTaskSchedules(db: PowerLoomDb, flowId: string): Promise<TaskSchedule[]> {
+  return db.select().from(taskSchedule).where(eq(taskSchedule.flowId, flowId)).orderBy(asc(taskSchedule.name), asc(taskSchedule.id));
+}
+
 export async function readTaskSchedule(db: PowerLoomDb, id: number): Promise<TaskSchedule | null> {
   const [row] = await db.select().from(taskSchedule).where(eq(taskSchedule.id, id));
 

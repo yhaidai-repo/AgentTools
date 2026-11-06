@@ -19,6 +19,8 @@ public partial class TaskSchedule
 
     public string? TaskType { get; set; }
 
+    public string? FlowId { get; set; }
+
     public DateTime? LastRunAt { get; set; }
 
     public string? LastResult { get; set; }

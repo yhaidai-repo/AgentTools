@@ -25,14 +25,15 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         {
             FlowTargetKinds.Pbi => await PbiProblemAsync(vault, target, cancellation),
             FlowTargetKinds.Task => await TaskProblemAsync(vault, target, graph, cancellation),
-            FlowTargetKinds.NewTask => await NewTaskProblemAsync(target, graph, cancellation),
+            FlowTargetKinds.NewTask => await NewTaskProblemAsync(vault, target, graph, cancellation),
             _ => Problem.Invalid($"Target kind \"{target.Kind}\" isn't \"{FlowTargetKinds.Pbi}\", \"{FlowTargetKinds.Task}\" or \"{FlowTargetKinds.NewTask}\"."),
         };
     }
 
-    public async Task<Outcome<string>> CreateTaskAsync(string vault, FlowTargetInput target, FlowNodeInput node, CancellationToken cancellation)
+    public async Task<Outcome<string>> CreateTaskAsync(string vault, FlowTargetInput target, FlowNodeInput node, ScheduledRun? scheduled, CancellationToken cancellation)
     {
-        var created = await taskCreation.CreateAsync(new NewTask(vault, node.Kind!, target.Title ?? "", target.Description ?? "", target.AcceptanceCriteria ?? "", null, []), cancellation);
+        var newTask = new NewTask(vault, node.Kind!, target.Title ?? "", target.Description ?? "", target.AcceptanceCriteria ?? "", target.PbiId, scheduled?.Repos ?? [], scheduled?.ScheduleId);
+        var created = await taskCreation.CreateAsync(newTask, cancellation);
 
         return created.Ok ? Outcome<string>.Success(created.Value.Id) : Outcome<string>.Failure(created.Problem);
     }
@@ -92,13 +93,19 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         return FirstAgentProblem(graph) ?? await MissingPbiProblemAsync(task.PbiId, graph, cancellation);
     }
 
-    private async Task<Problem?> NewTaskProblemAsync(FlowTargetInput target, FlowGraph graph, CancellationToken cancellation)
+    // A new task has a PBI only when the run names one (a schedule's task); that PBI is checked as a PBI target is.
+    private async Task<Problem?> NewTaskProblemAsync(string vault, FlowTargetInput target, FlowGraph graph, CancellationToken cancellation)
     {
         var fields = TaskCreation.LengthProblem("Title", target.Title ?? "", TaskCreation.TitleMax)
             ?? TaskCreation.LengthProblem("Description", target.Description ?? "", TaskCreation.TextMax)
             ?? TaskCreation.LengthProblem("Acceptance criteria", target.AcceptanceCriteria ?? "", TaskCreation.TextMax);
 
-        return fields ?? FirstAgentProblem(graph) ?? await MissingPbiProblemAsync(null, graph, cancellation);
+        return fields ?? FirstAgentProblem(graph) ?? await NamedPbiProblemAsync(vault, target, cancellation) ?? await MissingPbiProblemAsync(target.PbiId, graph, cancellation);
+    }
+
+    private async Task<Problem?> NamedPbiProblemAsync(string vault, FlowTargetInput target, CancellationToken cancellation)
+    {
+        return target.PbiId is null ? null : await PbiProblemAsync(vault, target, cancellation);
     }
 
     private static Problem? FirstAgentProblem(FlowGraph graph)

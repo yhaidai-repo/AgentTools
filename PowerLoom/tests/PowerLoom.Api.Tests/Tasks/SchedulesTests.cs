@@ -32,7 +32,7 @@ public sealed class SchedulesTests(PowerLoomHost host)
         var task = await LoadAsync(first!.Result.Split(' ')[0]);
 
         Assert.Contains("Not among the vault's enabled repositories: Nope.", await refused.ReadAsTextAsync());
-        Assert.Equal(("*", "research"), (saved.AgentId, saved.TaskType));
+        Assert.Equal(("*", "research", (string?)null), (saved.AgentId, saved.TaskType, saved.FlowId));
         Assert.StartsWith("GT-", task.Id);
         Assert.Equal((ItemKinds.Research, "agent:*", "Weekly look", "Check the retries", ItemStatus.Open), (task.Kind, task.Assignee, task.Title, task.Body, task.Status));
         Assert.Contains($"\"scheduleId\": {saved.Id}", task.Data);
