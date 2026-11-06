@@ -2,20 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { deleteFlowScheduleAction, runFlowScheduleNowAction, saveFlowScheduleAction, type FlowScheduleDraft } from "@/app/actions";
+import { deleteFlowScheduleAction, runFlowScheduleNowAction, saveFlowScheduleAction } from "@/app/actions";
 import { formatTime } from "@/lib/format";
+import { draftOf, type ScheduleForm } from "@/lib/flowScheduleDraft";
 import { startedExecutionOf, type FlowScheduleView } from "@/lib/flowScheduleView";
-
-interface ScheduleForm {
-  id: number | null;
-  name: string;
-  cron: string;
-  enabled: boolean;
-  description: string;
-  acceptanceCriteria: string;
-  pbi: string | null;
-  repos: string[];
-}
 
 const NEW_SCHEDULE: ScheduleForm = { id: null, name: "", cron: "", enabled: true, description: "", acceptanceCriteria: "", pbi: null, repos: [] };
 
@@ -183,8 +173,4 @@ function ScheduleFields({ form, busy, onChange, onSave, onCancel }: { form: Sche
 
 function isComplete(form: ScheduleForm): boolean {
   return [form.name, form.cron, form.description, form.acceptanceCriteria].every((field) => field.trim() !== "");
-}
-
-function draftOf(flowId: string, form: ScheduleForm): FlowScheduleDraft {
-  return { id: form.id, flowId, name: form.name, cron: form.cron, enabled: form.enabled, description: form.description, acceptanceCriteria: form.acceptanceCriteria, pbi: form.pbi, repos: form.repos };
 }

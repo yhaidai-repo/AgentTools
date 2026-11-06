@@ -36,6 +36,15 @@ describe("schedule_save for a flow", () => {
     assert.deepEqual([sent[0].flowId, sent[0].taskType], [null, "research"]);
   });
 
+  it("sends a schedule that is switched off as off, and a new one as on when it says nothing", async () => {
+    const sent: TaskScheduleInput[] = [];
+
+    await runCommand(saveScheduleCommand, recordingContext(sent), { ...schedule, flowId: "FL-001", enabled: false });
+    await runCommand(saveScheduleCommand, recordingContext(sent), { ...schedule, flowId: "FL-001" });
+
+    assert.deepEqual(sent.map((value) => value.enabled), [false, true]);
+  });
+
   it("refuses a new schedule that names neither a type nor a flow, saving nothing", async () => {
     const sent: TaskScheduleInput[] = [];
 

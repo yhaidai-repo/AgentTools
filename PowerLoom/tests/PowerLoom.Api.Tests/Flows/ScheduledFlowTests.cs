@@ -103,6 +103,9 @@ public sealed class ScheduledFlowTests(PowerLoomHost host) : IAsyncLifetime
         var off = await SaveScheduleAsync(Input("Paused report") with { FlowId = flow.Id, Enabled = false });
         var on = await SaveScheduleAsync(Input("Running report") with { FlowId = flow.Id });
 
+        Assert.False(off.Enabled);
+        Assert.False((await LoadScheduleAsync(off.Id)).Enabled);
+
         await RunScheduledTickAsync(off.Id);
 
         var keys = (await CronEntriesAsync()).Select(entry => entry.Key).ToList();

@@ -31,6 +31,7 @@ import { createReportFailureTool } from "../failureReport/reportFailureTool";
 import { commitEstimate } from "../estimate/commitEstimate";
 import { createEstimateTools, ESTIMATE_INTEGRATION, offersEstimate } from "../estimate/estimateTool";
 import { RunEstimate } from "../estimate/RunEstimate";
+import { withEstimateFirst } from "../estimate/withEstimateFirst";
 import { withLimitNotes } from "../limits/limitNotes";
 import type { RunUse } from "../limits/models/RunUse";
 import { RunMeter } from "../limits/RunMeter";
@@ -354,7 +355,18 @@ export class AgentToolset {
     // A writer's tool with a shared tool's name gives way to it.
     const own = this.writers.map((writer) => ({ source: grantSource(agent, writer.integration), tools: ownTools(writer.tools(log, { estimate: this.estimate, tasks: this.tasks }), toolsOf(shared)) }));
 
-    return [...shared, ...own, { source: EVERY_AGENT, tools: [createResultTool(this.result, log, this.tasks, () => this.completionProblem())] }];
+    return [...shared, ...own, { source: EVERY_AGENT, tools: [this.resultTool(log)] }];
+  }
+
+  // A refinement of a task without a PBI has no write_refinement to hold it to the estimate, so write_result does.
+  private resultTool(log: ReadLog): ToolDefinition<any> {
+    const tool = createResultTool(this.result, log, this.tasks, () => this.completionProblem());
+
+    return this.isTaskRefinement() ? withEstimateFirst(tool, this.estimate) : tool;
+  }
+
+  private isTaskRefinement(): boolean {
+    return this.task.kind === "refinement" && this.task.pbiId === null;
   }
 
   private completionProblem(): string | null {

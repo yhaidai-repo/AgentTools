@@ -1,10 +1,8 @@
 import type { AgentConfigStore } from "@agenttools/config";
 
-// Built-in agents a newer one replaced: design, replaced by planning (user decision 2026-10-28). Their stored definitions
-// stay for the runs that name them, but switched off, so they never take the task types their successor took over.
-export const RETIRED_AGENT_IDS = ["design"];
-
-export async function disableRetiredAgents(store: Pick<AgentConfigStore, "get" | "save">, ids: string[]): Promise<void> {
+// A retired agent's stored definition stays for the runs that name it, but switched off, so it never takes the task types
+// its successor took over (RETIRED_AGENT_IDS in @powerloom/core).
+export async function disableRetiredAgents(store: Pick<AgentConfigStore, "get" | "save">, ids: readonly string[]): Promise<void> {
   for (const id of ids) {
     await disableRetired(store, id);
   }

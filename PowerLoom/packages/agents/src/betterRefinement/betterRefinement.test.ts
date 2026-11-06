@@ -107,7 +107,7 @@ describe("better-refinement prompt", () => {
   it("starts with the shared framework and records both versions", async () => {
     const prompt = await loadPrompt("better-refinement", { team: "Catalog" });
 
-    assert.equal(prompt.version, "v11+framework.v8");
+    assert.equal(prompt.version, "v12+framework.v8");
     assert.match(prompt.text, /^## How you work/);
     assert.match(prompt.text, /You are Better Refinement for one PBI or one task of the Catalog team/);
   });
@@ -115,7 +115,7 @@ describe("better-refinement prompt", () => {
   it("asks for both estimate values with record_estimate, before write_refinement", async () => {
     const prompt = await loadPrompt("better-refinement", { team: "Catalog" });
 
-    assert.match(prompt.text, /`record_estimate`, when your tools include it, first: on a PBI `write_refinement` refuses until it is recorded/);
+    assert.match(prompt.text, /`record_estimate`, when your tools include it, first: `write_refinement` \(a PBI\) and `write_result` \(a task\) refuse until it is recorded/);
     assert.ok(prompt.text.indexOf("- `record_estimate`") < prompt.text.indexOf("- `write_refinement`"));
     assert.match(prompt.text, /without an agent .*hours for an agent implementing it/);
   });
@@ -127,6 +127,6 @@ describe("better-refinement prompt", () => {
     assert.match(prompt.text, /has no PBI, parent or Azure DevOps item: never ask for one/);
     assert.match(prompt.text, /Read Azure DevOps only when your tools list it/);
     assert.match(prompt.text, /On a task you have no `write_refinement`: your `write_result` is the refinement/);
-    assert.match(prompt.text, /on a task nothing refuses your result, estimate anyway/);
+    assert.match(prompt.text, /hours for a developer to implement the PBI or task without an agent/);
   });
 });
