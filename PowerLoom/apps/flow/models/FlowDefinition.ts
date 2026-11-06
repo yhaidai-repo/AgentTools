@@ -22,6 +22,8 @@ export type AgentNodeData = {
   titleTemplate: string;
   /** How many runs the node is expected to take (a hint for the agent and the progress; the sketch: Agent 3 three times). */
   runs: number;
+  /** Set on the execution page when the agent is switched off. */
+  agentDisabled?: boolean;
   step?: NodeStep;
 };
 
@@ -58,9 +60,9 @@ export function toSavedDefinition(nodes: FlowNode[], edges: FlowEdge[]): SavedDe
 }
 
 /** The contract back on the canvas; `agents` supplies the labels and handles the palette knows. */
-export function fromSavedDefinition(definition: SavedDefinition, agents: ReadonlyMap<string, { label: string; handles: string[] }>): { nodes: FlowNode[]; edges: FlowEdge[] } {
+export function fromSavedDefinition(definition: SavedDefinition, agents: ReadonlyMap<string, { label: string; handles: string[]; enabled?: boolean }>): { nodes: FlowNode[]; edges: FlowEdge[] } {
   const nodes = definition.nodes.map((node): FlowNode => (node.type === "agent"
-    ? { id: node.id, type: "agent", position: node.position, data: { agentId: node.agent, agentLabel: agents.get(node.agent)?.label ?? node.agent, handles: handlesOf(agents.get(node.agent)?.handles, node.kind), kind: node.kind, titleTemplate: node.title, runs: node.runs ?? 1 } }
+    ? { id: node.id, type: "agent", position: node.position, data: { agentId: node.agent, agentLabel: agents.get(node.agent)?.label ?? node.agent, handles: handlesOf(agents.get(node.agent)?.handles, node.kind), kind: node.kind, titleTemplate: node.title, runs: node.runs ?? 1, agentDisabled: agents.get(node.agent)?.enabled === false } }
     : triggerNode(node.position)));
   const edges = definition.edges.map((edge): FlowEdge => ({ id: edge.id, source: edge.from, target: edge.to, type: "flow", data: { kind: edge.kind } }));
 

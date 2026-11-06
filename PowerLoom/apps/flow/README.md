@@ -43,7 +43,7 @@ tag on a task of an execution (`data.flowExecutionId`).
 | `/executions` | the vault's executions, newest first, filter by flow; status, progress = done steps / steps reached (non-skipped) |
 | `/executions/<id>` | the flow's canvas read-only, each node coloured by its step (pending, open, in-progress, done, blocked, cancelled, skipped) with its run count and links to the task and its latest run in the web app; the step table; Cancel while running; polls `/api/executions/<id>` every 3 s while running |
 | `/api/executions/<id>` | the execution as the page draws it (JSON) |
-| `/api/targets` | the Run dialog's PBIs and open tasks |
+| `/api/targets?flowId=` | the Run dialog's PBIs (with active Azure DevOps), open agent tasks and the flow's disabled agents |
 
 Screenshots: `docs/` (phase 0 `01`–`05`; they show the mocked prototype, phase 3 has none yet).
 

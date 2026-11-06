@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { executionProgress, progressPercent, stepTone } from "./stepLooks";
+import { executionProgress, isStepUnstarted, progressPercent, stepTone } from "./stepLooks";
 
 describe("stepTone", () => {
   it("folds the task statuses into the canvas tones", () => {
@@ -14,6 +14,16 @@ describe("stepTone", () => {
     assert.equal(stepTone("cancelled"), "cancelled");
     assert.equal(stepTone("dismissed"), "cancelled");
     assert.equal(stepTone("something-new"), "open");
+  });
+});
+
+describe("isStepUnstarted", () => {
+  it("is true for a step that waits for an agent and false once an agent works on it or it is settled", () => {
+    assert.equal(isStepUnstarted("pending"), true);
+    assert.equal(isStepUnstarted("open"), true);
+    assert.equal(isStepUnstarted("in-progress"), false);
+    assert.equal(isStepUnstarted("done"), false);
+    assert.equal(isStepUnstarted("skipped"), false);
   });
 });
 
