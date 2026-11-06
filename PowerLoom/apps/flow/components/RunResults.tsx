@@ -1,5 +1,5 @@
 import { formatDuration, formatTime } from "@/lib/format";
-import { shownResultOf } from "@/lib/runResult";
+import { estimateText, shownResultOf } from "@/lib/runResult";
 import { runTone } from "@/lib/stepLooks";
 import type { RunView } from "@/lib/views";
 import { StatusBadge } from "./StatusBadge";
@@ -23,6 +23,7 @@ function RunResult({ run }: { run: RunView }) {
         <StatusBadge tone={runTone(run.outcome)} label={run.outcome} />
         {run.resultStatus && run.resultStatus !== "complete" && <span className="muted">{run.resultStatus}</span>}
         <a href={run.taskUrl} target="_blank" rel="noreferrer">{run.taskTitle} ↗</a>
+        {run.estimate && <span className="muted">{estimateText(run.estimate)}</span>}
         <span className="muted">{formatTime(run.startedAt)}, {formatDuration(run.seconds)}</span>
         <a href={run.runUrl} target="_blank" rel="noreferrer" className="end">RUN-{run.runId} ↗</a>
       </header>
