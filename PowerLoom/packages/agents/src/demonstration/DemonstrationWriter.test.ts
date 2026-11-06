@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { guideRequestBlock, guideRequestSchema } from "@powerloom/core";
+import { GLOBAL_SENSITIVE_TYPES, guideRequestBlock, guideRequestSchema } from "@powerloom/core";
 import type { TaskContext } from "../models/TaskContext";
 import { DemonstrationWriter } from "./DemonstrationWriter";
 
@@ -11,12 +11,17 @@ const REQUEST = guideRequestSchema.parse({
 const BODY = "Show the page" + guideRequestBlock(REQUEST);
 const OLD_REPORT = { status: "blocked", blockers: ["The gate failed"], markdown: "# Old report" };
 
-// A database whose only query, the previous package, answers with `previous` and counts the calls.
+// A database whose previous-package query answers with `previous` and is counted; the vault's settings read finds nothing.
 function writerWith(previous: unknown[] = []) {
   const reads = { count: 0 };
   const query = { from: () => query, where: () => query, orderBy: () => query, limit: async () => previous };
+  const settings = { from: () => ({ where: async () => [] }) };
   const db = {
-    select: () => {
+    select: (columns?: unknown) => {
+      if (columns === undefined) {
+        return settings;
+      }
+
       reads.count++;
 
       return query;
@@ -61,6 +66,14 @@ describe("demonstration writer", () => {
     assert.equal(reads.count, 0);
     assert.doesNotMatch(blocks.join(), /<previous-package>/);
     assert.equal(writer.settlement()?.kind, "missing");
+  });
+
+  it("hands the capture the global types when the vault and the task add none", async () => {
+    const { writer } = writerWith();
+
+    await writer.contextBlocks(task({}, false), { runId: 1 } as never);
+
+    assert.deepEqual(writer.capture.sensitiveTypes, [...GLOBAL_SENSITIVE_TYPES]);
   });
 
   it("won't let the run say complete until the guide is ready", async () => {

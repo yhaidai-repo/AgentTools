@@ -22,6 +22,7 @@ export const demonstrationInput = guideRequestFields.extend({
   release: fields.release.describe("The release the guide is for"),
   build: fields.build.describe("The build as you state it (commit, version), for a remote app that shows none"),
   maskSelectors: fields.maskSelectors.describe("CSS selectors masked in every screenshot; password inputs always are"),
+  sensitiveTypes: fields.sensitiveTypes.describe("Sensitive data types to hide in this task's screenshots and GIFs (server-names, hostnames, real-names, secrets, addresses, phi); added to the global and the vault's types, they can't remove any"),
   startCookies: fields.startCookies.describe("Cookies set on the entry origin before the first frame, to select seeded demo data; plain names and values, never a session or a secret"),
   destination: fields.destination.describe("Where the guide is published; unspecified leaves it to a later hand-off"),
 });

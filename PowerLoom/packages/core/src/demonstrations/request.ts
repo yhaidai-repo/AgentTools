@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sensitiveTypesInput } from "../sensitiveTypes";
 
 export const DEMONSTRATION_LABEL = "Demonstration";
 const url = z.string().url().refine(value => {
@@ -25,6 +26,7 @@ export const guideRequestFields = z.object({
   build: z.string().trim().default(""),
   // CSS selectors masked solid in every screenshot before the agent sees it; password inputs always are.
   maskSelectors: z.array(z.string().min(1).max(200)).max(20).default([]),
+  sensitiveTypes: sensitiveTypesInput.default([]),
   // Cookies the GIF renderer sets on the entry origin before the first frame, to select seeded demonstration data
   // (e.g. powerloom_vault=demo); plain names and values only, never a session or a secret.
   startCookies: z.array(startCookie).max(5).default([]),

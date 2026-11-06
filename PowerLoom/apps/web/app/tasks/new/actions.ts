@@ -125,6 +125,6 @@ function guideInputs(form: FormData) {
     allowedOrigins: list("guideOrigins").length ? list("guideOrigins") : undefined,
     branch: value("guideBranch"), services: list("guideServices"),
     audience: value("guideAudience"), environment: value("guideEnvironment"), permittedActions: value("guideActions"),
-    data: value("guideData"), owner: value("guideOwner"), release: value("guideRelease"), maskSelectors: list("guideMasks"), startCookies: parseStartCookies(value("guideCookies")), destination,
+    data: value("guideData"), owner: value("guideOwner"), release: value("guideRelease"), maskSelectors: list("guideMasks"), sensitiveTypes: list("guideSensitive"), startCookies: parseStartCookies(value("guideCookies")), destination,
   };
 }

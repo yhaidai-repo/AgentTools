@@ -50,3 +50,17 @@ describe("demonstrationTaskDescription", () => {
     assert.match(described.ok ? "" : described.error, /Local mode needs the branch and service names/);
   });
 });
+
+describe("demonstration sensitive types", () => {
+  it("keeps sensitiveTypes in the task's input block, none by default", () => {
+    const described = demonstrationTaskDescription("demonstration", "Show it.", { ...input, sensitiveTypes: ["phi"] });
+    const plain = demonstrationTaskDescription("demonstration", "Show it.", input);
+
+    assert.deepEqual(readGuideRequest(described.ok ? described.value : "").sensitiveTypes, ["phi"]);
+    assert.deepEqual(readGuideRequest(plain.ok ? plain.value : "").sensitiveTypes, []);
+  });
+
+  it("refuses an unknown type", () => {
+    assert.equal(demonstrationInput.safeParse({ ...input, sensitiveTypes: ["passwords"] }).success, false);
+  });
+});

@@ -109,6 +109,16 @@ approved by the gate.
 - Crops, zooms, camera moves, per-frame masks or regions, frame timing, cursor positions, pulse placement, GIF width,
   palette or approval of a GIF. `start_guide_gif`, `stop_guide_gif` and `add_guide_gif` are gone.
 
+## Sensitive data types
+PowerLoom will hide sensitive data in screenshots and GIFs by type. Only the list exists so far: nothing detects or hides
+by it yet, and no screenshot or GIF changes (detection comes in a later stage).
+- Known types: `server-names`, `hostnames`, `real-names`, `secrets`, `addresses`, `phi`. Any other value is refused.
+- Global types, always on, no setting turns them off: `server-names`, `hostnames`, `real-names`, `secrets`, `addresses`.
+- A vault adds types in Settings → Data access → Sensitive data (`sensitive_saveSettings`, setting `sensitive`); a task adds
+  types with `sensitiveTypes` in its demonstration input.
+- Effective list = global + vault + task, in that order, without repeats (`effectiveSensitiveTypes`). Nobody can remove a
+  type. The writer computes it at the start of a run and hands it to the run's `GuideCapture` (`sensitiveTypes`).
+
 ## Limits and open points
 - The selector syntax is Playwright's (`internal:role`, `internal:label`, `internal:text`); a Playwright MCP that refuses
   it fails the step, so the gate blocks rather than ships.
