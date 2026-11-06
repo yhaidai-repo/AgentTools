@@ -1,7 +1,7 @@
 "use client";
 
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { stepTone } from "@/lib/stepLooks";
+import { isStepUnstarted, stepTone } from "@/lib/stepLooks";
 import type { AgentNode as AgentNodeType } from "@/models/FlowDefinition";
 import { StatusBadge } from "./StatusBadge";
 
@@ -10,6 +10,7 @@ import { StatusBadge } from "./StatusBadge";
 export function StepNode({ data }: NodeProps<AgentNodeType>) {
   const step = data.step;
   const tone = step ? stepTone(step.status) : "pending";
+  const waitsForDisabledAgent = data.agentDisabled === true && isStepUnstarted(step?.status ?? "pending");
 
   return (
     <div className={`node agent step tone-${tone}`}>
@@ -25,6 +26,7 @@ export function StepNode({ data }: NodeProps<AgentNodeType>) {
           <span className="faint">task</span>
           {step?.itemId && step.taskUrl ? <a href={step.taskUrl} target="_blank" rel="noreferrer">{step.itemId} ↗</a> : <span className="faint">none yet</span>}
         </div>
+        {waitsForDisabledAgent && <div className="step-line warn">Agent {data.agentId} is disabled: this step waits until it is turned on.</div>}
       </div>
       <div className="node-foot">
         <span>{step?.runUrl && step.lastRunId !== null ? <a href={step.runUrl} target="_blank" rel="noreferrer">RUN-{step.lastRunId} ↗</a> : <span>{data.agentLabel}</span>}</span>

@@ -512,6 +512,12 @@ div.problems {
   padding-left: 14px;
 }
 
+.problems.warn {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  background: color-mix(in srgb, var(--warn) 6%, transparent);
+}
+
 /* The status tones (lib/stepLooks) on badges and nodes. */
 .badge.pending,
 .badge.skipped {
@@ -575,6 +581,10 @@ div.problems {
   display: flex;
   gap: 8px;
   align-items: baseline;
+}
+
+.step-line.warn {
+  color: var(--warn);
 }
 
 .step-line .faint {
@@ -697,6 +707,11 @@ main:has(.execution) {
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--faint);
+}
+
+.new-task {
+  display: grid;
+  gap: 10px;
 }
 
 .target-list {

@@ -40,7 +40,6 @@ function toFlowAgent(agent: AgentDefinition): FlowAgent {
 const STUB_AGENTS: FlowAgent[] = [
   { id: "research", label: "Research", description: "Answers research tasks on a PBI.", enabled: true, handles: ["research"], canAssign: [] },
   { id: "refinement", label: "Refinement", description: "Refines a PBI.", enabled: true, handles: ["refinement"], canAssign: ["research"] },
-  { id: "design", label: "Design", description: "Designs the solution.", enabled: true, handles: ["design"], canAssign: ["research"] },
   { id: "planning", label: "Planning", description: "Plans the implementation.", enabled: true, handles: ["planning"], canAssign: ["research", "planning"] },
   { id: "coding", label: "Coding", description: "Implements the plan.", enabled: true, handles: ["implementation"], canAssign: ["research"] },
   { id: "reviewer", label: "Reviewer", description: "Reviews pull requests.", enabled: true, handles: ["review"], canAssign: [] },

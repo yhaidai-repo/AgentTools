@@ -27,14 +27,22 @@ describe("the canvas and the saved definition", () => {
   });
 
   it("gives a node the palette's label and handles, and keeps a saved kind the agent no longer handles", () => {
-    const { nodes } = fromSavedDefinition({ ...saved, nodes: [saved.nodes[0], { ...saved.nodes[1], kind: "design" } as SavedDefinition["nodes"][number]] }, agents);
+    const { nodes } = fromSavedDefinition({ ...saved, nodes: [saved.nodes[0], { ...saved.nodes[1], kind: "review" } as SavedDefinition["nodes"][number]] }, agents);
     const plan = nodes[1];
 
     assert.equal(plan.type, "agent");
     if (plan.type !== "agent") return;
     assert.equal(plan.data.agentLabel, "Planner");
-    assert.deepEqual(plan.data.handles, ["planning", "research", "design"]);
+    assert.deepEqual(plan.data.handles, ["planning", "research", "review"]);
     assert.equal(nodes[0].deletable, false);
+  });
+
+  it("marks a node whose agent is switched off", () => {
+    const off = new Map([["planner", { label: "Planner", handles: ["planning"], enabled: false }], ["builder", { label: "Builder", handles: ["implementation"], enabled: true }]]);
+    const [, plan, build] = fromSavedDefinition(saved, off).nodes;
+
+    assert.equal(plan.type === "agent" ? plan.data.agentDisabled : null, true);
+    assert.equal(build.type === "agent" ? build.data.agentDisabled : null, false);
   });
 
   it("saves a blank title as the default template and at least one run", () => {

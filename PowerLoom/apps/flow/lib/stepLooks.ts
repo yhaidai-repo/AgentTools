@@ -30,6 +30,13 @@ export function isStepDone(status: string): boolean {
   return stepTone(status) === "done";
 }
 
+/** A step no agent has started yet: its task waits for an agent (or is not created yet). */
+export function isStepUnstarted(status: string): boolean {
+  const tone = stepTone(status);
+
+  return tone === "pending" || tone === "open";
+}
+
 /** Done steps over the steps the execution reaches (every one but the skipped). */
 export function executionProgress(steps: readonly Pick<FlowExecutionStep, "status">[]): { done: number; total: number } {
   const reached = steps.filter((step) => step.status !== "skipped");

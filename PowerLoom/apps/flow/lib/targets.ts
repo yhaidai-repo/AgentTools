@@ -1,10 +1,10 @@
-import { RESULT_KINDS } from "@powerloom/core";
+import { RESULT_KINDS, isAdoActive, readAdoSettings } from "@powerloom/core";
 import { localItem, workItem } from "@powerloom/db";
-import { and, desc, eq, inArray, notInArray } from "drizzle-orm";
+import { and, desc, eq, like, notInArray, sql } from "drizzle-orm";
 import { getDb } from "./db";
 
-// What a flow can run for (the Run dialog): the vault's PBIs and its open tasks. The queries are the minimal cut of
-// the web's backlog and task list reads (core's loadBacklogRows, loadTaskList); phase 4's Project entity narrows them.
+// What a flow can run for (the Run dialog): the vault's PBIs (only with active Azure DevOps) and its open agent tasks
+// that no execution holds, the ones a task target accepts.
 
 export interface PbiTarget {
   pbiId: number;
@@ -24,6 +24,7 @@ export interface TaskTarget {
 export interface RunTargets {
   pbis: PbiTarget[];
   tasks: TaskTarget[];
+  adoActive: boolean;
 }
 
 const PBI_LIMIT = 500;
@@ -31,15 +32,25 @@ const TASK_LIMIT = 200;
 
 export async function loadRunTargets(vault: string): Promise<RunTargets> {
   const db = getDb();
+  const adoActive = isAdoActive(await readAdoSettings(db, vault));
   const [pbis, tasks] = await Promise.all([
-    db.select({ pbiId: workItem.adoId, title: workItem.title, status: workItem.pipelineStatus, type: workItem.type }).from(workItem).where(eq(workItem.vault, vault)).orderBy(desc(workItem.adoId)).limit(PBI_LIMIT),
+    adoActive ? loadPbis(vault) : [],
     db
       .select({ itemId: localItem.id, title: localItem.title, kind: localItem.kind, status: localItem.status, pbiId: localItem.pbiId })
       .from(localItem)
-      .where(and(eq(localItem.vault, vault), inArray(localItem.status, ["open", "in-progress"]), notInArray(localItem.kind, RESULT_KINDS)))
+      .where(and(eq(localItem.vault, vault), eq(localItem.status, "open"), like(localItem.assignee, "agent:%"), sql`coalesce(${localItem.data}->>'flowExecutionId', '') = ''`, notInArray(localItem.kind, RESULT_KINDS)))
       .orderBy(desc(localItem.updatedAt), desc(localItem.id))
       .limit(TASK_LIMIT),
   ]);
 
-  return { pbis, tasks };
+  return { pbis, tasks, adoActive };
+}
+
+function loadPbis(vault: string): Promise<PbiTarget[]> {
+  return getDb()
+    .select({ pbiId: workItem.adoId, title: workItem.title, status: workItem.pipelineStatus, type: workItem.type })
+    .from(workItem)
+    .where(eq(workItem.vault, vault))
+    .orderBy(desc(workItem.adoId))
+    .limit(PBI_LIMIT);
 }

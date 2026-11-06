@@ -14,7 +14,7 @@ const edgeTypes: EdgeTypes = { flow: FlowEdgeView };
 // The execution's flow, as it was when the execution started, read-only: each agent node carries its step.
 export function ExecutionCanvas({ definition, steps, status, agents }: { definition: SavedDefinition; steps: NodeStep[]; status: string; agents: FlowAgent[] }) {
   const { nodes, edges } = useMemo(() => {
-    const known = new Map(agents.map((agent) => [agent.id, { label: agent.label, handles: agent.handles }]));
+    const known = new Map(agents.map((agent) => [agent.id, { label: agent.label, handles: agent.handles, enabled: agent.enabled }]));
 
     return withSteps(fromSavedDefinition(definition, known), steps, status);
   }, [definition, steps, status, agents]);

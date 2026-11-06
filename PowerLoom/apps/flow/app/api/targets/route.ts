@@ -1,10 +1,13 @@
 import { currentVault } from "@/lib/currentVault";
-import { loadRunTargets } from "@/lib/targets";
+import { loadRunOptions, type RunOptions } from "@/lib/runOptions";
 
-// The vault's PBIs and open tasks for the Run dialog, read when it opens.
-export async function GET() {
+const NO_TARGETS: RunOptions = { pbis: [], tasks: [], adoActive: false, disabledAgents: [] };
+
+// What the Run dialog of a flow shows, read when it opens: the vault's PBIs and open tasks, and the flow's disabled agents.
+export async function GET(request: Request) {
   const vault = await currentVault();
-  const targets = vault ? await loadRunTargets(vault) : { pbis: [], tasks: [] };
+  const flowId = new URL(request.url).searchParams.get("flowId") ?? "";
+  const options = vault ? await loadRunOptions(vault, flowId) : NO_TARGETS;
 
-  return Response.json(targets, { headers: { "Cache-Control": "no-store" } });
+  return Response.json(options, { headers: { "Cache-Control": "no-store" } });
 }
