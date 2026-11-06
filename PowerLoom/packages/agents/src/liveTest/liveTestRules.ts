@@ -128,6 +128,7 @@ export const LIVE_TEST_EXCLUDED = [
   "sandbox.savePackageFeed",
   "sandbox.removePackageFeed",
   "browser.saveSettings",
+  "sensitive.saveSettings",
   "cleanup.run",
   "deadletter.replay",
   "deadletter.discard",

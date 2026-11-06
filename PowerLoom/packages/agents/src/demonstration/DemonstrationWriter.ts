@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { defineTool } from "@agenttools/runtime";
 import { guideAsset, localItem } from "@powerloom/db";
-import { guideMediaTypeOf, guideReportSchema, guideRequestProblem, readGuideRequest, type GuideGateReport, type GuideImage, type GuideReport, type GuideRequest } from "@powerloom/core";
+import { effectiveSensitiveTypes, guideMediaTypeOf, guideReportSchema, guideRequestProblem, readGuideRequest, readSensitiveSettings, type GuideGateReport, type GuideImage, type GuideReport, type GuideRequest } from "@powerloom/core";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { TaskContext } from "../models/TaskContext";
@@ -65,6 +65,7 @@ export class DemonstrationWriter implements RunWriter, ScenarioHost {
     }
 
     this.request = readGuideRequest(task.body ?? "");
+    this.capture.useSensitiveTypes(effectiveSensitiveTypes((await readSensitiveSettings(this.context.deps.db, task.vault)).additionalTypes, this.request.sensitiveTypes));
 
     this.checkpoint = this.restoredCheckpoint(task);
 

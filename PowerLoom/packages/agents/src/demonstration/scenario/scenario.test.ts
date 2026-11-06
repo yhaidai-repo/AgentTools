@@ -21,6 +21,10 @@ function scenario(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function signIn(overrides: Record<string, unknown> = {}) {
+  return { fields: [{ target: { label: "Password" }, valueName: "app-dev-password" }], signedInText: "Signed in as", ...overrides };
+}
+
 describe("scenario validation", () => {
   it("accepts a scenario with targets by role, label and text inside the allowed origins", () => {
     const result = validateScenario(scenario(), ORIGINS);
@@ -28,6 +32,30 @@ describe("scenario validation", () => {
     assert.ok("scenario" in result, JSON.stringify(result));
     assert.equal(result.scenario.steps.length, 4);
     assert.equal(result.scenario.steps[1].action === "type" && result.scenario.steps[1].submit, false);
+  });
+
+  it("accepts a sign-in by secret names", () => {
+    const result = validateScenario(scenario({ signIn: signIn() }), ORIGINS);
+
+    assert.ok("scenario" in result, JSON.stringify(result));
+    assert.equal(result.scenario.signIn?.fields[0].valueName, "app-dev-password");
+  });
+
+  it("refuses a sign-in page outside the allowed origins", () => {
+    const result = validateScenario(scenario({ signIn: signIn({ url: "https://login.other.test/" }) }), ORIGINS);
+
+    assert.ok("problems" in result);
+    assert.match(result.problems.join(), /login.other.test.*outside/);
+  });
+
+  it("refuses a sign-in that carries a value instead of a name, or no proof of the login", () => {
+    const withValue = signIn({ fields: [{ target: { label: "Password" }, valueName: "my pass word!" }] });
+    const withField = signIn({ fields: [{ target: { label: "Password" }, valueName: "app-dev-password", value: "secret" }] });
+    const withoutProof = signIn({ signedInText: undefined });
+
+    assert.ok("problems" in validateScenario(scenario({ signIn: withValue }), ORIGINS));
+    assert.ok("problems" in validateScenario(scenario({ signIn: withField }), ORIGINS));
+    assert.ok("problems" in validateScenario(scenario({ signIn: withoutProof }), ORIGINS));
   });
 
   it("refuses coordinates, snapshot refs and unknown actions instead of a reader-visible target", () => {

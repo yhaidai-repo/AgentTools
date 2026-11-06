@@ -44,6 +44,8 @@ model's choices and the person.
 - A **target** is `{ role, name }` (accessible role and name), `{ label }` (a form field's label) or `{ text }` (visible
   text). Never coordinates, never snapshot refs: the renderer resolves the target itself, and it must match exactly one
   visible element.
+- Optional `signIn` for an app behind a login: `url` (the sign-in page, the start page when left out), 1–3 `fields` (a target and the
+  dev-secrets `valueName`, never a value) and `signedInText`, which shows only once signed in. Enter after the last field submits.
 - At most 12 steps. `endState` states the result the GIF must end on: optional `path` (the page's path) and 1–5 texts
   that must be visible in the final frame.
 - Validation (`validateScenario.ts`) parses the shape with zod, then refuses URLs outside the task's allowed origins,
@@ -54,7 +56,9 @@ model's choices and the person.
   boundary, `browser_close`); nothing under `packages/agents/src/browser/` changes. Targets become Playwright selectors
   (`internal:role=button[name="Save"i]`, `internal:label=…`, `internal:text=…`) passed as the tools' `target`.
 - Fixed setup, every render: a new case, viewport 1280×800, light colour scheme, reduced motion, the task's start
-  cookies on the entry origin (how the demo vault is selected), then the start URL.
+  cookies on the entry origin (how the demo vault is selected), the scenario's sign-in, then the start URL.
+- Sign-in runs off camera: `browser_type_secret` fills each field, so DevHub and the browser service hold the values and no
+  frame is taken until the start URL opens. A failed sign-in fails the render with the field and the reason.
 - Per step: scroll the target into view and read its box; take one screenshot with the caption (and highlight) drawn
   by the page; plan the frames on it (hold, eased cursor motion, click pulse); perform the action; wait a fixed settle
   time. Typing fills the field in at most 8 growing prefixes, one screenshot each, timed at a fixed rate per character.
@@ -105,11 +109,24 @@ approved by the gate.
 - Crops, zooms, camera moves, per-frame masks or regions, frame timing, cursor positions, pulse placement, GIF width,
   palette or approval of a GIF. `start_guide_gif`, `stop_guide_gif` and `add_guide_gif` are gone.
 
+## Sensitive data types
+PowerLoom will hide sensitive data in screenshots and GIFs by type. Only the list exists so far: nothing detects or hides
+by it yet, and no screenshot or GIF changes (detection comes in a later stage).
+- Known types: `server-names`, `hostnames`, `real-names`, `secrets`, `addresses`, `phi`. Any other value is refused.
+- Global types, always on, no setting turns them off: `server-names`, `hostnames`, `real-names`, `secrets`, `addresses`.
+- A vault adds types in Settings → Data access → Sensitive data (`sensitive_saveSettings`, setting `sensitive`); a task adds
+  types with `sensitiveTypes` in its demonstration input.
+- Effective list = global + vault + task, in that order, without repeats (`effectiveSensitiveTypes`). Nobody can remove a
+  type. The writer computes it at the start of a run and hands it to the run's `GuideCapture` (`sensitiveTypes`).
+
 ## Limits and open points
 - The selector syntax is Playwright's (`internal:role`, `internal:label`, `internal:text`); a Playwright MCP that refuses
   it fails the step, so the gate blocks rather than ships.
 - Captions and highlights are drawn by the page (an injected overlay); a page with a strict content security policy for
   inline styles may refuse them, and the step then fails.
+- Sign-in covers one form. A second page, 2FA or a tenant picker isn't supported, and a sign-in on another origin needs that
+  origin in the task's allowed origins.
+- The gate can't recognise personal data: an app without a demo dataset can still show real data in a passing render.
 - Motion is the cursor's: the page itself is captured at fixed moments (before an action, during typing, after
   settling), not as video.
 - Static screenshots outside the scenario keep the existing capture boundary (masks, regions, approval).

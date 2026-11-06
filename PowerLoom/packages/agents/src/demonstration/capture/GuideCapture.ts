@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { ToolDefinition, ToolResult } from "@agenttools/runtime";
 import type { BrowserClient } from "@powerloom/browser";
+import type { SensitiveType } from "@powerloom/core";
 import type { CaptureRecord } from "../models/CaptureRecord";
 import type { Raster } from "../media/models/Raster";
 import { encodePng, tryDecodePng } from "../media/raster";
@@ -19,6 +20,7 @@ export class GuideCapture implements FrameCamera {
   private owner: string | null = null;
   private client: BrowserClient | null = null;
   private selectors: string[] = ALWAYS_MASKED;
+  private types: SensitiveType[] = [];
   private openCase: string | null = null;
   private screenshotTool: ToolDefinition<any> | null = null;
   private evaluateTool: ToolDefinition<any> | null = null;
@@ -30,6 +32,14 @@ export class GuideCapture implements FrameCamera {
     this.owner = owner;
     this.client = client;
     this.selectors = [...ALWAYS_MASKED, ...maskSelectors];
+  }
+
+  useSensitiveTypes(types: SensitiveType[]): void {
+    this.types = types;
+  }
+
+  get sensitiveTypes(): SensitiveType[] {
+    return this.types;
   }
 
   get runOwner(): string | null {

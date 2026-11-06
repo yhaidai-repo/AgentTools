@@ -126,6 +126,10 @@ export { saveSandboxSettingsCommand } from "./commands/saveSandboxSettingsComman
 export { saveBrowserSettingsCommand } from "./commands/saveBrowserSettingsCommand";
 export { BROWSER_KEY, normalizeOrigins, originProblem, originsProblem, readBrowserSettings, saveBrowserSettings } from "./browserSettings";
 export type { BrowserSettings } from "./models/BrowserSettings";
+export { saveSensitiveSettingsCommand } from "./commands/saveSensitiveSettingsCommand";
+export { GLOBAL_SENSITIVE_TYPES, SENSITIVE_KEY, SENSITIVE_TYPES, additionalSensitiveTypes, effectiveSensitiveTypes, readSensitiveSettings, saveSensitiveSettings, sensitiveTypesInput } from "./sensitiveData";
+export type { SensitiveSettings } from "./models/SensitiveSettings";
+export type { SensitiveType } from "./models/SensitiveType";
 export { savePackageFeedCommand } from "./commands/savePackageFeedCommand";
 export { removePackageFeedCommand } from "./commands/removePackageFeedCommand";
 export { normalizePackageHosts, packageHostProblem, packageHostsProblem, saveSandboxSettings } from "./sandboxSettings";

@@ -18,7 +18,7 @@ export function validateScenario(input: unknown, allowedOrigins: string[]): { sc
 }
 
 function originProblems(scenario: Scenario, allowedOrigins: string[]): string[] {
-  const urls = [scenario.startUrl, ...scenario.steps.flatMap((step) => (step.action === "navigate" ? [step.url] : []))];
+  const urls = [scenario.startUrl, ...(scenario.signIn?.url ? [scenario.signIn.url] : []), ...scenario.steps.flatMap((step) => (step.action === "navigate" ? [step.url] : []))];
 
   return urls.filter((url) => !guideUrlAllowed(url, allowedOrigins)).map((url) => `${url} is outside the task's allowed origins.`);
 }

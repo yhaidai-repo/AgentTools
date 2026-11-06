@@ -8,6 +8,7 @@ import { packageFeedsView, readPackageFeedSettings } from "./packageFeeds";
 import { readImportSourceActivity } from "./pbiImports";
 import { buildCommandsOf } from "./repoCommands";
 import { listVaultRepos } from "./repos";
+import { GLOBAL_SENSITIVE_TYPES, readSensitiveSettings } from "./sensitiveData";
 import { adoView, azureView, sqlView } from "./settingsViews";
 import { readAdoSettings, readAzureUserAccount, readCleanupSettings, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readImportSettings, readPullRequestSettings, readReadAzureSettings, readReadSqlSettings, readRepoCommandSettings, readSandboxSettings, readSyncSettings } from "./settings";
 import { readVault } from "./vaults";
@@ -28,6 +29,7 @@ export async function readVaultSettingsView(db: PowerLoomDb, vault: string): Pro
     repos: reposView(await listVaultRepos(db, vault), await readRepoCommandSettings(db, vault)),
     sandbox: await sandboxView(db, vault),
     browser: await readBrowserSettings(db, vault),
+    sensitive: { globalTypes: [...GLOBAL_SENSITIVE_TYPES], additionalTypes: (await readSensitiveSettings(db, vault)).additionalTypes },
     readSql: sqlView(await readReadSqlSettings(db, vault)),
     readAzure: azureView(await readReadAzureSettings(db, vault), (await readAzureUserAccount(db, vault))?.username ?? null),
     devHub: { enabled: devHub.enabled, url: devHub.url, hasToken: devHub.token.length > 0 },
