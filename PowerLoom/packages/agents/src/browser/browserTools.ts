@@ -96,7 +96,7 @@ function browserCloseTool(deps: AgentDeps, context: OutsideAccessContext, access
 function typeSecretTool(deps: AgentDeps, context: OutsideAccessContext, access: BrowserAccess, devHub: DevHubAccess | null, owner: string, open: BrowserCase) {
   return defineOutsideTool(deps.outside, context, {
     name: "browser_type_secret",
-    description: "Type a dev-secrets value (a password, a key) into a field without seeing it: the value comes from DevHub and is typed by the browser service. Use it instead of browser_type for any secret. The field is the snapshot's ref, e.g. e12.",
+    description: "Type a dev-secrets value (a username, a password, a key) into a field without seeing it: the value comes from DevHub and is typed by the browser service. Use it instead of browser_type or browser_fill_form for any value you have by a dev-secrets name: those tools would type the name itself. The field is the snapshot's ref, e.g. e12.",
     input: {
       element: z.string().min(1).describe("Human-readable description of the field, e.g. 'Password box of the sign-in form'"),
       target: z.string().min(1).describe("The field's ref from the snapshot, e.g. e12"),
