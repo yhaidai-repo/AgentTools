@@ -72,6 +72,7 @@ docker compose up -d --build
   MCP entries (`.mcp.json` for Claude Code, `.codex/config.toml` for Codex), and "Configure with Codex" also copies
   `~/.claude/CLAUDE.md` into `~/.codex/AGENTS.md` and `~/.claude/skills` into `~/.agents/skills`, asking before
   overwriting.
+  Configure with Claude or Codex also installs PowerLoom's chat skills (`ChatSkills`) from `skills/` where that app reads them.
 - Rebuild only after checking `agent_run` for a run without `ended_at`.
 
 ## Continue in an existing chat
