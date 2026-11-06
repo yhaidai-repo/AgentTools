@@ -22,6 +22,7 @@ import { hasBrowserSwitch } from "../browser/browserToolset";
 
 export const DEMONSTRATION_INTEGRATION = "writeDemonstrations";
 const CANT_START = "The demonstration can't start: ";
+const GUIDE_NOT_READY = "The demonstration guide isn't ready: fix what write_demonstration refused and call it again, or record status partial or blocked with the reason.";
 const MAX_MEDIA = 20;
 const MAX_PACKAGE_BYTES = 32 * 1024 * 1024;
 const MAX_BYTES = { "image/png": 4 * 1024 * 1024, "image/gif": 8 * 1024 * 1024 };
@@ -49,6 +50,10 @@ export class DemonstrationWriter implements RunWriter, ScenarioHost {
     return this.checkpoint;
   }
 
+  completionProblem(): string | null {
+    return this.checkpoint.report?.status === "ready" ? null : GUIDE_NOT_READY;
+  }
+
   async contextBlocks(task: Task, run: WriterRunContext): Promise<string[]> {
     this.task = task;
     this.runId = run.runId;
@@ -63,12 +68,18 @@ export class DemonstrationWriter implements RunWriter, ScenarioHost {
 
     this.checkpoint = this.restoredCheckpoint(task);
 
-    const [previous] = await this.context.deps.db.select({ id: localItem.id, data: localItem.data }).from(localItem)
-      .where(and(eq(localItem.parentId, task.id), eq(localItem.kind, "demonstration-result"))).orderBy(desc(localItem.createdAt)).limit(1);
+    const previous = task.startOver ? null : await this.previousPackage(task);
 
     return ["<demonstration-input>\n" + JSON.stringify(this.request) + "\n</demonstration-input>",
       "<guide-checkpoint>\n" + JSON.stringify(this.checkpoint) + "\n</guide-checkpoint>",
       previous ? "<previous-package>\n" + JSON.stringify(previous) + "\n</previous-package>" : "No previous package."];
+  }
+
+  private async previousPackage(task: Task) {
+    const [previous] = await this.context.deps.db.select({ id: localItem.id, data: localItem.data }).from(localItem)
+      .where(and(eq(localItem.parentId, task.id), eq(localItem.kind, "demonstration-result"))).orderBy(desc(localItem.createdAt)).limit(1);
+
+    return previous;
   }
 
   tools(log: ReadLog) {
@@ -198,7 +209,7 @@ export class DemonstrationWriter implements RunWriter, ScenarioHost {
     const requestHash = hash(JSON.stringify({ request: this.request, body: task.body, goal: (task.data as { goal?: string } | null)?.goal }));
     const saved = (task.data as { guideCheckpoint?: GuideCheckpoint } | null)?.guideCheckpoint;
 
-    if (saved?.requestHash !== requestHash) {
+    if (task.startOver || saved?.requestHash !== requestHash) {
       return { requestHash, images: [], report: null, gateReports: [] };
     }
 

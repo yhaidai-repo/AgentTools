@@ -71,6 +71,18 @@ describe(RESULT_TOOL, () => {
     assert.equal(result.latest?.body, "Good");
   });
 
+  it("refuses complete while a writer's output is missing, and takes partial", async () => {
+    const result = new RunResult();
+    const tool = createResultTool(result, new ReadLog("x"), [], () => "The guide isn't ready.");
+    const complete = await tool.handler({ status: "complete", body: "# Done", evidence: [] });
+    const partial = await tool.handler({ status: "partial", body: "# Not yet", evidence: [] });
+
+    assert.equal(complete.isError, true);
+    assert.match(complete.text, /The guide isn't ready\./);
+    assert.equal(partial.isError, undefined);
+    assert.equal(result.latest?.status, "partial");
+  });
+
   it("starts without a result", () => {
     const result = new RunResult();
 

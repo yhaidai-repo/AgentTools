@@ -8,7 +8,7 @@ export function guideProblems(r: GuideReport, request: GuideRequest, images: Gui
   for (const ref of parsed.urls) if (!ref.startsWith("images/") || !GUIDE_IMAGE_NAME.test(ref.slice(7)) || !names.has(ref.slice(7))) problems.push("Image is not approved: " + ref);
   if (parsed.html) problems.push("Use Markdown without embedded HTML");
   for (const w of r.workflows) {
-    for (const name of w.images) if (!names.has(name)) problems.push("Unknown workflow image: " + name);
+    for (const name of w.images) if (!names.has(name)) problems.push("Unknown workflow image: " + name + " (use the saved file name, without images/)");
     if (w.state === "observed" && (!w.observed.trim() || !isBrowserEvidence(log, w.source, request))) problems.push("Workflow needs a fresh allowed-page browser observation: " + w.id);
   }
   for (const rule of r.rules) {

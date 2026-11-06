@@ -24,13 +24,13 @@ const INPUT = {
 
 // The one way any agent records what its run produced (user decision 2026-10-22): one result per run, kept as the task's
 // history and rendered under the task in the backlog vault. Agents with a result tool of their own call this one too.
-export function createResultTool(result: RunResult, readLog: ReadLog, created: readonly CreatedTask[] = []): ToolDefinition<any> {
+export function createResultTool(result: RunResult, readLog: ReadLog, created: readonly CreatedTask[] = [], completionProblem: () => string | null = () => null): ToolDefinition<any> {
   return defineTool({
     name: RESULT_TOOL,
     description: "Record this run's result: its status, the result in Markdown and the evidence behind it. Before long work, record it with status partial, so a run cut short keeps what it has; each call replaces the earlier one, and the last one, after your role's own output, is the run's. A question or task you created for what blocks you is reported here with status blocked.",
     input: INPUT,
     handler: async (input: Input) => {
-      const problems = [...evidenceProblems(input.evidence, readLog), ...unknownNewRefs(input.waiting_for ?? [], created.length)];
+      const problems = [...evidenceProblems(input.evidence, readLog), ...unknownNewRefs(input.waiting_for ?? [], created.length), ...completionProblems(input.status, completionProblem)];
 
       if (problems.length > 0) {
         return { text: `Result not recorded, fix and call again:\n- ${problems.join("\n- ")}`, isError: true };
@@ -42,6 +42,12 @@ export function createResultTool(result: RunResult, readLog: ReadLog, created: r
     },
     replayOnResume: true,
   });
+}
+
+function completionProblems(status: Input["status"], completionProblem: () => string | null): string[] {
+  const problem = status === "complete" ? completionProblem() : null;
+
+  return problem === null ? [] : [problem];
 }
 
 // A new:<n> names the n-th task or hand-off made so far; the id written for it replaces it when the run commits.

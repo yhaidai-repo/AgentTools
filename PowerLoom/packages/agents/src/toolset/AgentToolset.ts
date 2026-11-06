@@ -353,7 +353,11 @@ export class AgentToolset {
     // A writer's tool with a shared tool's name gives way to it.
     const own = this.writers.map((writer) => ({ source: grantSource(agent, writer.integration), tools: ownTools(writer.tools(log, { estimate: this.estimate, tasks: this.tasks }), toolsOf(shared)) }));
 
-    return [...shared, ...own, { source: EVERY_AGENT, tools: [createResultTool(this.result, log, this.tasks)] }];
+    return [...shared, ...own, { source: EVERY_AGENT, tools: [createResultTool(this.result, log, this.tasks, () => this.completionProblem())] }];
+  }
+
+  private completionProblem(): string | null {
+    return this.writers.map((writer) => writer.completionProblem?.() ?? null).find((problem) => problem !== null) ?? null;
   }
 }
 

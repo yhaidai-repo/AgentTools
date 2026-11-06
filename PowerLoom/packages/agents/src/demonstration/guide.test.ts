@@ -27,7 +27,7 @@ describe("workflow media references", () => {
     const log = new ReadLog("Task"), source = log.add(metadata.resultText, metadata);
     const ready = report(source);
     ready.markdown = ready.markdown.replace("![Form](images/one.png)", "Form shown in the workflow attachment.");
-    assert.ok(guideProblems(ready, request, referencedImages(ready, []), log, image.sourceOwner).some(p => p === "Unknown workflow image: one.png"));
+    assert.ok(guideProblems(ready, request, referencedImages(ready, []), log, image.sourceOwner).some(p => p.startsWith("Unknown workflow image: one.png")));
     assert.ok(guideProblems(ready, request, referencedImages(ready, [{ ...image, approved: false }]), log, image.sourceOwner).some(p => p.includes("approve")));
     assert.ok(guideProblems(ready, request, referencedImages(ready, [{ ...image, sourceOwner: "old-run" }]), log, image.sourceOwner).some(p => p.includes("Recapture")));
   });

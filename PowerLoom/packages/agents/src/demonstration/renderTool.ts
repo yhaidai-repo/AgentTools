@@ -54,7 +54,7 @@ async function saveRender(host: ScenarioHost, scenario: Scenario, rendered: Rend
   const report = rendered.report;
 
   return {
-    text: `Quality gate passed. images/${scenario.name}.gif (${report.width}×${report.height}, ${report.frames} frames, ${(report.durationMs / 1000).toFixed(1)} s, ${report.bytes} bytes) and images/${still.name} are saved and approved. Reference them in the guide; the final frame is attached.`,
+    text: `Quality gate passed. images/${scenario.name}.gif (${report.width}×${report.height}, ${report.frames} frames, ${(report.durationMs / 1000).toFixed(1)} s, ${report.bytes} bytes) and images/${still.name} are saved and approved; the final frame is attached. Next call write_demonstration: list ${scenario.name}.gif and ${still.name} in the workflow's images (file names, no images/ path), use images/ paths in the Markdown, and cite a browser_snapshot of each page as the source. Take those snapshots first if this run has none.`,
     images: [png(rendered.lastShot!)],
   };
 }

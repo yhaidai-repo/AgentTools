@@ -90,6 +90,12 @@ A failing report blocks the task with its reasons (writer settlement `blocked`),
 scenario name passes. A passing render saves `images/<name>.gif` and `images/<name>-result.png` (the final frame), both
 approved by the gate.
 
+## Finishing the task
+- A passing render is not a finished task: `write_demonstration` must save a ready guide, and `write_result` refuses `complete`
+  until it has, so the agent fixes what was refused while it can still act. A ready guide still needs fresh `browser_snapshot`
+  evidence of each page; a render doesn't count as one.
+- Start over clears the task's checkpoint: its report, images and gate reports, and the previous package isn't shown.
+
 ## What the agent decides
 - Which workflow to show, its steps, targets, typed values, captions and the stated end state.
 - The guide text, the static screenshots it takes besides the render, and the report.
