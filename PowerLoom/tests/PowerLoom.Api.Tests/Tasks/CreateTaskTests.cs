@@ -38,21 +38,33 @@ public sealed class CreateTaskTests(PowerLoomHost host)
     }
 
     [Fact]
-    public async Task Refinement_needs_a_PBI_of_the_vault_and_only_one_waits_at_a_time()
+    public async Task Refinement_takes_a_PBI_of_the_vault_or_none_and_only_one_waits_per_PBI()
     {
         await SeedPbiAsync();
 
-        var withoutPbi = await PostAsync(Request("refinement"), 400);
+        var withoutPbi = await host.Host.PostJson(Request("refinement"), "/api/tasks").Receive<CreatedTask>();
+        var anotherWithoutPbi = await host.Host.PostJson(Request("refinement"), "/api/tasks").Receive<CreatedTask>();
         var unknownPbi = await PostAsync(Request("refinement", pbi: "999999"), 404);
         var created = await host.Host.PostJson(Request("refinement", pbi: $"#{AdoId}"), "/api/tasks").Receive<CreatedTask>();
         var second = await PostAsync(Request("refinement", pbi: AdoId.ToString()), 409);
         var task = await LoadAsync(created!.Id);
+        var taskWithoutPbi = await LoadAsync(withoutPbi!.Id);
 
-        Assert.Contains("A refinement task needs a PBI.", withoutPbi);
+        Assert.Matches("^RT-[0-9]+$", withoutPbi.Id);
+        Assert.NotEqual(withoutPbi.Id, anotherWithoutPbi!.Id);
+        Assert.Equal((ItemKinds.Refinement, "agent:*", (int?)null), (taskWithoutPbi.Kind, taskWithoutPbi.Assignee, taskWithoutPbi.PbiId));
         Assert.Contains("PBI-999999 isn't in test-vault.", unknownPbi);
         Assert.Equal(($"RT-{AdoId}-001", AdoId), (created.Id, created.PbiId));
         Assert.Equal((ItemKinds.Refinement, "agent:*", (int?)AdoId), (task.Kind, task.Assignee, task.PbiId));
         Assert.Contains($"RT-{AdoId}-001 is still open on PBI-{AdoId}.", second);
+    }
+
+    [Fact]
+    public async Task A_planning_task_still_needs_a_PBI()
+    {
+        var withoutPbi = await PostAsync(Request("planning"), 400);
+
+        Assert.Contains("A planning task needs a PBI.", withoutPbi);
     }
 
     [Fact]
@@ -70,15 +82,17 @@ public sealed class CreateTaskTests(PowerLoomHost host)
         Assert.False(data.TryGetProperty("path", out _));
     }
 
-    // A test task (Autotest, design 2026-10-20) needs a PBI but has no pipeline stage: numbered per PBI as TT.
+    // A test task (Autotest, design 2026-10-20) has no pipeline stage: numbered per PBI as TT, or across the app without one.
     [Fact]
-    public async Task A_test_task_needs_a_PBI_and_is_numbered_per_PBI()
+    public async Task A_test_task_takes_a_PBI_or_none_and_is_numbered_per_PBI_or_across_the_app()
     {
-        var withoutPbi = await PostAsync(Request("test"), 400);
+        var withoutPbi = await host.Host.PostJson(Request("test"), "/api/tasks").Receive<CreatedTask>();
         var created = await host.Host.PostJson(Request("test", pbi: AdoId.ToString()), "/api/tasks").Receive<CreatedTask>();
         var task = await LoadAsync(created!.Id);
+        var taskWithoutPbi = await LoadAsync(withoutPbi!.Id);
 
-        Assert.Contains("A test task needs a PBI.", withoutPbi);
+        Assert.Matches("^TT-[0-9]+$", withoutPbi.Id);
+        Assert.Equal((ItemKinds.Test, "agent:*", (int?)null), (taskWithoutPbi.Kind, taskWithoutPbi.Assignee, taskWithoutPbi.PbiId));
         Assert.Equal($"TT-{AdoId}-001", task.Id);
         Assert.Equal((ItemKinds.Test, "agent:*", AdoId), (task.Kind, task.Assignee, task.PbiId));
     }

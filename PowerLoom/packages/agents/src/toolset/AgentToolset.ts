@@ -118,8 +118,8 @@ export class AgentToolset {
   ) {
     this.tasks = input.tasks ?? [];
     this.captures = input.captures ?? [];
-    this.estimate = new RunEstimate(offersEstimate(context.agent, task.pbiId));
-    this.writers = input.writers ?? grantedWriters(context);
+    this.estimate = new RunEstimate(offersEstimate(context.agent));
+    this.writers = input.writers ?? grantedWriters(context, task);
     this.gitHub = context.agent.capabilities.integrations?.[GITHUB_WRITE_INTEGRATION] === true ? new GitHubWorkspace(context.deps.repoCache, session.runId, task.id, `PowerLoom (${context.agent.label})`) : null;
     this.liveTest = input.liveTest === undefined ? LiveTestRun.granted(context.agent, context.deps) : input.liveTest;
   }
@@ -228,7 +228,7 @@ export class AgentToolset {
 
     await addRunOutputs(deps.db, runId, [...writerIds, ...taskIds, ...captureIds, ...(resultOutput ? [resultOutput] : [])]);
     await commitStep(deps.db, root, runId, "estimate", this.estimate.latest, async tx => {
-      await commitEstimate(tx, { pbiId: this.task.pbiId, runId, agent: this.context.agent.id }, this.estimate.latest);
+      await commitEstimate(tx, { pbiId: this.task.pbiId, taskId: this.task.id, runId, agent: this.context.agent.id }, this.estimate.latest);
       return null;
     });
 
@@ -367,8 +367,9 @@ function handoffsOf(tasks: CreatedTask[], taskIds: string[]): RunHandoff[] {
   return tasks.flatMap((task, index) => (task.handoff && taskIds[index] ? [{ intent: task.handoff.intent, toItemId: taskIds[index] }] : []));
 }
 
-// The output tools the agent's Config grants, by integration key.
-export function grantedWriters(context: TaskContext): RunWriter[] {
+// The output tools the agent's Config grants, by integration key. A refinement of a task without a PBI has no PBI
+// refinement to write: write_result is its output, and the next node reads it by hand-off.
+export function grantedWriters(context: TaskContext, task: ItemRow): RunWriter[] {
   const integrations = context.agent.capabilities.integrations ?? {};
 
   return [
@@ -377,7 +378,7 @@ export function grantedWriters(context: TaskContext): RunWriter[] {
     ...(integrations[VAULT_REVIEW_INTEGRATION] === true ? [new VaultReviewWriter(context)] : []),
     ...(integrations[WRITE_PLAN_INTEGRATION] === true ? [new PlanWriter(context)] : []),
     ...(integrations[WRITE_IMPLEMENTATION_INTEGRATION] === true ? [new ImplementationWriter(context)] : []),
-    ...(integrations[WRITE_REFINEMENT_INTEGRATION] === true ? [new RefinementWriter(context)] : []),
+    ...(integrations[WRITE_REFINEMENT_INTEGRATION] === true && task.pbiId !== null ? [new RefinementWriter(context)] : []),
     ...(integrations[CODE_REVIEW_INTEGRATION] === true ? [new ReviewWriter(context)] : []),
     ...(integrations[BETTER_REVIEW_INTEGRATION] === true ? [new BetterReviewWriter(context)] : []),
     ...(integrations[AUTOTEST_INTEGRATION] === true ? [new AutotestWriter(context)] : []),

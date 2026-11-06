@@ -24,7 +24,7 @@ const INPUT = {
 };
 
 // A bug found by a failed case (design 2026-10-20): collected during the run, created in PowerLoom at the commit as a
-// [BUG] task under the PBI (never in Azure DevOps). A case that fails because of a plan or data problem is a finding or
+// [BUG] task under the PBI, or under the test task when it has no PBI (never in Azure DevOps). A case that fails because of a plan or data problem is a finding or
 // a question, not a bug.
 export function createBugTool(draft: AutotestDraft, readLog: ReadLog) {
   return defineTool({
@@ -52,8 +52,17 @@ function capProblems(draft: AutotestDraft): string[] {
 
 // The bug's description as the PBI page shows it and as the next agent reads it.
 export function renderBug(bug: AutotestDraft["bugs"][number], pbiId: number): string {
+  return renderBugOf(bug, `PBI-${pbiId}`);
+}
+
+// The same for a bug on a task without a PBI, which the task's page shows as a task for a person.
+export function renderTaskBug(bug: AutotestDraft["bugs"][number], taskId: string): string {
+  return renderBugOf(bug, taskId);
+}
+
+function renderBugOf(bug: AutotestDraft["bugs"][number], subject: string): string {
   return [
-    `Found by the Autotest agent on PBI-${pbiId}, case "${bug.case}".`,
+    `Found by the Autotest agent on ${subject}, case "${bug.case}".`,
     `**Criterion:** ${bug.criterion}`,
     "**Steps to reproduce**",
     ...bug.steps.map((step, index) => `${index + 1}. ${step}`),

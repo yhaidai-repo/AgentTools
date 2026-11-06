@@ -323,11 +323,11 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     {
         await SeedTaskAsync("FT-70411-105", pbiId: null);
 
-        var definition = new FlowDefinitionInput([Trigger(), Agent("plan", Builder, Planning, "Plan {target}"), Agent("refine", Refiner, ItemKinds.Refinement, "Refine {target}")], [Edge("e1", "trigger", "plan"), Edge("e2", "plan", "refine")]);
+        var definition = new FlowDefinitionInput([Trigger(), Agent("plan", Builder, Planning, "Plan {target}"), Agent("replan", Refiner, ItemKinds.Planning, "Plan again {target}")], [Edge("e1", "trigger", "plan"), Edge("e2", "plan", "replan")]);
         var flow = await SaveFlowAsync("Needs a PBI", definition);
 
-        Assert.Contains("""Node "refine": A refinement task needs a PBI.""", await RefusedAsync(flow.Id, TaskTarget("FT-70411-105"), 400));
-        Assert.Contains("""Node "refine": A refinement task needs a PBI.""", await RefusedAsync(flow.Id, NewTaskTarget("Write the report", "Describe the report", "The report exists"), 400));
+        Assert.Contains("""Node "replan": A planning task needs a PBI.""", await RefusedAsync(flow.Id, TaskTarget("FT-70411-105"), 400));
+        Assert.Contains("""Node "replan": A planning task needs a PBI.""", await RefusedAsync(flow.Id, NewTaskTarget("Write the report", "Describe the report", "The report exists"), 400));
         Assert.Equal(0, await ExecutionCountAsync(flow.Id));
 
         await SeedTaskAsync("FT-70411-106");
@@ -335,6 +335,23 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         var (execution, _) = await RunAsync(flow.Id, TaskTarget("FT-70411-106"));
 
         Assert.Equal("running", execution.Status);
+
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+    }
+
+    [Fact]
+    public async Task A_run_without_a_PBI_is_accepted_for_refinement_and_test_nodes()
+    {
+        await SeedTaskAsync("FT-70411-107", pbiId: null);
+
+        var definition = new FlowDefinitionInput([Trigger(), Agent("refine", Refiner, ItemKinds.Refinement, "Refine {target}"), Agent("check", Refiner, ItemKinds.Test, "Test {target}")], [Edge("e1", "trigger", "refine"), Edge("e2", "refine", "check")]);
+        var flow = await SaveFlowAsync("Refine and test a task", definition);
+
+        var (execution, _) = await RunAsync(flow.Id, TaskTarget("FT-70411-107"));
+        var refinement = Assert.Single(await TasksOfAsync(execution.Id));
+
+        Assert.Equal("running", execution.Status);
+        Assert.Equal(("FT-70411-107", $"agent:{Refiner}", ItemKinds.Refinement, (int?)null), (refinement.Id, refinement.Assignee, refinement.Kind, refinement.PbiId));
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
@@ -508,7 +525,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
 
         await SeedAgentAsync(db, Planner, enabled: true, [Planning]);
         await SeedAgentAsync(db, Builder, enabled: false, [Planning, Building, Reviewing]);
-        await SeedAgentAsync(db, Refiner, enabled: false, [ItemKinds.Refinement]);
+        await SeedAgentAsync(db, Refiner, enabled: false, [ItemKinds.Refinement, ItemKinds.Test, ItemKinds.Planning]);
         await _ado.EnableAsync(db);
 
         if (!await db.WorkItems.AnyAsync(row => row.AdoId == AdoId))

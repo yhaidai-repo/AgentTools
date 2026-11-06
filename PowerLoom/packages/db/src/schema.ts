@@ -391,6 +391,24 @@ export const pbiEstimate = pgTable("pbi_estimate", {
   check("pbi_estimate_complexity_ck", sql`${t.complexity} between 1 and 5`),
 ]);
 
+// The estimates agents recorded with record_estimate on a task without a PBI: the columns of pbi_estimate under the task.
+// A task with a PBI writes pbi_estimate. Created by the EF migration TaskEstimates.
+export const taskEstimate = pgTable("task_estimate", {
+  id: serial("id").primaryKey(),
+  taskId: text("task_id").notNull().references(() => localItem.id, { onDelete: "cascade" }),
+  runId: bigint("run_id", { mode: "number" }).references(() => agentRun.id, { onDelete: "set null" }),
+  agent: text("agent").notNull(),
+  humanHours: numeric("human_hours").notNull(),
+  agentHours: numeric("agent_hours"),
+  complexity: smallint("complexity"),
+  confidence: text("confidence"), // high | medium | low
+  basis: text("basis").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  index("task_estimate_task_idx").on(t.taskId, t.createdAt),
+  check("task_estimate_complexity_ck", sql`${t.complexity} between 1 and 5`),
+]);
+
 // Daily sprint snapshot for burndown.
 
 export const sprintSnapshot = pgTable("sprint_snapshot", {

@@ -1,13 +1,15 @@
 ---
 name: powerloom-autotest-checklist
-description: How the PowerLoom Autotest agent validates or creates local test cases, checks data readiness, hands missing information to Refinement, runs end-to-end cases on a DevHub stack and reports verdicts and bugs. Use when starting or continuing a test task, before writing the test report.
+description: How the PowerLoom Autotest agent validates or creates local test cases, checks data readiness, hands missing information to Refinement, runs end-to-end cases on a DevHub stack and reports verdicts and bugs. Use when starting or continuing a test task of a PBI or of a task without a PBI, before writing the test report.
 ---
 
 # Autotest checklist
 
 ## Analysis (before the plan)
-- Number the acceptance criteria as the PBI lists them (AC 1, AC 2, …); every finding, case and result names one.
-- Map each test case to the criteria it proves; a test case that proves none is a finding, not a case.
+- The criteria are the PBI's acceptance criteria. A task without a PBI has no PBI, parent or Azure DevOps item: its criteria are the task's acceptance criteria and description.
+- Number the acceptance criteria as the PBI or task lists them (AC 1, AC 2, …); every finding, case and result names one.
+- Test cases come from `read_test_cases`, only when that tool is listed (a PBI, with Azure DevOps on). Without it, or when it lists none, write every case yourself (`ref: agent`) from the criteria: for a task that is the normal path, not a gap.
+- Map each test case you can read to the criteria it proves; a test case that proves none is a finding, not a case.
 - Validate each existing case: coverage of the criterion and resolved team decisions, explicit preconditions and permitted data references, ordered reproducible actions, and observable expected results. Missing information blocks validation; a mismatch with known requirements is a finding.
 - When no case covers a criterion or observable result, create a local case in the report (`ref: agent`), using the requirements and citing their evidence in the findings. The same checks apply to created cases. Keep the case for the next run; never write it to Azure DevOps or invent requirements, ids or expected results.
 - A contradiction is when the criterion and the test case's expected result can't both be true; quote both sides.
@@ -16,7 +18,7 @@ description: How the PowerLoom Autotest agent validates or creates local test ca
 - An answered question is the decision; a test case that still contradicts it goes into `ado_edits`, with the decision it follows. Never a task for ADO edits.
 
 ## Missing information and data
-- Check the PBI, attachments, answers, latest refinement and permitted data sources first. If a gap remains, `hand_off` to `refinement` with intent `ask`, its package naming the affected cases/criteria, missing fields or records, evidence of the checks, and done-when requiring the answer or usable data references in the refinement/answers.
+- Check the PBI or task, attachments, answers, latest refinement and permitted data sources first. If a gap remains, `hand_off` to `refinement` with intent `ask`, its package naming the affected cases/criteria, missing fields or records, evidence of the checks, and done-when requiring the answer or usable data references in the refinement/answers.
 - Reuse an existing open task on the same gap. Keep affected cases blocked by its id; a new task uses `new:<n>` until committed. Mark the task blocking when every case needs it; otherwise run the ready cases once approved and keep a partial report.
 - Save a partial/blocked test report and result. `write_result.waiting_for` names reused open tasks needed for the next runnable step: while awaiting plan approval, omit data blockers that only affect other cases; after ready cases run, name the remaining open blockers. The report and result never say complete while cases still wait for missing information/data.
 - On resumption, read the latest refinement and follow-up items, then check the supplied data against each case's preconditions. Closing a task without supplying the data does not unblock execution. Wait for an open follow-up that owns the remaining gap; cancellation is a decision, not a reason to create a duplicate.
@@ -55,7 +57,8 @@ description: How the PowerLoom Autotest agent validates or creates local test ca
 - `fail` needs: the plan, data and environment were right, and the page or API showed something else. Then `report_bug` with steps as run, expected vs actual, the screenshot, log lines, the code location when known (inferred).
 - One bug per distinct failure; cite an existing open bug instead of a duplicate; several cases failing for one cause share one bug.
 - A failure caused by the plan, the data or the environment: a finding or a question, not a bug; the case is `blocked` or `not_run` with why.
-- Bug retests: every bug in `<bugs-to-retest>` gets a case (ref `PBI-<id>`) or rides on the planned case that proves it; its result's `bug` is `PBI-<id>` whatever the verdict. A done bug that fails again is "still failing", not a new bug; never change a bug's state.
+- A bug found on a task without a PBI becomes a task for a person titled `[BUG]` under the test task; cite it as `bug:<n>` like any bug. A flow waits until it is closed.
+- Bug retests (a PBI only): every bug in `<bugs-to-retest>` gets a case (ref `PBI-<id>`) or rides on the planned case that proves it; its result's `bug` is `PBI-<id>` whatever the verdict. A done bug that fails again is "still failing", not a new bug; never change a bug's state.
 
 ## Continuing from a previous report
 - The `<previous-report>` block is the plan: run the cases without a `pass`; keep a passed verdict with the earlier report as its evidence only while the commit under test (a new commit on the same branch counts), the services and config, the data and the expected result are the same, and the user didn't ask for a rerun.

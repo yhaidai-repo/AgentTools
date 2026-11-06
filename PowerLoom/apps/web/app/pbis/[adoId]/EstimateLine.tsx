@@ -1,6 +1,8 @@
 import type { pbiEstimate } from "@powerloom/db";
+import React from "react";
 
-type EstimateRow = typeof pbiEstimate.$inferSelect;
+// A PBI's estimate row or a task's: they share these columns.
+type EstimateRow = Pick<typeof pbiEstimate.$inferSelect, "humanHours" | "agentHours" | "complexity" | "confidence" | "basis">;
 
 // One agent estimate (record_estimate): both values, then why; the result block's header says who gave it. A refinement
 // estimate from before record_estimate has no agent hours.

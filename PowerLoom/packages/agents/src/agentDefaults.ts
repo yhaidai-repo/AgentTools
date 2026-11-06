@@ -395,7 +395,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
   {
     id: "better-refinement",
     label: "Better Refinement",
-    description: "Makes a PBI developable: collects all its information, checks repos and affected areas in the code, test data, dependencies and blockers, and creates the tasks that close the gaps.",
+    description: "Makes a PBI or a task developable: collects all its information, checks repos and affected areas in the code, test data, dependencies and blockers, and creates the tasks that close the gaps. Reads Azure DevOps only when it has the tools.",
     enabled: false,
     schedule: "15 * * * *",
     model: { provider: "anthropic", model: "claude-opus-5-5" },
@@ -576,7 +576,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
   {
     id: "autotest",
     label: "Autotest",
-    description: "Proves a PBI's acceptance criteria end to end: analyses them against the test cases, plans the cases, runs them on a local stack with a recorded browser, reports verdicts and bugs.",
+    description: "Proves the acceptance criteria of a PBI or a task end to end: validates the test cases it can read or writes its own, plans the cases, runs them on a local stack with a recorded browser, reports verdicts and bugs.",
     enabled: false,
     schedule: "15 * * * *",
     model: { provider: "anthropic", model: "claude-opus-5-5" },

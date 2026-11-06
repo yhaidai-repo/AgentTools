@@ -124,11 +124,17 @@ async function insertDocsTask(db: PowerLoomDb, context: TaskCommitContext, task:
   return id;
 }
 
-async function insertUserTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask): Promise<string> {
-  const id = await nextId(db, "HT", context.pbiId);
+function insertUserTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask): Promise<string> {
   const human = { why: task.reason, solves: task.goal, steps: task.steps };
 
-  await db.insert(localItem).values({ ...pbiItem(context, id), kind: "human", title: task.title, status: "open", assignee: USER_ASSIGNEE, body: humanTaskBodyOf(context, task, human), data: { ...human, ...decisionData(task), ...flowData(context) } });
+  return insertHumanTask(db, context, { title: task.title, body: humanTaskBodyOf(context, task, human), data: { ...human, ...decisionData(task) } });
+}
+
+// A task for a person, under the creating task and inside its flow execution, if it has one.
+export async function insertHumanTask(db: PowerLoomDb, context: TaskCommitContext, task: { title: string; body: string; data: object }): Promise<string> {
+  const id = await nextId(db, "HT", context.pbiId);
+
+  await db.insert(localItem).values({ ...pbiItem(context, id), kind: "human", title: task.title, status: "open", assignee: USER_ASSIGNEE, body: task.body, data: { ...task.data, ...flowData(context) } });
 
   return id;
 }

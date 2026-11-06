@@ -116,7 +116,7 @@ function repoOptions(task: ItemRow, runId: number, writers: RunWriter[]): OpenRe
 async function prepare(context: TaskContext, session: AgentRunSession, task: ItemRow, run: GenericRun): Promise<AgentRunInput> {
   const { deps, agent, prompt, skills } = context;
 
-  const writers = grantedWriters(context);
+  const writers = grantedWriters(context, task);
 
   run.writers = writers;
   await session.phase("context", { task: task.id, vault: task.vault });

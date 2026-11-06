@@ -14,6 +14,7 @@ import { FindingForm } from "./FindingForm";
 import { HandoffSection } from "./HandoffSection";
 import { StepView } from "./HumanTaskContent";
 import { ItemContent } from "./ItemContent";
+import { TaskEstimateSection } from "./TaskEstimateSection";
 import { TaskNotesForm } from "./TaskNotesForm";
 import { TaskResultSets } from "./TaskResultSets";
 
@@ -33,6 +34,7 @@ export function ItemView({ detail, chosen }: { detail: ItemDetail; chosen: strin
       <TaskNotes detail={detail} />
       <TaskFiles detail={detail} />
       <AgentResult detail={detail} />
+      <TaskEstimateSection estimate={detail.estimate} />
       <DocsResult detail={detail} />
       <TaskResultSets detail={detail} chosen={chosen} />
       <Findings detail={detail} />

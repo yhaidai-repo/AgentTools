@@ -30,6 +30,28 @@ export async function buildTestMessage(db: PowerLoomDb, vaultRoot: string, task:
   return composeTestMessage(task, pbi.adoId, pbiMessage, previous, repos, branchOnPc, bugs);
 }
 
+// A test task without a PBI (a flow in a vault without Azure DevOps): the task is the whole assignment. Its criteria are the
+// task's; the test cases are the ones the run can read, else the run writes its own.
+export async function buildTaskTestMessage(db: PowerLoomDb, task: ItemRow, repos: RepoAccess): Promise<string> {
+  const previous = await loadPreviousReport(db, task.id);
+  const branchOnPc = await isBranchOnlyOnPc(db, task.vault, task);
+
+  return composeTaskTestMessage(task, previous, repos, branchOnPc);
+}
+
+export function composeTaskTestMessage(task: ItemRow, previous: PreviousReport | null, repos: RepoAccess, branchOnPc = false): string {
+  const opening = previous ? "Test this task: continue from the task's latest report below, running the cases that have no pass yet." : "Test this task: analyse its acceptance criteria against the test cases you can read, write your own cases for the rest, then plan the cases.";
+
+  return [
+    opening,
+    taskBlock(task, branchOnPc),
+    taskNotesBlock(task),
+    ...(previous ? [previousReportBlock(previous)] : []),
+    taskWhereToLook(),
+    reposBlock(repos),
+  ].join("\n\n");
+}
+
 // The branch under test is a branch review of a branch that isn't pushed (origin pc, user 2026-10-21): DevHub builds it
 // from the PC's checkout, while the Azure DevOps and code tools don't see it. Read on every run, so a push ends it.
 async function isBranchOnlyOnPc(db: PowerLoomDb, vault: string, task: ItemRow): Promise<boolean> {
@@ -87,6 +109,16 @@ function taskNotesBlock(task: ItemRow): string {
   const notes = ((task.data ?? {}) as TaskData).userNotes?.trim();
 
   return notes ? `<task-notes>\nThe user's notes on this test task; follow them where they apply:\n${notes}\n</task-notes>` : "<task-notes>none</task-notes>";
+}
+
+function taskWhereToLook(): string {
+  return [
+    "<where-to-look>",
+    "- The task above: its goal and acceptance criteria are what you prove; there is no PBI.",
+    "- The hand-offs and items above: the result of the step before you, and answers to earlier questions.",
+    "- read_pbi(\"TR-<id>\"): an earlier report in full, when the previous-report block above isn't enough.",
+    "</where-to-look>",
+  ].join("\n");
 }
 
 function whereToLook(pbiId: number): string {

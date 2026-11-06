@@ -4,7 +4,7 @@ import type { EstimateDraft } from "./models/EstimateDraft";
 export class RunEstimate {
   private recorded: EstimateDraft | null = null;
 
-  /** `isOffered`: the run has record_estimate (its agent's grant, on a PBI). */
+  /** `isOffered`: the run has record_estimate (its agent's grant). */
   constructor(readonly isOffered: boolean) {}
 
   get latest(): EstimateDraft | null {
