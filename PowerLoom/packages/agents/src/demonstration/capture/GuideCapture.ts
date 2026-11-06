@@ -9,6 +9,8 @@ import { applyRegion, applySolidBlur } from "../media/regions";
 import type { FrameCamera } from "../scenario/models/FrameCamera";
 import { ALWAYS_MASKED, evaluatedObject, maskBoxes, maskBoxesScript } from "./pageScripts";
 import { loadNameLists, NAME_RUNS_SCRIPT, namesIn } from "./nameDetection";
+import type { VaultRulesResult } from "./models/VaultRulesResult";
+import { NO_VAULT_RULES } from "./sensitiveRules";
 import { sensitiveBoxesScript } from "./sensitiveScript";
 
 const SIMPLE_FILE = /^[A-Za-z0-9][A-Za-z0-9_-]*\.png$/;
@@ -23,6 +25,7 @@ export class GuideCapture implements FrameCamera {
   private client: BrowserClient | null = null;
   private selectors: string[] = ALWAYS_MASKED;
   private types: SensitiveType[] = [...GLOBAL_SENSITIVE_TYPES];
+  private vaultRules: VaultRulesResult = { rules: NO_VAULT_RULES };
   private openCase: string | null = null;
   private screenshotTool: ToolDefinition<any> | null = null;
   private evaluateTool: ToolDefinition<any> | null = null;
@@ -38,6 +41,11 @@ export class GuideCapture implements FrameCamera {
 
   useSensitiveTypes(types: SensitiveType[]): void {
     this.types = types;
+  }
+
+  /** The vault's own rules for its sensitive types; when they couldn't be read, every capture is refused with the reason. */
+  useVaultRules(rules: VaultRulesResult): void {
+    this.vaultRules = rules;
   }
 
   get sensitiveTypes(): SensitiveType[] {
@@ -206,13 +214,17 @@ export class GuideCapture implements FrameCamera {
   }
 
   private async locateSensitive(): Promise<{ located: Record<string, unknown> } | { problem: string }> {
+    if ("problem" in this.vaultRules) {
+      return { problem: `Could not load the sensitive data rules: ${this.vaultRules.problem}; screenshot refused.` };
+    }
+
     const names = await this.namesOnPage();
 
     if ("problem" in names) {
       return names;
     }
 
-    const answer = await this.evaluateTool!.handler({ function: sensitiveBoxesScript(this.types, names.found) });
+    const answer = await this.evaluateTool!.handler({ function: sensitiveBoxesScript(this.types, names.found, this.vaultRules.rules) });
     const located = answer.isError ? null : evaluatedObject(answer.text);
 
     if (!located || typeof located.error === "string") {

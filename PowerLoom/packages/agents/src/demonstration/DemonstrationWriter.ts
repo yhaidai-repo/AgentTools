@@ -10,6 +10,7 @@ import type { WriterTarget } from "../toolset/models/WriterTarget";
 import type { WriterRunContext } from "../toolset/models/WriterRunContext";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import { GuideCapture } from "./capture/GuideCapture";
+import { readVaultRules } from "./capture/vaultRules";
 import { imageTools } from "./imageTools";
 import type { GuideCheckpoint } from "./models/GuideCheckpoint";
 import type { NewGuideMedia } from "./models/NewGuideMedia";
@@ -65,7 +66,10 @@ export class DemonstrationWriter implements RunWriter, ScenarioHost {
     }
 
     this.request = readGuideRequest(task.body ?? "");
-    this.capture.useSensitiveTypes(effectiveSensitiveTypes((await readSensitiveSettings(this.context.deps.db, task.vault)).additionalTypes, this.request.sensitiveTypes));
+    const sensitiveTypes = effectiveSensitiveTypes((await readSensitiveSettings(this.context.deps.db, task.vault)).additionalTypes, this.request.sensitiveTypes);
+
+    this.capture.useSensitiveTypes(sensitiveTypes);
+    this.capture.useVaultRules(await readVaultRules(task.vault, sensitiveTypes));
 
     this.checkpoint = this.restoredCheckpoint(task);
 

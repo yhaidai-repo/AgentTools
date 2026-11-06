@@ -134,6 +134,25 @@ PowerLoom hides sensitive data in screenshots and GIFs by type.
 - If the detection fails (tool error, unreadable answer or an `error` from the script) the capture is refused: no screenshot
   is taken or recorded and the answer says sensitive data couldn't be checked.
 
+## Application-specific rules in the vault
+Some sensitive types have no built-in rules because their rules belong to one application, and PowerLoom's repo stays free of
+them. Today that is `phi`. The vault holds them in `sensitive-rules.json` at its root, keyed by sensitive type:
+
+```json
+{ "phi": { "patterns": [{ "source": "MRN\\d+", "flags": "gi" }], "labels": ["Patient #"],
+           "valueSelectors": [".mrn"], "sectionSelectors": ["#chart"], "wholeSelectors": ["canvas"] } }
+```
+- Every list is optional and defaults to empty, but a section needs at least one rule. A pattern without the `g` flag gets it.
+- `patterns` and `labels` join the built-in ones. `valueSelectors` hide the text of what they match (a field's box for an
+  input). `sectionSelectors` hide all text inside what they match except headings, labels and text ending with a colon, so the
+  section stays recognizable. `wholeSelectors` hide the whole box of what they match.
+- The file is needed only when a type without built-in rules is in use; a vault that adds none needs no file. It is read
+  through the vault's contained path, so a link can't lead outside the vault.
+- Fail closed: if the file is missing, isn't valid JSON or schema, has no section for a type in use, has a section without
+  rules or a pattern that isn't a valid regular expression, or the vault folder isn't mounted, the run's `GuideCapture`
+  refuses every screenshot and frame, and the reason (naming the file and the type) is in the answer the agent gets. An
+  invalid CSS selector is refused the same way when the page is checked.
+
 ## Limits and open points
 - The selector syntax is Playwright's (`internal:role`, `internal:label`, `internal:text`); a Playwright MCP that refuses
   it fails the step, so the gate blocks rather than ships.

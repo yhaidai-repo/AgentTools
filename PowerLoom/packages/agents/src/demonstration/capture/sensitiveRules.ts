@@ -1,11 +1,14 @@
 import type { SensitiveType } from "@powerloom/core";
 import type { SensitiveRule } from "./models/SensitiveRule";
+import type { VaultRules } from "./models/VaultRules";
 
 // Only the part that identifies something matches, not its surroundings, so the page around it stays readable: the host of
 // a URL without its scheme, the value of `password=...` without the word. Secrets go by shape: their real values would land
 // in the run's trace if they were put in the page script.
 const TOP_LEVEL = "com|net|org|edu|gov|io|ai|co|dev|app|cloud|local|internal|intranet|lan|corp|test";
 const OCTET = "(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)";
+
+export const NO_VAULT_RULES: VaultRules = { patterns: [], labels: [], valueSelectors: [], sectionSelectors: [], wholeSelectors: [] };
 
 export const SENSITIVE_RULES: Record<SensitiveType, SensitiveRule> = {
   hostnames: {
@@ -53,15 +56,26 @@ export const SENSITIVE_RULES: Record<SensitiveType, SensitiveRule> = {
   phi: { patterns: [], labels: [] },
 };
 
-/** The rules plus the names found on this page, each matched as written, whatever whitespace separates its words. */
-export function detectionWithNames(types: readonly SensitiveType[], names: readonly string[]) {
+/** The rules plus the names found on this page, each matched as written, whatever whitespace separates its words, and what
+ *  the vault adds for its own types. */
+export function detectionWithNames(types: readonly SensitiveType[], names: readonly string[], vaultRules: VaultRules = NO_VAULT_RULES) {
   const detection = detectionOf(types);
 
-  return { ...detection, patterns: [...detection.patterns, ...names.map(namePattern)] };
+  return {
+    patterns: [...detection.patterns, ...vaultRules.patterns, ...names.map(namePattern)],
+    labels: [...detection.labels, ...vaultRules.labels],
+    valueSelectors: vaultRules.valueSelectors,
+    sectionSelectors: vaultRules.sectionSelectors,
+    wholeSelectors: vaultRules.wholeSelectors,
+  };
 }
 
 function namePattern(name: string) {
-  return { source: name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"), flags: "g" };
+  return { source: escapeRegex(name).replace(/\s+/g, "\\s+"), flags: "g" };
+}
+
+function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** What the page script looks for: the types' rules together, patterns as text so they can travel into the page. */

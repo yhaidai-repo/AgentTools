@@ -250,6 +250,32 @@ describe("capture boundary", () => {
     }
   });
 
+  it("refuses a screenshot and a frame, with the reason, when the vault's rules couldn't be read", async () => {
+    const { run, capture, files } = await openCapture();
+
+    capture.useVaultRules({ problem: "sensitive-rules.json is missing in the root of vault demo" });
+
+    const result = await run("browser_take_screenshot", { filename: "01-form.png" });
+    const frame = await capture.captureFrame("render-demo-00.png");
+
+    assert.equal(result.isError, true);
+    assert.equal(result.images, undefined);
+    assert.match(result.text, /sensitive-rules\.json is missing in the root of vault demo/);
+    assert.match(result.text, /screenshot refused/);
+    assert.ok("problem" in frame);
+    assert.match(frame.problem, /sensitive-rules\.json is missing/);
+    assert.equal(files.size, 0);
+    assert.equal(capture.record("demo.case", "01-form.png"), null);
+  });
+
+  it("captures as before when the vault's rules were read", async () => {
+    const { run, capture } = await openCapture();
+
+    capture.useVaultRules({ rules: { patterns: [], labels: [], valueSelectors: [], sectionSelectors: [], wholeSelectors: [] } });
+
+    assert.equal((await run("browser_take_screenshot", { filename: "01-form.png" })).isError, undefined);
+  });
+
   it("re-reads the masked capture and refuses a changed file", async () => {
     const { run, capture, files } = await openCapture();
 
