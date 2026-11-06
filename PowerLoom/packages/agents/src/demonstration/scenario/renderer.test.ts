@@ -22,6 +22,15 @@ const scenario = scenarioSchema.parse({
   endState: { path: "/settings", visibleText: ["Saved."] },
 });
 
+const signedInScenario = scenarioSchema.parse({
+  ...scenario,
+  signIn: {
+    url: "https://app.example.test/login",
+    fields: [{ target: { label: "Email" }, valueName: "app-dev-user" }, { target: { label: "Password" }, valueName: "app-dev-password" }],
+    signedInText: "Signed in as",
+  },
+});
+
 const fakeBrowser = fakeScenarioBrowser;
 const GRAPHIC_CONTROL = Buffer.from([0x21, 0xf9, 0x04]);
 const IMAGE_DESCRIPTOR_SIZE = 10;
@@ -75,6 +84,38 @@ describe("scenario renderer", () => {
     assert.ok(browser.calls.some((call) => call.name === "browser_click" && call.input.target === "internal:role=button[name=\"Save\"i]"));
     assert.ok(browser.calls.some((call) => call.name === "browser_wait_for" && call.input.text === "Saved."));
     assert.deepEqual(result.endState, { path: "/settings", missingText: [] });
+  });
+
+  it("signs in with the named secrets before the first frame, then opens the start page", async () => {
+    const browser = fakeBrowser();
+    const signedInAtEachFrame: boolean[] = [];
+    const camera = {
+      captureFrame: (file: string) => {
+        signedInAtEachFrame.push(browser.calls.some((call) => call.name === "browser_wait_for" && call.input.text === "Signed in as"));
+
+        return browser.camera.captureFrame(file);
+      },
+    };
+
+    const result = await new ScenarioRenderer(browser.tools, camera, []).render(signedInScenario);
+    const secrets = browser.calls.filter((call) => call.name === "browser_type_secret").map((call) => call.input);
+    const navigated = browser.calls.filter((call) => call.name === "browser_navigate").map((call) => call.input.url);
+
+    assert.deepEqual(result.problems, []);
+    assert.deepEqual(secrets.map((input) => [input.target, input.valueName, input.submit]), [["internal:label=\"Email\"i", "app-dev-user", false], ["internal:label=\"Password\"i", "app-dev-password", true]]);
+    assert.deepEqual(navigated, ["https://app.example.test/", "https://app.example.test/login", "https://app.example.test/settings"]);
+    assert.ok(signedInAtEachFrame.length > 0);
+    assert.ok(signedInAtEachFrame.every(Boolean));
+  });
+
+  it("stops without a frame when the sign-in fails, saying where and why", async () => {
+    const browser = fakeBrowser({ failing: "browser_type_secret" });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(signedInScenario);
+
+    assert.equal(result.shots.length, 0);
+    assert.deepEqual(result.problems, ["Sign-in failed at field labelled \"Email\": Error: DevHub isn't running"]);
+    assert.equal(browser.calls.filter((call) => call.name === "browser_type_secret").length, 1);
+    assert.equal(browser.calls.at(-1)?.name, "browser_close");
   });
 
   it("takes exactly the screenshots of the frame plan, with the planned frames on each", async () => {

@@ -15,6 +15,7 @@ Write a scenario for render_demonstration_gif instead of recording steps. Compos
 - Add a `wait` for the text a save or load shows before the next step. Captions are short imperatives (at most 80 characters).
 - `endState.visibleText` is what proves the result (a success message, the new value); `path` when the page matters.
 - Run against the demo vault (the task's start cookies); demo data only, never a secret. Renders change that data: make the scenario repeatable, or reset the vault with the seed script.
+- An app behind a login: `signIn` with `fields` (`{ "target": { "label": "Password" }, "valueName": "app-dev-password" }`, names from `list_secret_names`) and `signedInText`; it runs before the first frame. Demo accounts on demo data only: the gate can't recognise personal data on screen.
 - A gate failure lists the step or check that failed: fix that and render again.
 Ready guide and published page are independent states. The author prepares a publisher handoff and does not write Confluence.
 

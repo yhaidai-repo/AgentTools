@@ -36,6 +36,7 @@ export const WAIT_TIMEOUT_S = 10;
 export const CURSOR_START = { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 };
 
 export const MAX_STEPS = 12;
+export const MAX_SIGN_IN_FIELDS = 3;
 export const MAX_FRAMES = 400;
 export const MAX_DURATION_MS = 45_000;
 export const MAX_GIF_BYTES = 8 * 1024 * 1024;

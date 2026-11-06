@@ -7,12 +7,13 @@ import type { Point } from "./models/Point";
 import type { RenderResult } from "./models/RenderResult";
 import { CLEAR_OVERLAYS_SCRIPT, HIGHLIGHT_SCRIPT, TARGET_SCRIPT, captionScript, cookiesScript, endStateScript } from "./rendererScripts";
 import { ScenarioBrowser } from "./ScenarioBrowser";
-import type { Scenario, ScenarioStep, ScenarioTarget } from "./scenarioSchema";
+import type { Scenario, ScenarioSignIn, ScenarioStep, ScenarioTarget } from "./scenarioSchema";
 import { describeTarget, selectorOf, targetOf } from "./targets";
 import { COLOR_SCHEME, CURSOR_START, SETTLE_MS, VIEWPORT } from "./timing";
 
 type Located = { point: Point } | { problem: string };
 type TypeStep = Extract<ScenarioStep, { action: "type" }>;
+type SignInField = ScenarioSignIn["fields"][number];
 
 // Runs a scenario in a fresh browser case the same way every time (docs/demonstration-rendering.md): fixed setup, then
 // per step locate the target, screenshot with the caption, plan the cursor frames on it, act, settle. It stops at the
@@ -44,7 +45,7 @@ export class ScenarioRenderer {
   }
 
   private async perform(scenario: Scenario, result: RenderResult): Promise<void> {
-    const setup = await this.setUp(scenario.startUrl);
+    const setup = await this.setUp(scenario);
 
     if (setup) {
       result.problems.push(setup);
@@ -64,9 +65,9 @@ export class ScenarioRenderer {
   }
 
   // The page must be on an allowed origin before the policy lets resize, media or cookies through.
-  private async setUp(startUrl: string): Promise<string | null> {
+  private async setUp(scenario: Scenario): Promise<string | null> {
     const calls: [string, Record<string, unknown>][] = [
-      ["browser_navigate", { url: new URL(startUrl).origin + "/" }],
+      ["browser_navigate", { url: new URL(scenario.startUrl).origin + "/" }],
       ["browser_resize", VIEWPORT],
       ["browser_emulate_media", { colorScheme: COLOR_SCHEME, reducedMotion: "reduce" }],
     ];
@@ -79,7 +80,38 @@ export class ScenarioRenderer {
       }
     }
 
-    return await this.setCookies() ?? await this.navigate(startUrl);
+    return await this.setCookies() ?? await this.signIn(scenario) ?? await this.navigate(scenario.startUrl);
+  }
+
+  // Off camera: no screenshot is taken until the start page opens, and the values stay with DevHub and the browser service.
+  private async signIn({ signIn, startUrl }: Scenario): Promise<string | null> {
+    if (!signIn) {
+      return null;
+    }
+
+    return await this.navigate(signIn.url ?? startUrl) ?? await this.fillSignIn(signIn.fields) ?? await this.waitForSignedIn(signIn.signedInText);
+  }
+
+  private async fillSignIn(fields: SignInField[]): Promise<string | null> {
+    let problem: string | null = null;
+
+    for (let index = 0; index < fields.length && !problem; index++) {
+      problem = await this.fillSecret(fields[index], index === fields.length - 1);
+    }
+
+    return problem;
+  }
+
+  private async fillSecret(field: SignInField, submit: boolean): Promise<string | null> {
+    const problem = await this.browser.run("browser_type_secret", { ...toolTarget(field.target), valueName: field.valueName, submit });
+
+    return problem ? `Sign-in failed at ${describeTarget(field.target)}: ${problem}` : null;
+  }
+
+  private async waitForSignedIn(text: string): Promise<string | null> {
+    const problem = await this.browser.run("browser_wait_for", { text });
+
+    return problem ? `Sign-in did not reach "${text}": ${problem}` : null;
   }
 
   private async setCookies(): Promise<string | null> {
