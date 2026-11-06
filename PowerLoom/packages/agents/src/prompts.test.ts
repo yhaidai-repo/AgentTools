@@ -52,14 +52,14 @@ describe("loadPrompt", () => {
   it("gives the implementation prompt the outcome first, GSD's execution, the sandbox builds and the hand-over without a push", async () => {
     const prompt = await loadPrompt("implementation", { team: "Catalog" });
 
-    assert.match(prompt.version, /^v3\+framework\./);
+    assert.match(prompt.version, /^v4\+framework\./);
     assert.match(prompt.text, /call `sandbox_open` and `sandbox_restore` once/);
     assert.match(prompt.text, /Never hand over unbuilt code .* a restore or build failure the code can't fix is a blocker/);
     assert.match(prompt.text, /\("unreachable"\) is retried in this run, not assumed/);
     assert.match(prompt.text, /a new NuGet package goes through `sandbox_restore` with `packages`, then a PackageReference in the worktree/);
     assert.doesNotMatch(prompt.text, /don't run in the worktree's shell/);
     assert.match(prompt.text, /How you work/);
-    assert.match(prompt.text, /`outcome="replan"`: build nothing\. `hand_off` to `design` with `intent: "continue"`/);
+    assert.match(prompt.text, /`outcome="replan"`: build nothing\. `hand_off` to `planning` with `intent: "continue"`/);
     assert.match(prompt.text, /Skill `gsd-execute-phase` with `<phase>`/);
     assert.match(prompt.text, /answer `skip: needs a person: <why>`/);
     assert.match(prompt.text, /`intent: "review"`, `gate: "none"`/);
@@ -69,7 +69,7 @@ describe("loadPrompt", () => {
   it("gives the autotest prompt the continue and hand-off rules", async () => {
     const prompt = await loadPrompt("autotest", { team: "Catalog" });
 
-    assert.match(prompt.version, /^v14\+framework\./);
+    assert.match(prompt.version, /^v15\+framework\./);
     assert.match(prompt.text, /Each bug in `<bugs-to-retest>` is a case too/);
     assert.match(prompt.text, /Before delegating missing test data to Refinement, use the granted database tools to search/);
     assert.match(prompt.text, /## Continuing from a previous report/);

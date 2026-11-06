@@ -6,6 +6,9 @@ public static class ItemKinds
 {
     public const string Research = "research";
 
+    // The planning agent's task. Design tasks from before planning replaced the design agent keep this kind.
+    public const string Planning = "planning";
+
     public const string Design = "design";
 
     public const string Human = "human";
@@ -35,7 +38,7 @@ public static class ItemKinds
 
     public const string DemonstrationResult = "demonstration-result";
 
-    private static readonly HashSet<string> BuiltIn = [Research, Design, Human, Question, ResearchResult, Refinement, Docs, Finding, Review, VaultReview, Meeting, Test, TestReport, DemonstrationResult];
+    private static readonly HashSet<string> BuiltIn = [Research, Planning, Design, Human, Question, ResearchResult, Refinement, Docs, Finding, Review, VaultReview, Meeting, Test, TestReport, DemonstrationResult];
 
     /// <summary>False for a task type of its own that an agent created in the UI handles.</summary>
     public static bool IsBuiltIn(string kind) => BuiltIn.Contains(kind);

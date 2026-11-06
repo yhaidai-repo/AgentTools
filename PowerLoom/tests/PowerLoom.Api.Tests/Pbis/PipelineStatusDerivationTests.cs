@@ -11,15 +11,27 @@ public sealed class PipelineStatusDerivationTests
     public void A_running_agent_wins_then_open_human_items_then_the_earliest_waiting_stage()
     {
         var research = Item(ItemKinds.Research, "agent:research", ItemStatus.Open);
-        var design = Item(ItemKinds.Design, "agent:design", ItemStatus.InProgress);
+        var planning = Item(ItemKinds.Planning, "agent:planning", ItemStatus.InProgress);
         var question = Item(ItemKinds.Question, "human", ItemStatus.Open);
         var finding = Item(ItemKinds.Finding, "human", ItemStatus.Open);
 
-        Assert.Equal(PipelineStatus.Designing, PipelineStatusDerivation.Derive([research, design, question]));
+        Assert.Equal(PipelineStatus.Designing, PipelineStatusDerivation.Derive([research, planning, question]));
         Assert.Equal(PipelineStatus.WaitingHuman, PipelineStatusDerivation.Derive([research, question]));
         Assert.Equal(PipelineStatus.NeedsResearch, PipelineStatusDerivation.Derive([research, finding]));
-        Assert.Equal(PipelineStatus.ReadyForDev, PipelineStatusDerivation.Derive([Item(ItemKinds.Design, "agent:design", ItemStatus.Done)]));
+        Assert.Equal(PipelineStatus.ReadyForDev, PipelineStatusDerivation.Derive([Item(ItemKinds.Planning, "agent:planning", ItemStatus.Done)]));
         Assert.Null(PipelineStatusDerivation.Derive([Item(ItemKinds.Docs, "agent:tech-writer", ItemStatus.Open)]));
+    }
+
+    [Fact]
+    public void A_design_task_from_before_planning_replaced_the_design_agent_counts_as_a_planning_task()
+    {
+        var waiting = Item(ItemKinds.Design, "agent:*", ItemStatus.Open);
+        var running = Item(ItemKinds.Design, "agent:design", ItemStatus.InProgress);
+        var done = Item(ItemKinds.Design, "agent:design", ItemStatus.Done);
+
+        Assert.Equal(PipelineStatus.ReadyForDesign, PipelineStatusDerivation.Derive([waiting]));
+        Assert.Equal(PipelineStatus.Designing, PipelineStatusDerivation.Derive([running]));
+        Assert.Equal(PipelineStatus.ReadyForDev, PipelineStatusDerivation.Derive([done]));
     }
 
     [Fact]

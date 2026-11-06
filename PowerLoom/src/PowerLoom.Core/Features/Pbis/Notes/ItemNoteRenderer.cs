@@ -10,6 +10,7 @@ public static class ItemNoteRenderer
     private static readonly Dictionary<string, string> NoteTypes = new()
     {
         [ItemKinds.Research] = "research-task",
+        [ItemKinds.Planning] = "planning-task",
         [ItemKinds.Design] = "design-task",
         [ItemKinds.Human] = "human-task",
         [ItemKinds.Question] = "question",

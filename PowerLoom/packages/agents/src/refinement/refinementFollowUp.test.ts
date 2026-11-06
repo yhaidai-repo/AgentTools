@@ -9,14 +9,14 @@ const RUN = { pbiId: 30474, runId: 1438, taskId: "RT-30474-001" };
 
 describe("refinement follow-up", () => {
   it("waits for the user's items and the run's research when the run handed work to the user", () => {
-    const dependsOn = followUpDependsOn({ ...RUN, userItemIds: ["Q-30474-001", "HT-30474-002"], agentItemIds: ["AT-30474-001"], designQueued: false });
+    const dependsOn = followUpDependsOn({ ...RUN, userItemIds: ["Q-30474-001", "HT-30474-002"], agentItemIds: ["AT-30474-001"], planningQueued: false });
 
     assert.deepEqual(dependsOn, ["Q-30474-001", "HT-30474-002", "AT-30474-001"]);
   });
 
-  it("is not needed without user items or when the run queued design", () => {
-    assert.deepEqual(followUpDependsOn({ ...RUN, userItemIds: [], agentItemIds: ["AT-30474-001"], designQueued: false }), []);
-    assert.deepEqual(followUpDependsOn({ ...RUN, userItemIds: ["Q-30474-001"], agentItemIds: [], designQueued: true }), []);
+  it("is not needed without user items or when the run queued planning", () => {
+    assert.deepEqual(followUpDependsOn({ ...RUN, userItemIds: [], agentItemIds: ["AT-30474-001"], planningQueued: false }), []);
+    assert.deepEqual(followUpDependsOn({ ...RUN, userItemIds: ["Q-30474-001"], agentItemIds: [], planningQueued: true }), []);
   });
 
   it("takes Better Refinement's created tasks by assignee, in their committed order", () => {
@@ -24,11 +24,11 @@ describe("refinement follow-up", () => {
 
     const followUp = followUpOf({ id: RUN.taskId, pbiId: RUN.pbiId }, RUN.runId, tasks, ["Q-30474-001", "AT-30474-001", "HT-30474-002", "WT-007"]);
 
-    assert.deepEqual({ users: followUp.userItemIds, agents: followUp.agentItemIds, design: followUp.designQueued }, { users: ["Q-30474-001", "HT-30474-002"], agents: ["AT-30474-001"], design: false });
+    assert.deepEqual({ users: followUp.userItemIds, agents: followUp.agentItemIds, planning: followUp.planningQueued }, { users: ["Q-30474-001", "HT-30474-002"], agents: ["AT-30474-001"], planning: false });
   });
 
   it("hands the work on to a new follow-up with a continue hand-off, or to the refinement already open", async () => {
-    const followUp = { ...RUN, userItemIds: ["Q-30474-001"], agentItemIds: [], designQueued: false };
+    const followUp = { ...RUN, userItemIds: ["Q-30474-001"], agentItemIds: [], planningQueued: false };
     const fresh = refinementDb(null);
     const open = refinementDb("RT-30474-009");
 
@@ -42,7 +42,7 @@ describe("refinement follow-up", () => {
   it("hands nothing on when no follow-up is needed", async () => {
     const none = refinementDb(null);
 
-    assert.equal(await handOnRefinement(none.db, { ...RUN, userItemIds: [], agentItemIds: [], designQueued: false }, "better-refinement", 3), null);
+    assert.equal(await handOnRefinement(none.db, { ...RUN, userItemIds: [], agentItemIds: [], planningQueued: false }, "better-refinement", 3), null);
     assert.equal(none.handoffs.length, 0);
   });
 });

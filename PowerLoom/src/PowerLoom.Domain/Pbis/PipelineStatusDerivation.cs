@@ -6,7 +6,7 @@ using PowerLoom.Persistence.Items;
 namespace PowerLoom.Domain.Pbis;
 
 // The PBI's pipeline status follows its tasks (user decision 2026-10-01): a running agent wins, then the user's open
-// items, then the earliest stage with a waiting task. Ready for dev once refinement or design is done and no blocker is
+// items, then the earliest stage with a waiting task. Ready for dev once refinement or planning is done and no blocker is
 // left (user decision 2026-10-13): no open task, no open blocking item, no stuck stage.
 public static class PipelineStatusDerivation
 {
@@ -26,7 +26,7 @@ public static class PipelineStatusDerivation
         if (blockers.Any(item => item.Assignee == Human && item.Kind != ItemKinds.Finding && IsOpen(item)))
             return PipelineStatus.WaitingHuman;
 
-        var waiting = AgentStages.Pipeline.FirstOrDefault(stage => agentTasks.Any(task => task.Kind == stage.Kind && task.Status == ItemStatus.Open));
+        var waiting = AgentStages.Pipeline.FirstOrDefault(stage => agentTasks.Any(task => AgentStages.StageKindOf(task.Kind) == stage.Kind && task.Status == ItemStatus.Open));
 
         if (waiting is not null)
             return waiting.Waiting;
@@ -74,5 +74,5 @@ public static class PipelineStatusDerivation
     // Agents mark what they create; an item without the mark (everything before chaining v2) counts as a blocker.
     private static bool IsBlocker(LocalItem item) => ItemData.BoolOf(item.Data, Blocking) != false;
 
-    private static bool IsFinishedPlanStage(LocalItem task) => task.Kind is ItemKinds.Refinement or ItemKinds.Design && task.Status == ItemStatus.Done;
+    private static bool IsFinishedPlanStage(LocalItem task) => task.Kind is ItemKinds.Refinement or ItemKinds.Planning or ItemKinds.Design && task.Status == ItemStatus.Done;
 }

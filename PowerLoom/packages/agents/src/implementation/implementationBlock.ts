@@ -4,7 +4,7 @@ import type { ReviewOutcome } from "./models/ReviewOutcome";
 import { WORKTREE_SHELL_CONTRACT } from "./worktreeShellContract";
 
 // The task's type for planning: a planning task takes the review's changes back.
-export const PLANNING_TASK_TYPE = "design";
+export const PLANNING_TASK_TYPE = "planning";
 
 // What the first message says the run does, decided before it starts: build the approved plan in its worktree, hand the
 // changes back to planning, or stop.

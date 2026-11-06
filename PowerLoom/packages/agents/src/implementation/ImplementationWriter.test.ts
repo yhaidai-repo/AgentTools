@@ -52,11 +52,11 @@ function baseHandOff(overrides: Record<string, unknown>) {
 }
 
 const HAND_OVER = baseHandOff({});
-const PLANNING = baseHandOff({ to: "design", intent: "continue", title: "Plan again with the review's changes", steps: [], package: { body: "changes: 30 days", results: [], items: ["HT-7-002"], notes: [] } });
+const PLANNING = baseHandOff({ to: "planning", intent: "continue", title: "Plan again with the review's changes", steps: [], package: { body: "changes: 30 days", results: [], items: ["HT-7-002"], notes: [] } });
 
 async function handedOff(...calls: Record<string, unknown>[]): Promise<CreatedTask[]> {
   const tasks: CreatedTask[] = [];
-  const tool = createHandOffTool(["design"], tasks, noDuplicates, new ReadLog("orders past their expiry stay open"), LIMITS);
+  const tool = createHandOffTool(["planning"], tasks, noDuplicates, new ReadLog("orders past their expiry stay open"), LIMITS);
 
   for (const input of calls) {
     await tool.handler(input);
@@ -173,7 +173,7 @@ describe("ImplementationWriter", () => {
 
     assert.deepEqual(refused, { text: "Not saved: this run has no worktree to build in.", isError: true });
     assert.equal(writer.settlement(), null);
-    assert.deepEqual(silent.settlement(), { kind: "missing", output: "the planning task (hand_off to design, intent continue, with the review's changes)" });
+    assert.deepEqual(silent.settlement(), { kind: "missing", output: "the planning task (hand_off to planning, intent continue, with the review's changes)" });
   });
 
   it("blocks the task for a person when the review never approved, whatever the run handed off", async () => {

@@ -25,13 +25,13 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    // Refinement and design run once per PBI at a time, as the pipeline creates them; research comes in numbers. Research
+    // Refinement and planning run once per PBI at a time, as the pipeline creates them; research comes in numbers. Research
     // without a PBI keeps the GT prefix. The vault review works on the task's vault (user decision 2026-10-18).
     public static readonly IReadOnlyList<UserTaskType> Types =
     [
         new("refinement", ItemKinds.Refinement, PbiUse.Required, OnePerPbi: true, NoPbiPrefix: null),
         new("research", ItemKinds.Research, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "GT"),
-        new("design", ItemKinds.Design, PbiUse.Required, OnePerPbi: true, NoPbiPrefix: null),
+        new("planning", ItemKinds.Planning, PbiUse.Required, OnePerPbi: true, NoPbiPrefix: null),
         new("docs", ItemKinds.Docs, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "WT"),
         new("vault-review", ItemKinds.VaultReview, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "VR"),
         new("test", ItemKinds.Test, PbiUse.Required, OnePerPbi: false, NoPbiPrefix: null),
