@@ -43,15 +43,16 @@ function countColor(raster: Raster, color: number[]): number {
 
 const SENSITIVE_BOX = [[70, 50, 30, 10]];
 
-// What the page's two scripts answer: the mask script's boxes and the sensitive script's raw answer (it contains markTextNodes).
-type PageAnswers = { masks: number[][]; sensitive: string };
+// What the page's scripts answer: the mask script's boxes, and the raw answers of the sensitive script (it contains
+// markTextNodes) and the name script (it contains its own failure text).
+type PageAnswers = { masks: number[][]; sensitive: string; names: string };
 
 function sensitiveAnswer(boxes: number[][]): string {
   return `### Result\n{ "boxes": ${JSON.stringify(boxes)}, "scrollX": 0, "scrollY": 0 }`;
 }
 
 function browser(files: Map<string, Buffer>, calls: string[], answers: Partial<PageAnswers> = {}) {
-  const pageAnswers = { masks: [[20, 20, 40, 10]], sensitive: sensitiveAnswer([]), ...answers };
+  const pageAnswers = { masks: [[20, 20, 40, 10]], sensitive: sensitiveAnswer([]), names: "### Result\n{ \"runs\": [] }", ...answers };
   const tool = (name: string, handler: (input: any) => Promise<{ text: string; isError?: boolean; images?: { data: string; mimeType: string }[] }>): ToolDefinition<any> => ({ name, description: "", input: {}, handler });
   const tools = [
     tool("browser_open", async () => ({ text: "open" })),
@@ -63,6 +64,10 @@ function browser(files: Map<string, Buffer>, calls: string[], answers: Partial<P
 
       if (String(input.function).includes("markTextNodes")) {
         return { text: pageAnswers.sensitive };
+      }
+
+      if (String(input.function).includes("Name detection failed")) {
+        return { text: pageAnswers.names };
       }
 
       return { text: `### Result\n{ "boxes": ${JSON.stringify(pageAnswers.masks)}, "scrollX": 0, "scrollY": 0, "page": "https://app.example.test/form" }` };
@@ -303,9 +308,46 @@ describe("capture boundary", () => {
 
     const maskScripts = scripts.filter((script) => script.includes("skipEmptyPasswords"));
 
-    assert.equal(scripts.length, 4);
+    assert.equal(scripts.length, 6);
     assert.match(maskScripts[0], /const skipEmptyPasswords = false;/);
     assert.match(maskScripts[1], /const skipEmptyPasswords = true;/);
+  });
+
+  it("hides the names the page's runs confirm, and only those", async () => {
+    const { tools, client } = browser(new Map(), [], { names: "### Result\n{ \"runs\": [\"Hello Mary Smith\", \"Save Plan\"] }" });
+    const evaluate = tools.find((tool) => tool.name === "browser_evaluate")!;
+    const answer = evaluate.handler;
+    const scripts: string[] = [];
+
+    evaluate.handler = async (input) => {
+      scripts.push(String(input.function));
+
+      return answer(input);
+    };
+
+    const capture = new GuideCapture();
+
+    capture.bind(OWNER, client as any, []);
+
+    const wrapped = capture.wrap(tools);
+
+    await wrapped.find((tool) => tool.name === "browser_open")!.handler({ case: "demo.case" });
+    await capture.captureFrame("render-demo-00.png");
+
+    const hiding = scripts.find((script) => script.includes("markTextNodes"))!;
+
+    assert.match(hiding, /Mary\\\\s\+Smith/);
+    assert.doesNotMatch(hiding, /Save/);
+  });
+
+  it("refuses the capture when the page's names can't be checked", async () => {
+    for (const names of ["no object", "### Result\n{ \"error\": \"Name detection failed: boom\" }"]) {
+      const { capture } = await openCapture(new Map(), [], { names });
+      const frame = await capture.captureFrame("render-demo-00.png");
+
+      assert.ok("problem" in frame);
+      assert.match(frame.problem, /names/);
+    }
   });
 
   it("refuses element screenshots, path filenames and an unknown mask location", async () => {

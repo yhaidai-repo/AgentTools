@@ -1,12 +1,12 @@
 import type { SensitiveType } from "@powerloom/core";
-import { detectionOf } from "./sensitiveRules";
+import { detectionWithNames } from "./sensitiveRules";
 
 /** browser_evaluate source: the boxes of what `types` hide, in CSS pixels of the viewport, as tight as the text allows: the
  *  matched characters, a field's own box, the text beside a label. An iframe can't be read, so its whole box counts. Any
  *  failure comes back as `error`, so a caller can refuse the capture instead of taking it unchecked. */
-export function sensitiveBoxesScript(types: readonly SensitiveType[]): string {
+export function sensitiveBoxesScript(types: readonly SensitiveType[], names: readonly string[] = []): string {
   return `() => {
-    const { patterns, labels } = ${JSON.stringify(detectionOf(types))};
+    const { patterns, labels } = ${JSON.stringify(detectionWithNames(types, names))};
     const boxes = [];
     const regexes = () => patterns.map((pattern) => new RegExp(pattern.source, pattern.flags));
     const names = labels.map((label) => label.replace(/[-]/g, "\\\\-").replace(/\\s+/g, "\\\\s+")).join("|");

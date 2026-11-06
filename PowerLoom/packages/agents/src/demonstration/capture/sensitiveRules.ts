@@ -53,6 +53,17 @@ export const SENSITIVE_RULES: Record<SensitiveType, SensitiveRule> = {
   phi: { patterns: [], labels: [] },
 };
 
+/** The rules plus the names found on this page, each matched as written, whatever whitespace separates its words. */
+export function detectionWithNames(types: readonly SensitiveType[], names: readonly string[]) {
+  const detection = detectionOf(types);
+
+  return { ...detection, patterns: [...detection.patterns, ...names.map(namePattern)] };
+}
+
+function namePattern(name: string) {
+  return { source: name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"), flags: "g" };
+}
+
 /** What the page script looks for: the types' rules together, patterns as text so they can travel into the page. */
 export function detectionOf(types: readonly SensitiveType[]) {
   const rules = types.map((type) => SENSITIVE_RULES[type]);

@@ -95,6 +95,13 @@ A failing report blocks the task with its reasons (writer settlement `blocked`),
 scenario name passes. A passing render saves `images/<name>.gif` and `images/<name>-result.png` (the final frame), both
 approved by the gate.
 
+## Real names
+A word alone is no name: Mark, Bill and Grace are everyday words. A name is a first name followed by a surname, or "Surname,
+First", from `capture/names/`: first names from the 1990 US census (`dist.male.first`, `dist.female.first`), surnames from the 2010
+census (`Names_2010Census.csv`, at least 100 people each). The lists stay in the runner: the page sends its capitalised word runs
+and only confirmed names go into the hiding script. A value beside a name label is hidden whatever it is. Names outside these US
+lists, and names split across elements, are found only by their labels.
+
 ## Finishing the task
 - A passing render is not a finished task: `write_demonstration` must save a ready guide, and `write_result` refuses `complete`
   until it has, so the agent fixes what was refused while it can still act. A ready guide still needs fresh `browser_snapshot`

@@ -8,6 +8,7 @@ import { encodePng, tryDecodePng } from "../media/raster";
 import { applyRegion, applySolidBlur } from "../media/regions";
 import type { FrameCamera } from "../scenario/models/FrameCamera";
 import { ALWAYS_MASKED, evaluatedObject, maskBoxes, maskBoxesScript } from "./pageScripts";
+import { loadNameLists, NAME_RUNS_SCRIPT, namesIn } from "./nameDetection";
 import { sensitiveBoxesScript } from "./sensitiveScript";
 
 const SIMPLE_FILE = /^[A-Za-z0-9][A-Za-z0-9_-]*\.png$/;
@@ -189,8 +190,29 @@ export class GuideCapture implements FrameCamera {
     return this.maskedFile(file, fullPage, located, sensitive.located);
   }
 
+  private async namesOnPage(): Promise<{ found: string[] } | { problem: string }> {
+    if (!this.types.includes("real-names")) {
+      return { found: [] };
+    }
+
+    const answer = await this.evaluateTool!.handler({ function: NAME_RUNS_SCRIPT });
+    const located = answer.isError ? null : evaluatedObject(answer.text);
+
+    if (!Array.isArray(located?.runs)) {
+      return { problem: `Could not check the page for names${typeof located?.error === "string" ? ": " + located.error : ""}; screenshot refused.` };
+    }
+
+    return { found: namesIn(located.runs.map(String), await loadNameLists()) };
+  }
+
   private async locateSensitive(): Promise<{ located: Record<string, unknown> } | { problem: string }> {
-    const answer = await this.evaluateTool!.handler({ function: sensitiveBoxesScript(this.types) });
+    const names = await this.namesOnPage();
+
+    if ("problem" in names) {
+      return names;
+    }
+
+    const answer = await this.evaluateTool!.handler({ function: sensitiveBoxesScript(this.types, names.found) });
     const located = answer.isError ? null : evaluatedObject(answer.text);
 
     if (!located || typeof located.error === "string") {
