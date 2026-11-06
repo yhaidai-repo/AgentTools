@@ -43,6 +43,7 @@ public sealed class CodexDesktopLauncher : IChatLauncher
         [
             "Copy my global rules ~/.claude/CLAUDE.md into ~/.codex/AGENTS.md: create the file with its text if it doesn't exist; if it exists and doesn't hold these rules yet, show me the difference and ask before adding them at the end under the heading \"# Rules from Claude Code\". Never remove what is already there.",
             $"Make my skills available to Codex: copy each skill folder of ~/.claude/skills into ~/.agents/skills (PowerLoom's chat notes name {string.Join(" and ", HandoffSkills)}; a PBI chat also names the PBI's skills). Skip a skill that is already there with the same files; ask me before overwriting one that differs. Then list what was copied, skipped and left as it was.",
+            ChatSkills.SetupStep(agentTools, "~/.agents/skills"),
             $"Make sure ~/.codex/hooks.json has these two hooks, adding only what is missing: a PostToolUse hook with matcher \".*\" running pwsh -NoProfile -NonInteractive -File \"{agentTools}/VaultUsage/Adapters/Codex/Invoke-CodexHook.ps1\", and a Stop hook running pwsh -NoProfile -NonInteractive -File \"{agentTools}/VaultCapture/Adapters/Codex/Invoke-ContextLimitHook.ps1\". Review and trust the hooks in /hooks.",
             $"Trust the project {vaultFolder} so its .codex/config.toml loads. Allow the \"powerloom\" MCP server listed there, then call its status_get tool once; an answer with PowerLoom's state means the vault's chats reach PowerLoom.",
         ];

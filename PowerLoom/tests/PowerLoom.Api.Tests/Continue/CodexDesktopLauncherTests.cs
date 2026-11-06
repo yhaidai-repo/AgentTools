@@ -49,7 +49,7 @@ public sealed class CodexDesktopLauncherTests
     {
         var steps = new CodexDesktopLauncher().VaultSetupSteps("D:/vault", "D:/tools");
         var rules = steps.Single(step => step.Contains("~/.codex/AGENTS.md"));
-        var skills = steps.Single(step => step.Contains("~/.agents/skills"));
+        var skills = steps.Single(step => step.Contains("~/.claude/skills"));
 
         Assert.Contains("~/.claude/CLAUDE.md", rules);
         Assert.Contains("ask before adding", rules);
@@ -58,6 +58,17 @@ public sealed class CodexDesktopLauncherTests
         Assert.Contains("create-branch and www-record", skills);
         Assert.Contains("ask me before overwriting", skills);
         Assert.True(steps.ToList().IndexOf(skills) < steps.ToList().FindIndex(step => step.Contains("status_get")), "the skills are in place before the connection check");
+    }
+
+    [Fact]
+    public void Setup_installs_PowerLoom_s_chat_skills_where_Codex_reads_them()
+    {
+        var steps = new CodexDesktopLauncher().VaultSetupSteps("D:/vault", "D:/tools");
+        var install = steps.Single(step => step.Contains("D:/tools/PowerLoom/skills/powerloom-delegate-work"));
+
+        Assert.Contains("into ~/.agents/skills", install);
+        Assert.Contains("ask me before overwriting", install);
+        Assert.True(steps.ToList().IndexOf(install) < steps.ToList().FindIndex(step => step.Contains("status_get")), "the skills are in place before the connection check");
     }
 
     [Fact]
