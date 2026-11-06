@@ -1,19 +1,15 @@
 import type { Edge, Node } from "@xyflow/react";
 import { TRIGGER_NODE_ID, type FlowDefinition as SavedDefinition, type FlowEdge as SavedEdge, type FlowEdgeKind, type FlowNode as SavedNode } from "@powerloom/core/src/models/FlowDefinition";
-import type { FlowExecutionStep } from "@powerloom/core/src/models/FlowExecutionStep";
 
 // The canvas types of the Flow app, over the one definition contract (@powerloom/core's FlowDefinition, what
 // PowerLoom's `flow.definition` holds). `toSavedDefinition` and `fromSavedDefinition` map the canvas to the contract
-// (flow.save) and back; the execution page puts each node's step on it (read-only canvas).
+// (flow.save) and back.
 export type { FlowEdgeKind, SavedDefinition, SavedEdge, SavedNode };
 export { TRIGGER_NODE_ID };
 
 export type EdgeKind = FlowEdgeKind;
 
-/** One agent node's step of an execution, with the web links the server built. */
-export type NodeStep = FlowExecutionStep & { taskUrl: string | null; runUrl: string | null; agentUrl: string };
-
-/** What an agent node carries; `step` is set on the execution page only. */
+/** What an agent node carries. */
 export type AgentNodeData = {
   agentId: string;
   agentLabel: string;
@@ -22,20 +18,12 @@ export type AgentNodeData = {
   titleTemplate: string;
   /** How many runs the node is expected to take (a hint for the agent and the progress; the sketch: Agent 3 three times). */
   runs: number;
-  /** Set on the execution page when the agent is switched off. */
-  agentDisabled?: boolean;
-  step?: NodeStep;
 };
 
-export type TriggerNodeData = {
-  /** The execution's status on the execution page; absent in the editor. */
-  executionStatus?: string;
-};
+export type TriggerNodeData = Record<string, never>;
 
 export type FlowEdgeData = {
   kind: EdgeKind;
-  /** Set on the execution page: the kind pill is a label, not a toggle. */
-  locked?: boolean;
 };
 
 export type AgentNode = Node<AgentNodeData, "agent">;
@@ -60,9 +48,9 @@ export function toSavedDefinition(nodes: FlowNode[], edges: FlowEdge[]): SavedDe
 }
 
 /** The contract back on the canvas; `agents` supplies the labels and handles the palette knows. */
-export function fromSavedDefinition(definition: SavedDefinition, agents: ReadonlyMap<string, { label: string; handles: string[]; enabled?: boolean }>): { nodes: FlowNode[]; edges: FlowEdge[] } {
+export function fromSavedDefinition(definition: SavedDefinition, agents: ReadonlyMap<string, { label: string; handles: string[] }>): { nodes: FlowNode[]; edges: FlowEdge[] } {
   const nodes = definition.nodes.map((node): FlowNode => (node.type === "agent"
-    ? { id: node.id, type: "agent", position: node.position, data: { agentId: node.agent, agentLabel: agents.get(node.agent)?.label ?? node.agent, handles: handlesOf(agents.get(node.agent)?.handles, node.kind), kind: node.kind, titleTemplate: node.title, runs: node.runs ?? 1, agentDisabled: agents.get(node.agent)?.enabled === false } }
+    ? { id: node.id, type: "agent", position: node.position, data: { agentId: node.agent, agentLabel: agents.get(node.agent)?.label ?? node.agent, handles: handlesOf(agents.get(node.agent)?.handles, node.kind), kind: node.kind, titleTemplate: node.title, runs: node.runs ?? 1 } }
     : triggerNode(node.position)));
   const edges = definition.edges.map((edge): FlowEdge => ({ id: edge.id, source: edge.from, target: edge.to, type: "flow", data: { kind: edge.kind } }));
 
@@ -74,18 +62,6 @@ function handlesOf(handles: string[] | undefined, kind: string): string[] {
   const known = handles ?? [];
 
   return known.includes(kind) ? known : [...known, kind];
-}
-
-/** The canvas with each agent node coloured by its step and every edge locked: the execution page's read-only view. */
-export function withSteps(canvas: { nodes: FlowNode[]; edges: FlowEdge[] }, steps: readonly NodeStep[], executionStatus: string): { nodes: FlowNode[]; edges: FlowEdge[] } {
-  const byNode = new Map(steps.map((step) => [step.nodeId, step]));
-
-  return {
-    nodes: canvas.nodes.map((node): FlowNode => (node.type === "agent"
-      ? { ...node, draggable: false, connectable: false, deletable: false, data: { ...node.data, step: byNode.get(node.id) } }
-      : { ...node, draggable: false, connectable: false, data: { executionStatus } })),
-    edges: canvas.edges.map((edge): FlowEdge => ({ ...edge, deletable: false, data: { kind: edge.data?.kind ?? "required", locked: true } })),
-  };
 }
 
 export function newNodeId(prefix: string): string {

@@ -25,6 +25,17 @@ export function stepTone(status: string): StepTone {
   return TONES[status as FlowStepStatus] ?? "open";
 }
 
+const FAILED_OUTCOMES: readonly string[] = ["failed", "budget-exceeded", "gate-rejected", "rate-limited", "timeout", "aborted", "max-turns"];
+
+/** How a run's outcome is coloured: running, done, or failed. */
+export function runTone(outcome: string): StepTone | "failed" {
+  if (outcome === "running") {
+    return "running";
+  }
+
+  return FAILED_OUTCOMES.includes(outcome) ? "failed" : "done";
+}
+
 // A step counts as done when its task is settled well (done, answered, final).
 export function isStepDone(status: string): boolean {
   return stepTone(status) === "done";

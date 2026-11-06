@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Workspace packages ship TypeScript sources.
-  transpilePackages: ["@powerloom/db", "@powerloom/core", "@powerloom/ado", "@powerloom/attachments", "@powerloom/vault", "@powerloom/sql", "@agenttools/usage", "@agenttools/config", "@agenttools/runtime"],
+  transpilePackages: ["@powerloom/db", "@powerloom/core", "@powerloom/ado", "@powerloom/attachments", "@powerloom/vault", "@powerloom/sql", "@powerloom/ui", "@agenttools/usage", "@agenttools/config", "@agenttools/runtime"],
   // The PDF and Word readers load their own workers and files at runtime, so they stay unbundled.
   serverExternalPackages: ["pg", "unpdf", "mammoth", "mssql"],
   experimental: {

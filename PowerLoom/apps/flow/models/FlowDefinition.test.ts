@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { TRIGGER_NODE_ID, fromSavedDefinition, toSavedDefinition, withSteps, type SavedDefinition } from "./FlowDefinition";
+import { TRIGGER_NODE_ID, fromSavedDefinition, toSavedDefinition, type SavedDefinition } from "./FlowDefinition";
 
 const agents = new Map([
   ["planner", { label: "Planner", handles: ["planning", "research"] }],
@@ -37,14 +37,6 @@ describe("the canvas and the saved definition", () => {
     assert.equal(nodes[0].deletable, false);
   });
 
-  it("marks a node whose agent is switched off", () => {
-    const off = new Map([["planner", { label: "Planner", handles: ["planning"], enabled: false }], ["builder", { label: "Builder", handles: ["implementation"], enabled: true }]]);
-    const [, plan, build] = fromSavedDefinition(saved, off).nodes;
-
-    assert.equal(plan.type === "agent" ? plan.data.agentDisabled : null, true);
-    assert.equal(build.type === "agent" ? build.data.agentDisabled : null, false);
-  });
-
   it("saves a blank title as the default template and at least one run", () => {
     const canvas = fromSavedDefinition(saved, agents);
     const nodes = canvas.nodes.map((node) => (node.type === "agent" ? { ...node, data: { ...node.data, titleTemplate: "  ", runs: 0 } } : node));
@@ -54,17 +46,5 @@ describe("the canvas and the saved definition", () => {
     if (plan.type !== "agent") return;
     assert.equal(plan.title, "{kind} for {flow}");
     assert.equal(plan.runs, 1);
-  });
-
-  it("puts the steps on the nodes and locks everything for the execution page", () => {
-    const step = { nodeId: "plan", itemId: "XT-1-001", status: "done" as const, runs: 2, lastRunId: 7, agent: "planner", kind: "planning", taskUrl: "http://web/tasks/XT-1-001", runUrl: "http://web/agents/runs/7", agentUrl: "http://web/agents/planner" };
-    const { nodes, edges } = withSteps(fromSavedDefinition(saved, agents), [step], "running");
-    const [trigger, plan, build] = nodes;
-
-    assert.deepEqual(trigger.data, { executionStatus: "running" });
-    assert.equal(plan.type === "agent" ? plan.data.step?.itemId : null, "XT-1-001");
-    assert.equal(build.type === "agent" ? build.data.step : null, undefined);
-    assert.ok(nodes.every((node) => node.draggable === false));
-    assert.ok(edges.every((edge) => edge.data?.locked === true));
   });
 });

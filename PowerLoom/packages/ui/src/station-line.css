@@ -1,0 +1,133 @@
+/* The station line (packages/ui StationLine); the tokens (--accent, --bg, --warn, --muted, ...) come from the app's theme. */
+.metro {
+  position: relative;
+  display: grid;
+  margin-top: 22px;
+}
+
+/* The line runs through the dots' centres: 11px down (a dot's 4px margin and half its 14px), and from the first
+   station's centre to the last's, half a column in from each side (--stations comes from StationLine). */
+.metro-track,
+.metro-done {
+  position: absolute;
+  top: 11px;
+  left: calc(100% / var(--stations) / 2);
+  height: 3px;
+  border-radius: 2px;
+  translate: 0 -50%;
+}
+
+.metro-track {
+  right: calc(100% / var(--stations) / 2);
+  background: rgb(255 255 255 / 0.08);
+}
+
+.metro-done {
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.station {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.station-dot {
+  position: relative;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  margin-top: 4px;
+  background: var(--bg);
+  border: 2px solid rgb(255 255 255 / 0.18);
+  border-radius: 50%;
+}
+
+.station.passed .station-dot {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+.station.skipped .station-dot {
+  border-style: dashed;
+  opacity: 0.5;
+}
+
+.station.current .station-dot {
+  width: 22px;
+  height: 22px;
+  margin-top: 0;
+  border: 3px solid var(--accent-2);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent-2) 70%, transparent);
+}
+
+.station.current .station-dot::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border: 1px solid color-mix(in srgb, var(--accent-2) 60%, transparent);
+  border-radius: 50%;
+  animation: station-ring var(--motion-ambient) var(--motion-ease) infinite;
+}
+
+.metro.running .station.current .station-dot::after {
+  animation-duration: calc(var(--motion-ambient) / 3);
+}
+
+.station.failed .station-dot {
+  background: var(--error);
+  border-color: var(--error);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--error) 70%, transparent);
+}
+
+.station.current.paused .station-dot {
+  border-color: var(--warn);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--warn) 70%, transparent);
+}
+
+.station.current.paused .station-dot::after {
+  border-color: color-mix(in srgb, var(--warn) 60%, transparent);
+}
+
+.station-name {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.station.passed .station-name {
+  color: var(--text);
+}
+
+.station.failed .station-name {
+  color: var(--error);
+}
+
+.station.current .station-name {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.station-time {
+  min-height: 1em;
+  font: 11.5px var(--font-mono);
+  color: var(--faint);
+}
+
+.station.current .station-time {
+  color: var(--accent-2);
+}
+
+.station-pause {
+  font-size: 11px;
+  color: var(--warn);
+}
+
+@keyframes station-ring {
+  0% { transform: scale(0.7); opacity: 0.9; }
+  100% { transform: scale(1.5); opacity: 0; }
+}

@@ -41,7 +41,7 @@ tag on a task of an execution (`data.flowExecutionId`).
 | `/` | the vault's flows: name, version, nodes, updated, last execution; Run (target dialog), Open, Delete (confirm) |
 | `/flows/new`, `/flows/<id>` | the editor: palette, canvas, Save (version shown after), Run, Delete, link to the flow's executions |
 | `/executions` | the vault's executions, newest first, filter by flow; status, progress = done steps / steps reached (non-skipped) |
-| `/executions/<id>` | the flow's canvas read-only, each node coloured by its step (pending, open, in-progress, done, blocked, cancelled, skipped) with its run count and links to the task and its latest run in the web app; the step table; Cancel while running; polls `/api/executions/<id>` every 3 s while running |
+| `/executions/<id>` | one page for the execution: a stations line (`@powerloom/ui`, the PBI page's metro line) with one station per agent node in flow order (passed, current, ahead, skipped, failed; time and runs under each; a note for a blocked step or a disabled agent), **Current run** (agent, task, elapsed time, link to the web run page), **Results** (every run of the execution's tasks in order with its outcome and result body, from `readFlowExecutionRuns`); Cancel while running; polls `/api/executions/<id>` every 3 s while running |
 | `/api/executions/<id>` | the execution as the page draws it (JSON) |
 | `/api/targets?flowId=` | the Run dialog's PBIs (with active Azure DevOps), open agent tasks and the flow's disabled agents |
 
