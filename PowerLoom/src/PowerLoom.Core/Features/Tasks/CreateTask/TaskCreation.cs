@@ -25,16 +25,17 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    // Refinement and planning run once per PBI at a time, as the pipeline creates them; research comes in numbers. Research
-    // without a PBI keeps the GT prefix. The vault review works on the task's vault (user decision 2026-10-18).
+    // Refinement and planning run once per PBI at a time, as the pipeline creates them; research comes in numbers. Refinement,
+    // research and test also work on a task without a PBI (PowerLoom Flow without Azure DevOps): they keep their PBI prefix,
+    // numbered across the app; research keeps the GT prefix. The vault review works on the task's vault (user decision 2026-10-18).
     public static readonly IReadOnlyList<UserTaskType> Types =
     [
-        new("refinement", ItemKinds.Refinement, PbiUse.Required, OnePerPbi: true, NoPbiPrefix: null),
+        new("refinement", ItemKinds.Refinement, PbiUse.Optional, OnePerPbi: true, NoPbiPrefix: "RT"),
         new("research", ItemKinds.Research, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "GT"),
         new("planning", ItemKinds.Planning, PbiUse.Required, OnePerPbi: true, NoPbiPrefix: null),
         new("docs", ItemKinds.Docs, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "WT"),
         new("vault-review", ItemKinds.VaultReview, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "VR"),
-        new("test", ItemKinds.Test, PbiUse.Required, OnePerPbi: false, NoPbiPrefix: null),
+        new("test", ItemKinds.Test, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "TT"),
     ];
 
     public async Task<Outcome<CreatedTask>> CreateAsync(NewTask task, CancellationToken cancellation)

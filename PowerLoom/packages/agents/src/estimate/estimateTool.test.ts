@@ -32,11 +32,10 @@ function estimateInput(overrides: Record<string, unknown> = {}) {
 }
 
 describe("offersEstimate", () => {
-  it("offers record_estimate only to an agent whose Config grants it, on a PBI", () => {
-    assert.equal(offersEstimate(agentWith(true), PBI), true);
-    assert.equal(offersEstimate(agentWith(false), PBI), false);
-    assert.equal(offersEstimate(agentWith(undefined), PBI), false);
-    assert.equal(offersEstimate(agentWith(true), null), false);
+  it("offers record_estimate only to an agent whose Config grants it, with or without a PBI", () => {
+    assert.equal(offersEstimate(agentWith(true)), true);
+    assert.equal(offersEstimate(agentWith(false)), false);
+    assert.equal(offersEstimate(agentWith(undefined)), false);
   });
 });
 

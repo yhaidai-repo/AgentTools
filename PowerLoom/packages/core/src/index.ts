@@ -205,6 +205,7 @@ export { readPbiReference } from "./pbiContext/readPbiReference";
 export { attachmentsBlock, loadTaskAttachments } from "./pbiContext/pbiInputs";
 export { relatedBlock } from "./pbiContext/relatedBlock";
 export { estimateText, latestPbiEstimate, latestRunEstimate } from "./pbiEstimates";
+export { latestTaskEstimate } from "./taskEstimates";
 export { latestPlan, planById, planLines } from "./planning/latestPlan";
 export type { PlanVersion } from "./models/PlanVersion";
 export { buildById, buildLines, latestBuild } from "./implementation/latestBuild";

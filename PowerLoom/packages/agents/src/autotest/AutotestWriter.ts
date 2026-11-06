@@ -12,7 +12,7 @@ import { createBugTool } from "./bugTool";
 import { commitTestReport } from "./commitTestReport";
 import type { AutotestDraft } from "./models/AutotestDraft";
 import { createReportTool } from "./reportTool";
-import { buildTestMessage } from "./testMessage";
+import { buildTaskTestMessage, buildTestMessage } from "./testMessage";
 
 type ItemRow = typeof localItem.$inferSelect;
 type WorkItemRow = typeof workItem.$inferSelect;
@@ -20,8 +20,9 @@ type WorkItemRow = typeof workItem.$inferSelect;
 export const AUTOTEST_INTEGRATION = "writeTestReports";
 
 // Autotest's tools as a granted writer (stage 2b, 2026-10-23): write_test_report and report_bug; the first message
-// carries the PBI's test cases, its plan and refinement and the previous report. The report (TR) and the bugs are
-// written once the run succeeds; a report that waits for an answer sends the task back to open.
+// carries the PBI's test cases, its plan and refinement and the previous report, or, for a task without a PBI, the task
+// and the previous report. The report (TR) and the bugs are written once the run succeeds; a report that waits for an
+// answer sends the task back to open.
 export class AutotestWriter implements RunWriter {
   readonly integration = AUTOTEST_INTEGRATION;
   commitDraft(): unknown { return this.draft; }
@@ -41,12 +42,12 @@ export class AutotestWriter implements RunWriter {
 
     this.pbi = await loadPbi(this.context, task);
 
-    return [await buildTestMessage(deps.db, deps.vaultRoot, task, this.pbi, run.repos)];
+    return [this.pbi ? await buildTestMessage(deps.db, deps.vaultRoot, task, this.pbi, run.repos) : await buildTaskTestMessage(deps.db, task, run.repos)];
   }
 
   // The commit lists the report and bugs as the run's outputs itself, so nothing is returned to list twice.
   async commit(target: WriterTarget): Promise<string[]> {
-    if (!this.draft.report || !this.pbi) {
+    if (!this.draft.report) {
       return [];
     }
 
@@ -68,12 +69,16 @@ export class AutotestWriter implements RunWriter {
   }
 }
 
-// A test task always belongs to a PBI (TaskCreation requires one; create_task's test target is PBI-scoped).
-async function loadPbi(context: TaskContext, task: ItemRow): Promise<WorkItemRow> {
-  const [pbi] = task.pbiId === null ? [] : await context.deps.db.select().from(workItem).where(eq(workItem.adoId, task.pbiId));
+// A test task without a PBI is tested as the task it is; one with a PBI needs the PBI imported.
+async function loadPbi(context: TaskContext, task: ItemRow): Promise<WorkItemRow | null> {
+  if (task.pbiId === null) {
+    return null;
+  }
+
+  const [pbi] = await context.deps.db.select().from(workItem).where(eq(workItem.adoId, task.pbiId));
 
   if (!pbi) {
-    throw new Error(`${task.id} has no PBI; a test task needs one.`);
+    throw new Error(`PBI-${task.pbiId} of ${task.id} isn't in PowerLoom.`);
   }
 
   return pbi;

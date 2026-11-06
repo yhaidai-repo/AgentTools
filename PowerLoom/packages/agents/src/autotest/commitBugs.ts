@@ -1,8 +1,15 @@
+import { flowMarkersOf } from "@powerloom/core";
+import type { localItem, PowerLoomDb } from "@powerloom/db";
 import type { AutotestDraft } from "./models/AutotestDraft";
-import { renderBug } from "./bugTool";
+import { renderBug, renderTaskBug } from "./bugTool";
+import { insertHumanTask } from "../taskCreation/commitCreatedTasks";
 import { createHash } from "node:crypto";
 
 const ACTOR = "agent:autotest";
+const AGENT = "autotest";
+
+type ItemRow = typeof localItem.$inferSelect;
+type BugDraft = AutotestDraft["bugs"][number];
 
 // Bugs go through PowerLoom's bug endpoint (the same path QA's bugs and a chat's bug_report take): a [BUG] task under
 // the PBI plus its bug record, prepared for the pipeline on the next tick. Returns the created ids in the drafts'
@@ -18,7 +25,21 @@ export async function commitBugs(powerloomUrl: string, pbiId: number, bugs: Auto
   return ids;
 }
 
-async function createBug(powerloomUrl: string, pbiId: number, bug: AutotestDraft["bugs"][number], clientRequestId: string, fetcher: typeof fetch): Promise<string> {
+// A task without a PBI has no PBI to hang a bug record on: each bug is a task for a person titled [BUG], under the test
+// task. It carries the task's flow markers, so a flow waits for the bug to be closed. The writer's commit step journals
+// them with the report, so a repeated commit does not create them twice.
+export async function commitTaskBugs(db: PowerLoomDb, task: ItemRow, runId: number, bugs: AutotestDraft["bugs"]): Promise<string[]> {
+  const context = { pbiId: null, vault: task.vault, parentTaskId: task.id, agent: AGENT, runId, depth: 0, docsVault: task.vault, flow: flowMarkersOf(task.data) };
+  const ids: string[] = [];
+
+  for (const bug of bugs) {
+    ids.push(await insertHumanTask(db, context, { title: `[BUG] ${bug.title}`, body: renderTaskBug(bug, task.id), data: {} }));
+  }
+
+  return ids;
+}
+
+async function createBug(powerloomUrl: string, pbiId: number, bug: BugDraft, clientRequestId: string, fetcher: typeof fetch): Promise<string> {
   const body = { parent: String(pbiId), title: bug.title, descriptionMd: renderBug(bug, pbiId), priority: bug.priority, actor: ACTOR, clientRequestId };
   const response = await fetcher(`${powerloomUrl}/api/bugs`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
