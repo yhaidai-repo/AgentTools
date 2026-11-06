@@ -8,6 +8,7 @@ namespace PowerLoom.Features.Flows.Engine;
 // execution either.
 public sealed class FlowGraph
 {
+    private readonly List<FlowNodeInput> _agentNodes;
     private readonly Dictionary<string, FlowNodeInput> _nodes;
     private readonly ILookup<string, string> _required;
     private readonly ILookup<string, string> _optional;
@@ -15,7 +16,8 @@ public sealed class FlowGraph
 
     private FlowGraph(FlowDefinitionInput definition)
     {
-        _nodes = definition.Nodes.Where(node => node.Type == FlowNodeTypes.Agent).ToDictionary(node => node.Id);
+        _agentNodes = definition.Nodes.Where(node => node.Type == FlowNodeTypes.Agent).ToList();
+        _nodes = _agentNodes.ToDictionary(node => node.Id);
         _required = definition.Edges.Where(edge => edge.Kind == FlowEdgeKinds.Required && _nodes.ContainsKey(edge.From) && _nodes.ContainsKey(edge.To)).ToLookup(edge => edge.To, edge => edge.From);
         _optional = definition.Edges.Where(edge => edge.Kind == FlowEdgeKinds.Optional && _nodes.ContainsKey(edge.From) && _nodes.ContainsKey(edge.To)).ToLookup(edge => edge.To, edge => edge.From);
         _fromTrigger = definition.Edges.Where(edge => edge.From == FlowNodeTypes.TriggerId).Select(edge => edge.To).ToHashSet();
@@ -23,7 +25,11 @@ public sealed class FlowGraph
 
     public static FlowGraph Of(FlowDefinitionInput definition) => new(definition);
 
-    public IReadOnlyCollection<FlowNodeInput> AgentNodes => _nodes.Values;
+    /// <summary>The agent nodes in the definition's order.</summary>
+    public IReadOnlyList<FlowNodeInput> AgentNodes => _agentNodes;
+
+    /// <summary>The nodes the engine creates with the execution: no required predecessor, and not optional-only.</summary>
+    public IReadOnlyList<FlowNodeInput> StartNodes => _agentNodes.Where(node => !_required[node.Id].Any() && !IsOptionalOnly(node.Id)).ToList();
 
     public FlowNodeInput? Node(string id) => _nodes.GetValueOrDefault(id);
 

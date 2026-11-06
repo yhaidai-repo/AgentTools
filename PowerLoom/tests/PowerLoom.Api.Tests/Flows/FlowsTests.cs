@@ -18,14 +18,18 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
     private const int AdoId = 70311;
     private const string TaskId = "FT-70311-001";
 
+    private readonly FlowTestAdo _ado = new();
+
     public Task InitializeAsync() => SeedAsync();
 
     // The seeded agents would show up in every other test's list of handled task types.
     public async Task DisposeAsync()
     {
         using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id IN ({Planner}, {Builder})");
+        await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id IN ({Planner}, {Builder})");
+        await _ado.RestoreAsync(db);
     }
 
     [Fact]
@@ -62,6 +66,8 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         var optionalCycle = TwoSteps() with { Edges = [Edge("e1", "trigger", "plan"), Edge("e2", "plan", "build"), Edge("e3", "build", "plan", "optional")] };
         var wrongKind = TwoSteps() with { Nodes = [Trigger(), Agent("plan", Planner, "planning"), Agent("build", Builder, "planning")] };
         var unknownAgent = TwoSteps() with { Nodes = [Trigger(), Agent("plan", Planner, "planning"), Agent("build", "nobody", "implementation")] };
+        var review = Agent("review", Builder, "review");
+        var requiredAfterOptionalOnly = TwoSteps() with { Nodes = [Trigger(), Agent("plan", Planner, "planning"), Agent("build", Builder, "implementation"), review], Edges = [Edge("e1", "trigger", "plan"), Edge("e2", "plan", "build", "optional"), Edge("e3", "build", "review")] };
         var twoTriggers = TwoSteps() with { Nodes = [Trigger(), Agent("plan", Planner, "planning"), Agent("build", Builder, "implementation"), new FlowNodeInput("trigger", "trigger", null, null, null, null, new FlowPosition(0, 0))] };
 
         Assert.Contains("goes from \"plan\" to \"nowhere\", but there is no such node", await RefusedAsync(Input(null, "Dangling", dangling), 400));
@@ -69,6 +75,7 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Contains("agent \"flow-builder\" doesn't handle \"planning\" (it handles: implementation, review)", await RefusedAsync(Input(null, "Wrong kind", wrongKind), 400));
         Assert.Contains("agent \"nobody\" is not configured", await RefusedAsync(Input(null, "Unknown agent", unknownAgent), 400));
         Assert.Contains("Node id \"trigger\" is used twice", await RefusedAsync(Input(null, "Two triggers", twoTriggers), 400));
+        Assert.Contains("Edge \"e3\": \"review\" can't wait for \"build\", which only optional edges lead into", await RefusedAsync(Input(null, "Required after optional", requiredAfterOptionalOnly), 400));
         Assert.Contains("isn't a vault", await RefusedAsync(Input(null, "No vault", TwoSteps()) with { Vault = "no-such-vault" }, 404));
 
         var allowed = await host.Host.PutJson(Input(null, "Optional loop", optionalCycle), "/api/flows").Receive<SavedFlow>();
@@ -112,6 +119,31 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         await DeleteAsync(flow.Id);
 
         Assert.False(await ExecutionExistsAsync(forPbi.Id));
+    }
+
+    [Fact]
+    public async Task A_PBI_target_needs_Azure_DevOps_enabled_and_configured_on_the_vault()
+    {
+        var flow = await host.Host.PutJson(Input(null, "Needs ADO"), "/api/flows").Receive<SavedFlow>();
+        var target = new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("pbi", AdoId, null));
+        var url = $"/api/flows/{flow!.Id}/run";
+        var incomplete = new { enabled = true, orgUrl = "https://dev.azure.com/test", project = "Test", team = "", user = "user@test.io", pat = "pat" };
+        var disabled = new { enabled = false, orgUrl = "https://dev.azure.com/test", project = "Test", team = "Team", user = "user@test.io", pat = "pat" };
+
+        await WithDbAsync(db => _ado.SaveAsync(db, incomplete));
+        Assert.Contains("Azure DevOps isn't enabled and configured in vault test-vault", await RefusedAsync(target, url, 409));
+
+        await WithDbAsync(db => _ado.SaveAsync(db, disabled));
+        Assert.Contains("Azure DevOps isn't enabled and configured in vault test-vault", await RefusedAsync(target, url, 409));
+
+        await WithDbAsync(_ado.EnableAsync);
+
+        var execution = await host.Host.PostJson(target, url).Receive<FlowExecutionView>();
+
+        Assert.Equal(("pbi", AdoId), (execution!.TargetKind, execution.PbiId));
+
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await DeleteAsync(flow.Id);
     }
 
     private static FlowInput Input(string? id, string name, FlowDefinitionInput? definition = null) => new(id, PowerLoomHost.Vault, name, definition ?? TwoSteps());
@@ -184,6 +216,7 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
 
         await SeedAgentAsync(db, Planner, ["planning"]);
         await SeedAgentAsync(db, Builder, ["implementation", "review"]);
+        await _ado.EnableAsync(db);
 
         if (!await db.WorkItems.AnyAsync(row => row.AdoId == AdoId))
             db.WorkItems.Add(new WorkItem { AdoId = AdoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Flow PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.New, SyncedAt = DateTime.UtcNow });
@@ -199,6 +232,13 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         var definition = JsonSerializer.Serialize(new { id, label = id, enabled = false, handles });
 
         return db.Database.ExecuteSqlAsync($"INSERT INTO agent_config.agent (id, definition) VALUES ({id}, {definition}::jsonb) ON CONFLICT (id) DO UPDATE SET definition = excluded.definition");
+    }
+
+    private async Task WithDbAsync(Func<PowerLoomDbContext, Task> action)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await action(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>());
     }
 
     private async Task<Flow> LoadFlowAsync(string id)

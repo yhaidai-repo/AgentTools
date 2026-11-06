@@ -1,0 +1,143 @@
+using Microsoft.EntityFrameworkCore;
+using PowerLoom.Contracts;
+using PowerLoom.Domain.Pbis;
+using PowerLoom.Features.Flows.Engine;
+using PowerLoom.Features.Flows.Models;
+using PowerLoom.Features.Tasks.CreateTask;
+using PowerLoom.Features.Tasks.CreateTask.Models;
+using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
+using PowerLoom.Persistence.Enums;
+using PowerLoom.Persistence.Settings;
+
+namespace PowerLoom.Features.Flows;
+
+// What a flow is run for. A PBI needs Azure DevOps active on the vault (a PBI is an ADO work item). A task goes
+// directly to the flow's first agent and becomes that node's task, so it must be open, assigned to an agent and in no
+// execution yet; a new task is made for the run and goes the same way (user, 2026-11-06).
+public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreation)
+{
+    private static readonly KebabCaseNameTranslator Labels = new();
+
+    public async Task<Problem?> ProblemAsync(string vault, FlowTargetInput target, FlowGraph graph, CancellationToken cancellation)
+    {
+        return target.Kind switch
+        {
+            FlowTargetKinds.Pbi => await PbiProblemAsync(vault, target, cancellation),
+            FlowTargetKinds.Task => await TaskProblemAsync(vault, target, graph, cancellation),
+            FlowTargetKinds.NewTask => await NewTaskProblemAsync(target, graph, cancellation),
+            _ => Problem.Invalid($"Target kind \"{target.Kind}\" isn't \"{FlowTargetKinds.Pbi}\", \"{FlowTargetKinds.Task}\" or \"{FlowTargetKinds.NewTask}\"."),
+        };
+    }
+
+    public async Task<Outcome<string>> CreateTaskAsync(string vault, FlowTargetInput target, FlowNodeInput node, CancellationToken cancellation)
+    {
+        var created = await taskCreation.CreateAsync(new NewTask(vault, node.Kind!, target.Title ?? "", target.Description ?? "", target.AcceptanceCriteria ?? "", null, []), cancellation);
+
+        return created.Ok ? Outcome<string>.Success(created.Value.Id) : Outcome<string>.Failure(created.Problem);
+    }
+
+    // One conditional update, as TaskClaims.ClaimAsync hands a task out: only an open agent task that is in no execution
+    // is taken. The flow decides the agent and the kind; the task keeps the rest of its data.
+    public async Task<Problem?> ClaimAsync(FlowExecution execution, FlowNodeInput node, string taskId, CancellationToken cancellation)
+    {
+        var assignee = AgentStages.AssigneeOf(node.Agent!);
+        var markers = FlowTaskData.MarkersJson(execution, node);
+        var now = DateTime.UtcNow;
+        var claimed = await db.Database.ExecuteSqlAsync($"""
+            update local_item
+            set assignee = {assignee}, kind = {node.Kind}, data = coalesce(data, jsonb_build_object()) || {markers}::jsonb, updated_at = {now}
+            where id = {taskId} and status = 'open' and assignee like 'agent:%' and coalesce(data->>'flowExecutionId', '') = ''
+            """, cancellation);
+
+        if (claimed != 1)
+            return await ClaimProblemAsync(taskId, cancellation);
+
+        await ReloadIfTrackedAsync(taskId, cancellation);
+
+        return null;
+    }
+
+    // A task created in this request is tracked with the data it had before the update; the engine must read the markers.
+    private async Task ReloadIfTrackedAsync(string taskId, CancellationToken cancellation)
+    {
+        var tracked = db.ChangeTracker.Entries<LocalItem>().SingleOrDefault(entry => entry.Entity.Id == taskId);
+
+        if (tracked is not null)
+            await tracked.ReloadAsync(cancellation);
+    }
+
+    private async Task<Problem?> PbiProblemAsync(string vault, FlowTargetInput target, CancellationToken cancellation)
+    {
+        if (target.PbiId is not { } pbiId)
+            return Problem.Invalid("A PBI target needs pbiId.");
+
+        if (!await db.WorkItems.AnyAsync(pbi => pbi.AdoId == pbiId && pbi.Vault == vault, cancellation))
+            return Problem.NotFound($"PBI {pbiId} isn't in vault {vault}.");
+
+        return await VaultAdo.IsActiveAsync(db, vault, cancellation) ? null : Problem.Conflict($"A PBI is an Azure DevOps work item, and Azure DevOps isn't enabled and configured in vault {vault}.");
+    }
+
+    // The target task must be in the flow's vault and not deleted; its PBI (if any) is what its flow tasks belong to.
+    private async Task<Problem?> TaskProblemAsync(string vault, FlowTargetInput target, FlowGraph graph, CancellationToken cancellation)
+    {
+        if (string.IsNullOrWhiteSpace(target.ItemId))
+            return Problem.Invalid("A task target needs itemId.");
+
+        var task = await db.LocalItems.AsNoTracking().Where(item => item.Id == target.ItemId && item.Vault == vault && item.Status != ItemStatus.Deleted).Select(item => new { item.PbiId }).SingleOrDefaultAsync(cancellation);
+
+        if (task is null)
+            return Problem.NotFound($"Task {target.ItemId} isn't in vault {vault}.");
+
+        return FirstAgentProblem(graph) ?? await MissingPbiProblemAsync(task.PbiId, graph, cancellation);
+    }
+
+    private async Task<Problem?> NewTaskProblemAsync(FlowTargetInput target, FlowGraph graph, CancellationToken cancellation)
+    {
+        var fields = TaskCreation.LengthProblem("Title", target.Title ?? "", TaskCreation.TitleMax)
+            ?? TaskCreation.LengthProblem("Description", target.Description ?? "", TaskCreation.TextMax)
+            ?? TaskCreation.LengthProblem("Acceptance criteria", target.AcceptanceCriteria ?? "", TaskCreation.TextMax);
+
+        return fields ?? FirstAgentProblem(graph) ?? await MissingPbiProblemAsync(null, graph, cancellation);
+    }
+
+    private static Problem? FirstAgentProblem(FlowGraph graph)
+    {
+        return graph.StartNodes.Count == 0 ? Problem.Invalid("The flow has no first agent to give a task to (no node starts with the execution).") : null;
+    }
+
+    // The engine creates its tasks without TaskCreation, so its check that a kind needs a PBI is made here, once per node.
+    private async Task<Problem?> MissingPbiProblemAsync(int? pbiId, FlowGraph graph, CancellationToken cancellation)
+    {
+        if (pbiId is not null)
+            return null;
+
+        foreach (var node in graph.AgentNodes)
+        {
+            var problem = await taskCreation.MissingPbiProblemAsync(node.Kind!, null, cancellation);
+
+            if (problem is not null)
+                return Problem.Invalid($"Node \"{node.Id}\": {problem.Detail}");
+        }
+
+        return null;
+    }
+
+    private async Task<Problem> ClaimProblemAsync(string taskId, CancellationToken cancellation)
+    {
+        var task = await db.LocalItems.AsNoTracking().SingleOrDefaultAsync(item => item.Id == taskId, cancellation);
+
+        if (task is null)
+            return Problem.NotFound($"Task {taskId} doesn't exist any more.");
+
+        if (task.Status != ItemStatus.Open)
+            return Problem.Conflict($"Task {taskId} isn't open (it is {Labels.TranslateMemberName(task.Status.ToString())}); only an open task can start a flow.");
+
+        if (!AgentStages.IsAgentTask(task.Assignee))
+            return Problem.Conflict($"Task {taskId} is assigned to {task.Assignee}, not to an agent; only an agent's task can start a flow.");
+
+        var execution = FlowTaskData.ExecutionIdOf(task.Data);
+
+        return execution is null ? Problem.Conflict($"Task {taskId} changed while the flow started.") : Problem.Conflict($"Task {taskId} is already in flow execution {execution}.");
+    }
+}

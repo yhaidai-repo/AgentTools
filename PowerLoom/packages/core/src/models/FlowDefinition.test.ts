@@ -44,6 +44,19 @@ describe("a flow definition", () => {
     assert.equal(flowDefinitionSchema.safeParse(optional).success, true);
   });
 
+  it("refuses a required edge out of a node that only optional edges lead into, and allows one out of a node the trigger or a required edge feeds", () => {
+    const review = { id: "review", type: "agent", agent: "reviewer", kind: "review", title: "Review it", position: { x: 880, y: 80 } } as const;
+    const nodes = [trigger, plan, build, review];
+    const optionalOnly = flow([{ id: "e1", from: "trigger", to: "plan", kind: "required" }, { id: "e2", from: "plan", to: "build", kind: "optional" }, { id: "e3", from: "build", to: "review", kind: "required" }], nodes);
+    const fedByRequired = flow([{ id: "e1", from: "trigger", to: "plan", kind: "required" }, { id: "e2", from: "plan", to: "build", kind: "required" }, { id: "e3", from: "plan", to: "build", kind: "optional" }, { id: "e4", from: "build", to: "review", kind: "required" }], nodes);
+    const optionalOnwards = flow([{ id: "e1", from: "trigger", to: "plan", kind: "required" }, { id: "e2", from: "plan", to: "build", kind: "optional" }, { id: "e3", from: "build", to: "review", kind: "optional" }], nodes);
+
+    assert.deepEqual(flowDefinitionProblems(optionalOnly), [`Edge "e3": "review" can't wait for "build", which only optional edges lead into (its task may never be created).`]);
+    assert.equal(flowDefinitionSchema.safeParse(optionalOnly).success, false);
+    assert.deepEqual(flowDefinitionProblems(fedByRequired), []);
+    assert.deepEqual(flowDefinitionProblems(optionalOnwards), []);
+  });
+
   it("refuses an agent node without agent, kind or title, and runs below 1", () => {
     assert.equal(flowDefinitionSchema.safeParse(flow([], [trigger, { ...plan, agent: "" }])).success, false);
     assert.equal(flowDefinitionSchema.safeParse(flow([], [trigger, { ...plan, kind: " " }])).success, false);

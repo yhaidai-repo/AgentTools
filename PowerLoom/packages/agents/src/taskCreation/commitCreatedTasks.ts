@@ -1,4 +1,4 @@
-import { ANY_AGENT, handoffHumanTaskBody, handoffQuestionBody, insertHandoff, nextGlobalItemId, nextItemId, nextScopedItemId, renderHumanTaskBody, vaultOfPbiSql, type FlowMarkers, type HumanTaskData, type ItemPrefix, type NewHandoff } from "@powerloom/core";
+import { ANY_AGENT, assigneeOfAgent, handoffHumanTaskBody, handoffQuestionBody, insertHandoff, nextGlobalItemId, nextItemId, nextScopedItemId, optionalAgentFor, readExecutionDefinition, renderHumanTaskBody, vaultOfPbiSql, type FlowMarkers, type HumanTaskData, type ItemPrefix, type NewHandoff } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { and, count, eq, isNotNull, like } from "drizzle-orm";
 import type { ActualizeTaskData } from "../techWriter/models/ActualizeTaskData";
@@ -83,9 +83,20 @@ async function insertAgentTask(db: PowerLoomDb, context: TaskCommitContext, task
   const id = await nextId(db, target.prefix as ItemPrefix, context.pbiId);
   const data = { ...decisionData(task), ...reposData(context), ...flowData(context), goal: task.doneWhen, depth: context.depth + 1 };
 
-  await db.insert(localItem).values({ ...pbiItem(context, id), kind: target.kind, title: task.title, status: "open", assignee: ANY_AGENT, body: task.goal, data });
+  await db.insert(localItem).values({ ...pbiItem(context, id), kind: target.kind, title: task.title, status: "open", assignee: await agentAssigneeOf(db, context, target.kind), body: task.goal, data });
 
   return id;
+}
+
+// Any agent taking the kind, except inside a flow execution: there the task goes to the agent the flow sets for that kind
+// (a node reached by an optional edge from the creating node), so it can't land with another agent of the kind.
+async function agentAssigneeOf(db: PowerLoomDb, context: TaskCommitContext, kind: string): Promise<string> {
+  if (!context.flow) return ANY_AGENT;
+
+  const definition = await readExecutionDefinition(db, context.flow.flowExecutionId);
+  const agent = definition ? optionalAgentFor(definition, context.flow.flowNodeId, kind) : null;
+
+  return agent ? assigneeOfAgent(agent) : ANY_AGENT;
 }
 
 // Like the vault review's actualize tasks: numbered across the app and kept off the PBI, so a doc fix never holds it.
@@ -107,7 +118,7 @@ async function insertDocsTask(db: PowerLoomDb, context: TaskCommitContext, task:
   };
 
   await db.insert(localItem).values({
-    id, kind: target.kind, pbiId: null, vault: context.docsVault, parentId: context.parentTaskId, title: task.title, status: "open", assignee: ANY_AGENT, body: task.goal, data: { ...data, ...decisionData(task), ...flowData(context) }, createdByRun: context.runId,
+    id, kind: target.kind, pbiId: null, vault: context.docsVault, parentId: context.parentTaskId, title: task.title, status: "open", assignee: await agentAssigneeOf(db, context, target.kind), body: task.goal, data: { ...data, ...decisionData(task), ...flowData(context) }, createdByRun: context.runId,
   });
 
   return id;

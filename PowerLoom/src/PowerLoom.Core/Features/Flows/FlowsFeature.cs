@@ -9,6 +9,7 @@ public static class FlowsFeature
     {
         services.AddScoped<FlowCatalogue>();
         services.AddScoped<FlowExecutions>();
+        services.AddScoped<FlowRunTargets>();
         services.AddScoped<FlowAdvancer>();
         services.AddSingleton<ICronSource, FlowCronSource>();
 

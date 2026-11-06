@@ -17,6 +17,8 @@ public static class FlowTargetKinds
     public const string Pbi = "pbi";
 
     public const string Task = "task";
+
+    public const string NewTask = "new-task";
 }
 
 public static class FlowNodeTypes

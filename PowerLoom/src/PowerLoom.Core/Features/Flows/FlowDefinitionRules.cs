@@ -1,4 +1,5 @@
 using PowerLoom.Contracts;
+using PowerLoom.Features.Flows.Engine;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Infrastructure.AgentConfig;
 using PowerLoom.Infrastructure.AgentConfig.Models;
@@ -11,7 +12,7 @@ public static class FlowDefinitionRules
 {
     public static Problem? Check(FlowDefinitionInput definition)
     {
-        return NodesProblem(definition.Nodes) ?? EdgesProblem(definition) ?? RequiredCycleProblem(definition);
+        return NodesProblem(definition.Nodes) ?? EdgesProblem(definition) ?? RequiredCycleProblem(definition) ?? OptionalOnlySourceProblem(definition);
     }
 
     public static async Task<Problem?> CheckAgentsAsync(FlowDefinitionInput definition, AgentConfigReader agents, CancellationToken cancellation)
@@ -121,6 +122,16 @@ public static class FlowDefinitionRules
         }
 
         return null;
+    }
+
+    // The engine never creates the task of a node that only optional edges lead into, so a required edge out of it would
+    // wait for a task that may never exist.
+    private static Problem? OptionalOnlySourceProblem(FlowDefinitionInput definition)
+    {
+        var graph = FlowGraph.Of(definition);
+        var edge = definition.Edges.FirstOrDefault(candidate => candidate.Kind == FlowEdgeKinds.Required && graph.IsOptionalOnly(candidate.From));
+
+        return edge is null ? null : Problem.Invalid($"Edge \"{edge.Id}\": \"{edge.To}\" can't wait for \"{edge.From}\", which only optional edges lead into (its task may never be created).");
     }
 
     private static string? CycleFrom(string node, ILookup<string, string> next, HashSet<string> finished, HashSet<string> path)

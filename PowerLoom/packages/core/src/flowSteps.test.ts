@@ -55,6 +55,21 @@ describe("flowStepsOf", () => {
       ["docs", null, "skipped", "writer"],
     ]);
   });
+
+  it("shows a deleted node task as the node's, and never attributes a deleted agent-created task", () => {
+    const tasks = [
+      task("XT-1-001", "planning", "done", { flowExecutionId: "FX-001", flowNodeId: "plan", key: "FX-001:plan" }),
+      task("XT-1-002", "implementation", "deleted", { flowExecutionId: "FX-001", flowNodeId: "build", key: "FX-001:build" }),
+      task("XT-1-003", "review", "deleted", { flowExecutionId: "FX-001", flowNodeId: "build" }, { parentId: "XT-1-002" }),
+    ];
+
+    assert.deepEqual(flowStepsOf("FX-001", "failed", definition, tasks).map((step) => [step.nodeId, step.itemId, step.status]), [
+      ["plan", "XT-1-001", "done"],
+      ["build", "XT-1-002", "deleted"],
+      ["review", null, "skipped"],
+      ["docs", null, "skipped"],
+    ]);
+  });
 });
 
 describe("flowMarkersOf", () => {

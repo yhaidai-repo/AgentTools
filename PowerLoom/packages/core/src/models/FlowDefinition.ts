@@ -79,6 +79,10 @@ export function flowDefinitionProblems(definition: FlowDefinition): string[] {
 
   if (cycle) problems.push(`Required edges form a cycle through "${cycle}".`);
 
+  const waiting = requiredEdgeOutOfOptionalOnlyNode(definition);
+
+  if (waiting) problems.push(`Edge "${waiting.id}": "${waiting.to}" can't wait for "${waiting.from}", which only optional edges lead into (its task may never be created).`);
+
   return problems;
 }
 
@@ -130,7 +134,27 @@ function requiredCycle(definition: FlowDefinition): string | null {
   return null;
 }
 
+// The engine never creates the task of a node that only optional edges lead into (not the trigger, no required edge),
+// so a required edge out of it would wait for a task that may never exist; the first such edge, or null.
+function requiredEdgeOutOfOptionalOnlyNode(definition: FlowDefinition): FlowEdge | null {
+  const agents = new Set(definition.nodes.filter((node) => node.type === "agent").map((node) => node.id));
+  const between = definition.edges.filter((edge) => agents.has(edge.from) && agents.has(edge.to));
+  const fedByTrigger = new Set(definition.edges.filter((edge) => edge.from === TRIGGER_NODE_ID).map((edge) => edge.to));
+  const required = new Set(between.filter((edge) => edge.kind === "required").map((edge) => edge.to));
+  const optional = new Set(between.filter((edge) => edge.kind === "optional").map((edge) => edge.to));
+  const isOptionalOnly = (id: string) => !fedByTrigger.has(id) && !required.has(id) && optional.has(id);
+
+  return definition.edges.find((edge) => edge.kind === "required" && isOptionalOnly(edge.from)) ?? null;
+}
+
 /** The agent nodes of a definition, in canvas order. */
 export function agentNodesOf(definition: FlowDefinition): FlowAgentNode[] {
   return definition.nodes.filter((node): node is FlowAgentNode => node.type === "agent");
+}
+
+/** The agent the flow sets for a task of `kind` created by the node `fromNodeId`: the first node of that kind reached by an optional edge from it; null when the flow names none. */
+export function optionalAgentFor(definition: FlowDefinition, fromNodeId: string, kind: string): string | null {
+  const reached = new Set(definition.edges.filter((edge) => edge.kind === "optional" && edge.from === fromNodeId).map((edge) => edge.to));
+
+  return agentNodesOf(definition).find((node) => reached.has(node.id) && node.kind === kind)?.agent ?? null;
 }
