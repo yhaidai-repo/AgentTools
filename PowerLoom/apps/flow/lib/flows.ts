@@ -1,4 +1,5 @@
 import { readFlow, readFlowExecution, readFlowExecutions, readFlows } from "@powerloom/core/src/flows";
+import { readFlowExecutionRuns } from "@powerloom/core/src/flowRuns";
 import { getDb } from "./db";
 import { executionViewOf, flowSummaryOf, type ExecutionView, type FlowSummary } from "./views";
 
@@ -36,7 +37,7 @@ export async function getExecution(id: string, vault: string): Promise<Execution
 
   if (!execution) return null;
 
-  const flow = await readFlow(db, execution.flowId, vault);
+  const [flow, runs] = await Promise.all([readFlow(db, execution.flowId, vault), readFlowExecutionRuns(db, id)]);
 
-  return executionViewOf(execution, flow?.name ?? execution.flowId);
+  return executionViewOf(execution, flow?.name ?? execution.flowId, runs);
 }

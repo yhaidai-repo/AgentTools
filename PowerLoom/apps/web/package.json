@@ -17,6 +17,7 @@
     "@powerloom/core": "*",
     "@powerloom/db": "*",
     "@powerloom/sandbox": "*",
+    "@powerloom/ui": "*",
     "@powerloom/vault": "*",
     "@agenttools/config": "*",
     "@agenttools/runtime": "*",

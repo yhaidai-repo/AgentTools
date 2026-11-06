@@ -386,7 +386,7 @@ button.small {
   border-color: color-mix(in srgb, var(--warn) 45%, transparent);
 }
 
-/* The run bar: progress over the whole execution. */
+/* The run bar: when the execution started and finished. */
 .run-bar {
   display: flex;
   align-items: center;
@@ -518,7 +518,7 @@ div.problems {
   background: color-mix(in srgb, var(--warn) 6%, transparent);
 }
 
-/* The status tones (lib/stepLooks) on badges and nodes. */
+/* The status tones (lib/stepLooks) on badges. */
 .badge.pending,
 .badge.skipped {
   color: var(--faint);
@@ -540,63 +540,7 @@ div.problems {
   border-color: color-mix(in srgb, var(--error) 45%, transparent);
 }
 
-.node.tone-running {
-  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
-  box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 30%, transparent);
-}
-
-.node.tone-open {
-  border-color: color-mix(in srgb, var(--state-ready) 55%, transparent);
-}
-
-.node.tone-done {
-  border-color: color-mix(in srgb, var(--ok) 55%, transparent);
-}
-
-.node.tone-blocked {
-  border-color: color-mix(in srgb, var(--warn) 60%, transparent);
-}
-
-.node.tone-cancelled,
-.node.tone-failed {
-  border-color: color-mix(in srgb, var(--error) 45%, transparent);
-  opacity: 0.85;
-}
-
-.node.tone-pending,
-.node.tone-skipped {
-  border-style: dashed;
-  opacity: 0.75;
-}
-
-.node.step .node-head a.id {
-  color: var(--accent);
-}
-
-.step-body {
-  font-size: 12px;
-}
-
-.step-line {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-}
-
-.step-line.warn {
-  color: var(--warn);
-}
-
-.step-line .faint {
-  min-width: 34px;
-  font-size: 11px;
-}
-
-.edge-kind.locked {
-  cursor: default;
-}
-
-/* The execution page: tool bar, run bar, canvas, step table. */
+/* The execution page: tool bar, run bar, stations line, current run, results. */
 .execution {
   display: grid;
   gap: 12px;
@@ -605,10 +549,6 @@ div.problems {
 .exec-title {
   margin: 0;
   font-size: 20px;
-}
-
-.execution-canvas {
-  height: 420px;
 }
 
 .run-bar .live {
@@ -625,6 +565,36 @@ div.problems {
 
 .progress-cell .progress {
   flex: 1;
+}
+
+.exec-section h2 {
+  margin: 12px 0 8px;
+}
+
+.exec-section .card + .card {
+  margin-top: 8px;
+}
+
+.current-run,
+.run-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.current-run .end,
+.run-result-head .end {
+  margin-left: auto;
+}
+
+.run-result-body {
+  margin-top: 12px;
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
 }
 
 .exec-link {

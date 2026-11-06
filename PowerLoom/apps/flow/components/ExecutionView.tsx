@@ -2,19 +2,21 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { StationLine } from "@powerloom/ui";
 import { useEffect, useState } from "react";
 import { cancelExecutionAction } from "@/app/actions";
 import { formatTime } from "@/lib/format";
-import { progressPercent, stepTone } from "@/lib/stepLooks";
-import type { ExecutionView as View, StepView } from "@/lib/views";
+import { stationsOf } from "@/lib/stations";
+import type { ExecutionView as View } from "@/lib/views";
 import type { FlowAgent } from "@/models/FlowAgent";
-import { ExecutionCanvas } from "./ExecutionCanvas";
+import { CurrentRuns } from "./CurrentRuns";
+import { RunResults } from "./RunResults";
 import { StatusBadge } from "./StatusBadge";
 
 const POLL_MS = 3000;
 
-// One execution: the flow's canvas coloured by the steps, the step table with the links into the web app, Cancel while
-// it runs. While running, the page asks /api/executions/<id> every three seconds (quiet while the tab is hidden).
+// One execution: its stations line, the run in progress and the results of every run, with the links into the web app,
+// Cancel while it runs. While running, the page asks /api/executions/<id> every three seconds (quiet while the tab is hidden).
 export function ExecutionView({ initial, agents }: { initial: View; agents: FlowAgent[] }) {
   const router = useRouter();
   const [execution, setExecution] = useState(initial);
@@ -56,7 +58,7 @@ export function ExecutionView({ initial, agents }: { initial: View; agents: Flow
     setBusy(false);
   };
 
-  const percent = progressPercent(execution.progress);
+  const currentRuns = execution.runs.filter((run) => run.outcome === "running");
 
   return (
     <div className="execution">
@@ -70,51 +72,14 @@ export function ExecutionView({ initial, agents }: { initial: View; agents: Flow
         {running && <button type="button" className="danger" onClick={cancel} disabled={busy}>{busy ? "Cancelling…" : "Cancel"}</button>}
       </div>
       <div className="run-bar">
-        <span className="text">{execution.progress.done} / {execution.progress.total} steps done</span>
-        <div className={`progress${execution.status === "done" ? " done" : ""}`}><span style={{ width: `${percent}%` }} /></div>
-        <span className="text">{percent}%</span>
         <span className="text">started {formatTime(execution.startedAt)}{execution.finishedAt ? `, finished ${formatTime(execution.finishedAt)}` : ""}</span>
         {running && <span className="text live">live</span>}
       </div>
       {execution.error && <div className="problems">{execution.error}</div>}
       {error && <div className="problems">{error}</div>}
-      <ExecutionCanvas definition={execution.definition} steps={execution.steps} status={execution.status} agents={agents} />
-      <StepTable steps={execution.steps} />
-    </div>
-  );
-}
-
-function StepTable({ steps }: { steps: StepView[] }) {
-  return (
-    <div className="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Node</th>
-            <th>Agent</th>
-            <th>Kind</th>
-            <th>Task</th>
-            <th>Status</th>
-            <th>Runs</th>
-            <th>Last run</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {steps.map((step) => (
-            <tr key={step.nodeId}>
-              <td><code>{step.nodeId}</code></td>
-              <td><a href={step.agentUrl} target="_blank" rel="noreferrer">{step.agent}</a></td>
-              <td><code>{step.kind}</code></td>
-              <td>{step.itemId && step.taskUrl ? <a href={step.taskUrl} target="_blank" rel="noreferrer">{step.itemId} ↗</a> : <span className="faint">–</span>}</td>
-              <td><StatusBadge tone={stepTone(step.status)} label={step.status} /></td>
-              <td className="muted">{step.runs}</td>
-              <td>{step.lastRunId !== null && step.runUrl ? <a href={step.runUrl} target="_blank" rel="noreferrer">RUN-{step.lastRunId} ↗</a> : <span className="faint">–</span>}</td>
-              <td className="actions">{step.taskUrl && step.runs > 0 && <a href={step.taskUrl} target="_blank" rel="noreferrer" className="muted" title="Re-run or start over on the task's page in the web app">Re-run ↗</a>}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <StationLine stations={stationsOf(execution, agents)} running={currentRuns.length > 0} />
+      {running && <CurrentRuns runs={currentRuns} />}
+      <RunResults runs={execution.runs} />
     </div>
   );
 }

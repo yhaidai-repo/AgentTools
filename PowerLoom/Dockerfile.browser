@@ -29,6 +29,7 @@ COPY PowerLoom/packages/attachments/package.json PowerLoom/packages/attachments/
 COPY PowerLoom/packages/notes/package.json PowerLoom/packages/notes/
 COPY PowerLoom/packages/agents/package.json PowerLoom/packages/agents/
 COPY PowerLoom/packages/client/package.json PowerLoom/packages/client/
+COPY PowerLoom/packages/ui/package.json PowerLoom/packages/ui/
 COPY PowerLoom/apps/agent-runner/package.json PowerLoom/apps/agent-runner/
 COPY PowerLoom/apps/web/package.json PowerLoom/apps/web/
 COPY PowerLoom/apps/mcp/package.json PowerLoom/apps/mcp/

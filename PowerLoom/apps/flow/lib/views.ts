@@ -1,5 +1,6 @@
 import type { Flow } from "@powerloom/core/src/models/Flow";
 import type { FlowExecution } from "@powerloom/core/src/models/FlowExecution";
+import type { FlowExecutionRun } from "@powerloom/core/src/models/FlowExecutionRun";
 import type { FlowExecutionStep } from "@powerloom/core/src/models/FlowExecutionStep";
 import type { SavedDefinition } from "@/models/FlowDefinition";
 import { executionProgress } from "./stepLooks";
@@ -32,6 +33,17 @@ export interface StepView extends FlowExecutionStep {
   agentUrl: string;
 }
 
+export interface RunView extends Omit<FlowExecutionRun, "flowNodeId" | "startedAt" | "endedAt"> {
+  /** The node the run belongs to: the one whose step holds its task, else the node the task carries. */
+  nodeId: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  /** How long the run took, or has taken so far while it runs. */
+  seconds: number;
+  taskUrl: string;
+  runUrl: string;
+}
+
 export interface TargetView {
   kind: FlowExecution["targetKind"];
   label: string;
@@ -50,6 +62,8 @@ export interface ExecutionView {
   target: TargetView;
   definition: SavedDefinition;
   steps: StepView[];
+  /** Every run of the execution's tasks, oldest first. */
+  runs: RunView[];
   progress: { done: number; total: number };
 }
 
@@ -65,7 +79,7 @@ export function flowSummaryOf(flow: Flow, lastExecution: FlowExecution | null): 
   };
 }
 
-export function executionViewOf(execution: FlowExecution, flowName: string): ExecutionView {
+export function executionViewOf(execution: FlowExecution, flowName: string, runs: readonly FlowExecutionRun[] = []): ExecutionView {
   return {
     id: execution.id,
     flowId: execution.flowId,
@@ -78,6 +92,7 @@ export function executionViewOf(execution: FlowExecution, flowName: string): Exe
     target: targetOf(execution),
     definition: execution.definition,
     steps: execution.steps.map((step) => stepViewOf(step, execution.pbiId)),
+    runs: runs.map((run) => runViewOf(run, execution)),
     progress: executionProgress(execution.steps),
   };
 }
@@ -90,6 +105,21 @@ function stepViewOf(step: FlowExecutionStep, pbiId: number | null): StepView {
     taskUrl: step.itemId ? taskUrl(step.itemId, pbiId) : null,
     runUrl: step.lastRunId === null ? null : runUrl(step.lastRunId),
     agentUrl: agentUrl(step.agent),
+  };
+}
+
+function runViewOf(run: FlowExecutionRun, execution: FlowExecution): RunView {
+  const { flowNodeId, startedAt, endedAt, ...rest } = run;
+  const step = execution.steps.find((candidate) => candidate.itemId === run.taskId);
+
+  return {
+    ...rest,
+    nodeId: step?.nodeId ?? flowNodeId,
+    startedAt: startedAt.toISOString(),
+    endedAt: endedAt?.toISOString() ?? null,
+    seconds: ((endedAt ?? new Date()).getTime() - startedAt.getTime()) / 1000,
+    taskUrl: taskUrl(run.taskId, execution.pbiId),
+    runUrl: runUrl(run.runId),
   };
 }
 

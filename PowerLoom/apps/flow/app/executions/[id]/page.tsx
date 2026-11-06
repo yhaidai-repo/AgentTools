@@ -9,7 +9,7 @@ import { unlessFlowTablesMissing } from "@/lib/flowTables";
 
 export const dynamic = "force-dynamic";
 
-// One execution: its canvas coloured by the steps, the step table, Cancel while it runs; polls while running.
+// One execution: its stations line, the run in progress and the results of every run, Cancel while it runs; polls while running.
 export default async function ExecutionPage({ params }: { params: Promise<{ id: string }> }) {
   const vault = await currentVault();
 

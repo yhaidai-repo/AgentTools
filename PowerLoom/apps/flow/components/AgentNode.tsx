@@ -4,7 +4,7 @@ import { Handle, Position, useReactFlow, type NodeProps } from "@xyflow/react";
 import type { AgentNode as AgentNodeType, AgentNodeData } from "@/models/FlowDefinition";
 
 // An agent on the canvas (the editor): its id, the task kind (one the agent handles), the title template and how many
-// runs the node is expected to take. The execution page shows the same node as a StepNode.
+// runs the node is expected to take.
 export function AgentNode({ id, data }: NodeProps<AgentNodeType>) {
   const { updateNodeData } = useReactFlow();
   const patch = (changes: Partial<AgentNodeData>) => updateNodeData(id, changes);

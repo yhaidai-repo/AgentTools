@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { NavLinks } from "@/components/NavLinks";
 import { vaultChoice } from "@/lib/currentVault";
 import { webUrl } from "@/lib/webUrl";
+import "@powerloom/ui/station-line.css";
 import "@xyflow/react/dist/style.css";
 import "./globals.css";
 import "./styles/shell.css";

@@ -10,6 +10,7 @@ import { freeVaultFolders } from "@/lib/freeVaultFolders";
 import { vaultsHostRoot } from "@/lib/obsidian";
 import { vaultChoice } from "@/lib/currentVault";
 import { flowUrl } from "@/lib/flowUrl";
+import "@powerloom/ui/station-line.css";
 import "./globals.css";
 import "./styles/shell.css";
 import "./styles/panels.css";
