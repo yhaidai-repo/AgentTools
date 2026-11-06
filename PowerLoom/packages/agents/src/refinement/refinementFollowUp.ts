@@ -8,7 +8,7 @@ const OPEN_STATUSES = ["open", "in-progress"] as const;
 
 // A refinement run that hands questions or tasks to the user is followed by a refinement task that waits for them
 // (dependsOn; it also waits for the run's research tasks) and starts once they are closed: it reads the answers, updates
-// the refinement and hands on to design (user decision 2026-10-15). Not when the run queued design itself, nor when
+// the refinement and hands on to planning (user decision 2026-10-15). Not when the run queued planning itself, nor when
 // another refinement task is open on the PBI. Returns the new task's id, or null.
 export async function queueRefinementFollowUp(db: PowerLoomDb, followUp: RefinementFollowUp): Promise<string | null> {
   const dependsOn = followUpDependsOn(followUp);
@@ -39,14 +39,14 @@ export async function handOnRefinement(db: PowerLoomDb, followUp: RefinementFoll
 }
 
 function followUpHandoff(followUp: RefinementFollowUp & { taskId: string }, agent: string, version: number, dependsOn: string[]): NewHandoff {
-  const body = `Refinement v${version} handed questions and tasks on. Once they are closed, refine the PBI again with their answers and hand on to design.`;
+  const body = `Refinement v${version} handed questions and tasks on. Once they are closed, refine the PBI again with their answers and hand on to planning.`;
 
   return { from: { taskId: followUp.taskId, agent, runId: followUp.runId }, toKind: "agent", intent: "continue", gate: "none", package: { body, refs: { results: [`RUN-${followUp.runId}`], items: dependsOn, notes: [] } } };
 }
 
 // The items the follow-up waits for; none when no follow-up is needed.
 export function followUpDependsOn(followUp: RefinementFollowUp): string[] {
-  const isNeeded = followUp.userItemIds.length > 0 && !followUp.designQueued;
+  const isNeeded = followUp.userItemIds.length > 0 && !followUp.planningQueued;
 
   return isNeeded ? [...followUp.userItemIds, ...followUp.agentItemIds] : [];
 }

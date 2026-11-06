@@ -82,7 +82,7 @@ describe("implementationBlock", () => {
     const replan = implementationBlock({ outcome: { kind: "replan", reviewId: "HT-7-002", reason: "HT-7-002 asked for changes", corrections: "changes: archive after 30 days" }, workspace: null, commands: { build: null, test: null } });
     const blocked = implementationBlock({ outcome: { kind: "blocked", reason: "HT-7-002 was cancelled: the review never approved the plan." }, workspace: null, commands: { build: null, test: null } });
 
-    assert.match(replan, /hand_off to `design` with intent continue/);
+    assert.match(replan, /hand_off to `planning` with intent continue/);
     assert.match(replan, /Changes:\nchanges: archive after 30 days/);
     assert.match(blocked, /^<implementation outcome="blocked">\nHT-7-002 was cancelled/);
   });

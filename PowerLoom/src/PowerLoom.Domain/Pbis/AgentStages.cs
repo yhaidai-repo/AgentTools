@@ -21,7 +21,7 @@ public static class AgentStages
     [
         new(ItemKinds.Refinement, "RT", PipelineStatus.Refining, PipelineStatus.ReadyForRefinement, "Refine the PBI"),
         new(ItemKinds.Research, "AT", PipelineStatus.Researching, PipelineStatus.NeedsResearch, "Research the PBI"),
-        new(ItemKinds.Design, "DT", PipelineStatus.Designing, PipelineStatus.ReadyForDesign, "Design the implementation"),
+        new(ItemKinds.Planning, "DT", PipelineStatus.Designing, PipelineStatus.ReadyForDesign, "Plan the implementation"),
         new(ItemKinds.Test, "TT", PipelineStatus.Testing, PipelineStatus.ReadyForTest, "Test the PBI"),
     ];
 
@@ -31,8 +31,11 @@ public static class AgentStages
 
     public static bool IsAgentTask(string assignee) => assignee.StartsWith(AgentPrefix, StringComparison.Ordinal);
 
+    /// <summary>The kind a task of this type counts as in the pipeline: a design task from before planning replaced the design agent is a planning task.</summary>
+    public static string StageKindOf(string kind) => kind == ItemKinds.Design ? ItemKinds.Planning : kind;
+
     /// <summary>The pipeline stage of a task type; null for types without one.</summary>
-    public static AgentStage? StageOfKind(string kind) => Pipeline.FirstOrDefault(stage => stage.Kind == kind);
+    public static AgentStage? StageOfKind(string kind) => Pipeline.FirstOrDefault(stage => stage.Kind == StageKindOf(kind));
 
     /// <summary>The id prefix of a PBI task of this type; null for types that take no PBI.</summary>
     public static string? PbiPrefixOf(string kind) => StageOfKind(kind)?.Prefix;

@@ -11,7 +11,7 @@ import { taskBucket } from "./taskLooks";
 const LIST_LIMIT = 500;
 
 // The kinds the page lists; research results show inside their task.
-export const TASK_KINDS = ["question", "human", "finding", "refinement", "research", "design", "docs", "review", "vault-review", "meeting", "test"] as const;
+export const TASK_KINDS = ["question", "human", "finding", "refinement", "research", "planning", "design", "docs", "review", "vault-review", "meeting", "test"] as const;
 
 // Every task, question and finding of the vault in the period, across its PBIs plus those without one (e.g. a chat
 // draft's tech-writer task), latest change first. The kind and status pills count and filter these in the page.

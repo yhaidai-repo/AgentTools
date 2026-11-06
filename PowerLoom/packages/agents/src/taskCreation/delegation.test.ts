@@ -10,7 +10,7 @@ import { createHandOffTool } from "../handoff/handOffTool";
 import { createTaskTool } from "./createTaskTool";
 import type { CreatedTask } from "./models/CreatedTask";
 
-const CAN_ASSIGN = ["docs", "research", "design", "test", "custom-task"];
+const CAN_ASSIGN = ["docs", "research", "planning", "test", "custom-task"];
 const LIMITS = { depth: 0, maxDepth: 3, maxPerRun: 10, maxPerPbi: 10, createdOnPbi: 0 };
 const noDuplicates = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 
@@ -22,7 +22,7 @@ function delegationTool(assignee: string, tasks: CreatedTask[]) {
   return { handler: (input: Record<string, unknown>) => tool.handler(assignee === "user" ? { ...input, ...handOff } : input) };
 }
 
-for (const assignee of ["docs", "user", "research", "design", "test", "custom-task"]) {
+for (const assignee of ["docs", "user", "research", "planning", "test", "custom-task"]) {
   it(`preserves ${assignee} delegation through tool, persistence and composed first message`, async () => {
     const tasks: CreatedTask[] = [];
     const tool = delegationTool(assignee, tasks);

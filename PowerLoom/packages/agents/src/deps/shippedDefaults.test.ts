@@ -12,11 +12,11 @@ function hashOf(text: string): string {
 describe("withShippedFields", () => {
   it("records each system agent's prompt file as the hash of its LF text, and none for an agent without one", async () => {
     const shipped = await withShippedFields(AGENT_DEFAULTS);
-    const design = shipped.find((agent) => agent.id === "design")!;
+    const planning = shipped.find((agent) => agent.id === "planning")!;
     const chat = shipped.find((agent) => agent.id === "chat")!;
 
-    assert.equal(design.shipped?.prompt, hashOf((await shippedPromptText("design"))!));
-    assert.equal((await shippedPromptText("design"))!.includes("\r\n"), false);
+    assert.equal(planning.shipped?.prompt, hashOf((await shippedPromptText("planning"))!));
+    assert.equal((await shippedPromptText("planning"))!.includes("\r\n"), false);
     assert.equal(chat.shipped?.prompt, "");
   });
 

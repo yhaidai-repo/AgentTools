@@ -42,7 +42,7 @@ export async function commitBetterRefinement(
 export function followUpOf(task: { id: string; pbiId: number }, runId: number, tasks: CreatedTask[], taskIds: string[]): RefinementFollowUp & { taskId: string } {
   const idsFor = (assignee: string) => taskIds.filter((_, index) => tasks[index].assignee === assignee);
 
-  return { pbiId: task.pbiId, runId, taskId: task.id, userItemIds: idsFor(USER), agentItemIds: idsFor("research"), designQueued: tasks.some((created) => created.assignee === "design") };
+  return { pbiId: task.pbiId, runId, taskId: task.id, userItemIds: idsFor(USER), agentItemIds: idsFor("research"), planningQueued: tasks.some((created) => created.assignee === "planning") };
 }
 
 // A blocker names its task as new:<n> until the commit numbers it; both the details and the readable dependencies get the id.

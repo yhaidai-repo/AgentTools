@@ -33,6 +33,7 @@ import { SearxngClient } from "../webSearch/SearxngClient";
 import type { DepsEnv } from "./models/DepsEnv";
 import { RETIRED_AGENT_IDS, disableRetiredAgents } from "./retiredAgents";
 import { migrateReviewSkills } from "./migrateReviewSkills";
+import { restoreReleasedAgents } from "./restoreReleasedAgents";
 import { renameStoredDemonstration } from "./demonstrationRename/renameStoredDemonstration";
 import { withShippedFields, withShippedFramework } from "./shippedDefaults";
 
@@ -109,6 +110,7 @@ export class AgentDepsFactory {
     await this.usageStore.ensureSchema();
     await this.config.ensureSchema();
     await renameStoredDemonstration(this.pool);
+    await restoreReleasedAgents(this.config, agents);
     await this.config.ensureDefaults(await withShippedFields(agents), await withShippedFramework(global));
     await disableRetiredAgents(this.config, RETIRED_AGENT_IDS);
     await migrateReviewSkills(this.config);

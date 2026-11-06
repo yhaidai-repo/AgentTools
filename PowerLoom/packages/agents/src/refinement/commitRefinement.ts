@@ -25,7 +25,7 @@ export async function commitRefinement(db: PowerLoomDb, task: { id: string; pbiI
   const repoQuestionIds = await confirmRepos(db, adoId, runId, draft.refinement.repos.map((choice) => choice.name), documented);
   const webIds = await insertWebResearchTasks(db, adoId, runId, null, 1, draft.webResearch);
   const captureIds = await commitCaptures(db, runId, adoId, null, draft.captures);
-  const followUpId = await queueRefinementFollowUp(db, { pbiId: adoId, runId, taskId: task.id, userItemIds: questionIds, agentItemIds: [...taskIds, ...webIds], designQueued: false });
+  const followUpId = await queueRefinementFollowUp(db, { pbiId: adoId, runId, taskId: task.id, userItemIds: questionIds, agentItemIds: [...taskIds, ...webIds], planningQueued: false });
   const outputs = [`PBI-${adoId}-refinement v${version}`, ...taskIds, ...webIds, ...questionIds, ...repoQuestionIds, ...captureIds, ...(followUpId ? [followUpId] : [])];
 
   await addRunOutputs(db, runId, outputs);

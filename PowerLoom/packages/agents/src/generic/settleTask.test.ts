@@ -65,7 +65,7 @@ describe("decideSettlement", () => {
     assert.deepEqual(complete, { kind: "wait", ids: ["Q-1-006", "HT-1-007"], reason: "Waiting for what it asked" });
   });
 
-  it("lets design without a design wait for the questions it handed to a person", () => {
+  it("lets planning without a plan wait for the questions it handed to a person", () => {
     const settled = decideSettlement(input({ result: result("blocked", "Needs the cut-off"), handoffs: [ask("Q-1-006")] }));
 
     assert.deepEqual(settled, { kind: "wait", ids: ["Q-1-006"], reason: "Waiting for what it asked" });
