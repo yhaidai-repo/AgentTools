@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { encodeGif } from "../media/gif";
 import { composeFrames } from "./composeFrames";
 import { fakeScenarioBrowser, solid } from "./fakeScenarioBrowser";
+import type { Raster } from "../media/models/Raster";
 import type { RenderedShot } from "./models/RenderedShot";
 import { ScenarioRenderer } from "./ScenarioRenderer";
 import { scenarioSchema } from "./scenarioSchema";
@@ -22,6 +23,39 @@ const scenario = scenarioSchema.parse({
 });
 
 const fakeBrowser = fakeScenarioBrowser;
+const GRAPHIC_CONTROL = Buffer.from([0x21, 0xf9, 0x04]);
+const IMAGE_DESCRIPTOR_SIZE = 10;
+
+// Each frame's transparency flag and its colour table, read from the GIF's blocks; the first frame's table is global.
+function framesOf(gif: Buffer): { transparent: boolean; palette: string }[] {
+  const frames: { transparent: boolean; palette: string }[] = [];
+
+  for (let at = gif.indexOf(GRAPHIC_CONTROL); at >= 0; at = gif.indexOf(GRAPHIC_CONTROL, at + 1)) {
+    frames.push({ transparent: (gif[at + 3] & 1) === 1, palette: localPaletteAfter(gif, at + 8) });
+  }
+
+  return frames;
+}
+
+function localPaletteAfter(gif: Buffer, descriptor: number): string {
+  const packed = gif[descriptor + 9];
+
+  if ((packed & 0x80) === 0) {
+    return "";
+  }
+
+  const start = descriptor + IMAGE_DESCRIPTOR_SIZE;
+
+  return gif.subarray(start, start + 3 * (2 << (packed & 7))).toString("hex");
+}
+
+function withPixel(raster: Raster, pixel: number): Raster {
+  const changed = { ...raster, data: Buffer.from(raster.data) };
+
+  changed.data.fill(255, pixel * 4, pixel * 4 + 4);
+
+  return changed;
+}
 
 describe("scenario renderer", () => {
   it("runs the fixed setup, then every step through the browser tools with role and label selectors", async () => {
@@ -89,6 +123,23 @@ describe("GIF frames", () => {
     assert.equal(frames[0].delayMs, 940);
     assert.equal(frames[0].raster.width, GIF_WIDTH);
     assert.notEqual(tip, frames[0].raster.data.readUInt32LE(0), "the cursor's tip is drawn at the scaled point");
+  });
+
+  it("redraws the whole frame on a new page, so the old page leaves no ghost", () => {
+    const page = solid(20, 20, 40);
+    const frames = [page, withPixel(page, 5), solid(20, 20, 200)].map((raster) => ({ raster, delayMs: 100 }));
+
+    assert.deepEqual(framesOf(encodeGif(frames)).map((frame) => frame.transparent), [false, true, false]);
+  });
+
+  it("draws small changes in one palette, so a cursor leaves no trail", () => {
+    const page = solid(20, 20, 40);
+    const frames = [page, withPixel(page, 5), withPixel(page, 6), withPixel(page, 7)].map((raster) => ({ raster, delayMs: 100 }));
+    const [, first, second, third] = framesOf(encodeGif(frames));
+
+    assert.ok(first.palette.length > 0);
+    assert.equal(second.palette, first.palette);
+    assert.equal(third.palette, first.palette);
   });
 
   it("encodes only the changed pixels after the first frame", () => {

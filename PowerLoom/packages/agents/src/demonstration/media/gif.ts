@@ -1,5 +1,5 @@
 /// <reference path="./gifenc.d.ts" />
-import gifenc, { type Encoder } from "gifenc";
+import gifenc, { type Encoder, type Palette } from "gifenc";
 import type { Raster } from "./models/Raster";
 
 // gifenc is CommonJS bundled by esbuild: Node's ESM loader sees no named exports, only the default.
@@ -8,44 +8,57 @@ const { GIFEncoder, applyPalette, quantize } = gifenc;
 // glide over one screenshot costs a few hundred bytes per frame instead of a whole image.
 const KEEP_PREVIOUS = 1;
 const MAX_COLORS = 256;
+// Above this share of changed pixels (a new page, not a cursor step or a caption) the whole frame is drawn: a pixel both
+// pages share would otherwise keep the earlier palette's colour, and the old page shows through as a faint ghost.
+const WHOLE_FRAME_SHARE = 0.2;
 
 type Frame = { raster: Raster; delayMs: number };
 
 /** Encodes already sanitized, composited frames of one size; a frame's delay is in milliseconds. Loops forever, no metadata. */
 export function encodeGif(frames: Frame[]): Buffer {
   const gif = GIFEncoder();
+  let scene: Palette | null = null;
 
-  frames.forEach((frame, index) => writeFrame(gif, frame, frames[index - 1]?.raster ?? null));
+  frames.forEach((frame, index) => {
+    scene = writeFrame(gif, frame, frames[index - 1]?.raster ?? null, scene);
+  });
   gif.finish();
 
   return Buffer.from(gif.bytes());
 }
 
-function writeFrame(gif: Encoder, frame: Frame, previous: Raster | null): void {
+// The palette the frame was drawn with, which the frames after it share until the next whole frame.
+function writeFrame(gif: Encoder, frame: Frame, previous: Raster | null, scene: Palette | null): Palette {
   const changed = previous && previous.width === frame.raster.width && previous.height === frame.raster.height ? changedPixels(previous, frame.raster) : null;
 
-  if (!changed || changed.count === 0) {
-    writeWhole(gif, frame);
-
-    return;
+  if (!scene || !changed || changed.count === 0 || isNewPage(changed)) {
+    return writeWhole(gif, frame);
   }
 
-  writeChanges(gif, frame, changed);
+  writeChanges(gif, frame, changed, scene);
+
+  return scene;
 }
 
-function writeWhole(gif: Encoder, frame: Frame): void {
+function isNewPage(changed: { mask: Uint8Array; count: number }): boolean {
+  return changed.count > changed.mask.length * WHOLE_FRAME_SHARE;
+}
+
+// One entry stays free for the transparent colour of the frames that follow.
+function writeWhole(gif: Encoder, frame: Frame): Palette {
   const rgba = rgbaOf(frame.raster);
-  const palette = quantize(rgba, MAX_COLORS);
+  const palette = quantize(rgba, MAX_COLORS - 1);
 
   gif.writeFrame(applyPalette(rgba, palette), frame.raster.width, frame.raster.height, { palette, delay: frame.delayMs, repeat: 0 });
+
+  return palette;
 }
 
-// The changed pixels get their own palette (one entry kept for transparency); every other pixel is transparent.
-function writeChanges(gif: Encoder, frame: Frame, changed: { mask: Uint8Array; count: number }): void {
-  const rgba = rgbaOf(frame.raster);
-  const palette = quantize(onlyChanged(rgba, changed), MAX_COLORS - 1);
-  const index = applyPalette(rgba, palette);
-  const transparentIndex = palette.length;
+// Only the changed pixels are drawn, in the scene's palette: a pixel the cursor leaves gets back the exact colour it had,
+// where a palette of its own would leave a faint trail. Every other pixel is transparent.
+function writeChanges(gif: Encoder, frame: Frame, changed: { mask: Uint8Array; count: number }, scene: Palette): void {
+  const index = applyPalette(rgbaOf(frame.raster), scene);
+  const transparentIndex = scene.length;
 
   changed.mask.forEach((isChanged, pixel) => {
     if (!isChanged) {
@@ -53,7 +66,7 @@ function writeChanges(gif: Encoder, frame: Frame, changed: { mask: Uint8Array; c
     }
   });
 
-  gif.writeFrame(index, frame.raster.width, frame.raster.height, { palette: [...palette, [0, 0, 0]], delay: frame.delayMs, transparent: true, transparentIndex, dispose: KEEP_PREVIOUS });
+  gif.writeFrame(index, frame.raster.width, frame.raster.height, { palette: [...scene, [0, 0, 0]], delay: frame.delayMs, transparent: true, transparentIndex, dispose: KEEP_PREVIOUS });
 }
 
 function changedPixels(previous: Raster, next: Raster): { mask: Uint8Array; count: number } {
@@ -66,22 +79,6 @@ function changedPixels(previous: Raster, next: Raster): { mask: Uint8Array; coun
   }
 
   return { mask, count };
-}
-
-function onlyChanged(rgba: Uint8Array, changed: { mask: Uint8Array; count: number }): Uint8Array {
-  const compact = new Uint8Array(changed.count * 4);
-  let at = 0;
-
-  changed.mask.forEach((isChanged, pixel) => {
-    if (!isChanged) {
-      return;
-    }
-
-    compact.set(rgba.subarray(pixel * 4, pixel * 4 + 4), at);
-    at += 4;
-  });
-
-  return compact;
 }
 
 function rgbaOf(raster: Raster): Uint8Array {

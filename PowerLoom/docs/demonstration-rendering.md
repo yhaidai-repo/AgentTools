@@ -59,9 +59,11 @@ model's choices and the person.
   by the page; plan the frames on it (hold, eased cursor motion, click pulse); perform the action; wait a fixed settle
   time. Typing fills the field in at most 8 growing prefixes, one screenshot each, timed at a fixed rate per character.
 - After the last step: settle, final screenshot without caption, end-state probe (path, visible texts), final hold.
-- Composition draws the cursor and pulse on the downscaled screenshot (960 px wide). Encoding: one palette per frame,
-  unchanged pixels transparent over the previous frame (small files), identical frames merged into one longer frame,
-  loops forever, no metadata.
+- Composition draws the cursor and pulse on the downscaled screenshot (960 px wide). Encoding: a frame that changes more
+  than a fifth of the pixels (a new page) is drawn whole with a new palette; the frames after it draw only their changed
+  pixels in that palette, the rest transparent (small files). A shared palette means a pixel always returns to the same
+  colour, so neither an old page nor the cursor leaves a mark. Identical frames merge into one longer frame; loops
+  forever, no metadata.
 - All timings and limits live in `scenario/timing.ts`; the frame plan is a pure function, unit-tested without a browser.
 
 ## Demo vault (`scripts/seed-demo-vault.mts`)
