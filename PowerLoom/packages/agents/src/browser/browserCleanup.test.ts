@@ -37,6 +37,15 @@ describe("closeOrphanedBrowser", () => {
 
     assert.deepEqual(browser.closes, ["powerloom-run-3"]);
   });
+
+  it("leaves the case of a run the runner is running now", async () => {
+    const browser = browserWith(["powerloom-run-3", "powerloom-run-4"]);
+
+    const note = await closeOrphanedBrowser(browser.client, new Set(["powerloom-run-3"]));
+
+    assert.equal(note, "closed the browser case of powerloom-run-4");
+    assert.deepEqual(browser.closes, ["powerloom-run-4"]);
+  });
 });
 
 describe("closeOrphanedChatBrowser", () => {

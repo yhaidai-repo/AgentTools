@@ -14,6 +14,7 @@ import type { AzureAccess } from "./AzureAccess";
 import type { BrowserAccess } from "./BrowserAccess";
 import type { DevHubAccess } from "./DevHubAccess";
 import type { ProviderConnections } from "../providerConnections";
+import type { DevHubLeases } from "../devHubLease";
 import type { SqlAccess } from "./SqlAccess";
 import type { VaultsAccess } from "./VaultsAccess";
 import type { GitHubAccess } from "../github/models/GitHubAccess";
@@ -74,6 +75,8 @@ export interface AgentDeps {
   devHub: DevHubAccess | null;
   /** PowerLoom's browser service (BROWSER_URL, BROWSER_TOKEN) with the vault's origins; null where it isn't set or the vault's Browser integration is off. */
   browser: BrowserAccess | null;
+  /** The runner's leases on the DevHubs, one run per DevHub at a time; absent in a chat session (DevHub's owner check alone). */
+  devHubLeases?: DevHubLeases;
   /** The host's sandbox service (SANDBOX_URL, SANDBOX_TOKEN) for agents with the integration on; null where it isn't set. */
   sandbox: SandboxAccess | null;
   /** The run's worktree, set by the runner when the run has a workspace; the sandbox copies that repo from it and sandbox_sync recopies it. */
