@@ -2,6 +2,7 @@ using System.Text.Json;
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Domain.Tasks;
 using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Agents.AgentRun;
 using PowerLoom.Features.Agents.Completed.Models;
@@ -31,6 +32,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     private const string Planning = "flow-planning";
     private const string Building = "flow-building";
     private const string Reviewing = "flow-review";
+    private const string Implementing = "implement";
     private const int AdoId = 70411;
     private const string TargetTask = "FT-70411-001";
     private const string OpenRefinement = "RT-70411-001";
@@ -318,25 +320,61 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
+    // The Run dialog's repo picker: the new task carries the catalogue names, so implementation can find the repo.
     [Fact]
-    public async Task A_run_without_a_PBI_is_refused_naming_the_node_whose_kind_needs_one()
+    public async Task A_new_task_target_carries_the_repos_it_names_and_refuses_one_that_is_not_enabled()
+    {
+        const string repoName = "Engine Repo";
+
+        using (var scope = host.Host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+            db.Repos.Add(new Repo { Id = "r-engine-flow", AdoProject = "Proj", Name = repoName, RemoteUrl = "https://x", Vault = PowerLoomHost.Vault });
+            await db.SaveChangesAsync();
+        }
+
+        try
+        {
+            var flow = await SaveFlowAsync("Repo picked", Linear(Builder));
+
+            Assert.Contains("Not among the vault's enabled repositories: Nope.", await RefusedAsync(flow.Id, NewTaskTarget("Write the report", "Describe the report", "The report exists", ["Nope"]), 400));
+            Assert.Equal(0, await ExecutionCountAsync(flow.Id));
+
+            var (execution, _) = await RunAsync(flow.Id, NewTaskTarget("Write the report", "Describe the report", "The report exists", [repoName]));
+            var task = Assert.Single(await TasksOfAsync(execution.Id));
+
+            Assert.Equal([repoName], JsonDocument.Parse(task.Data!).RootElement.GetProperty("repos").EnumerateArray().Select(repo => repo.GetString()));
+
+            await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        }
+        finally
+        {
+            using var scope = host.Host.Services.CreateScope();
+
+            await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().Repos.Where(repo => repo.Id == "r-engine-flow").ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
+    public async Task A_run_without_a_PBI_is_accepted_for_a_planning_node_for_a_task_and_a_new_task()
     {
         await SeedTaskAsync("FT-70411-105", pbiId: null);
 
-        var definition = new FlowDefinitionInput([Trigger(), Agent("plan", Builder, Planning, "Plan {target}"), Agent("replan", Refiner, ItemKinds.Planning, "Plan again {target}")], [Edge("e1", "trigger", "plan"), Edge("e2", "plan", "replan")]);
-        var flow = await SaveFlowAsync("Needs a PBI", definition);
+        var definition = new FlowDefinitionInput([Trigger(), Agent("plan", Refiner, ItemKinds.Planning, "Plan {target}")], [Edge("e1", "trigger", "plan")]);
+        var flow = await SaveFlowAsync("Plans a task", definition);
 
-        Assert.Contains("""Node "replan": A planning task needs a PBI.""", await RefusedAsync(flow.Id, TaskTarget("FT-70411-105"), 400));
-        Assert.Contains("""Node "replan": A planning task needs a PBI.""", await RefusedAsync(flow.Id, NewTaskTarget("Write the report", "Describe the report", "The report exists"), 400));
-        Assert.Equal(0, await ExecutionCountAsync(flow.Id));
+        var (forTask, _) = await RunAsync(flow.Id, TaskTarget("FT-70411-105"));
+        var (forNewTask, _) = await RunAsync(flow.Id, NewTaskTarget("Write the report", "Describe the report", "The report exists"));
+        var claimed = Assert.Single(await TasksOfAsync(forTask.Id));
+        var created = Assert.Single(await TasksOfAsync(forNewTask.Id));
 
-        await SeedTaskAsync("FT-70411-106");
+        Assert.Equal(("running", "FT-70411-105", ItemKinds.Planning, (int?)null), (forTask.Status, claimed.Id, claimed.Kind, claimed.PbiId));
+        Assert.Equal(("running", ItemKinds.Planning, (int?)null), (forNewTask.Status, created.Kind, created.PbiId));
+        Assert.Matches("^DT-[0-9]+$", created.Id);
 
-        var (execution, _) = await RunAsync(flow.Id, TaskTarget("FT-70411-106"));
-
-        Assert.Equal("running", execution.Status);
-
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{forTask.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{forNewTask.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     [Fact]
@@ -354,6 +392,195 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(("FT-70411-107", $"agent:{Refiner}", ItemKinds.Refinement, (int?)null), (refinement.Id, refinement.Assignee, refinement.Kind, refinement.PbiId));
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+    }
+
+    // The run config the flow sets on each node's task (PowerLoom Flow, I2): approval (the node's own, else the flow's, else
+    // ask), the kinds its optional edges reach, and whether a required edge leaves it (the engine creates what follows).
+    [Fact]
+    public async Task Each_node_task_carries_the_run_config_the_flow_sets_for_it()
+    {
+        var flow = await SaveFlowAsync("Run config", Linear(Builder));
+        var (execution, _) = await RunAsync(flow.Id, PbiTarget());
+        var plan = Assert.Single(await TasksOfAsync(execution.Id));
+
+        await EndTaskAsync(plan.Id, ItemStatus.Done, Builder);
+        await AdvanceAsync(execution.Id);
+
+        var build = Assert.Single(await TasksOfAsync(execution.Id), task => task.Id != plan.Id);
+
+        Assert.Equal(("ask", "", "flow"), RunConfigOf(plan));
+        // A node may create the kinds its optional edges reach and hand work back to the kinds of the steps before it.
+        Assert.Equal(("ask", $"{Reviewing},{Planning}", "agent"), RunConfigOf(build));
+
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+    }
+
+    [Fact]
+    public async Task Approval_is_the_flows_mode_unless_the_node_sets_its_own()
+    {
+        var automatic = Linear(Builder) with { Approval = "auto", Nodes = [Trigger(), Agent("plan", Builder, Planning, "Plan {target}"), Agent("build", Builder, Building) with { Approval = "ask" }, Agent("review", Builder, Reviewing)] };
+        var flow = await SaveFlowAsync("Run config auto", automatic);
+        var (execution, _) = await RunAsync(flow.Id, PbiTarget());
+        var plan = Assert.Single(await TasksOfAsync(execution.Id));
+
+        await EndTaskAsync(plan.Id, ItemStatus.Done, Builder);
+        await AdvanceAsync(execution.Id);
+
+        var build = Assert.Single(await TasksOfAsync(execution.Id), task => task.Id != plan.Id);
+
+        Assert.Equal("auto", RunConfigOf(plan).Item1);
+        Assert.Equal("ask", RunConfigOf(build).Item1);
+
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+    }
+
+    // The predecessor's approval decides whether a review exists; the next task waits behind every one it handed off, whatever
+    // the next node's own mode. Under auto upstream there is none, so nothing waits.
+    [Fact]
+    public async Task The_next_task_depends_on_the_review_the_predecessor_handed_off_whatever_its_own_mode_and_waits_for_none_that_was_not_made()
+    {
+        var bothAsk = await SaveFlowAsync("Run config ask", Linear(Builder));
+        var implementerAuto = await SaveFlowAsync("Run config ask then auto", WithBuildMode(Linear(Builder), null, "auto"));
+        var plannerAuto = await SaveFlowAsync("Run config auto then ask", WithBuildMode(Linear(Builder), "auto", "ask"));
+        var (askExecution, _) = await RunAsync(bothAsk.Id, PbiTarget());
+        var (mixedExecution, _) = await RunAsync(implementerAuto.Id, PbiTarget());
+        var (autoExecution, _) = await RunAsync(plannerAuto.Id, PbiTarget());
+        var askPlan = Assert.Single(await TasksOfAsync(askExecution.Id));
+        var mixedPlan = Assert.Single(await TasksOfAsync(mixedExecution.Id));
+        var autoPlan = Assert.Single(await TasksOfAsync(autoExecution.Id));
+
+        var rejected = await SeedReviewAsync(askPlan, ItemStatus.Done);
+        var latest = await SeedReviewAsync(askPlan, ItemStatus.Open);
+        var mixed = await SeedReviewAsync(mixedPlan, ItemStatus.Open);
+
+        foreach (var plan in new[] { askPlan, mixedPlan, autoPlan })
+            await EndTaskAsync(plan.Id, ItemStatus.Done, Builder);
+
+        foreach (var execution in new[] { askExecution, mixedExecution, autoExecution })
+            await AdvanceAsync(execution.Id);
+
+        var askBuild = Assert.Single(await TasksOfAsync(askExecution.Id), task => NodeOf(task) == "build" && task.Id != rejected && task.Id != latest);
+        var mixedBuild = Assert.Single(await TasksOfAsync(mixedExecution.Id), task => NodeOf(task) == "build" && task.Id != mixed);
+        var autoBuild = Assert.Single(await TasksOfAsync(autoExecution.Id), task => NodeOf(task) == "build");
+
+        Assert.Equal([askPlan.Id, latest], DependenciesOf(askBuild));
+        Assert.Equal([mixedPlan.Id, mixed], DependenciesOf(mixedBuild));
+        Assert.Equal([autoPlan.Id], DependenciesOf(autoBuild));
+
+        foreach (var execution in new[] { askExecution, mixedExecution, autoExecution })
+            await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+    }
+
+    // An implementation node reads the review itself: a review that asked for changes releases its task, so the agent hands
+    // the changes back to planning (HandoffGates); another kind's task stays refused.
+    [Fact]
+    public async Task An_implementation_task_of_the_flow_reads_its_review_so_changes_requested_reach_the_agent()
+    {
+        const string changes = "### 1. Review the plan and decide\n\nchanges: archive after 30 days\n\n### 2. Check the facts and assumptions it rests on\n\nok";
+
+        var implementing = new FlowDefinitionInput([Trigger(), Agent("plan", Builder, Planning, "Plan {target}"), Agent("build", Builder, Implementing, "Build {target}")], [Edge("e1", "trigger", "plan"), Edge("e2", "plan", "build")]);
+        var flow = await SaveFlowAsync("Run config implement", implementing);
+        var other = await SaveFlowAsync("Run config other kind", Linear(Builder));
+        var (execution, _) = await RunAsync(flow.Id, PbiTarget());
+        var (otherExecution, _) = await RunAsync(other.Id, PbiTarget());
+        var plan = Assert.Single(await TasksOfAsync(execution.Id));
+        var otherPlan = Assert.Single(await TasksOfAsync(otherExecution.Id));
+        var review = await SeedReviewAsync(plan, ItemStatus.Open);
+        var otherReview = await SeedReviewAsync(otherPlan, ItemStatus.Open);
+
+        await EndTaskAsync(plan.Id, ItemStatus.Done, Builder);
+        await EndTaskAsync(otherPlan.Id, ItemStatus.Done, Builder);
+        await AdvanceAsync(execution.Id);
+        await AdvanceAsync(otherExecution.Id);
+
+        var build = Assert.Single(await TasksOfAsync(execution.Id), task => NodeOf(task) == "build");
+        var otherBuild = Assert.Single(await TasksOfAsync(otherExecution.Id), task => NodeOf(task) == "build");
+
+        await CloseAsync(review, ItemStatus.Done, changes);
+        await CloseAsync(otherReview, ItemStatus.Done, changes);
+
+        Assert.Equal(("ask", Planning, "agent"), RunConfigOf(build));
+        Assert.True(JsonDocument.Parse(build.Data!).RootElement.GetProperty("readsReview").GetBoolean());
+        Assert.False(JsonDocument.Parse(otherBuild.Data!).RootElement.TryGetProperty("readsReview", out _));
+        Assert.Empty(await RefusalsOfAsync(build.Id));
+        Assert.Equal([$"{otherReview} asked for changes: changes: archive after 30 days"], await RefusalsOfAsync(otherBuild.Id));
+
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{otherExecution.Id}/cancel").Receive<FlowExecutionView>();
+    }
+
+    [Fact]
+    public async Task A_task_target_takes_the_run_config_of_the_first_node_over_its_own()
+    {
+        const string target = "FT-70411-108";
+
+        await SeedTaskAsync(target, "Write the report", "Describe the report", "The report exists");
+        await SetRunConfigAsync(target, """{"approval":"auto","createTasks":["anything"],"nextStep":"agent"}""");
+
+        var flow = await SaveFlowAsync("Run config claimed", Linear(Builder));
+        var (execution, _) = await RunAsync(flow.Id, TaskTarget(target));
+        var task = Assert.Single(await TasksOfAsync(execution.Id));
+
+        Assert.Equal(("ask", "", "flow"), RunConfigOf(task));
+        Assert.Equal("The report exists", Text(JsonDocument.Parse(task.Data!).RootElement, "doneWhen"));
+
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+    }
+
+    // The linear flow with the flow's mode and the build node's own set.
+    private static FlowDefinitionInput WithBuildMode(FlowDefinitionInput definition, string? flowMode, string buildMode)
+    {
+        return definition with { Approval = flowMode, Nodes = definition.Nodes.Select(node => node.Id == "build" ? node with { Approval = buildMode } : node).ToList() };
+    }
+
+    private async Task CloseAsync(string id, ItemStatus status, string resolution)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var item = await db.LocalItems.SingleAsync(row => row.Id == id);
+
+        item.Resolution = resolution;
+        await ItemStatusChange.SetAsync(db, item, status, "human", null, CancellationToken.None);
+    }
+
+    private async Task<List<string>> RefusalsOfAsync(string taskId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        return await HandoffGates.RefusalsAsync(db, await db.LocalItems.AsNoTracking().SingleAsync(item => item.Id == taskId), CancellationToken.None);
+    }
+
+    private static (string?, string, string?) RunConfigOf(LocalItem task)
+    {
+        using var data = JsonDocument.Parse(task.Data!);
+        var config = data.RootElement.GetProperty("runConfig");
+
+        return (config.GetProperty("approval").GetString(), string.Join(",", config.GetProperty("createTasks").EnumerateArray().Select(value => value.GetString())), config.GetProperty("nextStep").GetString());
+    }
+
+    private static List<string?> DependenciesOf(LocalItem task) => JsonDocument.Parse(task.Data!).RootElement.GetProperty("dependsOn").EnumerateArray().Select(value => value.GetString()).ToList();
+
+    // A review the predecessor's agent handed to a person: the person's task, in the execution, and the gated hand-off.
+    private async Task<string> SeedReviewAsync(LocalItem from, ItemStatus status)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var id = $"HT-{from.Id}-{Guid.NewGuid():N}"[..24];
+        var data = JsonSerializer.Serialize(new { flowExecutionId = FlowTaskData.ExecutionIdOf(from.Data), flowNodeId = FlowTaskData.NodeIdOf(from.Data) });
+
+        db.LocalItems.Add(new LocalItem { Id = id, Kind = ItemKinds.Human, PbiId = from.PbiId, Vault = PowerLoomHost.Vault, ParentId = from.Id, Title = "Review the plan", Status = status, Assignee = "human", Data = data, HeldBy = "[]" });
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlAsync($"insert into handoff (from_task_id, from_agent, to_kind, to_item_id, intent, gate, body) values ({from.Id}, {Builder}, 'human', {id}, 'review', 'approve', 'Review the plan.')");
+
+        return id;
+    }
+
+    private async Task SetRunConfigAsync(string taskId, string runConfig)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().Database.ExecuteSqlAsync($"update local_item set data = data || jsonb_build_object('runConfig', {runConfig}::jsonb) where id = {taskId}");
     }
 
     // trigger → plan (required) → build (required) → review (optional).
@@ -382,7 +609,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
 
     private static RunFlowInput TaskTarget(string itemId) => new(PowerLoomHost.Vault, new FlowTargetInput("task", null, itemId));
 
-    private static RunFlowInput NewTaskTarget(string title, string description, string acceptanceCriteria) => new(PowerLoomHost.Vault, new FlowTargetInput("new-task", null, null, title, description, acceptanceCriteria));
+    private static RunFlowInput NewTaskTarget(string title, string description, string acceptanceCriteria, List<string>? repos = null) => new(PowerLoomHost.Vault, new FlowTargetInput("new-task", null, null, title, description, acceptanceCriteria, repos));
 
     private static string? Text(JsonElement element, string name) => element.GetProperty(name).GetString();
 
@@ -524,7 +751,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
         await SeedAgentAsync(db, Planner, enabled: true, [Planning]);
-        await SeedAgentAsync(db, Builder, enabled: false, [Planning, Building, Reviewing]);
+        await SeedAgentAsync(db, Builder, enabled: false, [Planning, Building, Reviewing, Implementing]);
         await SeedAgentAsync(db, Refiner, enabled: false, [ItemKinds.Refinement, ItemKinds.Test, ItemKinds.Planning]);
         await _ado.EnableAsync(db);
 

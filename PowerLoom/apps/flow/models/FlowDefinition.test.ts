@@ -26,6 +26,15 @@ describe("the canvas and the saved definition", () => {
     assert.deepEqual(toSavedDefinition(canvas.nodes, canvas.edges), saved);
   });
 
+  it("keeps the flow's approval mode and a node's own through the canvas, and writes `ask` as nothing", () => {
+    const withModes: SavedDefinition = { ...saved, approval: "auto", nodes: [saved.nodes[0], saved.nodes[1], { ...saved.nodes[2], approval: "ask" } as SavedDefinition["nodes"][number]] };
+    const canvas = fromSavedDefinition(withModes, agents);
+
+    assert.deepEqual(toSavedDefinition(canvas.nodes, canvas.edges, "", "auto"), withModes);
+    assert.equal("approval" in toSavedDefinition(canvas.nodes, canvas.edges, "", "ask"), false);
+    assert.equal("approval" in toSavedDefinition(fromSavedDefinition(saved, agents).nodes, canvas.edges), false);
+  });
+
   it("gives a node the palette's label and handles, and keeps a saved kind the agent no longer handles", () => {
     const { nodes } = fromSavedDefinition({ ...saved, nodes: [saved.nodes[0], { ...saved.nodes[1], kind: "review" } as SavedDefinition["nodes"][number]] }, agents);
     const plan = nodes[1];

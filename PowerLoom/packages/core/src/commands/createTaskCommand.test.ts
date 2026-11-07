@@ -20,6 +20,48 @@ function recordingContext(sent: { description: string }[]): CommandContext {
   return { actor: "human", db: null, powerloom: { createTask: created, saveSchedule: created } } as unknown as CommandContext;
 }
 
+describe("task_create with a run config", () => {
+  function recording(sent: { runConfig?: unknown }[]): CommandContext {
+    const created = async (value: { runConfig?: unknown }) => {
+      sent.push(value);
+
+      return { ok: true, value: { id: "DT-1", pbiId: null } };
+    };
+
+    return { actor: "human", db: null, powerloom: { createTask: created, saveSchedule: created } } as unknown as CommandContext;
+  }
+
+  const plain = { vault: "work", type: "planning", title: "Plan the export", description: "As CSV", acceptanceCriteria: "One row per order" };
+
+  it("sends what the caller set and nothing for a plain task", async () => {
+    const sent: { runConfig?: unknown }[] = [];
+
+    await runCommand(createTaskCommand, recording(sent), { ...plain, runConfig: { approval: "auto", createTasks: ["planning"], nextStep: "flow" } });
+    await runCommand(createTaskCommand, recording(sent), plain);
+
+    assert.deepEqual(sent.map((task) => task.runConfig), [{ approval: "auto", createTasks: ["planning"], nextStep: "flow" }, null]);
+  });
+
+  it("refuses an unknown approval mode and a run config on a schedule, creating nothing", async () => {
+    const sent: { runConfig?: unknown }[] = [];
+
+    const unknown = await runCommand(createTaskCommand, recording(sent), { ...plain, runConfig: { approval: "never" } });
+    const scheduled = await runCommand(createTaskCommand, recording(sent), { ...plain, cron: "0 7 * * 1", runConfig: { approval: "auto" } });
+
+    assert.equal(unknown.ok, false);
+    assert.equal(scheduled.ok, false);
+    assert.match(scheduled.ok ? "" : scheduled.error, /belongs to a task created now/);
+    assert.equal(sent.length, 0);
+  });
+
+  it("describes the run config to MCP clients", () => {
+    const schema = JSON.stringify(z.toJSONSchema(createTaskCommand.input, { io: "input" }));
+
+    assert.match(schema, /createTasks/);
+    assert.match(schema, /ask: the agent hands off a review/);
+  });
+});
+
 describe("task_create for a demonstration", () => {
   it("writes the demonstration inputs into the new task's description", async () => {
     const sent: { description: string }[] = [];

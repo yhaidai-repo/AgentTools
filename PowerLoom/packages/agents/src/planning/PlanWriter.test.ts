@@ -147,7 +147,40 @@ describe("PlanWriter", () => {
     await writePlan(writer);
     await writer.commit(targetOf(db, await handedOff(REVIEW, { ...IMPLEMENT, depends_on: [] })));
 
-    assert.deepEqual(writer.settlement(), { kind: "missing", output: "the implementation task (hand_off to implement, depends_on the review)" });
+    assert.deepEqual(writer.settlement(), { kind: "missing", output: "the implementation task (hand_off to implement, intent continue, depends_on the review)" });
+  });
+
+  // The run config is on the task; the writer reads nothing else (it doesn't ask whether a flow is involved).
+  async function settledWith(runConfig: Record<string, unknown> | null, ...calls: Record<string, unknown>[]) {
+    const { db } = recordingDb();
+    const writer = writerWith(db);
+    const target = targetOf(db, await handedOff(...calls));
+
+    await writePlan(writer);
+    await writer.commit({ ...target, task: { ...target.task, data: runConfig ? { runConfig } : {} } } as WriterTarget);
+
+    return writer.settlement();
+  }
+
+  it("needs no implementation task of a run whose next step is the flow's, but still the review under approval ask", async () => {
+    const flowRun = { approval: "ask", createTasks: [], nextStep: "flow" };
+
+    assert.equal(await settledWith(flowRun, REVIEW), null);
+    assert.deepEqual(await settledWith(flowRun), { kind: "missing", output: "the plan review (hand_off to a person, intent review, gate approve)" });
+  });
+
+  it("needs no review of a run with approval auto, and its implementation task waits for none", async () => {
+    const ungated = { ...IMPLEMENT, depends_on: [] };
+
+    assert.equal(await settledWith({ approval: "auto", nextStep: "flow" }), null);
+    assert.equal(await settledWith({ approval: "auto", nextStep: "agent" }, ungated), null);
+    assert.deepEqual(await settledWith({ approval: "auto", nextStep: "agent" }), { kind: "missing", output: "the implementation task (hand_off to implement, intent continue)" });
+  });
+
+  it("keeps a run without a run config as it was: the review and the gated implementation task", async () => {
+    assert.equal(await settledWith(null, REVIEW, IMPLEMENT), null);
+    assert.deepEqual(await settledWith(null, REVIEW, { ...IMPLEMENT, depends_on: [] }), { kind: "missing", output: "the implementation task (hand_off to implement, intent continue, depends_on the review)" });
+    assert.deepEqual(await settledWith(null, IMPLEMENT), { kind: "missing", output: "the plan review (hand_off to a person, intent review, gate approve)" });
   });
 
   it("leaves a run without a plan to the questions it asked, and misses the plan without them", async () => {

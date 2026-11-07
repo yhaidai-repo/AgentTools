@@ -37,13 +37,13 @@ export function flowWorkPort(powerloom: PowerLoomClient): FlowWorkPort {
 
 type DefinitionBody = components["schemas"]["FlowDefinitionInput"];
 
-const NO_TEXT = { title: null, description: null, acceptanceCriteria: null };
+const NO_TEXT = { title: null, description: null, acceptanceCriteria: null, repos: null };
 
 function targetBody(target: FlowTarget): components["schemas"]["FlowTargetInput"] {
   switch (target.kind) {
     case "pbi": return { kind: "pbi", pbiId: target.pbiId, itemId: null, ...NO_TEXT };
     case "task": return { kind: "task", pbiId: null, itemId: target.itemId, ...NO_TEXT };
-    case "new-task": return { kind: "new-task", pbiId: null, itemId: null, title: target.title, description: target.description, acceptanceCriteria: target.acceptanceCriteria };
+    case "new-task": return { kind: "new-task", pbiId: null, itemId: null, title: target.title, description: target.description, acceptanceCriteria: target.acceptanceCriteria, repos: target.repos };
   }
 }
 
@@ -51,9 +51,10 @@ function targetBody(target: FlowTarget): components["schemas"]["FlowTargetInput"
 function definitionBody(definition: Flow["definition"]): DefinitionBody {
   return {
     nodes: definition.nodes.map((node) => (node.type === "trigger"
-      ? { id: node.id, type: node.type, agent: null, kind: null, title: node.title ?? null, runs: null, position: node.position }
-      : { id: node.id, type: node.type, agent: node.agent, kind: node.kind, title: node.title, runs: node.runs ?? null, position: node.position })),
+      ? { id: node.id, type: node.type, agent: null, kind: null, title: node.title ?? null, runs: null, position: node.position, approval: null }
+      : { id: node.id, type: node.type, agent: node.agent, kind: node.kind, title: node.title, runs: node.runs ?? null, position: node.position, approval: node.approval ?? null })),
     edges: definition.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, kind: edge.kind })),
+    approval: definition.approval ?? null,
   };
 }
 
@@ -62,9 +63,15 @@ function definitionOf(definition: DefinitionBody): Flow["definition"] {
   return {
     nodes: definition.nodes.map((node) => (node.type === "trigger"
       ? { id: "trigger" as const, type: "trigger" as const, position: node.position, ...(node.title ? { title: node.title } : {}) }
-      : { id: node.id, type: "agent" as const, agent: node.agent ?? "", kind: node.kind ?? "", title: node.title ?? "", position: node.position, ...(node.runs != null ? { runs: node.runs } : {}) })),
+      : { id: node.id, type: "agent" as const, agent: node.agent ?? "", kind: node.kind ?? "", title: node.title ?? "", position: node.position, ...(node.runs != null ? { runs: node.runs } : {}), ...approvalOf(node.approval) })),
     edges: definition.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, kind: edge.kind === "optional" ? "optional" : "required" })),
+    ...approvalOf(definition.approval),
   };
+}
+
+// The approval mode as the schema has it, or nothing: a flow that never set one is "ask".
+function approvalOf(approval: string | null | undefined): { approval?: "ask" | "auto" } {
+  return approval === "ask" || approval === "auto" ? { approval } : {};
 }
 
 function flowOf(saved: components["schemas"]["SavedFlow"]): Flow {

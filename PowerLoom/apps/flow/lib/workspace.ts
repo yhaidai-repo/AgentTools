@@ -1,4 +1,5 @@
 import type { Connection, MarkerType } from "@xyflow/react";
+import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import type { CanvasNode } from "@/models/CanvasNode";
 import { fromSavedDefinition, newNodeId, toSavedDefinition, triggerNode, type FlowEdge, type FlowNode, type SavedDefinition } from "@/models/FlowDefinition";
 import type { FrameRect } from "@/models/FrameRect";
@@ -135,10 +136,10 @@ function definitionPosition(child: FlowNode, pipelineId: string, frame: Pipeline
 }
 
 /** The definition flow.save gets for one pipeline: its own nodes and edges, the prefix stripped, positions in definition coordinates. */
-export function pipelineDefinition(pipelineId: string, nodes: readonly CanvasNode[], edges: readonly FlowEdge[], frame: PipelineFrame): SavedDefinition {
+export function pipelineDefinition(pipelineId: string, nodes: readonly CanvasNode[], edges: readonly FlowEdge[], frame: PipelineFrame, approval: ApprovalMode = "ask"): SavedDefinition {
   const children = childrenOf(nodes, pipelineId).map((child) => ({ ...child, position: definitionPosition(child, pipelineId, frame) }));
 
-  return toSavedDefinition(children, edgesOf(edges, pipelineId), canvasPrefix(pipelineId));
+  return toSavedDefinition(children, edgesOf(edges, pipelineId), canvasPrefix(pipelineId), approval);
 }
 
 /** After a save the saved positions are the exact ones: each node's place in the frame is paired with the position that was sent. */

@@ -70,6 +70,10 @@ function noteOf(step: StepView, executionStatus: ExecutionView["status"], isAgen
     return null;
   }
 
+  if (step.awaitsApproval) {
+    return "waiting for approval";
+  }
+
   if (isAgentDisabled && isStepUnstarted(step.status)) {
     return "agent disabled";
   }

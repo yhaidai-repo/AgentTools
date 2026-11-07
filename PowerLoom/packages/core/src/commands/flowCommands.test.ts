@@ -53,7 +53,8 @@ describe("the flow commands", () => {
     assert.deepEqual(calls, [["delete", "FL-001"], ["run", "FL-001", "work", { kind: "pbi", pbiId: 7 }], ["cancel", "FX-001"]]);
     assert.equal(runFlowCommand.input.safeParse({ id: "FL-001", vault: "work", target: { kind: "task" } }).success, false);
     assert.equal(runFlowCommand.input.safeParse({ id: "FL-001", vault: "work", target: { kind: "new-task", title: "Fix it", description: "What to do" } }).success, false);
-    assert.deepEqual(runFlowCommand.input.parse({ id: "FL-001", vault: "work", target: { kind: "new-task", title: " Fix it ", description: "What to do", acceptanceCriteria: "It works" } }).target, { kind: "new-task", title: "Fix it", description: "What to do", acceptanceCriteria: "It works" });
+    assert.deepEqual(runFlowCommand.input.parse({ id: "FL-001", vault: "work", target: { kind: "new-task", title: " Fix it ", description: "What to do", acceptanceCriteria: "It works" } }).target, { kind: "new-task", title: "Fix it", description: "What to do", acceptanceCriteria: "It works", repos: [] });
+    assert.deepEqual(runFlowCommand.input.parse({ id: "FL-001", vault: "work", target: { kind: "new-task", title: "Fix it", description: "What to do", acceptanceCriteria: "It works", repos: ["Sample Repo"] } }).target, { kind: "new-task", title: "Fix it", description: "What to do", acceptanceCriteria: "It works", repos: ["Sample Repo"] });
   });
 
   it("move a flow's group through PowerLoom, with a finite position and nothing else", async () => {

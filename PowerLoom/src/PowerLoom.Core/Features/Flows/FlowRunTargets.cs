@@ -32,18 +32,19 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
 
     public async Task<Outcome<string>> CreateTaskAsync(string vault, FlowTargetInput target, FlowNodeInput node, ScheduledRun? scheduled, CancellationToken cancellation)
     {
-        var newTask = new NewTask(vault, node.Kind!, target.Title ?? "", target.Description ?? "", target.AcceptanceCriteria ?? "", target.PbiId, scheduled?.Repos ?? [], scheduled?.ScheduleId);
+        IReadOnlyList<string> repos = target.Repos ?? scheduled?.Repos ?? [];
+        var newTask = new NewTask(vault, node.Kind!, target.Title ?? "", target.Description ?? "", target.AcceptanceCriteria ?? "", target.PbiId, repos, scheduled?.ScheduleId);
         var created = await taskCreation.CreateAsync(newTask, cancellation);
 
         return created.Ok ? Outcome<string>.Success(created.Value.Id) : Outcome<string>.Failure(created.Problem);
     }
 
     // One conditional update, as TaskClaims.ClaimAsync hands a task out: only an open agent task that is in no execution
-    // is taken. The flow decides the agent and the kind; the task keeps the rest of its data.
-    public async Task<Problem?> ClaimAsync(FlowExecution execution, FlowNodeInput node, string taskId, CancellationToken cancellation)
+    // is taken. The flow decides the agent, the kind and the run config; the task keeps the rest of its data.
+    public async Task<Problem?> ClaimAsync(FlowExecution execution, FlowGraph graph, FlowNodeInput node, string taskId, CancellationToken cancellation)
     {
         var assignee = AgentStages.AssigneeOf(node.Agent!);
-        var markers = FlowTaskData.MarkersJson(execution, node);
+        var markers = FlowTaskData.MarkersJson(execution, node, FlowRunConfig.Of(graph, node));
         var now = DateTime.UtcNow;
         var claimed = await db.Database.ExecuteSqlAsync($"""
             update local_item

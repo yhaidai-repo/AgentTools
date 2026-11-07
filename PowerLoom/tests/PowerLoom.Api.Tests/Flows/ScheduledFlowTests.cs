@@ -45,12 +45,10 @@ public sealed class ScheduledFlowTests(PowerLoomHost host) : IAsyncLifetime
     public async Task A_schedule_of_a_flow_takes_the_first_nodes_kind_keeps_its_flow_and_is_checked_as_a_run_would_check_it()
     {
         var flow = await SaveFlowAsync("Sched flow check", TwoSteps());
-        var needsPbi = await SaveFlowAsync("Sched flow needs a PBI", new FlowDefinitionInput([Trigger(), Agent("build", Building), Agent("replan", ItemKinds.Planning)], [Edge("e1", "trigger", "build"), Edge("e2", "build", "replan")]));
 
         Assert.Contains("Flow FL-nope isn't in vault test-vault", await RefusedAsync(Input("Nightly report") with { FlowId = "FL-nope" }, 404));
         Assert.Contains("Description: 1 to 4000 characters required", await RefusedAsync(Input("Nightly report") with { FlowId = flow.Id, Description = " " }, 400));
         Assert.Contains("Not among the vault's enabled repositories: Nope.", await RefusedAsync(Input("Nightly report") with { FlowId = flow.Id, Repos = ["Nope"] }, 400));
-        Assert.Contains("""Node "replan": A planning task needs a PBI.""", await RefusedAsync(Input("Nightly report") with { FlowId = needsPbi.Id }, 400));
         Assert.Contains("Azure DevOps isn't enabled and configured", await RefusedAsync(Input("Nightly report") with { FlowId = flow.Id, Pbi = AdoId.ToString() }, 409));
 
         var saved = await SaveScheduleAsync(Input("Nightly report") with { FlowId = flow.Id, TaskType = "ignored" });

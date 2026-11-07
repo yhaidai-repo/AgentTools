@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { DEFAULT_RUN_CONFIG, assignableTypes } from "@powerloom/core";
 import { z } from "zod";
 import type { DuplicateGuard } from "../DuplicateGuard";
 import { ReadLog } from "../evidence/ReadLog";
@@ -37,6 +38,18 @@ function researchTask(overrides: Record<string, unknown> = {}) {
 }
 
 describe("create_task", () => {
+  it("refuses a task type the run config doesn't allow, among the types the agent's config has", async () => {
+    const { tasks, tool } = setup({}, assignableTypes({ ...DEFAULT_RUN_CONFIG, createTasks: ["docs"] }, ["research", "docs"]));
+
+    const refused = await tool.handler(researchTask());
+    const allowed = await tool.handler(researchTask({ assignee: "docs", title: "Fix the note", doc_path: "shop/orders/note.md" }));
+
+    assert.match(refused.text, /"research" isn't a task type this run may create \(allowed: docs\)/);
+    assert.equal(allowed.isError, undefined);
+    assert.deepEqual(tasks.map((task) => task.assignee), ["docs"]);
+    assert.equal(z.object(tool.input).safeParse(researchTask()).success, false);
+  });
+
   it("notes an agent task with its decision fields", async () => {
     const { tasks, tool } = setup();
 

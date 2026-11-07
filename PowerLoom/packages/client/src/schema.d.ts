@@ -2444,6 +2444,7 @@ export interface components {
             pbi: null | string;
             repos: null | string[];
             actor: null | string;
+            runConfig?: null | components["schemas"]["RunConfig"];
         };
         CreateWwwRecordRequest: {
             title: string;
@@ -2572,6 +2573,7 @@ export interface components {
         FlowDefinitionInput: {
             nodes: components["schemas"]["FlowNodeInput"][];
             edges: components["schemas"]["FlowEdgeInput"][];
+            approval?: null | string;
         };
         FlowEdgeInput: {
             id: string;
@@ -2613,6 +2615,7 @@ export interface components {
             /** Format: int32 */
             runs: null | number;
             position: components["schemas"]["FlowPosition"];
+            approval?: null | string;
         };
         FlowPosition: {
             /** Format: double */
@@ -2637,6 +2640,7 @@ export interface components {
             title?: null | string;
             description?: null | string;
             acceptanceCriteria?: null | string;
+            repos?: null | string[];
         };
         GitHubCheck: {
             ok: boolean;
@@ -2841,6 +2845,11 @@ export interface components {
         ReviewsResult: {
             done: components["schemas"]["ReviewOutcome"][];
             refused: string[];
+        };
+        RunConfig: {
+            approval?: null | string;
+            createTasks?: null | string[];
+            nextStep?: null | string;
         };
         RunFlowInput: {
             vault: string;

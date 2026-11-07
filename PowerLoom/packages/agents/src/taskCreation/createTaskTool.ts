@@ -10,7 +10,7 @@ import { noteCreatedTask } from "./noteCreatedTask";
 import type { CreatedTask } from "./models/CreatedTask";
 import type { TaskCreationLimits } from "./models/TaskCreationLimits";
 import type { TaskTarget } from "./models/TaskTarget";
-import { USER, allowedTargets, targetOf } from "./taskTargets";
+import { USER, allowedTargets, assigneeProblems, targetOf } from "./taskTargets";
 
 const NEW_TASK = /^new:(\d+)$/;
 const ITEM_ID = /^[A-Z]{1,3}-\d+(-\d+)?$/;
@@ -43,7 +43,9 @@ export function createTaskTool(canAssign: string[], tasks: CreatedTask[], guard:
     handler: async (input: Input) => {
       const task = toCreatedTask(input);
 
-      return noteCreatedTask(task, taskProblems(task, tasks, readLog, limits), tasks, guard);
+      const problems = [...assigneeProblems(task.assignee, targets), ...taskProblems(task, tasks, readLog, limits)];
+
+      return noteCreatedTask(task, problems, tasks, guard);
     },
     replayOnResume: true,
   });

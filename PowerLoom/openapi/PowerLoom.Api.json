@@ -5966,6 +5966,16 @@
               "null",
               "string"
             ]
+          },
+          "runConfig": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RunConfig"
+              }
+            ]
           }
         }
       },
@@ -6485,6 +6495,12 @@
             "items": {
               "$ref": "#/components/schemas/FlowEdgeInput"
             }
+          },
+          "approval": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -6660,6 +6676,12 @@
           },
           "position": {
             "$ref": "#/components/schemas/FlowPosition"
+          },
+          "approval": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -6756,6 +6778,15 @@
               "null",
               "string"
             ]
+          },
+          "repos": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -7576,6 +7607,32 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "RunConfig": {
+        "type": "object",
+        "properties": {
+          "approval": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createTasks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "nextStep": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

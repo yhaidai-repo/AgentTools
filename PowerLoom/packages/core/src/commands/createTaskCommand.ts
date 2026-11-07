@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Command } from "../models/Command";
 import type { CommandContext } from "../models/CommandContext";
 import { demonstrationTaskDescription, type DemonstrationInput } from "../demonstrations/taskInput";
+import { runConfigSchema, type RunConfigInput } from "../runConfig";
 import { vaultInput } from "./inputs";
 import { mapOutcome } from "./mapOutcome";
 import { taskFields } from "./taskFields";
@@ -15,6 +16,7 @@ interface CreateTaskInput {
   pbi: string | null;
   repos: string[];
   demonstration: DemonstrationInput | null;
+  runConfig: RunConfigInput | null;
   cron: string | null;
   enabled: boolean;
 }
@@ -33,6 +35,7 @@ export const createTaskCommand: Command<CreateTaskInput, CreatedTaskOrSchedule> 
   input: z.object({
     vault: vaultInput,
     ...taskFields,
+    runConfig: runConfigSchema.nullable().default(null).describe("Optional, a task now only: what the run may create and whether it waits for approval. approval ask (default): the planning agent hands a review to a person and implementation waits for it; auto: no review. createTasks: the task types it may create (a person can always be asked). nextStep agent (default): the run creates the next task; flow: something else does. Leave it out for a plain task"),
     cron: z.string().trim().min(1).nullable().default(null).describe("Optional cron, e.g. 0 7 * * 1: a schedule instead of one task now"),
     enabled: z.boolean().default(true).describe("A schedule's switch (off: only schedule_tick creates its task)"),
   }),
@@ -43,6 +46,10 @@ export const createTaskCommand: Command<CreateTaskInput, CreatedTaskOrSchedule> 
       return description;
     }
 
+    if (input.cron !== null && input.runConfig !== null) {
+      return { ok: false, error: "A run config belongs to a task created now; a schedule's tasks take none yet." } as const;
+    }
+
     const described = { ...input, description: description.value };
 
     return input.cron === null ? createTask(context, described) : createSchedule(context, described, input.cron);
@@ -50,7 +57,7 @@ export const createTaskCommand: Command<CreateTaskInput, CreatedTaskOrSchedule> 
 };
 
 async function createTask(context: CommandContext, input: CreateTaskInput) {
-  const created = await context.powerloom.createTask({ vault: input.vault, type: input.type, title: input.title, description: input.description, acceptanceCriteria: input.acceptanceCriteria, pbi: input.pbi, repos: input.repos }, context.actor);
+  const created = await context.powerloom.createTask({ vault: input.vault, type: input.type, title: input.title, description: input.description, acceptanceCriteria: input.acceptanceCriteria, pbi: input.pbi, repos: input.repos, runConfig: input.runConfig }, context.actor);
 
   return mapOutcome(created, (task): CreatedTaskOrSchedule => ({ taskId: task.id, pbiId: task.pbiId, scheduleId: null, message: `${task.id} created; an agent taking ${input.type} tasks picks it up.` }));
 }

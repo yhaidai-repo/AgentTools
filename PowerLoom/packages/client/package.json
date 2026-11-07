@@ -5,6 +5,7 @@
   "main": "src/index.ts",
   "scripts": {
     "typecheck": "tsc -p .",
+    "test": "tsx --test \"src/**/*.test.ts\"",
     "openapi": "openapi-typescript ../../openapi/PowerLoom.Api.json -o src/schema.d.ts"
   },
   "dependencies": {

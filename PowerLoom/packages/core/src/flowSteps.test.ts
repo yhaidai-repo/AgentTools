@@ -56,6 +56,18 @@ describe("flowStepsOf", () => {
     ]);
   });
 
+  it("marks the step whose task waits behind an open review of the execution, until the review closes", () => {
+    const planned = task("XT-1-001", "planning", "done", { flowExecutionId: "FX-001", flowNodeId: "plan", key: "FX-001:plan" });
+    const build = (status: FlowTaskRow["status"]) => task("XT-1-002", "implementation", status, { flowExecutionId: "FX-001", flowNodeId: "build", key: "FX-001:build", dependsOn: ["XT-1-001", "HT-1-003"] });
+    const review = (status: FlowTaskRow["status"]) => task("HT-1-003", "human", status, { flowExecutionId: "FX-001", flowNodeId: "plan" }, { assignee: "human", parentId: "XT-1-001" });
+    const awaiting = (tasks: FlowTaskRow[]) => flowStepsOf("FX-001", "running", definition, tasks).map((step) => step.awaitsApproval);
+
+    assert.deepEqual(awaiting([planned, build("open"), review("open")]), [undefined, "HT-1-003", undefined, undefined]);
+    assert.deepEqual(awaiting([planned, build("blocked"), review("open")]), [undefined, "HT-1-003", undefined, undefined]);
+    assert.deepEqual(awaiting([planned, build("open"), review("done")]), [undefined, undefined, undefined, undefined]);
+    assert.deepEqual(awaiting([planned, build("in-progress"), review("open")]), [undefined, undefined, undefined, undefined]);
+  });
+
   it("shows a deleted node task as the node's, and never attributes a deleted agent-created task", () => {
     const tasks = [
       task("XT-1-001", "planning", "done", { flowExecutionId: "FX-001", flowNodeId: "plan", key: "FX-001:plan" }),

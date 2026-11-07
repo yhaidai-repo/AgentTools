@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { DEFAULT_RUN_CONFIG, assignableTypes } from "@powerloom/core";
 import { handoff, localItem, type PowerLoomDb } from "@powerloom/db";
 import { z } from "zod";
 import type { DuplicateGuard } from "../DuplicateGuard";
@@ -68,6 +69,35 @@ describe("hand_off", () => {
     assert.equal(input.safeParse(handOff()).success, true);
     assert.equal(input.safeParse(handOff({ to: "implement", intent: "continue", gate: "none" })).success, true);
     assert.equal(input.safeParse(handOff({ to: "research" })).success, false);
+  });
+
+  // The run config narrows the agent's own task types before the tool is built; the handler refuses what is left out too.
+  it("refuses a task type the run config doesn't allow and still asks a person", async () => {
+    const config = { ...DEFAULT_RUN_CONFIG, createTasks: ["planning"] };
+    const { tasks, tool } = setup({}, assignableTypes(config, ["research", "planning", "implement"]));
+    const input = z.object(tool.input);
+
+    const refused = await tool.handler(handOff({ to: "implement", intent: "continue", gate: "none" }));
+    const asked = await tool.handler(handOff({ intent: "ask", gate: "answer", item: "question" }));
+    const reviewed = await tool.handler(handOff());
+    const planned = await tool.handler(handOff({ to: "planning", intent: "continue", gate: "none", title: "Plan again" }));
+
+    assert.equal(input.safeParse(handOff({ to: "implement", intent: "continue", gate: "none" })).success, false);
+    assert.match(refused.text, /"implement" isn't a task type this run may create \(allowed: planning\); a person can always be asked/);
+    assert.equal(refused.isError, true);
+    assert.deepEqual([asked.isError, reviewed.isError, planned.isError], [undefined, undefined, undefined]);
+    assert.equal(tasks.length, 3);
+  });
+
+  it("lets a run that may create nothing hand work only to a person", async () => {
+    const { tasks, tool } = setup({}, assignableTypes({ ...DEFAULT_RUN_CONFIG, createTasks: [] }, ["research", "implement"]));
+
+    const refused = await tool.handler(handOff({ to: "implement", intent: "continue", gate: "none" }));
+    const reviewed = await tool.handler(handOff());
+
+    assert.match(refused.text, /\(it may create none\); a person can always be asked/);
+    assert.equal(reviewed.isError, undefined);
+    assert.equal(tasks.length, 1);
   });
 
   it("gives a review with gate approve the fixed answers", async () => {

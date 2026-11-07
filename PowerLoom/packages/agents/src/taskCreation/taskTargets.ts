@@ -20,6 +20,17 @@ export function allowedTargets(canAssign: string[]): TaskTarget[] {
   return [...builtIn, ...canAssign.filter(isCustomTaskType).map(customTarget)];
 }
 
+// A run creates only the task types its canAssign, narrowed by its run config, lists; a person can always be asked.
+export function assigneeProblems(assignee: string, targets: readonly TaskTarget[]): string[] {
+  if (assignee === USER || targets.some((target) => target.type === assignee)) {
+    return [];
+  }
+
+  const allowed = targets.map((target) => target.type);
+
+  return [`"${assignee}" isn't a task type this run may create (${allowed.length > 0 ? `allowed: ${allowed.join(", ")}` : "it may create none"}); a person can always be asked`];
+}
+
 export function targetOf(type: string): TaskTarget | undefined {
   return TASK_TARGETS.find((target) => target.type === type) ?? (isCustomTaskType(type) ? customTarget(type) : undefined);
 }

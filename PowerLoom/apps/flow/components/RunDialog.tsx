@@ -5,17 +5,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { runFlowAction } from "@/app/actions";
 import type { RunOptions } from "@/lib/runOptions";
+import { chosenTarget, type RunTab } from "@/lib/runTarget";
 import type { PbiTarget, TaskTarget } from "@/lib/targets";
+import type { NewTaskForm } from "@/models/NewTaskForm";
 
-type Tab = "pbi" | "task" | "new-task";
-
-interface NewTaskForm {
-  title: string;
-  description: string;
-  acceptanceCriteria: string;
-}
-
-const EMPTY_NEW_TASK: NewTaskForm = { title: "", description: "", acceptanceCriteria: "" };
+const EMPTY_NEW_TASK: NewTaskForm = { title: "", description: "", acceptanceCriteria: "", repos: [] };
 
 // Run a flow: pick what it runs for, a PBI (only with active Azure DevOps), an open agent task of the vault (lists from
 // /api/targets) or a new task, then flow.run; the browser goes to the new execution's page.
@@ -23,7 +17,7 @@ export function RunDialog({ flowId, flowName, onClose }: { flowId: string; flowN
   const router = useRouter();
   const [targets, setTargets] = useState<RunOptions | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [pickedTab, setPickedTab] = useState<Tab | null>(null);
+  const [pickedTab, setPickedTab] = useState<RunTab | null>(null);
   const [search, setSearch] = useState("");
   const [pbiId, setPbiId] = useState<number | null>(null);
   const [itemId, setItemId] = useState<string | null>(null);
@@ -64,7 +58,8 @@ export function RunDialog({ flowId, flowName, onClose }: { flowId: string; flowN
   const pbis = useMemo(() => (targets?.pbis ?? []).filter((pbi) => matchesPbi(pbi, needle)).slice(0, 100), [targets, needle]);
   const tasks = useMemo(() => (targets?.tasks ?? []).filter((task) => matchesTask(task, needle)).slice(0, 100), [targets, needle]);
   const tab = pickedTab ?? (targets?.adoActive ? "pbi" : "task");
-  const target = chosenTarget(tab, pbiId, itemId, newTask);
+  const needsRepo = targets?.needsRepo ?? false;
+  const target = chosenTarget(tab, pbiId, itemId, newTask, needsRepo);
 
   const run = async () => {
     if (!target) return;
@@ -95,7 +90,7 @@ export function RunDialog({ flowId, flowName, onClose }: { flowId: string; flowN
           <button type="button" role="tab" aria-selected={tab === "task"} className={`tab${tab === "task" ? " active" : ""}`} onClick={() => setPickedTab("task")}>An open task {targets && <span className="count">{targets.tasks.length}</span>}</button>
           <button type="button" role="tab" aria-selected={tab === "new-task"} className={`tab${tab === "new-task" ? " active" : ""}`} onClick={() => setPickedTab("new-task")}>New task</button>
         </div>
-        {tab === "new-task" ? <NewTaskFields form={newTask} onChange={setNewTask} /> : (
+        {tab === "new-task" ? <NewTaskFields form={newTask} onChange={setNewTask} repos={targets?.repos ?? []} needsRepo={needsRepo} /> : (
           <>
             <input className="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={tab === "pbi" ? "Search by id, title or status" : "Search by id, title, kind or status"} aria-label="Search" autoFocus />
             <div className="target-list">
@@ -124,7 +119,7 @@ export function RunDialog({ flowId, flowName, onClose }: { flowId: string; flowN
         )}
         {error && <div className="problems">{error}</div>}
         <div className="modal-foot">
-          <span className="muted">{target ? `Runs for ${targetLabel(target)}` : (tab === "new-task" ? "Fill in all three fields" : "Pick a target")}</span>
+          <span className="muted">{target ? `Runs for ${targetLabel(target)}` : (tab === "new-task" ? (needsRepo ? "Fill in all three fields and pick a repository" : "Fill in all three fields") : "Pick a target")}</span>
           <button type="button" onClick={run} disabled={busy || target === null}>{busy ? "Starting…" : "Run"}</button>
         </div>
       </div>
@@ -132,7 +127,9 @@ export function RunDialog({ flowId, flowName, onClose }: { flowId: string; flowN
   );
 }
 
-function NewTaskFields({ form, onChange }: { form: NewTaskForm; onChange: (form: NewTaskForm) => void }) {
+function NewTaskFields({ form, onChange, repos, needsRepo }: { form: NewTaskForm; onChange: (form: NewTaskForm) => void; repos: string[]; needsRepo: boolean }) {
+  const toggle = (name: string) => onChange({ ...form, repos: form.repos.includes(name) ? form.repos.filter((chosen) => chosen !== name) : [...form.repos, name] });
+
   return (
     <div className="new-task">
       <label>
@@ -147,22 +144,22 @@ function NewTaskFields({ form, onChange }: { form: NewTaskForm; onChange: (form:
         Acceptance criteria
         <textarea value={form.acceptanceCriteria} rows={3} onChange={(event) => onChange({ ...form, acceptanceCriteria: event.target.value })} placeholder="When it is done" />
       </label>
+      {needsRepo && (
+        <fieldset className="repo-picker">
+          <legend>Repository <small>the agents plan and build in the first one you pick</small></legend>
+          {repos.length === 0 && <p className="muted">No repository is enabled: turn one on under Settings → Repositories.</p>}
+          <div className="repo-chips">
+            {repos.map((name) => (
+              <label key={name} className={`repo-check${form.repos.includes(name) ? " chosen" : ""}`}>
+                <input type="checkbox" checked={form.repos.includes(name)} onChange={() => toggle(name)} />
+                <span>{name}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
     </div>
   );
-}
-
-function chosenTarget(tab: Tab, pbiId: number | null, itemId: string | null, newTask: NewTaskForm): FlowTarget | null {
-  if (tab === "pbi") {
-    return pbiId === null ? null : { kind: "pbi", pbiId };
-  }
-
-  if (tab === "task") {
-    return itemId === null ? null : { kind: "task", itemId };
-  }
-
-  const { title, description, acceptanceCriteria } = newTask;
-
-  return [title, description, acceptanceCriteria].every((field) => field.trim() !== "") ? { kind: "new-task", title, description, acceptanceCriteria } : null;
 }
 
 function targetLabel(target: FlowTarget): string {

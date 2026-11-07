@@ -25,6 +25,7 @@ import {
   snapshotOf,
   withoutPipeline,
 } from "@/lib/workspace";
+import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import type { CanvasNode } from "@/models/CanvasNode";
 import { DEFAULT_TITLE, newNodeId, type AgentNode, type FlowEdge } from "@/models/FlowDefinition";
 import type { FlowAgent } from "@/models/FlowAgent";
@@ -60,7 +61,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
   const lastSizes = useRef<Map<string, Size> | null>(null);
 
   const views = useMemo(
-    () => new Map(Object.entries(pipelines).map(([id, state]) => [id, viewOf(id, state, isDirty(state.saved, state.name, pipelineDefinition(id, nodes, edges, state.frame)), collapsed.has(id), running.get(id) ?? null)])),
+    () => new Map(Object.entries(pipelines).map(([id, state]) => [id, viewOf(id, state, isDirty(state.saved, state.name, pipelineDefinition(id, nodes, edges, state.frame, state.approval)), collapsed.has(id), running.get(id) ?? null)])),
     [pipelines, nodes, edges, collapsed, running],
   );
 
@@ -139,7 +140,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
       return;
     }
 
-    const definition = pipelineDefinition(id, nodes, edges, pipelines[id].frame);
+    const definition = pipelineDefinition(id, nodes, edges, pipelines[id].frame, pipelines[id].approval);
 
     patch(id, { busy: true, problems: [] });
 
@@ -199,7 +200,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     const opened = newPipeline(id, pointBelowCanvas(nodes));
 
     setNodes((current) => [...current, opened.group, ...opened.children]);
-    setPipelines((current) => ({ ...current, [id]: { name: "", saved: null, version: null, savedAt: null, problems: [], busy: false, frame: opened.frame } }));
+    setPipelines((current) => ({ ...current, [id]: { name: "", approval: "ask", saved: null, version: null, savedAt: null, problems: [], busy: false, frame: opened.frame } }));
 
     return id;
   };
@@ -249,7 +250,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     await persistPosition(node.id, flowPositionOf(node.position, state.frame));
   };
 
-  const actions = { rename: (id: string, name: string) => patch(id, { name }), save, remove, addPipeline, addAgent, connect, isValidConnection, moved };
+  const actions = { rename: (id: string, name: string) => patch(id, { name }), setApproval: (id: string, approval: ApprovalMode) => patch(id, { approval }), save, remove, addPipeline, addAgent, connect, isValidConnection, moved };
 
   return { nodes, edges, setNodes, onNodesChange, onEdgesChange, views, actions };
 }
@@ -257,16 +258,16 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
 function openWorkspace(flows: WorkspaceFlow[], agents: AgentLooks) {
   const opened = openPipelines(flows, agents);
   const { nodes, edges } = flattenPipelines(opened);
-  const pipelines = Object.fromEntries(flows.map((flow, index): [string, PipelineState] => [flow.id, openedState(flow, pipelineDefinition(flow.id, nodes, edges, opened[index].frame), opened[index].frame)]));
+  const pipelines = Object.fromEntries(flows.map((flow, index): [string, PipelineState] => [flow.id, openedState(flow, pipelineDefinition(flow.id, nodes, edges, opened[index].frame, flow.definition.approval), opened[index].frame)]));
 
   return { nodes, edges, pipelines };
 }
 
 // The baseline is the definition as the canvas writes it, so a flow saved by an older version (no `runs`, say) opens clean.
 function openedState(flow: WorkspaceFlow, definition: ReturnType<typeof pipelineDefinition>, frame: PipelineFrame): PipelineState {
-  return { name: flow.name, saved: snapshotOf(flow.name, definition), version: flow.version, savedAt: flow.updatedAt, problems: [], busy: false, frame };
+  return { name: flow.name, approval: flow.definition.approval ?? "ask", saved: snapshotOf(flow.name, definition), version: flow.version, savedAt: flow.updatedAt, problems: [], busy: false, frame };
 }
 
 function viewOf(id: string, state: PipelineState, dirty: boolean, collapsed: boolean, runningExecutionId: string | null): PipelineView {
-  return { id, name: state.name, saved: state.saved !== null, version: state.version, savedAt: state.savedAt, dirty, busy: state.busy, problems: state.problems, collapsed, runningExecutionId };
+  return { id, name: state.name, approval: state.approval, saved: state.saved !== null, version: state.version, savedAt: state.savedAt, dirty, busy: state.busy, problems: state.problems, collapsed, runningExecutionId };
 }

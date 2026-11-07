@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { APPROVAL_MODES, type ApprovalMode } from "./ApprovalMode";
 
 // A flow's canvas (PowerLoom Flow, design 2026-11-03): the one definition of what `flow.definition` holds, mirrored by
 // the backend's FlowDefinitionRules (which also checks, against agent_config, that each node's kind is one its agent
@@ -30,6 +31,7 @@ export const agentNodeSchema = z.object({
   kind: z.string().trim().min(1).describe("The task kind, one the agent handles"),
   title: z.string().trim().min(1).describe("The task's title; {kind} and {flow} are filled in"),
   runs: z.number().int().min(1).optional().describe("How many runs the node is expected to take (1 when left out)"),
+  approval: z.enum(APPROVAL_MODES).optional().describe("The node's own approval mode; the flow's when left out"),
   position: positionSchema,
 });
 
@@ -50,6 +52,8 @@ export type FlowEdge = z.infer<typeof flowEdgeSchema>;
 export interface FlowDefinition {
   nodes: FlowNode[];
   edges: FlowEdge[];
+  /** Whether a person approves before the next step: `ask` (the default when left out) or `auto`; a node may override it. */
+  approval?: ApprovalMode;
 }
 
 // The structural rules, as the backend checks them (FlowDefinitionRules.Check); one message per problem.
@@ -89,6 +93,7 @@ export function flowDefinitionProblems(definition: FlowDefinition): string[] {
 export const flowDefinitionSchema: z.ZodType<FlowDefinition> = z.object({
   nodes: z.array(flowNodeSchema).min(1).describe("The trigger node and the agent nodes"),
   edges: z.array(flowEdgeSchema).describe("What follows what"),
+  approval: z.enum(APPROVAL_MODES).optional().describe("ask: a person approves the plan before what follows starts; auto: nothing waits for approval (ask when left out)"),
 }).superRefine((definition, context) => {
   for (const message of flowDefinitionProblems(definition)) {
     context.addIssue({ code: "custom", message });
@@ -145,6 +150,11 @@ function requiredEdgeOutOfOptionalOnlyNode(definition: FlowDefinition): FlowEdge
   const isOptionalOnly = (id: string) => !fedByTrigger.has(id) && !required.has(id) && optional.has(id);
 
   return definition.edges.find((edge) => edge.kind === "required" && isOptionalOnly(edge.from)) ?? null;
+}
+
+/** The approval mode a node's run uses: its own, else the flow's, else `ask`. */
+export function approvalOf(definition: FlowDefinition, node: FlowAgentNode): ApprovalMode {
+  return node.approval ?? definition.approval ?? "ask";
 }
 
 /** The agent nodes of a definition, in canvas order. */

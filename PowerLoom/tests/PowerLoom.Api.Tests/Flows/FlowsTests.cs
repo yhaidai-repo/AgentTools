@@ -76,6 +76,28 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         await DeleteAsync(created.Id);
     }
 
+    // The flow's approval mode and a node's own (PowerLoom Flow, I2): "ask" or "auto", ask when left out.
+    [Fact]
+    public async Task A_definition_keeps_its_approval_modes_and_refuses_an_unknown_one()
+    {
+        var modes = TwoSteps() with { Approval = "auto", Nodes = [Trigger(), Agent("plan", Planner, "planning"), Agent("build", Builder, "implementation") with { Approval = "ask" }] };
+        var unknownFlowMode = TwoSteps() with { Approval = "never" };
+        var unknownNodeMode = TwoSteps() with { Nodes = [Trigger(), Agent("plan", Planner, "planning"), Agent("build", Builder, "implementation") with { Approval = "sometimes" }] };
+
+        var saved = await host.Host.PutJson(Input(null, "Approval modes", modes), "/api/flows").Receive<SavedFlow>();
+        var left = await host.Host.PutJson(Input(null, "Approval left out"), "/api/flows").Receive<SavedFlow>();
+        var row = await LoadFlowAsync(saved!.Id);
+
+        Assert.Equal(("auto", (string?)null, "ask"), (saved.Definition.Approval, saved.Definition.Nodes[1].Approval, saved.Definition.Nodes[2].Approval));
+        Assert.Null(left!.Definition.Approval);
+        Assert.Contains("\"approval\": \"auto\"", row.Definition);
+        Assert.Contains("Approval \"never\" isn't \"ask\" or \"auto\".", await RefusedAsync(Input(null, "Never", unknownFlowMode), 400));
+        Assert.Contains("Node \"build\": approval \"sometimes\" isn't \"ask\" or \"auto\".", await RefusedAsync(Input(null, "Sometimes", unknownNodeMode), 400));
+
+        await DeleteAsync(saved.Id);
+        await DeleteAsync(left.Id);
+    }
+
     [Fact]
     public async Task A_definition_is_refused_for_a_dangling_edge_a_required_cycle_a_kind_the_agent_does_not_handle_and_an_unknown_agent()
     {

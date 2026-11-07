@@ -38,9 +38,10 @@ description: "How the PowerLoom planning agent plans a PBI or a task with GSD: a
 - One check per acceptance criterion at least, plus edge cases and each risk's check, in the plans' `<verification>`.
 
 ## Review hand-off
+- `<run-config>` first: approval `ask` hands the review below; `auto` hands none. Next step `agent` hands the implementation task; `flow` leaves it to the flow.
 - Gate approve, to a person, no steps: the answers are fixed (approve | changes; ok | corrections).
 - The package lists: what the plan does, the `[auto]` decisions, the assumptions to check, the checker's verdict, the plan's ref (`PBI-<id>:plan` for a PBI; for a task, its latest plan and `.planning/` on the branch).
-- Then the implementation hand-off to `implement` with `depends_on: ["new:1"]`: the implementation agent reads the review's answers; changes or corrections come back as a new planning task.
+- Then, when you create the next step, the implementation hand-off to `implement` with `depends_on: ["new:1"]` under approval `ask` (none under `auto`): the implementation agent reads the review's answers; changes or corrections come back as a new planning task.
 
 ## Estimates
 - Given with `record_estimate`, always both values; optional for planning (skip it when the latest estimate of the PBI or task still holds).
