@@ -5,6 +5,7 @@ import type { BuildVersion } from "../models/BuildVersion";
 const BUILD_COLUMNS = {
   id: implementationSnapshot.id,
   pbiId: implementationSnapshot.pbiId,
+  taskId: implementationSnapshot.taskId,
   version: implementationSnapshot.version,
   planVersion: implementationSnapshot.planVersion,
   runId: implementationSnapshot.runId,

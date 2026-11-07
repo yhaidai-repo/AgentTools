@@ -10,7 +10,19 @@ export const LISTED_KINDS = ["question", "human", "research"] as const;
 export async function loadPbiInputs(db: PowerLoomDb, adoId: number): Promise<PbiInputs> {
   const attachments = await loadAttachments(db, eq(attachment.pbiId, adoId));
 
-  return { attachments, items: await loadItems(db, adoId, attachments) };
+  return { attachments, items: await loadItems(db, eq(localItem.pbiId, adoId), attachments) };
+}
+
+// The same for work without a PBI: what the task and the tasks under it (the questions and tasks its agents created) have.
+export async function loadTaskTreeInputs(db: PowerLoomDb, rootId: string): Promise<PbiInputs> {
+  const tree = taskTree(rootId);
+  const attachments = await loadAttachments(db, inArray(attachment.itemId, tree));
+
+  return { attachments, items: await loadItems(db, inArray(localItem.id, tree), attachments) };
+}
+
+function taskTree(rootId: string): SQL {
+  return sql`(with recursive tree as (select id from local_item where id = ${rootId} union all select child.id from local_item child join tree on child.parent_id = tree.id) select id from tree)`;
 }
 
 // A task's own files (for a task without a PBI, the only files its agent has); with `since`, only those attached after it.
@@ -32,12 +44,12 @@ export function attachmentsBlock(attachments: AttachmentSummary[]): string {
 
 // Every question and task the PBI has, so a rerun or a later agent never asks or creates the same again
 // (user decision 2026-10-01); the tools also reject near-identical text.
-export function itemsBlock(items: ExistingItem[]): string {
+export function itemsBlock(items: ExistingItem[], owner = "PBI"): string {
   if (items.length === 0) {
     return "<existing-items>none</existing-items>";
   }
 
-  const header = "Questions and tasks this PBI already has. Never create one of these again, also not reworded: refer to its id. Answers are the team's decisions.";
+  const header = `Questions and tasks this ${owner} already has. Never create one of these again, also not reworded: refer to its id. Answers are the team's decisions.`;
 
   return ["<existing-items>", header, ...items.map(itemLine), "</existing-items>"].join("\n");
 }
@@ -60,11 +72,11 @@ async function loadAttachments(db: PowerLoomDb, owner: SQL): Promise<AttachmentS
   return rows.map((row) => ({ ...row, id: attachmentRef(row.id) }));
 }
 
-async function loadItems(db: PowerLoomDb, adoId: number, attachments: AttachmentSummary[]): Promise<ExistingItem[]> {
+async function loadItems(db: PowerLoomDb, owner: SQL, attachments: AttachmentSummary[]): Promise<ExistingItem[]> {
   const rows = await db
     .select()
     .from(localItem)
-    .where(and(eq(localItem.pbiId, adoId), inArray(localItem.kind, [...LISTED_KINDS])))
+    .where(and(owner, inArray(localItem.kind, [...LISTED_KINDS])))
     .orderBy(localItem.id);
 
   return rows.map((row) => ({

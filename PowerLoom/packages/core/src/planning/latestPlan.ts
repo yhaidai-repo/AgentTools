@@ -5,6 +5,7 @@ import type { PlanVersion } from "../models/PlanVersion";
 const PLAN_COLUMNS = {
   id: planningSnapshot.id,
   pbiId: planningSnapshot.pbiId,
+  taskId: planningSnapshot.taskId,
   version: planningSnapshot.version,
   runId: planningSnapshot.runId,
   createdAt: planningSnapshot.createdAt,

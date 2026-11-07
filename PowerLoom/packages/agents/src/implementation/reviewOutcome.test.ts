@@ -17,7 +17,7 @@ function review(targetStatus: string, targetResolution: string | null): HandoffV
 }
 
 function facts(overrides: Partial<ReviewFacts>): ReviewFacts {
-  return { reviews: [review("done", APPROVED)], plan: { version: 2, pbiContentHash: "h1" }, pbiContentHash: "h1", ...overrides };
+  return { subject: "PBI", reviews: [review("done", APPROVED)], plan: { version: 2, contentHash: "h1" }, contentHash: "h1", ...overrides };
 }
 
 describe("decideReviewOutcome", () => {
@@ -39,8 +39,8 @@ describe("decideReviewOutcome", () => {
   });
 
   it("goes back to planning when the PBI changed after its plan, but not for a plan without a stored hash", () => {
-    const changed = decideReviewOutcome(facts({ pbiContentHash: "h2" }));
-    const unknown = decideReviewOutcome(facts({ plan: { version: 2, pbiContentHash: null }, pbiContentHash: "h2" }));
+    const changed = decideReviewOutcome(facts({ contentHash: "h2" }));
+    const unknown = decideReviewOutcome(facts({ plan: { version: 2, contentHash: null }, contentHash: "h2" }));
 
     assert.deepEqual([changed.kind, changed.kind === "replan" ? changed.reason : ""], ["replan", "the PBI changed after plan v2 was made"]);
     assert.equal(unknown.kind, "approved");
@@ -60,6 +60,14 @@ describe("decideReviewOutcome", () => {
       "The task waits for no plan review (a hand-off with gate approve): implement only a reviewed plan.",
       "HT-7-002 approved, but the PBI has no stored plan to implement.",
     ]);
+  });
+
+  it("names the task, not a PBI, when the work is a task", () => {
+    const changed = decideReviewOutcome(facts({ subject: "task", contentHash: "h2" }));
+    const unplanned = decideReviewOutcome(facts({ subject: "task", plan: null }));
+
+    assert.deepEqual(changed, { kind: "replan", reviewId: "HT-7-002", reason: "the task changed after plan v2 was made", corrections: "The task's title, description or acceptance criteria changed after the plan was made and reviewed: plan again from the task as it is now." });
+    assert.deepEqual(unplanned, { kind: "blocked", reason: "HT-7-002 approved, but the task has no stored plan to implement." });
   });
 
   it("reads the latest review when the plan was reviewed more than once", () => {

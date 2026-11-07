@@ -1,9 +1,11 @@
 import type { HandoffView } from "@powerloom/core";
+import type { WorkSubject } from "../../work/models/WorkSubject";
 
 // What the review outcome is decided from: the review hand-offs the task waits for, the latest plan (its version and the
-// PBI content hash it was made from) and the PBI's content hash now.
+// content hash of the PBI or task it was made from) and that content hash now.
 export interface ReviewFacts {
+  subject: WorkSubject;
   reviews: HandoffView[];
-  plan: { version: number; pbiContentHash: string | null } | null;
-  pbiContentHash: string;
+  plan: { version: number; contentHash: string | null } | null;
+  contentHash: string;
 }

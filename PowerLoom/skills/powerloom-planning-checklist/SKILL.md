@@ -1,17 +1,17 @@
 ---
 name: powerloom-planning-checklist
-description: "How the PowerLoom planning agent plans a PBI with GSD: answering GSD's questions from evidence, telling assumptions from blockers, checking the plan, write_plan, the review hand-off and estimates (record_estimate). Use when starting a planning task, before the first GSD command."
+description: "How the PowerLoom planning agent plans a PBI or a task with GSD: answering GSD's questions from evidence, telling assumptions from blockers, checking the plan, write_plan, the review hand-off and estimates (record_estimate). Use when starting a planning task, before the first GSD command."
 ---
 
 # Planning checklist
 
 ## Before GSD runs
-- Restate the PBI's goal and its acceptance criteria in a few lines; the plan must cover each criterion as a requirement.
-- Read the research results' code and docs locations yourself; confirm they still say what the result claims.
+- Restate the goal of the PBI or task and its acceptance criteria in a few lines; the plan must cover each criterion as a requirement. A task without criteria: say so and list the ones you assume.
+- A PBI: read the research results' code and docs locations yourself; confirm they still say what the result claims. A task has no research results: its questions and answers, and the repo itself, are your sources.
 - List what you still don't know. For each: does the result depend on it? Yes → question. No → assumption.
 - Root cause confirmed (config, infra or a broken pipeline) → the first phase is "fix the root cause only". Each extra phase names the symptom left, with evidence.
 
-## Bugs of a PBI (child items)
+## Bugs of a PBI (child items, PBI work only)
 - Plan only the fix, on top of the parent's plan in `<parent-pbi>`, on the parent's branch. No re-plan of the parent.
 - Name the parent's plan or task each fix amends; the tests cover the bug's reproduction and the parent's criteria it touches.
 
@@ -39,11 +39,11 @@ description: "How the PowerLoom planning agent plans a PBI with GSD: answering G
 
 ## Review hand-off
 - Gate approve, to a person, no steps: the answers are fixed (approve | changes; ok | corrections).
-- The package lists: what the plan does, the `[auto]` decisions, the assumptions to check, the checker's verdict, the plan's ref `PBI-<id>:plan`.
+- The package lists: what the plan does, the `[auto]` decisions, the assumptions to check, the checker's verdict, the plan's ref (`PBI-<id>:plan` for a PBI; for a task, its latest plan and `.planning/` on the branch).
 - Then the implementation hand-off to `implement` with `depends_on: ["new:1"]`: the implementation agent reads the review's answers; changes or corrections come back as a new planning task.
 
 ## Estimates
-- Given with `record_estimate`, always both values; optional for planning (skip it when the PBI's latest estimate still holds).
+- Given with `record_estimate`, always both values; optional for planning (skip it when the latest estimate of the PBI or task still holds).
 - Human h: a developer who knows the stack, without an agent, incl. tests and review fixes.
 - Agent h: an agent executing the plan, incl. running tests; excluding waiting for review.
 - Complexity: 1 trivial, 2 small and local, 3 several files or one contract, 4 several components or a migration, 5 cross-system or unclear.

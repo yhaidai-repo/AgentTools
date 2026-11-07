@@ -3,7 +3,8 @@ import { describe, it } from "node:test";
 import type { ToolPolicyCall } from "@agenttools/runtime";
 import { planningDocsOnly } from "./planningDocsOnly";
 import { PBI_CONTEXT_FILE, planningSeed } from "./planningSeed";
-import { pbiBranch, workspaceBlock } from "./planningWorkspace";
+import { pbiBranch } from "../work/workTarget";
+import { workspaceBlock } from "./planningWorkspace";
 import { WORKTREE_SHELL_CONTRACT, WORKTREE_SHELL_SKILL_FILE } from "../implementation/worktreeShellContract";
 
 function call(name: string, input: unknown): ToolPolicyCall {

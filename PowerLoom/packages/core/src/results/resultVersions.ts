@@ -8,6 +8,7 @@ import type { ResultVersion } from "../models/ResultVersion";
 import { reviewTaskPrId, reviewTasksOf } from "../reviews/reviews";
 import { isCustomTaskType, taskTypeTitle } from "../tasks/customTaskTypes";
 import { RESULT_KINDS } from "../tasks/items";
+import { implementationOf, planningOf } from "../snapshots/snapshotOwner";
 import { versionKey } from "./resultLinks";
 
 type ItemResultRow = Awaited<ReturnType<typeof itemRows>>[number];
@@ -120,8 +121,8 @@ export async function loadTaskResultSets(db: PowerLoomDb, task: { id: string; pb
   return sets.filter((set) => set.versions.length > 0);
 }
 
-// The versions beside one result on its full page: the PBI's for a refinement, plan, build, design or estimate, the task's for an
-// item or a run result, the pull request's for a review run.
+// The versions beside one result on its full page: the PBI's for a refinement, design or estimate, the PBI's or the task's for a
+// plan or build (whichever owns it), the task's for an item or a run result, the pull request's for a review run.
 export async function loadSiblingVersions(db: PowerLoomDb, result: AgentResult, owner: ResultOwner): Promise<ResultVersion[]> {
   if (result.kind === "review") {
     return reviewVersions(db, result.row.prId);
@@ -133,6 +134,14 @@ export async function loadSiblingVersions(db: PowerLoomDb, result: AgentResult, 
 
   if (result.kind === "run") {
     return runResultVersions(db, owner.taskId === null ? eq(runResult.id, result.row.id) : eq(runResult.taskId, owner.taskId));
+  }
+
+  if (result.kind === "plan") {
+    return planVersions(db, planningOf(result.row));
+  }
+
+  if (result.kind === "build") {
+    return buildVersions(db, implementationOf(result.row));
   }
 
   return owner.pbiId === null ? [] : pbiVersions(db, result.kind, owner.pbiId);

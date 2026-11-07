@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { pbiEstimate, planningSnapshot, type PowerLoomDb } from "@powerloom/db";
-import { latestPbiVersion } from "./resultVersions";
+import type { AgentResult } from "../models/AgentResult";
+import { latestPbiVersion, loadSiblingVersions } from "./resultVersions";
 
 type Row = { id: number; version?: number; runId: number | null; agent: string | null; at: Date };
 
@@ -40,5 +41,19 @@ describe("latestPbiVersion", () => {
 
   it("is null when the PBI has no version of that kind", async () => {
     assert.equal(await latestPbiVersion(dbWith(planningSnapshot, []), "build", 7), null);
+  });
+});
+
+describe("loadSiblingVersions", () => {
+  it("lists a task's plan versions beside one of them, though no PBI owns them", async () => {
+    const rows: Row[] = [
+      { id: 10, version: 1, runId: 40, agent: "planning", at: new Date("2026-11-07T10:00:00Z") },
+      { id: 12, version: 2, runId: 41, agent: "planning", at: new Date("2026-11-07T11:00:00Z") },
+    ];
+    const plan = { kind: "plan", row: { id: 12, pbiId: null, taskId: "TT-001", version: 2, runId: 41, createdAt: rows[1].at, plan: {} } } as unknown as AgentResult;
+
+    const versions = await loadSiblingVersions(dbWith(planningSnapshot, rows), plan, { pbiId: null, taskId: "DT-003" });
+
+    assert.deepEqual(versions.map((version) => [version.kind, version.label]), [["plan", "v1"], ["plan", "v2"]]);
   });
 });

@@ -1,23 +1,31 @@
-import { localItem, refinement, type PowerLoomDb } from "@powerloom/db";
+import { localItem, refinement, type PowerLoomDb, type workItem } from "@powerloom/db";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { buildPbiMessage } from "../refinement/pbiMessage";
-import type { ResearchContext } from "../research/models/ResearchContext";
+import type { WorkTarget } from "../work/models/WorkTarget";
 import { refinementBlock } from "../research/researchMessage";
 import { resultBlock } from "../research/researchResultBlock";
 import { userRequestBlock } from "../tasks/userTasks";
+import { taskPlanContext } from "./taskPlanContext";
 
-// What planning starts from: the PBI, its refinement and every research result. The same text is the first message's
-// part and .planning/PBI.md, the file GSD's new-project reads.
-export async function buildPlanContext(db: PowerLoomDb, vaultRoot: string, context: ResearchContext): Promise<string> {
-  const [latest] = await db.select().from(refinement).where(eq(refinement.pbiId, context.pbi.adoId)).orderBy(desc(refinement.version)).limit(1);
-  const pbi = (await buildPbiMessage(db, vaultRoot, context.pbi)).replace(/^Refine this PBI\.\n\n/, "");
+type ItemRow = typeof localItem.$inferSelect;
+type PbiRow = typeof workItem.$inferSelect;
+
+// What planning starts from: the PBI, its refinement and every research result, or for a task its description, criteria,
+// files and questions. The same text is the first message's part and .planning/PBI.md, the file GSD's new-project reads.
+export async function buildPlanContext(db: PowerLoomDb, vaultRoot: string, task: ItemRow, target: WorkTarget): Promise<string> {
+  return target.kind === "pbi" ? pbiPlanContext(db, vaultRoot, task, target.pbi) : taskPlanContext(db, task, target.root);
+}
+
+async function pbiPlanContext(db: PowerLoomDb, vaultRoot: string, task: ItemRow, pbiRow: PbiRow): Promise<string> {
+  const [latest] = await db.select().from(refinement).where(eq(refinement.pbiId, pbiRow.adoId)).orderBy(desc(refinement.version)).limit(1);
+  const pbi = (await buildPbiMessage(db, vaultRoot, pbiRow)).replace(/^Refine this PBI\.\n\n/, "");
 
   return [
-    `Plan the implementation of this PBI (task ${context.task.id}).`,
-    userRequestBlock(context.task),
+    `Plan the implementation of this PBI (task ${task.id}).`,
+    userRequestBlock(task),
     pbi,
     latest ? refinementBlock(latest) : "<refinement>none</refinement>",
-    await researchBlock(db, context.pbi.adoId),
+    await researchBlock(db, pbiRow.adoId),
   ].filter(Boolean).join("\n\n");
 }
 

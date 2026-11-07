@@ -1,15 +1,17 @@
+import { implementationOf, type SnapshotOwner } from "@powerloom/core";
 import { implementationSnapshot, localItem, type BuildContent, type PowerLoomDb } from "@powerloom/db";
 import { desc, eq, sql } from "drizzle-orm";
 import { INSPECT_SCHEMA_VERSION } from "../planning/readPlan";
 import { addRunOutputs } from "../tasks/runOutputs";
 import { handOverBlock } from "./handOverPackage";
 
-// Writes a successful run's build as the PBI's next version, with the inspect snapshot it was read from.
-export async function commitBuild(db: PowerLoomDb, adoId: number, runId: number, build: { content: BuildContent; inspect: unknown }): Promise<void> {
-  const [latest] = await db.select({ version: implementationSnapshot.version }).from(implementationSnapshot).where(eq(implementationSnapshot.pbiId, adoId)).orderBy(desc(implementationSnapshot.version)).limit(1);
+// Writes a successful run's build as the owner's (the PBI's or the task's) next version, with the inspect snapshot it was
+// read from.
+export async function commitBuild(db: PowerLoomDb, owner: SnapshotOwner, runId: number, build: { content: BuildContent; inspect: unknown }): Promise<void> {
+  const [latest] = await db.select({ version: implementationSnapshot.version }).from(implementationSnapshot).where(implementationOf(owner)).orderBy(desc(implementationSnapshot.version)).limit(1);
   const version = (latest?.version ?? 0) + 1;
 
-  await db.insert(implementationSnapshot).values({ pbiId: adoId, version, schemaVersion: INSPECT_SCHEMA_VERSION, inspect: build.inspect, build: build.content, planVersion: build.content.planVersion, runId });
+  await db.insert(implementationSnapshot).values({ ...owner, version, schemaVersion: INSPECT_SCHEMA_VERSION, inspect: build.inspect, build: build.content, planVersion: build.content.planVersion, runId });
   await addRunOutputs(db, runId, [`build v${version}`]);
 }
 

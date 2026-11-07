@@ -1,4 +1,5 @@
 import type { BuildCommands } from "@powerloom/db";
+import type { WorkSubject } from "../work/models/WorkSubject";
 import type { PreparedImplementation } from "./models/PreparedImplementation";
 import type { ReviewOutcome } from "./models/ReviewOutcome";
 import { WORKTREE_SHELL_CONTRACT } from "./worktreeShellContract";
@@ -12,7 +13,7 @@ export function implementationBlock(prepared: PreparedImplementation): string {
   const { outcome } = prepared;
 
   if (outcome.kind === "replan") {
-    return replanBlock(outcome);
+    return replanBlock(outcome, prepared.subject);
   }
 
   if (outcome.kind === "blocked") {
@@ -22,15 +23,20 @@ export function implementationBlock(prepared: PreparedImplementation): string {
   return approvedBlock(prepared, outcome.reviewId, outcome.planVersion);
 }
 
-function replanBlock(outcome: Extract<ReviewOutcome, { kind: "replan" }>): string {
+function replanBlock(outcome: Extract<ReviewOutcome, { kind: "replan" }>, subject: WorkSubject): string {
   return [
     `<implementation outcome="replan">`,
     `Back to planning: ${outcome.reason}. Don't build.`,
-    `hand_off to \`${PLANNING_TASK_TYPE}\` with intent continue: the package body carries the changes below as they were written, and refers to ${outcome.reviewId ?? "the PBI"} and the plan (PBI-<id>:plan). Then write_result, status complete.`,
+    `hand_off to \`${PLANNING_TASK_TYPE}\` with intent continue: the package body carries the changes below as they were written, and refers to ${outcome.reviewId ?? `the ${subject}`} and the plan (${planRef(subject)}). Then write_result, status complete.`,
     "Changes:",
     outcome.corrections,
     "</implementation>",
   ].join("\n");
+}
+
+// How the agent names the plan: a PBI's by its reference, a task's by its version (it has no PBI reference).
+function planRef(subject: WorkSubject): string {
+  return subject === "PBI" ? "PBI-<id>:plan" : "the task's stored plan";
 }
 
 function approvedBlock(prepared: PreparedImplementation, reviewId: string, planVersion: number): string {
@@ -38,7 +44,7 @@ function approvedBlock(prepared: PreparedImplementation, reviewId: string, planV
 
   return [
     `<implementation outcome="approved">`,
-    `${reviewId} approved plan v${planVersion} (PBI-<id>:plan): build it.`,
+    `${reviewId} approved plan v${planVersion} (${planRef(prepared.subject)}): build it.`,
     `Repo: ${workspace?.repo.name ?? "-"}`,
     `Branch: ${workspace?.branch ?? "-"} (from ${workspace?.baseBranch ?? "-"}); commit locally only, never push.`,
     `Build command: ${commands.build ? `\`${commands.build}\`` : "none configured"}`,
