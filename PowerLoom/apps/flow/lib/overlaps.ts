@@ -1,0 +1,61 @@
+import type { FrameRect } from "@/models/FrameRect";
+import type { Point } from "@/models/Point";
+import type { Size } from "@/models/Size";
+import { HEADER_HEIGHT, PIPELINE_GAP } from "./workspace";
+
+// A pipeline's header sits above its frame, so the space a pipeline takes starts HEADER_HEIGHT above the frame's corner.
+
+function overlap(a: FrameRect, b: FrameRect): boolean {
+  const sideBySide = a.x < b.x + b.width && b.x < a.x + a.width;
+  const stacked = a.y - HEADER_HEIGHT < b.y + b.height && b.y - HEADER_HEIGHT < a.y + a.height;
+
+  return sideBySide && stacked;
+}
+
+// Moves a frame down until it clears every frame already settled.
+function settle(frame: FrameRect, settled: readonly FrameRect[]): FrameRect {
+  let current = frame;
+  let blocker: FrameRect | undefined;
+
+  do {
+    const candidate = current;
+
+    blocker = settled.find((other) => overlap(candidate, other));
+    if (blocker) {
+      current = { ...current, y: blocker.y + blocker.height + PIPELINE_GAP + HEADER_HEIGHT };
+    }
+  } while (blocker);
+
+  return current;
+}
+
+/**
+ * The frames to move so that no two overlap: the ones in `anchored` (a pipeline that just grew) stay where they are, every
+ * other frame is settled from the top down and pushed below whatever it overlaps. Only the moved frames are returned, with
+ * their new corners. A frame the viewer dragged onto another is not resolved until the next load or growth.
+ */
+export function resolveOverlaps(frames: readonly FrameRect[], anchored: readonly string[] = []): Map<string, Point> {
+  const settled = frames.filter((frame) => anchored.includes(frame.id));
+  const rest = frames.filter((frame) => !anchored.includes(frame.id)).sort((a, b) => a.y - b.y || a.id.localeCompare(b.id));
+  const moves = new Map<string, Point>();
+
+  for (const frame of rest) {
+    const placed = settle(frame, settled);
+
+    if (placed.y !== frame.y) {
+      moves.set(frame.id, { x: placed.x, y: placed.y });
+    }
+    settled.push(placed);
+  }
+
+  return moves;
+}
+
+/** The frames that are new or larger than they were: the ones whose growth may have run into another. */
+export function grownFrames(before: ReadonlyMap<string, Size>, frames: readonly FrameRect[]): string[] {
+  return frames.filter((frame) => {
+    const earlier = before.get(frame.id);
+
+    return earlier === undefined || frame.width > earlier.width || frame.height > earlier.height;
+  }).map((frame) => frame.id);
+}

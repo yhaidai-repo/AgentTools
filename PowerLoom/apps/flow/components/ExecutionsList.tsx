@@ -25,7 +25,7 @@ export function ExecutionsList({ executions, flows, flowId }: { executions: Exec
         </label>
       </div>
       {executions.length === 0 ? (
-        <div className="card empty">No executions yet. Run a flow from the Flows page or its editor.</div>
+        <div className="card empty">No executions yet. Run a flow from its pipeline on the Flows page.</div>
       ) : (
         <div className="table-wrap">
           <table>
@@ -44,7 +44,7 @@ export function ExecutionsList({ executions, flows, flowId }: { executions: Exec
               {executions.map((execution) => (
                 <tr key={execution.id}>
                   <td><Link href={`/executions/${encodeURIComponent(execution.id)}`}><code>{execution.id}</code></Link></td>
-                  <td className="title"><Link href={`/flows/${encodeURIComponent(execution.flowId)}`}>{execution.flowName}</Link> <span className="faint">v{execution.flowVersion}</span></td>
+                  <td className="title"><Link href={`/?flow=${encodeURIComponent(execution.flowId)}`}>{execution.flowName}</Link> <span className="faint">v{execution.flowVersion}</span></td>
                   <td><a href={execution.target.url} target="_blank" rel="noreferrer">{execution.target.label} ↗</a></td>
                   <td><StatusBadge tone={execution.status} /></td>
                   <td>

@@ -4,6 +4,7 @@ import type { CommandContext } from "../models/CommandContext";
 import { TRIGGER_NODE_ID } from "../models/FlowDefinition";
 import { cancelFlowExecutionCommand } from "./cancelFlowExecutionCommand";
 import { deleteFlowCommand } from "./deleteFlowCommand";
+import { moveFlowCommand } from "./moveFlowCommand";
 import { runFlowCommand } from "./runFlowCommand";
 import { saveFlowCommand } from "./saveFlowCommand";
 
@@ -53,5 +54,17 @@ describe("the flow commands", () => {
     assert.equal(runFlowCommand.input.safeParse({ id: "FL-001", vault: "work", target: { kind: "task" } }).success, false);
     assert.equal(runFlowCommand.input.safeParse({ id: "FL-001", vault: "work", target: { kind: "new-task", title: "Fix it", description: "What to do" } }).success, false);
     assert.deepEqual(runFlowCommand.input.parse({ id: "FL-001", vault: "work", target: { kind: "new-task", title: " Fix it ", description: "What to do", acceptanceCriteria: "It works" } }).target, { kind: "new-task", title: "Fix it", description: "What to do", acceptanceCriteria: "It works" });
+  });
+
+  it("move a flow's group through PowerLoom, with a finite position and nothing else", async () => {
+    const calls: unknown[] = [];
+    const context = { powerloom: { moveFlow: async (id: string, position: unknown) => (calls.push([id, position]), { ok: true, value: { id, version: 3, position } }) } } as unknown as CommandContext;
+
+    const moved = await moveFlowCommand.run(context, moveFlowCommand.input.parse({ id: "FL-001", position: { x: 120.5, y: -40 } }));
+
+    assert.deepEqual(moved, { ok: true, value: { id: "FL-001", version: 3, position: { x: 120.5, y: -40 } } });
+    assert.deepEqual(calls, [["FL-001", { x: 120.5, y: -40 }]]);
+    assert.equal(moveFlowCommand.input.safeParse({ id: "FL-001", position: { x: Number.POSITIVE_INFINITY, y: 0 } }).success, false);
+    assert.equal(moveFlowCommand.input.safeParse({ id: "FL-001", position: { x: 1 } }).success, false);
   });
 });

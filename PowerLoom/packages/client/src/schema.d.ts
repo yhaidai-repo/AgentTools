@@ -972,6 +972,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/flows/{id}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * PUT_api_flows_id_position
+         * @description PUT_api_flows_id_position
+         */
+        put: operations["PUT_api_flows_id_position"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/flows/{id}": {
         parameters: {
             query?: never;
@@ -2666,6 +2686,15 @@ export interface components {
             incomingByType: {
                 [key: string]: number;
             };
+        };
+        MoveFlowInput: {
+            position: components["schemas"]["FlowPosition"];
+        };
+        MovedFlow: {
+            id: string;
+            /** Format: int32 */
+            version: number;
+            position: components["schemas"]["FlowPosition"];
         };
         OpenChatRequest: {
             kind: components["schemas"]["ChatKind"];
@@ -4676,6 +4705,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedFlow"];
+                };
+            };
+        };
+    };
+    PUT_api_flows_id_position: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveFlowInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovedFlow"];
                 };
             };
         };

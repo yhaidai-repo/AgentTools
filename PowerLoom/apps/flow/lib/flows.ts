@@ -1,22 +1,29 @@
-import { readFlow, readFlowExecution, readFlowExecutions, readFlows } from "@powerloom/core/src/flows";
+import { flowOf, readFlow, readFlowExecution, readFlowExecutions, readFlows } from "@powerloom/core/src/flows";
 import { readFlowExecutionRuns } from "@powerloom/core/src/flowRuns";
+import { flow, flowExecution } from "@powerloom/db";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "./db";
-import { executionViewOf, flowSummaryOf, type ExecutionView, type FlowSummary } from "./views";
+import type { WorkspaceFlow } from "@/models/WorkspaceFlow";
+import { executionViewOf, type ExecutionView } from "./views";
 
 // The pages' reads (core's drizzle reads with the app's database), shaped for the browser.
 
-// The vault's flows, latest change first, each with its newest execution.
-export async function listFlows(vault: string): Promise<FlowSummary[]> {
-  const db = getDb();
-  const [flows, executions] = await Promise.all([readFlows(db, vault), readFlowExecutions(db, vault, { limit: 500 })]);
-  const latest = new Map<string, (typeof executions)[number]>();
+// Drizzle leaves the table off a column in a single-table select, which would read the subquery's own id: the outer column is named.
+const FLOW_ID = sql.raw('"flow"."id"');
 
-  // Newest first: the first execution seen per flow is its latest.
-  for (const execution of executions) {
-    if (!latest.has(execution.flowId)) latest.set(execution.flowId, execution);
-  }
+// Every flow of the vault, oldest first (a flow without a position stacks in this order), each with its position and the
+// execution that runs now: one query, the running execution a correlated subquery.
+export async function listFlows(vault: string): Promise<WorkspaceFlow[]> {
+  const runningExecutionId = sql<string | null>`(select ${flowExecution.id} from ${flowExecution} where ${flowExecution.flowId} = ${FLOW_ID} and ${flowExecution.status} = 'running' order by ${flowExecution.startedAt} desc, ${flowExecution.id} desc limit 1)`;
+  const rows = await getDb().select({ row: flow, runningExecutionId }).from(flow).where(eq(flow.vault, vault)).orderBy(flow.createdAt, flow.id);
 
-  return flows.map((flow) => flowSummaryOf(flow, latest.get(flow.id) ?? null));
+  return rows.map(({ row, runningExecutionId: running }) => workspaceFlowOf(row, running));
+}
+
+export function workspaceFlowOf(row: typeof flow.$inferSelect, runningExecutionId: string | null): WorkspaceFlow {
+  const { id, name, version, definition, updatedAt } = flowOf(row);
+
+  return { id, name, version, definition, updatedAt: updatedAt.toISOString(), position: row.position, runningExecutionId };
 }
 
 export function getFlow(id: string, vault: string) {

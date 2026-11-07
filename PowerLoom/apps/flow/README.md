@@ -1,10 +1,10 @@
 # PowerLoom Flow
 
 An N8N-like canvas for agent workflows: a fixed **Trigger** node, today's agents as nodes, **required** (solid) and
-**optional** (dashed) edges. A flow runs for a PBI or a task; the execution is the group of tasks the flow engine
+**optional** (dashed) edges. One scrollable **workspace** at `/` shows every flow of the vault as a pipeline, edited in place. A flow runs for a PBI or a task; the execution is the group of tasks the flow engine
 creates, one per agent node. Design and plan: the vault notes `powerloom-flow-design` and `powerloom-flow-plan`.
 
-**Schedules:** click the Trigger node to schedule the saved flow. A schedule is a task schedule with a flow (the Tasks page
+**Schedules:** click a pipeline's Trigger node (or Schedules in its header) to schedule the saved flow. A schedule is a task schedule with a flow (the Tasks page
 lists it too): on its cron it runs the flow for a new task made from its text, none while its last execution still runs;
 Create now runs it at once, also when it is off. A flow with a schedule can't be deleted.
 
@@ -20,7 +20,7 @@ Create now runs it at once, also when it is off. A flow with a schedule can't be
 | Variable | Default | Used for |
 |---|---|---|
 | `DATABASE_URL` | – (required) | every read: flows, executions, agents, the vaults, the Run dialog's PBIs and tasks |
-| `POWERLOOM_URL` | – (required for writes) | the flow commands (`flow.save`, `flow.delete`, `flow.run`, `flow.cancel`) through `@powerloom/client` |
+| `POWERLOOM_URL` | – (required for writes) | the flow commands (`flow.save`, `flow.move`, `flow.delete`, `flow.run`, `flow.cancel`) through `@powerloom/client` |
 | `WEB_URL` | `http://127.0.0.1:3100` | the links into the web app: header (Tasks, Agents, Backlog), task, run, agent and PBI pages |
 | `FLOW_AGENTS_STUB` | unset | `1` serves a fixed agent palette instead of `agent_config.agent` (a PC without the stack; reads of flows still need the DB) |
 
@@ -35,19 +35,41 @@ tag on a task of an execution (`data.flowExecutionId`).
   (`lib/currentVault.ts`); the header shows it, the switch stays in the web app.
 - **Writes** are commands run through PowerLoom's API (`lib/commandContext.ts`, like web's `runWebCommand`), from
   server actions in `app/actions.ts`: Save → `flow.save` (PowerLoom validates the definition, also each node's kind
-  against its agent's `handles`, and bumps the version; problems show inline), Delete → `flow.delete` (refused while an
-  execution runs), Run → `flow.run` (the engine creates the first nodes' tasks), Cancel → `flow.cancel`.
-- Nothing is kept in the browser any more (phase 0's `localStorage` flows and `sessionStorage` mock executions are gone).
+  against its agent's `handles`, and bumps the version; problems show inline), moving a pipeline → `flow.move` (only
+  `flow.position`: no version bump, the saved time stays), Delete → `flow.delete` (refused while an execution runs),
+  Run → `flow.run` (the engine creates the first nodes' tasks), Cancel → `flow.cancel`.
+- The browser keeps only two per-viewer conveniences, in `localStorage` per vault (`lib/workspacePrefs.ts`): which pipelines are collapsed and the viewport.
 
 ## Pages
 | Page | Does |
 |---|---|
-| `/` | the vault's flows: name, version, nodes, updated, last execution; Run (target dialog), Open, Delete (confirm) |
-| `/flows/new`, `/flows/<id>` | the editor: palette, canvas, Save (version shown after), Run, Delete, link to the flow's executions |
+| `/` | the **workspace**: palette on the left, one canvas with every flow of the vault as a pipeline (see below). `?flow=<id>` opens the view on that pipeline |
+| `/flows/new`, `/flows/<id>` | redirect to `/` (`/?flow=<id>` for a flow) |
 | `/executions` | the vault's executions, newest first, filter by flow; status, progress = done steps / steps reached (non-skipped) |
 | `/executions/<id>` | one page for the execution: a stations line (`@powerloom/ui`, the PBI page's metro line) with one station per agent node in flow order (passed, current, ahead, skipped, failed; time and runs under each; a note for a blocked step or a disabled agent), **Current run** (agent, task, elapsed time, link to the web run page), **Results** (every run of the execution's tasks in order with its outcome and result body, from `readFlowExecutionRuns`); Cancel while running; polls `/api/executions/<id>` every 3 s while running |
 | `/api/executions/<id>` | the execution as the page draws it (JSON) |
 | `/api/targets?flowId=` | the Run dialog's PBIs (with active Azure DevOps), open agent tasks and the flow's disabled agents |
+
+## The workspace
+- **A pipeline** is a framed group (a React Flow parent node); its agents and its trigger are children with `extent: "parent"`.
+  The frame starts at the smallest node position minus a padding and grows with its nodes, so negative positions fit; a node
+  sits in the frame at its definition position minus that origin, and a node not moved keeps its exact saved position (no
+  float arithmetic edits a definition). Canvas ids are `<flowId>/<nodeId>`; `toSavedDefinition(nodes, edges, prefix)` strips the
+  prefix, so a saved definition holds none. Edges can't cross pipelines.
+- **Header** (drag it to move the pipeline): name, version, unsaved mark, Save, Run, Schedules, collapse, delete and a chip
+  linking to the execution that runs now. Each pipeline keeps its own dirty state, and Save runs `flow.save` for that flow only.
+- **Position** is `flow.position`: where the definition's (0, 0) sits on the canvas, saved by `flow.move` when a pipeline is
+  dropped, with no version bump. **No overlaps:** after a load, and whenever a frame grows (a node dragged out, an agent dropped,
+  a collapsed pipeline expanded), the pipelines below move down by what is needed and their new places are saved with `flow.move`;
+  moving a pipeline by hand pushes nothing. A flow without a
+  position stacks below the others; a new pipeline (New pipeline) starts below the lowest one with its trigger node and is
+  saved by its first Save (its place is stored with it).
+- **Palette:** a drop lands in the pipeline under the pointer, outside every pipeline nothing happens; a click adds to the
+  pipeline last worked in (or the only one).
+- **Search** by name or id dims the other pipelines and fits the view to the matches. **Collapse** shows the header only.
+- Leaving the page (closing, reloading or following a link) asks first while a pipeline has unsaved changes; the back button isn't covered.
+- Code: `components/Workspace.tsx` (canvas, drop, search), `PipelineGroup`, `PipelineHeader`, `useWorkspaceGraph` (state and
+  actions), `lib/workspace.ts` (pure mapping, layout, dirty check, search).
 
 Screenshots: `docs/` (phase 0 `01`–`05`; they show the mocked prototype, phase 3 has none yet).
 

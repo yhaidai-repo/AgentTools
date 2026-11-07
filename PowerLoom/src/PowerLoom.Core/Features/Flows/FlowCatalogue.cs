@@ -55,6 +55,21 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
         return Outcome<Flow>.Success(row);
     }
 
+    // The position isn't part of the definition: no version bump, and the update time (the saved time the app shows) stays.
+    public async Task<Outcome<Flow>> MoveAsync(string id, FlowPosition position, CancellationToken cancellation)
+    {
+        var row = await db.Flows.SingleOrDefaultAsync(flow => flow.Id == id, cancellation);
+
+        if (row is null)
+            return Failure(Problem.NotFound($"Flow {id} doesn't exist any more."));
+
+        row.Position = FlowJson.SerializePosition(position);
+
+        await db.SaveChangesAsync(cancellation);
+
+        return Outcome<Flow>.Success(row);
+    }
+
     // Takes the flow's finished executions with it (cascade); a running one keeps the flow, and so does a schedule that
     // runs it (user decision 2026-11-06).
     public async Task<Outcome<string>> DeleteAsync(string id, CancellationToken cancellation)

@@ -153,6 +153,7 @@ export { closeRegisterRecordCommand } from "./commands/closeRegisterRecordComman
 // PowerLoom Flow (phase 1): flows and their executions, saved through PowerLoom and read here.
 export { saveFlowCommand } from "./commands/saveFlowCommand";
 export { deleteFlowCommand } from "./commands/deleteFlowCommand";
+export { moveFlowCommand } from "./commands/moveFlowCommand";
 export { runFlowCommand } from "./commands/runFlowCommand";
 export { cancelFlowExecutionCommand } from "./commands/cancelFlowExecutionCommand";
 export { listFlowsCommand } from "./commands/listFlowsCommand";
@@ -164,6 +165,7 @@ export { readFlowExecutionRuns } from "./flowRuns";
 export { TRIGGER_NODE_ID, FLOW_EDGE_KINDS, flowDefinitionSchema, flowNodeSchema, flowEdgeSchema, triggerNodeSchema, agentNodeSchema, flowDefinitionProblems, agentNodesOf, optionalAgentFor } from "./models/FlowDefinition";
 export type { FlowDefinition, FlowNode, FlowAgentNode, FlowTriggerNode, FlowEdge, FlowEdgeKind } from "./models/FlowDefinition";
 export type { Flow } from "./models/Flow";
+export type { FlowPosition } from "./models/FlowPosition";
 export type { FlowExecution } from "./models/FlowExecution";
 export type { FlowExecutionRun } from "./models/FlowExecutionRun";
 export type { FlowRunEstimate } from "./models/FlowRunEstimate";

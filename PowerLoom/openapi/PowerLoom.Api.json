@@ -2201,6 +2201,48 @@
         }
       }
     },
+    "/api/flows/{id}/position": {
+      "put": {
+        "tags": [
+          "PowerLoom.Features.Flows.FlowsEndpoints"
+        ],
+        "summary": "PUT_api_flows_id_position",
+        "description": "PUT_api_flows_id_position",
+        "operationId": "PUT_api_flows_id_position",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveFlowInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovedFlow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/flows/{id}": {
       "delete": {
         "tags": [
@@ -6890,6 +6932,37 @@
               "type": "integer",
               "format": "int32"
             }
+          }
+        }
+      },
+      "MoveFlowInput": {
+        "required": [
+          "position"
+        ],
+        "type": "object",
+        "properties": {
+          "position": {
+            "$ref": "#/components/schemas/FlowPosition"
+          }
+        }
+      },
+      "MovedFlow": {
+        "required": [
+          "id",
+          "version",
+          "position"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "position": {
+            "$ref": "#/components/schemas/FlowPosition"
           }
         }
       },

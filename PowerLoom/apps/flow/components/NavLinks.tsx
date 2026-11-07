@@ -32,5 +32,5 @@ export function NavLinks({ webUrl }: { webUrl: string }) {
 }
 
 function isOn(pathname: string, href: string): boolean {
-  return href === "/" ? pathname === "/" || pathname.startsWith("/flows") : pathname === href || pathname.startsWith(`${href}/`);
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }

@@ -18,6 +18,14 @@ public static class FlowsEndpoints
         return saved.Ok ? TypedResults.Ok(FlowCatalogue.Summary(saved.Value)) : saved.Problem.ToProblemResult();
     }
 
+    [WolverinePut("/api/flows/{id}/position")]
+    public static async Task<Results<Ok<MovedFlow>, ProblemHttpResult>> Move(string id, MoveFlowInput input, FlowCatalogue catalogue, CancellationToken cancellation)
+    {
+        var moved = await catalogue.MoveAsync(id, input.Position, cancellation);
+
+        return moved.Ok ? TypedResults.Ok(new MovedFlow(moved.Value!.Id, moved.Value.Version, input.Position)) : moved.Problem.ToProblemResult();
+    }
+
     [WolverineDelete("/api/flows/{id}")]
     public static async Task<Results<Ok<DeletedFlow>, ProblemHttpResult>> Delete(string id, [FromServices] FlowCatalogue catalogue, CancellationToken cancellation)
     {

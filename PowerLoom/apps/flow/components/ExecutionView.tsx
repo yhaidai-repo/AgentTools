@@ -65,7 +65,7 @@ export function ExecutionView({ initial, agents }: { initial: View; agents: Flow
       <div className="editor-bar">
         <Link href="/executions" className="muted">← Executions</Link>
         <h1 className="exec-title"><code>{execution.id}</code></h1>
-        <span className="muted">of <Link href={`/flows/${encodeURIComponent(execution.flowId)}`}>{execution.flowName}</Link> v{execution.flowVersion}</span>
+        <span className="muted">of <Link href={`/?flow=${encodeURIComponent(execution.flowId)}`}>{execution.flowName}</Link> v{execution.flowVersion}</span>
         <span className="muted">for <a href={execution.target.url} target="_blank" rel="noreferrer">{execution.target.label} ↗</a></span>
         <StatusBadge tone={execution.status} />
         <span className="spacer" />

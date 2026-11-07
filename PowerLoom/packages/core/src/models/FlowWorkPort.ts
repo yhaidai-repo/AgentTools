@@ -1,5 +1,6 @@
 import type { Flow } from "./Flow";
 import type { FlowExecution } from "./FlowExecution";
+import type { FlowPosition } from "./FlowPosition";
 import type { FlowSaveInput } from "./FlowSaveInput";
 import type { FlowTarget } from "./FlowTarget";
 import type { Outcome } from "./Outcome";
@@ -11,6 +12,8 @@ export interface FlowWorkPort {
   saveFlow(input: FlowSaveInput): Promise<Outcome<Flow>>;
   // Deletes a flow and its finished executions; refused while one runs. The deleted flow's name.
   deleteFlow(id: string): Promise<Outcome<string>>;
+  // Places the flow's group on the workspace canvas; the version stays. The flow's id, version and position.
+  moveFlow(id: string, position: FlowPosition): Promise<Outcome<{ id: string; version: number; position: FlowPosition }>>;
   // Starts an execution of the flow for a PBI or a task of its vault; the execution with its first tasks created.
   runFlow(id: string, vault: string, target: FlowTarget): Promise<Outcome<FlowExecution>>;
   // Cancels a running execution; the execution as it is now.

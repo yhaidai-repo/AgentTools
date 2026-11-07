@@ -9,6 +9,7 @@ import "@xyflow/react/dist/style.css";
 import "./globals.css";
 import "./styles/shell.css";
 import "./styles/flow.css";
+import "./styles/workspace.css";
 
 export const metadata: Metadata = {
   title: "PowerLoom Flow",
