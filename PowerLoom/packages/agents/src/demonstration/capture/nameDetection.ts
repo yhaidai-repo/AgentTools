@@ -12,6 +12,13 @@ const MOST_RUNS = 2000;
 const WORD = "[A-Z][A-Za-z'’-]+";
 const NAME_RUN = new RegExp(`\\b${WORD}(?:,?\\s+(?:[A-Z]\\.?\\s+)?${WORD})+`, "g");
 const NAME_PAIR = new RegExp(`(${WORD})(,?)(\\s+(?:[A-Z]\\.?\\s+)?)(?=(${WORD}))`, "g");
+const NEXT_WORD = new RegExp(`^,?\\s+(${WORD})`);
+
+// Facility names fill the same two slots ("Morris View", "Crystal Lake Rehabilitation"): these lists come from the facility
+// titles of the PVS dev database. Everyday surnames (Park, Hill, King, Woods) stay out on purpose: a place hidden by mistake
+// costs less than a person shown by mistake.
+const PLACE_WORDS = new Set(["at", "center", "centre", "county", "court", "creek", "heaven", "heights", "lake", "manor", "palm", "peak", "peaks", "point", "pointe", "square", "tower", "towers", "valley", "view", "villa", "village"]);
+const ORGANISATION_WORDS = new Set(["center", "centre", "healthcare", "hospital", "inc", "llc", "management", "nursing", "rehab", "rehabilitation", "snf"]);
 
 let lists: Promise<NameLists> | null = null;
 
@@ -61,11 +68,18 @@ export function namesIn(runs: readonly string[], names: NameLists): string[] {
 }
 
 function namesInRun(run: string, names: NameLists): string[] {
-  return [...run.matchAll(NAME_PAIR)].filter((pair) => isName(pair[1], pair[4], pair[2] === ",", names)).map((pair) => pair[1] + pair[2] + pair[3] + pair[4]);
+  return [...run.matchAll(NAME_PAIR)].filter((pair) => isName(pair[1], pair[4], pair[2] === ",", names) && !startsOrganisation(run, pair)).map((pair) => pair[1] + pair[2] + pair[3] + pair[4]);
 }
 
 function isName(left: string, right: string, isSurnameFirst: boolean, names: NameLists): boolean {
   const [first, surname] = isSurnameFirst ? [right, left] : [left, right];
 
-  return first.length >= SHORTEST_FIRST_NAME && names.firstNames.has(first.toLowerCase()) && names.surnames.has(surname.toLowerCase());
+  return first.length >= SHORTEST_FIRST_NAME && names.firstNames.has(first.toLowerCase()) && names.surnames.has(surname.toLowerCase()) && !PLACE_WORDS.has(surname.toLowerCase());
+}
+
+function startsOrganisation(run: string, pair: RegExpExecArray): boolean {
+  const afterPair = run.slice(pair.index + pair[0].length + pair[4].length);
+  const nextWord = NEXT_WORD.exec(afterPair)?.[1];
+
+  return nextWord !== undefined && ORGANISATION_WORDS.has(nextWord.toLowerCase());
 }

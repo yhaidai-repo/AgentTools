@@ -118,6 +118,24 @@ describe("scenario renderer", () => {
     assert.equal(browser.calls.at(-1)?.name, "browser_close");
   });
 
+  it("waits out a sign-in slower than the browser's action limit", async () => {
+    const browser = fakeBrowser({ slowSignIn: 2 });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(signedInScenario);
+
+    assert.deepEqual(result.problems, []);
+    assert.ok(result.shots.length > 0);
+    assert.equal(browser.calls.filter((call) => call.input.text === "Signed in as").length, 3);
+  });
+
+  it("gives up without a frame when a slow sign-in never arrives", async () => {
+    const browser = fakeBrowser({ slowSignIn: 99 });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(signedInScenario);
+
+    assert.equal(result.shots.length, 0);
+    assert.match(result.problems[0], /^Sign-in did not reach/);
+    assert.equal(browser.calls.filter((call) => call.input.text === "Signed in as").length, 6);
+  });
+
   it("takes exactly the screenshots of the frame plan, with the planned frames on each", async () => {
     const browser = fakeBrowser();
     const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);

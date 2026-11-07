@@ -26,7 +26,7 @@ function runOn(document: object, rules: Partial<VaultRules>) {
   const script = sensitiveBoxesScript(["phi"], [], { ...NO_VAULT_RULES, ...rules });
   const run = new Function("document", "window", "NodeFilter", "getComputedStyle", `return (${script})();`);
 
-  return run(document, { scrollX: 0, scrollY: 0 }, { SHOW_TEXT: 4 }, () => ({ visibility: "visible" }));
+  return run({ elementsFromPoint: () => [], ...document }, { scrollX: 0, scrollY: 0 }, { SHOW_TEXT: 4 }, () => ({ visibility: "visible" }));
 }
 
 // A page that answers only what the script asks: the selectors it queries, the text nodes under a root and the ranges it measures.
