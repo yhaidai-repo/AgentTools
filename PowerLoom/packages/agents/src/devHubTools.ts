@@ -1,6 +1,7 @@
 import type { AgentDefinition } from "@agenttools/config";
 import type { ToolDefinition } from "@agenttools/runtime";
 import { waitForStack, type DevHubAnswer, type StackServiceState, type StackStatus, type StackWait } from "@powerloom/devhub";
+import { ownerPrefix } from "@powerloom/sandbox";
 import { toMarkdownTable } from "@powerloom/sql";
 import { z } from "zod";
 import type { AgentDeps } from "./models/AgentDeps";
@@ -13,7 +14,7 @@ import { acquireDevHub } from "./devHubLease";
 
 // "localStack": the stored key from before the rename to DevHub (2026-10-14): agents' saved switches keep working.
 export const DEVHUB_INTEGRATION = "localStack";
-// DevHub knows a stack started by a run under this prefix plus the run id.
+// DevHub knows a stack started by a run under this prefix plus the run id, behind the stack's own ownerPrefix().
 export const RUN_OWNER_PREFIX = "powerloom-run-";
 // A chat session's stack (user decision 2026-10-24: a chat is not a run); the MCP server stops it with the session.
 export const CHAT_OWNER_PREFIX = "powerloom-chat-";
@@ -53,14 +54,24 @@ export function createDevHubTools(deps: AgentDeps, agent: AgentDefinition, conte
   ];
 }
 
+// What every run's owner name of this stack starts with: the sweeps match by it.
+export function runOwnerPrefix(): string {
+  return `${ownerPrefix()}${RUN_OWNER_PREFIX}`;
+}
+
+// What every chat session's owner name of this stack starts with.
+export function chatOwnerPrefix(): string {
+  return `${ownerPrefix()}${CHAT_OWNER_PREFIX}`;
+}
+
 // The runner stops the run's stack by this name when the run ends.
 export function stackOwner(runId: number): string {
-  return `${RUN_OWNER_PREFIX}${runId}`;
+  return `${runOwnerPrefix()}${runId}`;
 }
 
 // The MCP server stops the session's stack by this name when the session ends.
 export function chatOwner(sessionId: string): string {
-  return `${CHAT_OWNER_PREFIX}${sessionId}`;
+  return `${chatOwnerPrefix()}${sessionId}`;
 }
 
 function listServicesTool(deps: AgentDeps, context: OutsideAccessContext, access: DevHubAccess) {

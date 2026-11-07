@@ -1,5 +1,5 @@
-using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using PowerLoom.DevHubIntegration.Features.BrowserArtefacts.Models;
 using PowerLoom.Features.Cleanup;
 using PowerLoom.Features.Cleanup.Models;
@@ -11,12 +11,18 @@ namespace PowerLoom.DevHubIntegration.Features.BrowserArtefacts;
 // A run's browser recordings (video, trace, screenshots) past the buffer; a run whose test report has a failed case or
 // that reported a bug keeps them longer. The browser service lists the owners and deletes; unset or silent, nothing
 // happens until the next day. The test report (verdicts, cases, file names) stays in the database.
-public sealed partial class BrowserArtefactsCleaner(PowerLoomDbContext db, IBrowserArtefacts artefacts) : IArtefactCleaner
+public sealed class BrowserArtefactsCleaner(PowerLoomDbContext db, IBrowserArtefacts artefacts, IOptions<BrowserServiceOptions> options) : IArtefactCleaner
 {
     public const string StoreName = "browser-artefacts";
-    private const string OwnerPrefix = "powerloom-run-";
+    private const string RunOwnerPrefix = "powerloom-run-";
+    private const string ChatOwnerPrefix = "powerloom-chat-";
 
     public string Store => StoreName;
+
+    // The stack's own prefix (POWERLOOM_OWNER_PREFIX) in front of the owner names its runs and chats get; empty on the live stack.
+    private string RunPrefix => options.Value.OwnerPrefix + RunOwnerPrefix;
+
+    private string ChatPrefix => options.Value.OwnerPrefix + ChatOwnerPrefix;
 
     public async Task<CleanerResult> CleanAsync(CleanupContext context, CancellationToken cancellation)
     {
@@ -42,7 +48,7 @@ public sealed partial class BrowserArtefactsCleaner(PowerLoomDbContext db, IBrow
         {
             var due = RunIdOf(owner.Owner) is { } runId
                 ? await IsDueAsync(context, owner, runId, cancellation)
-                : owner.Owner.StartsWith("powerloom-chat-", StringComparison.Ordinal) && await ChatIsDueAsync(context, owner, cancellation);
+                : owner.Owner.StartsWith(ChatPrefix, StringComparison.Ordinal) && await ChatIsDueAsync(context, owner, cancellation);
 
             if (due)
                 actions.Add(await DeleteAsync(context, owner, cancellation));
@@ -107,13 +113,13 @@ public sealed partial class BrowserArtefactsCleaner(PowerLoomDbContext db, IBrow
         return context.DryRun ? CleanupAction.Planned(StoreName, owner.Owner, deleted.Bytes) : CleanupAction.Removed(StoreName, owner.Owner, deleted.Bytes);
     }
 
-    private static long? RunIdOf(string owner)
+    private long? RunIdOf(string owner)
     {
-        var match = RunOwner().Match(owner);
+        if (!owner.StartsWith(RunPrefix, StringComparison.Ordinal))
+            return null;
 
-        return match.Success ? long.Parse(match.Groups[1].Value) : null;
+        var id = owner[RunPrefix.Length..];
+
+        return id.Length > 0 && id.All(char.IsAsciiDigit) && long.TryParse(id, out var runId) ? runId : null;
     }
-
-    [GeneratedRegex($"^{OwnerPrefix}([0-9]+)$")]
-    private static partial Regex RunOwner();
 }

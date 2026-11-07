@@ -1,3 +1,4 @@
+import { ownerPrefix } from "@powerloom/sandbox";
 import { checkRestoreFitsClient } from "./http/requestTimeouts";
 import type { SandboxConfig } from "./models/SandboxConfig";
 
@@ -30,6 +31,7 @@ function readConfig(): SandboxConfig {
     restoreTimeoutMs: number("SANDBOX_RESTORE_TIMEOUT_MS", 15 * 60_000),
     proxySecret: process.env.SANDBOX_PROXY_SECRET || null,
     imageCatalogPath: process.env.SANDBOX_IMAGES || null,
+    ownerPrefix: ownerPrefix(),
     composeProject: process.env.COMPOSE_PROJECT_NAME || null,
   };
 }

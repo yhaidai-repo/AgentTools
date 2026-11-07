@@ -1,5 +1,5 @@
 // First import: @powerloom/agents patches dns.lookup, and imports run in order, so no client is created before it.
-import { AGENT_DEFAULTS, AgentDepsFactory, CodexDeviceLogin, CodexHome, DevHubLeases, GLOBAL_DEFAULTS, clearReviewCheckouts, closeOrphanedBrowser, closeRunBrowser, createAzureUserLogin, depsEnvFromProcess, devHubsOfVaults, liveRunsOf, recoverInterruptedRuns, removeOrphanedSandboxes, removeRunSandbox, requireEnv, runAgentTask, spawnCodexLogin, stackOwner, stopOrphanedStack, stopRunStack, type AgentDeps, type LiveRuns, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
+import { AGENT_DEFAULTS, AgentDepsFactory, CodexDeviceLogin, CodexHome, DevHubLeases, GLOBAL_DEFAULTS, clearReviewCheckouts, closeOrphanedBrowser, closeRunBrowser, createAzureUserLogin, depsEnvFromProcess, devHubsOfVaults, liveRunsOf, recoverInterruptedRuns, removeOrphanedSandboxes, removeRunSandbox, requireEnv, runAgentTask, spawnCodexLogin, stackOwner, stopOrphanedStack, stopRunStack, WorktreeLeases, type AgentDeps, type LiveRuns, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
 import { captureConsoleErrors, saveClaudeEnvTokenReport, type AgentRunJob } from "@powerloom/core";
 import { OUTSIDE_KINDS, createDb, dataAccess, localItem, runFailureReport } from "@powerloom/db";
 import { BrowserClient } from "@powerloom/browser";
@@ -53,6 +53,8 @@ const azureLogin = createAzureUserLogin(db);
 const deps = await AgentDepsFactory.create(db, pool, env, { azureLogin, runtimes });
 // One run per DevHub at a time: a second run that needs a vault's DevHub waits for the first (its stack).
 const devHubLeases = new DevHubLeases();
+// One run per repo and branch at a time: two runs on one branch would share its worktree, so the second waits.
+const worktreeLeases = new WorktreeLeases();
 // The host's sandbox service, for the runs' sandbox cleanup; null where SANDBOX_URL / SANDBOX_TOKEN aren't set.
 const sandbox = env.sandbox ? new SandboxClient(env.sandbox.url, env.sandbox.token) : null;
 // PowerLoom's browser service, for the runs' browser cases; null where BROWSER_URL / BROWSER_TOKEN aren't set.
@@ -99,7 +101,7 @@ async function runAndReport(job: AgentRunJob, stop: AbortSignal): Promise<void> 
       azure = runDeps.azure;
       const runWorktree: RunWorktreeSlot = { current: null };
       const runShellRoute: RunShellRouteSlot = { current: null };
-      const runtimes = workspaceRuntimes(runDeps.runtimes, workspaceResolver(runDeps, runWorktree, runShellRoute));
+      const runtimes = workspaceRuntimes(runDeps.runtimes, workspaceResolver(runDeps, runWorktree, runShellRoute, stop));
       const result = await runAgentTask({ ...runDeps, runtimes, runWorktree, runShellRoute, runBuildLog: { runs: [], restores: [] }, stop, devHubLeases }, job);
       return result ? { runId: result.runId, outcome: result.outcome, error: result.error ?? null } : null;
     },
@@ -108,6 +110,7 @@ async function runAndReport(job: AgentRunJob, stop: AbortSignal): Promise<void> 
       async (completed) => { if (devHub && completed.runId !== null) logStackNote(await stopRunStack(devHub.client, completed.runId)); },
       async (completed) => { if (sandbox && completed.runId !== null) logStackNote(await removeRunSandbox(sandbox, completed.runId)); },
       async (completed) => { if (completed.runId !== null) devHubLeases.release(stackOwner(completed.runId)); },
+      async (completed) => { if (completed.runId !== null) worktreeLeases.release(String(completed.runId)); },
       async () => { await deps.closeAzure(azure); },
     ],
     report: (completed) => report(job.taskId, completed),
@@ -115,11 +118,11 @@ async function runAndReport(job: AgentRunJob, stop: AbortSignal): Promise<void> 
 }
 
 // A run with a workspace runs in its branch's worktree of the vault's repo cache; GSD comes from GSD_CORE_DIR.
-function workspaceResolver(runDeps: AgentDeps, runWorktree: RunWorktreeSlot, runShellRoute: RunShellRouteSlot): WorkspaceResolver {
+function workspaceResolver(runDeps: AgentDeps, runWorktree: RunWorktreeSlot, runShellRoute: RunShellRouteSlot, stop: AbortSignal): WorkspaceResolver {
   const worktreeRoot = join(runDeps.repoCacheRoot, WORKTREES, basename(runDeps.repoCache.root));
   const identity = { name: process.env.AGENT_GIT_NAME ?? "PowerLoom agent", email: process.env.AGENT_GIT_EMAIL ?? "agent@powerloom.local" };
 
-  return new WorkspaceResolver(runDeps.repoCache, new GsdWorktreePreparer(), { worktreeRoot, gsdCore: process.env.GSD_CORE_DIR ?? null, identity }, runWorktree, runShellRoute);
+  return new WorkspaceResolver(runDeps.repoCache, new GsdWorktreePreparer(), { worktreeRoot, gsdCore: process.env.GSD_CORE_DIR ?? null, identity }, runWorktree, runShellRoute, { leases: worktreeLeases, signal: stop });
 }
 
 // At start: a browser case a run left behind (the runner stopped mid-run) is closed, and its stack is stopped on every

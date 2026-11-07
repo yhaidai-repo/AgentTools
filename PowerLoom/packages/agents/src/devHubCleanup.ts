@@ -1,5 +1,5 @@
 import type { DevHubClient } from "@powerloom/devhub";
-import { CHAT_OWNER_PREFIX, RUN_OWNER_PREFIX, stackOwner } from "./devHubTools";
+import { chatOwnerPrefix, runOwnerPrefix, stackOwner } from "./devHubTools";
 
 type DevHubCalls = Pick<DevHubClient, "status" | "stop">;
 
@@ -17,12 +17,12 @@ export async function stopOwnedStack(client: DevHubCalls, owner: string): Promis
 // The runner's start: a stack a run left behind (the runner stopped mid-run) is orphaned, unless its run is one the
 // runner is running now (`liveOwners`, empty at a cold start).
 export async function stopOrphanedStack(client: DevHubCalls, liveOwners: ReadonlySet<string> = new Set()): Promise<string | null> {
-  return stopStackOwnedBy(client, (owner) => owner.startsWith(RUN_OWNER_PREFIX) && !liveOwners.has(owner));
+  return stopStackOwnedBy(client, (owner) => owner.startsWith(runOwnerPrefix()) && !liveOwners.has(owner));
 }
 
 // The MCP server's start: no chat session survives a restart, so a stack a session left behind is orphaned.
 export async function stopOrphanedChatStack(client: DevHubCalls): Promise<string | null> {
-  return stopStackOwnedBy(client, (owner) => owner.startsWith(CHAT_OWNER_PREFIX));
+  return stopStackOwnedBy(client, (owner) => owner.startsWith(chatOwnerPrefix()));
 }
 
 async function stopStackOwnedBy(client: DevHubCalls, isOurs: (owner: string) => boolean): Promise<string | null> {

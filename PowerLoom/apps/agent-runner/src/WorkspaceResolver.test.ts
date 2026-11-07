@@ -5,7 +5,9 @@ import type { RunShellRouteSlot, RunWorktreeSlot } from "@powerloom/agents";
 import type { AgentEvent, AgentRequest, AgentRuntime, RepoRef } from "@agenttools/runtime";
 import type { GitIdentityEnv } from "./models/GitIdentityEnv";
 import type { GsdWorktreeOptions } from "./models/GsdWorktreeOptions";
+import type { WorkspaceLeasing } from "./models/WorkspaceLeasing";
 import type { WorkspaceRepos } from "./models/WorkspaceRepos";
+import { WorktreeLeases } from "@powerloom/agents";
 import { WorkspaceResolver } from "./WorkspaceResolver";
 import { WorkspaceRuntime } from "./WorkspaceRuntime";
 
@@ -60,8 +62,16 @@ function workspaceRequest(gsd: boolean): AgentRequest {
   return request({ env: { KEEP: "1" }, settingSources: ["project"], workspace: { repo, branch: "feature/123-totals", baseBranch: "develop", gsd, gsdSeed: seed } });
 }
 
-function resolver(repos: WorkspaceRepos, gsd: FakeGsd, gsdCore: string | null = "D:/gsd-core", slot: RunWorktreeSlot = { current: null }, route: RunShellRouteSlot = { current: null }): WorkspaceResolver {
-  return new WorkspaceResolver(repos, gsd, { worktreeRoot: ROOT, gsdCore, identity }, slot, route);
+function resolver(repos: WorkspaceRepos, gsd: FakeGsd, gsdCore: string | null = "D:/gsd-core", slot: RunWorktreeSlot = { current: null }, route: RunShellRouteSlot = { current: null }, leasing: WorkspaceLeasing | null = null): WorkspaceResolver {
+  return new WorkspaceResolver(repos, gsd, { worktreeRoot: ROOT, gsdCore, identity }, slot, route, leasing);
+}
+
+function leasedResolver(leases: WorktreeLeases, waitSignal?: AbortSignal): WorkspaceResolver {
+  return resolver(new FakeRepos(), new FakeGsd(), "D:/gsd-core", { current: null }, { current: null }, { leases, signal: waitSignal });
+}
+
+function runOn(runId: string, branch: string): AgentRequest {
+  return request({ runId, workspace: { repo, branch, baseBranch: "develop", gsd: false } });
 }
 
 describe("WorkspaceResolver", () => {
@@ -189,6 +199,59 @@ async function drain(events: AsyncIterable<AgentEvent>): Promise<number> {
 
   return count;
 }
+
+describe("WorkspaceResolver leases", () => {
+  it("makes two runs on one branch take turns: the second opens its workspace when the first run's lease is freed", async () => {
+    const leases = new WorktreeLeases();
+    const first = await leasedResolver(leases).resolve(runOn("7", "feature/123-totals"));
+    let secondOpened = false;
+
+    const second = leasedResolver(leases).resolve(runOn("8", "feature/123-totals")).then(() => { secondOpened = true; });
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    first.release();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    assert.equal(secondOpened, false, "the workspace being released at the end of its agent run does not free the branch");
+
+    leases.release("7");
+    await second;
+
+    assert.equal(secondOpened, true);
+    assert.equal(leases.holder(worktree), "8");
+  });
+
+  it("lets two runs on two branches open their workspaces at once", async () => {
+    const leases = new WorktreeLeases();
+
+    await leasedResolver(leases).resolve(runOn("7", "feature/123-totals"));
+    await leasedResolver(leases).resolve(runOn("8", "feature/456-tax"));
+
+    assert.equal(leases.holder(worktree), "7");
+    assert.equal(leases.holder(join(ROOT, "app", "feature-456-tax")), "8");
+  });
+
+  it("refuses a stopped run that finds its branch held by another run, naming the holder", async () => {
+    const leases = new WorktreeLeases();
+    const stop = new AbortController();
+
+    await leasedResolver(leases).resolve(runOn("7", "feature/123-totals"));
+    stop.abort();
+
+    await assert.rejects(leasedResolver(leases, stop.signal).resolve(runOn("8", "feature/123-totals")), /stopped while waiting for branch feature\/123-totals of app, in use by run 7/);
+  });
+
+  it("keeps the same run's lease when its workspace opens again, and takes no lease without leasing", async () => {
+    const leases = new WorktreeLeases();
+
+    await leasedResolver(leases).resolve(runOn("7", "feature/123-totals"));
+    await leasedResolver(leases).resolve(runOn("7", "feature/123-totals"));
+    await resolver(new FakeRepos(), new FakeGsd()).resolve(runOn("9", "feature/789-other"));
+
+    assert.equal(leases.holder(worktree), "7");
+    assert.equal(leases.holder(join(ROOT, "app", "feature-789-other")), null);
+  });
+});
 
 describe("WorkspaceRuntime", () => {
   it("runs the resolved request and releases the repo when the run ends", async () => {

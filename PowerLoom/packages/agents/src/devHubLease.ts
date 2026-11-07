@@ -4,17 +4,11 @@
 // The lease lives in the runner process: one runner owns every run's DevHub use (a chat session's stack is DevHub's
 // own owner check, as before). Keyed by the DevHub's URL, so vaults sharing a DevHub share its lease.
 
+import { KeyedLeases } from "./KeyedLeases";
 import type { AgentDeps } from "./models/AgentDeps";
 import type { DevHubAccess } from "./models/DevHubAccess";
-
-export type LeaseAnswer = { ok: true } | { ok: false; reason: string };
-
-export interface LeaseWait {
-  /** How long to wait for the holder to end before refusing; 0 refuses at once. */
-  waitMs?: number;
-  /** The run's stop: a stopped run gives up waiting. */
-  signal?: AbortSignal;
-}
+import type { LeaseAnswer } from "./models/LeaseAnswer";
+import type { LeaseWait } from "./models/LeaseWait";
 
 // How long start_stack waits for another run's DevHub use to end before it answers with a refusal.
 export const DEVHUB_LEASE_WAIT_MS = 5 * 60_000;
@@ -26,79 +20,26 @@ export async function acquireDevHub(deps: AgentDeps, access: DevHubAccess, owner
 }
 
 export class DevHubLeases {
-  private readonly holders = new Map<string, string>();
-  private readonly waiters = new Map<string, Set<() => void>>();
+  private readonly leases = new KeyedLeases();
 
   holder(url: string): string | null {
-    return this.holders.get(url) ?? null;
+    return this.leases.holder(url);
   }
 
-  /** The owner's lease on the DevHub, at once when it is free or the owner's already, else after the holder releases it. */
   async acquire(url: string, owner: string, wait: LeaseWait = {}): Promise<LeaseAnswer> {
-    const deadline = Date.now() + (wait.waitMs ?? DEVHUB_LEASE_WAIT_MS);
-    let holder = this.otherHolder(url, owner);
+    const taken = await this.leases.acquire(url, owner, { ...wait, waitMs: wait.waitMs ?? DEVHUB_LEASE_WAIT_MS });
 
-    while (holder !== null && !wait.signal?.aborted && deadline > Date.now()) {
-      await this.releasedWithin(url, deadline - Date.now(), wait.signal);
-      holder = this.otherHolder(url, owner);
-    }
-
-    if (holder === null) {
-      this.holders.set(url, owner);
-
-      return { ok: true };
-    }
-
-    return { ok: false, reason: this.refusal(url, holder, wait.signal) };
+    return taken.ok ? taken : { ok: false, reason: this.refusal(url, taken.holder, taken.stopped) };
   }
 
   /** Frees every DevHub the owner holds (the run ended); a release by someone else is ignored. */
   release(owner: string): string[] {
-    const freed: string[] = [];
-
-    for (const [url, holder] of this.holders) {
-      if (holder === owner) {
-        this.holders.delete(url);
-        freed.push(url);
-        this.wake(url);
-      }
-    }
-
-    return freed;
+    return this.leases.release(owner);
   }
 
-  private otherHolder(url: string, owner: string): string | null {
-    const holder = this.holders.get(url);
-
-    return holder === undefined || holder === owner ? null : holder;
-  }
-
-  private refusal(url: string, holder: string, signal?: AbortSignal): string {
-    return signal?.aborted
+  private refusal(url: string, holder: string, stopped: boolean): string {
+    return stopped
       ? `The run was stopped while waiting for DevHub ${url}, in use by ${holder}.`
       : `DevHub ${url} is in use by ${holder} (its stack); it is free again when that run ends. Try again later, or finish without the local stack.`;
-  }
-
-  private releasedWithin(url: string, ms: number, signal?: AbortSignal): Promise<void> {
-    return new Promise((resolve) => {
-      const waiting = this.waiters.get(url) ?? new Set();
-      const done = () => {
-        clearTimeout(timer);
-        waiting.delete(done);
-        signal?.removeEventListener("abort", done);
-        resolve();
-      };
-      const timer = setTimeout(done, ms);
-
-      waiting.add(done);
-      this.waiters.set(url, waiting);
-      signal?.addEventListener("abort", done, { once: true });
-    });
-  }
-
-  private wake(url: string): void {
-    for (const waiter of [...(this.waiters.get(url) ?? [])]) {
-      waiter();
-    }
   }
 }

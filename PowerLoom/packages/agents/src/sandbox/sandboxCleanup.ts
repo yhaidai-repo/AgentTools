@@ -1,5 +1,5 @@
 import type { SandboxClient } from "@powerloom/sandbox";
-import { RUN_OWNER_PREFIX, stackOwner } from "../devHubTools";
+import { runOwnerPrefix, stackOwner } from "../devHubTools";
 
 type RemoveCalls = Pick<SandboxClient, "removeOwned" | "removeByPrefix">;
 type SweepCalls = RemoveCalls & Pick<SandboxClient, "list">;
@@ -13,10 +13,10 @@ export async function removeRunSandbox(client: RemoveCalls, runId: number): Prom
 // runner is running now (`liveOwners`, empty at a cold start: then every run's sandbox goes in one call).
 export async function removeOrphanedSandboxes(client: SweepCalls, liveOwners: ReadonlySet<string> = new Set()): Promise<string | null> {
   if (liveOwners.size === 0) {
-    return noteOf(await client.removeByPrefix(RUN_OWNER_PREFIX));
+    return noteOf(await client.removeByPrefix(runOwnerPrefix()));
   }
 
-  const listed = await client.list(RUN_OWNER_PREFIX);
+  const listed = await client.list(runOwnerPrefix());
 
   if (!listed.ok) {
     return `removing sandboxes failed: ${listed.message}`;

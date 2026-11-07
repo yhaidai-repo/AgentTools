@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using PowerLoom.DevHubIntegration.Features.BrowserArtefacts;
 using PowerLoom.DevHubIntegration.Features.BrowserArtefacts.Models;
 using PowerLoom.Features.Cleanup;
@@ -38,7 +39,7 @@ public sealed class ChatBrowserRetentionTests(PowerLoomHost host)
         var artefacts = new FixtureArtefacts(failure);
         foreach (var owner in new[] { expired, closed, live, other, unknown }) artefacts.Owners.Add(new OwnerArtefacts(owner, 42, old));
         artefacts.Owners.Add(new OwnerArtefacts(recent, 42, now.UtcDateTime));
-        var cleaner = new BrowserArtefactsCleaner(db, artefacts);
+        var cleaner = new BrowserArtefactsCleaner(db, artefacts, Options.Create(new BrowserServiceOptions()));
         var result = await cleaner.CleanAsync(new CleanupContext(a, new CleanupSettings { DryRun = dryRun, BrowserArtefactDays = 14 }, now), CancellationToken.None);
         Assert.Equal(new[] { expired, closed }.Order(), result.Actions.Select(action => action.Target).Order());
         Assert.All(result.Actions, action => { Assert.Equal(!dryRun && !failure, action.Deleted); Assert.Equal(failure, action.Error is not null); });

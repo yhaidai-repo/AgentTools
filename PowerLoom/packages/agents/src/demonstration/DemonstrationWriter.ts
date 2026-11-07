@@ -20,6 +20,7 @@ import { renderTool } from "./renderTool";
 import { guideProblems } from "./validation";
 import { referencedImages } from "./referencedImages";
 import { hasBrowserSwitch } from "../browser/browserToolset";
+import { stackOwner } from "../devHubTools";
 
 export const DEMONSTRATION_INTEGRATION = "writeDemonstrations";
 const CANT_START = "The demonstration can't start: ";
@@ -129,7 +130,7 @@ export class DemonstrationWriter implements RunWriter, ScenarioHost {
 
     await this.context.deps.db.insert(guideAsset).values({ id, taskId: task.id, vault: task.vault, name: media.name, sha256, mediaType, content }).onConflictDoNothing();
 
-    const image: GuideImage = { ...media, id, sha256, mediaType, bytes: content.length, sourceOwner: this.capture.runOwner ?? "powerloom-run-" + this.runId, inspectedAt: new Date().toISOString() };
+    const image: GuideImage = { ...media, id, sha256, mediaType, bytes: content.length, sourceOwner: this.capture.runOwner ?? stackOwner(this.runId), inspectedAt: new Date().toISOString() };
 
     this.checkpoint.images = [...this.checkpoint.images.filter((i) => i.name !== media.name), image];
     await this.invalidateReport("Media changed; revalidate and write the guide again.");
@@ -196,7 +197,7 @@ export class DemonstrationWriter implements RunWriter, ScenarioHost {
           return error(this.requestProblem ?? "Guide input missing.");
         }
 
-        const problems = guideProblems(input, this.request, referencedImages(input, this.checkpoint.images), log, this.capture.runOwner ?? "powerloom-run-" + this.runId);
+        const problems = guideProblems(input, this.request, referencedImages(input, this.checkpoint.images), log, this.capture.runOwner ?? stackOwner(this.runId));
 
         if (problems.length) {
           return error(problems.join("; "));
@@ -237,7 +238,7 @@ export class DemonstrationWriter implements RunWriter, ScenarioHost {
       return report;
     }
 
-    const problems = this.log ? guideProblems(report, this.request!, referencedImages(report, this.checkpoint.images), this.log, this.capture.runOwner ?? "powerloom-run-" + this.runId) : ["Read evidence is unavailable"];
+    const problems = this.log ? guideProblems(report, this.request!, referencedImages(report, this.checkpoint.images), this.log, this.capture.runOwner ?? stackOwner(this.runId)) : ["Read evidence is unavailable"];
 
     return problems.length ? { ...report, status: "partial", blockers: [...report.blockers, ...problems] } : report;
   }
