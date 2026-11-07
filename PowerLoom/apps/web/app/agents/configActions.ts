@@ -180,7 +180,7 @@ function readAgentForm(form: FormData, current: AgentDefinition): AgentDefinitio
     model: { provider: providerOfModel(model, current.model.provider), model, ...(effort ? { effort: effort as AgentDefinition["model"]["effort"] } : {}) },
     limits: { maxTurns: Number(text(form, "maxTurns")), timeoutMinutes: Number(text(form, "timeoutMinutes")) },
     budgets: { perRunUsd: Number(text(form, "perRunUsd")), dailyUsd: Number(text(form, "dailyUsd")) },
-    capabilities: { webAccess: form.get("webAccess") === "on", integrations: readIntegrations(form, current) },
+    capabilities: { ...current.capabilities, webAccess: form.get("webAccess") === "on", integrations: readIntegrations(form, current) },
     skills: form.getAll("skills").map(String),
     prompt: text(form, "prompt"),
     options: readOptions(form, current),

@@ -121,7 +121,7 @@ function applyChanges(current: AgentDefinition, input: UpdateAgentInput): AgentD
     model: input.model ? withModelProvider(input.model) : current.model,
     limits: input.limits ?? current.limits,
     budgets: input.budgets ?? current.budgets,
-    capabilities: { webAccess: input.webAccess ?? current.capabilities.webAccess, integrations },
+    capabilities: { ...current.capabilities, webAccess: input.webAccess ?? current.capabilities.webAccess, integrations },
     skills: input.skills ?? current.skills,
     options: { ...current.options, ...(input.options ?? {}) },
     canAssign: input.canAssign ?? current.canAssign,

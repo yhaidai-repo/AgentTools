@@ -13,7 +13,7 @@ export const SEEN_IN_CALLS_ONLY = "Seen in calls only";
 export function toolCatalog(offers: ToolOffer[], inPeriod: DataAccessCall[], latestEver: Map<string, Date>): ToolCatalogRow[] {
   const rows = new Map<string, ToolCatalogRow>();
 
-  for (const offer of offers) {
+  for (const offer of byOfferedAt(offers)) {
     addOffer(rows, offer);
   }
 
@@ -24,11 +24,16 @@ export function toolCatalog(offers: ToolOffer[], inPeriod: DataAccessCall[], lat
   return [...rows.values()].map((row) => ({ ...row, holders: row.holders.sort(), lastUsed: latestEver.get(row.name) ?? null })).sort(bySourceThenName);
 }
 
+// Oldest first, so the newest offer's source and summary are the ones left on each row.
+function byOfferedAt(offers: ToolOffer[]): ToolOffer[] {
+  return [...offers].sort((left, right) => left.offeredAt.localeCompare(right.offeredAt));
+}
+
 function addOffer(rows: Map<string, ToolCatalogRow>, offer: ToolOffer): void {
   for (const tool of offer.tools) {
     const row = rows.get(tool.name) ?? { ...tool, holders: [], calls: 0, failed: 0, lastUsed: null };
 
-    rows.set(tool.name, { ...row, holders: [...new Set([...row.holders, offer.holder])] });
+    rows.set(tool.name, { ...row, ...tool, holders: [...new Set([...row.holders, offer.holder])] });
   }
 }
 

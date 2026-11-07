@@ -26,4 +26,15 @@ describe("toolCatalog", () => {
     assert.deepEqual(rows.find((row) => row.name === "sql_query")?.lastUsed, new Date("2026-10-25T08:00:00Z"));
     assert.equal(rows.find((row) => row.name === "write_result")?.lastUsed, null);
   });
+
+  it("takes each tool's source and summary from its newest offer and still merges the holders", () => {
+    const offers = [
+      { holder: "implementation", offeredAt: "2026-11-01T08:00:00Z", tools: [{ name: "browser_open", summary: "Open a page (old).", source: "DevHub (run services)" }] },
+      { holder: "planning", offeredAt: "2026-11-05T08:00:00Z", tools: [{ name: "browser_open", summary: "Open a page (new).", source: "Browser" }] },
+    ];
+
+    const rows = toolCatalog(offers, [], new Map());
+
+    assert.deepEqual(rows.map((row) => [row.name, row.source, row.summary, row.holders.join(",")]), [["browser_open", "Browser", "Open a page (new).", "implementation,planning"]]);
+  });
 });
