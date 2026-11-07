@@ -156,6 +156,33 @@ describe("scenario renderer", () => {
     assert.equal(browser.calls.at(-1)!.name, "browser_close");
   });
 
+  it("types into the field after a label that isn't linked to it", async () => {
+    const browser = fakeBrowser({ missing: "internal:label=\"Package hosts\"i", unlinkedLabel: true });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);
+    const typedInto = browser.calls.filter((call) => call.name === "browser_type").map((call) => call.input.target);
+
+    assert.equal(result.steps[0].ok, true);
+    assert.ok(typedInto.length > 0);
+    assert.ok(typedInto.every((target) => target === "[data-powerloom-field=\"target\"]"));
+  });
+
+  it("stops at a label with no single field after it, saying so", async () => {
+    const browser = fakeBrowser({ missing: "internal:label=\"Package hosts\"i" });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);
+
+    assert.match(result.steps[0].problem!, /Target not found: field labelled "Package hosts" \(0 usable fields follow a label\)/);
+    assert.equal(browser.calls.some((call) => call.name === "browser_type"), false);
+  });
+
+  it("fills a date field with its whole value at once", async () => {
+    const browser = fakeBrowser({ dateField: "internal:label=\"Package hosts\"i" });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);
+    const typed = browser.calls.filter((call) => call.name === "browser_type").map((call) => call.input.text);
+
+    assert.equal(result.steps[0].ok, true);
+    assert.deepEqual(typed, ["packages.example.test"]);
+  });
+
   it("never types into a password field", async () => {
     const browser = fakeBrowser({ password: "internal:label=\"Package hosts\"i" });
     const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);

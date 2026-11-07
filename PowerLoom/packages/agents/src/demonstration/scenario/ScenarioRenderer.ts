@@ -1,17 +1,20 @@
 import type { ToolDefinition } from "@agenttools/runtime";
 import type { GuideGateStep } from "@powerloom/core";
 import { beforeStepFrames, cursorAfter, finalFrame, typingChunks, typingFrame } from "./framePlan";
+import type { FoundTarget } from "./models/FoundTarget";
 import type { FrameCamera } from "./models/FrameCamera";
 import type { PlannedShot } from "./models/PlannedShot";
 import type { Point } from "./models/Point";
 import type { RenderResult } from "./models/RenderResult";
-import { CLEAR_OVERLAYS_SCRIPT, HIGHLIGHT_SCRIPT, TARGET_SCRIPT, captionScript, cookiesScript, endStateScript } from "./rendererScripts";
+import { CLEAR_OVERLAYS_SCRIPT, FIELD_BESIDE_LABEL, HIGHLIGHT_SCRIPT, TARGET_SCRIPT, captionScript, cookiesScript, endStateScript, fieldBesideLabelScript } from "./rendererScripts";
 import { ScenarioBrowser } from "./ScenarioBrowser";
 import type { Scenario, ScenarioSignIn, ScenarioStep, ScenarioTarget } from "./scenarioSchema";
 import { describeTarget, selectorOf, targetOf } from "./targets";
 import { COLOR_SCHEME, CURSOR_START, SETTLE_MS, VIEWPORT } from "./timing";
 
-type Located = { point: Point } | { problem: string };
+type Located = FoundTarget | { problem: string };
+type ToolTarget = { target: string; element: string };
+type TargetBox = { box: Record<string, unknown>; selector: string } | { problem: string };
 type TypeStep = Extract<ScenarioStep, { action: "type" }>;
 type SignInField = ScenarioSignIn["fields"][number];
 
@@ -155,8 +158,8 @@ export class ScenarioRenderer {
     }
 
     const to = located?.point ?? null;
-    const shown = await this.showBefore(scenario, index, beforeStepFrames(step, cursor, to, index === 0), result);
-    const problem = shown ?? await this.act(scenario, index, to ?? cursor, result);
+    const shown = await this.showBefore(scenario, index, beforeStepFrames(step, cursor, to, index === 0), result, located);
+    const problem = shown ?? await this.act(scenario, index, to ?? cursor, result, located);
 
     result.steps.push(stepOutcome(index, step, problem));
 
@@ -164,37 +167,52 @@ export class ScenarioRenderer {
   }
 
   private async locate(step: ScenarioStep, target: ScenarioTarget): Promise<Located> {
-    const found = await this.browser.evaluate(TARGET_SCRIPT, on(target));
+    const element = describeTarget(target);
+    const first = await this.findTarget(selectorOf(target), element);
+    const found = "problem" in first && "label" in target ? await this.findFieldBesideLabel(target.label, element) : first;
 
     if ("problem" in found) {
-      return { problem: `Target not found: ${describeTarget(target)} (${found.problem})` };
+      return { problem: `Target not found: ${element} (${found.problem})` };
     }
 
-    if (found.visible !== true) {
-      return { problem: `Target not visible: ${describeTarget(target)}` };
+    if (found.box.visible !== true) {
+      return { problem: `Target not visible: ${element}` };
     }
 
-    if (found.secret === true && step.action === "type") {
-      return { problem: `${describeTarget(target)} is a password field; a demonstration never types a secret.` };
+    if (found.box.secret === true && step.action === "type") {
+      return { problem: `${element} is a password field; a demonstration never types a secret.` };
     }
 
-    return { point: centerOf(found) };
+    return { point: centerOf(found.box), selector: found.selector, element, typesWhole: found.box.typesWhole === true };
+  }
+
+  private async findTarget(selector: string, element: string): Promise<TargetBox> {
+    const box = await this.browser.evaluate(TARGET_SCRIPT, { selector, element });
+
+    return "problem" in box ? { problem: String(box.problem) } : { box, selector };
+  }
+
+  // Older forms often have a <label> that isn't linked to its field (no for=), so Playwright's label lookup finds nothing.
+  private async findFieldBesideLabel(label: string, element: string): Promise<TargetBox> {
+    const tagged = await this.browser.evaluate(fieldBesideLabelScript(label));
+
+    return "problem" in tagged ? { problem: String(tagged.problem) } : this.findTarget(FIELD_BESIDE_LABEL, element);
   }
 
   // The step's screenshot, with its caption and highlight drawn by the page; they stay until the next step's.
-  private async showBefore(scenario: Scenario, index: number, frames: PlannedShot["frames"], result: RenderResult): Promise<string | null> {
+  private async showBefore(scenario: Scenario, index: number, frames: PlannedShot["frames"], result: RenderResult, found: FoundTarget | null): Promise<string | null> {
     if (frames.length === 0) {
       return null;
     }
 
     const step = scenario.steps[index];
-    const overlay = await this.overlay(step);
+    const overlay = await this.overlay(step, found);
 
     return overlay ?? this.shoot(scenario, { step: index, moment: "before", frames }, result);
   }
 
-  private async overlay(step: ScenarioStep): Promise<string | null> {
-    for (const { script, element } of overlayScripts(step)) {
+  private async overlay(step: ScenarioStep, found: FoundTarget | null): Promise<string | null> {
+    for (const { script, element } of overlayScripts(step, found)) {
       const drawn = await this.browser.evaluate(script, element);
 
       if ("problem" in drawn) {
@@ -205,14 +223,14 @@ export class ScenarioRenderer {
     return null;
   }
 
-  private async act(scenario: Scenario, index: number, cursor: Point, result: RenderResult): Promise<string | null> {
+  private async act(scenario: Scenario, index: number, cursor: Point, result: RenderResult, found: FoundTarget | null): Promise<string | null> {
     const step = scenario.steps[index];
 
-    if (step.action === "type") {
-      return this.type(scenario, index, step, cursor, result);
+    if (step.action === "type" && found) {
+      return this.type(scenario, index, step, cursor, result, found);
     }
 
-    const action = actionOf(step);
+    const action = actionOf(step, found);
 
     if (!action) {
       return null;
@@ -222,12 +240,14 @@ export class ScenarioRenderer {
   }
 
   // Click into the field, then fill it in growing prefixes with a screenshot each, so the text appears at a fixed rate.
-  private async type(scenario: Scenario, index: number, step: TypeStep, cursor: Point, result: RenderResult): Promise<string | null> {
-    const chunks = typingChunks(step.text);
-    let problem = await this.browser.run("browser_click", toolTarget(step.target));
+  // A date or time field rejects a partial value, so it gets the whole text at once.
+  private async type(scenario: Scenario, index: number, step: TypeStep, cursor: Point, result: RenderResult, found: FoundTarget): Promise<string | null> {
+    const target = { target: found.selector, element: found.element };
+    const chunks = found.typesWhole ? [step.text] : typingChunks(step.text);
+    let problem = await this.browser.run("browser_click", target);
 
     for (let at = 0; at < chunks.length && !problem; at++) {
-      problem = await this.typeChunk(scenario, index, step, { previous: chunks[at - 1] ?? "", chunk: chunks[at] }, cursor, result);
+      problem = await this.typeChunk(scenario, index, target, { previous: chunks[at - 1] ?? "", chunk: chunks[at] }, cursor, result);
     }
 
     if (!problem && step.submit) {
@@ -237,8 +257,8 @@ export class ScenarioRenderer {
     return problem ?? this.settle();
   }
 
-  private async typeChunk(scenario: Scenario, index: number, step: TypeStep, text: { previous: string; chunk: string }, cursor: Point, result: RenderResult): Promise<string | null> {
-    const typed = await this.browser.run("browser_type", { ...toolTarget(step.target), text: text.chunk });
+  private async typeChunk(scenario: Scenario, index: number, target: ToolTarget, text: { previous: string; chunk: string }, cursor: Point, result: RenderResult): Promise<string | null> {
+    const typed = await this.browser.run("browser_type", { ...target, text: text.chunk });
 
     return typed ?? this.shoot(scenario, { step: index, moment: "typing", frames: [typingFrame(text.previous, text.chunk, cursor)] }, result);
   }
@@ -282,14 +302,16 @@ export class ScenarioRenderer {
   }
 }
 
-function actionOf(step: ScenarioStep): { tool: string; input: Record<string, unknown> } | null {
+function actionOf(step: ScenarioStep, found: FoundTarget | null): { tool: string; input: Record<string, unknown> } | null {
+  const target = found ? { target: found.selector, element: found.element } : {};
+
   switch (step.action) {
     case "navigate":
       return { tool: "browser_navigate", input: { url: step.url } };
     case "click":
-      return { tool: "browser_click", input: toolTarget(step.target) };
+      return { tool: "browser_click", input: target };
     case "select":
-      return { tool: "browser_select_option", input: { ...toolTarget(step.target), values: [step.value] } };
+      return { tool: "browser_select_option", input: { ...target, values: [step.value] } };
     case "press":
       return { tool: "browser_press_key", input: { key: step.key } };
     case "wait":
@@ -300,23 +322,18 @@ function actionOf(step: ScenarioStep): { tool: string; input: Record<string, unk
 }
 
 /** What to clear and draw before the step's screenshot: last step's overlays go, this step's caption and highlight come. */
-function overlayScripts(step: ScenarioStep): { script: string; element?: { selector: string; element: string } }[] {
+function overlayScripts(step: ScenarioStep, found: FoundTarget | null): { script: string; element?: { selector: string; element: string } }[] {
   const caption = step.action === "caption" ? step.text : "caption" in step ? step.caption : undefined;
 
   return [
     { script: CLEAR_OVERLAYS_SCRIPT },
     ...(caption ? [{ script: captionScript(caption) }] : []),
-    ...(step.action === "highlight" ? [{ script: HIGHLIGHT_SCRIPT, element: on(step.target) }] : []),
+    ...(step.action === "highlight" && found ? [{ script: HIGHLIGHT_SCRIPT, element: { selector: found.selector, element: found.element } }] : []),
   ];
 }
 
-/** The target as browser_evaluate runs a function on it. */
-function on(target: ScenarioTarget): { selector: string; element: string } {
-  return { selector: selectorOf(target), element: describeTarget(target) };
-}
-
 /** The target as the acting browser tools take it. */
-function toolTarget(target: ScenarioTarget): { target: string; element: string } {
+function toolTarget(target: ScenarioTarget): ToolTarget {
   return { target: selectorOf(target), element: describeTarget(target) };
 }
 
