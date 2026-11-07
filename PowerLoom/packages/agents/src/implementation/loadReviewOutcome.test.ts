@@ -75,4 +75,22 @@ describe("loadReviewOutcome", () => {
     assert.match(sql, /"pbi_id" = \$1/);
     assert.deepEqual(params, [7]);
   });
+
+  // The run config is the task's: a flow sets approval auto, or a caller of task_create does; nothing asks about a flow.
+  it("builds a task's latest plan without a review when the implementation task's run config says approval auto", async () => {
+    const { db } = dbWith({ version: 2, contentHash: workContentHash(TASK_TARGET) });
+    const noReview = { id: "XT-004", data: { runConfig: { approval: "auto" } } } as unknown as ItemRow;
+
+    const outcome = await loadReviewOutcome(db, noReview, TASK_TARGET);
+
+    assert.deepEqual(outcome, { kind: "approved", reviewId: null, planVersion: 2 });
+  });
+
+  it("keeps the review in charge for a run config that says ask, and for a task without one", async () => {
+    const { db } = dbWith({ version: 2, contentHash: workContentHash(TASK_TARGET) });
+    const asking = { id: "XT-004", data: { dependsOn: ["HT-002"], runConfig: { approval: "ask" } } } as unknown as ItemRow;
+
+    assert.deepEqual(await loadReviewOutcome(db, asking, TASK_TARGET), { kind: "approved", reviewId: "HT-002", planVersion: 2 });
+    assert.deepEqual(await loadReviewOutcome(db, IMPLEMENTATION_TASK, TASK_TARGET), { kind: "approved", reviewId: "HT-002", planVersion: 2 });
+  });
 });

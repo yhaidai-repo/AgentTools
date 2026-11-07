@@ -1,4 +1,5 @@
 using PowerLoom.Contracts;
+using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Flows.Engine;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Infrastructure.AgentConfig;
@@ -12,7 +13,7 @@ public static class FlowDefinitionRules
 {
     public static Problem? Check(FlowDefinitionInput definition)
     {
-        return NodesProblem(definition.Nodes) ?? EdgesProblem(definition) ?? RequiredCycleProblem(definition) ?? OptionalOnlySourceProblem(definition);
+        return NodesProblem(definition.Nodes) ?? ApprovalProblem(definition) ?? EdgesProblem(definition) ?? RequiredCycleProblem(definition) ?? OptionalOnlySourceProblem(definition);
     }
 
     public static async Task<Problem?> CheckAgentsAsync(FlowDefinitionInput definition, AgentConfigReader agents, CancellationToken cancellation)
@@ -32,6 +33,17 @@ public static class FlowDefinitionRules
         }
 
         return null;
+    }
+
+    // The flow's approval mode and each node's own: ask or auto (the TypeScript schema's enum).
+    private static Problem? ApprovalProblem(FlowDefinitionInput definition)
+    {
+        if (definition.Approval is not null && !RunConfigs.IsApproval(definition.Approval))
+            return Problem.Invalid($"Approval \"{definition.Approval}\" isn't \"{RunConfigs.Ask}\" or \"{RunConfigs.Auto}\".");
+
+        var node = definition.Nodes.FirstOrDefault(candidate => candidate.Approval is not null && !RunConfigs.IsApproval(candidate.Approval));
+
+        return node is null ? null : Problem.Invalid($"Node \"{node.Id}\": approval \"{node.Approval}\" isn't \"{RunConfigs.Ask}\" or \"{RunConfigs.Auto}\".");
     }
 
     private static Problem? NodesProblem(List<FlowNodeInput> nodes)

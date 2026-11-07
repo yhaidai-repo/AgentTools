@@ -99,6 +99,14 @@ describe("stationsOf", () => {
     assert.deepEqual(stopped.map((station) => station.note), [null, null, null]);
   });
 
+  it("notes a step that waits behind a review, ahead of a disabled agent, only while the execution runs", () => {
+    const waiting = { ...step("build", "builder", "open"), awaitsApproval: "HT-1" };
+    const steps = [step("plan", "planner", "done"), waiting, step("research", "researcher", "pending", null)];
+
+    assert.deepEqual(stationsOf(execution("running", steps), agents).map((station) => station.note), [null, "waiting for approval", null]);
+    assert.equal(stationsOf(execution("failed", steps), agents)[1].note, null);
+  });
+
   it("marks a disabled agent that waits without a task yet", () => {
     const view = execution("running", [step("plan", "planner", "done"), step("build", "builder", "pending", null), step("research", "researcher", "pending", null)]);
 

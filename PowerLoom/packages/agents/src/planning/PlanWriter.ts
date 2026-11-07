@@ -1,7 +1,9 @@
+import { DEFAULT_RUN_CONFIG, runConfigOf, type RunConfig } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
 import type { ToolDefinition } from "@agenttools/runtime";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { TaskContext } from "../models/TaskContext";
+import { runConfigBlock } from "../runConfig/runConfigBlock";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import { USER } from "../taskCreation/taskTargets";
 import type { RunWriter } from "../toolset/models/RunWriter";
@@ -29,7 +31,9 @@ export const WRITE_PLAN_INTEGRATION = "writePlan";
 // The planning agent's output (user decisions 2026-10-28/29, replacing design): GSD discusses and plans in the work's
 // worktree (a PBI's or a task's), write_plan stores the plan it left in .planning/, and the run hands the plan to a person
 // for review and the implementation task on behind that review's gate. Without a plan, only its questions (hand_off,
-// intent ask) hold the task open.
+// intent ask) hold the task open. The task's run config (user, 2026-11-07) decides what the run owes: the review only
+// with approval ask, the implementation task only when the run itself creates the next step (nextStep agent), and
+// ungated with approval auto; the writer doesn't check whether a flow is involved.
 export class PlanWriter implements RunWriter {
   readonly integration = WRITE_PLAN_INTEGRATION;
   commitDraft(): unknown { return this.draft; }
@@ -37,6 +41,7 @@ export class PlanWriter implements RunWriter {
   private readonly draft: PlanDraft = { plan: null };
   private prepared: Promise<PreparedPlanning> | null = null;
   private outcome: PlanningOutcome = { hasAsked: false, hasReview: false, hasImplementation: false };
+  private config: RunConfig = DEFAULT_RUN_CONFIG;
 
   constructor(private readonly context: TaskContext, private readonly folderAt: (worktree: string) => PlanningFolder = (worktree) => new WorktreePlanningFolder(worktree)) {}
 
@@ -47,7 +52,7 @@ export class PlanWriter implements RunWriter {
   async contextBlocks(task: ItemRow): Promise<string[]> {
     const { context, workspace, subject } = await this.prepare(task);
 
-    return [context, workspaceBlock(workspace, subject)];
+    return [context, workspaceBlock(workspace, subject), runConfigBlock(this.config)];
   }
 
   async workspace(task: ItemRow): Promise<WriterWorkspace | null> {
@@ -59,7 +64,8 @@ export class PlanWriter implements RunWriter {
   async commit(target: WriterTarget): Promise<string[]> {
     const implementationIds = target.tasks.flatMap((task, index) => (task.assignee === IMPLEMENT_TASK_TYPE ? [target.taskIds[index]] : []));
 
-    this.outcome = handoffOutcome(target);
+    this.config = runConfigOf(target.task.data);
+    this.outcome = handoffOutcome(target, this.config);
 
     if (this.draft.plan) {
       await commitPlan(target.deps.db, await workOwnerOf(target.deps.db, target.task), target.runId, this.draft.plan, await this.contentHash());
@@ -70,17 +76,22 @@ export class PlanWriter implements RunWriter {
     return [];
   }
 
-  // A plan goes to review and implementation waits behind it; without a plan, the questions that stop it hold the task.
+  // A plan goes to review (approval ask) and, when the run creates the next step, to implementation behind that review;
+  // without a plan, the questions that stop it hold the task.
   settlement(): WriterSettlement | null {
     if (!this.draft.plan) {
       return this.outcome.hasAsked ? null : { kind: "missing", output: "a plan (write_plan) or the questions that stop it (hand_off to a person, intent ask)" };
     }
 
-    if (!this.outcome.hasReview) {
+    if (this.config.approval === "ask" && !this.outcome.hasReview) {
       return { kind: "missing", output: "the plan review (hand_off to a person, intent review, gate approve)" };
     }
 
-    return this.outcome.hasImplementation ? null : { kind: "missing", output: `the implementation task (hand_off to ${IMPLEMENT_TASK_TYPE}, depends_on the review)` };
+    if (this.config.nextStep === "flow" || this.outcome.hasImplementation) {
+      return null;
+    }
+
+    return { kind: "missing", output: `the implementation task (hand_off to ${IMPLEMENT_TASK_TYPE}, intent continue${this.config.approval === "ask" ? ", depends_on the review" : ""})` };
   }
 
   // The work's content as the run planned from it; null for a writer that never prepared (nothing was planned from it).
@@ -95,6 +106,8 @@ export class PlanWriter implements RunWriter {
   }
 
   private async preparePlanning(task: ItemRow): Promise<PreparedPlanning> {
+    this.config = runConfigOf(task.data);
+
     const { deps } = this.context;
     const target = await loadWorkTarget(deps.db, task);
     const context = await buildPlanContext(deps.db, deps.vaultRoot, task, target);
@@ -109,14 +122,15 @@ export class PlanWriter implements RunWriter {
   }
 }
 
-function handoffOutcome(target: WriterTarget): PlanningOutcome {
+// With approval auto the implementation task needs no review behind it.
+function handoffOutcome(target: WriterTarget, config: RunConfig): PlanningOutcome {
   const reviewRefs = target.tasks.flatMap((task, index) => (isPlanReview(task) ? [`new:${index + 1}`, target.taskIds[index]] : []));
-  const isGatedImplementation = (task: CreatedTask) => task.assignee === IMPLEMENT_TASK_TYPE && task.dependsOn.some((ref) => reviewRefs.includes(ref));
+  const isImplementation = (task: CreatedTask) => task.assignee === IMPLEMENT_TASK_TYPE && (config.approval === "auto" || task.dependsOn.some((ref) => reviewRefs.includes(ref)));
 
   return {
     hasAsked: target.handoffs.some((handoff) => handoff.intent === "ask"),
     hasReview: reviewRefs.length > 0,
-    hasImplementation: target.tasks.some(isGatedImplementation),
+    hasImplementation: target.tasks.some(isImplementation),
   };
 }
 

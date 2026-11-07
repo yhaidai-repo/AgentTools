@@ -17,7 +17,7 @@ function review(targetStatus: string, targetResolution: string | null): HandoffV
 }
 
 function facts(overrides: Partial<ReviewFacts>): ReviewFacts {
-  return { subject: "PBI", reviews: [review("done", APPROVED)], plan: { version: 2, contentHash: "h1" }, contentHash: "h1", ...overrides };
+  return { subject: "PBI", reviews: [review("done", APPROVED)], plan: { version: 2, contentHash: "h1" }, contentHash: "h1", approval: "ask", ...overrides };
 }
 
 describe("decideReviewOutcome", () => {
@@ -68,6 +68,31 @@ describe("decideReviewOutcome", () => {
 
     assert.deepEqual(changed, { kind: "replan", reviewId: "HT-7-002", reason: "the task changed after plan v2 was made", corrections: "The task's title, description or acceptance criteria changed after the plan was made and reviewed: plan again from the task as it is now." });
     assert.deepEqual(unplanned, { kind: "blocked", reason: "HT-7-002 approved, but the task has no stored plan to implement." });
+  });
+
+  it("builds the latest plan of a run with approval auto without any review", () => {
+    const outcome = decideReviewOutcome(facts({ approval: "auto", reviews: [] }));
+
+    assert.deepEqual(outcome, { kind: "approved", reviewId: null, planVersion: 2 });
+  });
+
+  it("doesn't wait for a review that asked for changes or was cancelled when approval is auto", () => {
+    assert.equal(decideReviewOutcome(facts({ approval: "auto", reviews: [review("done", CHANGES)] })).kind, "approved");
+    assert.equal(decideReviewOutcome(facts({ approval: "auto", reviews: [review("cancelled", null)] })).kind, "approved");
+  });
+
+  it("still plans again when the work changed since the plan, and stops without a plan, whatever the approval", () => {
+    const changed = decideReviewOutcome(facts({ approval: "auto", reviews: [], subject: "task", contentHash: "h2" }));
+    const unplanned = decideReviewOutcome(facts({ approval: "auto", reviews: [], plan: null }));
+
+    assert.deepEqual([changed.kind, changed.kind === "replan" ? changed.reviewId : "-"], ["replan", null]);
+    assert.deepEqual(unplanned, { kind: "blocked", reason: "No review is required, but the PBI has no stored plan to implement." });
+  });
+
+  it("keeps waiting for the review of a run with approval ask", () => {
+    const outcome = decideReviewOutcome(facts({ approval: "ask", reviews: [] }));
+
+    assert.equal(outcome.kind, "blocked");
   });
 
   it("reads the latest review when the plan was reviewed more than once", () => {

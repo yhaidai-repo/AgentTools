@@ -97,7 +97,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         db.FlowExecutions.Add(execution);
         await db.SaveChangesAsync(cancellation);
 
-        var claim = itemId is null ? null : await targets.ClaimAsync(execution, graph.StartNodes[0], itemId, cancellation);
+        var claim = itemId is null ? null : await targets.ClaimAsync(execution, graph, graph.StartNodes[0], itemId, cancellation);
 
         if (claim is not null)
             return Failure(claim);

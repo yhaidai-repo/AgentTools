@@ -52,16 +52,34 @@ export function flowStepsOf(executionId: string, status: FlowExecutionStatus, de
     if (attributed) byNode.set(node.id, attributed);
   }
 
-  return nodes.map((node) => stepOf(node, byNode.get(node.id) ?? null, status));
+  return nodes.map((node) => stepOf(node, byNode.get(node.id) ?? null, status, tasks));
 }
 
-function stepOf(node: FlowAgentNode, task: FlowTaskRow | null, status: FlowExecutionStatus): FlowExecutionStep {
+function stepOf(node: FlowAgentNode, task: FlowTaskRow | null, status: FlowExecutionStatus, tasks: readonly FlowTaskRow[]): FlowExecutionStep {
   if (!task) {
     return { nodeId: node.id, itemId: null, status: status === "running" ? "pending" : "skipped", runs: 0, lastRunId: null, agent: node.agent, kind: node.kind };
   }
 
-  return { nodeId: node.id, itemId: task.id, status: task.status, runs: task.runs, lastRunId: task.lastRunId, agent: agentOf(task.assignee) ?? node.agent, kind: task.kind };
+  const review = awaitedReview(task, tasks);
+
+  return { nodeId: node.id, itemId: task.id, status: task.status, runs: task.runs, lastRunId: task.lastRunId, agent: agentOf(task.assignee) ?? node.agent, kind: task.kind, ...(review ? { awaitsApproval: review } : {}) };
 }
+
+// With approval ask the engine makes a task depend on the review its predecessor handed to a person: until that review
+// closes, the task waits for it.
+function awaitedReview(task: FlowTaskRow, tasks: readonly FlowTaskRow[]): string | null {
+  if (task.status !== "open" && task.status !== "blocked") {
+    return null;
+  }
+
+  const dependsOn = (task.data as { dependsOn?: unknown } | null)?.dependsOn;
+  const ids = Array.isArray(dependsOn) ? dependsOn : [];
+  const review = tasks.find((row) => ids.includes(row.id) && row.kind === "human" && !CLOSED.includes(row.status));
+
+  return review?.id ?? null;
+}
+
+const CLOSED: readonly string[] = ["done", "answered", "cancelled", "dismissed", "deleted"];
 
 // Fed by agent nodes through optional edges only, and not by the trigger: the engine never creates its task.
 function isOptionalOnly(definition: FlowDefinition, nodeId: string): boolean {

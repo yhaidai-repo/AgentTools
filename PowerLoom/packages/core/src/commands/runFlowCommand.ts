@@ -13,8 +13,8 @@ const input = z.object({
   target: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("pbi"), pbiId: pbiIdInput }),
     z.object({ kind: z.literal("task"), itemId: z.string().trim().min(1).describe("The open agent task's id, e.g. GT-001 (task_list); it becomes the task of the flow's first agent") }),
-    z.object({ kind: z.literal("new-task"), title: taskFields.title, description: taskFields.description, acceptanceCriteria: taskFields.acceptanceCriteria }),
-  ]).describe("What the flow runs for: a PBI (the vault needs Azure DevOps), an open agent task of the vault, or a new task made for the run (title, description, acceptance criteria)"),
+    z.object({ kind: z.literal("new-task"), title: taskFields.title, description: taskFields.description, acceptanceCriteria: taskFields.acceptanceCriteria, repos: taskFields.repos }),
+  ]).describe("What the flow runs for: a PBI (the vault needs Azure DevOps), an open agent task of the vault, or a new task made for the run (title, description, acceptance criteria, and the repos its agents work in: planning and implementation need one)"),
 });
 
 type RunFlowInput = z.infer<typeof input>;

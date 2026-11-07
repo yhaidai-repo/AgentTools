@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { formatTime } from "@/lib/format";
+import { APPROVAL_MODES, type ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PipelineView } from "@/models/PipelineView";
 
@@ -17,6 +18,12 @@ export function PipelineHeader({ view, actions }: { view: PipelineView; actions:
       </button>
       <input className="name nodrag" value={view.name} onChange={(event) => actions.rename(view.id, event.target.value)} placeholder="Pipeline name" aria-label="Pipeline name" />
       <span className={`state${view.dirty ? " dirty" : ""}`}>{stateText(view)}</span>
+      <label className="approval nodrag" title={APPROVAL_HINTS[view.approval]}>
+        <span>Approval</span>
+        <select value={view.approval} onChange={(event) => actions.setApproval(view.id, event.target.value as ApprovalMode)} disabled={view.busy} aria-label="Approval mode">
+          {APPROVAL_MODES.map((mode) => <option key={mode} value={mode}>{APPROVAL_LABELS[mode]}</option>)}
+        </select>
+      </label>
       {view.runningExecutionId && <ExecutionChip executionId={view.runningExecutionId} />}
       <span className="spacer" />
       <button type="button" className="small nodrag" onClick={() => actions.save(view.id)} disabled={view.busy || !view.dirty}>{view.busy ? "Working…" : "Save"}</button>
@@ -26,6 +33,13 @@ export function PipelineHeader({ view, actions }: { view: PipelineView; actions:
     </div>
   );
 }
+
+const APPROVAL_LABELS: Record<ApprovalMode, string> = { ask: "Ask", auto: "Auto" };
+
+const APPROVAL_HINTS: Record<ApprovalMode, string> = {
+  ask: "Ask for approval: a person approves the plan before the next step starts",
+  auto: "Auto: the next step starts without a review",
+};
 
 function ExecutionChip({ executionId }: { executionId: string }) {
   return (

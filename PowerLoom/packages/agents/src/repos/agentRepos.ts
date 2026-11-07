@@ -29,6 +29,12 @@ export function mergeRepoRefs(refs: CatalogRepoRef[]): CatalogRepoRef[] {
   return [...byFolder.values()];
 }
 
+// The names the vault's catalogue knows the repos by, for a task that carries them on: a catalogue name may have spaces,
+// which the folder name replaced, so the folder name would not be found again.
+export function repoCatalogNames(repos: readonly RepoRef[]): string[] {
+  return repos.map((repo) => (repo as CatalogRepoRef).catalogName ?? repo.name);
+}
+
 // The repos attached to a PBI (its documented and confirmed ones), in the PBI's vault.
 export async function pbiRepoSources(db: PowerLoomDb, adoId: number): Promise<RepoSource[]> {
   const vault = await vaultOfPbi(db, adoId);

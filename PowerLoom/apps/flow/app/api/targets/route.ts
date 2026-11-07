@@ -1,7 +1,7 @@
 import { currentVault } from "@/lib/currentVault";
 import { loadRunOptions, type RunOptions } from "@/lib/runOptions";
 
-const NO_TARGETS: RunOptions = { pbis: [], tasks: [], adoActive: false, disabledAgents: [] };
+const NO_TARGETS: RunOptions = { pbis: [], tasks: [], adoActive: false, disabledAgents: [], repos: [], needsRepo: false };
 
 // What the Run dialog of a flow shows, read when it opens: the vault's PBIs and open tasks, and the flow's disabled agents.
 export async function GET(request: Request) {

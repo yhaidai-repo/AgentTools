@@ -62,6 +62,21 @@
   flex: 1;
 }
 
+.pipeline-header .approval {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.pipeline-header .approval select {
+  width: auto;
+  padding: 3px 6px;
+  font-size: 12px;
+}
+
 .pipeline-header .badge {
   flex: none;
   text-decoration: none;

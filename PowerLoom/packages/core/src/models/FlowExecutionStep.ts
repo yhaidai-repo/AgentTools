@@ -13,4 +13,6 @@ export interface FlowExecutionStep {
   lastRunId: number | null;
   agent: string;
   kind: string;
+  /** The review (a person's task of the execution) the step's task waits behind while that review is open; left out otherwise. The Flow app's read: the API view has none. */
+  awaitsApproval?: string;
 }

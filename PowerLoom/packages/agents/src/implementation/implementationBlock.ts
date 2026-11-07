@@ -39,12 +39,12 @@ function planRef(subject: WorkSubject): string {
   return subject === "PBI" ? "PBI-<id>:plan" : "the task's stored plan";
 }
 
-function approvedBlock(prepared: PreparedImplementation, reviewId: string, planVersion: number): string {
+function approvedBlock(prepared: PreparedImplementation, reviewId: string | null, planVersion: number): string {
   const { workspace, commands } = prepared;
 
   return [
     `<implementation outcome="approved">`,
-    `${reviewId} approved plan v${planVersion} (${planRef(prepared.subject)}): build it.`,
+    reviewId ? `${reviewId} approved plan v${planVersion} (${planRef(prepared.subject)}): build it.` : `No review is required (approval auto): build the latest plan, v${planVersion} (${planRef(prepared.subject)}).`,
     `Repo: ${workspace?.repo.name ?? "-"}`,
     `Branch: ${workspace?.branch ?? "-"} (from ${workspace?.baseBranch ?? "-"}); commit locally only, never push.`,
     `Build command: ${commands.build ? `\`${commands.build}\`` : "none configured"}`,

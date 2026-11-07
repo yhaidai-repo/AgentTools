@@ -26,13 +26,13 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     // Refinement and planning run once per PBI at a time, as the pipeline creates them; research comes in numbers. Refinement,
-    // research and test also work on a task without a PBI (PowerLoom Flow without Azure DevOps): they keep their PBI prefix,
+    // planning, research and test also work on a task without a PBI (PowerLoom Flow without Azure DevOps): they keep their PBI prefix,
     // numbered across the app; research keeps the GT prefix. The vault review works on the task's vault (user decision 2026-10-18).
     public static readonly IReadOnlyList<UserTaskType> Types =
     [
         new("refinement", ItemKinds.Refinement, PbiUse.Optional, OnePerPbi: true, NoPbiPrefix: "RT"),
         new("research", ItemKinds.Research, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "GT"),
-        new("planning", ItemKinds.Planning, PbiUse.Required, OnePerPbi: true, NoPbiPrefix: null),
+        new("planning", ItemKinds.Planning, PbiUse.Optional, OnePerPbi: true, NoPbiPrefix: "DT"),
         new("docs", ItemKinds.Docs, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "WT"),
         new("vault-review", ItemKinds.VaultReview, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "VR"),
         new("test", ItemKinds.Test, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "TT"),
@@ -87,7 +87,15 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         return LengthProblem("Title", task.Title, TitleMax)
             ?? LengthProblem("Description", task.Description, TextMax)
             ?? LengthProblem("Acceptance criteria", task.AcceptanceCriteria, TextMax)
+            ?? RunConfigProblem(task)
             ?? PbiProblem(task, type);
+    }
+
+    private static Problem? RunConfigProblem(NewTask task)
+    {
+        var problem = task.RunConfig is null ? null : RunConfigs.ProblemOf(task.RunConfig);
+
+        return problem is null ? null : Problem.Invalid(problem);
     }
 
     internal static Problem? LengthProblem(string field, string text, int max)
@@ -160,13 +168,16 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         return ItemIds.NextAsync(db, AgentStages.PbiPrefixOf(type.Kind) ?? type.NoPbiPrefix!, task.PbiId.Value, cancellation);
     }
 
-    // A schedule's task carries the schedule, so its next tick sees it still waiting.
+    // A schedule's task carries the schedule, so its next tick sees it still waiting; a task with a run config carries it.
     private static string DataOf(NewTask task, UserTaskType type)
     {
         var data = type.Kind == ItemKinds.Docs ? DocsData(task) : AgentData(task);
 
         data["createdBy"] = CreatedBy;
         data["doneWhen"] = task.AcceptanceCriteria.Trim();
+
+        if (task.RunConfig is not null)
+            data[RunConfigs.Key] = RunConfigs.ToElement(task.RunConfig);
 
         if (task.ScheduleId is not null)
         {

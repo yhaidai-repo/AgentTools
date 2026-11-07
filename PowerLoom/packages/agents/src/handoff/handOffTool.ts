@@ -11,7 +11,7 @@ import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { TaskCreationLimits } from "../taskCreation/models/TaskCreationLimits";
 import type { TaskTarget } from "../taskCreation/models/TaskTarget";
 import { noteCreatedTask } from "../taskCreation/noteCreatedTask";
-import { PERSON, USER, allowedTargets } from "../taskCreation/taskTargets";
+import { PERSON, USER, allowedTargets, assigneeProblems } from "../taskCreation/taskTargets";
 import { handoffProblems } from "./handoffProblems";
 
 
@@ -44,7 +44,7 @@ export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], gua
     input: inputShape(targets),
     handler: async (input: Input) => {
       const task = toCreatedTask(input);
-      const problems = [...handoffProblems(input, tasks.length), ...taskProblems(task, tasks, readLog, limits)];
+      const problems = [...handoffProblems(input, tasks.length), ...assigneeProblems(task.assignee, targets), ...taskProblems(task, tasks, readLog, limits)];
 
       return noteCreatedTask(task, problems, tasks, guard);
     },

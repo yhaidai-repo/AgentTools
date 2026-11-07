@@ -12,12 +12,12 @@ import { saveTaskAction } from "./actions";
 
 const PBI_HINTS: Record<string, string> = {
   refinement: "optional; without one, the agent reads the repositories",
-  planning: "required",
+  planning: "optional; without one, the agent plans for the task and reads the repositories",
   research: "optional; without one, the agent reads the repositories",
   test: "optional; a PBI or bug id, else the agent tests the task and reads the repositories",
 };
 
-const WITHOUT_PBI_READ_REPOS = ["research", "refinement", "test"];
+const WITHOUT_PBI_READ_REPOS = ["research", "refinement", "planning", "test"];
 
 const REQUIRED_FIELDS = [
   { name: "title", problem: "Give the task a title." },
@@ -26,7 +26,7 @@ const REQUIRED_FIELDS = [
 ];
 
 // A task for any agent that takes its type (user decision 2026-10-14): what to do, when it is done, and what it works
-// on. Planning needs a PBI; refinement, research and test may have one; docs names no note, the tech-writer finds the notes
+// on. Refinement, planning, research and test may have a PBI; docs names no note, the tech-writer finds the notes
 // (user decision 2026-10-15); the vault review works on the vault (user decision 2026-10-18). With a cron the form saves
 // a schedule that creates this task on each tick instead. A refused save shows what was typed again: React resets a form
 // after its action, to the defaults rendered then. Laid out like New PBI (user decision 2026-10-18): what the task says

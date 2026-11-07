@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Tasks.TaskNotes.Models;
 using Alba;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +19,7 @@ public sealed class CreateTaskTests(PowerLoomHost host)
 {
     private const int AdoId = 64714;
     private const int NotesAdoId = 64771;
+    private const int PlanningAdoId = 64719;
     private const string Criteria = "Names the cause, with evidence";
 
     [Fact]
@@ -60,11 +62,47 @@ public sealed class CreateTaskTests(PowerLoomHost host)
     }
 
     [Fact]
-    public async Task A_planning_task_still_needs_a_PBI()
+    public async Task A_planning_task_takes_a_PBI_or_none_and_is_numbered_per_PBI_or_across_the_app()
     {
-        var withoutPbi = await PostAsync(Request("planning"), 400);
+        await SeedPbiAsync(PlanningAdoId);
 
-        Assert.Contains("A planning task needs a PBI.", withoutPbi);
+        var withoutPbi = await host.Host.PostJson(Request("planning"), "/api/tasks").Receive<CreatedTask>();
+        var created = await host.Host.PostJson(Request("planning", pbi: PlanningAdoId.ToString()), "/api/tasks").Receive<CreatedTask>();
+        var second = await PostAsync(Request("planning", pbi: PlanningAdoId.ToString()), 409);
+        var taskWithoutPbi = await LoadAsync(withoutPbi!.Id);
+
+        Assert.Matches("^DT-[0-9]+$", withoutPbi.Id);
+        Assert.Equal((ItemKinds.Planning, "agent:*", (int?)null), (taskWithoutPbi.Kind, taskWithoutPbi.Assignee, taskWithoutPbi.PbiId));
+        Assert.Equal(($"DT-{PlanningAdoId}-001", PlanningAdoId), (created!.Id, created.PbiId));
+        Assert.Contains($"DT-{PlanningAdoId}-001 is still open on PBI-{PlanningAdoId}.", second);
+    }
+
+    // The run config (PowerLoom Flow, I2): what the run may create and whether it waits for approval, on the task's data.
+    [Fact]
+    public async Task A_task_carries_the_run_config_its_caller_sets_and_none_when_it_sets_none()
+    {
+        var config = new RunConfig("auto", ["planning", " planning ", "implement"], "flow");
+        var partial = new RunConfig(NextStep: "agent");
+
+        var withConfig = await host.Host.PostJson(Request("planning") with { RunConfig = config }, "/api/tasks").Receive<CreatedTask>();
+        var withPartial = await host.Host.PostJson(Request("planning") with { RunConfig = partial }, "/api/tasks").Receive<CreatedTask>();
+        var without = await host.Host.PostJson(Request("planning"), "/api/tasks").Receive<CreatedTask>();
+
+        Assert.Equal(("auto", "planning,implement", "flow"), Shaped(RunConfigOf(await LoadAsync(withConfig!.Id))));
+        Assert.Equal(((string?)null, (string?)null, "agent"), Shaped(RunConfigOf(await LoadAsync(withPartial!.Id))));
+        Assert.Null(RunConfigOf(await LoadAsync(without!.Id)));
+    }
+
+    [Fact]
+    public async Task A_run_config_with_an_unknown_value_is_refused_and_creates_no_task()
+    {
+        var approval = await PostAsync(Request("planning") with { RunConfig = new RunConfig("never") }, 400);
+        var nextStep = await PostAsync(Request("planning") with { RunConfig = new RunConfig(NextStep: "later") }, 400);
+        var unnamed = await PostAsync(Request("planning") with { RunConfig = new RunConfig(CreateTasks: [" "]) }, 400);
+
+        Assert.Contains("Run config approval \\\"never\\\" isn't \\\"ask\\\" or \\\"auto\\\".", approval);
+        Assert.Contains("Run config nextStep \\\"later\\\" isn't \\\"agent\\\" or \\\"flow\\\".", nextStep);
+        Assert.Contains("Run config createTasks names a task type with no name.", unnamed);
     }
 
     [Fact]
@@ -139,6 +177,15 @@ public sealed class CreateTaskTests(PowerLoomHost host)
         Assert.Contains("Unknown task type deploy; one of: refinement, research, planning, docs, vault-review, test.", unknownType);
         Assert.Contains("Acceptance criteria: 1 to 4000 characters required.", noCriteria);
     }
+
+    private static RunConfig? RunConfigOf(LocalItem task)
+    {
+        using var data = JsonDocument.Parse(task.Data!);
+
+        return data.RootElement.TryGetProperty("runConfig", out var config) ? config.Deserialize<RunConfig>(new JsonSerializerOptions(JsonSerializerDefaults.Web)) : null;
+    }
+
+    private static (string?, string?, string?) Shaped(RunConfig? config) => (config?.Approval, config?.CreateTasks is null ? null : string.Join(",", config.CreateTasks), config?.NextStep);
 
     private static CreateTaskRequest Request(string type, string? pbi = null, List<string>? repos = null)
     {

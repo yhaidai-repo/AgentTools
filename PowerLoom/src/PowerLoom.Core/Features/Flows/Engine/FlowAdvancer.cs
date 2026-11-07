@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks;
+using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Agents.Dispatch;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Features.Tasks;
@@ -20,6 +21,9 @@ namespace PowerLoom.Features.Flows.Engine;
 // execution is still open. Advancing is idempotent: one advance at a time per execution (an advisory lock), and a node's
 // task is found by its key before it is created (the unique index (pbi_id, data->>'key') is the backstop on a PBI).
 // A blocked task doesn't fail the execution: the person Re-runs it as today and the execution goes on (assumption).
+// Each task carries the run config the flow sets for its node (FlowRunConfig). A task also depends on the review its
+// predecessors last handed to a person with gate approve, so HandoffGates holds it until it is approved: the predecessor's
+// approval decides whether a review exists (auto upstream makes none, so nothing waits), and the engine never creates one.
 // A task target is the first start node's task from the start (FlowExecutions claims it with the node's key); the other
 // start nodes get their own tasks with a hand-off from the target carrying its description and acceptance criteria.
 public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger<FlowAdvancer> logger)
@@ -112,16 +116,18 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             if (predecessors.Any(pred => pred is null || pred.Status != ItemStatus.Done))
                 continue;
 
-            created.Add(await CreateTaskAsync(execution, pbiId, node, flowName, predecessors.Select(pred => pred!).ToList(), cancellation));
+            created.Add(await CreateTaskAsync(execution, pbiId, graph, node, flowName, predecessors.Select(pred => pred!).ToList(), cancellation));
         }
 
         return created;
     }
 
-    private async Task<LocalItem> CreateTaskAsync(FlowExecution execution, int? pbiId, FlowNodeInput node, string flowName, IReadOnlyList<LocalItem> predecessors, CancellationToken cancellation)
+    private async Task<LocalItem> CreateTaskAsync(FlowExecution execution, int? pbiId, FlowGraph graph, FlowNodeInput node, string flowName, IReadOnlyList<LocalItem> predecessors, CancellationToken cancellation)
     {
         var title = FlowTaskData.TitleOf(node, flowName, execution, pbiId);
         var prefix = FlowTaskData.PrefixOf(node.Kind!);
+        var runConfig = FlowRunConfig.Of(graph, node);
+        var dependsOn = predecessors.Select(pred => pred.Id).Concat(await GatedReviewsAsync(predecessors, cancellation)).ToList();
         var task = new LocalItem
         {
             Id = pbiId is null ? await ItemIds.NextGlobalAsync(db, prefix, cancellation) : await ItemIds.NextAsync(db, prefix, pbiId.Value, cancellation),
@@ -133,7 +139,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             Status = ItemStatus.Open,
             Assignee = AgentStages.AssigneeOf(node.Agent!),
             Body = BodyOf(execution, pbiId, flowName, title, predecessors),
-            Data = FlowTaskData.Serialize(execution, node, title, predecessors.Select(pred => pred.Id).ToList()),
+            Data = FlowTaskData.Serialize(execution, node, runConfig, title, dependsOn),
             HeldBy = "[]",
         };
 
@@ -147,6 +153,22 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             await InsertTargetHandoffAsync(flowName, task, title, execution.ItemId, cancellation);
 
         return task;
+    }
+
+    // The review each predecessor handed to a person last, with gate approve: its agent made it as its run config asked.
+    private async Task<List<string>> GatedReviewsAsync(IReadOnlyList<LocalItem> predecessors, CancellationToken cancellation)
+    {
+        if (predecessors.Count == 0)
+            return [];
+
+        var senders = predecessors.Select(pred => pred.Id).ToArray();
+
+        return await db.Database.SqlQuery<string>($"""
+            select distinct on (h.from_task_id) h.to_item_id as "Value"
+            from handoff h
+            where h.from_task_id = any({senders}) and h.intent = 'review' and h.gate = 'approve'
+            order by h.from_task_id, h.id desc
+            """).ToListAsync(cancellation);
     }
 
     private static string BodyOf(FlowExecution execution, int? pbiId, string flowName, string title, IReadOnlyList<LocalItem> predecessors)

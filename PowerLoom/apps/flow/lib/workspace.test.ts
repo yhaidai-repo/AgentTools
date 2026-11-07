@@ -71,6 +71,21 @@ function workspaceOf(...flows: TestFlow[]) {
   return { nodes, edges, frames, definitionOf: (id: string, changedNodes = nodes, changedEdges = edges) => pipelineDefinition(id, changedNodes, changedEdges, frames.get(id)!) };
 }
 
+describe("a pipeline's approval mode", () => {
+  it("is part of the definition a save sends, so changing it makes the pipeline dirty and saving it makes it clean", () => {
+    const { nodes, edges, frames } = workspaceOf({ id: "FL-001", position: null });
+    const frame = frames.get("FL-001")!;
+    const baseline = snapshotOf("F", pipelineDefinition("FL-001", nodes, edges, frame, "ask"));
+    const automatic = pipelineDefinition("FL-001", nodes, edges, frame, "auto");
+
+    assert.equal(automatic.approval, "auto");
+    assert.equal("approval" in pipelineDefinition("FL-001", nodes, edges, frame), false);
+    assert.equal(isDirty(baseline, "F", pipelineDefinition("FL-001", nodes, edges, frame, "ask")), false);
+    assert.equal(isDirty(baseline, "F", automatic), true);
+    assert.equal(isDirty(snapshotOf("F", automatic), "F", pipelineDefinition("FL-001", nodes, edges, frame, "auto")), false);
+  });
+});
+
 describe("the workspace's id mapping", () => {
   it("gives every canvas id the flow's prefix and the group the bare flow id", () => {
     const { nodes, edges } = workspaceOf({ id: "FL-001", position: null });

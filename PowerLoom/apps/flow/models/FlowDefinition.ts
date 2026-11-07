@@ -1,4 +1,5 @@
 import type { Edge, Node } from "@xyflow/react";
+import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import { TRIGGER_NODE_ID, type FlowDefinition as SavedDefinition, type FlowEdge as SavedEdge, type FlowEdgeKind, type FlowNode as SavedNode } from "@powerloom/core/src/models/FlowDefinition";
 
 // The canvas types of the Flow app, over the one definition contract (@powerloom/core's FlowDefinition, what
@@ -18,6 +19,8 @@ export type AgentNodeData = {
   titleTemplate: string;
   /** How many runs the node is expected to take (a hint for the agent and the progress; the sketch: Agent 3 three times). */
   runs: number;
+  /** The node's own approval mode, kept as saved; the flow's when left out. */
+  approval?: ApprovalMode;
 };
 
 export type TriggerNodeData = Record<string, never>;
@@ -39,23 +42,25 @@ export function triggerNode(position = { x: 40, y: 160 }): TriggerNode {
 
 /**
  * The canvas as the contract PowerLoom saves (flow.save): no labels, handles or execution state. On the workspace the
- * ids carry the flow's prefix (`<flowId>/`); it is stripped here, so a definition never holds it.
+ * ids carry the flow's prefix (`<flowId>/`); it is stripped here, so a definition never holds it. The flow's approval mode
+ * is written only when it is `auto`: `ask` is what a definition without one means.
  */
-export function toSavedDefinition(nodes: FlowNode[], edges: FlowEdge[], prefix = ""): SavedDefinition {
+export function toSavedDefinition(nodes: FlowNode[], edges: FlowEdge[], prefix = "", approval: ApprovalMode = "ask"): SavedDefinition {
   const bare = (id: string) => (prefix && id.startsWith(prefix) ? id.slice(prefix.length) : id);
 
   return {
     nodes: nodes.map((node): SavedNode => (node.type === "agent"
-      ? { id: bare(node.id), type: "agent", agent: node.data.agentId, kind: node.data.kind, title: node.data.titleTemplate.trim() || DEFAULT_TITLE, runs: Math.max(1, node.data.runs), position: node.position }
+      ? { id: bare(node.id), type: "agent", agent: node.data.agentId, kind: node.data.kind, title: node.data.titleTemplate.trim() || DEFAULT_TITLE, runs: Math.max(1, node.data.runs), ...(node.data.approval ? { approval: node.data.approval } : {}), position: node.position }
       : { id: TRIGGER_NODE_ID, type: "trigger", position: node.position })),
     edges: edges.map((edge): SavedEdge => ({ id: bare(edge.id), from: bare(edge.source), to: bare(edge.target), kind: edge.data?.kind ?? "required" })),
+    ...(approval === "auto" ? { approval } : {}),
   };
 }
 
 /** The contract back on the canvas; `agents` supplies the labels and handles the palette knows, `prefix` goes before every id. */
 export function fromSavedDefinition(definition: SavedDefinition, agents: ReadonlyMap<string, { label: string; handles: string[] }>, prefix = ""): { nodes: FlowNode[]; edges: FlowEdge[] } {
   const nodes = definition.nodes.map((node): FlowNode => (node.type === "agent"
-    ? { id: prefix + node.id, type: "agent", position: node.position, data: { agentId: node.agent, agentLabel: agents.get(node.agent)?.label ?? node.agent, handles: handlesOf(agents.get(node.agent)?.handles, node.kind), kind: node.kind, titleTemplate: node.title, runs: node.runs ?? 1 } }
+    ? { id: prefix + node.id, type: "agent", position: node.position, data: { agentId: node.agent, agentLabel: agents.get(node.agent)?.label ?? node.agent, handles: handlesOf(agents.get(node.agent)?.handles, node.kind), kind: node.kind, titleTemplate: node.title, runs: node.runs ?? 1, ...(node.approval ? { approval: node.approval } : {}) } }
     : { ...triggerNode(node.position), id: prefix + TRIGGER_NODE_ID }));
   const edges = definition.edges.map((edge): FlowEdge => ({ id: prefix + edge.id, source: prefix + edge.from, target: prefix + edge.to, type: "flow", data: { kind: edge.kind } }));
 

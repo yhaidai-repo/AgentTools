@@ -1,6 +1,7 @@
 using System.Text.Json;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks;
+using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Items;
@@ -19,6 +20,8 @@ public static class FlowTaskData
     public const string FlowVersion = "flowVersion";
     public const string Key = "key";
     public const string CreatedBy = "flow";
+    public const string ReadsReview = "readsReview";
+    public const string ImplementKind = "implement";
 
     private const int TitleMax = 120;
     private const string CustomPrefix = "XT";
@@ -36,9 +39,9 @@ public static class FlowTaskData
 
     public static string PrefixOf(string kind) => AgentStages.PbiPrefixOf(kind) ?? (Prefixes.TryGetValue(kind, out var prefix) ? prefix : CustomPrefix);
 
-    public static string Serialize(FlowExecution execution, FlowNodeInput node, string goal, IReadOnlyList<string> dependsOn)
+    public static string Serialize(FlowExecution execution, FlowNodeInput node, RunConfig runConfig, string goal, IReadOnlyList<string> dependsOn)
     {
-        var data = Markers(execution, node);
+        var data = Markers(execution, node, runConfig);
 
         data["goal"] = goal;
         data["depth"] = 0;
@@ -48,19 +51,28 @@ public static class FlowTaskData
         return JsonSerializer.Serialize(data, Json);
     }
 
-    // What makes a task the node's task: the execution and node, the flow and version, and the key the engine finds it by.
-    public static string MarkersJson(FlowExecution execution, FlowNodeInput node) => JsonSerializer.Serialize(Markers(execution, node), Json);
+    // What makes a task the node's task: the execution and node, the flow and version, and the key the engine finds it by;
+    // with the run config the flow sets for the node.
+    public static string MarkersJson(FlowExecution execution, FlowNodeInput node, RunConfig runConfig) => JsonSerializer.Serialize(Markers(execution, node, runConfig), Json);
 
-    private static Dictionary<string, object?> Markers(FlowExecution execution, FlowNodeInput node)
+    private static Dictionary<string, object?> Markers(FlowExecution execution, FlowNodeInput node, RunConfig runConfig)
     {
-        return new()
+        var markers = new Dictionary<string, object?>
         {
             [ExecutionId] = execution.Id,
             [NodeId] = node.Id,
             [FlowId] = execution.FlowId,
             [FlowVersion] = execution.FlowVersion,
             [Key] = KeyOf(execution.Id, node.Id),
+            [RunConfigs.Key] = RunConfigs.ToElement(runConfig),
         };
+
+        // The implementation agent reads the plan review itself and hands changes back to planning (HandoffGates lets a
+        // review that asked for changes through to a task marked so).
+        if (node.Kind == ImplementKind)
+            markers[ReadsReview] = true;
+
+        return markers;
     }
 
     // The node's title with its placeholders filled: {kind}, {agent}, {flow}, {pbi} (PBI-<id>, or nothing) and {target}

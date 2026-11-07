@@ -44,6 +44,7 @@ import { commitResult } from "../result/commitResult";
 import { createResultTool, RESULT_TOOL } from "../result/resultTool";
 import { RunResult } from "../result/RunResult";
 import { listReposTool } from "../refinement/refinementTools";
+import { repoCatalogNames } from "../repos/agentRepos";
 import { READ_REPOS_INTEGRATION } from "../repos/openRepos";
 import { createSqlTools, READ_SQL_INTEGRATION } from "../sqlTools";
 import { createGitHubReadTools, GITHUB_READ_INTEGRATION } from "../github/githubReadTools";
@@ -51,7 +52,7 @@ import { createGitHubWriteTools, GITHUB_WRITE_INTEGRATION } from "../github/gith
 import { GitHubWorkspace } from "../github/GitHubWorkspace";
 import { createGoogleDriveTools, GOOGLE_DRIVE_INTEGRATION } from "../googleDrive/googleDriveTools";
 import { createAgentDocTools, outsideAccessContext } from "../stage";
-import { EVERY_AGENT, flowMarkersOf, runRef, type RunHandoff } from "@powerloom/core";
+import { EVERY_AGENT, assignableTypes, flowMarkersOf, runConfigOf, runRef, type RunHandoff } from "@powerloom/core";
 import { addRunOutputs } from "../tasks/runOutputs";
 import { commitStep } from "../tasks/commitStep";
 import { commitCreatedTasks, resolveTask } from "../taskCreation/commitCreatedTasks";
@@ -85,6 +86,8 @@ type ItemRow = typeof localItem.$inferSelect;
 // on, the PBI's web pages, vault drafts, record_estimate when granted, hand_off to a person or the task types it may
 // create, create_task for those task types, and write_result for what the run produced. A runner adds only its own result tools. Reads are recorded, so create_task's
 // evidence can cite them in every agent.
+// What the task's run config (data.runConfig) allows narrows the task types hand_off and create_task name; a person can
+// always be asked. A task without one leaves them as its agent's Config has them.
 export class AgentToolset {
   readonly tasks: CreatedTask[];
   readonly captures: CaptureDraft[];
@@ -195,7 +198,7 @@ export class AgentToolset {
    *  the draft): the tasks created, the drafts captured, the result, all listed in the run's outputs; and the estimate. */
   async commit(runId: number, stoppedEarly = false): Promise<CommittedToolset> {
     const { deps } = this.context;
-    const repos = this.input.repos.repos.map((repo) => repo.name);
+    const repos = repoCatalogNames(this.input.repos.repos);
     const target = { pbiId: this.task.pbiId, vault: this.task.vault, parentTaskId: this.task.id, agent: this.context.agent.id, runId, depth: this.limits.depth, docsVault: deps.docsVaultName, repos, flow: flowMarkersOf(this.task.data) };
     const root = this.session.commitRootRunId ?? runId;
     const taskIds: string[] = [];
@@ -342,11 +345,12 @@ export class AgentToolset {
 
   private writingGroups(log: ReadLog): ToolGroup[] {
     const { deps, agent } = this.context;
-    const hasCreateTask = agent.canAssign.length > 0;
+    const assignable = assignableTypes(runConfigOf(this.task.data), agent.canAssign);
+    const hasCreateTask = assignable.length > 0;
 
     const shared = [
-      { source: EVERY_AGENT, tools: [createHandOffTool(agent.canAssign, this.tasks, this.guard, log, this.limits)] },
-      { source: HAND_ON_SOURCE, tools: hasCreateTask ? [createTaskTool(agent.canAssign, this.tasks, this.guard, log, this.limits)] : [] },
+      { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits)] },
+      { source: HAND_ON_SOURCE, tools: hasCreateTask ? [createTaskTool(assignable, this.tasks, this.guard, log, this.limits)] : [] },
       { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, this.webDocuments) },
       { source: EVERY_AGENT, tools: [createReportFailureTool(new DbFailureReportStore(deps.db), outsideAccessContext(agent.id, this.session.runId, this.task), this.failureReports)] },
       { source: EVERY_AGENT, tools: deps.captureRules && this.task.pbiId !== null ? [createVaultCaptureTool(this.captures, deps.captureRules)] : [] },

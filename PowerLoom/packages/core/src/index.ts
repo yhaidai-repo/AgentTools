@@ -162,7 +162,14 @@ export { listFlowExecutionsCommand } from "./commands/listFlowExecutionsCommand"
 export { getFlowExecutionCommand } from "./commands/getFlowExecutionCommand";
 export { readFlows, readFlow, readFlowExecutions, readFlowExecution, readExecutionDefinition } from "./flows";
 export { readFlowExecutionRuns } from "./flowRuns";
-export { TRIGGER_NODE_ID, FLOW_EDGE_KINDS, flowDefinitionSchema, flowNodeSchema, flowEdgeSchema, triggerNodeSchema, agentNodeSchema, flowDefinitionProblems, agentNodesOf, optionalAgentFor } from "./models/FlowDefinition";
+export { TRIGGER_NODE_ID, FLOW_EDGE_KINDS, flowDefinitionSchema, flowNodeSchema, flowEdgeSchema, triggerNodeSchema, agentNodeSchema, flowDefinitionProblems, agentNodesOf, optionalAgentFor, approvalOf } from "./models/FlowDefinition";
+export { APPROVAL_MODES } from "./models/ApprovalMode";
+export type { ApprovalMode } from "./models/ApprovalMode";
+export { NEXT_STEPS } from "./models/NextStep";
+export type { NextStep } from "./models/NextStep";
+export type { RunConfig } from "./models/RunConfig";
+export { DEFAULT_RUN_CONFIG, runConfigSchema, runConfigOf, assignableTypes } from "./runConfig";
+export type { RunConfigInput } from "./runConfig";
 export type { FlowDefinition, FlowNode, FlowAgentNode, FlowTriggerNode, FlowEdge, FlowEdgeKind } from "./models/FlowDefinition";
 export type { Flow } from "./models/Flow";
 export type { FlowPosition } from "./models/FlowPosition";
