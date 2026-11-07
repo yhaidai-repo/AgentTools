@@ -5,6 +5,7 @@ import { identityEnv } from "./GsdWorktreePreparer";
 import type { GitIdentityEnv } from "./models/GitIdentityEnv";
 import type { GsdPreparer } from "./models/GsdPreparer";
 import type { ResolvedWorkspace } from "./models/ResolvedWorkspace";
+import type { WorkspaceLeasing } from "./models/WorkspaceLeasing";
 import type { WorkspaceOptions } from "./models/WorkspaceOptions";
 import type { WorkspaceRepos } from "./models/WorkspaceRepos";
 
@@ -13,9 +14,10 @@ const GSD_SETTING_SOURCES: AgentRequest["settingSources"] = ["project", "local"]
 
 // Turns a request's workspace into the folder, settings and environment the runtime runs it with, and tells the run's
 // sandbox tools (`runWorktree`) which worktree is the run's until the run ends. The route the sandbox tools leave
-// (`shellRoute`) sends the worktree shell's builds and tests to the run's sandbox.
+// (`shellRoute`) sends the worktree shell's builds and tests to the run's sandbox. With `leasing`, a run waits for any
+// other run on its repo and branch first, and holds the branch until the runner frees it when the run ends.
 export class WorkspaceResolver {
-  constructor(private readonly repos: WorkspaceRepos, private readonly gsd: GsdPreparer, private readonly options: WorkspaceOptions, private readonly runWorktree: RunWorktreeSlot, private readonly shellRoute: RunShellRouteSlot) {}
+  constructor(private readonly repos: WorkspaceRepos, private readonly gsd: GsdPreparer, private readonly options: WorkspaceOptions, private readonly runWorktree: RunWorktreeSlot, private readonly shellRoute: RunShellRouteSlot, private readonly leasing: WorkspaceLeasing | null = null) {}
 
   async resolve(request: AgentRequest): Promise<ResolvedWorkspace> {
     const workspace = request.workspace;
@@ -26,6 +28,7 @@ export class WorkspaceResolver {
 
     const worktree = this.worktreePath(workspace);
 
+    await this.leaseWorktree(request.runId, workspace, worktree);
     await this.repos.acquire([workspace.repo]);
 
     // A failed preparation gives the repo back at once: the run never starts, so nothing else would.
@@ -38,6 +41,18 @@ export class WorkspaceResolver {
     } catch (error) {
       this.repos.release([workspace.repo]);
       throw error;
+    }
+  }
+
+  private async leaseWorktree(runId: string, workspace: AgentWorkspace, path: string): Promise<void> {
+    if (!this.leasing) {
+      return;
+    }
+
+    const answer = await this.leasing.leases.acquire({ path, repo: workspace.repo.name, branch: workspace.branch }, runId, { signal: this.leasing.signal });
+
+    if (!answer.ok) {
+      throw new Error(answer.reason);
     }
   }
 

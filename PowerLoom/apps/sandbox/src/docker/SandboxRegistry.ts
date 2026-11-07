@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type Docker from "dockerode";
-import { SANDBOX_LABEL, SANDBOX_OWNER_LABEL, WORKSPACE, imageNamed, readImageCatalog, type OpenSandboxRequest, type SandboxImage, type SandboxSummary } from "@powerloom/sandbox";
+import { SANDBOX_LABEL, SANDBOX_OWNER_LABEL, SANDBOX_STACK_LABEL, WORKSPACE, imageNamed, readImageCatalog, type OpenSandboxRequest, type SandboxImage, type SandboxSummary } from "@powerloom/sandbox";
 import type { Outcome } from "../models/Outcome";
 import type { SandboxConfig } from "../models/SandboxConfig";
 import type { PackagesVolume } from "../models/PackagesVolume";
@@ -12,7 +12,7 @@ import { sandboxContainerOptions } from "./sandboxContainerOptions";
 const TOOLCHAINS_LABEL = "powerloom.toolchains";
 const MAX_TTL_MINUTES = 24 * 60;
 
-// The open sandboxes, in memory: the service removes every sandbox container at its start (removeLeftovers), so a
+// The open sandboxes, in memory: the service removes every sandbox container of its stack at its start (removeLeftovers), so a
 // container always has its entry here, and a sandbox never outlives its expiry (reap).
 export class SandboxRegistry {
   private readonly sandboxes = new Map<string, Sandbox>();
@@ -42,7 +42,7 @@ export class SandboxRegistry {
   private async start(request: OpenSandboxRequest, image: SandboxImage): Promise<Sandbox> {
     const id = randomBytes(6).toString("hex");
     const expiresAt = new Date(Date.now() + Math.min(request.ttlMinutes, MAX_TTL_MINUTES) * 60_000);
-    const packages = packagesVolumeOf(id, request.packageCache);
+    const packages = packagesVolumeOf(id, request.packageCache, this.config.ownerPrefix);
 
     await this.createPackagesVolume(packages, id, request);
 
@@ -60,7 +60,7 @@ export class SandboxRegistry {
 
   // Creating a shared cache that exists already gives the existing one: the vault's next sandbox finds its packages.
   private async createPackagesVolume(packages: PackagesVolume, id: string, request: OpenSandboxRequest): Promise<void> {
-    const labels: Record<string, string> = packages.shared ? { [PACKAGE_CACHE_LABEL]: request.packageCache ?? "" } : { [SANDBOX_LABEL]: id, [SANDBOX_OWNER_LABEL]: request.owner };
+    const labels: Record<string, string> = packages.shared ? { [PACKAGE_CACHE_LABEL]: request.packageCache ?? "" } : { [SANDBOX_LABEL]: id, [SANDBOX_OWNER_LABEL]: request.owner, [SANDBOX_STACK_LABEL]: this.config.ownerPrefix };
 
     await this.docker.createVolume({ Name: packages.name, Labels: labels });
   }
@@ -90,22 +90,31 @@ export class SandboxRegistry {
     return this.removeWhere((sandbox) => sandbox.isExpired);
   }
 
-  /** At the service's start: containers of an earlier start have no sessions or entry here any more. */
+  /**
+   * At the service's start: containers of an earlier start have no sessions or entry here any more. Only this stack's:
+   * another stack's service on the same Docker host keeps its sandboxes (their stack label is another prefix).
+   */
   async removeLeftovers(): Promise<number> {
-    const containers = await this.docker.listContainers({ all: true, filters: { label: [SANDBOX_LABEL] } });
+    const listed = await this.docker.listContainers({ all: true, filters: { label: [SANDBOX_LABEL] } });
+    const containers = listed.filter((container) => this.isOwnStack(container.Labels));
 
     for (const container of containers) {
       await this.docker.getContainer(container.Id).remove({ force: true, v: true });
       console.log(`removed the leftover sandbox of ${container.Labels[SANDBOX_OWNER_LABEL] ?? "unknown"}`);
     }
 
-    const volumes = (await this.docker.listVolumes({ filters: { label: [SANDBOX_LABEL] } })).Volumes ?? [];
+    const volumes = ((await this.docker.listVolumes({ filters: { label: [SANDBOX_LABEL] } })).Volumes ?? []).filter((volume) => this.isOwnStack(volume.Labels));
 
     for (const volume of volumes) {
       await this.docker.getVolume(volume.Name).remove();
     }
 
     return containers.length;
+  }
+
+  // What was made before the stack label existed has none, and belongs to the stack without a prefix (the live one).
+  private isOwnStack(labels: Record<string, string> | null | undefined): boolean {
+    return (labels?.[SANDBOX_STACK_LABEL] ?? "") === this.config.ownerPrefix;
   }
 
   private async remove(sandbox: Sandbox): Promise<void> {

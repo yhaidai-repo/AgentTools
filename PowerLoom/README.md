@@ -134,6 +134,11 @@ To prepare a host and a vault:
 2. `.env`: `sandbox` in `COMPOSE_PROFILES`, `SANDBOX_URL=http://sandbox:3300`, `SANDBOX_TOKEN` and `SANDBOX_PROXY_SECRET`
    (long random values), then `docker compose up -d`. Without the proxy secret every restore gets the fixed host list
    `SANDBOX_PACKAGE_HOSTS` instead of its vault's.
+   A second stack on the same Docker host (the dev stack, `docker-compose.flowdev.yml`) sets `POWERLOOM_OWNER_PREFIX`
+   (letters, digits, `.`, `_`, `-`; empty = none, as on the live stack) in front of every run and chat owner name
+   (`flowdev-powerloom-run-<id>`), so its sweeps never reach the other stack's sandboxes, browser cases or DevHub stacks;
+   the sandbox service also marks its containers with the prefix (label `powerloom.stack`) and removes only its own
+   stack's leftovers at its start. It needs its own image tag, token, proxy secret and networks.
 3. Settings → Data access → Sandbox (or the MCP tool `sandbox_saveSettings`; `settings_get` lists them): the image
    (empty = `general`) and the package hosts (default `api.nuget.org`, `registry.npmjs.org`): names, `*.example.com` for
    every host under it, or `*` inside a label; a host a feed redirects downloads to (a CDN, a blob storage) needs its own

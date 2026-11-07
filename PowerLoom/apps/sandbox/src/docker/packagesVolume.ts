@@ -10,8 +10,8 @@ const HASH_CHARS = 10;
 // outlives every sandbox that used it.
 export const PACKAGE_CACHE_LABEL = "powerloom.package-cache";
 
-/** The vault's cache for a `cacheKey`, else a volume of the sandbox's own. */
-export function packagesVolumeOf(id: string, cacheKey: string | undefined): PackagesVolume {
+/** The vault's cache for a `cacheKey`, else a volume of the sandbox's own. A stack's `ownerPrefix` keeps its caches apart from another stack's on the same Docker host. */
+export function packagesVolumeOf(id: string, cacheKey: string | undefined, ownerPrefix = ""): PackagesVolume {
   if (!cacheKey) {
     return { name: `powerloom-sandbox-${id}-packages`, shared: false };
   }
@@ -19,5 +19,5 @@ export function packagesVolumeOf(id: string, cacheKey: string | undefined): Pack
   const slug = cacheKey.toLowerCase().replace(NOT_IN_NAME, "-").slice(0, SLUG_CHARS);
   const hash = createHash("sha256").update(cacheKey).digest("hex").slice(0, HASH_CHARS);
 
-  return { name: `powerloom-packages-${slug}-${hash}`, shared: true };
+  return { name: `${ownerPrefix}powerloom-packages-${slug}-${hash}`, shared: true };
 }

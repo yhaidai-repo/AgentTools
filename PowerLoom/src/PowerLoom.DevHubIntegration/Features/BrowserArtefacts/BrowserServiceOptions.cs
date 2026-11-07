@@ -9,5 +9,8 @@ public sealed class BrowserServiceOptions
 
     public string Token { get; set; } = "";
 
+    // POWERLOOM_OWNER_PREFIX of this stack (compose: Browser__OwnerPrefix); empty for the live stack.
+    public string OwnerPrefix { get; set; } = "";
+
     public bool IsConfigured => Uri.TryCreate(Url, UriKind.Absolute, out _) && !string.IsNullOrWhiteSpace(Token);
 }

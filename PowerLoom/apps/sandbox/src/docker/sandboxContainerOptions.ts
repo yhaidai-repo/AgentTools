@@ -1,5 +1,5 @@
 import type { ContainerCreateOptions, HostConfig } from "dockerode";
-import { PACKAGES, SANDBOX_EXPIRES_LABEL, SANDBOX_LABEL, SANDBOX_OWNER_LABEL, WORKSPACE } from "@powerloom/sandbox";
+import { PACKAGES, SANDBOX_EXPIRES_LABEL, SANDBOX_LABEL, SANDBOX_OWNER_LABEL, SANDBOX_STACK_LABEL, WORKSPACE } from "@powerloom/sandbox";
 import type { SandboxConfig } from "../models/SandboxConfig";
 import type { SandboxContainerRole } from "../models/SandboxContainerRole";
 import { composeGroupLabels } from "./composeGroupLabels";
@@ -85,7 +85,7 @@ function isolation(config: SandboxConfig): HostConfig {
 }
 
 function labels(config: SandboxConfig, role: SandboxContainerRole, id: string, owner: string, expiresAt: Date): Record<string, string> {
-  return { ...composeGroupLabels(config.composeProject, role), [SANDBOX_LABEL]: id, [SANDBOX_OWNER_LABEL]: owner, [SANDBOX_EXPIRES_LABEL]: expiresAt.toISOString() };
+  return { ...composeGroupLabels(config.composeProject, role), [SANDBOX_LABEL]: id, [SANDBOX_OWNER_LABEL]: owner, [SANDBOX_STACK_LABEL]: config.ownerPrefix, [SANDBOX_EXPIRES_LABEL]: expiresAt.toISOString() };
 }
 
 // The only environment a command sees: no variable of the service or the runner. Package caches point at the packages

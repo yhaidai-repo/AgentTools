@@ -13,6 +13,9 @@ export const PACKAGE_HOSTS_HEADER = "x-package-hosts";
 // Docker labels on a sandbox container: the service finds its own containers, their owner and expiry by them.
 export const SANDBOX_LABEL = "powerloom.sandbox";
 export const SANDBOX_OWNER_LABEL = "powerloom.owner";
+// … and whose service made it (its ownerPrefix; empty for the live stack and for containers from before the label):
+// a service's start removes only its own stack's leftovers, never another stack's on the same Docker host.
+export const SANDBOX_STACK_LABEL = "powerloom.stack";
 export const SANDBOX_EXPIRES_LABEL = "powerloom.expires";
 
 // … and the NuGet packages it adds to projects first (base64 JSON of PackageAddition[]).

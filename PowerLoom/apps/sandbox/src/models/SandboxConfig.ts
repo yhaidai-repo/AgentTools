@@ -24,6 +24,8 @@ export interface SandboxConfig {
   proxySecret: string | null;
   /** sandbox-images.json, the images a vault may pick; null = the general image only. */
   imageCatalogPath: string | null;
+  /** The stack's owner prefix (POWERLOOM_OWNER_PREFIX; empty for the live stack): marks what the service makes and bounds what its start removes. */
+  ownerPrefix: string;
   /** The compose project the service runs in, put on its containers so they group with it; null = outside compose. */
   composeProject: string | null;
 }
