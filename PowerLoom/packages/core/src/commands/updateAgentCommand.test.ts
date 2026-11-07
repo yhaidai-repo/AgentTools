@@ -4,11 +4,11 @@ import type { AgentDefinition } from "@agenttools/config";
 import type { CommandContext } from "../models/CommandContext";
 import { updateAgentCommand } from "./updateAgentCommand";
 
-function fixture() {
+function fixture(capabilities: AgentDefinition["capabilities"] = { webAccess: false, integrations: {} }) {
   let definition: AgentDefinition = {
     id: "review-repair-test", label: "Test", description: "", enabled: true, schedule: null,
     model: { provider: "claude", model: "sonnet" }, limits: { maxTurns: 10, timeoutMinutes: 1 }, budgets: { perRunUsd: 1, dailyUsd: 1 },
-    capabilities: { webAccess: false, integrations: {} }, skills: [], options: {}, canAssign: [], handles: ["research"], waitFor: [], optionSpecs: [], integrationSpecs: [], prompt: "v1", promptVersion: 1,
+    capabilities, skills: [], options: {}, canAssign: [], handles: ["research"], waitFor: [], optionSpecs: [], integrationSpecs: [{ key: "readRepos", label: "Read repos", description: "" }], prompt: "v1", promptVersion: 1,
   };
   const history = new Map<number, { version: number; text: string }>([[1, { version: 1, text: "v1" }]]);
   let failSave = false;
@@ -16,7 +16,7 @@ function fixture() {
   const context = {
     skills: { names: async () => [] },
     agents: {
-      get: async () => structuredClone(definition), save,
+      get: async () => structuredClone(definition), list: async () => [structuredClone(definition)], save,
       saveIfUnchanged: async (current: AgentDefinition, next: AgentDefinition) => {
         if (JSON.stringify(current) !== JSON.stringify(definition)) return false;
         await save(next);
@@ -87,4 +87,13 @@ it("S3-04 a delayed label edit cannot undo another process's prompt edit", async
   assert.equal(f.definition().label, "New label");
   assert.equal(f.definition().prompt, "new prompt");
   assert.equal(f.definition().promptVersion, 2);
+});
+
+it("a save keeps the code-tool capabilities the form does not show and still changes web access and integrations", async () => {
+  const f = fixture({ webAccess: false, integrations: { readRepos: false }, readCode: true, editCode: true, shell: true, subAgents: true });
+
+  const result = await updateAgentCommand.run(f.context, { id: "review-repair-test", webAccess: true, grants: ["readRepos"] });
+
+  assert.ok(result.ok);
+  assert.deepEqual(f.definition().capabilities, { webAccess: true, integrations: { readRepos: true }, readCode: true, editCode: true, shell: true, subAgents: true });
 });
