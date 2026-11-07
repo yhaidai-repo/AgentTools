@@ -341,18 +341,21 @@ export const design = pgTable("design", {
 // read from the worktree's .planning/ and the `gsd-tools planning inspect` snapshot it was read with (schema_version 1).
 export const planningSnapshot = pgTable("planning_snapshot", {
   id: serial("id").primaryKey(),
-  pbiId: integer("pbi_id").notNull().references(() => workItem.adoId),
+  pbiId: integer("pbi_id").references(() => workItem.adoId),
+  taskId: text("task_id").references(() => localItem.id), // a task without a PBI: exactly one of pbi_id and task_id is set
   version: integer("version").notNull(),
   schemaVersion: smallint("schema_version").notNull(),
   inspect: jsonb("inspect").$type<unknown>().notNull(),
   plan: jsonb("plan").$type<PlanContent>().notNull(),
-  // The PBI's content hash (title, description, acceptance criteria) the plan was made from; implementation compares it
-  // with the PBI's current one. Null on plans stored before it was kept.
+  // The content hash of what the plan was made from, the PBI's (title, description, acceptance criteria) or the task's
+  // (title, body, doneWhen); implementation compares it with the same now. Null on plans stored before it was kept. The
+  // column keeps its name from when only PBIs had plans.
   pbiContentHash: text("pbi_content_hash"),
   runId: bigint("run_id", { mode: "number" }).references(() => agentRun.id),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("planning_snapshot_pbi_version_uq").on(t.pbiId, t.version),
+  uniqueIndex("planning_snapshot_task_version_uq").on(t.taskId, t.version),
 ]);
 
 // Each write_implementation stores a version of the PBI's implementation (wave 3, user decisions 2026-10-28/29): what
@@ -360,7 +363,8 @@ export const planningSnapshot = pgTable("planning_snapshot", {
 // from (schema_version 1 only) and the plan version it executed.
 export const implementationSnapshot = pgTable("implementation_snapshot", {
   id: serial("id").primaryKey(),
-  pbiId: integer("pbi_id").notNull().references(() => workItem.adoId),
+  pbiId: integer("pbi_id").references(() => workItem.adoId),
+  taskId: text("task_id").references(() => localItem.id), // a task without a PBI: exactly one of pbi_id and task_id is set
   version: integer("version").notNull(),
   schemaVersion: smallint("schema_version").notNull(),
   inspect: jsonb("inspect").$type<unknown>().notNull(),
@@ -370,6 +374,7 @@ export const implementationSnapshot = pgTable("implementation_snapshot", {
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("implementation_snapshot_pbi_version_uq").on(t.pbiId, t.version),
+  uniqueIndex("implementation_snapshot_task_version_uq").on(t.taskId, t.version),
 ]);
 
 // Every estimate an agent recorded with record_estimate, one per run (user decision 2026-10-18); pages show a PBI's latest,

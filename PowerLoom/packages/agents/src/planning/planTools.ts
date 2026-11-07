@@ -15,7 +15,7 @@ export function createPlanTools(draft: PlanDraft, folder: () => PlanningFolder |
 function writePlanTool(draft: PlanDraft, folder: () => PlanningFolder | null) {
   return defineTool({
     name: "write_plan",
-    description: "Save the PBI's plan once /gsd-plan-phase has planned every roadmap phase: the plans, waves, tasks, decisions and requirements coverage are read from .planning/, you add the summary, the plan checker's last verdict and the style defaults you took. Another call replaces the earlier one. Don't call it while a fact the plan depends on is open: hand_off the questions instead.",
+    description: "Save the plan of the PBI or task you work on once /gsd-plan-phase has planned every roadmap phase: the plans, waves, tasks, decisions and requirements coverage are read from .planning/, you add the summary, the plan checker's last verdict and the style defaults you took. Another call replaces the earlier one. Don't call it while a fact the plan depends on is open: hand_off the questions instead.",
     input: {
       summary: z.string().min(1).describe("What the plan does and why this way, in 3-6 sentences, for the person who reviews it"),
       checker_verdict: z.enum(PLAN_CHECK_VERDICTS).describe("The last gsd-plan-checker return: passed (## VERIFICATION PASSED), issues (## ISSUES FOUND), not-run"),

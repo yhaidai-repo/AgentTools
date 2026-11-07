@@ -23,7 +23,7 @@ const CONTENT: BuildContent = {
   handOver: { state: "ready", verdict: "passed 3/3", prTitle: "Archive expired orders", itemId: "HT-7-002" },
 };
 
-const LATEST: BuildVersion = { id: 4, pbiId: 7, version: 1, planVersion: 2, runId: 52, createdAt: new Date("2026-10-29T12:00:00Z"), build: CONTENT };
+const LATEST: BuildVersion = { id: 4, pbiId: 7, taskId: null, version: 1, planVersion: 2, runId: 52, createdAt: new Date("2026-10-29T12:00:00Z"), build: CONTENT };
 
 // Answers the latest-build query of the implementation_snapshot table with the given rows; any other table has none.
 function dbWith(rows: BuildVersion[]): PowerLoomDb {

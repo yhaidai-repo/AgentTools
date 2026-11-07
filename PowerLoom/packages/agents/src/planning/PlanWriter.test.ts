@@ -52,13 +52,15 @@ async function handedOff(...calls: Record<string, unknown>[]): Promise<CreatedTa
   return tasks;
 }
 
-// Records inserts and updates per table; every select finds no earlier version.
-function recordingDb() {
+// Records inserts and updates per table; every select finds no earlier version, and the root task of a task without a
+// PBI is `root` when given.
+function recordingDb(root: { id: string } | null = null) {
   const inserted: { table: unknown; values: any }[] = [];
   const updated: { table: unknown; changes: any }[] = [];
   const empty = { then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve([]).then(resolve) };
+  const rootRows = { then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve(root ? [root] : []).then(resolve) };
   const db = {
-    select: () => ({ from: () => ({ where: () => ({ orderBy: () => ({ limit: () => empty }) }) }) }),
+    select: () => ({ from: () => ({ where: () => Object.assign(rootRows, { orderBy: () => ({ limit: () => empty }) }) }) }),
     insert: (table: unknown) => ({ values: async (values: any) => { inserted.push({ table, values }); } }),
     update: (table: unknown) => ({ set: (changes: any) => ({ where: async () => { updated.push({ table, changes }); } }) }),
   } as unknown as PowerLoomDb;
@@ -97,6 +99,20 @@ describe("PlanWriter", () => {
     assert.deepEqual([snapshot.pbiId, snapshot.version, snapshot.schemaVersion, snapshot.runId, snapshot.inspect], [7, 1, 1, 41, INSPECT]);
     assert.deepEqual(snapshot.plan.requirements, [{ id: "ORD-01", text: "Expired orders are archived.", complete: false, plans: ["01-01"] }]);
     assert.ok(updated.some((entry) => entry.table === agentRun));
+  });
+
+  it("stores a task's plan under its root task, not a PBI, with the hash of the work it was made from", async () => {
+    const { db, inserted } = recordingDb({ id: "TT-001" });
+    const writer = writerWith(db);
+    const task = { id: "DT-003", pbiId: null, vault: "personal", data: {} };
+    const target = { ...targetOf(db, await handedOff(REVIEW, IMPLEMENT)), task };
+
+    await writePlan(writer);
+    await writer.commit(target as unknown as WriterTarget);
+
+    const snapshot = inserted.find((entry) => entry.table === planningSnapshot)?.values;
+    assert.deepEqual([snapshot.pbiId, snapshot.taskId, snapshot.version, snapshot.runId, snapshot.pbiContentHash], [null, "TT-001", 1, 41, null]);
+    assert.equal(writer.settlement(), null);
   });
 
   it("is settled by the gated review and the implementation task behind it, which is marked to read the review", async () => {

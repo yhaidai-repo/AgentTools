@@ -3,8 +3,8 @@ import type { ReviewFacts } from "./models/ReviewFacts";
 import type { ReviewOutcome } from "./models/ReviewOutcome";
 
 // The review outcome comes first (user decision 2026-10-29): approve builds the plan; changes or corrected facts go back
-// to planning, and so does a PBI changed since its plan (TaskDependencies releases a task however its dependency closed,
-// so this check is the agent's); a cancelled review, or one closed without a decision, stops for a person.
+// to planning, and so does a PBI or task changed since its plan (TaskDependencies releases a task however its dependency
+// closed, so this check is the agent's); a cancelled review, or one closed without a decision, stops for a person.
 export function decideReviewOutcome(facts: ReviewFacts): ReviewOutcome {
   const review = facts.reviews.at(-1);
 
@@ -40,19 +40,19 @@ function answeredOutcome(review: HandoffView, facts: ReviewFacts): ReviewOutcome
 
 function planOutcome(review: HandoffView, facts: ReviewFacts): ReviewOutcome {
   if (!facts.plan) {
-    return { kind: "blocked", reason: `${review.toItemId} approved, but the PBI has no stored plan to implement.` };
+    return { kind: "blocked", reason: `${review.toItemId} approved, but the ${facts.subject} has no stored plan to implement.` };
   }
 
-  if (hasPbiChanged(facts)) {
-    return { kind: "replan", reviewId: review.toItemId, reason: `the PBI changed after plan v${facts.plan.version} was made`, corrections: "The PBI's title, description or acceptance criteria changed after the plan was made and reviewed: plan again from the PBI as it is now." };
+  if (hasWorkChanged(facts)) {
+    return { kind: "replan", reviewId: review.toItemId, reason: `the ${facts.subject} changed after plan v${facts.plan.version} was made`, corrections: `The ${facts.subject}'s title, description or acceptance criteria changed after the plan was made and reviewed: plan again from the ${facts.subject} as it is now.` };
   }
 
   return { kind: "approved", reviewId: review.toItemId, planVersion: facts.plan.version };
 }
 
 // A plan stored before the hash was kept can't tell; it counts as unchanged.
-function hasPbiChanged(facts: ReviewFacts): boolean {
-  const planned = facts.plan?.pbiContentHash ?? null;
+function hasWorkChanged(facts: ReviewFacts): boolean {
+  const planned = facts.plan?.contentHash ?? null;
 
-  return planned !== null && planned !== facts.pbiContentHash;
+  return planned !== null && planned !== facts.contentHash;
 }

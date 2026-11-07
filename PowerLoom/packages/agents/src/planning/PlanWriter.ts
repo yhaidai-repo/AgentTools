@@ -1,15 +1,15 @@
-import { requirePbiId } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
 import type { ToolDefinition } from "@agenttools/runtime";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { TaskContext } from "../models/TaskContext";
-import { loadResearchContext } from "../research/loadResearchContext";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import { USER } from "../taskCreation/taskTargets";
 import type { RunWriter } from "../toolset/models/RunWriter";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
 import type { WriterWorkspace } from "../toolset/models/WriterWorkspace";
+import { loadWorkTarget, workOwnerOf } from "../work/loadWorkTarget";
+import { workContentHash, workSubject } from "../work/workTarget";
 import { IMPLEMENT_TASK_TYPE, commitPlan, markReviewReaders } from "./commitPlan";
 import type { PlanDraft } from "./models/PlanDraft";
 import type { PlanningFolder } from "./models/PlanningFolder";
@@ -26,10 +26,10 @@ type ItemRow = typeof localItem.$inferSelect;
 
 export const WRITE_PLAN_INTEGRATION = "writePlan";
 
-// The planning agent's output (user decisions 2026-10-28/29, replacing design): GSD discusses and plans in the PBI's
-// worktree, write_plan stores the plan it left in .planning/, and the run hands the plan to a person for review and the
-// implementation task on behind that review's gate. Without a plan, only its questions (hand_off, intent ask) hold the
-// task open.
+// The planning agent's output (user decisions 2026-10-28/29, replacing design): GSD discusses and plans in the work's
+// worktree (a PBI's or a task's), write_plan stores the plan it left in .planning/, and the run hands the plan to a person
+// for review and the implementation task on behind that review's gate. Without a plan, only its questions (hand_off,
+// intent ask) hold the task open.
 export class PlanWriter implements RunWriter {
   readonly integration = WRITE_PLAN_INTEGRATION;
   commitDraft(): unknown { return this.draft; }
@@ -45,9 +45,9 @@ export class PlanWriter implements RunWriter {
   }
 
   async contextBlocks(task: ItemRow): Promise<string[]> {
-    const { context, workspace } = await this.prepare(task);
+    const { context, workspace, subject } = await this.prepare(task);
 
-    return [context, workspaceBlock(workspace)];
+    return [context, workspaceBlock(workspace, subject)];
   }
 
   async workspace(task: ItemRow): Promise<WriterWorkspace | null> {
@@ -62,7 +62,7 @@ export class PlanWriter implements RunWriter {
     this.outcome = handoffOutcome(target);
 
     if (this.draft.plan) {
-      await commitPlan(target.deps.db, requirePbiId(target.task), target.runId, this.draft.plan, await this.pbiContentHash());
+      await commitPlan(target.deps.db, await workOwnerOf(target.deps.db, target.task), target.runId, this.draft.plan, await this.contentHash());
     }
 
     await markReviewReaders(target.deps.db, implementationIds);
@@ -83,9 +83,9 @@ export class PlanWriter implements RunWriter {
     return this.outcome.hasImplementation ? null : { kind: "missing", output: `the implementation task (hand_off to ${IMPLEMENT_TASK_TYPE}, depends_on the review)` };
   }
 
-  // The PBI's content as the run planned from it; null for a writer that never prepared (nothing was planned from it).
-  private async pbiContentHash(): Promise<string | null> {
-    return this.prepared ? (await this.prepared).pbiContentHash : null;
+  // The work's content as the run planned from it; null for a writer that never prepared (nothing was planned from it).
+  private async contentHash(): Promise<string | null> {
+    return this.prepared ? (await this.prepared).contentHash : null;
   }
 
   private prepare(task: ItemRow): Promise<PreparedPlanning> {
@@ -96,10 +96,10 @@ export class PlanWriter implements RunWriter {
 
   private async preparePlanning(task: ItemRow): Promise<PreparedPlanning> {
     const { deps } = this.context;
-    const research = await loadResearchContext(deps, task);
-    const context = await buildPlanContext(deps.db, deps.vaultRoot, research);
+    const target = await loadWorkTarget(deps.db, task);
+    const context = await buildPlanContext(deps.db, deps.vaultRoot, task, target);
 
-    return { context, workspace: await planningWorkspace(deps.db, research.pbi, planningSeed(context)), pbiContentHash: research.pbi.contentHash };
+    return { context, workspace: await planningWorkspace(deps.db, target, task, planningSeed(context)), contentHash: workContentHash(target), subject: workSubject(target) };
   }
 
   private runFolder(): PlanningFolder | null {

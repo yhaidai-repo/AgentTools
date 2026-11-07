@@ -20,9 +20,9 @@ const WORKTREE = "/cache/.worktrees/demo/shop/powerloom-pbi-7";
 const TASK = { id: "XT-7-001", pbiId: 7, vault: "demo", data: {} } as never;
 
 const WORKSPACE = { repo: { name: "shop", remoteUrl: "https://example.invalid/shop", defaultBranch: "main" }, branch: "powerloom/pbi-7", baseBranch: "main", gsd: true };
-const APPROVED: PreparedImplementation = { outcome: { kind: "approved", reviewId: "HT-7-002", planVersion: 2 }, workspace: WORKSPACE, commands: { build: null, test: "dotnet test" } };
-const REPLAN: PreparedImplementation = { outcome: { kind: "replan", reviewId: "HT-7-002", reason: "HT-7-002 asked for changes", corrections: "changes: 30 days" }, workspace: null, commands: { build: null, test: null } };
-const BLOCKED: PreparedImplementation = { outcome: { kind: "blocked", reason: "HT-7-002 was cancelled: the review never approved the plan." }, workspace: null, commands: { build: null, test: null } };
+const APPROVED: PreparedImplementation = { subject: "PBI", outcome: { kind: "approved", reviewId: "HT-7-002", planVersion: 2 }, workspace: WORKSPACE, commands: { build: null, test: "dotnet test" } };
+const REPLAN: PreparedImplementation = { subject: "PBI", outcome: { kind: "replan", reviewId: "HT-7-002", reason: "HT-7-002 asked for changes", corrections: "changes: 30 days" }, workspace: null, commands: { build: null, test: null } };
+const BLOCKED: PreparedImplementation = { subject: "PBI", outcome: { kind: "blocked", reason: "HT-7-002 was cancelled: the review never approved the plan." }, workspace: null, commands: { build: null, test: null } };
 
 const BUILT: PreparedImplementation = { ...APPROVED, commands: { build: "dotnet build Shop.sln", test: "dotnet test Shop.sln" } };
 const TESTED = { command: "dotnet test", exitCode: 0, problem: null, at: "2026-10-29T10:00:00.000Z" };
@@ -65,14 +65,16 @@ async function handedOff(...calls: Record<string, unknown>[]): Promise<CreatedTa
   return tasks;
 }
 
-// Records inserts and updates per table, and the worktree holds; every select finds no earlier version.
-function recordingDb() {
+// Records inserts and updates per table, and the worktree holds; every select finds no earlier version, and the root task
+// of a task without a PBI is `root` when given.
+function recordingDb(root: { id: string } | null = null) {
   const inserted: { table: unknown; values: any }[] = [];
   const updated: { table: unknown; changes: any }[] = [];
   const held: { path: string; reason: string }[] = [];
   const empty = { then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve([]).then(resolve) };
+  const rootRows = { then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve(root ? [root] : []).then(resolve) };
   const db = {
-    select: () => ({ from: () => ({ where: () => ({ orderBy: () => ({ limit: () => empty }) }) }) }),
+    select: () => ({ from: () => ({ where: () => Object.assign(rootRows, { orderBy: () => ({ limit: () => empty }) }) }) }),
     insert: (table: unknown) => ({ values: async (values: any) => { inserted.push({ table, values }); } }),
     update: (table: unknown) => ({ set: (changes: any) => ({ where: async () => { updated.push({ table, changes }); } }) }),
   } as unknown as PowerLoomDb;
@@ -141,6 +143,19 @@ describe("ImplementationWriter", () => {
     assert.deepEqual(recorded.held, [{ path: WORKTREE, reason: "PowerLoom: XT-7-002 (review the branch, push, open the pull request) keeps this worktree until it closes" }]);
     assert.ok(recorded.updated.some((entry) => entry.table === agentRun));
     assert.equal(writer.settlement(), null);
+  });
+
+  it("stores a task's build under its root task, with the plan version it executed", async () => {
+    const recorded = recordingDb({ id: "TT-001" });
+    const writer = writerWith(recorded.db, APPROVED);
+    const task = { id: "XT-004", pbiId: null, vault: "personal", data: {} };
+
+    await writer.contextBlocks(TASK);
+    await writeImplementation(writer);
+    await writer.commit({ ...targetOf(recorded, await handedOff(HAND_OVER)), task } as unknown as WriterTarget);
+
+    const snapshot = recorded.inserted.find((entry) => entry.table === implementationSnapshot)?.values;
+    assert.deepEqual([snapshot.pbiId, snapshot.taskId, snapshot.version, snapshot.planVersion, snapshot.runId], [null, "TT-001", 1, 2, 52]);
   });
 
   it("misses the build, then the hand-over, of an approved plan", async () => {

@@ -1,14 +1,13 @@
-import { requirePbiId } from "@powerloom/core";
 import type { BuildContent, localItem } from "@powerloom/db";
 import type { ToolDefinition } from "@agenttools/runtime";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { TaskContext } from "../models/TaskContext";
-import { loadResearchContext } from "../research/loadResearchContext";
 import { USER } from "../taskCreation/taskTargets";
 import type { RunWriter } from "../toolset/models/RunWriter";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
 import type { WriterWorkspace } from "../toolset/models/WriterWorkspace";
+import { loadWorkTarget, workOwnerOf } from "../work/loadWorkTarget";
 import { settlementBlocker } from "./buildGate";
 import { commitBuild, holdReason, noteHandOver } from "./commitBuild";
 import { PLANNING_TASK_TYPE, implementationBlock } from "./implementationBlock";
@@ -28,9 +27,9 @@ type ItemRow = typeof localItem.$inferSelect;
 export const WRITE_IMPLEMENTATION_INTEGRATION = "writeImplementation";
 
 // The implementation agent's output (wave 3, user decisions 2026-10-28/29): the review outcome first; an approved plan is
-// executed by GSD on the PBI branch in the run's worktree, write_implementation stores what was built, and the run hands
-// the branch to a person who reviews it, pushes it and opens the pull request (the agent never pushes). Changes go back
-// to planning; a review that never approved stops the task for a person.
+// executed by GSD on the work's branch (a PBI's or a task's) in the run's worktree, write_implementation stores what was
+// built, and the run hands the branch to a person who reviews it, pushes it and opens the pull request (the agent never
+// pushes). Changes go back to planning; a review that never approved stops the task for a person.
 export class ImplementationWriter implements RunWriter {
   readonly integration = WRITE_IMPLEMENTATION_INTEGRATION;
   commitDraft(): unknown { return this.draft; }
@@ -70,7 +69,7 @@ export class ImplementationWriter implements RunWriter {
 
     const content = withHandOverItem(this.draft.build.content, this.handoffs.handOverId);
 
-    await commitBuild(target.deps.db, requirePbiId(target.task), target.runId, { content, inspect: this.draft.build.inspect });
+    await commitBuild(target.deps.db, await workOwnerOf(target.deps.db, target.task), target.runId, { content, inspect: this.draft.build.inspect });
     await this.handOver(target, content);
 
     return [];
@@ -152,9 +151,7 @@ export class ImplementationWriter implements RunWriter {
 }
 
 async function prepareFromDb(context: TaskContext, task: ItemRow): Promise<PreparedImplementation> {
-  const { pbi } = await loadResearchContext(context.deps, task);
-
-  return prepareImplementation(context.deps.db, task, pbi);
+  return prepareImplementation(context.deps.db, task, await loadWorkTarget(context.deps.db, task));
 }
 
 // The run's planning task (the changes handed back) and its person's hand-over task.

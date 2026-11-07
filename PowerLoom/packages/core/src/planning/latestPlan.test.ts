@@ -19,7 +19,7 @@ const CONTENT: PlanContent = {
   assumptions: [],
 };
 
-const LATEST: PlanVersion = { id: 3, pbiId: 7, version: 2, runId: 41, createdAt: new Date("2026-10-29T10:00:00Z"), plan: CONTENT };
+const LATEST: PlanVersion = { id: 3, pbiId: 7, taskId: null, version: 2, runId: 41, createdAt: new Date("2026-10-29T10:00:00Z"), plan: CONTENT };
 
 // Answers the latest-plan query of the planning_snapshot table with the given rows; any other table has none.
 function dbWith(rows: PlanVersion[]): PowerLoomDb {

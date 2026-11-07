@@ -345,13 +345,13 @@ const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: WRITE_PLAN_INTEGRATION,
     owner: "planning",
     label: "Write plans",
-    description: "The agent plans its PBI with GSD in the PBI's worktree and stores the plan with write_plan (decisions, requirements coverage, plans by wave with tasks, the plan checker's verdict, risks and tests), or names the questions that stop it. A plan goes to a person for review; the implementation task waits behind that review.",
+    description: "The agent plans its PBI, or its task when it has no PBI, with GSD in the work's worktree and stores the plan with write_plan (decisions, requirements coverage, plans by wave with tasks, the plan checker's verdict, risks and tests), or names the questions that stop it. A plan goes to a person for review; the implementation task waits behind that review.",
   },
   {
     key: WRITE_IMPLEMENTATION_INTEGRATION,
     owner: "implementation",
     label: "Write implementations",
-    description: "The agent builds its PBI's approved plan with GSD on the PBI branch in its worktree, one local commit per task, never pushed, and stores what it built with write_implementation (plans done, commits, deviations, checkpoints, the verification matrix, open UAT items). A person gets the branch to review, push and open the pull request; review changes go back to planning.",
+    description: "The agent builds the approved plan of its PBI, or of its task when it has no PBI, with GSD on the work's branch in its worktree, one local commit per task, never pushed, and stores what it built with write_implementation (plans done, commits, deviations, checkpoints, the verification matrix, open UAT items). A person gets the branch to review, push and open the pull request; review changes go back to planning.",
   },
   {
     key: WRITE_REFINEMENT_INTEGRATION,
@@ -437,7 +437,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
   {
     id: "planning",
     label: "Planning",
-    description: "Plans one PBI with GSD in the PBI's worktree from refinement and research: decisions, requirements coverage, plans by wave with tasks, checked by the plan checker. Answers GSD's questions from the PBI's context with evidence and asks a person what it can't; the plan goes to a person for review, then to implementation.",
+    description: "Plans one PBI, or a task without a PBI, with GSD in the work's worktree from the PBI's refinement and research, or the task's description: decisions, requirements coverage, plans by wave with tasks, checked by the plan checker. Answers GSD's questions from the work's context with evidence and asks a person what it can't; the plan goes to a person for review, then to implementation.",
     enabled: true,
     schedule: "45 */2 * * *",
     model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" },
@@ -460,7 +460,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
   {
     id: "implementation",
     label: "Implementation",
-    description: "Builds one PBI's approved plan with GSD on the PBI branch: executes each phase wave by wave with one local commit per task, verifies the work, and hands the branch with a ready pull request description to a person to review, push and open the PR. Review changes go back to planning.",
+    description: "Builds the approved plan of one PBI, or of a task without a PBI, with GSD on the work's branch: executes each phase wave by wave with one local commit per task, verifies the work, and hands the branch with a ready pull request description to a person to review, push and open the PR. Review changes go back to planning.",
     enabled: true,
     schedule: "15 */2 * * *",
     model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" },
