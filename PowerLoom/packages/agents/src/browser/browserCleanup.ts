@@ -14,9 +14,10 @@ export async function closeOwnedBrowser(client: BrowserCalls, owner: string): Pr
   return closeCasesWhere(client, (candidate) => candidate === owner);
 }
 
-// The runner's start: no run is in progress, so a case a run left behind (the runner stopped mid-run) is orphaned.
-export async function closeOrphanedBrowser(client: BrowserCalls): Promise<string | null> {
-  return closeCasesWhere(client, (owner) => owner.startsWith(RUN_OWNER_PREFIX));
+// The runner's start: a case a run left behind (the runner stopped mid-run) is orphaned, unless its run is one the
+// runner is running now (`liveOwners`, empty at a cold start).
+export async function closeOrphanedBrowser(client: BrowserCalls, liveOwners: ReadonlySet<string> = new Set()): Promise<string | null> {
+  return closeCasesWhere(client, (owner) => owner.startsWith(RUN_OWNER_PREFIX) && !liveOwners.has(owner));
 }
 
 // The MCP server's start: no chat session survives a restart, so a case a session left behind is orphaned.
