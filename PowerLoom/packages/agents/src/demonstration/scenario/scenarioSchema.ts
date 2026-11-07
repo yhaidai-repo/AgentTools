@@ -7,14 +7,14 @@ const caption = text(MAX_CAPTION).optional().describe(`Shown in a band at the bo
 // A target by what a reader sees, never by coordinates or snapshot refs: the renderer resolves it to exactly one element.
 export const scenarioTargetSchema = z.union([
   z.object({ role: z.string().regex(/^[a-z]+$/).describe("ARIA role: button, link, tab, textbox, checkbox, combobox, menuitem, row, heading…"), name: text(120).describe("Accessible name, e.g. the button's text") }).strict(),
-  z.object({ label: text(120).describe("The visible label of a form field") }).strict(),
+  z.object({ label: text(120).describe("The visible label of a form field; when the label isn't linked to its field, the first field after it") }).strict(),
   z.object({ text: text(120).describe("Visible text of the element") }).strict(),
 ]);
 
 export const scenarioStepSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("navigate"), url: z.string().url(), caption }),
   z.object({ action: z.literal("click"), target: scenarioTargetSchema, caption }),
-  z.object({ action: z.literal("type"), target: scenarioTargetSchema, text: text(MAX_TYPED).describe("Demonstration text, never a secret"), submit: z.boolean().default(false), caption }),
+  z.object({ action: z.literal("type"), target: scenarioTargetSchema, text: text(MAX_TYPED).describe("Demonstration text, never a secret; a date field takes yyyy-mm-dd and is filled at once"), submit: z.boolean().default(false), caption }),
   z.object({ action: z.literal("select"), target: scenarioTargetSchema, value: text(120), caption }),
   z.object({ action: z.literal("press"), key: z.enum(["Enter", "Escape", "Tab", "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Space"]), caption }),
   z.object({ action: z.literal("wait"), text: text(120).describe("Text that appears when the previous action finished") }),

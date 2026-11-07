@@ -144,6 +144,23 @@ describe("scenario renderer", () => {
     assert.deepEqual(result.shots.map(({ step, moment, frames }) => ({ step, moment, frames })), plan);
   });
 
+  it("waits out a page slower than the browser's action limit before going on", async () => {
+    const browser = fakeBrowser({ slowWaitFor: { text: "Saved.", times: 2 } });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);
+
+    assert.ok(result.steps.every((step) => step.ok));
+    assert.equal(browser.calls.filter((call) => call.input.text === "Saved.").length, 3);
+  });
+
+  it("fails the wait step when its text never comes", async () => {
+    const browser = fakeBrowser({ slowWaitFor: { text: "Saved.", times: 99 } });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);
+    const waited = result.steps.find((step) => step.problem?.includes("Timeout"));
+
+    assert.ok(waited);
+    assert.equal(browser.calls.filter((call) => call.input.text === "Saved.").length, 6);
+  });
+
   it("stops at a target it cannot find, runs nothing after it and still closes the case", async () => {
     const browser = fakeBrowser({ missing: "internal:role=button[name=\"Save\"i]" });
     const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);
@@ -154,6 +171,33 @@ describe("scenario renderer", () => {
     assert.equal(browser.calls.some((call) => call.name === "browser_wait_for" && call.input.text === "Saved."), false);
     assert.equal(result.endState, null);
     assert.equal(browser.calls.at(-1)!.name, "browser_close");
+  });
+
+  it("types into the field after a label that isn't linked to it", async () => {
+    const browser = fakeBrowser({ missing: "internal:label=\"Package hosts\"i", unlinkedLabel: true });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);
+    const typedInto = browser.calls.filter((call) => call.name === "browser_type").map((call) => call.input.target);
+
+    assert.equal(result.steps[0].ok, true);
+    assert.ok(typedInto.length > 0);
+    assert.ok(typedInto.every((target) => target === "[data-powerloom-field=\"target\"]"));
+  });
+
+  it("stops at a label with no single field after it, saying so", async () => {
+    const browser = fakeBrowser({ missing: "internal:label=\"Package hosts\"i" });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);
+
+    assert.match(result.steps[0].problem!, /Target not found: field labelled "Package hosts" \(0 usable fields follow a label\)/);
+    assert.equal(browser.calls.some((call) => call.name === "browser_type"), false);
+  });
+
+  it("fills a date field with its whole value at once", async () => {
+    const browser = fakeBrowser({ dateField: "internal:label=\"Package hosts\"i" });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);
+    const typed = browser.calls.filter((call) => call.name === "browser_type").map((call) => call.input.text);
+
+    assert.equal(result.steps[0].ok, true);
+    assert.deepEqual(typed, ["packages.example.test"]);
   });
 
   it("never types into a password field", async () => {
