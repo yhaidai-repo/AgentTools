@@ -31,7 +31,7 @@ export function regionProblem(region: PixelBox, width: number, height: number): 
 
 export function applyRegion(raster: Raster, region: PixelBox & { style: GuideRegion["style"] }): void {
   if (region.style === "solid") {
-    fillBox(raster, region, SOLID);
+    applySolidBlur(raster, region);
 
     return;
   }

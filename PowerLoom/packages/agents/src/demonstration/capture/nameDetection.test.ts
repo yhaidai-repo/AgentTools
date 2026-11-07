@@ -16,6 +16,26 @@ function page(text: string) {
   return { document, getComputedStyle: () => ({ visibility: "visible" }) };
 }
 
+describe("names that are places", () => {
+  const lists = { firstNames: new Set(["morris", "crystal", "grant", "hope", "alice"]), surnames: new Set(["view", "lake", "park", "creek", "johnson"]) };
+
+  it("leaves a place word in the surname slot alone", () => {
+    assert.deepEqual(namesIn(["Morris View", "Crystal Lake"], lists), []);
+  });
+
+  it("leaves a pair alone when an organisation word follows it", () => {
+    assert.deepEqual(namesIn(["Grant Park Nursing And Rehabilitation", "Grant Park Snf, LLC"], lists), []);
+  });
+
+  it("still finds a surname that can also be a place when nothing says it is one", () => {
+    assert.deepEqual(namesIn(["Grant Park"], lists), ["Grant Park"]);
+  });
+
+  it("still finds a person next to other capitalised words", () => {
+    assert.deepEqual(namesIn(["Alice Johnson Signed Today"], lists), ["Alice Johnson"]);
+  });
+});
+
 describe("real names", () => {
   const found: [string, string][] = [
     ["Mary Smith", "Mary Smith"],

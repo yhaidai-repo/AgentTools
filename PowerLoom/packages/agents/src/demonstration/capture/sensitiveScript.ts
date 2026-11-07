@@ -6,8 +6,10 @@ import { detectionWithNames, NO_VAULT_RULES } from "./sensitiveRules";
 const SECTION_LABELS = "h1,h2,h3,h4,h5,h6,label,th,dt,legend,button,a[role=tab],[class*=\"title\"],[class*=\"label\"],[class*=\"header\"]";
 
 /** browser_evaluate source: the boxes of what `types` hide, in CSS pixels of the viewport, as tight as the text allows: the
- *  matched characters, a field's own box, the text beside a label. An iframe can't be read, so its whole box counts. Any
- *  failure comes back as `error`, so a caller can refuse the capture instead of taking it unchecked. */
+ *  matched characters, a field's own box, the text beside a label. An iframe can't be read, so its whole box counts. Text
+ *  an opaque layer fully covers (the page behind a dialog) can't be seen, so it gets no box; a dimmed backdrop lets text
+ *  show through, so what lies under one still does. Any failure comes back as `error`, so a caller can refuse the capture
+ *  instead of taking it unchecked. */
 export function sensitiveBoxesScript(types: readonly SensitiveType[], names: readonly string[] = [], vaultRules: VaultRules = NO_VAULT_RULES): string {
   return `() => {
     const { patterns, labels, valueSelectors, sectionSelectors, wholeSelectors } = ${JSON.stringify(detectionWithNames(types, names, vaultRules))};
@@ -19,26 +21,38 @@ export function sensitiveBoxesScript(types: readonly SensitiveType[], names: rea
     const inlineLabel = new RegExp("^\\\\s*(?:" + names + ")\\\\s*:\\\\s*(\\\\S.*)$", "i");
     const skippedFields = new Set(["hidden", "checkbox", "radio", "button", "submit", "reset", "file", "range", "color", "password"]);
     const skippedParents = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"]);
-    const keep = (rect) => { if (rect.width > 0 && rect.height > 0) boxes.push([rect.x, rect.y, rect.width, rect.height]); };
+    const seenThrough = (element) => element !== null && (Number(getComputedStyle(element).opacity) < 1 || seenThrough(element.parentElement));
+    const isSolidLayer = (element) => Number(getComputedStyle(element).backgroundColor.match(/[\\d.]+/g)?.[3] ?? 1) === 1 && !seenThrough(element);
+    const coveredAt = (owner, [x, y]) => {
+      const stack = document.elementsFromPoint(x, y);
+      const depth = stack.findIndex((layer) => layer === owner || layer.contains(owner) || owner.contains(layer));
+      return stack.slice(0, Math.max(depth, 0)).some(isSolidLayer);
+    };
+    const samplePoints = ({ x, y, width, height }) => {
+      const [left, top, right, bottom] = [x + 1, y + 1, x + width - 1, y + height - 1];
+      return [[x + width / 2, y + height / 2], [left, top], [right, top], [left, bottom], [right, bottom]];
+    };
+    const isCovered = (rect, owner) => samplePoints(rect).every((point) => coveredAt(owner, point));
+    const keep = (rect, owner) => { if (rect.width > 0 && rect.height > 0 && !isCovered(rect, owner)) boxes.push([rect.x, rect.y, rect.width, rect.height]); };
     const shown = (element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
     const isField = (element) => ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName);
     const fieldText = (field) => field.tagName === "SELECT" ? (field.selectedOptions[0]?.textContent ?? "") : field.value;
-    const markRange = (range) => Array.from(range.getClientRects()).forEach(keep);
+    const markRange = (range, owner) => Array.from(range.getClientRects()).forEach((rect) => keep(rect, owner));
     const markText = (node, start, end) => {
       const range = document.createRange();
       range.setStart(node, start);
       range.setEnd(node, end);
-      markRange(range);
+      markRange(range, node.parentElement);
     };
     const markContents = (element) => {
       const range = document.createRange();
       range.selectNodeContents(element);
-      markRange(range);
+      markRange(range, element);
     };
     const markValueOf = (element) => {
       if (!element || !shown(element)) return;
       if (!isField(element)) return markContents(element);
-      if (fieldText(element).trim()) keep(element.getBoundingClientRect());
+      if (fieldText(element).trim()) keep(element.getBoundingClientRect(), element);
     };
     const inHeaderRow = (element) => element.closest('th, thead, [role="columnheader"], [class*="header"]') !== null;
     const siblingValue = (element) => {
@@ -71,12 +85,12 @@ export function sensitiveBoxesScript(types: readonly SensitiveType[], names: rea
       for (const field of document.querySelectorAll("input, textarea, select")) {
         if (skippedFields.has(field.type) || !shown(field)) continue;
         const text = fieldText(field);
-        if (regexes().some((regex) => text.search(regex) >= 0)) keep(field.getBoundingClientRect());
+        if (regexes().some((regex) => text.search(regex) >= 0)) keep(field.getBoundingClientRect(), field);
       }
     };
     const markFrames = () => {
       for (const frame of document.querySelectorAll("iframe")) {
-        if (shown(frame)) keep(frame.getBoundingClientRect());
+        if (shown(frame)) keep(frame.getBoundingClientRect(), frame);
       }
     };
     const sectionSkipped = ${JSON.stringify(SECTION_LABELS)};
@@ -93,7 +107,7 @@ export function sensitiveBoxesScript(types: readonly SensitiveType[], names: rea
       }
     };
     const markSections = () => elementsMatching(sectionSelectors).forEach(markSectionTexts);
-    const markWholeSelectors = () => elementsMatching(wholeSelectors).filter(shown).forEach((element) => keep(element.getBoundingClientRect()));
+    const markWholeSelectors = () => elementsMatching(wholeSelectors).filter(shown).forEach((element) => keep(element.getBoundingClientRect(), element));
     try {
       markTextNodes();
       markFields();

@@ -3,14 +3,16 @@ import type { Raster } from "../media/models/Raster";
 import type { FrameCamera } from "./models/FrameCamera";
 
 type Call = { name: string; input: Record<string, any> };
-type Options = { failing?: string; missing?: string; password?: string; masks?: number; hidden?: number; endPath?: string; missingText?: string[]; frame?: (shot: number) => Raster };
+type Options = { failing?: string; missing?: string; password?: string; masks?: number; hidden?: number; endPath?: string; missingText?: string[]; slowSignIn?: number; frame?: (shot: number) => Raster };
 
 const NAMES = ["browser_open", "browser_close", "browser_navigate", "browser_resize", "browser_emulate_media", "browser_evaluate", "browser_click", "browser_type", "browser_type_secret", "browser_press_key", "browser_select_option", "browser_wait_for"];
+const TIMED_OUT = { text: "### Error\nTimeoutError: browserBackend.callTool: Timeout 5000ms exceeded.", isError: true };
 
 // Tests only: a browser that answers like the Playwright MCP tools (a box for a known selector, an error for the one
 // configured missing) and a camera that returns numbered solid frames; every call is recorded.
 export function fakeScenarioBrowser(options: Options = {}) {
   const calls: Call[] = [];
+  let slowWaits = options.slowSignIn ?? 0;
   const tools: ToolDefinition<any>[] = NAMES.map((name) => ({
     name, description: "", input: {},
     handler: async (input: Record<string, any>) => {
@@ -18,6 +20,16 @@ export function fakeScenarioBrowser(options: Options = {}) {
 
       if (name === options.failing) {
         return { text: "### Error\nError: DevHub isn't running", isError: true };
+      }
+
+      if (name === "browser_type_secret" && input.submit && options.slowSignIn !== undefined) {
+        return TIMED_OUT;
+      }
+
+      if (name === "browser_wait_for" && input.text && slowWaits > 0) {
+        slowWaits--;
+
+        return TIMED_OUT;
       }
 
       return name === "browser_evaluate" ? evaluate(input, options) : { text: "done" };

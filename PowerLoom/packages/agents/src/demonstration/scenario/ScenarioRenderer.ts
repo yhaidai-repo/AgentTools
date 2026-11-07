@@ -15,6 +15,11 @@ type Located = { point: Point } | { problem: string };
 type TypeStep = Extract<ScenarioStep, { action: "type" }>;
 type SignInField = ScenarioSignIn["fields"][number];
 
+// A login can outlast the browser's action limit without failing: Enter times out while the page is still signing in,
+// so signedInText decides, not the timeout.
+const SLOW_ACTION = /Timeout \d+ms exceeded/;
+const SIGN_IN_WAITS = 6;
+
 // Runs a scenario in a fresh browser case the same way every time (docs/demonstration-rendering.md): fixed setup, then
 // per step locate the target, screenshot with the caption, plan the cursor frames on it, act, settle. It stops at the
 // first failed step; the quality gate turns the result into a verdict.
@@ -105,11 +110,19 @@ export class ScenarioRenderer {
   private async fillSecret(field: SignInField, submit: boolean): Promise<string | null> {
     const problem = await this.browser.run("browser_type_secret", { ...toolTarget(field.target), valueName: field.valueName, submit });
 
-    return problem ? `Sign-in failed at ${describeTarget(field.target)}: ${problem}` : null;
+    if (!problem || (submit && SLOW_ACTION.test(problem))) {
+      return null;
+    }
+
+    return `Sign-in failed at ${describeTarget(field.target)}: ${problem}`;
   }
 
   private async waitForSignedIn(text: string): Promise<string | null> {
-    const problem = await this.browser.run("browser_wait_for", { text });
+    let problem = await this.browser.run("browser_wait_for", { text });
+
+    for (let wait = 1; wait < SIGN_IN_WAITS && problem && SLOW_ACTION.test(problem); wait++) {
+      problem = await this.browser.run("browser_wait_for", { text });
+    }
 
     return problem ? `Sign-in did not reach "${text}": ${problem}` : null;
   }
