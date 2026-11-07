@@ -144,6 +144,23 @@ describe("scenario renderer", () => {
     assert.deepEqual(result.shots.map(({ step, moment, frames }) => ({ step, moment, frames })), plan);
   });
 
+  it("waits out a page slower than the browser's action limit before going on", async () => {
+    const browser = fakeBrowser({ slowWaitFor: { text: "Saved.", times: 2 } });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);
+
+    assert.ok(result.steps.every((step) => step.ok));
+    assert.equal(browser.calls.filter((call) => call.input.text === "Saved.").length, 3);
+  });
+
+  it("fails the wait step when its text never comes", async () => {
+    const browser = fakeBrowser({ slowWaitFor: { text: "Saved.", times: 99 } });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);
+    const waited = result.steps.find((step) => step.problem?.includes("Timeout"));
+
+    assert.ok(waited);
+    assert.equal(browser.calls.filter((call) => call.input.text === "Saved.").length, 6);
+  });
+
   it("stops at a target it cannot find, runs nothing after it and still closes the case", async () => {
     const browser = fakeBrowser({ missing: "internal:role=button[name=\"Save\"i]" });
     const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);

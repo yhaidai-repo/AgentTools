@@ -3,7 +3,7 @@ import type { Raster } from "../media/models/Raster";
 import type { FrameCamera } from "./models/FrameCamera";
 
 type Call = { name: string; input: Record<string, any> };
-type Options = { failing?: string; missing?: string; password?: string; masks?: number; hidden?: number; endPath?: string; missingText?: string[]; slowSignIn?: number; unlinkedLabel?: boolean; dateField?: string; frame?: (shot: number) => Raster };
+type Options = { failing?: string; missing?: string; password?: string; masks?: number; hidden?: number; endPath?: string; missingText?: string[]; slowSignIn?: number; slowWaitFor?: { text: string; times: number }; unlinkedLabel?: boolean; dateField?: string; frame?: (shot: number) => Raster };
 
 const NAMES = ["browser_open", "browser_close", "browser_navigate", "browser_resize", "browser_emulate_media", "browser_evaluate", "browser_click", "browser_type", "browser_type_secret", "browser_press_key", "browser_select_option", "browser_wait_for"];
 const TIMED_OUT = { text: "### Error\nTimeoutError: browserBackend.callTool: Timeout 5000ms exceeded.", isError: true };
@@ -13,6 +13,7 @@ const TIMED_OUT = { text: "### Error\nTimeoutError: browserBackend.callTool: Tim
 export function fakeScenarioBrowser(options: Options = {}) {
   const calls: Call[] = [];
   let slowWaits = options.slowSignIn ?? 0;
+  let slowTextWaits = options.slowWaitFor?.times ?? 0;
   const tools: ToolDefinition<any>[] = NAMES.map((name) => ({
     name, description: "", input: {},
     handler: async (input: Record<string, any>) => {
@@ -23,6 +24,12 @@ export function fakeScenarioBrowser(options: Options = {}) {
       }
 
       if (name === "browser_type_secret" && input.submit && options.slowSignIn !== undefined) {
+        return TIMED_OUT;
+      }
+
+      if (name === "browser_wait_for" && input.text === options.slowWaitFor?.text && slowTextWaits > 0) {
+        slowTextWaits--;
+
         return TIMED_OUT;
       }
 

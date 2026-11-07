@@ -18,10 +18,10 @@ type TargetBox = { box: Record<string, unknown>; selector: string } | { problem:
 type TypeStep = Extract<ScenarioStep, { action: "type" }>;
 type SignInField = ScenarioSignIn["fields"][number];
 
-// A login can outlast the browser's action limit without failing: Enter times out while the page is still signing in,
-// so signedInText decides, not the timeout.
+// A login or a page reload can outlast the browser's 5 s action limit without failing (PVS Billing Plans takes about 20 s
+// after Save): the awaited text decides, not the timeout, so a text wait is retried up to about 30 s.
 const SLOW_ACTION = /Timeout \d+ms exceeded/;
-const SIGN_IN_WAITS = 6;
+const TEXT_WAITS = 6;
 
 // Runs a scenario in a fresh browser case the same way every time (docs/demonstration-rendering.md): fixed setup, then
 // per step locate the target, screenshot with the caption, plan the cursor frames on it, act, settle. It stops at the
@@ -121,13 +121,19 @@ export class ScenarioRenderer {
   }
 
   private async waitForSignedIn(text: string): Promise<string | null> {
+    const problem = await this.waitForText(text);
+
+    return problem ? `Sign-in did not reach "${text}": ${problem}` : null;
+  }
+
+  private async waitForText(text: string): Promise<string | null> {
     let problem = await this.browser.run("browser_wait_for", { text });
 
-    for (let wait = 1; wait < SIGN_IN_WAITS && problem && SLOW_ACTION.test(problem); wait++) {
+    for (let wait = 1; wait < TEXT_WAITS && problem && SLOW_ACTION.test(problem); wait++) {
       problem = await this.browser.run("browser_wait_for", { text });
     }
 
-    return problem ? `Sign-in did not reach "${text}": ${problem}` : null;
+    return problem;
   }
 
   private async setCookies(): Promise<string | null> {
@@ -230,6 +236,10 @@ export class ScenarioRenderer {
       return this.type(scenario, index, step, cursor, result, found);
     }
 
+    if (step.action === "wait") {
+      return await this.waitForText(step.text) ?? this.settle();
+    }
+
     const action = actionOf(step, found);
 
     if (!action) {
@@ -314,8 +324,6 @@ function actionOf(step: ScenarioStep, found: FoundTarget | null): { tool: string
       return { tool: "browser_select_option", input: { ...target, values: [step.value] } };
     case "press":
       return { tool: "browser_press_key", input: { key: step.key } };
-    case "wait":
-      return { tool: "browser_wait_for", input: { text: step.text } };
     default:
       return null;
   }

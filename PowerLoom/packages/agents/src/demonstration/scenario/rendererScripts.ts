@@ -42,11 +42,17 @@ function labelPattern(label: string): string {
   return `^\\s*${words.join("\\s+")}\\s*\\*?\\s*:?\\s*$`;
 }
 
+// The caption's text is a pseudo-element, not page text: a target by visible text ("Save") must not match the caption
+// band that says "Save the plan", and a wait for text must not be met by the caption.
 export function captionScript(text: string): string {
   return `() => {
+    const style = document.createElement("style");
+    style.setAttribute("${OVERLAY}", "caption-style");
+    style.textContent = '[${OVERLAY}="caption"]::after { content: attr(data-caption); }';
+    document.head.appendChild(style);
     const band = document.createElement("div");
     band.setAttribute("${OVERLAY}", "caption");
-    band.textContent = ${JSON.stringify(text)};
+    band.setAttribute("data-caption", ${JSON.stringify(text)});
     band.style.cssText = "position:fixed;left:50%;bottom:28px;transform:translateX(-50%);max-width:80%;padding:10px 18px;border-radius:10px;background:rgba(17,24,39,.88);color:#fff;font:${FONT};text-align:center;z-index:2147483647;pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.25)";
     document.body.appendChild(band);
     return { shown: true };
