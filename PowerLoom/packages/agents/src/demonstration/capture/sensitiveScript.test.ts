@@ -67,6 +67,20 @@ describe("labels in the page script", () => {
     assert.equal(result.boxes.length, 0);
   });
 
+  it("still hides the value beside a label when only a layout class above it says header", () => {
+    const row = owner("DIV", false, { closest: (selector: string) => (selector.includes("[class*=\"header\"]") ? {} : null), nextElementSibling: value("4/30/1955") });
+    const { result } = runScript({ labels: ["Birth Date"] }, {}, [textNode("Birth Date:", row)]);
+
+    assert.equal(result.boxes.length, 1);
+  });
+
+  it("treats a heading as a section name, not as the label of the next element", () => {
+    const heading = owner("H4", false, { matches: (selector: string) => selector.includes("h4"), nextElementSibling: value("Patient Name: Zed Quorvan") });
+    const { result } = runScript({ labels: ["Patient"] }, {}, [textNode("Patient", heading)]);
+
+    assert.equal(result.boxes.length, 0);
+  });
+
   it("leaves a label alone when another label follows it", () => {
     const label = textNode("Patient", owner("DIV", false, { nextElementSibling: value("DOB") }));
     const { result } = runScript({ labels: ["Patient", "DOB"] }, {}, [label]);

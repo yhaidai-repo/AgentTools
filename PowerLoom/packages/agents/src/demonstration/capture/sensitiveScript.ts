@@ -4,6 +4,9 @@ import { detectionWithNames, NO_VAULT_RULES } from "./sensitiveRules";
 
 // What a section keeps readable so it stays recognizable: headings, labels and the tab buttons.
 const SECTION_LABELS = "h1,h2,h3,h4,h5,h6,label,th,dt,legend,button,a[role=tab],[class*=\"title\"],[class*=\"label\"],[class*=\"header\"]";
+// Only a real header cell or row: a layout class such as PVS's <body class="page-header-fixed"> sits above every value.
+// A heading names a section, not a value: "Patient" above the patient rows must not hide the row with its labels.
+const HEADER_CELLS = "th,thead,[role=\"columnheader\"],[class*=\"header-cell\"],[class*=\"header-row\"]";
 
 /** browser_evaluate source: the boxes of what `types` hide, in CSS pixels of the viewport, as tight as the text allows: the
  *  matched characters, a field's own box, the text beside a label. An iframe can't be read, so its whole box counts. Text
@@ -54,14 +57,14 @@ export function sensitiveBoxesScript(types: readonly SensitiveType[], names: rea
       if (!isField(element)) return markContents(element);
       if (fieldText(element).trim()) keep(element.getBoundingClientRect(), element);
     };
-    const inHeaderRow = (element) => element.closest('th, thead, [role="columnheader"], [class*="header"]') !== null;
+    const inHeaderRow = (element) => element.closest(${JSON.stringify(HEADER_CELLS)}) !== null;
     const siblingValue = (element) => {
       const sibling = element.nextElementSibling;
       return sibling && !wholeLabel.test(sibling.textContent) ? sibling : null;
     };
     const valueBeside = (element) => element.closest("label")?.control ?? (inHeaderRow(element) ? null : siblingValue(element));
     const markLabelled = (node, parent) => {
-      if (!names) return;
+      if (!names || parent.matches("h1,h2,h3,h4,h5,h6")) return;
       const text = node.textContent;
       const inline = inlineLabel.exec(text);
       if (inline) return markText(node, text.length - inline[1].length, text.length);
