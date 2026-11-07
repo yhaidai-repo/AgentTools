@@ -1,4 +1,3 @@
-import type { Flow } from "@powerloom/core/src/models/Flow";
 import type { FlowExecution } from "@powerloom/core/src/models/FlowExecution";
 import type { FlowExecutionRun } from "@powerloom/core/src/models/FlowExecutionRun";
 import type { FlowExecutionStep } from "@powerloom/core/src/models/FlowExecutionStep";
@@ -8,22 +7,6 @@ import { agentUrl, pbiUrl, runUrl, taskUrl } from "./webUrl";
 
 // What the pages send to the browser: the core models with dates as ISO strings and the web links already built
 // (the server knows WEB_URL, the browser does not).
-
-export interface ExecutionBrief {
-  id: string;
-  status: FlowExecution["status"];
-  startedAt: string;
-}
-
-export interface FlowSummary {
-  id: string;
-  name: string;
-  version: number;
-  agents: number;
-  edges: number;
-  updatedAt: string;
-  lastExecution: ExecutionBrief | null;
-}
 
 export interface StepView extends FlowExecutionStep {
   /** The task's page in the web app; null while the step has no task. */
@@ -65,18 +48,6 @@ export interface ExecutionView {
   /** Every run of the execution's tasks, oldest first. */
   runs: RunView[];
   progress: { done: number; total: number };
-}
-
-export function flowSummaryOf(flow: Flow, lastExecution: FlowExecution | null): FlowSummary {
-  return {
-    id: flow.id,
-    name: flow.name,
-    version: flow.version,
-    agents: flow.definition.nodes.filter((node) => node.type === "agent").length,
-    edges: flow.definition.edges.length,
-    updatedAt: flow.updatedAt.toISOString(),
-    lastExecution: lastExecution ? { id: lastExecution.id, status: lastExecution.status, startedAt: lastExecution.startedAt.toISOString() } : null,
-  };
 }
 
 export function executionViewOf(execution: FlowExecution, flowName: string, runs: readonly FlowExecutionRun[] = []): ExecutionView {

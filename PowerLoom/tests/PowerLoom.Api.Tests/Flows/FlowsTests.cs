@@ -59,6 +59,24 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Moving_a_flow_keeps_its_version_definition_and_saved_time()
+    {
+        var created = await host.Host.PutJson(Input(null, "Move me"), "/api/flows").Receive<SavedFlow>();
+        var before = await LoadFlowAsync(created!.Id);
+
+        var moved = await host.Host.PutJson(new MoveFlowInput(new FlowPosition(120.5, 480)), $"/api/flows/{created.Id}/position").Receive<MovedFlow>();
+        var after = await LoadFlowAsync(created.Id);
+
+        Assert.Null(before.Position);
+        Assert.Equal((created.Id, 1, new FlowPosition(120.5, 480)), (moved!.Id, moved.Version, moved.Position));
+        Assert.Equal((1, before.Definition, before.UpdatedAt), (after.Version, after.Definition, after.UpdatedAt));
+        Assert.Equal("""{"x": 120.5, "y": 480}""", after.Position);
+        Assert.Contains("doesn't exist", await RefusedAsync(new MoveFlowInput(new FlowPosition(0, 0)), "/api/flows/FL-nope/position", 404, put: true));
+
+        await DeleteAsync(created.Id);
+    }
+
+    [Fact]
     public async Task A_definition_is_refused_for_a_dangling_edge_a_required_cycle_a_kind_the_agent_does_not_handle_and_an_unknown_agent()
     {
         var dangling = TwoSteps() with { Edges = [Edge("e1", "trigger", "plan"), Edge("e2", "plan", "nowhere")] };

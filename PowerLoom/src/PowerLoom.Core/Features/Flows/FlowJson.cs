@@ -13,4 +13,6 @@ public static class FlowJson
     public static string Serialize(FlowDefinitionInput definition) => JsonSerializer.Serialize(definition, Options);
 
     public static FlowDefinitionInput Parse(string json) => JsonSerializer.Deserialize<FlowDefinitionInput>(json, Options) ?? new FlowDefinitionInput([], []);
+
+    public static string SerializePosition(FlowPosition position) => JsonSerializer.Serialize(position, Options);
 }

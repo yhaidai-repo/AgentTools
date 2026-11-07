@@ -1,0 +1,100 @@
+/* Pipelines on the workspace canvas (components/PipelineGroup and PipelineHeader). The header sits above the frame, so a
+   node at the frame's top edge never hides under it; lib/workspace's HEADER_HEIGHT is the room it needs. */
+
+.pipeline {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 0.025);
+  pointer-events: none;
+}
+
+.pipeline.dirty {
+  border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+}
+
+.pipeline.collapsed {
+  border-style: dashed;
+  background: none;
+}
+
+.pipeline-header {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 0 10px;
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-sm);
+  background: var(--surface-solid);
+  box-shadow: var(--edge);
+  cursor: grab;
+  pointer-events: all;
+}
+
+.pipeline.dirty .pipeline-header {
+  border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+}
+
+.pipeline-header .name {
+  flex: 0 1 200px;
+  min-width: 110px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pipeline-header .state {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pipeline-header .spacer {
+  flex: 1;
+}
+
+.pipeline-header .badge {
+  flex: none;
+  text-decoration: none;
+}
+
+.pipeline-header button.collapse {
+  padding: 4px 9px;
+}
+
+.pipeline-problems {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  left: 8px;
+  z-index: 5;
+  pointer-events: all;
+}
+
+.react-flow__node.dimmed {
+  opacity: 0.25;
+}
+
+.workspace-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: 360px;
+  color: var(--faint);
+  text-align: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.canvas {
+  position: relative;
+}

@@ -4,10 +4,12 @@ import type { Outcome } from "@powerloom/core";
 import { cancelFlowExecutionCommand } from "@powerloom/core/src/commands/cancelFlowExecutionCommand";
 import { deleteFlowCommand } from "@powerloom/core/src/commands/deleteFlowCommand";
 import { deleteScheduleCommand } from "@powerloom/core/src/commands/deleteScheduleCommand";
+import { moveFlowCommand } from "@powerloom/core/src/commands/moveFlowCommand";
 import { runFlowCommand as runFlow } from "@powerloom/core/src/commands/runFlowCommand";
 import { saveFlowCommand } from "@powerloom/core/src/commands/saveFlowCommand";
 import { saveScheduleCommand } from "@powerloom/core/src/commands/saveScheduleCommand";
 import { tickScheduleCommand } from "@powerloom/core/src/commands/tickScheduleCommand";
+import type { FlowPosition } from "@powerloom/core/src/models/FlowPosition";
 import type { FlowTarget } from "@powerloom/core/src/models/FlowTarget";
 import { revalidatePath } from "next/cache";
 import { runFlowCommand } from "@/lib/commandContext";
@@ -24,15 +26,25 @@ export interface SavedFlowResult {
   updatedAt: string;
 }
 
-export async function saveFlowAction(input: { id: string | null; name: string; definition: SavedDefinition }): Promise<Outcome<SavedFlowResult>> {
+/** `position` is where a new flow's group sits: it is stored right after the first save, so the group stays where it was drawn. */
+export async function saveFlowAction(input: { id: string | null; name: string; definition: SavedDefinition; position?: FlowPosition }): Promise<Outcome<SavedFlowResult>> {
   const vault = await requireVault();
   const outcome = await runFlowCommand(saveFlowCommand, { id: input.id, vault, name: input.name, definition: input.definition });
 
   if (!outcome.ok) return outcome;
+  if (input.id === null && input.position) {
+    await runFlowCommand(moveFlowCommand, { id: outcome.value.id, position: input.position });
+  }
 
   revalidatePath("/", "layout");
 
   return { ok: true, value: { id: outcome.value.id, name: outcome.value.name, version: outcome.value.version, updatedAt: outcome.value.updatedAt.toISOString() } };
+}
+
+export async function moveFlowAction(id: string, position: FlowPosition): Promise<Outcome<{ id: string }>> {
+  const outcome = await runFlowCommand(moveFlowCommand, { id, position });
+
+  return outcome.ok ? { ok: true, value: { id } } : outcome;
 }
 
 export async function deleteFlowAction(id: string): Promise<Outcome<{ name: string }>> {

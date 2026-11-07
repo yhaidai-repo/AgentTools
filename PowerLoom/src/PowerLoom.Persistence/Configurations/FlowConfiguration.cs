@@ -26,6 +26,9 @@ public partial class FlowConfiguration : IEntityTypeConfiguration<Flow>
         entity.Property(e => e.Trigger)
             .HasColumnType("jsonb")
             .HasColumnName("trigger");
+        entity.Property(e => e.Position)
+            .HasColumnType("jsonb")
+            .HasColumnName("position");
         entity.Property(e => e.CreatedAt)
             .HasDefaultValueSql("now()")
             .HasColumnName("created_at");

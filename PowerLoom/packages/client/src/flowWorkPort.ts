@@ -16,6 +16,11 @@ export function flowWorkPort(powerloom: PowerLoomClient): FlowWorkPort {
 
       return data ? { ok: true, value: data.name } : powerloomFailure(error, response);
     },
+    async moveFlow(id, position) {
+      const { data, error, response } = await powerloom.PUT("/api/flows/{id}/position", { params: { path: { id } }, body: { position } });
+
+      return data ? { ok: true, value: { id: data.id, version: data.version, position: data.position } } : powerloomFailure(error, response);
+    },
     async runFlow(id, vault, target) {
       const body = { vault, target: targetBody(target) };
       const { data, error, response } = await powerloom.POST("/api/flows/{id}/run", { params: { path: { id } }, body });

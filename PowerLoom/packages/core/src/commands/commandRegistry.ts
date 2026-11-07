@@ -106,6 +106,7 @@ import { addRegisterRecordCommand } from "./addRegisterRecordCommand";
 import { closeRegisterRecordCommand } from "./closeRegisterRecordCommand";
 import { saveFlowCommand } from "./saveFlowCommand";
 import { deleteFlowCommand } from "./deleteFlowCommand";
+import { moveFlowCommand } from "./moveFlowCommand";
 import { runFlowCommand } from "./runFlowCommand";
 import { cancelFlowExecutionCommand } from "./cancelFlowExecutionCommand";
 import { listFlowsCommand } from "./listFlowsCommand";
@@ -194,6 +195,7 @@ export const COMMANDS: readonly Command<any, any>[] = [
   // PowerLoom Flow (phase 1, 2026-11-03): the Flow app's writes.
   saveFlowCommand,
   deleteFlowCommand,
+  moveFlowCommand,
   runFlowCommand,
   cancelFlowExecutionCommand,
   // The read commands (stage 2 of the powerloom-mcp design, 2026-10-23): what the pages show, for the chats.

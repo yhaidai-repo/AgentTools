@@ -136,6 +136,7 @@ export const LIVE_TEST_EXCLUDED = [
   "failure.report",
   "flow.save",
   "flow.delete",
+  "flow.move",
   "flow.run",
   "flow.cancel",
 ];

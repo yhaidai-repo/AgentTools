@@ -654,6 +654,7 @@ export const flow = pgTable("flow", {
   version: integer("version").notNull().default(1),
   definition: jsonb("definition").$type<Record<string, unknown>>().notNull(), // core parses it with flowDefinitionSchema
   trigger: jsonb("trigger").$type<Record<string, unknown>>(), // null in v1: triggers are deferred
+  position: jsonb("position").$type<{ x: number; y: number }>(), // the group's place on the Flow workspace canvas; null until moved or saved there (not part of the definition)
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
