@@ -715,6 +715,10 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<string>("Position")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("position");
+
                     b.Property<string>("Trigger")
                         .HasColumnType("jsonb")
                         .HasColumnName("trigger");
