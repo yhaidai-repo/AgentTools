@@ -10,8 +10,9 @@ namespace PowerLoom.Features.Flows.Engine;
 
 // What a flow task carries in `local_item.data` (PowerLoom Flow phase 2): the execution and node it belongs to, the flow
 // and version it was cut from, and the key that makes creating it idempotent (the unique index on (pbi_id, data->>'key'),
-// as a schedule's tasks use it). A task an agent creates inside an execution inherits flowExecutionId and flowNodeId
-// from its parent (packages/agents commitCreatedTasks), but not the key: only the engine's own task of a node has one.
+// as a schedule's tasks use it). A task an agent creates inside an execution for a node its own node calls is that node's
+// task and carries the key too (packages/agents commitCreatedTasks); any other task it creates inherits flowExecutionId
+// and flowNodeId from its parent, without a key.
 public static class FlowTaskData
 {
     public const string ExecutionId = "flowExecutionId";

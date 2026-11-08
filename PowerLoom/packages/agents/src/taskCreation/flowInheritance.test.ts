@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FlowDefinition } from "@powerloom/core";
-import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { commitCreatedTasks } from "./commitCreatedTasks";
+import { fakeFlowDb } from "./fakeFlowDb";
 import type { CreatedTask } from "./models/CreatedTask";
 import type { TaskCommitContext } from "./models/TaskCommitContext";
 
-// A task created inside a flow execution (PowerLoom Flow phase 2) inherits the creating task's execution and node; a
-// task created outside one carries neither.
+// A task created inside a flow execution (PowerLoom Flow phase 2) carries the creating task's execution; for a node the
+// creating node calls it is that node's own task (flowCalls.test.ts), otherwise it inherits the creating task's node. A
+// task created outside an execution carries neither.
 describe("commitCreatedTasks and flow executions", () => {
   const task: CreatedTask = {
     assignee: "research", kind: "task", title: "Check the record", goal: "Inspect the record", doneWhen: "A checked result is saved", outOfScope: null, effort: "trace", reason: "A decision depends on it",
@@ -27,53 +28,45 @@ describe("commitCreatedTasks and flow executions", () => {
     ],
   };
 
-  function fakeDb(saved: Record<string, any>[]): PowerLoomDb {
-    return {
-      select: () => ({ from: () => ({ where: async () => [{ definition }] }) }),
-      execute: async () => ({ rows: [{ id: "AT-7-002" }] }),
-      insert: (table: unknown) => ({ values: async (value: Record<string, any>) => { if (table === localItem) saved.push(value); } }),
-    } as unknown as PowerLoomDb;
-  }
-
   const context: TaskCommitContext = { pbiId: 7, vault: "work", docsVault: "work", parentTaskId: "XT-7-001", agent: "planner", runId: 11, depth: 0 };
 
-  it("writes the parent's flow markers on what the run created", async () => {
-    const saved: Record<string, any>[] = [];
+  it("writes the execution on what the run created, the called node on its task and the parent's node on a question", async () => {
+    const { db, saved } = fakeFlowDb({ definition });
 
-    await commitCreatedTasks(fakeDb(saved), { ...context, flow: { flowExecutionId: "FX-001", flowNodeId: "plan" } }, [task, { ...task, assignee: "user", kind: "question", title: "Which tenant?" }]);
+    await commitCreatedTasks(db, { ...context, flow: { flowExecutionId: "FX-001", flowNodeId: "plan" } }, [task, { ...task, assignee: "user", kind: "question", title: "Which tenant?" }]);
 
     assert.equal(saved.length, 2);
     assert.equal(saved[0].parentId, "XT-7-001");
     assert.equal(saved[0].data.flowExecutionId, "FX-001");
-    assert.equal(saved[0].data.flowNodeId, "plan");
-    assert.equal(saved[0].data.key, undefined);
+    assert.equal(saved[0].data.flowNodeId, "scout");
+    assert.equal(saved[0].data.key, "FX-001:scout");
     assert.equal(saved[1].kind, "question");
     assert.equal(saved[1].data.flowExecutionId, "FX-001");
     assert.equal(saved[1].data.flowNodeId, "plan");
   });
 
   it("pins what a run created inside an execution to the agent the flow sets for its kind", async () => {
-    const saved: Record<string, any>[] = [];
+    const { db, saved } = fakeFlowDb({ definition });
     const test = { ...task, assignee: "test", title: "Test it" } as CreatedTask;
     const refinement = { ...task, assignee: "refinement", title: "Refine it" } as CreatedTask;
 
-    await commitCreatedTasks(fakeDb(saved), { ...context, flow: { flowExecutionId: "FX-001", flowNodeId: "plan" } }, [task, test, refinement]);
+    await commitCreatedTasks(db, { ...context, flow: { flowExecutionId: "FX-001", flowNodeId: "plan" } }, [task, test, refinement]);
 
     assert.deepEqual(saved.map((row) => [row.kind, row.assignee]), [["research", "agent:scout"], ["test", "agent:tester"], ["refinement", "agent:*"]]);
   });
 
-  it("leaves the task for any agent when the creating node reaches no node of its kind by an optional edge", async () => {
-    const saved: Record<string, any>[] = [];
+  it("leaves the task for any agent when the creating node calls no node of its kind", async () => {
+    const { db, saved } = fakeFlowDb({ definition });
 
-    await commitCreatedTasks(fakeDb(saved), { ...context, flow: { flowExecutionId: "FX-001", flowNodeId: "scout" } }, [task]);
+    await commitCreatedTasks(db, { ...context, flow: { flowExecutionId: "FX-001", flowNodeId: "scout" } }, [task]);
 
     assert.equal(saved[0].assignee, "agent:*");
   });
 
   it("writes no markers outside an execution", async () => {
-    const saved: Record<string, any>[] = [];
+    const { db, saved } = fakeFlowDb({ definition });
 
-    await commitCreatedTasks(fakeDb(saved), context, [task]);
+    await commitCreatedTasks(db, context, [task]);
 
     assert.equal(saved.length, 1);
     assert.equal("flowExecutionId" in saved[0].data, false);

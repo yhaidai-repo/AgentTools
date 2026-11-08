@@ -100,6 +100,31 @@ describe("decideSettlement", () => {
     assert.deepEqual(decideSettlement(input({ handoffs: [] })), { kind: "done" });
   });
 
+  it("blocks a complete run that never made a hand-off its run config requires, naming the call", () => {
+    const settled = decideSettlement(input({ owedHandoffs: ["implement"] }));
+
+    assert.equal(settled.kind, "block");
+    assert.match(settled.kind === "block" ? settled.reason : "", /reported complete without the hand-off to implement \(hand_off to implement, intent continue\)/);
+  });
+
+  it("doesn't let another hand-off stand in for the required one", () => {
+    const settled = decideSettlement(input({ handoffs: [carryOn("HT-1-002", "review")], owedHandoffs: ["implement"] }));
+
+    assert.equal(settled.kind, "block");
+  });
+
+  it("ends done a run that made the required hand-off, and waits instead when the run only asked", () => {
+    assert.deepEqual(decideSettlement(input({ handoffs: [carryOn("XT-1-004")], owedHandoffs: [] })), { kind: "done" });
+    assert.deepEqual(decideSettlement(input({ handoffs: [ask("RT-1-005")], owedHandoffs: ["implement"] })), { kind: "wait", ids: ["RT-1-005"], reason: "Waiting for what it asked" });
+  });
+
+  it("names a required hand-off once when a writer already misses it", () => {
+    const settled = decideSettlement(input({ owedHandoffs: ["implement"], writers: [{ kind: "missing", output: "the implementation task (hand_off to implement, intent continue)" }] }));
+
+    assert.equal(settled.kind, "block");
+    assert.equal((settled.kind === "block" ? settled.reason : "").match(/hand_off to implement/g)?.length, 1);
+  });
+
   it("blocks an unfinished run with nothing to wait for, with its one-line summary", () => {
     const settled = decideSettlement(input({ result: result("blocked", "\n# Waits for the facility list\n\nDetails") }));
 

@@ -36,10 +36,10 @@ describe("task_create with a run config", () => {
   it("sends what the caller set and nothing for a plain task", async () => {
     const sent: { runConfig?: unknown }[] = [];
 
-    await runCommand(createTaskCommand, recording(sent), { ...plain, runConfig: { approval: "auto", createTasks: ["planning"], nextStep: "flow" } });
+    await runCommand(createTaskCommand, recording(sent), { ...plain, runConfig: { approval: "auto", createTasks: ["planning"], mustHandOff: ["planning"] } });
     await runCommand(createTaskCommand, recording(sent), plain);
 
-    assert.deepEqual(sent.map((task) => task.runConfig), [{ approval: "auto", createTasks: ["planning"], nextStep: "flow" }, null]);
+    assert.deepEqual(sent.map((task) => task.runConfig), [{ approval: "auto", createTasks: ["planning"], mustHandOff: ["planning"] }, null]);
   });
 
   it("refuses an unknown approval mode and a run config on a schedule, creating nothing", async () => {

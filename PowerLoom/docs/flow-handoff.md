@@ -59,12 +59,18 @@ Nothing is deployed. The compose image was never rebuilt from these branches and
   (`{vault, target: {kind: "pbi", pbiId} | {kind: "task", itemId}}`), `POST /api/flow-executions/{id}/cancel`.
   Commands: `flow.save|delete|run|cancel|list|get|executions|execution`. Ids `FL-nnn`, `FX-nnn` (global).
 - **Engine** (`src/PowerLoom.Core/Features/Flows/Engine/`, `FlowAdvancer`): run creates the tasks of nodes without
-  incoming edges. A required edge creates the next task when all required predecessors are Done,
-  with `dependsOn` and a `handoff` row (`intent continue`, refs = last successful run) so the agent reads the upstream
-  result as with any hand-off. Optional-only nodes are never created by the engine: the upstream agent decides with
-  its own `create_task` (its `canAssign` must allow it). Tasks carry
-  `data.{flowExecutionId, flowNodeId, flowId, flowVersion, key, createdBy: "flow"}`, are pinned `agent:<id>`, bypass
-  `OnePerPbi` and the per-PBI cap; tasks an agent creates inside an execution inherit the markers.
+  incoming edges, and nothing else. A node's calls (its outgoing required and optional edges) are the run parameter of its
+  tasks: `data.runConfig.createTasks` lists them (and the kinds it may hand back to) and replaces the agent's `canAssign`
+  (a task without a run config still uses `canAssign`); `mustHandOff` lists the required ones, which the agent must hand
+  off to itself (`hand_off`, `intent continue`). A hand-off (or `create_task`) to a kind the creating node calls creates
+  that node's task (key `<FX>:<node>`, pinned `agent:<id>`, run config of the node, waiting for the sender and for the
+  node's other required predecessors), or, when the node already has an open task, joins it with another `handoff` row
+  and dependency, so a node waits for all its predecessors (`packages/agents` `commitCreatedTasks`, `flowCalls`). A run
+  that ends without a required hand-off is blocked with a human task naming the missing call (`settleTask`), never done.
+  The engine dispatches the agents of the execution's open tasks on every advance. Tasks carry
+  `data.{flowExecutionId, flowNodeId, flowId, flowVersion, key, createdBy: "flow"}` (a hand-off's node task: no
+  `createdBy`), bypass `OnePerPbi` and the per-PBI cap; other tasks an agent creates inside an execution inherit the
+  markers.
   Advance runs on the runner callback (`AgentRunSaga`), on a person's close (`CloseItemEndpoint`) and every minute
   (`FlowCronSource`), idempotent under an advisory lock. Status: `failed` on a cancelled node task, Blocked keeps the
   execution running, `done` when every node task and inherited item is closed, cancel cancels the open flow tasks.

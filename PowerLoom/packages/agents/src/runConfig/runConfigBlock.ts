@@ -1,9 +1,9 @@
 import type { RunConfig } from "@powerloom/core";
 
-// The first message's statement of the run config (data.runConfig): what the run may create and whether it waits for
-// approval. The tools refuse what it forbids; this tells the agent before it tries.
+// The first message's statement of the run config (data.runConfig): what the run may create, what it must hand off to
+// and whether it waits for approval. The tools refuse what it forbids; this tells the agent before it tries.
 export function runConfigBlock(config: RunConfig): string {
-  return ["<run-config>", `approval: ${approvalLine(config)}`, `next step: ${nextStepLine(config)}`, `may create: ${createLine(config)}`, "</run-config>"].join("\n");
+  return ["<run-config>", `approval: ${approvalLine(config)}`, `must hand off: ${mustHandOffLine(config)}`, `may create: ${createLine(config)}`, "</run-config>"].join("\n");
 }
 
 function approvalLine(config: RunConfig): string {
@@ -12,10 +12,10 @@ function approvalLine(config: RunConfig): string {
     : "auto. No review is required: don't hand one off, what follows starts without it.";
 }
 
-function nextStepLine(config: RunConfig): string {
-  return config.nextStep === "agent"
-    ? "you create the next task (hand_off to its agent, intent continue)."
-    : "something else creates the next task: don't create it yourself.";
+function mustHandOffLine(config: RunConfig): string {
+  return config.mustHandOff.length === 0
+    ? "nothing in particular. Hand off only when the work needs it."
+    : `${config.mustHandOff.join(", ")}. Hand off to each one yourself (hand_off, intent continue): nothing else creates it, and your task is blocked until you have.`;
 }
 
 function createLine(config: RunConfig): string {

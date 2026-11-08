@@ -1,7 +1,8 @@
-import { ANY_AGENT, assigneeOfAgent, handoffHumanTaskBody, handoffQuestionBody, insertHandoff, nextGlobalItemId, nextItemId, nextScopedItemId, optionalAgentFor, readExecutionDefinition, renderHumanTaskBody, vaultOfPbiSql, type FlowMarkers, type HumanTaskData, type ItemPrefix, type NewHandoff } from "@powerloom/core";
+import { ANY_AGENT, handoffHumanTaskBody, handoffQuestionBody, insertHandoff, nextGlobalItemId, nextItemId, nextScopedItemId, renderHumanTaskBody, vaultOfPbiSql, type FlowMarkers, type HumanTaskData, type ItemPrefix, type NewHandoff } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { and, count, eq, isNotNull, like } from "drizzle-orm";
 import type { ActualizeTaskData } from "../techWriter/models/ActualizeTaskData";
+import { FREE, dependenciesOfData, nodeMarkers, pinnedAgentOf, placementOf, waitsOf, type FlowPlacement } from "./flowCalls";
 import type { CreatedTask } from "./models/CreatedTask";
 import type { TaskCommitContext } from "./models/TaskCommitContext";
 import type { TaskTarget } from "./models/TaskTarget";
@@ -12,7 +13,8 @@ const NEW_TASK = /^new:(\d+)$/;
 const USER_ASSIGNEE = "human";
 
 // Writes a successful run's created tasks in order, so a `new:<n>` dependency points at an id written before it. A task
-// hand_off made gets its hand-off recorded with it.
+// hand_off made gets its hand-off recorded with it. Inside a flow execution, a task for a node the creating node calls is
+// the node's own task (flowCalls): created once, then joined by every other predecessor's hand-off.
 export async function commitCreatedTasks(db: PowerLoomDb, context: TaskCommitContext, tasks: CreatedTask[]): Promise<string[]> {
   const ids: string[] = [];
 
@@ -37,13 +39,41 @@ export function resolveTask(task: CreatedTask, written: readonly string[]): Crea
 }
 
 async function commitTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask): Promise<string> {
-  const id = await insertTask(db, context, task);
+  const placement = await placementOfTask(db, context, task);
+
+  if (placement.kind === "attach") {
+    await joinNodeTask(db, context, task, placement);
+
+    return placement.taskId;
+  }
+
+  const id = await insertTask(db, context, task, placement);
 
   if (task.handoff) {
     await insertHandoff(db, newHandoffOf(context, task), id);
   }
 
   return id;
+}
+
+async function placementOfTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask): Promise<FlowPlacement> {
+  if (task.assignee === USER) {
+    return FREE;
+  }
+
+  const target = targetOf(task.assignee)!;
+
+  return placementOf(db, context.flow, target.kind, target.scope !== "global", context.parentTaskId);
+}
+
+// The node already has an open task: this hand-off is another predecessor's, so the task waits for the sender too and
+// reads its package. A create_task has no package; its goal stands for it.
+async function joinNodeTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask, placement: Extract<FlowPlacement, { kind: "attach" }>): Promise<void> {
+  const dependsOn = [...new Set([...dependenciesOfData(placement.data), ...waitsOf(task, context, placement)])];
+  const handoff = task.handoff ?? { intent: "continue" as const, gate: "none" as const, package: { body: task.goal, refs: { results: [], items: [], notes: [] } } };
+
+  await db.update(localItem).set({ data: { ...placement.data, dependsOn } }).where(eq(localItem.id, placement.taskId));
+  await insertHandoff(db, newHandoffOf(context, { ...task, handoff }), placement.taskId);
 }
 
 // Agent tasks that agents created on the PBI so far: the per-PBI cap counts them across runs.
@@ -68,39 +98,34 @@ export function resolveTaskDependencies(dependsOn: readonly string[], written: r
   });
 }
 
-function insertTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask): Promise<string> {
+function insertTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask, placement: FlowPlacement): Promise<string> {
   if (task.assignee === USER) {
     return task.kind === "question" ? insertQuestion(db, context, task) : insertUserTask(db, context, task);
   }
 
   const target = targetOf(task.assignee)!;
 
-  return target.scope === "global" ? insertDocsTask(db, context, task, target) : insertAgentTask(db, context, task, target);
+  return target.scope === "global" ? insertDocsTask(db, context, task, target, placement) : insertAgentTask(db, context, task, target, placement);
 }
 
 // `goal` in data is what the research message shows as the task's goal, so it carries the done-when.
-async function insertAgentTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask, target: TaskTarget): Promise<string> {
+async function insertAgentTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask, target: TaskTarget, placement: FlowPlacement): Promise<string> {
   const id = await nextId(db, target.prefix as ItemPrefix, context.pbiId);
-  const data = { ...decisionData(task), ...reposData(context), ...flowData(context), goal: task.doneWhen, depth: context.depth + 1 };
+  const data = { ...decisionData(task), ...reposData(context), ...flowData(context), ...nodeData(context, placement), dependsOn: waitsOf(task, context, placement), goal: task.doneWhen, depth: context.depth + 1 };
 
-  await db.insert(localItem).values({ ...pbiItem(context, id), kind: target.kind, title: task.title, status: "open", assignee: await agentAssigneeOf(db, context, target.kind), body: task.goal, data });
+  await db.insert(localItem).values({ ...pbiItem(context, id), kind: target.kind, title: task.title, status: "open", assignee: pinnedAgentOf(placement) ?? ANY_AGENT, body: task.goal, data });
 
   return id;
 }
 
-// Any agent taking the kind, except inside a flow execution: there the task goes to the agent the flow sets for that kind
-// (a node reached by an optional edge from the creating node), so it can't land with another agent of the kind.
-async function agentAssigneeOf(db: PowerLoomDb, context: TaskCommitContext, kind: string): Promise<string> {
-  if (!context.flow) return ANY_AGENT;
-
-  const definition = await readExecutionDefinition(db, context.flow.flowExecutionId);
-  const agent = definition ? optionalAgentFor(definition, context.flow.flowNodeId, kind) : null;
-
-  return agent ? assigneeOfAgent(agent) : ANY_AGENT;
+// The node's markers, key and run config when the task is the called node's own; the task then goes to the agent the flow
+// sets for the node (pinnedAgentOf), so it can't land with another agent of the kind.
+function nodeData(context: TaskCommitContext, placement: FlowPlacement): object {
+  return placement.kind === "node" && context.flow ? nodeMarkers(placement, context.flow) : {};
 }
 
 // Like the vault review's actualize tasks: numbered across the app and kept off the PBI, so a doc fix never holds it.
-async function insertDocsTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask, target: TaskTarget): Promise<string> {
+async function insertDocsTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask, target: TaskTarget, placement: FlowPlacement): Promise<string> {
   if (!task.docPath) throw new Error("Docs task needs a note path.");
   const path = normalizeNotePath(task.docPath);
   const problem = notePathProblem(path);
@@ -118,7 +143,7 @@ async function insertDocsTask(db: PowerLoomDb, context: TaskCommitContext, task:
   };
 
   await db.insert(localItem).values({
-    id, kind: target.kind, pbiId: null, vault: context.docsVault, parentId: context.parentTaskId, title: task.title, status: "open", assignee: await agentAssigneeOf(db, context, target.kind), body: task.goal, data: { ...data, ...decisionData(task), ...flowData(context) }, createdByRun: context.runId,
+    id, kind: target.kind, pbiId: null, vault: context.docsVault, parentId: context.parentTaskId, title: task.title, status: "open", assignee: pinnedAgentOf(placement) ?? ANY_AGENT, body: task.goal, data: { ...data, ...decisionData(task), ...flowData(context) }, createdByRun: context.runId,
   });
 
   return id;

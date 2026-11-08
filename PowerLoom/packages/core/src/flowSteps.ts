@@ -3,8 +3,8 @@ import { agentNodesOf, isOptionalOnly, type FlowAgentNode, type FlowDefinition }
 import type { FlowExecutionStep, FlowStepStatus } from "./models/FlowExecutionStep";
 
 // What a flow task carries in `local_item.data` (the backend's FlowTaskData): the execution and node it belongs to. A
-// task an agent creates inside an execution inherits both from its parent (packages/agents commitCreatedTasks); only the
-// engine's own task of a node carries the key "<execution>:<node>".
+// task an agent creates inside an execution for a node its own node calls is that node's task and carries the key
+// "<execution>:<node>" too; any other task it creates inherits both from its parent (packages/agents commitCreatedTasks).
 export interface FlowMarkers {
   flowExecutionId: string;
   flowNodeId: string;

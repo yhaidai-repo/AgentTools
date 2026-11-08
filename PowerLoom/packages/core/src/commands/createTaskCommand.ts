@@ -35,7 +35,7 @@ export const createTaskCommand: Command<CreateTaskInput, CreatedTaskOrSchedule> 
   input: z.object({
     vault: vaultInput,
     ...taskFields,
-    runConfig: runConfigSchema.nullable().default(null).describe("Optional, a task now only: what the run may create and whether it waits for approval. approval ask (default): the planning agent hands a review to a person and implementation waits for it; auto: no review. createTasks: the task types it may create (a person can always be asked). nextStep agent (default): the run creates the next task; flow: something else does. Leave it out for a plain task"),
+    runConfig: runConfigSchema.nullable().default(null).describe("Optional, a task now only: what the run may create and whether it waits for approval. approval ask (default): the planning agent hands a review to a person and implementation waits for it; auto: no review. createTasks: the task types it may create, replacing the agent's own (a person can always be asked). mustHandOff: the task types the run must hand off to itself. Leave it out for a plain task"),
     cron: z.string().trim().min(1).nullable().default(null).describe("Optional cron, e.g. 0 7 * * 1: a schedule instead of one task now"),
     enabled: z.boolean().default(true).describe("A schedule's switch (off: only schedule_tick creates its task)"),
   }),

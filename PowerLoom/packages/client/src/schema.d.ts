@@ -2986,7 +2986,7 @@ export interface components {
         RunConfig: {
             approval?: null | string;
             createTasks?: null | string[];
-            nextStep?: null | string;
+            mustHandOff?: null | string[];
         };
         RunFlowInput: {
             vault: string;
