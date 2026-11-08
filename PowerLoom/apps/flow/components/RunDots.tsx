@@ -1,0 +1,28 @@
+"use client";
+
+import Link from "next/link";
+import type { MouseEvent } from "react";
+import { outcomeDot } from "@powerloom/ui";
+import { runDotsOf, runDotTitle } from "@/lib/executionCards";
+import type { RunView } from "@/lib/views";
+
+// A step card's runs, one dot each coloured by its outcome, the latest few with "+N" for the earlier ones. A dot opens its
+// run's page and leaves the card's own click alone.
+export function RunDots({ runs }: { runs: readonly RunView[] }) {
+  const dots = runDotsOf(runs);
+
+  if (dots.shown.length === 0) {
+    return null;
+  }
+
+  return (
+    <span className="run-dots">
+      {dots.hidden > 0 && <span className="run-dots-more">+{dots.hidden}</span>}
+      {dots.shown.map((run) => <Link key={run.runId} href={run.runUrl} className={`dot ${outcomeDot(run.outcome)}`} title={runDotTitle(run)} aria-label={runDotTitle(run)} onClick={keepFromCard} />)}
+    </span>
+  );
+}
+
+function keepFromCard(event: MouseEvent) {
+  event.stopPropagation();
+}

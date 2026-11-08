@@ -1,0 +1,261 @@
+/* The Executions page (components/ExecutionCards): one full-width card per flow, a progress bar under its header line, the
+   steps left to right, and the "older" tab down the right edge. lib/executionDiagram places the step cards. */
+
+main:has(.executions-page) {
+  max-width: none;
+  padding: 16px 24px 24px;
+}
+
+.execution-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.execution-card {
+  display: flex;
+  scroll-margin: 24px;
+}
+
+.execution-card.focused {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  box-shadow: var(--edge), 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent), 0 0 24px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.execution-card-body {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 16px 16px;
+}
+
+/* The header line: flow, execution, status, then the target and the time, muted. */
+.execution-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.execution-card-flow {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.execution-card-id {
+  font: 500 12px var(--font-mono);
+  color: var(--accent);
+}
+
+.execution-card-facts {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--faint);
+}
+
+.execution-card-facts a {
+  color: var(--muted);
+}
+
+/* The share of finished steps: the accent gradient while running, ok when done, dim once cancelled or failed. */
+.execution-progress {
+  height: 4px;
+  margin: 10px 0 16px;
+  overflow: hidden;
+  background: var(--border);
+  border-radius: 999px;
+}
+
+.execution-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width var(--motion-base) var(--motion-ease);
+}
+
+.execution-progress.running span {
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+
+.execution-progress.done span {
+  background: var(--ok);
+}
+
+.execution-progress.dim span {
+  background: var(--faint);
+  opacity: 0.5;
+}
+
+/* The diagram scrolls sideways when the flow is wider than the card. */
+.execution-diagram {
+  overflow-x: auto;
+}
+
+.execution-diagram-area {
+  position: relative;
+}
+
+.execution-diagram-lines {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.execution-diagram-lines line {
+  stroke: var(--faint);
+  stroke-width: 1.5;
+}
+
+.execution-diagram-lines line.optional {
+  stroke-dasharray: 7 5;
+}
+
+.execution-diagram-lines marker path {
+  fill: var(--faint);
+}
+
+/* A step: the agent's name in its colour, the status line, the run dots; waiting and skipped steps are dimmed. */
+.step-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  background: var(--surface-solid);
+  border: 1px solid color-mix(in srgb, var(--agent-color) 45%, var(--border));
+  border-left: 3px solid var(--agent-color);
+  border-radius: var(--radius-sm);
+}
+
+.step-card.linked {
+  cursor: pointer;
+}
+
+.step-card.linked:hover,
+.step-card.linked:focus-visible {
+  border-color: var(--agent-color);
+  outline: none;
+}
+
+.step-card.dimmed {
+  opacity: 0.5;
+}
+
+.step-card-name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--agent-color);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step-card-line {
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step-card.running .step-card-line {
+  color: var(--accent);
+}
+
+.step-card.failed .step-card-line {
+  color: var(--error);
+}
+
+.step-card.blocked .step-card-line,
+.step-card.cancelled .step-card-line {
+  color: var(--warn);
+}
+
+/* The step's runs, oldest first; a stopped run is amber here, like a cancelled one. */
+.run-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: auto;
+}
+
+.run-dots .dot {
+  display: block;
+}
+
+.run-dots .dot:hover {
+  transform: scale(1.35);
+}
+
+.run-dots .dot.off {
+  background: var(--warn);
+  border: none;
+}
+
+.run-dots-more {
+  font: 10px var(--font-mono);
+  color: var(--faint);
+}
+
+/* The tab down the card's right edge: "›" and the vertical "older · 1 of 3"; "‹" above it comes back. */
+.older-tab {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 30px;
+  overflow: hidden;
+  border-left: 1px solid var(--border);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.older-tab button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 12px;
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.older-tab button:hover:not(:disabled) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  filter: none;
+  box-shadow: none;
+}
+
+.older-tab button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.older-tab .older-tab-newer {
+  height: 30px;
+  font-size: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.older-tab-older {
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.older-tab-glyph {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.older-tab-text {
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

@@ -33,7 +33,7 @@ export function getFlow(id: string, vault: string) {
   return readFlow(getDb(), id, vault);
 }
 
-// The Executions canvas: every flow of the vault that has run, the one whose latest execution started last first, each
+// The Executions page: every flow of the vault that has run, the one whose latest execution started last first, each
 // with its executions' ids, statuses and start times, newest first. One query, grouped by flow.
 export async function listFlowExecutions(vault: string): Promise<FlowExecutionList[]> {
   const executions = sql<ExecutionEntry[]>`json_agg(json_build_object('id', ${flowExecution.id}, 'status', ${flowExecution.status}, 'startedAt', ${flowExecution.startedAt}) order by ${flowExecution.startedAt} desc, ${flowExecution.id} desc)`;

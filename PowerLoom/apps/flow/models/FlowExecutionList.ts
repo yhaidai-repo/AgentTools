@@ -1,6 +1,6 @@
 import type { ExecutionEntry } from "./ExecutionEntry";
 
-/** A flow on the Executions canvas: its executions, newest first (never empty). */
+/** A flow on the Executions page: its executions, newest first (never empty). */
 export interface FlowExecutionList {
   flowId: string;
   flowName: string;
