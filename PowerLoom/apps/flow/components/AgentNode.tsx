@@ -1,23 +1,34 @@
 "use client";
 
 import type { CSSProperties, MouseEvent } from "react";
-import { Handle, Position, useReactFlow, type NodeProps } from "@xyflow/react";
+import { Handle, Position, useConnection, useReactFlow, type NodeProps } from "@xyflow/react";
 import type { AgentNode as AgentNodeType } from "@/models/FlowDefinition";
 import { useAgentColor } from "./PipelineContext";
 
 // An agent on the canvas (the editor): its name in its colour, the id in the tooltip, and a remove button on hover. The kind,
-// the title template and the runs stay as the node was added with them.
+// the title template and the runs stay as the node was added with them. A connection starts from either side handle (the
+// canvas connects in both directions) and ends on any part of the card.
 export function AgentNode({ id, data }: NodeProps<AgentNodeType>) {
   const color = useAgentColor(data.agentId);
 
   return (
     <div className="node agent" title={data.agentId} style={{ "--agent-color": color } as CSSProperties}>
-      <Handle type="target" position={Position.Left} />
+      <DropArea id={id} />
+      <Handle id="in" type="target" position={Position.Left} />
       <span className="name">{data.agentLabel}</span>
       <RemoveButton id={id} label={data.agentLabel} />
-      <Handle type="source" position={Position.Right} />
+      <Handle id="out" type="source" position={Position.Right} />
     </div>
   );
+}
+
+// A handle as big as the card that only receives: it ignores the pointer until a connection is being drawn from another
+// card, so the card still drags, and then a drop anywhere on it connects.
+function DropArea({ id }: { id: string }) {
+  const connection = useConnection();
+  const isTarget = connection.inProgress && connection.fromNode.id !== id;
+
+  return <Handle id="card" type="target" position={Position.Left} isConnectableStart={false} className={`node-drop${isTarget ? " receiving" : ""}`} />;
 }
 
 function RemoveButton({ id, label }: { id: string; label: string }) {

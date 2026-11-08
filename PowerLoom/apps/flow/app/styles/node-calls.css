@@ -1,0 +1,196 @@
+/* The selected agent card's Calls panel (components/NodeCallsPanel) at the right, under the search and above the minimap, on
+   the same glass as the agent panel; and the edge label's menu and a card's drop area (components/FlowEdgeView, AgentNode). */
+
+.node-panel {
+  position: absolute;
+  top: calc(var(--workspace-top) + 48px);
+  right: 16px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 300px;
+  max-height: calc(100dvh - var(--workspace-top) - 48px - 200px);
+  padding: 8px 10px 10px;
+  border-radius: var(--radius);
+}
+
+.node-panel h2 {
+  margin: 0;
+  padding-left: 4px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.node-calls {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  margin: 0 -4px;
+  overflow-y: auto;
+}
+
+.node-call {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px 3px 8px;
+  color: var(--agent-color, var(--text));
+  border-radius: 8px;
+}
+
+.node-call:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+
+.node-call .dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--agent-color, var(--muted));
+}
+
+.node-call .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.call-states {
+  display: flex;
+  flex: none;
+  padding: 1px;
+  border: 1px solid var(--border-hi);
+  border-radius: 999px;
+}
+
+.call-state {
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--faint);
+  background: transparent;
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+.call-state:hover {
+  color: var(--text);
+  filter: none;
+  box-shadow: none;
+}
+
+.call-state.current {
+  color: var(--text);
+  background: rgb(255 255 255 / 0.1);
+}
+
+.call-state.current.required {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* An edge's label: the kind pill, the dots that open the menu (shown while the label is hovered or its menu is open). */
+.edge-label {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.edge-more {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--muted);
+  background: var(--surface-solid);
+  border: 1px solid var(--border-hi);
+  border-radius: 50%;
+  box-shadow: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-fast), color var(--motion-fast);
+}
+
+.edge-label:hover .edge-more,
+.edge-label:focus-within .edge-more,
+.edge-more[aria-expanded="true"] {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.edge-more:hover {
+  color: var(--text);
+  filter: none;
+  box-shadow: none;
+}
+
+.edge-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 140px;
+  padding: 4px;
+  pointer-events: all;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.55);
+}
+
+.edge-menu .menu-item {
+  display: block;
+  width: 100%;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.edge-menu .menu-item:hover {
+  filter: none;
+  background: rgb(255 255 255 / 0.07);
+  box-shadow: none;
+}
+
+.edge-menu .menu-item.danger-item {
+  color: var(--error);
+}
+
+/* A card's drop area: the whole card, invisible, and deaf to the pointer until a connection is drawn from another card. */
+.react-flow__handle.node-drop {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  transform: none;
+}
+
+.react-flow__handle.node-drop.receiving {
+  pointer-events: all;
+}
+
+.node:has(.node-drop.receiving:hover) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
