@@ -28,7 +28,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const scope = await resolveRunScope(params, vault);
   const filter = { ...taskFilterOf(params), range: runsPeriodOf(params.range, scope) };
-  const rows = await loadTaskList(scoped(filter, scope), vault, scope?.startedAt);
+  const rows = await loadTaskList(scoped(filter, scope), vault);
 
   return (
     <div className="ui-views">

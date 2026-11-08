@@ -17,10 +17,10 @@ type TaskListFilter = Pick<TaskFilter, "pbi" | "range" | "flowId" | "executionId
 
 // Every task, question and finding of the vault in the period, across its PBIs plus those without one (e.g. a chat
 // draft's tech-writer task), latest change first. The kind and status pills count and filter these in the page. A flow
-// scope (the Flow app's lists) narrows them in the same query to the work of one flow, one execution or any execution.
-// `from` replaces the period's start: an execution's tasks all come after it started, so it lists from there.
-export async function loadTaskList(db: PowerLoomDb, filter: TaskListFilter, vault: string, from?: Date): Promise<TaskRow[]> {
-  const since = from ?? await periodStart(db, filter.range, vault);
+// scope (the Flow app's lists) narrows them in the same query to the work of one flow, one execution or any execution. An
+// execution lists all its tasks, whenever they were created: a flow run claims an existing task for its first node.
+export async function loadTaskList(db: PowerLoomDb, filter: TaskListFilter, vault: string): Promise<TaskRow[]> {
+  const since = filter.executionId ? null : await periodStart(db, filter.range, vault);
 
   return db
     .select({ ...getTableColumns(localItem), runs: taskRuns() })
@@ -54,13 +54,14 @@ function taskRuns(): SQL<{ id: number; outcome: string }[]> {
   return sql<{ id: number; outcome: string }[]>`(SELECT coalesce(json_agg(json_build_object('id', r.id, 'outcome', r.outcome) ORDER BY r.id DESC), '[]'::json) FROM agent_run r WHERE r.item_id = "local_item"."id")`;
 }
 
-// What the list asks of the database: the period, the PBI choice and the flow scope.
-export function taskListConditions(filter: TaskListFilter, since: Date): SQL[] {
-  return [...baseConditions(filter.pbi, since), ...flowScopeConditions(filter)];
+// What the list asks of the database: the period (none without a `since`, and none for an execution, whose tasks can be
+// older than it), the PBI choice and the flow scope.
+export function taskListConditions(filter: TaskListFilter, since: Date | null): SQL[] {
+  return [...baseConditions(filter.pbi, filter.executionId ? null : since), ...flowScopeConditions(filter)];
 }
 
-function baseConditions(pbiFilter: string, since: Date): SQL[] {
-  const conditions: SQL[] = [notInArray(localItem.kind, RESULT_KINDS), ne(localItem.status, "deleted"), gte(localItem.createdAt, since)];
+function baseConditions(pbiFilter: string, since: Date | null): SQL[] {
+  const conditions: SQL[] = [notInArray(localItem.kind, RESULT_KINDS), ne(localItem.status, "deleted"), ...(since ? [gte(localItem.createdAt, since)] : [])];
   const pbi = pbiCondition(pbiFilter);
 
   return pbi ? [...conditions, pbi] : conditions;
