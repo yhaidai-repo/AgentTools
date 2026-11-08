@@ -13,6 +13,8 @@ import type { WriterWorkspace } from "../toolset/models/WriterWorkspace";
 import { loadWorkTarget, workOwnerOf } from "../work/loadWorkTarget";
 import { workContentHash, workSubject } from "../work/workTarget";
 import { IMPLEMENT_TASK_TYPE, commitPlan, markReviewReaders } from "./commitPlan";
+import { loadEarlierPlanning } from "./earlierPlanning";
+import type { EarlierPlanning } from "./models/EarlierPlanning";
 import type { PlanDraft } from "./models/PlanDraft";
 import type { PlanningFolder } from "./models/PlanningFolder";
 import type { PlanningOutcome } from "./models/PlanningOutcome";
@@ -42,6 +44,7 @@ export class PlanWriter implements RunWriter {
   private prepared: Promise<PreparedPlanning> | null = null;
   private outcome: PlanningOutcome = { hasAsked: false, hasReview: false, hasImplementation: false };
   private config: RunConfig = DEFAULT_RUN_CONFIG;
+  private hasEarlierPlan = false;
 
   constructor(private readonly context: TaskContext, private readonly folderAt: (worktree: string) => PlanningFolder = (worktree) => new WorktreePlanningFolder(worktree)) {}
 
@@ -65,7 +68,11 @@ export class PlanWriter implements RunWriter {
     const implementationIds = target.tasks.flatMap((task, index) => (task.assignee === IMPLEMENT_TASK_TYPE ? [target.taskIds[index]] : []));
 
     this.config = runConfigOf(target.task.data);
-    this.outcome = handoffOutcome(target, this.config);
+
+    const earlier = this.draft.plan ? null : await this.loadEarlier(target);
+
+    this.hasEarlierPlan = earlier !== null;
+    this.outcome = handoffOutcome(target, this.config, earlier);
 
     if (this.draft.plan) {
       await commitPlan(target.deps.db, await workOwnerOf(target.deps.db, target.task), target.runId, this.draft.plan, await this.contentHash());
@@ -77,9 +84,10 @@ export class PlanWriter implements RunWriter {
   }
 
   // A plan goes to review (approval ask) and, when the run creates the next step, to implementation behind that review;
-  // without a plan, the questions that stop it hold the task.
+  // without a plan, the questions that stop it hold the task. A re-run that plans nothing new stands on the plan an
+  // earlier run of this task stored, and doesn't owe what that run already handed off.
   settlement(): WriterSettlement | null {
-    if (!this.draft.plan) {
+    if (!this.draft.plan && !this.hasEarlierPlan) {
       return this.outcome.hasAsked ? null : { kind: "missing", output: "a plan (write_plan) or the questions that stop it (hand_off to a person, intent ask)" };
     }
 
@@ -92,6 +100,12 @@ export class PlanWriter implements RunWriter {
     }
 
     return { kind: "missing", output: `the implementation task (hand_off to ${IMPLEMENT_TASK_TYPE}, intent continue${this.config.approval === "ask" ? ", depends_on the review" : ""})` };
+  }
+
+  private async loadEarlier(target: WriterTarget): Promise<EarlierPlanning | null> {
+    const { db } = target.deps;
+
+    return loadEarlierPlanning(db, target.task, await workOwnerOf(db, target.task));
   }
 
   // The work's content as the run planned from it; null for a writer that never prepared (nothing was planned from it).
@@ -122,15 +136,17 @@ export class PlanWriter implements RunWriter {
   }
 }
 
-// With approval auto the implementation task needs no review behind it.
-function handoffOutcome(target: WriterTarget, config: RunConfig): PlanningOutcome {
-  const reviewRefs = target.tasks.flatMap((task, index) => (isPlanReview(task) ? [`new:${index + 1}`, target.taskIds[index]] : []));
-  const isImplementation = (task: CreatedTask) => task.assignee === IMPLEMENT_TASK_TYPE && (config.approval === "auto" || task.dependsOn.some((ref) => reviewRefs.includes(ref)));
+// With approval auto the implementation task needs no review behind it. What an earlier run of the task handed off counts
+// as the run's own: a new implementation task may wait for the review that run stored.
+function handoffOutcome(target: WriterTarget, config: RunConfig, earlier: EarlierPlanning | null): PlanningOutcome {
+  const reviewRefs = [...(earlier?.reviewIds ?? []), ...target.tasks.flatMap((task, index) => (isPlanReview(task) ? [`new:${index + 1}`, target.taskIds[index]] : []))];
+  const isGated = (dependsOn: readonly string[]) => config.approval === "auto" || dependsOn.some((ref) => reviewRefs.includes(ref));
+  const isImplementation = (task: CreatedTask) => task.assignee === IMPLEMENT_TASK_TYPE && isGated(task.dependsOn);
 
   return {
     hasAsked: target.handoffs.some((handoff) => handoff.intent === "ask"),
     hasReview: reviewRefs.length > 0,
-    hasImplementation: target.tasks.some(isImplementation),
+    hasImplementation: target.tasks.some(isImplementation) || (earlier?.implementations ?? []).some((task) => isGated(task.dependsOn)),
   };
 }
 

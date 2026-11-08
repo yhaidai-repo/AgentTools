@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 import { planningSnapshot, type PlanContent, type PowerLoomDb } from "@powerloom/db";
 import type { PlanVersion } from "../models/PlanVersion";
 import { readPbiReference } from "../pbiContext/readPbiReference";
-import { planLines } from "./latestPlan";
+import { PgDialect } from "drizzle-orm/pg-core";
+import { taskOwner } from "../snapshots/snapshotOwner";
+import { latestPlanOf, planLines } from "./latestPlan";
 
 const CONTENT: PlanContent = {
   summary: "Archive expired orders nightly.",
@@ -50,5 +52,17 @@ describe("readPbiReference PBI-<id>:plan", () => {
     const outcome = await readPbiReference(dbWith([]), "", "PBI-7:plan");
 
     assert.equal(outcome.ok, false);
+  });
+});
+
+describe("latestPlanOf", () => {
+  it("reads a task's latest plan by its task id, not a PBI", async () => {
+    const wheres: unknown[] = [];
+    const db = { select: () => ({ from: () => ({ where: (condition: unknown) => { wheres.push(condition); return { orderBy: () => ({ limit: async () => [LATEST] }) }; } }) }) } as unknown as PowerLoomDb;
+
+    assert.equal(await latestPlanOf(db, taskOwner("TT-001")), LATEST);
+    const { sql, params } = new PgDialect().sqlToQuery(wheres[0] as never);
+    assert.match(sql, /"task_id"/);
+    assert.deepEqual(params, ["TT-001"]);
   });
 });

@@ -1,6 +1,8 @@
 import { planningSnapshot, type PowerLoomDb } from "@powerloom/db";
 import { desc, eq } from "drizzle-orm";
 import type { PlanVersion } from "../models/PlanVersion";
+import type { SnapshotOwner } from "../models/SnapshotOwner";
+import { pbiOwner, planningOf } from "../snapshots/snapshotOwner";
 
 const PLAN_COLUMNS = {
   id: planningSnapshot.id,
@@ -13,8 +15,13 @@ const PLAN_COLUMNS = {
 };
 
 // The PBI's latest plan (the planning agent's write_plan); the inspect snapshot stays in the table for audits.
-export async function latestPlan(db: PowerLoomDb, adoId: number): Promise<PlanVersion | null> {
-  const [row] = await db.select(PLAN_COLUMNS).from(planningSnapshot).where(eq(planningSnapshot.pbiId, adoId)).orderBy(desc(planningSnapshot.version)).limit(1);
+export function latestPlan(db: PowerLoomDb, adoId: number): Promise<PlanVersion | null> {
+  return latestPlanOf(db, pbiOwner(adoId));
+}
+
+// The latest plan of a work target: a PBI's or a task's.
+export async function latestPlanOf(db: PowerLoomDb, owner: SnapshotOwner): Promise<PlanVersion | null> {
+  const [row] = await db.select(PLAN_COLUMNS).from(planningSnapshot).where(planningOf(owner)).orderBy(desc(planningSnapshot.version)).limit(1);
 
   return row ?? null;
 }

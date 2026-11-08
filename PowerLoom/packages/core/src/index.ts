@@ -219,7 +219,7 @@ export { attachmentsBlock, itemsBlock, loadTaskAttachments, loadTaskTreeInputs }
 export { relatedBlock } from "./pbiContext/relatedBlock";
 export { estimateText, latestPbiEstimate, latestRunEstimate } from "./pbiEstimates";
 export { latestTaskEstimate } from "./taskEstimates";
-export { latestPlan, planById, planLines } from "./planning/latestPlan";
+export { latestPlan, latestPlanOf, planById, planLines } from "./planning/latestPlan";
 export type { PlanVersion } from "./models/PlanVersion";
 export { buildById, buildLines, latestBuild } from "./implementation/latestBuild";
 export type { BuildVersion } from "./models/BuildVersion";
