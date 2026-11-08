@@ -22,6 +22,7 @@ public static class StatusFeature
         services.AddScoped<BudgetStatusProbe>();
         services.AddScoped<OutsideAccessProbe>();
         services.AddScoped<CleanupStatusProbe>();
+        services.AddScoped<ConfluenceStatusProbe>();
 
         return services;
     }

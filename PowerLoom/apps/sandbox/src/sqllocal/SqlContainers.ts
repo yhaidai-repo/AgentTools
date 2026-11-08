@@ -37,7 +37,7 @@ export class SqlContainers {
   }
 
   /** Creates the volumes and the container and starts it; the volumes of an earlier instance of the name are picked up again. */
-  async provision(instance: SqlInstanceName): Promise<SqlLocalOutcome<SqlInstance>> {
+  async provision(instance: SqlInstanceName, memoryMb?: number): Promise<SqlLocalOutcome<SqlInstance>> {
     if ((await this.find(instance)).ok) {
       return refuse(409, `The Local SQL instance ${labelValueOf(instance)} exists already`);
     }
@@ -51,7 +51,7 @@ export class SqlContainers {
     await this.ensureImage();
     await this.createVolumes(instance);
 
-    const started = await this.startContainer(instance, network.value);
+    const started = await this.startContainer(instance, network.value, memoryMb ?? this.config.memoryMb);
 
     return started.ok ? this.find(instance) : started;
   }
@@ -123,9 +123,9 @@ export class SqlContainers {
 
   // A container with the name that isn't this instance's (another vault/name pair that reads alike, or a stranger's)
   // is a conflict, never adopted.
-  private async startContainer(instance: SqlInstanceName, network: string): Promise<SqlLocalOutcome<null>> {
+  private async startContainer(instance: SqlInstanceName, network: string, memoryMb: number): Promise<SqlLocalOutcome<null>> {
     try {
-      const container = await this.docker.createContainer(sqlContainerOptions(this.config, instance, network));
+      const container = await this.docker.createContainer(sqlContainerOptions(this.config, instance, network, memoryMb));
 
       await this.startOrDiscard(container, instance);
 

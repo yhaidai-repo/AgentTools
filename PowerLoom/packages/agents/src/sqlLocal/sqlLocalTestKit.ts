@@ -12,6 +12,7 @@ import { createSqlLocalTools } from "./sqlLocalTools";
 
 export const SA_PASSWORD = "Zx9qLmPw4RtVb7nK2sD8fHjA6cYe3GuT";
 export const NOW = new Date("2026-11-08T12:00:00Z");
+export const TEST_MEMORY_MB = 6144;
 export const context: OutsideAccessContext = { vault: "work", agentId: "data-fixer", runId: 7, owner: "powerloom-run-7", taskId: "AT-1-001", pbiId: 1 };
 export const granted = { capabilities: { integrations: { sqlLocalAdmin: true } } } as unknown as AgentDefinition;
 export const notGranted = { capabilities: { integrations: { localSql: true } } } as unknown as AgentDefinition;
@@ -104,7 +105,7 @@ export function kit(options: KitOptions = {}): Kit {
   const caller = { ...context, ...options.caller };
   const deps = { outside: { log, requests }, sandbox, docsVault: fakeVault(options.files ?? {}), powerloomUrl: "http://powerloom:8080", sql: null, localSql: null, db: fakeLogDb(options.logRows ?? (() => []), queries), ...options.deps } as unknown as AgentDeps;
   const connections = (options.localConnections ?? []).map((connection) => ({ ...connection, database: "", connectionString: "", enabled: true }));
-  const sqlLocalOptions = { fetcher, readLocalSql: async () => ({ enabled: options.localSqlOn ?? true, connections }), now: () => options.now ?? NOW, activityWindowMinutes: 15 };
+  const sqlLocalOptions = { fetcher, readLocalSql: async () => ({ enabled: options.localSqlOn ?? true, connections }), readMemoryMb: async () => TEST_MEMORY_MB, now: () => options.now ?? NOW, activityWindowMinutes: 15 };
   const tools = createSqlLocalTools(deps, granted, caller, sqlLocalOptions);
   const env: SqlLocalEnvironment = { deps, access: sandbox as unknown as SqlLocalEnvironment["access"], context: caller, options: sqlLocalOptions };
 

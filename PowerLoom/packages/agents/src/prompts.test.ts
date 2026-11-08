@@ -41,13 +41,13 @@ describe("loadPrompt", () => {
   it("gives the planning prompt the framework, GSD's steps and the gated review hand-off", async () => {
     const prompt = await loadPrompt("planning", { team: "Catalog" });
 
-    assert.match(prompt.version, /^v4\+framework\./);
+    assert.match(prompt.version, /^v5\+framework\./);
     assert.match(prompt.text, /How you work/);
     assert.match(prompt.text, /gsd-discuss-phase` with `<phase> --auto`/);
     assert.match(prompt.text, /`intent: "review"`, `gate: "approve"`/);
     assert.match(prompt.text, /`depends_on: \["new:1"\]`/);
     assert.match(prompt.text, /`<run-config>` in the first message/);
-    assert.match(prompt.text, /Next step `flow`: don't create it, the flow does/);
+    assert.match(prompt.text, /Implementation task, when `must hand off` names `implement`/);
     assert.match(prompt.text, /Approval `auto`: no review/);
     assert.doesNotMatch(prompt.text, /write_design/);
     assert.match(prompt.text, /a task when it has no PBI/);

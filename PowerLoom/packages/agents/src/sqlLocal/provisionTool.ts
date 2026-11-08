@@ -67,7 +67,7 @@ function refused(message: string): OutsideToolResult {
 // An instance that exists already is adopted, so a provision whose registration failed (or whose server was removed) can be repeated.
 async function start(env: SqlLocalEnvironment, name: string, state: { existed: boolean; registered: boolean }): Promise<OutsideToolResult> {
   const { client } = env.access;
-  const answer = state.existed ? await client.sqlConnection(env.context.vault, name) : await client.provisionSql(env.context.vault, name);
+  const answer = state.existed ? await client.sqlConnection(env.context.vault, name) : await client.provisionSql(env.context.vault, name, await env.options.readMemoryMb());
 
   if (!answer.ok) {
     return failure(answer);

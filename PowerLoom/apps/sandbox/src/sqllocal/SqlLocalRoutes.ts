@@ -73,7 +73,7 @@ export class SqlLocalRoutes {
   private async provision(call: RouteCall): Promise<Reply> {
     const parsed = provisionRequest(await readJson(call.request));
 
-    return parsed.ok ? reply(201, await this.service.provision(parsed.value)) : reply(201, parsed);
+    return parsed.ok ? reply(201, await this.service.provision(parsed.value.instance, parsed.value.memoryMb)) : reply(201, parsed);
   }
 
   private async list(call: RouteCall): Promise<Reply> {

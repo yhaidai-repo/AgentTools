@@ -54,9 +54,9 @@ export interface AgentDeps {
   vaults: VaultsAccess | null;
   /** A project's register records (VaultCapture `register`); null where the module isn't available. */
   listRegister: ((project: string, kind: "questions" | "issues") => Promise<RegisterEntry[]>) | null;
-  /** Confluence account for agents with the integration on; null when CONFLUENCE_EMAIL / CONFLUENCE_API_TOKEN aren't set. */
+  /** Confluence account for agents with the integration on; null when the account (Settings, else CONFLUENCE_EMAIL), CONFLUENCE_API_TOKEN or the site isn't set. */
   confluence: ConfluenceClient | null;
-  /** The trusted Confluence site (CONFLUENCE_SITE); required for authenticated page access and search. */
+  /** The trusted Confluence site (Settings, else CONFLUENCE_SITE); required for authenticated page access and search. */
   confluenceSite: string | null;
   /** Every tool call goes here (user decision 2026-10-13: traceable). */
   accessLog: DataAccessLog;

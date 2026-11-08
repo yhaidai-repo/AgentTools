@@ -7,9 +7,10 @@ using PowerLoom.Persistence.Enums;
 namespace PowerLoom.Features.Flows.Engine;
 
 // The tasks of one execution: every item carrying its id (the engine's node tasks and what agents created inside it),
-// and the task that stands for each node. A node's task is the engine's own (data.key = "<execution>:<node>"); a node
-// fed only by optional edges has none of its own, so the task an upstream agent created for it stands in: the first
-// task of the node's kind whose parent is a task of one of the node's optional predecessors (assumption).
+// and the task that stands for each node. A node's task carries the node's key (data.key = "<execution>:<node>"): the
+// engine made it for a start node, an agent's hand-off for a node it calls (packages/agents commitCreatedTasks). A node
+// fed only by optional edges whose task has no key (an older execution's) is stood for by the task an upstream agent
+// created for it: the first task of the node's kind whose parent is a task of one of the node's optional predecessors.
 public sealed class FlowExecutionTasks
 {
     private FlowExecutionTasks(List<LocalItem> all, Dictionary<string, LocalItem> byNode, HashSet<string> engineTaskIds)
@@ -23,7 +24,7 @@ public sealed class FlowExecutionTasks
 
     public IReadOnlyDictionary<string, LocalItem> ByNode { get; }
 
-    /// <summary>The ids of the tasks the engine created itself (one per node).</summary>
+    /// <summary>The ids of the tasks that carry a node's key (one per node): the nodes' own tasks.</summary>
     public IReadOnlySet<string> EngineTaskIds { get; }
 
     public LocalItem? Of(string nodeId) => ByNode.GetValueOrDefault(nodeId);

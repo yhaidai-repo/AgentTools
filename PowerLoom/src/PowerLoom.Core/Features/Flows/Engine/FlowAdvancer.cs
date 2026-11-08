@@ -13,17 +13,17 @@ using Wolverine;
 
 namespace PowerLoom.Features.Flows.Engine;
 
-// The flow engine (PowerLoom Flow phase 2). One advance of a running execution: every agent node without a task whose
-// required predecessors are all Done gets its task, pinned to the node's agent, depending on the predecessors' tasks and
-// handed their last results through a `handoff` row each (so its agent reads the upstream output as <handoff>, as
-// today); a node nothing leads into starts with the execution. Then the execution settles: failed when a node's
-// task was cancelled (or dismissed, deleted), done when every node's task is Done and nothing created inside the
-// execution is still open. Advancing is idempotent: one advance at a time per execution (an advisory lock), and a node's
-// task is found by its key before it is created (the unique index (pbi_id, data->>'key') is the backstop on a PBI).
-// A blocked task doesn't fail the execution: the person Re-runs it as today and the execution goes on (assumption).
-// Each task carries the run config the flow sets for its node (FlowRunConfig). A task also depends on the review its
-// predecessors last handed to a person with gate approve, so HandoffGates holds it until it is approved: the predecessor's
-// approval decides whether a review exists (auto upstream makes none, so nothing waits), and the engine never creates one.
+// The flow engine (PowerLoom Flow phase 2). One advance of a running execution: every start node (a node nothing leads
+// into) without a task gets its task, pinned to the node's agent. It creates no other task: a node's agent hands off to the
+// nodes it calls itself (a required call is one it must make, an optional one it may), and that hand-off creates the called
+// node's task, or joins it when another predecessor made it first, so a node waits for all its predecessors (packages/agents
+// commitCreatedTasks, user decision 2026-11-08). The advance then dispatches the agents of the execution's open tasks, since
+// a task whose dependencies just closed is startable, and settles the execution: failed when a node's task was cancelled
+// (or dismissed, deleted), done when every node's task is Done and nothing created inside the execution is still open.
+// Advancing is idempotent: one advance at a time per execution (an advisory lock), and a node's task is found by its key
+// before it is created (the unique index (pbi_id, data->>'key') is the backstop on a PBI). A blocked task doesn't fail the
+// execution: the person Re-runs it as today and the execution goes on (assumption); that includes a task blocked for a
+// required hand-off its run never made. Each task carries the run config the flow sets for its node (FlowRunConfig).
 // A task target is the first start node's task from the start (FlowExecutions claims it with the node's key); the other
 // start nodes get their own tasks with a hand-off from the target carrying its description and acceptance criteria.
 public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger<FlowAdvancer> logger)
@@ -59,6 +59,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
     public async Task<FlowAdvanceResult> AdvanceAsync(string executionId, CancellationToken cancellation)
     {
         List<LocalItem> created;
+        List<string> toDispatch;
         FlowExecution? execution;
         int? pbiId;
 
@@ -82,13 +83,14 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
 
             var repos = await TargetReposAsync(db, execution, cancellation);
 
-            created = await CreateReadyTasksAsync(execution, pbiId, repos, graph, flowName, tasks, cancellation);
+            created = await CreateStartTasksAsync(execution, pbiId, repos, graph, flowName, tasks, cancellation);
+            toDispatch = AgentsToDispatch(tasks, created).ToList();
             Settle(execution, graph, tasks, created);
             await db.SaveChangesAsync(cancellation);
             await transaction.CommitAsync(cancellation);
         }
 
-        foreach (var agent in created.Select(task => AgentStages.AgentIdOf(task.Assignee)).OfType<string>().Distinct())
+        foreach (var agent in toDispatch)
             await bus.PublishAsync(new DispatchAgent(agent));
 
         if (created.Count > 0 || execution.Status != FlowStatuses.Running)
@@ -120,29 +122,21 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
         return ItemData.StringsOf(data, FlowTaskData.Repos);
     }
 
-    private async Task<List<LocalItem>> CreateReadyTasksAsync(FlowExecution execution, int? pbiId, IReadOnlyList<string> repos, FlowGraph graph, string flowName, FlowExecutionTasks tasks, CancellationToken cancellation)
+    private async Task<List<LocalItem>> CreateStartTasksAsync(FlowExecution execution, int? pbiId, IReadOnlyList<string> repos, FlowGraph graph, string flowName, FlowExecutionTasks tasks, CancellationToken cancellation)
     {
         var created = new List<LocalItem>();
 
-        foreach (var node in graph.AgentNodes.Where(node => tasks.Of(node.Id) is null && !graph.IsOptionalOnly(node.Id)))
-        {
-            var predecessors = graph.RequiredPredecessors(node.Id).Select(pred => tasks.Of(pred.Id)).ToList();
-
-            if (predecessors.Any(pred => pred is null || pred.Status != ItemStatus.Done))
-                continue;
-
-            created.Add(await CreateTaskAsync(execution, pbiId, repos, graph, node, flowName, predecessors.Select(pred => pred!).ToList(), cancellation));
-        }
+        foreach (var node in graph.StartNodes.Where(node => tasks.Of(node.Id) is null))
+            created.Add(await CreateTaskAsync(execution, pbiId, repos, graph, node, flowName, cancellation));
 
         return created;
     }
 
-    private async Task<LocalItem> CreateTaskAsync(FlowExecution execution, int? pbiId, IReadOnlyList<string> repos, FlowGraph graph, FlowNodeInput node, string flowName, IReadOnlyList<LocalItem> predecessors, CancellationToken cancellation)
+    private async Task<LocalItem> CreateTaskAsync(FlowExecution execution, int? pbiId, IReadOnlyList<string> repos, FlowGraph graph, FlowNodeInput node, string flowName, CancellationToken cancellation)
     {
         var title = FlowTaskData.TitleOf(node, flowName, execution, pbiId);
         var prefix = FlowTaskData.PrefixOf(node.Kind!);
         var runConfig = FlowRunConfig.Of(graph, node);
-        var dependsOn = predecessors.Select(pred => pred.Id).Concat(await GatedReviewsAsync(predecessors, cancellation)).ToList();
         var task = new LocalItem
         {
             Id = pbiId is null ? await ItemIds.NextGlobalAsync(db, prefix, cancellation) : await ItemIds.NextAsync(db, prefix, pbiId.Value, cancellation),
@@ -153,56 +147,30 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             Title = title,
             Status = ItemStatus.Open,
             Assignee = AgentStages.AssigneeOf(node.Agent!),
-            Body = BodyOf(execution, pbiId, flowName, title, predecessors),
-            Data = FlowTaskData.Serialize(execution, node, runConfig, title, dependsOn, repos),
+            Body = BodyOf(execution, pbiId, flowName, title),
+            Data = FlowTaskData.Serialize(execution, node, runConfig, title, [], repos),
             HeldBy = "[]",
         };
 
         db.LocalItems.Add(task);
         await db.SaveChangesAsync(cancellation);
 
-        foreach (var predecessor in predecessors)
-            await InsertHandoffAsync(flowName, task, title, predecessor, cancellation);
-
-        if (predecessors.Count == 0 && execution.ItemId is not null)
+        if (execution.ItemId is not null)
             await InsertTargetHandoffAsync(flowName, task, title, execution.ItemId, cancellation);
 
         return task;
     }
 
-    // The review each predecessor handed to a person last, with gate approve: its agent made it as its run config asked.
-    private async Task<List<string>> GatedReviewsAsync(IReadOnlyList<LocalItem> predecessors, CancellationToken cancellation)
+    private static string BodyOf(FlowExecution execution, int? pbiId, string flowName, string title)
     {
-        if (predecessors.Count == 0)
-            return [];
-
-        var senders = predecessors.Select(pred => pred.Id).ToArray();
-
-        return await db.Database.SqlQuery<string>($"""
-            select distinct on (h.from_task_id) h.to_item_id as "Value"
-            from handoff h
-            where h.from_task_id = any({senders}) and h.intent = 'review' and h.gate = 'approve'
-            order by h.from_task_id, h.id desc
-            """).ToListAsync(cancellation);
+        return $"Step \"{title}\" of flow \"{flowName}\" ({execution.Id}) for {FlowTaskData.TargetOf(execution, pbiId)}.";
     }
 
-    private static string BodyOf(FlowExecution execution, int? pbiId, string flowName, string title, IReadOnlyList<LocalItem> predecessors)
+    // The agents with an open task of the execution: the dispatcher starts the ones whose dependencies are Done (a hand-off
+    // made while its sender still ran waits for the sender), so a task that just closed doesn't leave the next one to a tick.
+    private static IEnumerable<string> AgentsToDispatch(FlowExecutionTasks tasks, List<LocalItem> created)
     {
-        var line = $"Step \"{title}\" of flow \"{flowName}\" ({execution.Id}) for {FlowTaskData.TargetOf(execution, pbiId)}.";
-
-        return predecessors.Count == 0 ? line : $"{line} Continues {string.Join(", ", predecessors.Select(pred => pred.Id))}: the result is handed off below.";
-    }
-
-    // The predecessor's last run is the sender; its last successful run's result is what the next agent reads.
-    private async Task InsertHandoffAsync(string flowName, LocalItem task, string title, LocalItem predecessor, CancellationToken cancellation)
-    {
-        var runs = await db.AgentRuns.AsNoTracking().Where(run => run.ItemId == predecessor.Id).OrderByDescending(run => run.Id).Select(run => new { run.Id, run.Outcome }).ToListAsync(cancellation);
-        var lastRunId = runs.FirstOrDefault()?.Id;
-        var lastSuccessId = runs.FirstOrDefault(run => run.Outcome == RunOutcome.Success)?.Id;
-        var agent = AgentStages.AgentIdOf(predecessor.Assignee) ?? predecessor.Assignee;
-        var body = $"{flowName} → {title}: continue with the result of {predecessor.Title}";
-
-        await InsertHandoffRowAsync(predecessor.Id, agent, lastRunId, task.Id, body, RefsOf(predecessor.Id, lastSuccessId), cancellation);
+        return tasks.All.Concat(created).Where(task => task.Status == ItemStatus.Open).Select(task => AgentStages.AgentIdOf(task.Assignee)).OfType<string>().Distinct();
     }
 
     // The target task is the sender; it has no run of its own to hand off yet, so its description and acceptance criteria
@@ -214,12 +182,12 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
         var lines = new[] { $"{flowName} → {title}: continue with the task {target.Title}", target.Body, criteria is null ? null : $"Acceptance criteria: {criteria}" };
         var agent = AgentStages.AgentIdOf(target.Assignee) ?? target.Assignee;
 
-        await InsertHandoffRowAsync(target.Id, agent, null, task.Id, string.Join(Paragraphs, lines.Where(line => !string.IsNullOrWhiteSpace(line))), RefsOf(target.Id, null), cancellation);
+        await InsertHandoffRowAsync(target.Id, agent, null, task.Id, string.Join(Paragraphs, lines.Where(line => !string.IsNullOrWhiteSpace(line))), RefsOf(target.Id), cancellation);
     }
 
-    private static string RefsOf(string itemId, long? resultRunId)
+    private static string RefsOf(string itemId)
     {
-        return JsonSerializer.Serialize(new { results = resultRunId is null ? [] : new[] { $"RUN-{resultRunId}" }, items = new[] { itemId }, notes = Array.Empty<string>() }, Json);
+        return JsonSerializer.Serialize(new { results = Array.Empty<string>(), items = new[] { itemId }, notes = Array.Empty<string>() }, Json);
     }
 
     private Task InsertHandoffRowAsync(string fromTaskId, string fromAgent, long? fromRunId, string toTaskId, string body, string refs, CancellationToken cancellation)

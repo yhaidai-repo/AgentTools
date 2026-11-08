@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using PowerLoom.Features.Status.Models;
@@ -24,10 +23,9 @@ public sealed class SystemStatusReader(
     BudgetStatusProbe budget,
     OutsideAccessProbe outside,
     CleanupStatusProbe cleanups,
+    ConfluenceStatusProbe confluence,
     TimeProvider clock)
 {
-    private const string ConfluenceStatusKey = "confluence";
-
     public async Task<SystemStatus> ReadAsync(CancellationToken cancellation)
     {
         var now = clock.GetUtcNow();
@@ -41,7 +39,7 @@ public sealed class SystemStatusReader(
         var outsideReport = OutsideAccessRules.Evaluate(await outside.ReadAsync(now, cancellation));
         var attention = AttentionRules.Evaluate(database, tickerStatus, runnerStatus, messagingStatus, inProgress, syncs, budgetStatus).Concat(outsideReport.Attention).ToList();
 
-        return new SystemStatus(now, database, tickerStatus, runnerStatus, await ConfluenceConfiguredAsync(cancellation), await vaults.ReadAsync(cancellation), messagingStatus, inProgress, await schedules.ReadAsync(now, cancellation), syncs, budgetStatus, outsideReport.States, await cleanups.ReadAsync(cancellation), attention);
+        return new SystemStatus(now, database, tickerStatus, runnerStatus, await confluence.IsConfiguredAsync(cancellation), await vaults.ReadAsync(cancellation), messagingStatus, inProgress, await schedules.ReadAsync(now, cancellation), syncs, budgetStatus, outsideReport.States, await cleanups.ReadAsync(cancellation), attention);
     }
 
     private async Task<ComponentState> DatabaseAsync(CancellationToken cancellation)
@@ -73,18 +71,5 @@ public sealed class SystemStatusReader(
         var health = await runner.HealthAsync(cancellation);
 
         return new RunnerStatus(health.Reachable ? StateLevel.Ok : StateLevel.Degraded, health.Reachable, health.RunningTask, health.RunningTasks, health.MaxParallelRuns, runnerOptions.Value.Url, health.Detail);
-    }
-
-    // The Confluence library writes {email} at start; no email = not configured.
-    private async Task<bool> ConfluenceConfiguredAsync(CancellationToken cancellation)
-    {
-        var value = await db.Configs.AsNoTracking().Where(row => row.Key == ConfluenceStatusKey).Select(row => row.Value).SingleOrDefaultAsync(cancellation);
-
-        if (value is null)
-            return false;
-
-        using var document = JsonDocument.Parse(value);
-
-        return document.RootElement.TryGetProperty("email", out var email) && email.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(email.GetString());
     }
 }

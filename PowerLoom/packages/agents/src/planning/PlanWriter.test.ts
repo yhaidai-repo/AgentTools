@@ -181,19 +181,20 @@ describe("PlanWriter", () => {
     return writer.settlement();
   }
 
-  it("needs no implementation task of a run whose next step is the flow's, but still the review under approval ask", async () => {
-    const flowRun = { approval: "ask", createTasks: [], nextStep: "flow" };
+  it("needs no implementation task of a run with no required call to it, but still the review under approval ask", async () => {
+    const flowRun = { approval: "ask", createTasks: [], mustHandOff: [] };
 
     assert.equal(await settledWith(flowRun, REVIEW), null);
+    assert.equal(await settledWith({ approval: "ask", createTasks: ["implement"], mustHandOff: [] }, REVIEW), null);
     assert.deepEqual(await settledWith(flowRun), { kind: "missing", output: "the plan review (hand_off to a person, intent review, gate approve)" });
   });
 
   it("needs no review of a run with approval auto, and its implementation task waits for none", async () => {
     const ungated = { ...IMPLEMENT, depends_on: [] };
 
-    assert.equal(await settledWith({ approval: "auto", nextStep: "flow" }), null);
-    assert.equal(await settledWith({ approval: "auto", nextStep: "agent" }, ungated), null);
-    assert.deepEqual(await settledWith({ approval: "auto", nextStep: "agent" }), { kind: "missing", output: "the implementation task (hand_off to implement, intent continue)" });
+    assert.equal(await settledWith({ approval: "auto", createTasks: [], mustHandOff: [] }), null);
+    assert.equal(await settledWith({ approval: "auto" }, ungated), null);
+    assert.deepEqual(await settledWith({ approval: "auto" }), { kind: "missing", output: "the implementation task (hand_off to implement, intent continue)" });
   });
 
   it("keeps a run without a run config as it was: the review and the gated implementation task", async () => {
@@ -217,8 +218,8 @@ describe("PlanWriter", () => {
   });
 
   describe("a re-run that writes no plan", () => {
-    const FLOW_RUN = { approval: "ask", createTasks: [], nextStep: "flow" };
-    const AGENT_RUN = { approval: "ask", createTasks: [], nextStep: "agent" };
+    const FLOW_RUN = { approval: "ask", createTasks: [], mustHandOff: [] };
+    const AGENT_RUN = { approval: "ask", createTasks: ["implement"], mustHandOff: ["implement"] };
     const EARLIER_PLAN = { plan: { runId: 8 }, planRunIsThisTask: true };
     const STORED_REVIEW = { intent: "review", gate: "approve", toItemId: "HT-002", assignee: "user", data: {} };
     const STORED_IMPLEMENTATION = { intent: "continue", gate: "none", toItemId: "XT-9", assignee: "implement", data: { dependsOn: ["HT-002"] } };
@@ -261,10 +262,10 @@ describe("PlanWriter", () => {
     });
 
     it("needs no stored review under approval auto, only an implementation task without a flow", async () => {
-      const auto = { approval: "auto", createTasks: [] };
+      const auto = { approval: "auto" };
 
-      assert.equal((await rerun({ ...auto, nextStep: "flow" }, EARLIER_PLAN)).settlement, null);
-      assert.deepEqual((await rerun({ ...auto, nextStep: "agent" }, EARLIER_PLAN)).settlement, { kind: "missing", output: "the implementation task (hand_off to implement, intent continue)" });
+      assert.equal((await rerun({ ...auto, createTasks: [], mustHandOff: [] }, EARLIER_PLAN)).settlement, null);
+      assert.deepEqual((await rerun({ ...auto, createTasks: ["implement"], mustHandOff: ["implement"] }, EARLIER_PLAN)).settlement, { kind: "missing", output: "the implementation task (hand_off to implement, intent continue)" });
     });
 
     it("still owes a plan when the work target has none", async () => {

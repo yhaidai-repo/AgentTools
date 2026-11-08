@@ -34,7 +34,7 @@ tag on a task of an execution (`data.flowExecutionId`).
   server actions in `app/actions.ts`: Save → `flow.save` (PowerLoom validates the definition, also each node's kind
   against its agent's `handles`, and bumps the version; problems show inline), moving a pipeline → `flow.move` (only
   `flow.position`: no version bump, the saved time stays), Delete → `flow.delete` (refused while an execution runs),
-  Run → `flow.run` (the engine creates the first nodes' tasks), Cancel → `flow.cancel`.
+  Run → `flow.run` (the engine creates the first nodes' tasks; the agents hand off to the nodes they call), Cancel → `flow.cancel`.
 - The browser keeps only two per-viewer conveniences, in `localStorage` per vault (`lib/workspacePrefs.ts`): which pipelines are collapsed and the viewport.
 
 ## Pages

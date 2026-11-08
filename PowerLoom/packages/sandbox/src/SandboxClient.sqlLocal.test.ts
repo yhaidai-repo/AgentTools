@@ -51,6 +51,14 @@ test("provisionSql posts the vault and name to /sql-local with the bearer token"
   assert.deepEqual(JSON.parse(calls[0].body as string), { vault: "work", name: "dev" });
 });
 
+test("provisionSql carries the memory limit Settings has, when given", async () => {
+  const { client, calls } = fixture(201, connection);
+
+  await client.provisionSql("work", "dev", 6144);
+
+  assert.deepEqual(JSON.parse(calls[0].body as string), { vault: "work", name: "dev", memoryMb: 6144 });
+});
+
 test("provisionSql waits long enough for the image to be pulled", async () => {
   const { client, timeouts } = fixture(201, connection);
 

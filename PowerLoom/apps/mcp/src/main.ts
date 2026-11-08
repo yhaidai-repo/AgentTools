@@ -2,15 +2,15 @@
 import { BrowserClient } from "@powerloom/browser";
 import { AGENT_DEFAULTS, AgentDepsFactory, GLOBAL_DEFAULTS, closeOrphanedChatBrowser, createAzureUserLogin, depsEnvFromProcess, devHubsOfVaults, requireEnv, stopOrphanedChatStack } from "@powerloom/agents";
 import { createPowerLoomClient, createPowerLoomPort } from "@powerloom/client";
-import { captureConsoleErrors, readVaults, type HostFolder } from "@powerloom/core";
+import { captureConsoleErrors, readEffectiveOperations, readVaults, type HostFolder } from "@powerloom/core";
 import { createDb } from "@powerloom/db";
 import { RuntimeRegistry } from "@agenttools/runtime";
 import { skillCatalogOf } from "@agenttools/runtime/skills";
 import { ChatSessions } from "./ChatSessions";
 import { McpHttpServer } from "./McpHttpServer";
 
-// A session nobody called for this long is closed; the chat opens a new one with its next call.
-const IDLE_MINUTES = Number(process.env.MCP_IDLE_MINUTES ?? "30");
+// A session nobody called for the idle minutes (Settings → Agents; MCP_IDLE_MINUTES is the default) is closed; the chat
+// opens a new one with its next call. The minutes are read at every sweep, so a change counts within a minute.
 const SWEEP_MS = 60_000;
 
 const port = Number(process.env.MCP_PORT ?? "3110");
@@ -41,13 +41,19 @@ const sessions = new ChatSessions({
 });
 const server = new McpHttpServer({ token, sessions, azureLogin, azureTokenSecret: env.azureTokenSecret, vaults: async () => (await readVaults(db)).map((vault) => vault.name) });
 deps.warmUpAzure((await readVaults(db)).map((vault) => vault.name));
-const sweep = setInterval(() => void sessions.closeIdle(IDLE_MINUTES * 60_000).catch(error => console.error("MCP session sweep failed:", error)), SWEEP_MS);
+const sweep = setInterval(() => void closeIdleSessions().catch(error => console.error("MCP session sweep failed:", error)), SWEEP_MS);
 
 server.listen(port);
 console.log(`powerloom-mcp listening on :${port}`);
 
 process.once("SIGTERM", stop);
 process.once("SIGINT", stop);
+
+async function closeIdleSessions(): Promise<void> {
+  const { mcpIdleMinutes } = await readEffectiveOperations(db);
+
+  await sessions.closeIdle(mcpIdleMinutes * 60_000);
+}
 
 // The vaults root and the repos folder as the PC names them (compose passes VAULTS_ROOT and REPOS_ROOT), where this
 // container mounts them; a root that isn't set is left out, so its files can't be attached.

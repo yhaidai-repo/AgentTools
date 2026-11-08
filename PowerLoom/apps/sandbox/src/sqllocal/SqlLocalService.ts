@@ -47,8 +47,9 @@ export class SqlLocalService {
     this.shell = new SqlContainerShell(docker);
   }
 
-  provision(instance: SqlInstanceName): Promise<SqlLocalOutcome<SqlConnection>> {
-    return this.exclusive(instance, () => this.provisionNow(instance));
+  /** `memoryMb`: the container's memory limit, read from Settings when the server is provisioned; the service's own when left out. */
+  provision(instance: SqlInstanceName, memoryMb?: number): Promise<SqlLocalOutcome<SqlConnection>> {
+    return this.exclusive(instance, () => this.provisionNow(instance, memoryMb));
   }
 
   /** The vault's instances, or every vault's when `vault` is empty. */
@@ -91,8 +92,8 @@ export class SqlLocalService {
     return this.exclusive(instance, () => this.containers.remove(instance, withVolumes));
   }
 
-  private async provisionNow(instance: SqlInstanceName): Promise<SqlLocalOutcome<SqlConnection>> {
-    const created = await this.containers.provision(instance);
+  private async provisionNow(instance: SqlInstanceName, memoryMb: number | undefined): Promise<SqlLocalOutcome<SqlConnection>> {
+    const created = await this.containers.provision(instance, memoryMb);
 
     if (!created.ok) {
       return created;

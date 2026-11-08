@@ -179,9 +179,22 @@ export function agentNodesOf(definition: FlowDefinition): FlowAgentNode[] {
   return definition.nodes;
 }
 
-/** The agent the flow sets for a task of `kind` created by the node `fromNodeId`: the first node of that kind reached by an optional edge from it; null when the flow names none. */
-export function optionalAgentFor(definition: FlowDefinition, fromNodeId: string, kind: string): string | null {
-  const reached = new Set(definition.edges.filter((edge) => edge.kind === "optional" && edge.from === fromNodeId).map((edge) => edge.to));
+/** A node's call: the node an edge out of it leads to, and whether the node's agent must hand off to it (a required edge) or may (an optional one). */
+export interface FlowCall {
+  node: FlowAgentNode;
+  required: boolean;
+}
 
-  return agentNodesOf(definition).find((node) => reached.has(node.id) && node.kind === kind)?.agent ?? null;
+/** The calls of the node `fromNodeId`, in edge order: every edge out of it that leads to an agent node. */
+export function callsOf(definition: FlowDefinition, fromNodeId: string): FlowCall[] {
+  return definition.edges.filter((edge) => edge.from === fromNodeId).flatMap((edge) => {
+    const node = definition.nodes.find((candidate) => candidate.id === edge.to);
+
+    return node ? [{ node, required: edge.kind === "required" }] : [];
+  });
+}
+
+/** The node a task of `kind` created by the node `fromNodeId` is for: the first node of that kind it calls (required or optional); null when the flow names none. */
+export function callNodeFor(definition: FlowDefinition, fromNodeId: string, kind: string): FlowAgentNode | null {
+  return callsOf(definition, fromNodeId).find((call) => call.node.kind === kind)?.node ?? null;
 }

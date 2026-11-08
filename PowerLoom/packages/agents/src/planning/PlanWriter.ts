@@ -34,8 +34,9 @@ export const WRITE_PLAN_INTEGRATION = "writePlan";
 // worktree (a PBI's or a task's), write_plan stores the plan it left in .planning/, and the run hands the plan to a person
 // for review and the implementation task on behind that review's gate. Without a plan, only its questions (hand_off,
 // intent ask) hold the task open. The task's run config (user, 2026-11-07) decides what the run owes: the review only
-// with approval ask, the implementation task only when the run itself creates the next step (nextStep agent), and
-// ungated with approval auto; the writer doesn't check whether a flow is involved.
+// with approval ask, the implementation task unless a run config that lists the calls leaves it out of mustHandOff
+// (a flow node without a required call to implementation, user 2026-11-08), and ungated with approval auto; the writer
+// doesn't check whether a flow is involved.
 export class PlanWriter implements RunWriter {
   readonly integration = WRITE_PLAN_INTEGRATION;
   commitDraft(): unknown { return this.draft; }
@@ -95,11 +96,16 @@ export class PlanWriter implements RunWriter {
       return { kind: "missing", output: "the plan review (hand_off to a person, intent review, gate approve)" };
     }
 
-    if (this.config.nextStep === "flow" || this.outcome.hasImplementation) {
+    if (!this.owesImplementation() || this.outcome.hasImplementation) {
       return null;
     }
 
     return { kind: "missing", output: `the implementation task (hand_off to ${IMPLEMENT_TASK_TYPE}, intent continue${this.config.approval === "ask" ? ", depends_on the review" : ""})` };
+  }
+
+  // Without calls of its own the run creates the implementation task (today's plan); with them, only a required call to it.
+  private owesImplementation(): boolean {
+    return this.config.createTasks === null || this.config.mustHandOff.includes(IMPLEMENT_TASK_TYPE);
   }
 
   private async loadEarlier(target: WriterTarget): Promise<EarlierPlanning | null> {

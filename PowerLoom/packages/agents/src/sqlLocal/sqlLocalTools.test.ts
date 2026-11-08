@@ -4,7 +4,7 @@ import type { AgentDeps } from "../models/AgentDeps";
 import { sqlGroups } from "../sqlGroups";
 import { SQL_LOCAL_ADMIN_INTEGRATION } from "./sqlLocalIntegration";
 import { createSqlLocalTools } from "./sqlLocalTools";
-import { context, failed, granted, instance, kit, notGranted, ok, SA_PASSWORD, toolNamed } from "./sqlLocalTestKit";
+import { context, failed, granted, instance, kit, notGranted, ok, SA_PASSWORD, TEST_MEMORY_MB, toolNamed } from "./sqlLocalTestKit";
 
 const TOOL_NAMES = ["sql_local_provision", "sql_local_list", "sql_local_load", "sql_local_backup", "sql_local_restore", "sql_local_reset", "sql_local_remove", "sql_local_claim", "sql_local_release", "sql_local_status", "sql_local_journal"];
 const DESTRUCTIVE = ["sql_local_provision", "sql_local_load", "sql_local_restore", "sql_local_reset", "sql_local_remove"];
@@ -74,7 +74,7 @@ describe("sql_local_provision", () => {
     const result = await toolNamed(tools, "sql_local_provision").handler({ name: "dev" });
 
     assert.deepEqual(calls.map((call) => call.method), ["listSql", "provisionSql"]);
-    assert.deepEqual(calls[1].args, ["work", "dev"]);
+    assert.deepEqual(calls[1].args, ["work", "dev", TEST_MEMORY_MB]);
     assert.equal(fetched.length, 1);
     assert.equal(fetched[0].method, "POST");
     assert.equal(fetched[0].url, "http://powerloom:8080/api/vaults/work/local-sql/connections");

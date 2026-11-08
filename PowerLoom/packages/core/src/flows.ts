@@ -40,12 +40,19 @@ export async function readFlowExecution(db: PowerLoomDb, id: string, vault: stri
   return executionOf(row, tasks.get(row.id) ?? []);
 }
 
-// The definition an execution started from; null when the execution is gone or its row no longer parses.
-export async function readExecutionDefinition(db: PowerLoomDb, id: string): Promise<FlowDefinition | null> {
-  const [row] = await db.select({ definition: flowExecution.definition }).from(flowExecution).where(eq(flowExecution.id, id));
+/** What an execution started from: its flow, the flow's version and the definition snapshot. */
+export interface ExecutionSnapshot {
+  flowId: string;
+  flowVersion: number;
+  definition: FlowDefinition;
+}
+
+// The snapshot an execution started from; null when the execution is gone or its row no longer parses.
+export async function readExecutionSnapshot(db: PowerLoomDb, id: string): Promise<ExecutionSnapshot | null> {
+  const [row] = await db.select({ flowId: flowExecution.flowId, flowVersion: flowExecution.flowVersion, definition: flowExecution.definition }).from(flowExecution).where(eq(flowExecution.id, id));
   const parsed = row ? flowDefinitionSchema.safeParse(row.definition) : null;
 
-  return parsed?.success ? parsed.data : null;
+  return row && parsed?.success ? { flowId: row.flowId, flowVersion: row.flowVersion, definition: parsed.data } : null;
 }
 
 export function flowOf(row: typeof flow.$inferSelect): Flow {

@@ -1,7 +1,8 @@
-import type { RunShellRouteSlot, RunWorktreeSlot } from "@powerloom/agents";
+import { MissingGitIdentityError, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
 import type { AgentRequest, AgentWorkspace } from "@agenttools/runtime";
 import { join } from "node:path";
 import { identityEnv } from "./GsdWorktreePreparer";
+import type { GitIdentity } from "./models/GitIdentity";
 import type { GitIdentityEnv } from "./models/GitIdentityEnv";
 import type { GsdPreparer } from "./models/GsdPreparer";
 import type { ResolvedWorkspace } from "./models/ResolvedWorkspace";
@@ -26,6 +27,8 @@ export class WorkspaceResolver {
       return { request, release: () => {} };
     }
 
+    // Before anything is taken: a run with no identity to commit under starts nothing.
+    const identity = await this.identityOf(workspace);
     const worktree = this.worktreePath(workspace);
 
     await this.leaseWorktree(request.runId, workspace, worktree);
@@ -33,7 +36,7 @@ export class WorkspaceResolver {
 
     // A failed preparation gives the repo back at once: the run never starts, so nothing else would.
     try {
-      const env = await this.openWorktree(workspace, worktree);
+      const env = await this.openWorktree(workspace, worktree, identity);
 
       this.runWorktree.current = { repo: workspace.repo.name, path: worktree };
 
@@ -61,18 +64,28 @@ export class WorkspaceResolver {
     this.repos.release([workspace.repo]);
   }
 
-  private async openWorktree(workspace: AgentWorkspace, worktree: string): Promise<GitIdentityEnv> {
-    await this.repos.openBranchWorktree(workspace.repo, workspace.baseBranch, workspace.branch, worktree);
+  private async identityOf(workspace: AgentWorkspace): Promise<GitIdentity> {
+    const identity = await this.options.identities.of(workspace.repo);
 
-    return workspace.gsd ? this.prepareGsd(worktree, workspace) : identityEnv(this.options.identity);
+    if (!identity) {
+      throw new MissingGitIdentityError(workspace.repo.name);
+    }
+
+    return identity;
   }
 
-  private prepareGsd(worktree: string, workspace: AgentWorkspace): Promise<GitIdentityEnv> {
+  private async openWorktree(workspace: AgentWorkspace, worktree: string, identity: GitIdentity): Promise<GitIdentityEnv> {
+    await this.repos.openBranchWorktree(workspace.repo, workspace.baseBranch, workspace.branch, worktree);
+
+    return workspace.gsd ? this.prepareGsd(worktree, workspace, identity) : identityEnv(identity);
+  }
+
+  private prepareGsd(worktree: string, workspace: AgentWorkspace, identity: GitIdentity): Promise<GitIdentityEnv> {
     if (!this.options.gsdCore) {
       throw new Error("The run asks for a GSD workspace, but the runner has no GSD (GSD_CORE_DIR is not set).");
     }
 
-    return this.gsd.prepare({ worktree, gsdCore: this.options.gsdCore, identity: this.options.identity, seed: workspace.gsdSeed });
+    return this.gsd.prepare({ worktree, gsdCore: this.options.gsdCore, identity, seed: workspace.gsdSeed });
   }
 
   // One worktree per repo and branch, so a PBI's planning run and implementation run share it.

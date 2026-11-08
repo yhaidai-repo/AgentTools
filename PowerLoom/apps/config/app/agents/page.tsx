@@ -1,6 +1,7 @@
 import { FRAMEWORK_ID } from "@powerloom/core";
 import { FrameworkForm } from "@/app/settings/FrameworkForm";
 import { GlobalAgentForm } from "@/app/settings/GlobalAgentForm";
+import { CapacityCard } from "@/app/settings/OperationsCards";
 import { getAgentConfig } from "@/lib/agentConfig";
 import { managementUrl } from "@/lib/appUrls";
 import { spentToday } from "@/lib/budgetUsage";
@@ -17,6 +18,7 @@ export default async function AgentsPage() {
   return (
     <>
       <GlobalAgentForm global={global} spentTodayUsd={await spentToday()} agentsUrl={`${managementUrl()}/agents`} />
+      <CapacityCard />
       <FrameworkForm
         stored={global.framework ?? ""}
         storedVersion={global.frameworkVersion ?? 0}

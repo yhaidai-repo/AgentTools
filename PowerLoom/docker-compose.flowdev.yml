@@ -14,6 +14,15 @@ services:
     image: powerloom-flowdev-app
     environment:
       POWERLOOM_OWNER_PREFIX: ${POWERLOOM_OWNER_PREFIX:-flowdev-}
+    volumes:
+      # The user's git identity for the commits of coding runs, as in the base file; GITCONFIG_PATH in .env.flowdev can point
+      # at another file. The file must exist.
+      - type: bind
+        source: ${GITCONFIG_PATH:-~/.gitconfig}
+        target: /user-gitconfig
+        read_only: true
+        bind:
+          create_host_path: false
 
   web:
     image: powerloom-flowdev-app

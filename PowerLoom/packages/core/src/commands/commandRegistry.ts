@@ -88,6 +88,7 @@ import { enableRepoCommand } from "./enableRepoCommand";
 import { addLocalRepoCommand } from "./addLocalRepoCommand";
 import { removeRepoCommand } from "./removeRepoCommand";
 import { saveRepoCommandsCommand } from "./saveRepoCommandsCommand";
+import { saveOperationsSettingsCommand } from "./saveOperationsSettingsCommand";
 import { saveSandboxSettingsCommand } from "./saveSandboxSettingsCommand";
 import { saveBrowserSettingsCommand } from "./saveBrowserSettingsCommand";
 import { saveSensitiveSettingsCommand } from "./saveSensitiveSettingsCommand";
@@ -176,6 +177,7 @@ export const COMMANDS: readonly Command<any, any>[] = [
   removeRepoCommand,
   saveRepoCommandsCommand,
   saveSandboxSettingsCommand,
+  saveOperationsSettingsCommand,
   saveBrowserSettingsCommand,
   saveSensitiveSettingsCommand,
   savePackageFeedCommand,

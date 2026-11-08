@@ -7971,11 +7971,14 @@
               "type": "string"
             }
           },
-          "nextStep": {
+          "mustHandOff": {
             "type": [
               "null",
-              "string"
-            ]
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

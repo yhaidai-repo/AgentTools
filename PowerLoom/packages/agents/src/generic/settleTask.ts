@@ -6,6 +6,7 @@ import type { ResultDraft } from "../result/models/ResultDraft";
 import { blockTask } from "../tasks/endTask";
 import { dependenciesOf, recordWaiting } from "../tasks/waiting";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
+import { askUserAboutMissingHandoffs, owedHandoffOutput, owedHandoffsOf } from "./requiredHandoffs";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -20,6 +21,8 @@ export interface SettlementInput {
   /** The result's waiting_for that exist and aren't closed. */
   openWaitingFor: string[];
   writers: WriterSettlement[];
+  /** The task types the task's run config requires it to hand off to that it hasn't (a flow node's required calls). */
+  owedHandoffs?: string[];
 }
 
 /** done and budget leave the task to endTask (done; blocked with the budget's reason). */
@@ -36,11 +39,12 @@ export type Settlement =
 // (continue, review, return) ends it done when no writer misses its output, even when it also asked something (the
 // receiving agent task waits for that: joinAskedToReceivers); one that only asks makes it wait for the answers, then run
 // again. Complete is done only with every output the task promised. Anything else waits for what it named, or is blocked
-// for a person: nothing would run it again.
+// for a person: nothing would run it again. A required hand-off the run never made (a flow node's required call, user
+// 2026-11-08) is an output the task promised: it is never done without it.
 export function decideSettlement(input: SettlementInput): Settlement {
   const waits = input.writers.flatMap((writer) => (writer.kind === "waits" ? [writer] : []));
   const blocked = input.writers.flatMap((writer) => (writer.kind === "blocked" ? [writer.reason] : []));
-  const missing = input.writers.flatMap((writer) => (writer.kind === "missing" ? [writer.output] : []));
+  const missing = missingOutputs(input);
   const asked = input.handoffs.filter((handoff) => handoff.intent === "ask").map((handoff) => handoff.toItemId);
   const handedOn = input.handoffs.some((handoff) => handoff.intent !== "ask");
   const ownWaits = waits.flatMap((writer) => writer.ids);
@@ -77,6 +81,14 @@ export function decideSettlement(input: SettlementInput): Settlement {
   return { kind: "block", reason: unfinishedReason(input.result) };
 }
 
+// What the writers say is missing, and each owed hand-off no writer names already (the planning writer names its own).
+function missingOutputs(input: SettlementInput): string[] {
+  const named = input.writers.flatMap((writer) => (writer.kind === "missing" ? [writer.output] : []));
+  const owed = (input.owedHandoffs ?? []).filter((kind) => !named.some((output) => output.includes(`hand_off to ${kind}`)));
+
+  return [...named, ...owed.map(owedHandoffOutput)];
+}
+
 export function unfinishedReason(result: ResultDraft | null): string {
   if (!result) {
     return "The run ended without a result. Re-run it.";
@@ -89,10 +101,11 @@ export function unfinishedReason(result: ResultDraft | null): string {
 
 // Applies the decision to a task still in progress (writers never change its status). Done and budget leave it to
 // endTask; a budget stop keeps what it waits for in data.dependsOn, so the Re-run waits for them too.
-export async function settleTask(db: PowerLoomDb, task: ItemRow, runId: number, input: Omit<SettlementInput, "openWaitingFor" | "handoffs">): Promise<Settlement> {
+export async function settleTask(db: PowerLoomDb, task: ItemRow, runId: number, input: Omit<SettlementInput, "openWaitingFor" | "handoffs" | "owedHandoffs">): Promise<Settlement> {
   const [current] = await db.select().from(localItem).where(eq(localItem.id, task.id));
   const handoffs = await handoffsOfRun(db, runId);
-  const settlement = decideSettlement({ ...input, handoffs, openWaitingFor: await openItems(db, input.result?.waitingFor ?? [], task.id) });
+  const owedHandoffs = await owedHandoffsOf(db, task);
+  const settlement = decideSettlement({ ...input, handoffs, owedHandoffs, openWaitingFor: await openItems(db, input.result?.waitingFor ?? [], task.id) });
 
   if (current?.status !== "in-progress") {
     return settlement;
@@ -111,9 +124,16 @@ export async function settleTask(db: PowerLoomDb, task: ItemRow, runId: number, 
 
   if (settlement.kind === "block") {
     await blockTask(db, task, settlement.reason, runId);
+    await askUserAboutOwedHandoffs(db, task, runId, input.result?.status === "complete" ? owedHandoffs : []);
   }
 
   return settlement;
+}
+
+async function askUserAboutOwedHandoffs(db: PowerLoomDb, task: ItemRow, runId: number, owedHandoffs: string[]): Promise<void> {
+  if (owedHandoffs.length > 0) {
+    await askUserAboutMissingHandoffs(db, task, runId, owedHandoffs);
+  }
 }
 
 // The named items that exist and aren't closed; the dispatcher would start the task at once for any other.

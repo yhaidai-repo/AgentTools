@@ -121,9 +121,9 @@ export class SandboxClient {
     return this.call("DELETE", `/sandboxes?ownerPrefix=${encodeURIComponent(ownerPrefix)}`);
   }
 
-  /** Starts a Local SQL Server container for the vault; its answer is the only one that carries the password. */
-  provisionSql(vault: string, name: string): Promise<SandboxAnswer<SqlInstanceConnection>> {
-    return this.call("POST", "/sql-local", { vault, name }, SQL_WORK_TIMEOUT_MS);
+  /** Starts a Local SQL Server container for the vault; its answer is the only one that carries the password. `memoryMb`: its memory limit; the service's own when left out. */
+  provisionSql(vault: string, name: string, memoryMb?: number): Promise<SandboxAnswer<SqlInstanceConnection>> {
+    return this.call("POST", "/sql-local", { vault, name, memoryMb }, SQL_WORK_TIMEOUT_MS);
   }
 
   listSql(vault: string): Promise<SandboxAnswer<SqlInstanceSummary[]>> {
