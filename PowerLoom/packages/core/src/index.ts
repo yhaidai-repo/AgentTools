@@ -139,7 +139,7 @@ export { saveBrowserSettingsCommand } from "./commands/saveBrowserSettingsComman
 export { BROWSER_KEY, normalizeOrigins, originProblem, originsProblem, readBrowserSettings, saveBrowserSettings } from "./browserSettings";
 export type { BrowserSettings } from "./models/BrowserSettings";
 export { saveSensitiveSettingsCommand } from "./commands/saveSensitiveSettingsCommand";
-export { GLOBAL_SENSITIVE_TYPES, SENSITIVE_KEY, SENSITIVE_TYPES, additionalSensitiveTypes, effectiveSensitiveTypes, readSensitiveSettings, saveSensitiveSettings, sensitiveTypesInput } from "./sensitiveData";
+export { DEFAULT_GLOBAL_SENSITIVE_TYPES, LOCKED_SENSITIVE_TYPE, SENSITIVE_KEY, SENSITIVE_TYPES, additionalSensitiveTypes, effectiveSensitiveTypes, globalSensitiveTypes, globalSensitiveTypesInput, readGlobalSensitiveTypes, readSensitiveSettings, saveSensitiveSettings, sensitiveTypesInput } from "./sensitiveData";
 export type { SensitiveSettings } from "./models/SensitiveSettings";
 export type { SensitiveType } from "./models/SensitiveType";
 export { savePackageFeedCommand } from "./commands/savePackageFeedCommand";

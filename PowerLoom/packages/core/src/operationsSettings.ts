@@ -3,6 +3,7 @@ import type { OperationsSettings } from "./models/OperationsSettings";
 import type { OperationsValues } from "./models/OperationsValues";
 import type { OperationsView } from "./models/OperationsView";
 import { readValue, saveValue } from "./settings";
+import { globalSensitiveTypes } from "./sensitiveTypes";
 
 // One for the whole PowerLoom (PowerLoom's `config` table, key `operations`): the commands save it; the services read it
 // when they need the value, so a change counts without a restart.
@@ -21,6 +22,7 @@ export const NO_OPERATIONS_SAVED: OperationsSettings = {
   dataAccessRetentionDays: null,
   sqlLocalMemoryMb: null,
   mcpIdleMinutes: null,
+  alwaysHiddenTypes: null,
 };
 
 // The defaults from before these were settings (the env variables' own defaults).
@@ -44,6 +46,7 @@ export function effectiveOperations(saved: OperationsSettings, env: Readonly<Rec
     dataAccessRetentionDays: saved.dataAccessRetentionDays ?? wholeNumber(env.DATA_ACCESS_RETENTION_DAYS, BUILT_IN.dataAccessRetentionDays),
     sqlLocalMemoryMb: saved.sqlLocalMemoryMb ?? wholeNumber(env.SQL_LOCAL_MEMORY_MB, BUILT_IN.sqlLocalMemoryMb),
     mcpIdleMinutes: saved.mcpIdleMinutes ?? wholeNumber(env.MCP_IDLE_MINUTES, BUILT_IN.mcpIdleMinutes),
+    alwaysHiddenTypes: globalSensitiveTypes(saved.alwaysHiddenTypes),
   };
 }
 
