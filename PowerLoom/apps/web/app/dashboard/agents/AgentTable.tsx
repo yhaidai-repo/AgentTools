@@ -28,7 +28,7 @@ export function AgentTable({ agents, byAgent, today, budget, range }: AgentTable
       <table className="data-table">
         <thead>
           <tr>
-            <th>Agent</th>
+            <th><Link href="/agents" title="All agents">Agent</Link></th>
             <th className="num">Runs</th>
             <th className="num">Failed</th>
             <th className="num">Cost</th>

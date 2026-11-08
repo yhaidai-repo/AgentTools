@@ -15,12 +15,6 @@ export async function loadAiProviders(): Promise<ProviderStatus[] | null> {
   return data ?? null;
 }
 
-export async function loadChatApps(): Promise<ChatApps | null> {
-  const { data } = await powerloom.GET("/api/chats/apps");
-
-  return data ?? null;
-}
-
 // The Agents page offers only connected providers' models; every model while PowerLoom can't say (nothing to hide by
 // guessing).
 export function connectedModels(catalog: CatalogModel[], providers: ProviderStatus[] | null): CatalogModel[] {

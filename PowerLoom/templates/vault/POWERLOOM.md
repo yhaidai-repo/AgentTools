@@ -28,7 +28,7 @@ stored errors and agent-run events remain available independently. A distributed
   `PowerLoom/templates/vault/AGENTS.md` apply when creating a missing file; they do not update existing vault rules.
 - PowerLoom also refreshes its own MCP connection entries in `.mcp.json` and `.codex/config.toml`.
   Maintain those entries through PowerLoom's configuration; other servers and unrelated settings are preserved.
-- The shared agent framework (`PowerLoom/packages/agents/prompts/_framework.md`, or its Settings override)
+- The shared agent framework (`PowerLoom/packages/agents/prompts/_framework.md`, or its override in the Configuration app's Settings)
   governs internal agent runs. Inspect the active source with `agent_framework` before changing it.
 - When adding or changing instructions, state who reads them, who owns them, their authoritative source,
   where to edit them, and what startup or deployment replaces or preserves. Keep shared rules in one place
@@ -125,4 +125,4 @@ changes them.
 | `deadletter_replay`, `deadletter_discard` | runs a message PowerLoom gave up on again, or drops it for good |
 | `chat_open` | opens a Continue chat, a vault's setup chat, or a chat that imports a folder of this PC into the vault |
 
-Settings themselves (tokens, connections, switches) are changed on PowerLoom's Settings page; `settings_get` reads them.
+Settings themselves (tokens, connections, switches) are changed on the Settings page of PowerLoom's Configuration app (`http://127.0.0.1:3130/settings` by default; the port is `CONFIG_PORT`); `settings_get` reads them.

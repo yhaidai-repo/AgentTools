@@ -1,3 +1,4 @@
+import { loadSprintChoices } from "@powerloom/ado";
 import { isAdoActive, readAdoSettings, readCurrentSprint, readRecentImports, readSyncSettings, type AdoSettings } from "@powerloom/core";
 import { pipelineStatus, type PowerLoomDb } from "@powerloom/db";
 import Link from "next/link";
@@ -15,7 +16,6 @@ import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { rememberedParams } from "@/lib/rememberedFilters";
 import { sprintName } from "@/lib/sprintProgress";
-import { loadSprintChoices } from "@/lib/sprints";
 import type { BacklogRow } from "@/models/BacklogRow";
 import type { BacklogView } from "@/models/BacklogView";
 import { BacklogForm } from "./BacklogForm";
@@ -99,7 +99,7 @@ async function SyncLine({ db, vault }: { db: PowerLoomDb; vault: string }) {
 // Everything Azure DevOps brings in sits together, only with the vault's integration on (user decision 2026-10-06).
 async function SyncSection({ db, vault, ado }: { db: PowerLoomDb; vault: string; ado: AdoSettings | null }) {
   if (!isAdoActive(ado)) {
-    return <p className="empty-note">No Azure DevOps integration for <code>{vault}</code>: enable it in <Link href="/settings">Settings</Link> to sync and import PBIs.</p>;
+    return <p className="empty-note">No Azure DevOps integration for <code>{vault}</code>: enable it in <a href="/settings">Settings</a> to sync and import PBIs.</p>;
   }
 
   const sync = await readSyncSettings(db, vault);

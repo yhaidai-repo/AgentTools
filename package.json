@@ -12,7 +12,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "powerloom:db:generate": "npm run generate -w @powerloom/db",
     "powerloom:dev:web": "npm run dev -w @powerloom/web",
-    "powerloom:dev:flow": "npm run dev -w @powerloom/flow"
+    "powerloom:dev:flow": "npm run dev -w @powerloom/flow",
+    "powerloom:dev:config": "npm run dev -w @powerloom/config"
   },
   "engines": {
     "node": ">=22"

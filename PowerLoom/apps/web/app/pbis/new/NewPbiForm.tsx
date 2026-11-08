@@ -79,7 +79,7 @@ export function NewPbiForm({ vault, repos, accept }: { vault: string; repos: str
           </div>
           <div className="panel new-pbi-side">
             <span className="field-label">Repositories <small>what research and planning clone</small></span>
-            {repos.length === 0 && <p className="hint">None enabled: turn them on in <Link href="/settings">Settings → Repositories</Link>.</p>}
+            {repos.length === 0 && <p className="hint">None enabled: turn them on in <a href="/settings">Settings → Repositories</a>.</p>}
             <div className="repo-chips">
               {repos.map((name) => <RepoChip key={name} name={name} chosen={chosenRepos.includes(name)} onToggle={toggleRepo} />)}
             </div>

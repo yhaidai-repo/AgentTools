@@ -1,0 +1,74 @@
+/* Tabs of one page (e.g. Vault: Usage, Maintenance); the tab lives in the URL. A pill group, like the top menu. */
+.tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-bottom: 24px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.tabs a,
+.tabs button {
+  padding: 5px 16px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  border-radius: 999px;
+  color: var(--muted);
+  transition: color var(--motion-fast), background var(--motion-fast);
+}
+
+.tabs a:hover,
+.tabs button:hover {
+  color: var(--text);
+}
+
+.tabs a.active,
+.tabs button.active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.text-warn {
+  color: var(--warn);
+}
+
+button.small {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+button.danger {
+  color: var(--error);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--error) 35%, transparent);
+  box-shadow: none;
+}
+
+.source-tag {
+  padding: 0 7px;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--faint);
+  border: 1px solid var(--border-hi);
+  border-radius: 999px;
+}
+
+.source-tag.ado {
+  color: var(--state-ready);
+  border-color: color-mix(in srgb, var(--state-ready) 35%, transparent);
+}
+
+a.source-tag {
+  text-decoration: none;
+}
+
+a.source-tag:hover {
+  border-color: currentColor;
+}

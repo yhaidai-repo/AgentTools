@@ -1,0 +1,107 @@
+/* The Finish dialog: rating, effort and what went wrong, one PBI at a time. */
+dialog.modal {
+  width: min(560px, calc(100vw - 32px));
+  padding: 20px;
+  color: var(--text);
+  background: var(--surface-solid);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.6);
+}
+
+/* The Vaults dialog holds a table and the add form. */
+dialog.vaults-dialog {
+  width: min(760px, calc(100vw - 32px));
+  font-weight: normal;
+}
+
+dialog.vaults-dialog h2 {
+  margin-top: 0;
+}
+
+/* An empty page's hint with its one action. */
+.card.placeholder {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 20px;
+}
+
+dialog.modal::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+/* The vaults dialog: its parts have room between them. */
+.vaults-body {
+  display: grid;
+  gap: 16px;
+}
+
+.vaults-body > p,
+.vaults-body h2 {
+  margin: 0;
+}
+
+.vaults-body label {
+  display: grid;
+  gap: 8px;
+}
+
+.folder-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vaults-body form {
+  display: grid;
+  gap: 10px;
+}
+
+.vaults-body form p {
+  margin: 0;
+}
+
+.menu-title {
+  padding: 6px 10px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.menu-item.plain {
+  color: var(--muted);
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 6px 0;
+  background: var(--border);
+}
+
+/* A vault's round tile with its initials. */
+.vault-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--bg);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.vault-name {
+  white-space: nowrap;
+}
+
+/* A narrow window keeps the menu on one line: the vault shows as its tile only. */
+@media (max-width: 1000px) {
+  .vault-name {
+    display: none;
+  }
+}

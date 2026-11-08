@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AppLinks } from "@powerloom/ui";
 
 const PAGES = [
   { href: "/", label: "Flows" },
@@ -10,10 +11,8 @@ const PAGES = [
   { href: "/tasks", label: "Tasks" },
 ];
 
-const WEB_PAGES = [{ path: "/pbis", label: "Backlog" }];
-
-// The header's own pages (lit pill = the page you are on) and the external links into the web app.
-export function NavLinks({ webUrl }: { webUrl: string }) {
+// The header's own pages (lit pill = the page you are on) and the external links into the other apps.
+export function NavLinks({ webUrl, configUrl }: { webUrl: string; configUrl: string }) {
   const pathname = usePathname();
 
   return (
@@ -21,10 +20,7 @@ export function NavLinks({ webUrl }: { webUrl: string }) {
       {PAGES.map((page) => (
         <Link key={page.href} href={page.href} className={isOn(pathname, page.href) ? "active" : undefined}>{page.label}</Link>
       ))}
-      <span className="bar-sep" />
-      {WEB_PAGES.map((page) => (
-        <a key={page.path} href={`${webUrl}${page.path}`} className="external" title={`PowerLoom web: ${page.label}`}>{page.label} ↗</a>
-      ))}
+      <AppLinks managementUrl={webUrl} configUrl={configUrl} />
     </nav>
   );
 }

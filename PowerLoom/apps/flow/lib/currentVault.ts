@@ -1,10 +1,10 @@
 import { readVaults } from "@powerloom/core";
+import { VAULT_COOKIE } from "@powerloom/ui";
 import { cookies } from "next/headers";
 import { getDb } from "./db";
 
-// The selected vault (the web's cookie, shared on 127.0.0.1): the one picked in the web's top bar, or the first when
-// none (or a removed one) is remembered; null while no vault is configured. The switch stays in the web app.
-export const VAULT_COOKIE = "powerloom_vault";
+// The selected vault (the cookie every app shares on 127.0.0.1): the one picked in any app's top bar, or the first when
+// none (or a removed one) is remembered; null while no vault is configured.
 
 export interface VaultChoice {
   vaults: string[];

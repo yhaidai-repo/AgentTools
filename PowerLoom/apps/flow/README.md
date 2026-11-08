@@ -21,7 +21,8 @@ Create now runs it at once, also when it is off. A flow with a schedule can't be
 |---|---|---|
 | `DATABASE_URL` | – (required) | every read: flows, executions, agents, the vaults, the Run dialog's PBIs and tasks |
 | `POWERLOOM_URL` | – (required for writes) | the flow commands (`flow.save`, `flow.move`, `flow.delete`, `flow.run`, `flow.cancel`) through `@powerloom/client` |
-| `WEB_URL` | `http://127.0.0.1:3100` | the links into the web app: header (Backlog), task, agent and PBI pages (runs open in Flow) |
+| `WEB_URL` | `http://127.0.0.1:3100` | the links into the web app (Management): header (Management ↗), task, agent and PBI pages (runs open in Flow) |
+| `CONFIG_URL` | `http://127.0.0.1:3130` | the header's Configuration ↗ link |
 | `FLOW_AGENTS_STUB` | unset | `1` serves a fixed agent palette instead of `agent_config.agent` (a PC without the stack; reads of flows still need the DB) |
 
 The web app links back with `FLOW_URL` (default `http://127.0.0.1:3120`): the header's "Flow ↗" and the `flow FX-nnn`
@@ -32,7 +33,7 @@ tag on a task of an execution (`data.flowExecutionId`).
   `readFlowExecutions`, `readFlowExecution`), as the web reads its pages; the agent palette comes from
   `agent_config.agent` (`lib/agents.ts`); the Run dialog's PBIs and open tasks from `work_item` and `local_item`
   (`lib/targets.ts`). The vault is the web's cookie `powerloom_vault` (shared on 127.0.0.1), else the first vault
-  (`lib/currentVault.ts`); the header shows it, the switch stays in the web app.
+  (`lib/currentVault.ts`); the header has the shared vault switch (`VaultSelect` from `@powerloom/ui`, which writes that cookie), adding and removing vaults is in the Configuration app.
 - **Writes** are commands run through PowerLoom's API (`lib/commandContext.ts`, like web's `runWebCommand`), from
   server actions in `app/actions.ts`: Save → `flow.save` (PowerLoom validates the definition, also each node's kind
   against its agent's `handles`, and bumps the version; problems show inline), moving a pipeline → `flow.move` (only
