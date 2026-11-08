@@ -8,10 +8,6 @@ export interface OperationsSettings {
   toolCallRetentionDays: number | null;
   /** Days the log of agents' reads outside PowerLoom is kept (DATA_ACCESS_RETENTION_DAYS). */
   dataAccessRetentionDays: number | null;
-  /** The trusted Confluence site (CONFLUENCE_SITE). */
-  confluenceSite: string | null;
-  /** The Atlassian account Confluence pages are fetched with (CONFLUENCE_EMAIL); its API token stays in .env. */
-  confluenceEmail: string | null;
   /** Memory limit of a Local SQL Server container, in MB (SQL_LOCAL_MEMORY_MB). */
   sqlLocalMemoryMb: number | null;
   /** Minutes without a call after which a chat's MCP session is closed (MCP_IDLE_MINUTES). */

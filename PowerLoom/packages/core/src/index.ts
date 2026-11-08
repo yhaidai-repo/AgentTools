@@ -127,10 +127,12 @@ export { buildCommandsOf, repoCommandProblem, saveRepoCommands } from "./repoCom
 export type { RepoBuildCommands } from "./models/RepoBuildCommands";
 export { saveSandboxSettingsCommand } from "./commands/saveSandboxSettingsCommand";
 export { saveOperationsSettingsCommand } from "./commands/saveOperationsSettingsCommand";
-export { MAX_MCP_IDLE_MINUTES, MAX_PARALLEL_RUNS_LIMIT, MAX_RETENTION_DAYS, MAX_SQL_LOCAL_MEMORY_MB, MIN_SQL_LOCAL_MEMORY_MB, NO_OPERATIONS_SAVED, OPERATIONS_KEY, effectiveOperations, readEffectiveOperations, readOperationsSettings, readOperationsView, operationsViewOf, saveOperationsSettings, trustedSite } from "./operationsSettings";
+export { MAX_MCP_IDLE_MINUTES, MAX_PARALLEL_RUNS_LIMIT, MAX_RETENTION_DAYS, MAX_SQL_LOCAL_MEMORY_MB, MIN_SQL_LOCAL_MEMORY_MB, NO_OPERATIONS_SAVED, OPERATIONS_KEY, effectiveOperations, readEffectiveOperations, readOperationsSettings, readOperationsView, operationsViewOf, saveOperationsSettings } from "./operationsSettings";
 export type { OperationsSettings } from "./models/OperationsSettings";
-export { confluenceAccessOf } from "./confluenceAccess";
-export type { ConfluenceAccess } from "./models/ConfluenceAccess";
+export { confluenceProblem, isConfluenceActive, isConfluenceConfigured, readConfluenceSettings, readConfluenceView, readEffectiveConfluence, readLegacyConfluence, trustedSite } from "./confluenceSettings";
+export type { ConfluenceSettings } from "./models/ConfluenceSettings";
+export type { ConfluenceView } from "./models/ConfluenceView";
+export type { LegacyConfluence } from "./models/LegacyConfluence";
 export type { OperationsValues } from "./models/OperationsValues";
 export type { OperationsView } from "./models/OperationsView";
 export { saveBrowserSettingsCommand } from "./commands/saveBrowserSettingsCommand";

@@ -19,8 +19,6 @@ namespace PowerLoom.ConfluenceIntegration.Features.Pages;
 // and the failure is logged (the agents keep reading the last fetched version). True when something changed.
 public sealed partial class PageSync(PowerLoomDbContext db, IConfluenceClientFactory clients, BacklogFiles files, ILogger<PageSync> logger)
 {
-    private const string NotSetUp = "Confluence isn't set up: Confluence:Email and Confluence:ApiToken (PowerLoom)";
-
     public Task<List<Attachment>> FetchedCopiesAsync(int adoId, string url, CancellationToken cancellation)
     {
         return db.Attachments.Where(row => row.PbiId == adoId && row.SourceUrl == url && row.Origin == AttachmentOrigin.Confluence).ToListAsync(cancellation);
@@ -40,7 +38,7 @@ public sealed partial class PageSync(PowerLoomDbContext db, IConfluenceClientFac
 
     private async Task<bool> FetchPageAsync(string vault, int adoId, string url, List<Attachment> copies, CancellationToken cancellation)
     {
-        var client = await clients.CreateAsync(cancellation) ?? throw new InvalidOperationException(NotSetUp);
+        var client = await ClientOfAsync(vault, cancellation);
         var page = await client.PageAsync(url, cancellation);
         var changed = copies.All(copy => copy.SourceVersion != page.Version);
 
@@ -53,6 +51,14 @@ public sealed partial class PageSync(PowerLoomDbContext db, IConfluenceClientFac
         await DocumentTasks.ResolveAsync(db, adoId, url, $"Fetched from Confluence (v{page.Version}).", cancellation);
 
         return changed;
+    }
+
+    // While the vault's Confluence is off or incomplete the reason says so; it becomes the user's task.
+    private async Task<IConfluenceClient> ClientOfAsync(string vault, CancellationToken cancellation)
+    {
+        var created = await clients.CreateAsync(vault, cancellation);
+
+        return created.Client ?? throw new InvalidOperationException(created.Problem);
     }
 
     // The page first, then its readable files; a file that can't be stored is logged and skipped, the page still

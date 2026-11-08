@@ -3,8 +3,6 @@ export interface OperationsValues {
   maxParallelRuns: number;
   toolCallRetentionDays: number;
   dataAccessRetentionDays: number;
-  confluenceSite: string | null;
-  confluenceEmail: string | null;
   sqlLocalMemoryMb: number;
   mcpIdleMinutes: number;
 }

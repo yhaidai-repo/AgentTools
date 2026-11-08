@@ -37,7 +37,7 @@ function fakeDeps(): AgentDeps {
     outside: { log, requests: { request: async () => ({ id: "HT-1-001", created: true }) } },
     sql: { reader: {} as SqlReader, connections: [connection] },
     localSql: { reader: {} as SqlReader, writer: {} as SqlWriter, connections: [local] },
-    confluence: null,
+    confluence: { client: null, site: null, problem: "Confluence is off for work: switch it on in Configuration → Integrations." },
     azure: null,
     devHub: null,
     ado: null,

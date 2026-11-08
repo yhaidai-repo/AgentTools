@@ -247,6 +247,30 @@ export async function saveGitHubAction(_previous: ActionResult | null, form: For
   return result;
 }
 
+// The vault's Confluence switch and fields; an empty token keeps the saved one (the .env token while the vault has none).
+export async function saveConfluenceAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const enabled = isEnabled(form);
+  const saved = await powerloom.PUT("/api/vaults/{vault}/confluence/connection", {
+    params: { path: { vault: await requireVault() } },
+    body: { enabled, site: field(form, "site"), email: field(form, "email"), apiToken: field(form, "apiToken") || null },
+  });
+  const result = powerloomResult(saved, enabled ? "Saved. Linked pages are fetched, and agents with Confluence read them, with this account." : "Saved. Confluence is off for this vault: linked pages are not fetched and its agents' Confluence tools say so.");
+
+  revalidatePath("/", "layout");
+
+  return result;
+}
+
+// Asks Confluence with the typed site, account and token (the saved token for an empty field); saves nothing.
+export async function testConfluenceAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const checked = await powerloom.POST("/api/vaults/{vault}/confluence/connection/test", {
+    params: { path: { vault: await requireVault() } },
+    body: { site: field(form, "site"), email: field(form, "email"), apiToken: field(form, "apiToken") || null },
+  });
+
+  return checked.data ? { ok: checked.data.ok, message: checked.data.message } : powerloomResult(checked, "");
+}
+
 // Asks GitHub with the typed token and owner (the saved ones for empty fields); saves nothing.
 export async function testGitHubAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const checked = await powerloom.POST("/api/vaults/{vault}/github/test", {

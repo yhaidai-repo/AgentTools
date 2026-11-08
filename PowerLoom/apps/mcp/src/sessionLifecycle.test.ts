@@ -27,7 +27,7 @@ async function fixture(config: () => Promise<typeof chat | undefined> = async ()
   const log = { record: async () => {} };
   const deps = {
     db: {}, docsRoot: "/unused", docsExclude: [], docUsageLog: null,
-    accessLog: log, outside: { log }, sql: null, confluence: null, azure: null, devHub: null, ado: null,
+    accessLog: log, outside: { log }, sql: null, confluence: { client: null, site: null, problem: null }, azure: null, devHub: null, ado: null,
     config: { get: config },
   };
   const host = {

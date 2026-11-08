@@ -1,5 +1,5 @@
 import type { AdoAccess } from "./AdoAccess";
-import type { ConfluenceClient } from "@powerloom/confluence";
+import type { ConfluenceAccess } from "./ConfluenceAccess";
 import type { PowerLoomDb } from "@powerloom/db";
 import type { AgentConfigStore } from "@agenttools/config";
 import type { RepoCache, RuntimeRegistry } from "@agenttools/runtime";
@@ -54,10 +54,8 @@ export interface AgentDeps {
   vaults: VaultsAccess | null;
   /** A project's register records (VaultCapture `register`); null where the module isn't available. */
   listRegister: ((project: string, kind: "questions" | "issues") => Promise<RegisterEntry[]>) | null;
-  /** Confluence account for agents with the integration on; null when the account (Settings, else CONFLUENCE_EMAIL), CONFLUENCE_API_TOKEN or the site isn't set. */
-  confluence: ConfluenceClient | null;
-  /** The trusted Confluence site (Settings, else CONFLUENCE_SITE); required for authenticated page access and search. */
-  confluenceSite: string | null;
+  /** The run's vault's Confluence account for agents with the integration on; no client while the vault's Confluence is off or incomplete. */
+  confluence: ConfluenceAccess;
   /** Every tool call goes here (user decision 2026-10-13: traceable). */
   accessLog: DataAccessLog;
   /** The outside-read tools' wrapper: the same log, plus a human task for a denied call. */

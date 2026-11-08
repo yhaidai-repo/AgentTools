@@ -1,5 +1,7 @@
 using PowerLoom.ConfluenceIntegration.Client;
+using PowerLoom.ConfluenceIntegration.Features.Connection;
 using PowerLoom.ConfluenceIntegration.Features.Pages;
+using PowerLoom.ConfluenceIntegration.Settings;
 using PowerLoom.ConfluenceIntegration.Status;
 
 namespace PowerLoom.ConfluenceIntegration;
@@ -14,6 +16,8 @@ public static class ConfluenceIntegrationSetup
         builder.Services.AddHttpClient(HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         builder.Services.AddSingleton<IConfluenceClientFactory, ConfluenceClientFactory>();
         builder.Services.AddScoped<PageSync>();
+        builder.Services.AddScoped<ConfluenceSettingsStore>();
+        builder.Services.AddScoped<ConfluenceConnectionChecker>();
         builder.Services.AddHostedService<ConfluenceStatusReporter>();
 
         return builder;

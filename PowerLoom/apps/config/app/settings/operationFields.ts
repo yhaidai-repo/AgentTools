@@ -30,19 +30,6 @@ export function retentionFields({ saved, defaults }: OperationsView): OperationF
   ];
 }
 
-export function confluenceFields({ saved, defaults }: OperationsView): OperationField[] {
-  return [
-    {
-      name: "confluenceSite", label: "Site", kind: "url", value: saved.confluenceSite, fallback: defaults.confluenceSite,
-      hint: "the one trusted https address pages are fetched from", placeholder: "https://example.atlassian.net",
-    },
-    {
-      name: "confluenceEmail", label: "Account email", kind: "email", value: saved.confluenceEmail, fallback: defaults.confluenceEmail,
-      hint: "the Atlassian account whose API token is in .env", placeholder: "name@company.com",
-    },
-  ];
-}
-
 export function localSqlMemoryFields({ saved, defaults }: OperationsView): OperationField[] {
   return [
     {
