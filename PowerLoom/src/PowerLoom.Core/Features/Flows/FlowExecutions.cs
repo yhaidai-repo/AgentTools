@@ -16,7 +16,7 @@ namespace PowerLoom.Features.Flows;
 
 // A flow's executions: started here with the definition as it is now (a task target becomes the first agent's task in the
 // same transaction; the engine creates the other first nodes' tasks at once and the rest as their predecessors finish:
-// FlowAdvancer; by the user, or by a schedule's tick: ScheduledRun), cancelled by the user (its waiting agent tasks with it; a running one finishes its run first, as a
+// FlowAdvancer), cancelled by the user (its waiting agent tasks with it; a running one finishes its run first, as a
 // person's cancel works today).
 public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer, FlowRunTargets targets, IMessageBus bus)
 {
@@ -25,7 +25,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
 
     private static readonly ItemStatus[] Waiting = [ItemStatus.Open, ItemStatus.Blocked];
 
-    public async Task<Outcome<FlowExecution>> RunAsync(string flowId, RunFlowInput input, ScheduledRun? scheduled, CancellationToken cancellation)
+    public async Task<Outcome<FlowExecution>> RunAsync(string flowId, RunFlowInput input, CancellationToken cancellation)
     {
         var flow = await db.Flows.AsNoTracking().SingleOrDefaultAsync(row => row.Id == flowId && row.Vault == input.Vault, cancellation);
 
@@ -38,7 +38,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         if (problem is not null)
             return Failure(problem);
 
-        var started = await StartAsync(flow, input.Target, graph, scheduled, cancellation);
+        var started = await StartAsync(flow, input.Target, graph, cancellation);
 
         if (!started.Ok)
             return started;
@@ -83,16 +83,16 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
 
     // The execution row and, for a task target, the task becoming the first agent's: one transaction, so a task that
     // can't be taken leaves no execution behind. A new task is created in it too, and is recorded as a task target.
-    private async Task<Outcome<FlowExecution>> StartAsync(Flow flow, FlowTargetInput target, FlowGraph graph, ScheduledRun? scheduled, CancellationToken cancellation)
+    private async Task<Outcome<FlowExecution>> StartAsync(Flow flow, FlowTargetInput target, FlowGraph graph, CancellationToken cancellation)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 
-        var (itemId, problem) = await TargetTaskIdAsync(flow.Vault, target, graph, scheduled, cancellation);
+        var (itemId, problem) = await TargetTaskIdAsync(flow.Vault, target, graph, cancellation);
 
         if (problem is not null)
             return Failure(problem);
 
-        var execution = await NewExecutionAsync(flow, target, itemId, scheduled, cancellation);
+        var execution = await NewExecutionAsync(flow, target, itemId, cancellation);
 
         db.FlowExecutions.Add(execution);
         await db.SaveChangesAsync(cancellation);
@@ -108,17 +108,17 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
     }
 
     // The task the run is for: the target task, a task created now for a new-task target, none for a PBI.
-    private async Task<(string? ItemId, Problem? Problem)> TargetTaskIdAsync(string vault, FlowTargetInput target, FlowGraph graph, ScheduledRun? scheduled, CancellationToken cancellation)
+    private async Task<(string? ItemId, Problem? Problem)> TargetTaskIdAsync(string vault, FlowTargetInput target, FlowGraph graph, CancellationToken cancellation)
     {
         if (target.Kind != FlowTargetKinds.NewTask)
             return (target.Kind == FlowTargetKinds.Task ? target.ItemId : null, null);
 
-        var created = await targets.CreateTaskAsync(vault, target, graph.StartNodes[0], scheduled, cancellation);
+        var created = await targets.CreateTaskAsync(vault, target, graph.StartNodes[0], cancellation);
 
         return created.Ok ? (created.Value, null) : (null, created.Problem);
     }
 
-    private async Task<FlowExecution> NewExecutionAsync(Flow flow, FlowTargetInput target, string? itemId, ScheduledRun? scheduled, CancellationToken cancellation)
+    private async Task<FlowExecution> NewExecutionAsync(Flow flow, FlowTargetInput target, string? itemId, CancellationToken cancellation)
     {
         return new FlowExecution
         {
@@ -130,7 +130,6 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
             TargetKind = itemId is null ? FlowTargetKinds.Pbi : FlowTargetKinds.Task,
             PbiId = target.Kind == FlowTargetKinds.Pbi ? target.PbiId : null,
             ItemId = itemId,
-            ScheduleId = scheduled?.ScheduleId,
             Status = FlowStatuses.Running,
             StartedAt = DateTime.UtcNow,
         };

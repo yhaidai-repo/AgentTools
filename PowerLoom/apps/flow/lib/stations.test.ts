@@ -9,13 +9,11 @@ const at = { x: 0, y: 0 };
 
 const definition: FlowDefinition = {
   nodes: [
-    { id: "trigger", type: "trigger", position: at },
     { id: "build", type: "agent", agent: "builder", kind: "implementation", title: "Build", runs: 1, position: at },
     { id: "plan", type: "agent", agent: "planner", kind: "planning", title: "Plan", runs: 1, position: at },
     { id: "research", type: "agent", agent: "researcher", kind: "research", title: "Research", runs: 1, position: at },
   ],
   edges: [
-    { id: "e1", from: "trigger", to: "plan", kind: "required" },
     { id: "e2", from: "plan", to: "build", kind: "required" },
     { id: "e3", from: "plan", to: "research", kind: "optional" },
   ],

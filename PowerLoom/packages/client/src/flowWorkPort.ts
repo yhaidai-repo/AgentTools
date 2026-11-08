@@ -47,12 +47,10 @@ function targetBody(target: FlowTarget): components["schemas"]["FlowTargetInput"
   }
 }
 
-// The API's flat node record: the trigger node sends no agent fields.
+// The API's flat node record.
 function definitionBody(definition: Flow["definition"]): DefinitionBody {
   return {
-    nodes: definition.nodes.map((node) => (node.type === "trigger"
-      ? { id: node.id, type: node.type, agent: null, kind: null, title: node.title ?? null, runs: null, position: node.position, approval: null }
-      : { id: node.id, type: node.type, agent: node.agent, kind: node.kind, title: node.title, runs: node.runs ?? null, position: node.position, approval: node.approval ?? null })),
+    nodes: definition.nodes.map((node) => ({ id: node.id, type: node.type, agent: node.agent, kind: node.kind, title: node.title, runs: node.runs ?? null, position: node.position, approval: node.approval ?? null })),
     edges: definition.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, kind: edge.kind })),
     approval: definition.approval ?? null,
   };
@@ -61,9 +59,7 @@ function definitionBody(definition: Flow["definition"]): DefinitionBody {
 // Back from the flat record: PowerLoom validated the definition, so the shape is the schema's.
 function definitionOf(definition: DefinitionBody): Flow["definition"] {
   return {
-    nodes: definition.nodes.map((node) => (node.type === "trigger"
-      ? { id: "trigger" as const, type: "trigger" as const, position: node.position, ...(node.title ? { title: node.title } : {}) }
-      : { id: node.id, type: "agent" as const, agent: node.agent ?? "", kind: node.kind ?? "", title: node.title ?? "", position: node.position, ...(node.runs != null ? { runs: node.runs } : {}), ...approvalOf(node.approval) })),
+    nodes: definition.nodes.map((node) => ({ id: node.id, type: "agent" as const, agent: node.agent ?? "", kind: node.kind ?? "", title: node.title ?? "", position: node.position, ...(node.runs != null ? { runs: node.runs } : {}), ...approvalOf(node.approval) })),
     edges: definition.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, kind: edge.kind === "optional" ? "optional" : "required" })),
     ...approvalOf(definition.approval),
   };

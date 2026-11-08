@@ -16,7 +16,7 @@ namespace PowerLoom.Features.Flows.Engine;
 // The flow engine (PowerLoom Flow phase 2). One advance of a running execution: every agent node without a task whose
 // required predecessors are all Done gets its task, pinned to the node's agent, depending on the predecessors' tasks and
 // handed their last results through a `handoff` row each (so its agent reads the upstream output as <handoff>, as
-// today); a node fed by the trigger alone starts with the execution. Then the execution settles: failed when a node's
+// today); a node nothing leads into starts with the execution. Then the execution settles: failed when a node's
 // task was cancelled (or dismissed, deleted), done when every node's task is Done and nothing created inside the
 // execution is still open. Advancing is idempotent: one advance at a time per execution (an advisory lock), and a node's
 // task is found by its key before it is created (the unique index (pbi_id, data->>'key') is the backstop on a PBI).

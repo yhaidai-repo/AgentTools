@@ -7,7 +7,7 @@ import { APPROVAL_MODES, type ApprovalMode } from "@powerloom/core/src/models/Ap
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PipelineView } from "@/models/PipelineView";
 
-// The header of a pipeline's group: its name, version and unsaved mark, Save, Run, Schedules, collapse, delete and a chip
+// The header of a pipeline's group: its name, version and unsaved mark, Save, Run, collapse, delete and a chip
 // linking to the execution that runs now. The bar is the group's drag handle; its controls are `nodrag`.
 export function PipelineHeader({ view, actions }: { view: PipelineView; actions: PipelineActions }) {
   const runDisabled = view.busy || !view.saved || view.dirty;
@@ -30,7 +30,6 @@ export function PipelineHeader({ view, actions }: { view: PipelineView; actions:
       <button type="button" className="small nodrag" onClick={() => actions.save(view.id)} disabled={view.busy || !view.dirty}>{view.busy ? "Working…" : "Save"}</button>
       <button type="button" className="secondary small nodrag" onClick={() => actions.run(view.id)} disabled={runDisabled} title={runDisabled ? "Save first" : "Run the saved pipeline for a PBI or a task"}>Run</button>
       {view.saved && <Link href={`/runs?flow=${encodeURIComponent(view.id)}`} className="button-link small nodrag" title="The runs of this pipeline's executions">Runs</Link>}
-      <button type="button" className="secondary small nodrag" onClick={() => actions.openSchedules(view.id)} disabled={view.busy || !view.saved} title={view.saved ? "Schedules of this pipeline" : "Save first"}>Schedules</button>
       <button type="button" className="danger small nodrag" onClick={() => actions.remove(view.id)} disabled={view.busy}>{view.saved ? "Delete" : "Discard"}</button>
     </div>
   );

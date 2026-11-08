@@ -296,19 +296,6 @@ a.button-link.small {
   font-weight: 600;
 }
 
-.node.trigger {
-  min-width: 150px;
-  border-color: color-mix(in srgb, var(--accent-2) 55%, var(--border-hi));
-}
-
-.node.trigger .node-head {
-  border-bottom: none;
-}
-
-.node.trigger .label {
-  color: color-mix(in srgb, var(--accent-2) 80%, var(--text));
-}
-
 .node-body {
   display: grid;
   gap: 6px;
@@ -789,50 +776,4 @@ main:has(.execution) {
 .target .chip {
   font-size: 11px;
   color: var(--faint);
-}
-
-/* The trigger node's schedules panel (a modal like the Run dialog). */
-.schedule-list {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  max-height: 40vh;
-  overflow-y: auto;
-}
-
-.schedule {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  padding: 8px 10px;
-  background: rgb(255 255 255 / 0.03);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-
-.schedule-text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.schedule-text .faint {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-}
-
-.schedule-actions {
-  display: flex;
-  gap: 6px;
-}
-
-.notice {
-  padding: 8px 12px;
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  border-radius: var(--radius-sm);
 }

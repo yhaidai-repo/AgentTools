@@ -12,7 +12,7 @@ type GetFlowInput = z.infer<typeof input>;
 export const getFlowCommand: Command<GetFlowInput, Flow> = {
   name: "flow.get",
   effect: "read",
-  description: "Read one flow by its id: name, version and the definition (trigger node, agent nodes with agent, kind and title, required and optional edges).",
+  description: "Read one flow by its id: name, version and the definition (agent nodes with agent, kind and title, required and optional edges).",
   input,
   async run(context, input) {
     const flow = await readFlow(context.db, input.id, input.vault);

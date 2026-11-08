@@ -51,5 +51,5 @@ public static class SchedulesEndpoints
         return TypedResults.Ok(new TickResult(await scheduling.TickAsync(schedule, cancellation)));
     }
 
-    private static SavedSchedule Summary(TaskSchedule row) => new(row.Id, row.Name, row.AgentId, row.Vault, row.Cron, row.Enabled, row.TaskType, row.FlowId);
+    private static SavedSchedule Summary(TaskSchedule row) => new(row.Id, row.Name, row.AgentId, row.Vault, row.Cron, row.Enabled, row.TaskType);
 }

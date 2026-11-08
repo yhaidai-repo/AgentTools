@@ -44,7 +44,7 @@ export function stationState(status: string, executionStatus: ExecutionView["sta
 
 /** The agent nodes' ids, a node after the nodes that feed it; nodes no edge orders keep the definition's order. */
 export function topologicalOrder(definition: FlowDefinition): string[] {
-  const agentIds = definition.nodes.filter((node) => node.type === "agent").map((node) => node.id);
+  const agentIds = definition.nodes.map((node) => node.id);
   const feeds = definition.edges.filter((edge) => agentIds.includes(edge.from) && agentIds.includes(edge.to));
   const ordered: string[] = [];
   const isFed = (id: string) => feeds.every((edge) => edge.to !== id || ordered.includes(edge.from));

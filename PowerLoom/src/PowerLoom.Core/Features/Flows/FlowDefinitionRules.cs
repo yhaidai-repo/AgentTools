@@ -58,24 +58,19 @@ public static class FlowDefinitionRules
             if (!ids.Add(node.Id))
                 return Problem.Invalid($"Node id \"{node.Id}\" is used twice.");
 
-            var problem = node.Type switch
-            {
-                FlowNodeTypes.Trigger => node.Id == FlowNodeTypes.TriggerId ? null : Problem.Invalid($"The trigger node's id is \"{FlowNodeTypes.TriggerId}\", not \"{node.Id}\"."),
-                FlowNodeTypes.Agent => AgentNodeProblem(node),
-                _ => Problem.Invalid($"Node \"{node.Id}\": type \"{node.Type}\" isn't \"{FlowNodeTypes.Trigger}\" or \"{FlowNodeTypes.Agent}\"."),
-            };
+            var problem = AgentNodeProblem(node);
 
             if (problem is not null)
                 return problem;
         }
 
-        return nodes.Count(node => node.Type == FlowNodeTypes.Trigger) == 1 ? null : Problem.Invalid($"A flow has exactly one trigger node (id \"{FlowNodeTypes.TriggerId}\").");
+        return nodes.Count == 0 ? Problem.Invalid("A flow needs at least one agent node.") : null;
     }
 
     private static Problem? AgentNodeProblem(FlowNodeInput node)
     {
-        if (node.Id == FlowNodeTypes.TriggerId)
-            return Problem.Invalid($"Node id \"{FlowNodeTypes.TriggerId}\" belongs to the trigger node.");
+        if (node.Type != FlowNodeTypes.Agent)
+            return Problem.Invalid($"Node \"{node.Id}\": type \"{node.Type}\" isn't \"{FlowNodeTypes.Agent}\".");
 
         if (string.IsNullOrWhiteSpace(node.Agent))
             return Problem.Invalid($"Node \"{node.Id}\" needs an agent.");
@@ -110,9 +105,6 @@ public static class FlowDefinitionRules
 
             if (edge.From == edge.To)
                 return Problem.Invalid($"Edge \"{edge.Id}\" connects \"{edge.From}\" to itself.");
-
-            if (edge.To == FlowNodeTypes.TriggerId)
-                return Problem.Invalid($"Edge \"{edge.Id}\": nothing leads into the trigger.");
         }
 
         return null;

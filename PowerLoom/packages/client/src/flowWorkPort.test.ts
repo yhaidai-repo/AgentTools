@@ -8,11 +8,10 @@ const at = { x: 0, y: 0 };
 
 const definition: FlowDefinition = {
   nodes: [
-    { id: "trigger", type: "trigger", position: at },
     { id: "plan", type: "agent", agent: "planner", kind: "planning", title: "Plan", position: at },
     { id: "build", type: "agent", agent: "builder", kind: "implement", title: "Build", approval: "auto", position: at },
   ],
-  edges: [{ id: "e1", from: "trigger", to: "plan", kind: "required" }, { id: "e2", from: "plan", to: "build", kind: "required" }],
+  edges: [{ id: "e2", from: "plan", to: "build", kind: "required" }],
   approval: "ask",
 };
 
@@ -33,7 +32,7 @@ describe("flowWorkPort.saveFlow", () => {
 
     const saved = await flowWorkPort(echoing(sent)).saveFlow({ id: null, vault: "work", name: "Flow", definition });
 
-    assert.deepEqual([sent.body.definition.approval, sent.body.definition.nodes[1].approval, sent.body.definition.nodes[2].approval], ["ask", null, "auto"]);
+    assert.deepEqual([sent.body.definition.approval, sent.body.definition.nodes[0].approval, sent.body.definition.nodes[1].approval], ["ask", null, "auto"]);
     assert.equal(saved.ok, true);
     assert.deepEqual(saved.ok ? saved.value.definition : null, definition);
   });
@@ -41,7 +40,7 @@ describe("flowWorkPort.saveFlow", () => {
   it("leaves a mode out when the flow sets none, instead of inventing one", async () => {
     const sent: { body?: any } = {};
     const { approval: _flowMode, ...unset } = definition;
-    const saved = await flowWorkPort(echoing(sent)).saveFlow({ id: null, vault: "work", name: "Flow", definition: { ...unset, nodes: definition.nodes.slice(0, 2) } });
+    const saved = await flowWorkPort(echoing(sent)).saveFlow({ id: null, vault: "work", name: "Flow", definition: { ...unset, nodes: definition.nodes } });
 
     assert.equal(sent.body.definition.approval, null);
     assert.equal(saved.ok && "approval" in saved.value.definition, false);

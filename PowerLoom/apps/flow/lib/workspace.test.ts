@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { TRIGGER_NODE_ID, type SavedDefinition } from "@/models/FlowDefinition";
+import type { SavedDefinition } from "@/models/FlowDefinition";
 import type { PipelineFrame } from "@/models/PipelineFrame";
 import type { PipelineNode } from "@/models/PipelineNode";
 import {
@@ -36,23 +36,23 @@ const agents = new Map([
 
 const saved: SavedDefinition = {
   nodes: [
-    { id: TRIGGER_NODE_ID, type: "trigger", position: { x: 40, y: 160.4000244140625 } },
+    { id: "intake", type: "agent", agent: "planner", kind: "planning", title: "{kind} for {flow}", runs: 1, position: { x: 40, y: 160.4000244140625 } },
     { id: "plan", type: "agent", agent: "planner", kind: "planning", title: "{kind} for {flow}", runs: 1, position: { x: 320.1, y: 80 } },
     { id: "build-lk3j-ab12c", type: "agent", agent: "builder", kind: "implementation", title: "Build it", runs: 3, position: { x: 600, y: 80.30000000000001 } },
   ],
   edges: [
-    { id: "xy-edge__triggerplan", from: TRIGGER_NODE_ID, to: "plan", kind: "required" },
+    { id: "xy-edge__intakeplan", from: "intake", to: "plan", kind: "required" },
     { id: "e2", from: "plan", to: "build-lk3j-ab12c", kind: "optional" },
   ],
 };
 
 const negative: SavedDefinition = {
   nodes: [
-    { id: TRIGGER_NODE_ID, type: "trigger", position: { x: -120.7, y: -30.3 } },
+    { id: "intake", type: "agent", agent: "planner", kind: "planning", title: "{kind} for {flow}", runs: 1, position: { x: -120.7, y: -30.3 } },
     { id: "plan", type: "agent", agent: "planner", kind: "planning", title: "{kind} for {flow}", runs: 1, position: { x: 0.1, y: 5.3 } },
     { id: "build", type: "agent", agent: "builder", kind: "implementation", title: "Build it", runs: 1, position: { x: 200.123456789, y: -4.4 } },
   ],
-  edges: [{ id: "e1", from: TRIGGER_NODE_ID, to: "plan", kind: "required" }],
+  edges: [{ id: "e1", from: "intake", to: "plan", kind: "required" }],
 };
 
 const none = new Set<string>();
@@ -90,10 +90,10 @@ describe("the workspace's id mapping", () => {
   it("gives every canvas id the flow's prefix and the group the bare flow id", () => {
     const { nodes, edges } = workspaceOf({ id: "FL-001", position: null });
 
-    assert.deepEqual(nodes.map((node) => node.id), ["FL-001", "FL-001/trigger", "FL-001/plan", "FL-001/build-lk3j-ab12c"]);
+    assert.deepEqual(nodes.map((node) => node.id), ["FL-001", "FL-001/intake", "FL-001/plan", "FL-001/build-lk3j-ab12c"]);
     assert.deepEqual(nodes.slice(1).map((node) => node.parentId), ["FL-001", "FL-001", "FL-001"]);
     assert.deepEqual(nodes.slice(1).map((node) => node.extent), ["parent", "parent", "parent"]);
-    assert.deepEqual(edges.map((edge) => [edge.id, edge.source, edge.target]), [["FL-001/xy-edge__triggerplan", "FL-001/trigger", "FL-001/plan"], ["FL-001/e2", "FL-001/plan", "FL-001/build-lk3j-ab12c"]]);
+    assert.deepEqual(edges.map((edge) => [edge.id, edge.source, edge.target]), [["FL-001/xy-edge__intakeplan", "FL-001/intake", "FL-001/plan"], ["FL-001/e2", "FL-001/plan", "FL-001/build-lk3j-ab12c"]]);
   });
 
   it("saves a definition byte-equal to the one opened, positions included, and without the prefix", () => {
@@ -119,12 +119,21 @@ describe("the workspace's id mapping", () => {
   });
 
   it("renames a saved draft's group, nodes and edges to the flow's id", () => {
-    const draft = flattenPipelines([newPipeline("draft-1", { x: 0, y: 100 })]);
-    const renamed = renamePipeline(draft.nodes, [{ id: "draft-1/e1", source: "draft-1/trigger", target: "draft-1/trigger", type: "flow", data: { kind: "required" } }], "draft-1", "FL-007");
+    const draft = workspaceOf({ id: "draft-1", position: null });
+    const renamed = renamePipeline(draft.nodes, draft.edges, "draft-1", "FL-007");
 
-    assert.deepEqual(renamed.nodes.map((node) => [node.id, node.parentId]), [["FL-007", undefined], ["FL-007/trigger", "FL-007"]]);
-    assert.deepEqual(renamed.edges.map((edge) => [edge.id, edge.source, edge.target]), [["FL-007/e1", "FL-007/trigger", "FL-007/trigger"]]);
-    assert.equal(childrenOf(renamed.nodes, "FL-007").length, 1);
+    assert.deepEqual(renamed.nodes.map((node) => [node.id, node.parentId]), [["FL-007", undefined], ["FL-007/intake", "FL-007"], ["FL-007/plan", "FL-007"], ["FL-007/build-lk3j-ab12c", "FL-007"]]);
+    assert.deepEqual(renamed.edges.map((edge) => [edge.id, edge.source, edge.target]), [["FL-007/xy-edge__intakeplan", "FL-007/intake", "FL-007/plan"], ["FL-007/e2", "FL-007/plan", "FL-007/build-lk3j-ab12c"]]);
+    assert.equal(childrenOf(renamed.nodes, "FL-007").length, 3);
+  });
+
+  it("starts a new pipeline as an empty frame the palette can drop into, with no trigger node", () => {
+    const draft = flattenPipelines([newPipeline("draft-1", { x: 0, y: 100 })]);
+    const frame = newPipeline("draft-1", { x: 0, y: 100 }).frame;
+
+    assert.deepEqual(draft.nodes.map((node) => node.id), ["draft-1"]);
+    assert.deepEqual(pipelineDefinition("draft-1", draft.nodes, draft.edges, frame).nodes, []);
+    assert.equal(pipelineAt(draft.nodes, { x: 100, y: 200 }, none), "draft-1");
   });
 
   it("removes a pipeline with its nodes and edges and nothing else", () => {
@@ -155,9 +164,9 @@ describe("a flow with negative coordinates", () => {
   it("keeps the untouched nodes exact and writes a moved one in definition coordinates", () => {
     const { nodes, definitionOf } = workspaceOf({ id: "FL-001", position: null, definition: negative });
     const moved = nodes.map((node) => (node.id === "FL-001/plan" ? { ...node, position: { x: node.position.x + 100, y: node.position.y + 10 } } : node));
-    const [trigger, plan, build] = definitionOf("FL-001", moved).nodes;
+    const [intake, plan, build] = definitionOf("FL-001", moved).nodes;
 
-    assert.deepEqual(trigger.position, { x: -120.7, y: -30.3 });
+    assert.deepEqual(intake.position, { x: -120.7, y: -30.3 });
     assert.deepEqual(build.position, { x: 200.123456789, y: -4.4 });
     assert.ok(Math.abs(plan.position.x - 100.1) < 1e-9 && Math.abs(plan.position.y - 15.3) < 1e-9);
   });
@@ -165,10 +174,10 @@ describe("a flow with negative coordinates", () => {
   it("draws every node where the flow's position puts the definition's (0, 0)", () => {
     const { nodes, frames } = workspaceOf({ id: "FL-001", position: { x: 300, y: 200 }, definition: negative });
     const group = nodes[0] as PipelineNode;
-    const trigger = childrenOf(nodes, "FL-001")[0];
+    const intake = childrenOf(nodes, "FL-001")[0];
 
-    assert.ok(Math.abs(group.position.x + trigger.position.x - (300 - 120.7)) < 1e-9);
-    assert.ok(Math.abs(group.position.y + trigger.position.y - (200 - 30.3)) < 1e-9);
+    assert.ok(Math.abs(group.position.x + intake.position.x - (300 - 120.7)) < 1e-9);
+    assert.ok(Math.abs(group.position.y + intake.position.y - (200 - 30.3)) < 1e-9);
     assert.deepEqual(flowPositionOf(group.position, frames.get("FL-001")!), { x: 300, y: 200 });
   });
 

@@ -29,7 +29,6 @@ public partial class TaskScheduleConfiguration : IEntityTypeConfiguration<TaskSc
             .HasColumnType("jsonb")
             .HasColumnName("params");
         entity.Property(e => e.TaskType).HasColumnName("task_type");
-        entity.Property(e => e.FlowId).HasColumnName("flow_id");
         entity.Property(e => e.UpdatedAt)
             .HasDefaultValueSql("now()")
             .HasColumnName("updated_at");
@@ -39,12 +38,6 @@ public partial class TaskScheduleConfiguration : IEntityTypeConfiguration<TaskSc
             .HasForeignKey(d => d.Vault)
             .OnDelete(DeleteBehavior.ClientSetNull)
             .HasConstraintName("task_schedule_vault_vault_name_fk");
-
-        // A schedule runs its flow, so the flow can't be deleted under it (the Flows feature refuses it with a message).
-        entity.HasOne<Flow>().WithMany()
-            .HasForeignKey(d => d.FlowId)
-            .OnDelete(DeleteBehavior.Restrict)
-            .HasConstraintName("task_schedule_flow_id_flow_id_fk");
 
         OnConfigurePartial(entity);
     }

@@ -3126,7 +3126,6 @@ export interface components {
             cron: string;
             enabled: boolean;
             taskType: null | string;
-            flowId: null | string;
         };
         SavedSettings: {
             enabled: boolean;
@@ -3157,7 +3156,6 @@ export interface components {
             acceptanceCriteria: null | string;
             pbi: null | string;
             repos: null | string[];
-            flowId?: null | string;
         };
         ScheduleStatus: {
             key: string;

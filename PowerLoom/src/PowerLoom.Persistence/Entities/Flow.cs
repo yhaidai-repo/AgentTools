@@ -16,8 +16,6 @@ public partial class Flow
 
     public string Definition { get; set; } = null!;
 
-    public string? Trigger { get; set; }
-
     public string? Position { get; set; }
 
     public DateTime CreatedAt { get; set; }

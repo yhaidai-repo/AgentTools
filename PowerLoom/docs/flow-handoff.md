@@ -32,13 +32,13 @@ Nothing is deployed. The compose image was never rebuilt from these branches and
 | 3 | Flow app on the real API (reads, server actions, run dialog, executions, web flow tag) | **code complete, builds and unit tests green, never run against a migrated database, no browser check** | `04e7185c` and the commit that adds this file |
 | 4 | Project entity (holds PBIs and tasks; Flow picks targets per project) | not started | – |
 | 5 | Parallel agent runs (`RUNNER_MAX_PARALLEL_RUNS`) | done on its own branch, suites green, **no live run** | `5698a9e9` |
-| 6 | Triggers (ADO events, schedule, manual, custom) | schedule built (a `task_schedule` with a `flow_id`; the trigger node's panel in the editor), suites green, **no live run**; ADO events and custom deferred by the user, design open | – |
+| 6 | Triggers (ADO events, schedule, manual, custom) | schedules are for tasks, not flows (user, 2026-11-08: scheduled flow executions were removed); ADO events and custom deferred by the user, design open | – |
 | 7 | Configuration and Management apps | not started | – |
 
 ## What to do next, in order
 1. **Verify phase 3 live.** Bring a stack up from `powerloom-flow-prototype` on a scratch database (never the real
    one first): the backend applies the Flows migration at start. Then in the Flow app (`http://127.0.0.1:3120`): create
-   a flow (Trigger → agent A required → agent B; A optional → C), Save (version shows), reload, Run for a PBI, watch
+   a flow (agent A → agent B required; B → C optional), Save (version shows), reload, Run for a PBI, watch
    `/executions/<id>` poll, check the tasks in the web app carry the `flow FX-nnn` tag, cancel one execution, delete a
    flow. Take the `phase3-*` screenshots into `apps/flow/docs/`.
 2. **First real execution** with an enabled agent pair, e.g. `better-refinement` → `design`: confirm the downstream
@@ -52,14 +52,14 @@ Nothing is deployed. The compose image was never rebuilt from these branches and
 
 ## How it works (as built)
 - **Definition** (`packages/core/src/models/FlowDefinition.ts`, zod; mirrored by `FlowDefinitionRules.cs`):
-  `nodes: [{id: "trigger", type: "trigger", position} | {id, type: "agent", agent, kind, title, runs?, position}]`,
-  `edges: [{id, from, to, kind: "required" | "optional"}]`. One trigger, unique ids, no cycle through required edges,
+  `nodes: [{id, type: "agent", agent, kind, title, runs?, position}]` (a flow has no trigger node since item Q),
+  `edges: [{id, from, to, kind: "required" | "optional"}]`. At least one agent node, unique ids, no cycle through required edges,
   each node's `kind` must be in its agent's `handles`.
 - **API**: `PUT /api/flows`, `DELETE /api/flows/{id}` (409 while an execution runs), `POST /api/flows/{id}/run`
   (`{vault, target: {kind: "pbi", pbiId} | {kind: "task", itemId}}`), `POST /api/flow-executions/{id}/cancel`.
   Commands: `flow.save|delete|run|cancel|list|get|executions|execution`. Ids `FL-nnn`, `FX-nnn` (global).
-- **Engine** (`src/PowerLoom.Core/Features/Flows/Engine/`, `FlowAdvancer`): run creates the tasks of nodes fed by the
-  trigger or without incoming edges. A required edge creates the next task when all required predecessors are Done,
+- **Engine** (`src/PowerLoom.Core/Features/Flows/Engine/`, `FlowAdvancer`): run creates the tasks of nodes without
+  incoming edges. A required edge creates the next task when all required predecessors are Done,
   with `dependsOn` and a `handoff` row (`intent continue`, refs = last successful run) so the agent reads the upstream
   result as with any hand-off. Optional-only nodes are never created by the engine: the upstream agent decides with
   its own `create_task` (its `canAssign` must allow it). Tasks carry

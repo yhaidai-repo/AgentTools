@@ -1,7 +1,7 @@
 import type { Connection, MarkerType } from "@xyflow/react";
 import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import type { CanvasNode } from "@/models/CanvasNode";
-import { fromSavedDefinition, newNodeId, toSavedDefinition, triggerNode, type FlowEdge, type FlowNode, type SavedDefinition } from "@/models/FlowDefinition";
+import { fromSavedDefinition, newNodeId, toSavedDefinition, type FlowEdge, type FlowNode, type SavedDefinition } from "@/models/FlowDefinition";
 import type { FrameRect } from "@/models/FrameRect";
 import type { NodeAnchor } from "@/models/NodeAnchor";
 import type { OpenedPipeline } from "@/models/OpenedPipeline";
@@ -14,7 +14,7 @@ import type { Size } from "@/models/Size";
 import type { WorkspaceView } from "@/models/WorkspaceView";
 
 // The workspace is one React Flow canvas holding every pipeline of the vault. A pipeline is a group node (a frame with
-// its header above it); its agents and its trigger are children with `extent: "parent"`. Everything here is pure: the
+// its header above it); its agents are children with `extent: "parent"`. Everything here is pure: the
 // mapping between the saved flows and the canvas, the layout, the dirty check and the search.
 
 export const PIPELINE_TYPE = "pipeline";
@@ -28,7 +28,6 @@ const FRAME_MARGIN = 100;
 const MIN_FRAME = { width: 640, height: 300 };
 const COLLAPSED_HEIGHT = 6;
 const ARROW_CLOSED = "arrowclosed" as MarkerType.ArrowClosed;
-const DRAFT_TRIGGER_POSITION: Point = { x: 40, y: 40 };
 const NO_OFFSET: Point = { x: 0, y: 0 };
 
 export function canvasPrefix(pipelineId: string): string {
@@ -113,11 +112,9 @@ export function flowPositionOf(framePosition: Point, frame: PipelineFrame): Poin
   return shifted(framePosition, frame.origin, -1);
 }
 
-/** An unsaved pipeline: just its trigger node. */
+/** An unsaved pipeline: an empty frame, for the palette to drop agents into. */
 export function newPipeline(draftId: string, position: Point): OpenedPipeline {
-  const trigger = { ...triggerNode(DRAFT_TRIGGER_POSITION), id: canvasId(draftId, "trigger") };
-
-  return { group: groupNode(draftId, position), children: [asChild(trigger, draftId)], edges: [], frame: { origin: NO_OFFSET, anchors: new Map() } };
+  return { group: groupNode(draftId, position), children: [], edges: [], frame: { origin: NO_OFFSET, anchors: new Map() } };
 }
 
 export function flattenPipelines(opened: readonly OpenedPipeline[]): { nodes: CanvasNode[]; edges: FlowEdge[] } {

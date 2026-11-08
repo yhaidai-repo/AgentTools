@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DEFAULT_RUN_CONFIG, TRIGGER_NODE_ID, assignableTypes, runConfigOf, type FlowDefinition } from "@powerloom/core";
+import { DEFAULT_RUN_CONFIG, assignableTypes, runConfigOf, type FlowDefinition } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import type { DuplicateGuard } from "../DuplicateGuard";
 import { ReadLog } from "../evidence/ReadLog";
@@ -11,15 +11,14 @@ import type { CreatedTask } from "./models/CreatedTask";
 const LIMITS = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
 const noDuplicates = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 
-// trigger → plan → build (required): the flow gives build the kinds of its required predecessors to create, so it may
+// plan → build (required): the flow gives build the kinds of its required predecessors to create, so it may
 // hand work back to planning.
 const definition: FlowDefinition = {
   nodes: [
-    { id: TRIGGER_NODE_ID, type: "trigger", position: { x: 0, y: 0 } },
     { id: "plan", type: "agent", agent: "planner", kind: "planning", title: "Plan", position: { x: 1, y: 0 } },
     { id: "build", type: "agent", agent: "builder", kind: "implement", title: "Build", position: { x: 2, y: 0 } },
   ],
-  edges: [{ id: "e1", from: TRIGGER_NODE_ID, to: "plan", kind: "required" }, { id: "e2", from: "plan", to: "build", kind: "required" }],
+  edges: [{ id: "e2", from: "plan", to: "build", kind: "required" }],
 };
 
 const changes = {

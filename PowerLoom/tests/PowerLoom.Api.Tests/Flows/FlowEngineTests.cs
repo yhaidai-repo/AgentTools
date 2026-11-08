@@ -180,7 +180,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     [Fact]
     public async Task One_per_PBI_does_not_block_a_flow_refinement_task()
     {
-        var flow = await SaveFlowAsync("Refine again", new FlowDefinitionInput([Trigger(), Agent("refine", Refiner, ItemKinds.Refinement, "Refine {pbi} again")], [Edge("e1", "trigger", "refine")]));
+        var flow = await SaveFlowAsync("Refine again", new FlowDefinitionInput([Agent("refine", Refiner, ItemKinds.Refinement, "Refine {pbi} again")], []));
         var (execution, _) = await RunAsync(flow.Id, PbiTarget());
         var refinement = Assert.Single(await TasksOfAsync(execution.Id));
 
@@ -393,7 +393,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     {
         await SeedTaskAsync("FT-70411-105", pbiId: null);
 
-        var definition = new FlowDefinitionInput([Trigger(), Agent("plan", Refiner, ItemKinds.Planning, "Plan {target}")], [Edge("e1", "trigger", "plan")]);
+        var definition = new FlowDefinitionInput([Agent("plan", Refiner, ItemKinds.Planning, "Plan {target}")], []);
         var flow = await SaveFlowAsync("Plans a task", definition);
 
         var (forTask, _) = await RunAsync(flow.Id, TaskTarget("FT-70411-105"));
@@ -414,7 +414,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     {
         await SeedTaskAsync("FT-70411-107", pbiId: null);
 
-        var definition = new FlowDefinitionInput([Trigger(), Agent("refine", Refiner, ItemKinds.Refinement, "Refine {target}"), Agent("check", Refiner, ItemKinds.Test, "Test {target}")], [Edge("e1", "trigger", "refine"), Edge("e2", "refine", "check")]);
+        var definition = new FlowDefinitionInput([Agent("refine", Refiner, ItemKinds.Refinement, "Refine {target}"), Agent("check", Refiner, ItemKinds.Test, "Test {target}")], [Edge("e2", "refine", "check")]);
         var flow = await SaveFlowAsync("Refine and test a task", definition);
 
         var (execution, _) = await RunAsync(flow.Id, TaskTarget("FT-70411-107"));
@@ -450,7 +450,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     [Fact]
     public async Task Approval_is_the_flows_mode_unless_the_node_sets_its_own()
     {
-        var automatic = Linear(Builder) with { Approval = "auto", Nodes = [Trigger(), Agent("plan", Builder, Planning, "Plan {target}"), Agent("build", Builder, Building) with { Approval = "ask" }, Agent("review", Builder, Reviewing)] };
+        var automatic = Linear(Builder) with { Approval = "auto", Nodes = [Agent("plan", Builder, Planning, "Plan {target}"), Agent("build", Builder, Building) with { Approval = "ask" }, Agent("review", Builder, Reviewing)] };
         var flow = await SaveFlowAsync("Run config auto", automatic);
         var (execution, _) = await RunAsync(flow.Id, PbiTarget());
         var plan = Assert.Single(await TasksOfAsync(execution.Id));
@@ -510,7 +510,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     {
         const string changes = "### 1. Review the plan and decide\n\nchanges: archive after 30 days\n\n### 2. Check the facts and assumptions it rests on\n\nok";
 
-        var implementing = new FlowDefinitionInput([Trigger(), Agent("plan", Builder, Planning, "Plan {target}"), Agent("build", Builder, Implementing, "Build {target}")], [Edge("e1", "trigger", "plan"), Edge("e2", "plan", "build")]);
+        var implementing = new FlowDefinitionInput([Agent("plan", Builder, Planning, "Plan {target}"), Agent("build", Builder, Implementing, "Build {target}")], [Edge("e2", "plan", "build")]);
         var flow = await SaveFlowAsync("Run config implement", implementing);
         var other = await SaveFlowAsync("Run config other kind", Linear(Builder));
         var (execution, _) = await RunAsync(flow.Id, PbiTarget());
@@ -615,23 +615,21 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().Database.ExecuteSqlAsync($"update local_item set data = data || jsonb_build_object('runConfig', {runConfig}::jsonb) where id = {taskId}");
     }
 
-    // trigger → plan (required) → build (required) → review (optional).
+    // plan → build (required) → review (optional).
     private static FlowDefinitionInput Linear(string planner)
     {
         return new FlowDefinitionInput(
-            [Trigger(), Agent("plan", planner, Planning, "Plan {target}"), Agent("build", Builder, Building), Agent("review", Builder, Reviewing)],
-            [Edge("e1", "trigger", "plan"), Edge("e2", "plan", "build"), Edge("e3", "build", "review", "optional")]);
+            [Agent("plan", planner, Planning, "Plan {target}"), Agent("build", Builder, Building), Agent("review", Builder, Reviewing)],
+            [Edge("e2", "plan", "build"), Edge("e3", "build", "review", "optional")]);
     }
 
-    // trigger → a, trigger → b, a → c, b → c (all required).
+    // a → c, b → c (all required); a and b have nothing leading into them.
     private static FlowDefinitionInput FanIn()
     {
         return new FlowDefinitionInput(
-            [Trigger(), Agent("a", Builder, Building), Agent("b", Builder, Building), Agent("c", Builder, Reviewing)],
-            [Edge("e1", "trigger", "a"), Edge("e2", "trigger", "b"), Edge("e3", "a", "c"), Edge("e4", "b", "c")]);
+            [Agent("a", Builder, Building), Agent("b", Builder, Building), Agent("c", Builder, Reviewing)],
+            [Edge("e3", "a", "c"), Edge("e4", "b", "c")]);
     }
-
-    private static FlowNodeInput Trigger() => new("trigger", "trigger", null, null, null, null, new FlowPosition(40, 160));
 
     private static FlowNodeInput Agent(string id, string agent, string kind, string title = "{kind} for {flow}") => new(id, "agent", agent, kind, title, 1, new FlowPosition(320, 80));
 

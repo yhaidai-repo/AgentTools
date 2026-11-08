@@ -70,8 +70,7 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
         return Outcome<Flow>.Success(row);
     }
 
-    // Takes the flow's finished executions with it (cascade); a running one keeps the flow, and so does a schedule that
-    // runs it (user decision 2026-11-06).
+    // Takes the flow's finished executions with it (cascade); a running one keeps the flow.
     public async Task<Outcome<string>> DeleteAsync(string id, CancellationToken cancellation)
     {
         var flow = await db.Flows.SingleOrDefaultAsync(row => row.Id == id, cancellation);
@@ -81,11 +80,6 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
 
         if (await db.FlowExecutions.AnyAsync(execution => execution.FlowId == id && execution.Status == FlowStatuses.Running, cancellation))
             return Outcome<string>.Failure(Problem.Conflict($"Flow {id} has a running execution; cancel it first."));
-
-        var scheduleNames = await db.TaskSchedules.Where(schedule => schedule.FlowId == id).OrderBy(schedule => schedule.Id).Select(schedule => schedule.Name).ToListAsync(cancellation);
-
-        if (scheduleNames.Count > 0)
-            return Outcome<string>.Failure(Problem.Conflict($"Flow {id} has a schedule ({string.Join(", ", scheduleNames)}); delete it first."));
 
         db.Flows.Remove(flow);
         await db.SaveChangesAsync(cancellation);

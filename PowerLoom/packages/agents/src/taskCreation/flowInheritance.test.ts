@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { TRIGGER_NODE_ID, type FlowDefinition } from "@powerloom/core";
+import type { FlowDefinition } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { commitCreatedTasks } from "./commitCreatedTasks";
 import type { CreatedTask } from "./models/CreatedTask";
@@ -14,16 +14,14 @@ describe("commitCreatedTasks and flow executions", () => {
     evidence: [], blocking: false, dependsOn: [], options: [], steps: [], docPath: null, handoff: null,
   } as unknown as CreatedTask;
 
-  // trigger → plan (required); plan → research (optional, scout); plan → test (optional, tester).
+  // plan → research (optional, scout); plan → test (optional, tester).
   const definition: FlowDefinition = {
     nodes: [
-      { id: TRIGGER_NODE_ID, type: "trigger", position: { x: 0, y: 0 } },
       { id: "plan", type: "agent", agent: "planner", kind: "planning", title: "Plan", position: { x: 1, y: 0 } },
       { id: "scout", type: "agent", agent: "scout", kind: "research", title: "Research", position: { x: 2, y: 0 } },
       { id: "tester", type: "agent", agent: "tester", kind: "test", title: "Test", position: { x: 2, y: 1 } },
     ],
     edges: [
-      { id: "e1", from: TRIGGER_NODE_ID, to: "plan", kind: "required" },
       { id: "e2", from: "plan", to: "scout", kind: "optional" },
       { id: "e3", from: "plan", to: "tester", kind: "optional" },
     ],
