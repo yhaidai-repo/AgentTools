@@ -1,9 +1,12 @@
-import { flowOf, readFlow, readFlowExecution, readFlowExecutions, readFlows } from "@powerloom/core/src/flows";
+import { flowOf, readFlow, readFlowExecution } from "@powerloom/core/src/flows";
 import { readFlowExecutionRuns } from "@powerloom/core/src/flowRuns";
 import { flow, flowExecution } from "@powerloom/db";
-import { eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "./db";
+import type { ExecutionEntry } from "@/models/ExecutionEntry";
+import type { FlowExecutionList } from "@/models/FlowExecutionList";
 import type { WorkspaceFlow } from "@/models/WorkspaceFlow";
+import { executionListsOf, latestExecutionId } from "./executionLists";
 import { executionViewOf, type ExecutionView } from "./views";
 
 // The pages' reads (core's drizzle reads with the app's database), shaped for the browser.
@@ -30,12 +33,27 @@ export function getFlow(id: string, vault: string) {
   return readFlow(getDb(), id, vault);
 }
 
-export async function listExecutions(vault: string, flowId: string | null): Promise<ExecutionView[]> {
-  const db = getDb();
-  const [executions, flows] = await Promise.all([readFlowExecutions(db, vault, { flowId, limit: 200 }), readFlows(db, vault)]);
-  const names = new Map(flows.map((flow) => [flow.id, flow.name]));
+// The Executions canvas: every flow of the vault that has run, the one whose latest execution started last first, each
+// with its executions' ids, statuses and start times, newest first. One query, grouped by flow.
+export async function listFlowExecutions(vault: string): Promise<FlowExecutionList[]> {
+  const executions = sql<ExecutionEntry[]>`json_agg(json_build_object('id', ${flowExecution.id}, 'status', ${flowExecution.status}, 'startedAt', ${flowExecution.startedAt}) order by ${flowExecution.startedAt} desc, ${flowExecution.id} desc)`;
+  const latestStart = sql`max(${flowExecution.startedAt})`;
+  const rows = await getDb()
+    .select({ flowId: flow.id, flowName: flow.name, executions })
+    .from(flow)
+    .innerJoin(flowExecution, eq(flowExecution.flowId, flow.id))
+    .where(and(eq(flow.vault, vault), eq(flowExecution.vault, vault)))
+    .groupBy(flow.id, flow.name)
+    .orderBy(desc(latestStart), flow.id);
 
-  return executions.map((execution) => executionViewOf(execution, names.get(execution.flowId) ?? execution.flowId));
+  return executionListsOf(rows);
+}
+
+// The execution each frame opens on, in full: one view per flow on the canvas, never the older ones (the pager fetches those).
+export async function latestExecutionViews(lists: readonly FlowExecutionList[], vault: string): Promise<ExecutionView[]> {
+  const views = await Promise.all(lists.map((list) => getExecution(latestExecutionId(list), vault)));
+
+  return views.filter((view): view is ExecutionView => view !== null);
 }
 
 export async function getExecution(id: string, vault: string): Promise<ExecutionView | null> {

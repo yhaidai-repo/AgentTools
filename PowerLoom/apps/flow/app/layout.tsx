@@ -25,6 +25,7 @@ import "./styles/canvas.css";
 import "./styles/palette.css";
 import "./styles/node-calls.css";
 import "./styles/tasks-flow.css";
+import "./styles/executions-canvas.css";
 
 export const metadata: Metadata = {
   title: "PowerLoom Flow",

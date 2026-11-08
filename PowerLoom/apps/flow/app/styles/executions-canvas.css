@@ -1,0 +1,121 @@
+/* The Executions canvas (components/ExecutionsCanvas): the Flows canvas' look (canvas.css for the glass, the controls and
+   the minimap; workspace.css for the frames and their header row), read-only. */
+
+.executions-canvas .pipeline-header {
+  right: auto;
+  min-width: 100%;
+  gap: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.executions-canvas .pipeline-header .flow-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* The pager at the right of the header row: "‹ 2 of 12 ›". */
+.execution-pager {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.execution-pager .pager-count {
+  min-width: 56px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.execution-pager .icon-button {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.execution-pager .icon-button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* The progress line at the top of the frame; lib/executionsCanvas' STATION_ROOM keeps the cards below it. */
+.execution-stations {
+  position: absolute;
+  top: 4px;
+  right: 24px;
+  left: 24px;
+}
+
+.execution-stations .metro {
+  margin-top: 12px;
+}
+
+/* Agent cards tinted by their step's status, with the tones of the status badges. */
+.executions-canvas .node {
+  --tone: var(--faint);
+  position: relative;
+  border-color: color-mix(in srgb, var(--tone) 55%, transparent);
+  background: color-mix(in srgb, var(--tone) 7%, var(--surface-solid));
+}
+
+.executions-canvas .node.linked {
+  cursor: pointer;
+}
+
+.executions-canvas .node.pending,
+.executions-canvas .node.skipped {
+  border-style: dashed;
+}
+
+.executions-canvas .node.skipped {
+  opacity: 0.55;
+}
+
+.executions-canvas .node.open {
+  --tone: var(--state-ready);
+}
+
+.executions-canvas .node.running {
+  --tone: var(--accent);
+}
+
+.executions-canvas .node.done {
+  --tone: var(--ok);
+}
+
+.executions-canvas .node.blocked,
+.executions-canvas .node.cancelled {
+  --tone: var(--warn);
+}
+
+.executions-canvas .node.failed {
+  --tone: var(--error);
+}
+
+/* "N runs" at the card's input. */
+.card-runs {
+  position: absolute;
+  top: -9px;
+  left: 6px;
+  padding: 0 6px;
+  font: 10px/16px var(--font-mono);
+  color: var(--muted);
+  background: var(--surface-solid);
+  border: 1px solid var(--border-hi);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+/* The edges keep the editor's look; their label is not a toggle here, and their menu is left out. */
+.executions-canvas .edge-label,
+.executions-canvas .edge-kind {
+  pointer-events: none;
+}
+
+.executions-canvas .edge-more {
+  display: none;
+}
