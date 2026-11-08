@@ -54,6 +54,8 @@
 .bar-nav {
   display: flex;
   gap: 2px;
+  padding: 12px 6px;
+  margin: -12px -6px;
   overflow-x: auto;
   scrollbar-width: none;
 }
