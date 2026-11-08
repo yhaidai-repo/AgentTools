@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
   agentRules: false,
   // The app is opened as 127.0.0.1 (the web app's vault cookie is shared on that host): let the dev server serve it there.
   allowedDevOrigins: ["127.0.0.1"],
+  experimental: {
+    // A new task's files go through the run server action: 20 MB files (MAX_ATTACHMENT_BYTES) plus the form fields.
+    serverActions: { bodySizeLimit: "21mb" },
+  },
 };
 
 export default nextConfig;

@@ -1,15 +1,17 @@
 "use client";
 
+import { ACCEPTED_EXTENSIONS } from "@powerloom/attachments/src/limits";
 import type { FlowTarget } from "@powerloom/core/src/models/FlowTarget";
+import { TaskContentFields } from "@powerloom/ui";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { runFlowAction } from "@/app/actions";
 import type { RunOptions } from "@/lib/runOptions";
-import { chosenTarget, type RunTab } from "@/lib/runTarget";
+import { chosenTarget, newTaskProblems, newTaskTarget, type RunTab } from "@/lib/runTarget";
 import type { PbiTarget, TaskTarget } from "@/lib/targets";
-import type { NewTaskForm } from "@/models/NewTaskForm";
 
-const EMPTY_NEW_TASK: NewTaskForm = { title: "", description: "", acceptanceCriteria: "", repos: [] };
+const ACCEPT = ACCEPTED_EXTENSIONS.join(",");
 
 // Run a flow: pick what it runs for, a PBI (only with active Azure DevOps), an open agent task of the vault (lists from
 // /api/targets) or a new task, then flow.run; the browser goes to the new execution's page.
@@ -21,9 +23,11 @@ export function RunDialog({ flowId, flowName, onClose }: { flowId: string; flowN
   const [search, setSearch] = useState("");
   const [pbiId, setPbiId] = useState<number | null>(null);
   const [itemId, setItemId] = useState<string | null>(null);
-  const [newTask, setNewTask] = useState<NewTaskForm>(EMPTY_NEW_TASK);
+  const newTaskForm = useRef<HTMLFormElement>(null);
+  const [problems, setProblems] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [withoutFiles, setWithoutFiles] = useState<{ executionId: string; error: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -59,20 +63,43 @@ export function RunDialog({ flowId, flowName, onClose }: { flowId: string; flowN
   const tasks = useMemo(() => (targets?.tasks ?? []).filter((task) => matchesTask(task, needle)).slice(0, 100), [targets, needle]);
   const tab = pickedTab ?? (targets?.adoActive ? "pbi" : "task");
   const needsRepo = targets?.needsRepo ?? false;
-  const target = chosenTarget(tab, pbiId, itemId, newTask, needsRepo);
+  const target = chosenTarget(tab, pbiId, itemId);
 
-  const run = async () => {
-    if (!target) return;
+  const start = async (started: FlowTarget, files: FormData) => {
     setBusy(true);
     setError(null);
 
-    const outcome = await runFlowAction(flowId, target);
+    const outcome = await runFlowAction(flowId, started, files);
 
-    if (outcome.ok) {
-      router.push(`/executions/${encodeURIComponent(outcome.value.executionId)}`);
-    } else {
+    if (!outcome.ok) {
       setError(outcome.error);
       setBusy(false);
+    } else if (outcome.value.filesError !== null) {
+      setWithoutFiles({ executionId: outcome.value.executionId, error: outcome.value.filesError });
+      setBusy(false);
+    } else {
+      router.push(executionHref(outcome.value.executionId));
+    }
+  };
+
+  const submitNewTask = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const form = new FormData(event.currentTarget);
+    const found = newTaskProblems(form, needsRepo);
+
+    setProblems(found);
+
+    if (Object.keys(found).length === 0) {
+      void start(newTaskTarget(form), form);
+    }
+  };
+
+  const run = () => {
+    if (tab === "new-task") {
+      newTaskForm.current?.requestSubmit();
+    } else if (target) {
+      void start(target, new FormData());
     }
   };
 
@@ -90,7 +117,12 @@ export function RunDialog({ flowId, flowName, onClose }: { flowId: string; flowN
           <button type="button" role="tab" aria-selected={tab === "task"} className={`tab${tab === "task" ? " active" : ""}`} onClick={() => setPickedTab("task")}>An open task {targets && <span className="count">{targets.tasks.length}</span>}</button>
           <button type="button" role="tab" aria-selected={tab === "new-task"} className={`tab${tab === "new-task" ? " active" : ""}`} onClick={() => setPickedTab("new-task")}>New task</button>
         </div>
-        {tab === "new-task" ? <NewTaskFields form={newTask} onChange={setNewTask} repos={targets?.repos ?? []} needsRepo={needsRepo} /> : (
+        <form ref={newTaskForm} onSubmit={submitNewTask} noValidate hidden={tab !== "new-task"} className="new-pbi">
+          <div className="new-pbi-columns">
+            <TaskContentFields problems={problems} repos={needsRepo ? targets?.repos ?? [] : undefined} settingsHref={targets?.settingsHref} accept={ACCEPT} />
+          </div>
+        </form>
+        {tab !== "new-task" && (
           <>
             <input className="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={tab === "pbi" ? "Search by id, title or status" : "Search by id, title, kind or status"} aria-label="Search" autoFocus />
             <div className="target-list">
@@ -118,48 +150,18 @@ export function RunDialog({ flowId, flowName, onClose }: { flowId: string; flowN
           </>
         )}
         {error && <div className="problems">{error}</div>}
+        {withoutFiles && <div className="problems">{withoutFiles.executionId} started, but its files weren't attached: {withoutFiles.error} Attach them on the task's page. <Link href={executionHref(withoutFiles.executionId)}>Open the execution</Link></div>}
         <div className="modal-foot">
-          <span className="muted">{target ? `Runs for ${targetLabel(target)}` : (tab === "new-task" ? (needsRepo ? "Fill in all three fields and pick a repository" : "Fill in all three fields") : "Pick a target")}</span>
-          <button type="button" onClick={run} disabled={busy || target === null}>{busy ? "Starting…" : "Run"}</button>
+          <span className="muted">{tab === "new-task" ? "Runs for a new task" : (target ? `Runs for ${targetLabel(target)}` : "Pick a target")}</span>
+          <button type="button" onClick={run} disabled={busy || withoutFiles !== null || (tab !== "new-task" && target === null)}>{busy ? "Starting…" : "Run"}</button>
         </div>
       </div>
     </div>
   );
 }
 
-function NewTaskFields({ form, onChange, repos, needsRepo }: { form: NewTaskForm; onChange: (form: NewTaskForm) => void; repos: string[]; needsRepo: boolean }) {
-  const toggle = (name: string) => onChange({ ...form, repos: form.repos.includes(name) ? form.repos.filter((chosen) => chosen !== name) : [...form.repos, name] });
-
-  return (
-    <div className="new-task">
-      <label>
-        Title
-        <input value={form.title} maxLength={120} onChange={(event) => onChange({ ...form, title: event.target.value })} placeholder="What the agent should do, in one line" autoFocus />
-      </label>
-      <label>
-        Description
-        <textarea value={form.description} rows={4} onChange={(event) => onChange({ ...form, description: event.target.value })} placeholder="What to do" />
-      </label>
-      <label>
-        Acceptance criteria
-        <textarea value={form.acceptanceCriteria} rows={3} onChange={(event) => onChange({ ...form, acceptanceCriteria: event.target.value })} placeholder="When it is done" />
-      </label>
-      {needsRepo && (
-        <fieldset className="repo-picker">
-          <legend>Repository <small>the agents plan and build in the first one you pick</small></legend>
-          {repos.length === 0 && <p className="muted">No repository is enabled: turn one on under Settings → Repositories.</p>}
-          <div className="repo-chips">
-            {repos.map((name) => (
-              <label key={name} className={`repo-check${form.repos.includes(name) ? " chosen" : ""}`}>
-                <input type="checkbox" checked={form.repos.includes(name)} onChange={() => toggle(name)} />
-                <span>{name}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
-    </div>
-  );
+function executionHref(executionId: string): string {
+  return `/executions/${encodeURIComponent(executionId)}`;
 }
 
 function targetLabel(target: FlowTarget): string {

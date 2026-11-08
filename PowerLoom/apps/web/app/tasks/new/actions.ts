@@ -1,10 +1,9 @@
 "use server";
 
-import { createTaskCommand, parseStartCookies, saveScheduleCommand, DEMONSTRATION_TASK_TYPE, type Outcome } from "@powerloom/core";
-import type { UploadedFile } from "@powerloom/attachments";
+import { createTaskCommand, parseStartCookies, saveScheduleCommand, uploadTaskFiles, DEMONSTRATION_TASK_TYPE } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
-import { runWebCommand, uploadTaskFiles } from "@/lib/commandContext";
+import { runWebCommand, webCommandContext } from "@/lib/commandContext";
 import { requireVault } from "@/lib/currentVault";
 import { formText, readUploads } from "@/lib/formFields";
 import { itemPath } from "@/lib/items";
@@ -40,7 +39,7 @@ async function createTask(form: FormData): Promise<ActionResult> {
   }
 
   const taskId = created.value.taskId;
-  const attached = await attachNewTaskFiles(taskId, files);
+  const attached = await uploadTaskFiles(webCommandContext(), taskId, files);
 
   revalidatePath("/tasks");
 
@@ -49,14 +48,6 @@ async function createTask(form: FormData): Promise<ActionResult> {
   }
 
   redirect(itemPath({ id: taskId, pbiId: created.value.pbiId }));
-}
-
-function attachNewTaskFiles(taskId: string, files: UploadedFile[]): Promise<Outcome<string[]>> {
-  if (files.length === 0) {
-    return Promise.resolve({ ok: true, value: [] });
-  }
-
-  return uploadTaskFiles(taskId, files);
 }
 
 // A schedule keeps its vault; a new one belongs to the vault selected in the top bar.

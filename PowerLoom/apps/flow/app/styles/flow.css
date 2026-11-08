@@ -543,6 +543,7 @@ main:has(.execution) {
   gap: 12px;
   width: min(760px, 100%);
   max-height: calc(100vh - 48px);
+  overflow-y: auto;
   background: var(--surface-solid);
 }
 
@@ -595,48 +596,22 @@ main:has(.execution) {
   color: var(--faint);
 }
 
-.new-task {
-  display: grid;
+/* The shared task fields (packages/ui) in one column, without the cards of the page form. */
+.run-dialog .new-pbi-columns {
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
-.repo-picker {
+.run-dialog .panel {
   margin: 0;
   padding: 0;
+  background: none;
   border: 0;
+  box-shadow: none;
 }
 
-.repo-picker legend {
-  padding: 0;
-  margin-bottom: 6px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.repo-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.repo-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  font-size: 12px;
-  cursor: pointer;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-}
-
-.repo-check.chosen {
-  color: var(--text);
-  border-color: var(--accent);
-}
-
-.repo-check input {
-  width: auto;
+.run-dialog .panel::after {
+  display: none;
 }
 
 .target-list {

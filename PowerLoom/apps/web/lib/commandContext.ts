@@ -34,8 +34,3 @@ export function webCommandContext(): CommandContext {
 export function uploadAttachments(adoId: number, files: UploadedFile[], target: { itemId: string | null; sourceUrl: string | null }): Promise<Outcome<string[]>> {
   return powerloomPort.attachToPbi(adoId, files, target);
 }
-
-// Uploads for a task that is still to do: kept on the task, and on its PBI when it has one. The refs of the stored files.
-export function uploadTaskFiles(itemId: string, files: UploadedFile[]): Promise<Outcome<string[]>> {
-  return powerloomPort.attachToTask(itemId, files);
-}

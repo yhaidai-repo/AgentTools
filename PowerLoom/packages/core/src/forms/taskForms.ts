@@ -4,6 +4,7 @@ import { saveTaskNotesCommand } from "../commands/saveTaskNotesCommand";
 import type { ActionMessage } from "../models/ActionMessage";
 import type { CommandContext } from "../models/CommandContext";
 import { formAdoId, formText, readUploads } from "./formFields";
+import { uploadTaskFiles } from "./uploadTaskFiles";
 
 // "Attach" on a task's page: the files go on the task (and its PBI); a running agent reads them on its next run.
 export async function attachTaskFilesFromForm(context: CommandContext, form: FormData): Promise<ActionMessage> {
@@ -13,7 +14,7 @@ export async function attachTaskFilesFromForm(context: CommandContext, form: For
     return { ok: false, message: "Choose, paste or drop a file." };
   }
 
-  const stored = await context.powerloom.attachToTask(String(form.get("itemId") ?? ""), files);
+  const stored = await uploadTaskFiles(context, String(form.get("itemId") ?? ""), files);
 
   return stored.ok ? { ok: true, message: `Attached ${stored.value.join(", ")}.` } : { ok: false, message: stored.error };
 }
