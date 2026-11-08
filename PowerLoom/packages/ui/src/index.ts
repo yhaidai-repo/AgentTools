@@ -3,6 +3,7 @@ export type { Station } from "./models/Station";
 export type { StationState } from "./models/StationState";
 
 export { AgentTag } from "./components/AgentTag";
+export { AppHeader } from "./components/AppHeader";
 export { AppLinks } from "./components/AppLinks";
 export { AutoRefresh } from "./components/AutoRefresh";
 export { Breadcrumbs } from "./components/Breadcrumbs";

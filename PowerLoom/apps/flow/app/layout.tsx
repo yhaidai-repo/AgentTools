@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { VaultSelect, VaultsDialog } from "@powerloom/ui";
+import { AppHeader, VaultSelect, VaultsDialog } from "@powerloom/ui";
 import { NavLinks } from "@/components/NavLinks";
 import { configUrl } from "@/lib/configUrl";
 import { vaultChoice } from "@/lib/currentVault";
@@ -43,15 +42,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <link rel="stylesheet" href={FONTS_URL} />
       </head>
       <body>
-        <div className="bar-wrap">
-          <header className="bar">
-            <Link href="/" className="brand">PowerLoom <span className="brand-app">Flow</span></Link>
-            <span className="bar-sep" />
-            <NavLinks webUrl={webUrl()} configUrl={configUrl()} />
-            <span className="bar-sep" />
-            <VaultSelect vaults={vaults} current={current} dialog={<VaultsDialog vaults={vaults} configUrl={configUrl()} />} />
-          </header>
-        </div>
+        <AppHeader
+          homeHref="/"
+          appName="Flow"
+          nav={<NavLinks webUrl={webUrl()} configUrl={configUrl()} />}
+          vaultSwitch={<VaultSelect vaults={vaults} current={current} dialog={<VaultsDialog vaults={vaults} configUrl={configUrl()} />} />}
+        />
         <main>{children}</main>
       </body>
     </html>

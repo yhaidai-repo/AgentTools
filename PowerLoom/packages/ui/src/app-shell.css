@@ -1,4 +1,4 @@
-/* The floating top menu of the Flow and Configuration apps, as in apps/web/app/styles/shell.css, plus the brand's app name
+/* The floating top menu: the header of all three apps, plus the brand's app name
    and the external links to the other apps (design 2026-11-03). */
 .bar-wrap {
   position: sticky;
@@ -102,4 +102,11 @@
 
 .bar-nav a.external:hover {
   color: var(--text);
+}
+
+/* A narrow window keeps the menu on one line (the vault shows as its tile only: vault-switch.css). */
+@media (max-width: 1160px) {
+  .bar-nav a {
+    padding: 6px 10px;
+  }
 }
