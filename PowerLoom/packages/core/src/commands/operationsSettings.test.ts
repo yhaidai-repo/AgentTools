@@ -84,6 +84,7 @@ describe("operations.saveSettings", () => {
 
     assert.deepEqual([view.saved.toolCallRetentionDays, view.saved.mcpIdleMinutes], [14, null]);
     assert.deepEqual([view.effective.toolCallRetentionDays, view.effective.mcpIdleMinutes], [14, 7]);
+    assert.deepEqual([view.defaults.toolCallRetentionDays, view.defaults.mcpIdleMinutes], [90, 7]);
   });
 });
 

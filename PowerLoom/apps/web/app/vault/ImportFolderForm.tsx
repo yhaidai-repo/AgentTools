@@ -1,13 +1,14 @@
 "use client";
 
 import { KeptForm } from "@/components/KeptForm";
-import { useOpenChat } from "@/components/useOpenChat";
-import type { ChatLauncherState } from "@/models/ChatLauncherState";
+import type { ChatLauncherState } from "@powerloom/core";
+import { useOpenChat } from "@powerloom/ui";
+import { openChatAction } from "@/app/chat/actions";
 
 // "Import with <agent>": a folder of the PC (its path there) goes into the vault through a chat, which proposes the
 // structure, moves the files in batches, and ends with a report and what it learned the vault is about.
 export function ImportFolderForm({ vault, launcher }: { vault: string; launcher: ChatLauncherState }) {
-  const { open, isPending, message } = useOpenChat();
+  const { open, isPending, message } = useOpenChat(openChatAction);
 
   function onImport(form: FormData) {
     open({ kind: "import", vault, folder: String(form.get("folder") ?? "").trim() });

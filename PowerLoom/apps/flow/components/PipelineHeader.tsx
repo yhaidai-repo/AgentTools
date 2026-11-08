@@ -17,6 +17,7 @@ export function PipelineHeader({ view, actions }: HeaderPartProps) {
       <div className="pipeline-controls reveal">
         <CollapseButton view={view} actions={actions} />
         {view.dirty && <SaveButton view={view} actions={actions} />}
+        {view.dirty && view.saved && <RevertButton view={view} actions={actions} />}
         <RunButton view={view} actions={actions} />
       </div>
       <span className="spacer" />
@@ -49,10 +50,38 @@ function UnsavedDot({ saved }: { saved: boolean }) {
 }
 
 function SaveButton({ view, actions }: HeaderPartProps) {
+  const label = view.busy ? "Saving…" : "Save";
+
   return (
-    <button type="button" className="small nodrag" onClick={() => actions.save(view.id)} disabled={view.busy}>
-      {view.busy ? "Saving…" : "Save"}
+    <button type="button" className="icon-button save reveal nodrag" onClick={() => actions.save(view.id)} disabled={view.busy} title={label} aria-label={label}>
+      <SaveIcon />
     </button>
+  );
+}
+
+function SaveIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 8.5l3.2 3.2L13 4.8" />
+    </svg>
+  );
+}
+
+function RevertButton({ view, actions }: HeaderPartProps) {
+  const label = "Discard changes";
+
+  return (
+    <button type="button" className="icon-button revert reveal nodrag" onClick={() => actions.revert(view.id)} disabled={view.busy} title={label} aria-label={label}>
+      <UndoIcon />
+    </button>
+  );
+}
+
+function UndoIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 3.5 3 6.5l3 3M3.5 6.5h6.2a3.3 3.3 0 0 1 0 6.6H7" />
+    </svg>
   );
 }
 

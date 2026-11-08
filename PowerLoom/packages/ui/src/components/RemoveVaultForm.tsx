@@ -1,11 +1,10 @@
 "use client";
 
 import { useActionState } from "react";
-import { removeVaultAction } from "@/app/vaults/actions";
-import type { ActionResult } from "@powerloom/ui";
+import type { ActionResult } from "../models/ActionResult";
 
-export function RemoveVaultForm({ vault }: { vault: string }) {
-  const [result, action, isRemoving] = useActionState<ActionResult | null, FormData>(removeVaultAction, null);
+export function RemoveVaultForm({ vault, removeVault }: { vault: string; removeVault: (previous: ActionResult | null, form: FormData) => Promise<ActionResult> }) {
+  const [result, action, isRemoving] = useActionState<ActionResult | null, FormData>(removeVault, null);
 
   return (
     <form action={action}>

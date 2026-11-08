@@ -25,6 +25,7 @@ import {
   placePipelines,
   pointBelowCanvas,
   renamePipeline,
+  revertPipeline,
   snapshotOf,
   targetPipeline,
   withFrames,
@@ -215,6 +216,38 @@ describe("a pipeline's dirty state", () => {
     const changed = nodes.map((node) => (node.id === "FL-002/plan" && node.type === "agent" ? { ...node, data: { ...node.data, runs: 4 } } : node));
 
     assert.deepEqual(["FL-001", "FL-002"].map((id, index) => isDirty(baselines[index], id, definitionOf(id, changed))), [false, true]);
+  });
+});
+
+describe("reverting a pipeline", () => {
+  it("restores the saved nodes, edges and positions, so the pipeline is clean again", () => {
+    const { nodes, edges, frames, definitionOf } = workspaceOf({ id: "FL-001", position: null });
+    const snapshot = snapshotOf("Refine", definitionOf("FL-001"));
+    const changedNodes = nodes.filter((node) => node.id !== "FL-001/build-lk3j-ab12c").map((node) => (node.id === "FL-001/plan" ? { ...node, position: { x: 1, y: 2 } } : node));
+    const reverted = revertPipeline(changedNodes, edges.slice(1), "FL-001", snapshot, frames.get("FL-001")!, agents);
+    const definition = pipelineDefinition("FL-001", reverted.nodes, reverted.edges, reverted.frame);
+
+    assert.equal(JSON.stringify(definition), JSON.stringify(snapshot.definition));
+    assert.equal(isDirty(snapshot, "Refine", definition), false);
+  });
+
+  it("leaves the other pipelines as they are", () => {
+    const { nodes, edges, frames, definitionOf } = workspaceOf({ id: "FL-001", position: null }, { id: "FL-002", position: null });
+    const snapshot = snapshotOf("Refine", definitionOf("FL-001"));
+    const reverted = revertPipeline(nodes, edges, "FL-001", snapshot, frames.get("FL-001")!, agents);
+    const otherOf = (all: readonly { id: string }[]) => all.filter((item) => item.id.startsWith("FL-002"));
+
+    assert.deepEqual(otherOf(reverted.nodes), otherOf(nodes));
+    assert.deepEqual(otherOf(reverted.edges), otherOf(edges));
+  });
+
+  it("keeps the frame where the flow's position puts it, whatever origin the saved nodes have", () => {
+    const { nodes, edges, frames } = workspaceOf({ id: "FL-001", position: { x: 300, y: 200 }, definition: negative });
+    const reverted = revertPipeline(nodes, edges, "FL-001", snapshotOf("Refine", saved), frames.get("FL-001")!, agents);
+    const group = reverted.nodes.find((node) => node.id === "FL-001") as PipelineNode;
+    const position = flowPositionOf(group.position, reverted.frame);
+
+    assert.ok(Math.abs(position.x - 300) < 1e-9 && Math.abs(position.y - 200) < 1e-9);
   });
 });
 

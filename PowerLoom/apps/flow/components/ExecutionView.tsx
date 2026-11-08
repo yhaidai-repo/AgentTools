@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LocalTime, StationLine, confirmDialog } from "@powerloom/ui";
+import { StationLine, confirmDialog } from "@powerloom/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cancelExecutionAction } from "@/app/actions";
 import { runsSignature } from "@/lib/executionRuns";
@@ -10,13 +9,12 @@ import { stationsOf } from "@/lib/stations";
 import type { ExecutionView as View } from "@/lib/views";
 import type { FlowAgent } from "@/models/FlowAgent";
 import { CurrentRuns } from "./CurrentRuns";
-import { StatusBadge } from "./StatusBadge";
-import { TargetLink } from "./TargetLink";
+import { ExecutionHeader } from "./ExecutionHeader";
 
 const POLL_MS = 3000;
 
-// One execution: its stations line, the run in progress and the results of every run (drawn by the page: `results`), with
-// Cancel while it runs. While running, the page asks /api/executions/<id> every three seconds (quiet while the tab is hidden);
+// One execution: its header (with Cancel while it runs), its stations line, the run in progress and the results of every
+// run (drawn by the page: `results`). While running, the page asks /api/executions/<id> every three seconds (quiet while the tab is hidden);
 // when a run starts or ends, the results are drawn again.
 export function ExecutionView({ initial, agents, results }: { initial: View; agents: FlowAgent[]; results: ReactNode }) {
   const router = useRouter();
@@ -77,21 +75,7 @@ export function ExecutionView({ initial, agents, results }: { initial: View; age
 
   return (
     <div className="execution ui-views">
-      <div className="editor-bar">
-        <Link href="/executions" className="muted">← Executions</Link>
-        <h1 className="exec-title"><code>{execution.id}</code></h1>
-        <span className="muted">of <Link href={`/?flow=${encodeURIComponent(execution.flowId)}`}>{execution.flowName}</Link> v{execution.flowVersion}</span>
-        <span className="muted">for <TargetLink target={execution.target} /></span>
-        <StatusBadge tone={execution.status} />
-        <span className="spacer" />
-        <Link href={`/runs?execution=${encodeURIComponent(execution.id)}`} className="button-link" title="The runs of this execution">Runs</Link>
-        <Link href={`/tasks?execution=${encodeURIComponent(execution.id)}`} className="button-link" title="The tasks of this execution">Tasks</Link>
-        {running && <button type="button" className="danger" onClick={cancel} disabled={busy}>{busy ? "Cancelling…" : "Cancel"}</button>}
-      </div>
-      <div className="run-bar">
-        <span className="text">started <LocalTime date={execution.startedAt} />{execution.finishedAt && <>, finished <LocalTime date={execution.finishedAt} /></>}</span>
-        {running && <span className="text live">live</span>}
-      </div>
+      <ExecutionHeader execution={execution} busy={busy} onCancel={cancel} />
       {execution.error && <div className="problems">{execution.error}</div>}
       {error && <div className="problems">{error}</div>}
       <StationLine stations={stationsOf(execution, agents)} running={currentRuns.length > 0} />

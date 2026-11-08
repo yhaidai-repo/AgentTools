@@ -1,26 +1,37 @@
-import { readFlows } from "@powerloom/core/src/flows";
-import { ExecutionsList } from "@/components/ExecutionsList";
+import { ExecutionsCanvas } from "@/components/ExecutionsCanvas";
 import { FlowTablesMissing } from "@/components/FlowTablesMissing";
 import { NoVault } from "@/components/NoVault";
+import { loadAgentPalette } from "@/lib/agents";
 import { currentVault } from "@/lib/currentVault";
-import { getDb } from "@/lib/db";
-import { listExecutions } from "@/lib/flows";
+import { latestExecutionViews, listFlowExecutions } from "@/lib/flows";
 import { unlessFlowTablesMissing } from "@/lib/flowTables";
 
 export const dynamic = "force-dynamic";
 
-// The vault's executions, newest first; `?flow=<id>` narrows to one flow.
-export default async function ExecutionsPage({ searchParams }: { searchParams: Promise<{ flow?: string }> }) {
+// The vault's executions on one canvas: each flow that has run is a frame on its newest execution, with a pager to the
+// older ones. `?flow=<id>` opens the view on that flow's frame.
+export default async function ExecutionsPage({ searchParams }: { searchParams: Promise<{ flow?: string | string[] }> }) {
   const vault = await currentVault();
 
-  if (!vault) return <NoVault title="Executions" />;
+  if (!vault) {
+    return <NoVault title="Executions" />;
+  }
 
-  const flowId = (await searchParams).flow?.trim() || null;
-  const loaded = await unlessFlowTablesMissing(() => Promise.all([listExecutions(vault, flowId), readFlows(getDb(), vault)]));
+  const loaded = await unlessFlowTablesMissing(() => Promise.all([loadExecutions(vault), loadAgentPalette()]));
 
-  if (!loaded) return <FlowTablesMissing title="Executions" />;
+  if (!loaded) {
+    return <FlowTablesMissing title="Executions" />;
+  }
 
-  const [executions, flows] = loaded;
+  const [{ lists, latest }, palette] = loaded;
+  const { flow } = await searchParams;
+  const focusFlowId = typeof flow === "string" && lists.some((list) => list.flowId === flow) ? flow : null;
 
-  return <ExecutionsList executions={executions} flows={flows.map((flow) => ({ id: flow.id, name: flow.name }))} flowId={flowId} />;
+  return <ExecutionsCanvas key={vault} lists={lists} latest={latest} agents={palette.agents} agentOrder={palette.order} focusFlowId={focusFlowId} />;
+}
+
+async function loadExecutions(vault: string) {
+  const lists = await listFlowExecutions(vault);
+
+  return { lists, latest: await latestExecutionViews(lists, vault) };
 }

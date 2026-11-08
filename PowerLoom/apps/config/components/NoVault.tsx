@@ -1,4 +1,4 @@
-import { OpenVaultsButton } from "./OpenVaultsButton";
+import { OpenVaultsButton } from "@powerloom/ui";
 
 // What the Settings page shows while PowerLoom has no vault (user decision 2026-10-06).
 export function NoVault({ title }: { title: string }) {
