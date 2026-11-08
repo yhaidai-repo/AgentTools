@@ -31,6 +31,17 @@ describe("taskListConditions", () => {
     assert.ok(params.includes("FX-7"));
   });
 
+  it("lists an execution's tasks whenever they were created: a flow run claims a task that is older than the run", () => {
+    const { sql } = queryOf({ ...EVERY_TASK, executionId: "FX-7" });
+
+    assert.doesNotMatch(sql, /"created_at"/);
+  });
+
+  it("keeps the period for a flow and for every flow task", () => {
+    assert.match(queryOf({ ...EVERY_TASK, flowId: "FL-3" }).sql, /"local_item"\."created_at" >= \$\d+/);
+    assert.match(queryOf({ ...EVERY_TASK, flowRunsOnly: true }).sql, /"local_item"\."created_at" >= \$\d+/);
+  });
+
   it("narrows to one flow through its executions, in the same query", () => {
     const { sql, params } = queryOf({ ...EVERY_TASK, flowId: "FL-3" });
 

@@ -1,5 +1,6 @@
 import type { PhasePlan, PlanContent } from "@powerloom/db";
 import { MarkdownBlock } from "../components/MarkdownBlock";
+import { MarkdownInline } from "../components/MarkdownInline";
 import { TitledList } from "../components/TitledList";
 
 const VERDICTS: Record<PlanContent["checker"]["verdict"], string> = { passed: "passed", issues: "issues found", "not-run": "not run" };
@@ -46,7 +47,7 @@ function WaveTable({ wave, plans }: { wave: number; plans: PhasePlan[] }) {
             {plans.map((plan) => (
               <tr key={plan.id}>
                 <td>{plan.id}</td>
-                <td>{plan.objective}</td>
+                <td><MarkdownInline text={plan.objective} /></td>
                 <td><TaskList plan={plan} /></td>
                 <td>{plan.requirements.join(", ")}</td>
                 <td>{plan.dependsOn.join(", ")}</td>
@@ -60,5 +61,5 @@ function WaveTable({ wave, plans }: { wave: number; plans: PhasePlan[] }) {
 }
 
 function TaskList({ plan }: { plan: PhasePlan }) {
-  return <ul>{plan.tasks.map((task, index) => <li key={index}>{task.name} <small>({task.type}, {task.status})</small></li>)}</ul>;
+  return <ul>{plan.tasks.map((task, index) => <li key={index}><MarkdownInline text={task.name} /> <small>({task.type}, {task.status})</small></li>)}</ul>;
 }

@@ -64,6 +64,7 @@ export { EditorConflictNotice } from "./components/EditorConflictNotice";
 export { FileInput } from "./components/FileInput";
 export { Folded } from "./components/Folded";
 export { MarkdownBlock } from "./components/MarkdownBlock";
+export { MarkdownInline } from "./components/MarkdownInline";
 export { MarkdownText } from "./components/MarkdownText";
 export { PbiLinkedText } from "./components/PbiLinkedText";
 export { RunningStrip } from "./components/RunningStrip";

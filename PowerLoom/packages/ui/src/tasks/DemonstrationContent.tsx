@@ -1,6 +1,7 @@
 import type { GuidePackageData } from "@powerloom/core";
 import type { ItemDetail } from "@powerloom/core/src/models/ItemDetail";
 import { MarkdownBlock } from "../components/MarkdownBlock";
+import { MarkdownInline } from "../components/MarkdownInline";
 import type { TaskHrefs } from "../models/TaskHrefs";
 
 export function DemonstrationContent({ item, hrefs }: { item: ItemDetail["item"]; hrefs: TaskHrefs }) {
@@ -14,7 +15,7 @@ export function DemonstrationContent({ item, hrefs }: { item: ItemDetail["item"]
     <p className="muted">Images stay with this task’s history, independently of temporary browser recordings.</p>
     <MarkdownBlock text={pkg.guide.markdown} imageUrls={imageUrls} />
     <details><summary>Publication handoff</summary><MarkdownBlock text={pkg.files.find(f => f.path === "publish-task.md")?.text ?? "Not prepared."} imageUrls={{}} /></details>
-    <details><summary>Verification and remaining work</summary><MarkdownBlock text={pkg.guide.verification} imageUrls={{}} /><ul>{pkg.guide.blockers.map(b => <li key={b}>{b}</li>)}</ul></details>
+    <details><summary>Verification and remaining work</summary><MarkdownBlock text={pkg.guide.verification} imageUrls={{}} /><ul>{pkg.guide.blockers.map(b => <li key={b}><MarkdownInline text={b} /></li>)}</ul></details>
     <details><summary>Manifest</summary><pre>{pkg.files.find(f => f.path === "manifest.json")?.text}</pre></details>
   </>;
 }

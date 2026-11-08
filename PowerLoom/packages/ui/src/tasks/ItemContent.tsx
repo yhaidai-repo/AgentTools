@@ -2,6 +2,7 @@ import { isHumanTaskData } from "@powerloom/core/src/humanTasks";
 import type { ItemDetail } from "@powerloom/core/src/models/ItemDetail";
 import { isOpen } from "@powerloom/core/src/tasks/items";
 import { MarkdownBlock } from "../components/MarkdownBlock";
+import { MarkdownInline } from "../components/MarkdownInline";
 import { MarkdownText } from "../components/MarkdownText";
 import { PbiLinkedText } from "../components/PbiLinkedText";
 import type { TaskHrefs } from "../models/TaskHrefs";
@@ -163,7 +164,7 @@ function Bullets({ title, items }: { title: string; items: string[] | undefined 
   return (
     <>
       <h2>{title}</h2>
-      {items && items.length > 0 ? <ul>{items.map((entry, index) => <li key={index}>{entry}</li>)}</ul> : <p className="muted">None.</p>}
+      {items && items.length > 0 ? <ul>{items.map((entry, index) => <li key={index}><MarkdownInline text={entry} /></li>)}</ul> : <p className="muted">None.</p>}
     </>
   );
 }

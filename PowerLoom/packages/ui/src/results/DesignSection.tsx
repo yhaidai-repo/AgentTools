@@ -1,5 +1,6 @@
 import type { design } from "@powerloom/db";
 import { MarkdownBlock } from "../components/MarkdownBlock";
+import { MarkdownInline } from "../components/MarkdownInline";
 import { TitledList } from "../components/TitledList";
 
 type Design = typeof design.$inferSelect;
@@ -34,10 +35,10 @@ function PlanTable({ design }: { design: Design }) {
           {design.plan.map((step, index) => (
             <tr key={index}>
               <td>{index + 1}</td>
-              <td>{step.step}</td>
+              <td><MarkdownInline text={step.step} /></td>
               <td>{step.repo}</td>
               <td>{step.locations.join(", ")}</td>
-              <td>{step.change}</td>
+              <td><MarkdownInline text={step.change} /></td>
               <td>{step.agentDoable ? "yes" : "no"}</td>
             </tr>
           ))}

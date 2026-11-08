@@ -10,11 +10,11 @@ const PAGES = [
   { href: "/tasks", label: "Tasks" },
   { href: "/reviews", label: "Reviews" },
   { href: "/vault", label: "Vault" },
+  { href: "/agents", label: "Agents" },
 ];
 
 // The top menu's page links; the page you are on (or one of its sub-pages) is the lit pill. The Flow and Configuration
-// apps (each with its own header, design powerloom-flow 2026-11-03) are external links at the end. The agent pages open
-// from the agent links and tags on runs, tasks and the dashboard.
+// apps (each with its own header, design powerloom-flow 2026-11-03) are external links at the end.
 export function NavLinks({ flowUrl, configUrl }: { flowUrl: string; configUrl: string }) {
   const pathname = usePathname();
 
