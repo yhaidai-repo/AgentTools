@@ -1,6 +1,6 @@
 "use server";
 
-import { actOnSelectedTasksFromForm, attachTaskFilesFromForm, closeItemCommand, closeItemFromForm, deleteItemCommand, editTaskFromForm, saveTaskNotesFromForm, submitFindingFromForm } from "@powerloom/core";
+import { attachTaskFilesFromForm, closeItemCommand, closeItemFromForm, deleteItemCommand, editTaskFromForm, saveTaskNotesFromForm, submitFindingFromForm } from "@powerloom/core";
 import type { ActionResult } from "@powerloom/ui";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -8,11 +8,6 @@ import { flowCommandContext, runFlowCommand } from "@/lib/commandContext";
 
 // Flow's actions on tasks: the same commands as the web app's, through Flow's command context. Every page is drawn from
 // the database, so a change only needs the pages to render again.
-
-// The Tasks list's selection bar: Cancel, Re-run and Start over for the ticked tasks.
-export async function actOnSelected(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  return changed(await actOnSelectedTasksFromForm(flowCommandContext(), form));
-}
 
 // Answer / dismiss a question or finding, finish / cancel a human task, with the files attached.
 export async function closeItem(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {

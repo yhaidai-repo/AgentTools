@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { FlowDefinition } from "@powerloom/core/src/models/FlowDefinition";
+import type { TaskBlockTask } from "@/models/TaskBlockTask";
+import { blockStepsOf, stepAgentsOf } from "./taskBlockSteps";
+
+const at = { x: 0, y: 0 };
+
+// The canvas lists Build before Plan, but Build waits for Plan.
+const definition: FlowDefinition = {
+  nodes: [
+    { id: "build", type: "agent", agent: "builder", kind: "implementation", title: "Build", position: at },
+    { id: "plan", type: "agent", agent: "planner", kind: "planning", title: "Plan", position: at },
+  ],
+  edges: [{ id: "e1", from: "plan", to: "build", kind: "required" }],
+};
+
+const agents = stepAgentsOf({ agents: [{ id: "planner", label: "Planner" }, { id: "builder", label: "Builder" }], order: ["planner", "builder"] });
+
+function task(id: string, nodeId: string, overrides: Partial<TaskBlockTask> = {}): TaskBlockTask {
+  return { id, kind: "planning", status: "done", assignee: "agent:planner", heldBy: [], parentId: null, title: id, nodeId, data: { key: null, dependsOn: null }, updatedAt: "2026-11-08T10:00:00Z", runs: [], ...overrides };
+}
+
+function stepsOf(tasks: TaskBlockTask[], status: "running" | "done" = "running") {
+  return blockStepsOf({ id: "FX-1", status, tasks }, definition, agents);
+}
+
+describe("blockStepsOf", () => {
+  it("orders the agent steps as the flow runs them, not as the canvas lists them", () => {
+    const steps = stepsOf([]);
+
+    assert.deepEqual(steps.map((step) => step.key), ["plan", "build"]);
+    assert.deepEqual(steps.map((step) => (step.type === "agent" ? step.number : 0)), [1, 2]);
+  });
+
+  it("puts a human task right after the step it follows", () => {
+    const plan = task("XT-1", "plan", { data: { key: "FX-1:plan", dependsOn: null }, runs: [{ id: 19, outcome: "success" }] });
+    const review = task("HT-2", "plan", { kind: "human", assignee: "human", status: "open", parentId: "XT-1" });
+    const build = task("XT-3", "build", { kind: "implementation", assignee: "agent:builder", status: "open", data: { key: "FX-1:build", dependsOn: ["HT-2"] } });
+
+    assert.deepEqual(stepsOf([plan, review, build]).map((step) => `${step.type}:${step.key}`), ["agent:plan", "human:HT-2", "agent:build"]);
+  });
+
+  it("shows the agent's name and its canvas colour, and the step's runs newest first", () => {
+    const plan = task("XT-1", "plan", { data: { key: "FX-1:plan", dependsOn: null }, runs: [{ id: 19, outcome: "success" }, { id: 18, outcome: "failed" }] });
+    const [first] = stepsOf([plan]);
+
+    assert.equal(first.type, "agent");
+    assert.equal(first.type === "agent" && first.agentLabel, "Planner");
+    assert.equal(first.type === "agent" && first.color, "var(--series-1)");
+    assert.deepEqual(first.type === "agent" && first.runs.map((run) => run.id), [19, 18]);
+  });
+
+  it("tells a waiting human task from a closed one", () => {
+    const open = task("HT-1", "plan", { kind: "human", assignee: "human", status: "open" });
+    const closed = task("HT-2", "plan", { kind: "human", assignee: "human", status: "done" });
+
+    assert.deepEqual(stepsOf([open, closed]).filter((step) => step.type === "human").map((step) => step.bucket), ["you", "done"]);
+  });
+
+  it("leaves out a deleted human task and keeps one of no step at the end", () => {
+    const deleted = task("HT-1", "plan", { kind: "human", assignee: "human", status: "deleted" });
+    const loose = task("HT-2", "gone", { kind: "human", assignee: "human", status: "open" });
+
+    assert.deepEqual(stepsOf([deleted, loose]).map((step) => step.key), ["plan", "build", "HT-2"]);
+  });
+
+  it("gives a step without a task no bucket, so it shows only under All", () => {
+    const [plan] = stepsOf([], "done");
+
+    assert.equal(plan.bucket, null);
+    assert.equal(plan.status, "skipped");
+  });
+});
