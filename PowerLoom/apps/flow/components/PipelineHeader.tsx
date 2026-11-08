@@ -11,11 +11,11 @@ import type { PipelineView } from "@/models/PipelineView";
 export function PipelineHeader({ view, actions }: HeaderPartProps) {
   return (
     <div className="pipeline-header" onPointerDown={() => actions.focus(view.id)}>
-      <CollapseButton view={view} actions={actions} />
       <input className="name nodrag" size={nameSize(view.name)} value={view.name} onChange={(event) => actions.rename(view.id, event.target.value)} placeholder="Pipeline name" aria-label="Pipeline name" />
       {view.dirty && <UnsavedDot saved={view.saved} />}
       {view.runningExecutionId && <ExecutionChip executionId={view.runningExecutionId} />}
       <div className="pipeline-controls reveal">
+        <CollapseButton view={view} actions={actions} />
         {view.dirty && <SaveButton view={view} actions={actions} />}
         <RunButton view={view} actions={actions} />
         <ApprovalSelect view={view} actions={actions} />
