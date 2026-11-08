@@ -9,18 +9,17 @@ import { getDb } from "./db";
 // stays at the station it was at, and the page tells why.
 const STATIONS: { key: string; name: string; statuses: PipelineStatus[] }[] = [
   { key: "new", name: "New", statuses: ["new"] },
-  { key: "refinement", name: "Refinement", statuses: ["ready-for-refinement", "refining"] },
-  { key: "research", name: "Research", statuses: ["needs-research", "researching"] },
-  { key: "design", name: "Planning", statuses: ["ready-for-design", "designing"] },
+  { key: "progress", name: "In progress", statuses: ["in-progress"] },
   { key: "ready", name: "Ready for dev", statuses: ["ready-for-dev"] },
   { key: "development", name: "Development", statuses: ["development"] },
-  { key: "test", name: "Test", statuses: ["ready-for-test", "testing", "tested", "test-failed"] },
+  { key: "test", name: "Test", statuses: ["tested", "test-failed"] },
   { key: "done", name: "Done", statuses: ["done"] },
 ];
 
 // A finished task of these kinds passes its station even when the PBI's status never went there (user decision
-// 2026-10-21): e.g. a planning task created as non-blocking, or tests that ran before the test stage existed.
-const STATION_TASK_KINDS: Record<string, string[]> = { refinement: ["refinement"], research: ["research"], design: ["planning", "design"], test: ["test"] };
+// 2026-10-21): e.g. a planning task created as non-blocking, or tests that ran before the test stage existed. The agents
+// that move a PBI to in-progress share one station (user decision 2026-11-08).
+const STATION_TASK_KINDS: Record<string, string[]> = { progress: ["refinement", "research", "planning", "design"], test: ["test"] };
 
 interface Stay {
   status: string;

@@ -93,7 +93,7 @@ public sealed class ItemActionsTests(PowerLoomHost host)
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        db.WorkItems.Add(new WorkItem { AdoId = TestedAdoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Tested PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.Testing, SyncedAt = DateTime.UtcNow });
+        db.WorkItems.Add(new WorkItem { AdoId = TestedAdoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Tested PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.Development, SyncedAt = DateTime.UtcNow });
         db.LocalItems.Add(new LocalItem { Id = $"TT-{TestedAdoId}-001", Kind = ItemKinds.Test, PbiId = TestedAdoId, Vault = PowerLoomHost.Vault, Title = "Test it", Status = ItemStatus.Open, Assignee = "agent:autotest", HeldBy = "[]" });
         db.LocalItems.Add(new LocalItem { Id = $"TR-{TestedAdoId}-001", Kind = ItemKinds.TestReport, PbiId = TestedAdoId, Vault = PowerLoomHost.Vault, Title = "Report", Status = ItemStatus.Done, Assignee = "agent:autotest", HeldBy = "[]" });
 
@@ -105,7 +105,7 @@ public sealed class ItemActionsTests(PowerLoomHost host)
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        db.WorkItems.Add(new WorkItem { AdoId = AdoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Items PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.Refining, SyncedAt = DateTime.UtcNow });
+        db.WorkItems.Add(new WorkItem { AdoId = AdoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Items PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.InProgress, SyncedAt = DateTime.UtcNow });
         db.Repos.Add(new Repo { Id = "r-conf", AdoProject = "Proj", Name = "ConfRepo", RemoteUrl = "https://x", Vault = PowerLoomHost.Vault });
         db.LocalItems.Add(new LocalItem { Id = $"Q-{AdoId}-001", Kind = ItemKinds.Question, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Which repos?", Status = ItemStatus.Open, Assignee = "human", Body = "Repos?", Data = """{"key":"repos:ConfRepo"}""", HeldBy = "[]" });
         db.LocalItems.Add(new LocalItem { Id = $"HT-{AdoId}-001", Kind = ItemKinds.Human, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Do it", Status = ItemStatus.Open, Assignee = "human", HeldBy = "[]" });

@@ -78,14 +78,14 @@ public sealed class SyncPbisTests(PowerLoomHost host)
         Assert.Equal(1, await CountSnapshotsAsync("proj\\Sprint 7"));
 
         ado.WorkItems[3] = WorkItemMapperTests.Item(51001, 2, """{"System.WorkItemType":"Product Backlog Item","System.Title":"The PBI","System.State":"Committed","System.IterationPath":"proj\\Sprint 7","System.Description":"<p>v2</p>"}""");
-        await SetStatusAsync(51001, PipelineStatus.Refining);
+        await SetStatusAsync(51001, PipelineStatus.InProgress);
 
         await Sync(null);
 
         var updated = await LoadAsync(51001);
 
         // A content change brings the new text and keeps the status.
-        Assert.Equal((PipelineStatus.Refining, "v2", 2), (updated.PipelineStatus, updated.DescriptionMd, updated.Rev));
+        Assert.Equal((PipelineStatus.InProgress, "v2", 2), (updated.PipelineStatus, updated.DescriptionMd, updated.Rev));
     }
 
     [Fact]

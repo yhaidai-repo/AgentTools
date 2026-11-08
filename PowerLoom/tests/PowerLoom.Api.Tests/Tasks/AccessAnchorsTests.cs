@@ -77,7 +77,7 @@ public sealed class AccessAnchorsTests(PowerLoomHost host)
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        db.WorkItems.Add(new WorkItem { AdoId = AdoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Anchors PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.Researching, SyncedAt = DateTime.UtcNow });
+        db.WorkItems.Add(new WorkItem { AdoId = AdoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Anchors PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.InProgress, SyncedAt = DateTime.UtcNow });
         db.LocalItems.Add(new LocalItem { Id = Sql, Kind = ItemKinds.Human, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Access to pos-dev for research", Status = ItemStatus.Open, Assignee = "human", Data = """{"accessRequest":{"kind":"sql","resource":"pos-dev","agentTaskId":"AT-63002-001"}}""", HeldBy = "[]" });
         db.LocalItems.Add(new LocalItem { Id = Confluence, Kind = ItemKinds.Human, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Access to Confluence for research", Status = ItemStatus.Open, Assignee = "human", Data = """{"accessRequest":{"kind":"confluence","resource":"x.atlassian.net","agentTaskId":"AT-63002-001"}}""", HeldBy = "[]" });
         db.LocalItems.Add(new LocalItem { Id = Research, Kind = ItemKinds.Research, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Research", Status = ItemStatus.Done, Assignee = "agent:research", Attempts = 1, Data = $$$"""{"rerunAfter":["{{{Sql}}}","{{{Confluence}}}"]}""", HeldBy = "[]" });

@@ -46,7 +46,7 @@ public sealed class AgentRunTests(PowerLoomHost host)
         Assert.Single(session.Executed.MessagesOf<DispatchAgent>());
         Assert.Equal((ItemStatus.Open, $"[\"Waiting for you: Q-{waiting}-001\"]"), (held.Status, held.HeldBy));
         Assert.Equal((ItemStatus.InProgress, "[]"), (started.Status, started.HeldBy));
-        Assert.Equal(PipelineStatus.Researching, (await LoadPbiAsync(ready)).PipelineStatus);
+        Assert.Equal(PipelineStatus.InProgress, (await LoadPbiAsync(ready)).PipelineStatus);
 
         // Busy once, then accepted: the retry is a delayed message, polled from the database.
         await WaitUntilAsync(() => runner.Requests.Count(request => request.TaskId == started.Id) == 2);
@@ -220,7 +220,7 @@ public sealed class AgentRunTests(PowerLoomHost host)
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        db.WorkItems.Add(new WorkItem { AdoId = adoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = $"PBI {adoId}", AdoState = "Committed", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.NeedsResearch, SyncedAt = DateTime.UtcNow });
+        db.WorkItems.Add(new WorkItem { AdoId = adoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = $"PBI {adoId}", AdoState = "Committed", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.InProgress, SyncedAt = DateTime.UtcNow });
 
         if (withResearchTask)
             db.LocalItems.Add(new LocalItem { Id = $"AT-{adoId}-001", Kind = ItemKinds.Research, PbiId = adoId, Vault = PowerLoomHost.Vault, Title = "Research the PBI", Status = ItemStatus.Open, Assignee = $"agent:{Agent}", HeldBy = "[]" });

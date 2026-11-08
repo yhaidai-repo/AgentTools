@@ -15,9 +15,9 @@ public sealed class PipelineStatusDerivationTests
         var question = Item(ItemKinds.Question, "human", ItemStatus.Open);
         var finding = Item(ItemKinds.Finding, "human", ItemStatus.Open);
 
-        Assert.Equal(PipelineStatus.Designing, PipelineStatusDerivation.Derive([research, planning, question]));
+        Assert.Equal(PipelineStatus.InProgress, PipelineStatusDerivation.Derive([research, planning, question]));
         Assert.Equal(PipelineStatus.WaitingHuman, PipelineStatusDerivation.Derive([research, question]));
-        Assert.Equal(PipelineStatus.NeedsResearch, PipelineStatusDerivation.Derive([research, finding]));
+        Assert.Equal(PipelineStatus.InProgress, PipelineStatusDerivation.Derive([research, finding]));
         Assert.Equal(PipelineStatus.ReadyForDev, PipelineStatusDerivation.Derive([Item(ItemKinds.Planning, "agent:planning", ItemStatus.Done)]));
         Assert.Null(PipelineStatusDerivation.Derive([Item(ItemKinds.Docs, "agent:tech-writer", ItemStatus.Open)]));
     }
@@ -29,8 +29,8 @@ public sealed class PipelineStatusDerivationTests
         var running = Item(ItemKinds.Design, "agent:design", ItemStatus.InProgress);
         var done = Item(ItemKinds.Design, "agent:design", ItemStatus.Done);
 
-        Assert.Equal(PipelineStatus.ReadyForDesign, PipelineStatusDerivation.Derive([waiting]));
-        Assert.Equal(PipelineStatus.Designing, PipelineStatusDerivation.Derive([running]));
+        Assert.Equal(PipelineStatus.InProgress, PipelineStatusDerivation.Derive([waiting]));
+        Assert.Equal(PipelineStatus.InProgress, PipelineStatusDerivation.Derive([running]));
         Assert.Equal(PipelineStatus.ReadyForDev, PipelineStatusDerivation.Derive([done]));
     }
 
@@ -47,7 +47,7 @@ public sealed class PipelineStatusDerivationTests
         Assert.Equal(PipelineStatus.ReadyForDev, PipelineStatusDerivation.Derive([refined, optionalQuestion, optionalResearch]));
         Assert.Equal(PipelineStatus.WaitingHuman, PipelineStatusDerivation.Derive([refined, openQuestion]));
         Assert.Null(PipelineStatusDerivation.Derive([refined, stuckResearch]));
-        Assert.Equal(PipelineStatus.ReadyForRefinement, PipelineStatusDerivation.Derive([Item(ItemKinds.Refinement, "agent:refinement", ItemStatus.Open)]));
+        Assert.Equal(PipelineStatus.InProgress, PipelineStatusDerivation.Derive([Item(ItemKinds.Refinement, "agent:refinement", ItemStatus.Open)]));
     }
 
     // The test stage (user decision 2026-10-21): a test task moves a PBI in development; its report decides the outcome.
@@ -61,12 +61,12 @@ public sealed class PipelineStatusDerivationTests
         var failed = Report(done, """{"report":{"results":[{"case":"AC 1","verdict":"fail","bug":"PBI-40001"}]}}""");
         var design = Item(ItemKinds.Design, "agent:design", ItemStatus.Done);
 
-        Assert.Equal(PipelineStatus.ReadyForTest, PipelineStatusDerivation.DeriveTestStage([open]));
-        Assert.Equal(PipelineStatus.Testing, PipelineStatusDerivation.DeriveTestStage([open, running]));
+        Assert.Equal(PipelineStatus.Development, PipelineStatusDerivation.DeriveTestStage([open]));
+        Assert.Equal(PipelineStatus.Development, PipelineStatusDerivation.DeriveTestStage([open, running]));
         Assert.Equal(PipelineStatus.Tested, PipelineStatusDerivation.DeriveTestStage([done, passed]));
         Assert.Equal(PipelineStatus.TestFailed, PipelineStatusDerivation.DeriveTestStage([done, failed]));
         Assert.Null(PipelineStatusDerivation.DeriveTestStage([design]));
-        Assert.Equal(PipelineStatus.Testing, PipelineStatusDerivation.Derive([design, running]));
+        Assert.Equal(PipelineStatus.Development, PipelineStatusDerivation.Derive([design, running]));
         Assert.Equal(PipelineStatus.Tested, PipelineStatusDerivation.Derive([design, done, passed]));
     }
 

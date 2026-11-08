@@ -147,7 +147,7 @@ public sealed class PbiActionsTests(PowerLoomHost host)
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        await db.WorkItems.Where(row => row.AdoId == adoId).ExecuteUpdateAsync(set => set.SetProperty(row => row.PipelineStatus, PipelineStatus.Refining));
+        await db.WorkItems.Where(row => row.AdoId == adoId).ExecuteUpdateAsync(set => set.SetProperty(row => row.PipelineStatus, PipelineStatus.InProgress));
         db.LocalItems.Add(new LocalItem { Id = $"Q-{adoId}-001", Kind = ItemKinds.Question, PbiId = adoId, Vault = PowerLoomHost.Vault, Title = "Repos?", Status = ItemStatus.Open, Assignee = "human", Data = """{"key":"repos:ActRepo"}""", HeldBy = "[]" });
         db.LocalItems.Add(new LocalItem { Id = $"AT-{adoId}-001", Kind = ItemKinds.Research, PbiId = adoId, Vault = PowerLoomHost.Vault, Title = "Research", Status = ItemStatus.Open, Assignee = "agent:research", HeldBy = "[]" });
         db.LocalItems.Add(new LocalItem { Id = $"HT-{adoId}-001", Kind = ItemKinds.Human, PbiId = adoId, Vault = PowerLoomHost.Vault, Title = "Attach it", Status = ItemStatus.Open, Assignee = "human", HeldBy = "[]" });

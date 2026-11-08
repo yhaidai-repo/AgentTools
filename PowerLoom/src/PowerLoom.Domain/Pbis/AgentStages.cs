@@ -19,10 +19,10 @@ public static class AgentStages
     /// <summary>The stages in pipeline order.</summary>
     public static readonly IReadOnlyList<AgentStage> Pipeline =
     [
-        new(ItemKinds.Refinement, "RT", PipelineStatus.Refining, PipelineStatus.ReadyForRefinement, "Refine the PBI"),
-        new(ItemKinds.Research, "AT", PipelineStatus.Researching, PipelineStatus.NeedsResearch, "Research the PBI"),
-        new(ItemKinds.Planning, "DT", PipelineStatus.Designing, PipelineStatus.ReadyForDesign, "Plan the implementation"),
-        new(ItemKinds.Test, "TT", PipelineStatus.Testing, PipelineStatus.ReadyForTest, "Test the PBI"),
+        new(ItemKinds.Refinement, "RT", PipelineStatus.InProgress, PipelineStatus.InProgress, "Refine the PBI"),
+        new(ItemKinds.Research, "AT", PipelineStatus.InProgress, PipelineStatus.InProgress, "Research the PBI"),
+        new(ItemKinds.Planning, "DT", PipelineStatus.InProgress, PipelineStatus.InProgress, "Plan the implementation"),
+        new(ItemKinds.Test, "TT", PipelineStatus.Development, PipelineStatus.Development, "Test the PBI"),
     ];
 
     public static string AssigneeOf(string agentId) => $"{AgentPrefix}{agentId}";

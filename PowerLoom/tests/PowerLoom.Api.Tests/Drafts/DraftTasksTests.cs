@@ -72,7 +72,7 @@ public sealed class DraftTasksTests(PowerLoomHost host)
         var run = new AgentRun { PbiId = adoId, Stage = "research", Outcome = RunOutcome.Success, EndedAt = DateTime.UtcNow };
         var capture = new VaultCapture { Run = run, PbiId = adoId, Title = "Topic", Project = "pos", Target = "[[pos-index]]", Captured = "[]", ToFill = "[]", Name = captureName, Assumptions = "[]", Status = "created", Errors = "[]" };
 
-        db.WorkItems.Add(new WorkItem { AdoId = adoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = $"PBI {adoId}", AdoState = "Committed", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.Researching, SyncedAt = DateTime.UtcNow });
+        db.WorkItems.Add(new WorkItem { AdoId = adoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = $"PBI {adoId}", AdoState = "Committed", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.InProgress, SyncedAt = DateTime.UtcNow });
         db.VaultCaptures.Add(capture);
         await db.SaveChangesAsync();
 

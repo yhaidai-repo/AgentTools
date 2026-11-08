@@ -39,7 +39,7 @@ public sealed class HandoffDeletionTests(PowerLoomHost host)
         var (planning, review) = ($"PT-{AdoId}-001", $"HT-{AdoId}-001");
         var run = new AgentRun { PbiId = AdoId, ItemId = planning, Stage = "planning", Outcome = RunOutcome.Success };
 
-        db.WorkItems.Add(new WorkItem { AdoId = AdoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Handed off PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.ReadyForDesign, SyncedAt = DateTime.UtcNow });
+        db.WorkItems.Add(new WorkItem { AdoId = AdoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Handed off PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.InProgress, SyncedAt = DateTime.UtcNow });
         db.LocalItems.Add(new LocalItem { Id = planning, Kind = "planning", PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Plan", Status = ItemStatus.Done, Assignee = "agent:planning", HeldBy = "[]" });
         db.LocalItems.Add(new LocalItem { Id = review, Kind = ItemKinds.Human, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = "Review the plan", Status = ItemStatus.Open, Assignee = "human", HeldBy = "[]" });
         db.AgentRuns.Add(run);

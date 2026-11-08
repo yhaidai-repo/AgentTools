@@ -45,10 +45,10 @@ public static class PipelineStatusDerivation
         var tests = items.Where(item => item.Kind == ItemKinds.Test && AgentStages.IsAgentTask(item.Assignee)).ToList();
 
         if (tests.Any(task => task.Status == ItemStatus.InProgress))
-            return PipelineStatus.Testing;
+            return PipelineStatus.Development;
 
         if (tests.Any(task => task.Status == ItemStatus.Open))
-            return PipelineStatus.ReadyForTest;
+            return PipelineStatus.Development;
 
         return TestOutcome(items, tests);
     }

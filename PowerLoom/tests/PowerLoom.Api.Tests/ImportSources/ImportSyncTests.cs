@@ -46,7 +46,7 @@ public sealed class ImportSyncTests(PowerLoomHost host)
         Assert.False(File.Exists(Path.Combine(host.ImportRoot, "outlook", "mail-52001.json")));
         Assert.False(File.Exists(Path.Combine(host.ImportRoot, "outlook", "mail-1.json")));
         Assert.Equal("Not valid JSON", (await File.ReadAllTextAsync(Path.Combine(host.ImportRoot, "outlook", "failed", "broken.json.reason.txt")))[..14]);
-        Assert.Equal(PipelineStatus.ReadyForRefinement, await StatusAsync(52001));
+        Assert.Equal(PipelineStatus.InProgress, await StatusAsync(52001));
         Assert.Contains(new ImportSourceStatus("outlook", 0, 1), (await ImportStatusAsync()).Sources);
         Assert.False(await ExistsAsync(52002));
     }

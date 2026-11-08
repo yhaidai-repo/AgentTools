@@ -66,7 +66,7 @@ public sealed class ScheduleReviewFixTests(PowerLoomHost host)
         }));
         Assert.Contains(changes.Sent.MessagesOf<PbiChanged>(), message => message.AdoId == id);
         using (var scope = host.Host.Services.CreateScope())
-            Assert.Equal(PipelineStatus.ReadyForTest, await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().WorkItems.Where(row => row.AdoId == id).Select(row => row.PipelineStatus).SingleAsync());
+            Assert.Equal(PipelineStatus.Development, await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().WorkItems.Where(row => row.AdoId == id).Select(row => row.PipelineStatus).SingleAsync());
         var again = await host.Host.Services.TrackActivity().Timeout(TimeSpan.FromSeconds(30)).ExecuteAndWaitAsync((Func<IMessageContext, Task>)(async _ =>
         {
             await host.Host.PostJson(new { }, $"/api/task-schedules/{saved!.Id}/tick").Receive<TickResult>();

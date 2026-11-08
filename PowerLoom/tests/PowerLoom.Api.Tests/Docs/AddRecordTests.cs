@@ -93,7 +93,7 @@ public sealed class AddRecordTests(PowerLoomHost host)
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
         var id = $"F-{adoId}-001";
 
-        db.WorkItems.Add(new WorkItem { AdoId = adoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = $"PBI {adoId}", AdoState = "Committed", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.Refining, SyncedAt = DateTime.UtcNow });
+        db.WorkItems.Add(new WorkItem { AdoId = adoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = $"PBI {adoId}", AdoState = "Committed", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.InProgress, SyncedAt = DateTime.UtcNow });
         db.LocalItems.Add(new LocalItem { Id = id, Kind = ItemKinds.Finding, PbiId = adoId, Vault = PowerLoomHost.Vault, Title = "Found it", Body = "The rule is unclear.", Status = ItemStatus.InProgress, Assignee = "human", Data = """{"type":"issue","project":"pos","default":["Keep it"],"options":[]}""", HeldBy = "[]" });
         await db.SaveChangesAsync();
 
