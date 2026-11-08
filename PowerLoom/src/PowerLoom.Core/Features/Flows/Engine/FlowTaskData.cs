@@ -19,6 +19,7 @@ public static class FlowTaskData
     public const string FlowId = "flowId";
     public const string FlowVersion = "flowVersion";
     public const string Key = "key";
+    public const string Repos = "repos";
     public const string CreatedBy = "flow";
     public const string ReadsReview = "readsReview";
     public const string ImplementKind = "implement";
@@ -39,7 +40,7 @@ public static class FlowTaskData
 
     public static string PrefixOf(string kind) => AgentStages.PbiPrefixOf(kind) ?? (Prefixes.TryGetValue(kind, out var prefix) ? prefix : CustomPrefix);
 
-    public static string Serialize(FlowExecution execution, FlowNodeInput node, RunConfig runConfig, string goal, IReadOnlyList<string> dependsOn)
+    public static string Serialize(FlowExecution execution, FlowNodeInput node, RunConfig runConfig, string goal, IReadOnlyList<string> dependsOn, IReadOnlyList<string> repos)
     {
         var data = Markers(execution, node, runConfig);
 
@@ -47,6 +48,9 @@ public static class FlowTaskData
         data["depth"] = 0;
         data["dependsOn"] = dependsOn;
         data["createdBy"] = CreatedBy;
+
+        if (repos.Count > 0)
+            data[Repos] = repos;
 
         return JsonSerializer.Serialize(data, Json);
     }
