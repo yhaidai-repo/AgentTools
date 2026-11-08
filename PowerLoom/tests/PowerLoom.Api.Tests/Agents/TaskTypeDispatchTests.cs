@@ -51,7 +51,7 @@ public sealed class TaskTypeDispatchTests(PowerLoomHost host)
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        db.WorkItems.Add(new WorkItem { AdoId = AdoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Task types PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.NeedsResearch, SyncedAt = DateTime.UtcNow });
+        db.WorkItems.Add(new WorkItem { AdoId = AdoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Task types PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.InProgress, SyncedAt = DateTime.UtcNow });
         db.LocalItems.Add(Task(AnyResearch, ItemKinds.Research, AgentStages.AnyAgent));
         db.LocalItems.Add(Task(PinnedResearch, ItemKinds.Research, AgentStages.AssigneeOf(Classic)));
         db.LocalItems.Add(Task(PinnedBetter, ItemKinds.Research, AgentStages.AssigneeOf(Better)));

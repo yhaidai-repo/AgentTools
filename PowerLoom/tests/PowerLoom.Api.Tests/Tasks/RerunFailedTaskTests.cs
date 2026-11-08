@@ -45,7 +45,7 @@ public sealed class RerunFailedTaskTests(PowerLoomHost host)
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        db.WorkItems.Add(new WorkItem { AdoId = AdoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Rerun PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.Refining, SyncedAt = DateTime.UtcNow });
+        db.WorkItems.Add(new WorkItem { AdoId = AdoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Rerun PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.InProgress, SyncedAt = DateTime.UtcNow });
         db.LocalItems.Add(Task("001", ItemStatus.Open, attempts: 1, heldBy: "[]"));
         db.LocalItems.Add(Task("002", ItemStatus.Open, attempts: 0, heldBy: """["rate limited; agents are paused until the limit resets"]"""));
         db.LocalItems.Add(Task("003", ItemStatus.Open, attempts: 0, heldBy: "[]"));

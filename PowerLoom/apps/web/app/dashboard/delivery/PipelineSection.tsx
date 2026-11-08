@@ -54,7 +54,7 @@ function position(hours: number): number {
   return Math.min(Math.max((Math.log10(minutes) / Math.log10(scaleMinutes)) * 100, 1), 100);
 }
 
-// ready-for-refinement → Ready for refinement.
+// ready-for-dev → Ready for dev.
 function statusLabel(status: string): string {
   const words = status.replaceAll("-", " ");
 

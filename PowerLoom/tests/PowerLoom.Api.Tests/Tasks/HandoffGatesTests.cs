@@ -130,7 +130,7 @@ public sealed class HandoffGatesTests(PowerLoomHost host)
         var (planning, review, task) = ($"PT-{adoId}-001", $"HT-{adoId}-001", $"XT-{adoId}-001");
         var reads = readsReview ? ""","readsReview":true""" : "";
 
-        db.WorkItems.Add(new WorkItem { AdoId = adoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Gated PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.ReadyForDesign, SyncedAt = DateTime.UtcNow });
+        db.WorkItems.Add(new WorkItem { AdoId = adoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Gated PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.InProgress, SyncedAt = DateTime.UtcNow });
         db.LocalItems.Add(new LocalItem { Id = planning, Kind = "planning", PbiId = adoId, Vault = PowerLoomHost.Vault, Title = "Plan", Status = ItemStatus.Done, Assignee = "agent:planning", HeldBy = "[]" });
         db.LocalItems.Add(new LocalItem { Id = review, Kind = ItemKinds.Human, PbiId = adoId, Vault = PowerLoomHost.Vault, Title = "Review the plan", Status = ItemStatus.Open, Assignee = HumanTasks.Assignee, HeldBy = "[]" });
         db.LocalItems.Add(new LocalItem { Id = task, Kind = "implement", PbiId = adoId, Vault = PowerLoomHost.Vault, Title = "Implement", Status = ItemStatus.Open, Assignee = "agent:implement", Data = $$$"""{"dependsOn":["{{{review}}}"]{{{reads}}}}""", HeldBy = "[]" });

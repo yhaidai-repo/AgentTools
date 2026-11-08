@@ -6,11 +6,11 @@ export const FIRST_DEMO_PBI = 9_990_001;
 
 export const DEMO_PBIS = [
   { title: "Export the monthly summary as CSV", state: "Active", status: "ready-for-dev", effort: 3 },
-  { title: "Add a search box to the item list", state: "New", status: "ready-for-refinement", effort: 5 },
+  { title: "Add a search box to the item list", state: "New", status: "in-progress", effort: 5 },
   { title: "Show the last sync time on the dashboard", state: "Active", status: "development", effort: 2 },
   { title: "Remember the selected filters between visits", state: "New", status: "new", effort: 3 },
   { title: "Let administrators rename a workspace", state: "Done", status: "done", effort: 8 },
-  { title: "Fix the date format in exported files", state: "Active", status: "ready-for-test", effort: 1 },
+  { title: "Fix the date format in exported files", state: "Active", status: "development", effort: 1 },
 ] as const;
 
 export const DEMO_ITERATION = "DEMO\\Sprint 1";

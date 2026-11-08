@@ -67,11 +67,11 @@ public sealed class WorkItemMapperTests
     }
 
     [Theory]
-    [InlineData(PipelineStatus.Refining, "Committed", PipelineStatus.Refining)]
+    [InlineData(PipelineStatus.InProgress, "Committed", PipelineStatus.InProgress)]
     [InlineData(PipelineStatus.WaitingHuman, "Committed", PipelineStatus.WaitingHuman)]
     [InlineData(PipelineStatus.New, "Committed", PipelineStatus.New)]
     [InlineData(PipelineStatus.Done, "Committed", PipelineStatus.Done)]
-    [InlineData(PipelineStatus.Refining, "Done", PipelineStatus.Closed)]
+    [InlineData(PipelineStatus.InProgress, "Done", PipelineStatus.Closed)]
     [InlineData(PipelineStatus.Closed, "Committed", PipelineStatus.New)]
     public void The_sync_owns_only_the_closed_and_reopened_transitions(PipelineStatus current, string adoState, PipelineStatus expected)
     {

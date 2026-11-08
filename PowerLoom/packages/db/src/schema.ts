@@ -35,8 +35,7 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () =>
 // Enums
 
 export const pipelineStatus = pgEnum("pipeline_status", [
-  "new", "ready-for-refinement", "refining", "needs-research", "researching", "waiting-human",
-  "ready-for-design", "designing", "ready-for-dev", "development", "ready-for-test", "testing", "tested", "test-failed", "done", "stale", "closed",
+  "new", "in-progress", "waiting-human", "ready-for-dev", "development", "tested", "test-failed", "done", "stale", "closed",
 ]);
 
 // An item's kind (local_item.kind, text since 2026-10-24 so agents made in the UI can add task types): research, design,

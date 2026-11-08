@@ -35,7 +35,7 @@ public sealed class PreparePbiTests(PowerLoomHost host)
         var index = await File.ReadAllTextAsync(Path.Combine(host.BacklogRoot, PowerLoomHost.Vault, "backlog-index.md"));
 
         Assert.Single(session.Executed.MessagesOf<PbiChanged>());
-        // Prepare set ready-for-refinement; the open question then derives waiting-human.
+        // Prepare set in-progress; the open question then derives waiting-human.
         Assert.Equal((PipelineStatus.WaitingHuman, $"pbi/PBI-{adoId}-the-login-page/PBI-{adoId}.md"), (pbi.PipelineStatus, pbi.VaultPath));
         Assert.Equal($"RT-{adoId}-001", (await OpenTasksAsync(adoId)).Single());
         Assert.Contains("status: \"waiting-human\"", note);
@@ -74,7 +74,7 @@ public sealed class PreparePbiTests(PowerLoomHost host)
         var pbi = await LoadAsync(adoId);
 
         Assert.Equal(ItemKinds.Planning, session.Executed.SingleMessage<PreparePbi>().TaskType);
-        Assert.Equal((PipelineStatus.ReadyForDesign, $"pbi/PBI-{adoId}-the-plan-page/PBI-{adoId}.md"), (pbi.PipelineStatus, pbi.VaultPath));
+        Assert.Equal((PipelineStatus.InProgress, $"pbi/PBI-{adoId}-the-plan-page/PBI-{adoId}.md"), (pbi.PipelineStatus, pbi.VaultPath));
         Assert.Equal([$"DT-{adoId}-001"], await OpenTasksAsync(adoId, ItemKinds.Planning));
         Assert.Empty(await OpenTasksAsync(adoId, ItemKinds.Refinement));
         Assert.True(File.Exists(Path.Combine(host.BacklogRoot, PowerLoomHost.Vault, pbi.VaultPath!)));
