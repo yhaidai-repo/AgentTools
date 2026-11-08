@@ -33,7 +33,7 @@ export const flowEdgeSchema = z.object({
   id: z.string().trim().min(1).describe("The edge's id, unique in the flow"),
   from: nodeId,
   to: nodeId,
-  kind: z.enum(FLOW_EDGE_KINDS).describe("required: the target waits for the source; optional: the source's agent may create the target"),
+  kind: z.enum(FLOW_EDGE_KINDS).describe("required: the source's agent must hand off to the target node; optional: the source's agent may create that task"),
 });
 
 export type FlowAgentNode = z.infer<typeof agentNodeSchema>;

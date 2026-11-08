@@ -183,6 +183,7 @@ export type { FlowDefinition, FlowNode, FlowAgentNode, FlowEdge, FlowEdgeKind, F
 export type { Flow } from "./models/Flow";
 export type { FlowPosition } from "./models/FlowPosition";
 export type { FlowExecution } from "./models/FlowExecution";
+export type { FlowExecutionDetail } from "./models/FlowExecutionDetail";
 export type { FlowExecutionRun } from "./models/FlowExecutionRun";
 export type { FlowRunEstimate } from "./models/FlowRunEstimate";
 export type { FlowExecutionStep, FlowStepStatus } from "./models/FlowExecutionStep";

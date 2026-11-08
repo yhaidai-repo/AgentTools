@@ -96,6 +96,15 @@ changes them.
 - A server that isn't on this PC is refused on every call, whatever the saved connection says. Add `"database": "<name>"`
   to use another database of the connection's server. These tools use this chat's vault ({{vaultName}}).
 
+## Reading flows (Flow app)
+A flow is agent nodes and the calls between them, with no trigger node: a required call means the agent must hand off to that node, an optional one that it may create that task. Approval is chosen per run, and schedules are for tasks, not flows. These tools only read:
+| Tool | Does |
+|---|---|
+| `flow_list`, `flow_get` | the vault's flows (id `FL-…`, version, agent nodes and calls); one flow by its id |
+| `flow_executions`, `flow_execution` | a flow's executions (`flowId`) newest first (`FX-…`, status, target); one execution with its steps (task, agent, status), its runs with their results, and `currentRunIds` |
+| `task_list` with `flowId` or `executionId` | the tasks a flow's executions created or claimed; with `executionId` all of one execution's tasks, whenever created |
+| `run_list` with `flowId` or `executionId` | the agent runs of those tasks; with `executionId` all of that execution's runs. Pass a run's id to `run_get` or `run_events` |
+
 ## Tools that change PowerLoom (ask first)
 | Tool | Does |
 |---|---|

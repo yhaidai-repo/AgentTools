@@ -1,24 +1,37 @@
 import { z } from "zod";
 import type { Command } from "../models/Command";
-import type { FlowExecution } from "../models/FlowExecution";
+import type { FlowExecutionDetail } from "../models/FlowExecutionDetail";
 import { readFlowExecution } from "../flows";
+import { readFlowExecutionRuns } from "../flowRuns";
+import { flowExecutionIdInput } from "./flowInputs";
 import { vaultInput } from "./inputs";
 
 const input = z.object({
-  id: z.string().trim().min(1).describe("The execution's id (FX-nnn, from flow_executions)"),
+  id: flowExecutionIdInput,
   vault: vaultInput,
 });
 
 type GetFlowExecutionInput = z.infer<typeof input>;
 
-export const getFlowExecutionCommand: Command<GetFlowExecutionInput, FlowExecution> = {
+// The execution page's reads: the execution with its steps, and the runs of its tasks with their results.
+export const getFlowExecutionCommand: Command<GetFlowExecutionInput, FlowExecutionDetail> = {
   name: "flow.execution",
   effect: "read",
-  description: "Read one flow execution: the flow and its version, the target, status (running, done, failed, cancelled), the definition it runs, and its steps: per agent node the task the engine created (id, status, runs, agent, kind), or pending / skipped.",
+  description: "Read one flow execution to follow it: the flow and its version, the target (PBI or task), status (running, done, failed, cancelled) and error, the definition it runs, the steps (per agent node: its task id, status, run count, latest run id, agent and kind; or pending / skipped, and awaitsApproval with the review task it waits behind), runs (every agent run of the execution's tasks, oldest first: run id, agent, task id and title, node, outcome, error, times, result status and text, result items, outputs, estimate) and currentRunIds (the runs in progress now). Tasks an agent created inside the execution show only in runs; task_list with executionId lists them all. Pass a run id to run_get or run_events.",
   input,
   async run(context, input) {
     const execution = await readFlowExecution(context.db, input.id, input.vault);
 
-    return execution ? { ok: true, value: execution } : { ok: false, error: `Execution ${input.id} isn't in vault ${input.vault} (flow_executions lists them).` };
+    if (!execution) {
+      return { ok: false, error: `Execution ${input.id} isn't in vault ${input.vault} (flow_executions lists them).` };
+    }
+
+    const runs = await readFlowExecutionRuns(context.db, execution.id);
+
+    return { ok: true, value: { ...execution, runs, currentRunIds: runningRunIds(runs) } };
   },
 };
+
+function runningRunIds(runs: { runId: number; outcome: string }[]): number[] {
+  return runs.filter((run) => run.outcome === "running").map((run) => run.runId);
+}

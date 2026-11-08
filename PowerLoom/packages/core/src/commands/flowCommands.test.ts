@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import type { CommandContext } from "../models/CommandContext";
 import { cancelFlowExecutionCommand } from "./cancelFlowExecutionCommand";
 import { deleteFlowCommand } from "./deleteFlowCommand";
+import { listRunsCommand } from "./listRunsCommand";
+import { listTasksCommand } from "./listTasksCommand";
 import { moveFlowCommand } from "./moveFlowCommand";
 import { runFlowCommand } from "./runFlowCommand";
 import { saveFlowCommand } from "./saveFlowCommand";
@@ -65,5 +67,19 @@ describe("the flow commands", () => {
     assert.deepEqual(calls, [["FL-001", { x: 120.5, y: -40 }]]);
     assert.equal(moveFlowCommand.input.safeParse({ id: "FL-001", position: { x: Number.POSITIVE_INFINITY, y: 0 } }).success, false);
     assert.equal(moveFlowCommand.input.safeParse({ id: "FL-001", position: { x: 1 } }).success, false);
+  });
+
+  it("let the task and run lists narrow to a flow or an execution, both optional and never blank", () => {
+    for (const command of [listTasksCommand, listRunsCommand]) {
+      const plain = command.input.parse({ vault: "work" });
+      const scoped = command.input.parse({ vault: "work", flowId: " FL-001 ", executionId: "FX-002" });
+
+      assert.equal(plain.flowId, undefined);
+      assert.equal(plain.executionId, undefined);
+      assert.equal(scoped.flowId, "FL-001");
+      assert.equal(scoped.executionId, "FX-002");
+      assert.equal(command.input.safeParse({ vault: "work", flowId: "" }).success, false);
+      assert.equal(command.input.safeParse({ vault: "work", executionId: " " }).success, false);
+    }
   });
 });

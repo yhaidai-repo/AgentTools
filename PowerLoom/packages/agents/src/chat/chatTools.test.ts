@@ -197,3 +197,55 @@ describe("a chat session's tools", () => {
     assert.deepEqual(unlisted, []);
   });
 });
+
+const FLOW_TOOLS = ["flow_save", "flow_move", "flow_delete", "flow_run", "flow_cancel", "flow_list", "flow_get", "flow_executions", "flow_execution"];
+const SCOPE_INPUTS = ["flowId", "executionId"];
+
+function flowCommands() {
+  return COMMANDS.filter((command) => command.name.startsWith("flow."));
+}
+
+function sessionToolByName(name: string) {
+  return sessionTools().find((tool) => tool.name === name)!;
+}
+
+describe("a chat session's Flow tools", () => {
+  it("are every flow command, each registered and in the MCP tool list", () => {
+    const names = new Set(sessionTools().map((tool) => tool.name));
+
+    assert.deepEqual(flowCommands().map((command) => commandToolName(command.name)).sort(), [...FLOW_TOOLS].sort());
+    assert.deepEqual(FLOW_TOOLS.filter((name) => !names.has(name)), []);
+  });
+
+  it("mark the readers read-only and the writers not", () => {
+    const readOnly = (command: (typeof COMMANDS)[number]) => sessionToolByName(commandToolName(command.name)).annotations?.readOnly === true;
+
+    assert.deepEqual(flowCommands().filter((command) => (command.effect === "read") !== readOnly(command)).map((command) => command.name), []);
+    assert.deepEqual(flowCommands().filter((command) => command.effect === "read").map((command) => command.name).sort(), ["flow.execution", "flow.executions", "flow.get", "flow.list"]);
+  });
+
+  it("say in every writer's description what to ask, confirm, show or offer first", () => {
+    const writers = FLOW_TOOLS.map(sessionToolByName).filter((tool) => tool.annotations?.readOnly !== true);
+
+    assert.equal(writers.length, 5);
+    assert.deepEqual(writers.filter((tool) => !ASK_OR_CONFIRM.test(tool.description)).map((tool) => tool.name), []);
+  });
+
+  it("let task_list and run_list narrow to a flow or an execution, and say how to find their ids", () => {
+    for (const name of ["task_list", "run_list"]) {
+      const tool = sessionToolByName(name);
+
+      assert.deepEqual(SCOPE_INPUTS.filter((key) => !(key in tool.input)), [], name);
+      assert.match(tool.description, /flowId \(flow_list\)/, name);
+      assert.match(tool.description, /executionId \(flow_executions/, name);
+    }
+  });
+
+  it("are all named in the vault's POWERLOOM.md, with the scopes of the two lists", async () => {
+    const text = await readFile(POWERLOOM_MD, "utf8");
+
+    assert.deepEqual(FLOW_TOOLS.filter((name) => !text.includes(`\`${name}\``)), []);
+    assert.match(text, /`task_list` with `flowId` or `executionId`/);
+    assert.match(text, /`run_list` with `flowId` or `executionId`/);
+  });
+});
