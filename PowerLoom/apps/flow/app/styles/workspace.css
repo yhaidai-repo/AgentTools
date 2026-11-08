@@ -216,8 +216,8 @@
 }
 
 .react-flow__node.selected .agent-node {
-  --agent-card-border: color-mix(in srgb, var(--accent) 60%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  --agent-card-border: color-mix(in srgb, var(--agent-color) 60%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--agent-color) 28%, transparent);
 }
 
 /* An agent card's remove button, centred on the card's right side, inside it and clear of the source handle (which sits half

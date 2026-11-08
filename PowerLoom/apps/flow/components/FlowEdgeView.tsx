@@ -36,7 +36,7 @@ export function FlowEdgeView({ id, source, target, sourceX, sourceY, targetX, ta
   return (
     <>
       <title>{KIND_TIPS[kind]}</title>
-      <BaseEdge id={id} path={path} markerEnd={markerEnd} className={kind} interactionWidth={EDGE_HIT_WIDTH} style={selected ? { stroke: "var(--accent)" } : undefined} />
+      <BaseEdge id={id} path={path} markerEnd={markerEnd} className={kind} interactionWidth={EDGE_HIT_WIDTH} style={selected ? { stroke: "var(--xy-edge-stroke-selected)" } : undefined} />
       {selected && (
         <EdgeLabelRenderer>
           <EdgeControls id={id} kind={kind} style={place} />

@@ -41,10 +41,10 @@ button.small {
   --xy-background-color: transparent;
   --xy-background-pattern-color: rgb(255 255 255 / 0.08);
   --xy-edge-stroke: var(--faint);
-  --xy-edge-stroke-selected: var(--accent);
+  --xy-edge-stroke-selected: color-mix(in srgb, var(--text) 70%, transparent);
   --xy-edge-stroke-width: 1.5;
-  --xy-handle-background-color: var(--accent);
-  --xy-handle-border-color: var(--bg);
+  --xy-handle-background-color: var(--surface-solid);
+  --xy-handle-border-color: var(--border-hi);
   --xy-attribution-background-color: transparent;
 }
 
@@ -52,13 +52,23 @@ button.small {
   color: var(--faint);
 }
 
+/* A connection handle: a small neutral dot at rest; on its card's hover, or while a connection is drawn, it takes the card's
+   agent colour, so the agent's colour stays the only one on the card. */
 .react-flow__handle {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
+  transition: background-color var(--motion-fast), border-color var(--motion-fast);
+}
+
+.agent-node:hover .react-flow__handle,
+.agent-node .react-flow__handle.connectingfrom,
+.agent-node .react-flow__handle.connectionindicator {
+  background-color: var(--agent-color);
+  border-color: var(--agent-color);
 }
 
 .react-flow__edge.selected .react-flow__edge-path {
-  stroke: var(--accent);
+  stroke: var(--xy-edge-stroke-selected);
 }
 
 .react-flow__edge-path.optional {
