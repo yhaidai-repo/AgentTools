@@ -1,5 +1,6 @@
 import type { pbiEstimate } from "@powerloom/db";
 import React from "react";
+import { MarkdownInline } from "../components/MarkdownInline";
 
 // A PBI's estimate row or a task's: they share these columns.
 type EstimateRow = Pick<typeof pbiEstimate.$inferSelect, "humanHours" | "agentHours" | "complexity" | "confidence" | "basis">;
@@ -14,7 +15,7 @@ export function EstimateLine({ estimate }: { estimate: EstimateRow }) {
         {estimate.complexity !== null && <> · complexity {estimate.complexity}/5</>}
         {estimate.confidence !== null && <> · confidence {estimate.confidence}</>}
       </p>
-      {estimate.basis && <p className="muted">Basis: {estimate.basis}</p>}
+      {estimate.basis && <p className="muted">Basis: <MarkdownInline text={estimate.basis} /></p>}
     </>
   );
 }
