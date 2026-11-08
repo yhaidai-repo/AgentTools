@@ -9,7 +9,7 @@ type ItemData = { rerunAfter?: string[]; accessRequest?: { kind: string; resourc
 
 // The fix a person makes per kind: what the human task asks for.
 const FIXES: Record<string, string> = {
-  sql: "Settings → Read SQL: Test the connection; the server refused its login. Fix the login or the connection string, or grant the login db_datareader.",
+  sql: "Settings → Read SQL (or Local SQL): Test the connection; the server refused its login. Fix the login or the connection string, or grant the login db_datareader (db_datawriter for Local SQL).",
   confluence: "Check CONFLUENCE_EMAIL / CONFLUENCE_API_TOKEN in .env, and that the account may see the page.",
   azure: "Settings → Read Azure: sign in again with your account (the sign-in expired or was refused), or the account has no read role on the resource: ask an Azure admin for Reader on it.",
   cosmos: "Settings → Read Azure: sign in again with your account, or the account may not list the Cosmos DB account's keys: ask an Azure admin for Cosmos DB Account Reader on it.",

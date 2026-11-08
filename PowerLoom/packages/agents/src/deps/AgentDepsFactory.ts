@@ -1,6 +1,6 @@
 import { AdoClient } from "@powerloom/ado";
 import { AzureMcpServer, CosmosConnectionStrings, ServiceBusPeeker, type AzureMcpStart, type AzureUserLogin } from "@powerloom/azure";
-import { isAdoActive, isGitHubActive, isGoogleDriveReady, isWebSearchReady, readAdoSettings, readBrowserSettings, readAzureUserAccount, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readReadAzureSettings, readReadSqlSettings, readSandboxSettings, readWebSearchSettings, vaultBacklogRoot } from "@powerloom/core";
+import { isAdoActive, isGitHubActive, isGoogleDriveReady, isWebSearchReady, readAdoSettings, readBrowserSettings, readAzureUserAccount, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings, readSandboxSettings, readWebSearchSettings, usableLocalConnections, vaultBacklogRoot } from "@powerloom/core";
 import { ConfluenceClient } from "@powerloom/confluence";
 import type { PowerLoomDb } from "@powerloom/db";
 import { BrowserClient } from "@powerloom/browser";
@@ -8,7 +8,7 @@ import { DevHubClient } from "@powerloom/devhub";
 import { SandboxClient } from "@powerloom/sandbox";
 import { MongoReader } from "@powerloom/mongo";
 import { VaultCaptureCli } from "@powerloom/notes";
-import { SqlReader } from "@powerloom/sql";
+import { SqlReader, SqlWriter } from "@powerloom/sql";
 import { VaultWriter } from "@powerloom/vault";
 import { PostgresAgentConfigStore, type AgentDefinition, type AgentsGlobal } from "@agenttools/config";
 import { RepoCache, type RuntimeRegistry } from "@agenttools/runtime";
@@ -38,7 +38,7 @@ import { withShippedFields, withShippedFramework } from "./shippedDefaults";
 
 const REPO_REFRESH_MINUTES = 30;
 
-type SharedDeps = Omit<AgentDeps, "repoCache" | "docsRoot" | "vaultRoot" | "docsVault" | "docsVaultName" | "listRegister" | "docUsageLog" | "sql" | "github" | "googleDrive" | "azure" | "devHub" | "browser" | "ado" | "sandbox" | "webSearch">;
+type SharedDeps = Omit<AgentDeps, "repoCache" | "docsRoot" | "vaultRoot" | "docsVault" | "docsVaultName" | "listRegister" | "docUsageLog" | "sql" | "localSql" | "github" | "googleDrive" | "azure" | "devHub" | "browser" | "ado" | "sandbox" | "webSearch">;
 
 // Builds what a run or a chat session needs for one vault (the runner's deps, shared with the MCP server since the
 // powerloom-mcp design, 2026-10-23): the vault's docs and backlog, its repo cache, and every integration the vault has
@@ -48,6 +48,7 @@ export class AgentDepsFactory {
   readonly usageStore: PostgresUsageStore;
   private readonly shared: SharedDeps;
   private readonly sqlReader = new SqlReader();
+  private readonly sqlWriter = new SqlWriter();
   private readonly mongoReader = new MongoReader();
   // One cache per vault (it remembers when each repo was fetched).
   private readonly repoCaches = new Map<string, RepoCache>();
@@ -129,6 +130,7 @@ export class AgentDepsFactory {
       listRegister: async (project, kind) => (await VaultCaptureCli.forVault(vault, "the tech-writer lists a register")).listRegister(project, kind),
       docUsageLog: new DocUsageLog(`${root}/.usage/usage.jsonl`),
       sql: await this.sqlAccessOf(vault),
+      localSql: await this.localSqlAccessOf(vault),
       github: await this.gitHubAccessOf(vault),
       googleDrive: await this.googleDriveAccessOf(vault),
       azure: await this.azureAccessOf(vault),
@@ -269,6 +271,13 @@ export class AgentDepsFactory {
     const connections = settings.connections.filter((connection) => connection.enabled);
 
     return settings.enabled && connections.length > 0 ? { reader: this.sqlReader, connections } : null;
+  }
+
+  // The vault's Local SQL connections that count: switch on, connection on, a name Read SQL does not share.
+  private async localSqlAccessOf(vault: string): Promise<AgentDeps["localSql"]> {
+    const connections = usableLocalConnections(await readReadSqlSettings(this.db, vault), await readLocalSqlSettings(this.db, vault));
+
+    return connections.length > 0 ? { reader: this.sqlReader, writer: this.sqlWriter, connections } : null;
   }
 
   // Cloning with the vault's ADO and GitHub tokens, read again for every run so a token saved in Settings counts from

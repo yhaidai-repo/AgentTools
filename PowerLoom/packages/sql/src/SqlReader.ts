@@ -6,12 +6,13 @@ import { WrongNameLookup } from "./WrongNameLookup";
 import { isWrongNameError } from "./wrongNames";
 import type { SqlAnswer } from "./models/SqlAnswer";
 import type { SqlConnectionCheck } from "./models/SqlConnectionCheck";
+import type { SqlFailure } from "./models/SqlFailure";
 import type { SqlRows } from "./models/SqlRows";
 import type { SqlServerError } from "./models/SqlServerError";
 
 // What one query may cost (user-approved caps, 2026-10-12): rows returned, run time, and waiting on another session's
 // locks. The connect timeout keeps the Settings page's Test short.
-const MAX_ROWS = 200;
+export const MAX_ROWS = 200;
 const QUERY_TIMEOUT_MS = 30_000;
 const CONNECT_TIMEOUT_MS = 10_000;
 const LOCK_TIMEOUT_MS = 5_000;
@@ -132,7 +133,7 @@ function connect(connectionString: string, database?: string): Promise<sql.Conne
 
 // A batch with several wrong names fails with one error per name; the driver throws the last and keeps the rest in
 // precedingErrors. The agent gets all of them, so it fixes every name in one retry.
-export function failureOf(error: unknown): SqlAnswer {
+export function failureOf(error: unknown): SqlFailure {
   const errors = serverErrorsOf(error);
   const messages = errors.map((entry) => entry.message).filter((message, index, all) => all.indexOf(message) === index);
   const message = messages.length > 1 ? messages.join("\n") : (error as Error).message;

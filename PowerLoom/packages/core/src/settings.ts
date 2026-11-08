@@ -12,6 +12,7 @@ import type { GoogleDriveSettings } from "./models/GoogleDriveSettings";
 import type { PullRequestSettings } from "./models/PullRequestSettings";
 import type { AzureUserAccount } from "./models/AzureUserAccount";
 import type { ReadAzureSettings } from "./models/ReadAzureSettings";
+import type { LocalSqlSettings } from "./models/LocalSqlSettings";
 import type { ReadSqlSettings } from "./models/ReadSqlSettings";
 import type { RepoCommandSettings } from "./models/RepoCommandSettings";
 import type { SandboxSettings } from "./models/SandboxSettings";
@@ -27,6 +28,7 @@ const IMPORT_STATUS_KEY = "importStatus";
 const CLEANUP_KEY = "cleanup";
 const PULL_REQUESTS_KEY = "pullRequests";
 const READ_SQL_KEY = "readSql";
+const LOCAL_SQL_KEY = "localSql";
 const READ_AZURE_KEY = "readAzure";
 const GITHUB_KEY = "github";
 // Written by the backend after each GitHub pull request check.
@@ -158,6 +160,12 @@ export async function savePullRequestSettings(db: PowerLoomDb, vault: string, se
 
 export async function readReadSqlSettings(db: PowerLoomDb, vault: string): Promise<ReadSqlSettings> {
   const stored = await readValue<Partial<ReadSqlSettings>>(db, vaultSettingKey(vault, READ_SQL_KEY));
+
+  return { enabled: stored?.enabled ?? false, connections: stored?.connections ?? [] };
+}
+
+export async function readLocalSqlSettings(db: PowerLoomDb, vault: string): Promise<LocalSqlSettings> {
+  const stored = await readValue<Partial<LocalSqlSettings>>(db, vaultSettingKey(vault, LOCAL_SQL_KEY));
 
   return { enabled: stored?.enabled ?? false, connections: stored?.connections ?? [] };
 }

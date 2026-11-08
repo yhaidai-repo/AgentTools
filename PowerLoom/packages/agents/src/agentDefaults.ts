@@ -8,7 +8,7 @@ import { DEVHUB_INTEGRATION } from "./devHubTools";
 import { BROWSER_INTEGRATION } from "./browser/browserToolset";
 import { SANDBOX_INTEGRATION } from "./sandbox/sandboxTools";
 import { ADO_INTEGRATION } from "./ado/adoTools";
-import { READ_SQL_INTEGRATION } from "./sqlTools";
+import { LOCAL_SQL_INTEGRATION, READ_SQL_INTEGRATION } from "./sqlTools";
 import { GITHUB_READ_INTEGRATION } from "./github/githubReadTools";
 import { GITHUB_WRITE_INTEGRATION } from "./github/githubWriteTools";
 import { GOOGLE_DRIVE_INTEGRATION } from "./googleDrive/googleDriveTools";
@@ -254,6 +254,11 @@ const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: READ_SQL_INTEGRATION,
     label: "Read SQL (SQL Server)",
     description: "The agent may run read-only queries on the vault's Read SQL connections (Settings) during its runs. Whatever a query returns goes to the model provider.",
+  },
+  {
+    key: LOCAL_SQL_INTEGRATION,
+    label: "Local SQL (change a local SQL Server)",
+    description: "The agent may change the vault's Local SQL databases (Settings): scripts of INSERT, UPDATE, DELETE, DDL and EXEC in one transaction, with a dry run, on a SQL Server on this PC only; it reads them with sql_query, sql_describe and sql_databases too. Off for every agent until you grant it: grant it only to an agent that is meant to write.",
   },
   {
     key: GITHUB_READ_INTEGRATION,
@@ -511,7 +516,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     model: { provider: "anthropic", model: "claude-opus-5-5" },
     limits: { maxTurns: 1, timeoutMinutes: 1 },
     budgets: { perRunUsd: 0, dailyUsd: 0 },
-    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: false, [CONFLUENCE_INTEGRATION]: true, [READ_SQL_INTEGRATION]: true, [GOOGLE_DRIVE_INTEGRATION]: true, [GITHUB_READ_INTEGRATION]: true, [AZURE_ACCESS_INTEGRATION]: true, [READ_COSMOS_INTEGRATION]: true, [READ_MONGO_INTEGRATION]: true, [READ_SERVICE_BUS_INTEGRATION]: true, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false } },
+    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: false, [CONFLUENCE_INTEGRATION]: true, [READ_SQL_INTEGRATION]: true, [LOCAL_SQL_INTEGRATION]: false, [GOOGLE_DRIVE_INTEGRATION]: true, [GITHUB_READ_INTEGRATION]: true, [AZURE_ACCESS_INTEGRATION]: true, [READ_COSMOS_INTEGRATION]: true, [READ_MONGO_INTEGRATION]: true, [READ_SERVICE_BUS_INTEGRATION]: true, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false } },
     skills: [],
     options: {},
     optionSpecs: [],

@@ -12,7 +12,7 @@ import { chatOwner, createDevHubTools, DEVHUB_INTEGRATION } from "../devHubTools
 import type { AgentDeps } from "../models/AgentDeps";
 import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 import { listReposTool } from "../refinement/refinementTools";
-import { createSqlTools, READ_SQL_INTEGRATION } from "../sqlTools";
+import { sqlGroups } from "../sqlGroups";
 import { createGitHubReadTools, GITHUB_READ_INTEGRATION } from "../github/githubReadTools";
 import { createGoogleDriveTools, GOOGLE_DRIVE_INTEGRATION } from "../googleDrive/googleDriveTools";
 import { createAgentDocTools } from "../stage";
@@ -63,7 +63,7 @@ function readingGroups(deps: AgentDeps, agent: AgentDefinition, access: OutsideA
   const groups: ToolGroup[] = [
     { source: EVERY_AGENT, tools: [...createAgentDocTools(deps, agent.id, session), listReposTool(deps.db, access.vault), createChatAttachmentTool(deps.db)] },
     { source: grantSource(agent, CONFLUENCE_INTEGRATION), tools: createConfluenceTools(deps, agent, access) },
-    { source: grantSource(agent, READ_SQL_INTEGRATION), tools: createSqlTools(deps, agent, access) },
+    ...sqlGroups(deps, agent, access),
     { source: grantSource(agent, GOOGLE_DRIVE_INTEGRATION), tools: createGoogleDriveTools(deps, agent, access) },
     { source: grantSource(agent, GITHUB_READ_INTEGRATION), tools: createGitHubReadTools(deps, agent, access) },
     { source: READ_AZURE_SOURCE, tools: createAzureTools(deps, agent, access) },

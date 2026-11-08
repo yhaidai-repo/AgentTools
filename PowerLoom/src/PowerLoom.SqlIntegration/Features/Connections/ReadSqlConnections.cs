@@ -5,8 +5,8 @@ using PowerLoom.SqlIntegration.Settings;
 namespace PowerLoom.SqlIntegration.Features.Connections;
 
 // Settings → Read SQL: the vault's switch and its connections. A connection is added once and then only switched or
-// removed; its string is never read back by the page.
-public sealed partial class ReadSqlConnections(ReadSqlSettingsStore store)
+// removed; its string is never read back by the page. A name Local SQL uses is refused, so a tool call can't mean either server.
+public sealed partial class ReadSqlConnections(ReadSqlSettingsStore store, LocalSqlSettingsStore localSqlStore)
 {
     public async Task SetEnabledAsync(string vault, bool enabled, CancellationToken cancellation)
     {
@@ -19,7 +19,8 @@ public sealed partial class ReadSqlConnections(ReadSqlSettingsStore store)
     public async Task<Outcome<SqlConnectionSettings>> AddAsync(string vault, string name, string connectionString, CancellationToken cancellation)
     {
         var settings = await store.ReadAsync(vault, cancellation);
-        var problem = ProblemOf(settings, name.Trim(), connectionString.Trim());
+        var localSql = await localSqlStore.ReadAsync(vault, cancellation);
+        var problem = ProblemOf(settings, localSql, name.Trim(), connectionString.Trim());
 
         if (problem is not null)
             return Outcome<SqlConnectionSettings>.Failure(problem);
@@ -63,13 +64,16 @@ public sealed partial class ReadSqlConnections(ReadSqlSettingsStore store)
         return connection is null ? Outcome<string>.Failure(NotFound(name)) : Outcome<string>.Success(connection.ConnectionString);
     }
 
-    private static Problem? ProblemOf(ReadSqlSettings settings, string name, string connectionString)
+    private static Problem? ProblemOf(ReadSqlSettings settings, LocalSqlSettings localSql, string name, string connectionString)
     {
         if (!ConnectionName().IsMatch(name))
             return Problem.Invalid("A connection name is 1–40 letters, digits, '_' or '-'; agents pick the connection by it.");
 
         if (settings.Find(name) is not null)
             return Problem.Conflict($"{name} is a connection of this vault already: remove it first to replace it.");
+
+        if (localSql.Find(name) is not null)
+            return Problem.Conflict($"{name} is a Local SQL connection of this vault: use another name, so a tool call can't mean either server.");
 
         return SqlConnectionStrings.Parse(connectionString) is null ? Problem.Invalid(SqlConnectionStrings.NotAConnectionString) : null;
     }

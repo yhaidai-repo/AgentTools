@@ -1,4 +1,4 @@
-import { FRAMEWORK_ID, isAdoActive, readBrowserSettings, readSensitiveSettings, GLOBAL_SENSITIVE_TYPES, SENSITIVE_TYPES, isGitHubActive, listVaultRepos, readGitHubCheckStatus, readAdoSettings, readCleanupSettings, readConfluenceStatus, readCurrentSprint, readImportSettings, readImportSourceActivity, readImportStatus, readAzureUserAccount, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readPullRequestSettings, readReadAzureSettings, readReadSqlSettings, readRepoCommandSettings, readSyncSettings, readVault, type AdoSettings, type ConfluenceStatus, type GitHubSettings, type GoogleDriveSettings, type ReadAzureSettings, type ReadSqlSettings, type RepoRow } from "@powerloom/core";
+import { FRAMEWORK_ID, isAdoActive, readBrowserSettings, readSensitiveSettings, GLOBAL_SENSITIVE_TYPES, SENSITIVE_TYPES, isGitHubActive, listVaultRepos, readGitHubCheckStatus, readAdoSettings, readCleanupSettings, readConfluenceStatus, readCurrentSprint, readImportSettings, readImportSourceActivity, readImportStatus, readAzureUserAccount, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readLocalSqlSettings, readPullRequestSettings, readReadAzureSettings, readReadSqlSettings, readRepoCommandSettings, readSyncSettings, readVault, type AdoSettings, type ConfluenceStatus, type GitHubSettings, type GoogleDriveSettings, type LocalSqlSettings, type ReadAzureSettings, type ReadSqlSettings, type RepoRow } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import { NoVault } from "@/components/NoVault";
 import { getAgentConfig } from "@/lib/agentConfig";
@@ -35,6 +35,7 @@ import { ImportSettingsForm } from "./ImportSettingsForm";
 import { ImportStatus } from "./ImportStatus";
 import { PullRequestSettingsForm } from "./PullRequestSettingsForm";
 import { ReadAzurePanel } from "./ReadAzurePanel";
+import { LocalSqlPanel } from "./LocalSqlPanel";
 import { ReadSqlPanel } from "./ReadSqlPanel";
 import { RepositoriesPanel } from "./RepositoriesPanel";
 import { SettingsForm } from "./SettingsForm";
@@ -59,11 +60,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
   const ado = await readAdoSettings(db, current);
   const repos = await listVaultRepos(db, current);
   const readSql = await readReadSqlSettings(db, current);
+  const localSql = await readLocalSqlSettings(db, current);
   const readAzure = await readReadAzureSettings(db, current);
   const devHub = await readDevHubSettings(db, current);
   const github = await readGitHubSettings(db, current);
   const providers = await loadAiProviders();
-  const marks = await tabMarks(db, current, { adoActive: isAdoActive(ado), gitHubActive: isGitHubActive(github), repos, readSql, readAzure, devHubOn: devHub.enabled, providers });
+  const marks = await tabMarks(db, current, { adoActive: isAdoActive(ado), gitHubActive: isGitHubActive(github), repos, readSql, localSql, readAzure, devHubOn: devHub.enabled, providers });
 
   return (
     <>
@@ -73,7 +75,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
       {tab === "github" && <GitHubForm key={`github-${current}-${github.owner}-${github.login}`} values={gitHubValues(github)} />}
       {tab === "sync" && <SyncTab db={db} current={current} ado={isAdoActive(ado) ? ado : null} github={isGitHubActive(github) ? github : null} repos={repos} />}
       {tab === "repos" && <RepositoriesPanel repos={repos} commands={await readRepoCommandSettings(db, current)} reposRoot={process.env.REPOS_ROOT?.trim() || null} adoActive={isAdoActive(ado)} show={["on", "off"].includes(params.show ?? "") ? params.show! : "all"} />}
-      {tab === "data" && <DataTab db={db} current={current} readSql={readSql} readAzure={readAzure} driveMessage={params.drive ?? null} />}
+      {tab === "data" && <DataTab db={db} current={current} readSql={readSql} localSql={localSql} readAzure={readAzure} driveMessage={params.drive ?? null} />}
       {tab === "devhub" && <DevHubForm key={`stack-${current}`} values={{ enabled: devHub.enabled, url: devHub.url, hasToken: devHub.token.length > 0 }} />}
       {tab === "agents" && <AgentsTab />}
       {tab === "ai" && <AiProvidersTab providers={providers} />}
@@ -87,6 +89,7 @@ interface MarkInputs {
   gitHubActive: boolean;
   repos: RepoRow[];
   readSql: ReadSqlSettings;
+  localSql: LocalSqlSettings;
   readAzure: ReadAzureSettings;
   devHubOn: boolean;
   providers: ProviderStatus[] | null;
@@ -95,7 +98,7 @@ interface MarkInputs {
 // Each tab's dot and count; Sync pulses amber while a mail source has been quiet for over a day.
 async function tabMarks(db: PowerLoomDb, current: string, inputs: MarkInputs): Promise<Partial<Record<SettingsTab, SettingsTabMark>>> {
   const isQuiet = inputs.adoActive && (await readImportSourceActivity(db, current)).some((activity) => activity.isQuiet);
-  const dataOn = inputs.readSql.enabled || Object.values(inputs.readAzure.enabledKinds).some(Boolean);
+  const dataOn = inputs.readSql.enabled || inputs.localSql.enabled || Object.values(inputs.readAzure.enabledKinds).some(Boolean);
 
   return {
     ado: { dot: inputs.adoActive ? "ok" : "off" },
@@ -156,12 +159,13 @@ async function AiProvidersTab({ providers }: { providers: ProviderStatus[] | nul
   );
 }
 
-// Read SQL, the Azure kinds and Google Drive, under one note on where the data goes (user decision 2026-10-18: said once, not five times).
-async function DataTab({ db, current, readSql, readAzure, driveMessage }: { db: PowerLoomDb; current: string; readSql: ReadSqlSettings; readAzure: ReadAzureSettings; driveMessage: string | null }) {
+// Read SQL, Local SQL, the Azure kinds and Google Drive, under one note on where the data goes (user decision 2026-10-18: said once, not five times).
+async function DataTab({ db, current, readSql, localSql, readAzure, driveMessage }: { db: PowerLoomDb; current: string; readSql: ReadSqlSettings; localSql: LocalSqlSettings; readAzure: ReadAzureSettings; driveMessage: string | null }) {
   return (
     <>
       <p className="leak-note">Whatever an agent reads here goes to the model provider. Connect only data that may leave this PC, with read-only access. Each agent also needs its own switch on its config page.</p>
       <ReadSqlPanel key={current} enabled={readSql.enabled} connections={connectionRows(readSql)} />
+      <LocalSqlPanel key={`local-${current}`} enabled={localSql.enabled} connections={connectionRows(localSql)} />
       <ReadAzurePanel key={`azure-${current}`} enabledKinds={readAzure.enabledKinds} account={await readAzureUserAccount(db, current)} subscription={readAzure.subscription} resources={resourceRows(readAzure)} />
       <GoogleDrivePanel key={`drive-${current}`} values={googleDriveValues(await readGoogleDriveSettings(db, current))} message={driveMessage} />
       <WebSearchForm setting={await loadWebSearch()} />
@@ -187,7 +191,7 @@ function integrationValues(ado: AdoSettings | null): AdoIntegrationValues {
 }
 
 // The browser never gets a connection string, only what it points at.
-function connectionRows(settings: ReadSqlSettings): SqlConnectionRow[] {
+function connectionRows(settings: ReadSqlSettings | LocalSqlSettings): SqlConnectionRow[] {
   return settings.connections.map((connection) => ({ name: connection.name, server: connection.server, database: connection.database, enabled: connection.enabled }));
 }
 
