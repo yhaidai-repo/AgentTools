@@ -146,6 +146,41 @@
   opacity: 0.25;
 }
 
+/* An agent card's remove button, in its top-right corner. Hidden at rest like the header's .reveal controls; the card's hover,
+   its selection and the keyboard focus bring it up. */
+.node-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-fast), color var(--motion-fast);
+}
+
+.react-flow__node:hover .node-remove,
+.react-flow__node.selected .node-remove,
+.node:focus-within .node-remove {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.node-remove:hover,
+.node-remove:focus-visible {
+  color: var(--error);
+  filter: none;
+  box-shadow: none;
+}
+
 .workspace-empty {
   position: absolute;
   top: 50%;
