@@ -78,7 +78,7 @@ export function RunDialog({ flowId, flowName, onClose }: { flowId: string; flowN
 
   return (
     <div className="modal-backdrop" onClick={onClose} role="presentation">
-      <div className="modal card" role="dialog" aria-modal="true" aria-labelledby="run-dialog-title" onClick={(event) => event.stopPropagation()}>
+      <div className="run-dialog card" role="dialog" aria-modal="true" aria-labelledby="run-dialog-title" onClick={(event) => event.stopPropagation()}>
         <div className="modal-head">
           <h2 id="run-dialog-title">Run “{flowName}”</h2>
           <button type="button" className="secondary small" onClick={onClose}>Close</button>
