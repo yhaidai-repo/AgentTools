@@ -1,6 +1,7 @@
 import type { TaskLike } from "@powerloom/core/src/models/TaskLike";
 import { flowMarkersOf } from "@powerloom/core/src/flowSteps";
 import { kindTag, taskState } from "../lib/taskLooks";
+import { HrefLink } from "./HrefLink";
 
 // A task's kind as a tag: warm for human work, cool for agent work.
 export function TaskKindTag({ kind }: { kind: string }) {
@@ -25,5 +26,5 @@ export function FlowTag({ data, executionHref }: { data: unknown; executionHref:
     return null;
   }
 
-  return <a className="kind-tag kind-flow" href={executionHref(markers.flowExecutionId)} title={`Flow execution ${markers.flowExecutionId}, node ${markers.flowNodeId}: open it in PowerLoom Flow`}>flow {markers.flowExecutionId}</a>;
+  return <HrefLink plain className="kind-tag kind-flow" href={executionHref(markers.flowExecutionId)} title={`Flow execution ${markers.flowExecutionId}, node ${markers.flowNodeId}: open it in PowerLoom Flow`}>flow {markers.flowExecutionId}</HrefLink>;
 }

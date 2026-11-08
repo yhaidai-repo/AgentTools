@@ -11,6 +11,7 @@ import { outcomeDot } from "../lib/runOutcomes";
 import type { Crumb } from "../models/Crumb";
 import type { RunHrefs } from "../models/RunHrefs";
 import { ConversationFactsView } from "./ConversationFactsView";
+import { HrefLink } from "../components/HrefLink";
 
 interface RunHeaderProps {
   run: AgentRunRow;
@@ -41,7 +42,7 @@ export function RunHeader({ run, task, usage, palette, crumbs, hrefs, conversati
         </div>
         <div className="hero-facts">
           {task && <span className="fact"><b>Task</b><Link href={hrefs.task(task)}>{task.id}</Link></span>}
-          {run.pbiId && <span className="fact"><b>PBI</b><Link href={hrefs.pbi(run.pbiId)}>PBI-{run.pbiId}</Link></span>}
+          {run.pbiId && <span className="fact"><b>PBI</b><HrefLink href={hrefs.pbi(run.pbiId)}>PBI-{run.pbiId}</HrefLink></span>}
           <span className="fact"><b>Model</b><span className="mono">{run.model ?? "–"}</span></span>
           <span className="fact"><b>Prompt</b><span className="mono">{run.promptVersion ?? "–"}</span></span>
           <span className="fact"><b>Started</b><span className="mono"><TimeAgo date={run.startedAt} /></span></span>

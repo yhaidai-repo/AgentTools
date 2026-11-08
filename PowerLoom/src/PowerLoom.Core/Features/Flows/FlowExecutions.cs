@@ -27,18 +27,22 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
 
     public async Task<Outcome<FlowExecution>> RunAsync(string flowId, RunFlowInput input, CancellationToken cancellation)
     {
+        if (input.Approval is not null && !RunConfigs.IsApproval(input.Approval))
+            return Failure(Problem.Invalid($"Approval \"{input.Approval}\" isn't \"{RunConfigs.Ask}\" or \"{RunConfigs.Auto}\"."));
+
         var flow = await db.Flows.AsNoTracking().SingleOrDefaultAsync(row => row.Id == flowId && row.Vault == input.Vault, cancellation);
 
         if (flow is null)
             return Failure(Problem.NotFound($"Flow {flowId} isn't in vault {input.Vault}."));
 
-        var graph = FlowGraph.Of(FlowJson.Parse(flow.Definition));
+        var definition = WithRunApproval(FlowJson.Parse(flow.Definition), input.Approval ?? RunConfigs.Ask);
+        var graph = FlowGraph.Of(definition);
         var problem = await targets.ProblemAsync(input.Vault, input.Target, graph, cancellation);
 
         if (problem is not null)
             return Failure(problem);
 
-        var started = await StartAsync(flow, input.Target, graph, cancellation);
+        var started = await StartAsync(flow, FlowJson.Serialize(definition), input.Target, graph, cancellation);
 
         if (!started.Ok)
             return started;
@@ -81,9 +85,16 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         return new FlowExecutionView(row.Id, row.FlowId, row.FlowVersion, row.Vault, row.TargetKind, row.PbiId, row.ItemId, row.Status, row.Error, row.StartedAt, row.FinishedAt, FlowJson.Parse(row.Definition), steps);
     }
 
+    // Approval is chosen per execution (user decision 2026-11-08): the run's mode becomes the definition copy's only one, so
+    // the engine's `node.Approval ?? flow approval` resolves to it whatever the saved flow and its nodes still hold.
+    private static FlowDefinitionInput WithRunApproval(FlowDefinitionInput definition, string approval)
+    {
+        return definition with { Approval = approval, Nodes = definition.Nodes.Select(node => node with { Approval = null }).ToList() };
+    }
+
     // The execution row and, for a task target, the task becoming the first agent's: one transaction, so a task that
     // can't be taken leaves no execution behind. A new task is created in it too, and is recorded as a task target.
-    private async Task<Outcome<FlowExecution>> StartAsync(Flow flow, FlowTargetInput target, FlowGraph graph, CancellationToken cancellation)
+    private async Task<Outcome<FlowExecution>> StartAsync(Flow flow, string definition, FlowTargetInput target, FlowGraph graph, CancellationToken cancellation)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 
@@ -92,7 +103,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         if (problem is not null)
             return Failure(problem);
 
-        var execution = await NewExecutionAsync(flow, target, itemId, cancellation);
+        var execution = await NewExecutionAsync(flow, definition, target, itemId, cancellation);
 
         db.FlowExecutions.Add(execution);
         await db.SaveChangesAsync(cancellation);
@@ -118,14 +129,14 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         return created.Ok ? (created.Value, null) : (null, created.Problem);
     }
 
-    private async Task<FlowExecution> NewExecutionAsync(Flow flow, FlowTargetInput target, string? itemId, CancellationToken cancellation)
+    private async Task<FlowExecution> NewExecutionAsync(Flow flow, string definition, FlowTargetInput target, string? itemId, CancellationToken cancellation)
     {
         return new FlowExecution
         {
             Id = await ItemIds.NextGlobalAsync(db, IdPrefix, cancellation),
             FlowId = flow.Id,
             FlowVersion = flow.Version,
-            Definition = flow.Definition,
+            Definition = definition,
             Vault = flow.Vault,
             TargetKind = itemId is null ? FlowTargetKinds.Pbi : FlowTargetKinds.Task,
             PbiId = target.Kind == FlowTargetKinds.Pbi ? target.PbiId : null,

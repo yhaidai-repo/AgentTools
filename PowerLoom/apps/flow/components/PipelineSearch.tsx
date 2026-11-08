@@ -10,7 +10,7 @@ interface PipelineSearchProps {
   total: number;
 }
 
-// The pipeline search: a magnifier on a glass pill that opens into a one-line field. Esc, or leaving it empty, closes it
+// The pipeline search: a magnifier on a round glass button that opens into a one-line field with an underline. Esc, or leaving it empty, closes it
 // back to the magnifier; with text it stays open.
 export function PipelineSearch({ query, onQueryChange, found, total }: PipelineSearchProps) {
   const [open, setOpen] = useState(false);

@@ -23,7 +23,7 @@ export const agentNodeSchema = z.object({
   kind: z.string().trim().min(1).describe("The task kind, one the agent handles"),
   title: z.string().trim().min(1).describe("The task's title; {kind} and {flow} are filled in"),
   runs: z.number().int().min(1).optional().describe("How many runs the node is expected to take (1 when left out)"),
-  approval: z.enum(APPROVAL_MODES).optional().describe("The node's own approval mode; the flow's when left out"),
+  approval: z.enum(APPROVAL_MODES).optional().describe("Not used: kept for flows saved with it. Approval is chosen per run (flow_run)"),
   position: positionSchema,
 });
 
@@ -82,7 +82,7 @@ export function flowDefinitionProblems(definition: FlowDefinition): string[] {
 export const flowDefinitionSchema: z.ZodType<FlowDefinition> = z.object({
   nodes: z.array(flowNodeSchema).describe("The agent nodes"),
   edges: z.array(flowEdgeSchema).describe("What follows what"),
-  approval: z.enum(APPROVAL_MODES).optional().describe("ask: a person approves the plan before what follows starts; auto: nothing waits for approval (ask when left out)"),
+  approval: z.enum(APPROVAL_MODES).optional().describe("Not used: kept for flows saved with it. Approval is chosen per run (flow_run)"),
 }).superRefine((definition, context) => {
   for (const message of flowDefinitionProblems(definition)) {
     context.addIssue({ code: "custom", message });

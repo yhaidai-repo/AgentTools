@@ -6,6 +6,7 @@ import { TimeAgo } from "../components/TimeAgo";
 import { FlowTag, TaskKindTag, TaskStatePill } from "../components/TaskTags";
 import type { TaskHrefs } from "../models/TaskHrefs";
 import { TaskRuns } from "./TaskRuns";
+import { HrefLink } from "../components/HrefLink";
 
 export function TaskRowView({ row, hrefs }: { row: TaskRow; hrefs: TaskHrefs }) {
   const bucket = taskBucket(row);
@@ -21,7 +22,7 @@ export function TaskRowView({ row, hrefs }: { row: TaskRow; hrefs: TaskHrefs }) 
           <TaskKindTag kind={row.kind} />
           <FlowTag data={row.data} executionHref={hrefs.execution} />
           {isHumanWork(row) && <span className="for-who">{bucket === "you" ? "for you" : "yours"}</span>}
-          {row.pbiId === null ? <span>no PBI</span> : <Link href={hrefs.pbi(row.pbiId)}>PBI-{row.pbiId}</Link>}
+          {row.pbiId === null ? <span>no PBI</span> : <HrefLink href={hrefs.pbi(row.pbiId)}>PBI-{row.pbiId}</HrefLink>}
           {row.parentId && <span>from {row.parentId}</span>}
           <TaskRuns runs={row.runs} hrefs={hrefs} />
           {bucket === "held" && <span className="text-warn">held: {[...new Set(row.heldBy)].join("; ")}</span>}

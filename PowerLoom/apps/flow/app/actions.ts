@@ -6,6 +6,7 @@ import { deleteFlowCommand } from "@powerloom/core/src/commands/deleteFlowComman
 import { moveFlowCommand } from "@powerloom/core/src/commands/moveFlowCommand";
 import { runFlowCommand as runFlow } from "@powerloom/core/src/commands/runFlowCommand";
 import { saveFlowCommand } from "@powerloom/core/src/commands/saveFlowCommand";
+import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import type { FlowPosition } from "@powerloom/core/src/models/FlowPosition";
 import type { FlowTarget } from "@powerloom/core/src/models/FlowTarget";
 import { revalidatePath } from "next/cache";
@@ -54,10 +55,10 @@ export async function deleteFlowAction(id: string): Promise<Outcome<{ name: stri
   return { ok: true, value: { name: outcome.value.name } };
 }
 
-/** `files` holds the files a new task was given (input "file"); they are stored on the task once the run has started, `filesError` says why not. */
-export async function runFlowAction(id: string, target: FlowTarget, files: FormData): Promise<Outcome<{ executionId: string; filesError: string | null }>> {
+/** `approval` is the run's mode, for every step; `files` holds the files a new task was given (input "file"); they are stored on the task once the run has started, `filesError` says why not. */
+export async function runFlowAction(id: string, target: FlowTarget, approval: ApprovalMode, files: FormData): Promise<Outcome<{ executionId: string; filesError: string | null }>> {
   const vault = await requireVault();
-  const outcome = await runFlowCommand(runFlow, { id, vault, target });
+  const outcome = await runFlowCommand(runFlow, { id, vault, target, approval });
 
   if (!outcome.ok) return outcome;
 

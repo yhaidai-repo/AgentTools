@@ -2,6 +2,7 @@
 
 import type { RepoRow } from "@powerloom/core";
 import type { BuildCommands } from "@powerloom/db";
+import { ExternalLink } from "@powerloom/ui";
 import { useTransition } from "react";
 import { removeLocalRepoAction, setRepoEnabledAction } from "./actions";
 import { RepoCommandsForm } from "./RepoCommandsForm";
@@ -42,7 +43,7 @@ function SourceTag({ repo }: { repo: RepoRow }) {
     return <span className={tag.className}>{text}</span>;
   }
 
-  return <a className={tag.className} href={browserUrl(repo.remoteUrl)} target="_blank" rel="noreferrer" title="Open the repository">{text}</a>;
+  return <ExternalLink className={tag.className} href={browserUrl(repo.remoteUrl)} title="Open the repository">{text}</ExternalLink>;
 }
 
 // A clone URL can carry a user name (https://org@dev.azure.com/…) and GitHub's ends in .git; neither belongs in a link.

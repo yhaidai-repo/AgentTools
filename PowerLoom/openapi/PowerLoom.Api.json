@@ -7994,6 +7994,12 @@
           },
           "target": {
             "$ref": "#/components/schemas/FlowTargetInput"
+          },
+          "approval": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

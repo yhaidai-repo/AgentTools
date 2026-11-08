@@ -18,6 +18,7 @@ import type { ItemPageData } from "../models/ItemPageData";
 import type { ItemParts } from "../models/ItemParts";
 import type { TaskHrefs } from "../models/TaskHrefs";
 import { ItemProgress } from "./ItemProgress";
+import { HrefLink } from "../components/HrefLink";
 
 interface ItemHeaderProps {
   page: ItemPageData;
@@ -76,7 +77,7 @@ function Facts({ detail, hrefs }: { detail: Detail; hrefs: TaskHrefs }) {
 
   return (
     <div className="hero-facts">
-      {item.pbiId !== null && <Fact label="PBI"><Link href={hrefs.pbi(item.pbiId)}>PBI-{item.pbiId}</Link></Fact>}
+      {item.pbiId !== null && <Fact label="PBI"><HrefLink href={hrefs.pbi(item.pbiId)}>PBI-{item.pbiId}</HrefLink></Fact>}
       {item.parentId && <Fact label="From"><Link href={hrefs.task({ id: item.parentId, pbiId: item.pbiId })}>{item.parentId}</Link></Fact>}
       {item.createdByRun && <Fact label="Created by"><Link href={hrefs.run(item.createdByRun)}>RUN-{item.createdByRun}</Link></Fact>}
       <Fact label="Updated"><span className="mono"><TimeAgo date={item.updatedAt} /></span></Fact>
