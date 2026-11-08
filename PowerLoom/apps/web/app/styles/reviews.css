@@ -234,12 +234,6 @@
   opacity: 0.6;
 }
 
-.fold-mark {
-  display: inline-block;
-  color: var(--muted);
-  transition: transform var(--motion-fast);
-}
-
 .review-comment[open] .fold-mark {
   transform: rotate(90deg);
 }

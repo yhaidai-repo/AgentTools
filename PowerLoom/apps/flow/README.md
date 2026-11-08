@@ -21,7 +21,7 @@ Create now runs it at once, also when it is off. A flow with a schedule can't be
 |---|---|---|
 | `DATABASE_URL` | – (required) | every read: flows, executions, agents, the vaults, the Run dialog's PBIs and tasks |
 | `POWERLOOM_URL` | – (required for writes) | the flow commands (`flow.save`, `flow.move`, `flow.delete`, `flow.run`, `flow.cancel`) through `@powerloom/client` |
-| `WEB_URL` | `http://127.0.0.1:3100` | the links into the web app: header (Tasks, Agents, Backlog), task, run, agent and PBI pages |
+| `WEB_URL` | `http://127.0.0.1:3100` | the links into the web app: header (Backlog), task, agent and PBI pages (runs open in Flow) |
 | `FLOW_AGENTS_STUB` | unset | `1` serves a fixed agent palette instead of `agent_config.agent` (a PC without the stack; reads of flows still need the DB) |
 
 The web app links back with `FLOW_URL` (default `http://127.0.0.1:3120`): the header's "Flow ↗" and the `flow FX-nnn`

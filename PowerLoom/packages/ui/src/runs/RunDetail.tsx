@@ -1,0 +1,70 @@
+import type { StoredTraceEvent } from "@agenttools/usage";
+import type { RunPageData, RunSessionTrace } from "@powerloom/core";
+import { MAIN_SESSION_ID } from "@powerloom/core/src/agentRuns/runSessions";
+import type { ReactNode } from "react";
+import { AutoRefresh } from "../components/AutoRefresh";
+import { Panel } from "../components/Panel";
+import { runEndPanel } from "../lib/runOutcomes";
+import { outputProducers } from "../lib/sessionLooks";
+import type { Crumb } from "../models/Crumb";
+import type { RunHrefs } from "../models/RunHrefs";
+import { RunCaptures } from "./RunCaptures";
+import { RunFailureReports } from "./RunFailureReports";
+import { RunHeader } from "./RunHeader";
+import { RunOutputs } from "./RunOutputs";
+import { SessionTraceView } from "./SessionTraceView";
+import { TraceView } from "./TraceView";
+
+// Beyond this many events a run with sub-sessions sends the browser only its main session's events; the others load
+// when opened. The server still reads the whole trace once to build the session tree.
+const LARGE_TRACE_EVENTS = 1500;
+
+interface RunDetailProps {
+  data: RunPageData;
+  palette: string[];
+  /** Where the page sits: the app's lists above it, the run itself last. */
+  crumbs: Crumb[];
+  hrefs: RunHrefs;
+  /** Re-run, or Stop while the run goes: the app's own buttons. */
+  rerun: ReactNode;
+  /** The app's server action that loads a run's events, one session's or all. */
+  loadRunEvents: (runId: number, sessionId?: string) => Promise<StoredTraceEvent[]>;
+  noteHref?: (vault: string, path: string) => string | null;
+}
+
+// One run, like the other detail pages (user decision 2026-10-18): its header, the trace in the main column, and its
+// outputs, failure and first message beside it. A run whose agent started sub-agents shows its trace by session (user
+// decision 2026-10-28); one without looks as before.
+export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, noteHref }: RunDetailProps) {
+  const { run, task, usage, trace, sessions, conversation } = data;
+  const hasSubSessions = sessions.sessions.length > 1;
+  const isLarge = trace.length > LARGE_TRACE_EVENTS;
+  const endPanel = runEndPanel(run.outcome);
+  const continues = run.continuesRunId ? { id: run.continuesRunId, href: hrefs.run(run.continuesRunId) } : null;
+
+  return (
+    <>
+      <AutoRefresh active={run.outcome === "running"} />
+      <RunHeader run={run} task={task} usage={usage} palette={palette} crumbs={crumbs} hrefs={hrefs} conversation={conversation} rerun={rerun} />
+      <div className="pbi-columns run-columns">
+        <Panel title={<span>Trace <small>{trace.length} events</small></span>}>
+          {hasSubSessions ? <SessionTraceView runId={run.id} sessions={sessions.sessions} events={isLarge ? mainEvents(sessions) : sessions.events} complete={!isLarge} continues={continues} loadRunEvents={loadRunEvents} /> : <TraceView events={trace} />}
+        </Panel>
+        <div>
+          {endPanel && <section className={`panel run-end-panel${endPanel.tone ? ` tone-${endPanel.tone}` : ""}`}><h3>{endPanel.title} <small>{run.outcome}</small></h3><p className="panel-body">{run.error ?? "no message"}</p></section>}
+          <Panel title="Outputs"><RunOutputs outputs={data.outputs} producers={hasSubSessions ? outputProducers(sessions, run.outputs ?? []) : {}} hrefs={hrefs} noteHref={noteHref} /></Panel>
+          <RunCaptures captures={data.captures} />
+          <RunFailureReports reports={data.reports} />
+          <details className="panel fold-panel">
+            <summary><span className="fold-mark" aria-hidden="true">›</span>Input <small>{run.continuesRunId ? "continuation note" : "first message"}</small></summary>
+            <pre className="run-input">{run.input ?? "–"}</pre>
+          </details>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function mainEvents(sessions: RunSessionTrace): RunSessionTrace["events"] {
+  return { [MAIN_SESSION_ID]: sessions.events[MAIN_SESSION_ID] };
+}

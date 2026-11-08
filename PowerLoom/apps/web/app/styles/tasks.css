@@ -199,15 +199,6 @@
   white-space: normal;
 }
 
-/* The task page. */
-.item-title-head {
-  font-size: 22px;
-}
-
-.item-stats {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
 .held-note {
   grid-column: 1 / -1;
   margin: 0;

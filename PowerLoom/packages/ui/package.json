@@ -3,18 +3,34 @@
   "private": true,
   "type": "module",
   "main": "src/index.ts",
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "test": "tsx --test \"src/**/*.test.ts\""
   },
   "exports": {
     ".": "./src/index.ts",
-    "./station-line.css": "./src/station-line.css"
+    "./station-line.css": "./src/station-line.css",
+    "./runs.css": "./src/runs.css",
+    "./chrome-controls.css": "./src/chrome-controls.css",
+    "./chrome-panels.css": "./src/chrome-panels.css",
+    "./chrome-lists.css": "./src/chrome-lists.css"
+  },
+  "dependencies": {
+    "@agenttools/usage": "*",
+    "@powerloom/core": "*",
+    "@powerloom/db": "*"
   },
   "devDependencies": {
     "@types/react": "^19",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "@types/node": "^24.19.0",
+    "tsx": "^4.23.15"
   },
   "peerDependencies": {
+    "next": "^16.3.7",
     "react": "^19.3.0"
   }
 }

@@ -1,0 +1,5 @@
+// What an app's Re-run or Stop button for a task takes: the task's PBI (null for a task without one) and its id.
+export interface TaskButtonProps {
+  adoId: number | null;
+  itemId: string;
+}

@@ -1,0 +1,21 @@
+import type { StoredTraceEvent, UsageRecord } from "@agenttools/usage";
+import type { ConversationFacts } from "./ConversationFacts";
+import type { RunCaptureView } from "./RunCaptureView";
+import type { RunFailureReportView } from "./RunFailureReportView";
+import type { RunListRow } from "./RunListRow";
+import type { RunOutputsView } from "./RunOutputsView";
+import type { RunSessionTrace } from "./RunSessionTrace";
+
+// Everything a run's page shows, read once: the run and its task, its usage once it ended, the uncut trace with the
+// sessions built from it, the conversation it belongs to, what it made and what the agent reported.
+export interface RunPageData {
+  run: RunListRow["run"];
+  task: RunListRow["task"];
+  usage: UsageRecord | undefined;
+  trace: StoredTraceEvent[];
+  sessions: RunSessionTrace;
+  conversation: ConversationFacts | null;
+  outputs: RunOutputsView;
+  captures: RunCaptureView[];
+  reports: RunFailureReportView[];
+}

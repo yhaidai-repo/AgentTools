@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@agenttools/config": "*",
+    "@agenttools/usage": "*",
     "@powerloom/client": "*",
     "@powerloom/core": "*",
     "@powerloom/db": "*",

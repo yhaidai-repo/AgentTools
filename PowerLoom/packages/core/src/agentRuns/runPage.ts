@@ -1,0 +1,32 @@
+import type { UsageStore } from "@agenttools/usage";
+import type { PowerLoomDb } from "@powerloom/db";
+import type { RunPageData } from "../models/RunPageData";
+import { loadConversationFacts } from "./conversationChain";
+import { loadRun, loadRunUsage } from "./runDetail";
+import { loadRunOutputs } from "./runOutputs";
+import { loadRunCaptures, loadRunFailureReports } from "./runReports";
+import { runSessionsOf } from "./runSessions";
+
+// A run's page: null when the run isn't the vault's (every page shows only the vault picked at the top).
+export async function loadRunPage(db: PowerLoomDb, usage: UsageStore, runId: number, vault: string): Promise<RunPageData | null> {
+  const found = await loadRun(db, runId, vault);
+
+  if (!found) {
+    return null;
+  }
+
+  const { run, task } = found;
+  const trace = await usage.trace(String(run.id));
+
+  return {
+    run,
+    task,
+    usage: (await loadRunUsage(usage, run.id)) ?? undefined,
+    trace,
+    sessions: runSessionsOf(trace, run.outcome !== "running"),
+    conversation: await loadConversationFacts(db, usage, run),
+    outputs: await loadRunOutputs(db, run),
+    captures: await loadRunCaptures(db, run.id),
+    reports: await loadRunFailureReports(db, run.id),
+  };
+}

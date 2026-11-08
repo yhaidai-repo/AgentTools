@@ -1,0 +1,33 @@
+import type { RunListRow } from "@powerloom/core";
+import { isRerunnableTask } from "@powerloom/core/src/rerunTask";
+import type { ComponentType } from "react";
+import { taskRunState } from "../lib/taskRunState";
+import type { TaskButtonProps } from "../models/TaskButtonProps";
+
+interface RunRerunProps {
+  task: RunListRow["task"];
+  isRunning?: boolean;
+  /** The app's own buttons (they hold its server actions). */
+  RerunButton: ComponentType<TaskButtonProps>;
+  StopButton: ComponentType<TaskButtonProps>;
+}
+
+// Re-run for a run's task: offered when the task is finished or blocked; a task that already runs again says so. A run
+// still in progress offers Stop instead.
+export function RunRerun({ task, isRunning = false, RerunButton, StopButton }: RunRerunProps) {
+  if (!task) {
+    return null;
+  }
+
+  if (isRunning) {
+    return <StopButton adoId={task.pbiId} itemId={task.id} />;
+  }
+
+  if (isRerunnableTask(task)) {
+    return <RerunButton adoId={task.pbiId} itemId={task.id} />;
+  }
+
+  const state = taskRunState(task);
+
+  return state ? <span className="muted">{task.id} {state}</span> : null;
+}

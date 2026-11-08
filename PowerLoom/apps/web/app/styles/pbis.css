@@ -5,8 +5,7 @@
   margin-left: auto;
 }
 
-button.small,
-a.button.small {
+button.small {
   padding: 4px 12px;
   font-size: 13px;
 }
@@ -32,12 +31,6 @@ button.danger {
   margin-bottom: 14px;
 }
 
-.status-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 .status-pill {
   display: inline-flex;
   align-items: center;
@@ -54,21 +47,6 @@ button.danger {
 .status-pill b {
   font: 500 12px var(--font-mono);
   color: var(--faint);
-}
-
-.status-pill:hover {
-  color: var(--text);
-  border-color: var(--border-hi);
-}
-
-.status-pill.on {
-  color: var(--text);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-}
-
-.status-pill.on b {
-  color: var(--accent);
 }
 
 .sync-line {
@@ -145,32 +123,6 @@ button.danger {
   animation: count-bump 0.3s var(--motion-out) 1;
 }
 
-.selection-clear {
-  margin-left: auto;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.action-results {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 0 4px 12px;
-  font-size: 13px;
-}
-
-@keyframes selection-glow {
-  0% { box-shadow: 0 0 0 0 transparent; }
-  40% { box-shadow: 0 0 32px color-mix(in srgb, var(--accent) 35%, transparent); }
-  100% { box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 14%, transparent); }
-}
-
-@keyframes count-bump {
-  0% { transform: scale(1); }
-  40% { transform: scale(1.12); color: var(--accent); }
-  100% { transform: scale(1); }
-}
-
 /* The PBI table: fixed columns, the title takes the rest (user, 2026-10-18: no sideways scroll). */
 .pbi-table table {
   table-layout: fixed;
@@ -233,10 +185,6 @@ button.danger {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
-.id {
-  font: 12.5px var(--font-mono);
-}
-
 .ado-tag {
   margin-left: 6px;
   padding: 0 6px;
@@ -251,32 +199,6 @@ button.danger {
 
 .ado-tag:hover {
   background: color-mix(in srgb, var(--state-ready) 10%, transparent);
-}
-
-.row-title {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--text);
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-
-.row-title:hover {
-  color: var(--accent);
-}
-
-.row-facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--faint);
-}
-
-.mono {
-  font-family: var(--font-mono);
 }
 
 .type-tag {
@@ -452,36 +374,6 @@ tr.focused td {
   }
 }
 
-/* The pager under the table. */
-.pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-  margin-top: 12px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.pager-pages {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0 auto;
-}
-
-.pager-gap {
-  align-self: center;
-  padding: 0 4px;
-  color: var(--faint);
-}
-
-.pager-size {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .pager-button {
   min-width: 30px;
   padding: 3px 9px;
@@ -491,18 +383,6 @@ tr.focused td {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
-}
-
-.pager-button:hover {
-  color: var(--text);
-  border-color: var(--border-hi);
-}
-
-.pager-button.on {
-  color: var(--text);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
 .pager-button.disabled {

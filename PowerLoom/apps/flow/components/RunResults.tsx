@@ -1,4 +1,6 @@
-import { formatDuration, formatTime } from "@/lib/format";
+import Link from "next/link";
+import { LocalTime } from "@powerloom/ui";
+import { formatDuration } from "@/lib/format";
 import { estimateText, shownResultOf } from "@/lib/runResult";
 import { runTone } from "@/lib/stepLooks";
 import type { RunView } from "@/lib/views";
@@ -24,8 +26,8 @@ function RunResult({ run }: { run: RunView }) {
         {run.resultStatus && run.resultStatus !== "complete" && <span className="muted">{run.resultStatus}</span>}
         <a href={run.taskUrl} target="_blank" rel="noreferrer">{run.taskTitle} ↗</a>
         {run.estimate && <span className="muted">{estimateText(run.estimate)}</span>}
-        <span className="muted">{formatTime(run.startedAt)}, {formatDuration(run.seconds)}</span>
-        <a href={run.runUrl} target="_blank" rel="noreferrer" className="end">RUN-{run.runId} ↗</a>
+        <span className="muted"><LocalTime date={run.startedAt} />, {formatDuration(run.seconds)}</span>
+        <Link href={run.runUrl} className="end">RUN-{run.runId}</Link>
       </header>
       <RunBody run={run} />
     </article>

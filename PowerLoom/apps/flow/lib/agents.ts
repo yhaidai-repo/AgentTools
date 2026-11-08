@@ -27,6 +27,12 @@ export async function loadAgentPalette(): Promise<AgentPalette> {
   }
 }
 
+// Every stored agent's id in the config's order (retired ones too): an agent keeps its colour on the run pages whatever
+// the palette shows.
+export async function loadAgentIds(): Promise<string[]> {
+  return (await new PostgresAgentConfigStore(getPool()).list()).map((agent) => agent.id);
+}
+
 /** The agents a flow can use: every stored agent but the retired ones, whose stored copy stays for the runs that name it. */
 export function paletteAgentsOf(definitions: AgentDefinition[]): FlowAgent[] {
   return withoutRetiredAgents(definitions).map(toFlowAgent);
