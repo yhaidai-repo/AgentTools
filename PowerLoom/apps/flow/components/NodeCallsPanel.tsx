@@ -21,7 +21,7 @@ interface NodeCallsPanelProps {
 
 // The selected agent card's calls, its run parameters: each agent that takes a task kind is Required (the card's agent must
 // hand off to it), Optional (it may create the task) or Off. The edges drawn on the canvas are the same calls, so a change
-// here redraws them and a change to an edge shows here. Approval is not here: each run chooses it in the Run dialog.
+// here redraws them and a change to an edge shows here. Approval is not here: a run takes it from its task.
 export function NodeCallsPanel({ node, rows, onChange }: NodeCallsPanelProps) {
   return (
     <aside className="node-panel glass" aria-label={`${node.data.agentLabel} calls`}>

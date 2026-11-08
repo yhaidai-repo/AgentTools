@@ -2778,6 +2778,7 @@ export interface components {
             description?: null | string;
             acceptanceCriteria?: null | string;
             repos?: null | string[];
+            approval?: null | string;
         };
         GitHubCheck: {
             ok: boolean;
@@ -2991,7 +2992,6 @@ export interface components {
         RunFlowInput: {
             vault: string;
             target: components["schemas"]["FlowTargetInput"];
-            approval?: null | string;
         };
         RunInProgress: {
             taskId: string;

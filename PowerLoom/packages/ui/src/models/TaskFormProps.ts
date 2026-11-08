@@ -1,0 +1,17 @@
+import type { TaskFormValues } from "@powerloom/core";
+import type { TaskActionResult } from "./TaskActionResult";
+
+export interface TaskFormProps {
+  /** The app's server action that creates the task (or saves the schedule); a refusal hands back what was typed. */
+  action: (previous: TaskActionResult | null, form: FormData) => Promise<TaskActionResult>;
+  values: TaskFormValues;
+  types: string[];
+  /** Set: the type pills show only this type, chosen and read-only. */
+  fixedType?: string;
+  customTypes?: string[];
+  repos: string[];
+  accept?: string;
+  cancelHref: string;
+  /** The Schedule panel: a cron makes the form save a schedule instead of one task. */
+  showSchedule: boolean;
+}

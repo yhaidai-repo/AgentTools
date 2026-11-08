@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
+using PowerLoom.Domain.Tasks;
+using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Flows.Engine;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Features.Tasks.CreateTask;
@@ -30,9 +32,21 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         };
     }
 
+    // Approval belongs to the task (user decision 2026-11-09): a run for a task (an open one, or the new one it created)
+    // takes its run config's approval, ask when unset; a run for a PBI asks.
+    public async Task<string> ApprovalAsync(string? taskId, CancellationToken cancellation)
+    {
+        if (taskId is null)
+            return RunConfigs.Ask;
+
+        var approval = await db.Database.SqlQuery<string>($"select data->'runConfig'->>'approval' as \"Value\" from local_item where id = {taskId}").FirstOrDefaultAsync(cancellation);
+
+        return RunConfigs.IsApproval(approval) ? approval! : RunConfigs.Ask;
+    }
+
     public async Task<Outcome<string>> CreateTaskAsync(string vault, FlowTargetInput target, FlowNodeInput node, CancellationToken cancellation)
     {
-        var newTask = new NewTask(vault, node.Kind!, target.Title ?? "", target.Description ?? "", target.AcceptanceCriteria ?? "", target.PbiId, target.Repos ?? []);
+        var newTask = new NewTask(vault, node.Kind!, target.Title ?? "", target.Description ?? "", target.AcceptanceCriteria ?? "", target.PbiId, target.Repos ?? [], RunConfig: new RunConfig(target.Approval ?? RunConfigs.Ask));
         var created = await taskCreation.CreateAsync(newTask, cancellation);
 
         return created.Ok ? Outcome<string>.Success(created.Value.Id) : Outcome<string>.Failure(created.Problem);

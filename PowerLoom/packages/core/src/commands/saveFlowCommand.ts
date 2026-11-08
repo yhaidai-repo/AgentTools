@@ -19,7 +19,7 @@ type SaveFlowInput = z.infer<typeof input>;
 // the version of a changed flow; executions already running keep the definition they started with.
 export const saveFlowCommand: Command<SaveFlowInput, Flow> = {
   name: "flow.save",
-  description: "Create or change a flow: its agent nodes (agent, task kind, title) and the calls between them, with no trigger node. A required edge means the source's agent must hand off to the target node; an optional edge means it may create the target's task. Approval is chosen per run (flow_run), not saved in the flow. A change bumps the flow's version; running executions keep their snapshot. Read it first with flow_get when changing one. Ask the user for whatever they didn't say (name, agents and kinds, what follows what) and show them the flow before saving.",
+  description: "Create or change a flow: its agent nodes (agent, task kind, title) and the calls between them, with no trigger node. A required edge means the source's agent must hand off to the target node; an optional edge means it may create the target's task. Approval comes from the task the flow runs for (flow_run), not saved in the flow. A change bumps the flow's version; running executions keep their snapshot. Read it first with flow_get when changing one. Ask the user for whatever they didn't say (name, agents and kinds, what follows what) and show them the flow before saving.",
   input,
   async run(context, input) {
     return mapOutcome(await context.powerloom.saveFlow({ id: input.id, vault: input.vault, name: input.name, definition: input.definition }), (flow) => flow);

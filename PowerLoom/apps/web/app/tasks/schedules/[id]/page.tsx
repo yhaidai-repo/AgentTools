@@ -1,10 +1,11 @@
 import { enabledRepos, readTaskSchedule } from "@powerloom/core";
 import { loadCustomTaskTypes, userTaskTypes } from "@/lib/taskTypes";
 import { notFound } from "next/navigation";
+import { TaskForm } from "@powerloom/ui";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { getDb } from "@/lib/db";
 import { taskScheduleValues } from "@/lib/taskSchedules";
-import { TaskForm } from "../../new/TaskForm";
+import { saveTaskAction } from "../../new/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export default async function EditSchedulePage({ params }: { params: Promise<{ i
     <>
       <Breadcrumbs crumbs={[{ label: "Tasks", href: "/tasks" }, { label: schedule.name }]} />
       <h1>Scheduled task: {schedule.name}</h1>
-      <TaskForm values={taskScheduleValues(schedule)} types={await userTaskTypes()} customTypes={await loadCustomTaskTypes()} repos={repos} />
+      <TaskForm action={saveTaskAction} values={taskScheduleValues(schedule)} types={await userTaskTypes()} customTypes={await loadCustomTaskTypes()} repos={repos} cancelHref="/tasks" showSchedule />
     </>
   );
 }

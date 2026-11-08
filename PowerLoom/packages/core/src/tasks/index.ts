@@ -1,5 +1,5 @@
 // The tasks domain: the reads the web pages and the read commands share (stage 2 of the powerloom-mcp design, 2026-10-23).
-export { RESULT_KINDS, isOpen, isResultKind, takesFiles } from "./items";
+export { RESULT_KINDS, canContinueInChat, isOpen, isResultKind, takesFiles } from "./items";
 export { TASK_BUCKETS, isHumanWork, taskBucket } from "./taskLooks";
 export { TASK_KINDS, bucketOf, countBy, loadTaskList, matchesTask, sortTasks, toTaskListRow } from "./taskList";
 export { TASK_TYPE_PATTERN, customTaskTypes, isCustomTaskType, taskTypeTitle } from "./customTaskTypes";

@@ -236,3 +236,24 @@
   filter: none;
   box-shadow: none;
 }
+
+/* A turned-off agent's card (components/AgentNode): dimmed, with an amber "paused" tag after the name; the name gives way
+   to it. */
+.node.paused {
+  opacity: 0.55;
+}
+
+.node.paused .name {
+  min-width: 0;
+}
+
+.node .paused-tag {
+  flex: none;
+  margin-left: 6px;
+  padding: 0 6px;
+  font-size: 10px;
+  line-height: 16px;
+  color: var(--warn);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: 999px;
+}

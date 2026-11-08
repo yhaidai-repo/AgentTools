@@ -3,7 +3,7 @@ import { localItem, workItem } from "@powerloom/db";
 import { and, desc, eq, like, notInArray, sql } from "drizzle-orm";
 import { getDb } from "./db";
 
-// What a flow can run for (the Run dialog): the vault's PBIs (only with active Azure DevOps) and its open agent tasks
+// What a flow can run for (the Run popover): the vault's PBIs (only with active Azure DevOps) and its open agent tasks
 // that no execution holds, the ones a task target accepts.
 
 export interface PbiTarget {
