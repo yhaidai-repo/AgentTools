@@ -8,6 +8,12 @@ import { CrossIcon } from "./CrossIcon";
 // The invisible band around the line that takes the click, so a thin line is easy to select.
 const EDGE_HIT_WIDTH = 20;
 
+// The space between the selected edge's controls and the line under them.
+const EDGE_CONTROLS_GAP = 6;
+
+// How far the controls sit above the cards' layer: more than the lift of a selected card, so they stay on top where they reach over one.
+const EDGE_CONTROLS_RAISE = 2000;
+
 const EDGE_KINDS: EdgeKind[] = ["required", "optional"];
 
 const KIND_LABELS: Record<EdgeKind, string> = { required: "Required", optional: "Optional" };
@@ -20,17 +26,17 @@ const KIND_TIPS: Record<EdgeKind, string> = {
 
 // An edge with its kind drawn by the line alone: solid for required (the source's agent must hand off to the target), dashed
 // for optional (it may create the target). Hovering the line tells the kind. A selected edge shows its controls at the
-// midpoint: a × that removes it (Delete works too) and a Required | Optional switch.
+// midpoint, above the line so they never sit on it or on a card: a × that removes it (Delete works too) and a Required | Optional switch.
 export function FlowEdgeView({ id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd, selected }: EdgeProps<FlowEdge>) {
   const kind = data?.kind ?? "required";
   const layer = useStore(useCallback((state: ReactFlowState) => edgeLayer(state, source, target), [source, target]));
   const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
-  const place: CSSProperties = { transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`, zIndex: layer };
+  const place: CSSProperties = { transform: `translate(-50%, calc(-100% - ${EDGE_CONTROLS_GAP}px)) translate(${labelX}px, ${labelY}px)`, zIndex: layer + EDGE_CONTROLS_RAISE };
 
   return (
     <>
       <title>{KIND_TIPS[kind]}</title>
-      <BaseEdge id={id} path={path} markerEnd={markerEnd} className={kind} interactionWidth={EDGE_HIT_WIDTH} style={selected ? { stroke: "var(--accent)" } : undefined} />
+      <BaseEdge id={id} path={path} markerEnd={markerEnd} className={kind} interactionWidth={EDGE_HIT_WIDTH} style={selected ? { stroke: "var(--xy-edge-stroke-selected)" } : undefined} />
       {selected && (
         <EdgeLabelRenderer>
           <EdgeControls id={id} kind={kind} style={place} />
@@ -87,8 +93,7 @@ function RemoveButton({ id }: { id: string }) {
 }
 
 // The layer React Flow draws this edge on: the higher of its two cards' (a card inside a frame sits above it, a selected one
-// far above). The label takes the same layer; it comes after the edges in the document, so it sits over its line, and before
-// the cards, so it sits under a card of the same layer.
+// far above). The controls take that layer raised by EDGE_CONTROLS_RAISE, so they sit over the line and over either card.
 function edgeLayer(state: ReactFlowState, source: string, target: string): number {
   return Math.max(layerOf(state, source), layerOf(state, target));
 }

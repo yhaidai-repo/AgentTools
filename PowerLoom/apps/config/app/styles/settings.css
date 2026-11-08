@@ -216,11 +216,13 @@
   margin-bottom: 4px;
 }
 
-/* A checkbox with its label beside it, as in the web app's forms. */
+/* A checkbox with its label beside it, as in the web app's forms. The pair stays on one line; a row of them wraps between options. */
 label.inline {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
 /* A global setting as one line under a per-vault card's rows: label and scope tag, input, hint, Save. */
