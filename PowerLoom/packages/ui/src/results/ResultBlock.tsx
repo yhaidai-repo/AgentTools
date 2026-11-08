@@ -19,11 +19,13 @@ interface ResultBlockProps {
   loadResult: (kind: ResultVersion["kind"], id: string) => Promise<AgentResult | null>;
   /** False on the task's own page, which shows the research question already. */
   withQuestion?: boolean;
+  /** True when the page picks the version another way (the execution page's run tabs). */
+  hidePicker?: boolean;
 }
 
 // One result under its task (user decision 2026-10-21): the chosen version (the latest by default) and who wrote it,
 // the other versions one click away, long content folded, and the version's full page.
-export async function ResultBlock({ set, chosen, hrefOf, hrefs, loadResult, withQuestion = true }: ResultBlockProps) {
+export async function ResultBlock({ set, chosen, hrefOf, hrefs, loadResult, withQuestion = true, hidePicker = false }: ResultBlockProps) {
   const version = chosenVersion(set.versions, chosen ?? set.preferred);
 
   if (!version) {
@@ -35,7 +37,7 @@ export async function ResultBlock({ set, chosen, hrefOf, hrefs, loadResult, with
   return (
     <div className="result-block">
       <ResultMeta version={version} hrefs={hrefs} />
-      <ResultVersionPicker versions={set.versions} chosen={version} hrefOf={hrefOf} />
+      {!hidePicker && <ResultVersionPicker versions={set.versions} chosen={version} hrefOf={hrefOf} />}
       {result ? <Folded><ResultBody result={result} hrefs={hrefs} withQuestion={withQuestion} /></Folded> : <p className="muted">This version is no longer stored.</p>}
     </div>
   );

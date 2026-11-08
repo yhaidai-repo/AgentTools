@@ -19,21 +19,6 @@ button.small {
   font-size: 12px;
 }
 
-/* A link that looks like a secondary button (the Runs links). */
-a.button-link {
-  display: inline-block;
-  padding: 7px 16px;
-  font-weight: 500;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border-hi);
-  border-radius: 999px;
-}
-
-a.button-link:hover {
-  background: var(--surface-hi);
-}
-
 /* The scope a list is narrowed to, with its remove link. */
 .scope-chip {
   display: inline-flex;
@@ -196,24 +181,6 @@ a.button-link:hover {
   border-color: color-mix(in srgb, var(--warn) 45%, transparent);
 }
 
-/* The run bar: when the execution started and finished. */
-.run-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  animation: fade-in var(--motion-fast);
-}
-
-.run-bar .text {
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
 .progress {
   flex: 1;
   height: 8px;
@@ -326,20 +293,35 @@ div.problems {
   border-color: color-mix(in srgb, var(--error) 45%, transparent);
 }
 
-/* The execution page: tool bar, run bar, stations line, current run, results. */
+/* The execution page: header, stations line, current run, results. */
 .execution {
   display: grid;
   gap: 12px;
 }
 
-.exec-title {
-  margin: 0;
-  font-size: 20px;
+/* Under the title: version and times, separated by dots. */
+.exec-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
 }
 
-.run-bar .live {
+.exec-facts > span + span::before {
+  content: "·";
+  margin-right: 8px;
+}
+
+.exec-live {
   color: var(--accent);
   animation: breathe-opacity calc(var(--motion-ambient) / 3) var(--motion-ease) infinite;
+}
+
+/* The ↗ beside the selected run tab sits close to it. */
+.run-tabs.seg a.run-open {
+  padding: 2px 8px 2px 0;
 }
 
 .progress-cell {

@@ -1,16 +1,19 @@
-import { ResultBlock, formatDuration, LocalTime, outcomeDot } from "@powerloom/ui";
+import { ResultBlock, formatDuration, LocalTime } from "@powerloom/ui";
 import type { ResultVersion } from "@powerloom/core";
 import { versionKey } from "@powerloom/core";
 import Link from "next/link";
 import { loadExecutionResults, type TaskResults } from "@/lib/executionResults";
 import { loadResult } from "@/lib/itemPage";
 import { estimateText, shownResultOf } from "@/lib/runResult";
+import { areAllRunVersions, selectedRun, versionOfRun } from "@/lib/runTabs";
 import { taskHrefs } from "@/lib/taskHrefs";
 import type { RunView } from "@/lib/views";
+import { RunTabs } from "./RunTabs";
 
 // What the execution's runs produced, one card per task in the order the tasks first ran: the agents, the task, its
-// runs with their outcomes, and what they wrote as markdown, every result with its versions behind a picker (the same
-// blocks as the task page). A task whose runs wrote nothing shows why: its error, the names of its outputs, or that it
+// runs as tabs with their outcomes (the selected one's result is shown, the newest by default), and what they wrote as
+// markdown, every result with its versions (the same blocks as the task page; the run tabs replace the version picker when
+// every version is a run's). A task whose runs wrote nothing shows why: its error, the names of its outputs, or that it
 // is still running.
 export async function ExecutionResults({ executionId, runs, chosen }: { executionId: string; runs: RunView[]; chosen: string | undefined }) {
   const tasks = await loadExecutionResults(runs);
@@ -25,7 +28,13 @@ export async function ExecutionResults({ executionId, runs, chosen }: { executio
 
 function TaskResultsCard({ task, executionId, chosen }: { task: TaskResults; executionId: string; chosen: string | undefined }) {
   const first = task.runs[0];
-  const hrefOf = (version: ResultVersion) => `/executions/${encodeURIComponent(executionId)}?v=${encodeURIComponent(versionKey(version))}`;
+  const executionHref = `/executions/${encodeURIComponent(executionId)}`;
+  const hrefOf = (version: ResultVersion) => `${executionHref}?v=${encodeURIComponent(versionKey(version))}`;
+  const hrefOfRun = (run: RunView) => {
+    const version = versionOfRun(task.sets, run.runId);
+
+    return version ? hrefOf(version) : executionHref;
+  };
 
   return (
     <article className="card run-result">
@@ -34,20 +43,16 @@ function TaskResultsCard({ task, executionId, chosen }: { task: TaskResults; exe
         <Link href={first.taskUrl}>{first.taskTitle}</Link>
         <Estimate runs={task.runs} />
         <span className="muted"><LocalTime date={first.startedAt} />, {formatDuration(task.runs.reduce((sum, run) => sum + run.seconds, 0) * 1000)}</span>
-        <span className="end run-links">{task.runs.map((run) => <RunLink key={run.runId} run={run} />)}</span>
+        <RunTabs runs={task.runs} selected={selectedRun(task.runs, task.sets, chosen)} hrefOf={hrefOfRun} />
       </header>
       {task.sets.length === 0 ? <NoResult runs={task.runs} /> : task.sets.map((set) => (
         <div key={set.key} className="run-result-set">
           <h3>{set.title}</h3>
-          <ResultBlock set={set} chosen={chosen} hrefOf={hrefOf} hrefs={taskHrefs} loadResult={loadResult} withQuestion={false} />
+          <ResultBlock set={set} chosen={chosen} hrefOf={hrefOf} hrefs={taskHrefs} loadResult={loadResult} withQuestion={false} hidePicker={areAllRunVersions(task.runs, task.sets)} />
         </div>
       ))}
     </article>
   );
-}
-
-function RunLink({ run }: { run: RunView }) {
-  return <Link href={run.runUrl} className="run-outcome" title={run.outcome}><span className={`dot ${outcomeDot(run.outcome)}`} />RUN-{run.runId}</Link>;
 }
 
 function Estimate({ runs }: { runs: RunView[] }) {
