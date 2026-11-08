@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { confirmDialog } from "@powerloom/ui";
 import type { AgentPalette } from "@/lib/agents";
-import { callRows, selectedAgentNode } from "@/lib/nodeCalls";
 import { matchingPipelines, pipelineAt, pipelineOf, targetPipeline, withFrames } from "@/lib/workspace";
 import type { CanvasNode } from "@/models/CanvasNode";
 import type { FlowAgent } from "@/models/FlowAgent";
@@ -17,7 +16,6 @@ import { AgentNode } from "./AgentNode";
 import { FlowEdgeView } from "./FlowEdgeView";
 import { focusPipelineName } from "./focusPipelineName";
 import { minimapLooks } from "./minimapLooks";
-import { NodeCallsPanel } from "./NodeCallsPanel";
 import { DRAG_TYPE, Palette } from "./Palette";
 import { PipelineContext } from "./PipelineContext";
 import { PipelineGroup } from "./PipelineGroup";
@@ -91,8 +89,6 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
   const dimmed = useMemo(() => new Set(matching ? views.filter((view) => !matching.has(view.id)).map((view) => view.id) : []), [matching, views]);
   const drawn = useMemo(() => withFrames(graph.nodes, { collapsed: prefs.collapsed, dimmed }), [graph.nodes, prefs.collapsed, dimmed]);
   const minimap = useMemo(() => minimapLooks(palette.order), [palette.order]);
-  const selectedNode = useMemo(() => selectedAgentNode(graph.nodes), [graph.nodes]);
-  const calls = useMemo(() => (selectedNode ? callRows(palette.agents, selectedNode.id, { nodes: graph.nodes, edges: graph.edges }) : []), [selectedNode, palette.agents, graph.nodes, graph.edges]);
 
   useLeaveWarning(dirtyCount > 0);
 
@@ -239,7 +235,6 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
             <PipelineSearch query={query} onQueryChange={setQuery} found={matching?.size ?? null} total={views.length} />
           </div>
         )}
-        {prefs.ready && selectedNode && <NodeCallsPanel node={selectedNode} rows={calls} onChange={(agent, state) => graph.actions.setCall(selectedNode.id, agent, state)} />}
         {prefs.ready && views.length === 0 && <div className="workspace-empty">Drag an agent here to start a pipeline</div>}
         {runFor && graph.views.has(runFor) && <RunPopover flowId={runFor} anchor={runAnchor} onClose={() => setRunFor(null)} />}
       </div>

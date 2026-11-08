@@ -28,7 +28,6 @@ import "./styles/flow.css";
 import "./styles/workspace.css";
 import "./styles/canvas.css";
 import "./styles/palette.css";
-import "./styles/node-calls.css";
 import "./styles/tasks-flow.css";
 import "./styles/executions-cards.css";
 
