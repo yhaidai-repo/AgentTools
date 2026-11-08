@@ -2991,6 +2991,7 @@ export interface components {
         RunFlowInput: {
             vault: string;
             target: components["schemas"]["FlowTargetInput"];
+            approval?: null | string;
         };
         RunInProgress: {
             taskId: string;

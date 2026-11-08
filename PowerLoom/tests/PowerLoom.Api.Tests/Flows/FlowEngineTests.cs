@@ -470,6 +470,34 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
+    // Approval is chosen per execution (user decision 2026-11-08): the run's mode is the definition copy's only one, whatever
+    // the saved flow and its nodes hold, and reaches the tasks the engine creates (PBI) and the one the run claims (task).
+    [Fact]
+    public async Task A_runs_approval_replaces_the_saved_ones_in_its_definition_copy_ask_when_left_out_and_an_unknown_one_is_refused()
+    {
+        var saved = Linear(Builder) with { Approval = "auto" };
+        var definition = saved with { Nodes = saved.Nodes.Select(node => node with { Approval = "ask" }).ToList() };
+        var flow = await SaveFlowAsync("Run approval", definition);
+
+        await SeedTaskAsync("FT-70411-109");
+
+        var (auto, _) = await RunAsync(flow.Id, PbiTarget() with { Approval = "auto" });
+        var (leftOut, _) = await RunAsync(flow.Id, TaskTarget("FT-70411-109"));
+        var autoPlan = Assert.Single(await TasksOfAsync(auto.Id));
+        var leftOutPlan = Assert.Single(await TasksOfAsync(leftOut.Id));
+
+        Assert.Equal("auto", auto.Definition.Approval);
+        Assert.All(auto.Definition.Nodes, node => Assert.Null(node.Approval));
+        Assert.Equal(("auto", Building, Building), RunConfigOf(autoPlan));
+        Assert.Equal("ask", leftOut.Definition.Approval);
+        Assert.All(leftOut.Definition.Nodes, node => Assert.Null(node.Approval));
+        Assert.Equal(("ask", Building, Building), RunConfigOf(leftOutPlan));
+        Assert.Contains("Approval \"maybe\" isn't \"ask\" or \"auto\".", await RefusedAsync(flow.Id, PbiTarget() with { Approval = "maybe" }, 400));
+
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{auto.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{leftOut.Id}/cancel").Receive<FlowExecutionView>();
+    }
+
     // Approval ask is the user's setting (decision 2026-11-07), held by the code: packages/agents flowCalls puts the review the
     // sender handed to a person into the dependsOn of the task its hand-off makes, whatever depends_on the agent set. These
     // check what the backend does with a task so made: it is held behind the review until it is approved, and a task made

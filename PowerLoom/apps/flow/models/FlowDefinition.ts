@@ -34,16 +34,15 @@ export const DEFAULT_TITLE = "{kind} for {flow}";
 
 /**
  * The canvas as the contract PowerLoom saves (flow.save): no labels, handles or execution state. On the workspace the
- * ids carry the flow's prefix (`<flowId>/`); it is stripped here, so a definition never holds it. The flow's approval mode
- * is written only when it is `auto`: `ask` is what a definition without one means.
+ * ids carry the flow's prefix (`<flowId>/`); it is stripped here, so a definition never holds it. No flow approval mode is
+ * written: approval is chosen per execution, in the Run dialog (user decision 2026-11-08).
  */
-export function toSavedDefinition(nodes: FlowNode[], edges: FlowEdge[], prefix = "", approval: ApprovalMode = "ask"): SavedDefinition {
+export function toSavedDefinition(nodes: FlowNode[], edges: FlowEdge[], prefix = ""): SavedDefinition {
   const bare = (id: string) => (prefix && id.startsWith(prefix) ? id.slice(prefix.length) : id);
 
   return {
     nodes: nodes.map((node): SavedNode => ({ id: bare(node.id), type: "agent", agent: node.data.agentId, kind: node.data.kind, title: node.data.titleTemplate.trim() || DEFAULT_TITLE, runs: Math.max(1, node.data.runs), ...(node.data.approval ? { approval: node.data.approval } : {}), position: node.position })),
     edges: edges.map((edge): SavedEdge => ({ id: bare(edge.id), from: bare(edge.source), to: bare(edge.target), kind: edge.data?.kind ?? "required" })),
-    ...(approval === "auto" ? { approval } : {}),
   };
 }
 

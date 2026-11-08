@@ -100,12 +100,6 @@
   padding: 3px 12px;
 }
 
-.pipeline-header .approval {
-  width: auto;
-  padding: 2px 6px;
-  font-size: 12px;
-}
-
 .pipeline-header .icon-button {
   display: inline-flex;
   flex: none;
@@ -126,6 +120,17 @@
   color: var(--text);
   filter: none;
   box-shadow: none;
+}
+
+/* Run: a round icon button, tinted with the accent on hover. */
+.pipeline-header .run {
+  border-radius: 50%;
+}
+
+.pipeline-header .run:hover:not(:disabled),
+.pipeline-header .run:focus-visible {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 .pipeline-header .delete:hover,
