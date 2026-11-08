@@ -1,23 +1,19 @@
-import type { ReactNode } from "react";
+import type { VaultsDialogProps } from "../models/VaultsDialogProps";
+import { AddVaultForm } from "./AddVaultForm";
 import { CloseDialogButton } from "./CloseDialogButton";
-import { ExternalLink } from "./ExternalLink";
-
-interface VaultsDialogProps {
-  vaults: string[];
-  /** The Configuration app's address: vaults are added and removed there. Empty when it isn't installed: no link then. */
-  configUrl: string;
-  /** An action beside each vault (Management's "Configure with <agent>"); none in an app that has no such action. */
-  rowAction?: (vault: string) => ReactNode;
-}
+import { ConfigureVaultButton } from "./ConfigureVaultButton";
+import { RemoveVaultForm } from "./RemoveVaultForm";
 
 // The vaults PowerLoom works for (user decision 2026-10-05), from the top bar's menu (user decision 2026-10-06), the same
-// in Management and Flow. Adding and removing vaults is in the Configuration app (user decision 2026-11-08).
-export function VaultsDialog({ vaults, configUrl, rowAction }: VaultsDialogProps) {
+// in every app (user decision 2026-11-08): a folder of the vaults root is added as a vault and prepared by PowerLoom,
+// removing one makes PowerLoom forget it, and "Configure with <agent>" opens a chat on the PC that prepares it.
+export function VaultsDialog({ vaults, vaultsRoot, freeFolders, launcher, addVault, removeVault, openChat }: VaultsDialogProps) {
   return (
     <div className="vaults-body">
       <h2>Vaults</h2>
-      <p className="muted">Each vault is an account: the top bar picks the one every page of every app shows.{configUrl && <> <ExternalLink href={`${configUrl}/settings`}>Add or remove vaults in Configuration ↗</ExternalLink></>}</p>
-      {vaults.length > 0 && <VaultRows vaults={vaults} rowAction={rowAction} />}
+      <p className="muted">Each vault is an account: the top bar picks the one every page of every app shows.</p>
+      {vaults.length > 0 && <VaultRows vaults={vaults} vaultsRoot={vaultsRoot} launcher={launcher} removeVault={removeVault} openChat={openChat} />}
+      <AddVaultForm vaultsRoot={vaultsRoot} freeFolders={freeFolders} launcher={launcher} addVault={addVault} openChat={openChat} />
       <div className="actions">
         <CloseDialogButton />
       </div>
@@ -25,18 +21,21 @@ export function VaultsDialog({ vaults, configUrl, rowAction }: VaultsDialogProps
   );
 }
 
-function VaultRows({ vaults, rowAction }: { vaults: string[]; rowAction?: (vault: string) => ReactNode }) {
+type VaultRowsProps = Pick<VaultsDialogProps, "vaults" | "vaultsRoot" | "launcher" | "removeVault" | "openChat">;
+
+function VaultRows({ vaults, vaultsRoot, launcher, removeVault, openChat }: VaultRowsProps) {
   return (
     <div className="table-wrap">
       <table>
         <thead>
-          <tr><th>Vault</th>{rowAction && <th></th>}</tr>
+          <tr><th>Vault</th><th>Folder</th><th></th></tr>
         </thead>
         <tbody>
           {vaults.map((vault) => (
             <tr key={vault}>
               <td>{vault}</td>
-              {rowAction && <td>{rowAction(vault)}</td>}
+              <td><code>{vaultsRoot}/{vault}</code></td>
+              <td><span className="actions"><ConfigureVaultButton vault={vault} launcher={launcher} openChat={openChat} /><RemoveVaultForm vault={vault} removeVault={removeVault} /></span></td>
             </tr>
           ))}
         </tbody>

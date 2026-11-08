@@ -2,10 +2,10 @@
 
 import { openChatCommand, type ChatTarget, type ChatDestination } from "@powerloom/core";
 import { problemDetail, type components } from "@powerloom/client";
+import { continueResultOf, type ContinueResult } from "@powerloom/ui";
 import { powerloom } from "@/lib/powerloom";
 import { revalidatePath } from "next/cache";
 import { runWebCommand } from "@/lib/commandContext";
-import type { ContinueResult } from "@/models/ContinueResult";
 
 // "Continue with <agent>" on a PBI, an item or a review: the command prepares what the chat reads, then the browser opens
 // the link in the agent app.
@@ -14,7 +14,7 @@ export async function openChatAction(target: ChatTarget, destination?: ChatDesti
 
   revalidatePath("/", "layout");
 
-  return opened.ok ? { ok: true, message: "Opening the chat…", link: opened.value.url, clipboardText: opened.value.clipboardText } : { ok: false, message: opened.error, link: null };
+  return continueResultOf(opened);
 }
 
 export async function chatConversationsAction(target: ChatTarget, search: string): Promise<{ data?: components["schemas"]["ChatConversationChoices"]; error?: string }> {

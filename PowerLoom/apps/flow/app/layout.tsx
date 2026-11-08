@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { AppHeader, ConfirmHost, VaultSelect, VaultsDialog } from "@powerloom/ui";
+import { chatLauncherState } from "@powerloom/client";
+import { freeVaultFolders, vaultsRootText } from "@powerloom/ui/server";
+import { openChatAction } from "@/app/chat/actions";
+import { addVaultAction, removeVaultAction } from "@/app/vaults/actions";
 import { NavLinks } from "@/components/NavLinks";
 import { configUrl } from "@/lib/configUrl";
 import { vaultChoice } from "@/lib/currentVault";
+import { powerloom } from "@/lib/powerloom";
 import { webUrl } from "@/lib/webUrl";
 import "@powerloom/ui/station-line.css";
 import "@powerloom/ui/chrome-controls.css";
@@ -51,7 +56,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           homeHref="/"
           appName="Flow"
           nav={<NavLinks webUrl={webUrl()} configUrl={configUrl()} />}
-          vaultSwitch={<VaultSelect vaults={vaults} current={current} dialog={<VaultsDialog vaults={vaults} configUrl={configUrl()} />} />}
+          vaultSwitch={<VaultSelect vaults={vaults} current={current} dialog={<VaultsDialog vaults={vaults} vaultsRoot={vaultsRootText()} freeFolders={await freeVaultFolders(vaults)} launcher={await chatLauncherState(powerloom)} addVault={addVaultAction} removeVault={removeVaultAction} openChat={openChatAction} />} />}
         />
         <main>{children}</main>
         <ConfirmHost />

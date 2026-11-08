@@ -254,6 +254,7 @@ export type { SkillCatalog } from "./models/SkillCatalog";
 export type { ChatTarget } from "./models/ChatTarget";
 export type { ChatLaunch } from "./models/ChatLaunch";
 export type { ChatDestination } from "./models/ChatDestination";
+export type { ChatLauncherState } from "./models/ChatLauncherState";
 export type { PbiFeedback } from "./models/PbiFeedback";
 export type { NewWwwRecord } from "./models/NewWwwRecord";
 export type { PowerLoomPort } from "./models/PowerLoomPort";

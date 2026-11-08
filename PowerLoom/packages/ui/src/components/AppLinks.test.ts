@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppLinks } from "./AppLinks";
-import { VaultsDialog } from "./VaultsDialog";
 
 function links(props: Parameters<typeof AppLinks>[0]): string {
   return renderToStaticMarkup(createElement(AppLinks, props));
@@ -28,20 +27,5 @@ describe("the links to the other apps", () => {
 
   it("shows no link at all when no other app is installed", () => {
     assert.equal(links({ managementUrl: "", flowUrl: "", configUrl: "" }), "");
-  });
-});
-
-describe("the vaults dialog", () => {
-  it("links to Configuration to add or remove vaults when it is installed", () => {
-    const html = renderToStaticMarkup(createElement(VaultsDialog, { vaults: ["a"], configUrl: "http://127.0.0.1:3130" }));
-
-    assert.match(html, /href="http:\/\/127\.0\.0\.1:3130\/settings"/);
-  });
-
-  it("offers no link to Configuration when it is not installed", () => {
-    const html = renderToStaticMarkup(createElement(VaultsDialog, { vaults: ["a"], configUrl: "" }));
-
-    assert.doesNotMatch(html, /Configuration/);
-    assert.doesNotMatch(html, /href="\/settings"/);
   });
 });
