@@ -1,6 +1,7 @@
 import type { AgentResult } from "@powerloom/core/src/models/AgentResult";
 import type { ResultQuestion } from "@powerloom/core/src/models/ResultQuestion";
 import type { refinement } from "@powerloom/db";
+import { MarkdownInline } from "../components/MarkdownInline";
 import { TitledList } from "../components/TitledList";
 import type { RefinementDetailsView } from "../models/RefinementDetailsView";
 import type { TaskHrefs } from "../models/TaskHrefs";
@@ -57,8 +58,8 @@ export function ResultBody({ result, hrefs, withQuestion = true }: { result: Age
 function QuestionLine({ question }: { question: ResultQuestion }) {
   return (
     <div className="result-question">
-      <p><strong>Question:</strong> {question.question}</p>
-      {question.goal && <p><strong>Goal:</strong> {question.goal}</p>}
+      <p><strong>Question:</strong> <MarkdownInline text={question.question} /></p>
+      {question.goal && <p><strong>Goal:</strong> <MarkdownInline text={question.goal} /></p>}
     </div>
   );
 }
@@ -66,7 +67,7 @@ function QuestionLine({ question }: { question: ResultQuestion }) {
 function RefinementBody({ row, hrefs }: { row: RefinementRow; hrefs: TaskHrefs }) {
   return (
     <>
-      <p>{row.summary}</p>
+      <p><MarkdownInline text={row.summary} /></p>
       <RefinementDetailsLine adoId={row.pbiId} details={row.details as RefinementDetailsView | null} hrefs={hrefs} />
       <TitledList title="In scope" items={row.scopeIn} />
       <TitledList title="Out of scope" items={row.scopeOut} />

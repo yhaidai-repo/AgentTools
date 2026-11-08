@@ -3,8 +3,7 @@ import { getDb } from "./db";
 
 export type { TaskRow };
 
-// The Tasks page's rows (core's loadTaskList with Flow's database). `from` replaces the period's start: an execution's
-// tasks list from its own start.
-export function loadTaskList(filter: Pick<TaskFilter, "pbi" | "range" | "flowId" | "executionId" | "flowRunsOnly">, vault: string, from?: Date): Promise<TaskRow[]> {
-  return loadTaskListOf(getDb(), filter, vault, from);
+// The Tasks page's rows (core's loadTaskList with Flow's database).
+export function loadTaskList(filter: Pick<TaskFilter, "pbi" | "range" | "flowId" | "executionId" | "flowRunsOnly">, vault: string): Promise<TaskRow[]> {
+  return loadTaskListOf(getDb(), filter, vault);
 }
