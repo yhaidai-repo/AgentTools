@@ -6,13 +6,10 @@ import { usePathname } from "next/navigation";
 const PAGES = [
   { href: "/", label: "Flows" },
   { href: "/executions", label: "Executions" },
+  { href: "/runs", label: "Runs" },
 ];
 
-const WEB_PAGES = [
-  { path: "/tasks", label: "Tasks" },
-  { path: "/agents", label: "Agents" },
-  { path: "/pbis", label: "Backlog" },
-];
+const WEB_PAGES = [{ path: "/pbis", label: "Backlog" }];
 
 // The header's own pages (lit pill = the page you are on) and the external links into the web app.
 export function NavLinks({ webUrl }: { webUrl: string }) {

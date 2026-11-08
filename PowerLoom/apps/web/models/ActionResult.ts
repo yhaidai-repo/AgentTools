@@ -1,4 +1,1 @@
-export interface ActionResult {
-  ok: boolean;
-  message: string;
-}
+export type { ActionResult } from "@powerloom/ui";

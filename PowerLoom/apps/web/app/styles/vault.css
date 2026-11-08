@@ -1,14 +1,4 @@
-/* The Vault page in the Ice theme, and the pieces Agents shares with it: the tab row with its filters, stacked bars,
-   agent dots, folding panels, the note and register tables. */
 
-/* Tabs on the left, the tab's filters on the right. */
-.tab-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 18px;
-}
 
 .tab-bar .tabs {
   margin-bottom: 0;
@@ -121,16 +111,6 @@ main > .fold-panel + .panel {
   display: none;
 }
 
-.fold-panel > summary small {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--faint);
-}
-
-.fold-panel:not([open]) {
-  opacity: 0.8;
-}
-
 .fold-panel[open] .fold-mark {
   transform: rotate(90deg);
 }
@@ -141,26 +121,9 @@ main > .fold-panel + .panel {
   color: var(--faint);
 }
 
-/* The note and register tables: columns that fit, the path or facts under the title. */
-.vault-table {
-  table-layout: fixed;
-}
-
 .vault-table td.title {
   min-width: 0;
   white-space: normal;
-}
-
-.vault-table td.title > a {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text);
-}
-
-.vault-table td.title > a:hover {
-  color: var(--accent);
 }
 
 .note-path {

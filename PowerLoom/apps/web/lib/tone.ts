@@ -2,14 +2,11 @@ import type { BudgetLevel } from "./budget";
 import type { StateLevel } from "./systemStatus";
 import type { Tone } from "@/models/Tone";
 
+export { toneClass } from "@powerloom/ui";
+
 const STATE_TONES: Record<StateLevel, Tone> = { ok: "good", degraded: "warn", failed: "error" };
 
 const BUDGET_TONES: Record<BudgetLevel, Tone> = { good: "plain", warning: "warn", critical: "error" };
-
-// The CSS class of a tone; plain has none.
-export function toneClass(tone: Tone): string {
-  return tone === "plain" ? "" : ` tone-${tone}`;
-}
 
 export function toneOfState(state: StateLevel | undefined): Tone {
   return state ? STATE_TONES[state] : "plain";

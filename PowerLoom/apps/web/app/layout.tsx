@@ -11,6 +11,9 @@ import { vaultsHostRoot } from "@/lib/obsidian";
 import { vaultChoice } from "@/lib/currentVault";
 import { flowUrl } from "@/lib/flowUrl";
 import "@powerloom/ui/station-line.css";
+import "@powerloom/ui/chrome-controls.css";
+import "@powerloom/ui/chrome-panels.css";
+import "@powerloom/ui/chrome-lists.css";
 import "./globals.css";
 import "./styles/shell.css";
 import "./styles/panels.css";
@@ -21,6 +24,7 @@ import "./styles/forms.css";
 import "./styles/tasks.css";
 import "./styles/reviews.css";
 import "./styles/vault.css";
+import "@powerloom/ui/runs.css";
 import "./styles/agents.css";
 import "./styles/settings.css";
 import "./styles/results.css";
@@ -44,7 +48,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link rel="stylesheet" href={FONTS_URL} />
       </head>
-      <body>
+      <body className="ui-views">
         <ActivityBar />
         <div className="bar-wrap">
           <header className="bar">

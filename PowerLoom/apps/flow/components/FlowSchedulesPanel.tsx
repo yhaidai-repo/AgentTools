@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { deleteFlowScheduleAction, runFlowScheduleNowAction, saveFlowScheduleAction } from "@/app/actions";
-import { formatTime } from "@/lib/format";
+import { LocalTime } from "@powerloom/ui";
 import { draftOf, type ScheduleForm } from "@/lib/flowScheduleDraft";
 import { startedExecutionOf, type FlowScheduleView } from "@/lib/flowScheduleView";
 
@@ -130,7 +130,7 @@ function ScheduleRow({ schedule, busy, onToggle, onEdit, onRunNow, onDelete }: {
       </label>
       <span className="schedule-text">
         <span className="schedule-name">{schedule.name}</span>
-        <span className="faint"><code>{schedule.cron}</code> · {schedule.lastRunAt ? `last tick ${formatTime(schedule.lastRunAt)}: ${schedule.lastResult ?? ""}` : "no tick yet"}</span>
+        <span className="faint"><code>{schedule.cron}</code> · {schedule.lastRunAt ? <>last tick <LocalTime date={schedule.lastRunAt} />: {schedule.lastResult ?? ""}</> : "no tick yet"}</span>
       </span>
       <span className="schedule-actions">
         <button type="button" className="secondary small" onClick={onRunNow} disabled={busy}>Create now</button>

@@ -76,10 +76,6 @@
   fill: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
-.hint {
-  font-size: 12px;
-}
-
 /* Charts: hand-rolled SVG in a panel; the title row can hold a switch. */
 .panel.chart {
   margin: 0;

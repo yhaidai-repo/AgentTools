@@ -2,6 +2,7 @@ import type { UsageStore } from "@agenttools/usage";
 import { agentRun, type PowerLoomDb } from "@powerloom/db";
 import { eq } from "drizzle-orm";
 import type { AgentRunRow } from "../models/AgentRunRow";
+import type { ConversationFacts } from "../models/ConversationFacts";
 
 // A guard only: a task's chain ends at its agent's maxFailures or a budget stop long before this.
 const MAX_CHAIN = 50;
@@ -10,6 +11,19 @@ const MAX_CHAIN = 50;
 // (user decision 2026-10-19: links both ways and what the whole conversation cost).
 export async function conversationChain(db: PowerLoomDb, run: AgentRunRow): Promise<AgentRunRow[]> {
   return [...(await earlierRuns(db, run)), run, ...(await laterRuns(db, run))];
+}
+
+// The run's place in its conversation; null for a run that neither continued nor was continued.
+export async function loadConversationFacts(db: PowerLoomDb, usage: UsageStore, run: AgentRunRow): Promise<ConversationFacts | null> {
+  const chain = await conversationChain(db, run);
+
+  if (chain.length === 1) {
+    return null;
+  }
+
+  const next = chain[chain.indexOf(run) + 1];
+
+  return { continuesRunId: run.continuesRunId, continuedByRunId: next?.id ?? null, runs: chain.length, totalCostUsd: await conversationCostUsd(usage, chain) };
 }
 
 export async function conversationCostUsd(usage: UsageStore, chain: AgentRunRow[]): Promise<number | null> {

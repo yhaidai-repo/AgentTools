@@ -1,13 +1,5 @@
-/* Glowing panels and tiles (the dashboard first, other pages as they move to the Ice look), status dots and meters, and
-   the calm attention states: a problem breathes its outline, it never shouts (user decision 2026-10-18). */
 
-@property --light-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
 
-.panel,
 .tile {
   position: relative;
   background: var(--surface);
@@ -19,7 +11,6 @@
 
 /* On hover a light travels around the border in the card's two colours; the resting outline fades meanwhile so the
    two never overlap (user, 2026-10-18). */
-.panel::after,
 .tile::after {
   content: "";
   position: absolute;
@@ -34,23 +25,13 @@
   transition: opacity var(--motion-base) var(--motion-ease);
 }
 
-.panel:hover,
 .tile:hover {
   border-color: rgb(255 255 255 / 0.04);
 }
 
-.panel:hover::after,
 .tile:hover::after {
   opacity: 0.55;
   animation: travel-light var(--motion-ambient) linear infinite;
-}
-
-/* A table panel scrolls sideways when narrow inside the panel, so the panel and its hover light stay put (a scrolling
-   panel moved its light along with the table). */
-.panel-scroll {
-  overflow-x: auto;
-  overflow-y: hidden;
-  border-radius: 0 0 var(--radius) var(--radius);
 }
 
 .panel > h3 {
@@ -62,16 +43,6 @@
   padding: 16px 20px 6px;
   font-size: 14px;
   font-weight: 600;
-}
-
-.panel > h3 small {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--faint);
-}
-
-.panel-body {
-  padding: 4px 20px 14px;
 }
 
 .panel .empty {
@@ -146,11 +117,6 @@
 
 .tile-value.second {
   color: color-mix(in srgb, var(--accent-2) 75%, var(--text));
-}
-
-.tone-good {
-  --tone: var(--ok);
-  --tone-2: var(--accent);
 }
 
 .tone-good .tile-value {
@@ -245,24 +211,6 @@
   border: 1px solid var(--faint);
 }
 
-.dot.ok {
-  background: var(--ok);
-  border: none;
-  box-shadow: 0 0 6px color-mix(in srgb, var(--ok) 70%, transparent);
-}
-
-.dot.warn,
-.dot.error {
-  --pulse: color-mix(in srgb, var(--dot-color) 55%, transparent);
-  background: var(--dot-color);
-  border: none;
-  animation: pulse-dot var(--motion-ambient) var(--motion-ease) infinite;
-}
-
-.dot.warn {
-  --dot-color: var(--warn);
-}
-
 /* A failure in the past: red, but still; only what needs attention now pulses. */
 .dot.past-error {
   background: var(--error);
@@ -274,10 +222,6 @@
   display: inline-block;
   margin-right: 10px;
   vertical-align: 1px;
-}
-
-.dot.error {
-  --dot-color: var(--error);
 }
 
 /* A thin glowing meter (budget today, sprint done). */
@@ -312,44 +256,11 @@
   box-shadow: 0 0 8px color-mix(in srgb, var(--error) 60%, transparent);
 }
 
-/* A table inside a panel: numbers in mono, right-aligned columns, one-line titles. */
-.data-table {
-  width: 100%;
-  font-size: 13px;
-}
-
-.data-table th {
-  padding: 12px 20px 8px;
-}
-
-.data-table td {
-  padding: 10px 20px;
-}
-
-.data-table .num {
-  font: 12.5px var(--font-mono);
-  color: var(--muted);
-  text-align: right;
-}
-
-.data-table th.num {
-  font: 500 12px var(--font-sans);
-  color: var(--faint);
-}
-
 .data-table td.clip {
   overflow: hidden;
   width: 100%;
   max-width: 1px;
   text-overflow: ellipsis;
-}
-
-.data-table a.id {
-  font: 12.5px var(--font-mono);
-}
-
-.data-table tr.off td {
-  color: var(--faint);
 }
 
 .swatch {
@@ -368,32 +279,6 @@
   text-transform: uppercase;
   border: 1px solid var(--border);
   border-radius: 999px;
-}
-
-@keyframes travel-light {
-  to {
-    --light-angle: 360deg;
-  }
-}
-
-@keyframes breathe-warn {
-  0%, 100% { box-shadow: var(--edge), 0 0 0 0 transparent; }
-  50% { box-shadow: var(--edge), 0 0 26px -4px color-mix(in srgb, var(--warn) 35%, transparent); }
-}
-
-@keyframes breathe-error {
-  0%, 100% { box-shadow: var(--edge), 0 0 0 0 transparent; }
-  50% { box-shadow: var(--edge), 0 0 28px -4px color-mix(in srgb, var(--error) 40%, transparent); }
-}
-
-@keyframes pulse-dot {
-  0%, 100% { box-shadow: 0 0 0 0 var(--pulse); }
-  50% { box-shadow: 0 0 10px 2px var(--pulse); }
-}
-
-@keyframes breathe-opacity {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,0 +1,203 @@
+/* The generic pieces of the shared views (packages/ui), for the Flow app: Panels, tones, status dots, the data table and hints, with the keyframes they use.
+   Copied from the web app's styles in their cascade order (the web keeps its own); the tokens come from the app's theme.
+   Wrap the page in .ui-views: the selectors are scoped with :where(), which adds no specificity, so the app's own .id,
+   .hint, .live and .title elsewhere are left alone. */
+
+:where(.ui-views) .panel {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--edge);
+  transition: border-color var(--motion-base) var(--motion-ease);
+}
+
+/* On hover a light travels around the border in the card's two colours; the resting outline fades meanwhile so the
+   two never overlap (user, 2026-10-18). */
+:where(.ui-views) .panel::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--light-angle), transparent 0 66%, var(--tone-2, var(--accent-2)) 80%, var(--tone, var(--accent)) 92%, transparent 100%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  filter: drop-shadow(0 0 3px var(--tone, var(--accent)));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-base) var(--motion-ease);
+}
+
+:where(.ui-views) .panel:hover {
+  border-color: rgb(255 255 255 / 0.04);
+}
+
+:where(.ui-views) .panel:hover::after {
+  opacity: 0.55;
+  animation: travel-light var(--motion-ambient) linear infinite;
+}
+
+/* A table panel scrolls sideways when narrow inside the panel, so the panel and its hover light stay put (a scrolling
+   panel moved its light along with the table). */
+:where(.ui-views) .panel-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+:where(.ui-views) .panel > h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 16px 20px 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+:where(.ui-views) .panel > h3 small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--faint);
+}
+
+:where(.ui-views) .panel-body {
+  padding: 4px 20px 14px;
+}
+
+:where(.ui-views) .tone-good {
+  --tone: var(--ok);
+  --tone-2: var(--accent);
+}
+
+:where(.ui-views) .tone-warn {
+  --tone: var(--warn);
+  --tone-2: color-mix(in srgb, var(--warn) 55%, var(--error));
+  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
+  animation: breathe-warn var(--motion-ambient) var(--motion-ease) infinite;
+}
+
+:where(.ui-views) .tone-error {
+  --tone: var(--error);
+  --tone-2: color-mix(in srgb, var(--error) 55%, var(--accent-2));
+  border-color: color-mix(in srgb, var(--error) 40%, transparent);
+  animation: breathe-error var(--motion-ambient) var(--motion-ease) infinite;
+}
+
+:where(.ui-views) .text-error {
+  color: var(--error);
+}
+
+/* A status dot: OK glows still; warning and error pulse in the shared rhythm. */
+:where(.ui-views) .dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: transparent;
+  border: 1px solid var(--faint);
+}
+
+:where(.ui-views) .dot.ok {
+  background: var(--ok);
+  border: none;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--ok) 70%, transparent);
+}
+
+:where(.ui-views) .dot.warn,
+:where(.ui-views) .dot.error {
+  --pulse: color-mix(in srgb, var(--dot-color) 55%, transparent);
+  background: var(--dot-color);
+  border: none;
+  animation: pulse-dot var(--motion-ambient) var(--motion-ease) infinite;
+}
+
+:where(.ui-views) .dot.warn {
+  --dot-color: var(--warn);
+}
+
+:where(.ui-views) .dot.error {
+  --dot-color: var(--error);
+}
+
+/* A table inside a panel: numbers in mono, right-aligned columns, one-line titles. */
+:where(.ui-views) .data-table {
+  width: 100%;
+  font-size: 13px;
+}
+
+:where(.ui-views) .data-table th {
+  padding: 12px 20px 8px;
+}
+
+:where(.ui-views) .data-table td {
+  padding: 10px 20px;
+}
+
+:where(.ui-views) .data-table .num {
+  font: 12.5px var(--font-mono);
+  color: var(--muted);
+  text-align: right;
+}
+
+:where(.ui-views) .data-table th.num {
+  font: 500 12px var(--font-sans);
+  color: var(--faint);
+}
+
+:where(.ui-views) .data-table a.id {
+  font: 12.5px var(--font-mono);
+}
+
+:where(.ui-views) .data-table tr.off td {
+  color: var(--faint);
+}
+
+:where(.ui-views) .hint {
+  font-size: 12px;
+}
+
+@property --light-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes travel-light {
+  to {
+    --light-angle: 360deg;
+  }
+}
+
+@keyframes breathe-warn {
+  0%, 100% { box-shadow: var(--edge), 0 0 0 0 transparent; }
+  50% { box-shadow: var(--edge), 0 0 26px -4px color-mix(in srgb, var(--warn) 35%, transparent); }
+}
+
+@keyframes breathe-error {
+  0%, 100% { box-shadow: var(--edge), 0 0 0 0 transparent; }
+  50% { box-shadow: var(--edge), 0 0 28px -4px color-mix(in srgb, var(--error) 40%, transparent); }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { box-shadow: 0 0 0 0 var(--pulse); }
+  50% { box-shadow: 0 0 10px 2px var(--pulse); }
+}
+
+@keyframes breathe-opacity {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@keyframes selection-glow {
+  0% { box-shadow: 0 0 0 0 transparent; }
+  40% { box-shadow: 0 0 32px color-mix(in srgb, var(--accent) 35%, transparent); }
+  100% { box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 14%, transparent); }
+}
+
+@keyframes count-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); color: var(--accent); }
+  100% { transform: scale(1); }
+}

@@ -1,14 +1,4 @@
-/* The PBI page in the Ice theme: breadcrumbs, the header card with its numbers, the running strip,
-   the two-column Agents tab and the status rows; New PBI's form. */
 
-.crumbs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-  font-size: 13px;
-  color: var(--faint);
-}
 
 /* A Live mark under the breadcrumbs (PBI and task pages) keeps the crumbs' distance to the card below. */
 .crumbs + .live {
@@ -23,16 +13,6 @@
 
 .crumbs a:hover {
   color: var(--accent);
-}
-
-.crumb-here {
-  font: 12.5px var(--font-mono);
-  color: var(--text);
-}
-
-.dropdown-menu {
-  max-height: 360px;
-  overflow-y: auto;
 }
 
 .menu-item.danger-item {
@@ -61,81 +41,21 @@
   margin-top: 20px;
 }
 
-.pbi-hero::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 24px;
-  left: 24px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent);
-  opacity: 0.8;
-}
-
-.hero-top {
-  display: flex;
-  align-items: flex-start;
-  gap: 20px;
-}
-
-.hero-title {
-  flex: 1;
-  min-width: 0;
-}
-
 .hero-title h1 {
   margin: 0;
   font-size: 26px;
   line-height: 1.25;
 }
 
-.hero-id {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
 .hero-id .ado-tag {
   margin-left: 0;
 }
 
-/* The actions take at most half the header, so a long result message never squeezes the title. */
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  max-width: 50%;
-}
-
-.hero-actions .actions {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
 /* An action's answer ("1 PBI queued…") goes on its own line under the buttons. */
-.hero-actions .actions > .muted,
-.hero-actions .actions > .result-ok,
-.hero-actions .actions > .result-error,
-.hero-actions > .result-error,
 .hero-actions > .hero-note {
   flex-basis: 100%;
   font-size: 12.5px;
   text-align: right;
-}
-
-.hero-facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 22px;
-  margin-top: 14px;
-  font-size: 13px;
-  color: var(--text);
 }
 
 .fact b {
@@ -168,32 +88,6 @@
   border-radius: var(--radius-sm);
 }
 
-.hero-stats {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 16px;
-}
-
-.hero-stat {
-  padding: 10px 14px;
-  background: rgb(0 0 0 / 0.15);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-.hero-stat-label {
-  font-size: 11.5px;
-  color: var(--faint);
-}
-
-.hero-stat-value {
-  margin-top: 2px;
-  font-size: 18px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
 .hero-stat-value small {
   margin-left: 6px;
   font-size: 12px;
@@ -203,11 +97,6 @@
 
 .hero-stat.good .hero-stat-value {
   color: var(--ok);
-}
-
-.hero-stat.warn {
-  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
-  animation: breathe-warn var(--motion-ambient) var(--motion-ease) infinite;
 }
 
 .hero-stat.warn .hero-stat-value {
@@ -284,14 +173,6 @@
   to { transform: rotate(360deg); }
 }
 
-/* The Agents tab: main column and side column. */
-.pbi-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 14px;
-  align-items: start;
-}
-
 .pbi-columns .panel,
 .pbi-page-panels .panel {
   margin-bottom: 14px;
@@ -314,35 +195,6 @@
   font-size: 18px;
   font-weight: 600;
   color: var(--accent-2);
-}
-
-/* Status rows: questions, tasks, runs, linked documents, files. The column may shrink below a row's one-line title,
-   which then ends in an ellipsis instead of widening the panel. */
-.item-rows {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.item-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  padding: 8px 0;
-  font-size: 13px;
-  border-bottom: 1px solid var(--border);
-}
-
-.item-row:last-child {
-  border-bottom: none;
-}
-
-.item-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .item-state {
@@ -463,24 +315,6 @@ input[type="file"]::file-selector-button {
   filter: none;
   color: var(--error);
   box-shadow: none;
-}
-
-@media (max-width: 1100px) {
-  .hero-top {
-    flex-direction: column;
-  }
-
-  .hero-actions {
-    justify-content: flex-start;
-  }
-
-  .hero-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .pbi-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* A button's answer sits as the last row of the actions, so the buttons stay level. */

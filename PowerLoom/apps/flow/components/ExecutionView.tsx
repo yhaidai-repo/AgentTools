@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { StationLine } from "@powerloom/ui";
+import { LocalTime, StationLine } from "@powerloom/ui";
 import { useEffect, useState } from "react";
 import { cancelExecutionAction } from "@/app/actions";
-import { formatTime } from "@/lib/format";
 import { stationsOf } from "@/lib/stations";
 import type { ExecutionView as View } from "@/lib/views";
 import type { FlowAgent } from "@/models/FlowAgent";
@@ -69,10 +68,11 @@ export function ExecutionView({ initial, agents }: { initial: View; agents: Flow
         <span className="muted">for <a href={execution.target.url} target="_blank" rel="noreferrer">{execution.target.label} ↗</a></span>
         <StatusBadge tone={execution.status} />
         <span className="spacer" />
+        <Link href={`/runs?execution=${encodeURIComponent(execution.id)}`} className="button-link" title="The runs of this execution">Runs</Link>
         {running && <button type="button" className="danger" onClick={cancel} disabled={busy}>{busy ? "Cancelling…" : "Cancel"}</button>}
       </div>
       <div className="run-bar">
-        <span className="text">started {formatTime(execution.startedAt)}{execution.finishedAt ? `, finished ${formatTime(execution.finishedAt)}` : ""}</span>
+        <span className="text">started <LocalTime date={execution.startedAt} />{execution.finishedAt && <>, finished <LocalTime date={execution.finishedAt} /></>}</span>
         {running && <span className="text live">live</span>}
       </div>
       {execution.error && <div className="problems">{execution.error}</div>}

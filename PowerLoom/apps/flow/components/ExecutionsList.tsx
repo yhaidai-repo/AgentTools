@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { formatTime } from "@/lib/format";
+import { LocalTime } from "@powerloom/ui";
 import { progressPercent } from "@/lib/stepLooks";
 import type { ExecutionView } from "@/lib/views";
 import { StatusBadge } from "./StatusBadge";
@@ -53,8 +53,8 @@ export function ExecutionsList({ executions, flows, flowId }: { executions: Exec
                       <span className="muted">{execution.progress.done} / {execution.progress.total}</span>
                     </div>
                   </td>
-                  <td className="muted">{formatTime(execution.startedAt)}</td>
-                  <td className="muted">{formatTime(execution.finishedAt)}</td>
+                  <td className="muted"><LocalTime date={execution.startedAt} /></td>
+                  <td className="muted"><LocalTime date={execution.finishedAt} /></td>
                 </tr>
               ))}
             </tbody>

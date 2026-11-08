@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { formatDuration } from "@/lib/format";
 import type { RunView } from "@/lib/views";
 
 // The runs in progress right now (parallel nodes can have several): the agent, its task, how long it has run, the run's
-// page in the web app.
+// page.
 export function CurrentRuns({ runs }: { runs: RunView[] }) {
   return (
     <section className="exec-section">
@@ -18,7 +19,7 @@ function CurrentRun({ run }: { run: RunView }) {
       <code>{run.agent}</code>
       <a href={run.taskUrl} target="_blank" rel="noreferrer">{run.taskTitle} ↗</a>
       <span className="muted">running for {formatDuration(run.seconds)}</span>
-      <a href={run.runUrl} target="_blank" rel="noreferrer" className="end">RUN-{run.runId} ↗</a>
+      <Link href={run.runUrl} className="end">RUN-{run.runId}</Link>
     </div>
   );
 }

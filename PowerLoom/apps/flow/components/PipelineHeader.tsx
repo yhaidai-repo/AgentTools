@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { formatTime } from "@/lib/format";
+import type { ReactNode } from "react";
+import { LocalTime } from "@powerloom/ui";
 import { APPROVAL_MODES, type ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PipelineView } from "@/models/PipelineView";
@@ -28,6 +29,7 @@ export function PipelineHeader({ view, actions }: { view: PipelineView; actions:
       <span className="spacer" />
       <button type="button" className="small nodrag" onClick={() => actions.save(view.id)} disabled={view.busy || !view.dirty}>{view.busy ? "Working…" : "Save"}</button>
       <button type="button" className="secondary small nodrag" onClick={() => actions.run(view.id)} disabled={runDisabled} title={runDisabled ? "Save first" : "Run the saved pipeline for a PBI or a task"}>Run</button>
+      {view.saved && <Link href={`/runs?flow=${encodeURIComponent(view.id)}`} className="button-link small nodrag" title="The runs of this pipeline's executions">Runs</Link>}
       <button type="button" className="secondary small nodrag" onClick={() => actions.openSchedules(view.id)} disabled={view.busy || !view.saved} title={view.saved ? "Schedules of this pipeline" : "Save first"}>Schedules</button>
       <button type="button" className="danger small nodrag" onClick={() => actions.remove(view.id)} disabled={view.busy}>{view.saved ? "Delete" : "Discard"}</button>
     </div>
@@ -49,10 +51,10 @@ function ExecutionChip({ executionId }: { executionId: string }) {
   );
 }
 
-function stateText(view: PipelineView): string {
+function stateText(view: PipelineView): ReactNode {
   if (!view.saved || view.savedAt === null) {
     return "not saved yet";
   }
 
-  return `v${view.version} · saved ${formatTime(view.savedAt)}${view.dirty ? " · unsaved changes" : ""}`;
+  return <>v{view.version} · saved <LocalTime date={view.savedAt} />{view.dirty ? " · unsaved changes" : ""}</>;
 }

@@ -1,0 +1,553 @@
+/* The generic pieces of the shared views (packages/ui), for the Flow app: Pills, the selection bar, the pager, breadcrumbs, the detail page hero, item rows, folds and the filter bar.
+   Copied from the web app's styles in their cascade order (the web keeps its own); the tokens come from the app's theme.
+   Wrap the page in .ui-views: the selectors are scoped with :where(), which adds no specificity, so the app's own .id,
+   .hint, .live and .title elsewhere are left alone. */
+
+:where(.ui-views) a.button.small {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+:where(.ui-views) .status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+:where(.ui-views) .status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  font-size: 13px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  transition: color var(--motion-fast), border-color var(--motion-fast), background var(--motion-fast);
+}
+
+:where(.ui-views) .status-pill b {
+  font: 500 12px var(--font-mono);
+  color: var(--faint);
+}
+
+:where(.ui-views) .status-pill:hover {
+  color: var(--text);
+  border-color: var(--border-hi);
+}
+
+:where(.ui-views) .status-pill.on {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+:where(.ui-views) .status-pill.on b {
+  color: var(--accent);
+}
+
+:where(.ui-views) .selection-bar {
+  position: sticky;
+  top: 78px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-height: 0;
+  margin-bottom: 0;
+  padding: 0 10px 0 16px;
+  overflow: hidden;
+  background: rgb(14 16 21 / 0.92);
+  backdrop-filter: blur(12px);
+  border: 0 solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 999px;
+  opacity: 0;
+  transform: translateY(-10px) scale(0.98);
+  pointer-events: none;
+  transition: opacity var(--motion-base) var(--motion-out), transform var(--motion-base) var(--motion-out), max-height var(--motion-base) var(--motion-out), margin var(--motion-base) var(--motion-out), padding var(--motion-base) var(--motion-out), border-width var(--motion-base) var(--motion-out);
+}
+
+/* Shown, the bar lets Start's menu open below it. */
+:where(.ui-views) .selection-bar.show {
+  overflow: visible;
+  max-height: 64px;
+  margin-bottom: 12px;
+  padding: 8px 10px 8px 16px;
+  border-width: 1px;
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  animation: selection-glow 1.2s var(--motion-out) 1 forwards;
+}
+
+:where(.ui-views) .selection-bar button {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+:where(.ui-views) .selection-count {
+  display: inline-block;
+  margin-right: 6px;
+  font-weight: 600;
+  animation: count-bump 0.3s var(--motion-out) 1;
+}
+
+:where(.ui-views) .selection-clear {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+:where(.ui-views) .action-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 4px 12px;
+  font-size: 13px;
+}
+
+:where(.ui-views) .id {
+  font: 12.5px var(--font-mono);
+}
+
+:where(.ui-views) .row-title {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+:where(.ui-views) .row-title:hover {
+  color: var(--accent);
+}
+
+:where(.ui-views) .row-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+:where(.ui-views) .mono {
+  font-family: var(--font-mono);
+}
+
+/* The pager under the table. */
+:where(.ui-views) .pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+:where(.ui-views) .pager-pages {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 auto;
+}
+
+:where(.ui-views) .pager-gap {
+  align-self: center;
+  padding: 0 4px;
+  color: var(--faint);
+}
+
+:where(.ui-views) .pager-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+:where(.ui-views) .pager-button {
+  min-width: 30px;
+  padding: 3px 9px;
+  font: 12.5px var(--font-mono);
+  text-align: center;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+:where(.ui-views) .pager-button:hover {
+  color: var(--text);
+  border-color: var(--border-hi);
+}
+
+:where(.ui-views) .pager-button.on {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+/* The PBI page in the Ice theme: breadcrumbs, the header card with its numbers, the running strip,
+   the two-column Agents tab and the status rows; New PBI's form. */
+:where(.ui-views) .crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: var(--faint);
+}
+
+/* A Live mark under the breadcrumbs (PBI and task pages) keeps the crumbs' distance to the card below. */
+:where(.ui-views) .crumbs + .live {
+  display: flex;
+  width: fit-content;
+  margin-bottom: 10px;
+}
+
+:where(.ui-views) .crumbs a {
+  color: var(--muted);
+}
+
+:where(.ui-views) .crumbs a:hover {
+  color: var(--accent);
+}
+
+:where(.ui-views) .crumb-here {
+  font: 12.5px var(--font-mono);
+  color: var(--text);
+}
+
+:where(.ui-views) .dropdown-menu {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+/* The header card. */
+:where(.ui-views) .pbi-hero {
+  position: relative;
+  margin-bottom: 4px;
+  padding: 20px 24px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--edge);
+}
+
+:where(.ui-views) .pbi-hero::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 24px;
+  left: 24px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent);
+  opacity: 0.8;
+}
+
+:where(.ui-views) .hero-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+:where(.ui-views) .hero-title {
+  flex: 1;
+  min-width: 0;
+}
+
+:where(.ui-views) .hero-title h1 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+:where(.ui-views) .hero-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+/* The actions take at most half the header, so a long result message never squeezes the title. */
+:where(.ui-views) .hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 50%;
+}
+
+:where(.ui-views) .hero-actions .actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* An action's answer ("1 PBI queued…") goes on its own line under the buttons. */
+:where(.ui-views) .hero-actions .actions > .muted,
+:where(.ui-views) .hero-actions .actions > .result-ok,
+:where(.ui-views) .hero-actions .actions > .result-error,
+:where(.ui-views) .hero-actions > .result-error {
+  flex-basis: 100%;
+  font-size: 12.5px;
+  text-align: right;
+}
+
+:where(.ui-views) .hero-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 22px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+:where(.ui-views) .fact b {
+  margin-right: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--faint);
+}
+
+:where(.ui-views) .hero-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+:where(.ui-views) .hero-stat {
+  padding: 10px 14px;
+  background: rgb(0 0 0 / 0.15);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+:where(.ui-views) .hero-stat-label {
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+:where(.ui-views) .hero-stat-value {
+  margin-top: 2px;
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+:where(.ui-views) .hero-stat-value small {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+:where(.ui-views) .hero-stat.warn {
+  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
+  animation: breathe-warn var(--motion-ambient) var(--motion-ease) infinite;
+}
+
+:where(.ui-views) .hero-stat.warn .hero-stat-value {
+  color: var(--warn);
+}
+
+/* The Agents tab: main column and side column. */
+:where(.ui-views) .pbi-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 14px;
+  align-items: start;
+}
+
+:where(.ui-views) .pbi-columns .panel {
+  margin-bottom: 14px;
+}
+
+/* Status rows: questions, tasks, runs, linked documents, files. The column may shrink below a row's one-line title,
+   which then ends in an ellipsis instead of widening the panel. */
+:where(.ui-views) .item-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:where(.ui-views) .item-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 0;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+}
+
+:where(.ui-views) .item-row:last-child {
+  border-bottom: none;
+}
+
+:where(.ui-views) .item-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(.ui-views) .item-state {
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--faint);
+}
+
+:where(.ui-views) .dot.running {
+  --pulse: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent);
+  border: none;
+  animation: pulse-dot calc(var(--motion-ambient) / 3) var(--motion-ease) infinite;
+}
+
+:where(.ui-views) .file-meta {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--faint);
+}
+
+:where(.ui-views) .hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+@media (max-width: 1100px) {
+  :where(.ui-views) .hero-top {
+    flex-direction: column;
+  }
+
+  :where(.ui-views) .hero-actions {
+    justify-content: flex-start;
+  }
+
+  :where(.ui-views) .hero-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  :where(.ui-views) .pbi-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The task page. */
+:where(.ui-views) .item-title-head {
+  font-size: 22px;
+}
+
+:where(.ui-views) .item-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+:where(.ui-views) .fold-mark {
+  display: inline-block;
+  color: var(--muted);
+  transition: transform var(--motion-fast);
+}
+
+/* The Vault page in the Ice theme, and the pieces Agents shares with it: the tab row with its filters, stacked bars,
+   agent dots, folding panels, the note and register tables. */
+/* Tabs on the left, the tab's filters on the right. */
+:where(.ui-views) .tab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+:where(.ui-views) .tab-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+/* A panel that starts folded. */
+:where(.ui-views) .fold-panel > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+:where(.ui-views) .fold-panel > summary::-webkit-details-marker {
+  display: none;
+}
+
+:where(.ui-views) .fold-panel > summary small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--faint);
+}
+
+:where(.ui-views) .fold-panel:not([open]) {
+  opacity: 0.8;
+}
+
+:where(.ui-views) .fold-panel[open] .fold-mark {
+  transform: rotate(90deg);
+}
+
+/* The note and register tables: columns that fit, the path or facts under the title. */
+:where(.ui-views) .vault-table {
+  table-layout: fixed;
+}
+
+:where(.ui-views) .vault-table td.title {
+  min-width: 0;
+  white-space: normal;
+}
+
+:where(.ui-views) .vault-table td.title > a {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+:where(.ui-views) .vault-table td.title > a:hover {
+  color: var(--accent);
+}
+
+/* An empty section as one quiet line. */
+:where(.ui-views) .quiet-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0;
+  padding: 10px 16px;
+  font-size: 13px;
+  color: var(--faint);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+}
+
+:where(.ui-views) .hero-stat.error .hero-stat-value {
+  color: var(--error);
+}
+
+:where(.ui-views) .dot.off {
+  background: var(--faint);
+  box-shadow: none;
+}
