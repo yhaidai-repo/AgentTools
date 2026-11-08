@@ -1,0 +1,155 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { DEFAULT_RUN_CONFIG, assignableTypes, type FlowDefinition } from "@powerloom/core";
+import type { DuplicateGuard } from "../DuplicateGuard";
+import { ReadLog } from "../evidence/ReadLog";
+import { createHandOffTool } from "../handoff/handOffTool";
+import { commitCreatedTasks } from "./commitCreatedTasks";
+import { fakeFlowDb } from "./fakeFlowDb";
+import type { CreatedTask } from "./models/CreatedTask";
+import type { TaskCommitContext } from "./models/TaskCommitContext";
+
+const LIMITS = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
+const noDuplicates = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
+const at = { x: 0, y: 0 };
+
+// start → left, start → right (required); left → merge, right → merge (required); merge → check (optional).
+const definition: FlowDefinition = {
+  nodes: [
+    { id: "start", type: "agent", agent: "starter", kind: "planning", title: "Start", position: at },
+    { id: "left", type: "agent", agent: "lefty", kind: "research", title: "Left", position: at },
+    { id: "right", type: "agent", agent: "righty", kind: "refinement", title: "Right", position: at },
+    { id: "merge", type: "agent", agent: "merger", kind: "implement", title: "Merge", position: at },
+    { id: "check", type: "agent", agent: "checker", kind: "test", title: "Check", position: at },
+  ],
+  edges: [
+    { id: "e1", from: "start", to: "left", kind: "required" },
+    { id: "e2", from: "start", to: "right", kind: "required" },
+    { id: "e3", from: "left", to: "merge", kind: "required" },
+    { id: "e4", from: "right", to: "merge", kind: "required" },
+    { id: "e5", from: "merge", to: "check", kind: "optional" },
+  ],
+};
+
+const continuing = { intent: "continue", gate: "none", package: { body: "What I did", refs: { results: ["RUN-5"], items: [], notes: [] } } };
+
+function handOff(to: string, overrides: Record<string, unknown> = {}): CreatedTask {
+  return {
+    assignee: to, kind: "task", title: `Hand off to ${to}`, goal: "Continue with the result", doneWhen: "The result is used", outOfScope: null, effort: "lookup", reason: "The flow needs it",
+    evidence: [], blocking: false, dependsOn: [], options: [], steps: [], docPath: null, handoff: continuing, ...overrides,
+  } as unknown as CreatedTask;
+}
+
+function contextOf(nodeId: string, taskId: string): TaskCommitContext {
+  return { pbiId: 7, vault: "work", docsVault: "work", parentTaskId: taskId, agent: "agent", runId: 11, depth: 0, flow: { flowExecutionId: "FX-001", flowNodeId: nodeId } };
+}
+
+describe("a hand-off inside a flow execution", () => {
+  it("creates the called node's own task, pinned, keyed, marked and with the node's run config, waiting for the sender", async () => {
+    const { db, saved, handoffs } = fakeFlowDb({ definition });
+
+    await commitCreatedTasks(db, contextOf("left", "AT-7-001"), [handOff("implement")]);
+
+    const task = saved[0];
+
+    assert.equal(saved.length, 1);
+    assert.deepEqual([task.kind, task.assignee, task.parentId], ["implement", "agent:merger", "AT-7-001"]);
+    assert.deepEqual([task.data.flowExecutionId, task.data.flowNodeId, task.data.flowId, task.data.flowVersion, task.data.key, task.data.readsReview], ["FX-001", "merge", "FL-1", 2, "FX-001:merge", true]);
+    assert.deepEqual(task.data.runConfig, { approval: "ask", createTasks: ["test", "research", "refinement"], mustHandOff: [] });
+    assert.deepEqual(task.data.dependsOn, ["AT-7-001"]);
+    assert.deepEqual([handoffs.length, handoffs[0].toItemId, handoffs[0].fromTaskId, handoffs[0].intent], [1, "AT-7-002", "AT-7-001", "continue"]);
+  });
+
+  it("makes the node's task wait for the tasks of its other required predecessors that exist (fan-in)", async () => {
+    const { db, saved } = fakeFlowDb({ definition, predecessors: ["AT-7-005"] });
+
+    await commitCreatedTasks(db, contextOf("left", "AT-7-001"), [handOff("implement")]);
+
+    assert.deepEqual([...saved[0].data.dependsOn].sort(), ["AT-7-001", "AT-7-005"]);
+  });
+
+  it("joins the node's open task when the other predecessor hands off to it: a second hand-off row and a dependency, no second task", async () => {
+    const existing = { id: "XT-7-003", status: "open", data: { key: "FX-001:merge", dependsOn: ["AT-7-001"], goal: "Merge" } };
+    const { db, saved, handoffs, updated } = fakeFlowDb({ definition, existing });
+
+    const ids = await commitCreatedTasks(db, contextOf("right", "RT-7-002"), [handOff("implement")]);
+
+    assert.deepEqual(ids, ["XT-7-003"]);
+    assert.equal(saved.length, 0);
+    assert.deepEqual([handoffs.length, handoffs[0].toItemId, handoffs[0].fromTaskId], [1, "XT-7-003", "RT-7-002"]);
+    assert.deepEqual(updated[0].data.dependsOn, ["AT-7-001", "RT-7-002"]);
+    assert.equal(updated[0].data.key, "FX-001:merge");
+  });
+
+  it("joins with the goal as the package when the run used create_task, which has no hand-off", async () => {
+    const existing = { id: "XT-7-003", status: "blocked", data: { key: "FX-001:merge", dependsOn: [] } };
+    const { db, handoffs, updated } = fakeFlowDb({ definition, existing });
+
+    await commitCreatedTasks(db, contextOf("right", "RT-7-002"), [handOff("implement", { handoff: null })]);
+
+    assert.deepEqual([handoffs[0].intent, handoffs[0].body], ["continue", "Continue with the result"]);
+    assert.deepEqual(updated[0].data.dependsOn, []);
+  });
+
+  it("creates a plain task for the node's agent when the node's task is closed already (a hand-back loop)", async () => {
+    const existing = { id: "XT-7-003", status: "done", data: { key: "FX-001:merge" } };
+    const { db, saved } = fakeFlowDb({ definition, existing });
+
+    await commitCreatedTasks(db, contextOf("right", "RT-7-002"), [handOff("implement")]);
+
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].assignee, "agent:merger");
+    assert.equal(saved[0].data.key, undefined);
+    assert.deepEqual([saved[0].data.flowNodeId, saved[0].data.runConfig], ["right", undefined]);
+  });
+
+  it("doesn't wait for a sender that only asks, which waits for the task itself", async () => {
+    const asking = handOff("implement", { handoff: { ...continuing, intent: "ask" } });
+    const { db, saved } = fakeFlowDb({ definition });
+
+    await commitCreatedTasks(db, contextOf("left", "AT-7-001"), [asking]);
+
+    assert.deepEqual(saved[0].data.dependsOn, []);
+  });
+
+  it("leaves a task for a kind the creating node doesn't call to any agent of the kind, as before", async () => {
+    const { db, saved } = fakeFlowDb({ definition });
+
+    await commitCreatedTasks(db, contextOf("left", "AT-7-001"), [handOff("research")]);
+
+    assert.deepEqual([saved[0].assignee, saved[0].data.flowNodeId, saved[0].data.key], ["agent:*", "left", undefined]);
+  });
+
+  it("writes no flow data for a hand-off outside an execution", async () => {
+    const { db, saved } = fakeFlowDb({ definition });
+
+    await commitCreatedTasks(db, { ...contextOf("left", "AT-7-001"), flow: null }, [handOff("implement")]);
+
+    assert.deepEqual([saved[0].assignee, "flowExecutionId" in saved[0].data, saved[0].data.dependsOn], ["agent:*", false, []]);
+  });
+});
+
+describe("what a run may hand off to", () => {
+  const input = {
+    to: "implement", item: "task", intent: "continue", gate: "none", title: "Build it", package: { body: "Plan done", results: [], items: [], notes: [] }, goal: "Build the plan.",
+    done_when: "The plan is built", out_of_scope: null, effort: "lookup", reason: "The plan is approved.", evidence: [{ source: "S0", ref: "PBI", note: "n" }], blocking: false, depends_on: [], options: [], steps: [], doc_path: null,
+  };
+
+  it("takes the flow node's calls in place of the agent's canAssign, beyond it", async () => {
+    const config = { ...DEFAULT_RUN_CONFIG, createTasks: ["implement"], mustHandOff: ["implement"] };
+    const tool = createHandOffTool(assignableTypes(config, ["research"]), [], noDuplicates, new ReadLog("n"), LIMITS);
+
+    const result = await tool.handler(input);
+
+    assert.equal(result.isError, undefined);
+  });
+
+  it("falls back to the agent's canAssign with no run config, and refuses what that leaves out", async () => {
+    const tool = createHandOffTool(assignableTypes(DEFAULT_RUN_CONFIG, ["research"]), [], noDuplicates, new ReadLog("n"), LIMITS);
+
+    const result = await tool.handler(input);
+
+    assert.equal(result.isError, true);
+    assert.match(String(result.text), /"implement" isn't a task type this run may create \(allowed: research\)/);
+  });
+});

@@ -10,8 +10,6 @@ public static class RunConfigs
     public const string Key = "runConfig";
     public const string Ask = "ask";
     public const string Auto = "auto";
-    public const string NextStepAgent = "agent";
-    public const string NextStepFlow = "flow";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
@@ -22,15 +20,17 @@ public static class RunConfigs
         if (config.Approval is not null && !IsApproval(config.Approval))
             return $"Run config approval \"{config.Approval}\" isn't \"{Ask}\" or \"{Auto}\".";
 
-        if (config.NextStep is not (null or NextStepAgent or NextStepFlow))
-            return $"Run config nextStep \"{config.NextStep}\" isn't \"{NextStepAgent}\" or \"{NextStepFlow}\".";
+        if (config.CreateTasks?.Any(string.IsNullOrWhiteSpace) == true)
+            return "Run config createTasks names a task type with no name.";
 
-        return config.CreateTasks?.Any(string.IsNullOrWhiteSpace) == true ? "Run config createTasks names a task type with no name." : null;
+        return config.MustHandOff?.Any(string.IsNullOrWhiteSpace) == true ? "Run config mustHandOff names a task type with no name." : null;
     }
 
     // The config as JSON with the fields it leaves out omitted, so a reader's defaults apply to them; as an element it can
     // go into any data dictionary whatever that dictionary's own serializer options are.
     public static JsonElement ToElement(RunConfig config) => JsonSerializer.SerializeToElement(Normalized(config), Json);
 
-    private static RunConfig Normalized(RunConfig config) => config with { CreateTasks = config.CreateTasks?.Select(type => type.Trim()).Distinct(StringComparer.Ordinal).ToList() };
+    private static RunConfig Normalized(RunConfig config) => config with { CreateTasks = Trimmed(config.CreateTasks), MustHandOff = Trimmed(config.MustHandOff) };
+
+    private static List<string>? Trimmed(List<string>? types) => types?.Select(type => type.Trim()).Distinct(StringComparer.Ordinal).ToList();
 }

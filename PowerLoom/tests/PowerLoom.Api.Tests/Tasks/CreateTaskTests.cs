@@ -81,15 +81,15 @@ public sealed class CreateTaskTests(PowerLoomHost host)
     [Fact]
     public async Task A_task_carries_the_run_config_its_caller_sets_and_none_when_it_sets_none()
     {
-        var config = new RunConfig("auto", ["planning", " planning ", "implement"], "flow");
-        var partial = new RunConfig(NextStep: "agent");
+        var config = new RunConfig("auto", ["planning", " planning ", "implement"], [" implement ", "implement"]);
+        var partial = new RunConfig(MustHandOff: ["planning"]);
 
         var withConfig = await host.Host.PostJson(Request("planning") with { RunConfig = config }, "/api/tasks").Receive<CreatedTask>();
         var withPartial = await host.Host.PostJson(Request("planning") with { RunConfig = partial }, "/api/tasks").Receive<CreatedTask>();
         var without = await host.Host.PostJson(Request("planning"), "/api/tasks").Receive<CreatedTask>();
 
-        Assert.Equal(("auto", "planning,implement", "flow"), Shaped(RunConfigOf(await LoadAsync(withConfig!.Id))));
-        Assert.Equal(((string?)null, (string?)null, "agent"), Shaped(RunConfigOf(await LoadAsync(withPartial!.Id))));
+        Assert.Equal(("auto", "planning,implement", "implement"), Shaped(RunConfigOf(await LoadAsync(withConfig!.Id))));
+        Assert.Equal(((string?)null, (string?)null, "planning"), Shaped(RunConfigOf(await LoadAsync(withPartial!.Id))));
         Assert.Null(RunConfigOf(await LoadAsync(without!.Id)));
     }
 
@@ -97,11 +97,11 @@ public sealed class CreateTaskTests(PowerLoomHost host)
     public async Task A_run_config_with_an_unknown_value_is_refused_and_creates_no_task()
     {
         var approval = await PostAsync(Request("planning") with { RunConfig = new RunConfig("never") }, 400);
-        var nextStep = await PostAsync(Request("planning") with { RunConfig = new RunConfig(NextStep: "later") }, 400);
+        var unnamedCall = await PostAsync(Request("planning") with { RunConfig = new RunConfig(MustHandOff: ["implement", ""]) }, 400);
         var unnamed = await PostAsync(Request("planning") with { RunConfig = new RunConfig(CreateTasks: [" "]) }, 400);
 
         Assert.Contains("Run config approval \\\"never\\\" isn't \\\"ask\\\" or \\\"auto\\\".", approval);
-        Assert.Contains("Run config nextStep \\\"later\\\" isn't \\\"agent\\\" or \\\"flow\\\".", nextStep);
+        Assert.Contains("Run config mustHandOff names a task type with no name.", unnamedCall);
         Assert.Contains("Run config createTasks names a task type with no name.", unnamed);
     }
 
@@ -185,7 +185,7 @@ public sealed class CreateTaskTests(PowerLoomHost host)
         return data.RootElement.TryGetProperty("runConfig", out var config) ? config.Deserialize<RunConfig>(new JsonSerializerOptions(JsonSerializerDefaults.Web)) : null;
     }
 
-    private static (string?, string?, string?) Shaped(RunConfig? config) => (config?.Approval, config?.CreateTasks is null ? null : string.Join(",", config.CreateTasks), config?.NextStep);
+    private static (string?, string?, string?) Shaped(RunConfig? config) => (config?.Approval, config?.CreateTasks is null ? null : string.Join(",", config.CreateTasks), config?.MustHandOff is null ? null : string.Join(",", config.MustHandOff));
 
     private static CreateTaskRequest Request(string type, string? pbi = null, List<string>? repos = null)
     {

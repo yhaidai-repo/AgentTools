@@ -4,9 +4,9 @@ namespace PowerLoom.Features.Flows.Engine;
 
 // A snapshot's agent nodes and what feeds each one. A node nothing leads into starts with the execution. An optional edge
 // from a node downstream of its target is a back-edge (a hand-back loop): it feeds nothing, so it doesn't count.
-// A required edge from an agent node makes the target wait for the source's task; a node fed only by optional edges is
-// never created by the engine (its upstream agent may create the task itself: today's canAssign), so it can't block the
-// execution either.
+// A required edge from an agent node makes the target wait for the source's task, and its agent must hand off to the target
+// itself; the engine creates only the nodes that start the execution. A node fed only by optional edges may or may not get
+// a task (its upstream agent may create it), so it can't block the execution either.
 public sealed class FlowGraph
 {
     private readonly List<FlowNodeInput> _agentNodes;
@@ -14,7 +14,7 @@ public sealed class FlowGraph
     private readonly ILookup<string, string> _required;
     private readonly ILookup<string, string> _optional;
     private readonly ILookup<string, string> _optionalOut;
-    private readonly HashSet<string> _requiredOut;
+    private readonly ILookup<string, string> _requiredOut;
     private readonly ILookup<string, string> _forwardOptional;
 
     private FlowGraph(FlowDefinitionInput definition)
@@ -24,7 +24,7 @@ public sealed class FlowGraph
         _required = definition.Edges.Where(edge => edge.Kind == FlowEdgeKinds.Required && _nodes.ContainsKey(edge.From) && _nodes.ContainsKey(edge.To)).ToLookup(edge => edge.To, edge => edge.From);
         _optional = definition.Edges.Where(edge => edge.Kind == FlowEdgeKinds.Optional && _nodes.ContainsKey(edge.From) && _nodes.ContainsKey(edge.To)).ToLookup(edge => edge.To, edge => edge.From);
         _optionalOut = definition.Edges.Where(edge => edge.Kind == FlowEdgeKinds.Optional && _nodes.ContainsKey(edge.From) && _nodes.ContainsKey(edge.To)).ToLookup(edge => edge.From, edge => edge.To);
-        _requiredOut = definition.Edges.Where(edge => edge.Kind == FlowEdgeKinds.Required && _nodes.ContainsKey(edge.From) && _nodes.ContainsKey(edge.To)).Select(edge => edge.From).ToHashSet();
+        _requiredOut = definition.Edges.Where(edge => edge.Kind == FlowEdgeKinds.Required && _nodes.ContainsKey(edge.From) && _nodes.ContainsKey(edge.To)).ToLookup(edge => edge.From, edge => edge.To);
         Approval = definition.Approval;
         _forwardOptional = ForwardOptionalEdges(definition);
     }
@@ -37,7 +37,7 @@ public sealed class FlowGraph
     /// <summary>The agent nodes in the definition's order.</summary>
     public IReadOnlyList<FlowNodeInput> AgentNodes => _agentNodes;
 
-    /// <summary>The nodes the engine creates with the execution: no required predecessor, and not optional-only.</summary>
+    /// <summary>The nodes the engine creates with the execution (the only tasks it creates): no required predecessor, and not optional-only.</summary>
     public IReadOnlyList<FlowNodeInput> StartNodes => _agentNodes.Where(node => !_required[node.Id].Any() && !IsOptionalOnly(node.Id)).ToList();
 
     public FlowNodeInput? Node(string id) => _nodes.GetValueOrDefault(id);
@@ -48,11 +48,11 @@ public sealed class FlowGraph
     /// <summary>The agent nodes an optional edge leads from into this node.</summary>
     public IReadOnlyList<FlowNodeInput> OptionalPredecessors(string nodeId) => _optional[nodeId].Select(id => _nodes[id]).ToList();
 
-    /// <summary>The task kinds of the agent nodes an optional edge leads to from this node: what its agent may create.</summary>
+    /// <summary>The task kinds of the agent nodes an optional edge leads to from this node: what its agent may create (a call).</summary>
     public IReadOnlyList<string> OptionalKinds(string nodeId) => _optionalOut[nodeId].Select(id => _nodes[id].Kind!).Distinct(StringComparer.Ordinal).ToList();
 
-    /// <summary>A required edge leads out of this node: the engine creates what follows it.</summary>
-    public bool HasRequiredSuccessor(string nodeId) => _requiredOut.Contains(nodeId);
+    /// <summary>The task kinds of the agent nodes a required edge leads to from this node: what its agent must hand off to.</summary>
+    public IReadOnlyList<string> RequiredKinds(string nodeId) => _requiredOut[nodeId].Select(id => _nodes[id].Kind!).Distinct(StringComparer.Ordinal).ToList();
 
     /// <summary>Fed by agent nodes through optional edges only (back-edges from downstream nodes don't count): the engine never creates its task.</summary>
     public bool IsOptionalOnly(string nodeId) => !_required[nodeId].Any() && _forwardOptional[nodeId].Any();

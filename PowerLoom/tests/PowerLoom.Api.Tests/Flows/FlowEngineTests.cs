@@ -52,7 +52,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_run_creates_the_first_task_pinned_to_its_agent_and_the_runner_callback_creates_the_next_one_with_a_hand_off()
+    public async Task A_run_creates_the_first_task_pinned_to_its_agent_and_the_runner_callback_creates_no_next_one()
     {
         var flow = await SaveFlowAsync("Engine flow", Linear(Planner));
         var (execution, run) = await RunAsync(flow.Id, PbiTarget());
@@ -72,24 +72,26 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal([("plan", plan.Id), ("build", null), ("review", null)], execution.Steps.Select(step => (step.NodeId, step.ItemId)));
         Assert.Equal([("plan", plan.Id, "in-progress", 0, Planner, Planning), ("build", null, "pending", 0, Builder, Building), ("review", null, "pending", 0, Builder, Reviewing)], Shaped(await StepsAsync(execution.Id)));
 
-        // The runner ends the task and calls back: the saga's hook creates the next node's task with the hand-off.
+        // The runner ends the task and calls back: the engine creates nothing for the next node, whose task is the planner's
+        // hand-off (packages/agents), and the execution waits for it.
         var runId = await EndTaskAsync(plan.Id, ItemStatus.Done, Planner);
         var completed = await host.Host.Services.TrackActivity().Timeout(Timeout).ExecuteAndWaitAsync(_ => host.Host.Scenario(scenario =>
         {
             scenario.Post.Json(new CompletedRunRequest(runId, RunOutcome.Success, null)).ToUrl($"/api/agent-runs/{plan.Id}/completed");
             scenario.StatusCodeShouldBe(202);
         }));
-        var build = Assert.Single(await TasksOfAsync(execution.Id), task => task.Id != plan.Id);
-        var handoff = Assert.Single(await HandoffsIntoAsync(build.Id));
 
         Assert.Single(completed.Executed.MessagesOf<AgentRunCompleted>());
-        Assert.Contains(completed.Executed.MessagesOf<DispatchAgent>(), message => message.AgentId == Builder);
-        Assert.Equal(($"agent:{Builder}", Building, ItemStatus.Open, $"{Building} for Engine flow"), (build.Assignee, build.Kind, build.Status, build.Title));
-        Assert.Equal([plan.Id], JsonDocument.Parse(build.Data!).RootElement.GetProperty("dependsOn").EnumerateArray().Select(value => value.GetString()));
-        Assert.Equal((plan.Id, Planner, runId, "agent", "continue", "none", "open"), (handoff.FromTaskId, handoff.FromAgent, handoff.FromRunId, handoff.ToKind, handoff.Intent, handoff.Gate, handoff.Status));
-        Assert.Equal($"Engine flow → {Building} for Engine flow: continue with the result of Plan PBI-{AdoId}", handoff.Body);
-        // jsonb orders keys by length, then name.
-        Assert.Equal($$"""{"items": ["{{plan.Id}}"], "notes": [], "results": ["RUN-{{runId}}"]}""", handoff.Refs);
+        Assert.Single(await TasksOfAsync(execution.Id));
+        Assert.Equal("running", (await LoadExecutionAsync(execution.Id)).Status);
+        Assert.Equal([("plan", plan.Id, "done", 1, Planner, Planning), ("build", null, "pending", 0, Builder, Building), ("review", null, "pending", 0, Builder, Reviewing)], Shaped(await StepsAsync(execution.Id)));
+
+        // The agent's hand-off creates the called node's task; the engine finds it by its key, dispatches its agent and waits for it.
+        var build = await HandOffAsync(execution.Id, plan, "build", Building, Builder);
+        var advanced = await host.Host.Services.TrackActivity().Timeout(Timeout).ExecuteAndWaitAsync(_ => AdvanceAsync(execution.Id));
+
+        Assert.Contains(advanced.Executed.MessagesOf<DispatchAgent>(), message => message.AgentId == Builder);
+        Assert.Equal(2, (await TasksOfAsync(execution.Id)).Count);
         Assert.Equal([("plan", plan.Id, "done", 1, Planner, Planning), ("build", build.Id, "open", 0, Builder, Building), ("review", null, "pending", 0, Builder, Reviewing)], Shaped(await StepsAsync(execution.Id)));
 
         // The last required node done: the execution is done; the optional-only review was never created (skipped).
@@ -105,7 +107,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Fan_in_waits_for_both_required_predecessors_and_advancing_twice_creates_nothing_twice()
+    public async Task Fan_in_creates_no_task_for_the_node_the_predecessors_call_and_advancing_twice_creates_nothing_twice()
     {
         await SeedTaskAsync(TargetTask, "Write the report", "Describe the report", "The report exists");
 
@@ -126,22 +128,44 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal($$"""{"items": ["{{TargetTask}}"], "notes": [], "results": []}""", targetHandoff.Refs);
 
         await EndTaskAsync(a.Id, ItemStatus.Done, Builder);
-        await Task.WhenAll(AdvanceAsync(execution.Id), AdvanceAsync(execution.Id));
-
-        Assert.Equal(2, (await TasksOfAsync(execution.Id)).Count);
-
         await EndTaskAsync(b.Id, ItemStatus.Done, Builder);
         await Task.WhenAll(AdvanceAsync(execution.Id), AdvanceAsync(execution.Id));
 
-        var c = Assert.Single(await TasksOfAsync(execution.Id), task => NodeOf(task) == "c");
-        var handoffs = await HandoffsIntoAsync(c.Id);
-
-        Assert.Equal(3, (await TasksOfAsync(execution.Id)).Count);
-        Assert.Equal([a.Id, b.Id], JsonDocument.Parse(c.Data!).RootElement.GetProperty("dependsOn").EnumerateArray().Select(value => value.GetString()));
-        Assert.Equal([a.Id, b.Id], handoffs.Select(handoff => handoff.FromTaskId).Order());
+        // Both predecessors are done and the engine still creates nothing: the third node's task is made by their hand-offs.
+        Assert.Equal(2, (await TasksOfAsync(execution.Id)).Count);
         Assert.Equal("running", (await LoadExecutionAsync(execution.Id)).Status);
+        Assert.Equal([("a", a.Id, "done", 1, Builder, Building), ("b", b.Id, "done", 1, Builder, Building), ("c", null, "pending", 0, Builder, Reviewing)], Shaped(await StepsAsync(execution.Id)));
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+    }
+
+    // The contract with packages/agents: the task an agent's hand-off makes for a called node carries the node's key, so it
+    // stands for the node; a second hand-off joins it, and the execution is done once it and everything else is closed.
+    [Fact]
+    public async Task A_task_made_by_two_hand_offs_stands_for_its_node_and_the_execution_finishes_when_it_does()
+    {
+        var flow = await SaveFlowAsync("Fan in by hand-off", FanIn());
+        var (execution, _) = await RunAsync(flow.Id, PbiTarget());
+        var a = Assert.Single(await TasksOfAsync(execution.Id), task => NodeOf(task) == "a");
+        var b = Assert.Single(await TasksOfAsync(execution.Id), task => NodeOf(task) == "b");
+
+        await EndTaskAsync(a.Id, ItemStatus.Done, Builder);
+
+        var c = await HandOffAsync(execution.Id, a, "c", Reviewing, Builder);
+
+        await JoinAsync(c, b);
+        await EndTaskAsync(b.Id, ItemStatus.Done, Builder);
+        await AdvanceAsync(execution.Id);
+
+        Assert.Equal([a.Id, b.Id], DependenciesOf(await LoadTaskAsync(c.Id)));
+        Assert.Equal(2, (await HandoffsIntoAsync(c.Id)).Count);
+        Assert.Equal("running", (await LoadExecutionAsync(execution.Id)).Status);
+
+        await EndTaskAsync(c.Id, ItemStatus.Done, Builder);
+        await AdvanceAsync(execution.Id);
+
+        Assert.Equal("done", (await LoadExecutionAsync(execution.Id)).Status);
+        Assert.Equal(3, (await TasksOfAsync(execution.Id)).Count);
     }
 
     [Fact]
@@ -202,15 +226,15 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Contains(entries, entry => entry.Key == $"flow:{execution.Id}" && entry.Cron == FlowCronSource.Cron && entry.Message is AdvanceFlowExecution advance && advance.ExecutionId == execution.Id);
 
-        // The runner closed the task straight in the database (no callback reached a hook): the tick's advance finds it.
+        // The runner closed the task straight in the database (no callback reached a hook): the tick's advance finds it,
+        // settles nothing (the next node's task is the planner's hand-off) and creates no task.
         await EndTaskAsync(plan.Id, ItemStatus.Done, Builder);
 
         using (var scope = host.Host.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync(new AdvanceFlowExecution(execution.Id));
 
-        var build = Assert.Single(await TasksOfAsync(execution.Id), task => NodeOf(task) == "build");
-
-        Assert.Equal(ItemStatus.Open, build.Status);
+        Assert.Single(await TasksOfAsync(execution.Id));
+        Assert.Equal("running", (await LoadExecutionAsync(execution.Id)).Status);
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
 
@@ -259,7 +283,8 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Contains(host.Host.Services.GetRequiredService<Probes.FakeRunnerClient>().Requests, request => request.TaskId == target);
         Assert.Equal([("plan", target), ("build", null), ("review", null)], execution.Steps.Select(step => (step.NodeId, step.ItemId)));
 
-        // It closes as any node task does: the next node follows, and the last one finishes the execution.
+        // It closes as any node task does: the engine creates no next node, the hand-off of its agent does, and the last
+        // one finishes the execution.
         var runId = await EndTaskAsync(target, ItemStatus.Done, Planner);
 
         await host.Host.Services.TrackActivity().Timeout(Timeout).ExecuteAndWaitAsync(_ => host.Host.Scenario(scenario =>
@@ -268,9 +293,11 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
             scenario.StatusCodeShouldBe(202);
         }));
 
-        var build = Assert.Single(await TasksOfAsync(execution.Id), item => item.Id != target);
+        Assert.Single(await TasksOfAsync(execution.Id));
 
-        Assert.Equal([target], JsonDocument.Parse(build.Data!).RootElement.GetProperty("dependsOn").EnumerateArray().Select(value => value.GetString()));
+        var build = await HandOffAsync(execution.Id, await LoadTaskAsync(target), "build", Building, Builder);
+
+        Assert.Equal([target], DependenciesOf(await LoadTaskAsync(build.Id)));
 
         await EndTaskAsync(build.Id, ItemStatus.Done, Builder);
         await AdvanceAsync(execution.Id);
@@ -278,36 +305,38 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal("done", (await LoadExecutionAsync(execution.Id)).Status);
     }
 
+    // The other start nodes' tasks are the engine's own, so they carry the target task's repos (the later nodes' tasks are
+    // the hand-offs of agents, which carry their run's).
     [Fact]
-    public async Task A_later_nodes_task_carries_the_repos_of_the_target_task()
+    public async Task The_other_start_nodes_task_carries_the_repos_of_the_target_task()
     {
         const string target = "FT-70411-201";
 
         await SeedTaskAsync(target, pbiId: null, repos: ["flowdev-sample"]);
 
-        var later = await LaterTaskOfAsync(await SaveFlowAsync("Repos on", Linear(Builder)), TaskTarget(target));
+        var other = await OtherStartTaskOfAsync(await SaveFlowAsync("Repos on", FanIn()), TaskTarget(target));
 
-        Assert.Equal(["flowdev-sample"], ReposOf(later));
+        Assert.Equal(["flowdev-sample"], ReposOf(other));
     }
 
     [Fact]
-    public async Task A_later_nodes_task_has_no_repos_when_the_target_task_has_none()
+    public async Task The_other_start_nodes_task_has_no_repos_when_the_target_task_has_none()
     {
         const string target = "FT-70411-202";
 
         await SeedTaskAsync(target, pbiId: null);
 
-        var later = await LaterTaskOfAsync(await SaveFlowAsync("Repos off", Linear(Builder)), TaskTarget(target));
+        var other = await OtherStartTaskOfAsync(await SaveFlowAsync("Repos off", FanIn()), TaskTarget(target));
 
-        Assert.False(JsonDocument.Parse(later.Data!).RootElement.TryGetProperty("repos", out _));
+        Assert.False(JsonDocument.Parse(other.Data!).RootElement.TryGetProperty("repos", out _));
     }
 
     [Fact]
     public async Task The_tasks_of_a_PBI_execution_get_no_repos()
     {
-        var later = await LaterTaskOfAsync(await SaveFlowAsync("Repos PBI", Linear(Builder)), PbiTarget());
+        var other = await OtherStartTaskOfAsync(await SaveFlowAsync("Repos PBI", FanIn()), PbiTarget());
 
-        Assert.False(JsonDocument.Parse(later.Data!).RootElement.TryGetProperty("repos", out _));
+        Assert.False(JsonDocument.Parse(other.Data!).RootElement.TryGetProperty("repos", out _));
     }
 
     [Fact]
@@ -426,119 +455,35 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
-    // The run config the flow sets on each node's task (PowerLoom Flow, I2): approval (the node's own, else the flow's, else
-    // ask), the kinds its optional edges reach, and whether a required edge leaves it (the engine creates what follows).
+    // The run config the flow sets on each node's task (PowerLoom Flow, I2; node calls, user decision 2026-11-08): approval
+    // (the node's own, else the flow's, else ask), the node's required and optional calls and the kinds it may hand back to
+    // (they replace its agent's canAssign), and the calls it must make itself. The engine's own task is a start node's.
     [Fact]
-    public async Task Each_node_task_carries_the_run_config_the_flow_sets_for_it()
+    public async Task The_start_nodes_task_carries_the_run_config_the_flow_sets_for_it()
     {
         var flow = await SaveFlowAsync("Run config", Linear(Builder));
         var (execution, _) = await RunAsync(flow.Id, PbiTarget());
         var plan = Assert.Single(await TasksOfAsync(execution.Id));
 
-        await EndTaskAsync(plan.Id, ItemStatus.Done, Builder);
-        await AdvanceAsync(execution.Id);
-
-        var build = Assert.Single(await TasksOfAsync(execution.Id), task => task.Id != plan.Id);
-
-        Assert.Equal(("ask", "", "flow"), RunConfigOf(plan));
-        // A node may create the kinds its optional edges reach and hand work back to the kinds of the steps before it.
-        Assert.Equal(("ask", $"{Reviewing},{Planning}", "agent"), RunConfigOf(build));
+        Assert.Equal(("ask", Building, Building), RunConfigOf(plan));
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     [Fact]
-    public async Task Approval_is_the_flows_mode_unless_the_node_sets_its_own()
+    public async Task A_start_node_of_the_implement_kind_reads_its_review_and_another_kind_does_not()
     {
-        var automatic = Linear(Builder) with { Approval = "auto", Nodes = [Agent("plan", Builder, Planning, "Plan {target}"), Agent("build", Builder, Building) with { Approval = "ask" }, Agent("review", Builder, Reviewing)] };
-        var flow = await SaveFlowAsync("Run config auto", automatic);
-        var (execution, _) = await RunAsync(flow.Id, PbiTarget());
-        var plan = Assert.Single(await TasksOfAsync(execution.Id));
-
-        await EndTaskAsync(plan.Id, ItemStatus.Done, Builder);
-        await AdvanceAsync(execution.Id);
-
-        var build = Assert.Single(await TasksOfAsync(execution.Id), task => task.Id != plan.Id);
-
-        Assert.Equal("auto", RunConfigOf(plan).Item1);
-        Assert.Equal("ask", RunConfigOf(build).Item1);
-
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
-    }
-
-    // The predecessor's approval decides whether a review exists; the next task waits behind every one it handed off, whatever
-    // the next node's own mode. Under auto upstream there is none, so nothing waits.
-    [Fact]
-    public async Task The_next_task_depends_on_the_review_the_predecessor_handed_off_whatever_its_own_mode_and_waits_for_none_that_was_not_made()
-    {
-        var bothAsk = await SaveFlowAsync("Run config ask", Linear(Builder));
-        var implementerAuto = await SaveFlowAsync("Run config ask then auto", WithBuildMode(Linear(Builder), null, "auto"));
-        var plannerAuto = await SaveFlowAsync("Run config auto then ask", WithBuildMode(Linear(Builder), "auto", "ask"));
-        var (askExecution, _) = await RunAsync(bothAsk.Id, PbiTarget());
-        var (mixedExecution, _) = await RunAsync(implementerAuto.Id, PbiTarget());
-        var (autoExecution, _) = await RunAsync(plannerAuto.Id, PbiTarget());
-        var askPlan = Assert.Single(await TasksOfAsync(askExecution.Id));
-        var mixedPlan = Assert.Single(await TasksOfAsync(mixedExecution.Id));
-        var autoPlan = Assert.Single(await TasksOfAsync(autoExecution.Id));
-
-        var rejected = await SeedReviewAsync(askPlan, ItemStatus.Done);
-        var latest = await SeedReviewAsync(askPlan, ItemStatus.Open);
-        var mixed = await SeedReviewAsync(mixedPlan, ItemStatus.Open);
-
-        foreach (var plan in new[] { askPlan, mixedPlan, autoPlan })
-            await EndTaskAsync(plan.Id, ItemStatus.Done, Builder);
-
-        foreach (var execution in new[] { askExecution, mixedExecution, autoExecution })
-            await AdvanceAsync(execution.Id);
-
-        var askBuild = Assert.Single(await TasksOfAsync(askExecution.Id), task => NodeOf(task) == "build" && task.Id != rejected && task.Id != latest);
-        var mixedBuild = Assert.Single(await TasksOfAsync(mixedExecution.Id), task => NodeOf(task) == "build" && task.Id != mixed);
-        var autoBuild = Assert.Single(await TasksOfAsync(autoExecution.Id), task => NodeOf(task) == "build");
-
-        Assert.Equal([askPlan.Id, latest], DependenciesOf(askBuild));
-        Assert.Equal([mixedPlan.Id, mixed], DependenciesOf(mixedBuild));
-        Assert.Equal([autoPlan.Id], DependenciesOf(autoBuild));
-
-        foreach (var execution in new[] { askExecution, mixedExecution, autoExecution })
-            await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
-    }
-
-    // An implementation node reads the review itself: a review that asked for changes releases its task, so the agent hands
-    // the changes back to planning (HandoffGates); another kind's task stays refused.
-    [Fact]
-    public async Task An_implementation_task_of_the_flow_reads_its_review_so_changes_requested_reach_the_agent()
-    {
-        const string changes = "### 1. Review the plan and decide\n\nchanges: archive after 30 days\n\n### 2. Check the facts and assumptions it rests on\n\nok";
-
-        var implementing = new FlowDefinitionInput([Agent("plan", Builder, Planning, "Plan {target}"), Agent("build", Builder, Implementing, "Build {target}")], [Edge("e2", "plan", "build")]);
+        var implementing = new FlowDefinitionInput([Agent("build", Builder, Implementing, "Build {target}"), Agent("plan", Builder, Planning, "Plan {target}")], []);
         var flow = await SaveFlowAsync("Run config implement", implementing);
-        var other = await SaveFlowAsync("Run config other kind", Linear(Builder));
         var (execution, _) = await RunAsync(flow.Id, PbiTarget());
-        var (otherExecution, _) = await RunAsync(other.Id, PbiTarget());
-        var plan = Assert.Single(await TasksOfAsync(execution.Id));
-        var otherPlan = Assert.Single(await TasksOfAsync(otherExecution.Id));
-        var review = await SeedReviewAsync(plan, ItemStatus.Open);
-        var otherReview = await SeedReviewAsync(otherPlan, ItemStatus.Open);
+        var tasks = await TasksOfAsync(execution.Id);
+        var build = Assert.Single(tasks, task => NodeOf(task) == "build");
+        var plan = Assert.Single(tasks, task => NodeOf(task) == "plan");
 
-        await EndTaskAsync(plan.Id, ItemStatus.Done, Builder);
-        await EndTaskAsync(otherPlan.Id, ItemStatus.Done, Builder);
-        await AdvanceAsync(execution.Id);
-        await AdvanceAsync(otherExecution.Id);
-
-        var build = Assert.Single(await TasksOfAsync(execution.Id), task => NodeOf(task) == "build");
-        var otherBuild = Assert.Single(await TasksOfAsync(otherExecution.Id), task => NodeOf(task) == "build");
-
-        await CloseAsync(review, ItemStatus.Done, changes);
-        await CloseAsync(otherReview, ItemStatus.Done, changes);
-
-        Assert.Equal(("ask", Planning, "agent"), RunConfigOf(build));
         Assert.True(JsonDocument.Parse(build.Data!).RootElement.GetProperty("readsReview").GetBoolean());
-        Assert.False(JsonDocument.Parse(otherBuild.Data!).RootElement.TryGetProperty("readsReview", out _));
-        Assert.Empty(await RefusalsOfAsync(build.Id));
-        Assert.Equal([$"{otherReview} asked for changes: changes: archive after 30 days"], await RefusalsOfAsync(otherBuild.Id));
+        Assert.False(JsonDocument.Parse(plan.Data!).RootElement.TryGetProperty("readsReview", out _));
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{otherExecution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     [Fact]
@@ -553,59 +498,55 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         var (execution, _) = await RunAsync(flow.Id, TaskTarget(target));
         var task = Assert.Single(await TasksOfAsync(execution.Id));
 
-        Assert.Equal(("ask", "", "flow"), RunConfigOf(task));
+        Assert.Equal(("ask", Building, Building), RunConfigOf(task));
+        Assert.False(JsonDocument.Parse(task.Data!).RootElement.GetProperty("runConfig").TryGetProperty("nextStep", out _));
         Assert.Equal("The report exists", Text(JsonDocument.Parse(task.Data!).RootElement, "doneWhen"));
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
-    // The linear flow with the flow's mode and the build node's own set.
-    private static FlowDefinitionInput WithBuildMode(FlowDefinitionInput definition, string? flowMode, string buildMode)
-    {
-        return definition with { Approval = flowMode, Nodes = definition.Nodes.Select(node => node.Id == "build" ? node with { Approval = buildMode } : node).ToList() };
-    }
-
-    private async Task CloseAsync(string id, ItemStatus status, string resolution)
-    {
-        using var scope = host.Host.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var item = await db.LocalItems.SingleAsync(row => row.Id == id);
-
-        item.Resolution = resolution;
-        await ItemStatusChange.SetAsync(db, item, status, "human", null, CancellationToken.None);
-    }
-
-    private async Task<List<string>> RefusalsOfAsync(string taskId)
-    {
-        using var scope = host.Host.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-
-        return await HandoffGates.RefusalsAsync(db, await db.LocalItems.AsNoTracking().SingleAsync(item => item.Id == taskId), CancellationToken.None);
-    }
-
-    private static (string?, string, string?) RunConfigOf(LocalItem task)
+    private static (string?, string, string) RunConfigOf(LocalItem task)
     {
         using var data = JsonDocument.Parse(task.Data!);
         var config = data.RootElement.GetProperty("runConfig");
 
-        return (config.GetProperty("approval").GetString(), string.Join(",", config.GetProperty("createTasks").EnumerateArray().Select(value => value.GetString())), config.GetProperty("nextStep").GetString());
+        return (config.GetProperty("approval").GetString(), KindsOf(config, "createTasks"), KindsOf(config, "mustHandOff"));
     }
+
+    private static string KindsOf(JsonElement config, string name) => string.Join(",", config.GetProperty(name).EnumerateArray().Select(value => value.GetString()));
 
     private static List<string?> DependenciesOf(LocalItem task) => JsonDocument.Parse(task.Data!).RootElement.GetProperty("dependsOn").EnumerateArray().Select(value => value.GetString()).ToList();
 
-    // A review the predecessor's agent handed to a person: the person's task, in the execution, and the gated hand-off.
-    private async Task<string> SeedReviewAsync(LocalItem from, ItemStatus status)
+    // What an agent's hand_off writes for the node it calls (packages/agents commitCreatedTasks): the node's own task, keyed
+    // and marked, waiting for the sender, with the hand-off row that carries the sender's package.
+    private async Task<LocalItem> HandOffAsync(string executionId, LocalItem from, string nodeId, string kind, string agent)
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var id = $"HT-{from.Id}-{Guid.NewGuid():N}"[..24];
-        var data = JsonSerializer.Serialize(new { flowExecutionId = FlowTaskData.ExecutionIdOf(from.Data), flowNodeId = FlowTaskData.NodeIdOf(from.Data) });
+        var id = $"XT-{from.Id}-{Guid.NewGuid():N}"[..24];
+        var data = new Dictionary<string, object?> { ["flowExecutionId"] = executionId, ["flowNodeId"] = nodeId, ["key"] = FlowTaskData.KeyOf(executionId, nodeId), ["dependsOn"] = new[] { from.Id }, ["goal"] = "Continue" };
+        var task = new LocalItem { Id = id, Kind = kind, PbiId = from.PbiId, Vault = PowerLoomHost.Vault, ParentId = from.Id, Title = $"Hand-off to {nodeId}", Status = ItemStatus.Open, Assignee = $"agent:{agent}", Data = JsonSerializer.Serialize(data), HeldBy = "[]" };
 
-        db.LocalItems.Add(new LocalItem { Id = id, Kind = ItemKinds.Human, PbiId = from.PbiId, Vault = PowerLoomHost.Vault, ParentId = from.Id, Title = "Review the plan", Status = status, Assignee = "human", Data = data, HeldBy = "[]" });
+        db.LocalItems.Add(task);
         await db.SaveChangesAsync();
-        await db.Database.ExecuteSqlAsync($"insert into handoff (from_task_id, from_agent, to_kind, to_item_id, intent, gate, body) values ({from.Id}, {Builder}, 'human', {id}, 'review', 'approve', 'Review the plan.')");
+        await InsertHandoffAsync(db, from, id);
 
-        return id;
+        return task;
+    }
+
+    // A second predecessor's hand-off to a node that has its task: the task waits for the sender too.
+    private async Task JoinAsync(LocalItem node, LocalItem from)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await db.Database.ExecuteSqlAsync($"update local_item set data = jsonb_set(data, '{{dependsOn}}', (data -> 'dependsOn') || to_jsonb({from.Id}::text)) where id = {node.Id}");
+        await InsertHandoffAsync(db, from, node.Id);
+    }
+
+    private static Task InsertHandoffAsync(PowerLoomDbContext db, LocalItem from, string toItemId)
+    {
+        return db.Database.ExecuteSqlAsync($"insert into handoff (from_task_id, from_agent, to_kind, to_item_id, intent, gate, body) values ({from.Id}, {Builder}, 'agent', {toItemId}, 'continue', 'none', 'Continue with the result.')");
     }
 
     private async Task SetRunConfigAsync(string taskId, string runConfig)
@@ -615,7 +556,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().Database.ExecuteSqlAsync($"update local_item set data = data || jsonb_build_object('runConfig', {runConfig}::jsonb) where id = {taskId}");
     }
 
-    // plan → build (required) → review (optional).
+    // plan → build (required) → review (optional); the plan node must hand off to build, the engine creates only plan.
     private static FlowDefinitionInput Linear(string planner)
     {
         return new FlowDefinitionInput(
@@ -703,20 +644,15 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await db.SaveChangesAsync();
     }
 
-    // Runs the flow, closes the first node's task and advances: the task the engine created for the second node.
-    private async Task<LocalItem> LaterTaskOfAsync(SavedFlow flow, RunFlowInput target)
+    // Runs the flow and returns the task the engine created for the second start node (b), the other one next to the target.
+    private async Task<LocalItem> OtherStartTaskOfAsync(SavedFlow flow, RunFlowInput target)
     {
         var (execution, _) = await RunAsync(flow.Id, target);
-        var first = Assert.Single(await TasksOfAsync(execution.Id));
-
-        await EndTaskAsync(first.Id, ItemStatus.Done, Builder);
-        await AdvanceAsync(execution.Id);
-
-        var later = Assert.Single(await TasksOfAsync(execution.Id), task => task.Id != first.Id);
+        var other = Assert.Single(await TasksOfAsync(execution.Id), task => NodeOf(task) == "b");
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
 
-        return later;
+        return other;
     }
 
     private static List<string?> ReposOf(LocalItem task) => JsonDocument.Parse(task.Data!).RootElement.GetProperty("repos").EnumerateArray().Select(repo => repo.GetString()).ToList();
