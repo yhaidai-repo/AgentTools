@@ -279,6 +279,38 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_later_nodes_task_carries_the_repos_of_the_target_task()
+    {
+        const string target = "FT-70411-201";
+
+        await SeedTaskAsync(target, pbiId: null, repos: ["flowdev-sample"]);
+
+        var later = await LaterTaskOfAsync(await SaveFlowAsync("Repos on", Linear(Builder)), TaskTarget(target));
+
+        Assert.Equal(["flowdev-sample"], ReposOf(later));
+    }
+
+    [Fact]
+    public async Task A_later_nodes_task_has_no_repos_when_the_target_task_has_none()
+    {
+        const string target = "FT-70411-202";
+
+        await SeedTaskAsync(target, pbiId: null);
+
+        var later = await LaterTaskOfAsync(await SaveFlowAsync("Repos off", Linear(Builder)), TaskTarget(target));
+
+        Assert.False(JsonDocument.Parse(later.Data!).RootElement.TryGetProperty("repos", out _));
+    }
+
+    [Fact]
+    public async Task The_tasks_of_a_PBI_execution_get_no_repos()
+    {
+        var later = await LaterTaskOfAsync(await SaveFlowAsync("Repos PBI", Linear(Builder)), PbiTarget());
+
+        Assert.False(JsonDocument.Parse(later.Data!).RootElement.TryGetProperty("repos", out _));
+    }
+
+    [Fact]
     public async Task A_task_that_cannot_be_taken_is_refused_and_leaves_no_execution_behind()
     {
         await SeedTaskAsync("FT-70411-102", status: ItemStatus.InProgress);
@@ -658,15 +690,38 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.Where(item => item.Id == taskId).ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, status));
     }
 
-    private async Task SeedTaskAsync(string id, string title = "The target task", string description = "Describe it", string doneWhen = "It is done", ItemStatus status = ItemStatus.Open, string assignee = "agent:*", int? pbiId = AdoId)
+    private async Task SeedTaskAsync(string id, string title = "The target task", string description = "Describe it", string doneWhen = "It is done", ItemStatus status = ItemStatus.Open, string assignee = "agent:*", int? pbiId = AdoId, string[]? repos = null)
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var data = JsonSerializer.Serialize(new { goal = doneWhen, doneWhen, createdBy = "user" });
+        var fields = new Dictionary<string, object?> { ["goal"] = doneWhen, ["doneWhen"] = doneWhen, ["createdBy"] = "user" };
+
+        if (repos is not null)
+            fields["repos"] = repos;
+
+        var data = JsonSerializer.Serialize(fields);
 
         db.LocalItems.Add(new LocalItem { Id = id, Kind = "planning", PbiId = pbiId, Vault = PowerLoomHost.Vault, Title = title, Body = description, Status = status, Assignee = assignee, Data = data, HeldBy = "[]" });
         await db.SaveChangesAsync();
     }
+
+    // Runs the flow, closes the first node's task and advances: the task the engine created for the second node.
+    private async Task<LocalItem> LaterTaskOfAsync(SavedFlow flow, RunFlowInput target)
+    {
+        var (execution, _) = await RunAsync(flow.Id, target);
+        var first = Assert.Single(await TasksOfAsync(execution.Id));
+
+        await EndTaskAsync(first.Id, ItemStatus.Done, Builder);
+        await AdvanceAsync(execution.Id);
+
+        var later = Assert.Single(await TasksOfAsync(execution.Id), task => task.Id != first.Id);
+
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+
+        return later;
+    }
+
+    private static List<string?> ReposOf(LocalItem task) => JsonDocument.Parse(task.Data!).RootElement.GetProperty("repos").EnumerateArray().Select(repo => repo.GetString()).ToList();
 
     private async Task<FlowAdvanceResult> AdvanceAsync(string executionId)
     {

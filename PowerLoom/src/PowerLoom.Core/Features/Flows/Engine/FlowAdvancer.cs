@@ -79,7 +79,10 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             var tasks = await FlowExecutionTasks.LoadAsync(db, execution, graph, cancellation);
 
             pbiId = await TargetPbiIdAsync(db, execution, cancellation);
-            created = await CreateReadyTasksAsync(execution, pbiId, graph, flowName, tasks, cancellation);
+
+            var repos = await TargetReposAsync(db, execution, cancellation);
+
+            created = await CreateReadyTasksAsync(execution, pbiId, repos, graph, flowName, tasks, cancellation);
             Settle(execution, graph, tasks, created);
             await db.SaveChangesAsync(cancellation);
             await transaction.CommitAsync(cancellation);
@@ -105,7 +108,19 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
         return await db.LocalItems.AsNoTracking().Where(item => item.Id == execution.ItemId).Select(item => item.PbiId).SingleOrDefaultAsync(cancellation);
     }
 
-    private async Task<List<LocalItem>> CreateReadyTasksAsync(FlowExecution execution, int? pbiId, FlowGraph graph, string flowName, FlowExecutionTasks tasks, CancellationToken cancellation)
+    // A task without a PBI is read by its agents through its own data.repos, so the tasks of the later nodes carry the
+    // repos of the target task; a PBI execution takes its repos from the PBI.
+    private static async Task<IReadOnlyList<string>> TargetReposAsync(PowerLoomDbContext db, FlowExecution execution, CancellationToken cancellation)
+    {
+        if (execution.ItemId is null)
+            return [];
+
+        var data = await db.LocalItems.AsNoTracking().Where(item => item.Id == execution.ItemId).Select(item => item.Data).SingleOrDefaultAsync(cancellation);
+
+        return ItemData.StringsOf(data, FlowTaskData.Repos);
+    }
+
+    private async Task<List<LocalItem>> CreateReadyTasksAsync(FlowExecution execution, int? pbiId, IReadOnlyList<string> repos, FlowGraph graph, string flowName, FlowExecutionTasks tasks, CancellationToken cancellation)
     {
         var created = new List<LocalItem>();
 
@@ -116,13 +131,13 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             if (predecessors.Any(pred => pred is null || pred.Status != ItemStatus.Done))
                 continue;
 
-            created.Add(await CreateTaskAsync(execution, pbiId, graph, node, flowName, predecessors.Select(pred => pred!).ToList(), cancellation));
+            created.Add(await CreateTaskAsync(execution, pbiId, repos, graph, node, flowName, predecessors.Select(pred => pred!).ToList(), cancellation));
         }
 
         return created;
     }
 
-    private async Task<LocalItem> CreateTaskAsync(FlowExecution execution, int? pbiId, FlowGraph graph, FlowNodeInput node, string flowName, IReadOnlyList<LocalItem> predecessors, CancellationToken cancellation)
+    private async Task<LocalItem> CreateTaskAsync(FlowExecution execution, int? pbiId, IReadOnlyList<string> repos, FlowGraph graph, FlowNodeInput node, string flowName, IReadOnlyList<LocalItem> predecessors, CancellationToken cancellation)
     {
         var title = FlowTaskData.TitleOf(node, flowName, execution, pbiId);
         var prefix = FlowTaskData.PrefixOf(node.Kind!);
@@ -139,7 +154,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             Status = ItemStatus.Open,
             Assignee = AgentStages.AssigneeOf(node.Agent!),
             Body = BodyOf(execution, pbiId, flowName, title, predecessors),
-            Data = FlowTaskData.Serialize(execution, node, runConfig, title, dependsOn),
+            Data = FlowTaskData.Serialize(execution, node, runConfig, title, dependsOn, repos),
             HeldBy = "[]",
         };
 
