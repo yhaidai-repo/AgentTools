@@ -1,12 +1,26 @@
 "use client";
 
-import { useCallback, type CSSProperties } from "react";
+import { useCallback, type CSSProperties, type MouseEvent } from "react";
 import { BaseEdge, EdgeLabelRenderer, getBezierPath, useReactFlow, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
 import type { EdgeKind, FlowEdge } from "@/models/FlowDefinition";
+import { CrossIcon } from "./CrossIcon";
 
-// An edge with its kind on it: required (solid; the source's agent must hand off to the target) or optional (dashed; it may
-// create the target). The pill on the edge toggles the kind; a selected edge is removed with Delete. The label sits on a
-// solid pill above the line, never under it.
+// The invisible band around the line that takes the click, so a thin line is easy to select.
+const EDGE_HIT_WIDTH = 20;
+
+const EDGE_KINDS: EdgeKind[] = ["required", "optional"];
+
+const KIND_LABELS: Record<EdgeKind, string> = { required: "Required", optional: "Optional" };
+
+// What hovering the line says (the native tooltip), since the line carries no text.
+const KIND_TIPS: Record<EdgeKind, string> = {
+  required: "Required: the agent must hand off · click to select",
+  optional: "Optional: the agent may create this task · click to select"
+};
+
+// An edge with its kind drawn by the line alone: solid for required (the source's agent must hand off to the target), dashed
+// for optional (it may create the target). Hovering the line tells the kind. A selected edge shows its controls at the
+// midpoint: a × that removes it (Delete works too) and a Required | Optional switch.
 export function FlowEdgeView({ id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd, selected }: EdgeProps<FlowEdge>) {
   const kind = data?.kind ?? "required";
   const layer = useStore(useCallback((state: ReactFlowState) => edgeLayer(state, source, target), [source, target]));
@@ -15,25 +29,60 @@ export function FlowEdgeView({ id, source, target, sourceX, sourceY, targetX, ta
 
   return (
     <>
-      <BaseEdge id={id} path={path} markerEnd={markerEnd} className={kind} style={selected ? { stroke: "var(--accent)" } : undefined} />
-      <EdgeLabelRenderer>
-        <EdgeLabel id={id} kind={kind} style={place} />
-      </EdgeLabelRenderer>
+      <title>{KIND_TIPS[kind]}</title>
+      <BaseEdge id={id} path={path} markerEnd={markerEnd} className={kind} interactionWidth={EDGE_HIT_WIDTH} style={selected ? { stroke: "var(--accent)" } : undefined} />
+      {selected && (
+        <EdgeLabelRenderer>
+          <EdgeControls id={id} kind={kind} style={place} />
+        </EdgeLabelRenderer>
+      )}
     </>
   );
 }
 
-function EdgeLabel({ id, kind, style }: { id: string; kind: EdgeKind; style: CSSProperties }) {
-  const { updateEdgeData } = useReactFlow();
-  const other: EdgeKind = kind === "required" ? "optional" : "required";
-  const toggle = () => updateEdgeData(id, { kind: other });
-
+function EdgeControls({ id, kind, style }: { id: string; kind: EdgeKind; style: CSSProperties }) {
   return (
     <div className="edge-label nodrag nopan" style={style}>
-      <button type="button" className={`edge-kind ${kind}`} title={`Click to make ${other} · select and press Delete to remove`} onClick={toggle}>
-        {kind}
-      </button>
+      <RemoveButton id={id} />
+      <KindSwitch id={id} kind={kind} />
     </div>
+  );
+}
+
+function KindSwitch({ id, kind }: { id: string; kind: EdgeKind }) {
+  return (
+    <div className="edge-kind-switch" role="group" aria-label="Connection kind">
+      {EDGE_KINDS.map((option) => (
+        <KindOption key={option} id={id} option={option} active={option === kind} />
+      ))}
+    </div>
+  );
+}
+
+function KindOption({ id, option, active }: { id: string; option: EdgeKind; active: boolean }) {
+  const { updateEdgeData } = useReactFlow();
+  const choose = () => updateEdgeData(id, { kind: option });
+
+  return (
+    <button type="button" className={`edge-kind-option${active ? " active" : ""}`} aria-pressed={active} onClick={choose}>
+      {KIND_LABELS[option]}
+    </button>
+  );
+}
+
+function RemoveButton({ id }: { id: string }) {
+  const { deleteElements } = useReactFlow();
+  const text = "Remove connection";
+
+  function remove(event: MouseEvent) {
+    event.stopPropagation();
+    void deleteElements({ edges: [{ id }] });
+  }
+
+  return (
+    <button type="button" className="edge-remove nodrag nopan" onClick={remove} title={text} aria-label={text}>
+      <CrossIcon size={10} />
+    </button>
   );
 }
 

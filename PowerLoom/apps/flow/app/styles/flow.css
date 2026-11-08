@@ -65,31 +65,71 @@ button.small {
   stroke-dasharray: 7 5;
 }
 
-.edge-kind {
-  padding: 1px 9px;
-  font: 500 11px/1.6 var(--font-sans);
+/* What a selected edge shows at its midpoint: the remove × centred on the line, the kind switch hanging off its right side. */
+.edge-label {
+  position: absolute;
+  display: flex;
+}
+
+/* The remove × of a selected edge. The look of the agent card's .node-remove, a size smaller. */
+.edge-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
   color: var(--muted);
   background: var(--surface-solid);
   border: 1px solid var(--border-hi);
-  border-radius: 999px;
+  border-radius: 50%;
   box-shadow: none;
+  pointer-events: all;
+  transition: color var(--motion-fast);
+}
+
+.edge-remove:hover,
+.edge-remove:focus-visible {
+  color: var(--error);
+  filter: none;
+  box-shadow: none;
+}
+
+/* The Required | Optional switch: the current kind is lit. */
+.edge-kind-switch {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  display: flex;
+  margin-left: 4px;
+  overflow: hidden;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-hi);
+  border-radius: 999px;
+  transform: translateY(-50%);
   pointer-events: all;
 }
 
-.edge-kind.required {
-  color: var(--text);
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-}
-
-.edge-kind.optional {
+.edge-kind-option {
+  padding: 1px 9px;
+  font: 500 11px/1.6 var(--font-sans);
   color: var(--muted);
-  border-style: dashed;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
-.edge-kind:hover {
+.edge-kind-option.active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.edge-kind-option:hover,
+.edge-kind-option:focus-visible {
   filter: none;
   color: var(--text);
-  background: #1a1d26;
+  box-shadow: none;
 }
 
 /* Nodes. */
