@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
-import { formatDuration, LocalTime } from "@powerloom/ui";
-import { diagramLayoutOf, fitsGridCell } from "@/lib/executionDiagram";
+import { formatDuration, TimeAgo } from "@powerloom/ui";
+import { diagramLayoutOf } from "@/lib/executionDiagram";
 import type { ExecutionView } from "@/lib/views";
 import { executionUrl } from "@/lib/webUrl";
 import type { ExecutionFrameView } from "@/models/ExecutionFrameView";
@@ -12,6 +12,7 @@ import type { StepAgents } from "@/models/StepAgents";
 import { ExecutionCardFooter } from "./ExecutionCardFooter";
 import { ExecutionDiagram } from "./ExecutionDiagram";
 import { StatusBadge } from "./StatusBadge";
+import { StopwatchIcon } from "./StopwatchIcon";
 import { TargetLink } from "./TargetLink";
 
 interface ExecutionCardProps {
@@ -23,7 +24,7 @@ interface ExecutionCardProps {
 }
 
 // One flow on the Executions page, on the execution it shows: the header line, the steps left to right, and the footer to
-// step to the newer or older execution. A card takes one cell of the grid; one whose diagram does not fit spans the row.
+// step to the newer or older execution.
 export function ExecutionCard({ frame, agents, focused, onShow }: ExecutionCardProps) {
   const ref = useRef<HTMLElement>(null);
   const { list, view, busy } = frame;
@@ -32,7 +33,7 @@ export function ExecutionCard({ frame, agents, focused, onShow }: ExecutionCardP
   useScrolledTo(ref, focused);
 
   return (
-    <article ref={ref} className={`panel execution-card${fitsGridCell(layout) ? "" : " wide"}${focused ? " focused" : ""}`}>
+    <article ref={ref} className={`panel execution-card${focused ? " focused" : ""}`}>
       <div className="execution-card-body">
         <CardHeader list={list} view={view} />
         <ExecutionDiagram view={view} layout={layout} agents={agents} />
@@ -47,19 +48,23 @@ function CardHeader({ list, view }: { list: FlowExecutionList; view: ExecutionVi
     <div className="execution-card-head">
       <Link href={`/?flow=${encodeURIComponent(list.flowId)}`} className="execution-card-flow">{list.flowName}</Link>
       <Link href={executionUrl(view.id)} className="execution-card-id">{view.id}</Link>
-      <StatusBadge tone={view.status} />
       <span className="execution-card-facts">→ <TargetLink target={view.target} /> · <Timing view={view} /></span>
+      <span className="execution-card-status"><StatusBadge tone={view.status} /></span>
     </div>
   );
 }
 
-/** "started <time>" while it runs, "took <duration>" once it finished. */
+/** "started 5h ago" (the exact time on hover), and "· <stopwatch> 19h 23m" once it finished (its tooltip reads "Took 19h 23m"). */
 function Timing({ view }: { view: ExecutionView }) {
+  const started = <>started <TimeAgo date={view.startedAt} /></>;
+
   if (view.finishedAt === null) {
-    return <>started <LocalTime date={view.startedAt} /></>;
+    return started;
   }
 
-  return <>took {formatDuration(Date.parse(view.finishedAt) - Date.parse(view.startedAt))}</>;
+  const duration = formatDuration(Date.parse(view.finishedAt) - Date.parse(view.startedAt));
+
+  return <>{started} · <span className="execution-card-took" title={`Took ${duration}`}><StopwatchIcon /> {duration}</span></>;
 }
 
 function useScrolledTo(ref: RefObject<HTMLElement | null>, focused: boolean) {

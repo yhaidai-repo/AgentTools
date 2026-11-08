@@ -52,8 +52,9 @@ button.small {
   color: var(--faint);
 }
 
-/* A connection handle: a small neutral dot at rest; on its card's hover, or while a connection is drawn, it takes the card's
-   agent colour, so the agent's colour stays the only one on the card. */
+/* A connection handle: a small neutral dot at rest; on its card's hover, on its own hover, or while a connection is drawn, it
+   takes the card's agent colour, so the agent's colour stays the only one on the card. React Flow puts connectionindicator on
+   every connectable handle, so that class never colours one: it is not a state. */
 .react-flow__handle {
   width: 8px;
   height: 8px;
@@ -61,8 +62,11 @@ button.small {
 }
 
 .agent-node:hover .react-flow__handle,
+.agent-node .react-flow__handle:hover,
+.agent-node .react-flow__handle.connecting,
 .agent-node .react-flow__handle.connectingfrom,
-.agent-node .react-flow__handle.connectionindicator {
+.agent-node .react-flow__handle.connectingto,
+.agent-node .react-flow__handle.valid {
   background-color: var(--agent-color);
   border-color: var(--agent-color);
 }

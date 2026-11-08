@@ -1,11 +1,9 @@
 /* The Executions page (components/ExecutionCards): the page frame of the Tasks page (the heading, then the content in
-   the shared main), one card per flow in a responsive grid, its header line, the steps left to right, and a footer to step to
-   the newer or older execution. A card whose diagram does not fit one cell spans the row (lib/executionDiagram fitsGridCell,
-   which assumes the 420px minimum below). lib/executionDiagram places the step cards. */
+   the shared main), one full-width card per flow in a single column, its header line, the steps left to right, and a footer
+   to step to the newer or older execution. lib/executionDiagram places the step cards. */
 
 .execution-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
   gap: 12px;
 }
 
@@ -14,10 +12,6 @@
   flex-direction: column;
   min-width: 0;
   scroll-margin: 24px;
-}
-
-.execution-card.wide {
-  grid-column: 1 / -1;
 }
 
 .execution-card.focused {
@@ -31,20 +25,30 @@
   padding: 12px 16px 16px;
 }
 
-/* The header line: flow, execution, status, then the target link and the time, muted. */
+/* The header line: flow, execution, the target link and the time (muted), and the status pill at the right end. It stays one
+   line: the facts shorten with an ellipsis first (the shrink factor), then the flow name, and the pill never wraps. */
 .execution-card-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 2px 10px;
   min-width: 0;
   font-size: 13px;
 }
 
+/* A finished execution's duration: the stopwatch is muted and sits on the text's baseline. */
+.execution-card-took .stopwatch-icon {
+  color: var(--muted);
+  vertical-align: -1px;
+}
+
 .execution-card-flow {
+  min-width: 0;
+  overflow: hidden;
   font-size: 14px;
   font-weight: 600;
   color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .execution-card-id,
@@ -53,8 +57,22 @@
   color: var(--accent);
 }
 
+.execution-card-id {
+  flex: none;
+}
+
 .execution-card-facts {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
   color: var(--faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.execution-card-status {
+  flex: none;
+  margin-left: auto;
 }
 
 /* The diagram scrolls sideways when the flow is wider than the card. */
@@ -136,7 +154,7 @@
   color: var(--text);
 }
 
-/* The footer: the ghost buttons "‹ Newer" on the left and "Older ›" on the right; an end with nowhere to go is dimmed. */
+/* The footer: the round ghost icon buttons ‹ (newer) on the left and › (older) on the right; an end with nowhere to go is dimmed. */
 .execution-card-footer {
   display: flex;
   justify-content: space-between;
@@ -147,7 +165,12 @@
 }
 
 .execution-card-footer button {
-  padding: 1px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   font: inherit;
   color: var(--muted);
   background: none;

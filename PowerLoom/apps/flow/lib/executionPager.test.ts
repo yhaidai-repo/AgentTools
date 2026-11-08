@@ -26,7 +26,7 @@ describe("shownExecutionId", () => {
 });
 
 describe("olderExecution and newerExecution", () => {
-  it("name the neighbour the footer steps to: ‹ Newer up the list, Older › down it", () => {
+  it("name the neighbour the footer steps to: the ‹ button (newer) up the list, the › button (older) down it", () => {
     assert.equal(olderExecution(entries, "FX-12")?.id, "FX-11");
     assert.equal(olderExecution(entries, "FX-11")?.id, "FX-10");
     assert.equal(newerExecution(entries, "FX-10")?.id, "FX-11");

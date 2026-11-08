@@ -3,13 +3,11 @@
 import { useCallback, type CSSProperties, type MouseEvent } from "react";
 import { BaseEdge, EdgeLabelRenderer, getBezierPath, useReactFlow, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
 import type { EdgeKind, FlowEdge } from "@/models/FlowDefinition";
+import { edgeControlsPlace } from "@/lib/edgeControls";
 import { CrossIcon } from "./CrossIcon";
 
 // The invisible band around the line that takes the click, so a thin line is easy to select.
 const EDGE_HIT_WIDTH = 20;
-
-// The space between the selected edge's controls and the line under them.
-const EDGE_CONTROLS_GAP = 6;
 
 // How far the controls sit above the cards' layer: more than the lift of a selected card, so they stay on top where they reach over one.
 const EDGE_CONTROLS_RAISE = 2000;
@@ -26,12 +24,14 @@ const KIND_TIPS: Record<EdgeKind, string> = {
 
 // An edge with its kind drawn by the line alone: solid for required (the source's agent must hand off to the target), dashed
 // for optional (it may create the target). Hovering the line tells the kind. A selected edge shows its controls at the
-// midpoint, above the line so they never sit on it or on a card: a × that removes it (Delete works too) and a Required | Optional switch.
+// midpoint, above the line so they never sit on it or on a card (on an edge too short to hold them between its cards, above
+// both cards; lib/edgeControls): a × that removes it (Delete works too) and a Required | Optional switch.
 export function FlowEdgeView({ id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd, selected }: EdgeProps<FlowEdge>) {
   const kind = data?.kind ?? "required";
   const layer = useStore(useCallback((state: ReactFlowState) => edgeLayer(state, source, target), [source, target]));
-  const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
-  const place: CSSProperties = { transform: `translate(-50%, calc(-100% - ${EDGE_CONTROLS_GAP}px)) translate(${labelX}px, ${labelY}px)`, zIndex: layer + EDGE_CONTROLS_RAISE };
+  const [path] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
+  const spot = edgeControlsPlace({ x: sourceX, y: sourceY }, { x: targetX, y: targetY });
+  const place: CSSProperties = { transform: `translate(-50%, 0) translate(${spot.x}px, ${spot.y}px)`, zIndex: layer + EDGE_CONTROLS_RAISE };
 
   return (
     <>

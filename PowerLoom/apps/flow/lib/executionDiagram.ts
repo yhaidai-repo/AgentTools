@@ -13,9 +13,6 @@ export const CARD_HEIGHT = 66;
 const COLUMN_GAP = 32;
 const ROW_GAP = 12;
 
-/** The widest diagram a grid cell holds: the cell's 420px minimum (executions-cards.css) less the card body's side padding. */
-const CELL_DIAGRAM_WIDTH = 420 - 2 * 16;
-
 export function diagramLayoutOf(definition: SavedDefinition): DiagramLayout {
   const columns = diagramColumnsOf(definition);
   const height = Math.max(0, ...columns.map((column) => columnHeight(column.length)));
@@ -23,11 +20,6 @@ export function diagramLayoutOf(definition: SavedDefinition): DiagramLayout {
   const cards = columns.flatMap((column, index) => columnCards(column, columnX(index), height, agents));
 
   return { width: diagramWidth(columns.length), height, cards, connectors: connectorsOf(definition.edges, cards) };
-}
-
-/** True when the diagram fits one cell of the cards grid; a longer pipeline's card spans the row. */
-export function fitsGridCell(layout: Pick<DiagramLayout, "width">): boolean {
-  return layout.width <= CELL_DIAGRAM_WIDTH;
 }
 
 /** The node ids by column, left to right; within a column in the flow's run order. */
