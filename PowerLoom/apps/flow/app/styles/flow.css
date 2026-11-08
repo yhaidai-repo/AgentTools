@@ -1,4 +1,5 @@
-/* Flow's own pages: the workspace (palette, canvas, nodes, edges; the pipelines' own styles are in workspace.css) and the executions list. */
+/* Flow's own pages: the workspace (React Flow's theme, nodes, edges; the pipelines are in workspace.css, the canvas in canvas.css, the
+   agent panel in palette.css) and the executions list. */
 
 .empty {
   padding: 40px 20px;
@@ -50,123 +51,6 @@ a.button-link:hover {
   color: var(--text);
 }
 
-/* The workspace: a tool bar, then the palette beside the canvas. */
-.workspace {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 12px;
-  height: calc(100vh - 110px);
-}
-
-.workspace-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.workspace-bar .search {
-  min-width: 260px;
-}
-
-.workspace-bar .spacer {
-  flex: 1;
-}
-
-.state {
-  font-size: 12px;
-  color: var(--faint);
-}
-
-.state.dirty {
-  color: var(--warn);
-}
-
-.editor-body {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: 12px;
-  min-height: 0;
-}
-
-.palette {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-  padding: 12px;
-  overflow-y: auto;
-}
-
-.palette h2 {
-  margin: 0 0 4px;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-
-.palette .hint {
-  font-size: 12px;
-  color: var(--faint);
-}
-
-.palette-agent {
-  display: grid;
-  gap: 2px;
-  padding: 8px 10px;
-  border: 1px solid var(--border-hi);
-  border-radius: var(--radius-sm);
-  background: rgb(255 255 255 / 0.03);
-  cursor: grab;
-  transition: border-color var(--motion-fast), background var(--motion-fast);
-}
-
-.palette-agent:hover {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  background: var(--surface-hi);
-}
-
-.palette-agent.off {
-  opacity: 0.55;
-}
-
-.palette-agent .id {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--accent);
-}
-
-.palette-agent .label {
-  font-weight: 500;
-}
-
-.palette-agent .kinds {
-  font-size: 11px;
-  color: var(--faint);
-}
-
-.palette-agent .kinds code {
-  font-size: 11px;
-}
-
-.palette-error {
-  padding: 8px 10px;
-  font-size: 12px;
-  color: var(--error);
-  border: 1px solid color-mix(in srgb, var(--error) 40%, transparent);
-  border-radius: var(--radius-sm);
-}
-
-.canvas {
-  min-height: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: rgb(0 0 0 / 0.25);
-  box-shadow: var(--edge);
-}
-
 /* React Flow on the Ice theme. */
 .react-flow {
   --xy-background-color: transparent;
@@ -174,14 +58,6 @@ a.button-link:hover {
   --xy-edge-stroke: var(--faint);
   --xy-edge-stroke-selected: var(--accent);
   --xy-edge-stroke-width: 1.5;
-  --xy-controls-button-background-color: var(--surface-solid);
-  --xy-controls-button-background-color-hover: #1a1d26;
-  --xy-controls-button-color: var(--muted);
-  --xy-controls-button-color-hover: var(--text);
-  --xy-controls-button-border-color: var(--border-hi);
-  --xy-minimap-background-color: var(--surface-solid);
-  --xy-minimap-mask-background-color: rgb(0 0 0 / 0.5);
-  --xy-minimap-node-background-color: rgb(255 255 255 / 0.2);
   --xy-handle-background-color: var(--accent);
   --xy-handle-border-color: var(--bg);
   --xy-attribution-background-color: transparent;
@@ -395,12 +271,6 @@ a.button-link:hover {
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
-/* The workspace takes the whole window width. */
-main:has(.workspace) {
-  max-width: none;
-  padding: 16px 24px 24px;
-}
-
 .faint {
   color: var(--faint);
 }
@@ -543,6 +413,7 @@ main:has(.execution) {
   gap: 12px;
   width: min(760px, 100%);
   max-height: calc(100vh - 48px);
+  overflow-y: auto;
   background: var(--surface-solid);
 }
 
@@ -595,48 +466,22 @@ main:has(.execution) {
   color: var(--faint);
 }
 
-.new-task {
-  display: grid;
+/* The shared task fields (packages/ui) in one column, without the cards of the page form. */
+.run-dialog .new-pbi-columns {
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
-.repo-picker {
+.run-dialog .panel {
   margin: 0;
   padding: 0;
+  background: none;
   border: 0;
+  box-shadow: none;
 }
 
-.repo-picker legend {
-  padding: 0;
-  margin-bottom: 6px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.repo-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.repo-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  font-size: 12px;
-  cursor: pointer;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-}
-
-.repo-check.chosen {
-  color: var(--text);
-  border-color: var(--accent);
-}
-
-.repo-check input {
-  width: auto;
+.run-dialog .panel::after {
+  display: none;
 }
 
 .target-list {

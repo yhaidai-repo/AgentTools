@@ -50,9 +50,9 @@ export function googleAuthUrl(clientId: string, redirectUri: string, pending: Pe
   return `${AUTH_URL}?${params}`;
 }
 
-// The Data access tab with a line on how the sign-in went, on the browser's own address.
+// The Data page with a line on how the sign-in went, on the browser's own address.
 export function settingsUrlWith(origin: string, message: string): string {
-  return `${origin}/settings?tab=data&drive=${encodeURIComponent(message)}`;
+  return `${origin}/data?drive=${encodeURIComponent(message)}`;
 }
 
 function base64Url(bytes: Buffer): string {

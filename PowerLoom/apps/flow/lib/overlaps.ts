@@ -51,6 +51,13 @@ export function resolveOverlaps(frames: readonly FrameRect[], anchored: readonly
   return moves;
 }
 
+/** Where a new frame can go: its own corner when that is clear, else straight below whatever it would cover. */
+export function clearSpot(frame: FrameRect, others: readonly FrameRect[]): Point {
+  const placed = settle(frame, others);
+
+  return { x: placed.x, y: placed.y };
+}
+
 /** The frames that are new or larger than they were: the ones whose growth may have run into another. */
 export function grownFrames(before: ReadonlyMap<string, Size>, frames: readonly FrameRect[]): string[] {
   return frames.filter((frame) => {

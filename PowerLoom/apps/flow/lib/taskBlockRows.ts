@@ -1,0 +1,82 @@
+import { flow, flowExecution, localItem, workItem } from "@powerloom/db";
+import { and, desc, eq, gte, or, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import type { RunScope } from "@/models/RunScope";
+import type { TaskBlockRow } from "@/models/TaskBlockRow";
+import type { TaskBlockTask } from "@/models/TaskBlockTask";
+import { getDb } from "./db";
+
+// The page shows the latest executions; older ones stay on the Executions page.
+const BLOCK_LIMIT = 100;
+
+// Inside a subquery drizzle may leave the table off a column, which would read the subquery's own id: the outer column
+// is named.
+const EXECUTION_ID = sql.raw('"flow_execution"."id"');
+
+const targetTask = alias(localItem, "target_task");
+
+// The Tasks page's executions in one query: each with its flow's name, its target's title and every task it created
+// (with their runs), what waits on you first, then what runs, then the latest change.
+export function loadTaskBlockRows(scope: RunScope | null, since: Date | null, vault: string): Promise<TaskBlockRow[]> {
+  return getDb()
+    .select({
+      id: flowExecution.id,
+      flowName: flow.name,
+      status: flowExecution.status,
+      targetKind: flowExecution.targetKind,
+      pbiId: flowExecution.pbiId,
+      itemId: flowExecution.itemId,
+      targetTitle: sql<string | null>`coalesce(${targetTask.title}, ${workItem.title})`,
+      startedAt: flowExecution.startedAt,
+      waitsOnYou: waitsOnYou(),
+      definition: flowExecution.definition,
+      tasks: executionTasks(),
+    })
+    .from(flowExecution)
+    .innerJoin(flow, eq(flow.id, flowExecution.flowId))
+    .leftJoin(targetTask, and(eq(flowExecution.targetKind, "task"), eq(targetTask.id, flowExecution.itemId)))
+    .leftJoin(workItem, and(eq(flowExecution.targetKind, "pbi"), eq(workItem.adoId, flowExecution.pbiId)))
+    .where(and(eq(flowExecution.vault, vault), ...blockConditions(scope, since)))
+    .orderBy(...blockOrder())
+    .limit(BLOCK_LIMIT);
+}
+
+// An execution scope shows that one execution, whenever it started. Otherwise the period: executions that started in it,
+// and those still running (a run that waits on you never drops out of the list).
+export function blockConditions(scope: RunScope | null, since: Date | null): SQL[] {
+  if (scope?.kind === "execution") {
+    return [eq(flowExecution.id, scope.id)];
+  }
+
+  const period = since ? [or(gte(flowExecution.startedAt, since), eq(flowExecution.status, "running")) as SQL] : [];
+
+  return scope?.kind === "flow" ? [eq(flowExecution.flowId, scope.id), ...period] : period;
+}
+
+export function blockOrder(): SQL[] {
+  return [desc(waitsOnYou()), desc(sql`${flowExecution.status} = 'running'`), desc(lastChange()), desc(flowExecution.id)];
+}
+
+// The open statuses are core's isOpen; a human task is assigned to "human" (core's isHumanWork).
+function waitsOnYou(): SQL<boolean> {
+  return sql<boolean>`exists (select 1 from local_item h where h.data->>'flowExecutionId' = ${EXECUTION_ID} and h.assignee = 'human' and h.status in ('open', 'in-progress'))`;
+}
+
+// greatest() skips nulls: an execution without tasks or not finished yet still has its start.
+function lastChange(): SQL<Date> {
+  return sql<Date>`greatest(${flowExecution.startedAt}, ${flowExecution.finishedAt}, (select max(c.updated_at) from local_item c where c.data->>'flowExecutionId' = ${EXECUTION_ID}))`;
+}
+
+// Every task of the execution, a deleted one too (it still stands for its node, as core's readExecutionTasks reads
+// them), oldest first, with only the data keys the steps read and its runs newest first.
+function executionTasks(): SQL<TaskBlockTask[]> {
+  return sql<TaskBlockTask[]>`(select coalesce(json_agg(json_build_object(
+    'id', t.id, 'kind', t.kind, 'status', t.status, 'assignee', t.assignee, 'heldBy', t.held_by, 'parentId', t.parent_id, 'title', t.title,
+    'nodeId', t.data->>'flowNodeId', 'data', json_build_object('key', t.data->'key', 'dependsOn', t.data->'dependsOn'),
+    'updatedAt', t.updated_at, 'runs', ${taskRuns()}
+  ) order by t.created_at, t.id), '[]'::json) from local_item t where t.data->>'flowExecutionId' = ${EXECUTION_ID})`;
+}
+
+function taskRuns(): SQL {
+  return sql`(select coalesce(json_agg(json_build_object('id', r.id, 'outcome', r.outcome) order by r.id desc), '[]'::json) from agent_run r where r.item_id = t.id)`;
+}

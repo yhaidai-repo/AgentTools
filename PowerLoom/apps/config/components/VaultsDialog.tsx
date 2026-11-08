@@ -9,7 +9,7 @@ export function VaultsDialog({ vaults, vaultsRoot, freeFolders }: { vaults: stri
   return (
     <div className="vaults-body">
       <h2>Vaults</h2>
-      <p className="muted">Each vault is an account: the top bar picks the one every page of every app shows.</p>
+      <p className="muted">Each vault is an account: Management and Flow pick the one every page of every app shows. Here you add and remove them.</p>
       {vaults.length > 0 && <VaultRows vaults={vaults} vaultsRoot={vaultsRoot} />}
       <AddVaultForm vaultsRoot={vaultsRoot} freeFolders={freeFolders} />
       <div className="actions">

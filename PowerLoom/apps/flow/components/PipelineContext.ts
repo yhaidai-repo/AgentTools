@@ -17,7 +17,10 @@ export function usePipeline(id: string): { view: PipelineView | null; actions: P
 
 /** An agent's colour: its slot in the config's order, as AgentTag and the Dashboard colour it; past the end when unknown. */
 export function useAgentColor(agentId: string): string {
-  const { agentOrder } = useWorkspaceContext();
+  return agentColorIn(useWorkspaceContext().agentOrder, agentId);
+}
+
+export function agentColorIn(agentOrder: readonly string[], agentId: string): string {
   const slot = agentOrder.indexOf(agentId);
 
   return agentColor(slot < 0 ? agentOrder.length : slot);

@@ -38,7 +38,7 @@ it("schedule edits with empty or invalid cron preserve fields and never create i
     "@powerloom/core": core, "next/cache": { revalidatePath() {} }, "next/navigation": { redirect() { throw new Redirect(); }, unstable_rethrow(error: unknown) { if (error instanceof Redirect) throw error; } },
     "@/lib/currentVault": { requireVault: async () => "synthetic" }, "@/lib/formFields": { formText: (data: FormData, key: string) => String(data.get(key) ?? "").trim() || null, readUploads: async () => [] },
     "@/lib/items": { itemPath: () => "/tasks/task-1" },
-    "@/lib/commandContext": { uploadTaskFiles: async () => ({ ok: true, value: [] }), runWebCommand: async (command: core.Command<unknown, unknown>, input: any) => {
+    "@/lib/commandContext": { webCommandContext: () => ({}), runWebCommand: async (command: core.Command<unknown, unknown>, input: any) => {
       calls.push(command.name);
       const parsed = command.input.safeParse(input);
       if (!parsed.success) return { ok: false, error: "Cron is required." };
@@ -55,7 +55,7 @@ it("schedule edits with empty or invalid cron preserve fields and never create i
     assert.equal(result.values.scheduleId, 7);
     const components = await source("../app/tasks/new/TaskForm.tsx", {
       react: { useActionState: () => [result, () => {}, false], useState: (value: unknown) => [value, () => {}] },
-      "next/link": { __esModule: true, default: (props: any) => createElement("a", props) }, "../RepoChoices": { RepoChoices: () => null }, "./actions": actions, "./GuideFields": { GuideFields: () => null }, "@powerloom/core/demonstrations": { DEMONSTRATION_LABEL: "Demonstration" },
+      "next/link": { __esModule: true, default: (props: any) => createElement("a", props) }, "@powerloom/ui": { Field: (props: any) => props.children, TaskContentFields: (props: any) => createElement("input", { name: "title", defaultValue: props.values.title }), missingTaskFields: () => ({}) }, "./actions": actions, "./GuideFields": { GuideFields: () => null }, "@powerloom/core/demonstrations": { DEMONSTRATION_LABEL: "Demonstration" },
     });
     const html = renderToStaticMarkup(components.TaskForm({ values: result.values, types: ["research"], repos: [] }));
     assert.match(html, /Save schedule/);

@@ -30,6 +30,39 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--error) 14%, transparent);
 }
 
+/* New PBI and New task: the text on the left, the choices beside it. */
+.new-pbi-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 14px;
+  align-items: start;
+}
+
+.new-pbi-main,
+.new-pbi-side {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 18px 20px;
+}
+
+.title-input {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.new-pbi textarea {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  resize: vertical;
+}
+
+@media (max-width: 1000px) {
+  .new-pbi-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Toggle chips (repositories): the chosen ones light up. */
 .repo-chips {
   display: flex;

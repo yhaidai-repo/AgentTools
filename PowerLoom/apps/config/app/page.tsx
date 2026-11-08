@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// The Configuration app is its Settings page.
+// The Configuration app opens on its first page.
 export default function Home() {
-  redirect("/settings");
+  redirect("/integrations");
 }

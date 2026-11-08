@@ -1,18 +1,19 @@
 # PowerLoom Configuration
 
 The Settings of PowerLoom as an app of its own (phase 7 of the Flow plan; the other two apps are Management, `apps/web`,
-and Flow, `apps/flow`). Every tab of the old web `/settings` lives here, at `/settings` (`/` redirects there):
-Azure DevOps, GitHub, Sync (PBI sync, mail import, pull requests, cleanup), Repositories, Data access (Read SQL, Local SQL,
-Read Azure, Google Drive, web search, sandbox, browser, sensitive data), DevHub, Agents (the shared daily budget and
-framework) and AI providers (Claude token, Codex, chat app). The Google Drive sign-in is `/settings/google-drive/*`. Adding
-and removing vaults is in the vault switch of this app's header (Manage vaults…).
+and Flow, `apps/flow`). Every tab of the old web `/settings` is a page here, a link in the header (`/` redirects to the first):
+`/integrations` (Azure DevOps and GitHub), `/sync` (PBI sync, mail import, pull requests, cleanup), `/repos`, `/data` (Read SQL,
+Local SQL, Read Azure, Google Drive, web search, sandbox, browser, sensitive data), `/devhub`, `/agents` (the shared daily
+budget and framework) and `/ai` (Claude token, Codex, chat app). The old `/settings` and `/settings?tab=…` redirect to the
+matching page. The Google Drive sign-in is `/settings/google-drive/*`. Adding and removing vaults is in the vault button of
+this app's header, which opens the Vaults dialog.
 
 Management's agent Config page (one agent's own settings) stays in Management.
 
 ## Run
 - Dev, against the compose stack's database and API: at the repo root
   `DATABASE_URL=postgres://<user>:<password>@127.0.0.1:5442/<db> POWERLOOM_URL=http://127.0.0.1:5180 npm run powerloom:dev:config`,
-  then open <http://127.0.0.1:3130/settings>.
+  then open <http://127.0.0.1:3130/integrations>.
 - Compose: service `config` in `PowerLoom/docker-compose.yml` (same image as web, host port `CONFIG_PORT`, default 3130; the
   dev stack `docker-compose.flowdev.yml` uses 3180 through `.env.flowdev`). `scripts/deploy-web.ps1` recreates it with web.
 - Checks: `npm run typecheck -w @powerloom/config`, `npm run test -w @powerloom/config`, `npm run build -w @powerloom/config`.
@@ -26,8 +27,8 @@ Management's agent Config page (one agent's own settings) stays in Management.
 | `FLOW_URL` | `http://127.0.0.1:3120` | the header's Flow ↗ link |
 | `VAULT_PATH`, `IMPORT_INBOX_PATH`, `REPOS_ROOT`, `CONTINUE_FOLDER`, `VAULTS_DIR`, `SANDBOX_IMAGES` | – | texts the Settings page shows and the folders the Vaults dialog offers (`/vaults` is mounted read-only) |
 
-The vault is the cookie `powerloom_vault`, shared by the three apps on 127.0.0.1 (cookies ignore ports); each app has the
-vault switch, Configuration also adds and removes vaults. Management links here with `CONFIG_URL` (default
+The vault is the cookie `powerloom_vault`, shared by the three apps on 127.0.0.1 (cookies ignore ports); Management and Flow have
+the vault switch; Configuration shows that vault and adds and removes vaults. Management links here with `CONFIG_URL` (default
 `http://127.0.0.1:3130`); `/settings` and its sub-paths on Management redirect to the same path here.
 
 ## Writes

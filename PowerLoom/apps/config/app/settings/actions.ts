@@ -23,7 +23,7 @@ export async function saveAdoIntegration(_previous: ActionResult | null, form: F
   });
   const result = powerloomResult(saved, enabled ? "Saved. The integration is on: PBI sync, mail sync and pull request sync run as configured below." : "Saved. The integration is off: nothing is read from Azure DevOps for this vault.");
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return result;
 }
@@ -37,7 +37,7 @@ export async function saveSettings(_previous: ActionResult | null, form: FormDat
   });
   const result = powerloomResult(saved, enabled ? "Saved. The next sync uses these settings." : "Saved. ADO PBI sync is off for this vault.");
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return result;
 }
@@ -51,7 +51,7 @@ export async function saveImportSettingsAction(_previous: ActionResult | null, f
   });
   const result = powerloomResult(saved, enabled ? "Saved. The next import uses these settings." : "Saved. Mail sync is off for this vault.");
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return result;
 }
@@ -75,7 +75,7 @@ export async function saveCleanupSettingsAction(_previous: ActionResult | null, 
   });
   const result = powerloomResult(saved, dryRun ? "Saved. The next cleanup only reports what would go." : "Saved. The next cleanup deletes what is past its buffer.");
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return result;
 }
@@ -108,7 +108,7 @@ export async function savePullRequestSettingsAction(_previous: ActionResult | nu
   });
   const result = powerloomResult(saved, enabled ? `Saved: ${repos.length === 0 ? "every repo" : `${repos.length} repo(s)`}. The next pull request check uses these settings.` : "Saved. Pull request sync is off for this vault.");
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return result;
 }
@@ -130,20 +130,20 @@ export async function testConnection(_previous: ActionResult | null, form: FormD
 // Repository configuration (user decision 2026-10-06), kept by PowerLoom.
 export async function setRepoEnabledAction(id: string, enabled: boolean): Promise<void> {
   await runConfigCommand(enableRepoCommand, { vault: await requireVault(), id, enabled });
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 }
 
 export async function addLocalRepoAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const added = await runConfigCommand(addLocalRepoCommand, { vault: await requireVault(), name: field(form, "name") });
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return added.ok ? { ok: true, message: `${added.value.name} added and enabled.` } : { ok: false, message: added.error };
 }
 
 export async function removeLocalRepoAction(id: string): Promise<void> {
   await runConfigCommand(removeRepoCommand, { vault: await requireVault(), id });
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 }
 
 // A repo's build and test commands for coding runs; empty fields clear them.
@@ -151,7 +151,7 @@ export async function saveRepoCommandsAction(_previous: ActionResult | null, for
   const input = { vault: await requireVault(), repo: field(form, "repo"), build: field(form, "build"), test: field(form, "test") };
   const saved = await runConfigCommand(saveRepoCommandsCommand, input);
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return saved.ok ? { ok: true, message: savedCommandsMessage(saved.value) } : { ok: false, message: saved.error };
 }
@@ -166,7 +166,7 @@ export async function saveReadSqlAction(_previous: ActionResult | null, form: Fo
   const saved = await powerloom.PUT("/api/vaults/{vault}/read-sql", { params: { path: { vault: await requireVault() } }, body: { enabled } });
   const result = powerloomResult(saved, enabled ? "Saved. Agents with Read SQL switched on may query the enabled connections." : "Saved. Read SQL is off: no agent queries this vault's databases.");
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return result;
 }
@@ -177,7 +177,7 @@ export async function addSqlConnectionAction(_previous: ActionResult | null, for
     body: { name: field(form, "name"), connectionString: field(form, "connectionString") },
   });
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return added.data ? { ok: true, message: `${added.data.name} added and enabled.` } : powerloomResult(added, "");
 }
@@ -193,12 +193,12 @@ export async function testSavedSqlConnectionAction(name: string): Promise<Action
 
 export async function setSqlConnectionEnabledAction(name: string, enabled: boolean): Promise<void> {
   await powerloom.PUT("/api/vaults/{vault}/read-sql/connections/{name}/enabled", { params: { path: { vault: await requireVault(), name } }, body: { enabled } });
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 }
 
 export async function removeSqlConnectionAction(name: string): Promise<void> {
   await powerloom.DELETE("/api/vaults/{vault}/read-sql/connections/{name}", { params: { path: { vault: await requireVault(), name } } });
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 }
 
 async function testSqlConnection(body: { name: string | null; connectionString: string | null }): Promise<ActionResult> {
@@ -217,7 +217,7 @@ export async function saveDevHubAction(_previous: ActionResult | null, form: For
   });
   const result = powerloomResult(saved, enabled ? "Saved. Agents with DevHub switched on may start this vault's services on this PC." : "Saved. DevHub is off: no agent starts services for this vault.");
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return result;
 }
@@ -242,7 +242,7 @@ export async function saveGitHubAction(_previous: ActionResult | null, form: For
   });
   const result = powerloomResult(saved, enabled ? "Saved. The owner's repos are being listed below; switch on the ones agents should read." : "Saved. GitHub is off: no repos are listed or cloned with it.");
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return result;
 }
@@ -261,7 +261,7 @@ export async function testGitHubAction(_previous: ActionResult | null, form: For
 export async function checkPullRequestsAction(): Promise<ActionResult> {
   const checked = messageResult(await runConfigCommand(syncPullRequestsCommand, { vault: await requireVault() }));
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return checked;
 }
@@ -269,9 +269,9 @@ export async function checkPullRequestsAction(): Promise<ActionResult> {
 export async function syncGitHubAction(): Promise<ActionResult> {
   const queued = await powerloom.POST("/api/vaults/{vault}/github/sync", { params: { path: { vault: await requireVault() } } });
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
-  return powerloomResult(queued, "Fetching the GitHub repos: they show in the Repositories tab in a few seconds.");
+  return powerloomResult(queued, "Fetching the GitHub repos: they show on the Repos page in a few seconds.");
 }
 
 // Read Azure (user decisions 2026-10-12/14), kept by PowerLoom: one switch per kind here, and each agent's own
@@ -282,7 +282,7 @@ export async function saveReadAzureKindAction(_previous: ActionResult | null, fo
   const saved = await powerloom.PUT("/api/vaults/{vault}/read-azure/{kind}/enabled", { params: { path: { vault: await requireVault(), kind } }, body: { enabled } });
   const result = powerloomResult(saved, enabled ? "Saved. Agents with this kind's switch on may read its enabled resources." : "Saved. Off: no agent reads this kind for this vault.");
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return result;
 }
@@ -293,7 +293,7 @@ export async function addAzureResourceAction(_previous: ActionResult | null, for
     body: { name: field(form, "name"), kind: field(form, "kind"), target: field(form, "target"), secret: field(form, "secret") },
   });
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return added.data ? { ok: true, message: `${added.data.name} added and enabled.` } : powerloomResult(added, "");
 }
@@ -303,7 +303,7 @@ export async function saveAzureSubscriptionAction(_previous: ActionResult | null
   const saved = await powerloom.PUT("/api/vaults/{vault}/read-azure/subscription", { params: { path: { vault: await requireVault() } }, body: { subscription } });
   const result = powerloomResult(saved, subscription ? `Saved. Tools use ${subscription} unless an agent names a subscription.` : "Saved. No default: agents name a subscription per call.");
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return result;
 }
@@ -327,7 +327,7 @@ export async function azureLoginStatusAction(flowId: string): Promise<AzureLogin
   }
 
   if (status.data.status === "done") {
-    revalidatePath("/settings");
+    revalidatePath("/", "layout");
   }
 
   return { status: status.data.status as AzureLoginStatus["status"], error: status.data.error ?? null };
@@ -335,17 +335,17 @@ export async function azureLoginStatusAction(flowId: string): Promise<AzureLogin
 
 export async function signOutAzureAction(): Promise<void> {
   await powerloom.DELETE("/api/vaults/{vault}/read-azure/user-login", { params: { path: { vault: await requireVault() } } });
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 }
 
 export async function setAzureResourceEnabledAction(name: string, enabled: boolean): Promise<void> {
   await powerloom.PUT("/api/vaults/{vault}/read-azure/resources/{name}/enabled", { params: { path: { vault: await requireVault(), name } }, body: { enabled } });
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 }
 
 export async function removeAzureResourceAction(name: string): Promise<void> {
   await powerloom.DELETE("/api/vaults/{vault}/read-azure/resources/{name}", { params: { path: { vault: await requireVault(), name } } });
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 }
 
 // Settings → AI providers (one for the whole PowerLoom): the Claude token, written and never read back.
@@ -353,7 +353,7 @@ export async function saveClaudeTokenAction(_previous: ActionResult | null, form
   const saved = await powerloom.PUT("/api/ai-providers/claude/token", { body: { token: field(form, "token") || null } });
   const result = powerloomResult(saved, "Saved. Agents on Claude models use this token from their next run.");
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return result;
 }
@@ -362,7 +362,7 @@ export async function removeClaudeTokenAction(): Promise<ActionResult> {
   const removed = await powerloom.DELETE("/api/ai-providers/claude/token");
   const result = powerloomResult(removed, removed.data?.connected ? "Removed. Runs use CLAUDE_CODE_OAUTH_TOKEN from .env again." : "Removed. Claude isn't connected: its agents stop until a token is saved.");
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return result;
 }
@@ -382,7 +382,7 @@ export async function saveWebSearchAction(_previous: ActionResult | null, form: 
   });
   const result = powerloomResult(saved, enabled ? "Saved. Agents with PowerLoom web switched on get search_web from their next run." : "Saved. Web search is off: agents use only their own search.");
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return result;
 }
@@ -393,7 +393,7 @@ export async function saveSandboxAction(_previous: ActionResult | null, form: Fo
   const packageHosts = field(form, "packageHosts").split(/[\s,]+/);
   const saved = await runConfigCommand(saveSandboxSettingsCommand, { vault: await requireVault(), packageHosts, image: field(form, "image") });
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return saved.ok ? { ok: true, message: "Saved. The vault's next sandboxes and restores use it." } : { ok: false, message: saved.error };
 }
@@ -405,7 +405,7 @@ export async function saveBrowserAction(_previous: ActionResult | null, form: Fo
   const allowedOrigins = field(form, "allowedOrigins").split(/[\s,]+/);
   const saved = await runConfigCommand(saveBrowserSettingsCommand, { vault: await requireVault(), enabled, allowedOrigins });
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   if (!saved.ok) {
     return { ok: false, message: saved.error };
@@ -419,7 +419,7 @@ export async function saveSensitiveAction(_previous: ActionResult | null, form: 
   const additionalTypes = form.getAll("additionalTypes").map(String);
   const saved = await runConfigCommand(saveSensitiveSettingsCommand, { vault: await requireVault(), additionalTypes });
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   if (!saved.ok) {
     return { ok: false, message: saved.error };
@@ -454,7 +454,7 @@ export async function codexLoginStatusAction(): Promise<CodexLoginStatus> {
   }
 
   if (status.data.status === "done") {
-    revalidatePath("/settings");
+    revalidatePath("/", "layout");
   }
 
   return status.data;
@@ -468,7 +468,7 @@ export async function disconnectCodexAction(): Promise<ActionResult> {
   const disconnected = await powerloom.DELETE("/api/ai-providers/codex/login");
   const result = powerloomResult(disconnected, "Disconnected. Agents on Codex models stop until Codex is connected again.");
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return result;
 }
@@ -480,7 +480,7 @@ export async function saveCodexLoginFileAction(_previous: ActionResult | null, f
   const saved = await powerloom.PUT("/api/ai-providers/codex/login-file", { body: { authJson: authJson || null } });
   const result = powerloomResult(saved, "Saved. Codex is connected with the uploaded login.");
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return result;
 }

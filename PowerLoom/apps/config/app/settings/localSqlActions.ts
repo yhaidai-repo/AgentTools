@@ -12,7 +12,7 @@ export async function saveLocalSqlAction(_previous: ActionResult | null, form: F
   const saved = await powerloom.PUT("/api/vaults/{vault}/local-sql", { params: { path: { vault: await requireVault() } }, body: { enabled } });
   const result = powerloomResult(saved, enabled ? "Saved. Agents with Local SQL switched on may change the enabled connections." : "Saved. Local SQL is off: no agent changes this vault's local databases.");
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return result;
 }
@@ -23,7 +23,7 @@ export async function addLocalSqlConnectionAction(_previous: ActionResult | null
     body: { name: text(form, "name"), connectionString: text(form, "connectionString") },
   });
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return added.data ? { ok: true, message: `${added.data.name} added and enabled.` } : powerloomResult(added, "");
 }
@@ -39,12 +39,12 @@ export async function testSavedLocalSqlConnectionAction(name: string): Promise<A
 
 export async function setLocalSqlConnectionEnabledAction(name: string, enabled: boolean): Promise<void> {
   await powerloom.PUT("/api/vaults/{vault}/local-sql/connections/{name}/enabled", { params: { path: { vault: await requireVault(), name } }, body: { enabled } });
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 }
 
 export async function removeLocalSqlConnectionAction(name: string): Promise<void> {
   await powerloom.DELETE("/api/vaults/{vault}/local-sql/connections/{name}", { params: { path: { vault: await requireVault(), name } } });
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 }
 
 async function testConnection(body: { name: string | null; connectionString: string | null }): Promise<ActionResult> {
