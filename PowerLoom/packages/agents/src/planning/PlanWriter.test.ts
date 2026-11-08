@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { PgDialect } from "drizzle-orm/pg-core";
-import { agentRun, localItem, planningSnapshot, type PowerLoomDb } from "@powerloom/db";
+import { agentRun, handoff, localItem, planningSnapshot, type PowerLoomDb } from "@powerloom/db";
 import type { DuplicateGuard } from "../DuplicateGuard";
 import { ReadLog } from "../evidence/ReadLog";
 import { createHandOffTool } from "../handoff/handOffTool";
@@ -52,15 +52,34 @@ async function handedOff(...calls: Record<string, unknown>[]): Promise<CreatedTa
   return tasks;
 }
 
-// Records inserts and updates per table; every select finds no earlier version, and the root task of a task without a
-// PBI is `root` when given.
-function recordingDb(root: { id: string } | null = null) {
+interface StoredPlanning {
+  plan: { runId: number } | null;
+  planRunIsThisTask: boolean;
+  handoffs: { intent: string; gate: string; toItemId: string; assignee: string; data: unknown }[];
+}
+
+const NOTHING_STORED: StoredPlanning = { plan: null, planRunIsThisTask: false, handoffs: [] };
+
+function rowsOf(rows: unknown[]) {
+  return { then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve(rows).then(resolve) };
+}
+
+// Records inserts and updates per table; selects find what `stored` holds (by default no earlier plan, run or hand-off),
+// and the root task of a task without a PBI is `root` when given.
+function recordingDb(root: { id: string } | null = null, stored: StoredPlanning = NOTHING_STORED) {
   const inserted: { table: unknown; values: any }[] = [];
   const updated: { table: unknown; changes: any }[] = [];
-  const empty = { then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve([]).then(resolve) };
-  const rootRows = { then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve(root ? [root] : []).then(resolve) };
+  const rootRows = rowsOf(root ? [root] : []);
+  const selectFrom = (table: unknown) => {
+    const joined = rowsOf(stored.handoffs);
+    const planned = rowsOf(stored.plan ? [stored.plan] : []);
+    const ran = rowsOf(stored.planRunIsThisTask ? [{ id: stored.plan?.runId }] : []);
+    const chain = { innerJoin: () => chain, where: () => Object.assign(table === handoff ? joined : table === planningSnapshot ? planned : table === agentRun ? ran : rootRows, { orderBy: () => ({ limit: () => planned }) }) };
+
+    return chain;
+  };
   const db = {
-    select: () => ({ from: () => ({ where: () => Object.assign(rootRows, { orderBy: () => ({ limit: () => empty }) }) }) }),
+    select: () => ({ from: selectFrom }),
     insert: (table: unknown) => ({ values: async (values: any) => { inserted.push({ table, values }); } }),
     update: (table: unknown) => ({ set: (changes: any) => ({ where: async () => { updated.push({ table, changes }); } }) }),
   } as unknown as PowerLoomDb;
@@ -195,6 +214,80 @@ describe("PlanWriter", () => {
     assert.equal(askingWriter.settlement(), null);
     assert.equal(asked.inserted.some((entry) => entry.table === planningSnapshot), false);
     assert.deepEqual(silentWriter.settlement(), { kind: "missing", output: "a plan (write_plan) or the questions that stop it (hand_off to a person, intent ask)" });
+  });
+
+  describe("a re-run that writes no plan", () => {
+    const FLOW_RUN = { approval: "ask", createTasks: [], nextStep: "flow" };
+    const AGENT_RUN = { approval: "ask", createTasks: [], nextStep: "agent" };
+    const EARLIER_PLAN = { plan: { runId: 8 }, planRunIsThisTask: true };
+    const STORED_REVIEW = { intent: "review", gate: "approve", toItemId: "HT-002", assignee: "user", data: {} };
+    const STORED_IMPLEMENTATION = { intent: "continue", gate: "none", toItemId: "XT-9", assignee: "implement", data: { dependsOn: ["HT-002"] } };
+
+    async function rerun(runConfig: Record<string, unknown>, stored: Partial<StoredPlanning>, ...calls: Record<string, unknown>[]) {
+      const { db, inserted } = recordingDb(null, { ...NOTHING_STORED, ...stored });
+      const writer = writerWith(db);
+      const target = targetOf(db, await handedOff(...calls));
+
+      await writer.commit({ ...target, task: { ...target.task, data: { runConfig } } } as WriterTarget);
+
+      return { settlement: writer.settlement(), wrotePlan: inserted.some((entry) => entry.table === planningSnapshot) };
+    }
+
+    it("settles on the plan and review an earlier run of the task stored, whether the review is approved or still open", async () => {
+      const settled = await rerun(FLOW_RUN, { ...EARLIER_PLAN, handoffs: [STORED_REVIEW] });
+
+      assert.deepEqual(settled, { settlement: null, wrotePlan: false });
+    });
+
+    it("owes no implementation task the earlier run already handed off behind the review", async () => {
+      const stored = { ...EARLIER_PLAN, handoffs: [STORED_REVIEW, STORED_IMPLEMENTATION] };
+
+      assert.equal((await rerun(AGENT_RUN, stored)).settlement, null);
+    });
+
+    it("still owes the implementation task when none exists, and accepts one that waits for the stored review", async () => {
+      const stored = { ...EARLIER_PLAN, handoffs: [STORED_REVIEW] };
+      const waiting = { ...IMPLEMENT, depends_on: ["HT-002"] };
+
+      assert.deepEqual((await rerun(AGENT_RUN, stored)).settlement, { kind: "missing", output: "the implementation task (hand_off to implement, intent continue, depends_on the review)" });
+      assert.equal((await rerun(AGENT_RUN, stored, waiting)).settlement, null);
+      assert.deepEqual((await rerun(AGENT_RUN, stored, { ...IMPLEMENT, depends_on: [] })).settlement, { kind: "missing", output: "the implementation task (hand_off to implement, intent continue, depends_on the review)" });
+    });
+
+    it("still owes the review under approval ask when no hand-off of the task made one", async () => {
+      const settled = await rerun(FLOW_RUN, { ...EARLIER_PLAN, handoffs: [] });
+
+      assert.deepEqual(settled.settlement, { kind: "missing", output: "the plan review (hand_off to a person, intent review, gate approve)" });
+    });
+
+    it("needs no stored review under approval auto, only an implementation task without a flow", async () => {
+      const auto = { approval: "auto", createTasks: [] };
+
+      assert.equal((await rerun({ ...auto, nextStep: "flow" }, EARLIER_PLAN)).settlement, null);
+      assert.deepEqual((await rerun({ ...auto, nextStep: "agent" }, EARLIER_PLAN)).settlement, { kind: "missing", output: "the implementation task (hand_off to implement, intent continue)" });
+    });
+
+    it("still owes a plan when the work target has none", async () => {
+      const settled = await rerun(FLOW_RUN, { handoffs: [STORED_REVIEW] });
+
+      assert.deepEqual(settled.settlement, { kind: "missing", output: "a plan (write_plan) or the questions that stop it (hand_off to a person, intent ask)" });
+    });
+
+    it("doesn't borrow a plan another task made", async () => {
+      const settled = await rerun(FLOW_RUN, { plan: { runId: 8 }, planRunIsThisTask: false, handoffs: [STORED_REVIEW] });
+
+      assert.deepEqual(settled.settlement, { kind: "missing", output: "a plan (write_plan) or the questions that stop it (hand_off to a person, intent ask)" });
+    });
+
+    it("leaves a run that writes a plan to its own hand-offs, whatever an earlier run stored", async () => {
+      const { db } = recordingDb(null, { ...EARLIER_PLAN, handoffs: [STORED_REVIEW, STORED_IMPLEMENTATION] });
+      const writer = writerWith(db);
+
+      await writePlan(writer);
+      await writer.commit(targetOf(db, []));
+
+      assert.deepEqual(writer.settlement(), { kind: "missing", output: "the plan review (hand_off to a person, intent review, gate approve)" });
+    });
   });
 
   it("refuses write_plan in a run without a worktree", async () => {
