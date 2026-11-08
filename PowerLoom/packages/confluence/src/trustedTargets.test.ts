@@ -19,7 +19,6 @@ it("rejects foreign origins and HTTP before every authenticated entry path", asy
     await assert.rejects(client.download(file(target)), /trusted HTTPS/);
   }
   assert.equal(requests, 0);
-  assert.equal(ConfluenceClient.fromEnv({ CONFLUENCE_EMAIL: "synthetic", CONFLUENCE_API_TOKEN: "synthetic" }), null);
 });
 
 it("authenticates configured pages and all attachment pages, with compatible download links", async () => {

@@ -18,7 +18,7 @@ public sealed class ConfluenceClient(HttpClient http, string email, string apiTo
     // The answers Confluence gives for the usual problems, in words the user can act on.
     private static readonly Dictionary<int, string> StatusReasons = new()
     {
-        [401] = "Confluence rejected the credentials (Confluence:Email / Confluence:ApiToken; an API token can expire)",
+        [401] = "Confluence rejected the credentials (the account email and API token in Configuration → Integrations; an API token can expire)",
         [403] = "the Confluence account has no access to this page",
         [404] = "Confluence has no such page (moved, deleted, or not visible to the account)",
     };
@@ -33,6 +33,11 @@ public sealed class ConfluenceClient(HttpClient http, string email, string apiTo
         var page = await GetJsonAsync<PageDto>($"{ConfluencePageLinks.Site(url)}/wiki/api/v2/pages/{id}?body-format=view", cancellation);
 
         return new ConfluencePage(page.Id, page.Title, page.Version.Number, page.Body?.View?.Value ?? "");
+    }
+
+    public async Task CheckAccessAsync(CancellationToken cancellation)
+    {
+        await GetJsonAsync<SpacesDto>($"{_trustedSite.GetLeftPart(UriPartial.Authority)}/wiki/api/v2/spaces?limit=1", cancellation);
     }
 
     public async Task<IReadOnlyList<ConfluenceFile>> FilesAsync(string url, CancellationToken cancellation)
@@ -79,14 +84,14 @@ public sealed class ConfluenceClient(HttpClient http, string email, string apiTo
     private static Uri TrustedSite(string site)
     {
         if (!Uri.TryCreate(site, UriKind.Absolute, out var target) || target.Scheme != "https" || target.UserInfo.Length != 0)
-            throw new ConfluenceRequestException(400, "Confluence:Site must be a trusted HTTPS site");
+            throw new ConfluenceRequestException(400, "the Confluence site must be a trusted HTTPS site");
         return target;
     }
 
     private Uri RequireTrusted(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var target) || target.Scheme != "https" || target.UserInfo.Length != 0 || !string.Equals(target.Authority, _trustedSite.Authority, StringComparison.OrdinalIgnoreCase))
-            throw new ConfluenceRequestException(400, "Confluence target must belong to the trusted HTTPS Confluence:Site");
+            throw new ConfluenceRequestException(400, "Confluence target must belong to the vault's trusted HTTPS Confluence site");
         return target;
     }
 
@@ -132,4 +137,6 @@ public sealed class ConfluenceClient(HttpClient http, string email, string apiTo
     private sealed record FilesDto(List<FileDto> Results, [property: JsonPropertyName("_links")] LinksDto? Links);
 
     private sealed record LinksDto(string? Next);
+
+    private sealed record SpacesDto(List<JsonElement>? Results);
 }

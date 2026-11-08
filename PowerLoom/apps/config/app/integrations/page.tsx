@@ -1,7 +1,7 @@
-import { readAdoSettings, readGitHubSettings, type AdoSettings, type GitHubSettings } from "@powerloom/core";
+import { readAdoSettings, readConfluenceView, readGitHubSettings, type AdoSettings, type GitHubSettings } from "@powerloom/core";
 import { AdoIntegrationForm } from "@/app/settings/AdoIntegrationForm";
+import { ConfluenceForm } from "@/app/settings/ConfluenceForm";
 import { GitHubForm } from "@/app/settings/GitHubForm";
-import { ConfluenceCard } from "@/app/settings/OperationsCards";
 import { NoVault } from "@/components/NoVault";
 import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
@@ -10,8 +10,8 @@ import type { GitHubValues } from "@/models/GitHubValues";
 
 export const dynamic = "force-dynamic";
 
-// Azure DevOps and GitHub, one card each on one page (user decision 2026-11-08: they were two tabs); each card has its
-// integration's switch in its head and its Save at its foot.
+// Azure DevOps, Confluence and GitHub, one card each on one page (user decision 2026-11-08: they were two tabs; Confluence
+// became a per-vault integration 2026-11-09); each card has its integration's switch in its head and its Save at its foot.
 export default async function IntegrationsPage() {
   const db = getDb();
   const current = await currentVault();
@@ -22,11 +22,12 @@ export default async function IntegrationsPage() {
 
   const ado = await readAdoSettings(db, current);
   const github = await readGitHubSettings(db, current);
+  const confluence = await readConfluenceView(db, current);
 
   return (
     <>
       <AdoIntegrationForm key={current} values={integrationValues(ado)} />
-      <ConfluenceCard />
+      <ConfluenceForm key={`confluence-${current}-${confluence.usesFallback}`} values={confluence} />
       <GitHubForm key={`github-${current}-${github.owner}-${github.login}`} values={gitHubValues(github)} />
     </>
   );

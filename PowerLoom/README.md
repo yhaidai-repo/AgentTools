@@ -87,6 +87,13 @@ docker compose up -d --build
   The viewer is switched before any app restart: if it fails, the old container is restored and the app rollout stops.
   The old history is not imported into Aspire.
 - DB on `127.0.0.1:${DB_PORT}` (default 5442). ADO org/project/team/user and tokens live in the DB, per vault (Settings).
+- Confluence is a per-vault integration like Azure DevOps (Configuration → Integrations → Confluence, with a Test connection): its
+  switch, site, account email and API token are the `vault:<name>:confluence` row of the `config` table, and the token is never
+  shown again. Linked-page loading, the agents' Confluence tools and the chat's use the run's vault's account; while a vault's
+  Confluence is off or incomplete they say so. `CONFLUENCE_EMAIL`, `CONFLUENCE_API_TOKEN` and `CONFLUENCE_SITE` in `.env` (and the site
+  and email the old PowerLoom-wide Settings saved) are only the fallback of a vault that has saved nothing of its own yet, so an
+  install from before keeps working; the first Save of a vault replaces the fallback for that vault (an empty token field
+  then copies the `.env` token into the vault's row). Leave the three empty on a new install.
 - Settings → AI providers, one for the whole PowerLoom (global `config` rows): the Claude token (`claudeToken`; without it
   the agent-runner uses `CLAUDE_CODE_OAUTH_TOKEN` from `.env` and reports that at start-up as `claudeEnvToken`) and the
   chat app "Continue with …" opens (`chatApp`; else `CONTINUE_LAUNCHER`, else Claude). An agent whose provider isn't

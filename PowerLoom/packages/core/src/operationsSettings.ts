@@ -19,8 +19,6 @@ export const NO_OPERATIONS_SAVED: OperationsSettings = {
   maxParallelRuns: null,
   toolCallRetentionDays: null,
   dataAccessRetentionDays: null,
-  confluenceSite: null,
-  confluenceEmail: null,
   sqlLocalMemoryMb: null,
   mcpIdleMinutes: null,
 };
@@ -44,8 +42,6 @@ export function effectiveOperations(saved: OperationsSettings, env: Readonly<Rec
     maxParallelRuns: saved.maxParallelRuns ?? wholeNumber(env.RUNNER_MAX_PARALLEL_RUNS, BUILT_IN.maxParallelRuns),
     toolCallRetentionDays: saved.toolCallRetentionDays ?? wholeNumber(env.TOOL_CALL_RETENTION_DAYS, BUILT_IN.toolCallRetentionDays),
     dataAccessRetentionDays: saved.dataAccessRetentionDays ?? wholeNumber(env.DATA_ACCESS_RETENTION_DAYS, BUILT_IN.dataAccessRetentionDays),
-    confluenceSite: saved.confluenceSite ?? trustedSite(env.CONFLUENCE_SITE),
-    confluenceEmail: saved.confluenceEmail ?? (env.CONFLUENCE_EMAIL?.trim() || null),
     sqlLocalMemoryMb: saved.sqlLocalMemoryMb ?? wholeNumber(env.SQL_LOCAL_MEMORY_MB, BUILT_IN.sqlLocalMemoryMb),
     mcpIdleMinutes: saved.mcpIdleMinutes ?? wholeNumber(env.MCP_IDLE_MINUTES, BUILT_IN.mcpIdleMinutes),
   };
@@ -61,11 +57,6 @@ export async function readOperationsView(db: PowerLoomDb, env: Readonly<Record<s
 
 export function operationsViewOf(saved: OperationsSettings, env: Readonly<Record<string, string | undefined>> = process.env): OperationsView {
   return { saved, effective: effectiveOperations(saved, env), defaults: effectiveOperations(NO_OPERATIONS_SAVED, env) };
-}
-
-/** The site without trailing slashes; "" is no site. */
-export function trustedSite(value: string | undefined | null): string | null {
-  return value?.trim().replace(/\/+$/, "") || null;
 }
 
 // An env value that is not a whole number of at least 1 is the built-in default. The limits above bind only what is saved:

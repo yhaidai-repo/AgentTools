@@ -1,6 +1,5 @@
 import type { AgentDefinition } from "@agenttools/config";
 import type { ToolDefinition } from "@agenttools/runtime";
-import type { ConfluenceClient } from "@powerloom/confluence";
 import { htmlToMarkdown } from "@powerloom/vault";
 import { z } from "zod";
 import type { AgentDeps } from "./models/AgentDeps";
@@ -17,20 +16,16 @@ const MAX_PAGE_CHARS = 60_000;
 // Atlassian answers 401 for a bad token and 403 for a page the account may not see: both are access, not errors.
 const DENIED_STATUSES = [401, 403];
 
-// The Confluence tools, for an agent with the integration switched on in its Config (user decision 2026-10-02) and a
-// Worker-side account and trusted site (CONFLUENCE_EMAIL / CONFLUENCE_API_TOKEN / CONFLUENCE_SITE). Read only.
-// Every call goes to the data access log.
+// The Confluence tools, for an agent with the integration switched on in its Config (user decision 2026-10-02). They use
+// the run's vault's Confluence account (user decision 2026-11-09: per vault); while the vault's Confluence is off or
+// incomplete they stay, and every call answers with why. Read only. Every call goes to the data access log.
 export function createConfluenceTools(deps: AgentDeps, agent: AgentDefinition, context: OutsideAccessContext): ToolDefinition<any>[] {
   const isOn = agent.capabilities.integrations?.[CONFLUENCE_INTEGRATION] === true;
 
-  if (!isOn || !deps.confluence) {
-    return [];
-  }
-
-  return [readPageTool(deps, context, deps.confluence), ...(deps.confluenceSite ? [searchTool(deps, context, deps.confluence, deps.confluenceSite)] : [])];
+  return isOn ? [readPageTool(deps, context), searchTool(deps, context)] : [];
 }
 
-function readPageTool(deps: AgentDeps, context: OutsideAccessContext, client: ConfluenceClient) {
+function readPageTool(deps: AgentDeps, context: OutsideAccessContext) {
   return defineOutsideTool(deps.outside, context, {
     name: "read_confluence_page",
     description: "Read a Confluence page as Markdown: a spec, design or how-to the PBI, a doc or a search result points to. Takes the page's link.",
@@ -38,6 +33,12 @@ function readPageTool(deps: AgentDeps, context: OutsideAccessContext, client: Co
     resource: (input) => resourceOf(siteOf(input.url)),
     request: (input) => input.url,
     handler: async (input) => {
+      const { client, problem } = deps.confluence;
+
+      if (!client) {
+        return unavailable(problem);
+      }
+
       try {
         const page = await client.page(input.url);
         const text = htmlToMarkdown(page.html);
@@ -51,7 +52,7 @@ function readPageTool(deps: AgentDeps, context: OutsideAccessContext, client: Co
   });
 }
 
-function searchTool(deps: AgentDeps, context: OutsideAccessContext, client: ConfluenceClient, site: string) {
+function searchTool(deps: AgentDeps, context: OutsideAccessContext) {
   return defineOutsideTool(deps.outside, context, {
     name: "search_confluence",
     description: "Find Confluence pages whose text matches, best match first. Returns titles, links and excerpts; read a page with read_confluence_page.",
@@ -59,9 +60,15 @@ function searchTool(deps: AgentDeps, context: OutsideAccessContext, client: Conf
       text: z.string().min(2).describe("Words to find, e.g. a term or a feature"),
       space: z.string().optional().describe("A space key to search only that space, e.g. ZZ"),
     },
-    resource: () => resourceOf(site),
+    resource: () => resourceOf(deps.confluence.site ?? "confluence"),
     request: (input) => (input.space ? `search "${input.text}" in ${input.space}` : `search "${input.text}"`),
     handler: async (input) => {
+      const { client, site, problem } = deps.confluence;
+
+      if (!client || !site) {
+        return unavailable(problem);
+      }
+
       try {
         const hits = await client.search(site, input.text, input.space ?? null);
         const lines = hits.map((hit) => `- ${hit.title}: ${hit.url}${hit.excerpt ? ` – ${hit.excerpt}` : ""}`);
@@ -72,6 +79,13 @@ function searchTool(deps: AgentDeps, context: OutsideAccessContext, client: Conf
       }
     },
   });
+}
+
+// The vault's Confluence is off or incomplete: a guard's no, not an error of Confluence.
+function unavailable(problem: string | null): OutsideToolResult {
+  const text = problem ?? "Confluence isn't available for this vault.";
+
+  return { text, isError: true, refusal: text };
 }
 
 function failure(text: string, error: unknown): OutsideToolResult {

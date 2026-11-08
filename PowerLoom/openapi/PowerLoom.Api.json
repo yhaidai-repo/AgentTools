@@ -3674,6 +3674,110 @@
         }
       }
     },
+    "/api/vaults/{vault}/confluence/connection": {
+      "put": {
+        "tags": [
+          "PowerLoom.ConfluenceIntegration.Features.Connection.ConfluenceConnectionEndpoints"
+        ],
+        "summary": "PUT_api_vaults_vault_confluence_connection",
+        "description": "PUT_api_vaults_vault_confluence_connection",
+        "operationId": "PUT_api_vaults_vault_confluence_connection",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveConfluenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedConfluence"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/confluence/connection/test": {
+      "post": {
+        "tags": [
+          "PowerLoom.ConfluenceIntegration.Features.Connection.ConfluenceConnectionEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_confluence_connection_test",
+        "description": "POST_api_vaults_vault_confluence_connection_test",
+        "operationId": "POST_api_vaults_vault_confluence_connection_test",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestConfluenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfluenceCheck"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/local-sql": {
       "put": {
         "tags": [
@@ -6169,6 +6273,21 @@
           }
         }
       },
+      "ConfluenceCheck": {
+        "required": [
+          "ok",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "ConnectionCheck": {
         "required": [
           "ok",
@@ -8190,6 +8309,32 @@
           }
         }
       },
+      "SaveConfluenceRequest": {
+        "required": [
+          "enabled",
+          "site",
+          "email",
+          "apiToken"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "site": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "apiToken": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SaveConnectionRequest": {
         "required": [
           "enabled",
@@ -8436,6 +8581,17 @@
           "cacheHours": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "SavedConfluence": {
+        "required": [
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
           }
         }
       },
@@ -9314,6 +9470,28 @@
           }
         }
       },
+      "TestConfluenceRequest": {
+        "required": [
+          "site",
+          "email",
+          "apiToken"
+        ],
+        "type": "object",
+        "properties": {
+          "site": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "apiToken": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "TestConnectionRequest": {
         "required": [
           "orgUrl",
@@ -9703,6 +9881,9 @@
     },
     {
       "name": "PowerLoom.ConfluenceIntegration.Features.LoadPage.LoadPageEndpoint"
+    },
+    {
+      "name": "PowerLoom.ConfluenceIntegration.Features.Connection.ConfluenceConnectionEndpoints"
     },
     {
       "name": "PowerLoom.SqlIntegration.Features.LocalSql.LocalSqlEndpoints"

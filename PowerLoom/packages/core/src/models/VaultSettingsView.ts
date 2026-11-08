@@ -1,5 +1,6 @@
 import type { BrowserSettings } from "./BrowserSettings";
 import type { CleanupSettings } from "./CleanupSettings";
+import type { ConfluenceView } from "./ConfluenceView";
 import type { ImportSettings } from "./ImportSettings";
 import type { ImportSourceActivity } from "./ImportSourceActivity";
 import type { OperationsView } from "./OperationsView";
@@ -27,7 +28,9 @@ export interface VaultSettingsView {
   devHub: { enabled: boolean; url: string; hasToken: boolean };
   github: { enabled: boolean; owner: string; login: string; hasToken: boolean };
   googleDrive: { enabled: boolean; account: string; folders: { id: string; name: string }[] };
+  /** Never the token: only whether one applies; `usesFallback` while the vault saved nothing of its own and the old PowerLoom-wide account applies. */
+  confluence: ConfluenceView;
   cleanup: CleanupSettings;
-  /** Not the vault's: one value for the whole PowerLoom (parallel runs, log retention, Confluence, Local SQL memory, MCP idle minutes). */
+  /** Not the vault's: one value for the whole PowerLoom (parallel runs, log retention, Local SQL memory, MCP idle minutes). */
   operations: OperationsView;
 }

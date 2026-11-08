@@ -11,7 +11,7 @@ const MAX_SEARCH_HITS = 25;
 
 // The answers Confluence gives for the usual problems, in words the user can act on.
 const STATUS_REASONS: Record<number, string> = {
-  401: "Confluence rejected the credentials (CONFLUENCE_EMAIL / CONFLUENCE_API_TOKEN in .env; an API token can expire)",
+  401: "Confluence rejected the credentials (the account email and API token in Configuration → Integrations; an API token can expire)",
   403: "the Confluence account has no access to this page",
   404: "Confluence has no such page (moved, deleted, or not visible to the account)",
 };
@@ -47,18 +47,9 @@ export class ConfluenceClient {
 
   constructor(credentials: ConfluenceCredentials) {
     const site = new URL(credentials.site);
-    if (site.protocol !== "https:" || site.username || site.password) throw new ConfluenceRequestError(400, "CONFLUENCE_SITE must be a trusted HTTPS site");
+    if (site.protocol !== "https:" || site.username || site.password) throw new ConfluenceRequestError(400, "the Confluence site must be a trusted HTTPS site");
     this.trustedOrigin = site.origin;
     this.authorization = `Basic ${Buffer.from(`${credentials.email}:${credentials.apiToken}`).toString("base64")}`;
-  }
-
-  // Null when the credentials aren't set, so the caller can say so instead of failing every call.
-  static fromEnv(env: NodeJS.ProcessEnv = process.env): ConfluenceClient | null {
-    const email = env.CONFLUENCE_EMAIL?.trim();
-    const apiToken = env.CONFLUENCE_API_TOKEN?.trim();
-    const site = env.CONFLUENCE_SITE?.trim();
-
-    return email && apiToken && site ? new ConfluenceClient({ email, apiToken, site }) : null;
   }
 
   async page(url: string): Promise<ConfluencePage> {
@@ -135,7 +126,7 @@ export class ConfluenceClient {
   private requireTrusted(url: string): URL {
     const target = new URL(url);
     if (target.protocol !== "https:" || target.origin !== this.trustedOrigin || target.username || target.password) {
-      throw new ConfluenceRequestError(400, "Confluence target must belong to the trusted HTTPS CONFLUENCE_SITE");
+      throw new ConfluenceRequestError(400, "Confluence target must belong to the vault's trusted HTTPS Confluence site");
     }
     return target;
   }

@@ -49,7 +49,8 @@ services:
       # PowerLoom's own Codex home (Settings → AI providers → Connect Codex signs in here), never the user's ~/.codex.
       CODEX_HOME: /codex-home
       # ADO tokens are per vault, in Settings (user decision 2026-10-06): the runner reads them from the DB for its clones.
-      # Agents with the Confluence integration on in their Config read and search pages with this account.
+      # Confluence is per vault (Configuration → Integrations): agents read it with the vault's own account. These three are
+      # only the fallback of a vault that has saved none yet.
       CONFLUENCE_EMAIL: ${CONFLUENCE_EMAIL:-}
       CONFLUENCE_API_TOKEN: ${CONFLUENCE_API_TOKEN:-}
       CONFLUENCE_SITE: ${CONFLUENCE_SITE:-}
@@ -222,6 +223,8 @@ services:
       MCP_TOKEN: ${MCP_TOKEN:?set in .env}
       MCP_PORT: "3110"
       POWERLOOM_URL: http://powerloom:8080  # the commands write through PowerLoom, as the web does
+      # The chat's Confluence tools use the vault's own account (Configuration → Integrations); these three are only the
+      # fallback of a vault that has saved none yet.
       CONFLUENCE_EMAIL: ${CONFLUENCE_EMAIL:-}
       CONFLUENCE_API_TOKEN: ${CONFLUENCE_API_TOKEN:-}
       CONFLUENCE_SITE: ${CONFLUENCE_SITE:-}
@@ -412,7 +415,7 @@ services:
       Vaults__Exclude: ${VAULTS_EXCLUDE:-powerloom-backlog}
       Backlog__Root: /vault  # PowerLoom's backlog vault: the chat notes are written here
       Import__InboxRoot: /import-inbox  # the import sources' files (Outlook mails, inbox requests)
-      Confluence__Email: ${CONFLUENCE_EMAIL:-}  # the linked Confluence pages are fetched with this account
+      Confluence__Email: ${CONFLUENCE_EMAIL:-}  # the fallback account of a vault with no Confluence settings of its own (they are per vault)
       Confluence__ApiToken: ${CONFLUENCE_API_TOKEN:-}
       Confluence__Site: ${CONFLUENCE_SITE:-}
       Repos__Mount: /repos  # Settings → Repositories checks a local repo's folder here

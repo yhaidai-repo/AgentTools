@@ -60,6 +60,29 @@ public sealed class ConfluencePagesTests(PowerLoomHost host)
     }
 
     [Fact]
+    public async Task Loading_a_page_is_refused_with_the_reason_while_the_vaults_Confluence_is_off_or_incomplete()
+    {
+        await SeedAsync();
+        var confluence = host.Host.Services.GetRequiredService<FakeConfluenceClientFactory>();
+        confluence.Configured = false;
+
+        try
+        {
+            var refused = await host.Host.Scenario(scenario =>
+            {
+                scenario.Post.Json(new LoadPageRequest(PageUrl)).ToUrl($"/api/pbis/{AdoId}/confluence-pages/load");
+                scenario.StatusCodeShouldBe(409);
+            });
+
+            Assert.Contains(FakeConfluenceClientFactory.NotConfigured, await refused.ReadAsTextAsync());
+        }
+        finally
+        {
+            confluence.Configured = true;
+        }
+    }
+
+    [Fact]
     public async Task Confluence_links_are_listed_once_and_removed()
     {
         await SeedAsync();

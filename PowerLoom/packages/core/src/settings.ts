@@ -19,10 +19,11 @@ import type { SandboxSettings } from "./models/SandboxSettings";
 import type { SyncSettings } from "./models/SyncSettings";
 import type { WebSearchSettings } from "./models/WebSearchSettings";
 
-// Settings are per vault (user decision 2026-10-05): the key is `vault:<name>:<setting>`. Confluence access is global.
+// Settings are per vault (user decision 2026-10-05): the key is `vault:<name>:<setting>`.
 const ADO_KEY = "ado";
 const SYNC_KEY = "sync";
-const CONFLUENCE_KEY = "confluence";
+// The Confluence API's own report at start (the fallback's env defaults); not the vault's `confluence` setting.
+const CONFLUENCE_STATUS_KEY = "confluence";
 const IMPORT_KEY = "import";
 const IMPORT_STATUS_KEY = "importStatus";
 const CLEANUP_KEY = "cleanup";
@@ -116,12 +117,12 @@ export async function adoIntegrationProblem(db: PowerLoomDb, vault: string): Pro
 }
 
 export async function saveConfluenceStatus(db: PowerLoomDb, status: ConfluenceStatus): Promise<void> {
-  await saveValue(db, CONFLUENCE_KEY, status);
+  await saveValue(db, CONFLUENCE_STATUS_KEY, status);
 }
 
 // Null until a worker has started with this build.
 export async function readConfluenceStatus(db: PowerLoomDb): Promise<ConfluenceStatus | null> {
-  return readValue<ConfluenceStatus>(db, CONFLUENCE_KEY);
+  return readValue<ConfluenceStatus>(db, CONFLUENCE_STATUS_KEY);
 }
 
 export async function readImportSettings(db: PowerLoomDb, vault: string): Promise<ImportSettings> {

@@ -1712,6 +1712,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vaults/{vault}/confluence/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * PUT_api_vaults_vault_confluence_connection
+         * @description PUT_api_vaults_vault_confluence_connection
+         */
+        put: operations["PUT_api_vaults_vault_confluence_connection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/confluence/connection/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_confluence_connection_test
+         * @description POST_api_vaults_vault_confluence_connection_test
+         */
+        post: operations["POST_api_vaults_vault_confluence_connection_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/local-sql": {
         parameters: {
             query?: never;
@@ -2552,6 +2592,10 @@ export interface components {
             state: components["schemas"]["StateLevel"];
             detail: string;
         };
+        ConfluenceCheck: {
+            ok: boolean;
+            message: string;
+        };
         ConnectionCheck: {
             ok: boolean;
             message: string;
@@ -3043,6 +3087,12 @@ export interface components {
         SaveCodexLoginFileRequest: {
             authJson: null | string;
         };
+        SaveConfluenceRequest: {
+            enabled: boolean;
+            site: string;
+            email: string;
+            apiToken: null | string;
+        };
         SaveConnectionRequest: {
             enabled: boolean;
             orgUrl: string;
@@ -3098,6 +3148,9 @@ export interface components {
             minSecondsBetweenSearches: number;
             /** Format: int32 */
             cacheHours: number;
+        };
+        SavedConfluence: {
+            enabled: boolean;
         };
         SavedConnection: {
             enabled: boolean;
@@ -3320,6 +3373,11 @@ export interface components {
             /** Format: int32 */
             spanCount: number;
             services: string[];
+        };
+        TestConfluenceRequest: {
+            site: string;
+            email: string;
+            apiToken: null | string;
         };
         TestConnectionRequest: {
             orgUrl: string;
@@ -5962,6 +6020,76 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    PUT_api_vaults_vault_confluence_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveConfluenceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedConfluence"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_confluence_connection_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestConfluenceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfluenceCheck"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };

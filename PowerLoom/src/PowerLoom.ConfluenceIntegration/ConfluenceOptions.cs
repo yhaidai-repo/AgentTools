@@ -2,9 +2,9 @@ using PowerLoom.Persistence.Settings;
 
 namespace PowerLoom.ConfluenceIntegration;
 
-// An Atlassian account's email and API token (id.atlassian.com → Security → API tokens): the client sees what the
-// account sees. Both empty = Confluence isn't set up; the pages become the user's tasks then. The token is only here
-// (.env); the site and the email are the defaults of Settings → Azure DevOps → Confluence.
+// The env defaults from before Confluence was a per-vault integration (user decision 2026-11-09): the account's email and
+// API token (.env) and the site. Only a vault with no Confluence settings of its own uses them, as its fallback, so an
+// install that worked keeps working; saving the vault's integration in Configuration replaces them for that vault.
 public sealed class ConfluenceOptions
 {
     public const string Section = "Confluence";
@@ -15,11 +15,11 @@ public sealed class ConfluenceOptions
 
     public string Site { get; set; } = "";
 
-    public bool IsConfigured => !string.IsNullOrWhiteSpace(Email) && !string.IsNullOrWhiteSpace(ApiToken) && Uri.TryCreate(Site, UriKind.Absolute, out var site) && site.Scheme == "https" && site.UserInfo.Length == 0;
-
-    // What Settings saved wins over the env default; a value never saved (or saved empty) leaves the env one.
-    public ConfluenceOptions With(OperationsSettings saved) => new()
+    // The old PowerLoom-wide account as a vault's settings: switched on, as it always was; what the old Settings page saved
+    // wins over the env default, and a value never saved (or saved empty) leaves the env one.
+    public ConfluenceSettings AsFallback(LegacyConfluenceDefaults saved) => new()
     {
+        Enabled = true,
         Email = Saved(saved.ConfluenceEmail) ?? Email,
         ApiToken = ApiToken,
         Site = Saved(saved.ConfluenceSite) ?? Site,
