@@ -23,6 +23,11 @@ export function agentUrl(agentId: string): string {
   return `${webUrl()}/agents/${encodeURIComponent(agentId)}`;
 }
 
+// A task's page in the web app (it redirects to the task's PBI when it has one).
+export function webTaskUrl(itemId: string): string {
+  return `${webUrl()}/tasks/${encodeURIComponent(itemId)}`;
+}
+
 export function pbiUrl(adoId: number): string {
   return `${webUrl()}/pbis/${adoId}`;
 }
