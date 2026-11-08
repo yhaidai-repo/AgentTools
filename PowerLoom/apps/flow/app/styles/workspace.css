@@ -202,10 +202,29 @@
   opacity: 0.25;
 }
 
+/* An agent on the canvas, in the shared agent card look (agent-card.css). One line tall, which is what lib/workspace's
+   NODE_WIDTH and NODE_HEIGHT count on for the frames and the free spots; a paused agent adds its second line and grows by it,
+   which the frame's padding and the gap between cards absorb. */
+.agent-node {
+  position: relative;
+  justify-content: center;
+  min-width: 120px;
+  max-width: 200px;
+  min-height: 40px;
+  --agent-card-border: var(--border-hi);
+  box-shadow: var(--edge), 0 6px 18px rgb(0 0 0 / 0.35);
+  transition: border-color var(--motion-fast), box-shadow var(--motion-fast), background-color var(--motion-fast);
+}
+
+.react-flow__node.selected .agent-node {
+  --agent-card-border: color-mix(in srgb, var(--accent) 60%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
 /* An agent card's remove button, centred on the card's right side, inside it and clear of the source handle (which sits half
    over the card's edge). Hidden at rest like the header's .reveal controls; the card's hover, its selection and the keyboard
    focus bring it up. The card reserves the room, so a long name ends before the button. */
-.node:has(> .node-remove) {
+.agent-node:has(> .node-remove) {
   padding-right: 36px;
 }
 
@@ -231,7 +250,7 @@
 
 .react-flow__node:hover .node-remove,
 .react-flow__node.selected .node-remove,
-.node:focus-within .node-remove {
+.agent-node:focus-within .node-remove {
   opacity: 1;
   pointer-events: auto;
 }
@@ -243,22 +262,16 @@
   box-shadow: none;
 }
 
-/* A turned-off agent's card (components/AgentNode): dimmed, with an amber "paused" tag after the name; the name gives way
-   to it. */
-.node.paused {
+/* A turned-off agent's card (components/AgentNode): dimmed, with an amber "paused" tag on its second line. */
+.agent-node.paused {
   opacity: 0.55;
 }
 
-.node.paused .name {
-  min-width: 0;
-}
-
-.node .paused-tag {
-  flex: none;
-  margin-left: 6px;
+.agent-node-paused {
+  display: inline-block;
   padding: 0 6px;
   font-size: 10px;
-  line-height: 16px;
+  line-height: 14px;
   color: var(--warn);
   border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
   border-radius: 999px;

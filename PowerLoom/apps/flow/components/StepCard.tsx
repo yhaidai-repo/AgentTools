@@ -20,8 +20,8 @@ interface StepCardProps {
   color: string;
 }
 
-// One step of an execution's diagram: the agent's name in its colour, the step's status and time, and its runs as dots.
-// A click opens the step's task once it has one.
+// One step of an execution's diagram, in the agent card look the Flows canvas shares (agent-card.css): the agent's name in
+// its colour, the step's status and time, and its runs as dots. A click opens the step's task once it has one.
 export function StepCard({ card, step, runs, executionStatus, label, color }: StepCardProps) {
   const router = useRouter();
   const look = stepCardLook(step?.status, executionStatus, runs);
@@ -44,13 +44,13 @@ export function StepCard({ card, step, runs, executionStatus, label, color }: St
 
   return (
     <div className={stepCardClass(look.tone, look.dimmed, taskUrl !== null)} style={style} onClick={openTask} onKeyDown={openTaskOnEnter} role={taskUrl === null ? undefined : "link"} tabIndex={taskUrl === null ? undefined : 0}>
-      <span className="exec-step-name">{label}</span>
-      <span className="exec-step-line">{look.line}</span>
+      <span className="agent-card-name">{label}</span>
+      <span className="agent-card-line">{look.line}</span>
       <RunDots runs={runs} />
     </div>
   );
 }
 
 function stepCardClass(tone: string, dimmed: boolean, linked: boolean): string {
-  return ["exec-step", tone, dimmed ? "dimmed" : "", linked ? "linked" : ""].filter(Boolean).join(" ");
+  return ["agent-card", "exec-step", tone, dimmed ? "dimmed" : "", linked ? "linked" : ""].filter(Boolean).join(" ");
 }

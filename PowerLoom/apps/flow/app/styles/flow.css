@@ -132,46 +132,6 @@ button.small {
   box-shadow: none;
 }
 
-/* Nodes. */
-/* An agent card is never larger than lib/workspace's NODE_WIDTH and NODE_HEIGHT: the frames and the free spots count on it. */
-.node {
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  min-width: 120px;
-  max-width: 200px;
-  height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--border-hi);
-  border-radius: var(--radius-sm);
-  background: var(--surface-solid);
-  box-shadow: var(--edge), 0 6px 18px rgb(0 0 0 / 0.35);
-  font-size: 13px;
-  transition: border-color var(--motion-fast), box-shadow var(--motion-fast);
-}
-
-.node .name {
-  overflow: hidden;
-  font-weight: 600;
-  color: var(--agent-color, var(--text));
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.react-flow__node.selected .node {
-  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
-}
-
-.node.running {
-  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
-  box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 30%, transparent);
-}
-
-.node.done {
-  border-color: color-mix(in srgb, var(--ok) 55%, transparent);
-}
-
 /* The status badge of a node (waiting, running, done) and of an execution. */
 .badge {
   display: inline-flex;

@@ -25,6 +25,7 @@ import "@powerloom/ui/app-shell.css";
 import "@powerloom/ui/form-fields.css";
 import "@powerloom/ui/page-controls.css";
 import "./styles/flow.css";
+import "./styles/agent-card.css";
 import "./styles/workspace.css";
 import "./styles/canvas.css";
 import "./styles/palette.css";

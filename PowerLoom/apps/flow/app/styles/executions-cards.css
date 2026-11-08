@@ -92,38 +92,29 @@ main:has(.executions-page) {
   fill: var(--faint);
 }
 
-/* A step: the agent's name in its colour, the status line, the run dots. The border shows the status: ok when done, the accent
-   with a glow while running, error when failed, warn when blocked or cancelled; waiting and skipped steps are dimmed. */
+/* A step, in the shared agent card look (agent-card.css): placed by lib/executionDiagram, with the status on its border: ok when
+   done, the accent with a glow while running, error when failed, warn when blocked or cancelled; waiting and skipped steps are
+   dimmed. */
 .exec-step {
   position: absolute;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  box-sizing: border-box;
-  padding: 8px 12px;
-  background: var(--surface-solid);
-  border: 1px solid var(--step-border, var(--border));
-  border-left: 3px solid var(--agent-color);
-  border-radius: var(--radius-sm);
-  transition: border-color var(--motion-base) var(--motion-ease), box-shadow var(--motion-base) var(--motion-ease);
 }
 
 .exec-step.done {
-  --step-border: var(--ok);
+  --agent-card-border: var(--ok);
 }
 
 .exec-step.running {
-  --step-border: var(--accent);
+  --agent-card-border: var(--accent);
   box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .exec-step.failed {
-  --step-border: var(--error);
+  --agent-card-border: var(--error);
 }
 
 .exec-step.blocked,
 .exec-step.cancelled {
-  --step-border: var(--warn);
+  --agent-card-border: var(--warn);
 }
 
 .exec-step.linked {
@@ -132,13 +123,13 @@ main:has(.executions-page) {
 
 .exec-step.linked:hover,
 .exec-step.linked:focus-visible {
-  --step-border: color-mix(in srgb, var(--accent), white 30%);
+  --agent-card-border: color-mix(in srgb, var(--accent), white 30%);
   box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent);
   outline: none;
 }
 
-.exec-step.linked:hover .exec-step-name,
-.exec-step.linked:focus-visible .exec-step-name {
+.exec-step.linked:hover .agent-card-name,
+.exec-step.linked:focus-visible .agent-card-name {
   text-decoration: underline;
 }
 
@@ -146,53 +137,29 @@ main:has(.executions-page) {
   opacity: 0.5;
 }
 
-.exec-step-name {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--agent-color);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.exec-step-line {
-  overflow: hidden;
-  font-size: 11px;
-  color: var(--faint);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.exec-step.running .exec-step-line {
+.exec-step.running .agent-card-line {
   color: var(--accent);
 }
 
-.exec-step.failed .exec-step-line {
+.exec-step.failed .agent-card-line {
   color: var(--error);
 }
 
-.exec-step.blocked .exec-step-line,
-.exec-step.cancelled .exec-step-line {
+.exec-step.blocked .agent-card-line,
+.exec-step.cancelled .agent-card-line {
   color: var(--warn);
 }
 
-/* The step's runs, oldest first; a stopped run is amber here, like a cancelled one. */
-.run-dots {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: auto;
-}
-
-.run-dots .dot {
+/* The step's runs (.agent-card-dots), oldest first; a stopped run is amber here, like a cancelled one. */
+.agent-card-dots .dot {
   display: block;
 }
 
-.run-dots .dot:hover {
+.agent-card-dots .dot:hover {
   transform: scale(1.35);
 }
 
-.run-dots .dot.off {
+.agent-card-dots .dot.off {
   background: var(--warn);
   border: none;
 }
