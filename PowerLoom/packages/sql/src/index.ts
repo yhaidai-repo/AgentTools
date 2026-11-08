@@ -1,4 +1,6 @@
 export { SqlReader } from "./SqlReader";
+export { SnapshotSource } from "./SnapshotSource";
+export * from "./snapshot";
 export { readOnlyProblem } from "./readOnlyStatement";
 export { toMarkdownTable } from "./markdownTable";
 export { sqlRowsText } from "./sqlRowsText";
