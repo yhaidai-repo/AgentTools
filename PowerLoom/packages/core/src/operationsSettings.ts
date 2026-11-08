@@ -56,9 +56,11 @@ export async function readEffectiveOperations(db: PowerLoomDb, env: Readonly<Rec
 }
 
 export async function readOperationsView(db: PowerLoomDb, env: Readonly<Record<string, string | undefined>> = process.env): Promise<OperationsView> {
-  const saved = await readOperationsSettings(db);
+  return operationsViewOf(await readOperationsSettings(db), env);
+}
 
-  return { saved, effective: effectiveOperations(saved, env) };
+export function operationsViewOf(saved: OperationsSettings, env: Readonly<Record<string, string | undefined>> = process.env): OperationsView {
+  return { saved, effective: effectiveOperations(saved, env), defaults: effectiveOperations(NO_OPERATIONS_SAVED, env) };
 }
 
 /** The site without trailing slashes; "" is no site. */

@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Command } from "../models/Command";
 import type { OperationsSettings } from "../models/OperationsSettings";
 import type { OperationsView } from "../models/OperationsView";
-import { MAX_MCP_IDLE_MINUTES, MAX_PARALLEL_RUNS_LIMIT, MAX_RETENTION_DAYS, MAX_SQL_LOCAL_MEMORY_MB, MIN_SQL_LOCAL_MEMORY_MB, readOperationsSettings, saveOperationsSettings, effectiveOperations, trustedSite } from "../operationsSettings";
+import { MAX_MCP_IDLE_MINUTES, MAX_PARALLEL_RUNS_LIMIT, MAX_RETENTION_DAYS, MAX_SQL_LOCAL_MEMORY_MB, MIN_SQL_LOCAL_MEMORY_MB, readOperationsSettings, saveOperationsSettings, operationsViewOf, trustedSite } from "../operationsSettings";
 
 type OperationsInput = { [Field in keyof OperationsSettings]?: OperationsSettings[Field] };
 
@@ -30,7 +30,7 @@ export const saveOperationsSettingsCommand: Command<OperationsInput, OperationsV
 
     await saveOperationsSettings(context.db, settings);
 
-    return { ok: true, value: { saved: settings, effective: effectiveOperations(settings) } };
+    return { ok: true, value: operationsViewOf(settings) };
   },
 };
 
