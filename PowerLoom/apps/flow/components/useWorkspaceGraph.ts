@@ -2,12 +2,12 @@
 
 import { useEdgesState, useNodesState, type Connection } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { confirmDialog } from "@powerloom/ui";
+import { confirmDialog, noticeDialog } from "@powerloom/ui";
 import { deleteFlowAction, moveFlowAction, saveFlowAction } from "@/app/actions";
 import { freeSpot } from "@/lib/nodePlacement";
 import { grownFrames, resolveOverlaps } from "@/lib/overlaps";
 import { newPipelinePosition } from "@/lib/pipelinePlacement";
-import { problemLines } from "@/lib/problemLines";
+import { problemLines, singleProblem } from "@/lib/problemLines";
 import {
   agentNode,
   childrenOf,
@@ -90,10 +90,10 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
       const outcome = await moveFlowAction(id, position);
 
       if (!outcome.ok) {
-        patch(id, { problems: [`The new place was not saved: ${outcome.error}`] });
+        void noticeDialog(`The new place was not saved: ${outcome.error}`);
       }
     } catch (error) {
-      patch(id, { problems: [`The new place was not saved: ${error instanceof Error ? error.message : String(error)}`] });
+      void noticeDialog(`The new place was not saved: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
 
@@ -150,7 +150,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     const outcome = await saveFlowAction({ id: isNew ? null : id, name, definition, position: isNew ? flowPositionById(id) : undefined });
 
     if (!outcome.ok) {
-      patch(id, { busy: false, problems: problemLines(outcome.error) });
+      showSaveRefusal(id, outcome.error);
 
       return;
     }
@@ -161,6 +161,17 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
       adopt(id, outcome.value.id, changes);
     } else {
       patch(id, changes);
+    }
+  };
+
+  // One problem is a notice; a list of validation problems stays on the pipeline, above its frame.
+  const showSaveRefusal = (id: string, error: string) => {
+    const single = singleProblem(error);
+
+    patch(id, { busy: false, problems: single === null ? problemLines(error) : [] });
+
+    if (single !== null) {
+      void noticeDialog(single);
     }
   };
 
@@ -206,7 +217,8 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     if (outcome.ok) {
       drop(id);
     } else {
-      patch(id, { busy: false, problems: [outcome.error] });
+      patch(id, { busy: false });
+      void noticeDialog(outcome.error);
     }
   };
 

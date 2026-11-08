@@ -127,13 +127,22 @@ function PlayIcon() {
 }
 
 function DeleteButton({ view, actions }: HeaderPartProps) {
-  const label = view.saved ? "Delete" : "Discard";
+  const isRunning = view.saved && view.runningExecutionId !== null;
+  const label = deleteLabel(view, isRunning);
 
   return (
-    <button type="button" className="icon-button delete reveal nodrag" onClick={() => actions.remove(view.id)} disabled={view.busy} title={label} aria-label={label}>
+    <button type="button" className="icon-button delete reveal nodrag" onClick={() => actions.remove(view.id)} disabled={view.busy || isRunning} title={label} aria-label={label}>
       <TrashIcon />
     </button>
   );
+}
+
+function deleteLabel(view: PipelineView, isRunning: boolean): string {
+  if (isRunning) {
+    return "Cancel the running execution first";
+  }
+
+  return view.saved ? "Delete" : "Discard";
 }
 
 function TrashIcon() {
