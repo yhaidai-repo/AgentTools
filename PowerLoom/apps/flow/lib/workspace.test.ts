@@ -74,17 +74,12 @@ function workspaceOf(...flows: TestFlow[]) {
 }
 
 describe("a pipeline's approval mode", () => {
-  it("is part of the definition a save sends, so changing it makes the pipeline dirty and saving it makes it clean", () => {
-    const { nodes, edges, frames } = workspaceOf({ id: "FL-001", position: null });
-    const frame = frames.get("FL-001")!;
-    const baseline = snapshotOf("F", pipelineDefinition("FL-001", nodes, edges, frame, "ask"));
-    const automatic = pipelineDefinition("FL-001", nodes, edges, frame, "auto");
+  it("is not in the definition a save sends, even for a flow saved with one: each run chooses its own", () => {
+    const { nodes, edges, frames } = workspaceOf({ id: "FL-001", position: null, definition: { ...saved, approval: "auto" } });
+    const sent = pipelineDefinition("FL-001", nodes, edges, frames.get("FL-001")!);
 
-    assert.equal(automatic.approval, "auto");
-    assert.equal("approval" in pipelineDefinition("FL-001", nodes, edges, frame), false);
-    assert.equal(isDirty(baseline, "F", pipelineDefinition("FL-001", nodes, edges, frame, "ask")), false);
-    assert.equal(isDirty(baseline, "F", automatic), true);
-    assert.equal(isDirty(snapshotOf("F", automatic), "F", pipelineDefinition("FL-001", nodes, edges, frame, "auto")), false);
+    assert.equal("approval" in sent, false);
+    assert.equal(isDirty(snapshotOf("F", sent), "F", pipelineDefinition("FL-001", nodes, edges, frames.get("FL-001")!)), false);
   });
 });
 

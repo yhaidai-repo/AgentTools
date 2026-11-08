@@ -440,6 +440,27 @@ main:has(.execution) {
   gap: 12px;
 }
 
+.run-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The run's approval mode, next to Run: as compact as the select the pipeline header had. */
+.approval-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.approval-choice select {
+  width: auto;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+
 .tabs {
   display: flex;
   gap: 4px;

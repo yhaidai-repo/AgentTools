@@ -1,6 +1,7 @@
 "use client";
 
 import { ACCEPTED_EXTENSIONS } from "@powerloom/attachments/src/limits";
+import { APPROVAL_MODES, type ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import type { FlowTarget } from "@powerloom/core/src/models/FlowTarget";
 import { TaskContentFields } from "@powerloom/ui";
 import Link from "next/link";
@@ -13,8 +14,16 @@ import type { PbiTarget, TaskTarget } from "@/lib/targets";
 
 const ACCEPT = ACCEPTED_EXTENSIONS.join(",");
 
+const APPROVAL_LABELS: Record<ApprovalMode, string> = { ask: "Ask", auto: "Auto" };
+
+const APPROVAL_HINTS: Record<ApprovalMode, string> = {
+  ask: "Ask for approval: a person approves the plan before the next step starts",
+  auto: "Auto: the next step starts without a review",
+};
+
 // Run a flow: pick what it runs for, a PBI (only with active Azure DevOps), an open agent task of the vault (lists from
-// /api/targets) or a new task, then flow.run; the browser goes to the new execution's page.
+// /api/targets) or a new task, and the run's approval mode (ask by default, for every step whatever the target), then
+// flow.run; the browser goes to the new execution's page.
 export function RunDialog({ flowId, flowName, onClose }: { flowId: string; flowName: string; onClose: () => void }) {
   const router = useRouter();
   const [targets, setTargets] = useState<RunOptions | null>(null);
@@ -23,6 +32,7 @@ export function RunDialog({ flowId, flowName, onClose }: { flowId: string; flowN
   const [search, setSearch] = useState("");
   const [pbiId, setPbiId] = useState<number | null>(null);
   const [itemId, setItemId] = useState<string | null>(null);
+  const [approval, setApproval] = useState<ApprovalMode>("ask");
   const newTaskForm = useRef<HTMLFormElement>(null);
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -69,7 +79,7 @@ export function RunDialog({ flowId, flowName, onClose }: { flowId: string; flowN
     setBusy(true);
     setError(null);
 
-    const outcome = await runFlowAction(flowId, started, files);
+    const outcome = await runFlowAction(flowId, started, approval, files);
 
     if (!outcome.ok) {
       setError(outcome.error);
@@ -153,10 +163,24 @@ export function RunDialog({ flowId, flowName, onClose }: { flowId: string; flowN
         {withoutFiles && <div className="problems">{withoutFiles.executionId} started, but its files weren't attached: {withoutFiles.error} Attach them on the task's page. <Link href={executionHref(withoutFiles.executionId)}>Open the execution</Link></div>}
         <div className="modal-foot">
           <span className="muted">{tab === "new-task" ? "Runs for a new task" : (target ? `Runs for ${targetLabel(target)}` : "Pick a target")}</span>
-          <button type="button" onClick={run} disabled={busy || withoutFiles !== null || (tab !== "new-task" && target === null)}>{busy ? "Starting…" : "Run"}</button>
+          <div className="run-actions">
+            <ApprovalSelect value={approval} onChange={setApproval} disabled={busy} />
+            <button type="button" onClick={run} disabled={busy || withoutFiles !== null || (tab !== "new-task" && target === null)}>{busy ? "Starting…" : "Run"}</button>
+          </div>
         </div>
       </div>
     </div>
+  );
+}
+
+function ApprovalSelect({ value, onChange, disabled }: { value: ApprovalMode; onChange: (mode: ApprovalMode) => void; disabled: boolean }) {
+  return (
+    <label className="approval-choice" title={APPROVAL_HINTS[value]}>
+      Approval
+      <select value={value} onChange={(event) => onChange(event.target.value as ApprovalMode)} disabled={disabled}>
+        {APPROVAL_MODES.map((mode) => <option key={mode} value={mode} title={APPROVAL_HINTS[mode]}>{APPROVAL_LABELS[mode]}</option>)}
+      </select>
+    </label>
   );
 }
 
