@@ -1,6 +1,7 @@
 import type { reviewComment } from "@powerloom/db";
 import Link from "next/link";
 import { MarkdownBlock } from "@/components/MarkdownBlock";
+import { gistOf } from "@powerloom/ui";
 import { AnswerForm } from "./AnswerForm";
 import { CodeSnippet } from "./CodeSnippet";
 
@@ -8,7 +9,6 @@ type CommentRow = typeof reviewComment.$inferSelect;
 
 const ANSWERABLE = ["open", "answered"];
 const SERIOUS = ["blocker", "major"];
-const GIST_CHARS = 160;
 
 // One comment (user decision 2026-10-18): a line with how serious, its status, what about and where; open, the comment,
 // the code as reviewed, and the thread of the agent's reply and your answer. A settled comment starts folded.
@@ -43,12 +43,4 @@ function Thread({ comment, isAnswerable }: { comment: CommentRow; isAnswerable: 
       {!isAnswerable && comment.answerMd && <div className="say you"><b>You</b>{comment.answerMd}</div>}
     </div>
   );
-}
-
-// The comment's first line without its markdown marks, short enough for one line.
-export function gistOf(markdown: string): string {
-  const firstLine = markdown.split("\n").find((line) => line.trim() !== "") ?? "";
-  const plain = firstLine.replace(/[*_`#>]/g, "").trim();
-
-  return plain.length > GIST_CHARS ? `${plain.slice(0, GIST_CHARS)}…` : plain;
 }

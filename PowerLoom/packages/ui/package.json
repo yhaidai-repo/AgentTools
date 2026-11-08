@@ -14,6 +14,9 @@
     ".": "./src/index.ts",
     "./station-line.css": "./src/station-line.css",
     "./runs.css": "./src/runs.css",
+    "./tasks.css": "./src/tasks.css",
+    "./results.css": "./src/results.css",
+    "./chrome-text.css": "./src/chrome-text.css",
     "./chrome-controls.css": "./src/chrome-controls.css",
     "./chrome-panels.css": "./src/chrome-panels.css",
     "./chrome-lists.css": "./src/chrome-lists.css"
@@ -21,7 +24,9 @@
   "dependencies": {
     "@agenttools/usage": "*",
     "@powerloom/core": "*",
-    "@powerloom/db": "*"
+    "@powerloom/db": "*",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@types/react": "^19",

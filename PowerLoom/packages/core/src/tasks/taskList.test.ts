@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { and, type SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
+import { taskListConditions } from "./taskList";
+
+const SINCE = new Date("2026-01-01T00:00:00Z");
+const EVERY_TASK = { pbi: "", range: "all" };
+
+function queryOf(filter: Parameters<typeof taskListConditions>[0]): { sql: string; params: unknown[] } {
+  return new PgDialect().sqlToQuery(and(...taskListConditions(filter, SINCE)) as SQL);
+}
+
+describe("taskListConditions", () => {
+  it("does not look at flows for the web Tasks page's filter", () => {
+    const { sql } = queryOf({ ...EVERY_TASK, pbi: "none" });
+
+    assert.doesNotMatch(sql, /flowExecutionId|flow_execution/);
+  });
+
+  it("keeps only the tasks that belong to an execution", () => {
+    const { sql } = queryOf({ ...EVERY_TASK, flowRunsOnly: true });
+
+    assert.match(sql, /"local_item"\."data"->>'flowExecutionId' is not null/);
+  });
+
+  it("narrows to one execution by the id its tasks carry", () => {
+    const { sql, params } = queryOf({ ...EVERY_TASK, executionId: "FX-7" });
+
+    assert.match(sql, /"local_item"\."data"->>'flowExecutionId' = \$\d+/);
+    assert.ok(params.includes("FX-7"));
+  });
+
+  it("narrows to one flow through its executions, in the same query", () => {
+    const { sql, params } = queryOf({ ...EVERY_TASK, flowId: "FL-3" });
+
+    assert.match(sql, /exists \(select 1 from "flow_execution" where "flow_execution"\."id" = "local_item"\."data"->>'flowExecutionId' and "flow_execution"\."flow_id" = \$\d+\)/);
+    assert.ok(params.includes("FL-3"));
+  });
+
+  it("keeps the PBI choice beside the flow scope", () => {
+    const { sql } = queryOf({ ...EVERY_TASK, pbi: "none", flowId: "FL-3" });
+
+    assert.match(sql, /"local_item"\."pbi_id" is null/);
+    assert.match(sql, /flow_execution/);
+  });
+});

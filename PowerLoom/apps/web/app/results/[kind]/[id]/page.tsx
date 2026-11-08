@@ -1,14 +1,13 @@
 import { notFound, redirect } from "next/navigation";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { ResultBody, ResultMeta, ResultVersionPicker } from "@powerloom/ui";
 import { loadResult, resultOwner } from "@/lib/resultContent";
 import { latestResultPbi, pbiResultKindOf, resultKindOf, resultPath, versionKey } from "@/lib/resultLinks";
 import { loadLatestPbiVersion, loadSiblingVersions } from "@/lib/resultVersions";
 import type { AgentResult } from "@/models/AgentResult";
 import type { Crumb } from "@/models/Crumb";
 import type { ResultVersion } from "@/models/ResultVersion";
-import { ResultBody } from "../../ResultBody";
-import { ResultMeta } from "../../ResultBlock";
-import { ResultVersionPicker } from "../../ResultVersionPicker";
+import { taskHrefs } from "@/lib/taskHrefs";
 import { RunResultHeader } from "../../RunResultHeader";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +45,7 @@ export default async function ResultPage({ params }: { params: Promise<{ kind: s
       {version && <VersionBar versions={versions} version={version} />}
       <section className="card result-page">
         {result.kind === "run" && <RunResultHeader row={result.row} />}
-        <ResultBody result={result} />
+        <ResultBody result={result} hrefs={taskHrefs} />
       </section>
     </>
   );
@@ -68,7 +67,7 @@ async function latestVersionPath(kind: string, adoId: number): Promise<string> {
 function VersionBar({ versions, version }: { versions: ResultVersion[]; version: ResultVersion }) {
   return (
     <div className="result-page-bar">
-      <ResultMeta version={version} withOpen={false} />
+      <ResultMeta version={version} hrefs={taskHrefs} withOpen={false} />
       <ResultVersionPicker versions={versions} chosen={version} hrefOf={resultPath} />
     </div>
   );

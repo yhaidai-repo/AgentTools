@@ -9,9 +9,9 @@ import { agentUrl, pbiUrl, runUrl, taskUrl } from "./webUrl";
 // (the server knows WEB_URL, the browser does not).
 
 export interface StepView extends FlowExecutionStep {
-  /** The task's page in the web app; null while the step has no task. */
+  /** The task's page in Flow; null while the step has no task. */
   taskUrl: string | null;
-  /** The task's latest run in the web app; null without a run. */
+  /** The task's latest run in Flow; null without a run. */
   runUrl: string | null;
   agentUrl: string;
 }
@@ -31,6 +31,8 @@ export interface TargetView {
   kind: FlowExecution["targetKind"];
   label: string;
   url: string;
+  /** The web app's page (a PBI): it opens in a new tab; a task opens in Flow. */
+  external: boolean;
 }
 
 export interface ExecutionView {
@@ -62,18 +64,16 @@ export function executionViewOf(execution: FlowExecution, flowName: string, runs
     finishedAt: execution.finishedAt?.toISOString() ?? null,
     target: targetOf(execution),
     definition: execution.definition,
-    steps: execution.steps.map((step) => stepViewOf(step, execution.pbiId)),
+    steps: execution.steps.map(stepViewOf),
     runs: runs.map((run) => runViewOf(run, execution)),
     progress: executionProgress(execution.steps),
   };
 }
 
-// A step's task sits on the execution's PBI; for a task target the web's /tasks/<id> page redirects to the PBI's when
-// the task has one.
-function stepViewOf(step: FlowExecutionStep, pbiId: number | null): StepView {
+function stepViewOf(step: FlowExecutionStep): StepView {
   return {
     ...step,
-    taskUrl: step.itemId ? taskUrl(step.itemId, pbiId) : null,
+    taskUrl: step.itemId ? taskUrl(step.itemId) : null,
     runUrl: step.lastRunId === null ? null : runUrl(step.lastRunId),
     agentUrl: agentUrl(step.agent),
   };
@@ -89,17 +89,17 @@ function runViewOf(run: FlowExecutionRun, execution: FlowExecution): RunView {
     startedAt: startedAt.toISOString(),
     endedAt: endedAt?.toISOString() ?? null,
     seconds: ((endedAt ?? new Date()).getTime() - startedAt.getTime()) / 1000,
-    taskUrl: taskUrl(run.taskId, execution.pbiId),
+    taskUrl: taskUrl(run.taskId),
     runUrl: runUrl(run.runId),
   };
 }
 
 function targetOf(execution: FlowExecution): TargetView {
   if (execution.targetKind === "task" && execution.itemId) {
-    return { kind: "task", label: execution.itemId, url: taskUrl(execution.itemId, execution.pbiId) };
+    return { kind: "task", label: execution.itemId, url: taskUrl(execution.itemId), external: false };
   }
 
   const pbiId = execution.pbiId ?? 0;
 
-  return { kind: "pbi", label: `PBI-${pbiId}`, url: pbiUrl(pbiId) };
+  return { kind: "pbi", label: `PBI-${pbiId}`, url: pbiUrl(pbiId), external: true };
 }

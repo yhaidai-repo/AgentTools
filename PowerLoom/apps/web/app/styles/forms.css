@@ -16,17 +16,6 @@
   padding: 18px 20px;
 }
 
-/* A field keeps its natural height: in a row beside a taller field (one with a hint under its input) it must not
-   stretch its input. */
-.field {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  margin-bottom: 8px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
 .field small,
 .field-label small {
   margin-left: 6px;
@@ -60,20 +49,6 @@
 }
 
 /* A one-of choice as pills (type, priority). */
-/* More choices than the column is wide (e.g. five task types) wrap onto a second row instead of widening the page. */
-.pill-switch {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-self: start;
-  max-width: 100%;
-  gap: 2px;
-  margin-bottom: 10px;
-  padding: 3px;
-  background: rgb(0 0 0 / 0.15);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-}
-
 .pill-switch button,
 .pill-switch a {
   padding: 4px 14px;
@@ -84,11 +59,6 @@
   border: 1px solid transparent;
   border-radius: 999px;
   box-shadow: none;
-}
-
-.pill-switch.mono button,
-.pill-switch.mono a {
-  font-family: var(--font-mono);
 }
 
 .pill-switch button:hover,
@@ -152,13 +122,6 @@
   box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
-.file-input {
-  justify-content: center;
-  padding: 18px;
-  border-color: var(--border-hi);
-  border-radius: 12px;
-}
-
 /* The bar with Create and Cancel stays at the bottom of the screen; a refusal shows in it, beside the button. */
 .form-footer {
   position: sticky;
@@ -208,20 +171,4 @@ textarea.grow-input {
   field-sizing: content;
   min-height: 36px;
   resize: vertical;
-}
-
-/* The native file box is hidden (kept for the form and its validation); the button beside it opens it. */
-.file-input {
-  position: relative;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.file-native {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
 }

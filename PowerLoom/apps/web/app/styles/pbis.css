@@ -17,19 +17,7 @@ button.danger {
   box-shadow: none;
 }
 
-.empty-note {
-  margin: 14px 4px;
-  color: var(--faint);
-}
-
 /* Status pills and the sync line above the table. */
-.backlog-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
-}
 
 .status-pill {
   display: inline-flex;
@@ -47,15 +35,6 @@ button.danger {
 .status-pill b {
   font: 500 12px var(--font-mono);
   color: var(--faint);
-}
-
-.sync-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-left: auto;
-  font-size: 13px;
-  color: var(--muted);
 }
 
 .sync-now {

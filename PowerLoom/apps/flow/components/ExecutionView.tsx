@@ -3,27 +3,33 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LocalTime, StationLine } from "@powerloom/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cancelExecutionAction } from "@/app/actions";
+import { runsSignature } from "@/lib/executionRuns";
 import { stationsOf } from "@/lib/stations";
 import type { ExecutionView as View } from "@/lib/views";
 import type { FlowAgent } from "@/models/FlowAgent";
 import { CurrentRuns } from "./CurrentRuns";
-import { RunResults } from "./RunResults";
 import { StatusBadge } from "./StatusBadge";
+import { TargetLink } from "./TargetLink";
 
 const POLL_MS = 3000;
 
-// One execution: its stations line, the run in progress and the results of every run, with the links into the web app,
-// Cancel while it runs. While running, the page asks /api/executions/<id> every three seconds (quiet while the tab is hidden).
-export function ExecutionView({ initial, agents }: { initial: View; agents: FlowAgent[] }) {
+// One execution: its stations line, the run in progress and the results of every run (drawn by the page: `results`), with
+// Cancel while it runs. While running, the page asks /api/executions/<id> every three seconds (quiet while the tab is hidden);
+// when a run starts or ends, the results are drawn again.
+export function ExecutionView({ initial, agents, results }: { initial: View; agents: FlowAgent[]; results: ReactNode }) {
   const router = useRouter();
   const [execution, setExecution] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const running = execution.status === "running";
+  const drawnRuns = useRef(runsSignature(initial.runs));
 
-  useEffect(() => setExecution(initial), [initial]);
+  useEffect(() => {
+    drawnRuns.current = runsSignature(initial.runs);
+    setExecution(initial);
+  }, [initial]);
 
   useEffect(() => {
     if (!running) return;
@@ -34,10 +40,15 @@ export function ExecutionView({ initial, agents }: { initial: View; agents: Flow
       const fresh = await fetchExecution(execution.id);
 
       if (fresh) setExecution(fresh);
+
+      if (fresh && runsSignature(fresh.runs) !== drawnRuns.current) {
+        drawnRuns.current = runsSignature(fresh.runs);
+        router.refresh();
+      }
     }, POLL_MS);
 
     return () => clearInterval(timer);
-  }, [running, execution.id]);
+  }, [running, execution.id, router]);
 
   const cancel = async () => {
     if (!window.confirm(`Cancel execution ${execution.id}? Its waiting tasks are cancelled; a running one finishes its run.`)) return;
@@ -60,15 +71,16 @@ export function ExecutionView({ initial, agents }: { initial: View; agents: Flow
   const currentRuns = execution.runs.filter((run) => run.outcome === "running");
 
   return (
-    <div className="execution">
+    <div className="execution ui-views">
       <div className="editor-bar">
         <Link href="/executions" className="muted">← Executions</Link>
         <h1 className="exec-title"><code>{execution.id}</code></h1>
         <span className="muted">of <Link href={`/?flow=${encodeURIComponent(execution.flowId)}`}>{execution.flowName}</Link> v{execution.flowVersion}</span>
-        <span className="muted">for <a href={execution.target.url} target="_blank" rel="noreferrer">{execution.target.label} ↗</a></span>
+        <span className="muted">for <TargetLink target={execution.target} /></span>
         <StatusBadge tone={execution.status} />
         <span className="spacer" />
         <Link href={`/runs?execution=${encodeURIComponent(execution.id)}`} className="button-link" title="The runs of this execution">Runs</Link>
+        <Link href={`/tasks?execution=${encodeURIComponent(execution.id)}`} className="button-link" title="The tasks of this execution">Tasks</Link>
         {running && <button type="button" className="danger" onClick={cancel} disabled={busy}>{busy ? "Cancelling…" : "Cancel"}</button>}
       </div>
       <div className="run-bar">
@@ -79,7 +91,7 @@ export function ExecutionView({ initial, agents }: { initial: View; agents: Flow
       {error && <div className="problems">{error}</div>}
       <StationLine stations={stationsOf(execution, agents)} running={currentRuns.length > 0} />
       {running && <CurrentRuns runs={currentRuns} />}
-      <RunResults runs={execution.runs} />
+      {results}
     </div>
   );
 }

@@ -8,6 +8,7 @@ export * from "./periods";
 // Stage 2 of the powerloom-mcp design: the pages' reads, shared with the read commands.
 export * from "./backlog";
 export * from "./tasks";
+export * from "./forms";
 export * from "./agentRuns";
 export * from "./agentStats";
 export * from "./failureReports";
@@ -310,3 +311,4 @@ export type { GuideGateReport } from "./demonstrations/models/GuideGateReport";
 export type { GuideGateStep } from "./demonstrations/models/GuideGateStep";
 export * from "./demonstrations/zip";
 export * from "./demonstrations/markdown";
+export { obsidianDocsLink, obsidianLink, vaultHostPath, vaultsHostRoot } from "./obsidian";

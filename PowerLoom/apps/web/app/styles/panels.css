@@ -148,10 +148,6 @@
   text-shadow: 0 0 18px color-mix(in srgb, var(--error) 35%, transparent);
 }
 
-.text-warn {
-  color: var(--warn);
-}
-
 .text-error {
   color: var(--error);
 }
