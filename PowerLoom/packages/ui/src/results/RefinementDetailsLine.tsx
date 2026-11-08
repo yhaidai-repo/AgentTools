@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MarkdownInline } from "../components/MarkdownInline";
 import type { RefinementDetailsView } from "../models/RefinementDetailsView";
 import type { TaskHrefs } from "../models/TaskHrefs";
 
@@ -16,7 +17,7 @@ export function RefinementDetailsLine({ adoId, details, hrefs }: { adoId: number
       {details.status} · {details.affectedAreas.length} affected area(s) · {missing > 0 ? `${missing} test data item(s) missing` : "test data complete or not needed"}
       {details.blockers.map((blocker) => (
         <span key={`${blocker.resolvedBy}-${blocker.what}`}>
-          {" · blocked: "}{blocker.what} (<Link href={hrefs.task({ id: blocker.resolvedBy, pbiId: adoId })}>{blocker.resolvedBy}</Link>)
+          {" · blocked: "}<MarkdownInline text={blocker.what} /> (<Link href={hrefs.task({ id: blocker.resolvedBy, pbiId: adoId })}>{blocker.resolvedBy}</Link>)
         </span>
       ))}
     </p>

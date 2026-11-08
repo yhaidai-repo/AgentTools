@@ -1,5 +1,6 @@
 import type { BuildContent, BuildPlan, PhaseVerification } from "@powerloom/db";
 import { MarkdownBlock } from "../components/MarkdownBlock";
+import { MarkdownInline } from "../components/MarkdownInline";
 import { TitledList } from "../components/TitledList";
 
 const STATES: Record<BuildContent["handOver"]["state"], string> = { ready: "ready", "needs-person": "needs a person's tests", gaps: "has gaps" };
@@ -10,10 +11,10 @@ export function BuildSection({ build }: { build: BuildContent }) {
   return (
     <>
       <MarkdownBlock text={build.summary} />
-      <p><strong>Hand-over:</strong> {STATES[build.handOver.state]}{build.handOver.itemId ? ` (${build.handOver.itemId})` : ""}: {build.handOver.verdict}</p>
+      <p><strong>Hand-over:</strong> {STATES[build.handOver.state]}{build.handOver.itemId ? ` (${build.handOver.itemId})` : ""}: <MarkdownInline text={build.handOver.verdict} /></p>
       <p><strong>Branch:</strong> <code>{build.branch}</code> in {build.repo} from <code>{build.baseBranch}</code>, head <code>{build.headSha ?? "-"}</code>, not pushed</p>
       <p><strong>Worktree:</strong> <code>{build.worktree}</code></p>
-      <p><strong>Pull request:</strong> {build.handOver.prTitle}</p>
+      <p><strong>Pull request:</strong> <MarkdownInline text={build.handOver.prTitle} /></p>
       <PlanTable plans={build.plans} />
       {build.verification.map((phase) => <VerificationTable key={phase.phase} phase={phase} />)}
       <TitledList title="Open UAT items" items={build.uat.map((item) => `Phase ${item.phase}, test ${item.test}: ${item.name} (${item.result}${item.reason ? `: ${item.reason}` : ""})`)} />
@@ -41,7 +42,7 @@ function PlanTable({ plans }: { plans: BuildPlan[] }) {
                 <td>{plan.wave}</td>
                 <td>{plan.status}</td>
                 <td>{plan.tasksDone}/{plan.tasksTotal}</td>
-                <td>{plan.oneLiner || plan.objective}</td>
+                <td><MarkdownInline text={plan.oneLiner || plan.objective} /></td>
               </tr>
             ))}
           </tbody>
@@ -64,9 +65,9 @@ function VerificationTable({ phase }: { phase: PhaseVerification }) {
             <tbody>
               {phase.truths.map((truth, index) => (
                 <tr key={index}>
-                  <td>{truth.truth}</td>
+                  <td><MarkdownInline text={truth.truth} /></td>
                   <td>{truth.status}</td>
-                  <td>{truth.evidence}</td>
+                  <td><MarkdownInline text={truth.evidence} /></td>
                 </tr>
               ))}
             </tbody>

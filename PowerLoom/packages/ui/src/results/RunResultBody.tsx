@@ -1,5 +1,6 @@
 import type { ResultEvidence, runResult } from "@powerloom/db";
 import { MarkdownBlock } from "../components/MarkdownBlock";
+import { MarkdownInline } from "../components/MarkdownInline";
 
 type RunResultRow = typeof runResult.$inferSelect;
 
@@ -26,7 +27,7 @@ function EvidenceList({ evidence }: { evidence: ResultEvidence[] }) {
       {evidence.map((entry, index) => (
         <li key={index}>
           <span className="mono">{entry.ref}</span>
-          <span>{entry.note}</span>
+          <span><MarkdownInline text={entry.note} /></span>
           {entry.quote && <blockquote>{entry.quote}</blockquote>}
         </li>
       ))}
