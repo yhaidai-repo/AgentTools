@@ -5,7 +5,7 @@ import type { Outcome } from "../models/Outcome";
 import { adoIntegrationProblem, isGitHubActive, readGitHubSettings } from "../settings";
 import { vaultInput } from "./inputs";
 
-const NO_SOURCE = "Neither Azure DevOps nor GitHub is set up for this vault: switch one on in Settings to list pull requests.";
+const NO_SOURCE = "Neither Azure DevOps nor GitHub is set up for this vault: switch one on in the PowerLoom Configuration app (Settings) to list pull requests.";
 
 // The Reviews page's "Check now": PowerLoom checks the vault's pull requests in Azure DevOps and on GitHub (user decision
 // 2026-10-25), whichever the vault has; one vault's checks run one after the other.

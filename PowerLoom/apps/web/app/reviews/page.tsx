@@ -79,8 +79,8 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Sear
 function NoAdoLine({ vault, hasLocalRepos }: { vault: string; hasLocalRepos: boolean }) {
   return (
     <span className="sync-line">
-      No Azure DevOps or GitHub for {vault}: connect one in <Link href="/settings">Settings</Link> to list pull requests.
-      {!hasLocalRepos && <> Local reviews need a local repo: add one in <Link href="/settings?tab=repos">Settings → Repositories</Link>.</>}
+      No Azure DevOps or GitHub for {vault}: connect one in <a href="/settings">Settings</a> to list pull requests.
+      {!hasLocalRepos && <> Local reviews need a local repo: add one in <a href="/settings?tab=repos">Settings → Repositories</a>.</>}
     </span>
   );
 }

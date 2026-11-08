@@ -113,43 +113,6 @@ h2 {
   margin-bottom: 16px;
 }
 
-/* Tabs of one page (e.g. Vault: Usage, Maintenance); the tab lives in the URL. A pill group, like the top menu. */
-.tabs {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  margin-bottom: 24px;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-}
-
-.tabs a,
-.tabs button {
-  padding: 5px 16px;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-  white-space: nowrap;
-  border-radius: 999px;
-  color: var(--muted);
-  transition: color var(--motion-fast), background var(--motion-fast);
-}
-
-.tabs a:hover,
-.tabs button:hover {
-  color: var(--text);
-}
-
-.tabs a.active,
-.tabs button.active {
-  color: var(--text);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
-}
-
 .muted {
   color: var(--muted);
 }
@@ -699,39 +662,6 @@ ol.human-steps p {
   margin-top: 6px;
 }
 
-/* The Finish dialog: rating, effort and what went wrong, one PBI at a time. */
-dialog.modal {
-  width: min(560px, calc(100vw - 32px));
-  padding: 20px;
-  color: var(--text);
-  background: var(--surface-solid);
-  border: 1px solid var(--border-hi);
-  border-radius: var(--radius);
-  box-shadow: 0 24px 64px rgb(0 0 0 / 0.6);
-}
-
-/* The Vaults dialog holds a table and the add form. */
-dialog.vaults-dialog {
-  width: min(760px, calc(100vw - 32px));
-  font-weight: normal;
-}
-
-dialog.vaults-dialog h2 {
-  margin-top: 0;
-}
-
-/* An empty page's hint with its one action. */
-.card.placeholder {
-  display: grid;
-  gap: 12px;
-  justify-items: start;
-  padding: 20px;
-}
-
-dialog.modal::backdrop {
-  background: rgb(0 0 0 / 0.5);
-}
-
 form.finish-form {
   display: grid;
   gap: 12px;
@@ -807,37 +737,6 @@ tbody[data-folded] tr.child-row {
 
 .chat-options { display: grid; gap: 6px; max-height: 42vh; overflow-y: auto; }
 .clipboard-fallback { display: grid; gap: 10px; }
-
-/* The vaults dialog: its parts have room between them. */
-.vaults-body {
-  display: grid;
-  gap: 16px;
-}
-
-.vaults-body > p,
-.vaults-body h2 {
-  margin: 0;
-}
-
-.vaults-body label {
-  display: grid;
-  gap: 8px;
-}
-
-.folder-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.vaults-body form {
-  display: grid;
-  gap: 10px;
-}
-
-.vaults-body form p {
-  margin: 0;
-}
 
 /* "Continue with …" as a split button: the main part opens a new chat, the arrow lists the other ways. */
 .split-button {

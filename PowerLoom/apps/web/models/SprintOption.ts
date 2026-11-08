@@ -1,4 +1,1 @@
-export interface SprintOption {
-  path: string;
-  label: string;
-}
+export type { SprintOption } from "@powerloom/ui";

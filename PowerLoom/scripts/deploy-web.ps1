@@ -1,4 +1,4 @@
-# Deploys a web change: rebuilds the shared app image and recreates only the web container. The agent-runner is
+# Deploys a web change: rebuilds the shared app image and recreates the web, config (the Settings app) and mcp containers. The agent-runner is
 # recreated only with -WithRunner, and only while no agent run is in progress: recreating it kills a running run
 # (WWW-010, 2026-10-19: a vault review was lost that way). -Force recreates it anyway.
 # -WithApi also rebuilds and recreates PowerLoom's API (it migrates the database at start), under the same guard, since

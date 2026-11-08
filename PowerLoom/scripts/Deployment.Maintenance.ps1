@@ -41,7 +41,7 @@ function Update-AppContainers {
     if ($WithApi) { Invoke-Compose @('build', 'powerloom') }
     Invoke-Compose @('build', 'agent-runner')
     if (-not $WithApi -and -not $WithRunner) {
-        Invoke-Compose @('up', '-d', '--no-deps', 'web', 'mcp')
+        Invoke-Compose @('up', '-d', '--no-deps', 'web', 'config', 'mcp')
         return
     }
     $owner = [guid]::NewGuid().ToString()
@@ -62,7 +62,7 @@ function Update-AppContainers {
         if ($WithApi) {
             Invoke-Compose @('up', '-d', '--no-deps', '--wait', 'powerloom')
         }
-        Invoke-Compose @('up', '-d', '--no-deps', 'web', 'mcp')
+        Invoke-Compose @('up', '-d', '--no-deps', 'web', 'config', 'mcp')
         if ($WithRunner) {
             Assert-DeploymentIdle $null
             Invoke-Compose @('up', '-d', '--no-deps', '--wait', 'agent-runner')

@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { VaultSelect, VaultsDialog } from "@powerloom/ui";
 import { NavLinks } from "@/components/NavLinks";
+import { configUrl } from "@/lib/configUrl";
 import { vaultChoice } from "@/lib/currentVault";
 import { webUrl } from "@/lib/webUrl";
 import "@powerloom/ui/station-line.css";
 import "@powerloom/ui/chrome-controls.css";
 import "@powerloom/ui/chrome-panels.css";
 import "@powerloom/ui/chrome-lists.css";
+import "@powerloom/ui/vault-switch.css";
 import "@powerloom/ui/runs.css";
 import "@xyflow/react/dist/style.css";
-import "./globals.css";
-import "./styles/shell.css";
+import "@powerloom/ui/app-base.css";
+import "@powerloom/ui/app-shell.css";
 import "./styles/flow.css";
 import "./styles/workspace.css";
 
@@ -25,7 +28,7 @@ const FONTS_URL = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;6
 // Flow's own header (design decision: each app has its own header with external links to the others). The vault is the
 // one the web app selected (its cookie, shared on 127.0.0.1); the switch stays there.
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const { current } = await vaultChoice();
+  const { vaults, current } = await vaultChoice();
 
   return (
     <html lang="en">
@@ -39,9 +42,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <header className="bar">
             <Link href="/" className="brand">PowerLoom <span className="brand-app">Flow</span></Link>
             <span className="bar-sep" />
-            <NavLinks webUrl={webUrl()} />
+            <NavLinks webUrl={webUrl()} configUrl={configUrl()} />
             <span className="bar-sep" />
-            <a href={`${webUrl()}/vault`} className="bar-vault" title="The vault the web app selected; switch it there">{current ?? "no vault"}</a>
+            <VaultSelect vaults={vaults} current={current} dialog={<VaultsDialog vaults={vaults} configUrl={configUrl()} />} />
           </header>
         </div>
         <main>{children}</main>

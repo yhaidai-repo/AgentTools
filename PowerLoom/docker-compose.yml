@@ -103,8 +103,9 @@ services:
       IMPORT_INBOX_PATH: ${IMPORT_INBOX_PATH:-./import-inbox}  # shown in Settings; only PowerLoom reads the folder
       SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevSecrets/skills  # same as agent-runner, to list the skills an agent may use
       FLOW_URL: http://127.0.0.1:${FLOW_PORT:-3120}  # the Flow app as the browser sees it: the header link and the flow tag on a task
+      CONFIG_URL: http://127.0.0.1:${CONFIG_PORT:-3130}  # the Configuration app as the browser sees it: the header link and the redirect of the old /settings
       SKILLS_PATH: ${SKILLS_PATH}
-      VAULTS_DIR: /vaults  # the Vault page reads the selected vault's notes and its VaultUsage log; Settings adds vaults from here
+      VAULTS_DIR: /vaults  # the Vault page reads the selected vault's notes and its VaultUsage log (the Configuration app adds vaults from its own mount)
       # "Continue with Claude": PC paths in the claude:// link; the chat opens in the vaults root and adds the repos.
       CONTINUE_FOLDER: ${VAULTS_ROOT:?set in .env}
       REPOS_ROOT: ${REPOS_ROOT:-}
@@ -140,9 +141,37 @@ services:
     environment:
       DATABASE_URL: *db-url
       POWERLOOM_URL: http://powerloom:8080  # the flow commands write through PowerLoom, as the web does
-      WEB_URL: http://127.0.0.1:${WEB_PORT:-3100}  # the web app as the browser sees it: task, run, agent and PBI links
+      WEB_URL: http://127.0.0.1:${WEB_PORT:-3100}  # the Management app (web) as the browser sees it: task, run, agent and PBI links
+      CONFIG_URL: http://127.0.0.1:${CONFIG_PORT:-3130}  # the Configuration app as the browser sees it: the header link
     ports:
       - "127.0.0.1:${FLOW_PORT:-3120}:3000"
+    depends_on:
+      powerloom:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # PowerLoom Configuration (design powerloom-flow, phase 7, 2026-11-08): the Settings of the old web app, as an app of
+  # its own. Same image as web; it reads the settings from the DB and writes through PowerLoom (the settings endpoints and
+  # commands). It adds and removes vaults; the other apps' vault switch uses the same cookie. Its header links to the
+  # Management app (WEB_URL) and to Flow.
+  config:
+    <<: *app
+    command: ["npm", "run", "start", "-w", "@powerloom/config"]
+    environment:
+      DATABASE_URL: *db-url
+      POWERLOOM_URL: http://powerloom:8080  # every settings change goes through PowerLoom, as the web does
+      VAULT_PATH: ${VAULT_PATH}  # shown on the Settings page
+      IMPORT_INBOX_PATH: ${IMPORT_INBOX_PATH:-./import-inbox}  # shown in Settings; only PowerLoom reads the folder
+      VAULTS_DIR: /vaults  # Settings adds vaults from here
+      CONTINUE_FOLDER: ${VAULTS_ROOT:?set in .env}  # the vaults root as the PC sees it, shown in the Vaults dialog
+      REPOS_ROOT: ${REPOS_ROOT:-}
+      SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json  # Settings → Data access → Sandbox lists its images
+      WEB_URL: http://127.0.0.1:${WEB_PORT:-3100}  # the Management app (web) as the browser sees it: the header link
+      FLOW_URL: http://127.0.0.1:${FLOW_PORT:-3120}  # the Flow app as the browser sees it: the header link
+    ports:
+      - "127.0.0.1:${CONFIG_PORT:-3130}:3000"
+    volumes:
+      - ${VAULTS_ROOT:?set in .env}:/vaults:ro
     depends_on:
       powerloom:
         condition: service_healthy

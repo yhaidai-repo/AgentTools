@@ -5,18 +5,6 @@
   margin-left: auto;
 }
 
-button.small {
-  padding: 4px 12px;
-  font-size: 13px;
-}
-
-button.danger {
-  color: var(--error);
-  background: transparent;
-  border: 1px solid color-mix(in srgb, var(--error) 35%, transparent);
-  box-shadow: none;
-}
-
 .empty-note {
   margin: 14px 4px;
   color: var(--faint);

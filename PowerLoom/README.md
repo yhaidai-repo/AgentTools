@@ -16,8 +16,10 @@ agents, a TypeScript agent runner and a Next.js web UI. Design and status: the `
 | `src/PowerLoom.AdoIntegration`, `src/PowerLoom.ConfluenceIntegration` | the Azure DevOps and Confluence libraries |
 | `tests/PowerLoom.Api.Tests` | Alba + Testcontainers (one host and Postgres per run) |
 | `apps/agent-runner` | runs the agent tasks the backend starts with `POST /runs` (it dispatches on the agents' schedules and Run now), up to `RUNNER_MAX_PARALLEL_RUNS` at once (default 1: one task at a time; the dispatch reads the free slots from `/health`, so claimed tasks don't queue on busy retries; parallel runs share the daily budgets through a per-run reservation and take turns on a vault's DevHub), and reports each run back; the Claude token from Settings → AI providers (`.env`'s `CLAUDE_CODE_OAUTH_TOKEN` as the fallback) and Codex's login in `agent-homes/codex` (mounted at `/codex-home`); skills read-only, docs vault writable for the tech-writer's merges |
-| `apps/web` | Next.js UI (Backlog, PBI pages, Tasks, Agents, Settings, Vault) |
-| `packages/*` | the TypeScript libraries the two apps share (`db`, `core`, `agents`, `notes`, `ado`, `confluence`, `attachments`, `vault`) |
+| `apps/web` | the Management app, a Next.js UI (Dashboard, Backlog, PBI pages, Tasks, Reviews, Agents with each agent's Config page, Vault); the old `/settings` paths redirect to the Configuration app |
+| `apps/config` | the Configuration app, a Next.js UI: every tab of Settings (integrations, sync, repositories, data access, DevHub, shared agent settings, AI providers) and adding and removing vaults ([README](apps/config/README.md)) |
+| `apps/flow` | the Flow app, a Next.js agent-workflow canvas ([README](apps/flow/README.md)) |
+| `packages/*` | the TypeScript libraries the apps share (`db`, `core`, `agents`, `notes`, `ado`, `confluence`, `attachments`, `vault`, `ui`) |
 | `skills/` | PowerLoom's own skills for agents (`powerloom-*`) |
 | `templates/vault` | root files of a new vault (Settings → Add vault) |
 | `tools/outlook-export` | the Outlook mail export for the `outlook` import source |
@@ -37,7 +39,7 @@ cp .env.example .env               # passwords, paths (the Claude token goes in 
 docker volume create adoa_pgdata   # first time only; external, so `compose down -v` can't delete it (the name predates the rename)
 docker compose up -d --build
 ```
-- Web UI: http://localhost:3100 (`WEB_PORT`); backend: http://127.0.0.1:5180 (`POWERLOOM_PORT`, `/health`, `/openapi/v1.json`).
+- Management UI (web): http://localhost:3100 (`WEB_PORT`); Flow: http://127.0.0.1:3120 (`FLOW_PORT`); Configuration (Settings, vaults): http://127.0.0.1:3130/settings (`CONFIG_PORT`); backend: http://127.0.0.1:5180 (`POWERLOOM_PORT`, `/health`, `/openapi/v1.json`).
 - Local diagnostics: standalone Aspire Dashboard receives logs, metrics and traces through the existing OpenTelemetry
   exporter. Enable the `observability` profile and exporter in `.env` (see `.env.example`); UI: `TELEMETRY_PORT` (3200).
   The next `scripts/deploy-web.ps1` starts it (a deploy starts every enabled service that has no container).

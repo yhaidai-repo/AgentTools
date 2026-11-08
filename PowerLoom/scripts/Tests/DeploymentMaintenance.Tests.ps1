@@ -97,7 +97,7 @@ Describe 'Starting services without a container' {
 
         Invoke-Deployment
 
-        $events[-2] | Should -Be 'up -d --no-deps web mcp'
+        $events[-2] | Should -Be 'up -d --no-deps web config mcp'
         $events[-1] | Should -Be 'up -d --no-deps --no-recreate otel-lgtm searxng'
     }
     It 'runs no extra compose up when every service has a container' {

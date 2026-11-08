@@ -1,5 +1,5 @@
-// Shared with the Flow app: the run and usage formats live in packages/ui.
-export { formatAge, formatDuration, formatSharePercent, formatTokens, formatUsd } from "@powerloom/ui";
+// Shared with the Flow and Configuration apps: the run, usage and size formats live in packages/ui.
+export { formatAge, formatBytes, formatDuration, formatSharePercent, formatTokens, formatUsd } from "@powerloom/ui";
 
 // A stay in hours as people say it, in its two largest units: "1 d 10 h", "1 h 24 min", "12 min".
 export function formatHours(hours: number): string {
@@ -43,14 +43,6 @@ function shortDay(day: string): string {
 
 export function average(total: number, count: number): number {
   return count > 0 ? total / count : 0;
-}
-
-export function formatBytes(bytes: number): string {
-  if (bytes >= 1024 * 1024) {
-    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  }
-
-  return bytes >= 1024 ? `${(bytes / 1024).toFixed(0)} KB` : `${bytes} B`;
 }
 
 // A 0–1 fraction as whole percent.

@@ -19,11 +19,6 @@ export function vaultHostPath(): string | null {
   return process.env.VAULT_PATH?.replaceAll("\\", "/").replace(/\/+$/, "") || null;
 }
 
-// The vaults root on the PC (the containers see it as /vaults), with forward slashes.
-export function vaultsHostRoot(): string | null {
-  return process.env.CONTINUE_FOLDER?.trim().replaceAll("\\", "/").replace(/\/+$/, "") || null;
-}
-
 // Opens a file of a vault (its folder name is the vault's name in Obsidian), e.g. an agent's draft/ note.
 export function obsidianDocsLink(docsRelativePath: string, vault: string): string | null {
   return `obsidian://open?vault=${encodeURIComponent(vault)}&file=${encodeURIComponent(docsRelativePath)}`;

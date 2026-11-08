@@ -1,4 +1,3 @@
-import Link from "next/link";
 
 // The vault's enabled repositories an agent may read, for a task or schedule without a PBI: toggle chips that light up
 // when chosen (user decision 2026-10-18); each is a checkbox, so the form posts them as before.
@@ -6,7 +5,7 @@ export function RepoChoices({ repos, checked }: { repos: string[]; checked: stri
   return (
     <div className="panel new-pbi-side">
       <span className="field-label">Repositories <small>the agent may read</small></span>
-      {repos.length === 0 && <p className="hint">None enabled: turn them on in <Link href="/settings">Settings → Repositories</Link>.</p>}
+      {repos.length === 0 && <p className="hint">None enabled: turn them on in <a href="/settings">Settings → Repositories</a>.</p>}
       <div className="repo-chips">
         {repos.map((name) => (
           <label key={name} className="repo-check">

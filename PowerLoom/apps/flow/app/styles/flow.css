@@ -1,19 +1,5 @@
 /* Flow's own pages: the workspace (palette, canvas, nodes, edges; the pipelines' own styles are in workspace.css) and the executions list. */
 
-.brand-app {
-  margin-left: 4px;
-  font-weight: 400;
-  color: color-mix(in srgb, var(--accent) 80%, var(--text));
-}
-
-.bar-nav a.external {
-  color: var(--faint);
-}
-
-.bar-nav a.external:hover {
-  color: var(--text);
-}
-
 .empty {
   padding: 40px 20px;
   text-align: center;
@@ -482,24 +468,6 @@ a.button-link.small {
 main:has(.workspace) {
   max-width: none;
   padding: 16px 24px 24px;
-}
-
-/* Phase 3: the real pages. The vault in the header (read-only; the switch is the web app's). */
-.bar-vault {
-  padding: 6px 14px 6px 10px;
-  font-size: 12px;
-  color: var(--faint);
-  white-space: nowrap;
-}
-
-.bar-vault::before {
-  content: "vault ";
-  color: var(--faint);
-  opacity: 0.7;
-}
-
-.bar-vault:hover {
-  color: var(--text);
 }
 
 .faint {

@@ -25,6 +25,13 @@ services:
   flow:
     image: powerloom-flowdev-app
 
+  config:
+    image: powerloom-flowdev-app
+    environment:
+      SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.flowdev.json
+    volumes:
+      - ./sandbox-images.flowdev.json:/app/PowerLoom/sandbox-images.flowdev.json:ro
+
   mcp:
     image: powerloom-flowdev-app
     environment:

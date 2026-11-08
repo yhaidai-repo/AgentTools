@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AppLinks } from "@powerloom/ui";
 
 const PAGES = [
   { href: "/dashboard", label: "Dashboard" },
@@ -9,13 +10,12 @@ const PAGES = [
   { href: "/tasks", label: "Tasks" },
   { href: "/reviews", label: "Reviews" },
   { href: "/vault", label: "Vault" },
-  { href: "/agents", label: "Agents" },
-  { href: "/settings", label: "Settings" },
 ];
 
-// The top menu's page links; the page you are on (or one of its sub-pages) is the lit pill. The Flow app (its own
-// header, design powerloom-flow 2026-11-03) is an external link at the end.
-export function NavLinks({ flowUrl }: { flowUrl: string }) {
+// The top menu's page links; the page you are on (or one of its sub-pages) is the lit pill. The Flow and Configuration
+// apps (each with its own header, design powerloom-flow 2026-11-03) are external links at the end. The agent pages open
+// from the agent links and tags on runs, tasks and the dashboard.
+export function NavLinks({ flowUrl, configUrl }: { flowUrl: string; configUrl: string }) {
   const pathname = usePathname();
 
   return (
@@ -23,7 +23,7 @@ export function NavLinks({ flowUrl }: { flowUrl: string }) {
       {PAGES.map((page) => (
         <Link key={page.href} href={page.href} className={isOn(pathname, page.href) ? "active" : undefined}>{page.label}</Link>
       ))}
-      <a href={flowUrl} className="external" title="PowerLoom Flow: agent workflows on a canvas">Flow ↗</a>
+      <AppLinks flowUrl={flowUrl} configUrl={configUrl} />
     </nav>
   );
 }
