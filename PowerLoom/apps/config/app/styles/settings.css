@@ -218,7 +218,7 @@
 
 /* A checkbox with its label beside it, as in the web app's forms. The pair stays on one line; a row of them wraps between options. */
 label.inline {
-  display: flex;
+  display: inline-flex;
   flex: none;
   align-items: center;
   gap: 6px;
@@ -244,6 +244,16 @@ label.inline {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
+}
+
+/* A checkbox and its label are one unbreakable pair inside a setting row: without this, the row's wrapping label rule above lets the
+   box wrap onto a line of its own above the text. */
+.setting-row label.inline {
+  display: inline-flex;
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .setting-row input {

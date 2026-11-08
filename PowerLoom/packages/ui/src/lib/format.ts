@@ -20,10 +20,23 @@ export function formatUsd(amount: number | null, accountingComplete = true): str
   return `$${amount.toFixed(2)}`;
 }
 
+const MINUTE_SECONDS = 60;
+const HOUR_SECONDS = 60 * MINUTE_SECONDS;
+const DAY_SECONDS = 24 * HOUR_SECONDS;
+
+// How long something took, in its two largest units: 35s, 1m 20s, 19h 23m, 1d 3h.
 export function formatDuration(ms: number): string {
   const seconds = Math.round(ms / 1000);
 
-  return seconds >= 60 ? `${Math.floor(seconds / 60)}m ${seconds % 60}s` : `${seconds}s`;
+  if (seconds >= DAY_SECONDS) {
+    return `${Math.floor(seconds / DAY_SECONDS)}d ${Math.floor((seconds % DAY_SECONDS) / HOUR_SECONDS)}h`;
+  }
+
+  if (seconds >= HOUR_SECONDS) {
+    return `${Math.floor(seconds / HOUR_SECONDS)}h ${Math.floor((seconds % HOUR_SECONDS) / MINUTE_SECONDS)}m`;
+  }
+
+  return seconds >= MINUTE_SECONDS ? `${Math.floor(seconds / MINUTE_SECONDS)}m ${seconds % MINUTE_SECONDS}s` : `${seconds}s`;
 }
 
 const AGE_UNITS = [

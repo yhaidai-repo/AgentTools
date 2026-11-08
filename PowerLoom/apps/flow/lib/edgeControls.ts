@@ -1,0 +1,34 @@
+import type { Point } from "@/models/Point";
+import type { Size } from "@/models/Size";
+import { NODE_HEIGHT } from "./workspace";
+
+// Where a selected edge's controls (the remove × and the Required | Optional switch) sit. Pure, so the placement is tested
+// without the canvas.
+
+/** The size the controls' box is planned with: a little over what the × and the switch measure, so the plan never comes up short. */
+export const EDGE_CONTROLS_SIZE: Size = { width: 150, height: 24 };
+
+/** The space between the controls and the line, or the cards, under them. */
+export const EDGE_CONTROLS_GAP = 6;
+
+// The room the controls need beside the cards, over the width of the box, before they may sit on the line.
+const EDGE_CONTROLS_MARGIN = 12;
+
+/**
+ * The top centre of the controls' box for the edge from `source` (the handle on the source card's right side) to `target`
+ * (the handle on the target card's left side). The controls sit just above the edge's midpoint where the gap between the
+ * cards holds them; on a short edge they would cover the cards' corners, so they sit above both cards instead.
+ */
+export function edgeControlsPlace(source: Point, target: Point): Point {
+  const x = (source.x + target.x) / 2;
+
+  if (hasRoomBetweenCards(source, target)) {
+    return { x, y: (source.y + target.y) / 2 - EDGE_CONTROLS_GAP - EDGE_CONTROLS_SIZE.height };
+  }
+
+  return { x, y: Math.min(source.y, target.y) - NODE_HEIGHT / 2 - EDGE_CONTROLS_SIZE.height - EDGE_CONTROLS_GAP };
+}
+
+function hasRoomBetweenCards(source: Point, target: Point): boolean {
+  return target.x - source.x >= EDGE_CONTROLS_SIZE.width + EDGE_CONTROLS_MARGIN;
+}
