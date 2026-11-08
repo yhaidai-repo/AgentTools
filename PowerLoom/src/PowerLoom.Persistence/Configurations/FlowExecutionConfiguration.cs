@@ -14,8 +14,6 @@ public partial class FlowExecutionConfiguration : IEntityTypeConfiguration<FlowE
 
         entity.HasIndex(e => new { e.Vault, e.StartedAt }, "flow_execution_vault_started_idx").IsDescending(false, true);
 
-        entity.HasIndex(e => e.ScheduleId, "flow_execution_schedule_idx").HasFilter("(schedule_id IS NOT NULL)");
-
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.FlowId).HasColumnName("flow_id");
         entity.Property(e => e.FlowVersion).HasColumnName("flow_version");
@@ -26,7 +24,6 @@ public partial class FlowExecutionConfiguration : IEntityTypeConfiguration<FlowE
         entity.Property(e => e.TargetKind).HasColumnName("target_kind");
         entity.Property(e => e.PbiId).HasColumnName("pbi_id");
         entity.Property(e => e.ItemId).HasColumnName("item_id");
-        entity.Property(e => e.ScheduleId).HasColumnName("schedule_id");
         entity.Property(e => e.Status).HasColumnName("status");
         entity.Property(e => e.Error).HasColumnName("error");
         entity.Property(e => e.StartedAt)
@@ -39,12 +36,6 @@ public partial class FlowExecutionConfiguration : IEntityTypeConfiguration<FlowE
             .HasForeignKey(d => d.FlowId)
             .OnDelete(DeleteBehavior.Cascade)
             .HasConstraintName("flow_execution_flow_id_flow_id_fk");
-
-        // The execution a schedule's tick started outlives the schedule.
-        entity.HasOne<TaskSchedule>().WithMany()
-            .HasForeignKey(d => d.ScheduleId)
-            .OnDelete(DeleteBehavior.SetNull)
-            .HasConstraintName("flow_execution_schedule_id_task_schedule_id_fk");
 
         OnConfigurePartial(entity);
     }

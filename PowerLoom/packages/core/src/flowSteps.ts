@@ -1,5 +1,5 @@
 import type { FlowExecutionStatus } from "@powerloom/db";
-import { agentNodesOf, type FlowAgentNode, type FlowDefinition } from "./models/FlowDefinition";
+import { agentNodesOf, isOptionalOnly, type FlowAgentNode, type FlowDefinition } from "./models/FlowDefinition";
 import type { FlowExecutionStep, FlowStepStatus } from "./models/FlowExecutionStep";
 
 // What a flow task carries in `local_item.data` (the backend's FlowTaskData): the execution and node it belongs to. A
@@ -80,13 +80,6 @@ function awaitedReview(task: FlowTaskRow, tasks: readonly FlowTaskRow[]): string
 }
 
 const CLOSED: readonly string[] = ["done", "answered", "cancelled", "dismissed", "deleted"];
-
-// Fed by agent nodes through optional edges only, and not by the trigger: the engine never creates its task.
-function isOptionalOnly(definition: FlowDefinition, nodeId: string): boolean {
-  const incoming = definition.edges.filter((edge) => edge.to === nodeId);
-
-  return incoming.length > 0 && incoming.every((edge) => edge.kind === "optional" && edge.from !== "trigger");
-}
 
 function keyOf(data: unknown): string | null {
   const key = (data as { key?: unknown } | null)?.key;

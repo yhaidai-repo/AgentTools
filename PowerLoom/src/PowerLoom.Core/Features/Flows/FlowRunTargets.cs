@@ -30,10 +30,9 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         };
     }
 
-    public async Task<Outcome<string>> CreateTaskAsync(string vault, FlowTargetInput target, FlowNodeInput node, ScheduledRun? scheduled, CancellationToken cancellation)
+    public async Task<Outcome<string>> CreateTaskAsync(string vault, FlowTargetInput target, FlowNodeInput node, CancellationToken cancellation)
     {
-        IReadOnlyList<string> repos = target.Repos ?? scheduled?.Repos ?? [];
-        var newTask = new NewTask(vault, node.Kind!, target.Title ?? "", target.Description ?? "", target.AcceptanceCriteria ?? "", target.PbiId, repos, scheduled?.ScheduleId);
+        var newTask = new NewTask(vault, node.Kind!, target.Title ?? "", target.Description ?? "", target.AcceptanceCriteria ?? "", target.PbiId, target.Repos ?? []);
         var created = await taskCreation.CreateAsync(newTask, cancellation);
 
         return created.Ok ? Outcome<string>.Success(created.Value.Id) : Outcome<string>.Failure(created.Problem);
@@ -94,7 +93,7 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         return FirstAgentProblem(graph) ?? await MissingPbiProblemAsync(task.PbiId, graph, cancellation);
     }
 
-    // A new task has a PBI only when the run names one (a schedule's task); that PBI is checked as a PBI target is.
+    // A new task has a PBI only when the run names one; that PBI is checked as a PBI target is.
     private async Task<Problem?> NewTaskProblemAsync(string vault, FlowTargetInput target, FlowGraph graph, CancellationToken cancellation)
     {
         var fields = TaskCreation.LengthProblem("Title", target.Title ?? "", TaskCreation.TitleMax)

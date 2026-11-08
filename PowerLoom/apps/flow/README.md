@@ -1,12 +1,8 @@
 # PowerLoom Flow
 
-An N8N-like canvas for agent workflows: a fixed **Trigger** node, today's agents as nodes, **required** (solid) and
+An N8N-like canvas for agent workflows: today's agents as nodes, **required** (solid) and
 **optional** (dashed) edges. One scrollable **workspace** at `/` shows every flow of the vault as a pipeline, edited in place. A flow runs for a PBI or a task; the execution is the group of tasks the flow engine
 creates, one per agent node. Design and plan: the vault notes `powerloom-flow-design` and `powerloom-flow-plan`.
-
-**Schedules:** click a pipeline's Trigger node (or Schedules in its header) to schedule the saved flow. A schedule is a task schedule with a flow (the Tasks page
-lists it too): on its cron it runs the flow for a new task made from its text, none while its last execution still runs;
-Create now runs it at once, also when it is off. A flow with a schedule can't be deleted.
 
 ## Run
 - Dev, against the compose stack's database and API: at the repo root
@@ -54,18 +50,18 @@ tag on a task of an execution (`data.flowExecutionId`).
 | `/api/targets?flowId=` | the Run dialog's PBIs (with active Azure DevOps), open agent tasks and the flow's disabled agents |
 
 ## The workspace
-- **A pipeline** is a framed group (a React Flow parent node); its agents and its trigger are children with `extent: "parent"`.
+- **A pipeline** is a framed group (a React Flow parent node); its agents are children with `extent: "parent"`.
   The frame starts at the smallest node position minus a padding and grows with its nodes, so negative positions fit; a node
   sits in the frame at its definition position minus that origin, and a node not moved keeps its exact saved position (no
   float arithmetic edits a definition). Canvas ids are `<flowId>/<nodeId>`; `toSavedDefinition(nodes, edges, prefix)` strips the
   prefix, so a saved definition holds none. Edges can't cross pipelines.
-- **Header** (drag it to move the pipeline): name, version, unsaved mark, Save, Run, Schedules, collapse, delete and a chip
+- **Header** (drag it to move the pipeline): name, version, unsaved mark, Save, Run, collapse, delete and a chip
   linking to the execution that runs now. Each pipeline keeps its own dirty state, and Save runs `flow.save` for that flow only.
 - **Position** is `flow.position`: where the definition's (0, 0) sits on the canvas, saved by `flow.move` when a pipeline is
   dropped, with no version bump. **No overlaps:** after a load, and whenever a frame grows (a node dragged out, an agent dropped,
   a collapsed pipeline expanded), the pipelines below move down by what is needed and their new places are saved with `flow.move`;
   moving a pipeline by hand pushes nothing. A flow without a
-  position stacks below the others; a new pipeline (New pipeline) starts below the lowest one with its trigger node and is
+  position stacks below the others; a new pipeline (New pipeline) starts empty below the lowest one, for the palette to drop agents into, and is
   saved by its first Save (its place is stored with it).
 - **Palette:** a drop lands in the pipeline under the pointer, outside every pipeline nothing happens; a click adds to the
   pipeline last worked in (or the only one).

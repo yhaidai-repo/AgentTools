@@ -1,19 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { flowMarkersOf, flowStepsOf, type FlowTaskRow } from "./flowSteps";
-import { TRIGGER_NODE_ID, type FlowDefinition } from "./models/FlowDefinition";
+import type { FlowDefinition } from "./models/FlowDefinition";
 
-// trigger → plan (required) → build (required) → review (optional); build → docs (optional).
+// plan → build (required) → review (optional); build → docs (optional).
 const definition: FlowDefinition = {
   nodes: [
-    { id: TRIGGER_NODE_ID, type: "trigger", position: { x: 0, y: 0 } },
     { id: "plan", type: "agent", agent: "planner", kind: "planning", title: "Plan", position: { x: 1, y: 0 } },
     { id: "build", type: "agent", agent: "builder", kind: "implementation", title: "Build", position: { x: 2, y: 0 } },
     { id: "review", type: "agent", agent: "reviewer", kind: "review", title: "Review", position: { x: 3, y: 0 } },
     { id: "docs", type: "agent", agent: "writer", kind: "docs", title: "Docs", position: { x: 3, y: 1 } },
   ],
   edges: [
-    { id: "e1", from: TRIGGER_NODE_ID, to: "plan", kind: "required" },
     { id: "e2", from: "plan", to: "build", kind: "required" },
     { id: "e3", from: "build", to: "review", kind: "optional" },
     { id: "e4", from: "build", to: "docs", kind: "optional" },

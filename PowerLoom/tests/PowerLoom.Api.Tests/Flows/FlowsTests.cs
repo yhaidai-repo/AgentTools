@@ -41,11 +41,11 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.StartsWith("FL-", created.Id);
         Assert.Equal((PowerLoomHost.Vault, "Plan then build", 1), (created.Vault, created.Name, created.Version));
-        Assert.Equal(["trigger", "plan", "build"], created.Definition.Nodes.Select(node => node.Id));
+        Assert.Equal(["plan", "build"], created.Definition.Nodes.Select(node => node.Id));
         Assert.Equal((created.Id, "Plan then build again", 2), (changed!.Id, changed.Name, changed.Version));
-        Assert.Equal(["required", "required", "optional"], changed.Definition.Edges.Select(edge => edge.Kind));
+        Assert.Equal(["required", "optional"], changed.Definition.Edges.Select(edge => edge.Kind));
         Assert.Equal(2, row.Version);
-        // Stored as the TypeScript schema reads it: camelCase, the trigger node without null agent fields (jsonb spaces its pairs).
+        // Stored as the TypeScript schema reads it: camelCase, without null fields (jsonb spaces its pairs).
         Assert.Contains("\"type\": \"agent\"", row.Definition);
         Assert.DoesNotContain("\"agent\": null", row.Definition);
 
@@ -80,15 +80,15 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
     [Fact]
     public async Task A_definition_keeps_its_approval_modes_and_refuses_an_unknown_one()
     {
-        var modes = TwoSteps() with { Approval = "auto", Nodes = [Trigger(), Agent("plan", Planner, "planning"), Agent("build", Builder, "implementation") with { Approval = "ask" }] };
+        var modes = TwoSteps() with { Approval = "auto", Nodes = [Agent("plan", Planner, "planning"), Agent("build", Builder, "implementation") with { Approval = "ask" }] };
         var unknownFlowMode = TwoSteps() with { Approval = "never" };
-        var unknownNodeMode = TwoSteps() with { Nodes = [Trigger(), Agent("plan", Planner, "planning"), Agent("build", Builder, "implementation") with { Approval = "sometimes" }] };
+        var unknownNodeMode = TwoSteps() with { Nodes = [Agent("plan", Planner, "planning"), Agent("build", Builder, "implementation") with { Approval = "sometimes" }] };
 
         var saved = await host.Host.PutJson(Input(null, "Approval modes", modes), "/api/flows").Receive<SavedFlow>();
         var left = await host.Host.PutJson(Input(null, "Approval left out"), "/api/flows").Receive<SavedFlow>();
         var row = await LoadFlowAsync(saved!.Id);
 
-        Assert.Equal(("auto", (string?)null, "ask"), (saved.Definition.Approval, saved.Definition.Nodes[1].Approval, saved.Definition.Nodes[2].Approval));
+        Assert.Equal(("auto", (string?)null, "ask"), (saved.Definition.Approval, saved.Definition.Nodes[0].Approval, saved.Definition.Nodes[1].Approval));
         Assert.Null(left!.Definition.Approval);
         Assert.Contains("\"approval\": \"auto\"", row.Definition);
         Assert.Contains("Approval \"never\" isn't \"ask\" or \"auto\".", await RefusedAsync(Input(null, "Never", unknownFlowMode), 400));
@@ -99,22 +99,30 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_trigger_node_and_a_flow_without_agent_nodes_are_refused()
+    {
+        var triggerNode = TwoSteps() with { Nodes = [Agent("plan", Planner, "planning"), Agent("build", Builder, "implementation"), new FlowNodeInput("trigger", "trigger", null, null, null, null, new FlowPosition(40, 160))] };
+        var noAgents = new FlowDefinitionInput([], []);
+
+        Assert.Contains("Node \"trigger\": type \"trigger\" isn't \"agent\"", await RefusedAsync(Input(null, "Trigger node", triggerNode), 400));
+        Assert.Contains("A flow needs at least one agent node", await RefusedAsync(Input(null, "No agents", noAgents), 400));
+    }
+
+    [Fact]
     public async Task A_definition_is_refused_for_a_dangling_edge_a_required_cycle_a_kind_the_agent_does_not_handle_and_an_unknown_agent()
     {
-        var dangling = TwoSteps() with { Edges = [Edge("e1", "trigger", "plan"), Edge("e2", "plan", "nowhere")] };
-        var cycle = TwoSteps() with { Edges = [Edge("e1", "trigger", "plan"), Edge("e2", "plan", "build"), Edge("e3", "build", "plan")] };
-        var optionalCycle = TwoSteps() with { Edges = [Edge("e1", "trigger", "plan"), Edge("e2", "plan", "build"), Edge("e3", "build", "plan", "optional")] };
-        var wrongKind = TwoSteps() with { Nodes = [Trigger(), Agent("plan", Planner, "planning"), Agent("build", Builder, "planning")] };
-        var unknownAgent = TwoSteps() with { Nodes = [Trigger(), Agent("plan", Planner, "planning"), Agent("build", "nobody", "implementation")] };
+        var dangling = TwoSteps() with { Edges = [Edge("e2", "plan", "nowhere")] };
+        var cycle = TwoSteps() with { Edges = [Edge("e2", "plan", "build"), Edge("e3", "build", "plan")] };
+        var optionalCycle = TwoSteps() with { Edges = [Edge("e2", "plan", "build"), Edge("e3", "build", "plan", "optional")] };
+        var wrongKind = TwoSteps() with { Nodes = [Agent("plan", Planner, "planning"), Agent("build", Builder, "planning")] };
+        var unknownAgent = TwoSteps() with { Nodes = [Agent("plan", Planner, "planning"), Agent("build", "nobody", "implementation")] };
         var review = Agent("review", Builder, "review");
-        var requiredAfterOptionalOnly = TwoSteps() with { Nodes = [Trigger(), Agent("plan", Planner, "planning"), Agent("build", Builder, "implementation"), review], Edges = [Edge("e1", "trigger", "plan"), Edge("e2", "plan", "build", "optional"), Edge("e3", "build", "review")] };
-        var twoTriggers = TwoSteps() with { Nodes = [Trigger(), Agent("plan", Planner, "planning"), Agent("build", Builder, "implementation"), new FlowNodeInput("trigger", "trigger", null, null, null, null, new FlowPosition(0, 0))] };
+        var requiredAfterOptionalOnly = TwoSteps() with { Nodes = [Agent("plan", Planner, "planning"), Agent("build", Builder, "implementation"), review], Edges = [Edge("e2", "plan", "build", "optional"), Edge("e3", "build", "review")] };
 
         Assert.Contains("goes from \"plan\" to \"nowhere\", but there is no such node", await RefusedAsync(Input(null, "Dangling", dangling), 400));
         Assert.Contains("Required edges form a cycle through", await RefusedAsync(Input(null, "Cycle", cycle), 400));
         Assert.Contains("agent \"flow-builder\" doesn't handle \"planning\" (it handles: implementation, review)", await RefusedAsync(Input(null, "Wrong kind", wrongKind), 400));
         Assert.Contains("agent \"nobody\" is not configured", await RefusedAsync(Input(null, "Unknown agent", unknownAgent), 400));
-        Assert.Contains("Node id \"trigger\" is used twice", await RefusedAsync(Input(null, "Two triggers", twoTriggers), 400));
         Assert.Contains("Edge \"e3\": \"review\" can't wait for \"build\", which only optional edges lead into", await RefusedAsync(Input(null, "Required after optional", requiredAfterOptionalOnly), 400));
         Assert.Contains("isn't a vault", await RefusedAsync(Input(null, "No vault", TwoSteps()) with { Vault = "no-such-vault" }, 404));
 
@@ -141,7 +149,7 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         Assert.StartsWith("FX-", forPbi!.Id);
         Assert.Equal((flow.Id, 1, PowerLoomHost.Vault, "pbi", AdoId, (string?)null, "running"), (forPbi.FlowId, forPbi.FlowVersion, forPbi.Vault, forPbi.TargetKind, forPbi.PbiId, forPbi.ItemId, forPbi.Status));
         Assert.Equal(("task", (int?)null, TaskId), (forTask!.TargetKind, forTask.PbiId, forTask.ItemId));
-        Assert.Equal(["trigger", "plan", "build"], forTask.Definition.Nodes.Select(node => node.Id));
+        Assert.Equal(["plan", "build"], forTask.Definition.Nodes.Select(node => node.Id));
         Assert.Null(forPbi.FinishedAt);
 
         // A running execution keeps its flow; a change of the flow doesn't reach it (the snapshot stays at version 1).
@@ -188,18 +196,17 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
 
     private static FlowInput Input(string? id, string name, FlowDefinitionInput? definition = null) => new(id, PowerLoomHost.Vault, name, definition ?? TwoSteps());
 
-    // trigger → plan (required) → build (required), and build → plan (optional) when asked.
+    // plan → build (required), and build → plan (optional, a hand-back) when asked.
     private static FlowDefinitionInput TwoSteps(bool optionalReview = false)
     {
-        List<FlowEdgeInput> edges = [Edge("e1", "trigger", "plan"), Edge("e2", "plan", "build")];
+        List<FlowEdgeInput> edges = [Edge("e2", "plan", "build")];
 
         if (optionalReview)
             edges.Add(Edge("e3", "build", "plan", "optional"));
 
-        return new FlowDefinitionInput([Trigger(), Agent("plan", Planner, "planning"), Agent("build", Builder, "implementation")], edges);
+        return new FlowDefinitionInput([Agent("plan", Planner, "planning"), Agent("build", Builder, "implementation")], edges);
     }
 
-    private static FlowNodeInput Trigger() => new("trigger", "trigger", null, null, null, null, new FlowPosition(40, 160));
 
     private static FlowNodeInput Agent(string id, string agent, string kind) => new(id, "agent", agent, kind, "{kind} for {flow}", 1, new FlowPosition(320, 80));
 

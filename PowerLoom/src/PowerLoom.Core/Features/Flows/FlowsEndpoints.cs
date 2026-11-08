@@ -37,7 +37,7 @@ public static class FlowsEndpoints
     [WolverinePost("/api/flows/{id}/run")]
     public static async Task<Results<Ok<FlowExecutionView>, ProblemHttpResult>> Run(string id, RunFlowInput input, FlowExecutions executions, CancellationToken cancellation)
     {
-        var started = await executions.RunAsync(id, input, null, cancellation);
+        var started = await executions.RunAsync(id, input, cancellation);
 
         return started.Ok ? TypedResults.Ok(await executions.ViewAsync(started.Value!, cancellation)) : started.Problem.ToProblemResult();
     }

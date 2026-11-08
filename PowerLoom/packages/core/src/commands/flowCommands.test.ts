@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { CommandContext } from "../models/CommandContext";
-import { TRIGGER_NODE_ID } from "../models/FlowDefinition";
 import { cancelFlowExecutionCommand } from "./cancelFlowExecutionCommand";
 import { deleteFlowCommand } from "./deleteFlowCommand";
 import { moveFlowCommand } from "./moveFlowCommand";
@@ -10,10 +9,9 @@ import { saveFlowCommand } from "./saveFlowCommand";
 
 const definition = {
   nodes: [
-    { id: TRIGGER_NODE_ID, type: "trigger" as const, position: { x: 0, y: 0 } },
     { id: "plan", type: "agent" as const, agent: "planner", kind: "planning", title: "Plan {flow}", position: { x: 300, y: 0 } },
   ],
-  edges: [{ id: "e1", from: TRIGGER_NODE_ID, to: "plan", kind: "required" as const }],
+  edges: [],
 };
 
 // Flows are PowerLoom's own tables (user decision 2026-10-26): the commands hand every write to the API and pass its

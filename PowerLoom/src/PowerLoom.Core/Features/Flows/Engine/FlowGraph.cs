@@ -2,7 +2,8 @@ using PowerLoom.Features.Flows.Models;
 
 namespace PowerLoom.Features.Flows.Engine;
 
-// A snapshot's agent nodes and what feeds each one. A node fed by the trigger, or by nothing, starts with the execution.
+// A snapshot's agent nodes and what feeds each one. A node nothing leads into starts with the execution. An optional edge
+// from a node downstream of its target is a back-edge (a hand-back loop): it feeds nothing, so it doesn't count.
 // A required edge from an agent node makes the target wait for the source's task; a node fed only by optional edges is
 // never created by the engine (its upstream agent may create the task itself: today's canAssign), so it can't block the
 // execution either.
@@ -14,7 +15,7 @@ public sealed class FlowGraph
     private readonly ILookup<string, string> _optional;
     private readonly ILookup<string, string> _optionalOut;
     private readonly HashSet<string> _requiredOut;
-    private readonly HashSet<string> _fromTrigger;
+    private readonly ILookup<string, string> _forwardOptional;
 
     private FlowGraph(FlowDefinitionInput definition)
     {
@@ -25,7 +26,7 @@ public sealed class FlowGraph
         _optionalOut = definition.Edges.Where(edge => edge.Kind == FlowEdgeKinds.Optional && _nodes.ContainsKey(edge.From) && _nodes.ContainsKey(edge.To)).ToLookup(edge => edge.From, edge => edge.To);
         _requiredOut = definition.Edges.Where(edge => edge.Kind == FlowEdgeKinds.Required && _nodes.ContainsKey(edge.From) && _nodes.ContainsKey(edge.To)).Select(edge => edge.From).ToHashSet();
         Approval = definition.Approval;
-        _fromTrigger = definition.Edges.Where(edge => edge.From == FlowNodeTypes.TriggerId).Select(edge => edge.To).ToHashSet();
+        _forwardOptional = ForwardOptionalEdges(definition);
     }
 
     /// <summary>The flow's approval mode; null when the definition leaves it out (ask).</summary>
@@ -53,6 +54,33 @@ public sealed class FlowGraph
     /// <summary>A required edge leads out of this node: the engine creates what follows it.</summary>
     public bool HasRequiredSuccessor(string nodeId) => _requiredOut.Contains(nodeId);
 
-    /// <summary>Fed by agent nodes through optional edges only, and not by the trigger: the engine never creates its task.</summary>
-    public bool IsOptionalOnly(string nodeId) => !_fromTrigger.Contains(nodeId) && !_required[nodeId].Any() && _optional[nodeId].Any();
+    /// <summary>Fed by agent nodes through optional edges only (back-edges from downstream nodes don't count): the engine never creates its task.</summary>
+    public bool IsOptionalOnly(string nodeId) => !_required[nodeId].Any() && _forwardOptional[nodeId].Any();
+
+    // The optional edges whose source is not reachable from the target through any edge: the ones that really feed it.
+    private ILookup<string, string> ForwardOptionalEdges(FlowDefinitionInput definition)
+    {
+        var next = definition.Edges.Where(edge => _nodes.ContainsKey(edge.From) && _nodes.ContainsKey(edge.To)).ToLookup(edge => edge.From, edge => edge.To);
+        var downstream = _agentNodes.ToDictionary(node => node.Id, node => DownstreamOf(node.Id, next));
+
+        return definition.Edges
+            .Where(edge => edge.Kind == FlowEdgeKinds.Optional && _nodes.ContainsKey(edge.From) && _nodes.ContainsKey(edge.To) && !downstream[edge.To].Contains(edge.From))
+            .ToLookup(edge => edge.To, edge => edge.From);
+    }
+
+    private static HashSet<string> DownstreamOf(string nodeId, ILookup<string, string> next)
+    {
+        var reached = new HashSet<string>();
+        var pending = new Stack<string>(next[nodeId]);
+
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+
+            if (reached.Add(current))
+                next[current].ToList().ForEach(pending.Push);
+        }
+
+        return reached;
+    }
 }

@@ -11,17 +11,15 @@ import type { PipelineActions } from "@/models/PipelineActions";
 import type { WorkspaceFlow } from "@/models/WorkspaceFlow";
 import { AgentNode } from "./AgentNode";
 import { FlowEdgeView } from "./FlowEdgeView";
-import { FlowSchedulesPanel } from "./FlowSchedulesPanel";
 import { DRAG_TYPE, Palette } from "./Palette";
 import { PipelineContext } from "./PipelineContext";
 import { PipelineGroup } from "./PipelineGroup";
 import { RunDialog } from "./RunDialog";
-import { TriggerNode } from "./TriggerNode";
 import { useLeaveWarning } from "./useLeaveWarning";
 import { useWorkspaceGraph } from "./useWorkspaceGraph";
 import { useWorkspacePrefs } from "./useWorkspacePrefs";
 
-const nodeTypes: NodeTypes = { agent: AgentNode, trigger: TriggerNode, pipeline: PipelineGroup };
+const nodeTypes: NodeTypes = { agent: AgentNode, pipeline: PipelineGroup };
 const edgeTypes: EdgeTypes = { flow: FlowEdgeView };
 
 const SEARCH_FIT_DELAY_MS = 250;
@@ -52,7 +50,6 @@ function WorkspaceCanvas({ flows, palette, vault, focusFlowId }: WorkspaceProps)
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [runFor, setRunFor] = useState<string | null>(null);
-  const [schedulesFor, setSchedulesFor] = useState<string | null>(null);
   const [reveal, setReveal] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -122,7 +119,6 @@ function WorkspaceCanvas({ flows, palette, vault, focusFlowId }: WorkspaceProps)
     setApproval: graph.actions.setApproval,
     save: graph.actions.save,
     run: runPipeline,
-    openSchedules: setSchedulesFor,
     toggleCollapsed: prefs.toggleCollapsed,
     remove: graph.actions.remove,
     focus: setActiveId,
@@ -166,16 +162,7 @@ function WorkspaceCanvas({ flows, palette, vault, focusFlowId }: WorkspaceProps)
     }
   };
 
-  const onNodeClick = (node: CanvasNode) => {
-    setActiveId(pipelineOf(node));
-
-    if (node.type === "trigger" && node.parentId) {
-      setSchedulesFor(node.parentId);
-    }
-  };
-
   const runView = runFor ? graph.views.get(runFor) : undefined;
-  const schedulesView = schedulesFor ? graph.views.get(schedulesFor) : undefined;
   const startsFitted = prefs.viewport === null || focusFlowId !== null;
   // A new object on every render would replace the options of a fitView call still queued in React Flow's store.
   const initialFit = useMemo(() => ({ padding: 0.2, maxZoom: 1, nodes: focusFlowId ? [{ id: focusFlowId }] : undefined }), [focusFlowId]);
@@ -204,7 +191,7 @@ function WorkspaceCanvas({ flows, palette, vault, focusFlowId }: WorkspaceProps)
                 onEdgesChange={graph.onEdgesChange}
                 onConnect={graph.actions.connect}
                 isValidConnection={graph.actions.isValidConnection}
-                onNodeClick={(_event, node) => onNodeClick(node as CanvasNode)}
+                onNodeClick={(_event, node) => setActiveId(pipelineOf(node as CanvasNode))}
                 onNodeDragStart={(_event, node) => setActiveId(pipelineOf(node as CanvasNode))}
                 onNodeDragStop={(_event, node) => void graph.actions.moved(node as CanvasNode)}
                 onMoveEnd={(_event, viewport) => prefs.saveViewport(viewport)}
@@ -222,10 +209,9 @@ function WorkspaceCanvas({ flows, palette, vault, focusFlowId }: WorkspaceProps)
                 <MiniMap pannable zoomable />
               </ReactFlow>
             )}
-            {prefs.ready && views.length === 0 && <div className="workspace-empty">No pipelines in this vault yet. New pipeline adds one with its trigger node.</div>}
+            {prefs.ready && views.length === 0 && <div className="workspace-empty">No pipelines in this vault yet. New pipeline adds an empty one; drag an agent from the palette into it.</div>}
           </div>
         </div>
-        {schedulesFor && schedulesView && <FlowSchedulesPanel flowId={schedulesView.saved ? schedulesFor : null} onClose={() => setSchedulesFor(null)} />}
         {runFor && runView && <RunDialog flowId={runFor} flowName={runView.name} onClose={() => setRunFor(null)} />}
       </div>
     </PipelineContext.Provider>

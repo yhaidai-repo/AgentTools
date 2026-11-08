@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
-using PowerLoom.Features.Flows;
 using PowerLoom.Features.Tasks.CreateTask;
 using PowerLoom.Features.Tasks.CreateTask.Models;
 using PowerLoom.Features.Tasks.Schedules.Models;
@@ -16,32 +15,32 @@ namespace PowerLoom.Features.Tasks.Schedules;
 // Scheduled tasks (user decision 2026-10-03): a schedule's tick (or "Create now") creates the task the task form described,
 // for any agent that takes its type (user decision 2026-10-14; the vault review too since 2026-10-18). The agent's own
 // cron decides when the task is picked up.
-public sealed class TaskScheduling(PowerLoomDbContext db, TaskCreation creation, ScheduledFlowRuns flowRuns, IMessageBus bus)
+public sealed class TaskScheduling(PowerLoomDbContext db, TaskCreation creation, IMessageBus bus)
 {
     // Blocked counts too: a new task would fail the same way, so the user decides (Rerun or delete) first.
     private static readonly ItemStatus[] Waiting = [ItemStatus.Open, ItemStatus.InProgress, ItemStatus.Blocked];
 
-    // Checked as on the task form, except a waiting task of its type on the PBI: a tick reports that one. A schedule of a
-    // flow is checked as the flow's run would check its new task instead.
+    // Checked as on the task form, except a waiting task of its type on the PBI: a tick reports that one.
     public async Task<Outcome<TaskSchedule>> SaveAsync(ScheduleInput input, CancellationToken cancellation)
     {
-        var existing = input.Id is null ? null : await db.TaskSchedules.SingleOrDefaultAsync(schedule => schedule.Id == input.Id, cancellation);
-
-        if (input.Id is not null && existing is null)
-            return Outcome<TaskSchedule>.Failure(Problem.NotFound($"Schedule {input.Id} doesn't exist any more."));
-
-        var flowId = input.FlowId ?? existing?.FlowId;
-        var task = await CheckedTaskAsync(input, flowId, cancellation);
+        var task = TaskOf(input);
 
         if (!task.Ok)
             return Outcome<TaskSchedule>.Failure(task.Problem);
 
-        var row = existing ?? db.TaskSchedules.Add(new TaskSchedule()).Entity;
+        var problem = await creation.ProblemAsync(task.Value, cancellation);
+
+        if (problem is not null)
+            return Outcome<TaskSchedule>.Failure(problem);
+
+        var row = input.Id is null ? db.TaskSchedules.Add(new TaskSchedule()).Entity : await db.TaskSchedules.SingleOrDefaultAsync(schedule => schedule.Id == input.Id, cancellation);
+
+        if (row is null)
+            return Outcome<TaskSchedule>.Failure(Problem.NotFound($"Schedule {input.Id} doesn't exist any more."));
 
         row.Name = task.Value.Title.Trim();
         row.AgentId = AgentStages.AnyAgentId;
         row.TaskType = task.Value.Type;
-        row.FlowId = flowId;
         row.Vault = input.Vault;
         row.Cron = input.Cron.Trim();
         row.Enabled = input.Enabled;
@@ -51,21 +50,6 @@ public sealed class TaskScheduling(PowerLoomDbContext db, TaskCreation creation,
         await db.SaveChangesAsync(cancellation);
 
         return Outcome<TaskSchedule>.Success(row);
-    }
-
-    private async Task<Outcome<NewTask>> CheckedTaskAsync(ScheduleInput input, string? flowId, CancellationToken cancellation)
-    {
-        var task = TaskOf(input);
-
-        if (!task.Ok)
-            return task;
-
-        if (flowId is not null)
-            return await flowRuns.TaskAsync(task.Value, flowId, cancellation);
-
-        var problem = await creation.ProblemAsync(task.Value, cancellation);
-
-        return problem is null ? task : Outcome<NewTask>.Failure(problem);
     }
 
     private static Outcome<NewTask> TaskOf(ScheduleInput input)
@@ -80,9 +64,8 @@ public sealed class TaskScheduling(PowerLoomDbContext db, TaskCreation creation,
 
     public Task DeleteAsync(int id, CancellationToken cancellation) => db.TaskSchedules.Where(schedule => schedule.Id == id).ExecuteDeleteAsync(cancellation);
 
-    // One tick: the schedule's task unless one of its tasks still waits (user decision 2026-10-03), or for a schedule of a
-    // flow the flow's execution unless the last one still runs. Returns what happened, also kept on the schedule for the
-    // Tasks page.
+    // One tick: the schedule's task unless one of its tasks still waits (user decision 2026-10-03). Returns what
+    // happened, also kept on the schedule for the Tasks page.
     public async Task<string> TickAsync(TaskSchedule schedule, CancellationToken cancellation)
     {
         var result = await TickResultAsync(schedule, cancellation);
@@ -99,12 +82,6 @@ public sealed class TaskScheduling(PowerLoomDbContext db, TaskCreation creation,
     {
         if (!await db.VaultExistsAsync(schedule.Vault, cancellation))
             return $"no task: {schedule.Vault} isn't an active vault.";
-
-        return schedule.FlowId is null ? await TaskTickAsync(schedule, cancellation) : await flowRuns.TickAsync(schedule, cancellation);
-    }
-
-    private async Task<string> TaskTickAsync(TaskSchedule schedule, CancellationToken cancellation)
-    {
         var waiting = await WaitingTaskIdAsync(schedule.Id, cancellation);
 
         if (waiting is not null)

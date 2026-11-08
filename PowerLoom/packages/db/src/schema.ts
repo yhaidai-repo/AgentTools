@@ -642,7 +642,6 @@ export const taskSchedule = pgTable("task_schedule", {
   enabled: boolean("enabled").notNull().default(true),
   params: jsonb("params").$type<Record<string, unknown>>().notNull().default({}), // the task the tick creates (PowerLoom's TaskParams)
   taskType: text("task_type"), // a schedule by task type (user decision 2026-10-14): its agent id is "*", params hold the task
-  flowId: text("flow_id").references((): AnyPgColumn => flow.id, { onDelete: "restrict" }), // a schedule of a flow (2026-11-06): each tick runs the flow for a new task made from params; task_type is the flow's first node's kind
   lastRunAt: ts("last_run_at"),
   lastResult: text("last_result"), // what the last tick did: the task it created, or why none
   createdAt: createdAt(),
@@ -657,7 +656,6 @@ export const flow = pgTable("flow", {
   name: text("name").notNull(),
   version: integer("version").notNull().default(1),
   definition: jsonb("definition").$type<Record<string, unknown>>().notNull(), // core parses it with flowDefinitionSchema
-  trigger: jsonb("trigger").$type<Record<string, unknown>>(), // null in v1: triggers are deferred
   position: jsonb("position").$type<{ x: number; y: number }>(), // the group's place on the Flow workspace canvas; null until moved or saved there (not part of the definition)
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -676,14 +674,12 @@ export const flowExecution = pgTable("flow_execution", {
   targetKind: text("target_kind").$type<FlowTargetKind>().notNull(),
   pbiId: integer("pbi_id"),
   itemId: text("item_id"),
-  scheduleId: integer("schedule_id").references(() => taskSchedule.id, { onDelete: "set null" }), // the task schedule whose tick started it (2026-11-06)
   status: text("status").$type<FlowExecutionStatus>().notNull(),
   error: text("error"),
   startedAt: ts("started_at").notNull().defaultNow(),
   finishedAt: ts("finished_at"),
 }, (t) => [
   index("flow_execution_vault_started_idx").on(t.vault, t.startedAt.desc()),
-  index("flow_execution_schedule_idx").on(t.scheduleId).where(sql`${t.scheduleId} is not null`),
 ]);
 
 // The vault-review agent's decisions (user decision 2026-10-03): a decided note drops out of its list tools for a while,

@@ -186,7 +186,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
   };
 
   const discard = (id: string) => {
-    const untouched = pipelines[id].name.trim() === "" && childrenOf(nodes, id).length <= 1;
+    const untouched = pipelines[id].name.trim() === "" && childrenOf(nodes, id).length === 0;
 
     if (untouched || window.confirm("Discard this pipeline? It was never saved.")) {
       drop(id);

@@ -23,12 +23,7 @@ public static class FlowTargetKinds
 
 public static class FlowNodeTypes
 {
-    public const string Trigger = "trigger";
-
     public const string Agent = "agent";
-
-    // The trigger node's fixed id (the canvas keeps one, TRIGGER_NODE_ID in TypeScript).
-    public const string TriggerId = "trigger";
 }
 
 public static class FlowEdgeKinds

@@ -8499,8 +8499,7 @@
           "vault",
           "cron",
           "enabled",
-          "taskType",
-          "flowId"
+          "taskType"
         ],
         "type": "object",
         "properties": {
@@ -8524,12 +8523,6 @@
             "type": "boolean"
           },
           "taskType": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "flowId": {
             "type": [
               "null",
               "string"
@@ -8664,12 +8657,6 @@
             "items": {
               "type": "string"
             }
-          },
-          "flowId": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },

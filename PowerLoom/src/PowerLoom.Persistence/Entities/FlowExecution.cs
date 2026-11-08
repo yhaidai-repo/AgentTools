@@ -21,8 +21,6 @@ public partial class FlowExecution
 
     public string? ItemId { get; set; }
 
-    public int? ScheduleId { get; set; }
-
     public string Status { get; set; } = null!;
 
     public string? Error { get; set; }

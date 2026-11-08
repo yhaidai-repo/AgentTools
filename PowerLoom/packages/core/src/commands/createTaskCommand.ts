@@ -63,7 +63,7 @@ async function createTask(context: CommandContext, input: CreateTaskInput) {
 }
 
 async function createSchedule(context: CommandContext, input: CreateTaskInput, cron: string) {
-  const saved = await context.powerloom.saveSchedule({ id: null, name: input.title, vault: input.vault, cron, enabled: input.enabled, taskType: input.type, description: input.description, acceptanceCriteria: input.acceptanceCriteria, pbi: input.pbi, repos: input.repos, flowId: null });
+  const saved = await context.powerloom.saveSchedule({ id: null, name: input.title, vault: input.vault, cron, enabled: input.enabled, taskType: input.type, description: input.description, acceptanceCriteria: input.acceptanceCriteria, pbi: input.pbi, repos: input.repos });
 
   return mapOutcome(saved, (schedule): CreatedTaskOrSchedule => ({ taskId: null, pbiId: null, scheduleId: schedule.id, message: `Schedule ${schedule.id} "${schedule.name}" saved (${schedule.cron}${schedule.enabled ? "" : ", off"}).` }));
 }

@@ -6,7 +6,6 @@ export interface PipelineActions {
   setApproval(id: string, approval: ApprovalMode): void;
   save(id: string): void;
   run(id: string): void;
-  openSchedules(id: string): void;
   toggleCollapsed(id: string): void;
   remove(id: string): void;
   focus(id: string): void;

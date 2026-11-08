@@ -14,7 +14,7 @@ export function taskWorkPort(powerloom: PowerLoomClient): TaskWorkPort {
     async saveSchedule(schedule) {
       const { data, error, response } = await powerloom.PUT("/api/task-schedules", { body: schedule });
 
-      return data ? { ok: true, value: { id: data.id, name: data.name, cron: data.cron, enabled: data.enabled, flowId: data.flowId } } : powerloomFailure(error, response);
+      return data ? { ok: true, value: { id: data.id, name: data.name, cron: data.cron, enabled: data.enabled } } : powerloomFailure(error, response);
     },
     async deleteSchedule(id) {
       return accepted(await powerloom.DELETE("/api/task-schedules/{id}", { params: { path: { id } } }));
