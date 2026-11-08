@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { confirmDialog } from "@powerloom/ui";
 import { TimeAgo } from "@/components/TimeAgo";
-import { confirmDialog } from "@/lib/confirmDialog";
 import type { TrashRow } from "@/models/TrashRow";
 import { trashAction } from "./actions";
 

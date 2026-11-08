@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { AppHeader, VaultSelect, VaultsDialog } from "@powerloom/ui";
+import { AppHeader, ConfirmHost, VaultSelect, VaultsDialog } from "@powerloom/ui";
 import { ActivityBar } from "@/components/ActivityBar";
-import { ConfirmHost } from "@/components/ConfirmHost";
 import { NavLinks } from "@/components/NavLinks";
 import { ContinueChat } from "@/components/ContinueChat";
 import { configUrl } from "@/lib/configUrl";

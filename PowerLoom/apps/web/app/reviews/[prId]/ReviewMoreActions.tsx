@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { confirmDialog } from "@powerloom/ui";
 import { useActionState, useState, useTransition } from "react";
 import { Dropdown } from "@/components/Dropdown";
-import { confirmDialog } from "@/lib/confirmDialog";
 import type { ActionResult } from "@/models/ActionResult";
 import { closeReviewAction, deleteReview } from "../actions";
 import { KeptForm } from "@/components/KeptForm";

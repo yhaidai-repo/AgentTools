@@ -2,6 +2,7 @@
 
 import { useEdgesState, useNodesState, type Connection } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { confirmDialog } from "@powerloom/ui";
 import { deleteFlowAction, moveFlowAction, saveFlowAction } from "@/app/actions";
 import { freeSpot } from "@/lib/nodePlacement";
 import { grownFrames, resolveOverlaps } from "@/lib/overlaps";
@@ -166,12 +167,14 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     const state = pipelines[id];
 
     if (state.saved === null) {
-      discard(id);
+      await discard(id);
 
       return;
     }
 
-    if (!window.confirm(`Delete flow "${state.saved.name}" and its finished executions?`)) {
+    const isConfirmed = await confirmDialog({ message: `Delete flow "${state.saved.name}" and its finished executions?`, confirmLabel: "Delete", isDanger: true });
+
+    if (!isConfirmed) {
       return;
     }
 
@@ -186,10 +189,10 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     }
   };
 
-  const discard = (id: string) => {
+  const discard = async (id: string) => {
     const untouched = pipelines[id].name.trim() === "" && childrenOf(nodes, id).length === 0;
 
-    if (untouched || window.confirm("Discard this pipeline? It was never saved.")) {
+    if (untouched || (await confirmDialog({ message: "Discard this pipeline? It was never saved.", confirmLabel: "Discard", isDanger: true }))) {
       drop(id);
     }
   };

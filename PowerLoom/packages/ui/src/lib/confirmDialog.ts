@@ -1,5 +1,6 @@
-import type { ConfirmOptions } from "@/models/ConfirmOptions";
-import type { DialogRequest } from "@/models/DialogRequest";
+import type { ConfirmOptions } from "../models/ConfirmOptions";
+import type { DialogRequest } from "../models/DialogRequest";
+import { confirmInBrowser, noticeInBrowser } from "./browserDialogs";
 
 type Listener = (request: DialogRequest) => void;
 
@@ -21,23 +22,21 @@ export async function noticeDialog(message: string): Promise<void> {
 }
 
 function ask(request: Omit<DialogRequest, "resolve">): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (listener) {
-      listener({ ...request, resolve });
+  const host = listener;
 
-      return;
-    }
+  if (!host) {
+    return fallback(request);
+  }
 
-    resolve(fallback(request));
-  });
+  return new Promise((resolve) => host({ ...request, resolve }));
 }
 
-function fallback({ options, isNotice }: Omit<DialogRequest, "resolve">): boolean {
+async function fallback({ options, isNotice }: Omit<DialogRequest, "resolve">): Promise<boolean> {
   if (isNotice) {
-    window.alert(options.message);
+    await noticeInBrowser(options.message);
 
     return true;
   }
 
-  return window.confirm(options.message);
+  return confirmInBrowser(options);
 }

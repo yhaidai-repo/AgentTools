@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmDialog } from "@powerloom/ui";
 import { useEffect } from "react";
 import { leavesPage } from "@/lib/leavePage";
 
@@ -13,23 +14,34 @@ export function useLeaveWarning(active: boolean) {
       return undefined;
     }
 
-    const beforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    const onClick = (event: MouseEvent) => {
-      const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    let isLeaving = false;
 
-      if (!(anchor instanceof HTMLAnchorElement)) {
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (isLeaving) {
         return;
       }
 
-      const link = { href: anchor.href, target: anchor.target, download: anchor.hasAttribute("download") };
-
-      if (leavesPage(link, window.location.href) && !window.confirm(MESSAGE)) {
-        event.preventDefault();
-        event.stopPropagation();
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    const leaveThrough = async (anchor: HTMLAnchorElement) => {
+      if (!(await confirmDialog({ message: MESSAGE, confirmLabel: "Leave", isDanger: true }))) {
+        return;
       }
+
+      isLeaving = true;
+      anchor.click();
+    };
+    const onClick = (event: MouseEvent) => {
+      const anchor = isLeaving ? null : leavingAnchor(event);
+
+      if (!anchor) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+      void leaveThrough(anchor);
     };
 
     window.addEventListener("beforeunload", beforeUnload);
@@ -40,4 +52,16 @@ export function useLeaveWarning(active: boolean) {
       document.removeEventListener("click", onClick, true);
     };
   }, [active]);
+}
+
+function leavingAnchor(event: MouseEvent): HTMLAnchorElement | null {
+  const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
+
+  if (!(anchor instanceof HTMLAnchorElement)) {
+    return null;
+  }
+
+  const link = { href: anchor.href, target: anchor.target, download: anchor.hasAttribute("download") };
+
+  return leavesPage(link, window.location.href) ? anchor : null;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { confirmDialog } from "@/lib/confirmDialog";
+import { confirmDialog } from "@powerloom/ui";
 import { deleteAgentAction } from "../../configActions";
 
 // Only for agents created in the UI; the ones shipped in code come back on the next start anyway. Its runs and the tasks

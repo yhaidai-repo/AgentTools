@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { AppHeader, VaultSelect, VaultsDialog } from "@powerloom/ui";
+import { AppHeader, ConfirmHost, VaultSelect, VaultsDialog } from "@powerloom/ui";
 import { NavLinks } from "@/components/NavLinks";
 import { configUrl } from "@/lib/configUrl";
 import { vaultChoice } from "@/lib/currentVault";
@@ -49,6 +49,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           vaultSwitch={<VaultSelect vaults={vaults} current={current} dialog={<VaultsDialog vaults={vaults} configUrl={configUrl()} />} />}
         />
         <main>{children}</main>
+        <ConfirmHost />
       </body>
     </html>
   );

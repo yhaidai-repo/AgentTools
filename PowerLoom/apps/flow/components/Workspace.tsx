@@ -3,6 +3,7 @@
 import { Background, Controls, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow, type EdgeTypes, type NodeTypes } from "@xyflow/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type DragEvent } from "react";
+import { confirmDialog } from "@powerloom/ui";
 import type { AgentPalette } from "@/lib/agents";
 import { matchingPipelines, pipelineAt, pipelineOf, targetPipeline, withFrames } from "@/lib/workspace";
 import type { CanvasNode } from "@/models/CanvasNode";
@@ -106,12 +107,14 @@ function WorkspaceCanvas({ flows, palette, vault, focusFlowId }: WorkspaceProps)
     return () => clearTimeout(timer);
   }, [query]);
 
-  const runPipeline = (id: string) => {
+  const runPipeline = async (id: string) => {
     const othersDirty = views.some((view) => view.id !== id && view.dirty);
 
-    if (!othersDirty || window.confirm("Other pipelines have unsaved changes. A run opens its execution page and loses them. Run anyway?")) {
-      setRunFor(id);
+    if (othersDirty && !(await confirmDialog({ message: "Other pipelines have unsaved changes. A run opens its execution page and loses them. Run anyway?", confirmLabel: "Run anyway", isDanger: true }))) {
+      return;
     }
+
+    setRunFor(id);
   };
 
   const headerActions: PipelineActions = {

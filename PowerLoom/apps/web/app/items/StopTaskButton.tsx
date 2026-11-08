@@ -1,7 +1,6 @@
 "use client";
 
-import { StopTaskButton as SharedStopTaskButton, type TaskButtonProps } from "@powerloom/ui";
-import { confirmDialog } from "@/lib/confirmDialog";
+import { confirmDialog, StopTaskButton as SharedStopTaskButton, type TaskButtonProps } from "@powerloom/ui";
 import { stopTaskAction } from "./actions";
 
 // The shared Stop button with this app's action and its own confirm window.

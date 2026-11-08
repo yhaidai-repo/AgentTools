@@ -1,6 +1,5 @@
 import type { FormEvent, MouseEvent } from "react";
-import { confirmDialog } from "@/lib/confirmDialog";
-import type { ConfirmOptions } from "@/models/ConfirmOptions";
+import { confirmDialog, type ConfirmOptions } from "@powerloom/ui";
 
 // A submit button that asks first: the click is held, and the form is submitted with that button once confirmed (its
 // own action and data-action still decide what runs).

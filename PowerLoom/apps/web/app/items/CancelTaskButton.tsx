@@ -1,7 +1,6 @@
 "use client";
 
-import { CancelTaskButton as SharedCancelTaskButton, type TaskButtonProps } from "@powerloom/ui";
-import { confirmDialog, noticeDialog } from "@/lib/confirmDialog";
+import { CancelTaskButton as SharedCancelTaskButton, confirmDialog, noticeDialog, type TaskButtonProps } from "@powerloom/ui";
 import { cancelTaskAction } from "./actions";
 
 // The shared Cancel entry of the header's ⋯ menu with this app's action and its own windows.
