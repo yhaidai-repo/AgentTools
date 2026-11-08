@@ -25,7 +25,7 @@ public static class TaskEdit
             return Outcome<EditedTask>.Failure(problem);
 
         task!.Title = request.Title.Trim();
-        task.Body = request.Description.Trim();
+        task.Body = DemonstrationInputBlock.KeepIn(request.Description.Trim(), task.Body);
         task.Data = WithCriteria(task.Data, request.AcceptanceCriteria.Trim());
         await db.SaveChangesAsync(cancellation);
 

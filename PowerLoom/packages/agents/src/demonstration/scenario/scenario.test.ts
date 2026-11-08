@@ -26,6 +26,13 @@ function signIn(overrides: Record<string, unknown> = {}) {
 }
 
 describe("scenario validation", () => {
+  it("accepts a dropdown found by one of its options", () => {
+    const result = validateScenario(scenario({ steps: [{ action: "select", target: { option: "Medicare discrapancy" }, value: "Medicare discrapancy" }] }), ORIGINS);
+
+    assert.ok("scenario" in result, JSON.stringify(result));
+    assert.equal(selectorOf({ option: "Medicare discrapancy" }), 'css=select:has(option:text-is("Medicare discrapancy")) >> visible=true');
+  });
+
   it("accepts a scenario with targets by role, label and text inside the allowed origins", () => {
     const result = validateScenario(scenario(), ORIGINS);
 

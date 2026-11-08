@@ -9,6 +9,7 @@ export const scenarioTargetSchema = z.union([
   z.object({ role: z.string().regex(/^[a-z]+$/).describe("ARIA role: button, link, tab, textbox, checkbox, combobox, menuitem, row, heading…"), name: text(120).describe("Accessible name, e.g. the button's text") }).strict(),
   z.object({ label: text(120).describe("The visible label of a form field; when the label isn't linked to its field, the first field after it") }).strict(),
   z.object({ text: text(120).describe("Visible text of the element") }).strict(),
+  z.object({ option: text(120).describe("A dropdown with no label, found by the exact text of one of its options") }).strict(),
 ]);
 
 export const scenarioStepSchema = z.discriminatedUnion("action", [
