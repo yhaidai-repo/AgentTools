@@ -14,6 +14,7 @@ import "@powerloom/ui/station-line.css";
 import "@powerloom/ui/chrome-controls.css";
 import "@powerloom/ui/chrome-panels.css";
 import "@powerloom/ui/chrome-lists.css";
+import "@powerloom/ui/chrome-text.css";
 import "./globals.css";
 import "./styles/shell.css";
 import "./styles/panels.css";
@@ -21,13 +22,13 @@ import "./styles/dashboard.css";
 import "./styles/pbis.css";
 import "./styles/pbi-page.css";
 import "./styles/forms.css";
-import "./styles/tasks.css";
+import "@powerloom/ui/tasks.css";
 import "./styles/reviews.css";
 import "./styles/vault.css";
 import "@powerloom/ui/runs.css";
 import "./styles/agents.css";
 import "./styles/settings.css";
-import "./styles/results.css";
+import "@powerloom/ui/results.css";
 
 export const metadata: Metadata = {
   title: "PowerLoom",

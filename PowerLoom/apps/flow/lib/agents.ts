@@ -33,9 +33,17 @@ export async function loadAgentIds(): Promise<string[]> {
   return (await new PostgresAgentConfigStore(getPool()).list()).map((agent) => agent.id);
 }
 
-/** The agents a flow can use: every stored agent but the retired ones, whose stored copy stays for the runs that name it. */
+// An agent's name as people read it; null when it is no longer configured.
+export async function loadAgentLabel(agentId: string): Promise<string | null> {
+  return (await new PostgresAgentConfigStore(getPool()).get(agentId))?.label ?? null;
+}
+
+/**
+ * The agents a flow can use: every stored agent but the retired ones, whose stored copy stays for the runs that name it,
+ * and those that handle no task kind (a permissions record such as the MCP's), which can never be a node.
+ */
 export function paletteAgentsOf(definitions: AgentDefinition[]): FlowAgent[] {
-  return withoutRetiredAgents(definitions).map(toFlowAgent);
+  return withoutRetiredAgents(definitions).filter((agent) => agent.handles.length > 0).map(toFlowAgent);
 }
 
 function toFlowAgent(agent: AgentDefinition): FlowAgent {

@@ -1,4 +1,5 @@
 import { enabledRepos } from "@powerloom/core";
+import { ResultBlock } from "@powerloom/ui";
 import Link from "next/link";
 import { LocalTime } from "@/components/LocalTime";
 import { Panel } from "@/components/Panel";
@@ -8,10 +9,11 @@ import { formatDuration, formatUsd } from "@/lib/format";
 import { obsidianDocsLink } from "@/lib/obsidian";
 import type { PbiDetail } from "@/lib/pbiDetail";
 import { versionKey } from "@/lib/resultLinks";
+import { loadResult } from "@/lib/resultContent";
 import { loadPbiResultSets } from "@/lib/resultVersions";
+import { taskHrefs } from "@/lib/taskHrefs";
 import type { ResultSet } from "@/models/ResultSet";
 import type { ResultVersion } from "@/models/ResultVersion";
-import { ResultBlock } from "../../results/ResultBlock";
 import { ChildItemRows } from "./ChildItemRows";
 import { ItemList } from "./ItemList";
 import { PbiReposForm } from "./PbiReposForm";
@@ -37,7 +39,7 @@ export async function AgentsTab({ detail, chosen }: { detail: PbiDetail; chosen:
   return (
     <div className="pbi-columns">
       <div>
-        {sets.map((set) => <Panel key={set.key} title={<SetTitle set={set} />} aside={<VersionCount set={set} />}><ResultBlock set={set} chosen={chosen} hrefOf={hrefOf} /></Panel>)}
+        {sets.map((set) => <Panel key={set.key} title={<SetTitle set={set} />} aside={<VersionCount set={set} />}><ResultBlock set={set} chosen={chosen} hrefOf={hrefOf} hrefs={taskHrefs} loadResult={loadResult} /></Panel>)}
         <QuestionsAndTasks detail={detail} />
       </div>
       <div>

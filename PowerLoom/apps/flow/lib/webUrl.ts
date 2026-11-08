@@ -4,10 +4,14 @@ export function webUrl(): string {
   return (process.env.WEB_URL ?? "http://127.0.0.1:3100").replace(/\/$/, "");
 }
 
-// A task's page: under its PBI, or on the Tasks page for items without one (web's itemPath; /tasks/<id> redirects to
-// the PBI page when the item has one).
-export function taskUrl(itemId: string, pbiId: number | null): string {
-  return pbiId === null ? `${webUrl()}/tasks/${encodeURIComponent(itemId)}` : `${webUrl()}/pbis/${pbiId}/items/${encodeURIComponent(itemId)}`;
+// A task's page in Flow (it has no PBI redirect: a task of a PBI opens here too).
+export function taskUrl(itemId: string): string {
+  return `/tasks/${encodeURIComponent(itemId)}`;
+}
+
+// An execution's page in Flow.
+export function executionUrl(executionId: string): string {
+  return `/executions/${encodeURIComponent(executionId)}`;
 }
 
 // A run's page in Flow.

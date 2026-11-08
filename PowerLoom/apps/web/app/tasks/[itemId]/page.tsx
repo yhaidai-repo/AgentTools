@@ -1,21 +1,21 @@
 import { notFound, redirect } from "next/navigation";
+import { WebItemView } from "@/app/items/WebItemView";
 import { itemPath } from "@/lib/items";
-import { loadItemDetail } from "@/lib/pbiDetail";
-import { ItemView } from "@/app/items/ItemView";
+import { loadItemPage } from "@/lib/pbiDetail";
 
 export const dynamic = "force-dynamic";
 
 // Items without a PBI live here; an item of a PBI opens under its PBI.
 export default async function TaskItemPage({ params, searchParams }: { params: Promise<{ itemId: string }>; searchParams: Promise<{ v?: string }> }) {
-  const detail = await loadItemDetail(decodeURIComponent((await params).itemId));
+  const page = await loadItemPage(decodeURIComponent((await params).itemId));
 
-  if (!detail) {
+  if (!page) {
     notFound();
   }
 
-  if (detail.item.pbiId !== null) {
-    redirect(itemPath(detail.item));
+  if (page.detail.item.pbiId !== null) {
+    redirect(itemPath(page.detail.item));
   }
 
-  return <ItemView detail={detail} chosen={(await searchParams).v} />;
+  return <WebItemView page={page} chosen={(await searchParams).v} />;
 }

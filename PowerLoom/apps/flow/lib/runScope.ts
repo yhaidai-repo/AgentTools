@@ -6,9 +6,9 @@ import type { RunsParams } from "@/models/RunsParams";
 import { getDb } from "./db";
 import { unlessFlowTablesMissing } from "./flowTables";
 
-// The scope the address asks for: an execution, else a flow (a flow the vault doesn't have is no scope). What a scope
+// The scope the address of a list asks for (Runs, Tasks): an execution, else a flow (a flow the vault doesn't have is no scope). What a scope
 // needs is read only when it is set.
-export async function resolveRunScope(params: RunsParams, vault: string): Promise<RunScope | null> {
+export async function resolveRunScope(params: Pick<RunsParams, "flow" | "execution">, vault: string): Promise<RunScope | null> {
   const execution = params.execution?.trim();
   const flowId = params.flow?.trim();
 

@@ -1,5 +1,5 @@
 import { agentRun, attachment, design, localItem, refinement, vaultCapture, workItem } from "@powerloom/db";
-import { ATTACHMENT_SUMMARY_COLUMNS, latestPbiEstimate, latestPlan, loadItemDetail as loadItemDetailOf, pbiRepoEntries, readBug, readChildItems } from "@powerloom/core";
+import { ATTACHMENT_SUMMARY_COLUMNS, latestPbiEstimate, latestPlan, loadItemDetail as loadItemDetailOf, loadItemPage as loadItemPageOf, pbiRepoEntries, readBug, readChildItems } from "@powerloom/core";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { loadRunTotals } from "./agentTotals";
 import { getDb } from "./db";
@@ -40,6 +40,11 @@ async function loadRelations(adoId: number, parentId: number | null) {
 // One item with its uploads, its runs and its findings (core, shared with task.get) with the web's database.
 export function loadItemDetail(itemId: string) {
   return loadItemDetailOf(getDb(), itemId);
+}
+
+// One item as its page shows it: the item with its uploads, runs and findings, its hand-off and its result sets.
+export function loadItemPage(itemId: string) {
+  return loadItemPageOf(getDb(), itemId);
 }
 
 export type PbiDetail = NonNullable<Awaited<ReturnType<typeof loadPbiDetail>>>;

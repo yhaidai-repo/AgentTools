@@ -1,0 +1,37 @@
+import { ACCEPTED_EXTENSIONS } from "@powerloom/attachments";
+import type { ItemPage } from "@powerloom/core";
+import { ItemView, type ItemActions, type ItemParts } from "@powerloom/ui";
+import { RunWatch } from "@/components/RunWatch";
+import { getAgentConfig } from "@/lib/agentConfig";
+import { loadResult } from "@/lib/resultContent";
+import { taskHrefs } from "@/lib/taskHrefs";
+import { attachTaskFiles, closeItem, editTaskAction, saveTaskNotes, submitFindingAction } from "./actions";
+import { CancelTaskButton } from "./CancelTaskButton";
+import { ContinueItem } from "./ContinueItem";
+import { DeleteItemButton } from "./DeleteItemButton";
+import { RerunTaskButton } from "./RerunTaskButton";
+
+const ACTIONS: ItemActions = { close: closeItem, edit: editTaskAction, saveNotes: saveTaskNotes, attach: attachTaskFiles, submitFinding: submitFindingAction };
+
+// One item's page in the web app: the shared view with this app's actions, buttons and links, its chat launcher and the
+// watcher that refreshes the page once when a run starts or ends.
+export async function WebItemView({ page, chosen }: { page: ItemPage; chosen: string | undefined }) {
+  const parts: ItemParts = {
+    RerunButton: RerunTaskButton,
+    CancelButton: CancelTaskButton,
+    DeleteButton: DeleteItemButton,
+    accept: ACCEPTED_EXTENSIONS.join(","),
+    continueAction: <ContinueItem item={page.detail.item} />,
+    watch: <RunWatch />,
+  };
+
+  return <ItemView page={{ ...page, runningLabel: await runningLabelOf(page) }} chosen={chosen} hrefs={taskHrefs} actions={ACTIONS} parts={parts} loadResult={loadResult} />;
+}
+
+// The working agent's label, or null while no run works on the task.
+async function runningLabelOf(page: ItemPage): Promise<string | null> {
+  const running = page.detail.runs.find((run) => run.outcome === "running");
+  const agent = running ? await getAgentConfig().get(running.stage) : null;
+
+  return agent?.label ?? null;
+}

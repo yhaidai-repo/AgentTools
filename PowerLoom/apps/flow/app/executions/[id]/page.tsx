@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { ExecutionResults } from "@/components/ExecutionResults";
 import { ExecutionView } from "@/components/ExecutionView";
 import { FlowTablesMissing } from "@/components/FlowTablesMissing";
 import { NoVault } from "@/components/NoVault";
@@ -9,8 +10,9 @@ import { unlessFlowTablesMissing } from "@/lib/flowTables";
 
 export const dynamic = "force-dynamic";
 
-// One execution: its stations line, the run in progress and the results of every run, Cancel while it runs; polls while running.
-export default async function ExecutionPage({ params }: { params: Promise<{ id: string }> }) {
+// One execution: its stations line, the run in progress and the results of every run, with their versions (`?v=`), Cancel
+// while it runs; polls while running.
+export default async function ExecutionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ v?: string }> }) {
   const vault = await currentVault();
 
   if (!vault) return <NoVault title="Execution" />;
@@ -24,5 +26,5 @@ export default async function ExecutionPage({ params }: { params: Promise<{ id: 
 
   if (!execution) notFound();
 
-  return <ExecutionView initial={execution} agents={palette.agents} />;
+  return <ExecutionView initial={execution} agents={palette.agents} results={<ExecutionResults executionId={execution.id} runs={execution.runs} chosen={(await searchParams).v} />} />;
 }

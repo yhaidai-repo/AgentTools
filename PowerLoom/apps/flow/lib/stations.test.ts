@@ -36,7 +36,7 @@ function run(runId: number, nodeId: string, seconds: number): RunView {
 }
 
 function execution(status: ExecutionView["status"], steps: StepView[], runs: RunView[] = []): ExecutionView {
-  return { id: "FX-1", flowId: "f", flowName: "F", flowVersion: 1, status, error: null, startedAt: "", finishedAt: null, target: { kind: "task", label: "", url: "" }, definition, steps, runs, progress: { done: 0, total: 0 } };
+  return { id: "FX-1", flowId: "f", flowName: "F", flowVersion: 1, status, error: null, startedAt: "", finishedAt: null, target: { kind: "task", label: "", url: "", external: false }, definition, steps, runs, progress: { done: 0, total: 0 } };
 }
 
 describe("topologicalOrder", () => {
@@ -85,8 +85,8 @@ describe("stationsOf", () => {
     const view = execution("done", [step("plan", "planner", "done"), step("build", "builder", "done"), step("research", "researcher", "skipped", null)], [run(1, "plan", 90), run(2, "plan", 30), run(3, "build", 20)]);
     const [plan, build, research] = stationsOf(view, agents);
 
-    assert.equal(plan.detail, "2 min · 2 runs");
-    assert.equal(build.detail, "20 s · 1 run");
+    assert.equal(plan.detail, "2m 0s · 2 runs");
+    assert.equal(build.detail, "20s · 1 run");
     assert.equal(research.detail, "skipped");
   });
 

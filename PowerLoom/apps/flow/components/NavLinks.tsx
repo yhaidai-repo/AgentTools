@@ -7,6 +7,7 @@ const PAGES = [
   { href: "/", label: "Flows" },
   { href: "/executions", label: "Executions" },
   { href: "/runs", label: "Runs" },
+  { href: "/tasks", label: "Tasks" },
 ];
 
 const WEB_PAGES = [{ path: "/pbis", label: "Backlog" }];

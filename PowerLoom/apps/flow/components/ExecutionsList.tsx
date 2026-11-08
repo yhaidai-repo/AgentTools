@@ -6,9 +6,10 @@ import { LocalTime } from "@powerloom/ui";
 import { progressPercent } from "@/lib/stepLooks";
 import type { ExecutionView } from "@/lib/views";
 import { StatusBadge } from "./StatusBadge";
+import { TargetLink } from "./TargetLink";
 
 // The vault's executions, newest first, one flow or all of them: status, progress (done steps over the steps the
-// execution reaches) and the target in the web app.
+// execution reaches) and the target.
 export function ExecutionsList({ executions, flows, flowId }: { executions: ExecutionView[]; flows: { id: string; name: string }[]; flowId: string | null }) {
   const router = useRouter();
 
@@ -45,7 +46,7 @@ export function ExecutionsList({ executions, flows, flowId }: { executions: Exec
                 <tr key={execution.id}>
                   <td><Link href={`/executions/${encodeURIComponent(execution.id)}`}><code>{execution.id}</code></Link></td>
                   <td className="title"><Link href={`/?flow=${encodeURIComponent(execution.flowId)}`}>{execution.flowName}</Link> <span className="faint">v{execution.flowVersion}</span></td>
-                  <td><a href={execution.target.url} target="_blank" rel="noreferrer">{execution.target.label} ↗</a></td>
+                  <td><TargetLink target={execution.target} /></td>
                   <td><StatusBadge tone={execution.status} /></td>
                   <td>
                     <div className="progress-cell" title={`${execution.progress.done} of ${execution.progress.total} steps done`}>

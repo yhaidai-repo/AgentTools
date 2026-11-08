@@ -1,8 +1,7 @@
-import type { Station, StationState } from "@powerloom/ui";
+import { formatDuration, type Station, type StationState } from "@powerloom/ui";
 import type { FlowDefinition } from "@powerloom/core/src/models/FlowDefinition";
 import type { FlowAgent } from "@/models/FlowAgent";
 import { disabledAgentsOf } from "./disabledAgents";
-import { formatDuration } from "./format";
 import { isStepUnstarted, stepTone } from "./stepLooks";
 import type { ExecutionView, RunView, StepView } from "./views";
 
@@ -90,5 +89,5 @@ function detailOf(state: StationState, runs: RunView[]): string {
     return "";
   }
 
-  return `${formatDuration(runs.reduce((sum, run) => sum + run.seconds, 0))} · ${runs.length === 1 ? "1 run" : `${runs.length} runs`}`;
+  return `${formatDuration(runs.reduce((sum, run) => sum + run.seconds, 0) * 1000)} · ${runs.length === 1 ? "1 run" : `${runs.length} runs`}`;
 }

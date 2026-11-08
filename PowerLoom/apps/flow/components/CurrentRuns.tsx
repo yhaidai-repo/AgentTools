@@ -1,5 +1,5 @@
+import { formatDuration } from "@powerloom/ui";
 import Link from "next/link";
-import { formatDuration } from "@/lib/format";
 import type { RunView } from "@/lib/views";
 
 // The runs in progress right now (parallel nodes can have several): the agent, its task, how long it has run, the run's
@@ -17,8 +17,8 @@ function CurrentRun({ run }: { run: RunView }) {
   return (
     <div className="card current-run">
       <code>{run.agent}</code>
-      <a href={run.taskUrl} target="_blank" rel="noreferrer">{run.taskTitle} ↗</a>
-      <span className="muted">running for {formatDuration(run.seconds)}</span>
+      <Link href={run.taskUrl}>{run.taskTitle}</Link>
+      <span className="muted">running for {formatDuration(run.seconds * 1000)}</span>
       <Link href={run.runUrl} className="end">RUN-{run.runId}</Link>
     </div>
   );

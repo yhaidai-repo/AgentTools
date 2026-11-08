@@ -198,15 +198,6 @@ td .chips {
   opacity: 0.6;
 }
 
-.answer-form {
-  display: grid;
-  gap: 6px;
-}
-
-.answer-form textarea {
-  width: 100%;
-}
-
 /* A section heading with its actions on one line (e.g. "Imports" + "Import now"). */
 .section-head {
   margin: 24px 0 8px;
@@ -292,71 +283,6 @@ label.inline {
   gap: 6px;
 }
 
-/* Rendered markdown (MarkdownBlock): normal text flow instead of the plain block's pre-wrap. */
-.markdown-block {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-}
-
-.markdown-block > .link-button {
-  justify-self: end;
-}
-
-.text-block.markdown {
-  white-space: normal;
-}
-
-.text-block.markdown img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
-
-/* Markdown wraps inside its panel: no sideways scroll (user, 2026-10-18), so its tables and inline code break lines.
-   A cell keeps at least 8 characters: breaking anywhere let a verdict column shrink to one letter a line, while long
-   file names still break instead of widening the table. */
-.text-block.markdown table {
-  table-layout: auto;
-  width: 100%;
-}
-
-.text-block.markdown th,
-.text-block.markdown td {
-  min-width: 8ch;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  vertical-align: top;
-}
-
-.text-block.markdown :not(pre) > code {
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-
-.text-block.markdown > :first-child {
-  margin-top: 0;
-}
-
-.text-block.markdown > :last-child {
-  margin-bottom: 0;
-}
-
-.text-block.markdown table {
-  width: auto;
-  margin: 8px 0;
-}
-
-.text-block.markdown th,
-.text-block.markdown td {
-  border: 1px solid var(--border);
-  padding: 4px 8px;
-}
-
-.text-block.markdown code {
-  font-size: 12px;
-}
-
 /* Settings: the repos the pull request check covers, in columns. */
 .repo-choices {
   display: grid;
@@ -435,11 +361,6 @@ button:disabled {
   gap: 8px;
 }
 
-.actions > input,
-.actions > select {
-  min-width: 0;
-}
-
 pre {
   margin: 8px 0;
   padding: 10px;
@@ -501,17 +422,6 @@ ol.trace summary {
   margin: 0;
 }
 
-.card h3 {
-  margin: 0 0 6px;
-  font-size: 15px;
-}
-
-form.close-item {
-  display: grid;
-  gap: 8px;
-  max-width: 720px;
-}
-
 /* A link that looks like a button: primary like `button`, or secondary. */
 a.button {
   display: inline-block;
@@ -540,22 +450,6 @@ fieldset.field-group {
 
 label.choice {
   align-items: flex-start;
-}
-
-.text-block {
-  white-space: pre-wrap;
-  padding: 10px 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-ul.item-list li {
-  margin: 2px 0;
-}
-
-.result-section {
-  margin-top: 16px;
 }
 
 .skill-choice > span {
@@ -673,9 +567,6 @@ details.context-size > p {
 }
 
 /* Structured human tasks: numbered steps, each query with its language and a Copy button. */
-ol.human-steps > li {
-  margin-bottom: 16px;
-}
 
 ol.human-steps p {
   margin: 4px 0;
@@ -688,10 +579,6 @@ ol.human-steps p {
 
 .markdown-text > :last-child {
   margin-bottom: 0;
-}
-
-.markdown-text.step-action {
-  font-weight: 600;
 }
 
 .query-block .actions {
@@ -786,23 +673,6 @@ tr.context-row {
 
 tbody[data-folded] tr.child-row {
   display: none;
-}
-
-/* File picker that also takes pasted and dropped files (user decision 2026-10-09). */
-.file-input {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border: 1px dashed var(--border);
-  border-radius: 6px;
-}
-
-.file-input:focus-within,
-.file-input:focus {
-  border-color: var(--accent);
-  outline: none;
 }
 
 .chat-options { display: grid; gap: 6px; max-height: 42vh; overflow-y: auto; }

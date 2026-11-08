@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Workspace packages ship TypeScript sources (core pulls the vault, sql, confluence and usage packages in).
-  transpilePackages: ["@powerloom/db", "@powerloom/core", "@powerloom/client", "@powerloom/ui", "@powerloom/vault", "@powerloom/sql", "@powerloom/confluence", "@agenttools/usage", "@agenttools/config"],
+  transpilePackages: ["@powerloom/db", "@powerloom/core", "@powerloom/attachments", "@powerloom/client", "@powerloom/ui", "@powerloom/vault", "@powerloom/sql", "@powerloom/confluence", "@agenttools/usage", "@agenttools/config"],
   serverExternalPackages: ["pg", "mssql"],
   // No generated AGENTS.md / CLAUDE.md in the app folder: the vault and the repo root hold the agent rules.
   agentRules: false,

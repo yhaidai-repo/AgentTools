@@ -1,8 +1,9 @@
+import type { FlowScope } from "./FlowScope";
 import type { TaskBucket } from "./TaskBucket";
 
 // The Tasks page filters, read from the URL. pbi: "" any, "none" items without a PBI, or a PBI's id. status: what the
 // task waits for (a status pill), "all" for every one.
-export interface TaskFilter {
+export interface TaskFilter extends FlowScope {
   kind: string;
   status: TaskBucket | "all";
   pbi: string;

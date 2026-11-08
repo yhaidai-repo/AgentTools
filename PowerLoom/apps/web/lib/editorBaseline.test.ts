@@ -11,7 +11,8 @@ it("all three editors preserve text/baseline pairs across conflict, failure, sav
   const root = fileURLToPath(new URL("../", import.meta.url));
   const bundle = await build({
     stdin: { contents: `import React from 'react'; import {createRoot} from 'react-dom/client';
-      import {SkillEditor} from './app/skills/[name]/SkillEditor'; import {TaskNotesForm} from './app/items/TaskNotesForm'; import {UserNotesForm} from './app/pbis/[adoId]/UserNotesForm';
+      import {SkillEditor} from './app/skills/[name]/SkillEditor'; import {TaskNotesForm as SharedTaskNotesForm} from '../../packages/ui/src/tasks/TaskNotesForm'; import {UserNotesForm} from './app/pbis/[adoId]/UserNotesForm';
+      const TaskNotesForm = (props) => <SharedTaskNotesForm {...props} action={async (previous,form) => {window.submissions.push(Object.fromEntries(form));return window.nextOutcome;}}/>;
       const root = createRoot(document.getElementById('root'));
       window.renderFixture = (kind,text,hash) => root.render(<React.Fragment><div key={kind} data-editor-kind={kind}>{kind === 'skill' ? <SkillEditor name="synthetic" content={text} hash={hash}/> : kind === 'task' ? <TaskNotesForm itemId="AT-synthetic" path="/unused" text={text}/> : <UserNotesForm adoId={1} text={text}/>}</div><textarea id="unrelated" defaultValue="Unrelated field"/></React.Fragment>);`, resolveDir: root, loader: "tsx" },
     bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic", alias: { "@": root }, define: { "process.env.NODE_ENV": '"development"' },

@@ -2,18 +2,12 @@ import type { FlowRunEstimate } from "@powerloom/core/src/models/FlowRunEstimate
 import type { RunView } from "./views";
 
 export interface ShownResult {
-  kind: "result" | "error" | "outputs" | "none";
+  kind: "error" | "outputs" | "none";
   text: string;
 }
 
-/** What the Results section shows of a run: the result it wrote, else its result items' text, its error, the names of its outputs, else nothing. */
-export function shownResultOf(run: Pick<RunView, "resultBody" | "resultItemsBody" | "error" | "outputs">): ShownResult {
-  const text = run.resultBody || run.resultItemsBody;
-
-  if (text) {
-    return { kind: "result", text };
-  }
-
+/** What the Results section shows of a run that wrote no result of its own: its error, else the names of its outputs, else nothing. */
+export function shownResultOf(run: Pick<RunView, "error" | "outputs">): ShownResult {
   if (run.error) {
     return { kind: "error", text: run.error };
   }
