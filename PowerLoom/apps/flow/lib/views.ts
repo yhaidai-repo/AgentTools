@@ -94,7 +94,7 @@ function runViewOf(run: FlowExecutionRun, execution: FlowExecution): RunView {
   };
 }
 
-function targetOf(execution: FlowExecution): TargetView {
+export function targetOf(execution: Pick<FlowExecution, "targetKind" | "itemId" | "pbiId">): TargetView {
   if (execution.targetKind === "task" && execution.itemId) {
     return { kind: "task", label: execution.itemId, url: taskUrl(execution.itemId), external: false };
   }
