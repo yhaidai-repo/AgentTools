@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { readCollapsed, readViewport, writeCollapsed, writeViewport } from "@/lib/workspacePrefs";
+import { readCollapsed, readPaletteFolded, readViewport, writeCollapsed, writePaletteFolded, writeViewport } from "@/lib/workspacePrefs";
 import type { Viewport } from "@/models/Viewport";
 
 export interface WorkspacePrefs {
@@ -9,21 +9,26 @@ export interface WorkspacePrefs {
   ready: boolean;
   collapsed: ReadonlySet<string>;
   viewport: Viewport | null;
+  paletteFolded: boolean;
   toggleCollapsed(id: string): void;
   renameCollapsed(from: string, to: string): void;
   forget(id: string): void;
   saveViewport(viewport: Viewport): void;
+  togglePaletteFolded(): void;
 }
 
-// What the viewer keeps per vault: the collapsed pipelines and the viewport, in localStorage (lib/workspacePrefs).
+// What the viewer keeps per vault: the collapsed pipelines and the viewport; and whether the agent panel is folded. All in
+// localStorage (lib/workspacePrefs).
 export function useWorkspacePrefs(vault: string): WorkspacePrefs {
   const [ready, setReady] = useState(false);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [viewport, setViewport] = useState<Viewport | null>(null);
+  const [paletteFolded, setPaletteFolded] = useState(false);
 
   useEffect(() => {
     setCollapsed(readCollapsed(vault));
     setViewport(readViewport(vault));
+    setPaletteFolded(readPaletteFolded());
     setReady(true);
   }, [vault]);
 
@@ -49,6 +54,10 @@ export function useWorkspacePrefs(vault: string): WorkspacePrefs {
   });
   const forget = (id: string) => change((next) => void next.delete(id));
   const saveViewport = (next: Viewport) => writeViewport(vault, next);
+  const togglePaletteFolded = () => {
+    setPaletteFolded(!paletteFolded);
+    writePaletteFolded(!paletteFolded);
+  };
 
-  return { ready, collapsed, viewport, toggleCollapsed, renameCollapsed, forget, saveViewport };
+  return { ready, collapsed, viewport, paletteFolded, toggleCollapsed, renameCollapsed, forget, saveViewport, togglePaletteFolded };
 }

@@ -9,12 +9,16 @@ import { matchingPipelines, pipelineAt, pipelineOf, targetPipeline, withFrames }
 import type { CanvasNode } from "@/models/CanvasNode";
 import type { FlowAgent } from "@/models/FlowAgent";
 import type { PipelineActions } from "@/models/PipelineActions";
+import type { Point } from "@/models/Point";
 import type { WorkspaceFlow } from "@/models/WorkspaceFlow";
 import { AgentNode } from "./AgentNode";
 import { FlowEdgeView } from "./FlowEdgeView";
+import { focusPipelineName } from "./focusPipelineName";
+import { minimapLooks } from "./minimapLooks";
 import { DRAG_TYPE, Palette } from "./Palette";
 import { PipelineContext } from "./PipelineContext";
 import { PipelineGroup } from "./PipelineGroup";
+import { PipelineSearch } from "./PipelineSearch";
 import { RunDialog } from "./RunDialog";
 import { useLeaveWarning } from "./useLeaveWarning";
 import { useWorkspaceGraph } from "./useWorkspaceGraph";
@@ -29,6 +33,8 @@ const RUNNING_REFRESH_MS = 5000;
 interface WorkspaceProps {
   flows: WorkspaceFlow[];
   palette: AgentPalette;
+  /** Each palette agent's page in Management, by agent id. */
+  agentUrls: Readonly<Record<string, string>>;
   vault: string;
   /** The flow `?flow=` named: the view opens on its group. */
   focusFlowId: string | null;
@@ -42,9 +48,10 @@ export function Workspace(props: WorkspaceProps) {
   );
 }
 
-// One canvas with every pipeline of the vault, each edited in place and saved on its own. The palette stays on the left:
-// a drop lands in the pipeline under the pointer. The search dims the other pipelines and fits the view to the matches.
-function WorkspaceCanvas({ flows, palette, vault, focusFlowId }: WorkspaceProps) {
+// One canvas with every pipeline of the vault, each edited in place and saved on its own. The palette floats on the left:
+// a drop lands in the pipeline under the pointer, or starts a new one on empty canvas. The search dims the other pipelines
+// and fits the view to the matches.
+function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: WorkspaceProps) {
   const router = useRouter();
   const { screenToFlowPosition, fitView } = useReactFlow();
   const prefs = useWorkspacePrefs(vault);
@@ -52,7 +59,6 @@ function WorkspaceCanvas({ flows, palette, vault, focusFlowId }: WorkspaceProps)
   const [activeId, setActiveId] = useState<string | null>(null);
   const [runFor, setRunFor] = useState<string | null>(null);
   const [reveal, setReveal] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const agents = useMemo(() => new Map(palette.agents.map((agent) => [agent.id, { label: agent.label, handles: agent.handles }])), [palette.agents]);
   const running = useMemo(() => new Map(flows.flatMap((flow) => (flow.runningExecutionId ? [[flow.id, flow.runningExecutionId] as const] : []))), [flows]);
@@ -77,6 +83,7 @@ function WorkspaceCanvas({ flows, palette, vault, focusFlowId }: WorkspaceProps)
   const matching = useMemo(() => matchingPipelines(views, query), [views, query]);
   const dimmed = useMemo(() => new Set(matching ? views.filter((view) => !matching.has(view.id)).map((view) => view.id) : []), [matching, views]);
   const drawn = useMemo(() => withFrames(graph.nodes, { collapsed: prefs.collapsed, dimmed }), [graph.nodes, prefs.collapsed, dimmed]);
+  const minimap = useMemo(() => minimapLooks(palette.order), [palette.order]);
 
   useLeaveWarning(dirtyCount > 0);
 
@@ -127,23 +134,28 @@ function WorkspaceCanvas({ flows, palette, vault, focusFlowId }: WorkspaceProps)
     focus: setActiveId,
   };
 
-  const addPipeline = () => {
-    const id = graph.actions.addPipeline();
+  // Dropped on empty canvas the frame sits at the drop point; started from the palette it goes below the others and the
+  // view moves to it.
+  const startPipeline = (agent: FlowAgent, point: Point | null) => {
+    const id = graph.actions.addPipeline(point, agent);
 
     setActiveId(id);
-    setReveal(id);
+    requestAnimationFrame(() => focusPipelineName(id));
+
+    if (point === null) {
+      setReveal(id);
+    }
   };
 
   const addToActive = (agent: FlowAgent) => {
     const target = targetPipeline(activeId, views.map((view) => view.id));
 
     if (target === null) {
-      setNotice("Click a pipeline first, or drag the agent into one.");
+      startPipeline(agent, null);
 
       return;
     }
 
-    setNotice(null);
     graph.actions.addAgent(target, agent, null);
   };
 
@@ -156,73 +168,69 @@ function WorkspaceCanvas({ flows, palette, vault, focusFlowId }: WorkspaceProps)
     event.preventDefault();
 
     const agent = palette.agents.find((candidate) => candidate.id === event.dataTransfer.getData(DRAG_TYPE));
+
+    if (!agent) {
+      return;
+    }
+
     const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
     const target = pipelineAt(graph.nodes, point, prefs.collapsed);
 
-    if (agent && target) {
-      setActiveId(target);
-      graph.actions.addAgent(target, agent, point);
+    if (target === null) {
+      startPipeline(agent, point);
+
+      return;
     }
+
+    setActiveId(target);
+    graph.actions.addAgent(target, agent, point);
   };
 
   const runView = runFor ? graph.views.get(runFor) : undefined;
   const startsFitted = prefs.viewport === null || focusFlowId !== null;
   // A new object on every render would replace the options of a fitView call still queued in React Flow's store.
-  const initialFit = useMemo(() => ({ padding: 0.2, maxZoom: 1, nodes: focusFlowId ? [{ id: focusFlowId }] : undefined }), [focusFlowId]);
+  const initialFit = useMemo(() => ({ padding: focusFlowId ? 0.2 : 0.15, maxZoom: 1, nodes: focusFlowId ? [{ id: focusFlowId }] : undefined }), [focusFlowId]);
 
   return (
     <PipelineContext.Provider value={{ views: graph.views, actions: headerActions, agentOrder: palette.order }}>
       <div className="workspace">
-        <div className="workspace-bar">
-          <button type="button" onClick={addPipeline}>New pipeline</button>
-          <input type="search" className="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search pipelines by name" aria-label="Search pipelines by name" />
-          <span className="state">{countText(views.length, matching)}</span>
-          <span className="spacer" />
-          {notice && <span className="state dirty">{notice}</span>}
-          {dirtyCount > 0 && <span className="state dirty">{dirtyCount} pipeline{dirtyCount === 1 ? "" : "s"} with unsaved changes</span>}
-        </div>
-        <div className="editor-body">
-          <Palette agents={palette.agents} source={palette.source} error={palette.error} onAdd={addToActive} />
-          <div className="canvas">
-            {prefs.ready && (
-              <ReactFlow
-                nodes={drawn}
-                edges={graph.edges}
-                nodeTypes={nodeTypes}
-                edgeTypes={edgeTypes}
-                onNodesChange={graph.onNodesChange}
-                onEdgesChange={graph.onEdgesChange}
-                onConnect={graph.actions.connect}
-                isValidConnection={graph.actions.isValidConnection}
-                onNodeClick={(_event, node) => setActiveId(pipelineOf(node as CanvasNode))}
-                onNodeDragStart={(_event, node) => setActiveId(pipelineOf(node as CanvasNode))}
-                onNodeDragStop={(_event, node) => void graph.actions.moved(node as CanvasNode)}
-                onMoveEnd={(_event, viewport) => prefs.saveViewport(viewport)}
-                onDragOver={onDragOver}
-                onDrop={onDrop}
-                deleteKeyCode={["Backspace", "Delete"]}
-                minZoom={0.1}
-                defaultViewport={prefs.viewport ?? undefined}
-                fitView={startsFitted}
-                fitViewOptions={initialFit}
-                proOptions={{ hideAttribution: false }}
-              >
-                <Background gap={24} />
-                <Controls />
-                <MiniMap pannable zoomable />
-              </ReactFlow>
-            )}
-            {prefs.ready && views.length === 0 && <div className="workspace-empty">No pipelines in this vault yet. New pipeline adds an empty one; drag an agent from the palette into it.</div>}
+        {prefs.ready && (
+          <ReactFlow
+            nodes={drawn}
+            edges={graph.edges}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            onNodesChange={graph.onNodesChange}
+            onEdgesChange={graph.onEdgesChange}
+            onConnect={graph.actions.connect}
+            isValidConnection={graph.actions.isValidConnection}
+            onNodeClick={(_event, node) => setActiveId(pipelineOf(node as CanvasNode))}
+            onNodeDragStart={(_event, node) => setActiveId(pipelineOf(node as CanvasNode))}
+            onNodeDragStop={(_event, node) => void graph.actions.moved(node as CanvasNode)}
+            onMoveEnd={(_event, viewport) => prefs.saveViewport(viewport)}
+            onDragOver={onDragOver}
+            onDrop={onDrop}
+            deleteKeyCode={["Backspace", "Delete"]}
+            minZoom={0.1}
+            defaultViewport={prefs.viewport ?? undefined}
+            fitView={startsFitted}
+            fitViewOptions={initialFit}
+            proOptions={{ hideAttribution: false }}
+          >
+            <Background gap={24} />
+            <Controls orientation="horizontal" />
+            <MiniMap<CanvasNode> pannable zoomable nodeColor={minimap.nodeColor} nodeStrokeColor={minimap.nodeStrokeColor} nodeStrokeWidth={1} nodeBorderRadius={4} />
+          </ReactFlow>
+        )}
+        {prefs.ready && (
+          <div className="workspace-overlay">
+            <Palette agents={palette.agents} agentUrls={agentUrls} error={palette.error} folded={prefs.paletteFolded} onToggleFold={prefs.togglePaletteFolded} onAdd={addToActive} />
+            <PipelineSearch query={query} onQueryChange={setQuery} found={matching?.size ?? null} total={views.length} />
           </div>
-        </div>
+        )}
+        {prefs.ready && views.length === 0 && <div className="workspace-empty">Drag an agent here to start a pipeline</div>}
         {runFor && runView && <RunDialog flowId={runFor} flowName={runView.name} onClose={() => setRunFor(null)} />}
       </div>
     </PipelineContext.Provider>
   );
-}
-
-function countText(total: number, matching: ReadonlySet<string> | null): string {
-  const pipelines = `${total} pipeline${total === 1 ? "" : "s"}`;
-
-  return matching ? `${matching.size} of ${pipelines}` : pipelines;
 }

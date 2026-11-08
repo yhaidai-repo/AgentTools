@@ -20,15 +20,18 @@ import type { WorkspaceView } from "@/models/WorkspaceView";
 export const PIPELINE_TYPE = "pipeline";
 
 export const HEADER_HEIGHT = 40;
-export const PIPELINE_GAP = 40;
-const FRAME_PADDING = 40;
+export const PIPELINE_GAP = 24;
+const FRAME_PADDING = 24;
 export const NODE_WIDTH = 200;
 export const NODE_HEIGHT = 40;
-const FRAME_MARGIN = 100;
-const MIN_FRAME = { width: 640, height: 300 };
+// An empty or one-card frame still needs room for its header's name above it and a target to drop agents into.
+const MIN_FRAME = { width: 260, height: 80 };
+const ROW_STEP = NODE_WIDTH + 60;
 const COLLAPSED_HEIGHT = 6;
 const ARROW_CLOSED = "arrowclosed" as MarkerType.ArrowClosed;
 const NO_OFFSET: Point = { x: 0, y: 0 };
+/** Where a pipeline's first card sits in its frame. */
+export const FIRST_NODE_SPOT: Point = { x: FRAME_PADDING, y: FRAME_PADDING };
 
 export function canvasPrefix(pipelineId: string): string {
   return `${pipelineId}/`;
@@ -54,12 +57,12 @@ export function edgesOf(edges: readonly FlowEdge[], pipelineId: string): FlowEdg
   return edges.filter((edge) => edge.id.startsWith(canvasPrefix(pipelineId)));
 }
 
-/** The frame fits the nodes with room to drag them further; a pipeline grows as its nodes move out. */
+/** The frame hugs the nodes with a small padding; a pipeline grows as its nodes move out. */
 export function frameSize(children: readonly { position: Point }[]): Size {
   const right = Math.max(0, ...children.map((child) => child.position.x + NODE_WIDTH));
   const bottom = Math.max(0, ...children.map((child) => child.position.y + NODE_HEIGHT));
 
-  return { width: Math.max(MIN_FRAME.width, right + FRAME_MARGIN), height: Math.max(MIN_FRAME.height, bottom + FRAME_MARGIN) };
+  return { width: Math.max(MIN_FRAME.width, right + FRAME_PADDING), height: Math.max(MIN_FRAME.height, bottom + FRAME_PADDING) };
 }
 
 function groupNode(pipelineId: string, position: Point): PipelineNode {
@@ -304,16 +307,12 @@ export function connectEdge(pipelineId: string, connection: Connection, nodes: r
   };
 }
 
-/** Where a new agent lands in its pipeline: the pointer's place, else a free spot below the nodes. */
+/** Where a new agent lands in its pipeline: the pointer's place, else the next spot in a row to the right of the first card. */
 export function localPosition(group: PipelineNode, point: Point | null, count: number): Point {
-  return point ? { x: point.x - group.position.x, y: point.y - group.position.y } : { x: 320 + (count % 3) * 60, y: 80 + count * 70 };
+  return point ? { x: point.x - group.position.x, y: point.y - group.position.y } : { x: FIRST_NODE_SPOT.x + count * ROW_STEP, y: FIRST_NODE_SPOT.y };
 }
 
-/** The pipeline a click on the palette adds to: the one last worked in, else the only one; null when there is no way to tell. */
+/** The pipeline a click on the palette adds to: the one last worked in; null when there is none, and the click starts a new pipeline. */
 export function targetPipeline(activeId: string | null, ids: readonly string[]): string | null {
-  if (activeId !== null && ids.includes(activeId)) {
-    return activeId;
-  }
-
-  return ids.length === 1 ? ids[0] : null;
+  return activeId !== null && ids.includes(activeId) ? activeId : null;
 }

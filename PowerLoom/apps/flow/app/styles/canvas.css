@@ -1,0 +1,157 @@
+/* The workspace canvas (components/Workspace): full-bleed behind the floating site header, with the agent panel, the
+   pipeline search, the controls and the minimap floating over it on the header's glass. */
+
+main:has(.workspace) {
+  max-width: none;
+  padding: 0;
+}
+
+/* Fixed to the window, so the page never scrolls; the header (z-index 20) and the Run dialog stay above it. */
+.workspace {
+  --workspace-top: 72px;
+  position: fixed;
+  inset: 0;
+}
+
+/* The site header's glass (.bar in @powerloom/ui app-shell.css). */
+.glass,
+.workspace .react-flow__controls,
+.workspace .react-flow__minimap {
+  background: rgb(16 18 24 / 0.55);
+  backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid var(--border);
+  box-shadow: var(--edge), 0 10px 40px rgb(0 0 0 / 0.45);
+}
+
+/* The agent panel with the search beside it, under the header; the gaps between them let the canvas take the clicks. */
+.workspace-overlay {
+  position: absolute;
+  top: var(--workspace-top);
+  left: 16px;
+  z-index: 6;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.workspace-overlay > * {
+  pointer-events: auto;
+}
+
+/* The pipeline search: a round magnifier that opens into a one-line field. */
+.pipeline-search {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 999px;
+  transition: width var(--motion-fast) var(--motion-out), border-color var(--motion-fast);
+}
+
+.pipeline-search.open {
+  width: 280px;
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.pipeline-search .search-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border-radius: 50%;
+  box-shadow: none;
+  transition: color var(--motion-fast);
+}
+
+.pipeline-search .search-toggle:hover,
+.pipeline-search.open .search-toggle {
+  color: var(--text);
+  filter: none;
+  box-shadow: none;
+}
+
+.pipeline-search .search-field {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 64px 0 0;
+  font-size: 13px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  opacity: 0;
+  transition: opacity var(--motion-fast);
+}
+
+.pipeline-search.open .search-field {
+  opacity: 1;
+}
+
+.pipeline-search .search-count {
+  position: absolute;
+  right: 14px;
+  font-size: 11px;
+  color: var(--faint);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* React Flow's controls as a small glass pill, and the minimap on the same glass. */
+.workspace .react-flow {
+  --xy-controls-button-background-color: transparent;
+  --xy-controls-button-background-color-hover: rgb(255 255 255 / 0.06);
+  --xy-controls-button-color: var(--muted);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: transparent;
+  --xy-controls-box-shadow: none;
+  --xy-minimap-mask-background-color: rgb(7 8 11 / 0.6);
+  --xy-minimap-mask-stroke-color: transparent;
+}
+
+.workspace .react-flow__controls {
+  gap: 2px;
+  padding: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+.workspace .react-flow__controls-button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  transition: color var(--motion-fast), background var(--motion-fast);
+}
+
+.workspace .react-flow__minimap {
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+
+/* The minimap scales its nodes with the canvas; the outlines stay one pixel thin. */
+.workspace .react-flow__minimap-node {
+  vector-effect: non-scaling-stroke;
+}
+
+.workspace-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  font-size: 14px;
+  color: var(--faint);
+  white-space: nowrap;
+  opacity: 0.7;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
