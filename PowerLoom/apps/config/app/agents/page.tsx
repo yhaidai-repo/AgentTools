@@ -1,0 +1,29 @@
+import { FRAMEWORK_ID } from "@powerloom/core";
+import { FrameworkForm } from "@/app/settings/FrameworkForm";
+import { GlobalAgentForm } from "@/app/settings/GlobalAgentForm";
+import { getAgentConfig } from "@/lib/agentConfig";
+import { managementUrl } from "@/lib/appUrls";
+import { spentToday } from "@/lib/budgetUsage";
+import { readPromptFile } from "@/lib/promptFiles";
+import { loadPromptVersions } from "@/lib/promptVersions";
+
+export const dynamic = "force-dynamic";
+
+// The agents' shared settings: the daily budget and the shared framework their prompts pull in.
+export default async function AgentsPage() {
+  const global = await getAgentConfig().getGlobal();
+  const versions = await loadPromptVersions(FRAMEWORK_ID);
+
+  return (
+    <>
+      <GlobalAgentForm global={global} spentTodayUsd={await spentToday()} agentsUrl={`${managementUrl()}/agents`} />
+      <FrameworkForm
+        stored={global.framework ?? ""}
+        storedVersion={global.frameworkVersion ?? 0}
+        file={await readPromptFile(FRAMEWORK_ID)}
+        versions={versions.map((row) => ({ version: row.version, text: row.text, createdAt: row.createdAt }))}
+        replacedAt={global.frameworkReplacedAt}
+      />
+    </>
+  );
+}

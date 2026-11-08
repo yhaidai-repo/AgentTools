@@ -1,18 +1,8 @@
-/* Settings in the Ice theme: tabs that stay on screen, one card per feature with its switch in the head, resource rows
+/* Settings in the Ice theme: pages in the header, one card per feature with its switch in the head, resource rows
    with their own switches, and add forms folded until wanted. */
 
-.settings-tabs {
-  position: sticky;
-  top: 78px;
-  z-index: 12;
-  max-width: 100%;
-  overflow-x: auto;
-  margin-bottom: 18px;
-  background: rgb(16 18 24 / 0.75);
-  backdrop-filter: blur(12px);
-}
-
-.settings-tabs a {
+/* A header link with a status dot or count beside its name. */
+.bar-nav a {
   display: inline-flex;
   align-items: center;
   gap: 7px;

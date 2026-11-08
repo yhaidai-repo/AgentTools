@@ -4,7 +4,7 @@ import { browserOriginOf, GOOGLE_SIGN_IN_COOKIE, redirectUriOf, settingsUrlWith,
 import { powerloom, powerloomResult } from "@/lib/powerloom";
 
 // Google sends the browser back here; PowerLoom trades the code for the account's refresh token (the secret and the
-// token stay there), then the Data access tab says how it went.
+// token stay there), then the Data page says how it went.
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const store = await cookies();

@@ -13,7 +13,7 @@ export async function saveGlobalAction(_previous: ActionResult | null, form: For
     return { ok: false, message: saved.error };
   }
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return { ok: true, message: "Saved." };
 }
@@ -26,7 +26,7 @@ export async function saveFrameworkAction(_previous: ActionResult | null, form: 
     return { ok: false, message: saved.error };
   }
 
-  revalidatePath("/settings");
+  revalidatePath("/", "layout");
 
   return { ok: true, message: saved.value.onFile ? "Saved: the agents use the code's framework." : `Saved as version ${saved.value.version}.` };
 }
