@@ -1,5 +1,6 @@
 import { ACCEPTED_EXTENSIONS } from "@powerloom/attachments";
 import { attachmentRef, documentUrl, linkedDocumentKind, pbiLinkedUrls, readAdoSettings } from "@powerloom/core";
+import { ExternalLink } from "@powerloom/ui";
 import Link from "next/link";
 import { MarkdownBlock } from "@/components/MarkdownBlock";
 import { Panel } from "@/components/Panel";
@@ -61,7 +62,7 @@ function LinkedDocuments({ detail }: { detail: PbiDetail }) {
 // A missing Confluence page can be loaded right here (the worker fetches it); other documents are uploaded below. A web
 // page without content is read by agents with web access, who save their notes on it (user decision 2026-10-14).
 function LinkedDocument({ adoId, url, provided }: { adoId: number; url: string; provided: string[] }) {
-  const link = <a href={url} target="_blank" rel="noreferrer" className="item-title" title={url}>{shortUrl(url)} ↗</a>;
+  const link = <ExternalLink href={url} className="item-title" title={url}>{shortUrl(url)} ↗</ExternalLink>;
 
   if (provided.length > 0) {
     return <div className="item-row"><span className="dot ok" />{link}<span className="item-state">content provided ({provided.join(", ")})</span></div>;
@@ -115,7 +116,7 @@ function AttachmentRows({ detail }: { detail: PbiDetail }) {
         <div key={page.url} className="item-row file-row">
           <span className="id">link</span>
           <span className="item-title">
-            <a href={page.url} target="_blank" rel="noreferrer">{page.title} ↗</a>
+            <ExternalLink href={page.url}>{page.title} ↗</ExternalLink>
             <span className="file-meta">Confluence link, added by {LINK_ADDED_BY[page.by] ?? page.by}{page.why ? ` · ${page.why}` : ""}</span>
           </span>
           <span className="item-state">read with the Confluence tools</span>

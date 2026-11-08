@@ -1,3 +1,5 @@
+import { ExternalLink } from "./ExternalLink";
+
 interface AppLinksProps {
   /** The Management app's address; leave it out in Management's own header. */
   managementUrl?: string;
@@ -12,9 +14,9 @@ interface AppLinksProps {
 export function AppLinks({ managementUrl, flowUrl, configUrl }: AppLinksProps) {
   return (
     <>
-      {managementUrl && <a href={`${managementUrl}/dashboard`} className="external" title="PowerLoom Management: dashboard, backlog, tasks, reviews, vault, agents">Management ↗</a>}
-      {flowUrl && <a href={flowUrl} className="external" title="PowerLoom Flow: agent workflows on a canvas">Flow ↗</a>}
-      {configUrl && <a href={`${configUrl}/settings`} className="external" title="PowerLoom Configuration: integrations, data access, shared agent settings, vaults">Configuration ↗</a>}
+      {managementUrl && <ExternalLink href={`${managementUrl}/dashboard`} className="external" title="PowerLoom Management: dashboard, backlog, tasks, reviews, vault, agents">Management ↗</ExternalLink>}
+      {flowUrl && <ExternalLink href={flowUrl} className="external" title="PowerLoom Flow: agent workflows on a canvas">Flow ↗</ExternalLink>}
+      {configUrl && <ExternalLink href={`${configUrl}/settings`} className="external" title="PowerLoom Configuration: integrations, data access, shared agent settings, vaults">Configuration ↗</ExternalLink>}
     </>
   );
 }

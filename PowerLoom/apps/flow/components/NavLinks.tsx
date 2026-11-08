@@ -7,7 +7,6 @@ import { AppLinks } from "@powerloom/ui";
 const PAGES = [
   { href: "/", label: "Flows" },
   { href: "/executions", label: "Executions" },
-  { href: "/runs", label: "Runs" },
   { href: "/tasks", label: "Tasks" },
 ];
 

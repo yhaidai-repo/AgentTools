@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { ResultLine, SettingsHead, KeptForm } from "@powerloom/ui";
+import { ExternalLink, ResultLine, SettingsHead, KeptForm } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
 import type { DevHubValues } from "@/models/DevHubValues";
 import { saveDevHubAction, testDevHubAction } from "./actions";
@@ -25,7 +25,7 @@ export function DevHubForm({ values }: { values: DevHubValues }) {
       </div>
       <div className="settings-foot">
         <ResultLine result={saveResult ?? testResult} />
-        {values.hasToken && <a className="button secondary" href={browserUrl(values.url)} target="_blank" rel="noreferrer" title="Sign in there with the same token">Open DevHub ↗</a>}
+        {values.hasToken && <ExternalLink className="button secondary" href={browserUrl(values.url)} title="Sign in there with the same token">Open DevHub ↗</ExternalLink>}
         <button type="submit" data-action="test" disabled={isTesting} className="secondary">{isTesting ? "Testing…" : "Test DevHub"}</button>
         <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : "Save"}</button>
       </div>

@@ -23,6 +23,7 @@ import { ItemHeader } from "./ItemHeader";
 import { TaskEstimateSection } from "./TaskEstimateSection";
 import { TaskNotesForm } from "./TaskNotesForm";
 import { TaskResultSets } from "./TaskResultSets";
+import { HrefLink } from "../components/HrefLink";
 
 interface ItemViewProps {
   page: ItemPageData;
@@ -118,7 +119,7 @@ function AttachmentList({ item, attachments, hrefs }: { item: Item; attachments:
 
   return (
     <ul>
-      {attachments.map((entry) => <li key={entry.id}><a href={hrefs.attachment(item, entry.id)}>{attachmentRef(entry.id)} {entry.fileName}</a></li>)}
+      {attachments.map((entry) => <li key={entry.id}><HrefLink plain href={hrefs.attachment(item, entry.id)}>{attachmentRef(entry.id)} {entry.fileName}</HrefLink></li>)}
     </ul>
   );
 }

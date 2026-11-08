@@ -8,6 +8,7 @@ import { PbiLinkedText } from "../components/PbiLinkedText";
 import type { TaskHrefs } from "../models/TaskHrefs";
 import { DemonstrationContent } from "./DemonstrationContent";
 import { HumanTaskContent } from "./HumanTaskContent";
+import { ExternalLink } from "../components/ExternalLink";
 
 type ItemRow = ItemDetail["item"];
 
@@ -81,7 +82,7 @@ function QuestionContent(item: ItemRow, data: ItemData, _editable: boolean, href
       <Section title="Question" text={item.body} hrefs={hrefs} />
       <Section title="Why it matters" text={data.why} hrefs={hrefs} />
       <Bullets title="Options" items={data.options} />
-      {data.url && <p>Linked document: <a href={data.url} target="_blank" rel="noreferrer">{data.url}</a>. Upload its content below to answer.</p>}
+      {data.url && <p>Linked document: <ExternalLink href={data.url}>{data.url}</ExternalLink>. Upload its content below to answer.</p>}
     </>
   );
 }

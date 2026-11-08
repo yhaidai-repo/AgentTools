@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CloseDialogButton } from "./CloseDialogButton";
+import { ExternalLink } from "./ExternalLink";
 
 interface VaultsDialogProps {
   vaults: string[];
@@ -15,7 +16,7 @@ export function VaultsDialog({ vaults, configUrl, rowAction }: VaultsDialogProps
   return (
     <div className="vaults-body">
       <h2>Vaults</h2>
-      <p className="muted">Each vault is an account: the top bar picks the one every page of every app shows. <a href={`${configUrl}/settings`}>Add or remove vaults in Configuration ↗</a></p>
+      <p className="muted">Each vault is an account: the top bar picks the one every page of every app shows. <ExternalLink href={`${configUrl}/settings`}>Add or remove vaults in Configuration ↗</ExternalLink></p>
       {vaults.length > 0 && <VaultRows vaults={vaults} rowAction={rowAction} />}
       <div className="actions">
         <CloseDialogButton />

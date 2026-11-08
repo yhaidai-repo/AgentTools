@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import type { AgentsGlobal } from "@agenttools/config";
-import { DailyBudgetStatus, ResultLine, SettingsHead, KeptForm } from "@powerloom/ui";
+import { DailyBudgetStatus, ExternalLink, ResultLine, SettingsHead, KeptForm } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
 import { saveGlobalAction } from "./agentActions";
 
@@ -12,7 +12,7 @@ export function GlobalAgentForm({ global, spentTodayUsd, agentsUrl }: { global: 
 
   return (
     <KeptForm action={action} className="panel settings-card">
-      <SettingsHead title="Daily budget" description={<>All agents together, API-price estimate. Each agent&apos;s own model, schedule and limits are on <a href={agentsUrl}>Agents</a>.</>} />
+      <SettingsHead title="Daily budget" description={<>All agents together, API-price estimate. Each agent&apos;s own model, schedule and limits are on <ExternalLink href={agentsUrl}>Agents</ExternalLink>.</>} />
       <div className="settings-body field-grid">
         <label className="field"><span>Budget per day, $</span><input name="dailyBudgetUsd" type="number" step="0.5" min={0} defaultValue={global.dailyBudgetUsd} required /></label>
         <div className="field"><span>Spending</span><p className="field-value"><DailyBudgetStatus spentUsd={spentTodayUsd} limitUsd={global.dailyBudgetUsd} /></p></div>

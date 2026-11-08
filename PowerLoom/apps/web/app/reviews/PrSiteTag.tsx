@@ -1,4 +1,5 @@
 import { AdoTag } from "@/components/AdoTag";
+import { ExternalLink } from "@powerloom/ui";
 
 // Where a review's pull request lives, and its link there: GitHub (user decision 2026-10-25) or Azure DevOps; a review
 // without a PR page has no tag.
@@ -7,5 +8,5 @@ export function PrSiteTag({ url, origin }: { url: string | null; origin: string 
     return <AdoTag url={url} />;
   }
 
-  return <a className="ado-tag" href={url} target="_blank" rel="noreferrer" title="Open on GitHub">GitHub ↗</a>;
+  return <ExternalLink className="ado-tag" href={url} title="Open on GitHub">GitHub ↗</ExternalLink>;
 }
