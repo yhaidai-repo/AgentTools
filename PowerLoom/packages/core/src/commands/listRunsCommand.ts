@@ -1,3 +1,4 @@
+import type { PowerLoomDb } from "@powerloom/db";
 import { z } from "zod";
 import { loadRunList } from "../agentRuns/runList";
 import { tokensOf } from "../agentRuns/runDetail";
@@ -6,13 +7,16 @@ import { runRef } from "../agentRuns/vaultRuns";
 import type { Command } from "../models/Command";
 import type { RunListRow } from "../models/RunListRow";
 import { periodStart } from "../periods";
-import { limitInput, periodInput, vaultInput } from "./inputs";
+import { scopeExecutionIdInput, scopeFlowIdInput } from "./flowInputs";
+import { limitInput, periodUnlessExecutionInput, vaultInput } from "./inputs";
 
 const input = z.object({
   vault: vaultInput,
-  period: periodInput,
+  period: periodUnlessExecutionInput,
   agent: z.string().trim().min(1).optional().describe("Only this agent's runs (its id, e.g. refinement)"),
   outcome: z.enum(RUN_OUTCOME_GROUP_KEYS).optional().describe("Only runs of this outcome group, as the Runs tab's pills: running, failed, stopped (by its budget or by the user, not a failure) or succeeded (success, no-op)"),
+  flowId: scopeFlowIdInput,
+  executionId: scopeExecutionIdInput,
   limit: limitInput(200, 50),
 });
 
@@ -39,20 +43,26 @@ interface RunListEntry {
 export const listRunsCommand: Command<RunListInput, RunListEntry[]> = {
   name: "run.list",
   effect: "read",
-  description: "List a vault's agent runs in a period, newest first: id (RUN-<n>), agent (stage), PBI, task, outcome, error, cost and tokens once ended. Filter by agent id and outcome group. Pass an id to run_get or run_events.",
+  description: "List a vault's agent runs in a period, newest first: id (RUN-<n>), agent (stage), PBI, task, outcome, error, cost and tokens once ended. Filter by agent id and outcome group. Pass an id to run_get or run_events. For the work of a flow, pass flowId (flow_list) to list the runs of the tasks its executions created or claimed, or executionId (flow_executions, flow_run) for one execution: all its runs, whenever they started, with no period cut. A flow or execution the vault doesn't have lists nothing.",
   input,
   async run(context, input) {
     if (!context.usage) {
       return { ok: false, error: "Usage records aren't available here." };
     }
 
-    const from = await periodStart(context.db, input.period, input.vault);
-    const rows = await loadRunList(context.db, context.usage, { agent: input.agent ?? "", range: input.period, outcome: "" }, from, input.vault);
+    const from = await listStart(context.db, input);
+    const filter = { agent: input.agent ?? "", range: input.period, outcome: "", flowId: input.flowId, executionId: input.executionId };
+    const rows = await loadRunList(context.db, context.usage, filter, from, input.vault);
     const shown = rows.filter((row) => !input.outcome || outcomeGroupOf(row.run.outcome) === input.outcome);
 
     return { ok: true, value: shown.slice(0, input.limit).map(entryOf) };
   },
 };
+
+// An execution lists all its runs: the execution scope already narrows them, and no period may hide an old one.
+function listStart(db: PowerLoomDb, input: RunListInput): Promise<Date> {
+  return input.executionId ? Promise.resolve(new Date(0)) : periodStart(db, input.period, input.vault);
+}
 
 function entryOf({ run, task, usage }: RunListRow): RunListEntry {
   return {
