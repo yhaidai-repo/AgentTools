@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ExecutionEntry } from "@/models/ExecutionEntry";
-import { newerExecution, olderExecution, shownExecutionId } from "./executionPager";
+import { neighbourTitle, newerExecution, olderExecution, shownExecutionId } from "./executionPager";
 
 function entry(id: string): ExecutionEntry {
   return { id, status: "done", startedAt: "2026-11-08T10:00:00.000Z" };
@@ -35,6 +35,14 @@ describe("olderExecution and newerExecution", () => {
 
   it("carry the neighbour's start time for the footer's date", () => {
     assert.equal(olderExecution(entries, "FX-12")?.startedAt, "2026-11-08T10:00:00.000Z");
+  });
+
+  it("tell the neighbour's id and start in the button's tooltip, and nothing at an end", () => {
+    const title = neighbourTitle(olderExecution(entries, "FX-12"));
+
+    assert.ok(title?.startsWith("FX-11 · "));
+    assert.ok(title?.includes("2026"));
+    assert.equal(neighbourTitle(null), undefined);
   });
 
   it("stop at the bounds, which the footer shows dimmed: nothing older than the oldest, nothing newer than the newest", () => {

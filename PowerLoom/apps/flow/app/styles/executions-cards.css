@@ -141,28 +141,29 @@
   text-decoration: underline;
 }
 
-/* The footer: "‹ Newer" on the left, "Older · FX-010, <date> ›" on the right; an end with nowhere to go is dimmed. */
+/* The footer: the ghost buttons "‹ Newer" on the left and "Older ›" on the right; an end with nowhere to go is dimmed. */
 .execution-card-footer {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 6px 16px;
+  padding: 6px;
   font-size: 12px;
   border-top: 1px solid var(--border);
 }
 
 .execution-card-footer button {
-  padding: 0;
+  padding: 1px 10px;
   font: inherit;
-  color: var(--accent);
+  color: var(--muted);
   background: none;
   border: none;
-  border-radius: 0;
+  border-radius: 999px;
   box-shadow: none;
 }
 
 .execution-card-footer button:hover:not(:disabled) {
-  text-decoration: underline;
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
   filter: none;
   box-shadow: none;
 }
