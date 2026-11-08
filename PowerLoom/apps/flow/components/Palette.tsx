@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
+import { ExternalLink } from "@powerloom/ui";
 import { matchingAgents } from "@/lib/agentSearch";
 import type { FlowAgent } from "@/models/FlowAgent";
 import { useAgentColor } from "./PipelineContext";
@@ -104,9 +105,9 @@ function OpenLink({ url, label }: { url: string; label: string }) {
   const text = `Open ${label} in Management`;
 
   return (
-    <a className="palette-open" href={url} target="_blank" rel="noreferrer" title={text} aria-label={text} onClick={(event) => event.stopPropagation()}>
+    <ExternalLink className="palette-open" href={url} title={text} aria-label={text} onClick={(event) => event.stopPropagation()}>
       ↗
-    </a>
+    </ExternalLink>
   );
 }
 

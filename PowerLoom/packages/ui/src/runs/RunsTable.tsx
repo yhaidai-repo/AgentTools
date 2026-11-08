@@ -9,6 +9,7 @@ import { formatDuration, formatSharePercent, formatTokens, formatUsd } from "../
 import { outcomeDot } from "../lib/runOutcomes";
 import type { RunHrefs } from "../models/RunHrefs";
 import { RunSelect } from "./RunSelect";
+import { HrefLink } from "../components/HrefLink";
 
 interface RunsTableProps {
   rows: RunListRow[];
@@ -54,7 +55,7 @@ function RunRowView({ row, shares, palette, hrefs }: { row: RunListRow; shares: 
         {task ? <Link href={hrefs.task(task)} className="row-title" title={task.title}>{task.title}</Link> : <span className="muted">No task</span>}
         <div className="row-facts">
           {task && <Link href={hrefs.task(task)}>{task.id}</Link>}
-          {run.pbiId && <Link href={hrefs.pbi(run.pbiId)}>PBI-{run.pbiId}</Link>}
+          {run.pbiId && <HrefLink href={hrefs.pbi(run.pbiId)}>PBI-{run.pbiId}</HrefLink>}
           {run.model && <span>{run.model}{run.promptVersion ? ` · ${run.promptVersion}` : ""}</span>}
           {shares.length > 0 && <span>{shares.map((share) => `${share.label} ${formatSharePercent(share.share)}`).join(" · ")}</span>}
           {run.error && isFailedOutcome(run.outcome) && <span className="text-error run-error" title={run.error}>{run.error}</span>}

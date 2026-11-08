@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { ConnectionBadge } from "@/components/ConnectionBadge";
-import { ResultLine, SettingsHead, KeptForm } from "@powerloom/ui";
+import { ExternalLink, ResultLine, SettingsHead, KeptForm } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
 import type { CodexLoginStart, ProviderStatus } from "@/lib/aiProviders";
 import { cancelCodexLoginAction, codexLoginStatusAction, disconnectCodexAction, saveCodexLoginFileAction, startCodexLoginAction } from "./actions";
@@ -89,7 +89,7 @@ function LoginSteps({ started }: { started: CodexLoginStart }) {
 
   return (
     <p>
-      Open <a href={started.verificationUri} target="_blank" rel="noreferrer">{started.verificationUri}</a> and enter the code <strong><code>{started.userCode}</code></strong>, then sign in with your ChatGPT account. This page updates by itself when you&apos;re done.
+      Open <ExternalLink href={started.verificationUri}>{started.verificationUri}</ExternalLink> and enter the code <strong><code>{started.userCode}</code></strong>, then sign in with your ChatGPT account. This page updates by itself when you&apos;re done.
     </p>
   );
 }

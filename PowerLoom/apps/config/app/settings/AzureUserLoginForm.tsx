@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import type { AzureLoginStart } from "@/models/AzureLoginStart";
 import type { AzureUserAccount } from "@powerloom/core";
-import { TimeAgo } from "@powerloom/ui";
+import { ExternalLink, TimeAgo } from "@powerloom/ui";
 import { azureLoginStatusAction, signOutAzureAction, startAzureLoginAction } from "./actions";
 
 // How often the page asks whether the user finished at the link.
@@ -49,7 +49,7 @@ export function AzureUserLoginForm({ account }: { account: AzureUserAccount | nu
     return (
       <div>
         <p>
-          Open <a href={started.verificationUri} target="_blank" rel="noreferrer">{started.verificationUri}</a> and enter the code <strong><code>{started.userCode}</code></strong>, then sign in with your work account. This page updates by itself when you&apos;re done.
+          Open <ExternalLink href={started.verificationUri}>{started.verificationUri}</ExternalLink> and enter the code <strong><code>{started.userCode}</code></strong>, then sign in with your work account. This page updates by itself when you&apos;re done.
         </p>
         <p className="muted">The code expires in {Math.round(started.expiresInSeconds / 60)} minutes.</p>
       </div>
