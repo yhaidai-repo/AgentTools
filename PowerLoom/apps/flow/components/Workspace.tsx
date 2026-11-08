@@ -11,6 +11,7 @@ import type { CanvasNode } from "@/models/CanvasNode";
 import type { FlowAgent } from "@/models/FlowAgent";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { Point } from "@/models/Point";
+import type { PopoverAnchor } from "@/models/PopoverAnchor";
 import type { WorkspaceFlow } from "@/models/WorkspaceFlow";
 import { AgentNode } from "./AgentNode";
 import { FlowEdgeView } from "./FlowEdgeView";
@@ -21,7 +22,7 @@ import { DRAG_TYPE, Palette } from "./Palette";
 import { PipelineContext } from "./PipelineContext";
 import { PipelineGroup } from "./PipelineGroup";
 import { PipelineSearch } from "./PipelineSearch";
-import { RunDialog } from "./RunDialog";
+import { RunPopover } from "./RunPopover";
 import { useLeaveWarning } from "./useLeaveWarning";
 import { useWorkspaceGraph } from "./useWorkspaceGraph";
 import { useWorkspacePrefs } from "./useWorkspacePrefs";
@@ -62,9 +63,11 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [runFor, setRunFor] = useState<string | null>(null);
+  const [runAnchor, setRunAnchor] = useState<PopoverAnchor>({ top: 0, left: 0 });
   const [reveal, setReveal] = useState<string | null>(null);
 
   const agents = useMemo(() => new Map(palette.agents.map((agent) => [agent.id, { label: agent.label, handles: agent.handles }])), [palette.agents]);
+  const pausedAgents = useMemo(() => new Set(palette.agents.filter((agent) => !agent.enabled).map((agent) => agent.id)), [palette.agents]);
   const running = useMemo(() => new Map(flows.flatMap((flow) => (flow.runningExecutionId ? [[flow.id, flow.runningExecutionId] as const] : []))), [flows]);
   const graph = useWorkspaceGraph({
     flows,
@@ -120,13 +123,14 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
     return () => clearTimeout(timer);
   }, [query]);
 
-  const runPipeline = async (id: string) => {
+  const runPipeline = async (id: string, anchor: PopoverAnchor) => {
     const othersDirty = views.some((view) => view.id !== id && view.dirty);
 
     if (othersDirty && !(await confirmDialog({ message: "Other pipelines have unsaved changes. A run opens its execution page and loses them. Run anyway?", confirmLabel: "Run anyway", isDanger: true }))) {
       return;
     }
 
+    setRunAnchor(anchor);
     setRunFor(id);
   };
 
@@ -192,13 +196,12 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
     graph.actions.addAgent(target, agent, point);
   };
 
-  const runView = runFor ? graph.views.get(runFor) : undefined;
   const startsFitted = prefs.viewport === null || focusFlowId !== null;
   // A new object on every render would replace the options of a fitView call still queued in React Flow's store.
   const initialFit = useMemo(() => ({ padding: focusFlowId ? 0.2 : 0.15, maxZoom: 1, nodes: focusFlowId ? [{ id: focusFlowId }] : undefined }), [focusFlowId]);
 
   return (
-    <PipelineContext.Provider value={{ views: graph.views, actions: headerActions, agentOrder: palette.order }}>
+    <PipelineContext.Provider value={{ views: graph.views, actions: headerActions, agentOrder: palette.order, pausedAgents }}>
       <div className="workspace">
         {prefs.ready && (
           <ReactFlow
@@ -238,7 +241,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
         )}
         {prefs.ready && selectedNode && <NodeCallsPanel node={selectedNode} rows={calls} onChange={(agent, state) => graph.actions.setCall(selectedNode.id, agent, state)} />}
         {prefs.ready && views.length === 0 && <div className="workspace-empty">Drag an agent here to start a pipeline</div>}
-        {runFor && runView && <RunDialog flowId={runFor} flowName={runView.name} onClose={() => setRunFor(null)} />}
+        {runFor && graph.views.has(runFor) && <RunPopover flowId={runFor} anchor={runAnchor} onClose={() => setRunFor(null)} />}
       </div>
     </PipelineContext.Provider>
   );

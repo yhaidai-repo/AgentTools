@@ -20,6 +20,11 @@ export function useAgentColor(agentId: string): string {
   return agentColorIn(useWorkspaceContext().agentOrder, agentId);
 }
 
+/** Whether the agent is turned off, so its card shows it paused. */
+export function useIsAgentPaused(agentId: string): boolean {
+  return useWorkspaceContext().pausedAgents.has(agentId);
+}
+
 export function agentColorIn(agentOrder: readonly string[], agentId: string): string {
   const slot = agentOrder.indexOf(agentId);
 

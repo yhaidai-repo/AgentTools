@@ -35,7 +35,7 @@ export const DEFAULT_TITLE = "{kind} for {flow}";
 /**
  * The canvas as the contract PowerLoom saves (flow.save): no labels, handles or execution state. On the workspace the
  * ids carry the flow's prefix (`<flowId>/`); it is stripped here, so a definition never holds it. No flow approval mode is
- * written: approval is chosen per execution, in the Run dialog (user decision 2026-11-08).
+ * written: approval comes from the task the flow runs for (user decision 2026-11-09).
  */
 export function toSavedDefinition(nodes: FlowNode[], edges: FlowEdge[], prefix = ""): SavedDefinition {
   const bare = (id: string) => (prefix && id.startsWith(prefix) ? id.slice(prefix.length) : id);

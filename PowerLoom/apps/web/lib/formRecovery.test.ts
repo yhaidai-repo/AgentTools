@@ -53,11 +53,11 @@ it("schedule edits with empty or invalid cron preserve fields and never create i
     assert.equal(result.values.title, base.title);
     assert.equal(result.values.cron, cron);
     assert.equal(result.values.scheduleId, 7);
-    const components = await source("../app/tasks/new/TaskForm.tsx", {
+    const components = await source("../../../packages/ui/src/tasks/TaskForm.tsx", {
       react: { useActionState: () => [result, () => {}, false], useState: (value: unknown) => [value, () => {}] },
-      "next/link": { __esModule: true, default: (props: any) => createElement("a", props) }, "@powerloom/ui": { Field: (props: any) => props.children, TaskContentFields: (props: any) => createElement("input", { name: "title", defaultValue: props.values.title }), missingTaskFields: () => ({}) }, "./actions": actions, "./GuideFields": { GuideFields: () => null }, "@powerloom/core/demonstrations": { DEMONSTRATION_LABEL: "Demonstration" },
+      "next/link": { __esModule: true, default: (props: any) => createElement("a", props) }, "../components/Field": { Field: (props: any) => props.children }, "./TaskContentFields": { TaskContentFields: (props: any) => createElement("input", { name: "title", defaultValue: props.values.title }) }, "../lib/missingTaskFields": { missingTaskFields: () => ({}) }, "./GuideFields": { GuideFields: () => null }, "./ApprovalPanel": { ApprovalPanel: () => null }, "@powerloom/core/demonstrations": { DEMONSTRATION_LABEL: "Demonstration" },
     });
-    const html = renderToStaticMarkup(components.TaskForm({ values: result.values, types: ["research"], repos: [] }));
+    const html = renderToStaticMarkup(components.TaskForm({ action: actions.saveTaskAction, values: result.values, types: ["research"], repos: [], cancelHref: "/tasks", showSchedule: true }));
     assert.match(html, /Save schedule/);
     assert.match(html, /Typed title/);
     assert.match(html, cron === "" ? /Cron is required/ : /Invalid cron/);

@@ -1,3 +1,4 @@
+export { chatConversations } from "./chatConversations";
 export { chatLauncherState } from "./chatLauncherState";
 export { createPowerLoomClient, type PowerLoomClient } from "./createPowerLoomClient";
 export { createPowerLoomPort } from "./createPowerLoomPort";
