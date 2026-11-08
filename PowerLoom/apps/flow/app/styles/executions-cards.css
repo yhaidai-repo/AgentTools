@@ -35,6 +35,12 @@
   font-size: 13px;
 }
 
+/* The clock before when an execution started, on both pages: muted, on the text's baseline. */
+.clock-icon {
+  color: var(--muted);
+  vertical-align: -1px;
+}
+
 /* A finished execution's duration: the stopwatch is muted and sits on the text's baseline. */
 .execution-card-took .stopwatch-icon {
   color: var(--muted);
@@ -75,7 +81,7 @@
   margin-left: auto;
 }
 
-/* The diagram scrolls sideways when the flow is wider than the card. */
+/* The diagram sits in the middle of the card, and scrolls sideways from the left when the flow is wider than the card. */
 .execution-diagram {
   margin-top: 12px;
   overflow-x: auto;
@@ -83,6 +89,7 @@
 
 .execution-diagram-area {
   position: relative;
+  margin-inline: auto;
 }
 
 .execution-diagram-lines {

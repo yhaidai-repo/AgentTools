@@ -81,6 +81,11 @@
   white-space: nowrap;
 }
 
+/* The New task button sits at the right end of the heading. */
+.flow-tasks .page-head .page-action {
+  margin-left: auto;
+}
+
 /* A step row: mark, name, runs or what is asked, status, time. The name's link covers the row. */
 .flow-tasks .task-step {
   position: relative;
@@ -129,6 +134,18 @@
   color: var(--human);
 }
 
+.flow-tasks .step-kind {
+  overflow: hidden;
+  font-weight: 500;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flow-tasks .task-step.human .step-kind {
+  color: var(--human);
+}
+
 .flow-tasks .step-facts {
   display: flex;
   align-items: center;
@@ -137,10 +154,22 @@
   color: var(--muted);
 }
 
+.flow-tasks .step-id {
+  flex: none;
+  font: 500 12px var(--font-mono);
+  color: var(--muted);
+}
+
 .flow-tasks .step-ask {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.flow-tasks .step-runs,
+.flow-tasks .for-who {
+  flex: none;
 }
 
 .flow-tasks .step-runs {

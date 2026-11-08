@@ -51,6 +51,15 @@ describe("blockStepsOf", () => {
     assert.deepEqual(first.type === "agent" && first.runs.map((run) => run.id), [19, 18]);
   });
 
+  it("shows each agent step's task title, and none for a step without a task", () => {
+    const plan = task("XT-1", "plan", { title: "Add a slugify function with tests", data: { key: "FX-1:plan", dependsOn: null } });
+    const [first, second] = stepsOf([plan]);
+
+    assert.equal(first.type === "agent" && first.taskTitle, "Add a slugify function with tests");
+    assert.equal(second.type === "agent" && second.taskId, null);
+    assert.equal(second.type === "agent" && second.taskTitle, null);
+  });
+
   it("tells a waiting human task from a closed one", () => {
     const open = task("HT-1", "plan", { kind: "human", assignee: "human", status: "open" });
     const closed = task("HT-2", "plan", { kind: "human", assignee: "human", status: "done" });
