@@ -154,17 +154,6 @@
   outline: none;
 }
 
-:where(.ui-views) .text-warn {
-  color: var(--warn);
-}
-
-:where(.ui-views) button.danger {
-  color: var(--error);
-  background: transparent;
-  border: 1px solid color-mix(in srgb, var(--error) 35%, transparent);
-  box-shadow: none;
-}
-
 :where(.ui-views) .empty-note {
   margin: 14px 4px;
   color: var(--faint);
@@ -268,23 +257,6 @@
   to { transform: rotate(360deg); }
 }
 
-/* A field keeps its natural height: in a row beside a taller field (one with a hint under its input) it must not
-   stretch its input. */
-:where(.ui-views) .field {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  margin-bottom: 8px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-:where(.ui-views) .field small,
-:where(.ui-views) .field-label small {
-  margin-left: 6px;
-  color: var(--faint);
-}
-
 /* More choices than the column is wide (e.g. five task types) wrap onto a second row instead of widening the page. */
 :where(.ui-views) .pill-switch {
   display: inline-flex;
@@ -351,28 +323,5 @@
   height: 1px;
   opacity: 0;
   pointer-events: none;
-}
-
-:where(.ui-views) .switch-knob {
-  position: relative;
-  width: 30px;
-  height: 18px;
-  margin-top: 1px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.06);
-  border: 1px solid var(--border-hi);
-  transition: background var(--motion-fast), border-color var(--motion-fast);
-}
-
-:where(.ui-views) .switch-knob::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--muted);
-  transition: left var(--motion-base) var(--motion-out), background var(--motion-fast);
 }
 

@@ -18,6 +18,8 @@ import "@powerloom/ui/results.css";
 import "@xyflow/react/dist/style.css";
 import "@powerloom/ui/app-base.css";
 import "@powerloom/ui/app-shell.css";
+import "@powerloom/ui/form-fields.css";
+import "@powerloom/ui/page-controls.css";
 import "./styles/flow.css";
 import "./styles/workspace.css";
 

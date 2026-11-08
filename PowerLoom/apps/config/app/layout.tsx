@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { vaultsHostRoot } from "@powerloom/core";
 import { AppLinks, VaultSelect } from "@powerloom/ui";
 import { VaultsDialog } from "@/components/VaultsDialog";
 import { flowUrl, managementUrl } from "@/lib/appUrls";
 import { vaultChoice } from "@/lib/currentVault";
 import { freeVaultFolders } from "@/lib/freeVaultFolders";
-import { vaultsHostRoot } from "@/lib/vaultsHostRoot";
 import "@powerloom/ui/chrome-controls.css";
 import "@powerloom/ui/chrome-panels.css";
 import "@powerloom/ui/chrome-lists.css";
