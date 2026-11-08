@@ -8,7 +8,7 @@ const MB = 1024 * 1024;
 
 // A long-lived container on the shared network, reached by its name: no published port, so nothing outside Docker
 // reaches it. Data and backups live in two named volumes that outlive the container.
-export function sqlContainerOptions(config: SqlLocalConfig, instance: SqlInstanceName, network: string): ContainerCreateOptions {
+export function sqlContainerOptions(config: SqlLocalConfig, instance: SqlInstanceName, network: string, memoryMb = config.memoryMb): ContainerCreateOptions {
   const name = containerNameOf(config.ownerPrefix, instance);
 
   return {
@@ -19,8 +19,8 @@ export function sqlContainerOptions(config: SqlLocalConfig, instance: SqlInstanc
     HostConfig: {
       NetworkMode: network,
       RestartPolicy: { Name: "unless-stopped" },
-      Memory: config.memoryMb * MB,
-      MemorySwap: config.memoryMb * MB,
+      Memory: memoryMb * MB,
+      MemorySwap: memoryMb * MB,
       Mounts: [
         { Type: "volume", Source: dataVolumeOf(config.ownerPrefix, instance), Target: DATA_FOLDER },
         { Type: "volume", Source: backupVolumeOf(config.ownerPrefix, instance), Target: BACKUP_FOLDER },

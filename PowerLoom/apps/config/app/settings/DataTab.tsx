@@ -8,6 +8,7 @@ import type { SqlConnectionRow } from "@/models/SqlConnectionRow";
 import { BrowserForm } from "./BrowserForm";
 import { GoogleDrivePanel } from "./GoogleDrivePanel";
 import { LocalSqlPanel } from "./LocalSqlPanel";
+import { LocalSqlMemoryCard } from "./OperationsCards";
 import { ReadAzurePanel } from "./ReadAzurePanel";
 import { ReadSqlPanel } from "./ReadSqlPanel";
 import { SandboxForm } from "./SandboxForm";
@@ -21,6 +22,7 @@ export async function DataTab({ db, current, readSql, localSql, readAzure, drive
       <p className="leak-note">Whatever an agent reads here goes to the model provider. Connect only data that may leave this PC, with read-only access. Each agent also needs its own switch on its config page.</p>
       <ReadSqlPanel key={current} enabled={readSql.enabled} connections={connectionRows(readSql)} />
       <LocalSqlPanel key={`local-${current}`} enabled={localSql.enabled} connections={connectionRows(localSql)} />
+      <LocalSqlMemoryCard />
       <ReadAzurePanel key={`azure-${current}`} enabledKinds={readAzure.enabledKinds} account={await readAzureUserAccount(db, current)} subscription={readAzure.subscription} resources={resourceRows(readAzure)} />
       <GoogleDrivePanel key={`drive-${current}`} values={googleDriveValues(await readGoogleDriveSettings(db, current))} message={driveMessage} />
       <WebSearchForm setting={await loadWebSearch()} />

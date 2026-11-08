@@ -5,15 +5,18 @@ import type { RunShellRouteSlot, RunWorktreeSlot } from "@powerloom/agents";
 import type { AgentEvent, AgentRequest, AgentRuntime, RepoRef } from "@agenttools/runtime";
 import type { GitIdentityEnv } from "./models/GitIdentityEnv";
 import type { GsdWorktreeOptions } from "./models/GsdWorktreeOptions";
+import type { WorkspaceIdentities } from "./models/WorkspaceIdentities";
 import type { WorkspaceLeasing } from "./models/WorkspaceLeasing";
 import type { WorkspaceRepos } from "./models/WorkspaceRepos";
-import { WorktreeLeases } from "@powerloom/agents";
+import { MissingGitIdentityError, WorktreeLeases, isMissingGitIdentity } from "@powerloom/agents";
 import { WorkspaceResolver } from "./WorkspaceResolver";
 import { WorkspaceRuntime } from "./WorkspaceRuntime";
 
 const ROOT = join("D:", "cache", ".worktrees", "vault");
 const repo: RepoRef = { name: "app", remoteUrl: "https://dev.azure.com/org/app", defaultBranch: "main" };
-const identity = { name: "PowerLoom agent", email: "agent@powerloom.local" };
+const identity = { name: "Ada User", email: "ada@example.test" };
+const identities: WorkspaceIdentities = { of: async () => identity };
+const noIdentity: WorkspaceIdentities = { of: async () => null };
 const gsdEnv: GitIdentityEnv = { GIT_AUTHOR_NAME: "gsd", GIT_AUTHOR_EMAIL: "gsd@x", GIT_COMMITTER_NAME: "gsd", GIT_COMMITTER_EMAIL: "gsd@x" };
 const worktree = join(ROOT, "app", "feature-123-totals");
 
@@ -62,8 +65,8 @@ function workspaceRequest(gsd: boolean): AgentRequest {
   return request({ env: { KEEP: "1" }, settingSources: ["project"], workspace: { repo, branch: "feature/123-totals", baseBranch: "develop", gsd, gsdSeed: seed } });
 }
 
-function resolver(repos: WorkspaceRepos, gsd: FakeGsd, gsdCore: string | null = "D:/gsd-core", slot: RunWorktreeSlot = { current: null }, route: RunShellRouteSlot = { current: null }, leasing: WorkspaceLeasing | null = null): WorkspaceResolver {
-  return new WorkspaceResolver(repos, gsd, { worktreeRoot: ROOT, gsdCore, identity }, slot, route, leasing);
+function resolver(repos: WorkspaceRepos, gsd: FakeGsd, gsdCore: string | null = "D:/gsd-core", slot: RunWorktreeSlot = { current: null }, route: RunShellRouteSlot = { current: null }, leasing: WorkspaceLeasing | null = null, found: WorkspaceIdentities = identities): WorkspaceResolver {
+  return new WorkspaceResolver(repos, gsd, { worktreeRoot: ROOT, gsdCore, identities: found }, slot, route, leasing);
 }
 
 function leasedResolver(leases: WorktreeLeases, waitSignal?: AbortSignal): WorkspaceResolver {
@@ -99,15 +102,25 @@ describe("WorkspaceResolver", () => {
     assert.deepEqual(resolved.request.env, { KEEP: "1", ...gsdEnv });
   });
 
-  it("gives a workspace without GSD the runner's identity and the request's own settings", async () => {
+  it("gives a workspace without GSD the user's identity and the request's own settings", async () => {
     const gsd = new FakeGsd();
 
     const resolved = await resolver(new FakeRepos(), gsd).resolve(workspaceRequest(false));
 
     assert.deepEqual(gsd.prepared, []);
     assert.deepEqual(resolved.request.settingSources, ["project"]);
-    assert.equal(resolved.request.env?.GIT_AUTHOR_NAME, "PowerLoom agent");
-    assert.equal(resolved.request.env?.GIT_COMMITTER_EMAIL, "agent@powerloom.local");
+    assert.equal(resolved.request.env?.GIT_AUTHOR_NAME, "Ada User");
+    assert.equal(resolved.request.env?.GIT_COMMITTER_EMAIL, "ada@example.test");
+  });
+
+  it("refuses a workspace when no git identity is found, before it takes the repo or opens a worktree", async () => {
+    const repos = new FakeRepos();
+    const gsd = new FakeGsd();
+
+    await assert.rejects(resolver(repos, gsd, "D:/gsd-core", { current: null }, { current: null }, null, noIdentity).resolve(workspaceRequest(true)), (error: Error) => error instanceof MissingGitIdentityError && isMissingGitIdentity(error.message));
+
+    assert.deepEqual(repos.calls, []);
+    assert.deepEqual(gsd.prepared, []);
   });
 
   it("releases the repo once, when the caller releases the workspace", async () => {

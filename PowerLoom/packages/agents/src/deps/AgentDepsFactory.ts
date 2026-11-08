@@ -1,6 +1,6 @@
 import { AdoClient } from "@powerloom/ado";
 import { AzureMcpServer, CosmosConnectionStrings, ServiceBusPeeker, type AzureMcpStart, type AzureUserLogin } from "@powerloom/azure";
-import { RETIRED_AGENT_IDS, isAdoActive, isGitHubActive, isGoogleDriveReady, isWebSearchReady, readAdoSettings, readBrowserSettings, readAzureUserAccount, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings, readSandboxSettings, readWebSearchSettings, usableLocalConnections, vaultBacklogRoot } from "@powerloom/core";
+import { RETIRED_AGENT_IDS, isAdoActive, isGitHubActive, isGoogleDriveReady, isWebSearchReady, readAdoSettings, readBrowserSettings, readAzureUserAccount, readDevHubSettings, readEffectiveOperations, readGitHubSettings, readGoogleDriveSettings, readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings, readSandboxSettings, readWebSearchSettings, usableLocalConnections, vaultBacklogRoot } from "@powerloom/core";
 import { ConfluenceClient } from "@powerloom/confluence";
 import type { PowerLoomDb } from "@powerloom/db";
 import { BrowserClient } from "@powerloom/browser";
@@ -39,7 +39,7 @@ import { withShippedFields, withShippedFramework } from "./shippedDefaults";
 
 const REPO_REFRESH_MINUTES = 30;
 
-type SharedDeps = Omit<AgentDeps, "repoCache" | "docsRoot" | "vaultRoot" | "docsVault" | "docsVaultName" | "listRegister" | "docUsageLog" | "sql" | "localSql" | "github" | "googleDrive" | "azure" | "devHub" | "browser" | "ado" | "sandbox" | "webSearch">;
+type SharedDeps = Omit<AgentDeps, "repoCache" | "docsRoot" | "vaultRoot" | "docsVault" | "docsVaultName" | "listRegister" | "docUsageLog" | "sql" | "localSql" | "github" | "googleDrive" | "azure" | "devHub" | "browser" | "ado" | "sandbox" | "webSearch" | "confluence" | "confluenceSite">;
 
 // Builds what a run or a chat session needs for one vault (the runner's deps, shared with the MCP server since the
 // powerloom-mcp design, 2026-10-23): the vault's docs and backlog, its repo cache, and every integration the vault has
@@ -88,8 +88,6 @@ export class AgentDepsFactory {
       vaults: { root: env.vaultsRoot, writer: (vault: string) => docsVaultOf(new VaultWriter(`${env.vaultsRoot}/${vault}`)) },
       accessLog: new DataAccessLog(db),
       outside: { log: new DataAccessLog(db), requests: new AccessRequests(db) },
-      confluence: ConfluenceClient.fromEnv(),
-      confluenceSite: env.confluenceSite,
       powerloomUrl: env.powerloomUrl,
     };
   }
@@ -141,7 +139,23 @@ export class AgentDepsFactory {
       ado: await this.adoAccessOf(vault),
       sandbox: await this.sandboxAccessOf(vault),
       webSearch: await this.webSearchAccess(),
+      ...(await this.confluenceAccess()),
     };
+  }
+
+  // The Confluence site and account as Settings has them now (the .env values until saved); the API token stays in .env.
+  // Read for each run or chat session, so a change counts from the next one.
+  private async confluenceAccess(): Promise<Pick<AgentDeps, "confluence" | "confluenceSite">> {
+    const operations = await readEffectiveOperations(this.db);
+    const env = { ...process.env, CONFLUENCE_SITE: operations.confluenceSite ?? "", CONFLUENCE_EMAIL: operations.confluenceEmail ?? "" };
+
+    try {
+      return { confluence: ConfluenceClient.fromEnv(env), confluenceSite: operations.confluenceSite };
+    } catch (error) {
+      console.error("Confluence is switched off: its site setting is not usable:", error);
+
+      return { confluence: null, confluenceSite: null };
+    }
   }
 
   // The deps' Azure MCP server process ends with the run or session; a close that fails is logged, the outcome stands.

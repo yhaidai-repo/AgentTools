@@ -11,7 +11,8 @@ const NO_CODEX = "Codex isn't set up in this agent-runner: CODEX_HOME is not set
 
 // The runner's port for PowerLoom (inside the compose network, unauthenticated like web ↔ PowerLoom):
 // `POST /runs {taskId, agentId, pbiId}` → 202 and the run starts now, or 409 while every slot is busy (the body names
-// the running tasks). Up to `maxParallelRuns` tasks at a time (RUNNER_MAX_PARALLEL_RUNS, default 1); PowerLoom asks
+// the running tasks). Up to `maxParallelRuns` tasks at a time (Settings → Agents → Parallel runs, read at every start and
+// every answer, so a change counts at once; RUNNER_MAX_PARALLEL_RUNS is the default, 1 without it); PowerLoom asks
 // again later. `POST /runs/stop {taskId}` → 202 and that task's run stops (keeping what it has), or 409 when that task
 // isn't running here. `POST /sql/test {connectionString}` → 200 {ok, message}: Settings' Read SQL test,
 // signed in through the agents' own SQL driver, also while a run is in progress. `POST /devhub/test {url, token}` →
@@ -33,7 +34,7 @@ export class RunnerServer {
     private readonly azureTokenSecret: string,
     private readonly codex: RunnerCodex | null = null,
     private readonly maintenance: RunnerMaintenance | null = null,
-    private readonly maxParallelRuns = 1,
+    private readonly maxParallelRuns: () => Promise<number> = async () => 1,
   ) {
     this.server = createServer((request, response) => {
       void this.handle(request, response).catch((error) => this.requestFailed(request, response, error));
@@ -55,7 +56,7 @@ export class RunnerServer {
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (request.method === "GET" && request.url === "/health") {
-      answer(response, 200, { ok: true, ...this.slots(), maintenanceOwner: this.maintenance?.owner() ?? null });
+      answer(response, 200, { ok: true, ...(await this.slots()), maintenanceOwner: this.maintenance?.owner() ?? null });
 
       return;
     }
@@ -242,19 +243,23 @@ export class RunnerServer {
       return;
     }
 
+    // Read before the checks: nothing is awaited between the last check and taking the slot, so two requests can't both take the last one.
+    // Lowering the limit never stops a running task: it only keeps new ones waiting until enough have ended.
+    const limit = await this.maxParallelRuns();
+
     if (this.maintenance?.owner()) {
       answer(response, 409, { error: "deployment maintenance; retry the job later" });
       return;
     }
 
     if (this.running.has(job.taskId)) {
-      answer(response, 409, { error: `already running ${job.taskId}`, ...this.slots() });
+      answer(response, 409, { error: `already running ${job.taskId}`, ...(await this.slots()) });
 
       return;
     }
 
-    if (this.running.size >= this.maxParallelRuns) {
-      answer(response, 409, { error: `all ${this.maxParallelRuns} slot(s) busy: running ${this.runningTaskIds().join(", ")}`, ...this.slots() });
+    if (this.running.size >= limit) {
+      answer(response, 409, { error: `all ${limit} slot(s) busy: running ${this.runningTaskIds().join(", ")}`, ...(await this.slots()) });
 
       return;
     }
@@ -274,7 +279,7 @@ export class RunnerServer {
     }
     const running = this.running.get(body.taskId);
     if (!running) {
-      answer(response, 409, { error: this.running.size > 0 ? `running ${this.runningTaskIds().join(", ")}, not ${body.taskId}` : "no run in progress", ...this.slots() });
+      answer(response, 409, { error: this.running.size > 0 ? `running ${this.runningTaskIds().join(", ")}, not ${body.taskId}` : "no run in progress", ...(await this.slots()) });
       return;
     }
     running.stopper.abort();
@@ -293,7 +298,7 @@ export class RunnerServer {
     }
     const accepted = request.method === "PUT" ? this.maintenance.acquire(body.owner) : this.maintenance.release(body.owner);
     answer(response, accepted ? 200 : 409, accepted
-      ? { owner: body.owner, ...this.slots() }
+      ? { owner: body.owner, ...(await this.slots()) }
       : { error: "Another deployment owns maintenance; its lease was preserved." });
   }
 
@@ -332,10 +337,10 @@ export class RunnerServer {
   }
 
   // The slots as every answer reports them; `running` (the first task) stays for readers of the single-task runner.
-  private slots(): { running: string | null; runningTasks: string[]; maxParallelRuns: number } {
+  private async slots(): Promise<{ running: string | null; runningTasks: string[]; maxParallelRuns: number }> {
     const runningTasks = this.runningTaskIds();
 
-    return { running: runningTasks[0] ?? null, runningTasks, maxParallelRuns: this.maxParallelRuns };
+    return { running: runningTasks[0] ?? null, runningTasks, maxParallelRuns: await this.maxParallelRuns() };
   }
 
   private requestFailed(request: IncomingMessage, response: ServerResponse, error: unknown): void {

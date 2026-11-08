@@ -13,8 +13,6 @@ export interface DepsEnv {
   azureTokenUrl: string;
   /** The bearer secret the `az` shim sends to that route: made at each start, and only the Azure MCP servers' env has it. */
   azureTokenSecret: string;
-  /** CONFLUENCE_SITE; null = no search tool. */
-  confluenceSite: string | null;
   /** VAULT_CAPTURE_HOME; unset = no vault_capture tool. */
   captureHome: string | undefined;
   /** SANDBOX_URL and SANDBOX_TOKEN; null = no sandbox tools. */

@@ -9,5 +9,5 @@ public sealed class FakeConfluenceClientFactory : IConfluenceClientFactory
 
     public bool Configured { get; set; } = true;
 
-    public IConfluenceClient? Create() => Configured ? Client : null;
+    public Task<IConfluenceClient?> CreateAsync(CancellationToken cancellation) => Task.FromResult<IConfluenceClient?>(Configured ? Client : null);
 }

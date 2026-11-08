@@ -99,11 +99,12 @@ describe("the runner's Azure token route", () => {
 
 describe("the runner's slots", () => {
   const releases = new Map<string, () => void>();
+  let limit = 2;
   const run = (job: { taskId: string }, stop: AbortSignal) => new Promise<void>((resolve) => {
     releases.set(job.taskId, resolve);
     stop.addEventListener("abort", () => resolve());
   });
-  const server = new RunnerServer(run as never, NOT_USED, NOT_USED, {} as never, "not used", null, null, 2);
+  const server = new RunnerServer(run as never, NOT_USED, NOT_USED, {} as never, "not used", null, null, async () => limit);
   const settled = () => new Promise((resolve) => setImmediate(resolve));
 
   before(() => server.listen(32415));
@@ -149,6 +150,37 @@ describe("the runner's slots", () => {
 
     assert.deepEqual(server.runningTaskIds(), ["S-3"]);
     assert.equal((await call(32415, "GET", "/health")).body.running, "S-3");
+  });
+
+  it("reads the limit at every start and every answer: raising it opens a slot, lowering it stops no running task", async () => {
+    limit = 3;
+    const second = await call(32415, "POST", "/runs", { taskId: "S-4", agentId: "coder", pbiId: null });
+    const third = await call(32415, "POST", "/runs", { taskId: "S-5", agentId: "coder", pbiId: null });
+    const raised = await call(32415, "GET", "/health");
+
+    limit = 1;
+    const lowered = await call(32415, "GET", "/health");
+    const refused = await call(32415, "POST", "/runs", { taskId: "S-6", agentId: "coder", pbiId: null });
+
+    assert.deepEqual([second.status, third.status], [202, 202]);
+    assert.equal(raised.body.maxParallelRuns, 3);
+    assert.deepEqual([lowered.body.maxParallelRuns, server.runningTaskIds()], [1, ["S-3", "S-4", "S-5"]]);
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.error, "all 1 slot(s) busy: running S-3, S-4, S-5");
+  });
+
+  it("lets new tasks in again once enough running ones have ended under the lowered limit", async () => {
+    releases.get("S-3")?.();
+    releases.get("S-4")?.();
+    await settled();
+    const still = await call(32415, "POST", "/runs", { taskId: "S-7", agentId: "coder", pbiId: null });
+
+    releases.get("S-5")?.();
+    await settled();
+    const free = await call(32415, "POST", "/runs", { taskId: "S-7", agentId: "coder", pbiId: null });
+
+    assert.equal(still.status, 409);
+    assert.equal(free.status, 202);
   });
 });
 

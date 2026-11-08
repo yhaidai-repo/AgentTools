@@ -40,7 +40,7 @@ public sealed partial class PageSync(PowerLoomDbContext db, IConfluenceClientFac
 
     private async Task<bool> FetchPageAsync(string vault, int adoId, string url, List<Attachment> copies, CancellationToken cancellation)
     {
-        var client = clients.Create() ?? throw new InvalidOperationException(NotSetUp);
+        var client = await clients.CreateAsync(cancellation) ?? throw new InvalidOperationException(NotSetUp);
         var page = await client.PageAsync(url, cancellation);
         var changed = copies.All(copy => copy.SourceVersion != page.Version);
 

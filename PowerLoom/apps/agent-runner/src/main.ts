@@ -13,27 +13,28 @@ import { RunnerServer } from "./runnerServer";
 import { runAcceptedJob } from "./runAcceptedJob";
 import { basename, join } from "node:path";
 import { RunnerMaintenance } from "./RunnerMaintenance";
+import { GitIdentitySource } from "./GitIdentitySource";
+import { LiveOperations } from "./LiveOperations";
 import { GsdWorktreePreparer } from "./GsdWorktreePreparer";
 import { WorkspaceResolver } from "./WorkspaceResolver";
 import { workspaceRuntimes } from "./workspaceRuntimes";
 
 const TRACE_RETENTION_DAYS = 30;
-// The data access log outlives the traces (user decision 2026-10-13: every outside read traceable); counts only, no data.
-const DATA_ACCESS_RETENTION_DAYS = Number(process.env.DATA_ACCESS_RETENTION_DAYS ?? "365");
-// Every other tool call (repos, docs, web, PowerLoom's own tools) is the bulk of the log and matters for less long.
-const TOOL_CALL_RETENTION_DAYS = Number(process.env.TOOL_CALL_RETENTION_DAYS ?? "90");
 const INTERRUPTED: CompletedRun = { runId: null, outcome: "aborted", error: "the agent-runner stopped during the run" };
 // Coding agents' worktrees (one per repo and branch) are kept beside the repo caches, where the repo tools don't list them.
 const WORKTREES = ".worktrees";
+// The user's global git config, mounted read-only by compose (GITCONFIG_PATH); only its user.name and user.email are read.
+const identities = new GitIdentitySource(process.env.GIT_IDENTITY_CONFIG || null);
 
 const { db, pool } = createDb(requireEnv("DATABASE_URL"));
 
 // Warnings and errors also go to the error log, which chats read (logs_read) without Grafana.
 captureConsoleErrors(db, "runner");
 // PowerLoom's dispatcher decides what runs and when (it owns the schedules); this many tasks may run here at once
-// (RUNNER_MAX_PARALLEL_RUNS, default 1: one task at a time, as before).
+// (Settings → Agents → Parallel runs, read at each start; RUNNER_MAX_PARALLEL_RUNS is the default, 1: one task at a time).
+// The log retention days are read at each cleanup.
 const runnerPort = Number(process.env.RUNNER_PORT ?? "3200");
-const maxParallelRuns = parallelRunsOf(process.env.RUNNER_MAX_PARALLEL_RUNS);
+const operations = new LiveOperations(db);
 // The Azure MCP server's `az` shim asks this runner for tokens.
 const env = depsEnvFromProcess(`http://127.0.0.1:${runnerPort}`);
 // Claude's transcripts are kept only where CLAUDE_CONFIG_DIR is set to a volume (compose), so a task's next run can
@@ -69,7 +70,7 @@ await saveClaudeEnvTokenReport(db, Boolean(process.env.CLAUDE_CODE_OAUTH_TOKEN))
 
 const sqlReader = new SqlReader();
 const server = new RunnerServer(runAndReport, (connectionString) => sqlReader.check(connectionString), (url, token) => checkDevHub(new DevHubClient(url, token)), azureLogin, env.azureTokenSecret, codex,
-  new RunnerMaintenance(join(process.env.CLAUDE_CONFIG_DIR ?? "/agent-sessions", ".deployment-maintenance.json")), maxParallelRuns);
+  new RunnerMaintenance(join(process.env.CLAUDE_CONFIG_DIR ?? "/agent-sessions", ".deployment-maintenance.json")), () => operations.maxParallelRuns());
 
 // The sweeps touch only what no run of this process owns: at this cold start that is everything left behind.
 const live = await liveRunsOf(db, server.runningTaskIds());
@@ -83,7 +84,7 @@ await removeOrphanedRunSandboxes(live);
 await clearReviewCheckouts(env.repoCacheRoot, live.runIds);
 
 server.listen(runnerPort);
-console.log(`agent-runner started; providers: ${runtimes.providers().join(", ")}; up to ${maxParallelRuns} parallel run(s)`);
+console.log(`agent-runner started; providers: ${runtimes.providers().join(", ")}; up to ${await operations.maxParallelRuns()} parallel run(s)`);
 
 process.once("SIGTERM", stop);
 process.once("SIGINT", stop);
@@ -117,12 +118,12 @@ async function runAndReport(job: AgentRunJob, stop: AbortSignal): Promise<void> 
   });
 }
 
-// A run with a workspace runs in its branch's worktree of the vault's repo cache; GSD comes from GSD_CORE_DIR.
+// A run with a workspace runs in its branch's worktree of the vault's repo cache; GSD comes from GSD_CORE_DIR. Its commits carry
+// the user's git identity (the source repo's, else the global git config mounted at GIT_IDENTITY_CONFIG), never one of the agents'.
 function workspaceResolver(runDeps: AgentDeps, runWorktree: RunWorktreeSlot, runShellRoute: RunShellRouteSlot, stop: AbortSignal): WorkspaceResolver {
   const worktreeRoot = join(runDeps.repoCacheRoot, WORKTREES, basename(runDeps.repoCache.root));
-  const identity = { name: process.env.AGENT_GIT_NAME ?? "PowerLoom agent", email: process.env.AGENT_GIT_EMAIL ?? "agent@powerloom.local" };
 
-  return new WorkspaceResolver(runDeps.repoCache, new GsdWorktreePreparer(), { worktreeRoot, gsdCore: process.env.GSD_CORE_DIR ?? null, identity }, runWorktree, runShellRoute, { leases: worktreeLeases, signal: stop });
+  return new WorkspaceResolver(runDeps.repoCache, new GsdWorktreePreparer(), { worktreeRoot, gsdCore: process.env.GSD_CORE_DIR ?? null, identities }, runWorktree, runShellRoute, { leases: worktreeLeases, signal: stop });
 }
 
 // At start: a browser case a run left behind (the runner stopped mid-run) is closed, and its stack is stopped on every
@@ -142,13 +143,6 @@ async function removeOrphanedRunSandboxes(live: LiveRuns): Promise<void> {
   if (sandbox) {
     logStackNote(await removeOrphanedSandboxes(sandbox, live.owners));
   }
-}
-
-// RUNNER_MAX_PARALLEL_RUNS: a whole number of slots, at least 1; anything else is the default of 1.
-function parallelRunsOf(value: string | undefined): number {
-  const slots = Number(value ?? "1");
-
-  return Number.isInteger(slots) && slots >= 1 ? slots : 1;
 }
 
 function logStackNote(note: string | null): void {
@@ -177,11 +171,15 @@ async function vaultOfJob(job: AgentRunJob): Promise<string> {
   return task.vault;
 }
 
+// The data access log outlives the traces (user decision 2026-10-13: every outside read traceable); counts only, no data.
+// Every other tool call (repos, docs, web, PowerLoom's own tools) is the bulk of the log and matters for less long.
 async function purgeOldTraces(): Promise<void> {
+  const { dataAccessRetentionDays, toolCallRetentionDays } = await operations.current();
+
   await deps.usageStore.purgeTraceBefore(daysAgo(TRACE_RETENTION_DAYS));
-  await db.delete(dataAccess).where(lt(dataAccess.startedAt, daysAgo(DATA_ACCESS_RETENTION_DAYS)));
-  await db.delete(runFailureReport).where(lt(runFailureReport.createdAt, daysAgo(DATA_ACCESS_RETENTION_DAYS)));
-  await db.delete(dataAccess).where(and(notInArray(dataAccess.kind, OUTSIDE_KINDS), lt(dataAccess.startedAt, daysAgo(TOOL_CALL_RETENTION_DAYS))));
+  await db.delete(dataAccess).where(lt(dataAccess.startedAt, daysAgo(dataAccessRetentionDays)));
+  await db.delete(runFailureReport).where(lt(runFailureReport.createdAt, daysAgo(dataAccessRetentionDays)));
+  await db.delete(dataAccess).where(and(notInArray(dataAccess.kind, OUTSIDE_KINDS), lt(dataAccess.startedAt, daysAgo(toolCallRetentionDays))));
 }
 
 function daysAgo(days: number): Date {

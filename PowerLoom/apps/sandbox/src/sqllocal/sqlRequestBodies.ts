@@ -1,6 +1,6 @@
 import type { BackupRequest } from "./models/BackupRequest";
+import type { ProvisionRequest } from "./models/ProvisionRequest";
 import type { RestoreRequest } from "./models/RestoreRequest";
-import type { SqlInstanceName } from "./models/SqlInstanceName";
 import type { SqlLocalOutcome } from "./models/SqlLocalOutcome";
 import { refuse, succeed } from "./outcomes";
 import { validateDatabase } from "./sqlIdentifiers";
@@ -9,16 +9,29 @@ import { validateInstance } from "./sqlLocalNames";
 type Body = Record<string, unknown>;
 
 const MAX_LABEL_CHARS = 100;
+const MIN_MEMORY_MB = 1024;
+const MAX_MEMORY_MB = 131072;
 
-export function provisionRequest(body: Body): SqlLocalOutcome<SqlInstanceName> {
+export function provisionRequest(body: Body): SqlLocalOutcome<ProvisionRequest> {
   const vault = requiredText(body, "vault");
   const name = requiredText(body, "name");
+  const memoryMb = optionalMemory(body);
 
   if (!vault.ok) {
     return vault;
   }
 
-  return name.ok ? validateInstance(vault.value, name.value) : name;
+  if (!name.ok) {
+    return name;
+  }
+
+  if (!memoryMb.ok) {
+    return memoryMb;
+  }
+
+  const instance = validateInstance(vault.value, name.value);
+
+  return instance.ok ? succeed({ instance: instance.value, memoryMb: memoryMb.value }) : instance;
 }
 
 export function backupRequest(body: Body): SqlLocalOutcome<BackupRequest> {
@@ -66,6 +79,19 @@ function requiredText(body: Body, key: string): SqlLocalOutcome<string> {
   const value = body[key];
 
   return typeof value === "string" && value.length > 0 ? succeed(value) : refuse(400, `"${key}" is required: a non-empty string`);
+}
+
+// The container's memory limit in MB (Settings → Data access → Local SQL); left out, the service's own limit applies.
+function optionalMemory(body: Body): SqlLocalOutcome<number | undefined> {
+  const value = body.memoryMb;
+
+  if (value === undefined || value === null) {
+    return succeed(undefined);
+  }
+
+  const isValid = typeof value === "number" && Number.isInteger(value) && value >= MIN_MEMORY_MB && value <= MAX_MEMORY_MB;
+
+  return isValid ? succeed(value) : refuse(400, `"memoryMb" must be a whole number from ${MIN_MEMORY_MB} to ${MAX_MEMORY_MB}`);
 }
 
 function optionalText(body: Body, key: string): SqlLocalOutcome<string | undefined> {

@@ -2,6 +2,7 @@ import type { BrowserSettings } from "./BrowserSettings";
 import type { CleanupSettings } from "./CleanupSettings";
 import type { ImportSettings } from "./ImportSettings";
 import type { ImportSourceActivity } from "./ImportSourceActivity";
+import type { OperationsView } from "./OperationsView";
 import type { PullRequestSettings } from "./PullRequestSettings";
 import type { SandboxSettingsView } from "./SandboxSettingsView";
 import type { SensitiveType } from "./SensitiveType";
@@ -27,4 +28,6 @@ export interface VaultSettingsView {
   github: { enabled: boolean; owner: string; login: string; hasToken: boolean };
   googleDrive: { enabled: boolean; account: string; folders: { id: string; name: string }[] };
   cleanup: CleanupSettings;
+  /** Not the vault's: one value for the whole PowerLoom (parallel runs, log retention, Confluence, Local SQL memory, MCP idle minutes). */
+  operations: OperationsView;
 }

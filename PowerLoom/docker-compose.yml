@@ -59,7 +59,14 @@ services:
       # How many agent tasks run at once in this runner (its slots; /health reports them and the dispatch claims no
       # more). 1 = one task at a time, as before. Runs share the repo caches (worktrees per branch), the daily budgets
       # (each run reserves its per-run budget at start) and a vault's DevHub (one run at a time, the next waits).
-      RUNNER_MAX_PARALLEL_RUNS: ${RUNNER_MAX_PARALLEL_RUNS:-1}
+      RUNNER_MAX_PARALLEL_RUNS: ${RUNNER_MAX_PARALLEL_RUNS:-}  # only the default now: Settings → Agents → Parallel runs is read at every start
+      TOOL_CALL_RETENTION_DAYS: ${TOOL_CALL_RETENTION_DAYS:-}  # defaults of Configuration → Sync → Log retention, read at each cleanup
+      DATA_ACCESS_RETENTION_DAYS: ${DATA_ACCESS_RETENTION_DAYS:-}
+      # The user's git identity for the commits of coding runs: the source repo's, else this file (their global git config,
+      # read-only; only user.name and user.email are read). With neither, the run blocks and asks for one. Never an agent identity.
+      GIT_IDENTITY_CONFIG: /user-gitconfig
+      SQL_LOCAL_MEMORY_MB: ${SQL_LOCAL_MEMORY_MB:-}  # the default of Configuration → Data → Local SQL servers
+      MCP_IDLE_MINUTES: ${MCP_IDLE_MINUTES:-}
       POWERLOOM_URL: http://powerloom:8080  # … and takes the one callback per run
       # The agents' sandboxes (the `sandbox` profile): both set, or agents get no sandbox tools. URL: http://sandbox:3300
       SANDBOX_URL: ${SANDBOX_URL:-}
@@ -82,6 +89,13 @@ services:
       - ./agent-homes/codex:/codex-home  # git-ignored; the install script creates it
       # Local repositories (Settings → Repositories): git checkouts under REPOS_ROOT, cloned from here (user decision 2026-10-06).
       - ${REPOS_ROOT:?set in .env}:/repos:ro
+      # The user's global git config (~/.gitconfig unless GITCONFIG_PATH says otherwise); the file must exist.
+      - type: bind
+        source: ${GITCONFIG_PATH:-~/.gitconfig}
+        target: /user-gitconfig
+        read_only: true
+        bind:
+          create_host_path: false
     networks: [default, browser-egress]  # reaches the browser service
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3200/health"]
@@ -168,6 +182,13 @@ services:
       SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json  # Settings → Data access → Sandbox lists its images
       WEB_URL: http://127.0.0.1:${WEB_PORT:-3100}  # the Management app (web) as the browser sees it: the header link
       FLOW_URL: http://127.0.0.1:${FLOW_PORT:-3120}  # the Flow app as the browser sees it: the header link
+      # The defaults of the Configuration app's Agents, Sync and Data pages (parallel runs, log retention, Local SQL memory, MCP idle minutes)
+      # while nothing is saved there; the services read the saved value when they need it, so a change needs no restart.
+      RUNNER_MAX_PARALLEL_RUNS: ${RUNNER_MAX_PARALLEL_RUNS:-}
+      TOOL_CALL_RETENTION_DAYS: ${TOOL_CALL_RETENTION_DAYS:-}
+      DATA_ACCESS_RETENTION_DAYS: ${DATA_ACCESS_RETENTION_DAYS:-}
+      SQL_LOCAL_MEMORY_MB: ${SQL_LOCAL_MEMORY_MB:-}
+      MCP_IDLE_MINUTES: ${MCP_IDLE_MINUTES:-}
     ports:
       - "127.0.0.1:${CONFIG_PORT:-3130}:3000"
     volumes:
@@ -207,6 +228,13 @@ services:
       # The Local SQL tools (sql_local_*) reach the sandbox service that starts the SQL containers (the `sandbox` profile).
       SANDBOX_URL: ${SANDBOX_URL:-}
       SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}
+      # The defaults of the Configuration app's Agents, Sync and Data pages (parallel runs, log retention, Local SQL memory, MCP idle minutes)
+      # while nothing is saved there; the services read the saved value when they need it, so a change needs no restart.
+      RUNNER_MAX_PARALLEL_RUNS: ${RUNNER_MAX_PARALLEL_RUNS:-}
+      TOOL_CALL_RETENTION_DAYS: ${TOOL_CALL_RETENTION_DAYS:-}
+      DATA_ACCESS_RETENTION_DAYS: ${DATA_ACCESS_RETENTION_DAYS:-}
+      SQL_LOCAL_MEMORY_MB: ${SQL_LOCAL_MEMORY_MB:-}
+      MCP_IDLE_MINUTES: ${MCP_IDLE_MINUTES:-}
     ports:
       - "127.0.0.1:${MCP_PORT:-3110}:3110"
     volumes:
@@ -261,6 +289,8 @@ services:
       # name and publish no port. Data and backups are named volumes. Empty network = the service's own first network.
       SQL_LOCAL_NETWORK: ${SQL_LOCAL_NETWORK:-${COMPOSE_PROJECT_NAME}_default}
       SQL_LOCAL_IMAGE: ${SQL_LOCAL_IMAGE:-mcr.microsoft.com/mssql/server:2022-latest}
+      # The memory limit of a new SQL Server container comes with each provision request (Configuration → Data → Local SQL
+      # servers); this is the limit when a caller names none.
       SQL_LOCAL_MEMORY_MB: ${SQL_LOCAL_MEMORY_MB:-4096}
     networks: [default, docker-api]
     healthcheck:
