@@ -3,7 +3,7 @@ import { CloseDialogButton } from "./CloseDialogButton";
 
 interface VaultsDialogProps {
   vaults: string[];
-  /** The Configuration app's address: vaults are added and removed there. */
+  /** The Configuration app's address: vaults are added and removed there. Empty when it isn't installed: no link then. */
   configUrl: string;
   /** An action beside each vault (Management's "Configure with <agent>"); none in an app that has no such action. */
   rowAction?: (vault: string) => ReactNode;
@@ -15,7 +15,7 @@ export function VaultsDialog({ vaults, configUrl, rowAction }: VaultsDialogProps
   return (
     <div className="vaults-body">
       <h2>Vaults</h2>
-      <p className="muted">Each vault is an account: the top bar picks the one every page of every app shows. <a href={`${configUrl}/settings`}>Add or remove vaults in Configuration ↗</a></p>
+      <p className="muted">Each vault is an account: the top bar picks the one every page of every app shows.{configUrl && <> <a href={`${configUrl}/settings`}>Add or remove vaults in Configuration ↗</a></>}</p>
       {vaults.length > 0 && <VaultRows vaults={vaults} rowAction={rowAction} />}
       <div className="actions">
         <CloseDialogButton />

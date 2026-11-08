@@ -23,6 +23,7 @@ function Assert-DeploymentIdle([object]$RunningTask) {
 
 function Invoke-Deployment {
     Update-AppContainers
+    Remove-UninstalledAppContainers
     Start-ServicesWithoutContainer
 }
 
@@ -36,12 +37,19 @@ function Start-ServicesWithoutContainer {
     Invoke-Compose (@('up', '-d', '--no-deps', '--no-recreate') + $missing)
 }
 
+# The apps COMPOSE_PROFILES installs; none (no app installed) leaves nothing to recreate.
+function Start-InstalledApps {
+    $services = Get-InstalledAppServices
+    if ($services.Count -eq 0) { return }
+    Invoke-Compose (@('up', '-d', '--no-deps') + $services)
+}
+
 function Update-AppContainers {
     # Builds are nondisruptive and may take minutes. Never rely on a pre-build run snapshot.
     if ($WithApi) { Invoke-Compose @('build', 'powerloom') }
     Invoke-Compose @('build', 'agent-runner')
     if (-not $WithApi -and -not $WithRunner) {
-        Invoke-Compose @('up', '-d', '--no-deps', 'web', 'config', 'mcp')
+        Start-InstalledApps
         return
     }
     $owner = [guid]::NewGuid().ToString()
@@ -62,7 +70,7 @@ function Update-AppContainers {
         if ($WithApi) {
             Invoke-Compose @('up', '-d', '--no-deps', '--wait', 'powerloom')
         }
-        Invoke-Compose @('up', '-d', '--no-deps', 'web', 'config', 'mcp')
+        Start-InstalledApps
         if ($WithRunner) {
             Assert-DeploymentIdle $null
             Invoke-Compose @('up', '-d', '--no-deps', '--wait', 'agent-runner')

@@ -1,4 +1,5 @@
 BeforeAll {
+    . (Join-Path $PSScriptRoot '..' 'Deployment.Checkout.ps1')
     . (Join-Path $PSScriptRoot '..' 'Deployment.Observability.ps1')
     . (Join-Path $PSScriptRoot '..' 'Deployment.Maintenance.ps1')
     $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..' 'deploy-web.ps1'), [ref]$null, [ref]$null)
@@ -55,5 +56,30 @@ Describe 'Replacing local monitoring' {
         Mock Wait-TelemetryDashboard { throw 'synthetic read failure' }
         { Set-TelemetryDashboard } | Should -Throw '*synthetic read failure*'
         $events | Should -Be @('compose up -d --no-deps telemetry')
+    }
+}
+
+Describe 'Reading the monitoring plan when profiles hide apps' {
+    BeforeEach {
+        # `--profile observability` replaces the profiles of .env, so Management (profile management) is not in this output.
+        $script:config = @{
+            name = 'powerloom'
+            services = @{
+                powerloom = @{ environment = @{ TELEMETRY_INTERNAL_URL = 'http://telemetry:18888' } }
+                telemetry = @{ ports = @(@{ target = 18888; host_ip = '127.0.0.1'; published = '3200' }) }
+            }
+        }
+        Mock Read-DeploymentJson { $script:config }
+        Mock docker { $global:LASTEXITCODE = 0; @() }
+    }
+    It 'finds the monitoring from the API service' {
+        $plan = Get-TelemetryDeploymentPlan
+
+        $plan.Url | Should -Be 'http://127.0.0.1:3200'
+    }
+    It 'plans nothing while the exporter is off' {
+        $config.services.powerloom.environment.TELEMETRY_INTERNAL_URL = ''
+
+        Get-TelemetryDeploymentPlan | Should -BeNullOrEmpty
     }
 }

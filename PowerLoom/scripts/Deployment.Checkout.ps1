@@ -26,7 +26,8 @@ function Get-DeploymentContainers([string]$Service) {
 function Assert-DeploymentCheckout([string]$Root) {
     $config = Read-DeploymentJson @('compose', 'config', '--format', 'json')
     $expectedRoot = ConvertTo-DeploymentPath ([IO.Path]::GetFullPath($Root))
-    foreach ($name in @('powerloom', 'agent-runner', 'web', 'mcp')) {
+    # An app that is not installed is not in the configuration; its leftover container is removed by the deployment itself.
+    foreach ($name in (@('powerloom', 'agent-runner', 'web', 'mcp') | Where-Object { $config.services.ContainsKey($_) })) {
         foreach ($container in @(Get-DeploymentContainers $name)) {
             $deployedRoot = $container.Config.Labels['com.docker.compose.project.working_dir']
             if (-not $deployedRoot -or (ConvertTo-DeploymentPath $deployedRoot) -cne $expectedRoot) {

@@ -1,0 +1,338 @@
+BeforeAll {
+    . (Join-Path $PSScriptRoot '..' 'Deployment.Apps.ps1')
+
+    $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..' 'install.ps1'), [ref]$null, [ref]$null)
+    foreach ($definition in $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
+        . ([scriptblock]::Create($definition.Extent.Text))
+    }
+
+    $script:ExampleText = Get-Content -Raw (Join-Path $PSScriptRoot '..' '..' '.env.example')
+}
+
+Describe 'Checking -Apps' {
+    It 'keeps the checklist order whatever the order, case or separators' {
+        $selection = Resolve-AppNames @('Mcp,flow', 'SANDBOX management')
+
+        $selection.Problem | Should -BeNullOrEmpty
+        $selection.Names | Should -Be @('management', 'flow', 'mcp', 'sandbox')
+    }
+
+    It 'accepts every app and option' {
+        $selection = Resolve-AppNames @('management', 'flow', 'config', 'mcp', 'sandbox', 'browser', 'observability')
+
+        $selection.Names.Count | Should -Be 7
+    }
+
+    It 'accepts one app alone' -ForEach @(@{ Name = 'management' }, @{ Name = 'flow' }, @{ Name = 'config' }, @{ Name = 'mcp' }) {
+        (Resolve-AppNames @($Name)).Names | Should -Be @($Name)
+    }
+
+    It 'names the unknown choices and the valid ones' {
+        $selection = Resolve-AppNames @('flow', 'web', 'grafana')
+
+        $selection.Problem | Should -BeLike '*Unknown: web, grafana*management, flow, config, mcp, sandbox, browser, observability*'
+        $selection.Names.Count | Should -Be 0
+    }
+
+    It 'asks for an app when only options are given' {
+        (Resolve-AppNames @('sandbox', 'browser')).Problem | Should -BeLike 'Choose at least one app*'
+    }
+
+    It 'asks for an app when nothing is given' -ForEach @(@{ Values = @() }, @{ Values = @('') }, @{ Values = $null }) {
+        (Resolve-AppNames $Values).Problem | Should -BeLike 'Choose at least one app*'
+    }
+
+    It 'stops the installer before it starts anything' {
+        $script:AppsGiven = $true
+        $script:Apps = @('flow', 'web')
+
+        { Get-RequestedApps } | Should -Throw '-Apps: Unknown: web*'
+    }
+
+    It 'leaves the choice to the checklist when -Apps is not given' {
+        $script:AppsGiven = $false
+
+        Get-RequestedApps | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'The checklist' {
+    BeforeEach {
+        $script:current = @('management', 'flow', 'config', 'mcp', 'browser')
+    }
+
+    It 'keeps the marked choice on Enter' -ForEach @(@{ Answer = '' }, @{ Answer = '   ' }) {
+        (Resolve-ChecklistAnswer $Answer $current).Names | Should -Be $current
+    }
+
+    It 'takes the numbers as the whole choice' -ForEach @(
+        @{ Answer = '2'; Expected = @('flow') }
+        @{ Answer = '1,3'; Expected = @('management', 'config') }
+        @{ Answer = '4 5 7'; Expected = @('mcp', 'sandbox', 'observability') }
+        @{ Answer = '3, 1,3'; Expected = @('management', 'config') }
+    ) {
+        $selection = Resolve-ChecklistAnswer $Answer $current
+
+        $selection.Problem | Should -BeNullOrEmpty
+        $selection.Names | Should -Be $Expected
+    }
+
+    It 'refuses a number that is not on the list' -ForEach @(@{ Answer = '8' }, @{ Answer = '0' }, @{ Answer = '1,x' }, @{ Answer = '99999999999' }) {
+        (Resolve-ChecklistAnswer $Answer $current).Problem | Should -BeLike 'Not on the list*'
+    }
+
+    It 'refuses a choice without an app' {
+        (Resolve-ChecklistAnswer '5,6' $current).Problem | Should -BeLike 'Choose at least one app*'
+    }
+
+    It 'marks the current choice and numbers every line' {
+        Mock Write-Host { $script:lines.Add($Object) }
+        $script:lines = [Collections.Generic.List[string]]::new()
+
+        Show-AppChecklist @('flow', 'sandbox')
+
+        $lines[1] | Should -Match '\[ \] 1  management'
+        $lines[2] | Should -Match '\[x\] 2  flow'
+        $lines[5] | Should -Match '\[x\] 5  sandbox'
+        $lines.Count | Should -Be 8
+    }
+
+    It 'asks again until the answer is valid' {
+        $script:answers = [Collections.Generic.Queue[string]]::new([string[]]@('9', '5', '2,3'))
+        Mock Read-Host { $script:answers.Dequeue() }
+        Mock Write-Host {}
+
+        $names = Read-AppChecklist $current
+
+        $names | Should -Be @('flow', 'config')
+        Should -Invoke Read-Host -Times 3 -Exactly
+    }
+
+    It 'preselects every app for an .env from before the choice' {
+        $script:AppsGiven = $false
+        $script:EnvFile = Join-Path $TestDrive 'preselect.env'
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=sandbox`n" -NoNewline
+        Mock Read-AppChecklist { param($Current) $Current }
+
+        Get-ChosenApps | Should -Be @('management', 'flow', 'config', 'mcp', 'sandbox')
+    }
+
+    It 'takes -Apps without asking' {
+        $script:AppsGiven = $true
+        $script:RequestedApps = @('flow')
+        Mock Read-AppChecklist {}
+
+        Get-ChosenApps | Should -Be @('flow')
+        Should -Invoke Read-AppChecklist -Times 0
+    }
+}
+
+Describe 'An .env from before the apps were chosen' {
+    It 'gets every app and keeps its options' -ForEach @(
+        @{ Text = "COMPOSE_PROFILES=`n"; Expected = 'management,flow,config,mcp' }
+        @{ Text = "COMPOSE_PROFILES=sandbox,browser`n"; Expected = 'management,flow,config,mcp,sandbox,browser' }
+        @{ Text = "A=1`n"; Expected = 'management,flow,config,mcp' }
+    ) {
+        Get-ProfileList (Add-LegacyAppProfiles $Text) | Should -Be ($Expected -split ',')
+    }
+
+    It 'is left as it is once it names an app' {
+        $text = "COMPOSE_PROFILES=flow`nWEB_URL=`n"
+
+        Add-LegacyAppProfiles $text | Should -BeExactly $text
+    }
+
+    It 'adds the missing line with the file''s own line endings' -ForEach @(@{ Newline = "`r`n" }, @{ Newline = "`n" }) {
+        $text = "A=1$Newline"
+
+        Add-LegacyAppProfiles $text | Should -BeExactly "A=1${Newline}COMPOSE_PROFILES=management,flow,config,mcp$Newline"
+    }
+
+    It 'is rewritten in the file once, and a second run changes nothing' {
+        Mock Write-Host {}
+        $file = Join-Path $TestDrive 'legacy.env'
+        Set-Content -Path $file -Value (Set-EnvLine $ExampleText 'COMPOSE_PROFILES' '') -NoNewline
+
+        Update-LegacyAppProfiles $file
+        $first = Get-Content -Raw $file
+        Update-LegacyAppProfiles $file
+
+        Get-EnvLineValue $first 'COMPOSE_PROFILES' | Should -Be 'management,flow,config,mcp'
+        Get-Content -Raw $file | Should -BeExactly $first
+        Should -Invoke Write-Host -Times 1 -Exactly
+    }
+
+    It 'does nothing without an .env' {
+        { Update-LegacyAppProfiles (Join-Path $TestDrive 'missing.env') } | Should -Not -Throw
+    }
+
+    It 'installs every app for the installer''s next steps' {
+        Get-InstalledChoices "COMPOSE_PROFILES=observability`n" | Should -Be @('management', 'flow', 'config', 'mcp', 'observability')
+    }
+}
+
+Describe 'Saving the choice in .env' {
+    BeforeEach {
+        $script:EnvFile = Join-Path $TestDrive 'choice.env'
+        Set-Content -Path $EnvFile -Value $ExampleText -NoNewline
+        Mock New-Secret { 'generated-secret' }
+    }
+
+    It 'writes the apps and options as COMPOSE_PROFILES in the checklist order' {
+        Save-AppChoice @('sandbox', 'flow', 'management')
+
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'COMPOSE_PROFILES' | Should -Be 'management,flow,sandbox'
+    }
+
+    It 'keeps a profile the installer does not know' {
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=custom,flow`n" -NoNewline
+
+        Save-AppChoice @('mcp')
+
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'COMPOSE_PROFILES' | Should -Be 'mcp,custom'
+    }
+
+    It 'empties the address of every app that is not installed' {
+        Save-AppChoice @('flow')
+
+        $text = Get-Content -Raw $EnvFile
+        $text | Should -Match '(?m)^WEB_URL=\r?$'
+        $text | Should -Match '(?m)^CONFIG_URL=\r?$'
+        $text | Should -Match '(?m)^MCP_URL=\r?$'
+        $text | Should -Not -Match '(?m)^FLOW_URL='
+    }
+
+    It 'removes the empty addresses again when the apps come back' {
+        Save-AppChoice @('flow')
+        Save-AppChoice @('management', 'flow', 'config', 'mcp')
+
+        $text = Get-Content -Raw $EnvFile
+        $text | Should -Not -Match '(?m)^(WEB|FLOW|CONFIG|MCP)_URL='
+        Get-EnvLineValue $text 'COMPOSE_PROFILES' | Should -Be 'management,flow,config,mcp'
+    }
+
+    It 'keeps an address someone set for an installed app' {
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=flow`nWEB_URL=http://pc.local:3100`n" -NoNewline
+
+        Save-AppChoice @('management', 'flow')
+
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'WEB_URL' | Should -Be 'http://pc.local:3100'
+    }
+
+    It 'turns an existing install into all apps without any address line' {
+        Set-Content -Path $EnvFile -Value "WEB_PORT=3100`nCOMPOSE_PROFILES=sandbox`n" -NoNewline
+
+        Save-AppChoice (Get-InstalledChoices (Get-Content -Raw $EnvFile))
+
+        $text = Get-Content -Raw $EnvFile
+        Get-EnvLineValue $text 'COMPOSE_PROFILES' | Should -Be 'management,flow,config,mcp,sandbox'
+        $text | Should -Not -Match '(?m)^(WEB|FLOW|CONFIG|MCP)_URL='
+    }
+
+    It 'keeps the line endings of the file' -ForEach @(@{ Newline = "`r`n" }, @{ Newline = "`n" }) {
+        Set-Content -Path $EnvFile -Value "POSTGRES_DB=d$($Newline)COMPOSE_PROFILES=$Newline" -NoNewline
+
+        Save-AppChoice @('mcp')
+
+        $text = Get-Content -Raw $EnvFile
+        $text | Should -BeExactly "POSTGRES_DB=d${Newline}COMPOSE_PROFILES=mcp${Newline}WEB_URL=${Newline}FLOW_URL=${Newline}CONFIG_URL=$Newline"
+    }
+
+    It 'fills an option''s address and generates its tokens once' {
+        Save-AppChoice @('flow', 'sandbox')
+
+        $text = Get-Content -Raw $EnvFile
+        Get-EnvLineValue $text 'SANDBOX_URL' | Should -Be 'http://sandbox:3300'
+        Get-EnvLineValue $text 'SANDBOX_TOKEN' | Should -Be 'generated-secret'
+        Get-EnvLineValue $text 'SANDBOX_PROXY_SECRET' | Should -Be 'generated-secret'
+        Get-EnvLineValue $text 'BROWSER_URL' | Should -BeNullOrEmpty
+    }
+
+    It 'keeps the values an option already has' {
+        Set-Content -Path $EnvFile -Value "SANDBOX_URL=http://elsewhere:1`nSANDBOX_TOKEN=mine`n" -NoNewline
+
+        Save-AppChoice @('flow', 'sandbox')
+
+        $text = Get-Content -Raw $EnvFile
+        Get-EnvLineValue $text 'SANDBOX_URL' | Should -Be 'http://elsewhere:1'
+        Get-EnvLineValue $text 'SANDBOX_TOKEN' | Should -Be 'mine'
+    }
+
+    It 'clears the address it set when the option is dropped, and leaves one it did not set' {
+        Set-Content -Path $EnvFile -Value "SANDBOX_URL=http://sandbox:3300`nBROWSER_URL=http://my-browser:1`nOTEL_EXPORTER_OTLP_ENDPOINT=http://telemetry:4317`n" -NoNewline
+
+        Save-AppChoice @('flow')
+
+        $text = Get-Content -Raw $EnvFile
+        Get-EnvLineValue $text 'SANDBOX_URL' | Should -BeNullOrEmpty
+        Get-EnvLineValue $text 'OTEL_EXPORTER_OTLP_ENDPOINT' | Should -BeNullOrEmpty
+        Get-EnvLineValue $text 'BROWSER_URL' | Should -Be 'http://my-browser:1'
+    }
+
+    It 'does not touch a value it does not own' {
+        Save-AppChoice @('management', 'flow', 'config', 'mcp')
+
+        $text = Get-Content -Raw $EnvFile
+        Get-EnvLineValue $text 'POSTGRES_USER' | Should -Be 'adoa'
+        Get-EnvLineValue $text 'WEB_PORT' | Should -Be '3100'
+    }
+}
+
+Describe 'The next steps' {
+    BeforeEach {
+        $script:EnvFile = Join-Path $TestDrive 'steps.env'
+        Mock Write-Host { $script:said.Add([string]$Object) }
+        $script:said = [Collections.Generic.List[string]]::new()
+    }
+
+    It 'names every installed app with its address and the Configuration steps' {
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=management,flow,config,mcp`nFLOW_PORT=3170`n" -NoNewline
+
+        Show-NextSteps
+
+        $said | Should -Contain '  Management: http://127.0.0.1:3100'
+        $said | Should -Contain '  Flow: http://127.0.0.1:3170'
+        $said | Should -Contain '  Configuration: http://127.0.0.1:3130/settings'
+        $said | Should -Contain '  MCP server: http://127.0.0.1:3110/mcp'
+        ($said -join "`n") | Should -BeLike '*Configuration -> AI providers*Configure with Claude*Management*'
+        ($said -join "`n") | Should -Not -BeLike '*isn''t installed*'
+    }
+
+    It 'names only the installed apps' {
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=flow`n" -NoNewline
+
+        Show-NextSteps
+
+        $text = $said -join "`n"
+        $text | Should -BeLike '*Flow: http://127.0.0.1:3120*'
+        $text | Should -Not -BeLike '*Management*'
+        $text | Should -Not -BeLike '*MCP server*'
+        $text | Should -Not -BeLike '*Configuration: http*'
+    }
+
+    It 'points to Set-AiProviders and a rerun when Configuration is not installed' {
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=management,flow`n" -NoNewline
+
+        Show-NextSteps
+
+        $text = $said -join "`n"
+        $text | Should -BeLike '*Configuration isn''t installed*Set-AiProviders.ps1*install.ps1 again with config in -Apps*'
+        $text | Should -Not -BeLike '*MCP tools*'
+    }
+
+    It 'adds the MCP tools as a way to change the settings when MCP is installed' {
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=mcp`n" -NoNewline
+
+        Show-NextSteps
+
+        ($said -join "`n") | Should -BeLike '*Set-AiProviders.ps1*the MCP tools, settings_get lists them*'
+    }
+
+    It 'says what the sandbox needs' {
+        Set-Content -Path $EnvFile -Value "COMPOSE_PROFILES=config,sandbox`n" -NoNewline
+
+        Show-NextSteps
+
+        ($said -join "`n") | Should -BeLike '*docker build -t powerloom-sandbox*'
+    }
+}
