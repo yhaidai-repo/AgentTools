@@ -180,18 +180,3 @@
   filter: none;
   box-shadow: none;
 }
-
-.workspace-empty {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  max-width: 360px;
-  color: var(--faint);
-  text-align: center;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-
-.canvas {
-  position: relative;
-}

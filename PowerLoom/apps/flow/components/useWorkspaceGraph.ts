@@ -6,11 +6,13 @@ import { confirmDialog } from "@powerloom/ui";
 import { deleteFlowAction, moveFlowAction, saveFlowAction } from "@/app/actions";
 import { freeSpot } from "@/lib/nodePlacement";
 import { grownFrames, resolveOverlaps } from "@/lib/overlaps";
+import { newPipelinePosition } from "@/lib/pipelinePlacement";
 import { problemLines } from "@/lib/problemLines";
 import {
   canvasId,
   childrenOf,
   connectEdge,
+  FIRST_NODE_SPOT,
   flattenPipelines,
   flowPositionOf,
   frameAfterSave,
@@ -22,7 +24,6 @@ import {
   openPipelines,
   pipelineDefinition,
   pipelineOf,
-  pointBelowCanvas,
   renamePipeline,
   snapshotOf,
   withoutPipeline,
@@ -197,13 +198,15 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     }
   };
 
-  const addPipeline = (): string => {
+  // A new unsaved pipeline: its frame at `point` (a drop on empty canvas), else below the others; `firstAgent` its first card.
+  const addPipeline = (point: Point | null = null, firstAgent: FlowAgent | null = null): string => {
     drafts.current += 1;
 
     const id = `draft-${drafts.current}`;
-    const opened = newPipeline(id, pointBelowCanvas(nodes));
+    const opened = newPipeline(id, newPipelinePosition(nodes, collapsed, point));
+    const children = firstAgent ? [agentNode(id, firstAgent, FIRST_NODE_SPOT)] : [];
 
-    setNodes((current) => [...current, opened.group, ...opened.children]);
+    setNodes((current) => [...current, opened.group, ...children]);
     setPipelines((current) => ({ ...current, [id]: { name: "", approval: "ask", saved: null, version: null, savedAt: null, problems: [], busy: false, frame: opened.frame } }));
 
     return id;
@@ -217,14 +220,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     }
 
     const children = childrenOf(nodes, pipelineId);
-    const node: AgentNode = {
-      id: canvasId(pipelineId, newNodeId(agent.id)),
-      type: "agent",
-      parentId: pipelineId,
-      extent: "parent",
-      position: freeSpot(localPosition(group, point, children.length), children.map((child) => child.position)),
-      data: { agentId: agent.id, agentLabel: agent.label, handles: agent.handles, kind: agent.handles[0] ?? "", titleTemplate: DEFAULT_TITLE, runs: 1 },
-    };
+    const node = agentNode(pipelineId, agent, freeSpot(localPosition(group, point, children.length), children.map((child) => child.position)));
 
     setNodes((current) => [...current, node]);
   };
@@ -258,6 +254,17 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
   const actions = { rename: (id: string, name: string) => patch(id, { name }), setApproval: (id: string, approval: ApprovalMode) => patch(id, { approval }), save, remove, addPipeline, addAgent, connect, isValidConnection, moved };
 
   return { nodes, edges, setNodes, onNodesChange, onEdgesChange, views, actions };
+}
+
+function agentNode(pipelineId: string, agent: FlowAgent, position: Point): AgentNode {
+  return {
+    id: canvasId(pipelineId, newNodeId(agent.id)),
+    type: "agent",
+    parentId: pipelineId,
+    extent: "parent",
+    position,
+    data: { agentId: agent.id, agentLabel: agent.label, handles: agent.handles, kind: agent.handles[0] ?? "", titleTemplate: DEFAULT_TITLE, runs: 1 },
+  };
 }
 
 function openWorkspace(flows: WorkspaceFlow[], agents: AgentLooks) {

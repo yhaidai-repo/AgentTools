@@ -5,6 +5,7 @@ import { loadAgentPalette } from "@/lib/agents";
 import { currentVault } from "@/lib/currentVault";
 import { listFlows } from "@/lib/flows";
 import { unlessFlowTablesMissing } from "@/lib/flowTables";
+import { agentUrl } from "@/lib/webUrl";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const [flows, palette] = loaded;
   const { flow } = await searchParams;
   const focusFlowId = typeof flow === "string" && flows.some((candidate) => candidate.id === flow) ? flow : null;
+  const agentUrls = Object.fromEntries(palette.agents.map((agent) => [agent.id, agentUrl(agent.id)]));
 
-  return <Workspace key={vault} flows={flows} palette={palette} vault={vault} focusFlowId={focusFlowId} />;
+  return <Workspace key={vault} flows={flows} palette={palette} agentUrls={agentUrls} vault={vault} focusFlowId={focusFlowId} />;
 }

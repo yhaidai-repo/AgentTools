@@ -7,6 +7,7 @@ import {
   canvasId,
   childrenOf,
   connectEdge,
+  FIRST_NODE_SPOT,
   flattenPipelines,
   flowPositionOf,
   frameAfterSave,
@@ -20,6 +21,7 @@ import {
   openPipelines,
   pipelineAt,
   pipelineDefinition,
+  PIPELINE_GAP,
   placePipelines,
   pointBelowCanvas,
   renamePipeline,
@@ -133,7 +135,7 @@ describe("the workspace's id mapping", () => {
 
     assert.deepEqual(draft.nodes.map((node) => node.id), ["draft-1"]);
     assert.deepEqual(pipelineDefinition("draft-1", draft.nodes, draft.edges, frame).nodes, []);
-    assert.equal(pipelineAt(draft.nodes, { x: 100, y: 200 }, none), "draft-1");
+    assert.equal(pipelineAt(draft.nodes, { x: 100, y: 150 }, none), "draft-1");
   });
 
   it("removes a pipeline with its nodes and edges and nothing else", () => {
@@ -151,8 +153,8 @@ describe("a flow with negative coordinates", () => {
     const { nodes } = workspaceOf({ id: "FL-001", position: { x: 0, y: 0 }, definition: negative });
     const local = childrenOf(nodes, "FL-001").map((child) => child.position);
 
-    assert.deepEqual(frameOrigin(negative.nodes), { x: -160.7, y: -70.3 });
-    assert.ok(local.every((point) => point.x >= 39.999 && point.y >= 39.999));
+    assert.deepEqual(frameOrigin(negative.nodes), { x: -144.7, y: -54.3 });
+    assert.ok(local.every((point) => point.x >= 23.999 && point.y >= 23.999));
   });
 
   it("saves the same definition byte for byte when nothing moved", () => {
@@ -250,8 +252,8 @@ describe("the layout", () => {
     ]);
 
     assert.deepEqual(placed.get("a"), { x: 100, y: 50 });
-    assert.deepEqual(placed.get("c"), { x: 700, y: 400 + 300 + 40 + HEADER_HEIGHT });
-    assert.deepEqual(placed.get("d"), { x: 700, y: 740 + HEADER_HEIGHT + 300 + 40 + HEADER_HEIGHT });
+    assert.deepEqual(placed.get("c"), { x: 700, y: 400 + 300 + PIPELINE_GAP + HEADER_HEIGHT });
+    assert.deepEqual(placed.get("d"), { x: 700, y: 700 + PIPELINE_GAP + HEADER_HEIGHT + 300 + PIPELINE_GAP + HEADER_HEIGHT });
   });
 
   it("starts the first flow of an empty workspace under its header", () => {
@@ -263,7 +265,7 @@ describe("the layout", () => {
     const [first, second] = nodes.filter((node): node is PipelineNode => node.type === "pipeline");
 
     assert.equal(first.position.y, HEADER_HEIGHT);
-    assert.equal(second.position.y, first.position.y + frameSize(childrenOf(nodes, "FL-001")).height + 40 + HEADER_HEIGHT);
+    assert.equal(second.position.y, first.position.y + frameSize(childrenOf(nodes, "FL-001")).height + PIPELINE_GAP + HEADER_HEIGHT);
   });
 
   it("puts a new pipeline below the lowest group", () => {
@@ -271,7 +273,7 @@ describe("the layout", () => {
     const group = nodes[0] as PipelineNode;
     const below = pointBelowCanvas(nodes);
 
-    assert.equal(below.x, 30);
+    assert.equal(below.x, group.position.x);
     assert.ok(below.y > group.position.y + frameSize(childrenOf(nodes, "FL-001")).height);
     assert.deepEqual(pointBelowCanvas([]), { x: 0, y: HEADER_HEIGHT });
   });
@@ -283,6 +285,14 @@ describe("the layout", () => {
 
     assert.ok(wide.width > 2000);
     assert.ok(wide.width > frameSize([]).width);
+  });
+
+  it("hugs its cards with a small padding, and keeps an empty or one-card frame big enough for its name and a drop", () => {
+    const second = { x: FIRST_NODE_SPOT.x + 260, y: FIRST_NODE_SPOT.y };
+
+    assert.deepEqual(frameSize([]), { width: 260, height: 80 });
+    assert.deepEqual(frameSize([{ position: FIRST_NODE_SPOT }]), { width: 260, height: FIRST_NODE_SPOT.y + 40 + 24 });
+    assert.deepEqual(frameSize([{ position: FIRST_NODE_SPOT }, { position: second }]), { width: second.x + 200 + 24, height: FIRST_NODE_SPOT.y + 40 + 24 });
   });
 
   it("sizes each group, hides the nodes of a collapsed one and dims the search's non-matches", () => {
@@ -311,11 +321,11 @@ describe("dropping an agent", () => {
   it("lands in the expanded group under the pointer, and nowhere outside every group", () => {
     const { nodes } = workspaceOf({ id: "FL-001", position: { x: 0, y: 100 } }, { id: "FL-002", position: { x: 0, y: 700 } });
 
-    assert.equal(pipelineAt(nodes, { x: 100, y: 150 }, none), "FL-001");
-    assert.equal(pipelineAt(nodes, { x: 100, y: 750 }, none), "FL-002");
+    assert.equal(pipelineAt(nodes, { x: 100, y: 200 }, none), "FL-001");
+    assert.equal(pipelineAt(nodes, { x: 100, y: 800 }, none), "FL-002");
     assert.equal(pipelineAt(nodes, { x: 100, y: 650 }, none), null);
-    assert.equal(pipelineAt(nodes, { x: -50, y: 150 }, none), null);
-    assert.equal(pipelineAt(nodes, { x: 100, y: 150 }, new Set(["FL-001"])), null);
+    assert.equal(pipelineAt(nodes, { x: -50, y: 200 }, none), null);
+    assert.equal(pipelineAt(nodes, { x: 100, y: 200 }, new Set(["FL-001"])), null);
   });
 
   it("takes the position relative to the group", () => {
@@ -323,6 +333,14 @@ describe("dropping an agent", () => {
     const group = nodes[0] as PipelineNode;
 
     assert.deepEqual(localPosition(group, { x: group.position.x + 50, y: group.position.y + 80 }, 3), { x: 50, y: 80 });
+  });
+
+  it("without a pointer, starts at the first card's spot and lines the next ones up to its right", () => {
+    const group = newPipeline("draft-1", { x: 500, y: 500 }).group;
+
+    assert.deepEqual(localPosition(group, null, 0), FIRST_NODE_SPOT);
+    assert.equal(localPosition(group, null, 2).y, FIRST_NODE_SPOT.y);
+    assert.ok(localPosition(group, null, 1).x >= FIRST_NODE_SPOT.x + 200);
   });
 });
 
@@ -342,10 +360,10 @@ describe("the search", () => {
 });
 
 describe("adding from the palette", () => {
-  it("goes to the pipeline last worked in, else the only pipeline, else nowhere", () => {
+  it("goes to the pipeline last worked in, else nowhere (the click starts a new pipeline)", () => {
     assert.equal(targetPipeline("FL-002", ["FL-001", "FL-002"]), "FL-002");
-    assert.equal(targetPipeline("gone", ["FL-001"]), "FL-001");
-    assert.equal(targetPipeline(null, ["FL-001"]), "FL-001");
+    assert.equal(targetPipeline("gone", ["FL-001"]), null);
+    assert.equal(targetPipeline(null, ["FL-001"]), null);
     assert.equal(targetPipeline(null, ["FL-001", "FL-002"]), null);
     assert.equal(targetPipeline("FL-001", []), null);
   });

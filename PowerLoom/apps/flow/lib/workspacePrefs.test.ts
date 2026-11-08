@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PrefsStorage } from "@/models/PrefsStorage";
-import { readCollapsed, readViewport, writeCollapsed, writeViewport } from "./workspacePrefs";
+import { readCollapsed, readPaletteFolded, readViewport, writeCollapsed, writePaletteFolded, writeViewport } from "./workspacePrefs";
 
 function memoryStorage(): PrefsStorage & { values: Map<string, string> } {
   const values = new Map<string, string>();
@@ -31,6 +31,18 @@ describe("the workspace's per-viewer preferences", () => {
     assert.equal(readViewport("home", storage), null);
   });
 
+  it("remember the folded agent panel for the viewer, whatever the vault", () => {
+    const storage = memoryStorage();
+
+    assert.equal(readPaletteFolded(storage), false);
+    writePaletteFolded(true, storage);
+    assert.equal(readPaletteFolded(storage), true);
+    writePaletteFolded(false, storage);
+    assert.equal(readPaletteFolded(storage), false);
+    storage.setItem("powerloom-flow:palette-folded", "not json");
+    assert.equal(readPaletteFolded(storage), false);
+  });
+
   it("ignore what is stored but not usable", () => {
     const storage = memoryStorage();
 
@@ -47,10 +59,12 @@ describe("the workspace's per-viewer preferences", () => {
     writeCollapsed("work", new Set(["FL-001"]), throwing);
     writeViewport("work", { x: 0, y: 0, zoom: 1 }, throwing);
     writeCollapsed("work", new Set(["FL-001"]), null);
+    writePaletteFolded(true, throwing);
 
     assert.deepEqual([...readCollapsed("work", throwing)], []);
     assert.equal(readViewport("work", throwing), null);
     assert.deepEqual([...readCollapsed("work", null)], []);
     assert.equal(readViewport("work", null), null);
+    assert.equal(readPaletteFolded(throwing), false);
   });
 });
