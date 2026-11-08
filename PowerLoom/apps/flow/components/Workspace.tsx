@@ -127,6 +127,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
   const headerActions: PipelineActions = {
     rename: graph.actions.rename,
     save: graph.actions.save,
+    revert: graph.actions.revert,
     run: runPipeline,
     toggleCollapsed: prefs.toggleCollapsed,
     remove: graph.actions.remove,

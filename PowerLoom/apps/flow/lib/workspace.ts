@@ -153,6 +153,31 @@ export function frameAfterSave(frame: PipelineFrame, pipelineId: string, nodes: 
   return { origin: frame.origin, anchors };
 }
 
+/**
+ * A pipeline's canvas as last saved: its nodes and edges rebuilt from the snapshot. The frame stays where the flow's position
+ * puts it, though the saved nodes' own origin may differ from the frame's now.
+ */
+export function revertPipeline(
+  nodes: readonly CanvasNode[],
+  edges: readonly FlowEdge[],
+  pipelineId: string,
+  saved: SavedSnapshot,
+  frame: PipelineFrame,
+  agents: ReadonlyMap<string, { label: string; handles: string[] }>,
+): { nodes: CanvasNode[]; edges: FlowEdge[]; frame: PipelineFrame } {
+  const group = nodes.find((node): node is PipelineNode => isPipeline(node) && node.id === pipelineId);
+
+  if (!group) {
+    return { nodes: [...nodes], edges: [...edges], frame };
+  }
+
+  const position = shifted(flowPositionOf(group.position, frame), frameOrigin(saved.definition.nodes), 1);
+  const opened = openPipeline({ id: pipelineId, name: saved.name, definition: saved.definition, position: null }, position, agents);
+  const others = withoutPipeline(nodes, edges, pipelineId);
+
+  return { nodes: [...others.nodes, { ...group, position }, ...opened.children], edges: [...others.edges, ...opened.edges], frame: opened.frame };
+}
+
 /** Every pipeline's frame as drawn: its corner and its size, a collapsed one as high as its header. */
 export function frameRects(nodes: readonly CanvasNode[], collapsed: ReadonlySet<string>): FrameRect[] {
   return nodes.filter(isPipeline).map((group) => {

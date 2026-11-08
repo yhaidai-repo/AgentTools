@@ -25,6 +25,7 @@ import {
   pipelineDefinition,
   pipelineOf,
   renamePipeline,
+  revertPipeline,
   snapshotOf,
   withoutPipeline,
 } from "@/lib/workspace";
@@ -163,6 +164,26 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     }
   };
 
+  const revert = async (id: string) => {
+    const { saved, frame } = pipelines[id];
+
+    if (saved === null) {
+      return;
+    }
+
+    const isConfirmed = await confirmDialog({ message: `Discard the unsaved changes to "${saved.name}"?`, confirmLabel: "Discard", isDanger: true });
+
+    if (!isConfirmed) {
+      return;
+    }
+
+    const reverted = revertPipeline(nodes, edges, id, saved, frame, agents);
+
+    setNodes(reverted.nodes);
+    setEdges(reverted.edges);
+    patch(id, { name: saved.name, frame: reverted.frame, problems: [] });
+  };
+
   const remove = async (id: string) => {
     const state = pipelines[id];
 
@@ -250,7 +271,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     await persistPosition(node.id, flowPositionOf(node.position, state.frame));
   };
 
-  const actions = { rename: (id: string, name: string) => patch(id, { name }), save, remove, addPipeline, addAgent, connect, isValidConnection, moved };
+  const actions = { rename: (id: string, name: string) => patch(id, { name }), save, revert, remove, addPipeline, addAgent, connect, isValidConnection, moved };
 
   return { nodes, edges, setNodes, onNodesChange, onEdgesChange, views, actions };
 }

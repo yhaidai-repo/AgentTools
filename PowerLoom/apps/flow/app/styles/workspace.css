@@ -96,10 +96,6 @@
   gap: 6px;
 }
 
-.pipeline-header button.small {
-  padding: 3px 12px;
-}
-
 .pipeline-header .icon-button {
   display: inline-flex;
   flex: none;
@@ -120,6 +116,24 @@
   color: var(--text);
   filter: none;
   box-shadow: none;
+}
+
+/* Save: a round icon button in the accent colour, the header's primary action. */
+.pipeline-header .save {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: 50%;
+}
+
+.pipeline-header .save:hover:not(:disabled),
+.pipeline-header .save:focus-visible {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* Discard changes: a round icon button, muted until hovered. */
+.pipeline-header .revert {
+  border-radius: 50%;
 }
 
 /* Run: a round icon button, tinted with the accent on hover. */

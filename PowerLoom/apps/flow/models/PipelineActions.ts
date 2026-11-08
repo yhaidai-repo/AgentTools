@@ -2,6 +2,8 @@
 export interface PipelineActions {
   rename(id: string, name: string): void;
   save(id: string): void;
+  /** Back to the last saved state: name, nodes, positions and edges. */
+  revert(id: string): void;
   run(id: string): void;
   toggleCollapsed(id: string): void;
   remove(id: string): void;
