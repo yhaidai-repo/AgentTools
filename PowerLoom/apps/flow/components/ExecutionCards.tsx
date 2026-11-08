@@ -20,8 +20,8 @@ interface ExecutionCardsProps {
   focusFlowId: string | null;
 }
 
-// The Executions page: one full-width card per flow on its newest execution, the latest activity first, with a tab on
-// the card's right edge to step to older executions.
+// The Executions page: one card per flow on its newest execution, the latest activity first, in a responsive grid; the
+// card's footer steps to the newer or older execution.
 export function ExecutionCards({ lists, latest, agents, agentOrder, focusFlowId }: ExecutionCardsProps) {
   const { frames, show } = useShownExecutions(lists, latest);
   const stepAgents = useMemo<StepAgents>(() => ({ labels: new Map(agents.map((agent) => [agent.id, agent.label])), order: agentOrder }), [agents, agentOrder]);

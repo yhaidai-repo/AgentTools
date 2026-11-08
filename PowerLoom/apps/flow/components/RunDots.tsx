@@ -6,8 +6,8 @@ import { outcomeDot } from "@powerloom/ui";
 import { runDotsOf, runDotTitle } from "@/lib/executionCards";
 import type { RunView } from "@/lib/views";
 
-// A step card's runs, one dot each coloured by its outcome, the latest few with "+N" for the earlier ones. A dot opens its
-// run's page and leaves the card's own click alone.
+// A step card's runs, one dot each coloured by its outcome, the latest few with "+N" for the earlier ones, which opens the
+// step's task. A dot opens its run's page; neither takes the card's own click.
 export function RunDots({ runs }: { runs: readonly RunView[] }) {
   const dots = runDotsOf(runs);
 
@@ -17,7 +17,7 @@ export function RunDots({ runs }: { runs: readonly RunView[] }) {
 
   return (
     <span className="run-dots">
-      {dots.hidden > 0 && <span className="run-dots-more">+{dots.hidden}</span>}
+      {dots.hidden > 0 && <Link href={dots.shown[0].taskUrl} className="run-dots-more" onClick={keepFromCard}>+{dots.hidden}</Link>}
       {dots.shown.map((run) => <Link key={run.runId} href={run.runUrl} className={`dot ${outcomeDot(run.outcome)}`} title={runDotTitle(run)} aria-label={runDotTitle(run)} onClick={keepFromCard} />)}
     </span>
   );

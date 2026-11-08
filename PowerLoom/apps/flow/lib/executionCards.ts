@@ -1,15 +1,14 @@
 import { formatDuration } from "@powerloom/ui";
 import type { CardTone } from "@/models/CardTone";
-import type { ProgressBarView } from "@/models/ProgressBarView";
 import type { RunDotsView } from "@/models/RunDotsView";
 import type { StepCardLook } from "@/models/StepCardLook";
-import { progressPercent, stepTone } from "./stepLooks";
+import { stepTone } from "./stepLooks";
 import type { ExecutionView, RunView } from "./views";
 
-// How an execution card on the Executions page looks: its progress bar, and each step card's tone, status line and dots.
+// How an execution card on the Executions page looks: each step card's tone, status line and dots.
 
 /** A step card shows this many of its latest runs; the earlier ones fold into "+N". */
-export const MAX_RUN_DOTS = 5;
+export const MAX_RUN_DOTS = 3;
 
 const STEP_WORDS: Record<CardTone, string> = {
   pending: "waiting",
@@ -23,18 +22,6 @@ const STEP_WORDS: Record<CardTone, string> = {
 };
 
 const DIMMED_TONES: readonly CardTone[] = ["pending", "open", "skipped"];
-
-export function progressBarOf(view: Pick<ExecutionView, "status" | "progress">): ProgressBarView {
-  return { percent: progressPercent(view.progress), tone: barTone(view.status) };
-}
-
-function barTone(status: ExecutionView["status"]): ProgressBarView["tone"] {
-  if (status === "running") {
-    return "running";
-  }
-
-  return status === "done" ? "done" : "dim";
-}
 
 /** A step card's look from its step's status (undefined while the step has no task yet) and its runs. */
 export function stepCardLook(stepStatus: string | undefined, executionStatus: ExecutionView["status"], runs: readonly RunView[]): StepCardLook {

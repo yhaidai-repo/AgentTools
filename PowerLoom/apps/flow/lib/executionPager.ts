@@ -1,7 +1,6 @@
 import type { ExecutionEntry } from "@/models/ExecutionEntry";
-import type { ExecutionPage } from "@/models/ExecutionPage";
 
-// A frame's pager over its flow's executions, newest first: "1 of 12" is the newest; ‹ steps to an older one, › to a newer.
+// A frame's pager over its flow's executions, newest first: "Older" steps to the next one down the list, "Newer" back up.
 
 /** The execution a frame shows: the one chosen with the pager while it is still listed, else the newest. */
 export function shownExecutionId(entries: readonly ExecutionEntry[], chosenId: string | undefined): string | null {
@@ -14,22 +13,18 @@ export function shownExecutionId(entries: readonly ExecutionEntry[], chosenId: s
   return entries[0]?.id ?? null;
 }
 
-export function pagerPosition(entries: readonly ExecutionEntry[], shownId: string): ExecutionPage {
-  return { index: Math.max(0, indexOf(entries, shownId)), total: entries.length };
-}
-
 /** The next older execution; null on the oldest. */
-export function olderExecutionId(entries: readonly ExecutionEntry[], shownId: string): string | null {
+export function olderExecution(entries: readonly ExecutionEntry[], shownId: string): ExecutionEntry | null {
   const index = indexOf(entries, shownId);
 
-  return index >= 0 ? entries[index + 1]?.id ?? null : null;
+  return index >= 0 ? entries[index + 1] ?? null : null;
 }
 
 /** The next newer execution; null on the newest. */
-export function newerExecutionId(entries: readonly ExecutionEntry[], shownId: string): string | null {
+export function newerExecution(entries: readonly ExecutionEntry[], shownId: string): ExecutionEntry | null {
   const index = indexOf(entries, shownId);
 
-  return index > 0 ? entries[index - 1].id : null;
+  return index > 0 ? entries[index - 1] : null;
 }
 
 function indexOf(entries: readonly ExecutionEntry[], id: string): number {

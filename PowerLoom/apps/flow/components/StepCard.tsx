@@ -35,20 +35,22 @@ export function StepCard({ card, step, runs, executionStatus, label, color }: St
   };
 
   const openTaskOnEnter = (event: KeyboardEvent) => {
-    if (event.key === "Enter") {
+    const isOnCard = event.target === event.currentTarget;
+
+    if (isOnCard && event.key === "Enter") {
       openTask();
     }
   };
 
   return (
     <div className={stepCardClass(look.tone, look.dimmed, taskUrl !== null)} style={style} onClick={openTask} onKeyDown={openTaskOnEnter} role={taskUrl === null ? undefined : "link"} tabIndex={taskUrl === null ? undefined : 0}>
-      <span className="step-card-name">{label}</span>
-      <span className="step-card-line">{look.line}</span>
+      <span className="exec-step-name">{label}</span>
+      <span className="exec-step-line">{look.line}</span>
       <RunDots runs={runs} />
     </div>
   );
 }
 
 function stepCardClass(tone: string, dimmed: boolean, linked: boolean): string {
-  return ["step-card", tone, dimmed ? "dimmed" : "", linked ? "linked" : ""].filter(Boolean).join(" ");
+  return ["exec-step", tone, dimmed ? "dimmed" : "", linked ? "linked" : ""].filter(Boolean).join(" ");
 }

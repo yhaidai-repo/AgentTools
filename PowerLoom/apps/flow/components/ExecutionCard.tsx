@@ -1,16 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { formatDuration, LocalTime } from "@powerloom/ui";
-import { progressBarOf } from "@/lib/executionCards";
+import { diagramLayoutOf, fitsGridCell } from "@/lib/executionDiagram";
 import type { ExecutionView } from "@/lib/views";
 import { executionUrl } from "@/lib/webUrl";
 import type { ExecutionFrameView } from "@/models/ExecutionFrameView";
 import type { FlowExecutionList } from "@/models/FlowExecutionList";
 import type { StepAgents } from "@/models/StepAgents";
+import { ExecutionCardFooter } from "./ExecutionCardFooter";
 import { ExecutionDiagram } from "./ExecutionDiagram";
-import { OlderTab } from "./OlderTab";
 import { StatusBadge } from "./StatusBadge";
 import { TargetLink } from "./TargetLink";
 
@@ -22,22 +22,22 @@ interface ExecutionCardProps {
   onShow(executionId: string): void;
 }
 
-// One flow on the Executions page, on the execution it shows: the header line, the progress bar, the steps left to right,
-// and the tab on the right edge to older executions.
+// One flow on the Executions page, on the execution it shows: the header line, the steps left to right, and the footer to
+// step to the newer or older execution. A card takes one cell of the grid; one whose diagram does not fit spans the row.
 export function ExecutionCard({ frame, agents, focused, onShow }: ExecutionCardProps) {
   const ref = useRef<HTMLElement>(null);
   const { list, view, busy } = frame;
+  const layout = useMemo(() => diagramLayoutOf(view.definition), [view.definition]);
 
   useScrolledTo(ref, focused);
 
   return (
-    <article ref={ref} className={`panel execution-card${focused ? " focused" : ""}`}>
+    <article ref={ref} className={`panel execution-card${fitsGridCell(layout) ? "" : " wide"}${focused ? " focused" : ""}`}>
       <div className="execution-card-body">
         <CardHeader list={list} view={view} />
-        <ProgressBar view={view} />
-        <ExecutionDiagram view={view} agents={agents} />
+        <ExecutionDiagram view={view} layout={layout} agents={agents} />
       </div>
-      <OlderTab entries={list.executions} shownId={view.id} busy={busy} onShow={onShow} />
+      <ExecutionCardFooter entries={list.executions} shownId={view.id} busy={busy} onShow={onShow} />
     </article>
   );
 }
@@ -60,16 +60,6 @@ function Timing({ view }: { view: ExecutionView }) {
   }
 
   return <>took {formatDuration(Date.parse(view.finishedAt) - Date.parse(view.startedAt))}</>;
-}
-
-function ProgressBar({ view }: { view: ExecutionView }) {
-  const bar = progressBarOf(view);
-
-  return (
-    <div className={`execution-progress ${bar.tone}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={bar.percent}>
-      <span style={{ width: `${bar.percent}%` }} />
-    </div>
-  );
 }
 
 function useScrolledTo(ref: RefObject<HTMLElement | null>, focused: boolean) {

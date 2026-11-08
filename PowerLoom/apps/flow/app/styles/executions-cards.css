@@ -1,5 +1,7 @@
-/* The Executions page (components/ExecutionCards): one full-width card per flow, a progress bar under its header line, the
-   steps left to right, and the "older" tab down the right edge. lib/executionDiagram places the step cards. */
+/* The Executions page (components/ExecutionCards): one card per flow in a responsive grid, its header line, the steps left to
+   right with their status on their borders, and a footer to step to the newer or older execution. A card whose diagram does
+   not fit one cell spans the row (lib/executionDiagram fitsGridCell, which assumes the 420px minimum below).
+   lib/executionDiagram places the step cards. */
 
 main:has(.executions-page) {
   max-width: none;
@@ -7,14 +9,20 @@ main:has(.executions-page) {
 }
 
 .execution-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  gap: 12px;
 }
 
 .execution-card {
   display: flex;
+  flex-direction: column;
+  min-width: 0;
   scroll-margin: 24px;
+}
+
+.execution-card.wide {
+  grid-column: 1 / -1;
 }
 
 .execution-card.focused {
@@ -28,14 +36,14 @@ main:has(.executions-page) {
   padding: 12px 16px 16px;
 }
 
-/* The header line: flow, execution, status, then the target and the time, muted. */
+/* The header line: flow, execution, status, then the target link and the time, muted. */
 .execution-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 2px 10px;
   min-width: 0;
   font-size: 13px;
-  white-space: nowrap;
 }
 
 .execution-card-flow {
@@ -44,52 +52,19 @@ main:has(.executions-page) {
   color: var(--text);
 }
 
-.execution-card-id {
+.execution-card-id,
+.execution-card-facts a {
   font: 500 12px var(--font-mono);
   color: var(--accent);
 }
 
 .execution-card-facts {
-  overflow: hidden;
-  text-overflow: ellipsis;
   color: var(--faint);
-}
-
-.execution-card-facts a {
-  color: var(--muted);
-}
-
-/* The share of finished steps: the accent gradient while running, ok when done, dim once cancelled or failed. */
-.execution-progress {
-  height: 4px;
-  margin: 10px 0 16px;
-  overflow: hidden;
-  background: var(--border);
-  border-radius: 999px;
-}
-
-.execution-progress span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  transition: width var(--motion-base) var(--motion-ease);
-}
-
-.execution-progress.running span {
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
-}
-
-.execution-progress.done span {
-  background: var(--ok);
-}
-
-.execution-progress.dim span {
-  background: var(--faint);
-  opacity: 0.5;
 }
 
 /* The diagram scrolls sideways when the flow is wider than the card. */
 .execution-diagram {
+  margin-top: 12px;
   overflow-x: auto;
 }
 
@@ -117,8 +92,9 @@ main:has(.executions-page) {
   fill: var(--faint);
 }
 
-/* A step: the agent's name in its colour, the status line, the run dots; waiting and skipped steps are dimmed. */
-.step-card {
+/* A step: the agent's name in its colour, the status line, the run dots. The border shows the status: ok when done, the accent
+   with a glow while running, error when failed, warn when blocked or cancelled; waiting and skipped steps are dimmed. */
+.exec-step {
   position: absolute;
   display: flex;
   flex-direction: column;
@@ -126,26 +102,51 @@ main:has(.executions-page) {
   box-sizing: border-box;
   padding: 8px 12px;
   background: var(--surface-solid);
-  border: 1px solid color-mix(in srgb, var(--agent-color) 45%, var(--border));
+  border: 1px solid var(--step-border, var(--border));
   border-left: 3px solid var(--agent-color);
   border-radius: var(--radius-sm);
+  transition: border-color var(--motion-base) var(--motion-ease), box-shadow var(--motion-base) var(--motion-ease);
 }
 
-.step-card.linked {
+.exec-step.done {
+  --step-border: var(--ok);
+}
+
+.exec-step.running {
+  --step-border: var(--accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.exec-step.failed {
+  --step-border: var(--error);
+}
+
+.exec-step.blocked,
+.exec-step.cancelled {
+  --step-border: var(--warn);
+}
+
+.exec-step.linked {
   cursor: pointer;
 }
 
-.step-card.linked:hover,
-.step-card.linked:focus-visible {
-  border-color: var(--agent-color);
+.exec-step.linked:hover,
+.exec-step.linked:focus-visible {
+  --step-border: color-mix(in srgb, var(--accent), white 30%);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent);
   outline: none;
 }
 
-.step-card.dimmed {
+.exec-step.linked:hover .exec-step-name,
+.exec-step.linked:focus-visible .exec-step-name {
+  text-decoration: underline;
+}
+
+.exec-step.dimmed {
   opacity: 0.5;
 }
 
-.step-card-name {
+.exec-step-name {
   overflow: hidden;
   font-size: 13px;
   font-weight: 600;
@@ -154,7 +155,7 @@ main:has(.executions-page) {
   white-space: nowrap;
 }
 
-.step-card-line {
+.exec-step-line {
   overflow: hidden;
   font-size: 11px;
   color: var(--faint);
@@ -162,16 +163,16 @@ main:has(.executions-page) {
   white-space: nowrap;
 }
 
-.step-card.running .step-card-line {
+.exec-step.running .exec-step-line {
   color: var(--accent);
 }
 
-.step-card.failed .step-card-line {
+.exec-step.failed .exec-step-line {
   color: var(--error);
 }
 
-.step-card.blocked .step-card-line,
-.step-card.cancelled .step-card-line {
+.exec-step.blocked .exec-step-line,
+.exec-step.cancelled .exec-step-line {
   color: var(--warn);
 }
 
@@ -198,64 +199,40 @@ main:has(.executions-page) {
 
 .run-dots-more {
   font: 10px var(--font-mono);
-  color: var(--faint);
+  color: var(--accent);
 }
 
-/* The tab down the card's right edge: "›" and the vertical "older · 1 of 3"; "‹" above it comes back. */
-.older-tab {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  width: 30px;
-  overflow: hidden;
-  border-left: 1px solid var(--border);
-  border-radius: 0 var(--radius) var(--radius) 0;
+.run-dots-more:hover {
+  text-decoration: underline;
 }
 
-.older-tab button {
+/* The footer: "‹ Newer" on the left, "Older · FX-010, <date> ›" on the right; an end with nowhere to go is dimmed. */
+.execution-card-footer {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 16px;
   font-size: 12px;
-  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+
+.execution-card-footer button {
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
   background: none;
   border: none;
   border-radius: 0;
   box-shadow: none;
 }
 
-.older-tab button:hover:not(:disabled) {
-  color: var(--text);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+.execution-card-footer button:hover:not(:disabled) {
+  text-decoration: underline;
   filter: none;
   box-shadow: none;
 }
 
-.older-tab button:disabled {
-  opacity: 0.35;
+.execution-card-footer button:disabled {
+  opacity: 0.4;
   cursor: default;
-}
-
-.older-tab .older-tab-newer {
-  height: 30px;
-  font-size: 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-.older-tab-older {
-  flex: 1;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.older-tab-glyph {
-  font-size: 16px;
-  line-height: 1;
-}
-
-.older-tab-text {
-  writing-mode: vertical-rl;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }

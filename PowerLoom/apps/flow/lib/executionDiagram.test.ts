@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { SavedDefinition, SavedNode } from "@/models/FlowDefinition";
-import { CARD_HEIGHT, CARD_WIDTH, diagramColumnsOf, diagramLayoutOf } from "./executionDiagram";
+import { CARD_HEIGHT, CARD_WIDTH, diagramColumnsOf, diagramLayoutOf, fitsGridCell } from "./executionDiagram";
 
 function node(id: string, x = 0): SavedNode {
   return { id, type: "agent", agent: `${id}-agent`, kind: "k", title: id, runs: 1, position: { x, y: 0 } };
@@ -79,5 +79,14 @@ describe("diagramLayoutOf", () => {
 
   it("is empty for a flow without steps", () => {
     assert.deepEqual(diagramLayoutOf({ nodes: [], edges: [] }), { width: 0, height: 0, cards: [], connectors: [] });
+  });
+});
+
+describe("fitsGridCell", () => {
+  it("holds a short pipeline in one cell of the cards grid and lets a long one span the row", () => {
+    const pair: SavedDefinition = { nodes: [node("a"), node("b")], edges: [{ id: "e1", from: "a", to: "b", kind: "required" }] };
+
+    assert.equal(fitsGridCell(diagramLayoutOf(pair)), true);
+    assert.equal(fitsGridCell(diagramLayoutOf(fanOutIn)), false);
   });
 });

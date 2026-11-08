@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ExecutionEntry } from "@/models/ExecutionEntry";
-import { newerExecutionId, olderExecutionId, pagerPosition, shownExecutionId } from "./executionPager";
+import { newerExecution, olderExecution, shownExecutionId } from "./executionPager";
 
 function entry(id: string): ExecutionEntry {
   return { id, status: "done", startedAt: "2026-11-08T10:00:00.000Z" };
@@ -25,33 +25,27 @@ describe("shownExecutionId", () => {
   });
 });
 
-describe("pagerPosition", () => {
-  it("counts from the newest: the newest is 1 of n", () => {
-    assert.deepEqual(pagerPosition(entries, "FX-12"), { index: 0, total: 3 });
-    assert.deepEqual(pagerPosition(entries, "FX-11"), { index: 1, total: 3 });
-    assert.deepEqual(pagerPosition(entries, "FX-10"), { index: 2, total: 3 });
+describe("olderExecution and newerExecution", () => {
+  it("name the neighbour the footer steps to: ‹ Newer up the list, Older › down it", () => {
+    assert.equal(olderExecution(entries, "FX-12")?.id, "FX-11");
+    assert.equal(olderExecution(entries, "FX-11")?.id, "FX-10");
+    assert.equal(newerExecution(entries, "FX-10")?.id, "FX-11");
+    assert.equal(newerExecution(entries, "FX-11")?.id, "FX-12");
   });
 
-  it("stands on the newest for an execution no longer listed", () => {
-    assert.deepEqual(pagerPosition(entries, "FX-3"), { index: 0, total: 3 });
-  });
-});
-
-describe("olderExecutionId and newerExecutionId", () => {
-  it("step one execution older (‹) or newer (›)", () => {
-    assert.equal(olderExecutionId(entries, "FX-12"), "FX-11");
-    assert.equal(newerExecutionId(entries, "FX-10"), "FX-11");
+  it("carry the neighbour's start time for the footer's date", () => {
+    assert.equal(olderExecution(entries, "FX-12")?.startedAt, "2026-11-08T10:00:00.000Z");
   });
 
-  it("stop at the bounds: nothing older than the oldest, nothing newer than the newest", () => {
-    assert.equal(olderExecutionId(entries, "FX-10"), null);
-    assert.equal(newerExecutionId(entries, "FX-12"), null);
+  it("stop at the bounds, which the footer shows dimmed: nothing older than the oldest, nothing newer than the newest", () => {
+    assert.equal(olderExecution(entries, "FX-10"), null);
+    assert.equal(newerExecution(entries, "FX-12"), null);
   });
 
   it("go nowhere from an execution that is not listed, or with a single execution", () => {
-    assert.equal(olderExecutionId(entries, "FX-3"), null);
-    assert.equal(newerExecutionId(entries, "FX-3"), null);
-    assert.equal(olderExecutionId([entry("FX-1")], "FX-1"), null);
-    assert.equal(newerExecutionId([entry("FX-1")], "FX-1"), null);
+    assert.equal(olderExecution(entries, "FX-3"), null);
+    assert.equal(newerExecution(entries, "FX-3"), null);
+    assert.equal(olderExecution([entry("FX-1")], "FX-1"), null);
+    assert.equal(newerExecution([entry("FX-1")], "FX-1"), null);
   });
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { MAX_RUN_DOTS, progressBarOf, runDotsOf, runDotTitle, stepCardLook, stepCardTone } from "./executionCards";
+import { MAX_RUN_DOTS, runDotsOf, runDotTitle, stepCardLook, stepCardTone } from "./executionCards";
 import type { RunView } from "./views";
 
 function run(runId: number, seconds = 60, outcome: RunView["outcome"] = "success"): RunView {
@@ -11,33 +11,19 @@ function runs(count: number): RunView[] {
   return Array.from({ length: count }, (_, index) => run(index + 1));
 }
 
-describe("progressBarOf", () => {
-  it("fills by the share of finished steps", () => {
-    assert.equal(progressBarOf({ status: "running", progress: { done: 1, total: 4 } }).percent, 25);
-    assert.equal(progressBarOf({ status: "running", progress: { done: 0, total: 0 } }).percent, 0);
-    assert.equal(progressBarOf({ status: "done", progress: { done: 3, total: 3 } }).percent, 100);
-  });
-
-  it("runs in the accent while running, ok when done and dims once cancelled or failed", () => {
-    const tone = (status: "running" | "done" | "failed" | "cancelled") => progressBarOf({ status, progress: { done: 1, total: 2 } }).tone;
-
-    assert.deepEqual([tone("running"), tone("done"), tone("failed"), tone("cancelled")], ["running", "done", "dim", "dim"]);
-  });
-});
-
 describe("runDotsOf", () => {
-  it("shows every run while there are at most five", () => {
+  it("shows every run while there are at most three", () => {
     const dots = runDotsOf(runs(MAX_RUN_DOTS));
 
-    assert.equal(dots.shown.length, 5);
+    assert.equal(dots.shown.length, 3);
     assert.equal(dots.hidden, 0);
   });
 
-  it("shows the last five runs and counts the earlier ones for +N", () => {
+  it("shows the last three runs and counts the earlier ones for +N", () => {
     const dots = runDotsOf(runs(8));
 
-    assert.deepEqual(dots.shown.map((shown) => shown.runId), [4, 5, 6, 7, 8]);
-    assert.equal(dots.hidden, 3);
+    assert.deepEqual(dots.shown.map((shown) => shown.runId), [6, 7, 8]);
+    assert.equal(dots.hidden, 5);
   });
 
   it("titles a dot with its run, outcome and time", () => {
