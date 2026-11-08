@@ -1,8 +1,9 @@
 # Switch monitoring before any app restart, so rollback keeps the running app's existing exporter destination.
 # History volumes are never deleted.
 function Get-TelemetryDeploymentPlan {
+    # --profile replaces the profiles of .env, so only a service that has none (the API) is certain to be in this output.
     $config = Read-DeploymentJson @('compose', '--profile', 'observability', 'config', '--format', 'json')
-    if ([string]::IsNullOrWhiteSpace($config.services.web.environment.TELEMETRY_INTERNAL_URL)) { return $null }
+    if ([string]::IsNullOrWhiteSpace($config.services.powerloom.environment.TELEMETRY_INTERNAL_URL)) { return $null }
 
     $port = @($config.services.telemetry.ports | Where-Object target -eq 18888)[0]
     if (-not $port -or $port.host_ip -ne '127.0.0.1') { throw 'The telemetry UI must have a loopback-only published port.' }

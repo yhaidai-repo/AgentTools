@@ -4,7 +4,8 @@
 # the code when it starts. Each vault added here gets the vault review schedule (every 6 hours) from Add vault.
 #
 #   pwsh scripts/install.ps1 -Vaults <folder>/<vault>[,<folder>/<other vault>] [-ReposRoot <folder>] [-SkillsPath <folder>]
-#       [-ClaudeToken <token>] [-ConnectCodex] [-ChatApp claude-desktop|codex-desktop] [-SkipProviders]
+#       [-Apps management,flow,config,mcp,sandbox,browser,observability] [-ClaudeToken <token>] [-ConnectCodex]
+#       [-ChatApp claude-desktop|codex-desktop] [-SkipProviders]
 #
 # No path is assumed: every one comes from a parameter or from where this repository was cloned.
 # -Vaults: the vault folders, full paths. PowerLoom mounts one vaults root, so they must share one parent folder (not a drive root); it
@@ -13,6 +14,11 @@
 # -ReposRoot: the folder with the code repos agents may read; default: the folder this repository was cloned into.
 # -SkillsPath: extra skills agents may load; default: Claude Code's skills folder if there is one, else an empty
 #   PowerLoom/local-skills.
+# -Apps: what to install besides the always installed API, database and agent-runner (user decision 2026-11-08): the apps
+#   management (web), flow, config (Configuration) and mcp, and the options sandbox, browser and observability; at least one
+#   app. Without it a numbered checklist asks, with the current choice marked (an .env from before the choice means every
+#   app). The choice is saved as COMPOSE_PROFILES in .env before the stack starts; run this script again to change it (the
+#   containers of apps you drop are removed, the data stays). An option also gets its .env values (address, generated tokens).
 # AI providers are optional here (user request 2026-10-24): once PowerLoom answers, Set-AiProviders.ps1 asks for the
 #   Claude token (-ClaudeToken or $env:CLAUDE_CODE_OAUTH_TOKEN skip the question), offers to connect Codex with a device
 #   code (-ConnectCodex) and the chat app (-ChatApp). Enter skips each; -SkipProviders skips the step. Settings -> AI
@@ -21,6 +27,7 @@ param(
     [Parameter(Mandatory)][string[]]$Vaults,
     [string]$ReposRoot,
     [string]$SkillsPath,
+    [string[]]$Apps,
     [string]$ClaudeToken,
     [switch]$ConnectCodex,
     [ValidateSet("claude-desktop", "codex-desktop")][string]$ChatApp,
@@ -28,6 +35,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "Deployment.Apps.ps1")
+. (Join-Path $PSScriptRoot "Deployment.AppContainers.ps1")
 
 $PowerLoomRoot = Split-Path -Parent $PSScriptRoot
 $AgentToolsRoot = Split-Path -Parent $PowerLoomRoot
@@ -128,20 +137,6 @@ function Get-InstallValues {
     }
 }
 
-# Replaces each key's whole line (the example's comment after a value goes with it); keeps the example's CRLF endings.
-function Set-EnvValues {
-    param(
-        [Parameter(Mandatory)][string]$Text,
-        [Parameter(Mandatory)][System.Collections.IDictionary]$Values
-    )
-
-    foreach ($key in $Values.Keys) {
-        $Text = [regex]::Replace($Text, "(?m)^$key=[^\r\n]*", "$key=$($Values[$key])")
-    }
-
-    return $Text
-}
-
 function New-EnvFile {
     if (Test-Path $EnvFile) {
         Write-Host ".env exists: kept as it is."
@@ -156,9 +151,130 @@ function New-EnvFile {
 }
 
 function Read-EnvValue([string]$key) {
-    $line = Get-Content $EnvFile | Where-Object { $_ -match "^$key=" } | Select-Object -First 1
+    return Get-EnvLineValue (Get-Content -Raw $EnvFile) $key
+}
 
-    return (($line -replace "^$key=", "") -replace "\s+#.*$", "").Trim()
+# -Apps checked before anything runs; $null when it wasn't given (the checklist asks later).
+function Get-RequestedApps {
+    if (-not $AppsGiven) {
+        return $null
+    }
+
+    $selection = Resolve-AppNames $Apps
+
+    if ($selection.Problem) {
+        throw "-Apps: $($selection.Problem)"
+    }
+
+    return $selection.Names
+}
+
+function Show-AppChecklist([string[]]$Current) {
+    $number = 0
+
+    Write-Host "Choose what to install. The API, the database and the agent-runner are always installed."
+
+    foreach ($choice in Get-InstallChoices) {
+        $number++
+        $mark = if ($choice.Name -in $Current) { "x" } else { " " }
+
+        Write-Host ("  [{0}] {1}  {2,-13} {3}" -f $mark, $number, $choice.Name, $choice.Title)
+    }
+}
+
+# The answer is the numbers to install ("1,2,4"); Enter keeps the marked ones.
+function Resolve-ChecklistAnswer([string]$Answer, [string[]]$Current) {
+    if ([string]::IsNullOrWhiteSpace($Answer)) {
+        return Resolve-AppNames $Current
+    }
+
+    $names = Get-ChoiceNames
+    $numbers = @($Answer -split "[,;\s]+" | Where-Object { $_ })
+    $invalid = @($numbers | Where-Object { $_ -notmatch "^\d{1,2}$" -or [int]$_ -lt 1 -or [int]$_ -gt $names.Count })
+
+    if ($invalid.Count -gt 0) {
+        return New-AppSelection @() "Not on the list: $($invalid -join ', ')."
+    }
+
+    return Resolve-AppNames @($numbers | ForEach-Object { $names[[int]$_ - 1] })
+}
+
+function Read-AppChecklist([string[]]$Current) {
+    Show-AppChecklist $Current
+
+    do {
+        $selection = Resolve-ChecklistAnswer (Read-Host "Numbers to install, e.g. 1,2,3 (Enter keeps the marked ones)") $Current
+
+        if ($selection.Problem) {
+            Write-Host $selection.Problem
+        }
+    } while ($selection.Problem)
+
+    return $selection.Names
+}
+
+function Get-ChosenApps {
+    if ($AppsGiven) {
+        return $RequestedApps
+    }
+
+    return Read-AppChecklist (Get-InstalledChoices (Get-Content -Raw $EnvFile))
+}
+
+# An option's address is filled in when it is on and nothing is set; its tokens are generated then too. Off clears only the
+# address this script sets: a value someone else put there stays.
+function Set-OptionSettings([string]$Text, [string[]]$Names) {
+    foreach ($option in @(Get-InstallChoices | Where-Object { $_.Kind -eq "option" })) {
+        $Text = if ($option.Name -in $Names) { Set-OptionOn $Text $option } else { Set-OptionOff $Text $option }
+    }
+
+    return $Text
+}
+
+function Set-OptionOn([string]$Text, $Option) {
+    $Text = Set-EnvDefault $Text $Option.AddressVariable $Option.Address
+
+    foreach ($secret in $Option.Secrets) {
+        $Text = Set-EnvDefault $Text $secret (New-Secret)
+    }
+
+    return $Text
+}
+
+function Set-OptionOff([string]$Text, $Option) {
+    if ((Get-EnvLineValue $Text $Option.AddressVariable) -ne $Option.Address) {
+        return $Text
+    }
+
+    return Set-EnvLine $Text $Option.AddressVariable ""
+}
+
+function Save-AppChoice([string[]]$Names) {
+    $text = Get-Content -Raw $EnvFile
+    $text = Set-ChosenProfiles $text $Names
+    $text = Set-AppUrls $text $Names
+    $text = Set-OptionSettings $text $Names
+
+    Set-Content -Path $EnvFile -Value $text -NoNewline
+}
+
+# The choice is saved before the stack starts.
+function Select-Apps {
+    $names = Get-ChosenApps
+
+    Save-AppChoice $names
+    Write-Host "Installing: $($names -join ', ')."
+}
+
+function Stop-UninstalledApps {
+    Push-Location $PowerLoomRoot
+
+    try {
+        Remove-UninstalledAppContainers
+    }
+    finally {
+        Pop-Location
+    }
 }
 
 # The compose file mounts these host folders; Docker would create missing ones owned by root. DevSecrets (DevHub) isn't
@@ -284,23 +400,82 @@ function Set-Providers([string]$api) {
     & (Join-Path $PSScriptRoot "Set-AiProviders.ps1") @options
 }
 
+# Names only what was installed.
 function Show-NextSteps {
+    $installed = Get-InstalledChoices (Get-Content -Raw $EnvFile)
+
     Write-Host ""
-    Write-Host "PowerLoom runs: http://localhost:$(Read-EnvValue 'WEB_PORT')"
-    Write-Host "Next: Settings -> AI providers: what you skipped above (agents run once their provider is connected)."
-    Write-Host "      Settings -> per vault: Azure DevOps (org, project, team, user, token) and the features to switch on;"
-    Write-Host "      'Configure with Claude' or 'Configure with Codex' on each vault (rules, hooks, the MCP server)."
+    Write-Host "PowerLoom runs:"
+    Show-AppAddresses $installed
+    Show-OptionSteps $installed
+
+    if ("config" -in $installed) {
+        Show-ConfigurationSteps $installed
+        return
+    }
+
+    Show-StepsWithoutConfiguration $installed
+}
+
+function Show-AppAddresses([string[]]$installed) {
+    foreach ($choice in @(Get-InstallChoices | Where-Object { $_.Kind -eq "app" -and $_.Name -in $installed })) {
+        Write-Host "  $($choice.Title.Split(':')[0]): $(Get-AppAddress $choice)"
+    }
+}
+
+function Get-AppAddress($Choice) {
+    $port = Read-EnvValue $Choice.PortVariable
+
+    if (-not $port) {
+        $port = $Choice.DefaultPort
+    }
+
+    return "http://127.0.0.1:$port$($Choice.Path)"
+}
+
+function Show-OptionSteps([string[]]$installed) {
+    if ("sandbox" -in $installed) {
+        Write-Host "  Sandbox: build its image once: docker build -t powerloom-sandbox - < Dockerfile.sandbox (README: Sandbox for coding runs)."
+    }
+
+    if ("browser" -in $installed) {
+        Write-Host "  Browser: switch it on per vault (README: Browser for agents)."
+    }
+}
+
+function Show-ConfigurationSteps([string[]]$installed) {
+    Write-Host "Next: Configuration -> AI providers: what you skipped above (agents run once their provider is connected)."
+    Write-Host "      Configuration -> per vault: Azure DevOps (org, project, team, user, token) and the features to switch on."
+
+    if ("management" -in $installed) {
+        Write-Host "      'Configure with Claude' or 'Configure with Codex' on each vault in Management (rules, hooks, the MCP server)."
+    }
+}
+
+function Show-StepsWithoutConfiguration([string[]]$installed) {
+    Write-Host "Configuration isn't installed, so the settings are changed elsewhere:"
+    Write-Host "      AI providers: pwsh scripts/Set-AiProviders.ps1 (what you skipped above; agents run once their provider is connected)."
+
+    if ("mcp" -in $installed) {
+        Write-Host "      The other settings (Azure DevOps, integrations, data access): the MCP tools, settings_get lists them."
+    }
+
+    Write-Host "      Or run scripts/install.ps1 again with config in -Apps."
 }
 
 $VaultPaths = @($Vaults | ForEach-Object { ConvertTo-HostPath $_ })
 $VaultsRoot = Get-VaultsRoot $VaultPaths
+$AppsGiven = $PSBoundParameters.ContainsKey("Apps")
+$RequestedApps = Get-RequestedApps
 
 Assert-Docker
 New-EnvFile
 & (Join-Path $PSScriptRoot 'Set-DesktopChatHistory.ps1')
 Assert-VaultsRoot
+Select-Apps
 New-HostFolders
 New-DatabaseVolume
+Stop-UninstalledApps
 Start-Stack
 
 $api = "http://127.0.0.1:$(Read-EnvValue 'POWERLOOM_PORT')"

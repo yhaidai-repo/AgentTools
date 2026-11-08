@@ -29,17 +29,44 @@ The npm workspace root is the repository root (`AgentTools`) (with `AgentConfig`
 builds the TypeScript image from there, `Dockerfile` the backend from this folder.
 
 ## Run
-First installation on a Windows PC with Docker Desktop: `pwsh scripts/install.ps1 -Vaults <vault path>,…` (full paths in one parent folder; optional `-ReposRoot`, `-SkillsPath`) (`.env`, folders,
+First installation on a Windows PC with Docker Desktop: `pwsh scripts/install.ps1 -Vaults <vault path>,…` (full paths in one parent folder; optional `-ReposRoot`, `-SkillsPath`, `-Apps`) (`.env`, folders,
 database volume, stack, vaults with their vault review schedule; safe to run again). Its last step,
 `scripts/Set-AiProviders.ps1`, optionally sets the AI providers through the API: the Claude token, Connect Codex, the
 chat app (`-ClaudeToken`, `-ConnectCodex`, `-ChatApp`, `-SkipProviders`; run it alone any time; a connected provider is
 left as it is). By hand:
 ```bash
-cp .env.example .env               # passwords, paths (the Claude token goes in Settings → AI providers)
+cp .env.example .env               # passwords, paths, the apps in COMPOSE_PROFILES (the Claude token goes in Settings → AI providers)
 docker volume create adoa_pgdata   # first time only; external, so `compose down -v` can't delete it (the name predates the rename)
 docker compose up -d --build
 ```
-- Management UI (web): http://localhost:3100 (`WEB_PORT`); Flow: http://127.0.0.1:3120 (`FLOW_PORT`); Configuration (Settings, vaults): http://127.0.0.1:3130/settings (`CONFIG_PORT`); backend: http://127.0.0.1:5180 (`POWERLOOM_PORT`, `/health`, `/openapi/v1.json`).
+- Management UI (web): http://localhost:3100 (`WEB_PORT`); Flow: http://127.0.0.1:3120 (`FLOW_PORT`); Configuration (Settings, vaults): http://127.0.0.1:3130/settings (`CONFIG_PORT`); backend: http://127.0.0.1:5180 (`POWERLOOM_PORT`, `/health`, `/openapi/v1.json`). Those are the apps installed by default; the next section says how to choose.
+- Choosing what to install (user decision 2026-11-08): the API (`powerloom`), the database and the agent-runner are always
+  installed. Everything else is a compose profile, saved as `COMPOSE_PROFILES` in `.env`:
+
+  | Profile | Installs |
+  |---|---|
+  | `management` | the Management app (`web`) |
+  | `flow` | the Flow app |
+  | `config` | the Configuration app |
+  | `mcp` | the MCP server |
+  | `sandbox`, `browser`, `observability` | the optional services below (README: Sandbox for coding runs, Browser for agents) |
+
+  `scripts/install.ps1` asks with a numbered checklist, the current choice marked (Enter keeps it, `1,3` installs the first
+  and third), or takes `-Apps management,flow,config,mcp,sandbox,browser,observability` and does not ask. At least one of the
+  four apps is required (a headless install is `-Apps mcp`). It saves the choice before the stack starts, fills in the `.env`
+  values an option needs when it is chosen (address, generated tokens), and removes the containers of apps you dropped; run
+  it again to change the choice (the data stays: one database). The installed apps' addresses are shown at the end, and
+  the next steps name only those: without Configuration they point to `scripts/Set-AiProviders.ps1`, the MCP tools, or a
+  rerun with `config`.
+  An `.env` from before the choice names no app, which means every app: `install.ps1` and `scripts/deploy-web.ps1` add
+  `management,flow,config,mcp` to `COMPOSE_PROFILES` first, so an existing install keeps all its apps. By hand (`cp .env.example
+  .env`), name the apps you want in `COMPOSE_PROFILES`; a plain `docker compose up -d` with none starts only the three
+  always installed services. `WEB_URL`, `FLOW_URL`, `CONFIG_URL` and `MCP_URL` (unset = the local address) are what the apps
+  link to each other with; the installer sets one empty for an app that isn't installed, which hides that app's header link
+  (and Management's old `/settings` address then shows a short note instead of redirecting). The flow dev stack
+  (`docker-compose.flowdev.yml`, `.env.flowdev.example`) keeps every app.
+- `scripts/deploy-web.ps1` rebuilds the shared app image and recreates only the installed apps' containers (`-WithApi` and
+  `-WithRunner` as before), and removes the containers of apps that are no longer installed.
 - Local diagnostics: standalone Aspire Dashboard receives logs, metrics and traces through the existing OpenTelemetry
   exporter. Enable the `observability` profile and exporter in `.env` (see `.env.example`); UI: `TELEMETRY_PORT` (3200).
   The next `scripts/deploy-web.ps1` starts it (a deploy starts every enabled service that has no container).

@@ -1,4 +1,6 @@
 BeforeAll {
+    . (Join-Path $PSScriptRoot '..' 'Deployment.Apps.ps1')
+    . (Join-Path $PSScriptRoot '..' 'Deployment.AppContainers.ps1')
     . (Join-Path $PSScriptRoot '..' 'Deployment.Maintenance.ps1')
     # Load only the actual Docker/query wrappers for mocking; do not execute deployment.
     $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..' 'deploy-web.ps1'), [ref]$null, [ref]$null)
@@ -15,6 +17,8 @@ Describe 'The disruptive deployment interval' {
         Mock Get-RunningRuns { $script:events.Add('query'); return $script:dbRuns }
         Mock Show-RunningRuns {}
         Mock Get-ServicesWithoutContainer { @() }
+        Mock Get-InstalledAppServices { @('web', 'flow', 'config', 'mcp') }
+        Mock Remove-UninstalledAppContainers {}
         Mock Invoke-RunnerMaintenance {
             param($Method, $Owner)
             $script:events.Add($Method)
@@ -90,6 +94,8 @@ Describe 'Starting services without a container' {
         $script:WithApi = $false; $script:WithRunner = $false; $script:Force = $false
         $script:events = [Collections.Generic.List[string]]::new()
         Mock Invoke-Compose { param($arguments) $script:events.Add(($arguments -join ' ')) }
+        Mock Get-InstalledAppServices { @('web', 'flow', 'config', 'mcp') }
+        Mock Remove-UninstalledAppContainers {}
         Mock Write-Host {}
     }
     It 'names only the missing services, after the web recreation, without dependencies or recreation' {
@@ -97,7 +103,7 @@ Describe 'Starting services without a container' {
 
         Invoke-Deployment
 
-        $events[-2] | Should -Be 'up -d --no-deps web config mcp'
+        $events[-2] | Should -Be 'up -d --no-deps web flow config mcp'
         $events[-1] | Should -Be 'up -d --no-deps --no-recreate otel-lgtm searxng'
     }
     It 'runs no extra compose up when every service has a container' {
@@ -125,5 +131,103 @@ Describe 'Starting services without a container' {
 
         $events[-2] | Should -Be 'DELETE'
         $events[-1] | Should -Be 'up -d --no-deps --no-recreate searxng'
+    }
+}
+Describe 'Recreating only the installed apps' {
+    BeforeEach {
+        $script:WithApi = $false; $script:WithRunner = $false; $script:Force = $false
+        $script:events = [Collections.Generic.List[string]]::new()
+        Mock Invoke-Compose { param($arguments) $script:events.Add(($arguments -join ' ')) }
+        Mock Get-ServicesWithoutContainer { @() }
+        Mock Remove-UninstalledAppContainers {}
+        Mock Write-Host {}
+    }
+    It 'recreates the web, Flow, Configuration and MCP containers when all are installed' {
+        Mock Get-InstalledAppServices { @('web', 'flow', 'config', 'mcp') }
+
+        Invoke-Deployment
+
+        $events[-1] | Should -Be 'up -d --no-deps web flow config mcp'
+    }
+    It 'recreates only the apps that are installed' {
+        Mock Get-InstalledAppServices { @('flow') }
+
+        Invoke-Deployment
+
+        $events[-1] | Should -Be 'up -d --no-deps flow'
+    }
+    It 'recreates no app when none is installed, and still builds the shared image' {
+        Mock Get-InstalledAppServices { @() }
+
+        Invoke-Deployment
+
+        $events | Should -Be @('build agent-runner')
+    }
+    It 'recreates the installed apps between the API and the runner with -WithApi and -WithRunner' {
+        $script:WithApi = $true; $script:WithRunner = $true
+        Mock Get-InstalledAppServices { @('mcp') }
+        Mock Get-RunningRuns { @() }
+        Mock Show-RunningRuns {}
+        Mock Invoke-RunnerMaintenance { @{ status = 200; body = @{ owner = $Owner; running = $null } } }
+
+        Invoke-Deployment
+
+        $events | Should -Be @('build powerloom', 'build agent-runner', 'up -d --no-deps --wait powerloom', 'up -d --no-deps mcp', 'up -d --no-deps --wait agent-runner')
+    }
+    It 'removes the containers of apps that are no longer installed after recreating the installed ones' {
+        Mock Get-InstalledAppServices { @('flow') }
+        Mock Remove-UninstalledAppContainers { $script:events.Add('remove uninstalled') }
+        Mock Get-ServicesWithoutContainer { @('searxng') }
+
+        Invoke-Deployment
+
+        $events[-3] | Should -Be 'up -d --no-deps flow'
+        $events[-2] | Should -Be 'remove uninstalled'
+        $events[-1] | Should -Be 'up -d --no-deps --no-recreate searxng'
+    }
+}
+Describe 'Finding the installed apps in the compose configuration' {
+    BeforeEach {
+        $script:calls = [Collections.Generic.List[string]]::new()
+        Mock Invoke-Compose { param($arguments) $script:calls.Add(($arguments -join ' ')) }
+        Mock Write-Host {}
+    }
+    It 'names the app services the profiles enable, in the checklist order' {
+        Mock Get-ComposeServices { @('db', 'mcp', 'powerloom', 'web', 'config', 'agent-runner') }
+
+        Get-InstalledAppServices | Should -Be @('web', 'config', 'mcp')
+    }
+    It 'names an app with a container that the profiles no longer enable, seeing services whose profile is off' {
+        Mock Get-ComposeServices {
+            param($arguments)
+            if ($arguments -contains 'ps') { return @('db', 'web', 'flow', 'mcp', 'powerloom') }
+            return @('db', 'flow', 'powerloom')
+        }
+
+        Get-UninstalledAppServicesWithContainer | Should -Be @('web', 'mcp')
+        Should -Invoke Get-ComposeServices -ParameterFilter { $arguments -contains '--profile' -and $arguments -contains '*' } -Times 1
+    }
+    It 'leaves an app that was never created alone' {
+        Mock Get-ComposeServices {
+            param($arguments)
+            if ($arguments -contains 'ps') { return @('db', 'flow') }
+            return @('db', 'flow')
+        }
+
+        Get-UninstalledAppServicesWithContainer | Should -BeNullOrEmpty
+    }
+    It 'removes the stale containers in one command and does nothing when there are none' {
+        Mock Get-UninstalledAppServicesWithContainer { @('web', 'mcp') }
+
+        Remove-UninstalledAppContainers
+
+        $calls | Should -Be @('--profile * rm --stop --force web mcp')
+
+        $calls.Clear()
+        Mock Get-UninstalledAppServicesWithContainer { @() }
+
+        Remove-UninstalledAppContainers
+
+        $calls.Count | Should -Be 0
     }
 }

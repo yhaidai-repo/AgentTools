@@ -41,4 +41,13 @@ Describe 'Deployment checkout and bind identity' {
         $containers['agent-runner'].Mounts += @{ Type = 'bind'; Source = 'D:/other'; Destination = '/other' }
         { Assert-DeploymentCheckout $deploymentRoot } | Should -Throw '*bind sets differ*'
     }
+    It 'leaves out an app that is not installed, whose container may still exist' {
+        $config.services.Remove('web')
+        $containers['web'].Mounts = @()
+        { Assert-DeploymentCheckout $deploymentRoot } | Should -Not -Throw
+    }
+    It 'still checks an app that is installed' {
+        $containers['mcp'].Mounts = @()
+        { Assert-DeploymentCheckout $deploymentRoot } | Should -Throw '*bind sets differ*'
+    }
 }

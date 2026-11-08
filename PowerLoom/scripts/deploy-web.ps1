@@ -1,4 +1,6 @@
-# Deploys a web change: rebuilds the shared app image and recreates the web, config (the Settings app) and mcp containers. The agent-runner is
+# Deploys a web change: rebuilds the shared app image and recreates the installed apps' containers (web, flow, config and mcp,
+# as COMPOSE_PROFILES in .env lists them; install.ps1 -Apps changes that). An .env that names no app is one from before the
+# choice: it gets every app first. Containers of apps that are no longer installed are removed. The agent-runner is
 # recreated only with -WithRunner, and only while no agent run is in progress: recreating it kills a running run
 # (WWW-010, 2026-10-19: a vault review was lost that way). -Force recreates it anyway.
 # -WithApi also rebuilds and recreates PowerLoom's API (it migrates the database at start), under the same guard, since
@@ -12,6 +14,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. "$PSScriptRoot/Deployment.Apps.ps1"
+. "$PSScriptRoot/Deployment.AppContainers.ps1"
 . "$PSScriptRoot/Deployment.Checkout.ps1"
 . "$PSScriptRoot/Deployment.Maintenance.ps1"
 . "$PSScriptRoot/Deployment.Observability.ps1"
@@ -39,24 +43,6 @@ function Show-RunningRuns([string[]]$runs) {
     $runs | ForEach-Object { Write-Host "  RUN-$_" }
 }
 
-function Invoke-Compose([string[]]$arguments) {
-    docker compose @arguments
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "docker compose $($arguments -join ' ') failed."
-    }
-}
-
-function Get-ComposeServices([string[]]$arguments) {
-    $services = docker compose @arguments
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "docker compose $($arguments -join ' ') failed."
-    }
-
-    return @($services | Where-Object { $_ })
-}
-
 # Services the current profiles enable whose container doesn't exist, not even stopped.
 function Get-ServicesWithoutContainer {
     $enabled = Get-ComposeServices @('config', '--services')
@@ -72,5 +58,7 @@ function Invoke-PowerLoomDeployment {
 }
 
 Set-Location (Join-Path $PSScriptRoot "..")
+# First: the checkout check and every compose call below read the profiles from .env.
+Update-LegacyAppProfiles (Join-Path (Get-Location) ".env")
 Assert-DeploymentCheckout (Join-Path $PSScriptRoot '..')
 Invoke-PowerLoomDeployment
