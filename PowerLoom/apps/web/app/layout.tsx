@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { VaultSelect, VaultsDialog } from "@powerloom/ui";
+import { AppHeader, VaultSelect, VaultsDialog } from "@powerloom/ui";
 import { ActivityBar } from "@/components/ActivityBar";
 import { ConfirmHost } from "@/components/ConfirmHost";
 import { NavLinks } from "@/components/NavLinks";
@@ -17,6 +16,7 @@ import "@powerloom/ui/chrome-text.css";
 import "@powerloom/ui/vault-switch.css";
 import "./globals.css";
 import "@powerloom/ui/page-controls.css";
+import "@powerloom/ui/app-shell.css";
 import "./styles/shell.css";
 import "./styles/panels.css";
 import "./styles/dashboard.css";
@@ -52,15 +52,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </head>
       <body className="ui-views">
         <ActivityBar />
-        <div className="bar-wrap">
-          <header className="bar">
-            <Link href="/dashboard" className="brand">PowerLoom Management</Link>
-            <span className="bar-sep" />
-            <NavLinks flowUrl={flowUrl()} configUrl={configUrl()} />
-            <span className="bar-sep" />
-            <VaultSelect vaults={vaults} current={current} dialog={<VaultsDialog vaults={vaults} configUrl={configUrl()} rowAction={(vault) => <ContinueChat target={{ kind: "vault", vault }} verb="Configure" />} />} />
-          </header>
-        </div>
+        <AppHeader
+          homeHref="/dashboard"
+          appName="Management"
+          nav={<NavLinks flowUrl={flowUrl()} configUrl={configUrl()} />}
+          vaultSwitch={<VaultSelect vaults={vaults} current={current} dialog={<VaultsDialog vaults={vaults} configUrl={configUrl()} rowAction={(vault) => <ContinueChat target={{ kind: "vault", vault }} verb="Configure" />} />} />}
+        />
         <main>{children}</main>
         <ConfirmHost />
       </body>

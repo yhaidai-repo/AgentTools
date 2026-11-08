@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { vaultsHostRoot } from "@powerloom/core";
-import { AppLinks, VaultSelect } from "@powerloom/ui";
+import { AppHeader, AppLinks, VaultSelect } from "@powerloom/ui";
 import { VaultsDialog } from "@/components/VaultsDialog";
 import { flowUrl, managementUrl } from "@/lib/appUrls";
 import { vaultChoice } from "@/lib/currentVault";
@@ -37,17 +36,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <link rel="stylesheet" href={FONTS_URL} />
       </head>
       <body className="ui-views">
-        <div className="bar-wrap">
-          <header className="bar">
-            <Link href="/settings" className="brand">PowerLoom <span className="brand-app">Configuration</span></Link>
-            <span className="bar-sep" />
-            <nav className="bar-nav">
-              <AppLinks managementUrl={managementUrl()} flowUrl={flowUrl()} />
-            </nav>
-            <span className="bar-sep" />
-            <VaultSelect vaults={vaults} current={current} dialog={<VaultsDialog vaults={vaults} vaultsRoot={vaultsHostRoot() ?? "the vaults root"} freeFolders={await freeVaultFolders(vaults)} />} />
-          </header>
-        </div>
+        <AppHeader
+          homeHref="/settings"
+          appName="Configuration"
+          nav={<nav className="bar-nav"><AppLinks managementUrl={managementUrl()} flowUrl={flowUrl()} /></nav>}
+          vaultSwitch={<VaultSelect vaults={vaults} current={current} dialog={<VaultsDialog vaults={vaults} vaultsRoot={vaultsHostRoot() ?? "the vaults root"} freeFolders={await freeVaultFolders(vaults)} />} />}
+        />
         <main>{children}</main>
       </body>
     </html>

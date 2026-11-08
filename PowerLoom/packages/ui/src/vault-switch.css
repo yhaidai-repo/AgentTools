@@ -100,7 +100,7 @@ dialog.modal::backdrop {
 }
 
 /* A narrow window keeps the menu on one line: the vault shows as its tile only. */
-@media (max-width: 1000px) {
+@media (max-width: 1160px) {
   .vault-name {
     display: none;
   }
