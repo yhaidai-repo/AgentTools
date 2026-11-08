@@ -216,6 +216,56 @@
   margin-bottom: 4px;
 }
 
+/* A checkbox with its label beside it, as in the web app's forms. */
+label.inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* A global setting as one line under a per-vault card's rows: label and scope tag, input, hint, Save. */
+.setting-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.setting-row label {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.setting-row input {
+  width: 120px;
+}
+
+.setting-row small {
+  color: var(--faint);
+}
+
+.setting-row-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scope-tag {
+  padding: 1px 8px;
+  font-size: 11px;
+  color: var(--faint);
+  border: 1px solid var(--border-hi);
+  border-radius: 999px;
+}
+
 /* An add form, folded until wanted. */
 .add-form {
   margin-top: 6px;

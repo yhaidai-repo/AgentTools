@@ -47,7 +47,7 @@ export function localSqlMemoryFields({ saved, defaults }: OperationsView): Opera
   return [
     {
       name: "sqlLocalMemoryMb", label: "Server memory", kind: "number", min: MIN_SQL_LOCAL_MEMORY_MB, max: MAX_SQL_LOCAL_MEMORY_MB, value: saved.sqlLocalMemoryMb, fallback: defaults.sqlLocalMemoryMb,
-      hint: "MB per Local SQL Server container, applied when a server is provisioned; running servers keep theirs",
+      hint: "MB per container, applied when a server is provisioned; running ones keep theirs",
     },
   ];
 }
