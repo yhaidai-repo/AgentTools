@@ -4,6 +4,7 @@ import type { VaultSettingsView } from "./models/VaultSettingsView";
 import type { RepoCommandSettings } from "./models/RepoCommandSettings";
 import type { RepoRow } from "./models/RepoRow";
 import type { SandboxSettingsView } from "./models/SandboxSettingsView";
+import { readOperationsView } from "./operationsSettings";
 import { packageFeedsView, readPackageFeedSettings } from "./packageFeeds";
 import { readImportSourceActivity } from "./pbiImports";
 import { buildCommandsOf } from "./repoCommands";
@@ -37,6 +38,7 @@ export async function readVaultSettingsView(db: PowerLoomDb, vault: string): Pro
     github: { enabled: github.enabled, owner: github.owner, login: github.login, hasToken: github.token.length > 0 },
     googleDrive: { enabled: drive.enabled, account: drive.account, folders: drive.folders },
     cleanup: await readCleanupSettings(db, vault),
+    operations: await readOperationsView(db),
   };
 }
 

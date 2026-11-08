@@ -4,6 +4,8 @@ import type { AgentDefinition } from "@agenttools/config";
 import { eq } from "drizzle-orm";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { AgentRunResult } from "../models/AgentRunResult";
+import { askUserForGitIdentity } from "../gitIdentity/askUserForGitIdentity";
+import { isMissingGitIdentity } from "../gitIdentity/gitIdentityProblem";
 import { forgetConversations } from "../resume/forgetConversations";
 import { numberOption, pauseForRateLimit } from "../stage";
 import { askUserAboutBlockedDraft } from "../techWriter/blockedDraft";
@@ -15,7 +17,8 @@ const ACTOR = "agent-runner";
 // After the run: success → done (if the commit didn't close it already); rate limit → back to open and every agent
 // paused; budget exceeded → blocked at once, since a retry would cost the same again (user decision 2026-10-13: Re-run
 // after raising the budget); stopped in PowerLoom → blocked until the user Re-runs it; any other failure → one more attempt counted, back to open or, after `maxFailures`,
-// blocked with its last error as the reason. A blocked draft-merge task also gives the user a task for its draft.
+// blocked with its last error as the reason. A blocked draft-merge task also gives the user a task for its draft. A run
+// with no git identity to commit under is blocked at once, and the user gets a task to set one.
 export async function endTask(deps: AgentDeps, agent: AgentDefinition, task: ItemRow, result: AgentRunResult): Promise<void> {
   if (result.outcome === "success") {
     await forgetConversations(deps, agent.model.provider, task.id);
@@ -56,11 +59,23 @@ export async function endTask(deps: AgentDeps, agent: AgentDefinition, task: Ite
     return;
   }
 
+  if (isMissingGitIdentity(result.error)) {
+    await blockForGitIdentity(deps.db, task, result.error ?? "", result.runId);
+
+    return;
+  }
+
   const status = await countFailure(deps.db, task, numberOption(agent, "maxFailures", 3), result.runId, result.error ?? "the run failed");
 
   if (status === "blocked") {
     await askUserAboutBlockedDraft(deps.db, task, result.error ?? "It failed too often.");
   }
+}
+
+// A retry would find no identity either: the task waits for the user, who sets one and Re-runs it.
+async function blockForGitIdentity(db: PowerLoomDb, task: ItemRow, reason: string, runId: number | undefined): Promise<void> {
+  await blockTask(db, task, reason, runId);
+  await askUserForGitIdentity(db, task, reason);
 }
 
 // The task goes back to the dispatcher without counting an attempt; the reason shows on the PBI page.

@@ -1,6 +1,7 @@
 import { readAdoSettings, readGitHubSettings, type AdoSettings, type GitHubSettings } from "@powerloom/core";
 import { AdoIntegrationForm } from "@/app/settings/AdoIntegrationForm";
 import { GitHubForm } from "@/app/settings/GitHubForm";
+import { ConfluenceCard } from "@/app/settings/OperationsCards";
 import { NoVault } from "@/components/NoVault";
 import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
@@ -25,6 +26,7 @@ export default async function IntegrationsPage() {
   return (
     <>
       <AdoIntegrationForm key={current} values={integrationValues(ado)} />
+      <ConfluenceCard />
       <GitHubForm key={`github-${current}-${github.owner}-${github.login}`} values={gitHubValues(github)} />
     </>
   );

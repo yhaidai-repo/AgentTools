@@ -1,6 +1,6 @@
 import type { AgentDefinition } from "@agenttools/config";
 import type { ToolDefinition } from "@agenttools/runtime";
-import { readLocalSqlSettings } from "@powerloom/core";
+import { readEffectiveOperations, readLocalSqlSettings } from "@powerloom/core";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 import { isGranted } from "../sqlTools";
@@ -35,6 +35,7 @@ function optionsOf(deps: AgentDeps, context: OutsideAccessContext, options: Part
   return {
     fetcher: options.fetcher ?? fetch,
     readLocalSql: options.readLocalSql ?? (() => readLocalSqlSettings(deps.db, context.vault)),
+    readMemoryMb: options.readMemoryMb ?? (async () => (await readEffectiveOperations(deps.db)).sqlLocalMemoryMb),
     now: options.now ?? (() => new Date()),
     activityWindowMinutes: options.activityWindowMinutes ?? ACTIVITY_WINDOW_MINUTES,
   };

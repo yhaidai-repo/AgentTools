@@ -13,7 +13,7 @@ export function configFromEnv(): SandboxConfig {
   return config;
 }
 
-/** The Local SQL module's settings: its image, the network it joins (the service's own by default) and its memory limit. */
+/** The Local SQL module's settings: its image, the network it joins (the service's own by default) and its memory limit (the default: provisioning callers pass the one in Settings → Data access → Local SQL). */
 export function sqlLocalConfigFromEnv(token: string): SqlLocalConfig {
   return {
     token,

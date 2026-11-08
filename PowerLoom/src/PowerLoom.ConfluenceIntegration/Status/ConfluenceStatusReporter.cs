@@ -6,7 +6,8 @@ using PowerLoom.Persistence.Entities;
 namespace PowerLoom.ConfluenceIntegration.Status;
 
 // Settings shows whether Confluence pages can be fetched; the token stays here. Saved at start (PowerLoom's config key
-// `confluence`: the account, or null), the way the worker reported it.
+// `confluence`): the env defaults for the site and the account, and whether the token is set. Whoever shows the status
+// puts what Settings saved over them (key `operations`), so a change counts without a restart.
 public sealed class ConfluenceStatusReporter(IServiceScopeFactory scopes, IOptions<ConfluenceOptions> options) : IHostedService
 {
     private const string Key = "confluence";
@@ -20,11 +21,13 @@ public sealed class ConfluenceStatusReporter(IServiceScopeFactory scopes, IOptio
         if (row is null)
             db.Configs.Add(row = new Config { Key = Key, Value = "" });
 
-        row.Value = System.Text.Json.JsonSerializer.Serialize(new { email = options.Value.IsConfigured ? options.Value.Email.Trim() : null });
+        row.Value = System.Text.Json.JsonSerializer.Serialize(new { email = NullIfEmpty(options.Value.Email), site = NullIfEmpty(options.Value.Site), tokenSet = !string.IsNullOrWhiteSpace(options.Value.ApiToken) });
         row.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(cancellationToken);
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private static string? NullIfEmpty(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

@@ -48,7 +48,6 @@ export function depsEnvFromProcess(azureTokenUrl: string): DepsEnv {
     powerloomUrl: requireEnv("POWERLOOM_URL").replace(/\/+$/, ""),
     azureTokenUrl,
     azureTokenSecret: randomBytes(32).toString("hex"),
-    confluenceSite: process.env.CONFLUENCE_SITE?.trim().replace(/\/+$/, "") || null,
     captureHome: process.env.VAULT_CAPTURE_HOME,
     sandbox: sandboxEnv(),
     browser: serviceEnv("BROWSER_URL", "BROWSER_TOKEN"),

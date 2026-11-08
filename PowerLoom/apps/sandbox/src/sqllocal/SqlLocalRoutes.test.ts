@@ -91,6 +91,28 @@ describe("the Local SQL routes", () => {
     assert.deepEqual({ ...(answer.json as object), createdAt: "x" }, { vault: "shop", name: "main", host: CONTAINER, port: 1433, user: "sa", password: sqlPasswordOf(TOKEN, CONTAINER), state: "running", createdAt: "x" });
   });
 
+  it("starts the container with the memory limit the request names, else the service's own", async () => {
+    const fixture = localSqlFixture();
+    const call = await serve(fixture);
+
+    await call("POST", "/sql-local", { vault: "shop", name: "main", memoryMb: 6144 });
+    await call("POST", "/sql-local", { vault: "shop", name: "other" });
+
+    assert.deepEqual(fixture.docker.containers.map((container) => container.options?.HostConfig?.Memory), [6144 * 1024 * 1024, 2048 * 1024 * 1024]);
+  });
+
+  it("refuses a memory limit that is not a whole number of MB in range, and starts nothing", async () => {
+    const fixture = localSqlFixture();
+    const call = await serve(fixture);
+
+    const text = await call("POST", "/sql-local", { vault: "shop", name: "main", memoryMb: "lots" });
+    const tiny = await call("POST", "/sql-local", { vault: "shop", name: "main", memoryMb: 12 });
+
+    assert.deepEqual([text.status, tiny.status], [400, 400]);
+    assert.match((text.json as { error: string }).error, /"memoryMb" must be a whole number/);
+    assert.equal(fixture.docker.containers.length, 0);
+  });
+
   it("lists without the password and answers the connection, with it, on the instance's own route", async () => {
     const call = await serve(localSqlFixture());
 
