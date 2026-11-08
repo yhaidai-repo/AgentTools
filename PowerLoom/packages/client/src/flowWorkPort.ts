@@ -21,8 +21,8 @@ export function flowWorkPort(powerloom: PowerLoomClient): FlowWorkPort {
 
       return data ? { ok: true, value: { id: data.id, version: data.version, position: data.position } } : powerloomFailure(error, response);
     },
-    async runFlow(id, vault, target, approval) {
-      const body = { vault, target: targetBody(target), approval: approval ?? null };
+    async runFlow(id, vault, target) {
+      const body = { vault, target: targetBody(target) };
       const { data, error, response } = await powerloom.POST("/api/flows/{id}/run", { params: { path: { id } }, body });
 
       return data ? { ok: true, value: executionOf(data) } : powerloomFailure(error, response);
@@ -43,7 +43,7 @@ function targetBody(target: FlowTarget): components["schemas"]["FlowTargetInput"
   switch (target.kind) {
     case "pbi": return { kind: "pbi", pbiId: target.pbiId, itemId: null, ...NO_TEXT };
     case "task": return { kind: "task", pbiId: null, itemId: target.itemId, ...NO_TEXT };
-    case "new-task": return { kind: "new-task", pbiId: null, itemId: null, title: target.title, description: target.description, acceptanceCriteria: target.acceptanceCriteria, repos: target.repos };
+    case "new-task": return { kind: "new-task", pbiId: null, itemId: null, title: target.title, description: target.description, acceptanceCriteria: target.acceptanceCriteria, repos: target.repos, approval: target.approval ?? null };
   }
 }
 

@@ -6,7 +6,7 @@ main:has(.workspace) {
   padding: 0;
 }
 
-/* Fixed to the window, so the page never scrolls; the header (z-index 20) and the Run dialog stay above it. */
+/* Fixed to the window, so the page never scrolls; the header (z-index 20) stays above it. */
 .workspace {
   --workspace-top: 72px;
   position: fixed;
@@ -168,4 +168,96 @@ main:has(.workspace) {
   opacity: 0.7;
   transform: translate(-50%, -50%);
   pointer-events: none;
+}
+
+/* The Run popover (components/RunPopover): a small glass panel under a pipeline's ▶, with no backdrop. Its search has the
+   pipeline search's underline; the rows are the matching tasks, then "+ New task". */
+.run-popover {
+  position: fixed;
+  z-index: 15;
+  display: grid;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 320px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+}
+
+.run-popover .run-search {
+  height: 26px;
+  padding: 0;
+  font-size: 13px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border-hi);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.run-popover .run-search:focus {
+  border-bottom-color: var(--accent);
+}
+
+.run-picks {
+  display: grid;
+  gap: 2px;
+}
+
+.run-picks p {
+  margin: 4px 6px;
+  font-size: 12px;
+}
+
+.run-pick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 6px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+
+.run-pick:hover:not(:disabled),
+.run-pick:focus-visible {
+  background: rgb(255 255 255 / 0.06);
+  filter: none;
+  box-shadow: none;
+}
+
+.run-pick .id {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.run-pick .title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.run-pick .kind {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.run-pick.new-task {
+  display: block;
+  margin-top: 2px;
+  padding-top: 7px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.run-pick.new-task:hover {
+  color: var(--text);
 }

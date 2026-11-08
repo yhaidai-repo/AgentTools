@@ -3,7 +3,7 @@ import type { ItemPage } from "@powerloom/core";
 import { ItemView, type ItemActions, type ItemParts } from "@powerloom/ui";
 import { notFound } from "next/navigation";
 import { CancelTaskButton } from "@/components/CancelTaskButton";
-import { ContinueInManagement } from "@/components/ContinueInManagement";
+import { ContinueTask } from "@/components/ContinueTask";
 import { DeleteItemButton } from "@/components/DeleteItemButton";
 import { NoVault } from "@/components/NoVault";
 import { RerunTaskButton } from "@/components/RerunTaskButton";
@@ -36,7 +36,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
 
   return (
     <div className="ui-views">
-      <ItemView page={{ ...page, runningLabel: await runningLabelOf(page) }} chosen={(await searchParams).v} hrefs={taskHrefs} actions={ACTIONS} parts={{ ...PARTS, continueAction: <ContinueInManagement item={page.detail.item} /> }} loadResult={loadResult} />
+      <ItemView page={{ ...page, runningLabel: await runningLabelOf(page) }} chosen={(await searchParams).v} hrefs={taskHrefs} actions={ACTIONS} parts={{ ...PARTS, continueAction: <ContinueTask item={page.detail.item} /> }} loadResult={loadResult} />
     </div>
   );
 }

@@ -15,7 +15,7 @@ creates, one per agent node. Design and plan: the vault notes `powerloom-flow-de
 ## Environment
 | Variable | Default | Used for |
 |---|---|---|
-| `DATABASE_URL` | – (required) | every read: flows, executions, agents, the vaults, the Run dialog's PBIs and tasks |
+| `DATABASE_URL` | – (required) | every read: flows, executions, agents, the vaults, the Run popover's PBIs and tasks |
 | `POWERLOOM_URL` | – (required for writes) | the flow commands (`flow.save`, `flow.move`, `flow.delete`, `flow.run`, `flow.cancel`) through `@powerloom/client` |
 | `WEB_URL` | `http://127.0.0.1:3100` | the links into the web app (Management): header (Management ↗), task, agent and PBI pages (runs open in Flow) |
 | `CONFIG_URL` | `http://127.0.0.1:3130` | the header's Configuration ↗ link |
@@ -27,7 +27,7 @@ tag on a task of an execution (`data.flowExecutionId`).
 ## What is real (phase 3)
 - **Reads** go straight to Postgres with `@powerloom/core`'s drizzle reads (`readFlows`, `readFlow`,
   `readFlowExecutions`, `readFlowExecution`), as the web reads its pages; the agent palette comes from
-  `agent_config.agent` (`lib/agents.ts`); the Run dialog's PBIs and open tasks from `work_item` and `local_item`
+  `agent_config.agent` (`lib/agents.ts`); the Run popover's PBIs and open tasks from `work_item` and `local_item`
   (`lib/targets.ts`). The vault is the web's cookie `powerloom_vault` (shared on 127.0.0.1), else the first vault
   (`lib/currentVault.ts`); the header has the shared vault switch (`VaultSelect` from `@powerloom/ui`, which writes that cookie), adding and removing vaults is in the Configuration app.
 - **Writes** are commands run through PowerLoom's API (`lib/commandContext.ts`, like web's `runWebCommand`), from
@@ -47,7 +47,7 @@ tag on a task of an execution (`data.flowExecutionId`).
 | `/tasks` | the tasks of flow executions (`?flow=<id>` or `?execution=<id>` narrows them, shown as a removable chip), what waits on you first; status and kind pills, period, PBI filter; Cancel, Re-run and Start over for the ticked ones |
 | `/tasks/<itemId>` | one task, the web app's task page (`ItemView` of `@powerloom/ui`) with Flow's actions: edit, close, notes, files, finding, Re-run, Cancel, Delete; no redirect to a PBI page |
 | `/api/executions/<id>` | the execution as the page draws it (JSON) |
-| `/api/targets?flowId=` | the Run dialog's PBIs (with active Azure DevOps), open agent tasks and the flow's disabled agents |
+| `/api/targets` | the Run popover's PBIs (with active Azure DevOps) and open agent tasks |
 
 ## The workspace
 - **A pipeline** is a framed group (a React Flow parent node); its agents are children with `extent: "parent"`.

@@ -2,21 +2,20 @@
 
 import { useEffect, useState } from "react";
 import type { ChatDestination, ChatTarget } from "@powerloom/core";
-import type { components } from "@powerloom/client";
-import { chatConversationsAction } from "@/app/chat/actions";
-import type { useOpenChat } from "@powerloom/ui";
+import type { ChatChoices as Choices } from "../models/ChatChoices";
+import type { ListChats } from "../models/ListChats";
+import type { useOpenChat } from "./useOpenChat";
 
 type Launch = ReturnType<typeof useOpenChat>;
-type Choices = components["schemas"]["ChatConversationChoices"];
 
 const SEARCH_DELAY_MS = 250;
 
 // The split button's menu: a new chat, or one of the existing chats listed right here; a click opens it.
-export function ChatMenu({ target, launch, close }: { target: ChatTarget; launch: Launch; close: () => void }) {
+export function ChatMenu({ target, launch, close, listChats }: { target: ChatTarget; launch: Launch; close: () => void; listChats: ListChats }) {
   const [isListing, setIsListing] = useState(false);
 
   if (isListing) {
-    return <ExistingChats target={target} launch={launch} close={close} onBack={() => setIsListing(false)} />;
+    return <ExistingChats target={target} launch={launch} close={close} listChats={listChats} onBack={() => setIsListing(false)} />;
   }
 
   return (
@@ -27,7 +26,7 @@ export function ChatMenu({ target, launch, close }: { target: ChatTarget; launch
   );
 }
 
-function ExistingChats({ target, launch, close, onBack }: { target: ChatTarget; launch: Launch; close: () => void; onBack: () => void }) {
+function ExistingChats({ target, launch, close, listChats, onBack }: { target: ChatTarget; launch: Launch; close: () => void; listChats: ListChats; onBack: () => void }) {
   const [search, setSearch] = useState("");
   const [choices, setChoices] = useState<Choices | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -41,7 +40,7 @@ function ExistingChats({ target, launch, close, onBack }: { target: ChatTarget; 
     setError(null);
 
     const timer = setTimeout(() => {
-      chatConversationsAction(target, search).then((result) => {
+      listChats(target, search).then((result) => {
         if (!isCurrent) return;
         setChoices(result.data ?? null);
         setError(result.error ?? null);

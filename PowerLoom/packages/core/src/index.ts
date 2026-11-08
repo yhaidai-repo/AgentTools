@@ -267,6 +267,7 @@ export type { PullRequestSettings } from "./models/PullRequestSettings";
 export * from "./vaultReview";
 export * from "./taskSchedules";
 export type { TaskSchedule } from "./models/TaskSchedule";
+export type { TaskFormValues } from "./models/TaskFormValues";
 export type { VaultReviewOptions } from "./models/VaultReviewOptions";
 export type { VaultReviewCandidates } from "./models/VaultReviewCandidates";
 export type { ReviewTaskData } from "./models/ReviewTaskData";

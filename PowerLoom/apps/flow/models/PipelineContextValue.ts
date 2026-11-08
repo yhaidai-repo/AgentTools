@@ -7,4 +7,6 @@ export interface PipelineContextValue {
   actions: PipelineActions;
   /** Every stored agent's id in the config's order: an agent node's colour is its slot here. */
   agentOrder: readonly string[];
+  /** The agents that are turned off: their cards show it, and their steps wait until they are turned on. */
+  pausedAgents: ReadonlySet<string>;
 }

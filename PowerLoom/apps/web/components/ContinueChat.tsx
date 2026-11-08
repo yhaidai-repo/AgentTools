@@ -1,10 +1,9 @@
 import type { ChatTarget } from "@powerloom/core";
-import { ContinueButton } from "@/components/ContinueButton";
+import { ContinueChat as SharedContinueChat } from "@powerloom/ui/server";
+import { chatConversationsAction, openChatAction } from "@/app/chat/actions";
 import { chatLauncher } from "@/lib/chatLauncher";
 
-// The button with its label and, when no chat can open, the reason.
-export async function ContinueChat({ target, verb = "Continue" }: { target: ChatTarget; verb?: string }) {
-  const launcher = await chatLauncher();
-
-  return <ContinueButton target={target} label={launcher.label} problem={launcher.problem} verb={verb} />;
+// Management's "Continue with <agent>": the shared button with the web's launcher and chat actions.
+export function ContinueChat({ target, verb }: { target: ChatTarget; verb?: string }) {
+  return <SharedContinueChat target={target} verb={verb} loadLauncher={chatLauncher} openChat={openChatAction} listChats={chatConversationsAction} />;
 }

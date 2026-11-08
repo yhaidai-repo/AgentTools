@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import type { PipelineActions } from "@/models/PipelineActions";
+import type { PopoverAnchor } from "@/models/PopoverAnchor";
 import type { PipelineView } from "@/models/PipelineView";
 
 // The header of a pipeline's group: its name, while folded how many agents it holds, an unsaved dot and a chip linking to
 // the execution that runs now. Collapse (a chevron: down when open, right when folded), Save (only when changed), Run (a
-// play icon opening the Run dialog, where the run's approval mode is chosen) and delete show on hover, on focus or while
+// play icon opening the Run popover under it) and delete show on hover, on focus or while
 // one of its nodes is selected; the chevron of a folded pipeline always shows, as the way to unfold it. The bar is the
 // group's drag handle; its controls are `nodrag`.
 export function PipelineHeader({ view, actions }: HeaderPartProps) {
@@ -105,10 +106,16 @@ function RunButton({ view, actions }: HeaderPartProps) {
   const label = disabled ? "Save first" : "Run…";
 
   return (
-    <button type="button" className="icon-button run reveal nodrag" onClick={() => actions.run(view.id)} disabled={disabled} title={label} aria-label={label}>
+    <button type="button" className="icon-button run reveal nodrag" onClick={(event) => actions.run(view.id, anchorUnder(event.currentTarget))} disabled={disabled} title={label} aria-label={label}>
       <PlayIcon />
     </button>
   );
+}
+
+function anchorUnder(element: HTMLElement): PopoverAnchor {
+  const box = element.getBoundingClientRect();
+
+  return { top: box.bottom, left: box.left };
 }
 
 function PlayIcon() {
@@ -120,13 +127,22 @@ function PlayIcon() {
 }
 
 function DeleteButton({ view, actions }: HeaderPartProps) {
-  const label = view.saved ? "Delete" : "Discard";
+  const isRunning = view.saved && view.runningExecutionId !== null;
+  const label = deleteLabel(view, isRunning);
 
   return (
-    <button type="button" className="icon-button delete reveal nodrag" onClick={() => actions.remove(view.id)} disabled={view.busy} title={label} aria-label={label}>
+    <button type="button" className="icon-button delete reveal nodrag" onClick={() => actions.remove(view.id)} disabled={view.busy || isRunning} title={label} aria-label={label}>
       <TrashIcon />
     </button>
   );
+}
+
+function deleteLabel(view: PipelineView, isRunning: boolean): string {
+  if (isRunning) {
+    return "Cancel the running execution first";
+  }
+
+  return view.saved ? "Delete" : "Discard";
 }
 
 function TrashIcon() {

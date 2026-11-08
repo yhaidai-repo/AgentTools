@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { DEMONSTRATION_LABEL } from "@powerloom/core/demonstrations";
-import { Field, TaskContentFields, missingTaskFields } from "@powerloom/ui";
-import { GuideFields } from "./GuideFields";
+import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import { useActionState, useState, type FormEvent } from "react";
-import type { TaskActionResult } from "@/models/TaskActionResult";
-import type { TaskFormValues } from "@/models/TaskFormValues";
-import { saveTaskAction } from "./actions";
+import { Field } from "../components/Field";
+import { missingTaskFields } from "../lib/missingTaskFields";
+import type { TaskActionResult } from "../models/TaskActionResult";
+import type { TaskFormProps } from "../models/TaskFormProps";
+import { ApprovalPanel } from "./ApprovalPanel";
+import { GuideFields } from "./GuideFields";
+import { TaskContentFields } from "./TaskContentFields";
 
 const PBI_HINTS: Record<string, string> = {
   refinement: "optional; without one, the agent reads the repositories",
@@ -27,21 +30,24 @@ const WITHOUT_PBI_READ_REPOS = ["research", "refinement", "planning", "test"];
 // told inline.
 // `customTypes`: the types agents made in the UI brought (user decision 2026-10-24); like research, they read repos when
 // the task has no PBI. `accept`: the file types a new task takes (user decision 2026-11-06); a schedule takes none.
-export function TaskForm({ values, types, customTypes = [], repos, accept }: { values: TaskFormValues; types: string[]; customTypes?: string[]; repos: string[]; accept?: string }) {
+// Shared by Management's and Flow's New task pages (user decision 2026-11-09): Flow fixes the type to its first agent's.
+export function TaskForm({ action: saveTaskAction, values, types, fixedType, customTypes = [], repos, accept, cancelHref, showSchedule }: TaskFormProps) {
   const [result, action, isSaving] = useActionState<TaskActionResult | null, FormData>(saveTaskAction, null);
   const shown = result?.values ?? values;
-  const [type, setType] = useState(values.type);
+  const [type, setType] = useState(fixedType ?? values.type);
   const [pbi, setPbi] = useState(values.pbi);
   const [cron, setCron] = useState(values.cron);
+  const [approval, setApproval] = useState<ApprovalMode>(values.approval ?? "ask");
   const [problems, setProblems] = useState<Record<string, string>>({});
   const pbiHint = PBI_HINTS[type] ?? (customTypes.includes(type) ? PBI_HINTS.research : undefined);
   const readsRepos = (WITHOUT_PBI_READ_REPOS.includes(type) || customTypes.includes(type)) && pbi.trim() === "";
   const isEditing = values.scheduleId !== null;
   const isScheduled = isEditing || cron.trim() !== "";
+  const isFixedType = fixedType !== undefined;
+  const shownTypes = isFixedType ? [fixedType] : types;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
-    const found = missingTaskFields(new FormData(event.currentTarget));
-    if (type === "demonstration") for (const field of Array.from(event.currentTarget.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("fieldset [required]"))) if (!field.value.trim()) { found[field.name] = "Complete the guide inputs."; field.reportValidity(); break; }
+    const found = { ...missingTaskFields(new FormData(event.currentTarget)), ...guideProblem(type, event.currentTarget) };
 
     setProblems(found);
 
@@ -65,26 +71,48 @@ export function TaskForm({ values, types, customTypes = [], repos, accept }: { v
               <span className="field-label">Type</span>
               <input type="hidden" name="type" value={type} />
               <div className="pill-switch">
-                {types.map((name) => <button key={name} type="button" className={name === type ? "on" : undefined} onClick={() => setType(name)}>{name === "demonstration" ? DEMONSTRATION_LABEL : name}</button>)}
+                {shownTypes.map((name) => <button key={name} type="button" className={name === type ? "on" : undefined} aria-disabled={isFixedType || undefined} onClick={() => setType(name)}>{name === "demonstration" ? DEMONSTRATION_LABEL : name}</button>)}
               </div>
               {pbiHint && <Field label="PBI" hint={pbiHint}><input name="pbi" value={pbi} onChange={(event) => setPbi(event.target.value)} placeholder="id or Azure DevOps link" /></Field>}
             </div>
           )}
           sideBottom={(
-            <div className="panel new-pbi-side">
-              <Field label="Schedule" hint={isEditing ? "cron required; creates this task on each tick" : "cron, optional: creates this task on each tick, none while the last one still waits; empty = one task now"}><input name="cron" value={cron} onChange={(event) => setCron(event.target.value)} placeholder="0 7 * * 1" /></Field>
-              {isScheduled && <label className="inline"><input type="checkbox" name="enabled" defaultChecked={shown.enabled} />Enabled (off = only &quot;Create now&quot;)</label>}
-            </div>
+            <>
+              {showSchedule && (
+                <div className="panel new-pbi-side">
+                  <Field label="Schedule" hint={isEditing ? "cron required; creates this task on each tick" : "cron, optional: creates this task on each tick, none while the last one still waits; empty = one task now"}><input name="cron" value={cron} onChange={(event) => setCron(event.target.value)} placeholder="0 7 * * 1" /></Field>
+                  {isScheduled && <label className="inline"><input type="checkbox" name="enabled" defaultChecked={shown.enabled} />Enabled (off = only &quot;Create now&quot;)</label>}
+                </div>
+              )}
+              {!isScheduled && <ApprovalPanel value={approval} onChange={setApproval} />}
+            </>
           )}
         />
       </div>
       <div className="form-footer">
-        <span className="form-footer-note">{result ? <span className={result.ok ? "text-ok" : "text-error"}>{result.message}</span> : isScheduled ? "Saves a schedule" : "Creates one task now"}</span>
-        <Link className="button secondary" href="/tasks">Cancel</Link>
+        <span className="form-footer-note">{result ? <span className={result.ok ? "text-ok" : "text-error"}>{result.message}{result.link && <> <Link href={result.link.href}>{result.link.label}</Link></>}</span> : isScheduled ? "Saves a schedule" : "Creates one task now"}</span>
+        <Link className="button secondary" href={cancelHref}>Cancel</Link>
         <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : isScheduled ? "Save schedule" : "Create"}</button>
       </div>
     </form>
   );
+}
+
+// A demonstration's guide inputs are all required: the first empty one is pointed at.
+function guideProblem(type: string, form: HTMLFormElement): Record<string, string> {
+  const empty = type === "demonstration" ? emptyGuideField(form) : undefined;
+
+  if (!empty) {
+    return {};
+  }
+
+  empty.reportValidity();
+
+  return { [empty.name]: "Complete the guide inputs." };
+}
+
+function emptyGuideField(form: HTMLFormElement): HTMLInputElement | HTMLTextAreaElement | undefined {
+  return Array.from(form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("fieldset [required]")).find((field) => !field.value.trim());
 }
 
 function withoutGuideBlock(description: string): string {

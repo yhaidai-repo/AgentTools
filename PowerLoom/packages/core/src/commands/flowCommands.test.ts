@@ -38,24 +38,24 @@ describe("the flow commands", () => {
     const calls: unknown[] = [];
     const powerloom = {
       deleteFlow: async (id: string) => (calls.push(["delete", id]), { ok: true, value: "Plan" }),
-      runFlow: async (id: string, vault: string, target: unknown, approval?: string) => (calls.push(["run", id, vault, target, approval]), { ok: false, error: "PBI 7 isn't in vault work." }),
+      runFlow: async (id: string, vault: string, target: unknown) => (calls.push(["run", id, vault, target]), { ok: false, error: "PBI 7 isn't in vault work." }),
       cancelFlowExecution: async (id: string) => (calls.push(["cancel", id]), { ok: true, value: { id, status: "cancelled" } }),
     };
     const context = { powerloom } as unknown as CommandContext;
 
     const deleted = await deleteFlowCommand.run(context, { id: "FL-001" });
-    const refused = await runFlowCommand.run(context, runFlowCommand.input.parse({ id: "FL-001", vault: "work", target: { kind: "pbi", pbiId: 7 }, approval: "auto" }));
+    const refused = await runFlowCommand.run(context, runFlowCommand.input.parse({ id: "FL-001", vault: "work", target: { kind: "pbi", pbiId: 7 } }));
     const cancelled = await cancelFlowExecutionCommand.run(context, { id: "FX-001" });
 
     assert.deepEqual(deleted, { ok: true, value: { id: "FL-001", name: "Plan" } });
     assert.deepEqual(refused, { ok: false, error: "PBI 7 isn't in vault work." });
     assert.deepEqual(cancelled, { ok: true, value: { id: "FX-001", status: "cancelled" } });
-    assert.deepEqual(calls, [["delete", "FL-001"], ["run", "FL-001", "work", { kind: "pbi", pbiId: 7 }, "auto"], ["cancel", "FX-001"]]);
+    assert.deepEqual(calls, [["delete", "FL-001"], ["run", "FL-001", "work", { kind: "pbi", pbiId: 7 }], ["cancel", "FX-001"]]);
     assert.equal(runFlowCommand.input.safeParse({ id: "FL-001", vault: "work", target: { kind: "task" } }).success, false);
-    assert.equal(runFlowCommand.input.safeParse({ id: "FL-001", vault: "work", target: { kind: "pbi", pbiId: 7 }, approval: "maybe" }).success, false);
     assert.equal(runFlowCommand.input.safeParse({ id: "FL-001", vault: "work", target: { kind: "new-task", title: "Fix it", description: "What to do" } }).success, false);
-    assert.deepEqual(runFlowCommand.input.parse({ id: "FL-001", vault: "work", target: { kind: "new-task", title: " Fix it ", description: "What to do", acceptanceCriteria: "It works" } }).target, { kind: "new-task", title: "Fix it", description: "What to do", acceptanceCriteria: "It works", repos: [] });
-    assert.deepEqual(runFlowCommand.input.parse({ id: "FL-001", vault: "work", target: { kind: "new-task", title: "Fix it", description: "What to do", acceptanceCriteria: "It works", repos: ["Sample Repo"] } }).target, { kind: "new-task", title: "Fix it", description: "What to do", acceptanceCriteria: "It works", repos: ["Sample Repo"] });
+    assert.deepEqual(runFlowCommand.input.parse({ id: "FL-001", vault: "work", target: { kind: "new-task", title: " Fix it ", description: "What to do", acceptanceCriteria: "It works" } }).target, { kind: "new-task", title: "Fix it", description: "What to do", acceptanceCriteria: "It works", repos: [], approval: "ask" });
+    assert.deepEqual(runFlowCommand.input.parse({ id: "FL-001", vault: "work", target: { kind: "new-task", title: "Fix it", description: "What to do", acceptanceCriteria: "It works", repos: ["Sample Repo"], approval: "auto" } }).target, { kind: "new-task", title: "Fix it", description: "What to do", acceptanceCriteria: "It works", repos: ["Sample Repo"], approval: "auto" });
+    assert.equal(runFlowCommand.input.safeParse({ id: "FL-001", vault: "work", target: { kind: "new-task", title: "Fix it", description: "What to do", acceptanceCriteria: "It works", approval: "maybe" } }).success, false);
   });
 
   it("move a flow's group through PowerLoom, with a finite position and nothing else", async () => {

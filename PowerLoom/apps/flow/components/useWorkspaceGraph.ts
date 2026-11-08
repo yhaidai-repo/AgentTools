@@ -2,13 +2,12 @@
 
 import { useEdgesState, useNodesState, type Connection } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { confirmDialog } from "@powerloom/ui";
+import { confirmDialog, noticeDialog } from "@powerloom/ui";
 import { deleteFlowAction, moveFlowAction, saveFlowAction } from "@/app/actions";
 import { freeSpot } from "@/lib/nodePlacement";
 import { grownFrames, resolveOverlaps } from "@/lib/overlaps";
-import { prefilledCalls, withCall } from "@/lib/nodeCalls";
 import { newPipelinePosition } from "@/lib/pipelinePlacement";
-import { problemLines } from "@/lib/problemLines";
+import { problemLines, singleProblem } from "@/lib/problemLines";
 import {
   agentNode,
   childrenOf,
@@ -31,7 +30,6 @@ import {
   withoutPipeline,
 } from "@/lib/workspace";
 import type { CanvasNode } from "@/models/CanvasNode";
-import type { CallState } from "@/models/CallState";
 import type { FlowEdge } from "@/models/FlowDefinition";
 import type { FlowAgent } from "@/models/FlowAgent";
 import type { PipelineFrame } from "@/models/PipelineFrame";
@@ -92,10 +90,10 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
       const outcome = await moveFlowAction(id, position);
 
       if (!outcome.ok) {
-        patch(id, { problems: [`The new place was not saved: ${outcome.error}`] });
+        void noticeDialog(`The new place was not saved: ${outcome.error}`);
       }
     } catch (error) {
-      patch(id, { problems: [`The new place was not saved: ${error instanceof Error ? error.message : String(error)}`] });
+      void noticeDialog(`The new place was not saved: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
 
@@ -152,7 +150,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     const outcome = await saveFlowAction({ id: isNew ? null : id, name, definition, position: isNew ? flowPositionById(id) : undefined });
 
     if (!outcome.ok) {
-      patch(id, { busy: false, problems: problemLines(outcome.error) });
+      showSaveRefusal(id, outcome.error);
 
       return;
     }
@@ -163,6 +161,17 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
       adopt(id, outcome.value.id, changes);
     } else {
       patch(id, changes);
+    }
+  };
+
+  // One problem is a notice; a list of validation problems stays on the pipeline, above its frame.
+  const showSaveRefusal = (id: string, error: string) => {
+    const single = singleProblem(error);
+
+    patch(id, { busy: false, problems: single === null ? problemLines(error) : [] });
+
+    if (single !== null) {
+      void noticeDialog(single);
     }
   };
 
@@ -208,7 +217,8 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     if (outcome.ok) {
       drop(id);
     } else {
-      patch(id, { busy: false, problems: [outcome.error] });
+      patch(id, { busy: false });
+      void noticeDialog(outcome.error);
     }
   };
 
@@ -245,16 +255,8 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     const node = agentNode(pipelineId, agent, freeSpot(localPosition(group, point, children.length), children.map((child) => child.position)));
 
     setNodes((current) => [...current, node]);
-    setEdges((current) => [...current, ...prefilledCalls(pipelineId, node, agent, children)]);
   };
 
-  // The panel's choice for one of a node's calls: the edges are the stored form, so the canvas redraws from them.
-  const setCall = (nodeId: string, agent: FlowAgent, state: CallState) => {
-    const changed = withCall({ nodes, edges }, nodeId, agent, state);
-
-    setNodes(changed.nodes);
-    setEdges(changed.edges);
-  };
 
   const connect = (connection: Connection) => {
     const source = nodes.find((node) => node.id === connection.source);
@@ -282,7 +284,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     await persistPosition(node.id, flowPositionOf(node.position, state.frame));
   };
 
-  const actions = { rename: (id: string, name: string) => patch(id, { name }), save, revert, remove, addPipeline, addAgent, setCall, connect, isValidConnection, moved };
+  const actions = { rename: (id: string, name: string) => patch(id, { name }), save, revert, remove, addPipeline, addAgent, connect, isValidConnection, moved };
 
   return { nodes, edges, setNodes, onNodesChange, onEdgesChange, views, actions };
 }

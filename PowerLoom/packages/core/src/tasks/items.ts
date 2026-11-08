@@ -1,7 +1,22 @@
+import { agentIdOf } from "../agentStages";
+
 const OPEN_STATUSES = ["open", "in-progress"];
+
+// Open questions, human tasks and findings (user decision 2026-10-05), and every agent task whatever its status (user
+// decision 2026-10-16); the item's status doesn't change.
+const CHAT_KINDS = ["question", "human", "finding"];
 
 export function isOpen(item: { status: string }): boolean {
   return OPEN_STATUSES.includes(item.status);
+}
+
+// Whether "Continue with <agent>" shows for the item, in Management and Flow.
+export function canContinueInChat(item: { assignee: string; kind: string; status: string }): boolean {
+  if (agentIdOf(item.assignee) !== null) {
+    return true;
+  }
+
+  return CHAT_KINDS.includes(item.kind) && isOpen(item);
 }
 
 // A task takes files while it is still to do: also when blocked, so its files are there when it is run again. The API's

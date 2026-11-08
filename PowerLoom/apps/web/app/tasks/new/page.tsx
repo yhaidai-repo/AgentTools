@@ -1,12 +1,12 @@
-import { enabledRepos } from "@powerloom/core";
+import { NEW_TASK_VALUES, enabledRepos } from "@powerloom/core";
 import { ACCEPTED_EXTENSIONS } from "@powerloom/attachments";
+import { TaskForm } from "@powerloom/ui";
 import { loadCustomTaskTypes, userTaskTypes } from "@/lib/taskTypes";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { NoVault } from "@/components/NoVault";
 import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
-import { NEW_TASK_VALUES } from "@/lib/taskSchedules";
-import { TaskForm } from "./TaskForm";
+import { saveTaskAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +24,7 @@ export default async function NewTaskPage() {
     <>
       <Breadcrumbs crumbs={[{ label: "Tasks", href: "/tasks" }, { label: "New task" }]} />
       <h1>New task</h1>
-      <TaskForm values={NEW_TASK_VALUES} types={await userTaskTypes()} customTypes={await loadCustomTaskTypes()} repos={repos} accept={ACCEPTED_EXTENSIONS.join(",")} />
+      <TaskForm action={saveTaskAction} values={NEW_TASK_VALUES} types={await userTaskTypes()} customTypes={await loadCustomTaskTypes()} repos={repos} accept={ACCEPTED_EXTENSIONS.join(",")} cancelHref="/tasks" showSchedule />
     </>
   );
 }

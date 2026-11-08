@@ -1,0 +1,47 @@
+/* The look both agent cards share: a step on the Executions page (components/StepCard) and an agent on the Flows canvas
+   (components/AgentNode). A 3px left edge and the name in the agent's colour (--agent-color, set on the card), a muted second
+   line, and the run dots. Flow's CSS is global, so every class here is prefixed `agent-card`; the pages add their own state
+   on top (status borders on Executions, selection and the remove button on the canvas) and set --agent-card-border for a
+   status colour. */
+
+.agent-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  background: var(--surface-solid);
+  border: 1px solid var(--agent-card-border, var(--border));
+  border-left: 3px solid var(--agent-color, var(--border));
+  border-radius: var(--radius-sm);
+  transition: border-color var(--motion-base) var(--motion-ease), box-shadow var(--motion-base) var(--motion-ease), background-color var(--motion-base) var(--motion-ease);
+}
+
+.agent-card:hover {
+  background: color-mix(in srgb, var(--agent-color, var(--text)) 6%, var(--surface-solid));
+}
+
+.agent-card-name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--agent-color, var(--text));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-card-line {
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The runs sit at the bottom of a card that is taller than its content. */
+.agent-card-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: auto;
+}

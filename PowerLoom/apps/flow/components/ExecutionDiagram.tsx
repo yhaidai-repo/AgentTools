@@ -1,17 +1,16 @@
 "use client";
 
-import { useId, useMemo } from "react";
-import { diagramLayoutOf } from "@/lib/executionDiagram";
+import { useId } from "react";
 import type { ExecutionView } from "@/lib/views";
 import type { DiagramLayout } from "@/models/DiagramLayout";
 import type { StepAgents } from "@/models/StepAgents";
 import { agentColorIn } from "./PipelineContext";
 import { StepCard } from "./StepCard";
 
-// An execution's steps on its card, left to right in the order the flow runs them (lib/executionDiagram), the connectors
-// drawn behind the cards in one inline SVG of the same size: solid when required, dashed when optional, as on the canvas.
-export function ExecutionDiagram({ view, agents }: { view: ExecutionView; agents: StepAgents }) {
-  const layout = useMemo(() => diagramLayoutOf(view.definition), [view.definition]);
+// An execution's steps on its card, left to right in the order the flow runs them (its layout from lib/executionDiagram), the
+// connectors drawn behind the cards in one inline SVG of the same size: solid when required, dashed when optional, as on
+// the canvas.
+export function ExecutionDiagram({ view, layout, agents }: { view: ExecutionView; layout: DiagramLayout; agents: StepAgents }) {
   const steps = new Map(view.steps.map((step) => [step.nodeId, step]));
 
   return (
