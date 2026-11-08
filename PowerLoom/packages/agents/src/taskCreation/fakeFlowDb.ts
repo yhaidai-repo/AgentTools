@@ -9,6 +9,8 @@ export interface FakeFlowOptions {
   existing?: { id: string; status: string; data: Row } | null;
   /** The ids of the node's other required predecessors' tasks that exist. */
   predecessors?: string[];
+  /** The review tasks the sender's task handed to a person with gate approve, oldest first. */
+  reviews?: string[];
 }
 
 export interface FakeFlowDb {
@@ -28,7 +30,7 @@ export function fakeFlowDb(options: FakeFlowOptions): FakeFlowDb {
   const handoffs: Row[] = [];
   const updated: { data: Row }[] = [];
   const db = {
-    select: (shape: Row) => ({ from: (table: unknown) => ({ where: async () => rowsOf(options, table, shape) }) }),
+    select: (shape: Row) => ({ from: (table: unknown) => ({ where: () => resultOf(rowsOf(options, table, shape)) }) }),
     execute: async () => ({ rows: [{ id: "AT-7-002" }] }),
     insert: (table: unknown) => ({
       values: async (value: Row) => {
@@ -42,7 +44,16 @@ export function fakeFlowDb(options: FakeFlowOptions): FakeFlowDb {
   return { db, saved, handoffs, updated };
 }
 
+// A query that can be awaited as it is or ordered and limited (the review lookup): the newest review comes first.
+function resultOf(rows: Row[]): Promise<Row[]> & { orderBy: () => { limit: () => Promise<Row[]> } } {
+  return Object.assign(Promise.resolve(rows), { orderBy: () => ({ limit: async () => rows.slice(0, 1) }) });
+}
+
 function rowsOf(options: FakeFlowOptions, table: unknown, shape: Row): Row[] {
+  if (table === handoff) {
+    return [...(options.reviews ?? [])].reverse().map((id) => ({ id }));
+  }
+
   if (table === flowExecution) {
     return [{ flowId: "FL-1", flowVersion: 2, definition: options.definition }];
   }

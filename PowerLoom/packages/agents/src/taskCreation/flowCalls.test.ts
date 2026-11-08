@@ -129,6 +129,81 @@ describe("a hand-off inside a flow execution", () => {
   });
 });
 
+// Approval is the user's setting (decision 2026-11-07), so the code holds the next task behind the review, not the agent's
+// depends_on: with ask, the task a required hand-off creates (or joins) waits for the review the sender handed to a person.
+describe("a hand-off from a node whose approval is ask", () => {
+  const planThenBuild: FlowDefinition = {
+    nodes: [
+      { id: "plan", type: "agent", agent: "planner", kind: "planning", title: "Plan", position: at },
+      { id: "build", type: "agent", agent: "builder", kind: "implement", title: "Build", position: at },
+    ],
+    edges: [{ id: "e1", from: "plan", to: "build", kind: "required" }],
+  };
+
+  it("makes the node's task wait for the review the sender handed off, though the agent set no depends_on", async () => {
+    const { db, saved } = fakeFlowDb({ definition: planThenBuild, reviews: ["HT-7-004"] });
+
+    await commitCreatedTasks(db, contextOf("plan", "DT-7-001"), [handOff("implement")]);
+
+    assert.deepEqual([...saved[0].data.dependsOn].sort(), ["DT-7-001", "HT-7-004"]);
+  });
+
+  it("waits for the latest review only", async () => {
+    const { db, saved } = fakeFlowDb({ definition: planThenBuild, reviews: ["HT-7-002", "HT-7-004"] });
+
+    await commitCreatedTasks(db, contextOf("plan", "DT-7-001"), [handOff("implement")]);
+
+    assert.deepEqual([...saved[0].data.dependsOn].sort(), ["DT-7-001", "HT-7-004"]);
+  });
+
+  it("adds the review to a node task another predecessor made first", async () => {
+    const existing = { id: "XT-7-003", status: "open", data: { key: "FX-001:build", dependsOn: ["AT-7-001"] } };
+    const { db, updated } = fakeFlowDb({ definition: planThenBuild, existing, reviews: ["HT-7-004"] });
+
+    await commitCreatedTasks(db, contextOf("plan", "DT-7-001"), [handOff("implement")]);
+
+    assert.deepEqual(updated[0].data.dependsOn, ["AT-7-001", "DT-7-001", "HT-7-004"]);
+  });
+
+  it("waits for no review the sender never handed off", async () => {
+    const { db, saved } = fakeFlowDb({ definition: planThenBuild });
+
+    await commitCreatedTasks(db, contextOf("plan", "DT-7-001"), [handOff("implement")]);
+
+    assert.deepEqual(saved[0].data.dependsOn, ["DT-7-001"]);
+  });
+
+  it("starts right away under auto, for the flow's mode and for the sender's own", async () => {
+    const flowAuto = { ...planThenBuild, approval: "auto" as const };
+    const nodeAuto = { ...planThenBuild, nodes: planThenBuild.nodes.map((node) => (node.id === "plan" ? { ...node, approval: "auto" as const } : node)) };
+
+    for (const definition of [flowAuto, nodeAuto]) {
+      const { db, saved } = fakeFlowDb({ definition, reviews: ["HT-7-004"] });
+
+      await commitCreatedTasks(db, contextOf("plan", "DT-7-001"), [handOff("implement")]);
+
+      assert.deepEqual(saved[0].data.dependsOn, ["DT-7-001"]);
+    }
+  });
+
+  it("lets a rejected review reach the implementation task, which hands the changes back to planning", async () => {
+    const { db, saved } = fakeFlowDb({ definition: planThenBuild, reviews: ["HT-7-004"] });
+
+    await commitCreatedTasks(db, contextOf("plan", "DT-7-001"), [handOff("implement")]);
+
+    const build = saved[0];
+
+    assert.equal(build.data.readsReview, true);
+    assert.deepEqual(build.data.runConfig.createTasks, ["planning"]);
+
+    const handBack = fakeFlowDb({ definition: planThenBuild });
+
+    await commitCreatedTasks(handBack.db, contextOf("build", "XT-7-003"), [handOff("planning")]);
+
+    assert.deepEqual([handBack.saved[0].kind, handBack.saved[0].assignee, handBack.saved[0].data.flowNodeId], ["planning", "agent:*", "build"]);
+  });
+});
+
 describe("what a run may hand off to", () => {
   const input = {
     to: "implement", item: "task", intent: "continue", gate: "none", title: "Build it", package: { body: "Plan done", results: [], items: [], notes: [] }, goal: "Build the plan.",

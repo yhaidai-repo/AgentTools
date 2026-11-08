@@ -470,6 +470,62 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
+    // Approval ask is the user's setting (decision 2026-11-07), held by the code: packages/agents flowCalls puts the review the
+    // sender handed to a person into the dependsOn of the task its hand-off makes, whatever depends_on the agent set. These
+    // check what the backend does with a task so made: it is held behind the review until it is approved, and a task made
+    // under auto (no review, so no dependency) starts at once.
+    [Fact]
+    public async Task A_task_made_behind_an_approval_review_is_held_until_it_is_approved_and_one_made_under_auto_starts_at_once()
+    {
+        const string approved = "### 1. Review the plan and decide\n\napprove\n\n### 2. Check the facts and assumptions it rests on\n\nok";
+
+        var flow = await SaveFlowAsync("Held behind review", Linear(Builder));
+        var (execution, _) = await RunAsync(flow.Id, PbiTarget());
+        var plan = Assert.Single(await TasksOfAsync(execution.Id));
+        var review = await SeedReviewAsync(plan, ItemStatus.Open);
+
+        await EndTaskAsync(plan.Id, ItemStatus.Done, Builder);
+
+        var behindReview = await HandOffAsync(execution.Id, plan, "build", Building, Builder, review);
+        var underAuto = await HandOffAsync(execution.Id, plan, "review", Reviewing, Builder);
+
+        Assert.Equal([review], await OpenDependenciesAsync(behindReview));
+        Assert.Empty(await OpenDependenciesAsync(underAuto));
+
+        await CloseAsync(review, ItemStatus.Done, approved);
+
+        Assert.Empty(await OpenDependenciesAsync(behindReview));
+        Assert.Empty(await RefusalsOfAsync(behindReview.Id));
+
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+    }
+
+    // A review that asked for changes: the implementation task reads it itself (readsReview, set on the node's task) so its
+    // agent hands the changes back to planning; another kind's task stays refused.
+    [Fact]
+    public async Task A_rejected_review_reaches_the_implementation_task_so_it_hands_back_and_still_refuses_another_kind()
+    {
+        const string changes = "### 1. Review the plan and decide\n\nchanges: archive after 30 days\n\n### 2. Check the facts and assumptions it rests on\n\nok";
+
+        var flow = await SaveFlowAsync("Rejected review", Linear(Builder));
+        var (execution, _) = await RunAsync(flow.Id, PbiTarget());
+        var plan = Assert.Single(await TasksOfAsync(execution.Id));
+        var review = await SeedReviewAsync(plan, ItemStatus.Open);
+
+        await EndTaskAsync(plan.Id, ItemStatus.Done, Builder);
+
+        var implementation = await HandOffAsync(execution.Id, plan, "build", Implementing, Builder, review, readsReview: true);
+        var other = await HandOffAsync(execution.Id, plan, "review", Reviewing, Builder, review);
+
+        await CloseAsync(review, ItemStatus.Done, changes);
+
+        Assert.Empty(await OpenDependenciesAsync(implementation));
+        Assert.Empty(await RefusalsOfAsync(implementation.Id));
+        Assert.Equal([$"{review} asked for changes: changes: archive after 30 days"], await RefusalsOfAsync(other.Id));
+
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+    }
+
     [Fact]
     public async Task A_start_node_of_the_implement_kind_reads_its_review_and_another_kind_does_not()
     {
@@ -505,6 +561,47 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
+    private async Task<List<string>> OpenDependenciesAsync(LocalItem task)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        return await TaskDependencies.OpenDependenciesAsync(db, await db.LocalItems.AsNoTracking().SingleAsync(item => item.Id == task.Id), CancellationToken.None);
+    }
+
+    private async Task CloseAsync(string id, ItemStatus status, string resolution)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var item = await db.LocalItems.SingleAsync(row => row.Id == id);
+
+        item.Resolution = resolution;
+        await ItemStatusChange.SetAsync(db, item, status, "human", null, CancellationToken.None);
+    }
+
+    private async Task<List<string>> RefusalsOfAsync(string taskId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        return await HandoffGates.RefusalsAsync(db, await db.LocalItems.AsNoTracking().SingleAsync(item => item.Id == taskId), CancellationToken.None);
+    }
+
+    // A review the sender's agent handed to a person: the person's task, in the execution, and the gated hand-off.
+    private async Task<string> SeedReviewAsync(LocalItem from, ItemStatus status)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var id = $"HT-{from.Id}-{Guid.NewGuid():N}"[..24];
+        var data = JsonSerializer.Serialize(new { flowExecutionId = FlowTaskData.ExecutionIdOf(from.Data), flowNodeId = FlowTaskData.NodeIdOf(from.Data) });
+
+        db.LocalItems.Add(new LocalItem { Id = id, Kind = ItemKinds.Human, PbiId = from.PbiId, Vault = PowerLoomHost.Vault, ParentId = from.Id, Title = "Review the plan", Status = status, Assignee = "human", Data = data, HeldBy = "[]" });
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlAsync($"insert into handoff (from_task_id, from_agent, to_kind, to_item_id, intent, gate, body) values ({from.Id}, {Builder}, 'human', {id}, 'review', 'approve', 'Review the plan.')");
+
+        return id;
+    }
+
     private static (string?, string, string) RunConfigOf(LocalItem task)
     {
         using var data = JsonDocument.Parse(task.Data!);
@@ -519,12 +616,16 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
 
     // What an agent's hand_off writes for the node it calls (packages/agents commitCreatedTasks): the node's own task, keyed
     // and marked, waiting for the sender, with the hand-off row that carries the sender's package.
-    private async Task<LocalItem> HandOffAsync(string executionId, LocalItem from, string nodeId, string kind, string agent)
+    private async Task<LocalItem> HandOffAsync(string executionId, LocalItem from, string nodeId, string kind, string agent, string? behindReview = null, bool readsReview = false)
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
         var id = $"XT-{from.Id}-{Guid.NewGuid():N}"[..24];
-        var data = new Dictionary<string, object?> { ["flowExecutionId"] = executionId, ["flowNodeId"] = nodeId, ["key"] = FlowTaskData.KeyOf(executionId, nodeId), ["dependsOn"] = new[] { from.Id }, ["goal"] = "Continue" };
+        var data = new Dictionary<string, object?> { ["flowExecutionId"] = executionId, ["flowNodeId"] = nodeId, ["key"] = FlowTaskData.KeyOf(executionId, nodeId), ["dependsOn"] = behindReview is null ? new[] { from.Id } : new[] { from.Id, behindReview }, ["goal"] = "Continue" };
+
+        if (readsReview)
+            data["readsReview"] = true;
+
         var task = new LocalItem { Id = id, Kind = kind, PbiId = from.PbiId, Vault = PowerLoomHost.Vault, ParentId = from.Id, Title = $"Hand-off to {nodeId}", Status = ItemStatus.Open, Assignee = $"agent:{agent}", Data = JsonSerializer.Serialize(data), HeldBy = "[]" };
 
         db.LocalItems.Add(task);

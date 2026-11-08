@@ -63,7 +63,7 @@ async function placementOfTask(db: PowerLoomDb, context: TaskCommitContext, task
 
   const target = targetOf(task.assignee)!;
 
-  return placementOf(db, context.flow, target.kind, target.scope !== "global");
+  return placementOf(db, context.flow, target.kind, target.scope !== "global", context.parentTaskId);
 }
 
 // The node already has an open task: this hand-off is another predecessor's, so the task waits for the sender too and
