@@ -377,3 +377,39 @@ a.source-tag:hover {
     grid-column: 2 / -1;
   }
 }
+
+/* Settings → Cleanup → Preview: what a cleanup would take, store by store. */
+.cleanup-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.cleanup-store > summary {
+  cursor: pointer;
+}
+
+.cleanup-store span {
+  color: var(--faint);
+}
+
+.cleanup-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 0 0 0 18px;
+  font-size: 12px;
+}
+
+.cleanup-targets li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cleanup-targets code {
+  overflow-wrap: anywhere;
+}

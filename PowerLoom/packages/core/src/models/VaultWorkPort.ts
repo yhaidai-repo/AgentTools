@@ -1,4 +1,5 @@
 import type { AddedVault } from "./AddedVault";
+import type { CleanupReport } from "./CleanupReport";
 import type { Outcome } from "./Outcome";
 import type { RepoSummary } from "./RepoSummary";
 
@@ -16,6 +17,8 @@ export interface VaultWorkPort {
   deleteTrash(vault: string, path: string): Promise<Outcome<string>>;
   // Starts the vault's cleanup with its saved settings (dry run until switched off).
   runCleanup(vault: string): Promise<Outcome<void>>;
+  // What a cleanup would take, listed target by target; a dry run whatever the settings say, so it deletes nothing.
+  previewCleanup(vault: string): Promise<Outcome<CleanupReport>>;
   replayDeadLetter(id: string): Promise<Outcome<string>>;
   discardDeadLetter(id: string): Promise<Outcome<string>>;
 }

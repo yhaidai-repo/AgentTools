@@ -10,6 +10,7 @@ public static class CleanupFeature
         services.AddSingleton<ICronSource, CleanupCronSource>();
         services.AddScoped<CleanupSettingsStore>();
         services.AddScoped<CleanupLog>();
+        services.AddScoped<CleanupJob>();
         services.AddScoped<IArtefactCleaner, ClosedPbiFoldersCleaner>();
         services.AddScoped<IArtefactCleaner, FailedImportsCleaner>();
         services.AddScoped<IArtefactCleaner, TrashCleaner>();

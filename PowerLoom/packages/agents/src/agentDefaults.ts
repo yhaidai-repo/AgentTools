@@ -8,6 +8,7 @@ import { DEVHUB_INTEGRATION } from "./devHubTools";
 import { BROWSER_INTEGRATION } from "./browser/browserToolset";
 import { SANDBOX_INTEGRATION } from "./sandbox/sandboxTools";
 import { ADO_INTEGRATION } from "./ado/adoTools";
+import { SQL_LOCAL_ADMIN_INTEGRATION } from "./sqlLocal/sqlLocalIntegration";
 import { LOCAL_SQL_INTEGRATION, READ_SQL_INTEGRATION } from "./sqlTools";
 import { GITHUB_READ_INTEGRATION } from "./github/githubReadTools";
 import { GITHUB_WRITE_INTEGRATION } from "./github/githubWriteTools";
@@ -259,6 +260,11 @@ const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: LOCAL_SQL_INTEGRATION,
     label: "Local SQL (change a local SQL Server)",
     description: "The agent may change the vault's Local SQL databases (Settings): scripts of INSERT, UPDATE, DELETE, DDL and EXEC in one transaction, with a dry run, on a SQL Server on this PC only; it reads them with sql_query, sql_describe and sql_databases too. Off for every agent until you grant it: grant it only to an agent that is meant to write.",
+  },
+  {
+    key: SQL_LOCAL_ADMIN_INTEGRATION,
+    label: "Local SQL (provision and back up)",
+    description: "The agent may start local SQL Server containers for the vault, register them as Local SQL connections, load a SQL snapshot into one, back databases up, restore, reset to the template and remove servers (sql_local_* tools; they need the sandbox service), claim a server and see who works on it so that several agents share one without replacing each other's data, and read the journal of what agents did to them. Needs Local SQL switched on in Settings. Off for every agent until you grant it: grant it only to an agent that is meant to manage local databases.",
   },
   {
     key: GITHUB_READ_INTEGRATION,

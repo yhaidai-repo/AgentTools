@@ -5,6 +5,7 @@ import type { SandboxRegistry } from "../docker/SandboxRegistry";
 import type { Sandbox } from "../docker/Sandbox";
 import type { Outcome } from "../models/Outcome";
 import type { RestoreOptions } from "../models/RestoreOptions";
+import type { SqlLocalRoutes } from "../sqllocal/SqlLocalRoutes";
 import { readJson, sendJson, sendProblem } from "./httpIo";
 import { commandRequest, editRequest, openRequest, patchText, sessionStartRequest, stdinRequest, writeFileRequest } from "./requestBodies";
 
@@ -30,11 +31,18 @@ const SANDBOX_ACTIONS: Record<string, Record<string, SandboxAction>> = {
 };
 
 export class SandboxRoutes {
-  constructor(private readonly registry: SandboxRegistry) {}
+  constructor(
+    private readonly registry: SandboxRegistry,
+    private readonly sqlLocal: SqlLocalRoutes,
+  ) {}
 
   async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? "/", "http://sandbox");
     const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+
+    if (parts[0] === "sql-local") {
+      return this.sqlLocal.handle(request, response, parts, url);
+    }
 
     if (parts[0] !== "sandboxes") {
       return sendProblem(response, 404, `No route ${request.method} ${url.pathname}`);

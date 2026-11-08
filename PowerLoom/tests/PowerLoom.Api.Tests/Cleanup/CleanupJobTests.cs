@@ -116,12 +116,12 @@ public sealed class CleanupJobTests(PowerLoomHost host)
     {
         await host.Host.Scenario(scenario =>
         {
-            scenario.Put.Json(new SaveCleanupSettingsRequest(true, -1, 90, 30, 90, 14, 60)).ToUrl($"/api/vaults/{PowerLoomHost.Vault}/cleanup");
+            scenario.Put.Json(new SaveCleanupSettingsRequest(true, -1, 90, 30, 90, 14, 60, 30, 30)).ToUrl($"/api/vaults/{PowerLoomHost.Vault}/cleanup");
             scenario.StatusCodeShouldBe(System.Net.HttpStatusCode.BadRequest);
         });
         await host.Host.Scenario(scenario =>
         {
-            scenario.Put.Json(new SaveCleanupSettingsRequest(true, 30, 90, 30, 90, 14, 7)).ToUrl($"/api/vaults/{PowerLoomHost.Vault}/cleanup");
+            scenario.Put.Json(new SaveCleanupSettingsRequest(true, 30, 90, 30, 90, 14, 7, 30, 30)).ToUrl($"/api/vaults/{PowerLoomHost.Vault}/cleanup");
             scenario.StatusCodeShouldBe(System.Net.HttpStatusCode.BadRequest);
         });
     }

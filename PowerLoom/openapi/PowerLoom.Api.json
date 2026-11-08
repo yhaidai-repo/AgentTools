@@ -2774,6 +2774,51 @@
         }
       }
     },
+    "/api/vaults/{vault}/cleanup/preview": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Cleanup.CleanupEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_cleanup_preview",
+        "description": "POST_api_vaults_vault_cleanup_preview",
+        "operationId": "POST_api_vaults_vault_cleanup_preview",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupReport"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/ai-providers": {
       "get": {
         "tags": [
@@ -5554,6 +5599,14 @@
           "failedRunBrowserArtefactDays": {
             "type": "integer",
             "format": "int32"
+          },
+          "sqlSnapshotDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sqlAutoBackupDays": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -5608,6 +5661,44 @@
               "null",
               "string"
             ]
+          },
+          "targets": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CleanupTarget"
+            }
+          },
+          "moreTargets": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          }
+        }
+      },
+      "CleanupTarget": {
+        "required": [
+          "target",
+          "bytes",
+          "ageDays"
+        ],
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ageDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -7396,7 +7487,9 @@
           "failedImportDays",
           "runEventDays",
           "browserArtefactDays",
-          "failedRunBrowserArtefactDays"
+          "failedRunBrowserArtefactDays",
+          "sqlSnapshotDays",
+          "sqlAutoBackupDays"
         ],
         "type": "object",
         "properties": {
@@ -7424,6 +7517,14 @@
             "format": "int32"
           },
           "failedRunBrowserArtefactDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sqlSnapshotDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sqlAutoBackupDays": {
             "type": "integer",
             "format": "int32"
           }

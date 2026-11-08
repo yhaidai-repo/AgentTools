@@ -1236,6 +1236,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vaults/{vault}/cleanup/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_cleanup_preview
+         * @description POST_api_vaults_vault_cleanup_preview
+         */
+        post: operations["POST_api_vaults_vault_cleanup_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai-providers": {
         parameters: {
             query?: never;
@@ -2324,6 +2344,10 @@ export interface components {
             browserArtefactDays?: number;
             /** Format: int32 */
             failedRunBrowserArtefactDays?: number;
+            /** Format: int32 */
+            sqlSnapshotDays?: number;
+            /** Format: int32 */
+            sqlAutoBackupDays?: number;
         };
         CleanupStatus: {
             vault: string;
@@ -2337,6 +2361,19 @@ export interface components {
             /** Format: int64 */
             bytes: number;
             note: null | string;
+            targets?: null | components["schemas"]["CleanupTarget"][];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            moreTargets: number;
+        };
+        CleanupTarget: {
+            target: string;
+            /** Format: int64 */
+            bytes: number;
+            /** Format: int32 */
+            ageDays: null | number;
         };
         /** @enum {unknown} */
         CloseDecision: "answer" | "dismiss" | "done" | "cancel";
@@ -2779,6 +2816,10 @@ export interface components {
             browserArtefactDays: number;
             /** Format: int32 */
             failedRunBrowserArtefactDays: number;
+            /** Format: int32 */
+            sqlSnapshotDays: number;
+            /** Format: int32 */
+            sqlAutoBackupDays: number;
         };
         SaveCodexLoginFileRequest: {
             authJson: null | string;
@@ -5006,6 +5047,44 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
+            };
+        };
+    };
+    POST_api_vaults_vault_cleanup_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

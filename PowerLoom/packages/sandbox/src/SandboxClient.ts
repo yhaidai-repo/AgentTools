@@ -19,6 +19,13 @@ import type { SandboxRequestOptions } from "./models/SandboxRequestOptions";
 import type { SandboxSummary } from "./models/SandboxSummary";
 import type { SessionOutput } from "./models/SessionOutput";
 import type { SessionStartRequest } from "./models/SessionStartRequest";
+import type { SqlBackup } from "./models/SqlBackup";
+import type { SqlBackupRequest } from "./models/SqlBackupRequest";
+import type { SqlInstanceConnection } from "./models/SqlInstanceConnection";
+import type { SqlInstanceSummary } from "./models/SqlInstanceSummary";
+import type { SqlLoadResult } from "./models/SqlLoadResult";
+import type { SqlRestoreRequest } from "./models/SqlRestoreRequest";
+import type { SqlRestoreResult } from "./models/SqlRestoreResult";
 import type { StdinRequest } from "./models/StdinRequest";
 import type { WriteFileRequest } from "./models/WriteFileRequest";
 import { FEED_CREDENTIALS_HEADER, PACKAGE_ADDITIONS_HEADER, PACKAGE_HOSTS_HEADER, RESTORE_CALL_TIMEOUT_MS } from "./sandboxConstants";
@@ -30,6 +37,10 @@ const COMMAND_MARGIN_MS = 30_000;
 // Copying a repo in streams its whole checkout; a restore downloads its packages too (RESTORE_CALL_TIMEOUT_MS).
 const UPLOAD_TIMEOUT_MS = 10 * 60_000;
 const MAX_PROBLEM_CHARS = 300;
+// A Local SQL Server's first start pulls its image; a backup, restore or reset of a large database takes minutes, a load of a
+// snapshot folder longer.
+const SQL_WORK_TIMEOUT_MS = 10 * 60_000;
+const SQL_LOAD_TIMEOUT_MS = 30 * 60_000;
 
 // The sandbox service (apps/sandbox): the only PowerLoom service with Docker access. Every call carries its token.
 export class SandboxClient {
@@ -110,6 +121,53 @@ export class SandboxClient {
     return this.call("DELETE", `/sandboxes?ownerPrefix=${encodeURIComponent(ownerPrefix)}`);
   }
 
+  /** Starts a Local SQL Server container for the vault; its answer is the only one that carries the password. */
+  provisionSql(vault: string, name: string): Promise<SandboxAnswer<SqlInstanceConnection>> {
+    return this.call("POST", "/sql-local", { vault, name }, SQL_WORK_TIMEOUT_MS);
+  }
+
+  listSql(vault: string): Promise<SandboxAnswer<SqlInstanceSummary[]>> {
+    return this.call("GET", `/sql-local?vault=${encodeURIComponent(vault)}`);
+  }
+
+  sqlConnection(vault: string, name: string): Promise<SandboxAnswer<SqlInstanceConnection>> {
+    return this.call("GET", sqlPath(vault, name));
+  }
+
+  /** Loads a snapshot folder (as a tar) into `database`, created when missing; a successful load becomes the template. */
+  loadSql(vault: string, name: string, database: string, tar: Uint8Array<ArrayBuffer>): Promise<SandboxAnswer<SqlLoadResult>> {
+    const path = `${sqlPath(vault, name)}/load?database=${encodeURIComponent(database)}`;
+
+    return this.send("PUT", path, { body: tar, contentType: "application/x-tar", timeoutMs: SQL_LOAD_TIMEOUT_MS });
+  }
+
+  createSqlBackup(vault: string, name: string, request: SqlBackupRequest): Promise<SandboxAnswer<SqlBackup>> {
+    return this.call("POST", `${sqlPath(vault, name)}/backups`, request, SQL_WORK_TIMEOUT_MS);
+  }
+
+  listSqlBackups(vault: string, name: string): Promise<SandboxAnswer<SqlBackup[]>> {
+    return this.call("GET", `${sqlPath(vault, name)}/backups`);
+  }
+
+  deleteSqlBackup(vault: string, name: string, id: string): Promise<SandboxAnswer<null>> {
+    return this.call("DELETE", `${sqlPath(vault, name)}/backups/${encodeURIComponent(id)}`);
+  }
+
+  /** Restores a backup into the database (after an automatic backup of what it replaces) or, with `asDatabase`, under a new name. */
+  restoreSql(vault: string, name: string, request: SqlRestoreRequest): Promise<SandboxAnswer<SqlRestoreResult>> {
+    return this.call("POST", `${sqlPath(vault, name)}/restore`, request, SQL_WORK_TIMEOUT_MS);
+  }
+
+  /** Restores the template over the database, after an automatic backup. */
+  resetSql(vault: string, name: string, database: string): Promise<SandboxAnswer<SqlRestoreResult>> {
+    return this.call("POST", `${sqlPath(vault, name)}/reset`, { database }, SQL_WORK_TIMEOUT_MS);
+  }
+
+  /** Removes the container; its data and backup volumes only with `volumes`. */
+  removeSql(vault: string, name: string, volumes: boolean): Promise<SandboxAnswer<null>> {
+    return this.call("DELETE", `${sqlPath(vault, name)}?volumes=${volumes}`);
+  }
+
   private call<T>(method: string, path: string, body?: unknown, timeoutMs = REQUEST_TIMEOUT_MS): Promise<SandboxAnswer<T>> {
     const json = body === undefined ? undefined : JSON.stringify(body);
 
@@ -142,6 +200,10 @@ export class SandboxClient {
   }
 }
 
+function sqlPath(vault: string, name: string): string {
+  return `/sql-local/${encodeURIComponent(vault)}/${encodeURIComponent(name)}`;
+}
+
 function base64Json(value: unknown): string {
   return Buffer.from(JSON.stringify(value), "utf8").toString("base64");
 }
@@ -160,12 +222,12 @@ async function answerOf<T>(response: Response): Promise<SandboxAnswer<T>> {
   return { ok: true, value: (text ? JSON.parse(text) : null) as T };
 }
 
-// The service answers errors as problem details; their `detail` is the sentence for the agent.
+// The service answers errors as problem details, their `detail` the sentence for the agent; the Local SQL routes answer {error}.
 function problemText(text: string, response: Response): string {
   try {
-    const problem = JSON.parse(text) as { detail?: string; title?: string };
+    const problem = JSON.parse(text) as { detail?: string; title?: string; error?: string };
 
-    return problem.detail ?? problem.title ?? `${response.status} ${response.statusText}`;
+    return problem.detail ?? problem.error ?? problem.title ?? `${response.status} ${response.statusText}`;
   } catch {
     return `${response.status} ${response.statusText}: ${text.slice(0, MAX_PROBLEM_CHARS)}`;
   }

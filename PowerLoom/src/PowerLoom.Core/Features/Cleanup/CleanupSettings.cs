@@ -22,4 +22,12 @@ public sealed class CleanupSettings
     public int BrowserArtefactDays { get; set; } = 14;
 
     public int FailedRunBrowserArtefactDays { get; set; } = 60;
+
+    // Export folders in the vault's `.sql-snapshots/<name>/` (database snapshots agents exported); the newest export
+    // of every name stays, and so does the one `latest.json` names.
+    public int SqlSnapshotDays { get; set; } = 30;
+
+    // Automatic backups of the vault's local SQL Server containers (the sandbox service takes them before a restore);
+    // the newest backup of each database stays. Containers and volumes are never removed.
+    public int SqlAutoBackupDays { get; set; } = 30;
 }

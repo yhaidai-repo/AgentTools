@@ -1,9 +1,11 @@
 import Docker from "dockerode";
-import { configFromEnv } from "./config";
+import { configFromEnv, sqlLocalConfigFromEnv } from "./config";
 import { SandboxRegistry } from "./docker/SandboxRegistry";
 import { httpServerOptions } from "./http/requestTimeouts";
 import { SandboxHttpServer } from "./http/SandboxHttpServer";
 import { SandboxRoutes } from "./http/SandboxRoutes";
+import { SqlLocalRoutes } from "./sqllocal/SqlLocalRoutes";
+import { SqlLocalService } from "./sqllocal/SqlLocalService";
 
 const REAP_EVERY_MS = 60_000;
 
@@ -16,7 +18,8 @@ const registry = new SandboxRegistry(docker, config);
 
 await registry.removeLeftovers();
 
-const server = new SandboxHttpServer(new SandboxRoutes(registry), docker, config.token, httpServerOptions(config));
+const sqlLocal = new SqlLocalRoutes(new SqlLocalService(docker, sqlLocalConfigFromEnv(config.token)));
+const server = new SandboxHttpServer(new SandboxRoutes(registry, sqlLocal), docker, config.token, httpServerOptions(config));
 const reaper = setInterval(() => void reapExpired(), REAP_EVERY_MS);
 
 server.listen(config.port);
