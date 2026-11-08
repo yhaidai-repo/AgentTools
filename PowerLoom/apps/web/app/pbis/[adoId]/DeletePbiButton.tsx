@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { confirmDialog, noticeDialog } from "@/lib/confirmDialog";
+import { confirmDialog, noticeDialog } from "@powerloom/ui";
 import { deletePbiAction } from "../actions";
 
 // Asks first: the PBI and everything PowerLoom made for it go, and sync won't bring it back (ADO stays untouched).

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { listenForDialogs } from "@/lib/confirmDialog";
-import type { DialogRequest } from "@/models/DialogRequest";
+import { listenForDialogs } from "../lib/confirmDialog";
+import type { DialogRequest } from "../models/DialogRequest";
 
 interface Waiting {
   id: number;

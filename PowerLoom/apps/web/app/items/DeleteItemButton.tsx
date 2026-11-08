@@ -1,7 +1,6 @@
 "use client";
 
-import { DeleteItemButton as SharedDeleteItemButton, type TaskButtonProps } from "@powerloom/ui";
-import { confirmDialog, noticeDialog } from "@/lib/confirmDialog";
+import { confirmDialog, DeleteItemButton as SharedDeleteItemButton, noticeDialog, type TaskButtonProps } from "@powerloom/ui";
 import { deleteItemAction } from "./actions";
 
 // The shared Delete entry of the header's ⋯ menu with this app's action and its own windows.

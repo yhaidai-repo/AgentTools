@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { confirmDialog, noticeDialog } from "@/lib/confirmDialog";
+import { confirmDialog, noticeDialog } from "@powerloom/ui";
 import { closePbiAction, reopenPbiAction } from "../actions";
 
 // Close keeps the PBI for the agents to read (unlike Delete); Reopen brings back one the user closed. A PBI closed in
