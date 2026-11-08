@@ -1,8 +1,8 @@
 /* The look both agent cards share: a step on the Executions page (components/StepCard) and an agent on the Flows canvas
    (components/AgentNode). A 3px left edge and the name in the agent's colour (--agent-color, set on the card), a muted second
    line, and the run dots. Flow's CSS is global, so every class here is prefixed `agent-card`; the pages add their own state
-   on top (status borders on Executions, selection and the remove button on the canvas) and set --agent-card-border for a
-   status colour. */
+   on top (the glow of a running step on Executions, selection and the remove button on the canvas) and may set
+   --agent-card-border. */
 
 .agent-card {
   display: flex;

@@ -1,12 +1,7 @@
-/* The Executions page (components/ExecutionCards): one card per flow in a responsive grid, its header line, the steps left to
-   right with their status on their borders, and a footer to step to the newer or older execution. A card whose diagram does
-   not fit one cell spans the row (lib/executionDiagram fitsGridCell, which assumes the 420px minimum below).
-   lib/executionDiagram places the step cards. */
-
-main:has(.executions-page) {
-  max-width: none;
-  padding: 16px 24px 24px;
-}
+/* The Executions page (components/ExecutionCards): the page frame of the Tasks page (the heading, then the content in
+   the shared main), one card per flow in a responsive grid, its header line, the steps left to right, and a footer to step to
+   the newer or older execution. A card whose diagram does not fit one cell spans the row (lib/executionDiagram fitsGridCell,
+   which assumes the 420px minimum below). lib/executionDiagram places the step cards. */
 
 .execution-cards {
   display: grid;
@@ -92,29 +87,15 @@ main:has(.executions-page) {
   fill: var(--faint);
 }
 
-/* A step, in the shared agent card look (agent-card.css): placed by lib/executionDiagram, with the status on its border: ok when
-   done, the accent with a glow while running, error when failed, warn when blocked or cancelled; waiting and skipped steps are
-   dimmed. */
+/* A step, in the shared agent card look (agent-card.css): placed by lib/executionDiagram. The agent's colour is the only colour
+   on it (the left edge and the name); the border stays neutral and the status is the words of the second line. A running step
+   glows in the agent's colour; waiting and skipped steps are dimmed. */
 .exec-step {
   position: absolute;
 }
 
-.exec-step.done {
-  --agent-card-border: var(--ok);
-}
-
 .exec-step.running {
-  --agent-card-border: var(--accent);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 30%, transparent);
-}
-
-.exec-step.failed {
-  --agent-card-border: var(--error);
-}
-
-.exec-step.blocked,
-.exec-step.cancelled {
-  --agent-card-border: var(--warn);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--agent-color) 35%, transparent);
 }
 
 .exec-step.linked {
@@ -123,8 +104,8 @@ main:has(.executions-page) {
 
 .exec-step.linked:hover,
 .exec-step.linked:focus-visible {
-  --agent-card-border: color-mix(in srgb, var(--accent), white 30%);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent);
+  --agent-card-border: color-mix(in srgb, var(--agent-color) 60%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--agent-color) 40%, transparent);
   outline: none;
 }
 
@@ -137,20 +118,7 @@ main:has(.executions-page) {
   opacity: 0.5;
 }
 
-.exec-step.running .agent-card-line {
-  color: var(--accent);
-}
-
-.exec-step.failed .agent-card-line {
-  color: var(--error);
-}
-
-.exec-step.blocked .agent-card-line,
-.exec-step.cancelled .agent-card-line {
-  color: var(--warn);
-}
-
-/* The step's runs (.agent-card-dots), oldest first; a stopped run is amber here, like a cancelled one. */
+/* The step's runs (.agent-card-dots), oldest first; the dots keep their outcome colours, being small markers; a stopped run is amber. */
 .agent-card-dots .dot {
   display: block;
 }
@@ -166,7 +134,7 @@ main:has(.executions-page) {
 
 .run-dots-more {
   font: 10px var(--font-mono);
-  color: var(--accent);
+  color: var(--muted);
 }
 
 .run-dots-more:hover {

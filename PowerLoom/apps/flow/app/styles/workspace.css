@@ -202,15 +202,14 @@
   opacity: 0.25;
 }
 
-/* An agent on the canvas, in the shared agent card look (agent-card.css). One line tall, which is what lib/workspace's
-   NODE_WIDTH and NODE_HEIGHT count on for the frames and the free spots; a paused agent adds its second line and grows by it,
-   which the frame's padding and the gap between cards absorb. */
+/* An agent on the canvas, in the shared agent card look (agent-card.css). Every card is one line and one size: the component
+   sets the width and height from lib/workspace's NODE_WIDTH and NODE_HEIGHT, which the frames and the free spots count on.
+   The name takes the room and ends in an ellipsis. */
 .agent-node {
   position: relative;
-  justify-content: center;
-  min-width: 120px;
-  max-width: 200px;
-  min-height: 40px;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
   --agent-card-border: var(--border-hi);
   box-shadow: var(--edge), 0 6px 18px rgb(0 0 0 / 0.35);
   transition: border-color var(--motion-fast), box-shadow var(--motion-fast), background-color var(--motion-fast);
@@ -262,13 +261,31 @@
   box-shadow: none;
 }
 
-/* A turned-off agent's card (components/AgentNode): dimmed, with an amber "paused" tag on its second line. */
+/* The name gives way to what sits at the right end of the line. */
+.agent-node .agent-card-name {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A turned-off agent's card (components/AgentNode): dimmed, with an amber "paused" tag at the right end of its line. The tag
+   ends where the remove button sits and hides, keeping its room, while the button shows. */
 .agent-node.paused {
   opacity: 0.55;
 }
 
+.agent-node.paused:has(> .node-remove) {
+  padding-right: 12px;
+}
+
+.react-flow__node:hover .agent-node-paused,
+.react-flow__node.selected .agent-node-paused,
+.agent-node:focus-within .agent-node-paused {
+  visibility: hidden;
+}
+
 .agent-node-paused {
   display: inline-block;
+  flex: none;
   padding: 0 6px;
   font-size: 10px;
   line-height: 14px;

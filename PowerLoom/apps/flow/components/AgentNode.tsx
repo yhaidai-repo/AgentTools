@@ -3,20 +3,24 @@
 import type { CSSProperties, MouseEvent } from "react";
 import { Handle, Position, useConnection, useReactFlow, type NodeProps } from "@xyflow/react";
 import type { AgentNode as AgentNodeType } from "@/models/FlowDefinition";
+import { NODE_HEIGHT, NODE_WIDTH } from "@/lib/workspace";
 import { CrossIcon } from "./CrossIcon";
 import { useAgentColor, useIsAgentPaused } from "./PipelineContext";
 
 // An agent on the canvas (the editor), in the agent card look the Executions steps share (agent-card.css): its name in its
 // colour on a left edge of the same colour, the id in the tooltip, and a remove button on hover. The kind, the title
 // template and the runs stay as the node was added with them. A connection starts from either side handle (the canvas
-// connects in both directions) and ends on any part of the card. The card is one line; a turned-off agent's card is dimmed and
-// gets a second line tagged "paused" (user decision 2026-11-09).
+// connects in both directions) and ends on any part of the card. Every card is one size, NODE_WIDTH by NODE_HEIGHT, so the
+// frames stay exact: a long name ends in an ellipsis, and a turned-off agent's card is dimmed and tagged "paused" at the right
+// end of its line, where the remove button takes over on hover (user decisions 2026-11-09).
+const CARD_SIZE: CSSProperties = { width: NODE_WIDTH, height: NODE_HEIGHT };
+
 export function AgentNode({ id, data }: NodeProps<AgentNodeType>) {
   const color = useAgentColor(data.agentId);
   const isPaused = useIsAgentPaused(data.agentId);
 
   return (
-    <div className={`agent-card agent-node${isPaused ? " paused" : ""}`} title={data.agentId} style={{ "--agent-color": color } as CSSProperties}>
+    <div className={`agent-card agent-node${isPaused ? " paused" : ""}`} title={`${data.agentLabel} (${data.agentId})`} style={{ ...CARD_SIZE, "--agent-color": color } as CSSProperties}>
       <DropArea id={id} />
       <Handle id="in" type="target" position={Position.Left} />
       <span className="agent-card-name">{data.agentLabel}</span>
@@ -37,11 +41,7 @@ function DropArea({ id }: { id: string }) {
 }
 
 function PausedTag({ label }: { label: string }) {
-  return (
-    <span className="agent-card-line">
-      <span className="agent-node-paused" title={`${label} is turned off; its steps wait until it is turned on`}>paused</span>
-    </span>
-  );
+  return <span className="agent-node-paused" title={`${label} is turned off; its steps wait until it is turned on`}>paused</span>;
 }
 
 function RemoveButton({ id, label }: { id: string; label: string }) {

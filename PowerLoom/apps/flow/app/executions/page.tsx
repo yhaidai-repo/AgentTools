@@ -9,7 +9,8 @@ import { unlessFlowTablesMissing } from "@/lib/flowTables";
 export const dynamic = "force-dynamic";
 
 // The vault's executions: each flow that has run is a card on its newest execution, with a tab to the older ones.
-// `?flow=<id>` scrolls to that flow's card and highlights it.
+// `?flow=<id>` scrolls to that flow's card and highlights it. The cards keep themselves fresh (useShownExecutions), which the
+// Live mark in the heading tells.
 export default async function ExecutionsPage({ searchParams }: { searchParams: Promise<{ flow?: string | string[] }> }) {
   const vault = await currentVault();
 
@@ -29,6 +30,10 @@ export default async function ExecutionsPage({ searchParams }: { searchParams: P
 
   return (
     <div className="ui-views executions-page">
+      <div className="page-head">
+        <h1>Executions</h1>
+        <span className="live" title="Running steps update every 3 s; new executions appear every 30 s">Live</span>
+      </div>
       <ExecutionCards key={vault} lists={lists} latest={latest} agents={palette.agents} agentOrder={palette.order} focusFlowId={focusFlowId} />
     </div>
   );

@@ -65,10 +65,12 @@ button.small {
   stroke-dasharray: 7 5;
 }
 
-/* What a selected edge shows at its midpoint: the remove × centred on the line, the kind switch hanging off its right side. */
+/* What a selected edge shows above its midpoint: the remove × and the kind switch beside it, the pair centred on the midpoint. */
 .edge-label {
   position: absolute;
   display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 /* The remove × of a selected edge. The look of the agent card's .node-remove, a size smaller. */
@@ -97,16 +99,11 @@ button.small {
 
 /* The Required | Optional switch: the current kind is lit. */
 .edge-kind-switch {
-  position: absolute;
-  top: 50%;
-  left: 100%;
   display: flex;
-  margin-left: 4px;
   overflow: hidden;
   background: var(--surface-solid);
   border: 1px solid var(--border-hi);
   border-radius: 999px;
-  transform: translateY(-50%);
   pointer-events: all;
 }
 
