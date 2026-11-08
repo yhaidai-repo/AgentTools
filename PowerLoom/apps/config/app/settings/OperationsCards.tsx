@@ -1,5 +1,6 @@
 import { confluenceAccessOf, readConfluenceStatus, readOperationsView, type ConfluenceAccess } from "@powerloom/core";
 import { getDb } from "@/lib/db";
+import { OperationRowForm } from "./OperationRowForm";
 import { OperationsFieldsForm } from "./OperationsFieldsForm";
 import { capacityFields, confluenceFields, localSqlMemoryFields, retentionFields } from "./operationFields";
 
@@ -23,8 +24,11 @@ export async function ConfluenceCard() {
   return <OperationsFieldsForm title="Confluence" description="The pages linked from a PBI are fetched with one Atlassian account, read-only. For the whole PowerLoom; the API token stays in .env (CONFLUENCE_API_TOKEN)." fields={confluenceFields(view)} note={note} />;
 }
 
-export async function LocalSqlMemoryCard() {
-  return <OperationsFieldsForm title="Local SQL servers" description="The memory limit of the SQL Server containers agents provision. For the whole PowerLoom." fields={localSqlMemoryFields(await readOperationsView(getDb()))} />;
+// A row inside the Local SQL card, not a card of its own: it is the one PowerLoom-wide setting of the vault's Local SQL.
+export async function LocalSqlMemoryRow() {
+  const [field] = localSqlMemoryFields(await readOperationsView(getDb()));
+
+  return <OperationRowForm field={field} tag="all vaults" />;
 }
 
 function missingText(access: ConfluenceAccess): string {
