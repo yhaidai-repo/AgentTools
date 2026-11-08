@@ -1,32 +1,6 @@
 /* Forms in the Ice theme: New PBI's two columns, pill switches, toggle chips, the drop zone and a footer bar that stays
    on screen; the warning a PBI page shows after a partial create. */
 
-.new-pbi-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 14px;
-  align-items: start;
-}
-
-.new-pbi-main,
-.new-pbi-side {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 14px;
-  padding: 18px 20px;
-}
-
-.title-input {
-  font-size: 18px;
-  font-weight: 500;
-}
-
-.new-pbi textarea {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  resize: vertical;
-}
-
 /* A one-of choice as pills (type, priority). */
 .pill-switch button,
 .pill-switch a {
@@ -106,12 +80,6 @@
   border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
   border-radius: 12px;
   animation: breathe-warn var(--motion-ambient) var(--motion-ease) infinite;
-}
-
-@media (max-width: 1000px) {
-  .new-pbi-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* A text field that grows with what it holds instead of cutting it off. */
