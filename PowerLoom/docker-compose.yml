@@ -164,8 +164,12 @@ services:
       POWERLOOM_URL: http://powerloom:8080  # the flow commands write through PowerLoom, as the web does
       WEB_URL: ${WEB_URL-http://127.0.0.1:${WEB_PORT:-3100}}  # the Management app (web) as the browser sees it: task, run, agent and PBI links
       CONFIG_URL: ${CONFIG_URL-http://127.0.0.1:${CONFIG_PORT:-3130}}  # the Configuration app as the browser sees it: the header link
+      VAULTS_DIR: /vaults  # the Vaults dialog offers the folders of the vaults root
+      CONTINUE_FOLDER: ${VAULTS_ROOT:?set in .env}  # the vaults root as the PC sees it, shown in the Vaults dialog
     ports:
       - "127.0.0.1:${FLOW_PORT:-3120}:3000"
+    volumes:
+      - ${VAULTS_ROOT:?set in .env}:/vaults:ro
     depends_on:
       powerloom:
         condition: service_healthy

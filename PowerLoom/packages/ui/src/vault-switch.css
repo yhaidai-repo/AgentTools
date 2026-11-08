@@ -125,3 +125,55 @@ dialog.confirm-dialog .actions {
     display: none;
   }
 }
+
+/* The vaults table fits the dialog instead of scrolling: the folder path breaks anywhere, and a vault's actions wrap
+   under its name when the row is short of room, so Configure and Remove stay whole. */
+.vaults-body td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.vaults-body td .actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.vaults-body td button {
+  white-space: nowrap;
+}
+
+/* While there is room the folder path wraps and both buttons stay on one row. */
+@media (min-width: 721px) {
+  .vaults-body td > .actions {
+    flex-wrap: nowrap;
+  }
+}
+
+/* A narrow window stacks each vault: name, folder, then its actions. */
+@media (max-width: 720px) {
+  .vaults-body table,
+  .vaults-body tbody,
+  .vaults-body tr {
+    display: block;
+  }
+
+  .vaults-body thead {
+    display: none;
+  }
+
+  .vaults-body tr {
+    display: grid;
+    gap: 4px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .vaults-body tr:last-child {
+    border-bottom: none;
+  }
+
+  .vaults-body td {
+    padding: 0;
+    border-bottom: none;
+  }
+}
