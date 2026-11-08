@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { defineTool } from "@agenttools/runtime";
 import { guideAsset, localItem } from "@powerloom/db";
-import { effectiveSensitiveTypes, guideMediaTypeOf, guideReportSchema, guideRequestProblem, readGuideRequest, readSensitiveSettings, type GuideGateReport, type GuideImage, type GuideReport, type GuideRequest } from "@powerloom/core";
+import { effectiveSensitiveTypes, guideMediaTypeOf, guideReportSchema, guideRequestProblem, readGlobalSensitiveTypes, readGuideRequest, readSensitiveSettings, type GuideGateReport, type GuideImage, type GuideReport, type GuideRequest, type SensitiveType } from "@powerloom/core";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { TaskContext } from "../models/TaskContext";
@@ -67,7 +67,7 @@ export class DemonstrationWriter implements RunWriter, ScenarioHost {
     }
 
     this.request = readGuideRequest(task.body ?? "");
-    const sensitiveTypes = effectiveSensitiveTypes((await readSensitiveSettings(this.context.deps.db, task.vault)).additionalTypes, this.request.sensitiveTypes);
+    const sensitiveTypes = await this.sensitiveTypesOf(task.vault, this.request.sensitiveTypes);
 
     this.capture.useSensitiveTypes(sensitiveTypes);
     this.capture.useVaultRules(await readVaultRules(task.vault, sensitiveTypes));
@@ -79,6 +79,13 @@ export class DemonstrationWriter implements RunWriter, ScenarioHost {
     return ["<demonstration-input>\n" + JSON.stringify(this.request) + "\n</demonstration-input>",
       "<guide-checkpoint>\n" + JSON.stringify(this.checkpoint) + "\n</guide-checkpoint>",
       previous ? "<previous-package>\n" + JSON.stringify(previous) + "\n</previous-package>" : "No previous package."];
+  }
+
+  // PowerLoom-wide setting (secrets always), then the vault's, then the task's.
+  private async sensitiveTypesOf(vault: string, taskTypes: SensitiveType[]): Promise<SensitiveType[]> {
+    const db = this.context.deps.db;
+
+    return effectiveSensitiveTypes(await readGlobalSensitiveTypes(db), (await readSensitiveSettings(db, vault)).additionalTypes, taskTypes);
   }
 
   private async previousPackage(task: Task) {

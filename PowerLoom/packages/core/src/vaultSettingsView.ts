@@ -9,7 +9,7 @@ import { packageFeedsView, readPackageFeedSettings } from "./packageFeeds";
 import { readImportSourceActivity } from "./pbiImports";
 import { buildCommandsOf } from "./repoCommands";
 import { listVaultRepos } from "./repos";
-import { GLOBAL_SENSITIVE_TYPES, readSensitiveSettings } from "./sensitiveData";
+import { readSensitiveSettings } from "./sensitiveData";
 import { adoView, azureView, sqlView } from "./settingsViews";
 import { readAdoSettings, readAzureUserAccount, readCleanupSettings, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readImportSettings, readLocalSqlSettings, readPullRequestSettings, readReadAzureSettings, readReadSqlSettings, readRepoCommandSettings, readSandboxSettings, readSyncSettings } from "./settings";
 import { readVault } from "./vaults";
@@ -19,6 +19,7 @@ export async function readVaultSettingsView(db: PowerLoomDb, vault: string): Pro
   const devHub = await readDevHubSettings(db, vault);
   const github = await readGitHubSettings(db, vault);
   const drive = await readGoogleDriveSettings(db, vault);
+  const operations = await readOperationsView(db);
 
   return {
     vault,
@@ -30,7 +31,7 @@ export async function readVaultSettingsView(db: PowerLoomDb, vault: string): Pro
     repos: reposView(await listVaultRepos(db, vault), await readRepoCommandSettings(db, vault)),
     sandbox: await sandboxView(db, vault),
     browser: await readBrowserSettings(db, vault),
-    sensitive: { globalTypes: [...GLOBAL_SENSITIVE_TYPES], additionalTypes: (await readSensitiveSettings(db, vault)).additionalTypes },
+    sensitive: { globalTypes: operations.effective.alwaysHiddenTypes, additionalTypes: (await readSensitiveSettings(db, vault)).additionalTypes },
     readSql: sqlView(await readReadSqlSettings(db, vault)),
     localSql: sqlView(await readLocalSqlSettings(db, vault)),
     readAzure: azureView(await readReadAzureSettings(db, vault), (await readAzureUserAccount(db, vault))?.username ?? null),
@@ -38,7 +39,7 @@ export async function readVaultSettingsView(db: PowerLoomDb, vault: string): Pro
     github: { enabled: github.enabled, owner: github.owner, login: github.login, hasToken: github.token.length > 0 },
     googleDrive: { enabled: drive.enabled, account: drive.account, folders: drive.folders },
     cleanup: await readCleanupSettings(db, vault),
-    operations: await readOperationsView(db),
+    operations,
   };
 }
 

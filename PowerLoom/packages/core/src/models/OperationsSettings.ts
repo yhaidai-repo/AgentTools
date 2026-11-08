@@ -1,3 +1,5 @@
+import type { SensitiveType } from "./SensitiveType";
+
 // The operational settings that are one value for the whole PowerLoom (Settings in the Configuration app). A value that
 // was never saved is null: the env variable the service started with is the default then, and a fresh install behaves
 // as it did before these were settings.
@@ -16,4 +18,6 @@ export interface OperationsSettings {
   sqlLocalMemoryMb: number | null;
   /** Minutes without a call after which a chat's MCP session is closed (MCP_IDLE_MINUTES). */
   mcpIdleMinutes: number | null;
+  /** The PowerLoom-wide sensitive data types hidden in screenshots and GIFs, in every vault (secrets is always among them); null = every default type. */
+  alwaysHiddenTypes: SensitiveType[] | null;
 }

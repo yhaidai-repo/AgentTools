@@ -248,6 +248,10 @@ label.inline {
   width: 120px;
 }
 
+.setting-row input[type="checkbox"] {
+  width: auto;
+}
+
 .setting-row small {
   color: var(--faint);
 }

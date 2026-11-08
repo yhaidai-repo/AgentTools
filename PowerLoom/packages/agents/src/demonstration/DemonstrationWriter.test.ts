@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { GLOBAL_SENSITIVE_TYPES, guideRequestBlock, guideRequestSchema } from "@powerloom/core";
+import { DEFAULT_GLOBAL_SENSITIVE_TYPES, guideRequestBlock, guideRequestSchema } from "@powerloom/core";
 import type { TaskContext } from "../models/TaskContext";
 import { DemonstrationWriter } from "./DemonstrationWriter";
 
@@ -11,11 +11,13 @@ const REQUEST = guideRequestSchema.parse({
 const BODY = "Show the page" + guideRequestBlock(REQUEST);
 const OLD_REPORT = { status: "blocked", blockers: ["The gate failed"], markdown: "# Old report" };
 
-// A database whose previous-package query answers with `previous` and is counted; the vault's settings read finds nothing.
-function writerWith(previous: unknown[] = []) {
+// A database whose previous-package query answers with `previous` and is counted; the settings reads answer the values
+// of `settingsReads` one after the other (the PowerLoom-wide operations first, then the vault's sensitive data), nothing by default.
+function writerWith(previous: unknown[] = [], settingsReads: unknown[] = []) {
   const reads = { count: 0 };
   const query = { from: () => query, where: () => query, orderBy: () => query, limit: async () => previous };
-  const settings = { from: () => ({ where: async () => [] }) };
+  const answers = [...settingsReads];
+  const settings = { from: () => ({ where: async () => (answers.length ? [{ value: answers.shift() }] : []) }) };
   const db = {
     select: (columns?: unknown) => {
       if (columns === undefined) {
@@ -68,12 +70,20 @@ describe("demonstration writer", () => {
     assert.equal(writer.settlement()?.kind, "missing");
   });
 
-  it("hands the capture the global types when the vault and the task add none", async () => {
+  it("hands the capture every default type when nothing is saved and the vault and the task add none", async () => {
     const { writer } = writerWith();
 
     await writer.contextBlocks(task({}, false), { runId: 1 } as never);
 
-    assert.deepEqual(writer.capture.sensitiveTypes, [...GLOBAL_SENSITIVE_TYPES]);
+    assert.deepEqual(writer.capture.sensitiveTypes, [...DEFAULT_GLOBAL_SENSITIVE_TYPES]);
+  });
+
+  it("hands the capture the PowerLoom-wide setting and the vault's own types, without a type the setting unticked", async () => {
+    const { writer } = writerWith([], [{ alwaysHiddenTypes: ["secrets", "addresses"] }, { additionalTypes: ["phi"] }]);
+
+    await writer.contextBlocks(task({}, false), { runId: 1 } as never);
+
+    assert.deepEqual(writer.capture.sensitiveTypes, ["secrets", "addresses", "phi"]);
   });
 
   it("won't let the run say complete until the guide is ready", async () => {

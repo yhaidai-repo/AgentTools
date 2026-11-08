@@ -1,3 +1,5 @@
+import type { SensitiveType } from "./SensitiveType";
+
 // The operational settings as they apply: the saved value, else the env default, else the built-in one.
 export interface OperationsValues {
   maxParallelRuns: number;
@@ -7,4 +9,6 @@ export interface OperationsValues {
   confluenceEmail: string | null;
   sqlLocalMemoryMb: number;
   mcpIdleMinutes: number;
+  /** Hidden in every vault: the chosen types, secrets always included. */
+  alwaysHiddenTypes: SensitiveType[];
 }

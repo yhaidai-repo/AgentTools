@@ -122,9 +122,9 @@ A flow is agent nodes and the calls between them, with no trigger node: a requir
 | `vault_add`, `vault_remove`, `vault_trashRestore`, `vault_trashDelete` | adds or removes a vault (its folder stays), restores or deletes a trashed note |
 | `repo_enable`, `repo_addLocal`, `repo_remove`, `repo_saveCommands`, `cleanup_run` | the vault's repo catalogue and a repo's build and test commands; runs the vault's cleanup |
 | `sandbox_saveSettings`, `sandbox_savePackageFeed`, `sandbox_removePackageFeed` | the vault's sandbox package hosts and image; adds or removes a private package feed |
-| `operations_saveSettings` | PowerLoom's global operational settings, for every vault: parallel runs, log retention days, the Confluence site and account, Local SQL server memory, chat session idle minutes |
+| `operations_saveSettings` | PowerLoom's global operational settings, for every vault: parallel runs, log retention days, the Confluence site and account, Local SQL server memory, chat session idle minutes, the PowerLoom-wide sensitive data types |
 | `browser_saveSettings` | the vault's Browser integration: whether agents get the browser, and the origins it may reach |
-| `sensitive_saveSettings` | the sensitive data types the vault hides in screenshots and GIFs, on top of the global ones |
+| `sensitive_saveSettings` | the sensitive data types the vault hides in screenshots and GIFs, on top of the PowerLoom-wide ones (server-names, hostnames, real-names, secrets, addresses: all hidden unless `operations_saveSettings` unticks some; secrets is always hidden) |
 | `vault_capture` | saves verified facts this vault lacks as a draft in draft/, for a person to verify and merge (always this chat's vault) |
 | `register_add`, `register_close` | records an open question or known issue in a project's register; closes a record the user settled (always this chat's vault) |
 | `sql_execute` | changes a Local SQL database (a SQL Server on this PC) with a T-SQL script in one transaction; `dryRun` shows the effect first and rolls it back |

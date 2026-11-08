@@ -425,7 +425,7 @@ export async function saveSensitiveAction(_previous: ActionResult | null, form: 
     return { ok: false, message: saved.error };
   }
 
-  return { ok: true, message: "Saved. The vault's next screenshots and GIFs hide these types as well as the global ones." };
+  return { ok: true, message: "Saved. The vault's next screenshots and GIFs hide these types as well as the PowerLoom-wide ones." };
 }
 
 // The app chats open in: "Continue with …" and "Configure with …" follow it.

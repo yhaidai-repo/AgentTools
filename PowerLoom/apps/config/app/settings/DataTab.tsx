@@ -1,4 +1,4 @@
-import { GLOBAL_SENSITIVE_TYPES, SENSITIVE_TYPES, readAzureUserAccount, readBrowserSettings, readGoogleDriveSettings, readSensitiveSettings, type GoogleDriveSettings, type LocalSqlSettings, type ReadAzureSettings, type ReadSqlSettings } from "@powerloom/core";
+import { DEFAULT_GLOBAL_SENSITIVE_TYPES, LOCKED_SENSITIVE_TYPE, SENSITIVE_TYPES, readAzureUserAccount, readBrowserSettings, readGlobalSensitiveTypes, readGoogleDriveSettings, readSensitiveSettings, type GoogleDriveSettings, type LocalSqlSettings, type ReadAzureSettings, type ReadSqlSettings, type SensitiveType } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import { loadImageOptions, loadSandbox } from "@/lib/sandboxSettings";
 import { loadWebSearch } from "@/lib/webSearch";
@@ -27,9 +27,14 @@ export async function DataTab({ db, current, readSql, localSql, readAzure, drive
       <WebSearchForm setting={await loadWebSearch()} />
       <SandboxForm key={`sandbox-${current}`} setting={await loadSandbox(current)} images={loadImageOptions()} />
       <BrowserForm key={`browser-${current}`} settings={await readBrowserSettings(db, current)} />
-      <SensitiveDataForm key={`sensitive-${current}`} settings={await readSensitiveSettings(db, current)} globalTypes={[...GLOBAL_SENSITIVE_TYPES]} optionalTypes={SENSITIVE_TYPES.filter((type) => !GLOBAL_SENSITIVE_TYPES.includes(type))} />
+      <SensitiveDataForm key={`sensitive-${current}`} settings={await readSensitiveSettings(db, current)} globalChoices={[...DEFAULT_GLOBAL_SENSITIVE_TYPES]} globalHidden={await readGlobalSensitiveTypes(db)} lockedType={LOCKED_SENSITIVE_TYPE} optionalTypes={vaultSensitiveTypes()} />
     </>
   );
+}
+
+// What a vault adds on top of the PowerLoom-wide types (today phi).
+function vaultSensitiveTypes(): SensitiveType[] {
+  return SENSITIVE_TYPES.filter((type) => !(DEFAULT_GLOBAL_SENSITIVE_TYPES as readonly SensitiveType[]).includes(type));
 }
 
 // The browser never gets the secret or the token, only whether a secret is saved.

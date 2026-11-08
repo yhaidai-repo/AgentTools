@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ToolDefinition } from "@agenttools/runtime";
-import { GLOBAL_SENSITIVE_TYPES, guideZip } from "@powerloom/core";
+import { DEFAULT_GLOBAL_SENSITIVE_TYPES, guideZip } from "@powerloom/core";
 import { GuideCapture } from "./capture/GuideCapture";
 import { deriveImage } from "./media/derive";
 import type { Raster } from "./media/models/Raster";
@@ -200,8 +200,8 @@ describe("capture boundary", () => {
     assert.equal(capture.record("demo.case", "01-form.png")!.masks.length, 1);
   });
 
-  it("starts with the global sensitive types, so a capture is never unprotected", () => {
-    assert.deepEqual(new GuideCapture().sensitiveTypes, [...GLOBAL_SENSITIVE_TYPES]);
+  it("starts with every default PowerLoom-wide sensitive type, so a capture is never unprotected", () => {
+    assert.deepEqual(new GuideCapture().sensitiveTypes, [...DEFAULT_GLOBAL_SENSITIVE_TYPES]);
   });
 
   it("hides a sensitive value in the screenshot the agent sees and says how many", async () => {
