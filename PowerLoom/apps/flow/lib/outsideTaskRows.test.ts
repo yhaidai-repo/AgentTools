@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { and, type SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
+import { outsideConditions } from "./outsideTaskRows";
+
+const SINCE = new Date("2026-11-01T00:00:00Z");
+
+function render(since: Date | null) {
+  return new PgDialect().sqlToQuery(and(...outsideConditions(since, "work")) as SQL);
+}
+
+describe("outsideConditions", () => {
+  it("leaves out tasks an execution created and tasks an execution runs for", () => {
+    const { sql } = render(SINCE);
+
+    assert.match(sql, /"data"->>'flowExecutionId' is null/);
+    assert.match(sql, /not exists \(select 1 from flow_execution x where x\.item_id = "local_item"\."id" and x\.vault = \$\d+\)/);
+  });
+
+  it("keeps to the vault and leaves out results and deleted tasks, as Management lists them", () => {
+    const { sql, params } = render(SINCE);
+
+    assert.match(sql, /"vault" = \$\d+/);
+    assert.match(sql, /"kind" not in/);
+    assert.match(sql, /"status" <> \$\d+/);
+    assert.ok(params.includes("research-result") && params.includes("deleted"));
+  });
+
+  it("limits the period on the creation time", () => {
+    assert.match(render(SINCE).sql, /"created_at" >= \$\d+/);
+  });
+
+  it("has no period without a start", () => {
+    assert.doesNotMatch(render(null).sql, /created_at/);
+  });
+});

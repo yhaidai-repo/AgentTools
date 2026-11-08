@@ -10,6 +10,8 @@ export interface AgentBlockStep {
   number: number;
   /** Null while the node has no task yet (pending) or never got one (skipped). */
   taskId: string | null;
+  /** The task's title; null without a task. */
+  taskTitle: string | null;
   agentLabel: string;
   /** The agent's canvas colour (its slot in the config's order). */
   color: string;

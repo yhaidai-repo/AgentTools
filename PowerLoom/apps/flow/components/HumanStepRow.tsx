@@ -3,8 +3,9 @@ import { stepTone } from "@/lib/stepLooks";
 import type { HumanBlockStep } from "@/models/HumanBlockStep";
 import { StatusBadge } from "./StatusBadge";
 import { StepTaskLink } from "./StepTaskLink";
+import { StepTaskTitle } from "./StepTaskTitle";
 
-// A person's task between agent steps: what it asks, whose it is, its status and its last change.
+// A person's task between agent steps: its id and what it asks, whose it is, its status and its last change.
 export function HumanStepRow({ step }: { step: HumanBlockStep }) {
   const waitsForYou = step.bucket === "you";
 
@@ -13,7 +14,7 @@ export function HumanStepRow({ step }: { step: HumanBlockStep }) {
       <span className="step-mark" aria-hidden="true">•</span>
       <StepTaskLink taskId={step.taskId} className="step-human">Human task</StepTaskLink>
       <span className="step-facts">
-        <span className="step-ask" title={step.title}>{step.title}</span>
+        <StepTaskTitle taskId={step.taskId} title={step.title} />
         <span className="for-who">{waitsForYou ? "for you" : "yours"}</span>
       </span>
       {waitsForYou ? <StatusBadge tone="waits" label="waits for you" /> : <StatusBadge tone={stepTone(step.status)} label={step.status} />}

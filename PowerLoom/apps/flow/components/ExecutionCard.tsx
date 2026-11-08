@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
-import { formatDuration, TimeAgo } from "@powerloom/ui";
+import { formatDuration } from "@powerloom/ui";
 import { diagramLayoutOf } from "@/lib/executionDiagram";
 import type { ExecutionView } from "@/lib/views";
 import { executionUrl } from "@/lib/webUrl";
@@ -11,6 +11,7 @@ import type { FlowExecutionList } from "@/models/FlowExecutionList";
 import type { StepAgents } from "@/models/StepAgents";
 import { ExecutionCardFooter } from "./ExecutionCardFooter";
 import { ExecutionDiagram } from "./ExecutionDiagram";
+import { StartedAgo } from "./StartedAgo";
 import { StatusBadge } from "./StatusBadge";
 import { StopwatchIcon } from "./StopwatchIcon";
 import { TargetLink } from "./TargetLink";
@@ -54,9 +55,9 @@ function CardHeader({ list, view }: { list: FlowExecutionList; view: ExecutionVi
   );
 }
 
-/** "started 5h ago" (the exact time on hover), and "· <stopwatch> 19h 23m" once it finished (its tooltip reads "Took 19h 23m"). */
+/** "<clock> 5h ago" (the exact time on hover), and "· <stopwatch> 19h 23m" once it finished (its tooltip reads "Took 19h 23m"). */
 function Timing({ view }: { view: ExecutionView }) {
-  const started = <>started <TimeAgo date={view.startedAt} /></>;
+  const started = <StartedAgo date={view.startedAt} />;
 
   if (view.finishedAt === null) {
     return started;
