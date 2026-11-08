@@ -8,7 +8,7 @@ import { loadStageSkills } from "../stage";
 import { migrateReviewSkills } from "./migrateReviewSkills";
 
 function storedAgent(): AgentDefinition {
-  return { ...structuredClone(AGENT_DEFAULTS.find(agent => agent.id === "better-review")!), skills: ["powerloom-better-review", "powerloom-code-review", "pvs-code-style"] };
+  return { ...structuredClone(AGENT_DEFAULTS.find(agent => agent.id === "better-review")!), skills: ["powerloom-better-review", "powerloom-code-review", "team-code-style"] };
 }
 
 it("upgrades saved skills while preserving a concurrent limits edit and remains idempotent", async () => {
@@ -29,21 +29,21 @@ it("upgrades saved skills while preserving a concurrent limits edit and remains 
   };
 
   await migrateReviewSkills(store);
-  assert.deepEqual(stored.skills, ["powerloom-code-review", "pvs-code-style"]);
+  assert.deepEqual(stored.skills, ["powerloom-code-review", "team-code-style"]);
   assert.equal(stored.limits.maxTurns, 123);
   await migrateReviewSkills(store);
   assert.equal(saves, 2);
 });
 
 it("keeps a custom prompt's legacy skill and grants the canonical skill its redirect needs", async () => {
-  let stored = { ...storedAgent(), skills: ["powerloom-better-review", "pvs-code-style"], prompt: "Load powerloom-better-review for this custom workflow." };
+  let stored = { ...storedAgent(), skills: ["powerloom-better-review", "team-code-style"], prompt: "Load powerloom-better-review for this custom workflow." };
   const originalPrompt = stored.prompt;
   const store = {
     get: async () => structuredClone(stored),
     saveIfUnchanged: async (_current: AgentDefinition, next: AgentDefinition) => { stored = { ...next, prompt: next.prompt! }; return true; },
   };
   await migrateReviewSkills(store);
-  assert.deepEqual(stored.skills, ["powerloom-better-review", "pvs-code-style", "powerloom-code-review"]);
+  assert.deepEqual(stored.skills, ["powerloom-better-review", "team-code-style", "powerloom-code-review"]);
   assert.equal(stored.prompt, originalPrompt);
   await migrateReviewSkills(store);
   assert.equal(stored.skills.length, 3);

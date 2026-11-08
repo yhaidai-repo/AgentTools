@@ -82,6 +82,20 @@ at most 200 rows. Every read goes to the data access log.
   `"database": "<name>"` to `sql_describe` and `sql_query` to read one other than the connection's own.
 - A wrong or disabled connection name answers with the enabled ones. These tools read this chat's vault ({{vaultName}}).
 
+## Changing Local SQL
+The vault's Local SQL connections (Settings > Data access > Local SQL) are SQL Server databases on this PC, for the chat
+when its Config grants Local SQL. `sql_describe`, `sql_query` and `sql_databases` read them like Read SQL's; `sql_execute`
+changes them.
+
+- `sql_execute` with `{"connection": "<name>", "sql": "<T-SQL script>", "dryRun": true}` runs the whole script in one
+  transaction and rolls it back, and answers with the rows affected per statement and any result set. Without `dryRun`
+  (or with `false`) the same call commits. Always run a script with `dryRun` first, show what it would do, and ask before
+  the real run.
+- The script may have several statements, `GO` lines between batches, `EXEC` and DDL. Don't write `BEGIN TRAN`, `COMMIT`
+  or `ROLLBACK`: the tool owns the transaction, and any failing statement rolls the whole script back.
+- A server that isn't on this PC is refused on every call, whatever the saved connection says. Add `"database": "<name>"`
+  to use another database of the connection's server. These tools use this chat's vault ({{vaultName}}).
+
 ## Tools that change PowerLoom (ask first)
 | Tool | Does |
 |---|---|
@@ -103,6 +117,7 @@ at most 200 rows. Every read goes to the data access log.
 | `sensitive_saveSettings` | the sensitive data types the vault hides in screenshots and GIFs, on top of the global ones |
 | `vault_capture` | saves verified facts this vault lacks as a draft in draft/, for a person to verify and merge (always this chat's vault) |
 | `register_add`, `register_close` | records an open question or known issue in a project's register; closes a record the user settled (always this chat's vault) |
+| `sql_execute` | changes a Local SQL database (a SQL Server on this PC) with a T-SQL script in one transaction; `dryRun` shows the effect first and rolls it back |
 | `www_create` | adds a What-went-wrong record |
 | `failure_report` | records a failure of a PowerLoom tool, or of the server, that you could not work around (the one tool here you call without asking first: say in one line what you reported) |
 | `agent_create`, `agent_update`, `agent_delete`, `agent_run`, `agent_pause`, `agent_saveGlobal`, `agent_saveFramework` | creates, changes or deletes an agent, runs one now, pauses or resumes them all, sets the shared daily budget, replaces the shared framework |

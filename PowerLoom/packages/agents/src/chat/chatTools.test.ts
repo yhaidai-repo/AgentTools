@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
+import type { AgentDefinition } from "@agenttools/config";
 import { COMMANDS, type CommandContext } from "@powerloom/core";
-import type { SqlReader } from "@powerloom/sql";
+import type { SqlReader, SqlWriter } from "@powerloom/sql";
 import { ADO_INTEGRATION } from "../ado/adoTools";
 import { AGENT_DEFAULTS } from "../agentDefaults";
 import { commandToolName } from "../commandTool";
@@ -10,6 +11,7 @@ import { DEVHUB_INTEGRATION } from "../devHubTools";
 import { commandTools } from "../commandTool";
 import type { AgentDeps } from "../models/AgentDeps";
 import { isOutsideTool } from "../outsideAccess";
+import { LOCAL_SQL_INTEGRATION } from "../sqlTools";
 import { classifyToolCall } from "../toolKinds";
 import { COMMANDS_SOURCE } from "../toolset/toolSources";
 import { chatSessionTools, chatTools } from "./chatTools";
@@ -24,6 +26,7 @@ const POWERLOOM_MD = new URL("../../../../templates/vault/POWERLOOM.md", import.
 function fakeDeps(): AgentDeps {
   const log = { record: async () => {} };
   const connection = { name: "pos", server: "sql01", database: "Pos", connectionString: "Server=sql01", enabled: true };
+  const local = { name: "pos-local", server: "localhost", database: "Pos_Local", connectionString: "Server=localhost", enabled: true };
 
   return {
     db: {},
@@ -33,6 +36,7 @@ function fakeDeps(): AgentDeps {
     accessLog: log,
     outside: { log, requests: { request: async () => ({ id: "HT-1-001", created: true }) } },
     sql: { reader: {} as SqlReader, connections: [connection] },
+    localSql: { reader: {} as SqlReader, writer: {} as SqlWriter, connections: [local] },
     confluence: null,
     azure: null,
     devHub: null,
@@ -40,8 +44,13 @@ function fakeDeps(): AgentDeps {
   } as unknown as AgentDeps;
 }
 
+// The chat agent with Local SQL granted, which its defaults leave off: sql_execute is a tool a person switches on.
+function withLocalSql(agent: AgentDefinition): AgentDefinition {
+  return { ...agent, capabilities: { ...agent.capabilities, integrations: { ...agent.capabilities.integrations, [LOCAL_SQL_INTEGRATION]: true } } };
+}
+
 function sessionTools(commands = {} as CommandContext) {
-  const chat = AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!;
+  const chat = withLocalSql(AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!);
 
   return chatTools(fakeDeps(), chat, { vault: "work", client: "test", sessionId: "s1" }, commands);
 }
@@ -77,6 +86,22 @@ describe("a chat session's tools", () => {
       await tool.handler({ vault: "vault-B", connection: "pos", sql: "SELECT 1" });
     }
     assert.deepEqual(calls, [["Server=sql01"], ["Server=sql01", "SELECT 1", undefined], ["Server=sql01", undefined]]);
+  });
+
+  it("offers sql_execute only to a chat granted Local SQL, as a changing tool, with the local readers beside it", () => {
+    const base = AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!;
+    const principal = { vault: "work", client: "test", sessionId: "s1" };
+
+    const off = chatSessionTools(fakeDeps(), base, principal, {} as CommandContext);
+    const on = chatSessionTools(fakeDeps(), withLocalSql(base), principal, {} as CommandContext);
+    const execute = on.tools.find((tool) => tool.name === "sql_execute");
+
+    assert.equal(off.tools.some((tool) => tool.name === "sql_execute"), false);
+    assert.ok(execute);
+    assert.equal(execute.annotations?.destructive, true);
+    assert.notEqual(execute.annotations?.readOnly, true);
+    assert.equal(on.offered.find((tool) => tool.name === "sql_execute")?.source, "Local SQL (change a local SQL Server)");
+    assert.equal(on.offered.find((tool) => tool.name === "sql_query")?.source, "Read SQL (SQL Server)");
   });
 
   it("have unique names, so the MCP server starts the session", () => {

@@ -161,6 +161,23 @@ describe("scenario renderer", () => {
     assert.equal(browser.calls.filter((call) => call.input.text === "Saved.").length, 6);
   });
 
+  it("waits for the page when a click times out on a slow page load", async () => {
+    const browser = fakeBrowser({ slowClick: "internal:role=button[name=\"Save\"i]", loadingPolls: 2 });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);
+    const polls = browser.calls.filter((call) => call.name === "browser_evaluate" && String(call.input.function).includes("readyState"));
+
+    assert.ok(result.steps.every((step) => step.ok));
+    assert.equal(polls.length, 3);
+  });
+
+  it("waits out a sign-in redirect whose page can't be verified yet", async () => {
+    const browser = fakeBrowser({ unverifiedSignIn: 2 });
+    const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(signedInScenario);
+
+    assert.deepEqual(result.problems, []);
+    assert.equal(browser.calls.filter((call) => call.input.text === "Signed in as").length, 3);
+  });
+
   it("stops at a target it cannot find, runs nothing after it and still closes the case", async () => {
     const browser = fakeBrowser({ missing: "internal:role=button[name=\"Save\"i]" });
     const result = await new ScenarioRenderer(browser.tools, browser.camera, []).render(scenario);

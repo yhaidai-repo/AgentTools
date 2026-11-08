@@ -47,7 +47,7 @@ export function readOnlyProblem(sql: string): string | null {
 
 // T-SQL block comments nest. Quotes inside a comment have no special meaning; comments inside a quoted value
 // or name have none either. Scan in order so neither can conceal executable text after the other's true ending.
-function executableText(sql: string): string | null {
+export function executableText(sql: string): string | null {
   const code: string[] = [];
   let i = 0;
   while (i < sql.length) {

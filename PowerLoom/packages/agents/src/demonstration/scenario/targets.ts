@@ -11,6 +11,10 @@ export function selectorOf(target: ScenarioTarget): string {
     return `internal:label=${JSON.stringify(target.label)}i`;
   }
 
+  if ("option" in target) {
+    return `css=select:has(option:text-is(${JSON.stringify(target.option)})) >> visible=true`;
+  }
+
   return `internal:text=${JSON.stringify(target.text)}i`;
 }
 
@@ -22,6 +26,10 @@ export function describeTarget(target: ScenarioTarget): string {
 
   if ("label" in target) {
     return `field labelled "${target.label}"`;
+  }
+
+  if ("option" in target) {
+    return `dropdown with option "${target.option}"`;
   }
 
   return `text "${target.text}"`;

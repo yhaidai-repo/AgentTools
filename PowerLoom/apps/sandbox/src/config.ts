@@ -1,6 +1,9 @@
 import { ownerPrefix } from "@powerloom/sandbox";
 import { checkRestoreFitsClient } from "./http/requestTimeouts";
 import type { SandboxConfig } from "./models/SandboxConfig";
+import type { SqlLocalConfig } from "./sqllocal/models/SqlLocalConfig";
+
+const DEFAULT_SQL_LOCAL_IMAGE = "mcr.microsoft.com/mssql/server:2022-latest";
 
 export function configFromEnv(): SandboxConfig {
   const config = readConfig();
@@ -8,6 +11,17 @@ export function configFromEnv(): SandboxConfig {
   checkRestoreFitsClient(config);
 
   return config;
+}
+
+/** The Local SQL module's settings: its image, the network it joins (the service's own by default) and its memory limit. */
+export function sqlLocalConfigFromEnv(token: string): SqlLocalConfig {
+  return {
+    token,
+    image: process.env.SQL_LOCAL_IMAGE || DEFAULT_SQL_LOCAL_IMAGE,
+    network: process.env.SQL_LOCAL_NETWORK || null,
+    memoryMb: number("SQL_LOCAL_MEMORY_MB", 4096),
+    ownerPrefix: ownerPrefix(),
+  };
 }
 
 function readConfig(): SandboxConfig {

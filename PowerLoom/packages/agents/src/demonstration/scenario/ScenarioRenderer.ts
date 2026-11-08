@@ -6,7 +6,7 @@ import type { FrameCamera } from "./models/FrameCamera";
 import type { PlannedShot } from "./models/PlannedShot";
 import type { Point } from "./models/Point";
 import type { RenderResult } from "./models/RenderResult";
-import { CLEAR_OVERLAYS_SCRIPT, FIELD_BESIDE_LABEL, HIGHLIGHT_SCRIPT, TARGET_SCRIPT, captionScript, cookiesScript, endStateScript, fieldBesideLabelScript } from "./rendererScripts";
+import { CLEAR_OVERLAYS_SCRIPT, FIELD_BESIDE_LABEL, HIGHLIGHT_SCRIPT, PAGE_STATE_SCRIPT, TARGET_SCRIPT, captionScript, cookiesScript, endStateScript, fieldBesideLabelScript } from "./rendererScripts";
 import { ScenarioBrowser } from "./ScenarioBrowser";
 import type { Scenario, ScenarioSignIn, ScenarioStep, ScenarioTarget } from "./scenarioSchema";
 import { describeTarget, selectorOf, targetOf } from "./targets";
@@ -19,9 +19,15 @@ type TypeStep = Extract<ScenarioStep, { action: "type" }>;
 type SignInField = ScenarioSignIn["fields"][number];
 
 // A login or a page reload can outlast the browser's 5 s action limit without failing (PVS Billing Plans takes about 20 s
-// after Save): the awaited text decides, not the timeout, so a text wait is retried up to about 30 s.
+// after Save): the awaited text decides, not the timeout, so a text wait is retried up to about 30 s. While a redirect is
+// under way the page's origin can't be read yet, which the browser tools report as "could not be verified".
 const SLOW_ACTION = /Timeout \d+ms exceeded/;
+const PAGE_IN_FLIGHT = /Timeout \d+ms exceeded|could not be verified/;
 const TEXT_WAITS = 6;
+// A click, choice or key that starts a slow page load times out although it worked: the page that loads decides.
+const LOADING_ACTIONS: ScenarioStep["action"][] = ["click", "select", "press"];
+const PAGE_WAITS = 15;
+const PAGE_POLL_SECONDS = 2;
 
 // Runs a scenario in a fresh browser case the same way every time (docs/demonstration-rendering.md): fixed setup, then
 // per step locate the target, screenshot with the caption, plan the cursor frames on it, act, settle. It stops at the
@@ -129,11 +135,28 @@ export class ScenarioRenderer {
   private async waitForText(text: string): Promise<string | null> {
     let problem = await this.browser.run("browser_wait_for", { text });
 
-    for (let wait = 1; wait < TEXT_WAITS && problem && SLOW_ACTION.test(problem); wait++) {
+    for (let wait = 1; wait < TEXT_WAITS && problem && PAGE_IN_FLIGHT.test(problem); wait++) {
       problem = await this.browser.run("browser_wait_for", { text });
     }
 
     return problem;
+  }
+
+  private async waitForPage(): Promise<string | null> {
+    let state = await this.pageState();
+
+    for (let wait = 1; wait < PAGE_WAITS && state !== "complete"; wait++) {
+      await this.browser.run("browser_wait_for", { time: PAGE_POLL_SECONDS });
+      state = await this.pageState();
+    }
+
+    return state === "complete" ? null : `The page didn't finish loading (${state})`;
+  }
+
+  private async pageState(): Promise<string> {
+    const page = await this.browser.evaluate(PAGE_STATE_SCRIPT);
+
+    return "problem" in page ? String(page.problem) : String(page.state);
   }
 
   private async setCookies(): Promise<string | null> {
@@ -246,7 +269,13 @@ export class ScenarioRenderer {
       return null;
     }
 
-    return await this.browser.run(action.tool, action.input) ?? this.settle();
+    const problem = await this.browser.run(action.tool, action.input);
+
+    if (problem && SLOW_ACTION.test(problem) && LOADING_ACTIONS.includes(step.action)) {
+      return await this.waitForPage() ?? this.settle();
+    }
+
+    return problem ?? this.settle();
   }
 
   // Click into the field, then fill it in growing prefixes with a screenshot each, so the text appears at a fixed rate.

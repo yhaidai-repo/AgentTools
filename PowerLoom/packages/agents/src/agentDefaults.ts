@@ -8,7 +8,9 @@ import { DEVHUB_INTEGRATION } from "./devHubTools";
 import { BROWSER_INTEGRATION } from "./browser/browserToolset";
 import { SANDBOX_INTEGRATION } from "./sandbox/sandboxTools";
 import { ADO_INTEGRATION } from "./ado/adoTools";
-import { READ_SQL_INTEGRATION } from "./sqlTools";
+import { SQL_LOCAL_ADMIN_INTEGRATION } from "./sqlLocal/sqlLocalIntegration";
+import { LOCAL_SQL_INTEGRATION, READ_SQL_INTEGRATION } from "./sqlTools";
+import { SQL_SNAPSHOT_INTEGRATION } from "./sqlSnapshot/sqlSnapshotTools";
 import { GITHUB_READ_INTEGRATION } from "./github/githubReadTools";
 import { GITHUB_WRITE_INTEGRATION } from "./github/githubWriteTools";
 import { GOOGLE_DRIVE_INTEGRATION } from "./googleDrive/googleDriveTools";
@@ -273,6 +275,21 @@ const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: READ_SQL_INTEGRATION,
     label: "Read SQL (SQL Server)",
     description: "The agent may run read-only queries on the vault's Read SQL connections (Settings) during its runs. Whatever a query returns goes to the model provider.",
+  },
+  {
+    key: LOCAL_SQL_INTEGRATION,
+    label: "Local SQL (change a local SQL Server)",
+    description: "The agent may change the vault's Local SQL databases (Settings): scripts of INSERT, UPDATE, DELETE, DDL and EXEC in one transaction, with a dry run, on a SQL Server on this PC only; it reads them with sql_query, sql_describe and sql_databases too. Off for every agent until you grant it: grant it only to an agent that is meant to write.",
+  },
+  {
+    key: SQL_LOCAL_ADMIN_INTEGRATION,
+    label: "Local SQL (provision and back up)",
+    description: "The agent may start local SQL Server containers for the vault, register them as Local SQL connections, load a SQL snapshot into one, back databases up, restore, reset to the template and remove servers (sql_local_* tools; they need the sandbox service), claim a server and see who works on it so that several agents share one without replacing each other's data, and read the journal of what agents did to them. Needs Local SQL switched on in Settings. Off for every agent until you grant it: grant it only to an agent that is meant to manage local databases.",
+  },
+  {
+    key: SQL_SNAPSHOT_INTEGRATION,
+    label: "SQL snapshots (export to the vault)",
+    description: "The agent may plan and export a snapshot of a database on the vault's Read SQL connections (the full schema, and the rows a manifest in the vault keeps, with secret columns scrubbed on the server) into the vault's .sql-snapshots folder. It reads with Read SQL's guards and writes only that folder. Needs a Read SQL connection.",
   },
   {
     key: GITHUB_READ_INTEGRATION,
@@ -562,7 +579,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     model: { provider: "anthropic", model: "claude-opus-5-5" },
     limits: { maxTurns: 1, timeoutMinutes: 1 },
     budgets: { perRunUsd: 0, dailyUsd: 0 },
-    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: false, [CONFLUENCE_INTEGRATION]: true, [READ_SQL_INTEGRATION]: true, [GOOGLE_DRIVE_INTEGRATION]: true, [GITHUB_READ_INTEGRATION]: true, [AZURE_ACCESS_INTEGRATION]: true, [READ_COSMOS_INTEGRATION]: true, [READ_MONGO_INTEGRATION]: true, [READ_SERVICE_BUS_INTEGRATION]: true, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false } },
+    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: false, [CONFLUENCE_INTEGRATION]: true, [READ_SQL_INTEGRATION]: true, [LOCAL_SQL_INTEGRATION]: false, [GOOGLE_DRIVE_INTEGRATION]: true, [GITHUB_READ_INTEGRATION]: true, [AZURE_ACCESS_INTEGRATION]: true, [READ_COSMOS_INTEGRATION]: true, [READ_MONGO_INTEGRATION]: true, [READ_SERVICE_BUS_INTEGRATION]: true, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false } },
     skills: [],
     options: {},
     optionSpecs: [],

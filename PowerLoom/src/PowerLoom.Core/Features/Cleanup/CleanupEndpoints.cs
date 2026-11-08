@@ -11,7 +11,7 @@ using Wolverine.Http;
 
 namespace PowerLoom.Features.Cleanup;
 
-// Settings → Sync → Cleanup: the buffers, the dry-run switch, and Run now for a report before deletion is switched on.
+// Settings → Sync → Cleanup: the buffers, the dry-run switch, Run now for a report before deletion is switched on, and Preview for the list of what would go.
 public static class CleanupEndpoints
 {
     public static Task<ProblemDetails> ValidateAsync(string vault, PowerLoomDbContext db, CancellationToken cancellation) => VaultChecks.NotAVaultAsync(vault, db, cancellation);
@@ -48,9 +48,14 @@ public static class CleanupEndpoints
         return TypedResults.Accepted($"/api/vaults/{vault}/cleanup");
     }
 
+    // A dry run whatever the settings say, answered at once: it deletes nothing, and writes neither the log nor the
+    // last report. Settings → Cleanup shows what a real run would take.
+    [WolverinePost("/api/vaults/{vault}/cleanup/preview")]
+    public static async Task<CleanupReport> Preview(string vault, [FromServices] CleanupJob job, CancellationToken cancellation) => (await job.RunAsync(vault, preview: true, cancellation)).Report;
+
     private static Problem? ProblemOf(SaveCleanupSettingsRequest request)
     {
-        var days = new[] { request.ClosedPbiDays, request.TrashDays, request.FailedImportDays, request.RunEventDays, request.BrowserArtefactDays, request.FailedRunBrowserArtefactDays };
+        var days = new[] { request.ClosedPbiDays, request.TrashDays, request.FailedImportDays, request.RunEventDays, request.BrowserArtefactDays, request.FailedRunBrowserArtefactDays, request.SqlSnapshotDays, request.SqlAutoBackupDays };
 
         if (days.Any(value => value < 0))
             return Problem.Invalid("Retention days are whole numbers; 0 switches a store's cleanup off.");
@@ -67,5 +72,7 @@ public static class CleanupEndpoints
         RunEventDays = request.RunEventDays,
         BrowserArtefactDays = request.BrowserArtefactDays,
         FailedRunBrowserArtefactDays = request.FailedRunBrowserArtefactDays,
+        SqlSnapshotDays = request.SqlSnapshotDays,
+        SqlAutoBackupDays = request.SqlAutoBackupDays,
     };
 }

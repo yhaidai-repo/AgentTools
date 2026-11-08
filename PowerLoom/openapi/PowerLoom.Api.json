@@ -2986,6 +2986,51 @@
         }
       }
     },
+    "/api/vaults/{vault}/cleanup/preview": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Cleanup.CleanupEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_cleanup_preview",
+        "description": "POST_api_vaults_vault_cleanup_preview",
+        "operationId": "POST_api_vaults_vault_cleanup_preview",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupReport"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/ai-providers": {
       "get": {
         "tags": [
@@ -3625,6 +3670,258 @@
         "responses": {
           "202": {
             "description": "Accepted"
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/local-sql": {
+      "put": {
+        "tags": [
+          "PowerLoom.SqlIntegration.Features.LocalSql.LocalSqlEndpoints"
+        ],
+        "summary": "PUT_api_vaults_vault_local_sql",
+        "description": "PUT_api_vaults_vault_local_sql",
+        "operationId": "PUT_api_vaults_vault_local_sql",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/local-sql/connections": {
+      "post": {
+        "tags": [
+          "PowerLoom.SqlIntegration.Features.LocalSql.LocalSqlEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_local_sql_connections",
+        "description": "POST_api_vaults_vault_local_sql_connections",
+        "operationId": "POST_api_vaults_vault_local_sql_connections",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSqlConnectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SqlConnectionSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/local-sql/connections/{name}/enabled": {
+      "put": {
+        "tags": [
+          "PowerLoom.SqlIntegration.Features.LocalSql.LocalSqlEndpoints"
+        ],
+        "summary": "PUT_api_vaults_vault_local_sql_connections_name_enabled",
+        "description": "PUT_api_vaults_vault_local_sql_connections_name_enabled",
+        "operationId": "PUT_api_vaults_vault_local_sql_connections_name_enabled",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SqlConnectionSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/local-sql/connections/{name}": {
+      "delete": {
+        "tags": [
+          "PowerLoom.SqlIntegration.Features.LocalSql.LocalSqlEndpoints"
+        ],
+        "summary": "DELETE_api_vaults_vault_local_sql_connections_name",
+        "description": "DELETE_api_vaults_vault_local_sql_connections_name",
+        "operationId": "DELETE_api_vaults_vault_local_sql_connections_name",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/local-sql/test": {
+      "post": {
+        "tags": [
+          "PowerLoom.SqlIntegration.Features.LocalSql.LocalSqlEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_local_sql_test",
+        "description": "POST_api_vaults_vault_local_sql_test",
+        "operationId": "POST_api_vaults_vault_local_sql_test",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestSqlConnectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SqlConnectionCheck"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -5514,6 +5811,14 @@
           "failedRunBrowserArtefactDays": {
             "type": "integer",
             "format": "int32"
+          },
+          "sqlSnapshotDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sqlAutoBackupDays": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -5568,6 +5873,44 @@
               "null",
               "string"
             ]
+          },
+          "targets": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CleanupTarget"
+            }
+          },
+          "moreTargets": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          }
+        }
+      },
+      "CleanupTarget": {
+        "required": [
+          "target",
+          "bytes",
+          "ageDays"
+        ],
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ageDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -7781,7 +8124,9 @@
           "failedImportDays",
           "runEventDays",
           "browserArtefactDays",
-          "failedRunBrowserArtefactDays"
+          "failedRunBrowserArtefactDays",
+          "sqlSnapshotDays",
+          "sqlAutoBackupDays"
         ],
         "type": "object",
         "properties": {
@@ -7809,6 +8154,14 @@
             "format": "int32"
           },
           "failedRunBrowserArtefactDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sqlSnapshotDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sqlAutoBackupDays": {
             "type": "integer",
             "format": "int32"
           }
@@ -9354,6 +9707,9 @@
     },
     {
       "name": "PowerLoom.ConfluenceIntegration.Features.LoadPage.LoadPageEndpoint"
+    },
+    {
+      "name": "PowerLoom.SqlIntegration.Features.LocalSql.LocalSqlEndpoints"
     },
     {
       "name": "PowerLoom.SqlIntegration.Features.Connections.ReadSqlEndpoints"

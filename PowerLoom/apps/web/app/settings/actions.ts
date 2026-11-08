@@ -6,6 +6,7 @@ import { runWebCommand } from "@/lib/commandContext";
 import { requireVault } from "@/lib/currentVault";
 import { powerloom, powerloomResult } from "@/lib/powerloom";
 import type { ActionResult } from "@/models/ActionResult";
+import type { CleanupPreviewState } from "@/models/CleanupPreviewState";
 import type { AzureLoginStart } from "@/models/AzureLoginStart";
 import type { AzureLoginStatus } from "@/models/AzureLoginStatus";
 import type { CodexLoginStart, CodexLoginStatus } from "@/lib/aiProviders";
@@ -68,6 +69,8 @@ export async function saveCleanupSettingsAction(_previous: ActionResult | null, 
       runEventDays: Number(field(form, "runEventDays")),
       browserArtefactDays: Number(field(form, "browserArtefactDays")),
       failedRunBrowserArtefactDays: Number(field(form, "failedRunBrowserArtefactDays")),
+      sqlSnapshotDays: Number(field(form, "sqlSnapshotDays")),
+      sqlAutoBackupDays: Number(field(form, "sqlAutoBackupDays")),
     },
   });
   const result = powerloomResult(saved, dryRun ? "Saved. The next cleanup only reports what would go." : "Saved. The next cleanup deletes what is past its buffer.");
@@ -82,6 +85,17 @@ export async function runCleanupAction(_previous: ActionResult | null, _form: Fo
   const started = await runWebCommand(runCleanupCommand, { vault: await requireVault() });
 
   return messageResult(started);
+}
+
+// Lists what a cleanup would take now, whatever the Dry run switch says; nothing is deleted.
+export async function previewCleanupAction(_previous: CleanupPreviewState | null, _form: FormData): Promise<CleanupPreviewState> {
+  const previewed = await runWebCommand(runCleanupCommand, { vault: await requireVault(), preview: true });
+
+  if (!previewed.ok) {
+    return { ok: false, message: previewed.error, report: null };
+  }
+
+  return { ok: true, message: previewed.value.message, report: previewed.value.report ?? null };
 }
 
 export async function savePullRequestSettingsAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {

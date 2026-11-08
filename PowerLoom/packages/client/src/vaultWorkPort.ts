@@ -39,6 +39,11 @@ export function vaultWorkPort(powerloom: PowerLoomClient): VaultWorkPort {
     async runCleanup(vault) {
       return accepted(await powerloom.POST("/api/vaults/{vault}/cleanup/run", { params: { path: { vault } } }));
     },
+    async previewCleanup(vault) {
+      const { data, error, response } = await powerloom.POST("/api/vaults/{vault}/cleanup/preview", { params: { path: { vault } } });
+
+      return data ? { ok: true, value: data } : powerloomFailure(error, response);
+    },
     async replayDeadLetter(id) {
       const { data, error, response } = await powerloom.POST("/api/dead-letters/{id}/replay", { params: { path: { id } } });
 

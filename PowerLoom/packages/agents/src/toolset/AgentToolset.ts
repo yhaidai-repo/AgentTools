@@ -46,7 +46,7 @@ import { RunResult } from "../result/RunResult";
 import { listReposTool } from "../refinement/refinementTools";
 import { repoCatalogNames } from "../repos/agentRepos";
 import { READ_REPOS_INTEGRATION } from "../repos/openRepos";
-import { createSqlTools, READ_SQL_INTEGRATION } from "../sqlTools";
+import { sqlGroups } from "../sqlGroups";
 import { createGitHubReadTools, GITHUB_READ_INTEGRATION } from "../github/githubReadTools";
 import { createGitHubWriteTools, GITHUB_WRITE_INTEGRATION } from "../github/githubWriteTools";
 import { GitHubWorkspace } from "../github/GitHubWorkspace";
@@ -312,7 +312,7 @@ export class AgentToolset {
       { source: grantSource(agent, READ_REPOS_INTEGRATION), tools: this.input.repos.tools },
       { source: EVERY_AGENT, tools: [...this.catalogTools(), ...this.pbiTools(), createReadPbiTool(deps.db, deps.vaultRoot)] },
       { source: grantSource(agent, CONFLUENCE_INTEGRATION), tools: createConfluenceTools(deps, agent, access) },
-      { source: grantSource(agent, READ_SQL_INTEGRATION), tools: createSqlTools(deps, agent, access) },
+      ...sqlGroups(deps, agent, access),
       { source: grantSource(agent, GOOGLE_DRIVE_INTEGRATION), tools: createGoogleDriveTools(deps, agent, access) },
       { source: grantSource(agent, GITHUB_READ_INTEGRATION), tools: createGitHubReadTools(deps, agent, access) },
       { source: grantSource(agent, GITHUB_WRITE_INTEGRATION), tools: createGitHubWriteTools(deps, agent, access, this.gitHub) },

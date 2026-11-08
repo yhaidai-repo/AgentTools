@@ -35,6 +35,21 @@ public sealed class EditTaskTests(PowerLoomHost host)
         Assert.Equal(("Lists every endpoint", "Lists every endpoint", "user"), (data["doneWhen"]!.GetValue<string>(), data["goal"]!.GetValue<string>(), data["createdBy"]!.GetValue<string>()));
     }
 
+    [Fact]
+    public async Task A_demonstration_task_keeps_its_input_block_when_the_new_text_leaves_it_out()
+    {
+        const string block = "```demonstration\n{ \"mode\": \"remote-url\" }\n```";
+
+        await SeedDemonstrationAsync($"Old steps\n\n{block}");
+
+        await host.Host.Scenario(scenario => scenario.Put.Json(new EditTaskRequest(null, "Demo", "New steps", "Guide ready")).ToUrl("/api/tasks/XT-EDIT-4"));
+
+        using var scope = host.Host.Services.CreateScope();
+        var task = await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.AsNoTracking().SingleAsync(item => item.Id == "XT-EDIT-4");
+
+        Assert.Equal($"New steps\n\n{block}", task.Body);
+    }
+
     private static EditTaskRequest Edit(string title) => new(null, title, "Check the new API", "Lists every endpoint");
 
     private async Task RefusedAsync(string id, EditTaskRequest request, HttpStatusCode status)
@@ -44,6 +59,15 @@ public sealed class EditTaskTests(PowerLoomHost host)
             scenario.Put.Json(request).ToUrl($"/api/tasks/{id}");
             scenario.StatusCodeShouldBe(status);
         });
+    }
+
+    private async Task SeedDemonstrationAsync(string body)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        db.LocalItems.Add(new LocalItem { Id = "XT-EDIT-4", Kind = "demonstration", Vault = PowerLoomHost.Vault, Title = "Demo", Body = body, Status = ItemStatus.Blocked, Assignee = "agent:*", Data = """{"doneWhen":"Old","createdBy":"user","repos":[]}""" });
+        await db.SaveChangesAsync();
     }
 
     private async Task SeedAsync()

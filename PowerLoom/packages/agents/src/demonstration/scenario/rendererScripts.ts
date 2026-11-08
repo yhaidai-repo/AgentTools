@@ -69,6 +69,9 @@ export const HIGHLIGHT_SCRIPT = `(element) => {
   return { shown: true };
 }`;
 
+/** How far the page has loaded: document.readyState. */
+export const PAGE_STATE_SCRIPT = `() => ({ state: document.readyState })`;
+
 export const CLEAR_OVERLAYS_SCRIPT = `() => {
   document.querySelectorAll("[${OVERLAY}]").forEach((node) => node.remove());
   return { cleared: true };

@@ -21,6 +21,15 @@ public static class SqlConnectionStrings
         return server.Length == 0 ? null : new SqlConnectionTarget(server, FirstValue(keys!, DatabaseKeys));
     }
 
+    // The value of every key that names a server: a string with two of them (Server=localhost;Data Source=10.0.0.1) is
+    // read differently by different drivers, so the Local SQL check refuses it. Null when the text isn't `key=value;` pairs.
+    public static IReadOnlyList<string>? ServerValues(string connectionString)
+    {
+        var keys = KeysOf(connectionString);
+
+        return keys is null ? null : ServerKeys.Where(keys.ContainsKey).Select(name => Convert.ToString(keys[name])?.Trim() ?? "").ToList();
+    }
+
     private static DbConnectionStringBuilder? KeysOf(string connectionString)
     {
         try

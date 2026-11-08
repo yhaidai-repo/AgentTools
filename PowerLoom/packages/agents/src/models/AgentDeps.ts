@@ -9,6 +9,7 @@ import type { OutsideAccessServices } from "./OutsideAccessServices";
 import type { DocUsageLog } from "../DocUsageLog";
 import type { CaptureRules } from "./CaptureRules";
 import type { DocsVault } from "./DocsVault";
+import type { LocalSqlAccess } from "./LocalSqlAccess";
 import type { RegisterEntry } from "./RegisterEntry";
 import type { AzureAccess } from "./AzureAccess";
 import type { BrowserAccess } from "./BrowserAccess";
@@ -63,6 +64,8 @@ export interface AgentDeps {
   outside: OutsideAccessServices;
   /** The run's vault's Read SQL connections for agents with the integration on; null while the vault's Read SQL is off. */
   sql: SqlAccess | null;
+  /** The run's vault's Local SQL connections (the only SQL a tool may write to) for agents with the integration on; null while the vault's Local SQL is off or has none usable. */
+  localSql: LocalSqlAccess | null;
   /** The run's vault's GitHub API with its token (GitHub (read) and (write)); null while its GitHub isn't connected. */
   github: GitHubAccess | null;
   /** The run's vault's Google Drive (its sign-in and chosen folders); null while it is off, signed out or has no folder. */

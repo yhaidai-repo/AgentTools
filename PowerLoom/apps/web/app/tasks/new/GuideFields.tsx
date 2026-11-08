@@ -15,7 +15,7 @@ export function GuideFields({ description, raw = {} }: { description: string; ra
     <label className="field">Allowed sign-in and application origins<input name="guideOrigins" defaultValue={raw.guideOrigins ?? previous?.allowedOrigins.join(", ")} placeholder="https://app.example.com, https://login.example.com" /></label>
     {mode === "local-stack" && <>
       <label className="field">Branch<input name="guideBranch" defaultValue={raw.guideBranch ?? previous?.branch} required /></label>
-      <label className="field">DevHub services<input name="guideServices" defaultValue={raw.guideServices ?? previous?.services.join(", ")} placeholder="pvs-web, pvs-api" required /></label>
+      <label className="field">DevHub services<input name="guideServices" defaultValue={raw.guideServices ?? previous?.services.join(", ")} placeholder="web, api" required /></label>
     </>}
     <label className="field">Audience and role<input name="guideAudience" defaultValue={raw.guideAudience ?? previous?.audience} required /></label>
     <label className="field">Environment<input name="guideEnvironment" defaultValue={raw.guideEnvironment ?? previous?.environment} placeholder="Development" required /></label>

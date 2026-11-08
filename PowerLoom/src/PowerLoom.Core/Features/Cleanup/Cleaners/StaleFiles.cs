@@ -16,23 +16,24 @@ public static class StaleFiles
             .ToList();
     }
 
-    // The size is read first: a deleted FileInfo has no length any more.
+    // The size and the date are read first: a deleted FileInfo has neither any more.
     public static CleanupAction Remove(string store, string target, FileInfo file, bool dryRun)
     {
         var bytes = file.Length;
+        var since = new DateTimeOffset(file.LastWriteTimeUtc);
 
         if (dryRun)
-            return CleanupAction.Planned(store, target, bytes);
+            return CleanupAction.Planned(store, target, bytes, since);
 
         try
         {
             file.Delete();
 
-            return CleanupAction.Removed(store, target, bytes);
+            return CleanupAction.Removed(store, target, bytes, since);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            return CleanupAction.Failed(store, target, bytes, error.Message);
+            return CleanupAction.Failed(store, target, bytes, error.Message, since);
         }
     }
 

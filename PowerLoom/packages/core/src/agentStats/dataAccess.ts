@@ -3,7 +3,7 @@ import { and, desc, eq, gte } from "drizzle-orm";
 import type { ConfiguredResource } from "../models/ConfiguredResource";
 import type { DataAccessCall } from "../models/DataAccessCall";
 import type { ResourceUsage } from "../models/ResourceUsage";
-import { readReadAzureSettings, readReadSqlSettings } from "../settings";
+import { readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings } from "../settings";
 
 export const ALL_ACCESS_AGENTS = "all";
 
@@ -24,7 +24,7 @@ export async function dataAccessAgents(db: PowerLoomDb, vault: string): Promise<
 // Every resource the vault can read today (Settings), so the Tools tab can list the ones nobody used. Confluence is
 // set up in .env, not per vault: it appears once a call was logged.
 export async function configuredResources(db: PowerLoomDb, vault: string): Promise<ConfiguredResource[]> {
-  const sql = (await readReadSqlSettings(db, vault)).connections.map((connection) => ({ kind: "sql" as const, resource: connection.name, target: `${connection.server}/${connection.database || "default"}` }));
+  const sql = [...(await readReadSqlSettings(db, vault)).connections, ...(await readLocalSqlSettings(db, vault)).connections].map((connection) => ({ kind: "sql" as const, resource: connection.name, target: `${connection.server}/${connection.database || "default"}` }));
   const azure = (await readReadAzureSettings(db, vault)).resources.map((resource) => ({ kind: resource.kind as DataAccessKind, resource: resource.target, target: resource.display }));
 
   return [...sql, ...azure];

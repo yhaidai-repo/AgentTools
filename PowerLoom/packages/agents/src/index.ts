@@ -7,7 +7,7 @@ export { hasPromptFile, loadAgentPrompt, loadPrompt } from "./prompts";
 export { runAgentTask } from "./tasks/runAgentTask";
 export { AGENT_DEFAULTS, GLOBAL_DEFAULTS } from "./agentDefaults";
 export { CONFLUENCE_INTEGRATION } from "./confluenceTools";
-export { READ_SQL_INTEGRATION } from "./sqlTools";
+export { LOCAL_SQL_INTEGRATION, READ_SQL_INTEGRATION } from "./sqlTools";
 export { CHAT_OWNER_PREFIX, DEVHUB_INTEGRATION, chatOwner, stackOwner } from "./devHubTools";
 export { ADO_INTEGRATION } from "./ado/adoTools";
 export { SANDBOX_INTEGRATION } from "./sandbox/sandboxTools";
