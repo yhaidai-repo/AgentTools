@@ -19,11 +19,11 @@ import type { WorkspaceView } from "@/models/WorkspaceView";
 
 export const PIPELINE_TYPE = "pipeline";
 
-export const HEADER_HEIGHT = 56;
+export const HEADER_HEIGHT = 40;
 export const PIPELINE_GAP = 40;
 const FRAME_PADDING = 40;
-const NODE_WIDTH = 260;
-const NODE_HEIGHT = 200;
+export const NODE_WIDTH = 200;
+export const NODE_HEIGHT = 40;
 const FRAME_MARGIN = 100;
 const MIN_FRAME = { width: 640, height: 300 };
 const COLLAPSED_HEIGHT = 6;
