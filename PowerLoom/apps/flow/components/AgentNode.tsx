@@ -49,7 +49,7 @@ function RemoveButton({ id, label }: { id: string; label: string }) {
 
 function CrossIcon() {
   return (
-    <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
       <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
     </svg>
   );

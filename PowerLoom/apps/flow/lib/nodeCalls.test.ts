@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { applyEdgeChanges } from "@xyflow/react";
 import { flowRunConfigOf } from "@powerloom/core/src/flowRunConfig";
 import { flowDefinitionProblems } from "@powerloom/core/src/models/FlowDefinition";
 import type { CallState } from "@/models/CallState";
@@ -66,6 +67,23 @@ describe("a node's calls", () => {
     assert.equal(states(changed, "FL-001/plan").builder, "required");
     assert.equal(changed.edges[0].id, graph.edges[0].id);
     assert.deepEqual(storedOf(changed, frame).edges, [{ id: "e1", from: "plan", to: "build", kind: "required" }]);
+  });
+
+  it("show Off once the edge is removed on the canvas (Delete or Backspace): React Flow reports it as a remove change", () => {
+    const { graph, frame } = canvasOf();
+    const removed: CanvasGraph = { ...graph, edges: applyEdgeChanges([{ type: "remove", id: graph.edges[0].id }], graph.edges) };
+
+    assert.equal(states(graph, "FL-001/plan").builder, "optional");
+    assert.equal(states(removed, "FL-001/plan").builder, "off");
+    assert.deepEqual(storedOf(removed, frame).edges, []);
+  });
+
+  it("keep another call of the node when only one edge is removed on the canvas", () => {
+    const { graph } = canvasOf();
+    const twoCalls = withCall(graph, "FL-001/plan", reviewer, "optional");
+    const removed: CanvasGraph = { ...twoCalls, edges: applyEdgeChanges([{ type: "remove", id: graph.edges[0].id }], twoCalls.edges) };
+
+    assert.deepEqual(states(removed, "FL-001/plan"), { planner: "off", builder: "off", reviewer: "optional" });
   });
 
   it("remove the edges of an agent set to Off", () => {

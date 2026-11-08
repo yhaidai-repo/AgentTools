@@ -110,12 +110,8 @@
   pointer-events: none;
 }
 
-/* The edges keep the editor's look; their label is not a toggle here, and their menu is left out. */
+/* The edges keep the editor's look; their label is not a toggle here. */
 .executions-canvas .edge-label,
 .executions-canvas .edge-kind {
   pointer-events: none;
-}
-
-.executions-canvas .edge-more {
-  display: none;
 }

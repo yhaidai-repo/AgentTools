@@ -13,18 +13,25 @@
   transition: border-color var(--motion-fast), background var(--motion-fast);
 }
 
-/* Hovered, focused or with a node selected: the frame shows, and --revealed brings up the header and its controls. */
+/* Hovered, focused or with a node selected: --revealed brings up the header and its controls. */
 .react-flow__node-pipeline:hover .pipeline,
 .pipeline:focus-within,
 .pipeline.selected {
   --revealed: 1;
   --reveal-events: auto;
+}
+
+/* ...and the frame shows, unless the pipeline is folded: then only the header line is drawn, and the thin strip under it
+   (lib/workspace's COLLAPSED_HEIGHT, kept for the overlap and placement logic) stays invisible. */
+.react-flow__node-pipeline:hover .pipeline:not(.collapsed),
+.pipeline:not(.collapsed):focus-within,
+.pipeline.selected:not(.collapsed) {
   border-color: rgb(255 255 255 / 0.12);
   background: rgb(255 255 255 / 0.02);
 }
 
 .pipeline.collapsed {
-  border-style: dashed;
+  border-color: transparent;
   background: none;
 }
 
@@ -78,6 +85,13 @@
   text-decoration: none;
 }
 
+.pipeline-header .agent-summary {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 .pipeline-header .spacer {
   flex: 1;
 }
@@ -116,6 +130,22 @@
   color: var(--text);
   filter: none;
   box-shadow: none;
+}
+
+.pipeline-header .chevron {
+  transition: transform var(--motion-fast);
+}
+
+.pipeline.collapsed .pipeline-header .chevron {
+  transform: rotate(-90deg);
+}
+
+/* The way to unfold stays visible without hovering, so the controls' row is shown too (its other buttons keep their own
+   .reveal and stay hidden at rest). */
+.pipeline.collapsed .pipeline-header .pipeline-controls,
+.pipeline.collapsed .pipeline-header .collapse {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 /* Save: a round icon button in the accent colour, the header's primary action. */
@@ -166,22 +196,28 @@
   opacity: 0.25;
 }
 
-/* An agent card's remove button, in its top-right corner. Hidden at rest like the header's .reveal controls; the card's hover,
-   its selection and the keyboard focus bring it up. */
+/* An agent card's remove button, centred on the card's right side, inside it and clear of the source handle (which sits half
+   over the card's edge). Hidden at rest like the header's .reveal controls; the card's hover, its selection and the keyboard
+   focus bring it up. The card reserves the room, so a long name ends before the button. */
+.node:has(> .node-remove) {
+  padding-right: 36px;
+}
+
 .node-remove {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: 50%;
+  right: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   color: var(--muted);
   background: transparent;
   border-radius: var(--radius-sm);
   box-shadow: none;
+  transform: translateY(-50%);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--motion-fast), color var(--motion-fast);

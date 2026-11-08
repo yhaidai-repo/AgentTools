@@ -66,7 +66,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
   const lastSizes = useRef<Map<string, Size> | null>(null);
 
   const views = useMemo(
-    () => new Map(Object.entries(pipelines).map(([id, state]) => [id, viewOf(id, state, isDirty(state.saved, state.name, pipelineDefinition(id, nodes, edges, state.frame)), collapsed.has(id), running.get(id) ?? null, hasSelectedNode(nodes, id))])),
+    () => new Map(Object.entries(pipelines).map(([id, state]) => [id, viewOf(id, state, isDirty(state.saved, state.name, pipelineDefinition(id, nodes, edges, state.frame)), collapsed.has(id), childrenOf(nodes, id).length, running.get(id) ?? null, hasSelectedNode(nodes, id))])),
     [pipelines, nodes, edges, collapsed, running],
   );
 
@@ -300,8 +300,8 @@ function openedState(flow: WorkspaceFlow, definition: ReturnType<typeof pipeline
   return { name: flow.name, saved: snapshotOf(flow.name, definition), version: flow.version, savedAt: flow.updatedAt, problems: [], busy: false, frame };
 }
 
-function viewOf(id: string, state: PipelineState, dirty: boolean, collapsed: boolean, runningExecutionId: string | null, selected: boolean): PipelineView {
-  return { id, name: state.name, saved: state.saved !== null, dirty, busy: state.busy, problems: state.problems, collapsed, runningExecutionId, selected };
+function viewOf(id: string, state: PipelineState, dirty: boolean, collapsed: boolean, agentCount: number, runningExecutionId: string | null, selected: boolean): PipelineView {
+  return { id, name: state.name, saved: state.saved !== null, dirty, busy: state.busy, problems: state.problems, collapsed, agentCount, runningExecutionId, selected };
 }
 
 function hasSelectedNode(nodes: readonly CanvasNode[], pipelineId: string): boolean {
