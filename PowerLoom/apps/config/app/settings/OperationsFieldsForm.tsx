@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { ResultLine, SettingsHead, KeptForm } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
 import type { OperationField } from "@/models/OperationField";
+import { OperationInput } from "./OperationInput";
 import { saveOperationsAction } from "./operationsActions";
 
 interface OperationsFieldsFormProps {
@@ -26,7 +27,7 @@ export function OperationsFieldsForm({ title, description, fields, note }: Opera
         {fields.map((field) => (
           <label key={field.name} className="field">
             <span>{field.label}<small>{field.hint}</small></span>
-            <input name={field.name} type={field.kind} min={field.min} max={field.max} defaultValue={field.value ?? ""} placeholder={field.placeholder ?? (field.fallback === null ? "" : `${field.fallback} (default)`)} />
+            <OperationInput field={field} />
           </label>
         ))}
       </div>

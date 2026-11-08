@@ -4,14 +4,16 @@ import Link from "next/link";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PipelineView } from "@/models/PipelineView";
 
-// The header of a pipeline's group: its name, an unsaved dot and a chip linking to the execution that runs now. Collapse,
-// Save (only when changed), Run (a play icon opening the Run dialog, where the run's approval mode is chosen) and delete
-// show on hover, on focus or while one of its nodes is selected. The bar is the group's drag handle; its controls are
-// `nodrag`.
+// The header of a pipeline's group: its name, while folded how many agents it holds, an unsaved dot and a chip linking to
+// the execution that runs now. Collapse (a chevron: down when open, right when folded), Save (only when changed), Run (a
+// play icon opening the Run dialog, where the run's approval mode is chosen) and delete show on hover, on focus or while
+// one of its nodes is selected; the chevron of a folded pipeline always shows, as the way to unfold it. The bar is the
+// group's drag handle; its controls are `nodrag`.
 export function PipelineHeader({ view, actions }: HeaderPartProps) {
   return (
     <div className="pipeline-header" onPointerDown={() => actions.focus(view.id)}>
       <input className="name nodrag" size={nameSize(view.name)} value={view.name} onChange={(event) => actions.rename(view.id, event.target.value)} placeholder="Pipeline name" aria-label="Pipeline name" />
+      {view.collapsed && <AgentSummary count={view.agentCount} />}
       {view.dirty && <UnsavedDot saved={view.saved} />}
       {view.runningExecutionId && <ExecutionChip executionId={view.runningExecutionId} />}
       <div className="pipeline-controls reveal">
@@ -37,10 +39,23 @@ function CollapseButton({ view, actions }: HeaderPartProps) {
   const label = view.collapsed ? "Show the pipeline" : "Show the header only";
 
   return (
-    <button type="button" className="icon-button reveal nodrag" onClick={() => actions.toggleCollapsed(view.id)} title={label} aria-label={label} aria-expanded={!view.collapsed}>
-      {view.collapsed ? "▸" : "▾"}
+    <button type="button" className="icon-button collapse reveal nodrag" onClick={() => actions.toggleCollapsed(view.id)} title={label} aria-label={label} aria-expanded={!view.collapsed}>
+      <ChevronIcon />
     </button>
   );
+}
+
+// Points down; the stylesheet turns it to the right while the pipeline is folded.
+function ChevronIcon() {
+  return (
+    <svg className="chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 6l4 4 4-4" />
+    </svg>
+  );
+}
+
+function AgentSummary({ count }: { count: number }) {
+  return <span className="agent-summary">· {count} {count === 1 ? "agent" : "agents"}</span>;
 }
 
 function UnsavedDot({ saved }: { saved: boolean }) {

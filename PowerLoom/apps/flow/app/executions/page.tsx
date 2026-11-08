@@ -1,4 +1,4 @@
-import { ExecutionsCanvas } from "@/components/ExecutionsCanvas";
+import { ExecutionCards } from "@/components/ExecutionCards";
 import { FlowTablesMissing } from "@/components/FlowTablesMissing";
 import { NoVault } from "@/components/NoVault";
 import { loadAgentPalette } from "@/lib/agents";
@@ -8,8 +8,8 @@ import { unlessFlowTablesMissing } from "@/lib/flowTables";
 
 export const dynamic = "force-dynamic";
 
-// The vault's executions on one canvas: each flow that has run is a frame on its newest execution, with a pager to the
-// older ones. `?flow=<id>` opens the view on that flow's frame.
+// The vault's executions: each flow that has run is a card on its newest execution, with a tab to the older ones.
+// `?flow=<id>` scrolls to that flow's card and highlights it.
 export default async function ExecutionsPage({ searchParams }: { searchParams: Promise<{ flow?: string | string[] }> }) {
   const vault = await currentVault();
 
@@ -27,7 +27,11 @@ export default async function ExecutionsPage({ searchParams }: { searchParams: P
   const { flow } = await searchParams;
   const focusFlowId = typeof flow === "string" && lists.some((list) => list.flowId === flow) ? flow : null;
 
-  return <ExecutionsCanvas key={vault} lists={lists} latest={latest} agents={palette.agents} agentOrder={palette.order} focusFlowId={focusFlowId} />;
+  return (
+    <div className="ui-views executions-page">
+      <ExecutionCards key={vault} lists={lists} latest={latest} agents={palette.agents} agentOrder={palette.order} focusFlowId={focusFlowId} />
+    </div>
+  );
 }
 
 async function loadExecutions(vault: string) {

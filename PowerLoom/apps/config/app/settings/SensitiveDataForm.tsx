@@ -15,9 +15,11 @@ export function SensitiveDataForm({ settings, globalTypes, optionalTypes }: { se
     <KeptForm action={action} clearOn={result} className="panel settings-card">
       <SettingsHead title="Sensitive data" description={`Always hidden: ${globalTypes.join(", ")}. Tick what this vault hides on top.`} />
       <div className="settings-body">
-        {optionalTypes.map((type) => (
-          <label key={type} className="field"><span>{type.toUpperCase()}</span><input type="checkbox" name="additionalTypes" value={type} defaultChecked={settings.additionalTypes.includes(type)} /></label>
-        ))}
+        <div className="repo-chips">
+          {optionalTypes.map((type) => (
+            <label key={type} className="inline"><input type="checkbox" name="additionalTypes" value={type} defaultChecked={settings.additionalTypes.includes(type)} />{type.toUpperCase()}</label>
+          ))}
+        </div>
       </div>
       <div className="settings-foot">
         <ResultLine result={result} />
