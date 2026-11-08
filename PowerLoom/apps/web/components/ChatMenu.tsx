@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { ChatDestination, ChatTarget } from "@powerloom/core";
 import type { components } from "@powerloom/client";
 import { chatConversationsAction } from "@/app/chat/actions";
-import type { useOpenChat } from "./useOpenChat";
+import type { useOpenChat } from "@powerloom/ui";
 
 type Launch = ReturnType<typeof useOpenChat>;
 type Choices = components["schemas"]["ChatConversationChoices"];

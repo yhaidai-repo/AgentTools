@@ -3,13 +3,13 @@
 import type { ChatDestination, ChatTarget } from "@powerloom/core";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { openChatAction } from "@/app/chat/actions";
-import { launchDesktopChat } from "@/lib/launchDesktopChat";
-import type { ContinueResult } from "@/models/ContinueResult";
+import { launchDesktopChat } from "../lib/launchDesktopChat";
+import type { ContinueResult } from "../models/ContinueResult";
+import type { OpenChat } from "../models/OpenChat";
 
 // Opens a chat on a target: the command prepares what the chat reads, then the browser follows the link into the agent
 // app; a refusal stays as the message.
-export function useOpenChat() {
+export function useOpenChat(openChat: OpenChat) {
   const [message, setMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [manual, setManual] = useState<ContinueResult | null>(null);
@@ -40,7 +40,7 @@ export function useOpenChat() {
   async function open(target: ChatTarget, destination?: ChatDestination, onOpened?: () => void) {
     await run(async () => {
       setManual(null);
-      await deliver(await openChatAction(target, destination), onOpened);
+      await deliver(await openChat(target, destination), onOpened);
     });
   }
 

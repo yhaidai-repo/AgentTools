@@ -12,6 +12,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./server": "./src/server.ts",
     "./station-line.css": "./src/station-line.css",
     "./runs.css": "./src/runs.css",
     "./tasks.css": "./src/tasks.css",
