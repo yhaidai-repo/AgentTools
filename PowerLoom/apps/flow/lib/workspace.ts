@@ -1,6 +1,7 @@
 import type { Connection, MarkerType } from "@xyflow/react";
 import type { CanvasNode } from "@/models/CanvasNode";
-import { fromSavedDefinition, newNodeId, toSavedDefinition, type FlowEdge, type FlowNode, type SavedDefinition } from "@/models/FlowDefinition";
+import { DEFAULT_TITLE, fromSavedDefinition, newNodeId, toSavedDefinition, type EdgeKind, type FlowEdge, type FlowNode, type SavedDefinition } from "@/models/FlowDefinition";
+import type { FlowAgent } from "@/models/FlowAgent";
 import type { FrameRect } from "@/models/FrameRect";
 import type { NodeAnchor } from "@/models/NodeAnchor";
 import type { OpenedPipeline } from "@/models/OpenedPipeline";
@@ -294,15 +295,23 @@ export function connectEdge(pipelineId: string, connection: Connection, nodes: r
     return null;
   }
 
+  return newEdge(pipelineId, connection.source, connection.target, "optional");
+}
+
+/** A drawn edge starts optional: the source's agent may create the target; the panel or the edge's label makes it required. Handles are left out, so an edge always runs from a card's right side to the next one's left. */
+export function newEdge(pipelineId: string, source: string, target: string, kind: EdgeKind): FlowEdge {
+  return { id: canvasId(pipelineId, newNodeId("e")), source, target, type: "flow", data: { kind }, markerEnd: { type: ARROW_CLOSED } };
+}
+
+/** A new card for `agent` in a pipeline: its first task kind, the default title template and one run. */
+export function agentNode(pipelineId: string, agent: FlowAgent, position: Point): FlowNode {
   return {
-    id: canvasId(pipelineId, newNodeId("e")),
-    source: connection.source,
-    target: connection.target,
-    sourceHandle: connection.sourceHandle,
-    targetHandle: connection.targetHandle,
-    type: "flow",
-    data: { kind: "required" },
-    markerEnd: { type: ARROW_CLOSED },
+    id: canvasId(pipelineId, newNodeId(agent.id)),
+    type: "agent",
+    parentId: pipelineId,
+    extent: "parent",
+    position,
+    data: { agentId: agent.id, agentLabel: agent.label, handles: agent.handles, kind: agent.handles[0] ?? "", titleTemplate: DEFAULT_TITLE, runs: 1 },
   };
 }
 

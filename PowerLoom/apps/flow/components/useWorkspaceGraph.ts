@@ -6,10 +6,11 @@ import { confirmDialog } from "@powerloom/ui";
 import { deleteFlowAction, moveFlowAction, saveFlowAction } from "@/app/actions";
 import { freeSpot } from "@/lib/nodePlacement";
 import { grownFrames, resolveOverlaps } from "@/lib/overlaps";
+import { prefilledCalls, withCall } from "@/lib/nodeCalls";
 import { newPipelinePosition } from "@/lib/pipelinePlacement";
 import { problemLines } from "@/lib/problemLines";
 import {
-  canvasId,
+  agentNode,
   childrenOf,
   connectEdge,
   FIRST_NODE_SPOT,
@@ -29,7 +30,8 @@ import {
   withoutPipeline,
 } from "@/lib/workspace";
 import type { CanvasNode } from "@/models/CanvasNode";
-import { DEFAULT_TITLE, newNodeId, type AgentNode, type FlowEdge } from "@/models/FlowDefinition";
+import type { CallState } from "@/models/CallState";
+import type { FlowEdge } from "@/models/FlowDefinition";
 import type { FlowAgent } from "@/models/FlowAgent";
 import type { PipelineFrame } from "@/models/PipelineFrame";
 import type { PipelineState } from "@/models/PipelineState";
@@ -222,6 +224,15 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     const node = agentNode(pipelineId, agent, freeSpot(localPosition(group, point, children.length), children.map((child) => child.position)));
 
     setNodes((current) => [...current, node]);
+    setEdges((current) => [...current, ...prefilledCalls(pipelineId, node, agent, children)]);
+  };
+
+  // The panel's choice for one of a node's calls: the edges are the stored form, so the canvas redraws from them.
+  const setCall = (nodeId: string, agent: FlowAgent, state: CallState) => {
+    const changed = withCall({ nodes, edges }, nodeId, agent, state);
+
+    setNodes(changed.nodes);
+    setEdges(changed.edges);
   };
 
   const connect = (connection: Connection) => {
@@ -250,20 +261,9 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     await persistPosition(node.id, flowPositionOf(node.position, state.frame));
   };
 
-  const actions = { rename: (id: string, name: string) => patch(id, { name }), save, remove, addPipeline, addAgent, connect, isValidConnection, moved };
+  const actions = { rename: (id: string, name: string) => patch(id, { name }), save, remove, addPipeline, addAgent, setCall, connect, isValidConnection, moved };
 
   return { nodes, edges, setNodes, onNodesChange, onEdgesChange, views, actions };
-}
-
-function agentNode(pipelineId: string, agent: FlowAgent, position: Point): AgentNode {
-  return {
-    id: canvasId(pipelineId, newNodeId(agent.id)),
-    type: "agent",
-    parentId: pipelineId,
-    extent: "parent",
-    position,
-    data: { agentId: agent.id, agentLabel: agent.label, handles: agent.handles, kind: agent.handles[0] ?? "", titleTemplate: DEFAULT_TITLE, runs: 1 },
-  };
 }
 
 function openWorkspace(flows: WorkspaceFlow[], agents: AgentLooks) {

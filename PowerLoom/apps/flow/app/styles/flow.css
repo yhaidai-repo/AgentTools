@@ -514,7 +514,8 @@ main:has(.execution) {
   padding-right: 4px;
 }
 
-.target {
+/* Scoped to the list: a bare .target would also style React Flow's own "target" handle on every card. */
+.target-list .target {
   display: grid;
   grid-template-columns: 110px minmax(0, 1fr) auto;
   gap: 10px;
@@ -529,12 +530,12 @@ main:has(.execution) {
   box-shadow: none;
 }
 
-.target:hover {
+.target-list .target:hover {
   filter: none;
   background: var(--surface-hi);
 }
 
-.target.chosen {
+.target-list .target.chosen {
   border-color: color-mix(in srgb, var(--accent) 60%, transparent);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }

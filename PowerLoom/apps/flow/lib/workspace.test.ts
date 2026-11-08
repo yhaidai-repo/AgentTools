@@ -222,12 +222,22 @@ describe("connecting nodes", () => {
   const { nodes, edges, definitionOf } = workspaceOf({ id: "FL-001", position: null }, { id: "FL-002", position: null });
   const join = (source: string, target: string) => ({ source, target, sourceHandle: null, targetHandle: null });
 
-  it("adds a required edge inside a pipeline, with an id that carries the prefix", () => {
+  it("adds an optional edge inside a pipeline, with an id that carries the prefix", () => {
     const edge = connectEdge("FL-001", join("FL-001/build-lk3j-ab12c", "FL-001/plan"), nodes, edges);
 
     assert.ok(edge?.id.startsWith("FL-001/"));
-    assert.equal(edge?.data?.kind, "required");
+    assert.equal(edge?.data?.kind, "optional");
     assert.equal(definitionOf("FL-001", nodes, [...edges, ...(edge ? [edge] : [])]).edges.length, 3);
+  });
+
+  it("keeps the direction it is given (drawn from either card) and drops the handles", () => {
+    const forward = connectEdge("FL-001", { source: "FL-001/intake", target: "FL-001/build-lk3j-ab12c", sourceHandle: "out", targetHandle: "card" }, nodes, edges);
+    const backward = connectEdge("FL-001", { source: "FL-001/build-lk3j-ab12c", target: "FL-001/intake", sourceHandle: "in", targetHandle: "out" }, nodes, edges);
+
+    assert.deepEqual([forward?.source, forward?.target], ["FL-001/intake", "FL-001/build-lk3j-ab12c"]);
+    assert.deepEqual([backward?.source, backward?.target], ["FL-001/build-lk3j-ab12c", "FL-001/intake"]);
+    assert.equal(forward?.sourceHandle, undefined);
+    assert.equal(backward?.targetHandle, undefined);
   });
 
   it("refuses an edge across pipelines, onto itself or a second one between the same two nodes", () => {

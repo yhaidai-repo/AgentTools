@@ -1,10 +1,11 @@
 "use client";
 
-import { Background, Controls, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow, type EdgeTypes, type NodeTypes } from "@xyflow/react";
+import { Background, ConnectionMode, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow, type DefaultEdgeOptions, type EdgeTypes, type NodeTypes } from "@xyflow/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { confirmDialog } from "@powerloom/ui";
 import type { AgentPalette } from "@/lib/agents";
+import { callRows, selectedAgentNode } from "@/lib/nodeCalls";
 import { matchingPipelines, pipelineAt, pipelineOf, targetPipeline, withFrames } from "@/lib/workspace";
 import type { CanvasNode } from "@/models/CanvasNode";
 import type { FlowAgent } from "@/models/FlowAgent";
@@ -15,6 +16,7 @@ import { AgentNode } from "./AgentNode";
 import { FlowEdgeView } from "./FlowEdgeView";
 import { focusPipelineName } from "./focusPipelineName";
 import { minimapLooks } from "./minimapLooks";
+import { NodeCallsPanel } from "./NodeCallsPanel";
 import { DRAG_TYPE, Palette } from "./Palette";
 import { PipelineContext } from "./PipelineContext";
 import { PipelineGroup } from "./PipelineGroup";
@@ -26,6 +28,8 @@ import { useWorkspacePrefs } from "./useWorkspacePrefs";
 
 const nodeTypes: NodeTypes = { agent: AgentNode, pipeline: PipelineGroup };
 const edgeTypes: EdgeTypes = { flow: FlowEdgeView };
+// Edges read from a saved flow carry no arrow of their own; the direction says who calls whom.
+const defaultEdgeOptions: DefaultEdgeOptions = { markerEnd: { type: MarkerType.ArrowClosed } };
 
 const SEARCH_FIT_DELAY_MS = 250;
 const RUNNING_REFRESH_MS = 5000;
@@ -84,6 +88,8 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
   const dimmed = useMemo(() => new Set(matching ? views.filter((view) => !matching.has(view.id)).map((view) => view.id) : []), [matching, views]);
   const drawn = useMemo(() => withFrames(graph.nodes, { collapsed: prefs.collapsed, dimmed }), [graph.nodes, prefs.collapsed, dimmed]);
   const minimap = useMemo(() => minimapLooks(palette.order), [palette.order]);
+  const selectedNode = useMemo(() => selectedAgentNode(graph.nodes), [graph.nodes]);
+  const calls = useMemo(() => (selectedNode ? callRows(palette.agents, selectedNode.id, { nodes: graph.nodes, edges: graph.edges }) : []), [selectedNode, palette.agents, graph.nodes, graph.edges]);
 
   useLeaveWarning(dirtyCount > 0);
 
@@ -199,6 +205,8 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
             edges={graph.edges}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
+            defaultEdgeOptions={defaultEdgeOptions}
+            connectionMode={ConnectionMode.Loose}
             onNodesChange={graph.onNodesChange}
             onEdgesChange={graph.onEdgesChange}
             onConnect={graph.actions.connect}
@@ -227,6 +235,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
             <PipelineSearch query={query} onQueryChange={setQuery} found={matching?.size ?? null} total={views.length} />
           </div>
         )}
+        {prefs.ready && selectedNode && <NodeCallsPanel node={selectedNode} rows={calls} onChange={(agent, state) => graph.actions.setCall(selectedNode.id, agent, state)} />}
         {prefs.ready && views.length === 0 && <div className="workspace-empty">Drag an agent here to start a pipeline</div>}
         {runFor && runView && <RunDialog flowId={runFor} flowName={runView.name} onClose={() => setRunFor(null)} />}
       </div>
