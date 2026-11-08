@@ -3,6 +3,7 @@
 import type { CSSProperties, MouseEvent } from "react";
 import { Handle, Position, useConnection, useReactFlow, type NodeProps } from "@xyflow/react";
 import type { AgentNode as AgentNodeType } from "@/models/FlowDefinition";
+import { CrossIcon } from "./CrossIcon";
 import { useAgentColor } from "./PipelineContext";
 
 // An agent on the canvas (the editor): its name in its colour, the id in the tooltip, and a remove button on hover. The kind,
@@ -44,13 +45,5 @@ function RemoveButton({ id, label }: { id: string; label: string }) {
     <button type="button" className="node-remove nodrag nopan" onClick={remove} title={text} aria-label={text}>
       <CrossIcon />
     </button>
-  );
-}
-
-function CrossIcon() {
-  return (
-    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-      <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
-    </svg>
   );
 }
