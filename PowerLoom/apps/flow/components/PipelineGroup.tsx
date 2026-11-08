@@ -15,7 +15,7 @@ export function PipelineGroup({ id }: NodeProps<PipelineNode>) {
   }
 
   return (
-    <div className={`pipeline${view.dirty ? " dirty" : ""}${view.collapsed ? " collapsed" : ""}`}>
+    <div className={`pipeline${view.collapsed ? " collapsed" : ""}${view.selected ? " selected" : ""}`}>
       <PipelineHeader view={view} actions={actions} />
       {!view.collapsed && view.problems.length > 0 && (
         <ul className="problems pipeline-problems nodrag">

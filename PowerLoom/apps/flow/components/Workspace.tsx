@@ -168,7 +168,7 @@ function WorkspaceCanvas({ flows, palette, vault, focusFlowId }: WorkspaceProps)
   const initialFit = useMemo(() => ({ padding: 0.2, maxZoom: 1, nodes: focusFlowId ? [{ id: focusFlowId }] : undefined }), [focusFlowId]);
 
   return (
-    <PipelineContext.Provider value={{ views: graph.views, actions: headerActions }}>
+    <PipelineContext.Provider value={{ views: graph.views, actions: headerActions, agentOrder: palette.order }}>
       <div className="workspace">
         <div className="workspace-bar">
           <button type="button" onClick={addPipeline}>New pipeline</button>

@@ -3,6 +3,7 @@
 import { useEdgesState, useNodesState, type Connection } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteFlowAction, moveFlowAction, saveFlowAction } from "@/app/actions";
+import { freeSpot } from "@/lib/nodePlacement";
 import { grownFrames, resolveOverlaps } from "@/lib/overlaps";
 import { problemLines } from "@/lib/problemLines";
 import {
@@ -61,7 +62,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
   const lastSizes = useRef<Map<string, Size> | null>(null);
 
   const views = useMemo(
-    () => new Map(Object.entries(pipelines).map(([id, state]) => [id, viewOf(id, state, isDirty(state.saved, state.name, pipelineDefinition(id, nodes, edges, state.frame, state.approval)), collapsed.has(id), running.get(id) ?? null)])),
+    () => new Map(Object.entries(pipelines).map(([id, state]) => [id, viewOf(id, state, isDirty(state.saved, state.name, pipelineDefinition(id, nodes, edges, state.frame, state.approval)), collapsed.has(id), running.get(id) ?? null, hasSelectedNode(nodes, id))])),
     [pipelines, nodes, edges, collapsed, running],
   );
 
@@ -212,12 +213,13 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
       return;
     }
 
+    const children = childrenOf(nodes, pipelineId);
     const node: AgentNode = {
       id: canvasId(pipelineId, newNodeId(agent.id)),
       type: "agent",
       parentId: pipelineId,
       extent: "parent",
-      position: localPosition(group, point, childrenOf(nodes, pipelineId).length),
+      position: freeSpot(localPosition(group, point, children.length), children.map((child) => child.position)),
       data: { agentId: agent.id, agentLabel: agent.label, handles: agent.handles, kind: agent.handles[0] ?? "", titleTemplate: DEFAULT_TITLE, runs: 1 },
     };
 
@@ -268,6 +270,10 @@ function openedState(flow: WorkspaceFlow, definition: ReturnType<typeof pipeline
   return { name: flow.name, approval: flow.definition.approval ?? "ask", saved: snapshotOf(flow.name, definition), version: flow.version, savedAt: flow.updatedAt, problems: [], busy: false, frame };
 }
 
-function viewOf(id: string, state: PipelineState, dirty: boolean, collapsed: boolean, runningExecutionId: string | null): PipelineView {
-  return { id, name: state.name, approval: state.approval, saved: state.saved !== null, version: state.version, savedAt: state.savedAt, dirty, busy: state.busy, problems: state.problems, collapsed, runningExecutionId };
+function viewOf(id: string, state: PipelineState, dirty: boolean, collapsed: boolean, runningExecutionId: string | null, selected: boolean): PipelineView {
+  return { id, name: state.name, approval: state.approval, saved: state.saved !== null, dirty, busy: state.busy, problems: state.problems, collapsed, runningExecutionId, selected };
+}
+
+function hasSelectedNode(nodes: readonly CanvasNode[], pipelineId: string): boolean {
+  return childrenOf(nodes, pipelineId).some((node) => node.selected === true);
 }

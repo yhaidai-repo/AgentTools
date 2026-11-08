@@ -6,11 +6,11 @@ export interface PipelineView {
   name: string;
   approval: ApprovalMode;
   saved: boolean;
-  version: number | null;
-  savedAt: string | null;
   dirty: boolean;
   busy: boolean;
   problems: string[];
   collapsed: boolean;
   runningExecutionId: string | null;
+  /** One of its nodes is selected: the frame and the header's controls show as on hover. */
+  selected: boolean;
 }

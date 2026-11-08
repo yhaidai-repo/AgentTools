@@ -33,11 +33,6 @@ a.button-link:hover {
   background: var(--surface-hi);
 }
 
-a.button-link.small {
-  padding: 4px 12px;
-  font-size: 12px;
-}
-
 /* The scope a list is narrowed to, with its remove link. */
 .scope-chip {
   display: inline-flex;
@@ -237,14 +232,29 @@ a.button-link.small {
 }
 
 /* Nodes. */
+/* An agent card is never larger than lib/workspace's NODE_WIDTH and NODE_HEIGHT: the frames and the free spots count on it. */
 .node {
-  min-width: 220px;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 120px;
+  max-width: 200px;
+  height: 40px;
+  padding: 0 16px;
   border: 1px solid var(--border-hi);
   border-radius: var(--radius-sm);
   background: var(--surface-solid);
-  box-shadow: var(--edge), 0 10px 30px rgb(0 0 0 / 0.4);
+  box-shadow: var(--edge), 0 6px 18px rgb(0 0 0 / 0.35);
   font-size: 13px;
   transition: border-color var(--motion-fast), box-shadow var(--motion-fast);
+}
+
+.node .name {
+  overflow: hidden;
+  font-weight: 600;
+  color: var(--agent-color, var(--text));
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .react-flow__node.selected .node {
@@ -259,72 +269,6 @@ a.button-link.small {
 
 .node.done {
   border-color: color-mix(in srgb, var(--ok) 55%, transparent);
-}
-
-.node-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border);
-}
-
-.node-head .id {
-  flex: 1;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--accent);
-  white-space: nowrap;
-}
-
-.node-head .label {
-  flex: 1;
-  font-weight: 600;
-}
-
-.node-body {
-  display: grid;
-  gap: 6px;
-  padding: 8px 10px;
-}
-
-.node-body label {
-  gap: 2px;
-  font-size: 11px;
-  color: var(--faint);
-}
-
-.node-body select,
-.node-body input {
-  padding: 4px 8px;
-  font-size: 12px;
-}
-
-.node-body input.runs {
-  width: 64px;
-}
-
-.node-body .row {
-  display: flex;
-  gap: 8px;
-}
-
-.node-body .row label:first-child {
-  flex: 1;
-}
-
-.node-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px 8px;
-  font-size: 11px;
-  color: var(--faint);
-}
-
-.node-foot .runs {
-  font-family: var(--font-mono);
 }
 
 /* The status badge of a node (waiting, running, done) and of an execution. */

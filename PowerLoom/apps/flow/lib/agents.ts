@@ -5,6 +5,8 @@ import { getPool } from "./db";
 
 export interface AgentPalette {
   agents: FlowAgent[];
+  /** Every stored agent's id in the config's order (retired ones too): an agent's slot, and so its colour, on the canvas. */
+  order: string[];
   /** Where the list came from: the DB, or the stub (FLOW_AGENTS_STUB=1). */
   source: "database" | "stub";
   /** Set when the DB read failed; the palette is then empty. */
@@ -15,15 +17,15 @@ export interface AgentPalette {
 // FLOW_AGENTS_STUB=1 serves a fixed list instead, for a PC without the compose stack.
 export async function loadAgentPalette(): Promise<AgentPalette> {
   if (process.env.FLOW_AGENTS_STUB === "1") {
-    return { agents: STUB_AGENTS, source: "stub", error: null };
+    return { agents: STUB_AGENTS, order: STUB_AGENTS.map((agent) => agent.id), source: "stub", error: null };
   }
 
   try {
     const definitions = await new PostgresAgentConfigStore(getPool()).list();
 
-    return { agents: paletteAgentsOf(definitions), source: "database", error: null };
+    return { agents: paletteAgentsOf(definitions), order: definitions.map((agent) => agent.id), source: "database", error: null };
   } catch (error) {
-    return { agents: [], source: "database", error: error instanceof Error ? error.message : String(error) };
+    return { agents: [], order: [], source: "database", error: error instanceof Error ? error.message : String(error) };
   }
 }
 

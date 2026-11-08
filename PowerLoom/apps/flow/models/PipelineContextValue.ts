@@ -5,4 +5,6 @@ import type { PipelineView } from "./PipelineView";
 export interface PipelineContextValue {
   views: ReadonlyMap<string, PipelineView>;
   actions: PipelineActions;
+  /** Every stored agent's id in the config's order: an agent node's colour is its slot here. */
+  agentOrder: readonly string[];
 }
