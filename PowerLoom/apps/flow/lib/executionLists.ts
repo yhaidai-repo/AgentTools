@@ -2,7 +2,7 @@ import type { ExecutionEntry } from "@/models/ExecutionEntry";
 import type { FlowExecutionList } from "@/models/FlowExecutionList";
 import type { FlowExecutionRow } from "@/models/FlowExecutionRow";
 
-// The Executions canvas query's rows as the page sends them: the query already groups the executions per flow, newest
+// The Executions page query's rows as the page sends them: the query already groups the executions per flow, newest
 // first, and orders the flows by their latest start; here the JSON times become ISO strings like the other views'.
 
 export function executionListsOf(rows: readonly FlowExecutionRow[]): FlowExecutionList[] {
