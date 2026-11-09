@@ -1,7 +1,9 @@
 import type { FlowExecution } from "@powerloom/core/src/models/FlowExecution";
+import type { FlowExecutionBug } from "@powerloom/core/src/models/FlowExecutionBug";
 import type { FlowExecutionRun } from "@powerloom/core/src/models/FlowExecutionRun";
 import type { FlowExecutionStep } from "@powerloom/core/src/models/FlowExecutionStep";
 import type { SavedDefinition } from "@/models/FlowDefinition";
+import { startedByLabel } from "./flowSettings";
 import { executionProgress } from "./stepLooks";
 import { agentUrl, pbiUrl, runUrl, taskUrl } from "./webUrl";
 
@@ -35,6 +37,11 @@ export interface TargetView {
   external: boolean;
 }
 
+/** A bug found inside an execution, linked to its page in the web app. */
+export interface BugView extends FlowExecutionBug {
+  url: string;
+}
+
 export interface ExecutionView {
   id: string;
   flowId: string;
@@ -50,9 +57,13 @@ export interface ExecutionView {
   /** Every run of the execution's tasks, oldest first. */
   runs: RunView[];
   progress: { done: number; total: number };
+  /** "New bug 12345": the sync event that started it; null for a run by hand. */
+  startedBy: string | null;
+  /** The bugs found by its tasks, which the execution handles through its calls. */
+  bugs: BugView[];
 }
 
-export function executionViewOf(execution: FlowExecution, flowName: string, runs: readonly FlowExecutionRun[] = []): ExecutionView {
+export function executionViewOf(execution: FlowExecution, flowName: string, runs: readonly FlowExecutionRun[] = [], bugs: readonly FlowExecutionBug[] = []): ExecutionView {
   return {
     id: execution.id,
     flowId: execution.flowId,
@@ -67,6 +78,8 @@ export function executionViewOf(execution: FlowExecution, flowName: string, runs
     steps: execution.steps.map(stepViewOf),
     runs: runs.map((run) => runViewOf(run, execution)),
     progress: executionProgress(execution.steps),
+    startedBy: startedByLabel(execution.startedBy),
+    bugs: bugs.map((found) => ({ ...found, url: pbiUrl(found.adoId) })),
   };
 }
 

@@ -9,6 +9,7 @@ import type { PipelineFrame } from "@/models/PipelineFrame";
 import type { PipelineNode } from "@/models/PipelineNode";
 import type { PipelineSource } from "@/models/PipelineSource";
 import type { Point } from "@/models/Point";
+import type { FlowSettings } from "@/models/FlowSettings";
 import type { SavedSnapshot } from "@/models/SavedSnapshot";
 import type { Size } from "@/models/Size";
 import type { WorkspaceView } from "@/models/WorkspaceView";
@@ -188,13 +189,13 @@ export function frameRects(nodes: readonly CanvasNode[], collapsed: ReadonlySet<
   });
 }
 
-export function snapshotOf(name: string, definition: SavedDefinition): SavedSnapshot {
-  return { name: name.trim(), definition };
+export function snapshotOf(name: string, definition: SavedDefinition, settings: FlowSettings): SavedSnapshot {
+  return { name: name.trim(), definition, settings };
 }
 
-/** A pipeline never saved is always dirty; a saved one when its name or its definition differs from the snapshot. */
-export function isDirty(saved: SavedSnapshot | null, name: string, definition: SavedDefinition): boolean {
-  return saved === null || name.trim() !== saved.name || JSON.stringify(definition) !== JSON.stringify(saved.definition);
+/** A pipeline never saved is always dirty; a saved one when its name, its definition or its settings differ from the snapshot. */
+export function isDirty(saved: SavedSnapshot | null, name: string, definition: SavedDefinition, settings: FlowSettings): boolean {
+  return saved === null || name.trim() !== saved.name || JSON.stringify(definition) !== JSON.stringify(saved.definition) || settings.trigger !== saved.settings.trigger || settings.approval !== saved.settings.approval;
 }
 
 /** Where each pipeline sits: its own position, else below the lowest one in the order given. */

@@ -1,7 +1,12 @@
+import type { FlowSettings } from "./FlowSettings";
+
 /** A pipeline as its header shows it. */
 export interface PipelineView {
   id: string;
   name: string;
+  settings: FlowSettings;
+  /** How many other saved flows of the vault have the same trigger: each event starts a paid run per flow. */
+  sharedTrigger: number;
   saved: boolean;
   dirty: boolean;
   busy: boolean;

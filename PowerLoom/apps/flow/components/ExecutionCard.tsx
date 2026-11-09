@@ -12,6 +12,7 @@ import type { StepAgents } from "@/models/StepAgents";
 import { ExecutionCardFooter } from "./ExecutionCardFooter";
 import { ExecutionDiagram } from "./ExecutionDiagram";
 import { StartedAgo } from "./StartedAgo";
+import { StartedBy } from "./StartedBy";
 import { StatusBadge } from "./StatusBadge";
 import { StopwatchIcon } from "./StopwatchIcon";
 import { TargetLink } from "./TargetLink";
@@ -49,7 +50,7 @@ function CardHeader({ list, view }: { list: FlowExecutionList; view: ExecutionVi
     <div className="execution-card-head">
       <Link href={`/?flow=${encodeURIComponent(list.flowId)}`} className="execution-card-flow">{list.flowName}</Link>
       <Link href={executionUrl(view.id)} className="execution-card-id">{view.id}</Link>
-      <span className="execution-card-facts">→ <TargetLink target={view.target} /> · <Timing view={view} /></span>
+      <span className="execution-card-facts">→ <TargetLink target={view.target} /> · <Timing view={view} /> · <StartedBy view={view} /></span>
       <span className="execution-card-status"><StatusBadge tone={view.status} /></span>
     </div>
   );

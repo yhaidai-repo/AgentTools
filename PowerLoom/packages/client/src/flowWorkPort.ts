@@ -94,6 +94,8 @@ function executionOf(view: components["schemas"]["FlowExecutionView"]): FlowExec
     finishedAt: view.finishedAt ? new Date(view.finishedAt) : null,
     definition: definitionOf(view.definition),
     // The API's step view carries no run id; the Flow app re-reads the execution from the database, which does.
+    // A run started here is by hand; the Flow app re-reads the execution from the database, which knows the event.
+    startedBy: null,
     steps: view.steps.map((step) => ({ nodeId: step.nodeId, itemId: step.itemId ?? null, status: step.status as FlowExecution["steps"][number]["status"], runs: step.runs, lastRunId: null, agent: step.agent, kind: step.kind })),
   };
 }

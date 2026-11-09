@@ -9,6 +9,7 @@ import { stationsOf } from "@/lib/stations";
 import type { ExecutionView as View } from "@/lib/views";
 import type { FlowAgent } from "@/models/FlowAgent";
 import { CurrentRuns } from "./CurrentRuns";
+import { ExecutionBugs } from "./ExecutionBugs";
 import { ExecutionHeader } from "./ExecutionHeader";
 
 const POLL_MS = 3000;
@@ -78,6 +79,7 @@ export function ExecutionView({ initial, agents, results }: { initial: View; age
       <ExecutionHeader execution={execution} busy={busy} onCancel={cancel} />
       {execution.error && <div className="problems">{execution.error}</div>}
       {error && <div className="problems">{error}</div>}
+      {execution.bugs.length > 0 && <ExecutionBugs bugs={execution.bugs} />}
       <StationLine stations={stationsOf(execution, agents)} running={currentRuns.length > 0} />
       {running && <CurrentRuns runs={currentRuns} />}
       {results}
