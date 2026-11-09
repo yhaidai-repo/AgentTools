@@ -31,7 +31,7 @@ const WITHOUT_PBI_READ_REPOS = ["research", "refinement", "planning", "test"];
 // `customTypes`: the types agents made in the UI brought (user decision 2026-10-24); like research, they read repos when
 // the task has no PBI. `accept`: the file types a new task takes (user decision 2026-11-06); a schedule takes none.
 // Shared by Management's and Flow's New task pages (user decision 2026-11-09): Flow fixes the type to its first agent's.
-export function TaskForm({ action: saveTaskAction, values, types, fixedType, customTypes = [], repos, accept, cancelHref, showSchedule }: TaskFormProps) {
+export function TaskForm({ action: saveTaskAction, values, types, fixedType, customTypes = [], repos, accept, cancelHref, showSchedule, submitLabel = "Create" }: TaskFormProps) {
   const [result, action, isSaving] = useActionState<TaskActionResult | null, FormData>(saveTaskAction, null);
   const shown = result?.values ?? values;
   const [type, setType] = useState(fixedType ?? values.type);
@@ -92,7 +92,7 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
       <div className="form-footer">
         <span className="form-footer-note">{result ? <span className={result.ok ? "text-ok" : "text-error"}>{result.message}{result.link && <> <Link href={result.link.href}>{result.link.label}</Link></>}</span> : isScheduled ? "Saves a schedule" : "Creates one task now"}</span>
         <Link className="button secondary" href={cancelHref}>Cancel</Link>
-        <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : isScheduled ? "Save schedule" : "Create"}</button>
+        <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : isScheduled ? "Save schedule" : submitLabel}</button>
       </div>
     </form>
   );
