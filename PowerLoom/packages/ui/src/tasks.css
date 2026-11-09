@@ -240,38 +240,6 @@
   width: 100%;
 }
 
-/* Repository checkboxes as toggle chips. */
-.repo-check {
-  display: inline-flex;
-  cursor: pointer;
-}
-
-.repo-check input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.repo-check span {
-  padding: 3px 11px;
-  font-size: 12.5px;
-  color: var(--muted);
-  border: 1px solid var(--border-hi);
-  border-radius: 999px;
-  transition: color var(--motion-fast), background var(--motion-fast), border-color var(--motion-fast);
-}
-
-.repo-check input:checked + span {
-  color: var(--text);
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 14%, transparent);
-}
-
-.repo-check input:focus-visible + span {
-  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
-}
-
 .text-ok {
   color: var(--ok);
 }

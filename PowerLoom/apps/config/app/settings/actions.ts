@@ -1,6 +1,6 @@
 "use server";
 
-import { addLocalRepoCommand, enableRepoCommand, removeRepoCommand, runCleanupCommand, saveRepoCommandsCommand, saveBrowserSettingsCommand, saveSandboxSettingsCommand, saveSensitiveSettingsCommand, syncPullRequestsCommand, type RepoBuildCommands } from "@powerloom/core";
+import { addLocalRepoCommand, enableRepoCommand, removeRepoCommand, runCleanupCommand, saveRepoCommandsCommand, saveBrowserSettingsCommand, saveSandboxSettingsCommand, syncPullRequestsCommand, type RepoBuildCommands } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { runConfigCommand } from "@/lib/commandContext";
 import { requireVault } from "@/lib/currentVault";
@@ -436,20 +436,6 @@ export async function saveBrowserAction(_previous: ActionResult | null, form: Fo
   }
 
   return { ok: true, message: enabled ? "Saved. Agents with the browser switched on reach these origins from their next case." : "Saved. The browser is off: no agent of this vault gets it." };
-}
-
-// Settings → Data access → Sensitive data of the vault. The same command as the MCP tool sensitive_saveSettings, so the types are checked in one place.
-export async function saveSensitiveAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const additionalTypes = form.getAll("additionalTypes").map(String);
-  const saved = await runConfigCommand(saveSensitiveSettingsCommand, { vault: await requireVault(), additionalTypes });
-
-  revalidatePath("/", "layout");
-
-  if (!saved.ok) {
-    return { ok: false, message: saved.error };
-  }
-
-  return { ok: true, message: "Saved. The vault's next screenshots and GIFs hide these types as well as the PowerLoom-wide ones." };
 }
 
 // The app chats open in: "Continue with …" and "Configure with …" follow it.

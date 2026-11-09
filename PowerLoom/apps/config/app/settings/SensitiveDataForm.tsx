@@ -4,8 +4,7 @@ import { useActionState } from "react";
 import type { SensitiveSettings, SensitiveType } from "@powerloom/core";
 import { KeptForm, ResultLine, SettingsHead } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
-import { saveSensitiveAction } from "./actions";
-import { GlobalSensitiveTypesRow } from "./GlobalSensitiveTypesRow";
+import { saveSensitiveTypesAction } from "./sensitiveActions";
 
 type SensitiveDataFormProps = {
   settings: SensitiveSettings;
@@ -17,33 +16,48 @@ type SensitiveDataFormProps = {
   optionalTypes: SensitiveType[];
 };
 
-// Settings → Data access → Sensitive data: the PowerLoom-wide types (one row for every vault, secrets locked on), then the
-// types this vault hides on top of them.
+// Settings → Data access → Sensitive data: one row and one Save for every type (user decision 2026-11-09). The
+// PowerLoom-wide types (the Operations setting alwaysHiddenTypes, secrets locked on) and the ones this vault adds on top
+// (tagged "this vault") are still two settings; the action saves both. A disabled checkbox is not posted, so the hidden
+// input keeps the locked type in the form.
 export function SensitiveDataForm({ settings, globalChoices, globalHidden, lockedType, optionalTypes }: SensitiveDataFormProps) {
+  const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveSensitiveTypesAction, null);
+
   return (
     <section className="panel settings-card">
-      <SettingsHead title="Sensitive data" description="Hidden in agents' screenshots and GIFs. The first row is for every vault; secrets is always hidden. Tick below what this vault hides on top." />
+      <SettingsHead title="Sensitive data" description="Hidden in agents' screenshots and GIFs; secrets is always hidden." />
       <div className="settings-body">
-        <GlobalSensitiveTypesRow choices={globalChoices} hidden={globalHidden} locked={lockedType} />
-        <VaultSensitiveTypesRow settings={settings} optionalTypes={optionalTypes} />
+        <KeptForm action={action} className="setting-row">
+          <div className="setting-row-label">Hidden</div>
+          <input type="hidden" name="alwaysHiddenTypes" value={lockedType} />
+          <div className="repo-chips">
+            {globalChoices.map((type) => <GlobalTypeCheck key={type} type={type} checked={globalHidden.includes(type)} locked={type === lockedType} />)}
+            {optionalTypes.map((type) => <VaultTypeCheck key={type} type={type} checked={settings.additionalTypes.includes(type)} />)}
+          </div>
+          <ResultLine result={result} />
+          <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : "Save"}</button>
+        </KeptForm>
       </div>
     </section>
   );
 }
 
-function VaultSensitiveTypesRow({ settings, optionalTypes }: { settings: SensitiveSettings; optionalTypes: SensitiveType[] }) {
-  const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveSensitiveAction, null);
-
+function GlobalTypeCheck({ type, checked, locked }: { type: SensitiveType; checked: boolean; locked: boolean }) {
   return (
-    <KeptForm action={action} clearOn={result} className="setting-row">
-      <div className="setting-row-label">Hidden on top<span className="scope-tag">this vault</span></div>
-      <div className="repo-chips">
-        {optionalTypes.map((type) => (
-          <label key={type} className="inline"><input type="checkbox" name="additionalTypes" value={type} defaultChecked={settings.additionalTypes.includes(type)} />{type.toUpperCase()}</label>
-        ))}
-      </div>
-      <ResultLine result={result} />
-      <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : "Save"}</button>
-    </KeptForm>
+    <label className="inline">
+      <input type="checkbox" name="alwaysHiddenTypes" value={type} defaultChecked={checked} disabled={locked} />
+      {type}
+      {locked && <small>always hidden</small>}
+    </label>
+  );
+}
+
+function VaultTypeCheck({ type, checked }: { type: SensitiveType; checked: boolean }) {
+  return (
+    <label className="inline">
+      <input type="checkbox" name="additionalTypes" value={type} defaultChecked={checked} />
+      {type.toUpperCase()}
+      <span className="scope-tag">this vault</span>
+    </label>
   );
 }
