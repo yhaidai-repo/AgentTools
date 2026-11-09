@@ -58,6 +58,7 @@ public static class PbiClosing
         PbiStatusChange.Set(db, pbi, pbi.PipelineStatus, PipelineStatus.New, actor, null);
 
         await db.SaveChangesAsync(cancellation);
+        await Bugs.AppearAgainAsync(db, adoId, cancellation);
 
         return Outcome<string>.Success($"PBI-{adoId} reopened as new.");
     }

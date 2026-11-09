@@ -18,6 +18,12 @@ public partial class Flow
 
     public string? Position { get; set; }
 
+    // The sync event that starts the flow (FlowTriggers); null = started by hand or schedule only.
+    public string? Trigger { get; set; }
+
+    // Whether a person approves before the next step, for every execution of the flow, run by hand or by a trigger: `ask` or `auto`.
+    public string Approval { get; set; } = "ask";
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

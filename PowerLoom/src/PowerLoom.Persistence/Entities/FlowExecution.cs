@@ -21,6 +21,9 @@ public partial class FlowExecution
 
     public string? ItemId { get; set; }
 
+    // The sync event that started it; null for a run started by hand.
+    public long? TriggerEventId { get; set; }
+
     public string Status { get; set; } = null!;
 
     public string? Error { get; set; }
@@ -30,4 +33,6 @@ public partial class FlowExecution
     public DateTime? FinishedAt { get; set; }
 
     public virtual Flow Flow { get; set; } = null!;
+
+    public virtual FlowTriggerEvent? TriggerEvent { get; set; }
 }

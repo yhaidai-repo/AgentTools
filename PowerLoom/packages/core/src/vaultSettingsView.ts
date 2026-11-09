@@ -12,6 +12,7 @@ import { buildCommandsOf } from "./repoCommands";
 import { listVaultRepos } from "./repos";
 import { readSensitiveSettings } from "./sensitiveData";
 import { adoView, azureView, sqlView } from "./settingsViews";
+import { readSyncHandlers } from "./syncHandlers";
 import { readAdoSettings, readAzureUserAccount, readCleanupSettings, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readImportSettings, readLocalSqlSettings, readPullRequestSettings, readReadAzureSettings, readReadSqlSettings, readRepoCommandSettings, readSandboxSettings, readSyncSettings } from "./settings";
 import { readVault } from "./vaults";
 
@@ -27,6 +28,7 @@ export async function readVaultSettingsView(db: PowerLoomDb, vault: string): Pro
     features: (await readVault(db, vault))?.features ?? null,
     ado: adoView(await readAdoSettings(db, vault)),
     sync: await readSyncSettings(db, vault),
+    syncHandlers: await readSyncHandlers(db, vault),
     imports: { settings: await readImportSettings(db, vault), sources: await readImportSourceActivity(db, vault) },
     pullRequests: await readPullRequestSettings(db, vault),
     repos: reposView(await listVaultRepos(db, vault), await readRepoCommandSettings(db, vault)),

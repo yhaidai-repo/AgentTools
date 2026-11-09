@@ -10,7 +10,7 @@ namespace PowerLoom.AdoIntegration.Features.SyncPbis;
 // One run over the vault's sprint. The sprint's PBIs plus every PBI already in the vault, minus those deleted in PowerLoom: a
 // PBI stays until the user deletes it (user decision 2026-10-02) and keeps being refreshed so ADO changes (content,
 // Done/Removed) still reach it. The scope has no status filter (user decision 2026-10-09).
-public sealed class SprintSync(PowerLoomDbContext db, WorkItemStore store, SyncBookkeeping bookkeeping)
+public sealed class SprintSync(PowerLoomDbContext db, WorkItemStore store, SyncBookkeeping bookkeeping, NewTaskTriggers newTasks)
 {
     public async Task<SyncOutcome> RunAsync(string vault, AdoSettings ado, SyncSettings settings, IAdoClient client, long runId, CancellationToken cancellation)
     {
@@ -21,6 +21,8 @@ public sealed class SprintSync(PowerLoomDbContext db, WorkItemStore store, SyncB
 
         var changed = await SyncWorkItemsAsync(vault, runId, scope, settings, client, cancellation);
         var newBugs = await SyncSprintBugsAsync(vault, runId, scope, client, cancellation);
+
+        await newTasks.RunAsync(vault, scope.Tasks, client, cancellation);
 
         if (scope.Sprint.TimeFrame == "current")
         {

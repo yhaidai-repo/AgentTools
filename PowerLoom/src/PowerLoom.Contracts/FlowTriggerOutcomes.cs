@@ -1,0 +1,23 @@
+namespace PowerLoom.Contracts;
+
+// What became of a recorded sync event (`flow_trigger_event.outcome`).
+public static class FlowTriggerOutcomes
+{
+    // Recorded, its flows not run yet (or not all).
+    public const string Pending = "pending";
+
+    // At least one flow started an execution (they carry the event's id).
+    public const string Started = "started";
+
+    // Some flows started and another threw: the event is resumed (only the flows without an execution run again).
+    public const string Partial = "partial";
+
+    // No flow of the vault listens to the trigger: recorded, nothing else (user decision 2026-11-09).
+    public const string NoFlow = "no-flow";
+
+    // Flows listen, but none could start (the detail says why); resumed if one threw.
+    public const string Failed = "failed";
+
+    // Counted as seen without firing: an ADO Task or a PBI that was there before the vault's detection began.
+    public const string Seeded = "seeded";
+}

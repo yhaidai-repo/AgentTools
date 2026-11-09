@@ -56,7 +56,7 @@ export async function readExecutionSnapshot(db: PowerLoomDb, id: string): Promis
 }
 
 export function flowOf(row: typeof flow.$inferSelect): Flow {
-  return { id: row.id, vault: row.vault, name: row.name, version: row.version, definition: definitionOf(row.definition), createdAt: row.createdAt, updatedAt: row.updatedAt };
+  return { id: row.id, vault: row.vault, name: row.name, version: row.version, definition: definitionOf(row.definition), trigger: row.trigger, approval: row.approval, createdAt: row.createdAt, updatedAt: row.updatedAt };
 }
 
 export function executionOf(row: typeof flowExecution.$inferSelect, tasks: readonly FlowTaskRow[] = []): FlowExecution {

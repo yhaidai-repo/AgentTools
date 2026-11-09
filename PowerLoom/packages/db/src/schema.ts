@@ -24,6 +24,8 @@ import type { HandoffStatus } from "./models/HandoffStatus";
 import type { HandoffTargetKind } from "./models/HandoffTargetKind";
 import type { FlowExecutionStatus } from "./models/FlowExecutionStatus";
 import type { FlowTargetKind } from "./models/FlowTargetKind";
+import type { FlowTrigger } from "./models/FlowTrigger";
+import type { FlowTriggerOutcome } from "./models/FlowTriggerOutcome";
 import type { PlanContent } from "./models/PlanContent";
 import type { BuildContent } from "./models/BuildContent";
 
@@ -162,6 +164,12 @@ export const bug = pgTable("bug", {
   source: bugSource("source").notNull(),
   foundIn: pipelineStatus("found_in").notNull(), // the parent's pipeline status when the bug came in
   reportedBy: text("reported_by").notNull(), // sync | human | cli | agent:<stage>
+  handledKind: text("handled_kind"), // how the bug was handled once: "batch" (its parent's refinement task, or an ado.newBug event) or "execution" (reported by a task of a flow execution)
+  appearance: integer("appearance").notNull().default(1), // how often the bug appeared: first seen, then each reopening (ADO Resolved/Closed/Done/Removed → open, or reopened in PowerLoom); a text edit changes nothing
+  handledAppearance: integer("handled_appearance"), // the appearance it was handed over at; a reopened bug is new again, unless an execution handled it
+  handledBatch: text("handled_batch"), // the event key or the refinement task of the batch
+  handledExecutionId: text("handled_execution_id").references((): AnyPgColumn => flowExecution.id, { onDelete: "set null" }),
+  handledAt: ts("handled_at"),
   createdAt: createdAt(),
 }, (t) => [index("bug_pbi_idx").on(t.pbiId)]);
 
@@ -657,10 +665,13 @@ export const flow = pgTable("flow", {
   version: integer("version").notNull().default(1),
   definition: jsonb("definition").$type<Record<string, unknown>>().notNull(), // core parses it with flowDefinitionSchema
   position: jsonb("position").$type<{ x: number; y: number }>(), // the group's place on the Flow workspace canvas; null until moved or saved there (not part of the definition)
+  approval: text("approval").$type<"ask" | "auto">().notNull().default("ask"), // whether a person approves before the next step, for every execution of the flow (user decision 2026-11-09)
+  trigger: text("trigger").$type<FlowTrigger>(), // the sync event that starts the flow (sync triggers, user decision 2026-11-09); null = by hand only
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
   uniqueIndex("flow_vault_name_key").on(t.vault, t.name),
+  index("flow_vault_trigger_idx").on(t.vault, t.trigger).where(sql`${t.trigger} IS NOT NULL`),
 ]);
 
 // One run of a flow for a PBI or a task, with the definition as it was when the run started. Phase 1 records it; the
@@ -674,12 +685,30 @@ export const flowExecution = pgTable("flow_execution", {
   targetKind: text("target_kind").$type<FlowTargetKind>().notNull(),
   pbiId: integer("pbi_id"),
   itemId: text("item_id"),
+  triggerEventId: bigint("trigger_event_id", { mode: "number" }).references((): AnyPgColumn => flowTriggerEvent.id, { onDelete: "set null" }), // the sync event that started it; null for a run started by hand
   status: text("status").$type<FlowExecutionStatus>().notNull(),
   error: text("error"),
   startedAt: ts("started_at").notNull().defaultNow(),
   finishedAt: ts("finished_at"),
 }, (t) => [
   index("flow_execution_vault_started_idx").on(t.vault, t.startedAt.desc()),
+  index("flow_execution_trigger_event_idx").on(t.triggerEventId).where(sql`${t.triggerEventId} IS NOT NULL`),
+]);
+
+// What the syncs raised for the flows (user decision 2026-11-09): one row per vault, trigger and subject (a bug `adoId:content`,
+// an ADO Task `adoId`, a PR `prId`, new comments `prId:threads:comments`), with what became of it; the executions it started
+// carry its id. For `ado.newTask` the rows are also the ADO Tasks already seen. The backend writes it.
+export const flowTriggerEvent = pgTable("flow_trigger_event", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  vault: vaultName(),
+  trigger: text("trigger").$type<FlowTrigger>().notNull(),
+  subjectKey: text("subject_key").notNull(),
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull(), // the backend's SyncTriggerPayload
+  outcome: text("outcome").$type<FlowTriggerOutcome>().notNull(),
+  detail: text("detail"), // why no flow started, when none did
+  raisedAt: ts("raised_at").notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("flow_trigger_event_subject_key").on(t.vault, t.trigger, t.subjectKey),
 ]);
 
 // The vault-review agent's decisions (user decision 2026-10-03): a decided note drops out of its list tools for a while,

@@ -5,9 +5,12 @@ using PowerLoom.AdoIntegration.Features.SyncRepositories;
 using PowerLoom.AdoIntegration.Settings;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
+using PowerLoom.Domain.Pbis.Models;
+using PowerLoom.Features.Pbis.BugBatches;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Runs;
+using PowerLoom.Persistence.Settings;
 using Wolverine;
 
 namespace PowerLoom.AdoIntegration.Features.SyncPbis;
@@ -15,7 +18,7 @@ namespace PowerLoom.AdoIntegration.Features.SyncPbis;
 // Recorded as a sync run (the Runs page); a failure keeps the run with its error and lets Wolverine retry or dead-letter.
 public static class SyncPbisHandler
 {
-    public static async Task Handle(SyncPbis message, AdoSettingsStore settings, IAdoClientFactory clients, PowerLoomDbContext db, SprintSync sprintSync, ImportSync importSync, SinglePbiSync singleSync, DiscussionSync discussions, IMessageBus bus, ILogger<SyncPbis> logger, CancellationToken cancellation)
+    public static async Task Handle(SyncPbis message, AdoSettingsStore settings, IAdoClientFactory clients, PowerLoomDbContext db, SprintSync sprintSync, ImportSync importSync, SinglePbiSync singleSync, DiscussionSync discussions, BugBatchStarter bugBatches, NewPbiTriggers newPbis, IMessageBus bus, ILogger<SyncPbis> logger, CancellationToken cancellation)
     {
         var runId = await JobRuns.StartAsync(db, JobStages.Sync, cancellation);
 
@@ -30,7 +33,7 @@ public static class SyncPbisHandler
                 await bus.PublishAsync(new SyncRepositories.SyncRepositories(message.Vault));
 
             if (outcome.Outcome == RunOutcome.Success)
-                await PrepareNewBugsAsync(db, bus, logger, cancellation);
+                await HandOutNewItemsAsync(message.Vault, bugBatches, newPbis, cancellation);
         }
         catch (Exception error)
         {
@@ -39,17 +42,13 @@ public static class SyncPbisHandler
         }
     }
 
-    // Bugs are prepared without the user (user decision 2026-10-09): a new or changed bug gets its note and refinement
-    // task right after the sync that brought it (bug.report prepares its own).
-    private static async Task PrepareNewBugsAsync(PowerLoomDbContext db, IMessageBus bus, ILogger<SyncPbis> logger, CancellationToken cancellation)
+    // Bugs are prepared without the user (user decision 2026-10-09), one batch per parent PBI (user decision 2026-11-09): right
+    // after the sync that brought them, the new or changed bugs of each parent get their notes and one refinement task on the
+    // parent, or, when Flow handles the ADO sync, go out as `ado.newBug` events. Flow also gets the new PBIs (`ado.newPbi`).
+    private static async Task HandOutNewItemsAsync(string vault, BugBatchStarter bugBatches, NewPbiTriggers newPbis, CancellationToken cancellation)
     {
-        var bugs = await Bugs.ToPrepareAsync(db, cancellation);
-
-        foreach (var bug in bugs)
-            await bus.PublishAsync(new PreparePbi(bug.Vault, bug.AdoId, "sync"));
-
-        if (bugs.Count > 0)
-            logger.LogInformation("sync: {Count} bug(s) to prepare: {Ids}", bugs.Count, string.Join(", ", bugs.Select(bug => bug.AdoId)));
+        await bugBatches.StartAsync(null, cancellation);
+        await newPbis.RunAsync(vault, cancellation);
     }
 
     private static async Task<SyncOutcome> RunAsync(SyncPbis message, AdoSettingsStore settings, IAdoClientFactory clients, SprintSync sprintSync, ImportSync importSync, SinglePbiSync singleSync, DiscussionSync discussions, long runId, CancellationToken cancellation)

@@ -126,6 +126,36 @@ docker compose up -d --build
   `session_index.jsonl`. Archived and delegated conversations are excluded; user-created forks stay selectable.
   An app update that changes its metadata/link formats may need a reader update.
 
+## Sync triggers (Flow)
+- Per vault, the ADO sync and the pull request sync are each handled by Management (the default: the sync queues agent tasks as
+  before) or by Flow: `vault:<name>:syncHandler:ado` and `…:pr` in the `config` table, read and written by
+  `GET`/`PUT /api/vaults/{vault}/sync-handlers` and the MCP tool `sync_saveHandlers`. In Flow mode the sync queues no `agent:*`
+  task; it publishes `SyncTriggerRaised` for the flows whose `trigger` names the event. No trigger has an "assigned" condition.
+- A flow's `trigger` is a setting of the flow (`flow.trigger`, set with `flow_save`), not a canvas node, and so is its
+  `approval` (`flow.approval`, ask by default): every execution of the flow, by hand or by a trigger, uses the flow's approval.
+  - `ado.newBug`: the new bugs of one parent PBI go as one event per parent per sync (key `parentId:` + a hash of the sorted
+    `bugId:appearance` list); the flow runs on the parent and the bugs (id, title, repro) are in the start nodes' task body. A bug
+    appears when it is first seen and again when it is reopened (ADO Resolved/Closed/Done/Removed → open, or reopened in PowerLoom); a text edit never fires again. Each bug gets its note and, in Flow mode, no task or stage. Nothing
+    waits for an earlier event: a bug that comes later is in a later sync's group.
+  - `ado.newPbi`: a new PBI from the mail import (`ImportSync.PrepareNewAsync`, replacing its Prepare) or from the sync (key `adoId`).
+  - `ado.newTask`: a new ADO Task in the sync's scope (key `adoId`); runs on its parent PBI, the Task's title and description in the
+    start nodes' task body. `ado.newTask` and `ado.newPbi` seed what exists on the first Flow-mode run.
+  - `pr.assigned` (a PR newly listed for the user, key `prId`) and `pr.newComment` (other reviewers' new comments on a reviewed PR,
+    key `prId:threads:comments`) run on a review task made for the run and claimed by the flow's first agent. A comment that
+    references a Bug work item (`#id`, `_workitems/edit/id`; not `PR #n`) is the bug's: no `pr.newComment`, no follow-up review in Management; the
+    bug (fetched when PowerLoom lacks it) joins the next bug batch.
+- Management groups bugs too: one new refinement task on the parent PBI covering only the listed bugs (each bug still gets its own
+  note, once the task exists; they are marked handed over in the transaction that creates it). The parent's status does not change; the
+  bugs follow the task's status (refined when it is done). A later bug gets a later task. `bug.report` starts its parent's batch
+  at once; a bug reported by a task of a flow execution (the server reads the execution from the `taskId` given, which the autotest agent
+  sends) is that execution's (`bug.handled_*`) and fires nothing. `flow_save` leaves a flow's trigger and approval as they are when
+  they are left out (`none` clears the trigger).
+- `flow_trigger_event` records each event once per vault, trigger and key with its outcome (`started`, `no-flow`, `failed`;
+  `seeded` for what existed before detection began), and `flow_execution.trigger_event_id` says which event started an execution.
+  Every flow on the trigger runs, one paid execution each; with none, the event is only recorded. An event is recorded before its message
+  is published: a pending one is published again by a minute sweep after three minutes, and an exception in a flow's start leaves the event
+  `partial`/`failed` for the retry (5 s, 30 s, 2 min, then the dead letters), which runs only the flows without an execution.
+
 ## Backups
 - `backup` service: one `pg_dump` at start, then daily at `BACKUP_CRON` (UTC) into `BACKUP_PATH` (default `./backups`); keeps `BACKUP_KEEP_DAYS` (14).
 - Restore: `docker compose stop powerloom agent-runner web`, then `docker compose run --rm backup sh /scripts/restore.sh /backups/<file>.dump`, then `docker compose start powerloom agent-runner web`.

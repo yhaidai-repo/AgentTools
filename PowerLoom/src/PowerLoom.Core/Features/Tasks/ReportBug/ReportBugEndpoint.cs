@@ -6,6 +6,8 @@ using System.Text.Json;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Pbis.Models;
+using PowerLoom.Features.Flows.Engine;
+using PowerLoom.Features.Pbis.BugBatches;
 using PowerLoom.Features.Tasks.ReportBug.Models;
 using PowerLoom.Infrastructure.Http;
 using PowerLoom.Persistence;
@@ -24,7 +26,7 @@ public static class ReportBugEndpoint
     private const int DefaultPriority = 2;
 
     [WolverinePost("/api/bugs")]
-    public static async Task<Results<Ok<ReportedBug>, ProblemHttpResult>> Post(ReportBugRequest request, PowerLoomDbContext db, IMessageBus bus, CancellationToken cancellation)
+    public static async Task<Results<Ok<ReportedBug>, ProblemHttpResult>> Post(ReportBugRequest request, PowerLoomDbContext db, BugBatchStarter batches, IMessageBus bus, CancellationToken cancellation)
     {
         var problem = ProblemOf(request);
 
@@ -45,6 +47,7 @@ public static class ReportBugEndpoint
         var bug = new NewPbi(parent.Vault, BugRule.BugTitle(request.Title.Trim()), BugRule.WorkItemType, request.Priority ?? DefaultPriority, Text(request.DescriptionMd), null, parent.AdoId);
         var requestId = request.ClientRequestId;
         var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { bug, actor }))));
+        var executionId = await FlowExecutionOfAsync(db, request.ReportingTaskId, cancellation);
         int adoId;
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellation))
         {
@@ -61,16 +64,46 @@ public static class ReportBugEndpoint
             {
                 adoId = await LocalPbis.CreateAsync(db, actor, bug, cancellation);
                 await Bugs.RecordAsync(db, adoId, parent.AdoId, BugSource.Internal, actor, cancellation);
+                await MarkFoundByExecutionAsync(db, adoId, executionId, cancellation);
                 if (requestId is not null)
                     await db.Database.ExecuteSqlAsync($"insert into bug_report_receipt values ({requestId}, {hash}, {adoId})", cancellation);
             }
             await transaction.CommitAsync(cancellation);
         }
         // Retry publication too: a response or bus failure after persistence still returns the same bug on retry.
-        await bus.PublishAsync(new PreparePbi(parent.Vault, adoId, actor));
+        await HandOutAsync(batches, bus, parent, adoId, actor, executionId, cancellation);
         await bus.PublishAsync(new PbiChanged(parent.Vault, parent.AdoId));
 
         return TypedResults.Ok(new ReportedBug(adoId, parent.AdoId));
+    }
+
+    // Found by a task of a flow execution, the bug is that execution's from the moment it exists (the same transaction), whatever the
+    // request's retry does later.
+    private static async Task MarkFoundByExecutionAsync(PowerLoomDbContext db, int adoId, string? executionId, CancellationToken cancellation)
+    {
+        if (executionId is not null)
+            await Bugs.MarkExecutionAsync(db, adoId, executionId, cancellation);
+    }
+
+    // Bugs follow the same rules as the sync's (user decision 2026-11-09): found by a flow execution's task, the bug is that
+    // execution's (its note is written, nothing else); otherwise it is handed over at once, in a group with the parent's other bugs
+    // not handed over yet.
+    private static async Task HandOutAsync(BugBatchStarter batches, IMessageBus bus, ParentPbi parent, int adoId, string actor, string? executionId, CancellationToken cancellation)
+    {
+        if (executionId is null)
+            await batches.StartAsync(parent.AdoId, cancellation);
+        else
+            await bus.PublishAsync(new PreparePbi(parent.Vault, adoId, actor, Mode: PrepareMode.NoteOnly));
+    }
+
+    private static async Task<string?> FlowExecutionOfAsync(PowerLoomDbContext db, string? taskId, CancellationToken cancellation)
+    {
+        if (string.IsNullOrWhiteSpace(taskId))
+            return null;
+
+        var data = await db.LocalItems.AsNoTracking().Where(item => item.Id == taskId).Select(item => item.Data).SingleOrDefaultAsync(cancellation);
+
+        return FlowTaskData.ExecutionIdOf(data);
     }
 
     private sealed record Receipt(string Hash, int AdoId);

@@ -25,7 +25,10 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
 
     private static readonly ItemStatus[] Waiting = [ItemStatus.Open, ItemStatus.Blocked];
 
-    public async Task<Outcome<FlowExecution>> RunAsync(string flowId, RunFlowInput input, CancellationToken cancellation)
+    public Task<Outcome<FlowExecution>> RunAsync(string flowId, RunFlowInput input, CancellationToken cancellation) => RunAsync(flowId, input, null, cancellation);
+
+    // `triggered`: the sync event the run is for (FlowTriggerRuns); its executions carry the event's id.
+    public async Task<Outcome<FlowExecution>> RunAsync(string flowId, RunFlowInput input, TriggeredRun? triggered, CancellationToken cancellation)
     {
         var flow = await db.Flows.AsNoTracking().SingleOrDefaultAsync(row => row.Id == flowId && row.Vault == input.Vault, cancellation);
 
@@ -34,12 +37,12 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
 
         var saved = FlowJson.Parse(flow.Definition);
         var graph = FlowGraph.Of(saved);
-        var problem = await targets.ProblemAsync(input.Vault, input.Target, graph, cancellation);
+        var problem = await targets.ProblemAsync(input.Vault, input.Target, graph, triggered, cancellation);
 
         if (problem is not null)
             return Failure(problem);
 
-        var started = await StartAsync(flow, saved, input.Target, graph, cancellation);
+        var started = await StartAsync(flow, saved, input.Target, graph, triggered, cancellation);
 
         if (!started.Ok)
             return started;
@@ -82,7 +85,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         return new FlowExecutionView(row.Id, row.FlowId, row.FlowVersion, row.Vault, row.TargetKind, row.PbiId, row.ItemId, row.Status, row.Error, row.StartedAt, row.FinishedAt, FlowJson.Parse(row.Definition), steps);
     }
 
-    // Approval comes from the run's task (FlowRunTargets.ApprovalAsync, user decision 2026-11-09): it becomes the definition
+    // Approval comes from the flow (FlowRunTargets.ApprovalOf, user decision 2026-11-09): it becomes the definition
     // copy's only one, so the engine's `node.Approval ?? flow approval` resolves to it whatever the saved flow and its nodes
     // still hold.
     private static FlowDefinitionInput WithRunApproval(FlowDefinitionInput definition, string approval)
@@ -93,18 +96,18 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
     // The execution row and, for a task target, the task becoming the first agent's: one transaction, so a task that
     // can't be taken leaves no execution behind. A new task is created in it too, and is recorded as a task target. The
     // run's approval is read from that task once it exists.
-    private async Task<Outcome<FlowExecution>> StartAsync(Flow flow, FlowDefinitionInput saved, FlowTargetInput target, FlowGraph graph, CancellationToken cancellation)
+    private async Task<Outcome<FlowExecution>> StartAsync(Flow flow, FlowDefinitionInput saved, FlowTargetInput target, FlowGraph graph, TriggeredRun? triggered, CancellationToken cancellation)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 
-        var (itemId, problem) = await TargetTaskIdAsync(flow.Vault, target, graph, cancellation);
+        var (itemId, problem) = await TargetTaskIdAsync(flow.Vault, target, graph, triggered, cancellation);
 
         if (problem is not null)
             return Failure(problem);
 
-        var definition = WithRunApproval(saved, await targets.ApprovalAsync(itemId, cancellation));
+        var definition = WithRunApproval(saved, FlowRunTargets.ApprovalOf(flow));
         var runGraph = FlowGraph.Of(definition);
-        var execution = await NewExecutionAsync(flow, FlowJson.Serialize(definition), target, itemId, cancellation);
+        var execution = await NewExecutionAsync(flow, FlowJson.Serialize(definition), target, itemId, triggered, cancellation);
 
         db.FlowExecutions.Add(execution);
         await db.SaveChangesAsync(cancellation);
@@ -120,17 +123,17 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
     }
 
     // The task the run is for: the target task, a task created now for a new-task target, none for a PBI.
-    private async Task<(string? ItemId, Problem? Problem)> TargetTaskIdAsync(string vault, FlowTargetInput target, FlowGraph graph, CancellationToken cancellation)
+    private async Task<(string? ItemId, Problem? Problem)> TargetTaskIdAsync(string vault, FlowTargetInput target, FlowGraph graph, TriggeredRun? triggered, CancellationToken cancellation)
     {
-        if (target.Kind != FlowTargetKinds.NewTask)
+        if (triggered is not { IsPullRequest: true } && target.Kind != FlowTargetKinds.NewTask)
             return (target.Kind == FlowTargetKinds.Task ? target.ItemId : null, null);
 
-        var created = await targets.CreateTaskAsync(vault, target, graph.StartNodes[0], cancellation);
+        var created = await targets.CreateTaskAsync(vault, target, graph.StartNodes[0], triggered, cancellation);
 
         return created.Ok ? (created.Value, null) : (null, created.Problem);
     }
 
-    private async Task<FlowExecution> NewExecutionAsync(Flow flow, string definition, FlowTargetInput target, string? itemId, CancellationToken cancellation)
+    private async Task<FlowExecution> NewExecutionAsync(Flow flow, string definition, FlowTargetInput target, string? itemId, TriggeredRun? triggered, CancellationToken cancellation)
     {
         return new FlowExecution
         {
@@ -142,6 +145,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
             TargetKind = itemId is null ? FlowTargetKinds.Pbi : FlowTargetKinds.Task,
             PbiId = target.Kind == FlowTargetKinds.Pbi ? target.PbiId : null,
             ItemId = itemId,
+            TriggerEventId = triggered?.EventId,
             Status = FlowStatuses.Running,
             StartedAt = DateTime.UtcNow,
         };

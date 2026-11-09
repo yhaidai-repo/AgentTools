@@ -14,6 +14,8 @@ public partial class FlowExecutionConfiguration : IEntityTypeConfiguration<FlowE
 
         entity.HasIndex(e => new { e.Vault, e.StartedAt }, "flow_execution_vault_started_idx").IsDescending(false, true);
 
+        entity.HasIndex(e => e.TriggerEventId, "flow_execution_trigger_event_idx").HasFilter("(trigger_event_id IS NOT NULL)");
+
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.FlowId).HasColumnName("flow_id");
         entity.Property(e => e.FlowVersion).HasColumnName("flow_version");
@@ -24,6 +26,7 @@ public partial class FlowExecutionConfiguration : IEntityTypeConfiguration<FlowE
         entity.Property(e => e.TargetKind).HasColumnName("target_kind");
         entity.Property(e => e.PbiId).HasColumnName("pbi_id");
         entity.Property(e => e.ItemId).HasColumnName("item_id");
+        entity.Property(e => e.TriggerEventId).HasColumnName("trigger_event_id");
         entity.Property(e => e.Status).HasColumnName("status");
         entity.Property(e => e.Error).HasColumnName("error");
         entity.Property(e => e.StartedAt)
@@ -36,6 +39,12 @@ public partial class FlowExecutionConfiguration : IEntityTypeConfiguration<FlowE
             .HasForeignKey(d => d.FlowId)
             .OnDelete(DeleteBehavior.Cascade)
             .HasConstraintName("flow_execution_flow_id_flow_id_fk");
+
+        // The event that started it; deleting an event leaves the execution.
+        entity.HasOne(d => d.TriggerEvent).WithMany(p => p.Executions)
+            .HasForeignKey(d => d.TriggerEventId)
+            .OnDelete(DeleteBehavior.SetNull)
+            .HasConstraintName("flow_execution_trigger_event_id_flow_trigger_event_id_fk");
 
         OnConfigurePartial(entity);
     }

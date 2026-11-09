@@ -1,0 +1,29 @@
+using System;
+
+namespace PowerLoom.Persistence.Entities;
+
+// One occurrence a sync raised for the flows of a vault (a new bug, a new ADO Task, a PR listed for the user, new reviewer
+// comments), recorded once per vault, trigger and subject; `Outcome` says what became of it. The executions it started
+// carry its id (`flow_execution.trigger_event_id`). For `ado.newTask` the rows are also the ADO Tasks already seen.
+public partial class FlowTriggerEvent
+{
+    public long Id { get; set; }
+
+    public string Vault { get; set; } = null!;
+
+    public string Trigger { get; set; } = null!;
+
+    public string SubjectKey { get; set; } = null!;
+
+    public string Payload { get; set; } = null!;
+
+    public string Outcome { get; set; } = null!;
+
+    public string? Detail { get; set; }
+
+    public DateTime RaisedAt { get; set; }
+
+    public virtual Vault VaultNavigation { get; set; } = null!;
+
+    public virtual ICollection<FlowExecution> Executions { get; set; } = new List<FlowExecution>();
+}

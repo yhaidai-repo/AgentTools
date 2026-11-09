@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
+using PowerLoom.Domain.Reviews;
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Flows.Engine;
@@ -21,8 +22,11 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
 {
     private static readonly KebabCaseNameTranslator Labels = new();
 
-    public async Task<Problem?> ProblemAsync(string vault, FlowTargetInput target, FlowGraph graph, CancellationToken cancellation)
+    public async Task<Problem?> ProblemAsync(string vault, FlowTargetInput target, FlowGraph graph, TriggeredRun? triggered, CancellationToken cancellation)
     {
+        if (triggered is { IsPullRequest: true })
+            return FirstAgentProblem(graph) ?? await MissingPbiProblemAsync(null, graph, cancellation);
+
         return target.Kind switch
         {
             FlowTargetKinds.Pbi => await PbiProblemAsync(vault, target, cancellation),
@@ -32,20 +36,15 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         };
     }
 
-    // Approval belongs to the task (user decision 2026-11-09): a run for a task (an open one, or the new one it created)
-    // takes its run config's approval, ask when unset; a run for a PBI asks.
-    public async Task<string> ApprovalAsync(string? taskId, CancellationToken cancellation)
+    // Approval belongs to the flow (user decision 2026-11-09, replacing the one that moved it to the task): every execution of
+    // it, run by hand or by a trigger, uses the flow's mode, ask when it holds anything else.
+    public static string ApprovalOf(Flow flow) => RunConfigs.IsApproval(flow.Approval) ? flow.Approval : RunConfigs.Ask;
+
+    public async Task<Outcome<string>> CreateTaskAsync(string vault, FlowTargetInput target, FlowNodeInput node, TriggeredRun? triggered, CancellationToken cancellation)
     {
-        if (taskId is null)
-            return RunConfigs.Ask;
+        if (triggered is { IsPullRequest: true, Payload.PrId: { } prId })
+            return await ReviewQueueing.CreateForFlowAsync(db, prId, triggered.Trigger == FlowTriggers.PrNewComment ? triggered.Payload.Threads ?? [] : null, cancellation);
 
-        var approval = await db.Database.SqlQuery<string>($"select data->'runConfig'->>'approval' as \"Value\" from local_item where id = {taskId}").FirstOrDefaultAsync(cancellation);
-
-        return RunConfigs.IsApproval(approval) ? approval! : RunConfigs.Ask;
-    }
-
-    public async Task<Outcome<string>> CreateTaskAsync(string vault, FlowTargetInput target, FlowNodeInput node, CancellationToken cancellation)
-    {
         var newTask = new NewTask(vault, node.Kind!, target.Title ?? "", target.Description ?? "", target.AcceptanceCriteria ?? "", target.PbiId, target.Repos ?? [], RunConfig: new RunConfig(target.Approval ?? RunConfigs.Ask));
         var created = await taskCreation.CreateAsync(newTask, cancellation);
 
