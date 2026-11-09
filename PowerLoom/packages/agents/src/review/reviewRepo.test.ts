@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { RepoRef } from "@agenttools/runtime";
-import { reviewRepo } from "./ReviewWriter";
+import { reviewRepo } from "./reviewCheckout";
 import { repoFolderName } from "../repos/agentRepos";
 
 const ref = (name: string): RepoRef => ({ name, remoteUrl: "https://example.invalid/synthetic", defaultBranch: "main" });

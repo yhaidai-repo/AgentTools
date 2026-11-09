@@ -264,7 +264,6 @@ export type { DiagnosticsPort, PerformanceHistory, TelemetryPage, TelemetryLog, 
 export type { FindingData } from "./models/FindingData";
 export type { SubmitFindingRequest } from "./models/SubmitFindingRequest";
 export * from "./pbiImports";
-export * from "./codeReviews";
 export type { PullRequestSettings } from "./models/PullRequestSettings";
 export * from "./vaultReview";
 export * from "./taskSchedules";

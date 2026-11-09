@@ -17,7 +17,6 @@ namespace PowerLoom.Domain.Reviews;
 // when other reviewers comment on a PR that was reviewed. Both go to the pool (`agent:*`) like every other task.
 public static class ReviewQueueing
 {
-    public const string Agent = "code-review";
     public const string ReviewerCommentsTrigger = "reviewer-comments";
 
     private const int TitleMax = 120;

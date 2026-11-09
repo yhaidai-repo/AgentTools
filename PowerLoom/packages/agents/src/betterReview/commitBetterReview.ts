@@ -1,8 +1,8 @@
 import { codeReview, type localItem } from "@powerloom/db";
 import { eq, sql } from "drizzle-orm";
 import { createHash } from "node:crypto";
-import { applyUpdates, insertComments, markOutdated, recordReviewVersion } from "../codeReview/commitReview";
-import { recordLocalRepoHead } from "../codeReview/localRepoHead";
+import { applyUpdates, insertComments, markOutdated, recordReviewVersion } from "../review/reviewRecords";
+import { recordLocalRepoHead } from "../review/localRepoHead";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { DocsVault } from "../models/DocsVault";
 import { addRunOutputs } from "../tasks/runOutputs";
@@ -12,7 +12,7 @@ import type { ReviewerNote } from "./models/ReviewerNote";
 import { renderSummary } from "./renderSummary";
 import { appendReviewRules } from "./reviewRules";
 import { commentKeys, lastCommentIds, reviewerNotesWithCarried } from "./threadsSeen";
-import { commentGate, publishReview, unresolvedComments } from "../codeReview/reviewPublication";
+import { commentGate, publishReview, unresolvedComments } from "../review/reviewPublication";
 
 type ItemRow = typeof localItem.$inferSelect;
 

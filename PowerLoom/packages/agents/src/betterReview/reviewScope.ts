@@ -1,7 +1,7 @@
 import type { PullRequestCheckout, RepoCache, RepoRef } from "@agenttools/runtime";
-import type { DiffFile } from "../codeReview/models/DiffFile";
-import type { DiffScope } from "../codeReview/models/DiffScope";
-import { parseUnifiedDiff, selectScope } from "../codeReview/prDiff";
+import type { DiffFile } from "../review/models/DiffFile";
+import type { DiffScope } from "../review/models/DiffScope";
+import { parseUnifiedDiff, selectScope } from "../review/prDiff";
 import type { ReviewMode } from "./models/ReviewMode";
 
 export interface ScopeChoice {

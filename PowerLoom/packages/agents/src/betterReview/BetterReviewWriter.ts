@@ -1,11 +1,11 @@
 import type { ReviewTaskData } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
 import type { ToolDefinition } from "@agenttools/runtime";
-import { checkoutPullRequest, removeCheckout, reviewRepo } from "../codeReview/ReviewWriter";
-import { loadPullRequest } from "../codeReview/loadReviewContext";
-import { findOutdatedComments } from "../codeReview/outdatedComments";
-import { parseUnifiedDiff } from "../codeReview/prDiff";
-import { reviewCheckoutsRoot } from "../codeReview/reviewCheckouts";
+import { checkoutPullRequest, removeCheckout, reviewRepo } from "../review/reviewCheckout";
+import { loadPullRequest } from "../review/loadReviewContext";
+import { findOutdatedComments } from "../review/outdatedComments";
+import { parseUnifiedDiff } from "../review/prDiff";
+import { reviewCheckoutsRoot } from "../review/reviewCheckouts";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { OpenReposOptions } from "../models/OpenReposOptions";
 import type { RepoSource } from "../models/RepoSource";
