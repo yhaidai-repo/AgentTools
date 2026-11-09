@@ -82,8 +82,9 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             pbiId = await TargetPbiIdAsync(db, execution, cancellation);
 
             var repos = await TargetReposAsync(db, execution, cancellation);
+            var triggerText = graph.StartNodes.Any(node => tasks.Of(node.Id) is null) ? await FlowTriggerText.ReadAsync(db, execution, cancellation) : null;
 
-            created = await CreateStartTasksAsync(execution, pbiId, repos, graph, flowName, tasks, cancellation);
+            created = await CreateStartTasksAsync(execution, pbiId, repos, graph, flowName, triggerText, tasks, cancellation);
             toDispatch = AgentsToDispatch(tasks, created).ToList();
             Settle(execution, graph, tasks, created);
             await db.SaveChangesAsync(cancellation);
@@ -122,17 +123,17 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
         return ItemData.StringsOf(data, FlowTaskData.Repos);
     }
 
-    private async Task<List<LocalItem>> CreateStartTasksAsync(FlowExecution execution, int? pbiId, IReadOnlyList<string> repos, FlowGraph graph, string flowName, FlowExecutionTasks tasks, CancellationToken cancellation)
+    private async Task<List<LocalItem>> CreateStartTasksAsync(FlowExecution execution, int? pbiId, IReadOnlyList<string> repos, FlowGraph graph, string flowName, string? triggerText, FlowExecutionTasks tasks, CancellationToken cancellation)
     {
         var created = new List<LocalItem>();
 
         foreach (var node in graph.StartNodes.Where(node => tasks.Of(node.Id) is null))
-            created.Add(await CreateTaskAsync(execution, pbiId, repos, graph, node, flowName, cancellation));
+            created.Add(await CreateTaskAsync(execution, pbiId, repos, graph, node, flowName, triggerText, cancellation));
 
         return created;
     }
 
-    private async Task<LocalItem> CreateTaskAsync(FlowExecution execution, int? pbiId, IReadOnlyList<string> repos, FlowGraph graph, FlowNodeInput node, string flowName, CancellationToken cancellation)
+    private async Task<LocalItem> CreateTaskAsync(FlowExecution execution, int? pbiId, IReadOnlyList<string> repos, FlowGraph graph, FlowNodeInput node, string flowName, string? triggerText, CancellationToken cancellation)
     {
         var title = FlowTaskData.TitleOf(node, flowName, execution, pbiId);
         var prefix = FlowTaskData.PrefixOf(node.Kind!);
@@ -147,7 +148,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             Title = title,
             Status = ItemStatus.Open,
             Assignee = AgentStages.AssigneeOf(node.Agent!),
-            Body = BodyOf(execution, pbiId, flowName, title),
+            Body = BodyOf(execution, pbiId, flowName, title, triggerText),
             Data = FlowTaskData.Serialize(execution, node, runConfig, title, [], repos),
             HeldBy = "[]",
         };
@@ -161,9 +162,11 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
         return task;
     }
 
-    private static string BodyOf(FlowExecution execution, int? pbiId, string flowName, string title)
+    private static string BodyOf(FlowExecution execution, int? pbiId, string flowName, string title, string? triggerText)
     {
-        return $"Step \"{title}\" of flow \"{flowName}\" ({execution.Id}) for {FlowTaskData.TargetOf(execution, pbiId)}.";
+        var step = $"Step \"{title}\" of flow \"{flowName}\" ({execution.Id}) for {FlowTaskData.TargetOf(execution, pbiId)}.";
+
+        return triggerText is null ? step : $"{step}{Paragraphs}{triggerText}";
     }
 
     // The agents with an open task of the execution: the dispatcher starts the ones whose dependencies are Done (a hand-off

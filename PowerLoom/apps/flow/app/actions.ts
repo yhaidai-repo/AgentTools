@@ -12,6 +12,7 @@ import { revalidatePath } from "next/cache";
 import { runFlowCommand } from "@/lib/commandContext";
 import { requireVault } from "@/lib/currentVault";
 import type { SavedDefinition } from "@/models/FlowDefinition";
+import type { FlowSettings } from "@/models/FlowSettings";
 
 // The Flow app's changes, each one a command through PowerLoom's API (lib/commandContext.ts); the pages re-read the
 // database afterwards. Expected failures (a definition PowerLoom refuses, a flow that still runs) come back as messages.
@@ -24,9 +25,9 @@ export interface SavedFlowResult {
 }
 
 /** `position` is where a new flow's group sits: it is stored right after the first save, so the group stays where it was drawn. */
-export async function saveFlowAction(input: { id: string | null; name: string; definition: SavedDefinition; position?: FlowPosition }): Promise<Outcome<SavedFlowResult>> {
+export async function saveFlowAction(input: { id: string | null; name: string; definition: SavedDefinition; settings: FlowSettings; position?: FlowPosition }): Promise<Outcome<SavedFlowResult>> {
   const vault = await requireVault();
-  const outcome = await runFlowCommand(saveFlowCommand, { id: input.id, vault, name: input.name, definition: input.definition });
+  const outcome = await runFlowCommand(saveFlowCommand, { id: input.id, vault, name: input.name, definition: input.definition, trigger: input.settings.trigger ?? "none", approval: input.settings.approval });
 
   if (!outcome.ok) return outcome;
   if (input.id === null && input.position) {
@@ -54,7 +55,7 @@ export async function deleteFlowAction(id: string): Promise<Outcome<{ name: stri
   return { ok: true, value: { name: outcome.value.name } };
 }
 
-/** The run's approval comes from its task (a PBI run asks). */
+/** The run's approval is the flow's own setting. */
 export async function runFlowAction(id: string, target: FlowTarget): Promise<Outcome<{ executionId: string }>> {
   const vault = await requireVault();
   const outcome = await runFlowCommand(runFlow, { id, vault, target });

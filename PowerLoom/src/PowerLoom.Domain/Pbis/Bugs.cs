@@ -6,20 +6,53 @@ using PowerLoom.Persistence.Enums;
 
 namespace PowerLoom.Domain.Pbis;
 
-// Bugs are prepared without the user (user decision 2026-10-09): a new one, or one whose content changed, gets its
-// refinement task. PBIs stay manual.
+// Bugs go out to their parents without the user (user decision 2026-10-09, 2026-11-09): a bug that appeared (first seen, or
+// reopened) and was not handed over at that appearance is handed over, grouped by parent PBI, once per sync. PBIs stay manual.
 public static class Bugs
 {
-    // The sync sets these; a bug in one of them hasn't got its refinement task yet (or needs it again).
-    private static readonly PipelineStatus[] NeedsPrepare = [PipelineStatus.New, PipelineStatus.Stale];
+    public const string BatchKind = "batch";
+    public const string ExecutionKind = "execution";
 
-    public static async Task<List<BugToPrepare>> ToPrepareAsync(PowerLoomDbContext db, CancellationToken cancellation)
+    // The bugs still to hand to their parents (all, or one parent's): not closed, and not handed over at the appearance they have.
+    // A text edit changes nothing. A bug a flow execution handles (reported by one of its tasks) is never listed again.
+    public static async Task<List<BugToPrepare>> ToPrepareAsync(PowerLoomDbContext db, int? parentId, CancellationToken cancellation)
     {
         return await db.Bugs.AsNoTracking()
-            .Where(bug => NeedsPrepare.Contains(bug.WorkItem.PipelineStatus))
-            .OrderBy(bug => bug.WorkItemId)
-            .Select(bug => new BugToPrepare(bug.WorkItemId, bug.WorkItem.Vault))
+            .Where(bug => bug.WorkItem.PipelineStatus != PipelineStatus.Closed && (parentId == null || bug.PbiId == parentId))
+            .Where(bug => bug.HandledKind == null || (bug.HandledKind != ExecutionKind && bug.HandledAppearance < bug.Appearance))
+            .OrderBy(bug => bug.PbiId).ThenBy(bug => bug.WorkItemId)
+            .Select(bug => new BugToPrepare(bug.WorkItemId, bug.WorkItem.Vault, bug.PbiId, bug.WorkItem.Title, bug.WorkItem.DescriptionMd ?? "", bug.Appearance))
             .ToListAsync(cancellation);
+    }
+
+    // The bugs are handed over at the appearance that was read with them (`batch` names the event's key or the refinement task).
+    public static Task MarkHandedOverAsync(PowerLoomDbContext db, IReadOnlyCollection<BugToPrepare> bugs, string batch, CancellationToken cancellation)
+    {
+        var ids = bugs.Select(bug => bug.AdoId).ToArray();
+        var appearances = bugs.Select(bug => bug.Appearance).ToArray();
+
+        return db.Database.ExecuteSqlAsync($"""
+            update bug
+            set handled_kind = {BatchKind}, handled_batch = {batch}, handled_execution_id = null, handled_at = now(), handled_appearance = handed.appearance
+            from unnest({ids}, {appearances}) as handed(id, appearance)
+            where bug.work_item_id = handed.id
+            """, cancellation);
+    }
+
+    // A bug a flow execution found: the execution's, whatever appears later.
+    public static Task MarkExecutionAsync(PowerLoomDbContext db, int bugId, string executionId, CancellationToken cancellation)
+    {
+        return db.Database.ExecuteSqlAsync($"""
+            update bug
+            set handled_kind = {ExecutionKind}, handled_batch = null, handled_execution_id = {executionId}, handled_at = now(), handled_appearance = appearance
+            where work_item_id = {bugId}
+            """, cancellation);
+    }
+
+    // The bug was reopened: it appears again. No row (the item is no bug) changes nothing.
+    public static Task AppearAgainAsync(PowerLoomDbContext db, int workItemId, CancellationToken cancellation)
+    {
+        return db.Bugs.Where(bug => bug.WorkItemId == workItemId).ExecuteUpdateAsync(set => set.SetProperty(bug => bug.Appearance, bug => bug.Appearance + 1), cancellation);
     }
 
     // Records a child work item as a bug of its parent, with the parent's status at that moment. A bug already recorded

@@ -1,10 +1,10 @@
-import type { ReviewContext } from "../../codeReview/models/ReviewContext";
+import type { ReviewContext } from "../../review/models/ReviewContext";
 import type { OtherReviews } from "./OtherReviews";
 import type { ResearchFollowUp } from "./ResearchFollowUp";
 import type { ReviewerNote } from "./ReviewerNote";
 import type { ReviewRules } from "./ReviewRules";
 
-// Code review's context plus what Better Review reads before it starts: each linked PBI in full, the repo's review
+// The review context plus what Better Review reads before it starts: each linked PBI in full, the repo's review
 // rules, the other reviewers' threads, the research earlier runs asked for, and the last review.
 export interface BetterReviewContext extends ReviewContext {
   pbiTexts: { adoId: number; text: string }[];

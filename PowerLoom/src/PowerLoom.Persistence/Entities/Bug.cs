@@ -19,7 +19,26 @@ public partial class Bug
 
     public BugSource Source { get; set; }
 
+    // How often the bug appeared (user decision 2026-11-09): when it is first seen (1) and again each time it is reopened in ADO
+    // (Resolved/Closed/Done/Removed → open) or in PowerLoom; a text edit changes nothing.
+    public int Appearance { get; set; } = 1;
+
+    // How the bug was handed over once: `batch` (a refinement task of its parent, or an `ado.newBug` event), or `execution` (reported
+    // by a task of a flow execution, which handles it through its calls). `HandledAppearance` is the appearance handed over: a
+    // reopened bug is new again, never an execution-handled one.
+    public string? HandledKind { get; set; }
+
+    public int? HandledAppearance { get; set; }
+
+    public string? HandledBatch { get; set; }
+
+    public string? HandledExecutionId { get; set; }
+
+    public DateTime? HandledAt { get; set; }
+
     public virtual WorkItem Pbi { get; set; } = null!;
 
     public virtual WorkItem WorkItem { get; set; } = null!;
+
+    public virtual FlowExecution? HandledExecution { get; set; }
 }

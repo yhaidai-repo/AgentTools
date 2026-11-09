@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Breadcrumbs, LocalTime } from "@powerloom/ui";
 import type { ExecutionView as View } from "@/lib/views";
+import { StartedBy } from "./StartedBy";
 import { StatusBadge } from "./StatusBadge";
 import { TargetLink } from "./TargetLink";
 
@@ -34,6 +35,7 @@ function ExecutionFacts({ execution }: { execution: View }) {
   return (
     <p className="exec-facts">
       <span>v{execution.flowVersion}</span>
+      <StartedBy view={execution} />
       <span>started <LocalTime date={execution.startedAt} /></span>
       {execution.finishedAt && <span>finished <LocalTime date={execution.finishedAt} /></span>}
       {execution.status === "running" && <span className="exec-live">live</span>}

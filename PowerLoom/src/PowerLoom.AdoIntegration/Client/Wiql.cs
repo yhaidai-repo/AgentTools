@@ -3,7 +3,10 @@ namespace PowerLoom.AdoIntegration.Client;
 // The sync's queries: one sprint at a time; empty states or user means no filter on that field.
 public static class Wiql
 {
-    private const string PbiTypes = "('Product Backlog Item', 'Bug')";
+    // The work item types that are PBIs (top-level items of the backlog); Tasks and other child items are not.
+    public static readonly IReadOnlyList<string> PbiTypeNames = ["Product Backlog Item", "Bug"];
+
+    private static readonly string PbiTypes = $"({string.Join(", ", PbiTypeNames.Select(Quote))})";
 
     public static string SprintScope(string project, string iterationPath, IReadOnlyList<string> states, string user)
     {

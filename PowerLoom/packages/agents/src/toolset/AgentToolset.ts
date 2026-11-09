@@ -12,7 +12,6 @@ import { VAULT_REVIEW_INTEGRATION, VaultReviewWriter } from "../vaultReview/Vaul
 import { PlanWriter, WRITE_PLAN_INTEGRATION } from "../planning/PlanWriter";
 import { ImplementationWriter, WRITE_IMPLEMENTATION_INTEGRATION } from "../implementation/ImplementationWriter";
 import { RefinementWriter, WRITE_REFINEMENT_INTEGRATION } from "../betterRefinement/RefinementWriter";
-import { CODE_REVIEW_INTEGRATION, ReviewWriter } from "../codeReview/ReviewWriter";
 import { BETTER_REVIEW_INTEGRATION, BetterReviewWriter } from "../betterReview/BetterReviewWriter";
 import { DEMONSTRATION_INTEGRATION, DemonstrationWriter } from "../demonstration/DemonstrationWriter";
 import { demonstrationTools } from "../demonstration/toolPolicy";
@@ -22,8 +21,6 @@ import { CONFLUENCE_INTEGRATION, createConfluenceTools } from "../confluenceTool
 import { DEVHUB_INTEGRATION, createDevHubTools } from "../devHubTools";
 import { BROWSER_INTEGRATION, createBrowserToolset } from "../browser/browserToolset";
 import { SANDBOX_INTEGRATION, createSandboxTools } from "../sandbox/sandboxTools";
-import { LiveTestRun } from "../liveTest/LiveTestRun";
-import { LIVE_TEST_INTEGRATION } from "../liveTest/liveTestTools";
 import { DuplicateGuard } from "../DuplicateGuard";
 import { DbFailureReportStore } from "../failureReport/DbFailureReportStore";
 import { FailureReportRun } from "../failureReport/FailureReportRun";
@@ -101,8 +98,6 @@ export class AgentToolset {
   private readonly writers: RunWriter[];
   /** What report_failure has recorded in this run: its cap and one report per cause. */
   private readonly failureReports = new FailureReportRun();
-  /** PowerLoom's commands against the live system, when the Config grants powerloomLiveTest. */
-  private readonly liveTest: LiveTestRun | null;
   private log: ReadLog | null = null;
   private offer: OfferedTool[] = [];
   /** The run's GitHub working copies while its agent has GitHub (write); removed by cleanUp(). */
@@ -125,7 +120,6 @@ export class AgentToolset {
     this.estimate = new RunEstimate(offersEstimate(context.agent));
     this.writers = input.writers ?? grantedWriters(context, task);
     this.gitHub = context.agent.capabilities.integrations?.[GITHUB_WRITE_INTEGRATION] === true ? new GitHubWorkspace(context.deps.repoCache, session.runId, task.id, `PowerLoom (${context.agent.label})`) : null;
-    this.liveTest = input.liveTest === undefined ? LiveTestRun.granted(context.agent, context.deps) : input.liveTest;
   }
 
   /** Removes what the run left on this PC (its GitHub working copies); what it pushed stays on GitHub. */
@@ -154,30 +148,15 @@ export class AgentToolset {
 
     const reading = this.readingGroups();
     const writing = [{ source: SKILLS_SOURCE, tools: this.context.skills.tools }, ...this.writingGroups(this.log)];
-    const live = this.liveTestGroups([...toolsOf(reading), ...toolsOf(writing)]);
 
-    this.offer = offeredTools([...reading, live.reads, ...writing, live.writes]);
+    this.offer = offeredTools([...reading, ...writing]);
 
-    return withLimitNotes([...recordReads(toolsOf([...reading, live.reads]), this.log), ...toolsOf([...writing, live.writes])], () => this.use(), RESULT_TOOL);
+    return withLimitNotes([...recordReads(toolsOf(reading), this.log), ...toolsOf(writing)], () => this.use(), RESULT_TOOL);
   }
 
   /** What tools() gave the run, each with what gave it, for the Tools tab. */
   get offered(): OfferedTool[] {
     return this.offer;
-  }
-
-  /** Removes what the live test created and records it in the trace; a no-op without a live test or once it holds
-   *  nothing. Never throws: the run's own outcome stands. */
-  async cleanUpLiveTest(): Promise<void> {
-    if (!this.liveTest?.holdsData) {
-      return;
-    }
-
-    try {
-      await this.session.phase("live-test-cleanup", { ...(await this.liveTest.cleanUp()) });
-    } catch (error) {
-      console.error(`live-test cleanup of RUN-${this.session.runId} failed: ${error instanceof Error ? error.message : String(error)}`);
-    }
   }
 
   /** What the run has read, for the runner's own result tools; exists once tools() was called. */
@@ -326,14 +305,6 @@ export class AgentToolset {
     ];
   }
 
-  // The live test's command tools, minus the names the run already has.
-  private liveTestGroups(existing: ToolDefinition<any>[]): { reads: ToolGroup; writes: ToolGroup } {
-    const source = grantSource(this.context.agent, LIVE_TEST_INTEGRATION);
-    const tools = this.liveTest ? this.liveTest.tools(new Set(existing.map((tool) => tool.name))) : { reads: [], writes: [] };
-
-    return { reads: { source, tools: tools.reads }, writes: { source, tools: tools.writes } };
-  }
-
   // The vault's catalog of enabled repos: what open_repo can add, and what refinement names in its repos.
   private catalogTools(): ToolDefinition<any>[] {
     return [listReposTool(this.context.deps.db, this.task.vault)];
@@ -395,7 +366,6 @@ export function grantedWriters(context: TaskContext, task: ItemRow): RunWriter[]
     ...(integrations[WRITE_PLAN_INTEGRATION] === true ? [new PlanWriter(context)] : []),
     ...(integrations[WRITE_IMPLEMENTATION_INTEGRATION] === true ? [new ImplementationWriter(context)] : []),
     ...(integrations[WRITE_REFINEMENT_INTEGRATION] === true && task.pbiId !== null ? [new RefinementWriter(context)] : []),
-    ...(integrations[CODE_REVIEW_INTEGRATION] === true ? [new ReviewWriter(context)] : []),
     ...(integrations[BETTER_REVIEW_INTEGRATION] === true ? [new BetterReviewWriter(context)] : []),
     ...(integrations[AUTOTEST_INTEGRATION] === true ? [new AutotestWriter(context)] : []),
     ...(integrations[DEMONSTRATION_INTEGRATION] === true ? [new DemonstrationWriter(context)] : []),

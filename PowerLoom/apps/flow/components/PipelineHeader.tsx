@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PopoverAnchor } from "@/models/PopoverAnchor";
 import type { PipelineView } from "@/models/PipelineView";
+import { PipelineSettings } from "./PipelineSettings";
 
 // The header of a pipeline's group: its name, while folded how many agents it holds, an unsaved dot and a chip linking to
 // the execution that runs now. Collapse (a chevron: down when open, right when folded), Save (only when changed), Run (a
@@ -15,6 +16,7 @@ export function PipelineHeader({ view, actions }: HeaderPartProps) {
     <div className="pipeline-header" onPointerDown={() => actions.focus(view.id)}>
       <input className="name nodrag" size={nameSize(view.name)} value={view.name} onChange={(event) => actions.rename(view.id, event.target.value)} placeholder="Pipeline name" aria-label="Pipeline name" />
       {view.collapsed && <AgentSummary count={view.agentCount} />}
+      {!view.collapsed && <PipelineSettings view={view} actions={actions} />}
       {view.dirty && <UnsavedDot saved={view.saved} />}
       {view.runningExecutionId && <ExecutionChip executionId={view.runningExecutionId} />}
       <div className="pipeline-controls reveal">

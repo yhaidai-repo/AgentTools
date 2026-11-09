@@ -55,7 +55,7 @@ public sealed class ReviewSyncClosureGateTests(PowerLoomHost host)
         var expectedClose = scenario != "running";
         var summary = github
             ? await new GitHubPullRequestSync(db).RunAsync(vault, new GitHubSettings { Enabled = true, Login = "synthetic" }, new FakeGitHubClient(), CancellationToken.None)
-            : await ActivatorUtilities.CreateInstance<PullRequestSync>(scope.ServiceProvider).RunAsync(vault, new AdoSettings { User = "synthetic" }, new PullRequestSettings(), new FakeAdoClient(), CancellationToken.None);
+            : await ActivatorUtilities.CreateInstance<PullRequestSync>(scope.ServiceProvider).RunAsync(vault, new AdoSettings { User = "synthetic" }, new PullRequestSettings(), new FakeAdoClient(), null, CancellationToken.None);
         Assert.Contains(expectedClose ? "1 closed" : "0 closed", summary);
         db.ChangeTracker.Clear();
         var persisted = await db.PullRequests.Include(row => row.CodeReview).SingleAsync(row => row.Id == id);
@@ -79,7 +79,7 @@ public sealed class ReviewSyncClosureGateTests(PowerLoomHost host)
             // The first check already unlisted the PR; retry must still finish closing its review.
             var retried = github
                 ? await new GitHubPullRequestSync(db).RunAsync(vault, new GitHubSettings { Enabled = true, Login = "synthetic" }, new FakeGitHubClient(), CancellationToken.None)
-                : await ActivatorUtilities.CreateInstance<PullRequestSync>(scope.ServiceProvider).RunAsync(vault, new AdoSettings { User = "synthetic" }, new PullRequestSettings(), new FakeAdoClient(), CancellationToken.None);
+                : await ActivatorUtilities.CreateInstance<PullRequestSync>(scope.ServiceProvider).RunAsync(vault, new AdoSettings { User = "synthetic" }, new PullRequestSettings(), new FakeAdoClient(), null, CancellationToken.None);
             Assert.Contains("1 closed", retried);
             db.ChangeTracker.Clear();
             Assert.Equal(ReviewStatus.Closed, (await db.CodeReviews.SingleAsync(row => row.PrId == id)).Status);

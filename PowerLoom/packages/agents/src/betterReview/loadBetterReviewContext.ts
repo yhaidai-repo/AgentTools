@@ -7,8 +7,8 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { ADO_INTEGRATION } from "../ado/adoTools";
 import { PULL_REQUESTS, adoResource } from "../ado/adoToolResults";
 import { withoutSystemComments } from "../ado/pullRequestMarkdown";
-import { loadReviewContext } from "../codeReview/loadReviewContext";
-import { GITHUB_ORIGIN, LOCAL_REPO_ORIGIN } from "../codeReview/localRepoHead";
+import { loadReviewContext } from "../review/loadReviewContext";
+import { GITHUB_ORIGIN, LOCAL_REPO_ORIGIN } from "../review/localRepoHead";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 import type { TaskContext } from "../models/TaskContext";
@@ -21,11 +21,11 @@ import type { ReviewRules } from "./models/ReviewRules";
 type PullRequestRow = typeof pullRequest.$inferSelect;
 
 // A PBI's whole context can be long (answers, related items); a PR linking many PBIs gets the first ones in full and the
-// rest as code review's summaries, which read_pbi opens.
+// rest as summaries, which read_pbi opens.
 const MAX_FULL_PBIS = 3;
 const MAX_PBI_CHARS = 15_000;
 
-// Code review's context, plus what Better Review reads before it starts (user decision 2026-10-16): the linked PBIs in
+// The review context, plus what Better Review reads before it starts (user decision 2026-10-16): the linked PBIs in
 // full (goals and acceptance criteria), the repo's review rules, the other reviewers' ADO threads, the research earlier
 // runs of this review asked for, and the last review's commit.
 export async function loadBetterReviewContext(context: TaskContext, pr: PullRequestRow, repo: RepoRef, access: OutsideAccessContext): Promise<BetterReviewContext> {

@@ -1,4 +1,4 @@
-import type { Flow, FlowExecution, FlowTarget, FlowWorkPort } from "@powerloom/core";
+import { FLOW_TRIGGERS, type Flow, type FlowExecution, type FlowTarget, type FlowWorkPort } from "@powerloom/core";
 import type { PowerLoomClient } from "./createPowerLoomClient";
 import type { components } from "./schema";
 import { powerloomFailure } from "./powerloomFailure";
@@ -7,7 +7,7 @@ import { powerloomFailure } from "./powerloomFailure";
 export function flowWorkPort(powerloom: PowerLoomClient): FlowWorkPort {
   return {
     async saveFlow(input) {
-      const { data, error, response } = await powerloom.PUT("/api/flows", { body: { id: input.id, vault: input.vault, name: input.name, definition: definitionBody(input.definition) } });
+      const { data, error, response } = await powerloom.PUT("/api/flows", { body: { id: input.id, vault: input.vault, name: input.name, definition: definitionBody(input.definition), trigger: input.trigger ?? null, approval: input.approval ?? null } });
 
       return data ? { ok: true, value: flowOf(data) } : powerloomFailure(error, response);
     },
@@ -71,7 +71,12 @@ function approvalOf(approval: string | null | undefined): { approval?: "ask" | "
 }
 
 function flowOf(saved: components["schemas"]["SavedFlow"]): Flow {
-  return { id: saved.id, vault: saved.vault, name: saved.name, version: saved.version, definition: definitionOf(saved.definition), createdAt: new Date(saved.createdAt), updatedAt: new Date(saved.updatedAt) };
+  return { id: saved.id, vault: saved.vault, name: saved.name, version: saved.version, definition: definitionOf(saved.definition), trigger: triggerOf(saved.trigger), approval: saved.approval === "auto" ? "auto" : "ask", createdAt: new Date(saved.createdAt), updatedAt: new Date(saved.updatedAt) };
+}
+
+// The flow's trigger as the schema has it; null for a word this client doesn't know.
+function triggerOf(trigger: string | null | undefined): Flow["trigger"] {
+  return (FLOW_TRIGGERS as readonly (string | null | undefined)[]).includes(trigger) ? (trigger as Flow["trigger"]) : null;
 }
 
 function executionOf(view: components["schemas"]["FlowExecutionView"]): FlowExecution {
@@ -89,6 +94,8 @@ function executionOf(view: components["schemas"]["FlowExecutionView"]): FlowExec
     finishedAt: view.finishedAt ? new Date(view.finishedAt) : null,
     definition: definitionOf(view.definition),
     // The API's step view carries no run id; the Flow app re-reads the execution from the database, which does.
+    // A run started here is by hand; the Flow app re-reads the execution from the database, which knows the event.
+    startedBy: null,
     steps: view.steps.map((step) => ({ nodeId: step.nodeId, itemId: step.itemId ?? null, status: step.status as FlowExecution["steps"][number]["status"], runs: step.runs, lastRunId: null, agent: step.agent, kind: step.kind })),
   };
 }

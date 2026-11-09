@@ -15,7 +15,7 @@ public static class ReviewsEndpoints
 {
     private const string Actor = "human";
 
-    // A full review of the PR's current commit; the web then dispatches the code-review agent.
+    // A full review of the PR's current commit; a review agent takes it from the pool.
     [WolverinePost("/api/reviews/queue")]
     public static async Task<Ok<ReviewsResult>> Queue(ReviewIds request, PowerLoomDbContext db, CancellationToken cancellation)
     {

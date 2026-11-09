@@ -271,6 +271,12 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("work_item_id");
 
+                    b.Property<int>("Appearance")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("appearance");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -280,6 +286,26 @@ namespace PowerLoom.Persistence.Migrations
                     b.Property<PipelineStatus>("FoundIn")
                         .HasColumnType("pipeline_status")
                         .HasColumnName("found_in");
+
+                    b.Property<int?>("HandledAppearance")
+                        .HasColumnType("integer")
+                        .HasColumnName("handled_appearance");
+
+                    b.Property<DateTime?>("HandledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("handled_at");
+
+                    b.Property<string>("HandledBatch")
+                        .HasColumnType("text")
+                        .HasColumnName("handled_batch");
+
+                    b.Property<string>("HandledExecutionId")
+                        .HasColumnType("text")
+                        .HasColumnName("handled_execution_id");
+
+                    b.Property<string>("HandledKind")
+                        .HasColumnType("text")
+                        .HasColumnName("handled_kind");
 
                     b.Property<int>("PbiId")
                         .HasColumnType("integer")
@@ -699,6 +725,13 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("id");
 
+                    b.Property<string>("Approval")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("ask")
+                        .HasColumnName("approval");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -718,6 +751,10 @@ namespace PowerLoom.Persistence.Migrations
                     b.Property<string>("Position")
                         .HasColumnType("jsonb")
                         .HasColumnName("position");
+
+                    b.Property<string>("Trigger")
+                        .HasColumnType("text")
+                        .HasColumnName("trigger");
 
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
@@ -741,6 +778,9 @@ namespace PowerLoom.Persistence.Migrations
 
                     b.HasIndex(new[] { "Vault", "Name" }, "flow_vault_name_key")
                         .IsUnique();
+
+                    b.HasIndex(new[] { "Vault", "Trigger" }, "flow_vault_trigger_idx")
+                        .HasFilter("(trigger IS NOT NULL)");
 
                     b.ToTable("flow", (string)null);
                 });
@@ -797,6 +837,10 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("target_kind");
 
+                    b.Property<long?>("TriggerEventId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("trigger_event_id");
+
                     b.Property<string>("Vault")
                         .IsRequired()
                         .HasColumnType("text")
@@ -805,10 +849,66 @@ namespace PowerLoom.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("flow_execution_pkey");
 
+                    b.HasIndex(new[] { "TriggerEventId" }, "flow_execution_trigger_event_idx")
+                        .HasFilter("(trigger_event_id IS NOT NULL)");
+
                     b.HasIndex(new[] { "Vault", "StartedAt" }, "flow_execution_vault_started_idx")
                         .IsDescending(false, true);
 
                     b.ToTable("flow_execution", (string)null);
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.FlowTriggerEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseSerialColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Detail")
+                        .HasColumnType("text")
+                        .HasColumnName("detail");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("outcome");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload");
+
+                    b.Property<DateTime>("RaisedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("raised_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("SubjectKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("subject_key");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("trigger");
+
+                    b.Property<string>("Vault")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("vault");
+
+                    b.HasKey("Id")
+                        .HasName("flow_trigger_event_pkey");
+
+                    b.HasIndex(new[] { "Vault", "Trigger", "SubjectKey" }, "flow_trigger_event_subject_key")
+                        .IsUnique();
+
+                    b.ToTable("flow_trigger_event", (string)null);
                 });
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.GuideAsset", b =>
@@ -2484,6 +2584,12 @@ namespace PowerLoom.Persistence.Migrations
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.Bug", b =>
                 {
+                    b.HasOne("PowerLoom.Persistence.Entities.FlowExecution", "HandledExecution")
+                        .WithMany()
+                        .HasForeignKey("HandledExecutionId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("bug_handled_execution_id_flow_execution_id_fk");
+
                     b.HasOne("PowerLoom.Persistence.Entities.WorkItem", "Pbi")
                         .WithMany("BugPbis")
                         .HasForeignKey("PbiId")
@@ -2495,6 +2601,8 @@ namespace PowerLoom.Persistence.Migrations
                         .HasForeignKey("PowerLoom.Persistence.Entities.Bug", "WorkItemId")
                         .IsRequired()
                         .HasConstraintName("bug_work_item_id_work_item_ado_id_fk");
+
+                    b.Navigation("HandledExecution");
 
                     b.Navigation("Pbi");
 
@@ -2580,7 +2688,26 @@ namespace PowerLoom.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("flow_execution_flow_id_flow_id_fk");
 
+                    b.HasOne("PowerLoom.Persistence.Entities.FlowTriggerEvent", "TriggerEvent")
+                        .WithMany("Executions")
+                        .HasForeignKey("TriggerEventId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("flow_execution_trigger_event_id_flow_trigger_event_id_fk");
+
                     b.Navigation("Flow");
+
+                    b.Navigation("TriggerEvent");
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.FlowTriggerEvent", b =>
+                {
+                    b.HasOne("PowerLoom.Persistence.Entities.Vault", "VaultNavigation")
+                        .WithMany()
+                        .HasForeignKey("Vault")
+                        .IsRequired()
+                        .HasConstraintName("flow_trigger_event_vault_vault_name_fk");
+
+                    b.Navigation("VaultNavigation");
                 });
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.GuideAsset", b =>
@@ -2916,6 +3043,11 @@ namespace PowerLoom.Persistence.Migrations
                 });
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.Flow", b =>
+                {
+                    b.Navigation("Executions");
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.FlowTriggerEvent", b =>
                 {
                     b.Navigation("Executions");
                 });

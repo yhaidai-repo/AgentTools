@@ -1,0 +1,27 @@
+import type { FlowTrigger } from "@powerloom/db";
+import type { FlowStartedBy } from "./models/FlowStartedBy";
+
+/** The recorded event an execution started from (flow_trigger_event). */
+export interface FlowStartEvent {
+  trigger: FlowTrigger;
+  subjectKey: string;
+  payload: Record<string, unknown>;
+}
+
+// What an event was about, for "Started by: New bug 12345": the bugs of a batch, a new PBI or ADO Task by its id, a pull request by its id.
+export function startedByOf(event: FlowStartEvent | null): FlowStartedBy | null {
+  return event === null ? null : { trigger: event.trigger, subject: subjectOf(event) };
+}
+
+function subjectOf(event: FlowStartEvent): string {
+  if (event.trigger === "ado.newBug") return bugIdsOf(event.payload).join(", ") || String(event.payload.pbiId ?? event.subjectKey);
+  if (event.trigger === "pr.assigned" || event.trigger === "pr.newComment") return String(event.payload.prId ?? event.subjectKey);
+
+  return event.subjectKey;
+}
+
+function bugIdsOf(payload: Record<string, unknown>): number[] {
+  const bugs = Array.isArray(payload.bugs) ? (payload.bugs as { adoId?: unknown }[]) : [];
+
+  return bugs.map((bug) => Number(bug.adoId)).filter((id) => Number.isInteger(id));
+}

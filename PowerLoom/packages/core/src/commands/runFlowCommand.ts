@@ -24,7 +24,7 @@ type RunFlowInput = z.infer<typeof input>;
 // the first agent's task.
 export const runFlowCommand: Command<RunFlowInput, FlowExecution> = {
   name: "flow.run",
-  description: "Run a flow for a PBI (only in a vault with Azure DevOps), an open agent task of its vault (it becomes the task of the flow's first agent) or a new task made for the run: records an execution with the flow as it is now. Approval comes from the task: an open task's run config approval (ask when unset); a new task's approval is stored on the task it creates and read from it the same way (ask the user which one, ask by default); a PBI run asks. The engine creates only the first nodes' tasks; each agent hands off to the nodes it calls, so no successor task is created for it. Confirm with the user first, naming the flow and the target.",
+  description: "Run a flow for a PBI (only in a vault with Azure DevOps), an open agent task of its vault (it becomes the task of the flow's first agent) or a new task made for the run: records an execution with the flow as it is now. Approval comes from the flow (its `approval` setting, ask by default; flow_save changes it), for a run by hand or by a trigger alike; a new task's own approval field is stored on the task but does not decide the run. The engine creates only the first nodes' tasks; each agent hands off to the nodes it calls, so no successor task is created for it. Confirm with the user first, naming the flow and the target.",
   input,
   async run(context, input) {
     return mapOutcome(await context.powerloom.runFlow(input.id, input.vault, input.target as FlowTarget), (execution) => execution);

@@ -22,11 +22,9 @@ import { VAULT_REVIEW_INTEGRATION } from "./vaultReview/VaultReviewWriter";
 import { WRITE_PLAN_INTEGRATION } from "./planning/PlanWriter";
 import { WRITE_IMPLEMENTATION_INTEGRATION } from "./implementation/ImplementationWriter";
 import { WRITE_REFINEMENT_INTEGRATION } from "./betterRefinement/RefinementWriter";
-import { CODE_REVIEW_INTEGRATION } from "./codeReview/ReviewWriter";
 import { BETTER_REVIEW_INTEGRATION } from "./betterReview/BetterReviewWriter";
 import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
-import { LIVE_TEST_INTEGRATION } from "./liveTest/liveTestTools";
 
 // PowerLoom's agents with the values the user approved; AgentConfig keeps what clients saved and only fills gaps.
 export const GLOBAL_DEFAULTS: AgentsGlobal = { paused: false, pausedUntil: null, dailyBudgetUsd: 10 };
@@ -181,7 +179,7 @@ const TECH_WRITER_OPTIONS: AgentOptionSpec[] = [
   },
 ];
 
-const CODE_REVIEW_OPTIONS: AgentOptionSpec[] = [
+const BETTER_REVIEW_OPTIONS: AgentOptionSpec[] = [
   batchSizeOption("Reviews"),
   {
     key: "maxFailures",
@@ -204,10 +202,6 @@ const CODE_REVIEW_OPTIONS: AgentOptionSpec[] = [
     min: 1,
     max: 1440,
   },
-];
-
-const BETTER_REVIEW_OPTIONS: AgentOptionSpec[] = [
-  ...CODE_REVIEW_OPTIONS,
   ...TASK_CREATION_OPTIONS,
 ];
 
@@ -264,7 +258,7 @@ const INTEGRATIONS: AgentIntegrationSpec[] = [
   {
     key: READ_REPOS_INTEGRATION,
     label: "Read repositories",
-    description: "The agent may read the code of the repositories attached to its task (the PBI's, the schedule's, the PR's, the docs project's), as far as they are enabled in Settings. Code review needs it.",
+    description: "The agent may read the code of the repositories attached to its task (the PBI's, the schedule's, the PR's, the docs project's), as far as they are enabled in Settings. Better Review needs it.",
   },
   {
     key: CONFLUENCE_INTEGRATION,
@@ -377,12 +371,6 @@ const INTEGRATIONS: AgentIntegrationSpec[] = [
     description: "The agent may refine its PBI with write_refinement (summary, scope, gaps, dependencies, repos, blockers, skills) after record_estimate when estimates are granted; the first message carries the PBI as refinement reads it. The readiness gates read the latest refinement.",
   },
   {
-    key: CODE_REVIEW_INTEGRATION,
-    owner: "code-review",
-    label: "Review code (comments and summary)",
-    description: "The agent reviews its task's pull request: the PR is checked out for the repo tools, its diff is in the first message, and add_review_comment, update_comment and write_review_summary record the review. Needs Read repositories.",
-  },
-  {
     key: BETTER_REVIEW_INTEGRATION,
     owner: "better-review",
     label: "Review pull requests (Better Review)",
@@ -399,12 +387,6 @@ const INTEGRATIONS: AgentIntegrationSpec[] = [
     owner: "autotest",
     label: "Write test reports",
     description: "The agent proves its PBI's acceptance criteria: the test cases, plan and previous report are in the first message; write_test_report and report_bug record what it found. A report that waits for an answer sends the task back to open.",
-  },
-  // PowerLoom testing itself (owner, 2026-10-25): the commands against the running system, guarded to the run's own data.
-  {
-    key: LIVE_TEST_INTEGRATION,
-    label: "PowerLoom tools (live test)",
-    description: "The agent may call PowerLoom's commands against the live system: every read, on every vault, also the ones other grants gate (sql_databases, sql_describe and sql_query on every Read SQL connection, SELECT only and logged; logs_read, the services' logs; settings_get, never a secret), and the writes a test needs (create a PBI, bug, task, schedule or agent, change and delete them). It may change only what it created in the run, never starts agent runs, enables an agent or writes real vaults (so no pbi_prepare: it queues a refinement task a real agent would take), and makes tasks only of a type no enabled agent takes. Everything it created is removed when the run ends, by the generic runner (the one every agent runs on today) and by nothing else: after a crash, a restart or a deploy in the middle of a run nothing sweeps what it left, so look for [selftest] data then.",
   },
 ];
 
@@ -511,25 +493,6 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     waitFor: [],
   },
   // Off until the user turns it on (assumption, 2026-10-02): the first pull-requests run queues a review for every open PR.
-  {
-    id: "code-review",
-    label: "Code review",
-    description: "Reviews one pull request you review in ADO: comments on files and lines with the code, a summary; reads your answers on reruns. Never writes to ADO.",
-    enabled: false,
-    schedule: "*/15 * * * *",
-    model: { provider: "anthropic", model: "claude-opus-5-5" },
-    limits: { maxTurns: 60, timeoutMinutes: 20 },
-    budgets: { perRunUsd: 3, dailyUsd: 15 },
-    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: false, [ESTIMATE_INTEGRATION]: false, [CODE_REVIEW_INTEGRATION]: true } },
-    skills: ["powerloom-code-review"],
-    options: { batchSize: 3, maxFailures: 2, maxDiffLines: 3000, repoRefreshMinutes: 30 },
-    optionSpecs: withToolsetOptions(CODE_REVIEW_OPTIONS),
-    integrationSpecs: INTEGRATIONS,
-    canAssign: [],
-    handles: ["review"],
-    waitFor: [],
-  },
-  // Takes the same review tasks as Code review (user decision 2026-10-16: a new agent; switch one off and the other on).
   // Azure DevOps (read) is on so it reads the other reviewers' threads; create_task hands open questions to research.
   {
     id: "better-review",

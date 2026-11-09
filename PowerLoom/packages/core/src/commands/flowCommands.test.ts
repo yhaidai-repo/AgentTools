@@ -21,7 +21,7 @@ const definition = {
 describe("the flow commands", () => {
   it("save a flow through PowerLoom after the schema's own checks", async () => {
     const sent: unknown[] = [];
-    const flow = { id: "FL-001", vault: "work", name: "Plan", version: 1, definition, createdAt: new Date(0), updatedAt: new Date(0) };
+    const flow = { id: "FL-001", vault: "work", name: "Plan", version: 1, definition, trigger: null, approval: "ask", createdAt: new Date(0), updatedAt: new Date(0) };
     const context = { powerloom: { saveFlow: async (input: unknown) => (sent.push(input), { ok: true, value: flow }) } } as unknown as CommandContext;
     const input = saveFlowCommand.input.parse({ id: null, vault: "work", name: "Plan", definition });
 
@@ -29,9 +29,27 @@ describe("the flow commands", () => {
     const broken = saveFlowCommand.input.safeParse({ vault: "work", name: "Plan", definition: { ...definition, edges: [{ id: "e1", from: "plan", to: "gone", kind: "required" }] } });
 
     assert.deepEqual(saved, { ok: true, value: flow });
-    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition }]);
+    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: null, approval: null }]);
     assert.equal(broken.success, false);
     assert.match(broken.success ? "" : broken.error.issues.map((issue) => issue.message).join("\n"), /no such node/);
+  });
+
+  it("save the sync event that starts a flow and refuse a word that is not one", async () => {
+    const sent: unknown[] = [];
+    const flow = { id: "FL-002", vault: "work", name: "Plan", version: 1, definition, trigger: "ado.newBug", approval: "ask", createdAt: new Date(0), updatedAt: new Date(0) };
+    const context = { powerloom: { saveFlow: async (input: unknown) => (sent.push(input), { ok: true, value: flow }) } } as unknown as CommandContext;
+    const input = saveFlowCommand.input.parse({ vault: "work", name: "Plan", definition, trigger: "ado.newBug" });
+
+    await saveFlowCommand.run(context, input);
+
+    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "ado.newBug", approval: null }]);
+    assert.equal(saveFlowCommand.input.parse({ vault: "work", name: "Plan", definition, approval: "auto" }).approval, "auto");
+    assert.equal(saveFlowCommand.input.safeParse({ vault: "work", name: "Plan", definition, approval: "never" }).success, false);
+    assert.equal(saveFlowCommand.input.safeParse({ vault: "work", name: "Plan", definition, trigger: "ado.newPbi" }).success, true);
+    assert.equal(saveFlowCommand.input.parse({ vault: "work", name: "Plan", definition, trigger: "none" }).trigger, "none");
+    assert.equal(saveFlowCommand.input.parse({ vault: "work", name: "Plan", definition }).approval, null);
+    assert.equal(saveFlowCommand.input.safeParse({ vault: "work", name: "Plan", definition, trigger: "bug.new" }).success, false);
+    assert.equal(saveFlowCommand.input.parse({ vault: "work", name: "Plan", definition }).trigger, null);
   });
 
   it("delete, run and cancel through PowerLoom and pass its refusal on", async () => {

@@ -2,15 +2,17 @@
 
 import { useActionState } from "react";
 import type { PullRequestSettings } from "@powerloom/core";
+import type { SyncHandler } from "@powerloom/core/src/models/SyncHandlers";
 import { CronField, KeptForm, ResultLine, SettingsHead, TimeAgo } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
 import type { GitHubCheckValues } from "@/models/GitHubCheckValues";
 import { checkPullRequestsAction, savePullRequestSettingsAction } from "./actions";
+import { HandledByField } from "./HandledByField";
 
 // Lists the PRs you review, from Azure DevOps and GitHub alike (user decision 2026-10-26: one feature, one card); the
 // repo list is the enabled repos of both as toggle chips (GitHub ones as owner/name), none chosen = every repo (user
 // decision 2026-10-02).
-export function PullRequestSettingsForm({ enabled, settings, repoNames, gitHubCheck }: { enabled: boolean; settings: PullRequestSettings; repoNames: string[]; gitHubCheck: GitHubCheckValues | null }) {
+export function PullRequestSettingsForm({ enabled, settings, repoNames, gitHubCheck, handler, flowInstalled }: { enabled: boolean; settings: PullRequestSettings; repoNames: string[]; gitHubCheck: GitHubCheckValues | null; handler: SyncHandler; flowInstalled: boolean }) {
   const [saveResult, saveAction, isSaving] = useActionState<ActionResult | null, FormData>(savePullRequestSettingsAction, null);
   const [checkResult, checkAction, isChecking] = useActionState<ActionResult | null, FormData>(checkPullRequestsAction, null);
 
@@ -21,6 +23,7 @@ export function PullRequestSettingsForm({ enabled, settings, repoNames, gitHubCh
         <div className="field-grid">
           <CronField label="Schedule" value={settings.cron} />
           <label className="field"><span>Max PRs per check</span><input name="maxPullRequestsPerRun" type="number" min={1} defaultValue={settings.maxPullRequestsPerRun} required /></label>
+          <HandledByField handler={handler} flowInstalled={flowInstalled} />
         </div>
         <span className="field-label">Repositories to check<small>none chosen = all</small></span>
         <div className="repo-chips">

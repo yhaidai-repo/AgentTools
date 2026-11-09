@@ -82,7 +82,7 @@ export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
       return data ? { ok: true, value: data.itemId } : powerloomFailure(error, response);
     },
     async reportBug(input: ReportBugInput, actor: string) {
-      const { data, error, response } = await powerloom.POST("/api/bugs", { body: { parent: input.parent, title: input.title, descriptionMd: input.descriptionMd, priority: input.priority, actor } });
+      const { data, error, response } = await powerloom.POST("/api/bugs", { body: { parent: input.parent, title: input.title, descriptionMd: input.descriptionMd, priority: input.priority, actor, reportingTaskId: input.taskId ?? null } });
 
       return data ? { ok: true, value: data } : powerloomFailure(error, response);
     },

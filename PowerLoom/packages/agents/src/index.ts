@@ -20,7 +20,7 @@ export { BROWSER_INTEGRATION } from "./browser/browserToolset";
 export { AZURE_ACCESS_INTEGRATION, READ_COSMOS_INTEGRATION, READ_MONGO_INTEGRATION, READ_SERVICE_BUS_INTEGRATION } from "./azure/azureIntegrations";
 export { AZURE_ACCESS_NAMESPACES, COSMOS_NAMESPACE } from "./azure/azureTools";
 export { loadCaptureRules } from "./vaultCapture";
-export { clearReviewCheckouts } from "./codeReview/reviewCheckouts";
+export { clearReviewCheckouts } from "./review/reviewCheckouts";
 export { DEVHUB_LEASE_WAIT_MS, DevHubLeases } from "./devHubLease";
 export { WORKTREE_LEASE_WAIT_MS, WorktreeLeases } from "./WorktreeLeases";
 export type { LeaseAnswer } from "./models/LeaseAnswer";

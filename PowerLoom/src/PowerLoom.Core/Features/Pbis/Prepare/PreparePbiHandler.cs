@@ -6,6 +6,7 @@ using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Pbis.Notes;
 using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
 using Wolverine;
@@ -19,6 +20,11 @@ public static class PreparePbiHandler
     // Statuses sync sets that the pipeline can't derive from tasks; prepare takes the PBI out of them.
     private static readonly PipelineStatus[] NotInPipeline = [PipelineStatus.New, PipelineStatus.Stale];
 
+    // A note-only preparation never moves the PBI to a stage nothing holds.
+    private static bool MovesToStage(PreparePbi message, WorkItem row) => message.Mode != PrepareMode.NoteOnly && NotInPipeline.Contains(row.PipelineStatus);
+
+    private static string NoNewTask(PreparePbi message, string kind) => message.Mode == PrepareMode.Full ? $"{kind} task already open" : "no task of its own";
+
     public static async Task Handle(PreparePbi message, PowerLoomDbContext db, PbiNoteWriter notes, IMessageBus bus, ILogger<PreparePbi> logger, CancellationToken cancellation)
     {
         var stage = AgentStages.StageOfKind(message.TaskType);
@@ -31,7 +37,7 @@ public static class PreparePbiHandler
             return;
         }
 
-        var status = NotInPipeline.Contains(row.PipelineStatus) ? stage.Waiting : row.PipelineStatus;
+        var status = MovesToStage(message, row) ? stage.Waiting : row.PipelineStatus;
 
         await notes.WritePbiAsync(row, status, cancellation);
 
@@ -41,7 +47,7 @@ public static class PreparePbiHandler
             await db.SaveChangesAsync(cancellation);
         }
 
-        var taskId = await AgentTasks.EnsureAsync(db, stage.Kind, message.AdoId, null, cancellation);
+        var taskId = message.Mode == PrepareMode.Full ? await AgentTasks.EnsureAsync(db, stage.Kind, message.AdoId, null, cancellation) : null;
 
         await PbiStatusSync.RecalculateAsync(db, message.AdoId, message.Actor, cancellation);
         // Linked documents are collected and Confluence pages re-checked for a newer version (the ADO and Confluence
@@ -49,6 +55,6 @@ public static class PreparePbiHandler
         await bus.PublishAsync(new CollectLinkedDocuments(message.Vault, message.AdoId));
         await bus.PublishAsync(new SyncPbiPages(message.Vault, message.AdoId, PageSyncScope.All));
         await bus.PublishAsync(new PbiChanged(message.Vault, message.AdoId));
-        logger.LogInformation("prepare PBI-{AdoId}: {Task}", message.AdoId, taskId ?? $"{stage.Kind} task already open");
+        logger.LogInformation("prepare PBI-{AdoId}: {Task}", message.AdoId, taskId ?? NoNewTask(message, stage.Kind));
     }
 }

@@ -11,9 +11,9 @@ namespace PowerLoom.Features.Flows;
 // plus the one only the backend can check: an agent node's kind is one its agent handles.
 public static class FlowDefinitionRules
 {
-    public static Problem? Check(FlowDefinitionInput definition)
+    public static Problem? Check(FlowDefinitionInput definition, string? trigger = null, string approval = RunConfigs.Ask)
     {
-        return NodesProblem(definition.Nodes) ?? ApprovalProblem(definition) ?? EdgesProblem(definition) ?? RequiredCycleProblem(definition) ?? OptionalOnlySourceProblem(definition);
+        return NodesProblem(definition.Nodes) ?? ApprovalProblem(definition) ?? EdgesProblem(definition) ?? RequiredCycleProblem(definition) ?? OptionalOnlySourceProblem(definition) ?? TriggerProblem(definition, trigger) ?? FlowApprovalProblem(approval);
     }
 
     public static async Task<Problem?> CheckAgentsAsync(FlowDefinitionInput definition, AgentConfigReader agents, CancellationToken cancellation)
@@ -35,7 +35,14 @@ public static class FlowDefinitionRules
         return null;
     }
 
-    // The flow's approval mode and each node's own: ask or auto (the TypeScript schema's enum).
+    // The flow's own approval mode (its `approval` setting, the one every execution uses): ask or auto.
+    private static Problem? FlowApprovalProblem(string approval)
+    {
+        return RunConfigs.IsApproval(approval) ? null : Problem.Invalid($"Approval \"{approval}\" isn't \"{RunConfigs.Ask}\" or \"{RunConfigs.Auto}\".");
+    }
+
+    // The definition's old approval mode and each node's own: ask or auto (the TypeScript schema's enum). Both are kept only for flows
+    // saved with them; they decide nothing now (FlowApprovalProblem).
     private static Problem? ApprovalProblem(FlowDefinitionInput definition)
     {
         if (definition.Approval is not null && !RunConfigs.IsApproval(definition.Approval))
@@ -136,6 +143,18 @@ public static class FlowDefinitionRules
         var edge = definition.Edges.FirstOrDefault(candidate => candidate.Kind == FlowEdgeKinds.Required && graph.IsOptionalOnly(candidate.From));
 
         return edge is null ? null : Problem.Invalid($"Edge \"{edge.Id}\": \"{edge.To}\" can't wait for \"{edge.From}\", which only optional edges lead into (its task may never be created).");
+    }
+
+    // A flow a sync event starts hands the event to its start nodes (the tasks the execution begins with), so it needs one.
+    private static Problem? TriggerProblem(FlowDefinitionInput definition, string? trigger)
+    {
+        if (trigger is null)
+            return null;
+
+        if (!FlowTriggers.IsKnown(trigger))
+            return Problem.Invalid($"Trigger \"{trigger}\" isn't one of: {string.Join(", ", FlowTriggers.All)}.");
+
+        return FlowGraph.Of(definition).StartNodes.Count == 0 ? Problem.Invalid($"A flow started by \"{trigger}\" needs a start node (an agent node no required edge leads into), or the event would have no task to start with.") : null;
     }
 
     private static string? CycleFrom(string node, ILookup<string, string> next, HashSet<string> finished, HashSet<string> path)

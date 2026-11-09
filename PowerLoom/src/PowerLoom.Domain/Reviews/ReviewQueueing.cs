@@ -17,7 +17,6 @@ namespace PowerLoom.Domain.Reviews;
 // when other reviewers comment on a PR that was reviewed. Both go to the pool (`agent:*`) like every other task.
 public static class ReviewQueueing
 {
-    public const string Agent = "code-review";
     public const string ReviewerCommentsTrigger = "reviewer-comments";
 
     private const int TitleMax = 120;
@@ -31,10 +30,29 @@ public static class ReviewQueueing
     // ADO threads with new comments, which Better Review weighs first.
     public static Task<Outcome<string>> QueueForReviewerCommentsAsync(PowerLoomDbContext db, int prId, IReadOnlyList<int> threads, CancellationToken cancellation)
     {
-        return QueueAsync(db, prId, new { prId, trigger = ReviewerCommentsTrigger, threads }, cancellation);
+        return QueueAsync(db, prId, ReviewerCommentsSubject(prId, threads), cancellation);
     }
 
     private static async Task<Outcome<string>> QueueAsync(PowerLoomDbContext db, int prId, object subject, CancellationToken cancellation)
+    {
+        var open = await ReviewTasks.OpenTaskIdAsync(db, prId, cancellation);
+
+        if (open is not null)
+            return Outcome<string>.Failure(Problem.Conflict($"{open} is already queued for this pull request."));
+
+        return await CreateTaskAsync(db, prId, subject, cancellation);
+    }
+
+    // What a flow started by a pull request trigger runs for (the flow's start node takes the task over): the task the PR sync
+    // would have queued, whether or not one is open (each flow listening to the trigger gets its own).
+    public static Task<Outcome<string>> CreateForFlowAsync(PowerLoomDbContext db, int prId, IReadOnlyList<int>? threads, CancellationToken cancellation)
+    {
+        return CreateTaskAsync(db, prId, threads is null ? new { prId } : ReviewerCommentsSubject(prId, threads), cancellation);
+    }
+
+    private static object ReviewerCommentsSubject(int prId, IReadOnlyList<int> threads) => new { prId, trigger = ReviewerCommentsTrigger, threads };
+
+    private static async Task<Outcome<string>> CreateTaskAsync(PowerLoomDbContext db, int prId, object subject, CancellationToken cancellation)
     {
         var pr = await db.PullRequests.AsNoTracking().Where(row => row.Id == prId).Select(row => new { row.Vault, row.SourceCommit, row.Title, row.Origin }).SingleOrDefaultAsync(cancellation);
 
@@ -44,11 +62,6 @@ public static class ReviewQueueing
         // The review agent reads the branch from Azure DevOps; a branch only on the PC can be tested, not reviewed.
         if (pr.Origin == PullRequestOrigin.Pc)
             return Outcome<string>.Failure(Problem.Conflict("the branch is only on this PC: push it, code review reads it from Azure DevOps."));
-
-        var open = await ReviewTasks.OpenTaskIdAsync(db, prId, cancellation);
-
-        if (open is not null)
-            return Outcome<string>.Failure(Problem.Conflict($"{open} is already queued for this pull request."));
 
         var id = await ItemIds.NextScopedAsync(db, $"CR-{prId}-", cancellation);
         var title = $"Review PR {prId}: {pr.Title}";

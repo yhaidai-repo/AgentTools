@@ -69,6 +69,7 @@ public sealed class WorkItemStore(PowerLoomDbContext db, AdoSettingsStore settin
         var status = PipelineStatusRule.Next(existing.PipelineStatus, item.AdoState, existing.ClosedByUser);
         var closedInAdo = status == PipelineStatus.Closed && existing.PipelineStatus != PipelineStatus.Closed;
         var reassigned = await IsReassignedAsync(existing, item, status, cancellation);
+        var reopened = BugReopening.IsReopened(existing.AdoState, item.AdoState);
 
         Mirror(existing, item);
         existing.ParentId = parentId;
@@ -79,6 +80,9 @@ public sealed class WorkItemStore(PowerLoomDbContext db, AdoSettingsStore settin
         await db.SaveChangesAsync(cancellation);
         await LinkChildAsync(item, previousParentId, parentId, cancellation);
         await CloseWhenOverAsync(existing, closedInAdo, reassigned, runId, cancellation);
+
+        if (reopened)
+            await Bugs.AppearAgainAsync(db, item.AdoId, cancellation);
     }
 
     // The settings are read only when the assignee changed, which few syncs see.

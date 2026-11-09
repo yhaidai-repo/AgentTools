@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import type { SavedDefinition } from "@/models/FlowDefinition";
 import type { PipelineFrame } from "@/models/PipelineFrame";
 import type { PipelineNode } from "@/models/PipelineNode";
+import { NO_SETTINGS } from "./flowSettings";
 import {
   canvasId,
   childrenOf,
@@ -80,7 +81,7 @@ describe("a pipeline's approval mode", () => {
     const sent = pipelineDefinition("FL-001", nodes, edges, frames.get("FL-001")!);
 
     assert.equal("approval" in sent, false);
-    assert.equal(isDirty(snapshotOf("F", sent), "F", pipelineDefinition("FL-001", nodes, edges, frames.get("FL-001")!)), false);
+    assert.equal(isDirty(snapshotOf("F", sent, NO_SETTINGS), "F", pipelineDefinition("FL-001", nodes, edges, frames.get("FL-001")!), NO_SETTINGS), false);
   });
 });
 
@@ -185,7 +186,7 @@ describe("a flow with negative coordinates", () => {
     const sent = pipelineDefinition("FL-001", moved, edges, frames.get("FL-001")!);
     const after = frameAfterSave(frames.get("FL-001")!, "FL-001", moved, sent);
 
-    assert.equal(isDirty(snapshotOf("F", sent), "F", pipelineDefinition("FL-001", moved, edges, after)), false);
+    assert.equal(isDirty(snapshotOf("F", sent, NO_SETTINGS), "F", pipelineDefinition("FL-001", moved, edges, after), NO_SETTINGS), false);
     assert.equal(JSON.stringify(pipelineDefinition("FL-001", moved, edges, after)), JSON.stringify(sent));
   });
 });
@@ -193,47 +194,57 @@ describe("a flow with negative coordinates", () => {
 describe("a pipeline's dirty state", () => {
   it("is clean when opened, dirty after a change and clean again when the change is undone", () => {
     const { nodes, definitionOf } = workspaceOf({ id: "FL-001", position: null });
-    const baseline = snapshotOf("Refine", definitionOf("FL-001"));
+    const baseline = snapshotOf("Refine", definitionOf("FL-001"), NO_SETTINGS);
     const moved = nodes.map((node) => (node.id === "FL-001/plan" ? { ...node, position: { x: 1, y: 2 } } : node));
 
-    assert.equal(isDirty(baseline, "Refine", definitionOf("FL-001")), false);
-    assert.equal(isDirty(baseline, "Refine", definitionOf("FL-001", moved)), true);
-    assert.equal(isDirty(baseline, "Refine", definitionOf("FL-001")), false);
+    assert.equal(isDirty(baseline, "Refine", definitionOf("FL-001"), NO_SETTINGS), false);
+    assert.equal(isDirty(baseline, "Refine", definitionOf("FL-001", moved), NO_SETTINGS), true);
+    assert.equal(isDirty(baseline, "Refine", definitionOf("FL-001"), NO_SETTINGS), false);
   });
 
   it("follows a rename, and a pipeline never saved is always dirty", () => {
     const { definitionOf } = workspaceOf({ id: "FL-001", position: null });
     const definition = definitionOf("FL-001");
 
-    assert.equal(isDirty(snapshotOf("Refine", definition), "  Refine ", definition), false);
-    assert.equal(isDirty(snapshotOf("Refine", definition), "Refine 2", definition), true);
-    assert.equal(isDirty(null, "Refine", definition), true);
+    assert.equal(isDirty(snapshotOf("Refine", definition, NO_SETTINGS), "  Refine ", definition, NO_SETTINGS), false);
+    assert.equal(isDirty(snapshotOf("Refine", definition, NO_SETTINGS), "Refine 2", definition, NO_SETTINGS), true);
+    assert.equal(isDirty(null, "Refine", definition, NO_SETTINGS), true);
+  });
+
+  it("is dirty when only the trigger or the approval changed", () => {
+    const { definitionOf } = workspaceOf({ id: "FL-001", position: null });
+    const definition = definitionOf("FL-001");
+    const snapshot = snapshotOf("Refine", definition, { trigger: "ado.newBug", approval: "ask" });
+
+    assert.equal(isDirty(snapshot, "Refine", definition, { trigger: "ado.newBug", approval: "ask" }), false);
+    assert.equal(isDirty(snapshot, "Refine", definition, { trigger: null, approval: "ask" }), true);
+    assert.equal(isDirty(snapshot, "Refine", definition, { trigger: "ado.newBug", approval: "auto" }), true);
   });
 
   it("is per pipeline: a change in one leaves the other clean", () => {
     const { nodes, definitionOf } = workspaceOf({ id: "FL-001", position: null }, { id: "FL-002", position: null });
-    const baselines = ["FL-001", "FL-002"].map((id) => snapshotOf(id, definitionOf(id)));
+    const baselines = ["FL-001", "FL-002"].map((id) => snapshotOf(id, definitionOf(id), NO_SETTINGS));
     const changed = nodes.map((node) => (node.id === "FL-002/plan" && node.type === "agent" ? { ...node, data: { ...node.data, runs: 4 } } : node));
 
-    assert.deepEqual(["FL-001", "FL-002"].map((id, index) => isDirty(baselines[index], id, definitionOf(id, changed))), [false, true]);
+    assert.deepEqual(["FL-001", "FL-002"].map((id, index) => isDirty(baselines[index], id, definitionOf(id, changed), NO_SETTINGS)), [false, true]);
   });
 });
 
 describe("reverting a pipeline", () => {
   it("restores the saved nodes, edges and positions, so the pipeline is clean again", () => {
     const { nodes, edges, frames, definitionOf } = workspaceOf({ id: "FL-001", position: null });
-    const snapshot = snapshotOf("Refine", definitionOf("FL-001"));
+    const snapshot = snapshotOf("Refine", definitionOf("FL-001"), NO_SETTINGS);
     const changedNodes = nodes.filter((node) => node.id !== "FL-001/build-lk3j-ab12c").map((node) => (node.id === "FL-001/plan" ? { ...node, position: { x: 1, y: 2 } } : node));
     const reverted = revertPipeline(changedNodes, edges.slice(1), "FL-001", snapshot, frames.get("FL-001")!, agents);
     const definition = pipelineDefinition("FL-001", reverted.nodes, reverted.edges, reverted.frame);
 
     assert.equal(JSON.stringify(definition), JSON.stringify(snapshot.definition));
-    assert.equal(isDirty(snapshot, "Refine", definition), false);
+    assert.equal(isDirty(snapshot, "Refine", definition, NO_SETTINGS), false);
   });
 
   it("leaves the other pipelines as they are", () => {
     const { nodes, edges, frames, definitionOf } = workspaceOf({ id: "FL-001", position: null }, { id: "FL-002", position: null });
-    const snapshot = snapshotOf("Refine", definitionOf("FL-001"));
+    const snapshot = snapshotOf("Refine", definitionOf("FL-001"), NO_SETTINGS);
     const reverted = revertPipeline(nodes, edges, "FL-001", snapshot, frames.get("FL-001")!, agents);
     const otherOf = (all: readonly { id: string }[]) => all.filter((item) => item.id.startsWith("FL-002"));
 
@@ -243,7 +254,7 @@ describe("reverting a pipeline", () => {
 
   it("keeps the frame where the flow's position puts it, whatever origin the saved nodes have", () => {
     const { nodes, edges, frames } = workspaceOf({ id: "FL-001", position: { x: 300, y: 200 }, definition: negative });
-    const reverted = revertPipeline(nodes, edges, "FL-001", snapshotOf("Refine", saved), frames.get("FL-001")!, agents);
+    const reverted = revertPipeline(nodes, edges, "FL-001", snapshotOf("Refine", saved, NO_SETTINGS), frames.get("FL-001")!, agents);
     const group = reverted.nodes.find((node) => node.id === "FL-001") as PipelineNode;
     const position = flowPositionOf(group.position, reverted.frame);
 

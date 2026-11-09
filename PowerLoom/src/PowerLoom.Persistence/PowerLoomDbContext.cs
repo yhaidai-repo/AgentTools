@@ -34,6 +34,8 @@ public partial class PowerLoomDbContext : DbContext
 
     public virtual DbSet<FlowExecution> FlowExecutions { get; set; }
 
+    public virtual DbSet<FlowTriggerEvent> FlowTriggerEvents { get; set; }
+
     public virtual DbSet<LocalItem> LocalItems { get; set; }
 
     public virtual DbSet<PbiEstimate> PbiEstimates { get; set; }

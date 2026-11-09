@@ -94,6 +94,21 @@
   text-decoration: none;
 }
 
+/* The flow's trigger and approval selects: a size smaller than a form field, as the header's other controls. */
+.pipeline-header select {
+  flex: none;
+  height: 24px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+.pipeline-header .trigger-note {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 .pipeline-header .agent-summary {
   flex: none;
   font-size: 12px;

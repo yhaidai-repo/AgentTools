@@ -1,3 +1,5 @@
+// A deep import of the pure word list: this module also runs in the apps' client code, which must not pull in the db package's driver.
+import { FLOW_TRIGGERS } from "@powerloom/db/src/models/FlowTrigger";
 import { z } from "zod";
 import { APPROVAL_MODES, type ApprovalMode } from "./ApprovalMode";
 
@@ -23,7 +25,7 @@ export const agentNodeSchema = z.object({
   kind: z.string().trim().min(1).describe("The task kind, one the agent handles"),
   title: z.string().trim().min(1).describe("The task's title; {kind} and {flow} are filled in"),
   runs: z.number().int().min(1).optional().describe("How many runs the node is expected to take (1 when left out)"),
-  approval: z.enum(APPROVAL_MODES).optional().describe("Not used: kept for flows saved with it. Approval comes from the task the flow runs for (flow_run)"),
+  approval: z.enum(APPROVAL_MODES).optional().describe("Not used: kept for flows saved with it. Approval is the flow's own setting (flow_save)"),
   position: positionSchema,
 });
 
@@ -47,8 +49,9 @@ export interface FlowDefinition {
   approval?: ApprovalMode;
 }
 
-// The structural rules, as the backend checks them (FlowDefinitionRules.Check); one message per problem.
-export function flowDefinitionProblems(definition: FlowDefinition): string[] {
+// The structural rules, as the backend checks them (FlowDefinitionRules.Check); one message per problem. `trigger`: the sync event
+// the flow is started by (FLOW_TRIGGERS), null for none; a triggered flow needs a start node to hand the event to.
+export function flowDefinitionProblems(definition: FlowDefinition, trigger: string | null = null): string[] {
   const problems: string[] = [];
   const nodeIds = new Set<string>();
 
@@ -76,18 +79,29 @@ export function flowDefinitionProblems(definition: FlowDefinition): string[] {
 
   if (waiting) problems.push(`Edge "${waiting.id}": "${waiting.to}" can't wait for "${waiting.from}", which only optional edges lead into (its task may never be created).`);
 
+  const triggerProblem = triggerProblemOf(definition, trigger);
+
+  if (triggerProblem) problems.push(triggerProblem);
+
   return problems;
 }
 
 export const flowDefinitionSchema: z.ZodType<FlowDefinition> = z.object({
   nodes: z.array(flowNodeSchema).describe("The agent nodes"),
   edges: z.array(flowEdgeSchema).describe("What follows what"),
-  approval: z.enum(APPROVAL_MODES).optional().describe("Not used: kept for flows saved with it. Approval comes from the task the flow runs for (flow_run)"),
+  approval: z.enum(APPROVAL_MODES).optional().describe("Not used: kept for flows saved with it. Approval is the flow's own setting (flow_save)"),
 }).superRefine((definition, context) => {
   for (const message of flowDefinitionProblems(definition)) {
     context.addIssue({ code: "custom", message });
   }
 });
+
+function triggerProblemOf(definition: FlowDefinition, trigger: string | null): string | null {
+  if (trigger === null) return null;
+  if (!(FLOW_TRIGGERS as readonly string[]).includes(trigger)) return `Trigger "${trigger}" isn't one of: ${FLOW_TRIGGERS.join(", ")}.`;
+
+  return startNodesOf(definition).length === 0 ? `A flow started by "${trigger}" needs a start node (an agent node no required edge leads into), or the event would have no task to start with.` : null;
+}
 
 // A required cycle would wait for itself forever; the node the walk came back to, or null.
 function requiredCycle(definition: FlowDefinition): string | null {
@@ -172,6 +186,13 @@ function downstreamOf(definition: FlowDefinition, nodeId: string): Set<string> {
 /** The approval mode a node's run uses: its own, else the flow's, else `ask`. */
 export function approvalOf(definition: FlowDefinition, node: FlowAgentNode): ApprovalMode {
   return node.approval ?? definition.approval ?? "ask";
+}
+
+/** The nodes the engine creates with the execution: no required predecessor and not optional-only (the backend's FlowGraph.StartNodes). */
+export function startNodesOf(definition: FlowDefinition): FlowAgentNode[] {
+  const required = new Set(definition.edges.filter((edge) => edge.kind === "required").map((edge) => edge.to));
+
+  return definition.nodes.filter((node) => !required.has(node.id) && !isOptionalOnly(definition, node.id));
 }
 
 /** The agent nodes of a definition, in canvas order. */

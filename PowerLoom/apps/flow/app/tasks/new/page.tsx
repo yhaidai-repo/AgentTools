@@ -50,6 +50,7 @@ export default async function NewFlowTaskPage({ searchParams }: { searchParams: 
         accept={ACCEPTED_EXTENSIONS.join(",")}
         cancelHref={choice.kind === "flow" ? `/?flow=${encodeURIComponent(choice.flowId)}` : "/tasks"}
         showSchedule={false}
+        showApproval={false}
         submitLabel={choice.kind === "flow" ? "Create and run" : "Create"}
       />
     </div>
