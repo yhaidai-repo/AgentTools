@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { AdoPrThread } from "@powerloom/ado";
 import type { reviewComment } from "@powerloom/db";
-import type { DiffFile } from "../codeReview/models/DiffFile";
+import type { DiffFile } from "../review/models/DiffFile";
 import { ReadLog } from "../evidence/ReadLog";
 import { noRepos } from "../repos/openRepos";
 import { loadPrompt } from "../prompts";

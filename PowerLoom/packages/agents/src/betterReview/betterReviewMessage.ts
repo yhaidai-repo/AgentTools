@@ -1,8 +1,8 @@
 import type { AdoPrThread } from "@powerloom/ado";
 import type { reviewComment } from "@powerloom/db";
 import type { PullRequestCheckout } from "@agenttools/runtime";
-import type { DiffScope } from "../codeReview/models/DiffScope";
-import type { LinkedPbi } from "../codeReview/models/LinkedPbi";
+import type { DiffScope } from "../review/models/DiffScope";
+import type { LinkedPbi } from "../review/models/LinkedPbi";
 import type { BetterReviewContext } from "./models/BetterReviewContext";
 import type { ReviewMode } from "./models/ReviewMode";
 import type { ReviewerNote } from "./models/ReviewerNote";

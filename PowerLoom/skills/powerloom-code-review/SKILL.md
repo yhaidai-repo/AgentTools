@@ -1,6 +1,6 @@
 ---
 name: powerloom-code-review
-description: "Review a pull request with PowerLoom Code review or Better Review: check correctness and acceptance criteria, write actionable comments, and handle follow-ups. Use before starting either review workflow."
+description: "Review a pull request with PowerLoom Better Review: check correctness and acceptance criteria, write actionable comments, and handle follow-ups. Use before starting a review."
 ---
 
 # Code review

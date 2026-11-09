@@ -22,7 +22,6 @@ import { VAULT_REVIEW_INTEGRATION } from "./vaultReview/VaultReviewWriter";
 import { WRITE_PLAN_INTEGRATION } from "./planning/PlanWriter";
 import { WRITE_IMPLEMENTATION_INTEGRATION } from "./implementation/ImplementationWriter";
 import { WRITE_REFINEMENT_INTEGRATION } from "./betterRefinement/RefinementWriter";
-import { CODE_REVIEW_INTEGRATION } from "./codeReview/ReviewWriter";
 import { BETTER_REVIEW_INTEGRATION } from "./betterReview/BetterReviewWriter";
 import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
@@ -180,7 +179,7 @@ const TECH_WRITER_OPTIONS: AgentOptionSpec[] = [
   },
 ];
 
-const CODE_REVIEW_OPTIONS: AgentOptionSpec[] = [
+const BETTER_REVIEW_OPTIONS: AgentOptionSpec[] = [
   batchSizeOption("Reviews"),
   {
     key: "maxFailures",
@@ -203,10 +202,6 @@ const CODE_REVIEW_OPTIONS: AgentOptionSpec[] = [
     min: 1,
     max: 1440,
   },
-];
-
-const BETTER_REVIEW_OPTIONS: AgentOptionSpec[] = [
-  ...CODE_REVIEW_OPTIONS,
   ...TASK_CREATION_OPTIONS,
 ];
 
@@ -263,7 +258,7 @@ const INTEGRATIONS: AgentIntegrationSpec[] = [
   {
     key: READ_REPOS_INTEGRATION,
     label: "Read repositories",
-    description: "The agent may read the code of the repositories attached to its task (the PBI's, the schedule's, the PR's, the docs project's), as far as they are enabled in Settings. Code review needs it.",
+    description: "The agent may read the code of the repositories attached to its task (the PBI's, the schedule's, the PR's, the docs project's), as far as they are enabled in Settings. Better Review needs it.",
   },
   {
     key: CONFLUENCE_INTEGRATION,
@@ -374,12 +369,6 @@ const INTEGRATIONS: AgentIntegrationSpec[] = [
     owner: "better-refinement",
     label: "Write refinements",
     description: "The agent may refine its PBI with write_refinement (summary, scope, gaps, dependencies, repos, blockers, skills) after record_estimate when estimates are granted; the first message carries the PBI as refinement reads it. The readiness gates read the latest refinement.",
-  },
-  {
-    key: CODE_REVIEW_INTEGRATION,
-    owner: "code-review",
-    label: "Review code (comments and summary)",
-    description: "The agent reviews its task's pull request: the PR is checked out for the repo tools, its diff is in the first message, and add_review_comment, update_comment and write_review_summary record the review. Needs Read repositories.",
   },
   {
     key: BETTER_REVIEW_INTEGRATION,
@@ -504,25 +493,6 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     waitFor: [],
   },
   // Off until the user turns it on (assumption, 2026-10-02): the first pull-requests run queues a review for every open PR.
-  {
-    id: "code-review",
-    label: "Code review",
-    description: "Reviews one pull request you review in ADO: comments on files and lines with the code, a summary; reads your answers on reruns. Never writes to ADO.",
-    enabled: false,
-    schedule: "*/15 * * * *",
-    model: { provider: "anthropic", model: "claude-opus-5-5" },
-    limits: { maxTurns: 60, timeoutMinutes: 20 },
-    budgets: { perRunUsd: 3, dailyUsd: 15 },
-    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: false, [ESTIMATE_INTEGRATION]: false, [CODE_REVIEW_INTEGRATION]: true } },
-    skills: ["powerloom-code-review"],
-    options: { batchSize: 3, maxFailures: 2, maxDiffLines: 3000, repoRefreshMinutes: 30 },
-    optionSpecs: withToolsetOptions(CODE_REVIEW_OPTIONS),
-    integrationSpecs: INTEGRATIONS,
-    canAssign: [],
-    handles: ["review"],
-    waitFor: [],
-  },
-  // Takes the same review tasks as Code review (user decision 2026-10-16: a new agent; switch one off and the other on).
   // Azure DevOps (read) is on so it reads the other reviewers' threads; create_task hands open questions to research.
   {
     id: "better-review",

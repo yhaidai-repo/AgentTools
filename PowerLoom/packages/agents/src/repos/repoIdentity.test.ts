@@ -3,7 +3,7 @@ import { it } from "node:test";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { PowerLoomDb, repo } from "@powerloom/db";
 import { agentRepos } from "./agentRepos";
-import { reviewRepo } from "../codeReview/ReviewWriter";
+import { reviewRepo } from "../review/reviewCheckout";
 import { createOpenRepoTool } from "./openRepoTool";
 import type { RepoAccess } from "../models/RepoAccess";
 

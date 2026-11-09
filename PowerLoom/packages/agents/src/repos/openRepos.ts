@@ -42,7 +42,7 @@ export async function openRepos(context: TaskContext, session: AgentRunSession, 
   return access;
 }
 
-// Not for a run that reads its own root (code review's PR checkout): an opened repo lands in the cache, not there.
+// Not for a run that reads its own root (a review's PR checkout): an opened repo lands in the cache, not there.
 async function openRepoTool(context: TaskContext, session: AgentRunSession, access: RepoAccess, names: string[], vault: string | undefined, toolsRoot?: string): Promise<ToolDefinition<any> | null> {
   if (toolsRoot || !vault) {
     return null;

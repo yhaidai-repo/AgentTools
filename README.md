@@ -27,7 +27,7 @@ capture. PowerLoom keeps its clients for them; they stay switched off without th
 - **Two providers**: agents run on Claude (a `claude setup-token` token) or on Codex with your ChatGPT plan (Connect
   Codex signs in to PowerLoom's own `PowerLoom/agent-homes/codex`, never your `~/.codex`); each agent's model is picked on
   the Agents page, which offers only connected providers' models.
-- **Agents**: better-refinement, better-research, design, code-review, better-review, autotest (Playwright), tech-writer,
+- **Agents**: better-refinement, better-research, design, better-review, autotest (Playwright), tech-writer,
   vault-review, and `chat` for MCP sessions. Each has its prompt (versioned), model, limits, budgets and integration
   switches on the Agents page; skills under `PowerLoom/skills`.
 - **Integrations (read-only)**: Azure DevOps, Confluence, SQL Server, Azure (App Insights, metrics, Service Bus, Cosmos,

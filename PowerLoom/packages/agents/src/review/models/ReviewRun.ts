@@ -5,7 +5,7 @@ import type { DiffScope } from "./DiffScope";
 import type { ReviewContext } from "./ReviewContext";
 import type { ReviewDraft } from "./ReviewDraft";
 
-// One code-review run's state: filled while preparing, read by the tools and the commit, cleaned up at the end.
+// One review run's state: filled while preparing, read by the tools and the commit, cleaned up at the end.
 export interface ReviewRun {
   context: ReviewContext | null;
   checkout: PullRequestCheckout | null;

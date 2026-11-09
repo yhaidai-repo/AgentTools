@@ -4,7 +4,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { agentRun, planningSnapshot, reviewComment, codeReview, codeReviewVersion, localItem, vaultCapture, runResult, pbiEstimate, type PowerLoomDb } from "@powerloom/db";
 import { AgentToolset } from "./AgentToolset";
 import { commitPlan } from "../planning/commitPlan";
-import { commitReview } from "../codeReview/commitReview";
+import { commitBetterReview } from "../betterReview/commitBetterReview";
 import { DuplicateGuard } from "../DuplicateGuard";
 import type { RunWriter } from "./models/RunWriter";
 
@@ -47,8 +47,10 @@ it("retains actual plan/review writer outputs together with tasks, captures, res
       await commitPlan(db, { pbiId: 7, taskId: null }, target.runId, { content: { summary: "Synthetic", decisions: [], autoChoices: [], requirements: [], plans: [], checker: { verdict: "passed", issues: [] }, risks: [], assumptions: [] }, inspect: { schema_version: 1 } }, null);
       return [];
     } },
-    { integration: "reviewCode", tools: () => [], commit: async target => {
-      await commitReview(db, { checkout: { sourceCommit: "head" }, context: { pr: { id: 7, sourceCommit: "head", iteration: 1, origin: "github" } }, outdatedIds: [], draft: { summary: "Synthetic", updates: [], comments: [{ path: "demo.ts", startLine: 1, endLine: 1, severity: "minor", body: "Synthetic" }] } } as any, target.runId);
+    { integration: "reviewPullRequests", tools: () => [], commit: async target => {
+      const result = { verdict: "ready", assessment: "Synthetic", goals: [], criteria: [], businessLogic: "Synthetic", risks: [], notReviewed: [] };
+      const run = { checkout: { sourceCommit: "head" }, context: { pr: { id: 7, sourceCommit: "head", iteration: 1, origin: "github" }, otherReviews: {}, previous: null, rules: { path: "review-rules/Synthetic.md" }, repo: { name: "synthetic" } }, outdatedIds: [], mode: { kind: "full", reason: "Synthetic" }, draft: { summary: null, result, updates: [], reviewerNotes: [], rules: [], comments: [{ path: "demo.ts", startLine: 1, endLine: 1, severity: "minor", body: "Synthetic" }] } };
+      await commitBetterReview(context.deps, task, run as any, target.runId, []);
       return [];
     } },
   ];
