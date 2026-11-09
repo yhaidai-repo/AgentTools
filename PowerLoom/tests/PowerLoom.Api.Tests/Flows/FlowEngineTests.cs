@@ -470,42 +470,41 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
-    // Approval belongs to the task (user decision 2026-11-09): a run for an open task takes its run config's approval (ask
-    // when unset), a new task's approval goes on its run config and is read the same way, a run for a PBI asks. It is the
-    // definition copy's only one, whatever the saved flow and its nodes hold.
+    // Approval belongs to the flow (user decision 2026-11-09, replacing the one that moved it to the task): every execution of it,
+    // by hand or by a trigger, uses the flow's own mode, ask by default, whatever the task's run config, the saved definition's
+    // old approval or its nodes hold. It is the definition copy's only one.
     [Fact]
-    public async Task A_runs_approval_comes_from_its_task_ask_when_unset_or_for_a_PBI_and_replaces_the_saved_ones_in_its_definition_copy()
+    public async Task A_runs_approval_is_the_flows_for_a_task_a_new_task_and_a_PBI_alike_and_replaces_the_saved_ones_in_its_definition_copy()
     {
         var saved = Linear(Builder) with { Approval = "auto" };
         var definition = saved with { Nodes = saved.Nodes.Select(node => node with { Approval = "ask" }).ToList() };
-        var flow = await SaveFlowAsync("Run approval", definition);
+        var asking = await SaveFlowAsync("Run approval ask", definition);
+        var automatic = await SaveFlowAsync("Run approval auto", definition, "auto");
 
         await SeedTaskAsync("FT-70411-109");
         await SetRunConfigAsync("FT-70411-109", """{"approval":"auto"}""");
         await SeedTaskAsync("FT-70411-110");
 
-        var (auto, _) = await RunAsync(flow.Id, TaskTarget("FT-70411-109"));
-        var (unset, _) = await RunAsync(flow.Id, TaskTarget("FT-70411-110"));
-        var (pbi, _) = await RunAsync(flow.Id, PbiTarget());
+        var (task, _) = await RunAsync(asking.Id, TaskTarget("FT-70411-109"));
+        var (pbi, _) = await RunAsync(asking.Id, PbiTarget());
         var newTask = NewTaskTarget("Write the report", "Describe the report", "The report exists");
-        var (created, _) = await RunAsync(flow.Id, newTask with { Target = newTask.Target with { Approval = "auto" } });
+        var (created, _) = await RunAsync(asking.Id, newTask with { Target = newTask.Target with { Approval = "auto" } });
+        var (autoTask, _) = await RunAsync(automatic.Id, TaskTarget("FT-70411-110"));
+        var (autoPbi, _) = await RunAsync(automatic.Id, PbiTarget());
 
-        Assert.Equal("auto", auto.Definition.Approval);
-        Assert.All(auto.Definition.Nodes, node => Assert.Null(node.Approval));
-        Assert.Equal(("auto", Building, Building), RunConfigOf(Assert.Single(await TasksOfAsync(auto.Id))));
-        Assert.Equal("ask", unset.Definition.Approval);
-        Assert.Equal(("ask", Building, Building), RunConfigOf(Assert.Single(await TasksOfAsync(unset.Id))));
-        Assert.Equal("ask", pbi.Definition.Approval);
-        Assert.All(pbi.Definition.Nodes, node => Assert.Null(node.Approval));
+        Assert.Equal(("ask", "auto"), (asking.Approval, automatic.Approval));
+        Assert.All(new[] { task, pbi, created }, execution => Assert.Equal("ask", execution.Definition.Approval));
+        Assert.All(new[] { autoTask, autoPbi }, execution => Assert.Equal("auto", execution.Definition.Approval));
+        Assert.All(new[] { task, pbi, created, autoTask, autoPbi }, execution => Assert.All(execution.Definition.Nodes, node => Assert.Null(node.Approval)));
+        Assert.Equal(("ask", Building, Building), RunConfigOf(Assert.Single(await TasksOfAsync(task.Id))));
         Assert.Equal(("ask", Building, Building), RunConfigOf(Assert.Single(await TasksOfAsync(pbi.Id))));
-        Assert.Equal("auto", created.Definition.Approval);
-        Assert.Equal(("auto", Building, Building), RunConfigOf(Assert.Single(await TasksOfAsync(created.Id))));
-        Assert.Contains("Run config approval \"maybe\" isn't \"ask\" or \"auto\".", await RefusedAsync(flow.Id, newTask with { Target = newTask.Target with { Approval = "maybe" } }, 400));
+        Assert.Equal(("ask", Building, Building), RunConfigOf(Assert.Single(await TasksOfAsync(created.Id))));
+        Assert.Equal(("auto", Building, Building), RunConfigOf(Assert.Single(await TasksOfAsync(autoTask.Id))));
+        Assert.Equal(("auto", Building, Building), RunConfigOf(Assert.Single(await TasksOfAsync(autoPbi.Id))));
+        Assert.Contains("Run config approval \"maybe\" isn't \"ask\" or \"auto\".", await RefusedAsync(asking.Id, newTask with { Target = newTask.Target with { Approval = "maybe" } }, 400));
 
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{auto.Id}/cancel").Receive<FlowExecutionView>();
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{created.Id}/cancel").Receive<FlowExecutionView>();
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{unset.Id}/cancel").Receive<FlowExecutionView>();
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{pbi.Id}/cancel").Receive<FlowExecutionView>();
+        foreach (var execution in new[] { task, pbi, created, autoTask, autoPbi })
+            await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     // Approval ask is the user's setting (decision 2026-11-07), held by the code: packages/agents flowCalls puts the review the
@@ -581,7 +580,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_task_target_keeps_its_approval_and_takes_the_rest_of_the_first_nodes_run_config_over_its_own()
+    public async Task A_task_target_takes_the_flows_approval_and_the_rest_of_the_first_nodes_run_config_over_its_own()
     {
         const string target = "FT-70411-108";
 
@@ -592,7 +591,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         var (execution, _) = await RunAsync(flow.Id, TaskTarget(target));
         var task = Assert.Single(await TasksOfAsync(execution.Id));
 
-        Assert.Equal(("auto", Building, Building), RunConfigOf(task));
+        Assert.Equal(("ask", Building, Building), RunConfigOf(task));
         Assert.False(JsonDocument.Parse(task.Data!).RootElement.GetProperty("runConfig").TryGetProperty("nextStep", out _));
         Assert.Equal("The report exists", Text(JsonDocument.Parse(task.Data!).RootElement, "doneWhen"));
 
@@ -727,9 +726,9 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
 
     private static List<(string, string?, string, int, string, string)> Shaped(IEnumerable<FlowStepView> steps) => steps.Select(step => (step.NodeId, step.ItemId, step.Status, step.Runs, step.Agent, step.Kind)).ToList();
 
-    private async Task<SavedFlow> SaveFlowAsync(string name, FlowDefinitionInput definition)
+    private async Task<SavedFlow> SaveFlowAsync(string name, FlowDefinitionInput definition, string? approval = null)
     {
-        return (await host.Host.PutJson(new FlowInput(null, PowerLoomHost.Vault, name, definition), "/api/flows").Receive<SavedFlow>())!;
+        return (await host.Host.PutJson(new FlowInput(null, PowerLoomHost.Vault, name, definition, Approval: approval), "/api/flows").Receive<SavedFlow>())!;
     }
 
     // The run and everything it set off (the dispatch, the claim, the runner's start), tracked.

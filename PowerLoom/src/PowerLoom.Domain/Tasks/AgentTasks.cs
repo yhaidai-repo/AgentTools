@@ -41,7 +41,7 @@ public static class AgentTasks
         return id;
     }
 
-    // The PBI's open or running agent task of this type, if any.
+    // The PBI's own open or running agent task of this type, if any (a bug batch task is not its own).
     public static Task<string?> OpenTaskIdAsync(PowerLoomDbContext db, string kind, int adoId, CancellationToken cancellation)
     {
         return OpenTasks(db, kind, adoId).Select(item => item.Id).FirstOrDefaultAsync(cancellation);
@@ -52,8 +52,9 @@ public static class AgentTasks
         return OpenTasks(db, kind, adoId).AnyAsync(cancellation);
     }
 
+    // A bug batch task (BugBatchTasks) is not the PBI's own task of the type: one may run beside the PBI's own refinement.
     private static IQueryable<LocalItem> OpenTasks(PowerLoomDbContext db, string kind, int adoId)
     {
-        return db.LocalItems.Where(item => item.PbiId == adoId && item.Kind == kind && item.Assignee.StartsWith("agent:") && (item.Status == ItemStatus.Open || item.Status == ItemStatus.InProgress));
+        return db.LocalItems.FromSql($"select * from local_item where data -> 'bugs' is null").Where(item => item.PbiId == adoId && item.Kind == kind && item.Assignee.StartsWith("agent:") && (item.Status == ItemStatus.Open || item.Status == ItemStatus.InProgress));
     }
 }

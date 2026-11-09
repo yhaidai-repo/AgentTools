@@ -70,7 +70,9 @@ public sealed class SyncPbisTests(PowerLoomHost host)
         Assert.Equal(51001, (await LoadAsync(51011)).ParentId);
         Assert.Equal(PowerLoomHost.Vault, session.Sent.SingleMessage<SyncRepositories>().Vault);
         // The bug is prepared without the user, right after the sync that brought it.
-        Assert.Equal([(51011, "sync")], session.Sent.MessagesOf<PreparePbi>().Select(prepare => (prepare.AdoId, prepare.Actor)).ToList());
+        Assert.Equal([(51011, "sync", true)], session.Sent.MessagesOf<PreparePbi>().Where(prepare => prepare.AdoId == 51011).Select(prepare => (prepare.AdoId, prepare.Actor, prepare.Mode == PrepareMode.Batched)).ToList());
+        // Its refinement task is its parent's, listing it (one per parent for all its bugs).
+        Assert.Equal([51011], session.Sent.MessagesOf<QueueBugBatch>().Single(batch => batch.ParentId == 51001).BugIds);
         Assert.Equal(RunOutcome.Success, await LastSyncRunOutcomeAsync());
         // The PBI's effort is the user's Tasks under it (the scope query's result), the bug's included once and the removed
         // Task left out.
@@ -86,6 +88,134 @@ public sealed class SyncPbisTests(PowerLoomHost host)
 
         // A content change brings the new text and keeps the status.
         Assert.Equal((PipelineStatus.InProgress, "v2", 2), (updated.PipelineStatus, updated.DescriptionMd, updated.Rev));
+    }
+
+    [Fact]
+    public async Task The_bugs_of_a_parent_in_a_vault_Flow_handles_are_raised_as_one_event_once_per_content_and_prepared_by_nobody()
+    {
+        await ConfigureAsync();
+        await SyncHandlerChoice.SetAsync(host, "ado", "flow");
+
+        try
+        {
+            var ado = host.Host.Services.GetRequiredService<FakeAdoClientFactory>().Client;
+
+            ado.QueryResult = [52010];
+            ado.WorkItems =
+            [
+                WorkItemMapperTests.Item(52010, 1, """{"System.WorkItemType":"Task","System.Title":"[BUG] Flow bug","System.Parent":52001,"System.State":"New","System.Description":"<p>v1</p>"}"""),
+                WorkItemMapperTests.Item(52001, 1, """{"System.WorkItemType":"Product Backlog Item","System.Title":"Flow PBI","System.State":"Committed","System.IterationPath":"proj\\Sprint 7"}"""),
+            ];
+
+            var first = await Sync(null);
+            var again = await Sync(null);
+            var raised = RaisedFor(first, FlowTriggers.NewBug, 52001);
+            var key = Assert.Single(raised).SubjectKey;
+
+            Assert.DoesNotContain(first.Sent.MessagesOf<PreparePbi>(), prepare => prepare.AdoId == 52010 && prepare.Mode != PrepareMode.NoteOnly);
+            Assert.Matches("^52001:[0-9a-f]{16}$", key);
+            Assert.Equal([52010], raised[0].Payload.Bugs!.Select(bug => bug.AdoId));
+            Assert.Equal("v1", raised[0].Payload.Bugs![0].Description);
+            // The bug is still not prepared, so it is listed again, but it counts once per appearance.
+            Assert.Empty(RaisedFor(again, FlowTriggers.NewBug, 52001));
+
+            ado.WorkItems[0] = WorkItemMapperTests.Item(52010, 2, """{"System.WorkItemType":"Task","System.Title":"[BUG] Flow bug, reworded","System.Parent":52001,"System.State":"New","System.Description":"<p>v2</p>"}""");
+
+            // A text edit never fires again; closing and reopening the bug in ADO does (user decision 2026-11-09).
+            Assert.Empty(RaisedFor(await Sync(null), FlowTriggers.NewBug, 52001));
+
+            ado.WorkItems[0] = WorkItemMapperTests.Item(52010, 3, """{"System.WorkItemType":"Task","System.Title":"[BUG] Flow bug, reworded","System.Parent":52001,"System.State":"Done","System.Description":"<p>v2</p>"}""");
+            Assert.Empty(RaisedFor(await Sync(null), FlowTriggers.NewBug, 52001));
+
+            ado.WorkItems[0] = WorkItemMapperTests.Item(52010, 4, """{"System.WorkItemType":"Task","System.Title":"[BUG] Flow bug, reworded","System.Parent":52001,"System.State":"Active","System.Description":"<p>v2</p>"}""");
+
+            var reopened = await Sync(null);
+            var reopenedKey = Assert.Single(RaisedFor(reopened, FlowTriggers.NewBug, 52001)).SubjectKey;
+
+            Assert.NotEqual(key, reopenedKey);
+
+            // Resolved and Closed (the Agile process) count as finished too, though the PBI itself stays open for the pipeline.
+            ado.WorkItems[0] = WorkItemMapperTests.Item(52010, 5, """{"System.WorkItemType":"Task","System.Title":"[BUG] Flow bug, reworded","System.Parent":52001,"System.State":"Resolved","System.Description":"<p>v2</p>"}""");
+            Assert.Empty(RaisedFor(await Sync(null), FlowTriggers.NewBug, 52001));
+
+            ado.WorkItems[0] = WorkItemMapperTests.Item(52010, 6, """{"System.WorkItemType":"Task","System.Title":"[BUG] Flow bug, reworded","System.Parent":52001,"System.State":"Active","System.Description":"<p>v2</p>"}""");
+
+            Assert.NotEqual(reopenedKey, Assert.Single(RaisedFor(await Sync(null), FlowTriggers.NewBug, 52001)).SubjectKey);
+        }
+        finally
+        {
+            await SyncHandlerChoice.ResetAsync(host);
+            await SyncHandlerChoice.ForgetPbisAsync(host, 52010, 52001);
+        }
+    }
+
+    [Fact]
+    public async Task A_new_ADO_task_is_raised_only_when_the_vault_had_not_seen_it_and_the_first_sync_seeds_the_old_ones()
+    {
+        await ConfigureAsync();
+        await SyncHandlerChoice.SetAsync(host, "ado", "flow");
+
+        try
+        {
+            var ado = host.Host.Services.GetRequiredService<FakeAdoClientFactory>().Client;
+            var pbi = WorkItemMapperTests.Item(52101, 1, """{"System.WorkItemType":"Product Backlog Item","System.Title":"Task parent","System.State":"Committed","System.IterationPath":"proj\\Sprint 7"}""");
+            var oldTask = WorkItemMapperTests.Item(52110, 1, """{"System.WorkItemType":"Task","System.Title":"Old task","System.Parent":52101}""");
+            var newTask = WorkItemMapperTests.Item(52111, 1, """{"System.WorkItemType":"Task","System.Title":"Brand new task","System.Parent":52101,"System.Description":"<p>Do <b>this</b></p>"}""");
+            var bugTask = WorkItemMapperTests.Item(52112, 1, """{"System.WorkItemType":"Task","System.Title":"[BUG] Not a task","System.Parent":52101}""");
+
+            ado.QueryResult = [52110];
+            ado.WorkItems = [pbi, oldTask];
+
+            var seeding = await Sync(null);
+
+            Assert.DoesNotContain(seeding.Sent.MessagesOf<SyncTriggerRaised>(), raised => raised.Trigger == FlowTriggers.NewTask);
+            Assert.Equal(FlowTriggerOutcomes.Seeded, await OutcomeOfAsync(FlowTriggers.NewTask, "52110"));
+
+            ado.QueryResult = [52110, 52111, 52112];
+            ado.WorkItems = [pbi, oldTask, newTask, bugTask];
+
+            var fresh = await Sync(null);
+            var tasks = fresh.Sent.MessagesOf<SyncTriggerRaised>().Where(raised => raised.Trigger == FlowTriggers.NewTask).ToList();
+            var raised = Assert.Single(tasks);
+
+            Assert.Equal(("52111", 52101, "Brand new task"), (raised.SubjectKey, raised.Payload.PbiId, raised.Payload.Title));
+            Assert.Contains("Do **this**", raised.Payload.Description);
+            // The [BUG] Task is a bug, not a task.
+            Assert.Equal([52112], Assert.Single(RaisedFor(fresh, FlowTriggers.NewBug, 52101)).Payload.Bugs!.Select(bug => bug.AdoId));
+            Assert.DoesNotContain((await Sync(null)).Sent.MessagesOf<SyncTriggerRaised>(), other => other.Trigger == FlowTriggers.NewTask);
+        }
+        finally
+        {
+            await SyncHandlerChoice.ResetAsync(host);
+            await SyncHandlerChoice.ForgetPbisAsync(host, 52101, 52110, 52111, 52112);
+        }
+    }
+
+    [Fact]
+    public async Task A_vault_Management_handles_raises_nothing_and_seeds_nothing()
+    {
+        await ConfigureAsync();
+
+        var ado = host.Host.Services.GetRequiredService<FakeAdoClientFactory>().Client;
+
+        ado.QueryResult = [52210];
+        ado.WorkItems =
+        [
+            WorkItemMapperTests.Item(52210, 1, """{"System.WorkItemType":"Task","System.Title":"A task","System.Parent":52201}"""),
+            WorkItemMapperTests.Item(52201, 1, """{"System.WorkItemType":"Product Backlog Item","System.Title":"Parent","System.State":"Committed","System.IterationPath":"proj\\Sprint 7"}"""),
+        ];
+
+        try
+        {
+            var session = await Sync(null);
+
+            Assert.DoesNotContain(session.Sent.MessagesOf<SyncTriggerRaised>(), raised => raised.Trigger == FlowTriggers.NewTask);
+            Assert.Null(await OutcomeOfAsync(FlowTriggers.NewTask, "52210"));
+        }
+        finally
+        {
+            await SyncHandlerChoice.ForgetPbisAsync(host, 52201, 52210);
+        }
     }
 
     [Fact]
@@ -291,6 +421,16 @@ public sealed class SyncPbisTests(PowerLoomHost host)
         using var scope = host.Host.Services.CreateScope();
 
         return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().WorkItems.AsNoTracking().SingleAsync(row => row.AdoId == adoId);
+    }
+
+    // What the sync raised for one PBI (other tests leave bugs of the shared vault behind).
+    private static List<SyncTriggerRaised> RaisedFor(ITrackedSession session, string trigger, int pbiId) => session.Sent.MessagesOf<SyncTriggerRaised>().Where(raised => raised.Trigger == trigger && raised.Payload.PbiId == pbiId).ToList();
+
+    private async Task<string?> OutcomeOfAsync(string trigger, string key)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().FlowTriggerEvents.AsNoTracking().Where(row => row.Vault == PowerLoomHost.Vault && row.Trigger == trigger && row.SubjectKey == key).Select(row => row.Outcome).SingleOrDefaultAsync();
     }
 
     private async Task<Bug> LoadBugAsync(int workItemId)

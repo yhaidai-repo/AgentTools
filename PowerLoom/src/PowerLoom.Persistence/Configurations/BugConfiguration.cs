@@ -36,6 +36,19 @@ public partial class BugConfiguration : IEntityTypeConfiguration<Bug>
 
         entity.Property(e => e.FoundIn).HasColumnName("found_in");
         entity.Property(e => e.Source).HasColumnName("source");
+        entity.Property(e => e.Appearance)
+            .HasDefaultValue(1)
+            .HasColumnName("appearance");
+        entity.Property(e => e.HandledKind).HasColumnName("handled_kind");
+        entity.Property(e => e.HandledAppearance).HasColumnName("handled_appearance");
+        entity.Property(e => e.HandledBatch).HasColumnName("handled_batch");
+        entity.Property(e => e.HandledExecutionId).HasColumnName("handled_execution_id");
+        entity.Property(e => e.HandledAt).HasColumnName("handled_at");
+
+        entity.HasOne(d => d.HandledExecution).WithMany()
+            .HasForeignKey(d => d.HandledExecutionId)
+            .OnDelete(DeleteBehavior.SetNull)
+            .HasConstraintName("bug_handled_execution_id_flow_execution_id_fk");
 
         OnConfigurePartial(entity);
     }

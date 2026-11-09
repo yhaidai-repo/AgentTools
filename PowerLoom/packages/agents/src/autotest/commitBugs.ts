@@ -12,14 +12,15 @@ type ItemRow = typeof localItem.$inferSelect;
 type BugDraft = AutotestDraft["bugs"][number];
 
 // Bugs go through PowerLoom's bug endpoint (the same path QA's bugs and a chat's bug_report take): a [BUG] task under
-// the PBI plus its bug record, prepared for the pipeline on the next tick. Returns the created ids in the drafts'
+// the PBI plus its bug record, prepared for the pipeline on the next tick. The reporting task goes with it: PowerLoom reads from it
+// whether a flow execution found the bug (then the flow handles it, and no trigger fires or batch forms). Returns the created ids in the drafts'
 // order, so `bug:<n>` references resolve.
 export async function commitBugs(powerloomUrl: string, pbiId: number, bugs: AutotestDraft["bugs"], taskId: string, fetcher: typeof fetch = fetch): Promise<string[]> {
   const ids: string[] = [];
 
   for (const bug of bugs) {
     const identity = createHash("sha256").update(JSON.stringify([taskId, pbiId, bug])).digest("hex");
-    ids.push(await createBug(powerloomUrl, pbiId, bug, `autotest:${identity}`, fetcher));
+    ids.push(await createBug(powerloomUrl, pbiId, bug, `autotest:${identity}`, taskId, fetcher));
   }
 
   return ids;
@@ -39,8 +40,8 @@ export async function commitTaskBugs(db: PowerLoomDb, task: ItemRow, runId: numb
   return ids;
 }
 
-async function createBug(powerloomUrl: string, pbiId: number, bug: BugDraft, clientRequestId: string, fetcher: typeof fetch): Promise<string> {
-  const body = { parent: String(pbiId), title: bug.title, descriptionMd: renderBug(bug, pbiId), priority: bug.priority, actor: ACTOR, clientRequestId };
+async function createBug(powerloomUrl: string, pbiId: number, bug: BugDraft, clientRequestId: string, taskId: string, fetcher: typeof fetch): Promise<string> {
+  const body = { parent: String(pbiId), title: bug.title, descriptionMd: renderBug(bug, pbiId), priority: bug.priority, actor: ACTOR, clientRequestId, reportingTaskId: taskId };
   const response = await fetcher(`${powerloomUrl}/api/bugs`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
   if (!response.ok) {

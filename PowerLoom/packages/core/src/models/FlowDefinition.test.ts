@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { agentNodesOf, flowDefinitionProblems, flowDefinitionSchema, isOptionalOnly, type FlowDefinition } from "./FlowDefinition";
+import { agentNodesOf, flowDefinitionProblems, flowDefinitionSchema, isOptionalOnly, startNodesOf, type FlowDefinition } from "./FlowDefinition";
 
 const plan = { id: "plan", type: "agent", agent: "planner", kind: "planning", title: "{kind} for {flow}", position: { x: 320, y: 80 } } as const;
 const build = { id: "build", type: "agent", agent: "builder", kind: "implementation", title: "Build it", runs: 3, position: { x: 600, y: 80 } } as const;
@@ -23,6 +23,18 @@ describe("a flow definition", () => {
     assert.deepEqual(flowDefinitionProblems(flow([], [])), ["A flow needs at least one agent node."]);
     assert.equal(flowDefinitionSchema.safeParse(flow([], [])).success, false);
     assert.deepEqual(flowDefinitionProblems(flow([], [plan, { ...build, id: "plan" }])), ['Node id "plan" is used twice.']);
+  });
+
+  it("may name the sync event that starts it, which must be a known one, and the start nodes are the ones no required edge leads into", () => {
+    const chain = flow([{ id: "e1", from: "plan", to: "build", kind: "required" }]);
+    const optionalOnly = flow([{ id: "e1", from: "plan", to: "build", kind: "optional" }]);
+
+    assert.deepEqual(flowDefinitionProblems(chain, "pr.newComment"), []);
+    assert.deepEqual(flowDefinitionProblems(chain, null), []);
+    assert.deepEqual(flowDefinitionProblems(chain, "pr.merged"), ["Trigger \"pr.merged\" isn't one of: ado.newBug, ado.newPbi, ado.newTask, pr.assigned, pr.newComment."]);
+    assert.deepEqual(startNodesOf(chain).map((node) => node.id), ["plan"]);
+    assert.deepEqual(startNodesOf(optionalOnly).map((node) => node.id), ["plan"]);
+    assert.deepEqual(startNodesOf(flow([], [plan, build])).map((node) => node.id), ["plan", "build"]);
   });
 
   it("has no trigger node: a node of type trigger is refused", () => {

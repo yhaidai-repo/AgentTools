@@ -21,6 +21,14 @@ public static class PbiChanges
 
         await PbiStatusSync.RecalculateAsync(db, adoId.Value, actor, cancellation);
         await bus.PublishAsync(new PbiChanged(vault, adoId.Value));
+        await PublishBugsOfBatchesAsync(db, bus, vault, adoId.Value, actor, cancellation);
+    }
+
+    // The bugs a batch task of this PBI lists follow it: the ones whose status changed show it in their notes.
+    private static async Task PublishBugsOfBatchesAsync(PowerLoomDbContext db, IMessageBus bus, string vault, int adoId, string actor, CancellationToken cancellation)
+    {
+        foreach (var bugId in await PbiStatusSync.RecalculateBugsOfBatchesAsync(db, adoId, actor, cancellation))
+            await bus.PublishAsync(new PbiChanged(vault, bugId));
     }
 
     // A change that reached its child items too (finish, close): their notes show it as well.

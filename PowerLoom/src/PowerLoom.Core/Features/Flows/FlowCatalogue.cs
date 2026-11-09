@@ -25,11 +25,6 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
         if (!await db.VaultExistsAsync(input.Vault, cancellation))
             return Failure(Problem.NotFound($"{input.Vault} isn't a vault."));
 
-        var problem = FlowDefinitionRules.Check(input.Definition) ?? await FlowDefinitionRules.CheckAgentsAsync(input.Definition, agents, cancellation);
-
-        if (problem is not null)
-            return Failure(problem);
-
         var row = input.Id is null ? null : await db.Flows.SingleOrDefaultAsync(flow => flow.Id == input.Id, cancellation);
 
         if (input.Id is not null && row is null)
@@ -37,6 +32,13 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
 
         if (row is not null && row.Vault != input.Vault)
             return Failure(Problem.Invalid($"Flow {row.Id} belongs to vault {row.Vault}; it can't move to {input.Vault}."));
+
+        var trigger = TriggerOf(input.Trigger, row);
+        var approval = ApprovalOf(input.Approval, row);
+        var problem = FlowDefinitionRules.Check(input.Definition, trigger, approval) ?? await FlowDefinitionRules.CheckAgentsAsync(input.Definition, agents, cancellation);
+
+        if (problem is not null)
+            return Failure(problem);
 
         if (await db.Flows.AnyAsync(flow => flow.Vault == input.Vault && flow.Name == name && flow.Id != input.Id, cancellation))
             return Failure(Problem.Conflict($"Vault {input.Vault} already has a flow named \"{name}\"."));
@@ -48,11 +50,32 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
 
         row.Name = name;
         row.Definition = FlowJson.Serialize(input.Definition);
+        row.Trigger = trigger;
+        row.Approval = approval;
         row.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(cancellation);
 
         return Outcome<Flow>.Success(row);
+    }
+
+    // Left out (null), the flow keeps the trigger it has (none for a new flow), so a caller that doesn't know the setting, like an older
+    // Flow app, doesn't wipe it; "none" (or blank) takes it away.
+    private static string? TriggerOf(string? requested, Flow? row)
+    {
+        if (requested is null)
+            return row?.Trigger;
+
+        return string.IsNullOrWhiteSpace(requested) || requested.Trim() == FlowTriggers.None ? null : requested.Trim();
+    }
+
+    // Left out (null), the flow keeps its approval (ask for a new flow).
+    private static string ApprovalOf(string? requested, Flow? row)
+    {
+        if (string.IsNullOrWhiteSpace(requested))
+            return row?.Approval ?? RunConfigs.Ask;
+
+        return requested.Trim();
     }
 
     // The position isn't part of the definition: no version bump, and the update time (the saved time the app shows) stays.
@@ -87,7 +110,7 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
         return Outcome<string>.Success(flow.Name);
     }
 
-    public static SavedFlow Summary(Flow row) => new(row.Id, row.Vault, row.Name, row.Version, FlowJson.Parse(row.Definition), row.CreatedAt, row.UpdatedAt);
+    public static SavedFlow Summary(Flow row) => new(row.Id, row.Vault, row.Name, row.Version, FlowJson.Parse(row.Definition), row.CreatedAt, row.UpdatedAt, row.Trigger, row.Approval);
 
     private static Outcome<Flow> Failure(Problem problem) => Outcome<Flow>.Failure(problem);
 }

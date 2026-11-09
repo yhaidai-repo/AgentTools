@@ -26,7 +26,7 @@ public static class SyncPullRequestsHandler
             }
 
             var client = clients.For(new AdoConnection(ado.OrgUrl, ado.Project, ado.Team, ado.Pat));
-            var summary = await sync.RunAsync(message.Vault, ado, await settings.ReadPullRequestsAsync(message.Vault, cancellation), client, cancellation);
+            var summary = await sync.RunAsync(message.Vault, ado, await settings.ReadPullRequestsAsync(message.Vault, cancellation), client, runId, cancellation);
 
             await JobRuns.FinishAsync(db, runId, RunOutcome.Success, null, cancellation);
             logger.LogInformation("pull-requests {Vault}: {Summary}", message.Vault, summary);
