@@ -10,7 +10,7 @@ function human(key: string, bucket: "you" | "done" | "cancelled"): BlockStep {
 }
 
 function block(id: string, steps: BlockStep[]): ExecutionBlock {
-  return { id, flowName: "F", status: "running", waitsOnYou: false, target: { kind: "task", label: "", url: "", external: false }, targetTitle: null, startedAt: "", steps, progress: { done: 0, total: 0 } };
+  return { id, flowName: "F", status: "running", waitsOnYou: false, target: { kind: "task", label: "", url: "", external: false }, targetTitle: null, startedAt: "", lastChangeAt: "", steps, progress: { done: 0, total: 0 } };
 }
 
 function outsideTask(id: string, bucket: TaskOutsideFlow["bucket"]): TaskOutsideFlow {

@@ -39,6 +39,7 @@ function executionBlockOf(row: TaskBlockRow, agents: StepAgents): ExecutionBlock
     target: targetOf(row),
     targetTitle: row.targetTitle,
     startedAt: row.startedAt.toISOString(),
+    lastChangeAt: new Date(row.lastChangeAt).toISOString(),
     steps,
     progress: executionProgress(steps.flatMap((step) => (step.type === "agent" ? [step] : []))),
   };

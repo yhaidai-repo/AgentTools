@@ -11,6 +11,8 @@ export interface ExecutionBlock {
   target: TargetView;
   targetTitle: string | null;
   startedAt: string;
+  /** The latest of its start, its end and its tasks' changes: the page orders by it. */
+  lastChangeAt: string;
   steps: BlockStep[];
   /** Done agent steps over the steps the execution reaches. */
   progress: { done: number; total: number };
