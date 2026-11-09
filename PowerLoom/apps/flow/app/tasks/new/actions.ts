@@ -1,6 +1,6 @@
 "use server";
 
-import { createTaskCommand, filesNotAttachedMessage, formApproval, newTaskFromForm, readUploads, submittedTaskValues, uploadTaskFiles, type Outcome } from "@powerloom/core";
+import { createTaskCommand, filesNotAttachedMessage, newTaskFromForm, readUploads, submittedTaskValues, uploadTaskFiles, type Outcome } from "@powerloom/core";
 import type { TaskActionResult } from "@powerloom/ui";
 import { redirect } from "next/navigation";
 import { runFlowAction } from "@/app/actions";
@@ -9,7 +9,7 @@ import { requireVault } from "@/lib/currentVault";
 import { executionUrl, taskUrl } from "@/lib/webUrl";
 import type { TaskCreation } from "@/models/TaskCreation";
 
-// Flow's New task for a flow (user decision 2026-11-09): the task is created with its files and its approval, then the
+// Flow's New task for a flow (user decision 2026-11-09): the task is created with its files (its approval is the flow's), then the
 // flow runs for it and the execution's page opens. A refusal after the task exists links to it, so it isn't created again.
 export async function createTaskAndRunAction(flowId: string, _previous: TaskActionResult | null, form: FormData): Promise<TaskActionResult> {
   const created = await createTaskWithFiles(form);
@@ -55,7 +55,7 @@ async function createTaskWithFiles(form: FormData): Promise<TaskCreation> {
 }
 
 async function createTask(form: FormData): Promise<Outcome<string>> {
-  const created = await runFlowCommand(createTaskCommand, { ...newTaskFromForm(form), vault: await requireVault(), runConfig: { approval: formApproval(form) }, cron: null });
+  const created = await runFlowCommand(createTaskCommand, { ...newTaskFromForm(form), vault: await requireVault(), runConfig: null, cron: null });
 
   if (!created.ok) {
     return created;

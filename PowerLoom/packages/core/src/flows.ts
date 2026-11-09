@@ -1,9 +1,11 @@
-import { agentRun, flow, flowExecution, localItem, type PowerLoomDb } from "@powerloom/db";
+import { agentRun, bug, flow, flowExecution, flowTriggerEvent, localItem, workItem, type PowerLoomDb } from "@powerloom/db";
 import { and, count, desc, eq, inArray, max, sql } from "drizzle-orm";
+import { startedByOf, type FlowStartEvent } from "./flowStartedBy";
 import { flowStepsOf, type FlowTaskRow } from "./flowSteps";
 import type { Flow } from "./models/Flow";
 import { flowDefinitionSchema, type FlowDefinition } from "./models/FlowDefinition";
 import type { FlowExecution } from "./models/FlowExecution";
+import type { FlowExecutionBug } from "./models/FlowExecutionBug";
 
 // Flows and their executions are saved through PowerLoom (the Flows feature); the Flow app reads them here, as the web
 // reads its pages. A row's definition is parsed with the one schema, so a page never sees a shape the API didn't write.
@@ -26,8 +28,9 @@ export async function readFlowExecutions(db: PowerLoomDb, vault: string, options
   const where = options.flowId ? and(eq(flowExecution.vault, vault), eq(flowExecution.flowId, options.flowId)) : eq(flowExecution.vault, vault);
   const rows = await db.select().from(flowExecution).where(where).orderBy(desc(flowExecution.startedAt), desc(flowExecution.id)).limit(options.limit ?? 50);
   const tasks = await readExecutionTasks(db, rows.map((row) => row.id));
+  const events = await readStartEvents(db, rows);
 
-  return rows.map((row) => executionOf(row, tasks.get(row.id) ?? []));
+  return rows.map((row) => executionOf(row, tasks.get(row.id) ?? [], events.get(row.triggerEventId ?? 0) ?? null));
 }
 
 export async function readFlowExecution(db: PowerLoomDb, id: string, vault: string): Promise<FlowExecution | null> {
@@ -36,8 +39,9 @@ export async function readFlowExecution(db: PowerLoomDb, id: string, vault: stri
   if (!row) return null;
 
   const tasks = await readExecutionTasks(db, [row.id]);
+  const events = await readStartEvents(db, [row]);
 
-  return executionOf(row, tasks.get(row.id) ?? []);
+  return executionOf(row, tasks.get(row.id) ?? [], events.get(row.triggerEventId ?? 0) ?? null);
 }
 
 /** What an execution started from: its flow, the flow's version and the definition snapshot. */
@@ -59,7 +63,7 @@ export function flowOf(row: typeof flow.$inferSelect): Flow {
   return { id: row.id, vault: row.vault, name: row.name, version: row.version, definition: definitionOf(row.definition), trigger: row.trigger, approval: row.approval, createdAt: row.createdAt, updatedAt: row.updatedAt };
 }
 
-export function executionOf(row: typeof flowExecution.$inferSelect, tasks: readonly FlowTaskRow[] = []): FlowExecution {
+export function executionOf(row: typeof flowExecution.$inferSelect, tasks: readonly FlowTaskRow[] = [], event: FlowStartEvent | null = null): FlowExecution {
   const definition = definitionOf(row.definition);
 
   return {
@@ -76,7 +80,24 @@ export function executionOf(row: typeof flowExecution.$inferSelect, tasks: reado
     finishedAt: row.finishedAt,
     definition,
     steps: flowStepsOf(row.id, row.status, definition, tasks),
+    startedBy: startedByOf(event),
   };
+}
+
+// The bugs found by the tasks of the execution (bug.handled_execution_id), which the execution handled through its calls.
+export async function readExecutionBugs(db: PowerLoomDb, executionId: string): Promise<FlowExecutionBug[]> {
+  return db.select({ adoId: bug.workItemId, title: workItem.title }).from(bug).innerJoin(workItem, eq(workItem.adoId, bug.workItemId)).where(eq(bug.handledExecutionId, executionId)).orderBy(bug.workItemId);
+}
+
+// The events that started the executions, by event id: one query.
+async function readStartEvents(db: PowerLoomDb, executions: readonly (typeof flowExecution.$inferSelect)[]): Promise<Map<number, FlowStartEvent>> {
+  const ids = executions.map((execution) => execution.triggerEventId).filter((id): id is number => id !== null);
+
+  if (ids.length === 0) return new Map();
+
+  const rows = await db.select({ id: flowTriggerEvent.id, trigger: flowTriggerEvent.trigger, subjectKey: flowTriggerEvent.subjectKey, payload: flowTriggerEvent.payload }).from(flowTriggerEvent).where(inArray(flowTriggerEvent.id, ids));
+
+  return new Map(rows.map((row) => [row.id, { trigger: row.trigger, subjectKey: row.subjectKey, payload: row.payload }]));
 }
 
 // Every task of the executions, a deleted one too (it still stands for its node, and the execution fails on it), with its

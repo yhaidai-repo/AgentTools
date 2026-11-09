@@ -1,4 +1,4 @@
-import { flowOf, readFlow, readFlowExecution } from "@powerloom/core/src/flows";
+import { flowOf, readExecutionBugs, readFlow, readFlowExecution } from "@powerloom/core/src/flows";
 import { readFlowExecutionRuns } from "@powerloom/core/src/flowRuns";
 import { flow, flowExecution } from "@powerloom/db";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -24,9 +24,9 @@ export async function listFlows(vault: string): Promise<WorkspaceFlow[]> {
 }
 
 export function workspaceFlowOf(row: typeof flow.$inferSelect, runningExecutionId: string | null): WorkspaceFlow {
-  const { id, name, version, definition, updatedAt } = flowOf(row);
+  const { id, name, version, definition, updatedAt, trigger, approval } = flowOf(row);
 
-  return { id, name, version, definition, updatedAt: updatedAt.toISOString(), position: row.position, runningExecutionId };
+  return { id, name, version, definition, settings: { trigger, approval }, updatedAt: updatedAt.toISOString(), position: row.position, runningExecutionId };
 }
 
 export function getFlow(id: string, vault: string) {
@@ -62,7 +62,7 @@ export async function getExecution(id: string, vault: string): Promise<Execution
 
   if (!execution) return null;
 
-  const [flow, runs] = await Promise.all([readFlow(db, execution.flowId, vault), readFlowExecutionRuns(db, id)]);
+  const [flow, runs, bugs] = await Promise.all([readFlow(db, execution.flowId, vault), readFlowExecutionRuns(db, id), readExecutionBugs(db, id)]);
 
-  return executionViewOf(execution, flow?.name ?? execution.flowId, runs);
+  return executionViewOf(execution, flow?.name ?? execution.flowId, runs, bugs);
 }

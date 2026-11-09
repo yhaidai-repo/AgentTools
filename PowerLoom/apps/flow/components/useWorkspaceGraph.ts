@@ -4,6 +4,7 @@ import { useEdgesState, useNodesState, type Connection } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { confirmDialog, noticeDialog } from "@powerloom/ui";
 import { deleteFlowAction, moveFlowAction, saveFlowAction } from "@/app/actions";
+import { NO_SETTINGS, sharedTriggerCount } from "@/lib/flowSettings";
 import { freeSpot } from "@/lib/nodePlacement";
 import { grownFrames, resolveOverlaps } from "@/lib/overlaps";
 import { newPipelinePosition } from "@/lib/pipelinePlacement";
@@ -32,6 +33,7 @@ import {
 import type { CanvasNode } from "@/models/CanvasNode";
 import type { FlowEdge } from "@/models/FlowDefinition";
 import type { FlowAgent } from "@/models/FlowAgent";
+import type { FlowSettings } from "@/models/FlowSettings";
 import type { PipelineFrame } from "@/models/PipelineFrame";
 import type { PipelineState } from "@/models/PipelineState";
 import type { PipelineView } from "@/models/PipelineView";
@@ -64,7 +66,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
   const lastSizes = useRef<Map<string, Size> | null>(null);
 
   const views = useMemo(
-    () => new Map(Object.entries(pipelines).map(([id, state]) => [id, viewOf(id, state, isDirty(state.saved, state.name, pipelineDefinition(id, nodes, edges, state.frame)), collapsed.has(id), childrenOf(nodes, id).length, running.get(id) ?? null, hasSelectedNode(nodes, id))])),
+    () => new Map(Object.entries(pipelines).map(([id, state]) => [id, viewOf(id, state, sharedTriggerCount(state.settings.trigger, otherSettings(pipelines, id)), isDirty(state.saved, state.name, pipelineDefinition(id, nodes, edges, state.frame), state.settings), collapsed.has(id), childrenOf(nodes, id).length, running.get(id) ?? null, hasSelectedNode(nodes, id))])),
     [pipelines, nodes, edges, collapsed, running],
   );
 
@@ -147,7 +149,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
 
     patch(id, { busy: true, problems: [] });
 
-    const outcome = await saveFlowAction({ id: isNew ? null : id, name, definition, position: isNew ? flowPositionById(id) : undefined });
+    const outcome = await saveFlowAction({ id: isNew ? null : id, name, definition, settings: pipelines[id].settings, position: isNew ? flowPositionById(id) : undefined });
 
     if (!outcome.ok) {
       showSaveRefusal(id, outcome.error);
@@ -155,7 +157,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
       return;
     }
 
-    const changes = { saved: snapshotOf(outcome.value.name, definition), version: outcome.value.version, savedAt: outcome.value.updatedAt, problems: [], busy: false, frame: frameAfterSave(pipelines[id].frame, id, nodes, definition) };
+    const changes = { saved: snapshotOf(outcome.value.name, definition, pipelines[id].settings), version: outcome.value.version, savedAt: outcome.value.updatedAt, problems: [], busy: false, frame: frameAfterSave(pipelines[id].frame, id, nodes, definition) };
 
     if (isNew) {
       adopt(id, outcome.value.id, changes);
@@ -192,7 +194,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
 
     setNodes(reverted.nodes);
     setEdges(reverted.edges);
-    patch(id, { name: saved.name, frame: reverted.frame, problems: [] });
+    patch(id, { name: saved.name, settings: saved.settings, frame: reverted.frame, problems: [] });
   };
 
   const remove = async (id: string) => {
@@ -239,7 +241,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     const children = firstAgent ? [agentNode(id, firstAgent, FIRST_NODE_SPOT)] : [];
 
     setNodes((current) => [...current, opened.group, ...children]);
-    setPipelines((current) => ({ ...current, [id]: { name: "", saved: null, version: null, savedAt: null, problems: [], busy: false, frame: opened.frame } }));
+    setPipelines((current) => ({ ...current, [id]: { name: "", settings: NO_SETTINGS, saved: null, version: null, savedAt: null, problems: [], busy: false, frame: opened.frame } }));
 
     return id;
   };
@@ -284,7 +286,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     await persistPosition(node.id, flowPositionOf(node.position, state.frame));
   };
 
-  const actions = { rename: (id: string, name: string) => patch(id, { name }), save, revert, remove, addPipeline, addAgent, connect, isValidConnection, moved };
+  const actions = { rename: (id: string, name: string) => patch(id, { name }), setSettings: (id: string, changes: Partial<FlowSettings>) => setPipelines((current) => (current[id] ? { ...current, [id]: { ...current[id], settings: { ...current[id].settings, ...changes } } } : current)), save, revert, remove, addPipeline, addAgent, connect, isValidConnection, moved };
 
   return { nodes, edges, setNodes, onNodesChange, onEdgesChange, views, actions };
 }
@@ -299,11 +301,16 @@ function openWorkspace(flows: WorkspaceFlow[], agents: AgentLooks) {
 
 // The baseline is the definition as the canvas writes it, so a flow saved by an older version (no `runs`, say) opens clean.
 function openedState(flow: WorkspaceFlow, definition: ReturnType<typeof pipelineDefinition>, frame: PipelineFrame): PipelineState {
-  return { name: flow.name, saved: snapshotOf(flow.name, definition), version: flow.version, savedAt: flow.updatedAt, problems: [], busy: false, frame };
+  return { name: flow.name, settings: flow.settings, saved: snapshotOf(flow.name, definition, flow.settings), version: flow.version, savedAt: flow.updatedAt, problems: [], busy: false, frame };
 }
 
-function viewOf(id: string, state: PipelineState, dirty: boolean, collapsed: boolean, agentCount: number, runningExecutionId: string | null, selected: boolean): PipelineView {
-  return { id, name: state.name, saved: state.saved !== null, dirty, busy: state.busy, problems: state.problems, collapsed, agentCount, runningExecutionId, selected };
+function viewOf(id: string, state: PipelineState, sharedTrigger: number, dirty: boolean, collapsed: boolean, agentCount: number, runningExecutionId: string | null, selected: boolean): PipelineView {
+  return { id, name: state.name, settings: state.settings, sharedTrigger, saved: state.saved !== null, dirty, busy: state.busy, problems: state.problems, collapsed, agentCount, runningExecutionId, selected };
+}
+
+// The other pipelines' saved settings: a flow that was never saved starts nothing yet.
+function otherSettings(pipelines: Record<string, PipelineState>, id: string): (FlowSettings | null)[] {
+  return Object.entries(pipelines).filter(([otherId]) => otherId !== id).map(([, state]) => state.saved?.settings ?? null);
 }
 
 function hasSelectedNode(nodes: readonly CanvasNode[], pipelineId: string): boolean {

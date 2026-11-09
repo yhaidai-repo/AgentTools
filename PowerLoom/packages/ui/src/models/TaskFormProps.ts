@@ -16,4 +16,6 @@ export interface TaskFormProps {
   showSchedule: boolean;
   /** What the submit button says for one task, by what Create does there; "Create" when unset. */
   submitLabel?: string;
+  /** The Approval panel (a task's own approval); false where the flow decides it (Flow's New task page). True when unset. */
+  showApproval?: boolean;
 }

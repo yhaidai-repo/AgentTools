@@ -31,7 +31,7 @@ const WITHOUT_PBI_READ_REPOS = ["research", "refinement", "planning", "test"];
 // `customTypes`: the types agents made in the UI brought (user decision 2026-10-24); like research, they read repos when
 // the task has no PBI. `accept`: the file types a new task takes (user decision 2026-11-06); a schedule takes none.
 // Shared by Management's and Flow's New task pages (user decision 2026-11-09): Flow fixes the type to its first agent's.
-export function TaskForm({ action: saveTaskAction, values, types, fixedType, customTypes = [], repos, accept, cancelHref, showSchedule, submitLabel = "Create" }: TaskFormProps) {
+export function TaskForm({ action: saveTaskAction, values, types, fixedType, customTypes = [], repos, accept, cancelHref, showSchedule, submitLabel = "Create", showApproval = true }: TaskFormProps) {
   const [result, action, isSaving] = useActionState<TaskActionResult | null, FormData>(saveTaskAction, null);
   const shown = result?.values ?? values;
   const [type, setType] = useState(fixedType ?? values.type);
@@ -84,7 +84,7 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
                   {isScheduled && <label className="inline"><input type="checkbox" name="enabled" defaultChecked={shown.enabled} />Enabled (off = only &quot;Create now&quot;)</label>}
                 </div>
               )}
-              {!isScheduled && <ApprovalPanel value={approval} onChange={setApproval} />}
+              {!isScheduled && showApproval && <ApprovalPanel value={approval} onChange={setApproval} />}
             </>
           )}
         />

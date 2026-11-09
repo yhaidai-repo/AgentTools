@@ -7,3 +7,8 @@ export function managementUrl(): string {
 export function flowUrl(): string {
   return (process.env.FLOW_URL ?? "http://127.0.0.1:3120").replace(/\/$/, "");
 }
+
+// The installer sets an app's address empty when the app isn't installed (the header link is hidden then).
+export function isFlowInstalled(): boolean {
+  return flowUrl() !== "";
+}
