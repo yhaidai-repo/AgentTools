@@ -14,4 +14,6 @@ export interface TaskFormProps {
   cancelHref: string;
   /** The Schedule panel: a cron makes the form save a schedule instead of one task. */
   showSchedule: boolean;
+  /** What the submit button says for one task, by what Create does there; "Create" when unset. */
+  submitLabel?: string;
 }
