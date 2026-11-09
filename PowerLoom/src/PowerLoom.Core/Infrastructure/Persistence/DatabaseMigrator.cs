@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql;
 using PowerLoom.Persistence;
 
 namespace PowerLoom.Infrastructure.Persistence;
@@ -37,6 +38,31 @@ public sealed class DatabaseMigrator(IServiceScopeFactory scopes, ILogger<Databa
 
         await db.Database.MigrateAsync(cancellation);
         logger.LogInformation("database: {Count} migration(s) applied{Names}", pending.Count, pending.Count == 0 ? "" : ": " + string.Join(", ", pending));
+
+        if (pending.Count > 0)
+            await ReloadTypesAsync(db, cancellation);
+    }
+
+    // Npgsql caches the database's types per data source when it first connects, which is before the migrations run in
+    // this process. A migration that recreates an enum (SimplerPbiStatuses: pipeline_status) gives it a new OID, and
+    // reading it through the stale cache fails with InvalidCastException until a restart.
+    private static async Task ReloadTypesAsync(PowerLoomDbContext db, CancellationToken cancellation)
+    {
+        var connection = (NpgsqlConnection)db.Database.GetDbConnection();
+
+        await db.Database.OpenConnectionAsync(cancellation);
+
+        try
+        {
+            await connection.ReloadTypesAsync(cancellation);
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
+
+        // Pooled connections opened before the migration keep the old types until they are re-opened.
+        NpgsqlConnection.ClearPool(connection);
     }
 
     private async Task AdoptDrizzleDatabaseAsync(PowerLoomDbContext db, CancellationToken cancellation)
