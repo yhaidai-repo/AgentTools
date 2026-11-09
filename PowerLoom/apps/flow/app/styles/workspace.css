@@ -36,23 +36,30 @@
 }
 
 /* Header and problems stack above the frame: the stack grows upward, so nothing ever lands inside the frame, where the
-   agent cards are drawn over it. */
+   agent cards are drawn over it. The 8px between the stack and the frame belong to the stack (padding, hit-testable), so
+   the pointer moving from the frame up to the header never leaves the pipeline and the controls stay shown. */
 .pipeline-top {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 8px);
+  bottom: 100%;
   left: 0;
   z-index: 5;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  padding-bottom: 8px;
+  pointer-events: all;
 }
 
+/* At least the frame's width, wider when its controls need more (a small pipeline with the trigger and approval selects):
+   a control that hung out past the header would sit over nothing that keeps the pipeline hovered, and vanish on approach. */
 .pipeline-header {
   display: flex;
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
   height: 32px;
   cursor: grab;
   pointer-events: all;
