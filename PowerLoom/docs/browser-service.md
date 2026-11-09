@@ -71,7 +71,7 @@ An origin is `http(s)://host[:port]`, no path; `*.` before a domain allows its s
 
 - Web: the Browser form in Settings → Data access.
 - MCP: `settings_get` shows `browser: { enabled, allowedOrigins }`; `browser_saveSettings` (the `browser.saveSettings`
-  command) changes it, ask-first (`templates/vault/POWERLOOM.md`), never in live tests (`liveTestRules.ts`).
+  command) changes it, ask-first (`templates/vault/POWERLOOM.md`).
 - An agent gets the browser tools when the vault's Browser integration is on, the runner has `BROWSER_URL` and
   `BROWSER_TOKEN`, and the agent's Config has the Browser switch (`browser`) or, for agents saved before this change,
   the DevHub switch (`localStack`) on.
