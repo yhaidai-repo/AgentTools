@@ -22,7 +22,7 @@ import { withChatLogging } from "./chatToolLogging";
 import type { ChatPrincipal } from "./models/ChatPrincipal";
 
 // The tools a chat gets through the MCP server (design powerloom-mcp, 2026-10-23): the agents' reading tools, built by
-// the same builders with the `chat` agent's grants, plus every PowerLoom command (pbi_read, item_close, …). Outside
+// the same builders with the `chat` agent's grants, plus every PowerLoom command (ref_read, item_close, …). Outside
 // reads are logged like an agent's; a denied read raises an access request, without a task to re-run.
 export function chatTools(deps: AgentDeps, agent: AgentDefinition, principal: ChatPrincipal, commands: CommandContext): ToolDefinition<any>[] {
   return chatSessionTools(deps, agent, principal, commands).tools;
@@ -57,7 +57,7 @@ function withoutTaken(commands: ToolDefinition<any>[], readers: ToolDefinition<a
 // other tools act on what runs there, so they count as changing unless a tool says otherwise (its annotations).
 const WRITING_READERS = new Set(["start_stack", "stop_stack", "http_request"]);
 
-// read_pbi is left out: the chat has the same command as pbi_read. The tools a run binds to its task's PBI
+// read_ref is left out: the chat has the same command as ref_read. The tools a run binds to its task's PBI
 // (read_attachment, read_test_cases) take the PBI as an argument here.
 function readingGroups(deps: AgentDeps, agent: AgentDefinition, access: OutsideAccessContext, session: string): ToolGroup[] {
   const groups: ToolGroup[] = [

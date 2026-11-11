@@ -2,7 +2,7 @@ import { PERSON } from "../taskCreation/taskTargets";
 import type { HandoffRequest } from "./models/HandoffRequest";
 
 const RUN_REF = /^RUN-\d+$/;
-const ITEM_ID = /^[A-Z]{1,3}-\d+(-\d+)?$/;
+const ITEM_ID = /^(TASK-)?[A-Z]{1,3}-\d+(-\d+)?$/;
 const NEW_TASK = /^new:(\d+)$/;
 
 // What only a hand-off can get wrong; the task fields are checked as create_task checks them. A gate is a person's

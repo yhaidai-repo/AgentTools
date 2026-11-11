@@ -2683,7 +2683,6 @@ export interface components {
             type: string;
             title: string;
             description: string;
-            acceptanceCriteria: string;
             pbi: null | string;
             repos: null | string[];
             actor: null | string;
@@ -2790,7 +2789,6 @@ export interface components {
             adoId: null | number;
             title: string;
             description: string;
-            acceptanceCriteria: string;
         };
         EditedTask: {
             id: string;
@@ -2907,7 +2905,6 @@ export interface components {
             itemId: null | string;
             title?: null | string;
             description?: null | string;
-            acceptanceCriteria?: null | string;
             repos?: null | string[];
             approval?: null | string;
         };
@@ -3314,7 +3311,6 @@ export interface components {
             enabled: boolean;
             taskType: string;
             description: null | string;
-            acceptanceCriteria: null | string;
             pbi: null | string;
             repos: null | string[];
         };

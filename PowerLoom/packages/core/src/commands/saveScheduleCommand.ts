@@ -15,7 +15,6 @@ interface SaveScheduleInput {
   enabled: boolean;
   type: string;
   description: string;
-  acceptanceCriteria: string;
   pbi: string | null;
   repos: string[];
   demonstration: DemonstrationInput | null;
@@ -24,7 +23,7 @@ interface SaveScheduleInput {
 // The schedule page's Save: a schedule by task type. An existing schedule keeps its vault.
 export const saveScheduleCommand: Command<SaveScheduleInput, SavedSchedule> = {
   name: "schedule.save",
-  description: "Create or change a schedule by task type: on its cron it creates the described task for any agent taking the type, none while the last one still waits. Read it first with schedule_get when changing one. Ask the user for whatever they didn't say (name, cron, type, what to do, when it is done, the PBI where the type needs one, a demonstration's inputs) and show them the schedule before saving.",
+  description: "Create or change a schedule by task type: on its cron it creates the described task for any agent taking the type, none while the last one still waits. Read it first with schedule_get when changing one. Ask the user for whatever they didn't say (name, cron, type, what to do, the PBI where the type needs one, a demonstration's inputs) and show them the schedule before saving.",
   input: z.object({
     id: z.number().int().positive().nullable().default(null).describe("The schedule to change (schedule_list); null for a new one"),
     vault: vaultInput.nullable().default(null).describe("A new schedule's vault; a changed one keeps its own"),
@@ -33,7 +32,6 @@ export const saveScheduleCommand: Command<SaveScheduleInput, SavedSchedule> = {
     enabled: z.boolean().default(true),
     type: taskFields.type,
     description: taskFields.description,
-    acceptanceCriteria: taskFields.acceptanceCriteria,
     pbi: taskFields.pbi,
     repos: taskFields.repos,
     demonstration: taskFields.demonstration,
@@ -56,7 +54,7 @@ export const saveScheduleCommand: Command<SaveScheduleInput, SavedSchedule> = {
       return description;
     }
 
-    const saved = await context.powerloom.saveSchedule({ id: input.id, name: input.name, vault, cron: input.cron, enabled: input.enabled, taskType: input.type, description: description.value, acceptanceCriteria: input.acceptanceCriteria, pbi: input.pbi, repos: input.repos });
+    const saved = await context.powerloom.saveSchedule({ id: input.id, name: input.name, vault, cron: input.cron, enabled: input.enabled, taskType: input.type, description: description.value, pbi: input.pbi, repos: input.repos });
 
     return mapOutcome(saved, (schedule) => schedule);
   },

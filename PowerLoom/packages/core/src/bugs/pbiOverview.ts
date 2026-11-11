@@ -1,21 +1,27 @@
 import { workItem, type PowerLoomDb } from "@powerloom/db";
 import { eq } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { workItemUrl } from "../adoLinks";
 import type { PbiOverview } from "../models/PbiOverview";
 import { pbiRepoNames } from "../pbiRepos";
 import { readAdoSettings } from "../settings";
 import { readBug } from "./bugRecords";
-import { readChildItems, topLevelPbi } from "./childItems";
+import { readChildItems } from "./childItems";
 
 // What `pbi.get` answers: the PBI, where it sits (parent, children, bug record) and what its agents work with.
 export async function readPbiOverview(db: PowerLoomDb, adoId: number): Promise<PbiOverview | null> {
-  const [row] = await db.select().from(workItem).where(eq(workItem.adoId, adoId));
+  const parentItem = alias(workItem, "parent");
+  const [found] = await db
+    .select({ row: workItem, parent: { adoId: parentItem.adoId, title: parentItem.title } })
+    .from(workItem)
+    .leftJoin(parentItem, eq(parentItem.adoId, workItem.parentId))
+    .where(eq(workItem.adoId, adoId));
 
-  if (!row) {
+  if (!found) {
     return null;
   }
 
-  const parent = row.parentId ? await topLevelPbi(db, row.adoId) : null;
+  const { row, parent } = found;
 
   return {
     adoId: row.adoId,

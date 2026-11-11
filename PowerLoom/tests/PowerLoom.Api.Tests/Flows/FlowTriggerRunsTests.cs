@@ -72,7 +72,9 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(FlowTriggerOutcomes.Started, raised.Outcome);
         Assert.Equal([first, second], executions.Select(execution => execution.FlowId).Order());
         Assert.DoesNotContain(other, executions.Select(execution => execution.FlowId));
-        Assert.All(executions, execution => Assert.Equal(("pbi", BugId, FlowStatuses.Running), (execution.TargetKind, execution.PbiId, execution.Status)));
+        Assert.All(executions, execution => Assert.Equal(("task", FlowStatuses.Running), (execution.TargetKind, execution.Status)));
+        Assert.Equal(executions.Select(execution => execution.ItemId).Order(), tasks.Select(task => task.Id).Order());
+        Assert.All(tasks, task => Assert.Equal(BugId, task.PbiId));
         // The key names the execution, so the unique (pbi, key) index lets both executions have a "start" task on the bug.
         Assert.Equal(executions.Select(execution => $"{execution.Id}:start").Order(), tasks.Select(task => KeyOf(task)).Order());
         Assert.Equal(["agent:trigger-planner", "agent:trigger-planner"], tasks.Select(task => task.Assignee));
@@ -90,7 +92,8 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
         var execution = Assert.Single(await ExecutionsOfAsync(raised.Id));
         var task = Assert.Single(await TasksOfPbiAsync(ParentId));
 
-        Assert.Equal((flow, ParentId, FlowTriggerOutcomes.Started), (execution.FlowId, execution.PbiId, raised.Outcome));
+        Assert.Equal((flow, FlowTriggerOutcomes.Started, "task", task.Id), (execution.FlowId, raised.Outcome, execution.TargetKind, execution.ItemId));
+        Assert.Equal((ParentId, "flow"), (task.PbiId, JsonDocument.Parse(task.Data!).RootElement.GetProperty("createdBy").GetString()));
         Assert.DoesNotContain("New ADO Task", task.Body ?? "");
     }
 

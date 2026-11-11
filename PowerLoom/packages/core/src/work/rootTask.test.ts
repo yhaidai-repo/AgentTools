@@ -54,7 +54,8 @@ describe("rootTask", () => {
     const { sql, params } = new PgDialect().sqlToQuery(queried[0].where as Parameters<PgDialect["sqlToQuery"]>[0]);
 
     assert.match(sql, /with recursive chain/);
-    assert.deepEqual(params, ["XT-004"]);
+    assert.match(sql, /from local_item parent join chain on parent\.id = chain\.parent_id where chain\.depth < 50/);
+    assert.deepEqual(params, ["XT-004", "XT-004"]);
   });
 
   it("falls back to the top of the parents when the execution has no target item", async () => {

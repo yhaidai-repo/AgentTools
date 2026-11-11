@@ -18,7 +18,6 @@ export function EditTaskForm({ action: editTaskAction, adoId, itemId, path, text
       <input type="hidden" name="path" value={path} />
       <label className="field"><span>Title</span><input name="title" defaultValue={text.title} maxLength={120} required /></label>
       <label className="field"><span>Description</span><textarea name="description" rows={rowsOf(text.description)} defaultValue={text.description} maxLength={4000} required /></label>
-      <label className="field"><span>Acceptance criteria</span><textarea name="acceptanceCriteria" rows={rowsOf(text.acceptanceCriteria)} defaultValue={text.acceptanceCriteria} maxLength={4000} required /></label>
       <div className="actions">
         <button type="submit" disabled={isPending}>{isPending ? "Saving…" : "Save"}</button>
         {result && <span className={result.ok ? "result-ok" : "result-error"}>{result.message}</span>}

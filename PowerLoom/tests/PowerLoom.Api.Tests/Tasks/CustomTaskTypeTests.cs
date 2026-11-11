@@ -20,7 +20,6 @@ public sealed class CustomTaskTypeTests(PowerLoomHost host)
     private const int AdoId = 64790;
     private const string Agent = "custom-type-test";
     private const string Type = "security-review";
-    private const string Criteria = "Lists every finding";
 
     [Fact]
     public async Task A_type_an_agent_handles_is_created_for_any_agent_and_numbered_XT_with_or_without_a_PBI()
@@ -38,7 +37,7 @@ public sealed class CustomTaskTypeTests(PowerLoomHost host)
             Assert.Matches("^XT-[0-9]{3}$", task.Id);
             Assert.Equal(($"XT-{AdoId}-001", (int?)AdoId), (withPbi!.Id, withPbi.PbiId));
             Assert.Equal((Type, "agent:*", ItemStatus.Open, (int?)null), (task.Kind, task.Assignee, task.Status, task.PbiId));
-            Assert.Equal(("user", Criteria, Criteria), (data.GetProperty("createdBy").GetString(), data.GetProperty("doneWhen").GetString(), data.GetProperty("goal").GetString()));
+            Assert.Equal(("user", false, false), (data.GetProperty("createdBy").GetString(), data.TryGetProperty("doneWhen", out _), data.TryGetProperty("goal", out _)));
         }
         finally
         {
@@ -55,7 +54,7 @@ public sealed class CustomTaskTypeTests(PowerLoomHost host)
         {
             var refused = await PostAsync(Request("security-audit"), 400);
 
-            Assert.Contains("Unknown task type security-audit; one of: refinement, research, planning, docs, vault-review, test, security-review.", refused);
+            Assert.Contains("Unknown task type security-audit; one of: refinement, research, planning, test, docs, vault-review, security-review.", refused);
         }
         finally
         {
@@ -85,7 +84,7 @@ public sealed class CustomTaskTypeTests(PowerLoomHost host)
 
     private static CreateTaskRequest Request(string type, string? pbi = null)
     {
-        return new CreateTaskRequest(PowerLoomHost.Vault, type, "Check the endpoints", "Look for missing auth", Criteria, pbi, null, null);
+        return new CreateTaskRequest(PowerLoomHost.Vault, type, "Check the endpoints", "Look for missing auth", pbi, null, null);
     }
 
     private async Task<string> PostAsync(CreateTaskRequest request, int status)

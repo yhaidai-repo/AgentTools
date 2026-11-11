@@ -408,7 +408,7 @@ public sealed class FlowLoopEngineTests(PowerLoomHost host) : IAsyncLifetime
 
     private async Task<FlowExecutionView> RunAsync(string flowId)
     {
-        return await PostAsync<FlowExecutionView>($"/api/flows/{flowId}/run", new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("pbi", AdoId, null)));
+        return await FlowRunsOnPbi.RunAsync(host, flowId, new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("pbi", AdoId, null)));
     }
 
     private async Task<T> PostAsync<T>(string url, object body)

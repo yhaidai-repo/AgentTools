@@ -1,3 +1,4 @@
+import { descendantRows } from "@/lib/backlogGroups";
 import type { BacklogGroup } from "@/models/BacklogGroup";
 
 // Pages count PBI groups (user request 2026-10-18): a PBI never leaves its child items on another page.
@@ -31,5 +32,5 @@ export function slicePage(groups: BacklogGroup[], size: number, page: number): B
 }
 
 export function holds(group: BacklogGroup, adoId: number): boolean {
-  return group.parent.adoId === adoId || group.children.some((child) => child.adoId === adoId);
+  return group.parent.adoId === adoId || descendantRows(group).some((row) => row.adoId === adoId);
 }

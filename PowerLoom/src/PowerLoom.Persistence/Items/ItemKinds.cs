@@ -6,6 +6,11 @@ public static class ItemKinds
 {
     public const string Research = "research";
 
+    // Not in the built-in set below: these two are task types agents handle that a person may also create (CustomTaskTypes).
+    public const string Implement = "implement";
+
+    public const string Demonstration = "demonstration";
+
     // The planning agent's task. Design tasks from before planning replaced the design agent keep this kind.
     public const string Planning = "planning";
 

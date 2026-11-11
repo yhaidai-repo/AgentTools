@@ -40,6 +40,7 @@ const TOOL_KINDS: Record<string, ToolKind> = {
   use_skill: { kind: "skills", resource: (input) => text(input.name) || "skill" },
   list_skills: { kind: "skills", resource: () => "skills" },
   git_diff: repo,
+  read_ref: internal,
   read_pbi: internal,
   fetch_document: web,
   read_web_page: web,
@@ -56,7 +57,7 @@ const TOOL_KINDS: Record<string, ToolKind> = {
   skill_get: skill,
 };
 
-// Every PowerLoom command as its tool is named (pbi_read, agent_create, …): a chat's calls over MCP and an agent's
+// Every PowerLoom command as its tool is named (ref_read, agent_create, …): a chat's calls over MCP and an agent's
 // command tools read as PowerLoom's own, not as `other`.
 const COMMAND_TOOLS = new Set(COMMANDS.map((command) => commandToolName(command.name)));
 

@@ -138,8 +138,9 @@ export const workItem = pgTable("work_item", {
   vault: vaultName(),
   source: workItemSource("source").notNull().default("ado"),
   // The PBI this item is a child of (user decision 2026-10-09): ADO's System.Parent when that PBI is in PowerLoom, or the
-  // parent a local child was created under. One level: a parent is never a child itself.
+  // parent a local child was created under. Nested to any depth.
   parentId: integer("parent_id").references((): AnyPgColumn => workItem.adoId),
+  workBranch: text("work_branch"), // the branch planning and implementation use for it, stored on first use so a changed parent never moves it
   // App data, never written by sync. Refinement replaces the list until the user saves it (skills_edited_at set).
   skills: jsonb("skills").$type<PbiSkill[]>().notNull().default([]),
   skillsEditedAt: ts("skills_edited_at"),

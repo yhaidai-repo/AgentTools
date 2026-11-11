@@ -246,7 +246,7 @@ public sealed class FlowLoopCommitPathTests(PowerLoomHost host) : IAsyncLifetime
 
     private async Task<FlowExecutionView> RunAsync(string flowId)
     {
-        return (await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("pbi", AdoId, null)), $"/api/flows/{flowId}/run").Receive<FlowExecutionView>())!;
+        return await FlowRunsOnPbi.RunAsync(host, flowId, new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("pbi", AdoId, null)));
     }
 
     private async Task<FlowExecutionView> ViewAsync(string executionId)

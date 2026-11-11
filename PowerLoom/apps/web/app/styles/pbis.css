@@ -281,7 +281,7 @@
 
 .pbi-table tr.child-row td.title {
   position: relative;
-  padding-left: 34px;
+  padding-left: calc(34px + (var(--depth, 1) - 1) * 20px);
 }
 
 .pbi-table tr.child-row td.title::before {
@@ -289,7 +289,7 @@
   position: absolute;
   top: 0;
   bottom: 50%;
-  left: 14px;
+  left: calc(14px + (var(--depth, 1) - 1) * 20px);
   width: 12px;
   border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   border-left: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
@@ -301,7 +301,7 @@
   position: absolute;
   top: 50%;
   bottom: 0;
-  left: 14px;
+  left: calc(14px + (var(--depth, 1) - 1) * 20px);
   border-left: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
 }
 

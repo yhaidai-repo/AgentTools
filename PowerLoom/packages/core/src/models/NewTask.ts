@@ -6,7 +6,6 @@ export interface NewTask {
   type: string;
   title: string;
   description: string;
-  acceptanceCriteria: string;
   /** The PBI as typed (id or ADO link); the types that need one refuse without it. */
   pbi: string | null;
   repos: string[];

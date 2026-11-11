@@ -7,6 +7,7 @@ import type { AgentDeps } from "../models/AgentDeps";
 import type { RunWriter } from "../toolset/models/RunWriter";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
+import { pbiAcceptanceCriteria } from "../tasks/userTasks";
 import { commitActualize, commitTechWriter } from "./commitTechWriter";
 import { dependenciesBlock } from "./dependenciesBlock";
 import { relinkDraft, requireNoDraftLinks } from "./draftLinks";
@@ -42,7 +43,7 @@ export class TechWriterWriter implements RunWriter {
     this.isDraftTask = modeOf(task) === "draft";
     const vault = taskVault(this.deps, task);
 
-    return [await techWriterMessage(vault, task), await dependenciesBlock(this.deps.db, task)].filter(Boolean);
+    return [await techWriterMessage(vault, task, await pbiAcceptanceCriteria(this.deps.db, task)), await dependenciesBlock(this.deps.db, task)].filter(Boolean);
   }
 
   // The vault's own rules go with the instructions: every note it writes follows them.

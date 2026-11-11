@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { planningSnapshot, type PlanContent, type PowerLoomDb } from "@powerloom/db";
 import type { PlanVersion } from "../models/PlanVersion";
-import { readPbiReference } from "../pbiContext/readPbiReference";
+import { readRef } from "../pbiContext/readRef";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { taskOwner } from "../snapshots/snapshotOwner";
 import { latestPlanOf, planLines } from "./latestPlan";
@@ -36,9 +36,9 @@ describe("planLines", () => {
   });
 });
 
-describe("readPbiReference PBI-<id>:plan", () => {
+describe("readRef PBI-<id>:plan", () => {
   it("reads the latest plan with the run that wrote it", async () => {
-    const outcome = await readPbiReference(dbWith([LATEST]), "", "PBI-7:plan");
+    const outcome = await readRef(dbWith([LATEST]), "", "PBI-7:plan");
 
     assert.equal(outcome.ok, true);
     const read = JSON.parse(outcome.ok ? outcome.value : "{}");
@@ -49,7 +49,7 @@ describe("readPbiReference PBI-<id>:plan", () => {
   });
 
   it("says when the PBI has no plan yet", async () => {
-    const outcome = await readPbiReference(dbWith([]), "", "PBI-7:plan");
+    const outcome = await readRef(dbWith([]), "", "PBI-7:plan");
 
     assert.equal(outcome.ok, false);
   });

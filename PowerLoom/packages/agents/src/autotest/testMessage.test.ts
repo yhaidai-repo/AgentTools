@@ -53,6 +53,15 @@ describe("composeTestMessage", () => {
     assert.doesNotMatch(pushed, /only on this PC/);
   });
 
+  it("names the PBI's acceptance criteria for a user's task of the PBI only", () => {
+    const usersTask = { ...task, pbiId: 30474, data: { ...(task.data as object), createdBy: "user" } } as unknown as ItemRow;
+
+    const message = composeTestMessage(usersTask, 30474, pbiMessage, null, noRepos());
+
+    assert.match(message, /Created by the user: the criteria are the PBI's acceptance criteria/);
+    assert.doesNotMatch(composeTestMessage({ ...task, pbiId: 30474 } as ItemRow, 30474, pbiMessage, null, noRepos()), /Created by the user/);
+  });
+
   it("asks for the analysis and the plan when the task has no report yet", () => {
     const message = composeTestMessage(task, 30474, pbiMessage, null, noRepos());
 

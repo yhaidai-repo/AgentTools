@@ -1,6 +1,6 @@
 import type { ApprovalMode } from "./ApprovalMode";
 
-// What the task form starts with (user decision 2026-10-14): a task type, what to do, when it is done, and what it
+// What the task form starts with (user decision 2026-10-14): a task type, one short instruction, and what it
 // works on (a PBI, or the repos of research without one). With a cron it is a schedule by task type; `scheduleId` is
 // set when one is edited. `approval` is a task's run config approval, ask when left out.
 export interface TaskFormValues {
@@ -8,7 +8,6 @@ export interface TaskFormValues {
   type: string;
   title: string;
   description: string;
-  acceptanceCriteria: string;
   pbi: string;
   repos: string[];
   scheduleId: number | null;

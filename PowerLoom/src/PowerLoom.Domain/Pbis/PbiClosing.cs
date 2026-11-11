@@ -76,7 +76,7 @@ public static class PbiClosing
 
     private static Task<List<WorkItem>> OpenChildrenAsync(PowerLoomDbContext db, int adoId, CancellationToken cancellation)
     {
-        return db.WorkItems.Where(row => row.ParentId == adoId && !Settled.Contains(row.PipelineStatus)).ToListAsync(cancellation);
+        return PbiChildren.UnsettledDescendantsAsync(db, adoId, Settled, cancellation);
     }
 
     // Returns how many items were cancelled.

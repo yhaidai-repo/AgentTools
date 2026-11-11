@@ -15,13 +15,6 @@ public static class VaultAdo
         return Parse(await VaultSettings.ReadRawAsync(db, vault, Key, cancellation));
     }
 
-    public static async Task<bool> IsActiveAsync(PowerLoomDbContext db, string vault, CancellationToken cancellation)
-    {
-        var (enabled, configured) = await ReadAsync(db, vault, cancellation);
-
-        return enabled && configured;
-    }
-
     private static (bool Enabled, bool Configured) Parse(string? json)
     {
         if (json is null)

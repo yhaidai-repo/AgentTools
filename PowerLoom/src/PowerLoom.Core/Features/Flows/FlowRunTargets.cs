@@ -13,14 +13,14 @@ using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
-using PowerLoom.Persistence.Settings;
 using PowerLoom.Persistence.Vaults;
 
 namespace PowerLoom.Features.Flows;
 
-// What a flow is run for. A PBI needs Azure DevOps active on the vault (a PBI is an ADO work item). A task goes
-// directly to the flow's first agent and becomes that node's task, so it must be open, assigned to an agent and in no
-// execution yet; a new task is made for the run and goes the same way (user, 2026-11-06).
+// What a flow is run for: a task, never a PBI (plan AB). A task goes directly to the flow's first agent and becomes that
+// node's task, so it must be open, assigned to an agent and in no execution yet; a new task is made for the run and goes the
+// same way (user, 2026-11-06). A sync event on a PBI (New PBI, New bug) makes that first task itself, on the PBI: the PBI is
+// PowerLoom's own work item, so nothing here asks for Azure DevOps.
 public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreation)
 {
     private static readonly KebabCaseNameTranslator Labels = new();
@@ -31,12 +31,15 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         if (triggered is { IsPullRequest: true })
             return FirstAgentProblem(graph) ?? await MissingPbiProblemAsync(null, graph, cancellation);
 
+        if (triggered is not null)
+            return await PbiProblemAsync(vault, target, cancellation) ?? FirstAgentProblem(graph);
+
         return target.Kind switch
         {
-            FlowTargetKinds.Pbi => await PbiProblemAsync(vault, target, cancellation),
             FlowTargetKinds.Task => await TaskProblemAsync(vault, target, graph, cancellation),
             FlowTargetKinds.NewTask => await NewTaskProblemAsync(vault, target, graph, cancellation),
-            _ => Problem.Invalid($"Target kind \"{target.Kind}\" isn't \"{FlowTargetKinds.Pbi}\", \"{FlowTargetKinds.Task}\" or \"{FlowTargetKinds.NewTask}\"."),
+            FlowTargetKinds.Pbi => Problem.Invalid("A flow runs a task, never a PBI: create a task with an action on the PBI and run the flow for that task."),
+            _ => Problem.Invalid($"Target kind \"{target.Kind}\" isn't \"{FlowTargetKinds.Task}\" or \"{FlowTargetKinds.NewTask}\"."),
         };
     }
 
@@ -44,12 +47,15 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
     // it, run by hand or by a trigger, uses the flow's mode, ask when it holds anything else.
     public static string ApprovalOf(Flow flow) => RunConfigs.IsApproval(flow.Approval) ? flow.Approval : RunConfigs.Ask;
 
-    public async Task<Outcome<string>> CreateTaskAsync(string vault, FlowTargetInput target, FlowNodeInput node, TriggeredRun? triggered, CancellationToken cancellation)
+    public async Task<Outcome<string>> CreateTaskAsync(Flow flow, FlowTargetInput target, FlowNodeInput node, TriggeredRun? triggered, CancellationToken cancellation)
     {
         if (triggered is { IsPullRequest: true, Payload.PrId: { } prId })
             return await ReviewQueueing.CreateForFlowAsync(db, prId, triggered.Trigger == FlowTriggers.PrNewComment ? triggered.Payload.Threads ?? [] : null, cancellation);
 
-        var newTask = new NewTask(vault, node.Kind!, target.Title ?? "", target.Description ?? "", target.AcceptanceCriteria ?? "", target.PbiId, target.Repos ?? [], RunConfig: new RunConfig(target.Approval ?? RunConfigs.Ask));
+        if (triggered is { IsPullRequest: false })
+            return Outcome<string>.Success(await CreateFirstTaskAsync(flow, SyncTask(target, triggered), node, null, cancellation));
+
+        var newTask = new NewTask(flow.Vault, node.Kind!, target.Title ?? "", target.Description ?? "", target.PbiId, target.Repos ?? [], RunConfig: new RunConfig(target.Approval ?? RunConfigs.Ask), ForFlow: true);
         var created = await taskCreation.CreateAsync(newTask, cancellation);
 
         return created.Ok ? Outcome<string>.Success(created.Value.Id) : Outcome<string>.Failure(created.Problem);
@@ -76,32 +82,32 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         return null;
     }
 
-    // A start over's copy of a task target is checked as a run's other targets are, except that it is made the way the engine
+    // A first task the run makes itself is checked as a run's other targets are, except that it is made the way the engine
     // makes a node's task: the user task types and their one-per-PBI rule don't apply, so a flow whose first node is `design` starts.
     public async Task<Problem?> CopyProblemAsync(string vault, TaskCopy copy, FlowGraph graph, CancellationToken cancellation)
     {
         if (!await db.VaultExistsAsync(vault, cancellation))
             return Problem.NotFound($"{vault} isn't an active vault.");
 
-        return FirstAgentProblem(graph) ?? await MissingPbiProblemAsync(copy.PbiId, graph, cancellation);
+        return await NamedPbiProblemAsync(vault, new FlowTargetInput(FlowTargetKinds.NewTask, copy.PbiId, null), cancellation) ?? FirstAgentProblem(graph) ?? await MissingPbiProblemAsync(copy.PbiId, graph, cancellation);
     }
 
     // Open, for any agent: the run claims it for the first node (ClaimAsync sets the agent, the kind's markers and the run config).
-    public async Task<string> CopyTaskAsync(string vault, TaskCopy copy, FlowNodeInput node, string startedOverFrom, CancellationToken cancellation)
+    public async Task<string> CreateFirstTaskAsync(Flow flow, TaskCopy first, FlowNodeInput node, string? startedOverFrom, CancellationToken cancellation)
     {
         var prefix = FlowTaskData.PrefixOf(node.Kind!);
-        var data = new Dictionary<string, object?> { [ItemData.Goal] = copy.AcceptanceCriteria, [ItemData.DoneWhen] = copy.AcceptanceCriteria, [ItemData.CreatedBy] = "user", [FlowTaskData.Repos] = copy.Repos, [FlowTaskData.StartedOverFrom] = startedOverFrom };
+        var title = first.Title ?? FlowTaskData.TitleOf(node, flow.Name, FlowTaskData.PbiLabelOf(first.PbiId, flow.Name), first.PbiId);
         var task = new LocalItem
         {
-            Id = copy.PbiId is null ? await ItemIds.NextGlobalAsync(db, prefix, cancellation) : await ItemIds.NextAsync(db, prefix, copy.PbiId.Value, cancellation),
+            Id = first.PbiId is null ? await ItemIds.NextGlobalAsync(db, prefix, cancellation) : await ItemIds.NextAsync(db, prefix, first.PbiId.Value, cancellation),
             Kind = node.Kind!,
-            PbiId = copy.PbiId,
-            Vault = vault,
-            Title = copy.Title,
+            PbiId = first.PbiId,
+            Vault = flow.Vault,
+            Title = title,
             Status = ItemStatus.Open,
             Assignee = AgentStages.AnyAgent,
-            Body = copy.Description,
-            Data = JsonSerializer.Serialize(data, Json),
+            Body = first.Title is null ? NamedStepBody(flow, title, first) : first.Description,
+            Data = FirstTaskData(first, startedOverFrom),
             HeldBy = "[]",
         };
 
@@ -109,6 +115,28 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         await db.SaveChangesAsync(cancellation);
 
         return task.Id;
+    }
+
+    private static TaskCopy SyncTask(FlowTargetInput target, TriggeredRun triggered)
+    {
+        return new TaskCopy(null, FlowTriggerText.EventText(triggered) ?? "", target.PbiId, [], FlowTaskData.CreatedBy);
+    }
+
+    private static string NamedStepBody(Flow flow, string title, TaskCopy first)
+    {
+        var step = FlowTaskData.StepText(title, flow.Name, null, FlowTaskData.PbiLabelOf(first.PbiId, flow.Name));
+
+        return string.IsNullOrWhiteSpace(first.Description) ? step : string.Join(BugBatchText.Paragraphs, step, first.Description);
+    }
+
+    private static string FirstTaskData(TaskCopy first, string? startedOverFrom)
+    {
+        var data = new Dictionary<string, object?> { [ItemData.CreatedBy] = first.CreatedBy, [FlowTaskData.Repos] = first.Repos };
+
+        if (startedOverFrom is not null)
+            data[FlowTaskData.StartedOverFrom] = startedOverFrom;
+
+        return JsonSerializer.Serialize(data, Json);
     }
 
     // A task created in this request is tracked with the data it had before the update; the engine must read the markers.
@@ -125,10 +153,7 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         if (target.PbiId is not { } pbiId)
             return Problem.Invalid("A PBI target needs pbiId.");
 
-        if (!await db.WorkItems.AnyAsync(pbi => pbi.AdoId == pbiId && pbi.Vault == vault, cancellation))
-            return Problem.NotFound($"PBI {pbiId} isn't in vault {vault}.");
-
-        return await VaultAdo.IsActiveAsync(db, vault, cancellation) ? null : Problem.Conflict($"A PBI is an Azure DevOps work item, and Azure DevOps isn't enabled and configured in vault {vault}.");
+        return await db.WorkItems.AnyAsync(pbi => pbi.AdoId == pbiId && pbi.Vault == vault, cancellation) ? null : Problem.NotFound($"PBI {pbiId} isn't in vault {vault}.");
     }
 
     // The target task must be in the flow's vault and not deleted; its PBI (if any) is what its flow tasks belong to.
@@ -137,20 +162,22 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         if (string.IsNullOrWhiteSpace(target.ItemId))
             return Problem.Invalid("A task target needs itemId.");
 
-        var task = await db.LocalItems.AsNoTracking().Where(item => item.Id == target.ItemId && item.Vault == vault && item.Status != ItemStatus.Deleted).Select(item => new { item.PbiId }).SingleOrDefaultAsync(cancellation);
+        var task = await db.LocalItems.AsNoTracking().Where(item => item.Id == target.ItemId && item.Vault == vault && item.Status != ItemStatus.Deleted).Select(item => new { item.PbiId, item.Kind }).SingleOrDefaultAsync(cancellation);
 
         if (task is null)
             return Problem.NotFound($"Task {target.ItemId} isn't in vault {vault}.");
 
+        if (!TaskActions.IsTask(task.Kind))
+            return Problem.Invalid($"{target.ItemId} is a {task.Kind}, not a task: a flow runs tasks.");
+
         return FirstAgentProblem(graph) ?? await MissingPbiProblemAsync(task.PbiId, graph, cancellation);
     }
 
-    // A new task has a PBI only when the run names one; that PBI is checked as a PBI target is.
+    // A new task has a PBI only when the run names one; that PBI must be in the vault.
     private async Task<Problem?> NewTaskProblemAsync(string vault, FlowTargetInput target, FlowGraph graph, CancellationToken cancellation)
     {
         var fields = TaskCreation.LengthProblem("Title", target.Title ?? "", TaskCreation.TitleMax)
-            ?? TaskCreation.LengthProblem("Description", target.Description ?? "", TaskCreation.TextMax)
-            ?? TaskCreation.LengthProblem("Acceptance criteria", target.AcceptanceCriteria ?? "", TaskCreation.TextMax);
+            ?? TaskCreation.LengthProblem("Description", target.Description ?? "", TaskCreation.TextMax);
 
         return fields ?? FirstAgentProblem(graph) ?? await NamedPbiProblemAsync(vault, target, cancellation) ?? await MissingPbiProblemAsync(target.PbiId, graph, cancellation);
     }

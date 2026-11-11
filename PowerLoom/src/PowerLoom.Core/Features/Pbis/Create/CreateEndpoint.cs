@@ -11,8 +11,8 @@ using Wolverine.Http;
 namespace PowerLoom.Features.Pbis.Create;
 
 // A PBI created in PowerLoom (user decision 2026-10-06), for vaults without an ADO integration or for work ADO doesn't
-// track; the user prepares it for refinement as usual. A child goes to its parent's vault (one level: a child's child
-// goes to the top PBI, user decision 2026-10-09).
+// track; the user prepares it for refinement as usual. A child goes to its parent's vault, under that parent at
+// any depth (user decision 2026-11-11).
 public static class CreateEndpoint
 {
     private const int TitleMax = 255;
@@ -58,7 +58,7 @@ public static class CreateEndpoint
         if (request.ParentId is null)
             return await VaultTargetAsync(request.Vault, db, cancellation);
 
-        var parent = await PbiChildren.TopLevelAsync(db, request.ParentId.Value, cancellation);
+        var parent = await PbiChildren.FindAsync(db, request.ParentId.Value, cancellation);
 
         if (parent is null)
             return Outcome<PbiTarget>.Failure(Problem.NotFound($"PBI-{request.ParentId} isn't in PowerLoom."));

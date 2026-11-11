@@ -15,8 +15,8 @@ using PowerLoom.Persistence.Vaults;
 namespace PowerLoom.Features.Tasks.CreateTask;
 
 // Tasks the user creates (user decision 2026-10-14): any enabled agent that takes the type works on it, like the tasks
-// agents create for each other. The description is the body; the acceptance criteria are `doneWhen`, and `goal` too,
-// which research reads as the task's goal (as on agent-created tasks).
+// agents create for each other. The description is the body, the one instruction; a task has no acceptance criteria of its
+// own: the PBI's apply (plan AB).
 public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTypes)
 {
     public const int TitleMax = 120;
@@ -28,15 +28,23 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
     // Refinement and planning run once per PBI at a time, as the pipeline creates them; research comes in numbers. Refinement,
     // planning, research and test also work on a task without a PBI (PowerLoom Flow without Azure DevOps): they keep their PBI prefix,
     // numbered across the app; research keeps the GT prefix. The vault review works on the task's vault (user decision 2026-10-18).
-    public static readonly IReadOnlyList<UserTaskType> Types =
-    [
-        new("refinement", ItemKinds.Refinement, PbiUse.Optional, OnePerPbi: true, NoPbiPrefix: "RT"),
-        new("research", ItemKinds.Research, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "GT"),
-        new("planning", ItemKinds.Planning, PbiUse.Optional, OnePerPbi: true, NoPbiPrefix: "DT"),
-        new("docs", ItemKinds.Docs, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "WT"),
-        new("vault-review", ItemKinds.VaultReview, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "VR"),
-        new("test", ItemKinds.Test, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "TT"),
-    ];
+    //
+    // One open Management task per type per PBI (OnePerPbi); the tasks a flow makes neither count nor are counted (AgentTasks.OpenTasks
+    // ignores them), so a flow's task is never held by a Management one and never holds it.
+    //
+    // The types are the actions of TaskActions that need a rule here, then the system ones; the other actions (implement, review,
+    // demonstrate) are created by agents, or come in as the types agents handle.
+    private static readonly IReadOnlyDictionary<string, UserTaskType> Rules = new Dictionary<string, UserTaskType>
+    {
+        [ItemKinds.Refinement] = new("refinement", ItemKinds.Refinement, PbiUse.Optional, OnePerPbi: true, NoPbiPrefix: "RT"),
+        [ItemKinds.Research] = new("research", ItemKinds.Research, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "GT"),
+        [ItemKinds.Planning] = new("planning", ItemKinds.Planning, PbiUse.Optional, OnePerPbi: true, NoPbiPrefix: "DT"),
+        [ItemKinds.Test] = new("test", ItemKinds.Test, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "TT"),
+        [ItemKinds.Docs] = new("docs", ItemKinds.Docs, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "WT"),
+        [ItemKinds.VaultReview] = new("vault-review", ItemKinds.VaultReview, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "VR"),
+    };
+
+    public static readonly IReadOnlyList<UserTaskType> Types = TaskActions.All.Select(action => action.Kind).Concat(TaskActions.SystemKinds).Where(Rules.ContainsKey).Select(kind => Rules[kind]).ToList();
 
     public async Task<Outcome<CreatedTask>> CreateAsync(NewTask task, CancellationToken cancellation)
     {
@@ -46,7 +54,7 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         if (type is null)
             return Outcome<CreatedTask>.Failure(UnknownType(task, types));
 
-        var problem = await TypeProblemAsync(task, type, cancellation) ?? await OpenTaskProblemAsync(task, type, cancellation);
+        var problem = await TypeProblemAsync(task, type, cancellation) ?? (task.ForFlow ? null : await OpenTaskProblemAsync(task, type, cancellation));
 
         if (problem is not null)
             return Outcome<CreatedTask>.Failure(problem);
@@ -86,7 +94,6 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
     {
         return LengthProblem("Title", task.Title, TitleMax)
             ?? LengthProblem("Description", task.Description, TextMax)
-            ?? LengthProblem("Acceptance criteria", task.AcceptanceCriteria, TextMax)
             ?? RunConfigProblem(task)
             ?? PbiProblem(task, type);
     }
@@ -174,7 +181,6 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         var data = type.Kind == ItemKinds.Docs ? DocsData(task) : AgentData(task);
 
         data[ItemData.CreatedBy] = CreatedBy;
-        data[ItemData.DoneWhen] = task.AcceptanceCriteria.Trim();
 
         if (task.RunConfig is not null)
             data[RunConfigs.Key] = RunConfigs.ToElement(task.RunConfig);
@@ -190,7 +196,7 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
 
     private static Dictionary<string, object?> AgentData(NewTask task)
     {
-        return new() { [ItemData.Goal] = task.AcceptanceCriteria.Trim(), ["repos"] = task.PbiId is null ? task.Repos : Array.Empty<string>() };
+        return new() { ["repos"] = task.PbiId is null ? task.Repos : Array.Empty<string>() };
     }
 
     // The tech-writer's request task (user decision 2026-10-15): no note is named; the tech-writer finds the notes the

@@ -140,11 +140,11 @@ describe("hand_off", () => {
   it("refuses package refs that aren't runs, item ids or earlier new:<n>", async () => {
     const { tool } = setup();
 
-    const result = await tool.handler(handOff({ package: { body: "x", results: ["812"], items: ["new:1", "Q-1-001"], notes: [] } }));
+    const result = await tool.handler(handOff({ package: { body: "x", results: ["812"], items: ["new:1", "Q-1-001", "TASK-DT-1-002"], notes: [] } }));
 
     assert.match(result.text, /package result "812" is not RUN-<id>/);
     assert.match(result.text, /package item "new:1" is neither/);
-    assert.doesNotMatch(result.text, /Q-1-001/);
+    assert.doesNotMatch(result.text, /Q-1-001|TASK-DT-1-002/);
   });
 
   it("caps agent targets but never a person", async () => {
@@ -170,7 +170,7 @@ describe("hand_off", () => {
     assert.equal(items[0].kind, "human");
     assert.match(items[0].body, /^\*\*Handed off by\*\* PT-1 \(planning, RUN-812\): review the sender's output/);
     assert.match(items[0].body, /### Step 1: Review "Review the plan for expired orders" and decide/);
-    assert.match(items[0].body, /Read: Results RUN-812; Notes shop\/orders\/expiry\.md/);
+    assert.match(items[0].body, /Read with read_ref: Results RUN-812\n\nDocs notes: shop\/orders\/expiry\.md/);
     assert.deepEqual(items[1].data.dependsOn, ["ID-1"]);
     assert.deepEqual(handoffs.map((row) => [row.fromTaskId, row.fromAgent, row.fromRunId, row.toKind, row.toItemId, row.intent, row.gate]), [
       ["PT-1", "planning", 812, "human", "ID-1", "review", "approve"],

@@ -36,6 +36,6 @@ describe("chat.open", () => {
 
     await openChatCommand.run(context, openChatCommand.input.parse({ target: { kind: "item", itemId: "HT-1-002" } }));
 
-    assert.match(sections[0] ?? "", /^\*\*Handed off by\*\* PT-1-001 \(planning, RUN-812\): review the sender's output[\s\S]*Review the plan\.\n\nRead: Results RUN-812$/);
+    assert.match(sections[0] ?? "", /^\*\*Handed off by\*\* PT-1-001 \(planning, RUN-812\): review the sender's output[\s\S]*Review the plan\.\n\nRead with read_ref: Results RUN-812$/);
   });
 });

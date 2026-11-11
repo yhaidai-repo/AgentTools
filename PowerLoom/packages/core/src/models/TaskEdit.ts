@@ -4,5 +4,4 @@ export interface TaskEdit {
   itemId: string;
   title: string;
   description: string;
-  acceptanceCriteria: string;
 }

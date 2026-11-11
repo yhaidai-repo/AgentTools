@@ -47,13 +47,12 @@ export function flowWorkPort(powerloom: PowerLoomClient): FlowWorkPort {
 
 type DefinitionBody = components["schemas"]["FlowDefinitionInput"];
 
-const NO_TEXT = { title: null, description: null, acceptanceCriteria: null, repos: null };
+const NO_TEXT = { title: null, description: null, repos: null };
 
 function targetBody(target: FlowTarget): components["schemas"]["FlowTargetInput"] {
   switch (target.kind) {
-    case "pbi": return { kind: "pbi", pbiId: target.pbiId, itemId: null, ...NO_TEXT };
     case "task": return { kind: "task", pbiId: null, itemId: target.itemId, ...NO_TEXT };
-    case "new-task": return { kind: "new-task", pbiId: null, itemId: null, title: target.title, description: target.description, acceptanceCriteria: target.acceptanceCriteria, repos: target.repos, approval: target.approval ?? null };
+    case "new-task": return { kind: "new-task", pbiId: target.pbiId ?? null, itemId: null, title: target.title, description: target.description, repos: target.repos, approval: target.approval ?? null };
   }
 }
 

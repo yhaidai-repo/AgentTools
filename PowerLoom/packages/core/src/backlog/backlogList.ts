@@ -5,7 +5,7 @@ import type { BacklogRow } from "../models/BacklogRow";
 import { groupBacklogRows } from "./backlogGroups";
 
 // The rows pbi.list answers, in the Backlog page's order: grouped under their parent by latest change, each group's
-// matching parent first, then its matching children. A parent the page shows only as a child's context is left out.
+// matching parent first, then its matching descendants. A parent the page shows only as a child's context is left out.
 export function listBacklogRows(rows: BacklogRow[], filter: BacklogListFilter): BacklogRow[] {
   const matches = (row: BacklogRow) => matchesStatus(row, filter.status) && matchesSearch(row, filter.search);
 
@@ -30,7 +30,9 @@ export function toBacklogListRow(row: BacklogRow): BacklogListRow {
 }
 
 function matchingRows(group: BacklogGroup): BacklogRow[] {
-  return group.parentMatches ? [group.parent, ...group.children] : group.children;
+  const descendants = group.children.flatMap(matchingRows);
+
+  return group.parentMatches ? [group.parent, ...descendants] : descendants;
 }
 
 function matchesStatus(row: BacklogRow, status: string | undefined): boolean {

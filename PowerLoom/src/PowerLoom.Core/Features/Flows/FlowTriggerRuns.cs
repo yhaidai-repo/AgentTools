@@ -46,7 +46,7 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
         if (flowIds.Count == 0)
             await FlowTriggerEvents.FinishAsync(db, eventId, FlowTriggerOutcomes.NoFlow, null, cancellation);
         else
-            await RunFlowsAsync(raised, new TriggeredRun(eventId, raised.Trigger, raised.Payload), flowIds, cancellation);
+            await RunFlowsAsync(raised, new TriggeredRun(eventId, raised.Trigger, raised.Payload, raised.SubjectKey), flowIds, cancellation);
     }
 
     // One query: the vault's flows with the trigger, in id order.
@@ -111,9 +111,10 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
             ExceptionDispatchInfo.Capture(error).Throw();
     }
 
-    // A bug batch is its parent PBI and a new PBI is itself; a pull request's task is made by the run.
+    // The run makes its first task (FlowRunTargets): for a bug batch on its parent PBI, for a new PBI on itself, for a pull request
+    // its review task.
     private static FlowTargetInput TargetOf(SyncTriggerRaised raised)
     {
-        return FlowTriggers.IsPullRequest(raised.Trigger) ? new FlowTargetInput(FlowTargetKinds.NewTask, null, null) : new FlowTargetInput(FlowTargetKinds.Pbi, raised.Payload.PbiId, null);
+        return new FlowTargetInput(FlowTargetKinds.NewTask, FlowTriggers.IsPullRequest(raised.Trigger) ? null : raised.Payload.PbiId, null);
     }
 }

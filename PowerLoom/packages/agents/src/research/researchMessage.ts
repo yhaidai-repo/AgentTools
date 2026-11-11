@@ -1,9 +1,10 @@
+import { textLines } from "@powerloom/core";
 import { refinement, type PowerLoomDb } from "@powerloom/db";
 import { desc, eq } from "drizzle-orm";
 import type { RepoAccess } from "../models/RepoAccess";
 import { buildPbiMessage } from "../refinement/pbiMessage";
 import { reposBlock } from "../repos/reposBlock";
-import { CHECK_EACH_CRITERION, isUserTask } from "../tasks/userTasks";
+import { pbiCriteriaLines } from "../tasks/userTasks";
 import type { RefinementDetails } from "../betterRefinement/models/RefinementDetails";
 import type { ResearchContext } from "./models/ResearchContext";
 
@@ -35,14 +36,53 @@ function taskBlock(task: ItemRow): string {
     "<task>",
     `Id: ${task.id}`,
     `Title: ${task.title}`,
-    `Question: ${task.body ?? task.title}`,
-    `Goal: ${data.goal ?? data.why ?? "-"}`,
-    ...(isUserTask(task) ? [`Created by the user: the goal holds the acceptance criteria. ${CHECK_EACH_CRITERION}`] : []),
+    ...questionLines(task),
+    ...goalLines(task, data),
+    ...foldedLines(task.body),
+    ...pbiCriteriaLines(task),
     `Depth: ${data.depth ?? 1}`,
     ...(data.needsWeb ? [`Needs web research: yes. Use your web tools first. Suggested sources: ${data.sources?.join(", ") || "none"}`] : []),
     ...createdTaskLines(data),
     "</task>",
   ].join("\n");
+}
+
+// The lines the migration folded into a task's body (plan AB): shown on their own, never as the question.
+const FOLDED_LINE = /^(Done when|Goal):/;
+
+// The body without its folded lines; a body that is nothing else asks no question of its own, an empty one asks the title.
+function questionLines(task: ItemRow): string[] {
+  const question = bodyLines(task.body).filter((line) => !isFolded(line)).join("\n").trim();
+
+  if (question !== "") {
+    return [`Question: ${question}`];
+  }
+
+  return foldedLines(task.body).length > 0 ? [] : [`Question: ${task.title}`];
+}
+
+// The goal the task's data keeps; "-" only when the body names no goal either.
+function goalLines(task: ItemRow, data: TaskData): string[] {
+  const goal = data.goal ?? data.why;
+  const bodyHasGoal = foldedLines(task.body).some((line) => line.startsWith("Goal:"));
+
+  if (goal) {
+    return [`Goal: ${goal}`];
+  }
+
+  return bodyHasGoal ? [] : ["Goal: -"];
+}
+
+function foldedLines(body: string | null): string[] {
+  return bodyLines(body).filter(isFolded).map((line) => line.trim());
+}
+
+function isFolded(line: string): boolean {
+  return FOLDED_LINE.test(line.trim());
+}
+
+function bodyLines(body: string | null): string[] {
+  return textLines(body ?? "");
 }
 
 type TaskData = {

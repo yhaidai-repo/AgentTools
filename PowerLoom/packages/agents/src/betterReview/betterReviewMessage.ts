@@ -67,7 +67,7 @@ function pbisBlock(context: BetterReviewContext): string {
   const full = new Map(context.pbiTexts.map((pbi) => [pbi.adoId, pbi.text]));
   const blocks = context.linkedPbis.map((pbi) => full.get(pbi.adoId) ? `<pbi id="PBI-${pbi.adoId}">\n${full.get(pbi.adoId)}\n</pbi>` : summaryBlock(pbi));
 
-  return `<linked-pbis>\nWhat the change must do: take the goals and the acceptance criteria from these. read_pbi(PBI-<id>) reads one in full, or a reference it lists.\n${blocks.join("\n\n") || "none: the PR links no work item; say so in the summary"}\n</linked-pbis>`;
+  return `<linked-pbis>\nWhat the change must do: take the goals and the acceptance criteria from these. read_ref(PBI-<id>) reads one in full, or a reference it lists.\n${blocks.join("\n\n") || "none: the PR links no work item; say so in the summary"}\n</linked-pbis>`;
 }
 
 function summaryBlock(pbi: LinkedPbi): string {
@@ -75,7 +75,7 @@ function summaryBlock(pbi: LinkedPbi): string {
     return `PBI-${pbi.adoId} (not in PowerLoom: read it with read_work_item when Azure DevOps is listed)`;
   }
 
-  return [`PBI-${pbi.adoId}: ${pbi.title} (summary; read_pbi for the rest)`, pbi.parent ? `Child item of PBI-${pbi.parent.adoId}: ${pbi.parent.title}` : "", `Refinement: ${pbi.refinementSummary ?? "not refined yet"}`].filter(Boolean).join("\n");
+  return [`PBI-${pbi.adoId}: ${pbi.title} (summary; read_ref for the rest)`, pbi.parent ? `Child item of PBI-${pbi.parent.adoId}: ${pbi.parent.title}` : "", `Refinement: ${pbi.refinementSummary ?? "not refined yet"}`].filter(Boolean).join("\n");
 }
 
 function rulesBlock(context: BetterReviewContext): string {

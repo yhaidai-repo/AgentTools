@@ -19,14 +19,13 @@ export async function attachTaskFilesFromForm(context: CommandContext, form: For
   return stored.ok ? { ok: true, message: `Attached ${stored.value.join(", ")}.` } : { ok: false, message: stored.error };
 }
 
-// Edit on an agent task's page: its title, description and acceptance criteria, while it isn't running.
+// Edit on an agent task's page: its title and description, while it isn't running.
 export async function editTaskFromForm(context: CommandContext, form: FormData): Promise<ActionMessage> {
   const edited = await runCommand(editTaskCommand, context, {
     adoId: formAdoId(form),
     itemId: String(form.get("itemId") ?? ""),
     title: formText(form, "title") ?? "",
     description: formText(form, "description") ?? "",
-    acceptanceCriteria: formText(form, "acceptanceCriteria") ?? "",
   });
 
   return edited.ok ? { ok: true, message: "Saved. Re-run the task for an agent to work on the new text." } : { ok: false, message: edited.error };

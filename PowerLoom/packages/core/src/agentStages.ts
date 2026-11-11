@@ -1,4 +1,5 @@
 import type { BlockerKind } from "./models/BlockerKind";
+import { TASK_ACTIONS } from "./tasks/taskActionList";
 
 // What an agent can be told to wait for (AgentConfig `waitFor`); the validator checks each (user decision 2026-10-01).
 export const BLOCKER_KINDS: BlockerKind[] = [
@@ -16,9 +17,9 @@ export const ANY_AGENT = "agent:*";
 // is the type of tasks from before planning replaced the design agent: the planning agent still takes them, but none is created.
 export const AGENT_TASK_TYPES = ["refinement", "research", "planning", "design", "docs", "review", "vault-review", "meeting", "test"];
 export const CREATABLE_TASK_TYPES = ["refinement", "research", "planning", "docs", "test"];
-// The task types the user creates on the Tasks page (user decision 2026-10-14; the vault review since 2026-10-18);
-// PowerLoom's TaskCreation checks them.
-export const USER_TASK_TYPES = ["refinement", "research", "planning", "docs", "vault-review", "test"];
+// The task types the user creates on the Tasks page (user decision 2026-10-14): the actions in TASK_ACTIONS' order that
+// PowerLoom's TaskCreation accepts today (plan AB). The vault review is a system task its schedule creates.
+export const USER_TASK_TYPES = TASK_ACTIONS.map((action) => action.kind).filter((kind) => CREATABLE_TASK_TYPES.includes(kind));
 
 // Who works on an agent task, for display: the pinned agent, or any agent taking its type.
 export function workerLabel(assignee: string, kind: string): string {

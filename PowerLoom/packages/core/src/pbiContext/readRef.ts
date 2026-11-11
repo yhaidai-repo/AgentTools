@@ -1,0 +1,34 @@
+import type { PowerLoomDb } from "@powerloom/db";
+import type { Outcome } from "../models/Outcome";
+import type { ParsedRef } from "../models/ParsedRef";
+import type { RefFamily } from "../models/RefFamily";
+import { readExecutionRef } from "./readExecutionRef";
+import { readPbiRef } from "./readPbiRef";
+import { readResultRef, readRunRef } from "./readRunRef";
+import { readAttachmentRef, readDraftRef, readTestCaseRef } from "./readSavedRefs";
+import { readTaskRef } from "./readTaskRef";
+import { parseRef } from "./refParser";
+
+const READERS: Record<RefFamily, (db: PowerLoomDb, backlogMount: string, ref: ParsedRef) => Promise<string | null>> = {
+  PBI: readPbiRef,
+  TASK: readTaskRef,
+  RUN: readRunRef,
+  FX: readExecutionRef,
+  ATT: readAttachmentRef,
+  DRAFT: readDraftRef,
+  TC: readTestCaseRef,
+  RESULT: readResultRef,
+};
+
+// Any reference, in full: a PBI's context or one of its versions, a task (or any item) or its work's plan or build, a run
+// and its result, a flow execution, an upload's text, a vault draft or an Azure DevOps test case.
+export async function readRef(db: PowerLoomDb, backlogMount: string, ref: string): Promise<Outcome<string>> {
+  const parsed = parseRef(ref);
+  const text = parsed ? await READERS[parsed.family](db, backlogMount, parsed) : null;
+
+  return text === null ? notFound(ref.trim()) : { ok: true, value: text };
+}
+
+function notFound(ref: string): Outcome<string> {
+  return { ok: false, error: `Nothing found for ${ref}. Use a reference exactly as a PBI context lists it.` };
+}

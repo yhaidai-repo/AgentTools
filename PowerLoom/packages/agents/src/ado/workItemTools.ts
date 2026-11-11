@@ -22,7 +22,7 @@ export function workItemTools(deps: AgentDeps, context: OutsideAccessContext, ac
 function readWorkItemTool(deps: AgentDeps, context: OutsideAccessContext, access: AdoAccess) {
   return defineOutsideTool(deps.outside, context, {
     name: "read_work_item",
-    description: "Read any Azure DevOps work item live from ADO by its id (bug, task, PBI, feature, test case): its fields, description, links (parent, children, related items, pull requests, commits) and the newest discussion comments. For a PBI of PowerLoom's backlog, read_pbi has its prepared context.",
+    description: "Read any Azure DevOps work item live from ADO by its id (bug, task, PBI, feature, test case): its fields, description, links (parent, children, related items, pull requests, commits) and the newest discussion comments. For a PBI of PowerLoom's backlog, read_ref has its prepared context.",
     input: {
       id: z.number().int().positive().describe("The work item id, e.g. 36973"),
       comments: z.number().int().min(0).max(MAX_COMMENTS).optional().describe(`How many of the newest discussion comments to read (default ${DEFAULT_COMMENTS}, 0 for none)`),
