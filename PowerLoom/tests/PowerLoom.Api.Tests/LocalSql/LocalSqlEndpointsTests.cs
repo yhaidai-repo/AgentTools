@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Api.Tests.Probes;
 using PowerLoom.Features.Repos.Models;
 using PowerLoom.SqlIntegration.Features.Connections.Models;
+using PowerLoom.SqlIntegration.Features.LocalSql.Models;
 using PowerLoom.SqlIntegration.Settings;
 
 namespace PowerLoom.Api.Tests.LocalSql;
@@ -25,6 +26,63 @@ public sealed class LocalSqlEndpointsTests(PowerLoomHost host)
 
         Assert.Equal(new SqlConnectionSummary("lcl-pos", "tcp:localhost,1433", "Pos_Local", true), summary);
         Assert.Equal(Local, saved!.ConnectionString);
+    }
+
+    [Fact]
+    public async Task A_host_port_is_saved_with_the_connection_returned_and_changed_or_cleared_on_its_own()
+    {
+        var added = await host.Host.PostJson(new AddSqlConnectionRequest("lcl-port", Local, 14330), $"{LocalSql}/connections").Receive<SqlConnectionSummary>();
+        var moved = await host.Host.PutJson(new SetHostPortRequest(14331), $"{LocalSql}/connections/lcl-port/host-port").Receive<SqlConnectionSummary>();
+        var movedSaved = (await ReadLocalAsync()).Find("lcl-port")!.HostPort;
+        var cleared = await host.Host.PutJson(new SetHostPortRequest(null), $"{LocalSql}/connections/lcl-port/host-port").Receive<SqlConnectionSummary>();
+
+        Assert.Equal(14330, added!.HostPort);
+        Assert.Equal(14331, moved!.HostPort);
+        Assert.Equal(14331, movedSaved);
+        Assert.Null(cleared!.HostPort);
+        Assert.Null((await ReadLocalAsync()).Find("lcl-port")!.HostPort);
+    }
+
+    [Fact]
+    public async Task A_connection_added_without_a_port_has_none()
+    {
+        var summary = await host.Host.PostJson(new AddSqlConnectionRequest("lcl-no-port", Local), $"{LocalSql}/connections").Receive<SqlConnectionSummary>();
+
+        Assert.Null(summary!.HostPort);
+        Assert.Null((await ReadLocalAsync()).Find("lcl-no-port")!.HostPort);
+    }
+
+    [Theory]
+    [InlineData(80)]
+    [InlineData(1023)]
+    [InlineData(65536)]
+    public async Task A_host_port_outside_1024_to_65535_is_refused_when_added_or_set_and_nothing_is_stored(int port)
+    {
+        var refused = $"lcl-bad-{port}";
+        var kept = $"lcl-kept-{port}";
+
+        await AddShouldFailAsync(new AddSqlConnectionRequest(refused, Local, port), HttpStatusCode.BadRequest);
+        await host.Host.PostJson(new AddSqlConnectionRequest(kept, Local, 14330), $"{LocalSql}/connections").Receive<SqlConnectionSummary>();
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Put.Json(new SetHostPortRequest(port)).ToUrl($"{LocalSql}/connections/{kept}/host-port");
+            scenario.StatusCodeShouldBe(HttpStatusCode.BadRequest);
+        });
+
+        var saved = await ReadLocalAsync();
+
+        Assert.Null(saved.Find(refused));
+        Assert.Equal(14330, saved.Find(kept)!.HostPort);
+    }
+
+    [Fact]
+    public async Task Setting_the_host_port_of_an_unknown_connection_is_not_found()
+    {
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Put.Json(new SetHostPortRequest(14330)).ToUrl($"{LocalSql}/connections/no-such-connection/host-port");
+            scenario.StatusCodeShouldBe(HttpStatusCode.NotFound);
+        });
     }
 
     [Theory]

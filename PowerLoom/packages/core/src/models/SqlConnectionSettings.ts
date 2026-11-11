@@ -7,4 +7,6 @@ export interface SqlConnectionSettings {
   /** Stored in the database, never shown again (like the ADO token). */
   connectionString: string;
   enabled: boolean;
+  /** Local SQL only: the port on this PC's loopback (127.0.0.1) the server is published on, for programs on the PC at localhost,<port>. A provision of the same name asks for it again. */
+  hostPort?: number | null;
 }

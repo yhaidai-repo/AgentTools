@@ -1836,6 +1836,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vaults/{vault}/local-sql/connections/{name}/host-port": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * PUT_api_vaults_vault_local_sql_connections_name_host_port
+         * @description PUT_api_vaults_vault_local_sql_connections_name_host_port
+         */
+        put: operations["PUT_api_vaults_vault_local_sql_connections_name_host_port"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/local-sql/connections/{name}": {
         parameters: {
             query?: never;
@@ -2395,6 +2415,8 @@ export interface components {
         AddSqlConnectionRequest: {
             name: string;
             connectionString: string;
+            /** Format: int32 */
+            hostPort?: null | number;
         };
         AddVaultRequest: {
             folder: string;
@@ -3252,6 +3274,10 @@ export interface components {
             /** Format: date-time */
             nextDueAt: null | string;
         };
+        SetHostPortRequest: {
+            /** Format: int32 */
+            hostPort: null | number;
+        };
         SkillChoice: {
             name: string;
             reason: string;
@@ -3272,6 +3298,8 @@ export interface components {
             server: string;
             database: string;
             enabled: boolean;
+            /** Format: int32 */
+            hostPort?: null | number;
         };
         /** @enum {unknown} */
         StateLevel: "ok" | "degraded" | "failed";
@@ -6285,6 +6313,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["EnabledRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SqlConnectionSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PUT_api_vaults_vault_local_sql_connections_name_host_port: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetHostPortRequest"];
             };
         };
         responses: {

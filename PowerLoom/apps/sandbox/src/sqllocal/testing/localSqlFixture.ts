@@ -29,7 +29,7 @@ export interface LocalSqlFixture {
 export function localSqlFixture(overrides: Partial<SqlLocalConfig> = {}): LocalSqlFixture {
   const docker = new FakeDocker();
   const sql = new FakeSqlServer();
-  const config: SqlLocalConfig = { token: TOKEN, image: "mssql-image:test", network: null, memoryMb: 2048, ownerPrefix: "", ...overrides };
+  const config: SqlLocalConfig = { token: TOKEN, image: "mssql-image:test", network: null, memoryMb: 2048, ownerPrefix: "", hostPortFirst: 14330, hostPortLast: 14333, ...overrides };
   const service = new SqlLocalService(docker.asDocker(), config, { attempts: 2, pauseMs: 0 }, { attempts: 2, pauseMs: 0 }, docker.ownHostname);
 
   docker.responder = sql.respond;

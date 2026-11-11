@@ -18,10 +18,22 @@ export class FakeDocker {
   readonly execs: ExecCall[] = [];
   readonly removedContainers: string[] = [];
   readonly removedVolumes: string[] = [];
+  readonly stoppedContainers: string[] = [];
+  /** Host ports other containers (or processes) hold: a container that publishes one is listed as taking it, or won't start, as told. */
+  readonly foreignPorts = new Set<number>();
+  /** Ports a start fails on with "port is already allocated", as when a process outside Docker holds it. */
+  readonly busyPorts = new Set<number>();
   responder: ExecResponder = () => ({});
   ownHostname = "service-container";
   ownNetworks: string[] = ["compose_default"];
   failStart = false;
+  /** Errors the next creates and starts fail with, one each, in order; after them they succeed again. */
+  readonly createFailures: Error[] = [];
+  readonly startFailures: Error[] = [];
+  /** Fails stopping a container with this error. */
+  failStopWith: Error | null = null;
+  /** Containers (by name) whose inspect fails with this error, as when one is removed between the list and the inspect. */
+  readonly inspectErrors = new Map<string, Error>();
 
   readonly modem = {
     demuxStream: (stream: FakeExecStream, stdout: Writable, stderr: Writable): void => stream.attach(stdout, stderr),
@@ -45,11 +57,16 @@ export class FakeDocker {
     const wanted = options.filters?.label ?? [];
     const matching = this.containers.filter((container) => wanted.every((filter) => matchesLabel(container.labels, filter)));
 
-    return matching.map((container) => ({ Id: `id-${container.name}`, Names: [`/${container.name}`], Labels: container.labels, State: container.state, Created: CREATED_AT }));
+    return [...matching.map((container) => this.summaryOf(container)), ...this.foreignContainers(wanted)];
   }
 
   async createContainer(options: ContainerCreateOptions): Promise<{ start: () => Promise<void> }> {
     const name = options.name ?? "";
+    const failure = this.createFailures.shift();
+
+    if (failure) {
+      throw failure;
+    }
 
     if (this.containers.some((container) => container.name === name)) {
       throw Object.assign(new Error(`Conflict. The container name "/${name}" is already in use`), { statusCode: 409 });
@@ -63,11 +80,12 @@ export class FakeDocker {
   }
 
   getContainer(nameOrId: string): unknown {
-    const container = this.containers.find((candidate) => candidate.name === nameOrId);
+    const container = this.containers.find((candidate) => candidate.name === nameOrId || `id-${candidate.name}` === nameOrId);
 
     return {
       inspect: async () => this.inspectContainer(nameOrId, container),
-      remove: async () => this.removeContainer(nameOrId),
+      remove: async () => this.removeContainer(container?.name ?? nameOrId),
+      stop: async () => this.stopContainer(container?.name ?? nameOrId),
       exec: async (options: Record<string, unknown>) => this.createExec(nameOrId, options),
     };
   }
@@ -105,15 +123,46 @@ export class FakeDocker {
     return new PassThrough();
   }
 
+  private summaryOf(container: FakeContainer): unknown {
+    const ports = container.state === "running" ? publishedPortsOf(container) : [];
+
+    return { Id: `id-${container.name}`, Names: [`/${container.name}`], Labels: container.labels, State: container.state, Created: CREATED_AT, Ports: ports.map((port) => ({ IP: "127.0.0.1", PrivatePort: 1433, PublicPort: port, Type: "tcp" })) };
+  }
+
+  // One stranger's container that publishes every foreign port; it carries no label, so a labelled lookup never sees it.
+  private foreignContainers(wanted: string[]): unknown[] {
+    const published = [...this.foreignPorts].map((port) => ({ IP: "0.0.0.0", PrivatePort: 5432, PublicPort: port, Type: "tcp" }));
+
+    return wanted.length === 0 && published.length > 0 ? [{ Id: "id-stranger", Names: ["/stranger"], Labels: {}, State: "running", Created: CREATED_AT, Ports: published }] : [];
+  }
+
   private async start(container: FakeContainer): Promise<void> {
+    const failure = this.startFailures.shift();
+
+    if (failure) {
+      throw failure;
+    }
+
     if (this.failStart) {
       throw new Error("start failed");
+    }
+
+    const busy = publishedPortsOf(container).find((port) => this.busyPorts.has(port));
+
+    if (busy !== undefined) {
+      throw new Error(`driver failed programming external connectivity on endpoint ${container.name}: Bind for 127.0.0.1:${busy} failed: port is already allocated`);
     }
 
     container.state = "running";
   }
 
   private inspectContainer(nameOrId: string, container: FakeContainer | undefined): unknown {
+    const error = this.inspectErrors.get(container?.name ?? nameOrId);
+
+    if (error) {
+      throw error;
+    }
+
     if (nameOrId === this.ownHostname) {
       return { NetworkSettings: { Networks: Object.fromEntries(this.ownNetworks.map((network) => [network, {}])) } };
     }
@@ -122,7 +171,22 @@ export class FakeDocker {
       throw Object.assign(new Error(`No such container: ${nameOrId}`), { statusCode: 404 });
     }
 
-    return { State: { Status: container.state } };
+    return { State: { Status: container.state }, Image: `sha256:${container.options?.Image}`, Config: { Image: container.options?.Image }, HostConfig: { NetworkMode: container.options?.HostConfig?.NetworkMode, Memory: container.options?.HostConfig?.Memory ?? 0, PortBindings: bindingsOf(container) } };
+  }
+
+  private stopContainer(name: string): void {
+    if (this.failStopWith) {
+      throw this.failStopWith;
+    }
+
+    const container = this.containers.find((candidate) => candidate.name === name);
+
+    if (container?.state !== "running") {
+      throw Object.assign(new Error("container already stopped"), { statusCode: 304 });
+    }
+
+    container.state = "exited";
+    this.stoppedContainers.push(name);
   }
 
   private removeContainer(name: string): void {
@@ -205,6 +269,16 @@ class FakeExecStream extends Duplex {
     this.stderr?.write(reply.stderr ?? "");
     this.push(null);
   }
+}
+
+function publishedPortsOf(container: FakeContainer): number[] {
+  const bindings = Object.values(container.options?.HostConfig?.PortBindings ?? {}).flat() as { HostPort: string }[];
+
+  return [...bindings.map((binding) => Number(binding.HostPort)), ...(container.boundPorts ?? [])];
+}
+
+function bindingsOf(container: FakeContainer): Record<string, { HostIp: string; HostPort: string }[]> {
+  return { "1433/tcp": publishedPortsOf(container).map((port) => ({ HostIp: "127.0.0.1", HostPort: String(port) })) };
 }
 
 // "key" matches any value; "key=value" an exact one.

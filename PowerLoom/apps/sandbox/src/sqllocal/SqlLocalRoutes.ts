@@ -4,7 +4,7 @@ import { readJson, sendJson } from "../http/httpIo";
 import type { SqlInstanceName } from "./models/SqlInstanceName";
 import type { SqlLocalOutcome } from "./models/SqlLocalOutcome";
 import { refuse, succeed } from "./outcomes";
-import { backupRequest, provisionRequest, resetRequest, restoreRequest } from "./sqlRequestBodies";
+import { backupRequest, provisionRequest, publishRequest, resetRequest, restoreRequest } from "./sqlRequestBodies";
 import { validateDatabase } from "./sqlIdentifiers";
 import { validateInstance, validateVault } from "./sqlLocalNames";
 import type { SqlLocalService } from "./SqlLocalService";
@@ -32,6 +32,7 @@ type RouteHandler = (call: RouteCall) => Promise<Reply>;
 //   POST   /sql-local/{vault}/{name}/backups         back up
 //   GET    /sql-local/{vault}/{name}/backups         list backups
 //   DELETE /sql-local/{vault}/{name}/backups/{id}    remove a backup
+//   POST   /sql-local/{vault}/{name}/port            publish a loopback host port (recreates a container that has none)
 //   POST   /sql-local/{vault}/{name}/restore         restore a backup or the template
 //   POST   /sql-local/{vault}/{name}/reset           restore the template
 export class SqlLocalRoutes {
@@ -43,6 +44,7 @@ export class SqlLocalRoutes {
       "GET /": (call) => this.list(call),
       "GET /{instance}": (call) => this.onInstance(call, async (instance) => reply(200, await this.service.connection(instance))),
       "DELETE /{instance}": (call) => this.onInstance(call, async (instance) => reply(204, await this.service.remove(instance, call.url.searchParams.get("volumes") === "true"))),
+      "POST /{instance}/port": (call) => this.publishPort(call),
       "PUT /{instance}/load": (call) => this.onInstance(call, (instance) => this.load(call, instance)),
       "POST /{instance}/backups": (call) => this.onInstance(call, (instance) => this.createBackup(call, instance)),
       "GET /{instance}/backups": (call) => this.onInstance(call, async (instance) => reply(200, await this.service.listBackups(instance))),
@@ -73,7 +75,13 @@ export class SqlLocalRoutes {
   private async provision(call: RouteCall): Promise<Reply> {
     const parsed = provisionRequest(await readJson(call.request));
 
-    return parsed.ok ? reply(201, await this.service.provision(parsed.value.instance, parsed.value.memoryMb)) : reply(201, parsed);
+    return parsed.ok ? reply(201, await this.service.provision(parsed.value.instance, parsed.value.memoryMb, parsed.value.port)) : reply(201, parsed);
+  }
+
+  private async publishPort(call: RouteCall): Promise<Reply> {
+    const parsed = publishRequest(await readJson(call.request), call.parts[1], call.parts[2]);
+
+    return parsed.ok ? reply(200, await this.service.publishPort(parsed.value.instance, parsed.value.port)) : reply(200, parsed);
   }
 
   private async list(call: RouteCall): Promise<Reply> {

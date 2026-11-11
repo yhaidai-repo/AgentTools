@@ -10,7 +10,6 @@ import { SANDBOX_INTEGRATION } from "./sandbox/sandboxTools";
 import { ADO_INTEGRATION } from "./ado/adoTools";
 import { SQL_LOCAL_ADMIN_INTEGRATION } from "./sqlLocal/sqlLocalIntegration";
 import { LOCAL_SQL_INTEGRATION, READ_SQL_INTEGRATION } from "./sqlTools";
-import { SQL_SNAPSHOT_INTEGRATION } from "./sqlSnapshot/sqlSnapshotTools";
 import { GITHUB_READ_INTEGRATION } from "./github/githubReadTools";
 import { GITHUB_WRITE_INTEGRATION } from "./github/githubWriteTools";
 import { GOOGLE_DRIVE_INTEGRATION } from "./googleDrive/googleDriveTools";
@@ -278,12 +277,7 @@ const INTEGRATIONS: AgentIntegrationSpec[] = [
   {
     key: SQL_LOCAL_ADMIN_INTEGRATION,
     label: "Local SQL (provision and back up)",
-    description: "The agent may start local SQL Server containers for the vault, register them as Local SQL connections, load a SQL snapshot into one, back databases up, restore, reset to the template and remove servers (sql_local_* tools; they need the sandbox service), claim a server and see who works on it so that several agents share one without replacing each other's data, and read the journal of what agents did to them. Needs Local SQL switched on in Settings. Off for every agent until you grant it: grant it only to an agent that is meant to manage local databases.",
-  },
-  {
-    key: SQL_SNAPSHOT_INTEGRATION,
-    label: "SQL snapshots (export to the vault)",
-    description: "The agent may plan and export a snapshot of a database on the vault's Read SQL connections (the full schema, and the rows a manifest in the vault keeps, with secret columns scrubbed on the server) into the vault's .sql-snapshots folder. It reads with Read SQL's guards and writes only that folder. Needs a Read SQL connection.",
+    description: "The agent may start local SQL Server containers for the vault, register them as Local SQL connections, publish a loopback port of this PC on one (localhost,port) for programs running on the PC, load a SQL snapshot into one, back databases up, restore, reset to the template and remove servers (sql_local_* tools; they need the sandbox service), claim a server and see who works on it so that several agents share one without replacing each other's data, and read the journal of what agents did to them. It also plans and exports snapshots (sql_snapshot_plan, sql_snapshot_export) of a database on the vault's Read SQL connections (the full schema, and the rows a manifest in the vault keeps, with secret columns scrubbed on the server) into the vault's .sql-snapshots folder, reading with Read SQL's guards and writing only that folder; that part needs a Read SQL connection. The provisioning tools need Local SQL switched on in Settings. Off for every agent until you grant it: grant it only to an agent that is meant to manage local databases.",
   },
   {
     key: GITHUB_READ_INTEGRATION,

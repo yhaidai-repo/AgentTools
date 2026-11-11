@@ -7,8 +7,26 @@ restricted socket proxy); the app services never get Docker.
 ## How it is built
 - **Sandbox service** (`apps/sandbox/src/sqllocal`): routes under `/sql-local` (bearer `SANDBOX_TOKEN`). It starts
   `powerloom-sql-<vault>-<name>` from `SQL_LOCAL_IMAGE` (default the SQL Server 2022 image) on `SQL_LOCAL_NETWORK` (the app
-  services' network), with a memory limit, `restart: unless-stopped` and **no published port**: only PowerLoom's own
-  containers reach it, by name. Data and backups are two named volumes per instance, so they outlive the container.
+  services' network), with a memory limit, `restart: unless-stopped` and **one port published on this PC's loopback
+  only** (`127.0.0.1:<port>`, from `SQL_LOCAL_PORT_FIRST`..`SQL_LOCAL_PORT_LAST`, default 14330 to 14429, or the port the call
+  names): programs on the PC reach it at `localhost,<port>`, nothing else outside Docker does. PowerLoom's own containers keep
+  reaching it by name on port 1433, and the vault's Local SQL connection keeps that address. Data and backups are two named
+  volumes per instance, so they outlive the container.
+- **Host port:** the port the call names (it must be free, else 409); else the **preferred** port the call passes (the one the
+  vault's Local SQL connection remembers) when it is free; else the first port of the range that no container publishes. A
+  port counts as taken when a running container publishes it or **any** stopped container (of any stack, an instance or not)
+  has it bound, read from that container's inspected `HostConfig.PortBindings` (Docker lists no ports for a stopped one). A
+  port held by a process outside Docker shows when the container starts and the next one is tried. The range must be
+  1024 to 65535, first not after last, or the service stops at start. The container keeps its port as the label
+  `powerloom.sql-local.host-port`, readable while it is stopped; `sql_local_list`, `sql_local_status` and the instance routes
+  show it (`hostPort`, null when none).
+- **The port is stored with the Local SQL connection** (`SqlConnectionSettings.hostPort`, shown on Configuration → Data → Local
+  SQL as `localhost,<port> on this PC`). Registering sends it; `PUT /api/vaults/{vault}/local-sql/connections/{name}/host-port`
+  changes it; provision and publish keep it equal to the container's. A provision of the same name passes it as the preferred
+  port, so a local stack set to `localhost,14330` keeps working after a remove and a provision, as long as the port is free
+  (otherwise the answer says the new port and the connection stores it). `sql_local_remove` with the data kept **switches the
+  connection off instead of unregistering it**, so it still holds the port; the next provision of the name switches it on.
+  `sql_local_remove` with `volumes` unregisters it, and the port is forgotten.
 - **Password:** `sa` with an HMAC of the container name keyed by the service token. Nothing is stored or logged. The service
   returns it only to the provision and connection calls; the agent tool registers the connection with PowerLoom's API and
   never shows it. A new token no longer opens instances an old one started.
@@ -19,7 +37,8 @@ restricted socket proxy); the app services never get Docker.
   instance's label.
 
 ## Routes
-`POST /sql-local` provision · `GET /sql-local?vault=` list · `GET /sql-local/{vault}/{name}` connection ·
+`POST /sql-local` provision (`vault`, `name`, optional `memoryMb`, `hostPort`) · `GET /sql-local?vault=` list ·
+`GET /sql-local/{vault}/{name}` connection · `POST .../port` publish a host port (optional `hostPort`) ·
 `DELETE /sql-local/{vault}/{name}?volumes=true` remove · `PUT .../load?database=` (body: a tar of a snapshot folder) ·
 `POST .../backups` · `GET .../backups` · `DELETE .../backups/{id}` · `POST .../restore` · `POST .../reset`.
 
@@ -29,12 +48,30 @@ the schema or data scripts stop the load and drop the new database; errors in th
 A restore or reset of a database that exists first takes an **automatic** backup and reports the tables whose row counts
 change (row counts only: an edited value is not listed). A restore `asDatabase` leaves the original alone, for analysis.
 
-## Agent tools (grant "Local SQL (provision and back up)", `sqlLocalAdmin`)
-`sql_local_provision`, `sql_local_list`, `sql_local_load` (a snapshot folder of the vault, or a manifest name for its newest
+## Agent tools (grant "Local SQL (provision and back up)", `sqlLocalAdmin`, which also covers the snapshot tools)
+`sql_local_provision` (optional `port`), `sql_local_publish`, `sql_local_list`, `sql_local_load` (a snapshot folder of the vault, or a manifest name for its newest
 export, files checked against their checksums), `sql_local_backup`, `sql_local_restore`, `sql_local_reset`,
-`sql_local_remove`, `sql_local_journal`. The destructive ones carry the destructive annotation. The journal lists the calls
+`sql_local_remove`, `sql_local_journal`, and the snapshot tools `sql_snapshot_plan` and `sql_snapshot_export` (see `sql-snapshots.md`; they need a Read SQL connection
+and a writable vault, not the sandbox service). The destructive ones carry the destructive annotation. The journal lists the calls
 of `sql_execute` and every `sql_local_*` tool from the data access log (agent, time, tool, outcome, rows, the first 200
 characters of the request with passwords masked), filtered by connection, agent and age.
+
+## Publishing a port on an existing container
+A container provisioned before ports were published has none. `sql_local_publish` (route `POST .../port`, destructive, so a
+chat asks the user first) gives it one:
+1. Nothing happens when the container has a port already (and none other is asked for): the answer says so.
+2. Otherwise the container is stopped (60 s to shut SQL Server down), removed **without its volumes** and created again with
+   the same name, the **image build by its id** (not the tag, so no pull and the same SQL Server build), memory limit,
+   network and password and the new port, so the databases, backups and template stay. A container that was stopped is
+   recreated and **left stopped**. The service waits for SQL Server (up to 90 s) for one that runs and answers what it did:
+   `recreated`, the previous and the new port.
+3. Whatever goes wrong with the new container (the port refused, Docker out of space, a start error), the old one is created
+   again as it was (running or stopped) and the call is refused saying so. If that fails too, the answer says plainly that the
+   server is not running and has no container, and that `sql_local_provision` with the same name starts it from the volumes,
+   which are never touched. A container that can't be stopped is left as it is.
+It is refused like a restore while another agent holds a claim or wrote to the server in the last 15 minutes. SQL Server is
+down for about a minute and open connections are cut. The password is derived from the container name, so it and the
+vault's Local SQL connection stay as they are.
 
 ## Several agents on one server
 Ordinary writes (`sql_execute`) are never blocked: SQL Server's own locks handle them. What is guarded are the calls that
@@ -53,7 +90,7 @@ replace or remove data under another agent: `sql_local_restore` (when it replace
 
 ## Settings
 Compose: the MCP and the backend get `SANDBOX_URL` and `SANDBOX_TOKEN`; the sandbox service gets `SQL_LOCAL_IMAGE`,
-`SQL_LOCAL_MEMORY_MB` and `SQL_LOCAL_NETWORK` (defaults in `.env.example`). The sandbox profile must be on.
+`SQL_LOCAL_MEMORY_MB`, `SQL_LOCAL_NETWORK`, `SQL_LOCAL_PORT_FIRST` and `SQL_LOCAL_PORT_LAST` (defaults in `.env.example`). The sandbox profile must be on.
 
 The memory limit of a new server is Configuration → Data → Local SQL servers (2048 to 131072 MB): `sql_local_provision`
 reads it and sends it with the provision request, so a change counts from the next server without a restart; running
@@ -62,7 +99,7 @@ servers keep the limit they were started with. `SQL_LOCAL_MEMORY_MB` is the defa
 ## Limits
 - The SQL Server image is Developer edition (licensed for development and test); full-text objects are not generated by
   snapshots.
-- A removed instance keeps its volumes: provision with the same name picks them up again.
+- A removed instance keeps its volumes: provision with the same name picks them up again, with the port its connection remembers.
 - Containers and volumes are never removed automatically; only the vault cleanup job (below) removes old snapshot
   folders and automatic backups.
 

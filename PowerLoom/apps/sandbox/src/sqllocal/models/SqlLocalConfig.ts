@@ -8,4 +8,7 @@ export interface SqlLocalConfig {
   memoryMb: number;
   /** The stack's POWERLOOM_OWNER_PREFIX: leads every container, volume and label key, so stacks sharing a Docker daemon never see each other's instances. Empty on the live stack. */
   ownerPrefix: string;
+  /** The loopback ports a new container may publish, first to last: the PC reaches SQL Server at localhost,<port>. */
+  hostPortFirst: number;
+  hostPortLast: number;
 }

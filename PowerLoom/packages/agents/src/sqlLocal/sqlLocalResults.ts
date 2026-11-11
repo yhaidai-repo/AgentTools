@@ -1,6 +1,7 @@
 import type { SqlBackup, SqlInstanceSummary, SqlLoadResult, SqlRestoreResult, SqlTableLoad } from "@powerloom/sandbox";
 import { toMarkdownTable } from "@powerloom/sql";
 import type { OutsideToolResult } from "../models/OutsideToolResult";
+import { hostAddressOf } from "./instanceHost";
 
 const MAX_LINES = 20;
 const MAX_LINE_CHARS = 300;
@@ -10,9 +11,9 @@ export function instancesText(vault: string, instances: SqlInstanceSummary[]): O
     return { text: `No local SQL Server of ${vault} yet: sql_local_provision starts one.`, rows: 0 };
   }
 
-  const rows = instances.map((instance) => [instance.name, instance.state, instance.host, instance.createdAt]);
+  const rows = instances.map((instance) => [instance.name, instance.state, instance.host, hostAddressOf(instance.hostPort) ?? "none", instance.createdAt]);
 
-  return { text: toMarkdownTable(["name", "state", "host", "created"], rows), rows: rows.length };
+  return { text: toMarkdownTable(["name", "state", "host", "on this PC", "created"], rows), rows: rows.length };
 }
 
 export function backupsText(name: string, backups: SqlBackup[]): string {

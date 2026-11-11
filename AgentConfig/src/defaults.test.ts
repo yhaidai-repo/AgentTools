@@ -29,6 +29,46 @@ describe("refreshUserAgents", () => {
   });
 });
 
+describe("a switch merged into another", () => {
+  const merged = [{ key: "sqlLocalAdmin", label: "Local SQL", description: "" }];
+
+  function defaultsOf(): AgentDefinition {
+    return { ...agent("research", "builtin", { sqlLocalAdmin: false }, merged), ...CODE_OWNED, options: {}, optionSpecs: [], model: {}, limits: {}, budgets: {} } as unknown as AgentDefinition;
+  }
+
+  it("turns the new switch on for a stored system agent that had sqlSnapshot on, and drops the old key", () => {
+    const stored = { capabilities: { webAccess: false, integrations: { sqlSnapshot: true } } };
+
+    const refreshed = mergeWithDefaults(stored, defaultsOf());
+
+    assert.deepEqual(refreshed.capabilities.integrations, { sqlLocalAdmin: true });
+  });
+
+  it("leaves the new switch as stored when the old one was off or absent, and keeps it on when it was on", () => {
+    const off = mergeWithDefaults({ capabilities: { webAccess: false, integrations: { sqlSnapshot: false } } }, defaultsOf());
+    const none = mergeWithDefaults({}, defaultsOf());
+    const on = mergeWithDefaults({ capabilities: { webAccess: false, integrations: { sqlLocalAdmin: true, sqlSnapshot: false } } }, defaultsOf());
+
+    assert.deepEqual([off.capabilities.integrations, none.capabilities.integrations, on.capabilities.integrations], [{ sqlLocalAdmin: false }, { sqlLocalAdmin: false }, { sqlLocalAdmin: true }]);
+  });
+
+  it("copes with an agent made in the UI whose stored config has no integrations at all", () => {
+    const bare = { id: "my-agent", origin: "user", capabilities: { webAccess: false }, integrationSpecs: [] } as unknown as AgentDefinition;
+
+    const [refreshed] = refreshUserAgents([bare], [{ ...agent("research", "builtin", {}, merged) }]);
+
+    assert.deepEqual(refreshed.capabilities.integrations, { sqlLocalAdmin: false });
+  });
+
+  it("does the same for an agent made in the UI", () => {
+    const old = agent("my-agent", "user", { sqlSnapshot: true }, [{ key: "sqlSnapshot", label: "SQL snapshots", description: "" }]);
+
+    const [refreshed] = refreshUserAgents([old], [{ ...agent("research", "builtin", {}, merged) }]);
+
+    assert.deepEqual(refreshed.capabilities.integrations, { sqlLocalAdmin: true });
+  });
+});
+
 describe("owned switches", () => {
   const owned = [
     ...specs,

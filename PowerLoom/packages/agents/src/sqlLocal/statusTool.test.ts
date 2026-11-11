@@ -4,7 +4,7 @@ import { claimRequestText } from "./claimRequest";
 import type { RecordedQuery } from "./models/RecordedQuery";
 import { failed, kit, NOW, ok, toolNamed } from "./sqlLocalTestKit";
 
-const listed = [{ vault: "work", name: "dev", host: "powerloom-sql-work-dev", state: "running", createdAt: "2026-11-08T10:00:00Z" }];
+const listed = [{ vault: "work", name: "dev", host: "powerloom-sql-work-dev", state: "running", createdAt: "2026-11-08T10:00:00Z", hostPort: 14330 }];
 
 describe("sql_local_status", () => {
   it("shows the state, the claim and who wrote in the window", async () => {
@@ -14,7 +14,7 @@ describe("sql_local_status", () => {
 
     const result = await toolNamed(tools, "sql_local_status").handler({ name: "dev" });
 
-    assert.match(result.text, /dev is running \(powerloom-sql-work-dev\)\./);
+    assert.match(result.text, /dev is running \(powerloom-sql-work-dev\)\. From this PC: localhost,14330 \(127\.0\.0\.1 only\)\./);
     assert.match(result.text, /dev is claimed by powerloom-run-9 for another 18 min \(until 2026-11-08T12:18:00Z\): rebuilding orders\./);
     assert.match(result.text, /Writes in the last 15 min:/);
     assert.match(result.text, /\| data-fixer \| run 9 \| sql_execute \| 3 \| 4 \|/);

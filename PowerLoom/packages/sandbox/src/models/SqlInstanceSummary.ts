@@ -5,4 +5,6 @@ export interface SqlInstanceSummary {
   host: string;
   state: string;
   createdAt: string;
+  /** The port on this PC's loopback (127.0.0.1) that reaches the server; null = none published. */
+  hostPort: number | null;
 }

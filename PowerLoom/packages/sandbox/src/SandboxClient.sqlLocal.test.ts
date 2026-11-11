@@ -169,3 +169,32 @@ test("a 422 is a refusal and a 401 a denied token", async () => {
   assert.equal(refused.ok === false && refused.failure, "refused");
   assert.equal(denied.ok === false && denied.failure, "denied");
 });
+
+test("provisionSql carries the host port, when given", async () => {
+  const { client, calls } = fixture(201, connection);
+
+  await client.provisionSql("work", "dev", 6144, { hostPort: 15000, preferredHostPort: 14330 });
+
+  assert.deepEqual(JSON.parse(calls[0].body as string), { vault: "work", name: "dev", memoryMb: 6144, hostPort: 15000, preferredHostPort: 14330 });
+});
+
+test("publishSqlPort posts the port to the instance's /port route and waits as long as a restore", async () => {
+  const published = { vault: "work", name: "dev", host: "powerloom-sql-work-dev", state: "running", hostPort: 15000, recreated: true, previousHostPort: null };
+  const { client, calls, timeouts } = fixture(200, published);
+
+  const answer = await client.publishSqlPort("work", "dev", { hostPort: 15000 });
+
+  assert.deepEqual(answer, { ok: true, value: published });
+  assert.equal(calls[0].method, "POST");
+  assert.equal(calls[0].url, "http://sandbox:3300/sql-local/work/dev/port");
+  assert.deepEqual(JSON.parse(calls[0].body as string), { hostPort: 15000 });
+  assert.deepEqual(timeouts, [10 * 60_000]);
+});
+
+test("publishSqlPort sends an empty body when no port is named", async () => {
+  const { client, calls } = fixture(200, null);
+
+  await client.publishSqlPort("work", "dev");
+
+  assert.deepEqual(JSON.parse(calls[0].body as string), {});
+});

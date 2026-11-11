@@ -6,11 +6,11 @@ import { SQL_LOCAL_ADMIN_INTEGRATION } from "./sqlLocalIntegration";
 import { createSqlLocalTools } from "./sqlLocalTools";
 import { context, failed, granted, instance, kit, notGranted, ok, SA_PASSWORD, TEST_MEMORY_MB, toolNamed } from "./sqlLocalTestKit";
 
-const TOOL_NAMES = ["sql_local_provision", "sql_local_list", "sql_local_load", "sql_local_backup", "sql_local_restore", "sql_local_reset", "sql_local_remove", "sql_local_claim", "sql_local_release", "sql_local_status", "sql_local_journal"];
-const DESTRUCTIVE = ["sql_local_provision", "sql_local_load", "sql_local_restore", "sql_local_reset", "sql_local_remove"];
+const TOOL_NAMES = ["sql_local_provision", "sql_local_publish", "sql_local_list", "sql_local_load", "sql_local_backup", "sql_local_restore", "sql_local_reset", "sql_local_remove", "sql_local_claim", "sql_local_release", "sql_local_status", "sql_local_journal"];
+const DESTRUCTIVE = ["sql_local_provision", "sql_local_publish", "sql_local_load", "sql_local_restore", "sql_local_reset", "sql_local_remove"];
 
 describe("createSqlLocalTools", () => {
-  it("gives the eleven tools to an agent with the grant while the host has a sandbox service", () => {
+  it("gives the twelve tools to an agent with the grant while the host has a sandbox service", () => {
     assert.deepEqual(kit().tools.map((tool) => tool.name), TOOL_NAMES);
   });
 
@@ -32,7 +32,7 @@ describe("createSqlLocalTools", () => {
     assert.equal(tools.length, TOOL_NAMES.length);
   });
 
-  it("marks restore, reset, remove, load and provision destructive, claim and release not, and the journal and status read-only", () => {
+  it("marks restore, reset, remove, load, provision and publish destructive, claim and release not, and the journal and status read-only", () => {
     const { tools } = kit();
 
     for (const tool of tools) {
@@ -55,6 +55,16 @@ describe("createSqlLocalTools", () => {
     assert.deepEqual(group?.tools.map((tool) => tool.name), TOOL_NAMES);
   });
 
+  it("lists the snapshot tools under the same grant when the vault has a Read SQL connection and is writable", () => {
+    const { env } = kit();
+    const deps = { ...env.deps, sql: { reader: {}, connections: [{ name: "dev", server: "db01", database: "App", connectionString: "", enabled: true }] }, docsVault: { readNote: async () => null, writeNote: async () => undefined, removeFile: async () => undefined } } as unknown as AgentDeps;
+    const agent = { ...granted, integrationSpecs: [{ key: SQL_LOCAL_ADMIN_INTEGRATION, label: "Local SQL (provision and back up)", description: "" }] } as unknown as typeof granted;
+
+    const groups = sqlGroups(deps, agent, context).filter((candidate) => candidate.source === "Local SQL (provision and back up)");
+
+    assert.deepEqual(groups.map((group) => group.tools.map((tool) => tool.name)), [[...TOOL_NAMES, "sql_snapshot_plan", "sql_snapshot_export"]]);
+  });
+
   it("refuses every call while the vault's Local SQL is off, and logs it as refused", async () => {
     const { tools, calls, entries } = kit({ localSqlOn: false });
 
@@ -74,11 +84,11 @@ describe("sql_local_provision", () => {
     const result = await toolNamed(tools, "sql_local_provision").handler({ name: "dev" });
 
     assert.deepEqual(calls.map((call) => call.method), ["listSql", "provisionSql"]);
-    assert.deepEqual(calls[1].args, ["work", "dev", TEST_MEMORY_MB]);
+    assert.deepEqual(calls[1].args, ["work", "dev", TEST_MEMORY_MB, { hostPort: undefined, preferredHostPort: undefined }]);
     assert.equal(fetched.length, 1);
     assert.equal(fetched[0].method, "POST");
     assert.equal(fetched[0].url, "http://powerloom:8080/api/vaults/work/local-sql/connections");
-    assert.deepEqual(JSON.parse(fetched[0].body), { name: "dev", connectionString: `Server=powerloom-sql-work-dev,1433;User ID=sa;Password=${SA_PASSWORD};TrustServerCertificate=True` });
+    assert.deepEqual(JSON.parse(fetched[0].body), { name: "dev", connectionString: `Server=powerloom-sql-work-dev,1433;User ID=sa;Password=${SA_PASSWORD};TrustServerCertificate=True`, hostPort: 14330 });
     assert.equal(result.isError, undefined);
     assert.match(result.text, /Started the local SQL Server dev/);
     assert.match(result.text, /powerloom-sql-work-dev,1433/);
@@ -135,7 +145,7 @@ describe("sql_local_provision", () => {
   });
 
   it("starts a server whose name is registered already for this instance's host, without registering it again", async () => {
-    const { tools, calls, fetched } = kit({ answers: { provisionSql: ok(instance) }, localConnections: [{ name: "dev", server: "powerloom-sql-work-dev" }] });
+    const { tools, calls, fetched } = kit({ answers: { provisionSql: ok(instance) }, localConnections: [{ name: "dev", server: "powerloom-sql-work-dev", hostPort: 14330 }] });
 
     const result = await toolNamed(tools, "sql_local_provision").handler({ name: "dev" });
 
@@ -220,14 +230,14 @@ describe("sql_local_provision", () => {
 
 describe("sql_local_list", () => {
   it("lists the vault's servers as a table", async () => {
-    const listed = [{ vault: "work", name: "dev", host: "powerloom-sql-work-dev", state: "running", createdAt: "2026-11-08T10:00:00Z" }];
+    const listed = [{ vault: "work", name: "dev", host: "powerloom-sql-work-dev", state: "running", createdAt: "2026-11-08T10:00:00Z", hostPort: 14330 }];
     const { tools, calls, entries } = kit({ answers: { listSql: ok(listed) } });
 
     const result = await toolNamed(tools, "sql_local_list").handler({});
 
     assert.deepEqual(calls[0], { method: "listSql", args: ["work"] });
-    assert.match(result.text, /\| name \| state \| host \| created \|/);
-    assert.match(result.text, /\| dev \| running \| powerloom-sql-work-dev \|/);
+    assert.match(result.text, /\| name \| state \| host \| on this PC \| created \|/);
+    assert.match(result.text, /\| dev \| running \| powerloom-sql-work-dev \| localhost,14330 \|/);
     assert.equal(entries[0].rows, 1);
   });
 
@@ -307,7 +317,7 @@ describe("sql_local_backup, sql_local_restore, sql_local_reset and sql_local_rem
   it("also unregisters the Local SQL connection of that name, and says so", async () => {
     const { tools, fetched } = kit({ localConnections: [{ name: "dev", server: "powerloom-sql-work-dev,1433" }] });
 
-    const result = await toolNamed(tools, "sql_local_remove").handler({ name: "dev" });
+    const result = await toolNamed(tools, "sql_local_remove").handler({ name: "dev", volumes: true });
 
     assert.equal(fetched.length, 1);
     assert.equal(fetched[0].method, "DELETE");
@@ -317,16 +327,37 @@ describe("sql_local_backup, sql_local_restore, sql_local_reset and sql_local_rem
     assert.equal(result.isError, undefined);
   });
 
+  it("keeps the Local SQL connection, switched off and with its port, while the data is kept", async () => {
+    const { tools, fetched } = kit({ localConnections: [{ name: "dev", server: "powerloom-sql-work-dev,1433", hostPort: 14330 }] });
+
+    const result = await toolNamed(tools, "sql_local_remove").handler({ name: "dev" });
+
+    assert.equal(fetched.length, 1);
+    assert.equal(fetched[0].method, "PUT");
+    assert.equal(fetched[0].url, "http://powerloom:8080/api/vaults/work/local-sql/connections/dev/enabled");
+    assert.deepEqual(JSON.parse(fetched[0].body), { enabled: false });
+    assert.match(result.text, /Switched off the Local SQL connection dev; it keeps the server's port/);
+    assert.equal(result.isError, undefined);
+  });
+
   it("reports the removal and the failure when unregistering fails", async () => {
     const { tools, fetched, entries } = kit({ localConnections: [{ name: "dev", server: "powerloom-sql-work-dev" }], registrationStatus: 500, registrationBody: JSON.stringify({ title: "database is down" }) });
 
-    const result = await toolNamed(tools, "sql_local_remove").handler({ name: "dev" });
+    const result = await toolNamed(tools, "sql_local_remove").handler({ name: "dev", volumes: true });
 
     assert.equal(fetched.length, 1);
     assert.match(result.text, /Removed the container of dev/);
     assert.match(result.text, /Unregistering the Local SQL connection dev failed: database is down/);
     assert.equal(entries[0].outcome, "ok");
     assert.match(entries[0].reason ?? "", /Unregistering the Local SQL connection dev failed/);
+  });
+
+  it("reports the failure to switch the connection off when the data is kept", async () => {
+    const { tools } = kit({ localConnections: [{ name: "dev", server: "powerloom-sql-work-dev" }], registrationStatus: 500, registrationBody: JSON.stringify({ title: "database is down" }) });
+
+    const result = await toolNamed(tools, "sql_local_remove").handler({ name: "dev" });
+
+    assert.match(result.text, /Switching off the Local SQL connection dev failed: database is down/);
   });
 
   it("leaves a Local SQL connection of that name that points at another server alone", async () => {

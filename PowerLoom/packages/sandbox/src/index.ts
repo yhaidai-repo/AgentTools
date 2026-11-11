@@ -33,6 +33,8 @@ export type { SqlDiscardedTable } from "./models/SqlDiscardedTable";
 export type { SqlInstanceConnection } from "./models/SqlInstanceConnection";
 export type { SqlInstanceSummary } from "./models/SqlInstanceSummary";
 export type { SqlLoadResult } from "./models/SqlLoadResult";
+export type { SqlPortPublication } from "./models/SqlPortPublication";
+export type { SqlPortWish } from "./models/SqlPortWish";
 export type { SqlRestoreRequest } from "./models/SqlRestoreRequest";
 export type { SqlRestoreResult } from "./models/SqlRestoreResult";
 export type { SqlTableLoad } from "./models/SqlTableLoad";

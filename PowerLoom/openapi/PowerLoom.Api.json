@@ -4030,6 +4030,66 @@
         }
       }
     },
+    "/api/vaults/{vault}/local-sql/connections/{name}/host-port": {
+      "put": {
+        "tags": [
+          "PowerLoom.SqlIntegration.Features.LocalSql.LocalSqlEndpoints"
+        ],
+        "summary": "PUT_api_vaults_vault_local_sql_connections_name_host_port",
+        "description": "PUT_api_vaults_vault_local_sql_connections_name_host_port",
+        "operationId": "PUT_api_vaults_vault_local_sql_connections_name_host_port",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetHostPortRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SqlConnectionSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/local-sql/connections/{name}": {
       "delete": {
         "tags": [
@@ -5515,6 +5575,13 @@
           },
           "connectionString": {
             "type": "string"
+          },
+          "hostPort": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -8996,6 +9063,21 @@
           }
         }
       },
+      "SetHostPortRequest": {
+        "required": [
+          "hostPort"
+        ],
+        "type": "object",
+        "properties": {
+          "hostPort": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "SkillChoice": {
         "required": [
           "name",
@@ -9073,6 +9155,13 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "hostPort": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

@@ -44,7 +44,7 @@ function googleDriveValues(drive: GoogleDriveSettings): GoogleDriveValues {
 
 // The browser never gets a connection string, only what it points at.
 function connectionRows(settings: ReadSqlSettings | LocalSqlSettings): SqlConnectionRow[] {
-  return settings.connections.map((connection) => ({ name: connection.name, server: connection.server, database: connection.database, enabled: connection.enabled }));
+  return settings.connections.map((connection) => ({ name: connection.name, server: connection.server, database: connection.database, enabled: connection.enabled, hostPort: connection.hostPort ?? null }));
 }
 
 // What the page shows per account.

@@ -14,4 +14,8 @@ public sealed class SqlConnectionSettings
     public string ConnectionString { get; set; } = "";
 
     public bool Enabled { get; set; } = true;
+
+    // Local SQL only: the port on this PC's loopback (127.0.0.1) that reaches the server, for programs on the PC that connect
+    // to localhost,<port>. A provision of the same name asks for it again, so it stays when the server is removed and made again.
+    public int? HostPort { get; set; }
 }

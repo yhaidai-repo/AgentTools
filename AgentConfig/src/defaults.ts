@@ -19,6 +19,16 @@ export function refreshSystemAgent(stored: Partial<AgentDefinition>, defaults: A
   return { agent: { ...merged, shipped: note ? { ...shipped, note } : shipped }, replaced };
 }
 
+// A switch merged into another (user decision 2026-11-11: "SQL snapshots" into "Local SQL (provision and back up)"): a stored
+// config with the old one on gets the new one on, and the old key is dropped like any key the code no longer offers.
+const MERGED_SWITCHES: Readonly<Record<string, string>> = { sqlSnapshot: "sqlLocalAdmin" };
+
+function withMergedSwitches(integrations: Record<string, boolean>): Record<string, boolean> {
+  const folded = Object.entries(MERGED_SWITCHES).filter(([old]) => integrations[old] === true).map(([, taken]) => [taken, true]);
+
+  return { ...integrations, ...Object.fromEntries(folded) };
+}
+
 // What the user sets: the switch, schedule, model, limits, budgets, options and integrations persist; fields newer
 // defaults added are filled in. Option and integration specs and the built-in tool grants always come from the code;
 // values the code no longer declares are dropped.
@@ -26,7 +36,7 @@ function userSettings(stored: Partial<AgentDefinition>, defaults: AgentDefinitio
   const options = { ...defaults.options, ...stored.options };
   const declared = new Set(defaults.optionSpecs.map((spec) => spec.key));
   const integrationSpecs = specsOfAgent(defaults.id, defaults.integrationSpecs);
-  const integrations = { ...defaults.capabilities.integrations, ...stored.capabilities?.integrations, ...ownedOn(integrationSpecs) };
+  const integrations = { ...defaults.capabilities.integrations, ...withMergedSwitches({ ...stored.capabilities?.integrations }), ...ownedOn(integrationSpecs) };
   const offered = new Set(integrationSpecs.map((spec) => spec.key));
 
   return {
@@ -74,7 +84,7 @@ export function refreshUserAgents(stored: AgentDefinition[], builtins: AgentDefi
 
 function withSwitches(agent: AgentDefinition, specs: AgentDefinition["integrationSpecs"]): AgentDefinition {
   const offered = new Set(specs.map((spec) => spec.key));
-  const integrations = { ...Object.fromEntries(specs.map((spec) => [spec.key, false])), ...agent.capabilities.integrations };
+  const integrations = { ...Object.fromEntries(specs.map((spec) => [spec.key, false])), ...withMergedSwitches({ ...agent.capabilities.integrations }) };
 
   return {
     ...agent,

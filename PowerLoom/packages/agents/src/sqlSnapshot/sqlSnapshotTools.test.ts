@@ -6,7 +6,7 @@ import type { DataAccessEntry } from "../models/DataAccessEntry";
 import { createSqlSnapshotTools } from "./sqlSnapshotTools";
 
 const context = { vault: "demo-vault", agentId: "research", runId: 7, owner: "powerloom-run-7", taskId: "AT-1-001", pbiId: 1 };
-const on = { capabilities: { integrations: { sqlSnapshot: true } } } as unknown as AgentDefinition;
+const on = { capabilities: { integrations: { sqlLocalAdmin: true } } } as unknown as AgentDefinition;
 const connection = { name: "dev", server: "db01", database: "App", connectionString: "Server=db01;Database=App", enabled: true };
 
 function fakeDeps(notes: Record<string, string>, options: { writable?: boolean; connections?: unknown[] } = {}): { deps: AgentDeps; entries: DataAccessEntry[] } {

@@ -301,13 +301,17 @@ services:
       # Compose labels its own containers with the project but doesn't pass the name in: the service needs it to put its
       # sandbox and restore containers in the same group (Docker Desktop). Compose fills the variable itself, even with -p.
       COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME}
-      # Local SQL (provision, back up and reset SQL Server containers): they join the network the app services are on, are reached by
-      # name and publish no port. Data and backups are named volumes. Empty network = the service's own first network.
+      # Local SQL (provision, back up and reset SQL Server containers): they join the network the app services are on and are reached by
+      # name there; each also publishes one port of the range below on this PC's loopback (127.0.0.1) for programs running on the PC.
+      # Data and backups are named volumes. Empty network = the service's own first network.
       SQL_LOCAL_NETWORK: ${SQL_LOCAL_NETWORK:-${COMPOSE_PROJECT_NAME}_default}
       SQL_LOCAL_IMAGE: ${SQL_LOCAL_IMAGE:-mcr.microsoft.com/mssql/server:2022-latest}
       # The memory limit of a new SQL Server container comes with each provision request (Configuration → Data → Local SQL
       # servers); this is the limit when a caller names none.
       SQL_LOCAL_MEMORY_MB: ${SQL_LOCAL_MEMORY_MB:-4096}
+      # The loopback ports a new container may publish (the first free one is taken; a call can name another).
+      SQL_LOCAL_PORT_FIRST: ${SQL_LOCAL_PORT_FIRST:-14330}
+      SQL_LOCAL_PORT_LAST: ${SQL_LOCAL_PORT_LAST:-14429}
     networks: [default, docker-api]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3300/health"]

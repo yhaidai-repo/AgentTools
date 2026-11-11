@@ -7,6 +7,7 @@ using PowerLoom.Infrastructure.Vaults;
 using PowerLoom.Persistence;
 using PowerLoom.SqlIntegration.Features.Connections;
 using PowerLoom.SqlIntegration.Features.Connections.Models;
+using PowerLoom.SqlIntegration.Features.LocalSql.Models;
 using PowerLoom.SqlIntegration.Settings;
 using Wolverine.Http;
 
@@ -29,7 +30,7 @@ public static class LocalSqlEndpoints
     [WolverinePost("/api/vaults/{vault}/local-sql/connections")]
     public static async Task<Results<Ok<SqlConnectionSummary>, ProblemHttpResult>> Add(string vault, AddSqlConnectionRequest request, LocalSqlConnections connections, CancellationToken cancellation)
     {
-        var added = await connections.AddAsync(vault, request.Name, request.ConnectionString, cancellation);
+        var added = await connections.AddAsync(vault, request.Name, request.ConnectionString, request.HostPort, cancellation);
 
         return added.Ok ? TypedResults.Ok(SummaryOf(added.Value)) : added.Problem.ToProblemResult();
     }
@@ -38,6 +39,14 @@ public static class LocalSqlEndpoints
     public static async Task<Results<Ok<SqlConnectionSummary>, ProblemHttpResult>> SetConnectionEnabled(string vault, string name, EnabledRequest request, LocalSqlConnections connections, CancellationToken cancellation)
     {
         var changed = await connections.SetConnectionEnabledAsync(vault, name, request.Enabled, cancellation);
+
+        return changed.Ok ? TypedResults.Ok(SummaryOf(changed.Value)) : changed.Problem.ToProblemResult();
+    }
+
+    [WolverinePut("/api/vaults/{vault}/local-sql/connections/{name}/host-port")]
+    public static async Task<Results<Ok<SqlConnectionSummary>, ProblemHttpResult>> SetHostPort(string vault, string name, SetHostPortRequest request, LocalSqlConnections connections, CancellationToken cancellation)
+    {
+        var changed = await connections.SetHostPortAsync(vault, name, request.HostPort, cancellation);
 
         return changed.Ok ? TypedResults.Ok(SummaryOf(changed.Value)) : changed.Problem.ToProblemResult();
     }
@@ -80,5 +89,5 @@ public static class LocalSqlEndpoints
         return await connections.ConnectionStringOfAsync(vault, request.Name.Trim(), cancellation);
     }
 
-    private static SqlConnectionSummary SummaryOf(SqlConnectionSettings connection) => new(connection.Name, connection.Server, connection.Database, connection.Enabled);
+    private static SqlConnectionSummary SummaryOf(SqlConnectionSettings connection) => new(connection.Name, connection.Server, connection.Database, connection.Enabled, connection.HostPort);
 }
