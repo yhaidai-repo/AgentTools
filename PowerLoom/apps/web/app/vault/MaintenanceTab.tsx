@@ -8,7 +8,6 @@ import { readVaultRegisters } from "@/lib/vaultRegisters";
 import { vaultUrl } from "@/lib/vaultUrl";
 import type { RegisterRow } from "@/models/RegisterRow";
 import { ScheduleTable } from "../tasks/ScheduleTable";
-import { ImportFolderChat } from "./ImportFolderChat";
 import { VaultReviewRuns } from "./VaultReviewRuns";
 import { RegisterFilters } from "./RegisterFilters";
 import { RegisterTable } from "./RegisterTable";
@@ -40,8 +39,6 @@ export async function MaintenanceTab({ root, vault, params, tabs }: { root: stri
       <ScheduleTable schedules={schedules} />
       <VaultReviewRuns vault={vault} />
       <p className="hint">Tasks → New task (type vault-review, with a cron) schedules the vault review. The drafts job (every 10 min) gives each draft a tech-writer task.</p>
-      <div className="section-label">Import</div>
-      <ImportFolderChat vault={vault} />
       <RegisterFilters register={register} onlyOpen={onlyOpen} rowsByRegister={rowsByRegister} />
       <RegisterTable vault={vault} rows={rows.slice((page - 1) * size, page * size)} onlyOpen={onlyOpen} />
       {rows.length > size && <Pager page={page} size={size} sizes={PAGE_SIZES} pages={pages} total={rows.length} noun="records" hrefOf={(change) => vaultUrl({ tab: "maintenance", register, show: onlyOpen ? "open" : "all", page: change.page, size: change.size ?? size })} />}

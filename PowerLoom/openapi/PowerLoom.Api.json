@@ -6062,8 +6062,7 @@
           "pbi",
           "item",
           "review",
-          "vault",
-          "import"
+          "vault"
         ]
       },
       "ChatLink": {
@@ -7750,12 +7749,6 @@
           },
           "id": {
             "type": "string"
-          },
-          "folder": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "destination": {
             "oneOf": [
