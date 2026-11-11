@@ -1,6 +1,6 @@
 import type { RunSubscriptionShare } from "@agenttools/usage";
 import type { RunListRow } from "@powerloom/core";
-import { isFailedOutcome } from "@powerloom/core/src/outcomeRules";
+import { USAGE_LIMIT_OUTCOME, isFailedOutcome } from "@powerloom/core/src/outcomeRules";
 import Link from "next/link";
 import { AgentTag } from "../components/AgentTag";
 import { SelectAll } from "../components/SelectAll";
@@ -59,6 +59,7 @@ function RunRowView({ row, shares, palette, hrefs }: { row: RunListRow; shares: 
           {run.model && <span>{run.model}{run.promptVersion ? ` · ${run.promptVersion}` : ""}</span>}
           {shares.length > 0 && <span>{shares.map((share) => `${share.label} ${formatSharePercent(share.share)}`).join(" · ")}</span>}
           {run.error && isFailedOutcome(run.outcome) && <span className="text-error run-error" title={run.error}>{run.error}</span>}
+          {run.error && run.outcome === USAGE_LIMIT_OUTCOME && <span className="run-error" title={run.error}>{run.error}</span>}
         </div>
       </td>
       <td className="col-cost num">{usage ? formatUsd(usage.costUsd, usage.accountingComplete) : "–"}{usage && <small className="cost-per-run">{formatTokens(tokens)} tokens</small>}</td>

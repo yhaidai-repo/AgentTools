@@ -7,6 +7,7 @@ export interface OperationsValues {
   dataAccessRetentionDays: number;
   sqlLocalMemoryMb: number;
   mcpIdleMinutes: number;
+  providerLimitFallbackMinutes: number;
   /** Hidden in every vault: the chosen types, secrets always included. */
   alwaysHiddenTypes: SensitiveType[];
 }

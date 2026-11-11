@@ -8,6 +8,8 @@ import type { AgentConfigStore } from "../models/AgentConfigStore";
 import type { AgentDefinition } from "../models/AgentDefinition";
 import type { AgentsGlobal } from "../models/AgentsGlobal";
 import type { ConfigChange } from "../models/ConfigChange";
+import type { ProviderLimit } from "../models/ProviderLimit";
+import { withProviderLimit } from "../providerLimits";
 import { isRemovable } from "../removable";
 import { shippedSkillNames } from "../shippedRefreshLog";
 import { validateAgent, validateGlobal } from "../schemas";
@@ -83,7 +85,20 @@ export class JsonFileAgentConfigStore implements AgentConfigStore {
       throw new Error(`Invalid global agent settings: ${checked.errors.join("; ")}`);
     }
 
-    await this.mutate((file) => ({ ...file, global: checked.value }));
+    // Like the database store: a save is made from settings read earlier, so it never writes the holds a provider limit set.
+    await this.mutate((file) => ({ ...file, global: { ...checked.value, providerLimits: file.global?.providerLimits ?? {} } }));
+  }
+
+  async holdProvider(provider: string, limit: ProviderLimit): Promise<void> {
+    await this.mutate((file) => ({ ...file, global: withProviderLimit(mergeGlobal(file.global, FALLBACK_GLOBAL), provider, limit) }));
+  }
+
+  async clearProviderLimits(provider?: string): Promise<void> {
+    await this.mutate((file) => {
+      const kept = provider === undefined ? {} : Object.fromEntries(Object.entries(file.global?.providerLimits ?? {}).filter(([held]) => held !== provider));
+
+      return { ...file, global: { ...mergeGlobal(file.global, FALLBACK_GLOBAL), providerLimits: kept } };
+    });
   }
 
   async onChange(listener: (change: ConfigChange) => void): Promise<() => Promise<void>> {

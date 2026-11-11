@@ -8,6 +8,10 @@ describe("the Runs tab's outcome pills", () => {
     assert.equal(outcomeGroupOf("budget-exceeded"), "stopped");
   });
 
+  it("groups a run a provider's usage limit stopped with the stops, not the failures", () => {
+    assert.equal(outcomeGroupOf("rate-limited"), "stopped");
+  });
+
   it("keeps running, failed and succeeded runs in their own pills", () => {
     assert.equal(outcomeGroupOf("running"), "running");
     assert.equal(outcomeGroupOf("failed"), "failed");

@@ -18,7 +18,7 @@ export async function readUsageCall(): Promise<SubscriptionReport> {
   const session = query({ prompt: waitFor(idle), options: QUIET_OPTIONS });
 
   try {
-    const usage = await session.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true });
+    const usage = await withTimeout(session.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }), USAGE_CALL_TIMEOUT_MS);
     const windows = usage.rate_limits ? windowsOfUsageCall(usage.rate_limits as UsageCallLimits) : [];
 
     return report(usage.subscription_type, windows, windows.length > 0 ? null : "the token can't read plan limits (it needs the profile scope)");
@@ -28,6 +28,18 @@ export async function readUsageCall(): Promise<SubscriptionReport> {
     release();
     session.close();
   }
+}
+
+// The call answers from the local CLI or the API in a second or two; a hung one must not hold up its caller (a run's end).
+const USAGE_CALL_TIMEOUT_MS = 8000;
+
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`no answer in ${ms / 1000} s`)), ms);
+  });
+
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }
 
 // One minimal model request (it uses a small part of the subscription itself); its rate-limit event has every window.

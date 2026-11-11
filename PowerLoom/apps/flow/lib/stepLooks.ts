@@ -25,12 +25,16 @@ export function stepTone(status: string): StepTone {
   return TONES[status as FlowStepStatus] ?? "open";
 }
 
-const FAILED_OUTCOMES: readonly string[] = ["failed", "budget-exceeded", "gate-rejected", "rate-limited", "timeout", "aborted", "max-turns"];
+const FAILED_OUTCOMES: readonly string[] = ["failed", "budget-exceeded", "gate-rejected", "timeout", "aborted", "max-turns"];
 
-/** How a run's outcome is coloured: running, done, or failed. */
+/** How a run's outcome is coloured: running, done, failed, or open (a usage limit held it; it starts again after the reset, no failure). */
 export function runTone(outcome: string): StepTone | "failed" {
   if (outcome === "running") {
     return "running";
+  }
+
+  if (outcome === "rate-limited") {
+    return "open";
   }
 
   return FAILED_OUTCOMES.includes(outcome) ? "failed" : "done";

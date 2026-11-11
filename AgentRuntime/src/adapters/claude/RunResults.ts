@@ -1,5 +1,7 @@
 import type { SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { EventBody } from "../../EventSequence";
+import { isUsageLimitMessage } from "../../limits/isUsageLimitMessage";
+import { usageLimitResetsAt } from "../../limits/usageLimitResetsAt";
 import type { RunEndReason } from "../../models/RunEndReason";
 
 // A `result` message ends one turn loop of the main session, not the run: with a background sub-agent the SDK sent
@@ -16,15 +18,33 @@ export class RunResults {
     this.durationMs += message.duration_ms;
   }
 
-  toEvent(stopReason: "timeout" | "aborted" | null, isRateLimited: boolean): EventBody {
+  // `resetsAt`: when the limit ends, as the run's rate-limit messages said; else the run's own error text is asked.
+  toEvent(stopReason: "timeout" | "aborted" | null, isRateLimited: boolean, resetsAt: Date | null = null): EventBody {
+    const isLimited = !stopReason && (isRateLimited || this.endedOnUsageLimit());
+    const limitResetsAt = isLimited ? resetsAt ?? usageLimitResetsAt(this.errorText()) : null;
+
     return {
       type: "result",
-      reason: this.reason(stopReason, isRateLimited),
+      reason: this.reason(stopReason, isLimited),
       turns: this.turns,
       durationMs: this.durationMs,
       providerCostUsd: this.last?.total_cost_usd ?? null,
       message: this.message(stopReason),
+      ...(limitResetsAt ? { resetsAt: limitResetsAt } : {}),
     };
+  }
+
+  // An error result whose text says the usage limit is reached ("You've hit your limit"), also when no rate-limit message came.
+  private endedOnUsageLimit(): boolean {
+    return this.last?.is_error === true && isUsageLimitMessage(this.errorText());
+  }
+
+  private errorText(): string {
+    if (!this.last) {
+      return "";
+    }
+
+    return this.last.subtype === "success" ? this.last.result : this.last.errors.join("; ");
   }
 
   private reason(stopReason: "timeout" | "aborted" | null, isRateLimited: boolean): RunEndReason {

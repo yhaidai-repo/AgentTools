@@ -5,7 +5,7 @@ import type { ActionResult } from "@powerloom/ui";
 import { revalidatePath } from "next/cache";
 import { runConfigCommand } from "@/lib/commandContext";
 
-const NUMBER_FIELDS = ["maxParallelRuns", "toolCallRetentionDays", "dataAccessRetentionDays", "sqlLocalMemoryMb", "mcpIdleMinutes"];
+const NUMBER_FIELDS = ["maxParallelRuns", "toolCallRetentionDays", "dataAccessRetentionDays", "sqlLocalMemoryMb", "mcpIdleMinutes", "providerLimitFallbackMinutes"];
 const LIST_FIELDS = ["alwaysHiddenTypes"];
 
 // The global operational settings (parallel runs, log retention, Local SQL memory, MCP idle minutes): each card

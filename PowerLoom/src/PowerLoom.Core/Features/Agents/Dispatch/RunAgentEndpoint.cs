@@ -12,7 +12,7 @@ using Wolverine.Http;
 namespace PowerLoom.Features.Agents.Dispatch;
 
 // Agents page → Run now: the same dispatch the schedule does, right away. It says why nothing would start instead of
-// answering "dispatched" for nothing (user request 2026-10-25): a disabled agent, agents paused, no open task of its types.
+// answering "dispatched" for nothing (user request 2026-10-25): a disabled agent, agents paused, its provider's usage limit, no open task of its types.
 public static class RunAgentEndpoint
 {
     [WolverinePost("/api/agents/{agentId}/run")]
@@ -43,11 +43,14 @@ public static class RunAgentEndpoint
 
         var global = await agents.GlobalAsync(cancellation);
 
+        if (global.LimitOf(agent.Provider, DateTimeOffset.UtcNow) is { } limit)
+            return $"{limit.Reason}. Run now works again then, or resume agents on the Agents page; the agent's open tasks wait, and agents on other providers are not held.";
+
         if (!global.IsPaused(DateTimeOffset.UtcNow))
             return null;
 
         return global.PausedUntil is { } until && !global.Paused
-            ? $"Agents are paused until {until:yyyy-MM-dd HH:mm} UTC (a rate limit): Run now works again then, or resume agents on the Agents page."
+            ? $"Agents are paused until {until:yyyy-MM-dd HH:mm} UTC: Run now works again then, or resume agents on the Agents page."
             : "Agents are paused: resume them on the Agents page, then Run now.";
     }
 

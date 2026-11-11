@@ -285,4 +285,70 @@ describe("MessageMapper tool names", () => {
 
     assert.deepEqual(ofType(events, "tool_call").map((event) => event.name), ["Agent", "Agent", "read_pbi"]);
   });
+
+  describe("usage limit", () => {
+    const limited = (text: string, error?: string) => ({ ...(assistant("m1", [{ type: "text", text }]) as object), error }) as unknown as SDKMessage;
+    const failedResult = (text: string) => ({ type: "result", subtype: "success", is_error: true, result: text, num_turns: 1, duration_ms: 5, total_cost_usd: 0, modelUsage: {}, session_id: "s" }) as unknown as SDKMessage;
+
+    it("ends rate-limited with the reset time the limited answer names", () => {
+      const mapper = new MessageMapper();
+
+      mapAll(mapper, [limited("You've hit your limit · resets 3pm (UTC)", "rate_limit"), failedResult("You've hit your limit · resets 3pm (UTC)")]);
+
+      const result = ofType(mapper.finish(null), "result")[0];
+
+      assert.equal(result.reason, "rate-limited");
+      assert.ok(result.resetsAt instanceof Date);
+      assert.equal(result.resetsAt.getUTCHours(), 15);
+    });
+
+    it("ends rate-limited on an error result that says so, with the reset time from an epoch", () => {
+      const mapper = new MessageMapper();
+
+      mapAll(mapper, [failedResult("Claude AI usage limit reached|4102444800")]);
+
+      const result = ofType(mapper.finish(null), "result")[0];
+
+      assert.equal(result.reason, "rate-limited");
+      assert.equal(result.resetsAt?.toISOString(), "2100-01-01T00:00:00.000Z");
+    });
+
+    it("takes the exact time of a rejected rate-limit event over the one the answer's text names", () => {
+      const mapper = new MessageMapper();
+      const rejected = { type: "rate_limit_event", rate_limit_info: { status: "rejected", resetsAt: 4102444800, rateLimitType: "five_hour", utilization: 1 }, session_id: "s" } as unknown as SDKMessage;
+
+      mapAll(mapper, [limited("You've hit your limit · resets 3pm (UTC)", "rate_limit"), rejected]);
+
+      const events = mapper.finish(null);
+      const limit = ofType(mapAll(new MessageMapper(), [rejected]), "rate_limit")[0];
+
+      assert.equal(limit.status, "rejected");
+      assert.equal(limit.resetsAt?.toISOString(), "2100-01-01T00:00:00.000Z");
+      assert.equal(ofType(events, "result")[0].resetsAt?.toISOString(), "2100-01-01T00:00:00.000Z");
+    });
+
+    it("reads the time from the answer's text when no rate-limit event came", () => {
+      const mapper = new MessageMapper();
+
+      mapAll(mapper, [limited("Claude AI usage limit reached|4102444800", "rate_limit")]);
+
+      assert.equal(ofType(mapper.finish(null), "result")[0].resetsAt?.toISOString(), "2100-01-01T00:00:00.000Z");
+    });
+
+    it("does not take a successful answer that talks about limits for one", () => {
+      const mapper = new MessageMapper();
+
+      mapAll(mapper, [{ ...(failedResult("The usage limit docs are in the wiki.") as object), is_error: false } as unknown as SDKMessage]);
+
+      assert.equal(ofType(mapper.finish(null), "result")[0].reason, "success");
+    });
+
+    it("keeps a stop (timeout, abort) as the reason", () => {
+      const mapper = new MessageMapper();
+
+      mapAll(mapper, [failedResult("Claude AI usage limit reached|4102444800")]);
+
+      assert.equal(ofType(mapper.finish("timeout"), "result")[0].reason, "timeout");
+    });
+  });
 });

@@ -10,7 +10,10 @@ import type { SubscriptionQuery } from "../../models/SubscriptionQuery";
 import type { SubscriptionReport } from "../../models/SubscriptionReport";
 import { RunAbort } from "../../RunAbort";
 import { CodexConversations } from "./CodexConversations";
-import { CodexEventMapper, isCodexRateLimit } from "./CodexEventMapper";
+import { isAuthRefusal } from "../../limits/isAuthRefusal";
+import { isUsageLimitMessage } from "../../limits/isUsageLimitMessage";
+import { usageLimitResetsAt } from "../../limits/usageLimitResetsAt";
+import { CodexEventMapper } from "./CodexEventMapper";
 import { CodexRollouts } from "./CodexRollouts";
 import { CodexUsageMeter } from "./CodexUsageMeter";
 import { codexOptions, codexThreadOptions } from "./codexOptions";
@@ -80,8 +83,18 @@ export class CodexSdkRuntime implements AgentRuntime {
       durationMs: Date.now() - started,
       providerCostUsd: null,
       message: mapper.message,
+      ...(mapper.resetsAt ? { resetsAt: mapper.resetsAt } : {}),
+      ...(requested && this.wasRefused(mapper, abort) ? { refusedBeforeModel: true } : {}),
       usageComplete: !requested || mapper.usageComplete || (stoppedAtBoundary && mapper.reason === "max-turns" && !abort.stopReason && await meter.settledAtTurnLimit(mapper.threadId)),
     });
+  }
+
+  // The provider refused the run (a usage limit or the login) before the model did anything. A run we stopped (abort, timeout)
+  // may have spent, and so may one a 5xx or a dropped stream ended: only an explicit refusal counts.
+  private wasRefused(mapper: CodexEventMapper, abort: RunAbort): boolean {
+    const isRefusal = mapper.reason === "rate-limited" || isAuthRefusal(mapper.message ?? "");
+
+    return isRefusal && !mapper.hadModelActivity && !abort.controller.signal.aborted;
   }
 
   async subscriptionUsage(_query: SubscriptionQuery = {}): Promise<SubscriptionReport> {
@@ -151,7 +164,8 @@ export class CodexSdkRuntime implements AgentRuntime {
     const message = error instanceof Error ? error.message : String(error);
 
     mapper.message = mapper.message ?? message;
-    mapper.reason = isCodexRateLimit(message) ? "rate-limited" : "failed";
+    mapper.reason = isUsageLimitMessage(message) ? "rate-limited" : "failed";
+    mapper.resetsAt = mapper.reason === "rate-limited" ? usageLimitResetsAt(message) : null;
 
     return [{ type: "error" as const, message }];
   }

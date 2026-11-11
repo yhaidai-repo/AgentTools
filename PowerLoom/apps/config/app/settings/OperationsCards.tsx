@@ -8,7 +8,7 @@ import { capacityFields, localSqlMemoryFields, retentionFields } from "./operati
 // settings it belongs with. They are one value for the whole PowerLoom, and the services read them when they need them.
 
 export async function CapacityCard() {
-  return <OperationsFieldsForm title="Capacity" description="How many agent tasks run at once, and how long a chat session may stay idle. For the whole PowerLoom." fields={capacityFields(await readOperationsView(getDb()))} />;
+  return <OperationsFieldsForm title="Capacity" description="How many agent tasks run at once, how long a chat session may stay idle, and how long a provider's agents wait after a usage limit with no reset time. For the whole PowerLoom." fields={capacityFields(await readOperationsView(getDb()))} />;
 }
 
 export async function RetentionCard() {

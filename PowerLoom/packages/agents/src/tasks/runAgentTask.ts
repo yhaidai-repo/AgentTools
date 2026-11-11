@@ -1,6 +1,6 @@
 import { readAdoSettings, type AgentRunJob } from "@powerloom/core";
 import { localItem } from "@powerloom/db";
-import { isPaused } from "@agenttools/config";
+import { isPaused, providerLimitOf } from "@agenttools/config";
 import { eq } from "drizzle-orm";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { AgentRunResult } from "../models/AgentRunResult";
@@ -111,11 +111,18 @@ async function loadTaskContext(deps: AgentDeps, agentId: string, task: ItemRow):
 
 type StartDecision = { allowed: true; reservation: BudgetReservation | null } | { allowed: false; reason: string };
 
-// Paused or disabled agents don't start (a pause leaves the runs in progress to finish). Otherwise the run reserves its
+// Paused or disabled agents, and those whose provider has reached its usage limit, don't start (a pause leaves the runs
+// in progress to finish); a task handed back for a limit keeps the reset time as its reason. Otherwise the run reserves its
 // per-run budget against the daily budgets, so parallel starts can't together overspend them.
-async function startDecision(context: TaskContext, agentId: string, task: ItemRow): Promise<StartDecision> {
+export async function startDecision(context: TaskContext, agentId: string, task: ItemRow): Promise<StartDecision> {
   if (!context.agent.enabled || isPaused(context.global)) {
     return { allowed: false, reason: context.agent.enabled ? "agents are paused" : `agent "${agentId}" is disabled` };
+  }
+
+  const limit = providerLimitOf(context.global, context.agent.model.provider);
+
+  if (limit) {
+    return { allowed: false, reason: limit.reason };
   }
 
   const decision = await dailyGuard(context.deps, context.agent, context.global).reserve({ agent: agentId }, context.agent.budgets.perRunUsd);

@@ -13,7 +13,7 @@ using Wolverine;
 namespace PowerLoom.Features.Agents.AgentRun;
 
 // One claimed task from the request to the runner until its callback: the runner keeps everything inside the run
-// (run row, attempts, blocked, the rate-limit pause); the saga does what comes after (hand-on, status, notes) and gives
+// (run row, attempts, blocked, the provider's usage-limit hold); the saga does what comes after (hand-on, status, notes) and gives
 // up a run without a callback. Identified by the task: a task is run once at a time.
 public sealed class AgentRunSaga : Saga
 {

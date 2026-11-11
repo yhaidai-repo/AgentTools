@@ -25,7 +25,7 @@ export class RunObserver {
   }
 
   get rateLimitResetsAt(): Date | null {
-    return this.resetsAt;
+    return this.resetsAt ?? this.result?.resetsAt ?? null;
   }
 
   get isBudgetAbort(): boolean {

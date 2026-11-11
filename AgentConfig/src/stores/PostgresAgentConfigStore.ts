@@ -5,9 +5,10 @@ import type { AgentConfigStore } from "../models/AgentConfigStore";
 import type { AgentDefinition } from "../models/AgentDefinition";
 import type { AgentsGlobal } from "../models/AgentsGlobal";
 import type { ConfigChange } from "../models/ConfigChange";
+import type { ProviderLimit } from "../models/ProviderLimit";
 import { isRemovable } from "../removable";
 import { validateAgent, validateGlobal } from "../schemas";
-import { CHANGE_CHANNEL, SCHEMA_SQL } from "./postgresSchema";
+import { CHANGE_CHANNEL, CLEAR_PROVIDER_LIMITS_SQL, HOLD_PROVIDER_SQL, SCHEMA_SQL, WRITE_GLOBAL_SQL } from "./postgresSchema";
 
 // Saves notify every listener over LISTEN/NOTIFY, so a change from any client reaches the host at once.
 export class PostgresAgentConfigStore implements AgentConfigStore {
@@ -91,6 +92,18 @@ export class PostgresAgentConfigStore implements AgentConfigStore {
     await this.notify({ kind: "global", id: null });
   }
 
+  // One statement: the limit is merged into the stored settings by the database, so a concurrent save of the pause, the budget or
+  // the framework is not overwritten, and a hold that lasts longer than this one stays.
+  async holdProvider(provider: string, limit: ProviderLimit): Promise<void> {
+    await this.pool.query(HOLD_PROVIDER_SQL, [provider, JSON.stringify(limit), limit.until, JSON.stringify({ ...FALLBACK_GLOBAL, providerLimits: { [provider]: limit } })]);
+    await this.notify({ kind: "global", id: null });
+  }
+
+  async clearProviderLimits(provider?: string): Promise<void> {
+    await this.pool.query(CLEAR_PROVIDER_LIMITS_SQL, [provider ?? null]);
+    await this.notify({ kind: "global", id: null });
+  }
+
   async onChange(listener: (change: ConfigChange) => void): Promise<() => Promise<void>> {
     const client = await this.pool.connect();
 
@@ -133,11 +146,7 @@ export class PostgresAgentConfigStore implements AgentConfigStore {
   }
 
   private async writeGlobal(global: AgentsGlobal): Promise<void> {
-    await this.pool.query(
-      `INSERT INTO agent_config.global (id, value) VALUES (1, $1)
-       ON CONFLICT (id) DO UPDATE SET value = excluded.value, updated_at = now()`,
-      [JSON.stringify(global)],
-    );
+    await this.pool.query(WRITE_GLOBAL_SQL, [JSON.stringify(global)]);
   }
 
   private async notify(change: ConfigChange): Promise<void> {

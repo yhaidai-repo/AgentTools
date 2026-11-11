@@ -5,6 +5,7 @@ import type { UsageLabels } from "../models/UsageLabels";
 import type { UsageQuery } from "../models/UsageQuery";
 import type { UsageRecord } from "../models/UsageRecord";
 import type { UsageStore } from "../models/UsageStore";
+import type { SubscriptionUsage } from "../models/SubscriptionUsage";
 import type { UsageTotals } from "../models/UsageTotals";
 import { inQuery, labelsMatch, totalsOf } from "./aggregate";
 import { budgetCost } from "../budgetCost";
@@ -28,6 +29,13 @@ export class JsonlUsageStore implements UsageStore {
     const records = (await this.readRecords()).filter((record) => record.startedAt >= from && labelsMatch(record.labels, match));
     return records
       .reduce((total, record) => total + budgetCost(record), 0);
+  }
+
+  async latestSubscription(provider: string, from: Date): Promise<SubscriptionUsage[]> {
+    const runs = (await this.readRecords()).filter((record) => record.endedAt >= from && record.subscription.some((usage) => usage.provider === provider));
+    const latest = runs.reduce<UsageRecord | null>((newest, record) => (newest === null || record.endedAt > newest.endedAt ? record : newest), null);
+
+    return latest?.subscription.filter((usage) => usage.provider === provider) ?? [];
   }
 
   async totals(query: UsageQuery, groupBy: string): Promise<UsageTotals[]> {

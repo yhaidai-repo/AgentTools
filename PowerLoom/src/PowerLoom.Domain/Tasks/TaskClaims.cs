@@ -11,6 +11,12 @@ namespace PowerLoom.Domain.Tasks;
 // out the same task); a release puts it back to open with the reason on the task (the PBI page shows it).
 public static class TaskClaims
 {
+    // What every provider-limit reason contains ("ChatGPT subscription limit reached, resets at 2026-11-10 15:00 UTC"; the
+    // runner writes them, the dispatcher too): it tells a limit's hold from the other reasons on a task.
+    public const string UsageLimitMarker = "limit reached, resets at";
+
+    private const string LimitReasonMarker = "%" + UsageLimitMarker + "%";
+
     private static readonly KebabCaseNameTranslator Labels = new();
 
     public static async Task<bool> ClaimAsync(PowerLoomDbContext db, string taskId, string actor, CancellationToken cancellation)
@@ -49,6 +55,19 @@ public static class TaskClaims
 
         task.HeldBy = JsonSerializer.Serialize(reasons);
         await ItemStatusChange.SetAsync(db, task, ItemStatus.Blocked, actor, null, cancellation);
+    }
+
+    // A provider's usage limit holds every open task of its agents in one statement: the reason is added to the task's other
+    // holds, a limit reason from an earlier dispatch is replaced by it, and a task that already carries it is left alone.
+    public static Task<int> HoldAllAsync(PowerLoomDbContext db, IReadOnlyList<string> taskIds, string reason, CancellationToken cancellation)
+    {
+        var ids = taskIds.ToArray();
+
+        return db.Database.ExecuteSqlAsync($$"""
+            update local_item
+            set held_by = coalesce((select jsonb_agg(entry) from jsonb_array_elements(held_by) entry where entry #>> '{}' not like {{LimitReasonMarker}}), '[]'::jsonb) || to_jsonb({{reason}}::text)
+            where id = any({{ids}}) and status = 'open' and not (held_by @> to_jsonb({{reason}}::text))
+            """, cancellation);
     }
 
     public static Task HoldAsync(PowerLoomDbContext db, string taskId, IReadOnlyList<string> reasons, CancellationToken cancellation)

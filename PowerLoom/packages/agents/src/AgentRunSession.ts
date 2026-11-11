@@ -7,6 +7,7 @@ import type { AgentRunInfo } from "./models/AgentRunInfo";
 import type { AgentRunInput } from "./models/AgentRunInput";
 import type { AgentRunResult } from "./models/AgentRunResult";
 import { isEarlyStop } from "./limits/earlyStops";
+import { limitEnd, limitReasonFor } from "./limits/providerLimit";
 import { withPbiContext } from "./pbiContext/withPbiContext";
 import { filesSinceBlock, withTaskFiles } from "./pbiContext/withTaskFiles";
 import { continuationMessage, loadPreviousRunFacts, PreviousCommitStateError } from "./resume/continuationMessage";
@@ -34,6 +35,7 @@ export class AgentRunSession {
   private observer: RunObserver | null = null;
   private tracker: UsageTracker;
   private trace: TraceRecorder;
+  private readonly provider: string;
 
   get commitRootRunId(): number {
     const previous = this.plan.continues;
@@ -46,6 +48,7 @@ export class AgentRunSession {
     info: AgentRunInfo,
     private readonly plan: ConversationPlan,
   ) {
+    this.provider = info.model.provider;
     this.tracker = new UsageTracker(String(runId), { ...info.labels, run: String(runId) }, deps.prices);
     this.trace = new TraceRecorder(deps.usageStore, undefined, LIVE_TRACE_BATCH);
   }
@@ -89,8 +92,8 @@ export class AgentRunSession {
   /** Commits a successful run's output, then stores the final outcome and usage. A failing commit fails the run.
    *  An early stop may save only a checkpoint; it must not mark the full output commit complete. */
   async finish(result: AgentRunResult, commit: Commit | null, keepOnEarlyStop = false, phase = "commit"): Promise<AgentRunResult> {
-    const final = await this.commitIfSuccess(result, commit, keepOnEarlyStop, phase);
-    const record = this.tracker.finish({ outcome: final.outcome, turns: this.observer?.resultEvent?.turns ?? 0, error: final.error, providerCostUsd: this.providerCostUsd, usageComplete: this.observer?.resultEvent?.usageComplete });
+    const final = await this.withLimitEnd(await this.commitIfSuccess(result, commit, keepOnEarlyStop, phase));
+    const record = this.tracker.finish({ outcome: final.outcome, turns: this.observer?.resultEvent?.turns ?? 0, error: final.error, providerCostUsd: this.providerCostUsd, usageComplete: this.observer?.resultEvent?.usageComplete, refusedBeforeModel: this.observer?.resultEvent?.refusedBeforeModel });
 
     await this.trace.flush();
     await this.deps.usageStore.saveRecord(record);
@@ -202,6 +205,18 @@ export class AgentRunSession {
     } catch (error) {
       await this.phase("subscription", { error: errorMessage(error) });
     }
+  }
+
+  // A run the provider's usage limit stopped says when the provider runs again, so its page and the held tasks show it.
+  private async withLimitEnd(result: AgentRunResult): Promise<AgentRunResult> {
+    if (result.outcome !== "rate-limited") {
+      return result;
+    }
+
+    const until = await limitEnd(this.deps, this.provider, result.rateLimitResetsAt, this.tracker.subscriptionUsage);
+    const said = result.error ? ` (${result.error})` : "";
+
+    return { ...result, rateLimitResetsAt: until, error: `${await limitReasonFor(this.provider, until)}${said}` };
   }
 
   private async commitIfSuccess(result: AgentRunResult, commit: Commit | null, keepOnEarlyStop: boolean, phase: string): Promise<AgentRunResult> {

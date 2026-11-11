@@ -14,6 +14,8 @@ export interface OperationsSettings {
   sqlLocalMemoryMb: number | null;
   /** Minutes without a call after which a chat's MCP session is closed (MCP_IDLE_MINUTES). */
   mcpIdleMinutes: number | null;
+  /** Minutes a provider's agents wait after a usage limit that names no reset time and left no subscription window to read it from (PROVIDER_LIMIT_FALLBACK_MINUTES). */
+  providerLimitFallbackMinutes: number | null;
   /** The PowerLoom-wide sensitive data types hidden in screenshots and GIFs, in every vault (secrets is always among them); null = every default type. */
   alwaysHiddenTypes: SensitiveType[] | null;
 }

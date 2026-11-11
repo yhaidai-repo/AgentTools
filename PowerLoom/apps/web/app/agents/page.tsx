@@ -1,4 +1,4 @@
-import { isPaused, type AgentsGlobal } from "@agenttools/config";
+import { activeProviderLimits, isPaused, providerAccountName, type AgentsGlobal } from "@agenttools/config";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { NoVault } from "@/components/NoVault";
@@ -7,7 +7,7 @@ import { TimeUntil } from "@/components/TimeUntil";
 import { getAgentConfig } from "@/lib/agentConfig";
 import { currentVault } from "@/lib/currentVault";
 import { rememberedParams } from "@/lib/rememberedFilters";
-import { PauseSwitch, ResumeButton } from "./AgentControls";
+import { ClearLimitButton, PauseSwitch, ResumeButton } from "./AgentControls";
 import { AGENTS_TABS, AgentsTabs, DEFAULT_AGENTS_TAB } from "./AgentsTabs";
 import { OverviewTab } from "./OverviewTab";
 import { RunsTab } from "./RunsTab";
@@ -49,13 +49,23 @@ export default async function AgentsPage({ searchParams }: { searchParams: Searc
   );
 }
 
-// Paused by you, or by the rate limit until a moment: an amber breathing note, never red text (user decision 2026-10-18).
+// Paused by you, paused until a moment, or a provider's usage limit holding only its agents: an amber breathing note,
+// never red text (user decision 2026-10-18). Resume clears all of them; a provider's Clear only its own hold.
 function PauseBanner({ global }: { global: AgentsGlobal }) {
-  if (global.paused) {
-    return <div className="pause-banner"><span className="dot warn" /><span className="banner-what"><b>All agents are paused.</b> Nothing new starts; runs already going finish.</span><ResumeButton /></div>;
-  }
-
+  const holds = Object.entries(activeProviderLimits(global));
   const until = global.pausedUntil ? new Date(global.pausedUntil) : null;
 
-  return until && until > new Date() ? <div className="pause-banner"><span className="dot warn" /><span className="banner-what"><b>Rate limited:</b> agents start again <TimeUntil date={until} />.</span></div> : null;
+  return (
+    <>
+      {global.paused && <div className="pause-banner"><span className="dot warn" /><span className="banner-what"><b>All agents are paused.</b> Nothing new starts; runs already going finish.</span><ResumeButton /></div>}
+      {!global.paused && until && until > new Date() && <div className="pause-banner"><span className="dot warn" /><span className="banner-what"><b>Agents are paused for now:</b> they start again <TimeUntil date={until} />.</span><ResumeButton /></div>}
+      {holds.map(([provider, limit]) => (
+        <div className="pause-banner" key={provider}>
+          <span className="dot warn" />
+          <span className="banner-what"><b>{limit.reason}.</b> Only the agents on the {limit.account ?? providerAccountName(provider)} wait, they start again <TimeUntil date={new Date(limit.until)} />; the others keep running.</span>
+          <ClearLimitButton provider={provider} />
+        </div>
+      ))}
+    </>
+  );
 }

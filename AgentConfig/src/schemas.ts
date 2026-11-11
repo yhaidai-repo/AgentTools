@@ -76,6 +76,8 @@ export const agentsGlobalSchema = z.object({
   paused: z.boolean(),
   pausedUntil: z.string().datetime().nullable(),
   dailyBudgetUsd: z.number().nonnegative(),
+  // Providers whose usage limit is reached, by provider id; their agents wait for `until`, the others run on.
+  providerLimits: z.record(z.string(), z.object({ until: z.string().datetime(), reason: z.string(), account: z.string().optional() })).default({}),
   // The shared framework as edited in Settings; empty = the file shipped with the code. Every edit is a new version.
   framework: z.string().default(""),
   frameworkVersion: z.number().int().nonnegative().default(0),

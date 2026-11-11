@@ -1,5 +1,5 @@
 import type { TaskRow } from "@powerloom/core/src/models/TaskRow";
-import { isFailedOutcome } from "@powerloom/core/src/outcomeRules";
+import { USAGE_LIMIT_OUTCOME, isFailedOutcome } from "@powerloom/core/src/outcomeRules";
 import Link from "next/link";
 import type { TaskHrefs } from "../models/TaskHrefs";
 
@@ -8,6 +8,10 @@ const SHOWN_RUNS = 2;
 function runMark(outcome: string): string {
   if (outcome === "running") {
     return " …";
+  }
+
+  if (outcome === USAGE_LIMIT_OUTCOME) {
+    return " ⏸";
   }
 
   return isFailedOutcome(outcome) ? " ✗" : " ✓";
