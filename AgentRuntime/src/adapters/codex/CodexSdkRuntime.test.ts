@@ -264,3 +264,69 @@ test("resumes the mapped thread and aliases the new conversation id", async () =
     await rm(home, { recursive: true, force: true });
   }
 });
+
+test("a usage limit ends the run as rate-limited with the reset time the error names", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-runtime-test-"));
+  const message = "You've hit your usage limit. Upgrade to Pro, or try again at Dec 24th, 2099 3:45 PM (UTC).";
+
+  try {
+    const runtime = new CodexSdkRuntime({ codexHome: home }, fake([{ type: "turn.failed", error: { message } }]));
+    const result = (await collect(runtime.run(request()))).at(-1) as { reason: string; resetsAt?: Date; usageComplete?: boolean };
+
+    assert.equal(result.reason, "rate-limited");
+    assert.equal(result.resetsAt?.toISOString(), "2099-12-24T15:45:00.000Z");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("a usage limit without a time has no reset time", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-runtime-test-"));
+
+  try {
+    const runtime = new CodexSdkRuntime({ codexHome: home }, fake([{ type: "error", message: "You've hit your usage limit." }]));
+    const result = (await collect(runtime.run(request()))).at(-1) as { reason: string; resetsAt?: Date };
+
+    assert.equal(result.reason, "rate-limited");
+    assert.equal(result.resetsAt, undefined);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("only an explicit refusal before any model activity counts as nothing spent, not a 5xx or a dropped stream", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-runtime-test-"));
+  const refusedBy = async (message: string) => ((await collect(new CodexSdkRuntime({ codexHome: home }, fake([{ type: "thread.started", thread_id: "t" }, { type: "error", message }])).run(request()))).at(-1) as { refusedBeforeModel?: boolean }).refusedBeforeModel;
+
+  try {
+    assert.equal(await refusedBy("You've hit your usage limit."), true);
+    assert.equal(await refusedBy("401 Unauthorized: token expired, log in again"), true);
+    assert.equal(await refusedBy("stream disconnected before completion: 503 Service Unavailable"), undefined);
+    assert.equal(await refusedBy("connection reset by peer"), undefined);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("a run the provider refuses before any model activity says so; one stopped or answered first does not", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-runtime-test-"));
+  const refusal: ThreadEvent = { type: "turn.failed", error: { message: "You've hit your usage limit." } };
+  const controller = new AbortController();
+
+  try {
+    const refused = (await collect(new CodexSdkRuntime({ codexHome: home }, fake([{ type: "thread.started", thread_id: "t" }, { type: "turn.started" }, refusal])).run(request()))).at(-1) as { refusedBeforeModel?: boolean; usageComplete?: boolean };
+    const answered = (await collect(new CodexSdkRuntime({ codexHome: home }, fake([{ type: "thread.started", thread_id: "t" }, { type: "item.completed", item: { id: "m", type: "agent_message", text: "hi" } }, refusal])).run(request()))).at(-1) as { refusedBeforeModel?: boolean };
+    const timer = setTimeout(() => controller.abort(), 50);
+    const stopped = (await collect(new CodexSdkRuntime({ codexHome: home }, fake([{ type: "thread.started", thread_id: "t" }, { type: "turn.started" }], true)).run({ ...request(), signal: controller.signal }))).at(-1) as { refusedBeforeModel?: boolean; usageComplete?: boolean };
+
+    clearTimeout(timer);
+
+    assert.equal(refused.refusedBeforeModel, true);
+    assert.equal(refused.usageComplete, false);
+    assert.equal(answered.refusedBeforeModel, undefined);
+    assert.equal(stopped.refusedBeforeModel, undefined);
+    assert.equal(stopped.usageComplete, false);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});

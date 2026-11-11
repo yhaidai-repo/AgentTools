@@ -37,6 +37,11 @@ export class UsageTracker {
     }
   }
 
+  /** The subscription windows the run saw so far. */
+  get subscriptionUsage(): SubscriptionUsage[] {
+    return [...this.subscription.values()];
+  }
+
   get costUsd(): number {
     return this.modelUsage().reduce((sum, usage) => sum + usage.costUsd, 0);
   }
@@ -57,14 +62,18 @@ export class UsageTracker {
       error: info.error ?? null,
       ...tokens,
       costUsd: this.costUsd,
-      accountingComplete: info.usageComplete !== false,
+      accountingComplete: info.usageComplete !== false || (info.refusedBeforeModel === true && hasNoTokens(tokens)),
       providerCostUsd: info.providerCostUsd ?? null,
       models,
-      subscription: [...this.subscription.values()],
+      subscription: this.subscriptionUsage,
     };
   }
 
   private modelUsage(): ModelUsage[] {
     return [...this.perModel].map(([model, tokens]) => ({ model, ...tokens, ...this.prices.cost(model, tokens, this.startedAt) }));
   }
+}
+
+function hasNoTokens(tokens: TokenTotals): boolean {
+  return tokens.inputTokens === 0 && tokens.outputTokens === 0 && tokens.cacheReadTokens === 0 && tokens.cacheWriteTokens === 0;
 }

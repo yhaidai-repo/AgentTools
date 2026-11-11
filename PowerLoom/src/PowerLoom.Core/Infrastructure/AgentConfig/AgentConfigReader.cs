@@ -68,20 +68,35 @@ public sealed class AgentConfigReader(PowerLoomDbContext db)
             Number(options, "batchSize", DefaultBatchSize),
             options,
             root.TryGetProperty("budgets", out var budgets) ? Money(budgets, "dailyUsd") : AgentSummaryDefaults.DailyBudgetUsd,
-            root.TryGetProperty("capabilities", out var withIntegrations) ? SwitchedOn(withIntegrations, "integrations") : []);
+            root.TryGetProperty("capabilities", out var withIntegrations) ? SwitchedOn(withIntegrations, "integrations") : [],
+            root.TryGetProperty("model", out var model) ? Text(model, "provider") ?? "" : "");
     }
 
     private static AgentsGlobal ParseGlobal(string value)
     {
         using var document = JsonDocument.Parse(value);
         var root = document.RootElement;
-        var pausedUntil = Text(root, "pausedUntil");
 
         return new AgentsGlobal(
             Flag(root, "paused"),
-            pausedUntil is not null && DateTimeOffset.TryParse(pausedUntil, null, System.Globalization.DateTimeStyles.AssumeUniversal, out var until) ? until : null,
-            root.TryGetProperty("dailyBudgetUsd", out var budget) && budget.ValueKind == JsonValueKind.Number ? budget.GetDecimal() : DefaultGlobal.DailyBudgetUsd);
+            Time(root, "pausedUntil"),
+            root.TryGetProperty("dailyBudgetUsd", out var budget) && budget.ValueKind == JsonValueKind.Number ? budget.GetDecimal() : DefaultGlobal.DailyBudgetUsd,
+            ProviderLimits(root));
     }
+
+    private static Dictionary<string, ProviderLimit> ProviderLimits(JsonElement root)
+    {
+        if (!root.TryGetProperty("providerLimits", out var limits) || limits.ValueKind != JsonValueKind.Object)
+            return [];
+
+        return limits.EnumerateObject()
+            .Select(entry => (entry.Name, Until: Time(entry.Value, "until"), Reason: Text(entry.Value, "reason") ?? ""))
+            .Where(entry => entry.Until is not null)
+            .ToDictionary(entry => entry.Name, entry => new ProviderLimit(entry.Until!.Value, entry.Reason));
+    }
+
+    private static DateTimeOffset? Time(JsonElement element, string name) =>
+        Text(element, name) is { } text && DateTimeOffset.TryParse(text, null, System.Globalization.DateTimeStyles.AssumeUniversal, out var time) ? time : null;
 
     private static string? Text(JsonElement element, string name) => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 

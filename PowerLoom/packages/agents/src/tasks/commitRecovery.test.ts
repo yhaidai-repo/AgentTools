@@ -33,7 +33,7 @@ it("restores drafts after commit starts, rolls back failed outputs and reuses on
     const db = drizzle(pool) as unknown as PowerLoomDb;
     const store = new JsonlUsageStore(folder);
     const deps = { db, usageStore: store, prices: new PriceBook() };
-    const session = (id: number) => Reflect.construct(AgentRunSession, [deps, id, { labels: {} }, { continues: null }]) as AgentRunSession;
+    const session = (id: number) => Reflect.construct(AgentRunSession, [deps, id, { labels: {}, model: { provider: "test" } }, { continues: null }]) as AgentRunSession;
     const success = (runId: number) => ({ runId, outcome: "success" as const, error: null, costUsd: 0, rateLimitResetsAt: null });
     const output = (runId: number, name: string, fail = false) => commitStep(db, 1, runId, name, { body: name }, async tx => {
       await tx.execute(sql`insert into synthetic_output values (${name})`);
@@ -50,7 +50,7 @@ it("restores drafts after commit starts, rolls back failed outputs and reuses on
     assert.deepEqual((await pool.query("select name from synthetic_output")).rows, [{ name: "saved" }]);
     const facts = await loadPreviousRunFacts(store, { id: 1, startedAt: started, outputs: row.outputs, commitStartedAt: row.commit_started_at, commitCompletedAt: row.commit_completed_at } as any);
     assert.equal(facts.committed, false); // The real trace contains phase=commit, but that is not persistence evidence.
-    assert.equal(Reflect.construct(AgentRunSession, [deps, 2, { labels: {} }, { continues: { id: 1, commitRootRunId: 1, commitCompletedAt: null } }]).commitRootRunId, 1);
+    assert.equal(Reflect.construct(AgentRunSession, [deps, 2, { labels: {}, model: { provider: "test" } }, { continues: { id: 1, commitRootRunId: 1, commitCompletedAt: null } }]).commitRootRunId, 1);
     await assert.rejects(loadPreviousRunFacts(store, { id: 99, outputs: ["legacy-output"] } as any), PreviousCommitStateError);
     let restored = 0;
     await replayDraft({ toolCalls: async () => [{ name: "write_result", input: {}, output: "Noted", isError: false }] } as any, "synthetic", [{ name: "write_result", replayOnResume: true, handler: async () => { restored++; return { text: "Noted" }; } }] as any, { withDrafts: !facts.committed });
@@ -74,7 +74,7 @@ it("restores drafts after commit starts, rolls back failed outputs and reuses on
     let replayedCheckpointDraft = 0;
     await replayDraft({ toolCalls: async () => [{ name: "write_result", input: {}, output: "Noted", isError: false }] } as any, "checkpoint", [{ name: "write_result", replayOnResume: true, handler: async () => { replayedCheckpointDraft++; return { text: "Noted" }; } }] as any, { withDrafts: !checkpointFacts.committed });
     assert.equal(replayedCheckpointDraft, 1);
-    const continued = Reflect.construct(AgentRunSession, [deps, 5, { labels: {} }, { continues: { id: 4, commitRootRunId: 4, commitCompletedAt: null } }]) as AgentRunSession;
+    const continued = Reflect.construct(AgentRunSession, [deps, 5, { labels: {}, model: { provider: "test" } }, { continues: { id: 4, commitRootRunId: 4, commitCompletedAt: null } }]) as AgentRunSession;
     assert.equal(continued.commitRootRunId, 4);
     const restoredOutput = () => commitStep(db, continued.commitRootRunId, 5, "restored-task", { body: "restored" }, async tx => {
       await tx.execute(sql`insert into synthetic_output values ('checkpoint-restored')`);

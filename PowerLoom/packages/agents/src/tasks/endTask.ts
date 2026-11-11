@@ -7,16 +7,20 @@ import type { AgentRunResult } from "../models/AgentRunResult";
 import { askUserForGitIdentity } from "../gitIdentity/askUserForGitIdentity";
 import { isMissingGitIdentity } from "../gitIdentity/gitIdentityProblem";
 import { forgetConversations } from "../resume/forgetConversations";
-import { numberOption, pauseForRateLimit } from "../stage";
+import { holdProviderUntil, limitEnd } from "../limits/providerLimit";
+import { numberOption } from "../stage";
+import { MAX_LIMIT_RELEASES, isLimitLoop } from "./limitLoop";
 import { askUserAboutBlockedDraft } from "../techWriter/blockedDraft";
 
 type ItemRow = typeof localItem.$inferSelect;
 
 const ACTOR = "agent-runner";
 
-// After the run: success → done (if the commit didn't close it already); rate limit → back to open and every agent
-// paused; budget exceeded → blocked at once, since a retry would cost the same again (user decision 2026-10-13: Re-run
-// after raising the budget); stopped in PowerLoom → blocked until the user Re-runs it; any other failure → one more attempt counted, back to open or, after `maxFailures`,
+// After the run: success → done (if the commit didn't close it already); usage limit → back to open without counting an
+// attempt, and only the provider's agents held until the limit resets (a task stopped by a limit more than three times in a
+// row with no success or Re-run between counts it as a failure, the provider still held); budget exceeded → blocked at once, since a retry
+// would cost the same again (user decision 2026-10-13: Re-run after raising the budget); stopped in PowerLoom → blocked
+// until the user Re-runs it; any other failure → one more attempt counted, back to open or, after `maxFailures`,
 // blocked with its last error as the reason. A blocked draft-merge task also gives the user a task for its draft. A run
 // with no git identity to commit under is blocked at once, and the user gets a task to set one.
 export async function endTask(deps: AgentDeps, agent: AgentDefinition, task: ItemRow, result: AgentRunResult): Promise<void> {
@@ -37,8 +41,7 @@ export async function endTask(deps: AgentDeps, agent: AgentDefinition, task: Ite
   }
 
   if (result.outcome === "rate-limited") {
-    await releaseTask(deps.db, task, "rate limited; agents are paused until the limit resets");
-    await pauseForRateLimit(deps, result.rateLimitResetsAt);
+    await endTaskStoppedByLimit(deps, agent, task, result);
 
     return;
   }
@@ -70,6 +73,23 @@ export async function endTask(deps: AgentDeps, agent: AgentDefinition, task: Ite
   if (status === "blocked") {
     await askUserAboutBlockedDraft(deps.db, task, result.error ?? "It failed too often.");
   }
+}
+
+// The provider is held until its limit resets whatever the task does. The task goes back to open without an attempt counted;
+// one stopped by a limit again and again (no success or Re-run between) is counted as a failure instead, so a text that only
+// looked like a limit can't keep it going back and forth.
+async function endTaskStoppedByLimit(deps: AgentDeps, agent: AgentDefinition, task: ItemRow, result: AgentRunResult): Promise<void> {
+  const limit = await holdProviderUntil(deps, agent.model.provider, await limitEnd(deps, agent.model.provider, result.rateLimitResetsAt, []));
+
+  if (!await isLimitLoop(deps.db, task.id)) {
+    await releaseTask(deps.db, task, limit.reason);
+
+    return;
+  }
+
+  const looped = `${result.error ?? limit.reason} (stopped by a limit ${MAX_LIMIT_RELEASES + 1} times in a row with no successful run or Re-run between: counted as a failure)`;
+
+  await endTask(deps, agent, task, { ...result, outcome: "failed", error: looped });
 }
 
 // A retry would find no identity either: the task waits for the user, who sets one and Re-runs it.

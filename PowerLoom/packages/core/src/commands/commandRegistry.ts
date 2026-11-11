@@ -5,6 +5,7 @@ import { closePbiCommand } from "./closePbiCommand";
 import { createAgentCommand } from "./createAgentCommand";
 import { updateAgentCommand } from "./updateAgentCommand";
 import { deleteAgentCommand } from "./deleteAgentCommand";
+import { clearProviderLimitCommand } from "./clearProviderLimitCommand";
 import { pauseAgentsCommand } from "./pauseAgentsCommand";
 import { runAgentCommand } from "./runAgentCommand";
 import { saveAgentsGlobalCommand } from "./saveAgentsGlobalCommand";
@@ -146,6 +147,7 @@ export const COMMANDS: readonly Command<any, any>[] = [
   updateAgentCommand,
   deleteAgentCommand,
   pauseAgentsCommand,
+  clearProviderLimitCommand,
   runAgentCommand,
   saveAgentsGlobalCommand,
   saveFrameworkCommand,

@@ -1,5 +1,6 @@
 import type { SDKMessage, SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { EventBody } from "../../EventSequence";
+import { usageLimitResetsAt } from "../../limits/usageLimitResetsAt";
 import { fromEpochSeconds, windowsOfRateLimit } from "./claudeWindows";
 import type { SdkAssistantMessage } from "./models/SdkAssistantMessage";
 import type { SdkRateLimitInfo } from "./models/SdkRateLimitInfo";
@@ -29,6 +30,7 @@ export class MessageMapper {
   private readonly sessions = new SubSessions();
   private readonly results = new RunResults();
   private isRateLimited = false;
+  private limitResetsAt: Date | null = null;
 
   map(message: SDKMessage): EventBody[] {
     switch (message.type) {
@@ -56,7 +58,7 @@ export class MessageMapper {
 
   // Exactly one result per run, after the usage of a turn the stop cut short and the sub-sessions the stream left open.
   finish(stopReason: "timeout" | "aborted" | null): EventBody[] {
-    return [...this.usage.flush(), ...this.sessions.closeOpen(), this.results.toEvent(stopReason, this.isRateLimited)];
+    return [...this.usage.flush(), ...this.sessions.closeOpen(), this.results.toEvent(stopReason, this.isRateLimited, this.limitResetsAt)];
   }
 
   // A sub-agent frame's usage is a streaming snapshot, not its final count (about 1k output tokens summed against
@@ -65,9 +67,21 @@ export class MessageMapper {
     const isMainSession = message.parent_tool_use_id === null;
     const finishedTurn = isMainSession ? this.usage.track(message) : [];
 
-    this.isRateLimited ||= message.error === "rate_limit";
+    this.noteLimitedAnswer(message);
 
     return [...finishedTurn, ...this.contentEvents(message)];
+  }
+
+  // The answer a rate limit gave instead of a reply: its text may name when the limit ends.
+  private noteLimitedAnswer(message: SdkAssistantMessage): void {
+    if (message.error !== "rate_limit") {
+      return;
+    }
+
+    const text = message.message.content.map((block) => (block.type === "text" ? block.text : "")).join("\n");
+
+    this.isRateLimited = true;
+    this.limitResetsAt ??= usageLimitResetsAt(text);
   }
 
   private contentEvents(message: SdkAssistantMessage): EventBody[] {
@@ -100,6 +114,8 @@ export class MessageMapper {
     const info = message.rate_limit_info;
 
     this.isRateLimited ||= info.status === "rejected";
+    // The exact time of a rejected event wins over one read from the answer's text.
+    this.limitResetsAt = info.status === "rejected" ? fromEpochSeconds(info.resetsAt) ?? this.limitResetsAt : this.limitResetsAt;
 
     return [{
       type: "rate_limit",

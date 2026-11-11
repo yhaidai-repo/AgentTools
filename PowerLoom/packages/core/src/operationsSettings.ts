@@ -15,6 +15,7 @@ export const MAX_RETENTION_DAYS = 3650;
 export const MIN_SQL_LOCAL_MEMORY_MB = 2048;
 export const MAX_SQL_LOCAL_MEMORY_MB = 131072;
 export const MAX_MCP_IDLE_MINUTES = 1440;
+export const MAX_PROVIDER_LIMIT_FALLBACK_MINUTES = 10080;
 
 export const NO_OPERATIONS_SAVED: OperationsSettings = {
   maxParallelRuns: null,
@@ -22,11 +23,12 @@ export const NO_OPERATIONS_SAVED: OperationsSettings = {
   dataAccessRetentionDays: null,
   sqlLocalMemoryMb: null,
   mcpIdleMinutes: null,
+  providerLimitFallbackMinutes: null,
   alwaysHiddenTypes: null,
 };
 
 // The defaults from before these were settings (the env variables' own defaults).
-const BUILT_IN = { maxParallelRuns: 1, toolCallRetentionDays: 90, dataAccessRetentionDays: 365, sqlLocalMemoryMb: 4096, mcpIdleMinutes: 30 };
+const BUILT_IN = { maxParallelRuns: 1, toolCallRetentionDays: 90, dataAccessRetentionDays: 365, sqlLocalMemoryMb: 4096, mcpIdleMinutes: 30, providerLimitFallbackMinutes: 60 };
 
 export async function readOperationsSettings(db: PowerLoomDb): Promise<OperationsSettings> {
   const stored = await readValue<Partial<OperationsSettings>>(db, OPERATIONS_KEY);
@@ -46,6 +48,7 @@ export function effectiveOperations(saved: OperationsSettings, env: Readonly<Rec
     dataAccessRetentionDays: saved.dataAccessRetentionDays ?? wholeNumber(env.DATA_ACCESS_RETENTION_DAYS, BUILT_IN.dataAccessRetentionDays),
     sqlLocalMemoryMb: saved.sqlLocalMemoryMb ?? wholeNumber(env.SQL_LOCAL_MEMORY_MB, BUILT_IN.sqlLocalMemoryMb),
     mcpIdleMinutes: saved.mcpIdleMinutes ?? wholeNumber(env.MCP_IDLE_MINUTES, BUILT_IN.mcpIdleMinutes),
+    providerLimitFallbackMinutes: saved.providerLimitFallbackMinutes ?? wholeNumber(env.PROVIDER_LIMIT_FALLBACK_MINUTES, BUILT_IN.providerLimitFallbackMinutes),
     alwaysHiddenTypes: globalSensitiveTypes(saved.alwaysHiddenTypes),
   };
 }

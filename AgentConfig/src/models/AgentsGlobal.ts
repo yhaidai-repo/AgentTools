@@ -1,8 +1,12 @@
+import type { ProviderLimit } from "./ProviderLimit";
+
 export interface AgentsGlobal {
   /** Kill switch: no new runs while true. */
   paused: boolean;
   /** Set after a provider rate limit; no new runs before this ISO time. */
   pausedUntil: string | null;
+  /** Providers whose usage limit is reached, by provider id: only their agents wait; the others keep running. */
+  providerLimits?: Record<string, ProviderLimit>;
   /** Cap for all agents together, per UTC day. */
   dailyBudgetUsd: number;
   /** The shared framework every `{{framework}}` prompt pulls in, as edited in Settings; empty = the file shipped with the code. */

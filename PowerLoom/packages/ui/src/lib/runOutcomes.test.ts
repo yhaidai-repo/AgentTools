@@ -9,6 +9,10 @@ describe("a run outcome's dot", () => {
     assert.equal(outcomeDot("failed"), "error");
   });
 
+  it("shows a run a provider's usage limit stopped as an amber dot, not a failure", () => {
+    assert.equal(outcomeDot("rate-limited"), "warn");
+  });
+
   it("shows running and finished runs as before", () => {
     assert.equal(outcomeDot("running"), "running");
     assert.equal(outcomeDot("success"), "ok");
@@ -20,6 +24,10 @@ describe("a run outcome's dot", () => {
 describe("the run page's ending panel", () => {
   it("says a run the user stopped was stopped, in no tone", () => {
     assert.deepEqual(runEndPanel("aborted"), { title: "Stopped", tone: null });
+  });
+
+  it("says a usage limit stop was one, in no tone", () => {
+    assert.deepEqual(runEndPanel("rate-limited"), { title: "Usage limit", tone: null });
   });
 
   it("shows a failed run's failure in the error tone", () => {

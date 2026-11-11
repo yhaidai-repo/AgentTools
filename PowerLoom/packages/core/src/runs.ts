@@ -8,7 +8,7 @@ import type { Stage } from "./models/Stage";
 export const JOB_STAGES: Stage[] = ["sync", "pull-requests"];
 
 // The outcome rules are pure and live apart so the browser bundle can import them without the database driver.
-export { NOT_FAILED_OUTCOMES, STOPPED_OUTCOMES, USER_STOP_OUTCOME, isFailedOutcome, isStoppedOutcome } from "./outcomeRules";
+export { NOT_FAILED_OUTCOMES, STOPPED_OUTCOMES, USAGE_LIMIT_OUTCOME, USER_STOP_OUTCOME, isFailedOutcome, isStoppedOutcome } from "./outcomeRules";
 
 export async function startRun(db: PowerLoomDb, stage: Stage): Promise<number> {
   const [row] = await db.insert(agentRun).values({ stage }).returning({ id: agentRun.id });

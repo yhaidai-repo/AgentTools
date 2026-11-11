@@ -1,6 +1,8 @@
 import type { McpToolCallItem, ThreadEvent, ThreadItem, Usage } from "@openai/codex-sdk";
 import type { EventBody } from "../../EventSequence";
 import type { RunEndReason } from "../../models/RunEndReason";
+import { isUsageLimitMessage } from "../../limits/isUsageLimitMessage";
+import { usageLimitResetsAt } from "../../limits/usageLimitResetsAt";
 import { toolResultText } from "../claude/MessageMapper";
 import { neutralCodexToolName } from "./codexToolNames";
 import { objectOf } from "./codexWindows";
@@ -9,6 +11,9 @@ export class CodexEventMapper {
   turns = 0;
   reason: RunEndReason = "failed";
   message: string | null = null;
+  resetsAt: Date | null = null;
+  /** True once the model answered with anything: an item (message, reasoning, tool call) or a finished turn. */
+  hadModelActivity = false;
   threadId: string | null = null;
   usageComplete = false;
   private failed = false;
@@ -24,6 +29,7 @@ export class CodexEventMapper {
 
         return [];
       case "turn.completed":
+        this.hadModelActivity = true;
         this.usageComplete = true;
         this.reason = this.failed ? this.reason : "success";
 
@@ -33,9 +39,11 @@ export class CodexEventMapper {
       case "error":
         return this.failure(event.message);
       case "item.started":
+        this.hadModelActivity = true;
         this.usageComplete = false;
         return this.start(event.item);
       case "item.completed":
+        this.hadModelActivity = true;
         this.usageComplete = false;
         return this.complete(event.item);
       case "turn.started":
@@ -104,15 +112,12 @@ export class CodexEventMapper {
 
   private failure(message: string): EventBody[] {
     this.failed = true;
-    this.reason = isCodexRateLimit(message) ? "rate-limited" : "failed";
+    this.reason = isUsageLimitMessage(message) ? "rate-limited" : "failed";
+    this.resetsAt = this.reason === "rate-limited" ? usageLimitResetsAt(message) : null;
     this.message = message;
 
     return [{ type: "error", message }];
   }
-}
-
-export function isCodexRateLimit(message: string): boolean {
-  return /usage.?limit|rate.?limit|quota|too many requests|limit.*(?:reached|exceeded)|out of.*credits/i.test(message);
 }
 
 function toolCallOf(item: ThreadItem): EventBody | null {

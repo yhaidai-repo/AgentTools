@@ -1,5 +1,6 @@
 export { agentDefinitionSchema, agentsGlobalSchema, validateAgent, validateGlobal } from "./schemas";
 export { isPaused, mergeWithDefaults, refreshSystemAgent, sharedSpecs } from "./defaults";
+export { activeProviderLimits, providerAccountName, providerLimitOf, withProviderLimit } from "./providerLimits";
 export { CODE_OWNED_FIELDS, shippedFieldsOf } from "./shippedFields";
 export { isRemovable } from "./removable";
 export { modelCatalog } from "./catalog";
@@ -8,6 +9,7 @@ export { JsonFileAgentConfigStore } from "./stores/JsonFileAgentConfigStore";
 export type { AgentConfigStore } from "./models/AgentConfigStore";
 export type { AgentDefinition } from "./models/AgentDefinition";
 export type { AgentsGlobal } from "./models/AgentsGlobal";
+export type { ProviderLimit } from "./models/ProviderLimit";
 export type { AgentLimits } from "./models/AgentLimits";
 export type { AgentBudgets } from "./models/AgentBudgets";
 export type { AgentCapabilities } from "./models/AgentCapabilities";

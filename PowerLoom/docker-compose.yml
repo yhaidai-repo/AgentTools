@@ -66,6 +66,7 @@ services:
       # more). 1 = one task at a time, as before. Runs share the repo caches (worktrees per branch), the daily budgets
       # (each run reserves its per-run budget at start) and a vault's DevHub (one run at a time, the next waits).
       RUNNER_MAX_PARALLEL_RUNS: ${RUNNER_MAX_PARALLEL_RUNS:-}  # only the default now: Settings → Agents → Parallel runs is read at every start
+      PROVIDER_LIMIT_FALLBACK_MINUTES: ${PROVIDER_LIMIT_FALLBACK_MINUTES:-}  # only the default: Settings → Agents → Usage limit wait minutes is read at each limit
       TOOL_CALL_RETENTION_DAYS: ${TOOL_CALL_RETENTION_DAYS:-}  # defaults of Configuration → Sync → Log retention, read at each cleanup
       DATA_ACCESS_RETENTION_DAYS: ${DATA_ACCESS_RETENTION_DAYS:-}
       # The user's git identity for the commits of coding runs: the source repo's, else this file (their global git config,

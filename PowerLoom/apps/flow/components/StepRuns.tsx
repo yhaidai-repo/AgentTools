@@ -5,7 +5,7 @@ import type { StepRun } from "@/models/StepRun";
 
 const SHOWN_RUNS = 2;
 
-const RUN_MARKS: Record<string, string> = { running: " …", failed: " ✗", done: " ✓" };
+const RUN_MARKS: Record<string, string> = { running: " …", failed: " ✗", done: " ✓", open: " ⏸" };
 
 // A step's latest runs, newest first: "RUN-19 ✓ RUN-18 ✓"; a failed one in rose.
 export function StepRuns({ runs }: { runs: readonly StepRun[] }) {

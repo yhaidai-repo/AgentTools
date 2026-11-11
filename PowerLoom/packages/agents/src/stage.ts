@@ -9,9 +9,7 @@ import type { OutsideAccessContext } from "./models/OutsideAccessContext";
 import { stackOwner } from "./devHubTools";
 import { conversationTrace } from "./resume/conversationTrace";
 
-const RATE_LIMIT_PAUSE_MS = 60 * 60 * 1000;
-
-// Pieces every agent shares: daily budgets, skills, rate-limit pause, docs read.
+// Pieces every agent shares: daily budgets, skills, docs read.
 export function dailyGuard(deps: AgentDeps, agent: AgentDefinition, global: AgentsGlobal): BudgetGuard {
   return new BudgetGuard({
     perRunUsd: null,
@@ -44,15 +42,6 @@ export async function loadStageSkills(deps: AgentDeps, agent: AgentDefinition, p
 // What the executors put in their `context` phase, so the trace shows where each skill came from.
 export function skillsTrace(skills: StageSkills): Record<string, string[]> {
   return { configured: skills.configured, fromPbi: skills.fromPbi, skippedPbiSkills: skills.skipped };
-}
-
-// Provider limit hit: pause every agent until it resets (or an hour when the reset time is unknown).
-export async function pauseForRateLimit(deps: AgentDeps, resetsAt: Date | null): Promise<void> {
-  const until = resetsAt ?? new Date(Date.now() + RATE_LIMIT_PAUSE_MS);
-  const global = await deps.config.getGlobal();
-
-  await deps.config.saveGlobal({ ...global, pausedUntil: until.toISOString() });
-  console.log(`agents paused until ${until.toISOString()} (rate limit)`);
 }
 
 // The docs vault tools every agent gets; what it reads and searches goes to the vault's usage log (user decision 2026-10-02).

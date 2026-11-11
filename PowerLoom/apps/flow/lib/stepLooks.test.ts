@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { executionProgress, isStepUnstarted, progressPercent, stepTone } from "./stepLooks";
+import { executionProgress, isStepUnstarted, progressPercent, runTone, stepTone } from "./stepLooks";
+
+describe("runTone", () => {
+  it("colours a run a usage limit stopped as open (it starts again after the reset), not failed", () => {
+    assert.equal(runTone("rate-limited"), "open");
+    assert.equal(runTone("failed"), "failed");
+    assert.equal(runTone("running"), "running");
+    assert.equal(runTone("success"), "done");
+  });
+});
 
 describe("stepTone", () => {
   it("folds the task statuses into the canvas tones", () => {

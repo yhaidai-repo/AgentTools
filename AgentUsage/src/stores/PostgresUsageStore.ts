@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import type { RunOutcome } from "../models/RunOutcome";
 import type { StoredTraceEvent } from "../models/StoredTraceEvent";
+import type { SubscriptionUsage } from "../models/SubscriptionUsage";
 import type { UsageLabels } from "../models/UsageLabels";
 import type { UsageQuery } from "../models/UsageQuery";
 import type { UsageRecord } from "../models/UsageRecord";
@@ -51,6 +52,20 @@ export class PostgresUsageStore implements UsageStore {
 
     if (result.rows[0].complete === false) throw new IncompleteAccountingError();
     return Number(result.rows[0].cost);
+  }
+
+  async latestSubscription(provider: string, from: Date): Promise<SubscriptionUsage[]> {
+    const result = await this.pool.query(
+      `SELECT window_usage.value AS usage
+       FROM (SELECT subscription FROM agent_usage.usage_record
+             WHERE ended_at >= $1 AND subscription @> jsonb_build_array(jsonb_build_object('provider', $2::text))
+             ORDER BY ended_at DESC LIMIT 1) latest,
+         jsonb_array_elements(latest.subscription) AS window_usage
+       WHERE window_usage.value ->> 'provider' = $2`,
+      [from, provider],
+    );
+
+    return result.rows.map((row) => row.usage as SubscriptionUsage);
   }
 
   async totals(query: UsageQuery, groupBy: string): Promise<UsageTotals[]> {
