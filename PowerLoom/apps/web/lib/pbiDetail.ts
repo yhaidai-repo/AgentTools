@@ -1,13 +1,13 @@
 import { agentRun, attachment, design, localItem, refinement, vaultCapture, workItem } from "@powerloom/db";
-import { ATTACHMENT_SUMMARY_COLUMNS, latestPbiEstimate, latestPlan, loadItemDetail as loadItemDetailOf, loadItemPage as loadItemPageOf, pbiRepoEntries, readBug, readChildItems } from "@powerloom/core";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { ATTACHMENT_SUMMARY_COLUMNS, flowExecutionIds, latestPbiEstimate, latestPlan, loadItemDetail as loadItemDetailOf, loadItemPage as loadItemPageOf, pbiRepoEntries, readBug, readChildItems } from "@powerloom/core";
+import { and, desc, eq, getTableColumns, ne } from "drizzle-orm";
 import { loadRunTotals } from "./agentTotals";
 import { getDb } from "./db";
 
 // Everything the PBI page shows.
 export async function loadPbiDetail(adoId: number) {
   const db = getDb();
-  const [pbi] = await db.select().from(workItem).where(eq(workItem.adoId, adoId));
+  const [pbi] = await db.select({ ...getTableColumns(workItem), flowExecutions: flowExecutionIds() }).from(workItem).where(eq(workItem.adoId, adoId));
 
   if (!pbi) {
     return null;

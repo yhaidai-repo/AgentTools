@@ -17,14 +17,31 @@ export function TaskStatePill({ task }: { task: TaskLike }) {
   return <span className={`task-pill ${state.tone}`}>{state.label}</span>;
 }
 
+// The active flow executions that have tasks on a PBI (user decision 2026-11-11): "In flow FX-n" linking to the execution in the Flow
+// app, one chip each; `grouped` (the lists) folds several into "In 2 flows" with the ids on hover. Nothing for a PBI without any, and
+// nothing when there is no Flow app to link to.
+export function InFlowTags({ executionIds, executionHref, grouped = false }: { executionIds: string[]; executionHref: (executionId: string) => string; grouped?: boolean }) {
+  if (executionIds.length === 0 || executionHref(executionIds[0]) === "") {
+    return null;
+  }
+
+  if (grouped && executionIds.length > 1) {
+    return <span className="kind-tag kind-flow" title={executionIds.join(", ")}>In {executionIds.length} flows</span>;
+  }
+
+  return <>{executionIds.map((id) => <HrefLink key={id} plain className="kind-tag kind-flow" href={executionHref(id)} title={`Flow execution ${id}`}>In flow {id}</HrefLink>)}</>;
+}
+
 // A task of a flow execution (data.flowExecutionId, PowerLoom Flow phase 2): a small tag linking to the execution in
 // the Flow app; nothing for every other task.
 export function FlowTag({ data, executionHref }: { data: unknown; executionHref: (executionId: string) => string }) {
   const markers = flowMarkersOf(data);
 
-  if (!markers) {
+  const href = markers ? executionHref(markers.flowExecutionId) : "";
+
+  if (!markers || href === "") {
     return null;
   }
 
-  return <HrefLink plain className="kind-tag kind-flow" href={executionHref(markers.flowExecutionId)} title={`Flow execution ${markers.flowExecutionId}, node ${markers.flowNodeId}: open it in PowerLoom Flow`}>flow {markers.flowExecutionId}</HrefLink>;
+  return <HrefLink plain className="kind-tag kind-flow" href={href} title={`Flow execution ${markers.flowExecutionId}, node ${markers.flowNodeId}: open it in PowerLoom Flow`}>flow {markers.flowExecutionId}</HrefLink>;
 }

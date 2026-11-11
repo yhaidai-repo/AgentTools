@@ -3,9 +3,10 @@ import { eq, getTableColumns, sql, type SQL } from "drizzle-orm";
 import type { BacklogRow } from "../models/BacklogRow";
 
 // Every PBI of the vault: the status filter is applied while grouping, so a matching child keeps its parent as context.
-export async function loadBacklogRows(db: PowerLoomDb, vault: string): Promise<BacklogRow[]> {
+// `flowExecutions` asks for each PBI's active flow executions (the Backlog page shows them; pbi.list doesn't need them).
+export async function loadBacklogRows(db: PowerLoomDb, vault: string, options: { flowExecutions?: boolean } = {}): Promise<BacklogRow[]> {
   const rows = await db
-    .select({ ...getTableColumns(workItem), openForYou: openForYou(), findingsToReview: findingsToReview(), bugSource: bug.source, changedAt: changedAt() })
+    .select({ ...getTableColumns(workItem), openForYou: openForYou(), findingsToReview: findingsToReview(), flowExecutions: options.flowExecutions ? flowExecutionIds() : noFlowExecutions(), bugSource: bug.source, changedAt: changedAt() })
     .from(workItem)
     .leftJoin(bug, eq(bug.workItemId, workItem.adoId))
     .where(eq(workItem.vault, vault));
@@ -32,6 +33,17 @@ export async function loadLastSyncedAt(db: PowerLoomDb, vault: string): Promise<
 // The same items the PBI page calls "needs your action": findings wait for review but hold no agent, so they're counted apart.
 function openForYou(): SQL<number> {
   return sql<number>`(SELECT count(*)::int FROM local_item i WHERE i.pbi_id = ${workItem.adoId} AND i.assignee = 'human' AND i.kind <> 'finding' AND i.status IN ('open', 'in-progress'))`;
+}
+
+// The running flow executions that have tasks on the PBI (user decision 2026-11-11: Management shows them, its pipeline does not handle
+// them; one that finished doesn't mark the PBI for ever), in the query of the PBI's own row, in the order of their numbers. Deleted
+// tasks don't count.
+export function flowExecutionIds(): SQL<string[]> {
+  return sql<string[]>`(SELECT coalesce(json_agg(e.id ORDER BY nullif(regexp_replace(e.id, '\\D', '', 'g'), '')::bigint, e.id), '[]'::json) FROM (SELECT DISTINCT i.data->>'flowExecutionId' AS id FROM local_item i JOIN flow_execution x ON x.id = i.data->>'flowExecutionId' WHERE i.pbi_id = ${workItem.adoId} AND i.status <> 'deleted' AND x.status = 'running') e)`;
+}
+
+function noFlowExecutions(): SQL<string[]> {
+  return sql<string[]>`'[]'::json`;
 }
 
 function findingsToReview(): SQL<number> {

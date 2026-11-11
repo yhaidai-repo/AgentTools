@@ -25,6 +25,9 @@
 /* A task of a flow execution links to the Flow app (PowerLoom Flow phase 3). */
 .kind-flow { color: var(--series-11); border-color: color-mix(in srgb, var(--series-11) 35%, transparent); }
 .kind-flow:hover { background: color-mix(in srgb, var(--series-11) 10%, transparent); }
+/* Right after a stage pill in a plain cell (the Backlog's pipeline column) the chip keeps a gap; a flex row has its own. */
+.stage-pill + .kind-flow { margin-inline-start: 6px; }
+.hero-id .stage-pill + .kind-flow { margin-inline-start: 0; }
 
 .task-pill {
   display: inline-flex;
