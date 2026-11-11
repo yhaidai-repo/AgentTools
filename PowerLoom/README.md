@@ -113,7 +113,7 @@ docker compose up -d --build
 
 ## Continue in an existing chat
 - **Continue with …** on a PBI, item or review offers **New chat** / **Existing chat**, with title/folder search and
-  the current project's conversations first. Configure/import still start a new chat.
+  the current project's conversations first. Configure still starts a new chat.
 - Codex opens the selected conversation with the handoff prompt prefilled. Claude copies the prompt, shows
   “Prompt copied. Paste it into the selected Claude chat.”, then opens the selected local Code session.
   If copying fails, the prompt stays visible for manual copying or retry. No message is sent automatically.

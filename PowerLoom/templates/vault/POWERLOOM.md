@@ -134,6 +134,6 @@ A flow is agent nodes and the calls between them, with no trigger node (the sync
 | `agent_create`, `agent_update`, `agent_delete`, `agent_run`, `agent_pause`, `agent_clearLimit`, `agent_saveGlobal`, `agent_saveFramework` | creates, changes or deletes an agent, runs one now, pauses or resumes them all (resuming also ends every provider usage-limit hold), ends one provider's usage-limit hold, sets the shared daily budget, replaces the shared framework |
 | `skill_create`, `skill_save`, `skill_restore` | creates a skill, rewrites one of PowerLoom's own skills, puts a revision of one back |
 | `deadletter_replay`, `deadletter_discard` | runs a message PowerLoom gave up on again, or drops it for good |
-| `chat_open` | opens a Continue chat, a vault's setup chat, or a chat that imports a folder of this PC into the vault |
+| `chat_open` | opens a Continue chat or a vault's setup chat |
 
 Settings themselves (tokens, connections, switches) are changed on the Settings page of PowerLoom's Configuration app (`http://127.0.0.1:3130/settings` by default; the port is `CONFIG_PORT`); `settings_get` reads them.

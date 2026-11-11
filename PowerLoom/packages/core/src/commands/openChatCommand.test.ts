@@ -29,15 +29,6 @@ describe("chat.open", () => {
     assert.deepEqual(await openChatCommand.run(context, input), expected);
   });
 
-  it("opens an import chat on a vault with the PC folder, trimmed", async () => {
-    const opened: ChatTarget[] = [];
-    const context = { powerloom: { openChat: async (target: ChatTarget) => (opened.push(target), { ok: true, value: { url: "claude://code/new" } }) } } as unknown as CommandContext;
-    const input = openChatCommand.input.parse({ target: { kind: "import", vault: "work", folder: "  D:/Docs/Specs " } });
-
-    assert.deepEqual(await openChatCommand.run(context, input), { ok: true, value: { url: "claude://code/new" } });
-    assert.deepEqual(opened, [{ kind: "import", vault: "work", folder: "D:/Docs/Specs" }]);
-  });
-
   it("gives an item's chat note the hand-off it came with, rendered as its agent reads it", async () => {
     const row = { handoff: { id: 1, fromTaskId: "PT-1-001", fromAgent: "planning", fromRunId: 812, toKind: "human", toItemId: "HT-1-002", intent: "review", gate: "approve", body: "Review the plan.", refs: { results: ["RUN-812"], items: [], notes: [] }, status: "open", createdAt: new Date(0), closedAt: null }, targetStatus: "open", targetResolution: null };
     const sections: (string | null | undefined)[] = [];
@@ -46,10 +37,5 @@ describe("chat.open", () => {
     await openChatCommand.run(context, openChatCommand.input.parse({ target: { kind: "item", itemId: "HT-1-002" } }));
 
     assert.match(sections[0] ?? "", /^\*\*Handed off by\*\* PT-1-001 \(planning, RUN-812\): review the sender's output[\s\S]*Review the plan\.\n\nRead: Results RUN-812$/);
-  });
-
-  it("refuses an import without its folder", () => {
-    assert.equal(openChatCommand.input.safeParse({ target: { kind: "import", vault: "work", folder: "  " } }).success, false);
-    assert.equal(openChatCommand.input.safeParse({ target: { kind: "import", vault: "work" } }).success, false);
   });
 });

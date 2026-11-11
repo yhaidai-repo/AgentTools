@@ -3,10 +3,10 @@ import type { PowerLoomClient } from "./createPowerLoomClient";
 import { problemDetail } from "./powerloomFailure";
 import type { components } from "./schema";
 
-// The existing chats a PBI, item or review can continue in, matching `search`; a vault or import chat is always new.
+// The existing chats a PBI, item or review can continue in, matching `search`; a vault chat is always new.
 // Shared by Management's and Flow's "Continue with <agent>".
 export async function chatConversations(powerloom: PowerLoomClient, target: ChatTarget, search: string): Promise<{ data?: components["schemas"]["ChatConversationChoices"]; error?: string }> {
-  if (target.kind === "vault" || target.kind === "import") {
+  if (target.kind === "vault") {
     return { error: "This action starts a new chat." };
   }
 
@@ -15,7 +15,7 @@ export async function chatConversations(powerloom: PowerLoomClient, target: Chat
   return data ? { data } : { error: problemDetail(error, response) };
 }
 
-function chatTargetId(target: Exclude<ChatTarget, { kind: "vault" | "import" }>): string {
+function chatTargetId(target: Exclude<ChatTarget, { kind: "vault" }>): string {
   if (target.kind === "pbi") {
     return String(target.adoId);
   }

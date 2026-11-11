@@ -19,8 +19,8 @@ public sealed class ChatOpener(IEnumerable<IChatTarget> targets, ChatLaunchers l
 
         if (request.Destination is { } destination)
         {
-            if (kind is ChatKind.Vault or ChatKind.Import)
-                return Outcome<ChatLink>.Failure(Problem.Invalid("Vault configuration and folder import start in a new chat."));
+            if (kind is ChatKind.Vault)
+                return Outcome<ChatLink>.Failure(Problem.Invalid("Vault configuration starts in a new chat."));
 
             if (destination.Launcher != launcher.Value.Id)
                 return Outcome<ChatLink>.Failure(Problem.Conflict("The chat app changed. Reload the conversation list and choose again."));
@@ -38,7 +38,7 @@ public sealed class ChatOpener(IEnumerable<IChatTarget> targets, ChatLaunchers l
 
         if (target is null || string.IsNullOrWhiteSpace(id))
             return Outcome<ChatLink>.Failure(Problem.Invalid("Choose a valid chat target."));
-        var brief = await target.BriefAsync(request, launcher.Value, cancellation);
+        var brief = await target.BriefAsync(id, launcher.Value, cancellation);
 
         if (!brief.Ok)
             return Outcome<ChatLink>.Failure(brief.Problem);

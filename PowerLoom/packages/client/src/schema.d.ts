@@ -2557,7 +2557,7 @@ export interface components {
             conversationId: string;
         };
         /** @enum {unknown} */
-        ChatKind: "pbi" | "item" | "review" | "vault" | "import";
+        ChatKind: "pbi" | "item" | "review" | "vault";
         ChatLink: {
             url: string;
             clipboardText?: null | string;
@@ -2975,7 +2975,6 @@ export interface components {
         OpenChatRequest: {
             kind: components["schemas"]["ChatKind"];
             id: string;
-            folder?: null | string;
             destination?: null | components["schemas"]["ChatDestination"];
             handoff?: null | string;
         };
