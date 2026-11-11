@@ -17,6 +17,22 @@ import type { FlowLoop } from "./models/FlowLoop";
 export const DEFAULT_LOOP_MAX = 3;
 export const MOST_LOOP_ROUNDS = 20;
 
+// The save rules about loops as this module words them (and the backend's FlowLoops, word for word), for a page that must tell
+// them from any other problem: the Flow app keeps them on the pipeline. flowLoops.test.ts builds every message and checks it matches.
+const LOOP_PROBLEM_PATTERNS: readonly RegExp[] = [
+  /^Required edges form a cycle through "/,
+  /^Nodes ("[^"]*"(, )?)+ form cycles that overlap or nest; a loop must be one circle of calls that shares no node with another\.$/,
+  /^The loop through ("[^"]*"(, )?)+ has (no way in|more than one way in \(("[^"]*"(, )?)+\)); make its first call required so it is entered at one node\.$/,
+  /^Edge "[^"]*": the call from "[^"]*" back to "[^"]*" closes a loop, so it must be optional \(the agent of "[^"]*" decides whether to go another round\)\.$/,
+  /^Edge "[^"]*": the call from "[^"]*" to "[^"]*" leaves a loop, so it must be optional \(the agent decides when to leave\)\.$/,
+  /^The loop through ("[^"]*"(, )?)+: the maximum rounds \(passes through the loop in total\) is a whole number from 1 to \d+ \(got .*\)\.$/,
+];
+
+/** Whether a problem line is one of the save rules about loops (a cycle of required calls, overlapping loops, two ways in, a call back or out that isn't optional, a maximum out of range). */
+export function isLoopProblem(message: string): boolean {
+  return LOOP_PROBLEM_PATTERNS.some((pattern) => pattern.test(message));
+}
+
 /** The loops of a definition, or the first rule they break (what a save checks). */
 export function flowLoopsOf(definition: FlowDefinition): { loops: FlowLoop[]; problem: string | null } {
   const edges = forwardEdges(definition);

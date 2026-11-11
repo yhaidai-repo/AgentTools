@@ -8,9 +8,10 @@ import { NO_SETTINGS, sharedTriggerCount } from "@/lib/flowSettings";
 import { freeSpot } from "@/lib/nodePlacement";
 import { grownFrames, resolveOverlaps } from "@/lib/overlaps";
 import { newPipelinePosition } from "@/lib/pipelinePlacement";
-import { problemLines, singleProblem } from "@/lib/problemLines";
+import { saveRefusalOf } from "@/lib/problemLines";
 import {
   agentNode,
+  canvasPrefix,
   childrenOf,
   connectEdge,
   FIRST_NODE_SPOT,
@@ -167,14 +168,15 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     }
   };
 
-  // One problem is a notice; a list of validation problems stays on the pipeline, above its frame.
+  // A refusal that is one problem unrelated to the cards (a version conflict, a flow that still runs) is a notice; a list of validation
+  // problems, and any problem about a loop, stays on the pipeline above its frame, with the cards named as they read.
   const showSaveRefusal = (id: string, error: string) => {
-    const single = singleProblem(error);
+    const refusal = saveRefusalOf(error, cardWords(nodes, id));
 
-    patch(id, { busy: false, problems: single === null ? problemLines(error) : [] });
+    patch(id, { busy: false, problems: refusal.problems });
 
-    if (single !== null) {
-      void noticeDialog(single);
+    if (refusal.notice !== null) {
+      void noticeDialog(refusal.notice);
     }
   };
 
@@ -289,7 +291,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
 
   const actions = { rename: (id: string, name: string) => patch(id, { name }), setSettings: (id: string, changes: Partial<FlowSettings>) => setPipelines((current) => (current[id] ? { ...current, [id]: { ...current[id], settings: { ...current[id].settings, ...changes } } } : current)), save, revert, remove, addPipeline, addAgent, connect, isValidConnection, moved };
 
-  return { nodes, edges, setNodes, onNodesChange, onEdgesChange, views, actions };
+  return { nodes, edges, setNodes, setEdges, onNodesChange, onEdgesChange, views, actions };
 }
 
 function openWorkspace(flows: WorkspaceFlow[], agents: AgentLooks) {
@@ -312,6 +314,11 @@ function viewOf(id: string, state: PipelineState, sharedTrigger: number, dirty: 
 // The other pipelines' saved settings: a flow that was never saved starts nothing yet.
 function otherSettings(pipelines: Record<string, PipelineState>, id: string): (FlowSettings | null)[] {
   return Object.entries(pipelines).filter(([otherId]) => otherId !== id).map(([, state]) => state.saved?.settings ?? null);
+}
+
+// What each card of the pipeline says: its agent and the task kind it handles, under the id the saved definition gives the node.
+function cardWords(nodes: readonly CanvasNode[], pipelineId: string): Map<string, string> {
+  return new Map(childrenOf(nodes, pipelineId).map((node) => [node.id.slice(canvasPrefix(pipelineId).length), `${node.data.agentLabel} (${node.data.kind})`]));
 }
 
 function hasSelectedNode(nodes: readonly CanvasNode[], pipelineId: string): boolean {

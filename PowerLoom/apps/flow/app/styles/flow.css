@@ -388,3 +388,64 @@ div.problems {
   align-items: center;
   gap: 8px;
 }
+
+/* The loop's chip is a shared .chip placed on the call that closes the loop (components/LoopChips); its number field is narrow and
+   shows no spin buttons, which would crowd two digits. An invalid number is marked; a search dims it with its pipeline. */
+.loop-chip {
+  position: absolute;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--surface-solid);
+  transform: translate(-50%, -50%);
+  pointer-events: all;
+}
+
+.loop-chip input {
+  width: 2.6em;
+  padding: 0 2px;
+  font: inherit;
+  color: var(--text);
+  text-align: center;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.loop-chip input::-webkit-inner-spin-button,
+.loop-chip input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.loop-chip:focus-within {
+  border-color: var(--accent);
+}
+
+.loop-chip.invalid,
+.loop-chip.invalid:focus-within {
+  border-color: var(--error);
+}
+
+.loop-chip.dimmed {
+  opacity: 0.25;
+}
+
+/* The round of a loop in an execution's facts (the card's and the page's): "round 2 of 3", and why it ended. */
+.exec-loop {
+  white-space: nowrap;
+}
+
+.execution-card-facts .exec-loop + .exec-loop::before {
+  content: " · ";
+}
+
+.exec-loop .ended {
+  color: var(--faint);
+}

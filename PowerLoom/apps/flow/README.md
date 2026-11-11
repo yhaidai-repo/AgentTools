@@ -37,6 +37,11 @@ tag on a task of an execution (`data.flowExecutionId`).
   Run → `flow.run` (the engine creates the first nodes' tasks; the agents hand off to the nodes they call), Cancel → `flow.cancel`.
 - The browser keeps only two per-viewer conveniences, in `localStorage` per vault (`lib/workspacePrefs.ts`): which pipelines are collapsed and the viewport.
 
+## Loops
+- Calls that form a closed circle are a loop (the rules are the API's: `FlowLoops`). The canvas shows a chip `↻ n` on the call that closes the loop, on a spot no card covers (`LoopChips`, `lib/loopChips.ts`, `lib/loopChipPlace.ts`): the maximum passes through the loop (1 to 20, default 3: 3 means the loop runs at most 3 times, 2 hand-backs). It lives on the call that closes the loop (`edge.data.loopMax`) and is saved as `loops[].max`; it shows only while the calls form a valid loop.
+- A save refused for a loop problem (a cycle of required calls, a required call out of a loop, overlapping loops) shows the API's message above the frame, naming the cards by agent and task kind (`lib/problemLines.ts`).
+- An execution's card and page say "round n of N" and, once the loop ended, "loop limit reached" or "exited" (`LoopFacts`, from `FlowExecution.loops`).
+
 ## Pages
 | Page | Does |
 |---|---|
