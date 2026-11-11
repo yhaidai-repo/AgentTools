@@ -15,9 +15,10 @@ interface SettingsProps {
 }
 
 // The flow's own settings in its header (user decision 2026-11-09), in the canvas's minimal look (user decision 2026-11-11):
-// a lightning icon whose menu picks the sync event that starts the flow (None = by hand only), lit while one is set, with
-// an amber dot while other flows share it (each event starts a paid run in each, said on hover); and an Ask | Auto switch,
-// whether a person approves each step, for every execution. Saved with the pipeline.
+// the pages' pill dropdown (as the Tasks page's filters) with a lightning icon and the trigger's name, picking the sync event
+// that starts the flow (None = by hand only); the icon is lit while one is set, with an amber dot while other flows share it (each event starts a paid run in each, said on hover); and an Ask | Auto switch,
+// whether a person approves each step, for every execution. Saved with the pipeline. The canvas has no ui-views scope, so
+// the trigger's menu carries it: the shared dropdown's look is scoped to it.
 export function PipelineSettings({ view, actions }: SettingsProps) {
   return (
     <>
@@ -34,8 +35,8 @@ function TriggerMenu({ view, actions }: SettingsProps) {
   const choose = (choice: FlowTrigger | null) => actions.setSettings(view.id, { trigger: choice });
 
   return (
-    <div className="trigger-menu nodrag" title={title}>
-      <Dropdown trigger={<TriggerIcon on={trigger !== null} shared={note !== null} />} label={title} chevron={false}>
+    <div className="trigger-menu nodrag ui-views" title={title}>
+      <Dropdown trigger={<><TriggerIcon on={trigger !== null} shared={note !== null} />{triggerName(trigger)}</>} label={title} pill>
         {TRIGGER_CHOICES.map((choice) => <TriggerItem key={choice ?? "none"} choice={choice} current={trigger} disabled={view.busy} onChoose={choose} />)}
       </Dropdown>
     </div>
