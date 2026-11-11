@@ -14,6 +14,11 @@ export function isUserTask(task: ItemRow): boolean {
   return userTaskData(task).createdBy === CREATED_BY_USER;
 }
 
+// A user's task of a PBI answers the PBI's criteria; a task without a PBI has none to name.
+export function pbiCriteriaLines(task: ItemRow): string[] {
+  return isUserTask(task) && task.pbiId !== null ? [`Created by the user: the criteria are the PBI's acceptance criteria. ${CHECK_EACH_CRITERION}`] : [];
+}
+
 // The acceptance criteria of the task's PBI, or null for a task without a PBI or a PBI without criteria.
 export async function pbiAcceptanceCriteria(db: PowerLoomDb, task: ItemRow): Promise<string | null> {
   if (task.pbiId === null) {

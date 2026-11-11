@@ -19,7 +19,7 @@ export function workVault(target: WorkTarget): string {
 
 // The branch planning and implementation share (one worktree per repo and branch).
 export function workBranch(target: WorkTarget): string {
-  return target.kind === "pbi" ? pbiBranch(target.rootId) : `powerloom/task-${target.root.id}`;
+  return target.kind === "pbi" ? target.branch : `powerloom/task-${target.root.id}`;
 }
 
 // A child item (a bug of the PBI, at any depth) is planned and fixed on the branch of the top of its parents.

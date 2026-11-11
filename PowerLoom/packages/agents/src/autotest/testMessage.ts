@@ -3,7 +3,7 @@ import { pullRequest, type localItem, type workItem, type PowerLoomDb } from "@p
 import type { RepoAccess } from "../models/RepoAccess";
 import { buildPbiMessage } from "../refinement/pbiMessage";
 import { reposBlock } from "../repos/reposBlock";
-import { CHECK_EACH_CRITERION, isUserTask } from "../tasks/userTasks";
+import { pbiCriteriaLines } from "../tasks/userTasks";
 import { loadChildBugs } from "./childBugs";
 import type { ChildBug } from "./models/ChildBug";
 import type { PreviousReport } from "./models/PreviousReport";
@@ -30,8 +30,8 @@ export async function buildTestMessage(db: PowerLoomDb, vaultRoot: string, task:
   return composeTestMessage(task, pbi.adoId, pbiMessage, previous, repos, branchOnPc, bugs);
 }
 
-// A test task without a PBI (a flow in a vault without Azure DevOps): the task is the whole assignment. Its criteria are the
-// task's; the test cases are the ones the run can read, else the run writes its own.
+// A test task without a PBI (a flow in a vault without Azure DevOps): the task is the whole assignment. The test cases are
+// the ones the run can read, else the run writes its own.
 export async function buildTaskTestMessage(db: PowerLoomDb, task: ItemRow, repos: RepoAccess): Promise<string> {
   const previous = await loadPreviousReport(db, task.id);
   const branchOnPc = await isBranchOnlyOnPc(db, task.vault, task);
@@ -40,7 +40,7 @@ export async function buildTaskTestMessage(db: PowerLoomDb, task: ItemRow, repos
 }
 
 export function composeTaskTestMessage(task: ItemRow, previous: PreviousReport | null, repos: RepoAccess, branchOnPc = false): string {
-  const opening = previous ? "Test this task: continue from the task's latest report below, running the cases that have no pass yet." : "Test this task: analyse its acceptance criteria against the test cases you can read, write your own cases for the rest, then plan the cases.";
+  const opening = previous ? "Test this task: continue from the task's latest report below, running the cases that have no pass yet." : "Test this task: analyse what it asks against the test cases you can read, write your own cases for the rest, then plan the cases.";
 
   return [
     opening,
@@ -92,7 +92,7 @@ function taskBlock(task: ItemRow, branchOnPc: boolean): string {
     `Id: ${task.id}`,
     `Title: ${task.title}`,
     `Goal: ${data.goal ?? task.body ?? task.title}`,
-    ...(isUserTask(task) ? [`Created by the user: the criteria are the PBI's acceptance criteria. ${CHECK_EACH_CRITERION}`] : []),
+    ...pbiCriteriaLines(task),
     ...(data.branch ? [`Branch under test: ${data.branch}`] : []),
     ...(data.branch && branchOnPc ? [PC_BRANCH] : []),
     ...(data.pullRequestId ? [`Pull request: ${data.pullRequestId}`] : []),
@@ -114,7 +114,7 @@ function taskNotesBlock(task: ItemRow): string {
 function taskWhereToLook(): string {
   return [
     "<where-to-look>",
-    "- The task above: its goal and acceptance criteria are what you prove; there is no PBI.",
+    "- The task above: what it asks is what you prove; there is no PBI.",
     "- The hand-offs and items above: the result of the step before you, and answers to earlier questions.",
     "- read_ref(\"TR-<id>\"): an earlier report in full, when the previous-report block above isn't enough.",
     "</where-to-look>",

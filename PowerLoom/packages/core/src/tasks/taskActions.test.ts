@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { NON_TASK_KINDS, TASK_ACTIONS, actionLabel, isTaskKind } from "./taskActions";
+import { USER_TASK_TYPES } from "../agentStages";
+import { NON_TASK_KINDS, TASK_ACTIONS, actionKindsWith, actionLabel, isTaskKind, withMissingTypes } from "./taskActions";
 
 describe("the actions of a task", () => {
   it("are the eight task types under the labels people use", () => {
@@ -11,6 +12,25 @@ describe("the actions of a task", () => {
   it("read the legacy design as Plan and title a type an agent added", () => {
     assert.equal(actionLabel("design"), "Plan");
     assert.equal(actionLabel("security-review"), "Security review");
+  });
+
+  it("give what a person creates on the Tasks page: the actions TaskCreation accepts, in their order, without the system tasks", () => {
+    assert.deepEqual(USER_TASK_TYPES, ["refinement", "research", "planning", "test", "docs"]);
+    assert.equal(USER_TASK_TYPES.every((type) => TASK_ACTIONS.some((action) => action.kind === type)), true);
+    assert.equal(USER_TASK_TYPES.includes("vault-review"), false);
+    assert.equal(USER_TASK_TYPES.includes("meeting"), false);
+  });
+
+  it("keep a type a person can't pick when it is already chosen, once", () => {
+    assert.deepEqual(withMissingTypes(USER_TASK_TYPES, ["vault-review"]), [...USER_TASK_TYPES, "vault-review"]);
+    assert.deepEqual(withMissingTypes(USER_TASK_TYPES, ["research"]), USER_TASK_TYPES);
+    assert.equal(actionLabel("vault-review"), "Vault review");
+  });
+
+  it("are what an agent may take, with the types agents added and no action twice", () => {
+    const kinds = TASK_ACTIONS.map((action) => action.kind);
+
+    assert.deepEqual(actionKindsWith(["demonstration", "security-review"]), [...kinds, "security-review"]);
   });
 });
 

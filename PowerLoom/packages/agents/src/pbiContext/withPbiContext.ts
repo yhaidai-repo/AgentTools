@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { createAttachmentTool } from "../attachmentTools";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { AgentRunInput } from "../models/AgentRunInput";
-import { createReadRefTool } from "./readRefTool";
+import { createReadRefTools } from "./readRefTool";
 
 // Every run on a PBI gets the PBI's context and the tools that read its references, whatever the agent, also agents
 // added later (user decision 2026-10-13). An executor that put the context in its first message already keeps it.
@@ -14,7 +14,7 @@ export async function withPbiContext(deps: AgentDeps, pbiId: number | null, inpu
     return input;
   }
 
-  const tools = [createReadRefTool(deps.db, deps.vaultRoot), createAttachmentTool(deps.db, pbiId)];
+  const tools = [...createReadRefTools(deps.db, deps.vaultRoot), createAttachmentTool(deps.db, pbiId)];
 
   return { ...input, firstMessage: await withContextMessage(deps, pbiId, input.firstMessage), tools: [...input.tools, ...missing(tools, input.tools)] };
 }

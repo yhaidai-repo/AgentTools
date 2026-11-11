@@ -37,7 +37,7 @@ import { ReadLog } from "../evidence/ReadLog";
 import { recordReads } from "../evidence/recordReads";
 import type { CaptureDraft } from "../models/CaptureDraft";
 import type { TaskContext } from "../models/TaskContext";
-import { createReadRefTool } from "../pbiContext/readRefTool";
+import { createReadRefTools } from "../pbiContext/readRefTool";
 import { commitResult } from "../result/commitResult";
 import { createResultTool, RESULT_TOOL } from "../result/resultTool";
 import { RunResult } from "../result/RunResult";
@@ -292,7 +292,7 @@ export class AgentToolset {
     return [
       { source: EVERY_AGENT, tools: createAgentDocTools(deps, agent.id, runRef(this.session.runId), this.input.docsRoot) },
       { source: grantSource(agent, READ_REPOS_INTEGRATION), tools: this.input.repos.tools },
-      { source: EVERY_AGENT, tools: [...this.catalogTools(), ...this.pbiTools(), createReadRefTool(deps.db, deps.vaultRoot)] },
+      { source: EVERY_AGENT, tools: [...this.catalogTools(), ...this.pbiTools(), ...createReadRefTools(deps.db, deps.vaultRoot)] },
       { source: grantSource(agent, CONFLUENCE_INTEGRATION), tools: createConfluenceTools(deps, agent, access) },
       ...sqlGroups(deps, agent, access),
       { source: grantSource(agent, GOOGLE_DRIVE_INTEGRATION), tools: createGoogleDriveTools(deps, agent, access) },

@@ -1,3 +1,5 @@
+using PowerLoom.Persistence.Items.Models;
+
 namespace PowerLoom.Persistence.Items;
 
 // The fixed list of actions a task is (plan AB, user 2026-11-11): today's task types under the labels people use. An agent's
@@ -18,9 +20,10 @@ public static class TaskActions
         new(ItemKinds.Docs, "Document"),
     ];
 
+    /// <summary>The system tasks a person doesn't pick: the system makes them (the vault review on its schedule).</summary>
+    public static readonly IReadOnlyList<string> SystemKinds = [ItemKinds.VaultReview, ItemKinds.Meeting];
+
     private static readonly HashSet<string> NotTasks = [ItemKinds.Question, ItemKinds.Human, ItemKinds.Finding, ItemKinds.ResearchResult, ItemKinds.TestReport, ItemKinds.DemonstrationResult];
 
     public static bool IsTask(string kind) => !NotTasks.Contains(kind);
-
-    public static bool IsListedAction(string kind) => All.Any(action => action.Kind == kind);
 }

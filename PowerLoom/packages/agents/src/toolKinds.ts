@@ -41,6 +41,7 @@ const TOOL_KINDS: Record<string, ToolKind> = {
   list_skills: { kind: "skills", resource: () => "skills" },
   git_diff: repo,
   read_ref: internal,
+  read_pbi: internal,
   fetch_document: web,
   read_web_page: web,
   save_document_notes: web,

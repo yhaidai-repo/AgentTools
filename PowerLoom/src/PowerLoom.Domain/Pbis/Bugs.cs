@@ -12,6 +12,7 @@ public static class Bugs
 {
     public const string BatchKind = "batch";
     public const string ExecutionKind = "execution";
+    public const string BeforeNesting = "before-nesting";
 
     // The bugs still to hand to their parents (all, or one parent's): not closed, and not handed over at the appearance they have.
     // A text edit changes nothing. A bug a flow execution handles (reported by one of its tasks) is never listed again.
@@ -63,16 +64,29 @@ public static class Bugs
         return db.Bugs.Where(bug => bug.WorkItemId == workItemId).ExecuteUpdateAsync(set => set.SetProperty(bug => bug.Appearance, bug => bug.Appearance + 1), cancellation);
     }
 
+    private static void MarkHandedOver(Bug bug)
+    {
+        bug.HandledKind = BatchKind;
+        bug.HandledBatch = BeforeNesting;
+        bug.HandledAppearance = bug.Appearance;
+        bug.HandledAt = DateTime.UtcNow;
+    }
+
     // Records a child work item as a bug of its parent, with the parent's status at that moment and what it is linked to when known.
     // A bug already recorded keeps its first record.
-    public static async Task RecordAsync(PowerLoomDbContext db, int workItemId, int pbiId, BugSource source, string reportedBy, BugOrigin? origin, CancellationToken cancellation)
+    public static async Task RecordAsync(PowerLoomDbContext db, int workItemId, int pbiId, BugSource source, string reportedBy, BugOrigin? origin, CancellationToken cancellation, bool alreadyHandedOver = false)
     {
         if (await db.Bugs.AnyAsync(bug => bug.WorkItemId == workItemId, cancellation))
             return;
 
         var parentStatus = await db.WorkItems.AsNoTracking().Where(row => row.AdoId == pbiId).Select(row => row.PipelineStatus).SingleAsync(cancellation);
 
-        db.Bugs.Add(new Bug { WorkItemId = workItemId, PbiId = pbiId, Source = source, ReportedBy = reportedBy, FoundIn = parentStatus, ReportedTaskId = origin?.TaskId, ReportedRunId = origin?.RunId, PrId = origin?.PrId });
+        var bug = new Bug { WorkItemId = workItemId, PbiId = pbiId, Source = source, ReportedBy = reportedBy, FoundIn = parentStatus, ReportedTaskId = origin?.TaskId, ReportedRunId = origin?.RunId, PrId = origin?.PrId };
+
+        if (alreadyHandedOver)
+            MarkHandedOver(bug);
+
+        db.Bugs.Add(bug);
 
         await db.SaveChangesAsync(cancellation);
     }

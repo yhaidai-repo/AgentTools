@@ -83,7 +83,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             pbiId = await TargetPbiIdAsync(db, execution, cancellation);
 
             var repos = await TargetReposAsync(db, execution, cancellation);
-            var triggerText = graph.StartNodes.Any(node => tasks.Of(node.Id) is null) ? await FlowTriggerText.ReadAsync(db, execution, cancellation) : null;
+            var triggerText = execution.ItemId is null && graph.StartNodes.Any(node => tasks.Of(node.Id) is null) ? await FlowTriggerText.ReadAsync(db, execution, cancellation) : null;
 
             created = await CreateStartTasksAsync(execution, pbiId, repos, graph, flowName, triggerText, tasks, cancellation);
             toDispatch = AgentsToDispatch(tasks, created).ToList();

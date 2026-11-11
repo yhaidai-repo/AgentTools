@@ -1,3 +1,4 @@
+using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Domain.Pbis;
@@ -68,6 +69,18 @@ public sealed class FlowIsolationTests(PowerLoomHost host) : IAsyncLifetime
         Assert.True(created.Ok);
         Assert.False(second.Ok);
         Assert.Contains(created.Value!.Id, second.Problem!.Detail);
+    }
+
+    // One open Management task per type per PBI; flow tasks neither count nor are counted. POST /api/tasks is Management's door.
+    [Fact]
+    public async Task A_task_created_over_the_api_is_not_held_by_an_open_flow_task_of_its_type()
+    {
+        await AddTaskAsync("RT-55001-F9", ItemKinds.Refinement, "agent:flow-refiner", ItemStatus.Open, flowExecution: Execution);
+
+        var created = await host.Host.PostJson(new CreateTaskRequest(PowerLoomHost.Vault, "refinement", "Refine by hand", "Details", Pbi.ToString(), null, "human"), "/api/tasks").Receive<CreatedTask>();
+
+        Assert.StartsWith($"RT-{Pbi}-", created!.Id);
+        Assert.NotEqual("RT-55001-F9", created.Id);
     }
 
     // Bug batch tasks made by syncs before the isolation are left to close: they never stand in for the PBI's own refinement.

@@ -172,7 +172,7 @@ public sealed class CreateTaskTests(PowerLoomHost host)
     {
         var unknownType = await PostAsync(Request("deploy"), 400);
 
-        Assert.Contains("Unknown task type deploy; one of: refinement, research, planning, docs, vault-review, test.", unknownType);
+        Assert.Contains("Unknown task type deploy; one of: refinement, research, planning, test, docs, vault-review.", unknownType);
     }
 
     private static RunConfig? RunConfigOf(LocalItem task)

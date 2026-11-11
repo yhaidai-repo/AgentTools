@@ -19,6 +19,7 @@ import { deletePbiCommand } from "./deletePbiCommand";
 import { deleteReviewCommand } from "./deleteReviewCommand";
 import { finishPbiCommand } from "./finishPbiCommand";
 import { getPbiCommand } from "./getPbiCommand";
+import { readPbiCommand } from "./readPbiCommand";
 import { readRefCommand } from "./readRefCommand";
 import { openChatCommand } from "./openChatCommand";
 import { reopenPbiCommand } from "./reopenPbiCommand";
@@ -129,6 +130,7 @@ export const COMMANDS: readonly Command<any, any>[] = [
   createPbiCommand,
   getPbiCommand,
   readRefCommand,
+  readPbiCommand,
   reportBugCommand,
   deleteReviewCommand,
   savePbiReposCommand,

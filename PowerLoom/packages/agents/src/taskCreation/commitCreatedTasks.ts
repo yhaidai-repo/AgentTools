@@ -8,6 +8,7 @@ import type { TaskCommitContext } from "./models/TaskCommitContext";
 import type { TaskTarget } from "./models/TaskTarget";
 import { USER, targetOf } from "./taskTargets";
 import { normalizeNotePath, notePathProblem } from "../techWriter/notePaths";
+import { bodyWithDoneWhen } from "./taskBody";
 
 const NEW_TASK = /^new:(\d+)$/;
 const USER_ASSIGNEE = "human";
@@ -119,7 +120,7 @@ async function insertAgentTask(db: PowerLoomDb, context: TaskCommitContext, task
   const id = await nextId(db, target.prefix as ItemPrefix, context.pbiId);
   const data = { ...decisionData(task), ...reposData(context), ...flowData(context), ...inheritedRound(context, placement), ...nodeData(context, placement), dependsOn: waitsOf(task, context, placement), depth: context.depth + 1 };
 
-  await db.insert(localItem).values({ ...pbiItem(context, id), kind: target.kind, title: task.title, status: "open", assignee: pinnedAgentOf(placement) ?? ANY_AGENT, body: bodyWithDoneWhen(task), data });
+  await db.insert(localItem).values({ ...pbiItem(context, id), kind: target.kind, title: task.title, status: "open", assignee: pinnedAgentOf(placement) ?? ANY_AGENT, body: bodyWithDoneWhen(task.goal, task.doneWhen), data });
 
   return id;
 }
@@ -149,7 +150,7 @@ async function insertDocsTask(db: PowerLoomDb, context: TaskCommitContext, task:
   };
 
   await db.insert(localItem).values({
-    id, kind: target.kind, pbiId: null, vault: context.docsVault, parentId: context.parentTaskId, title: task.title, status: "open", assignee: pinnedAgentOf(placement) ?? ANY_AGENT, body: bodyWithDoneWhen(task), data: { ...data, ...decisionData(task), ...flowData(context), ...inheritedRound(context, placement) }, createdByRun: context.runId,
+    id, kind: target.kind, pbiId: null, vault: context.docsVault, parentId: context.parentTaskId, title: task.title, status: "open", assignee: pinnedAgentOf(placement) ?? ANY_AGENT, body: bodyWithDoneWhen(task.goal, task.doneWhen), data: { ...data, ...decisionData(task), ...flowData(context), ...inheritedRound(context, placement) }, createdByRun: context.runId,
   });
 
   return id;
@@ -233,9 +234,4 @@ export function nextId(db: PowerLoomDb, prefix: ItemPrefix, pbiId: number | null
 // Why the task exists and what it holds: kept on every created item (framework P9; Ready for dev reads `blocking`).
 function decisionData(task: CreatedTask) {
   return { reason: task.reason, evidence: task.evidence, blocking: task.blocking, dependsOn: task.dependsOn, outOfScope: task.outOfScope, effort: task.effort };
-}
-
-// A task's text is one instruction (plan AB): the done-when is its last paragraph, not acceptance criteria of its own.
-function bodyWithDoneWhen(task: CreatedTask): string {
-  return `${task.goal}\n\nDone when: ${task.doneWhen}`;
 }

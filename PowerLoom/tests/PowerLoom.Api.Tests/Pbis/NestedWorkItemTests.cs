@@ -57,6 +57,31 @@ public sealed class NestedWorkItemTests(PowerLoomHost host)
         Assert.Empty(await db.WorkItems.AsNoTracking().Where(row => new[] { top, child, grandchild, deepest }.Contains(row.AdoId)).ToListAsync());
     }
 
+    [Fact]
+    public async Task A_parent_cycle_lists_each_item_once_never_the_pbi_itself_and_deleting_it_deletes_them_all()
+    {
+        var (top, child, grandchild, deepest) = await CreateChainAsync();
+
+        using (var scope = host.Host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+            await db.Database.ExecuteSqlAsync($"UPDATE work_item SET parent_id = {deepest} WHERE ado_id = {top}");
+
+            Assert.Equal([child, grandchild, deepest], (await PbiChildren.DescendantIdsAsync(db, top, CancellationToken.None)).Order());
+        }
+
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Delete.Json(new DeleteRequest([top])).ToUrl("/api/pbis");
+            scenario.StatusCodeShouldBeOk();
+        });
+
+        using var check = host.Host.Services.CreateScope();
+
+        Assert.Empty(await check.ServiceProvider.GetRequiredService<PowerLoomDbContext>().WorkItems.AsNoTracking().Where(row => new[] { top, child, grandchild, deepest }.Contains(row.AdoId)).ToListAsync());
+    }
+
     private async Task<(int Top, int Child, int Grandchild, int Deepest)> CreateChainAsync()
     {
         var top = await CreateAsync(new CreatePbiRequest(PowerLoomHost.Vault, "Top", null, null, "Do it", null, null, null));

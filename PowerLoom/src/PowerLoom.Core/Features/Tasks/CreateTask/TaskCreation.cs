@@ -28,15 +28,23 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
     // Refinement and planning run once per PBI at a time, as the pipeline creates them; research comes in numbers. Refinement,
     // planning, research and test also work on a task without a PBI (PowerLoom Flow without Azure DevOps): they keep their PBI prefix,
     // numbered across the app; research keeps the GT prefix. The vault review works on the task's vault (user decision 2026-10-18).
-    public static readonly IReadOnlyList<UserTaskType> Types =
-    [
-        new("refinement", ItemKinds.Refinement, PbiUse.Optional, OnePerPbi: true, NoPbiPrefix: "RT"),
-        new("research", ItemKinds.Research, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "GT"),
-        new("planning", ItemKinds.Planning, PbiUse.Optional, OnePerPbi: true, NoPbiPrefix: "DT"),
-        new("docs", ItemKinds.Docs, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "WT"),
-        new("vault-review", ItemKinds.VaultReview, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "VR"),
-        new("test", ItemKinds.Test, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "TT"),
-    ];
+    //
+    // One open Management task per type per PBI (OnePerPbi); the tasks a flow makes neither count nor are counted (AgentTasks.OpenTasks
+    // ignores them), so a flow's task is never held by a Management one and never holds it.
+    //
+    // The types are the actions of TaskActions that need a rule here, then the system ones; the other actions (implement, review,
+    // demonstrate) are created by agents, or come in as the types agents handle.
+    private static readonly IReadOnlyDictionary<string, UserTaskType> Rules = new Dictionary<string, UserTaskType>
+    {
+        [ItemKinds.Refinement] = new("refinement", ItemKinds.Refinement, PbiUse.Optional, OnePerPbi: true, NoPbiPrefix: "RT"),
+        [ItemKinds.Research] = new("research", ItemKinds.Research, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "GT"),
+        [ItemKinds.Planning] = new("planning", ItemKinds.Planning, PbiUse.Optional, OnePerPbi: true, NoPbiPrefix: "DT"),
+        [ItemKinds.Test] = new("test", ItemKinds.Test, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "TT"),
+        [ItemKinds.Docs] = new("docs", ItemKinds.Docs, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "WT"),
+        [ItemKinds.VaultReview] = new("vault-review", ItemKinds.VaultReview, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "VR"),
+    };
+
+    public static readonly IReadOnlyList<UserTaskType> Types = TaskActions.All.Select(action => action.Kind).Concat(TaskActions.SystemKinds).Where(Rules.ContainsKey).Select(kind => Rules[kind]).ToList();
 
     public async Task<Outcome<CreatedTask>> CreateAsync(NewTask task, CancellationToken cancellation)
     {

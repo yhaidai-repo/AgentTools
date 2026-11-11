@@ -13,6 +13,7 @@ export * from "./agentRuns";
 export * from "./agentStats";
 export * from "./failureReports";
 export { commandToolName } from "./commandToolName";
+export { textLines } from "./textLines";
 export * from "./results";
 export * from "./reviews";
 export * from "./reviewRules";
@@ -237,6 +238,7 @@ export { answerReviewCommentCommand } from "./commands/answerReviewCommentComman
 export { createWwwRecordCommand } from "./commands/createWwwRecordCommand";
 export { openChatCommand } from "./commands/openChatCommand";
 export { getPbiCommand } from "./commands/getPbiCommand";
+export { readPbiCommand } from "./commands/readPbiCommand";
 export { readRefCommand } from "./commands/readRefCommand";
 export { buildPbiContext, hasPbiContext, pbiContextBlocks } from "./pbiContext/buildPbiContext";
 export type { PbiContextBlock } from "./models/PbiContextBlock";

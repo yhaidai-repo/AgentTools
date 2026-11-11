@@ -1,7 +1,8 @@
-import { rootPbiId, rootTask } from "@powerloom/core";
+import { rootTask } from "@powerloom/core";
 import { localItem, workItem, type PowerLoomDb } from "@powerloom/db";
 import { eq } from "drizzle-orm";
 import type { WorkTarget } from "./models/WorkTarget";
+import { pbiWorkBranch } from "./pbiWorkBranch";
 
 export { workOwnerOf } from "@powerloom/core";
 
@@ -19,5 +20,5 @@ export async function loadWorkTarget(db: PowerLoomDb, task: ItemRow): Promise<Wo
     throw new Error(`${task.id} belongs to PBI-${task.pbiId}, which is not in the database`);
   }
 
-  return { kind: "pbi", pbi, rootId: await rootPbiId(db, pbi.adoId) };
+  return { kind: "pbi", pbi, branch: await pbiWorkBranch(db, pbi) };
 }

@@ -13,6 +13,7 @@ const RESULTS = [
 const ITEMS = [
   { id: "DT-7-002", kind: "implementation", status: "open", title: "Build it" },
   { id: "F-12", kind: "finding", status: "open", title: "A gap" },
+  { id: "AT-7-003", kind: "human", status: "open", title: "Approve it" },
   { id: "RR-7-001", kind: "research-result", status: "done", title: "Options" },
 ];
 
@@ -26,7 +27,7 @@ function dbWith(rows: Map<unknown, unknown[]>): PowerLoomDb {
 }
 
 describe("loadRelated", () => {
-  it("lists a result by its run and a task by TASK-<id>; a result without a run, findings and results keep their ids", async () => {
+  it("lists a result by its run and a task by TASK-<id>; a result without a run, findings, human tasks and results keep their ids", async () => {
     const db = dbWith(new Map<unknown, unknown[]>([[runResult, RESULTS], [localItem, ITEMS]]));
 
     const references = await loadRelated(db, { adoId: 7, parentId: null } as WorkItemRow);
@@ -36,6 +37,7 @@ describe("loadRelated", () => {
       ["RESULT-4", "Found one option."],
       ["TASK-DT-7-002", "Build it"],
       ["F-12", "A gap"],
+      ["AT-7-003", "Approve it"],
       ["RR-7-001", "Options"],
     ]);
   });

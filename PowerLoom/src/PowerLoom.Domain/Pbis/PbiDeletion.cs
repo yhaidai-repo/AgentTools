@@ -14,15 +14,10 @@ public static class PbiDeletion
     // that are gone.
     public static async Task<string?> ProblemAsync(PowerLoomDbContext db, int adoId, CancellationToken cancellation)
     {
-        foreach (var id in (await PbiChildren.DescendantIdsAsync(db, adoId, cancellation)).Prepend(adoId))
-        {
-            var runId = await PbiChildren.RunningRunOnAsync(db, id, cancellation);
+        var ids = (await PbiChildren.DescendantIdsAsync(db, adoId, cancellation)).Prepend(adoId).ToList();
+        var running = await PbiChildren.RunningRunOnAnyAsync(db, ids, cancellation);
 
-            if (runId is not null)
-                return $"RUN-{runId} is working on PBI-{id}; delete it when the run has ended.";
-        }
-
-        return null;
+        return running is null ? null : $"RUN-{running.Id} is working on PBI-{running.PbiId}; delete it when the run has ended.";
     }
 
     // The deleted PBI's title.
@@ -37,12 +32,22 @@ public static class PbiDeletion
         if (title is null)
             return Outcome<string>.Failure(Problem.NotFound($"PBI-{adoId} isn't in PowerLoom."));
 
-        foreach (var childId in await PbiChildren.DescendantIdsAsync(db, adoId, cancellation))
+        var below = await PbiChildren.DescendantIdsAsync(db, adoId, cancellation);
+
+        await ReleaseParentsAsync(db, below.Prepend(adoId).ToList(), cancellation);
+
+        foreach (var childId in below)
             await DeleteWorkItemAsync(db, childId, cancellation);
 
         await DeleteWorkItemAsync(db, adoId, cancellation);
 
         return Outcome<string>.Success(title);
+    }
+
+    // The items go one by one, and a parent cycle (which no screen can make) would leave each one pointed at by another.
+    private static Task ReleaseParentsAsync(PowerLoomDbContext db, List<int> ids, CancellationToken cancellation)
+    {
+        return db.WorkItems.Where(row => ids.Contains(row.AdoId)).ExecuteUpdateAsync(set => set.SetProperty(row => row.ParentId, (int?)null), cancellation);
     }
 
     // One work item with its bug record, tasks, questions, runs, attachments, repos, refinements, estimates and drafts.

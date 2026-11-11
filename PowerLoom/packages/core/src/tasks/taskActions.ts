@@ -1,30 +1,23 @@
 import { RESULT_KINDS } from "./items";
 import { taskTypeTitle } from "./customTaskTypes";
+import { TASK_ACTIONS } from "./taskActionList";
 
-export interface TaskAction {
-  kind: string;
-  label: string;
-}
-
-// The fixed list of actions a task is (plan AB, user 2026-11-11): today's task types under the labels people use. An agent's
-// "Takes tasks of type" picks from it; the types agents created in the UI add their own. The vault review and the meeting are
-// system tasks, so a person doesn't pick them; the legacy design reads as Plan.
-export const TASK_ACTIONS: readonly TaskAction[] = [
-  { kind: "refinement", label: "Refine" },
-  { kind: "research", label: "Research" },
-  { kind: "planning", label: "Plan" },
-  { kind: "implement", label: "Implement" },
-  { kind: "test", label: "Test" },
-  { kind: "review", label: "Review" },
-  { kind: "demonstration", label: "Demonstrate" },
-  { kind: "docs", label: "Document" },
-];
+export { TASK_ACTIONS };
 
 // A question, a finding, a human task or a result is another item in the same table, not a task: no flow runs it.
 export const NON_TASK_KINDS: readonly string[] = ["question", "human", "finding", ...RESULT_KINDS];
 
 export function isTaskKind(kind: string): boolean {
   return !NON_TASK_KINDS.includes(kind);
+}
+
+// What an agent may take: every action, then the types agents added that aren't one.
+export function actionKindsWith(customTypes: string[]): string[] {
+  return withMissingTypes(TASK_ACTIONS.map((action) => action.kind), customTypes);
+}
+
+export function withMissingTypes(types: string[], kept: string[]): string[] {
+  return [...types, ...kept.filter((type) => !types.includes(type))];
 }
 
 export function actionLabel(kind: string): string {

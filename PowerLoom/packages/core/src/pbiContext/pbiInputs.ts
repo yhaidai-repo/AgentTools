@@ -4,6 +4,7 @@ import { and, eq, gt, inArray, sql, type SQL } from "drizzle-orm";
 import type { AttachmentSummary } from "../models/AttachmentSummary";
 import type { ExistingItem } from "../models/ExistingItem";
 import type { PbiInputs } from "../models/PbiInputs";
+import { itemAndBelow, LOCAL_ITEMS } from "../work/itemChain";
 
 export const LISTED_KINDS = ["question", "human", "research"] as const;
 
@@ -15,14 +16,10 @@ export async function loadPbiInputs(db: PowerLoomDb, adoId: number): Promise<Pbi
 
 // The same for work without a PBI: what the task and the tasks under it (the questions and tasks its agents created) have.
 export async function loadTaskTreeInputs(db: PowerLoomDb, rootId: string): Promise<PbiInputs> {
-  const tree = taskTree(rootId);
+  const tree = itemAndBelow(LOCAL_ITEMS, rootId);
   const attachments = await loadAttachments(db, inArray(attachment.itemId, tree));
 
   return { attachments, items: await loadItems(db, inArray(localItem.id, tree), attachments) };
-}
-
-function taskTree(rootId: string): SQL {
-  return sql`(with recursive tree as (select id from local_item where id = ${rootId} union all select child.id from local_item child join tree on child.parent_id = tree.id) select id from tree)`;
 }
 
 // A task's own files (for a task without a PBI, the only files its agent has); with `since`, only those attached after it.

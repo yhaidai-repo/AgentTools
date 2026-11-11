@@ -2465,6 +2465,10 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("vault_path");
 
+                    b.Property<string>("WorkBranch")
+                        .HasColumnType("text")
+                        .HasColumnName("work_branch");
+
                     b.HasKey("AdoId")
                         .HasName("work_item_pkey");
 

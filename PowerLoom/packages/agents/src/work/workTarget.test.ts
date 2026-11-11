@@ -9,15 +9,15 @@ import { pbiBranch, workBranch, workContentHash, workOwner, workSubject, workVau
 
 type ItemRow = typeof localItem.$inferSelect;
 
-const pbiTarget = (overrides: Record<string, unknown> = {}, rootId = 41): WorkTarget => ({ kind: "pbi", pbi: { adoId: 41, parentId: null, vault: "work", contentHash: "pbi-hash", ...overrides } as unknown as typeof workItem.$inferSelect, rootId });
+const pbiTarget = (overrides: Record<string, unknown> = {}, branch = "powerloom/pbi-41"): WorkTarget => ({ kind: "pbi", pbi: { adoId: 41, parentId: null, vault: "work", contentHash: "pbi-hash", ...overrides } as unknown as typeof workItem.$inferSelect, branch });
 const taskOf = (overrides: Record<string, unknown> = {}) => ({ id: "TT-001", vault: "personal", title: "Export orders", body: "As CSV", data: { doneWhen: "One row per order" }, ...overrides }) as unknown as ItemRow;
 const taskTarget = (overrides: Record<string, unknown> = {}): WorkTarget => ({ kind: "task", root: taskOf(overrides) });
 const repo = (catalogName: string): CatalogRepoRef => ({ catalogName, name: catalogName.replaceAll(" ", "-"), remoteUrl: `https://example.invalid/${catalogName}`, defaultBranch: "main" });
 
 describe("the branch of the work", () => {
-  it("is the branch of the top of the PBI's parents, at any depth", () => {
+  it("is the PBI's stored branch, named for the top of its parents", () => {
     assert.equal(workBranch(pbiTarget()), "powerloom/pbi-41");
-    assert.equal(workBranch(pbiTarget({ adoId: 44, parentId: 43 }, 41)), "powerloom/pbi-41");
+    assert.equal(workBranch(pbiTarget({ adoId: 44, parentId: 43 }, "powerloom/pbi-41")), "powerloom/pbi-41");
     assert.equal(pbiBranch(41), "powerloom/pbi-41");
   });
 

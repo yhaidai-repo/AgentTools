@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { DEMONSTRATION_LABEL } from "@powerloom/core/demonstrations";
+import { actionLabel } from "@powerloom/core/src/tasks/taskActions";
 import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import { useActionState, useState, type FormEvent } from "react";
 import { Field } from "../components/Field";
@@ -71,7 +71,7 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
               <span className="field-label">Type</span>
               <input type="hidden" name="type" value={type} />
               <div className="pill-switch">
-                {shownTypes.map((name) => <button key={name} type="button" className={name === type ? "on" : undefined} aria-disabled={isFixedType || undefined} onClick={() => setType(name)}>{name === "demonstration" ? DEMONSTRATION_LABEL : name}</button>)}
+                {shownTypes.map((name) => <button key={name} type="button" className={name === type ? "on" : undefined} aria-disabled={isFixedType || undefined} onClick={() => setType(name)}>{actionLabel(name)}</button>)}
               </div>
               {pbiHint && <Field label="PBI" hint={pbiHint}><input name="pbi" value={pbi} onChange={(event) => setPbi(event.target.value)} placeholder="id or Azure DevOps link" /></Field>}
             </div>

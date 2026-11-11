@@ -99,7 +99,7 @@ public static class FlowTaskData
     }
 
     // The node's title with its placeholders filled: {kind}, {agent}, {flow}, {pbi} (PBI-<id>, or nothing) and {target}
-    // (the task the flow runs for, or the PBI while its first task is not made yet).
+    // (the PBI the flow runs for when there is one, else the task).
     public static string TitleOf(FlowNodeInput node, string flowName, string target, int? pbiId)
     {
         var title = (node.Title ?? node.Kind ?? node.Id)
@@ -113,8 +113,9 @@ public static class FlowTaskData
         return title.Length <= TitleMax ? title : title[..TitleMax];
     }
 
-    // What the flow runs for, as the tasks name it: the target task, else the PBI (an execution from before flows ran tasks only).
-    public static string TargetOf(FlowExecution execution, int? pbiId) => execution.ItemId ?? PbiLabelOf(pbiId, execution.Id);
+    // What the flow runs for, as the tasks name it: the PBI when there is one, else the target task (or the execution, from before
+    // flows ran tasks only).
+    public static string TargetOf(FlowExecution execution, int? pbiId) => pbiId is null ? execution.ItemId ?? execution.Id : PbiLabelOf(pbiId, execution.Id);
 
     public static string PbiLabelOf(int? pbiId, string fallback) => pbiId is null ? fallback : $"PBI-{pbiId}";
 

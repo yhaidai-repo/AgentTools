@@ -27,7 +27,7 @@ public static class FlowTriggerText
     }
 
     // What the event itself says (the bugs of a batch); the first task of a run the event started carries it.
-    public static string? EventText(TriggeredRun triggered) => TextOf(triggered.Trigger, "", triggered.Payload);
+    public static string? EventText(TriggeredRun triggered) => TextOf(triggered.Trigger, triggered.SubjectKey, triggered.Payload);
 
     public static async Task<string?> EventTextAsync(PowerLoomDbContext db, FlowExecution execution, CancellationToken cancellation)
     {

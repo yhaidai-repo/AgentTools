@@ -8,6 +8,7 @@ import { z } from "zod";
 import { agentCommandContext, createCommandTool } from "../commandTool";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { AgentRunInput } from "../models/AgentRunInput";
+import { createReadRefTools } from "./readRefTool";
 import { withPbiContext } from "./withPbiContext";
 
 const DEPS = { db: {} as PowerLoomDb, vaultRoot: "" } as AgentDeps;
@@ -55,7 +56,24 @@ describe("withPbiContext", () => {
 
     assert.ok(hasPbiContext(result.firstMessage));
     assert.equal(result.firstMessage, "Refine this PBI.\n\n<pbi>\nADO id: 7\n</pbi>");
-    assert.deepEqual(result.tools.map((tool) => tool.name), ["read_attachment", "read_ref"]);
+    assert.deepEqual(result.tools.map((tool) => tool.name), ["read_attachment", "read_ref", "read_pbi"]);
+  });
+
+  it("keeps a run's own read_pbi once, next to read_ref", async () => {
+    const result = await withPbiContext(DEPS, 7, input("Refine this PBI.\n\n<pbi>\nADO id: 7\n</pbi>", ["read_pbi"]));
+
+    assert.deepEqual(result.tools.map((tool) => tool.name), ["read_pbi", "read_ref", "read_attachment"]);
+  });
+});
+
+describe("createReadRefTools", () => {
+  it("offers read_ref and its deprecated alias read_pbi with the same input", () => {
+    const [readRef, readPbi] = createReadRefTools(DEPS.db, "/vault");
+
+    assert.equal(readRef.name, "read_ref");
+    assert.equal(readPbi.name, "read_pbi");
+    assert.match(readPbi.description, /^Deprecated alias of read_ref/);
+    assert.deepEqual(Object.keys(readPbi.input), Object.keys(readRef.input));
   });
 });
 

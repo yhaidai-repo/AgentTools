@@ -46,7 +46,7 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
         if (flowIds.Count == 0)
             await FlowTriggerEvents.FinishAsync(db, eventId, FlowTriggerOutcomes.NoFlow, null, cancellation);
         else
-            await RunFlowsAsync(raised, new TriggeredRun(eventId, raised.Trigger, raised.Payload), flowIds, cancellation);
+            await RunFlowsAsync(raised, new TriggeredRun(eventId, raised.Trigger, raised.Payload, raised.SubjectKey), flowIds, cancellation);
     }
 
     // One query: the vault's flows with the trigger, in id order.

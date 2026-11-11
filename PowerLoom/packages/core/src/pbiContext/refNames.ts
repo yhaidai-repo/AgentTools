@@ -1,6 +1,4 @@
-import { isResultKind } from "../tasks/items";
-
-const NOT_TASKS = ["question", "finding"];
+import { isTaskKind } from "../tasks/taskActions";
 
 export function pbiRef(adoId: number): string {
   return `PBI-${adoId}`;
@@ -23,9 +21,9 @@ export function resultRefOf(result: { id: number; runId: number | null }): strin
   return result.runId === null ? `RESULT-${result.id}` : runRef(result.runId);
 }
 
-// Tasks by TASK-<id>; questions, findings and results by their item id.
+// Tasks by TASK-<id>; questions, findings, human tasks and results by their item id.
 export function itemRef(item: { id: string; kind: string }): string {
-  return NOT_TASKS.includes(item.kind) || isResultKind(item.kind) ? item.id : taskRef(item.id);
+  return isTaskKind(item.kind) ? taskRef(item.id) : item.id;
 }
 
 export function ownerRef(owner: { pbiId: number | null; taskId: string | null }): string {

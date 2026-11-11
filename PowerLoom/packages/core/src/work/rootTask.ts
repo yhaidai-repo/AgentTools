@@ -1,6 +1,7 @@
 import { flowMarkersOf } from "../flowSteps";
 import { flowExecution, localItem, type PowerLoomDb } from "@powerloom/db";
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
+import { LOCAL_ITEMS, topOfChain } from "./itemChain";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -35,7 +36,5 @@ function taskNamed(db: PowerLoomDb, id: string): Promise<ItemRow[]> {
 }
 
 function topParentOf(db: PowerLoomDb, task: ItemRow): Promise<ItemRow[]> {
-  const chain = sql`(with recursive chain as (select id, parent_id from local_item where id = ${task.id} union all select parent.id, parent.parent_id from local_item parent join chain on parent.id = chain.parent_id) select id from chain where parent_id is null)`;
-
-  return db.select().from(localItem).where(inArray(localItem.id, chain));
+  return db.select().from(localItem).where(inArray(localItem.id, topOfChain(LOCAL_ITEMS, task.id)));
 }

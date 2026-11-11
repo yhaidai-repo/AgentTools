@@ -13,25 +13,26 @@ public static class PbiChildren
 {
     private const int DepthLimit = 50;
 
+    // The tree under a PBI at any depth ({0} is the PBI, {1} the depth limit): the one text both reads below are made from. A parent
+    // cycle repeats rows until the limit, so the reads group them, and leave the PBI itself out: it is never its own descendant.
+    private const string Tree = """
+        with recursive tree as (
+            select ado_id, 1 as depth from work_item where parent_id = {0}
+            union all
+            select child.ado_id, tree.depth + 1 from work_item child join tree on child.parent_id = tree.ado_id where tree.depth < {1}
+        )
+        """;
+
     // Every work item under the PBI, at any depth, the deepest first, so that deleting them in this order meets no parent.
     public static Task<List<int>> DescendantIdsAsync(PowerLoomDbContext db, int parentId, CancellationToken cancellation)
     {
-        return db.Database.SqlQuery<int>($"""
-            with recursive tree as (
-                select ado_id, 1 as depth from work_item where parent_id = {parentId}
-                union all
-                select child.ado_id, tree.depth + 1 from work_item child join tree on child.parent_id = tree.ado_id where tree.depth < {DepthLimit}
-            )
-            select ado_id as "Value" from tree order by depth desc, ado_id
-            """).ToListAsync(cancellation);
+        return db.Database.SqlQueryRaw<int>(Tree + " select ado_id as \"Value\" from tree where ado_id <> {0} group by ado_id order by max(depth) desc, ado_id", parentId, DepthLimit).ToListAsync(cancellation);
     }
 
     // The work items under the PBI, at any depth, that are not in one of the settled states (tracked: the caller changes them).
-    public static async Task<List<WorkItem>> UnsettledDescendantsAsync(PowerLoomDbContext db, int adoId, IReadOnlyCollection<PipelineStatus> settled, CancellationToken cancellation)
+    public static Task<List<WorkItem>> UnsettledDescendantsAsync(PowerLoomDbContext db, int adoId, IReadOnlyCollection<PipelineStatus> settled, CancellationToken cancellation)
     {
-        var ids = await DescendantIdsAsync(db, adoId, cancellation);
-
-        return await db.WorkItems.Where(row => ids.Contains(row.AdoId) && !settled.Contains(row.PipelineStatus)).ToListAsync(cancellation);
+        return db.WorkItems.FromSqlRaw(Tree + " select work_item.* from work_item where ado_id in (select ado_id from tree where ado_id <> {0})", adoId, DepthLimit).Where(row => !settled.Contains(row.PipelineStatus)).ToListAsync(cancellation);
     }
 
     // The work item itself, as the parent a new child or a bug goes under (a child of a child stays where it is put). Null when
@@ -64,13 +65,6 @@ public static class PbiChildren
     public static Task<RunningRun?> RunningRunOnAnyAsync(PowerLoomDbContext db, List<int> adoIds, CancellationToken cancellation)
     {
         return db.AgentRuns.AsNoTracking().Where(run => run.PbiId != null && adoIds.Contains(run.PbiId.Value) && run.Outcome == RunOutcome.Running).Select(run => new RunningRun(run.Id, run.PbiId!.Value)).FirstOrDefaultAsync(cancellation);
-    }
-
-    public static async Task<long?> RunningRunOnAsync(PowerLoomDbContext db, int adoId, CancellationToken cancellation)
-    {
-        var running = await db.AgentRuns.AsNoTracking().Where(run => run.PbiId == adoId && run.Outcome == RunOutcome.Running).Select(run => run.Id).FirstOrDefaultAsync(cancellation);
-
-        return running == 0 ? null : running;
     }
 
     private static bool HasNoSkills(string skills)

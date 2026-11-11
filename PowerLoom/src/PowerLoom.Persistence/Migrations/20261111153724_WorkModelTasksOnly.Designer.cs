@@ -13,7 +13,7 @@ using PowerLoom.Persistence.Enums;
 namespace PowerLoom.Persistence.Migrations
 {
     [DbContext(typeof(PowerLoomDbContext))]
-    [Migration("20261111135730_WorkModelTasksOnly")]
+    [Migration("20261111153724_WorkModelTasksOnly")]
     partial class WorkModelTasksOnly
     {
         /// <inheritdoc />
@@ -2467,6 +2467,10 @@ namespace PowerLoom.Persistence.Migrations
                     b.Property<string>("VaultPath")
                         .HasColumnType("text")
                         .HasColumnName("vault_path");
+
+                    b.Property<string>("WorkBranch")
+                        .HasColumnType("text")
+                        .HasColumnName("work_branch");
 
                     b.HasKey("AdoId")
                         .HasName("work_item_pkey");
