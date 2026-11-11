@@ -10,8 +10,8 @@ export function adoView(ado: AdoSettings | null): VaultSettingsView["ado"] {
 }
 
 // Read SQL and Local SQL are shaped alike.
-export function sqlView(settings: ReadSqlSettings): VaultSettingsView["readSql"] {
-  return { enabled: settings.enabled, connections: settings.connections.map((connection) => ({ name: connection.name, server: connection.server, database: connection.database, enabled: connection.enabled })) };
+export function sqlView(settings: ReadSqlSettings): VaultSettingsView["localSql"] {
+  return { enabled: settings.enabled, connections: settings.connections.map((connection) => ({ name: connection.name, server: connection.server, database: connection.database, enabled: connection.enabled, hostPort: connection.hostPort ?? null })) };
 }
 
 export function azureView(settings: ReadAzureSettings, signedInAs: string | null): VaultSettingsView["readAzure"] {

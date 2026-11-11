@@ -4,4 +4,6 @@ export interface SqlConnectionRow {
   server: string;
   database: string;
   enabled: boolean;
+  /** Local SQL only: the server's port on this PC's loopback; null = none published. */
+  hostPort?: number | null;
 }

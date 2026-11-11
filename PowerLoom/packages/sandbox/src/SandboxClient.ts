@@ -24,6 +24,8 @@ import type { SqlBackupRequest } from "./models/SqlBackupRequest";
 import type { SqlInstanceConnection } from "./models/SqlInstanceConnection";
 import type { SqlInstanceSummary } from "./models/SqlInstanceSummary";
 import type { SqlLoadResult } from "./models/SqlLoadResult";
+import type { SqlPortPublication } from "./models/SqlPortPublication";
+import type { SqlPortWish } from "./models/SqlPortWish";
 import type { SqlRestoreRequest } from "./models/SqlRestoreRequest";
 import type { SqlRestoreResult } from "./models/SqlRestoreResult";
 import type { StdinRequest } from "./models/StdinRequest";
@@ -121,9 +123,14 @@ export class SandboxClient {
     return this.call("DELETE", `/sandboxes?ownerPrefix=${encodeURIComponent(ownerPrefix)}`);
   }
 
-  /** Starts a Local SQL Server container for the vault; its answer is the only one that carries the password. `memoryMb`: its memory limit; the service's own when left out. */
-  provisionSql(vault: string, name: string, memoryMb?: number): Promise<SandboxAnswer<SqlInstanceConnection>> {
-    return this.call("POST", "/sql-local", { vault, name, memoryMb }, SQL_WORK_TIMEOUT_MS);
+  /** Starts a Local SQL Server container for the vault; its answer is the only one that carries the password. `memoryMb`: its memory limit; the service's own when left out. `port`: the loopback port to publish; one of the service's range when none is named. */
+  provisionSql(vault: string, name: string, memoryMb?: number, port: SqlPortWish = {}): Promise<SandboxAnswer<SqlInstanceConnection>> {
+    return this.call("POST", "/sql-local", { vault, name, memoryMb, ...port }, SQL_WORK_TIMEOUT_MS);
+  }
+
+  /** Publishes a loopback port of this PC on an existing container: one that has none is recreated with it (data and backups stay on their volumes). `port`: one of the service's range when none is named. A container that was stopped is recreated and left stopped. */
+  publishSqlPort(vault: string, name: string, port: SqlPortWish = {}): Promise<SandboxAnswer<SqlPortPublication>> {
+    return this.call("POST", `${sqlPath(vault, name)}/port`, { ...port }, SQL_WORK_TIMEOUT_MS);
   }
 
   listSql(vault: string): Promise<SandboxAnswer<SqlInstanceSummary[]>> {

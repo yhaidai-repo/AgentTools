@@ -33,7 +33,7 @@ is written in a manifest, a JSON file in the vault.
   personal data are listed as warnings.
 
 ## Tools
-For an agent with the **SQL snapshots** integration on, in a vault whose Read SQL has a connection and that is writable:
+For an agent with the **Local SQL (provision and back up)** grant (`sqlLocalAdmin`; it replaced the separate SQL snapshots grant, and a stored config with the old `sqlSnapshot` on gets the new one on), in a vault whose Read SQL has a connection and that is writable:
 - `sql_snapshot_plan`: a dry run. Reads the catalogue and counts the rows each table would keep; lists problems; when an
   export exists, lists the schema objects that changed since it. Writes nothing.
 - `sql_snapshot_export`: refuses while the plan has errors, then writes a new folder.

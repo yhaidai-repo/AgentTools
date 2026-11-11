@@ -3,7 +3,7 @@ import type { OutsideToolResult } from "../models/OutsideToolResult";
 import { activeClaim } from "./activeClaim";
 import { recentWrites } from "./activityQuery";
 import { claimHeldText, runLabel } from "./guardTexts";
-import { hostOfInstance } from "./instanceHost";
+import { hostAddressOf, hostOfInstance } from "./instanceHost";
 import { minutesBefore, minutesSince } from "./minutes";
 import type { ActivityGroup } from "./models/ActivityGroup";
 import type { SqlLocalEnvironment } from "./models/SqlLocalEnvironment";
@@ -40,7 +40,13 @@ async function stateLine(env: SqlLocalEnvironment, name: string): Promise<string
 
   const instance = listed.value.find((candidate) => candidate.name === name);
 
-  return instance ? `${name} is ${instance.state} (${hostOfInstance(listed.value, env.context.vault, name)}).` : `${name} is not a local SQL Server of this vault: sql_local_provision starts one.`;
+  return instance ? `${name} is ${instance.state} (${hostOfInstance(listed.value, env.context.vault, name)}). ${thisPcText(name, instance.hostPort)}` : `${name} is not a local SQL Server of this vault: sql_local_provision starts one.`;
+}
+
+function thisPcText(name: string, hostPort: number | null | undefined): string {
+  const address = hostAddressOf(hostPort);
+
+  return address ? `From this PC: ${address} (127.0.0.1 only).` : `No port is published on this PC: sql_local_publish gives ${name} one.`;
 }
 
 function writesSection(writes: ActivityGroup[], now: Date, windowMinutes: number): string {

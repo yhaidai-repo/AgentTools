@@ -6,25 +6,23 @@ import type { AgentDeps } from "../models/AgentDeps";
 import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 import type { OutsideToolResult } from "../models/OutsideToolResult";
 import { defineOutsideTool } from "../outsideAccess";
-import { connectionString, databaseInput, resourceOf } from "../sqlTools";
+import { SQL_LOCAL_ADMIN_INTEGRATION } from "../sqlLocal/sqlLocalIntegration";
+import { connectionString, databaseInput, isGranted, resourceOf } from "../sqlTools";
 import { driftSection, latestExportPath, latestExportText, readLatestExport } from "./latestExport";
 import { parseManifest } from "./manifestFile";
 import type { SnapshotToolInput } from "./models/SnapshotToolInput";
 import type { SnapshotToolSpec } from "./models/SnapshotToolSpec";
 import { snapshotFolder } from "./snapshotFolder";
 
-export const SQL_SNAPSHOT_INTEGRATION = "sqlSnapshot";
-
 const manifestInput = z.string().trim().min(1).describe("The manifest's path in the vault (a JSON file), e.g. my-project/sql-snapshot/app.snapshot.json");
 
-// The snapshot tools (user decision 2026-11-07), for an agent with the integration switched on in its Config while its
-// vault's Read SQL has a connection and the vault is writable. They read the source through a Read SQL connection, with
+// The snapshot tools (user decision 2026-11-07), part of the Local SQL (provision and back up) grant since 2026-11-11, so an
+// agent with that grant switched on in its Config gets them while its vault's Read SQL has a connection and the vault is
+// writable. They read the source through a Read SQL connection, with
 // SqlReader's read-only guards but without the chat reader's row cap, and write only into the vault's snapshot folder.
 // Every call goes to the data access log.
 export function createSqlSnapshotTools(deps: AgentDeps, agent: AgentDefinition, context: OutsideAccessContext): ToolDefinition<any>[] {
-  const isOn = agent.capabilities.integrations?.[SQL_SNAPSHOT_INTEGRATION] === true;
-
-  if (!isOn || !deps.sql || deps.sql.connections.length === 0 || !deps.docsVault) {
+  if (!isGranted(agent, SQL_LOCAL_ADMIN_INTEGRATION) || !deps.sql || deps.sql.connections.length === 0 || !deps.docsVault) {
     return [];
   }
 

@@ -21,6 +21,12 @@ describe("settings.get's views", () => {
     assert.match(shown, /"signedInAs":"me@x"/);
   });
 
+  it("show a Local SQL connection's host port, and none for a connection without one", () => {
+    const view = sqlView({ enabled: true, connections: [{ name: "a", server: "x", database: "", connectionString: "s", enabled: true, hostPort: 14330 }, { name: "b", server: "y", database: "", connectionString: "s", enabled: true }] });
+
+    assert.deepEqual(view.connections.map((connection) => connection.hostPort), [14330, null]);
+  });
+
   it("say no token is saved for a vault without its integration", () => {
     assert.deepEqual(adoView(null), { enabled: false, configured: false, orgUrl: "", project: "", team: "", user: "", hasToken: false });
   });

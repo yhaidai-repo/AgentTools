@@ -14,6 +14,8 @@ import type { SqlInstance } from "./models/SqlInstance";
 import type { SqlInstanceName } from "./models/SqlInstanceName";
 import type { SqlLocalConfig } from "./models/SqlLocalConfig";
 import type { SqlLocalOutcome } from "./models/SqlLocalOutcome";
+import type { SqlPortWish } from "./models/SqlPortWish";
+import type { SqlPublication } from "./models/SqlPublication";
 import { refuse, succeed } from "./outcomes";
 import { SnapshotLoader } from "./SnapshotLoader";
 import { SnapshotStage } from "./SnapshotStage";
@@ -47,9 +49,17 @@ export class SqlLocalService {
     this.shell = new SqlContainerShell(docker);
   }
 
-  /** `memoryMb`: the container's memory limit, read from Settings when the server is provisioned; the service's own when left out. */
-  provision(instance: SqlInstanceName, memoryMb?: number): Promise<SqlLocalOutcome<SqlConnection>> {
-    return this.exclusive(instance, () => this.provisionNow(instance, memoryMb));
+  /**
+   * `memoryMb`: the container's memory limit, read from Settings when the server is provisioned; the service's own when left out.
+   * `port`: the loopback port to publish; the first free one of the configured range when none is named.
+   */
+  provision(instance: SqlInstanceName, memoryMb?: number, port: SqlPortWish = {}): Promise<SqlLocalOutcome<SqlConnection>> {
+    return this.exclusive(instance, () => this.provisionNow(instance, memoryMb, port));
+  }
+
+  /** Gives an existing container a loopback port (see SqlContainers.publishPort), then waits for SQL Server. */
+  publishPort(instance: SqlInstanceName, port: SqlPortWish = {}): Promise<SqlLocalOutcome<SqlPublication>> {
+    return this.exclusive(instance, () => this.publishNow(instance, port));
   }
 
   /** The vault's instances, or every vault's when `vault` is empty. */
@@ -92,8 +102,8 @@ export class SqlLocalService {
     return this.exclusive(instance, () => this.containers.remove(instance, withVolumes));
   }
 
-  private async provisionNow(instance: SqlInstanceName, memoryMb: number | undefined): Promise<SqlLocalOutcome<SqlConnection>> {
-    const created = await this.containers.provision(instance, memoryMb);
+  private async provisionNow(instance: SqlInstanceName, memoryMb: number | undefined, port: SqlPortWish): Promise<SqlLocalOutcome<SqlConnection>> {
+    const created = await this.containers.provision(instance, memoryMb, port);
 
     if (!created.ok) {
       return created;
@@ -105,6 +115,19 @@ export class SqlLocalService {
     await context.files.prepareFolder();
 
     return succeed(this.connectionOf(created.value, ready ? created.value.state : "starting"));
+  }
+
+  private async publishNow(instance: SqlInstanceName, port: SqlPortWish): Promise<SqlLocalOutcome<SqlPublication>> {
+    const changed = await this.containers.publishPort(instance, port);
+
+    if (!changed.ok) {
+      return changed;
+    }
+
+    const { instance: now, recreated, previousHostPort } = changed.value;
+    const ready = recreated && now.state === "running" ? await this.contextOf(now).session.waitUntilReady(this.firstStart) : true;
+
+    return succeed({ ...now, state: ready ? now.state : "starting", recreated, previousHostPort });
   }
 
   private exclusive<T>(instance: SqlInstanceName, work: () => Promise<T>): Promise<T> {

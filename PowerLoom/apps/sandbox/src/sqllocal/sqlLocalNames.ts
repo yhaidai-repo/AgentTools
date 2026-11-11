@@ -5,6 +5,7 @@ import { refuse, succeed } from "./outcomes";
 /** On every container, and on its volumes: only what carries it is ever listed or touched. Its value is vault/name. */
 export const SQL_LOCAL_LABEL = "powerloom.sql-local";
 export const SQL_LOCAL_VAULT_LABEL = "powerloom.sql-local.vault";
+export const SQL_LOCAL_HOST_PORT_LABEL = "powerloom.sql-local.host-port";
 export const SQL_PORT = 1433;
 export const SQL_USER = "sa";
 export const DATA_FOLDER = "/var/opt/mssql";
@@ -35,6 +36,11 @@ export function labelKeyOf(ownerPrefix: string): string {
 
 export function vaultLabelKeyOf(ownerPrefix: string): string {
   return `${ownerPrefix}${SQL_LOCAL_VAULT_LABEL}`;
+}
+
+/** On the container only: the port it publishes on the PC, which stays readable while it is stopped. */
+export function hostPortLabelKeyOf(ownerPrefix: string): string {
+  return `${ownerPrefix}${SQL_LOCAL_HOST_PORT_LABEL}`;
 }
 
 export function containerNameOf(ownerPrefix: string, { vault, name }: SqlInstanceName): string {

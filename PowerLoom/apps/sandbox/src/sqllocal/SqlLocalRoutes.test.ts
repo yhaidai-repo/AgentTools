@@ -87,8 +87,73 @@ describe("the Local SQL routes", () => {
 
     assert.equal(answer.status, 201);
     assert.equal(answer.contentType, "application/json");
-    assert.deepEqual(Object.keys(answer.json as object).sort(), ["createdAt", "host", "name", "password", "port", "state", "user", "vault"]);
-    assert.deepEqual({ ...(answer.json as object), createdAt: "x" }, { vault: "shop", name: "main", host: CONTAINER, port: 1433, user: "sa", password: sqlPasswordOf(TOKEN, CONTAINER), state: "running", createdAt: "x" });
+    assert.deepEqual(Object.keys(answer.json as object).sort(), ["createdAt", "host", "hostPort", "name", "password", "port", "state", "user", "vault"]);
+    assert.deepEqual({ ...(answer.json as object), createdAt: "x" }, { vault: "shop", name: "main", host: CONTAINER, port: 1433, user: "sa", password: sqlPasswordOf(TOKEN, CONTAINER), state: "running", createdAt: "x", hostPort: 14330 });
+  });
+
+  it("publishes the host port the request names, and refuses one that is not a whole number from 1024 to 65535", async () => {
+    const fixture = localSqlFixture();
+    const call = await serve(fixture);
+
+    const named = await call("POST", "/sql-local", { vault: "shop", name: "main", hostPort: 15000 });
+    const low = await call("POST", "/sql-local", { vault: "shop", name: "low", hostPort: 80 });
+    const text = await call("POST", "/sql-local", { vault: "shop", name: "text", hostPort: "x" });
+
+    assert.equal((named.json as { hostPort: number }).hostPort, 15000);
+    assert.deepEqual([low.status, text.status], [400, 400]);
+    assert.match((low.json as { error: string }).error, /"hostPort" must be a whole number from 1024 to 65535/);
+    assert.equal(fixture.docker.containers.length, 1);
+  });
+
+  it("passes the port a connection remembers on, and refuses one that is not a port", async () => {
+    const fixture = localSqlFixture();
+    const call = await serve(fixture);
+
+    const preferred = await call("POST", "/sql-local", { vault: "shop", name: "main", preferredHostPort: 15000 });
+    const bad = await call("POST", "/sql-local", { vault: "shop", name: "bad", preferredHostPort: 22 });
+
+    assert.equal((preferred.json as { hostPort: number }).hostPort, 15000);
+    assert.equal(bad.status, 400);
+    assert.match((bad.json as { error: string }).error, /"preferredHostPort" must be a whole number/);
+  });
+
+  it("answers 409 for a named host port that is in use", async () => {
+    const fixture = localSqlFixture();
+    const call = await serve(fixture);
+
+    fixture.docker.foreignPorts.add(15000);
+
+    const answer = await call("POST", "/sql-local", { vault: "shop", name: "main", hostPort: 15000 });
+
+    assert.equal(answer.status, 409);
+    assert.equal(fixture.docker.containers.length, 0);
+  });
+
+  it("publishes a port on an existing container: 200 with what was done and no password", async () => {
+    const fixture = localSqlFixture();
+    const call = await serve(fixture);
+
+    await call("POST", "/sql-local", { vault: "shop", name: "main", hostPort: 15000 });
+
+    const same = await call("POST", `${BASE}/port`, {});
+    const moved = await call("POST", `${BASE}/port`, { hostPort: 15001 });
+
+    assert.equal(same.status, 200);
+    assert.deepEqual({ ...(same.json as object) }, { vault: "shop", name: "main", host: CONTAINER, state: "running", createdAt: (same.json as { createdAt: string }).createdAt, hostPort: 15000, recreated: false, previousHostPort: 15000 });
+    assert.equal(moved.status, 200);
+    assert.equal((moved.json as { recreated: boolean }).recreated, true);
+    assert.equal((moved.json as { hostPort: number }).hostPort, 15001);
+    assert.equal(moved.text.includes("password"), false);
+  });
+
+  it("answers 404 when publishing a port of an unknown instance, and 400 for a bad port or name", async () => {
+    const call = await serve(localSqlFixture());
+
+    const unknown = await call("POST", `${BASE}/port`, {});
+    const badPort = await call("POST", `${BASE}/port`, { hostPort: 22 });
+    const badName = await call("POST", "/sql-local/shop/Bad_Name/port", {});
+
+    assert.deepEqual([unknown.status, badPort.status, badName.status], [404, 400, 400]);
   });
 
   it("starts the container with the memory limit the request names, else the service's own", async () => {

@@ -11,6 +11,9 @@ namespace PowerLoom.SqlIntegration.Features.LocalSql;
 // can't mean either server.
 public sealed partial class LocalSqlConnections(LocalSqlSettingsStore store, ReadSqlSettingsStore readSqlStore, LocalSqlHostCheck hostCheck)
 {
+    private const int MinHostPort = 1024;
+    private const int MaxHostPort = 65535;
+
     public async Task SetEnabledAsync(string vault, bool enabled, CancellationToken cancellation)
     {
         var settings = await store.ReadAsync(vault, cancellation);
@@ -19,16 +22,16 @@ public sealed partial class LocalSqlConnections(LocalSqlSettingsStore store, Rea
         await store.SaveAsync(vault, settings, cancellation);
     }
 
-    public async Task<Outcome<SqlConnectionSettings>> AddAsync(string vault, string name, string connectionString, CancellationToken cancellation)
+    public async Task<Outcome<SqlConnectionSettings>> AddAsync(string vault, string name, string connectionString, int? hostPort, CancellationToken cancellation)
     {
         var settings = await store.ReadAsync(vault, cancellation);
         var readSql = await readSqlStore.ReadAsync(vault, cancellation);
-        var problem = ProblemOf(settings, readSql, name.Trim(), connectionString.Trim());
+        var problem = HostPortProblemOf(hostPort) ?? ProblemOf(settings, readSql, name.Trim(), connectionString.Trim());
 
         if (problem is not null)
             return Outcome<SqlConnectionSettings>.Failure(problem);
 
-        var connection = NewConnection(name.Trim(), connectionString.Trim());
+        var connection = NewConnection(name.Trim(), connectionString.Trim(), hostPort);
 
         settings.Connections.Add(connection);
         await store.SaveAsync(vault, settings, cancellation);
@@ -45,6 +48,26 @@ public sealed partial class LocalSqlConnections(LocalSqlSettingsStore store, Rea
             return Outcome<SqlConnectionSettings>.Failure(NotFound(name));
 
         connection.Enabled = enabled;
+        await store.SaveAsync(vault, settings, cancellation);
+
+        return Outcome<SqlConnectionSettings>.Success(connection);
+    }
+
+    // The published port follows the server: provisioning, publishing a port and a provision of the same name set it.
+    public async Task<Outcome<SqlConnectionSettings>> SetHostPortAsync(string vault, string name, int? hostPort, CancellationToken cancellation)
+    {
+        var problem = HostPortProblemOf(hostPort);
+
+        if (problem is not null)
+            return Outcome<SqlConnectionSettings>.Failure(problem);
+
+        var settings = await store.ReadAsync(vault, cancellation);
+        var connection = settings.Find(name);
+
+        if (connection is null)
+            return Outcome<SqlConnectionSettings>.Failure(NotFound(name));
+
+        connection.HostPort = hostPort;
         await store.SaveAsync(vault, settings, cancellation);
 
         return Outcome<SqlConnectionSettings>.Success(connection);
@@ -86,11 +109,14 @@ public sealed partial class LocalSqlConnections(LocalSqlSettingsStore store, Rea
         return hostProblem is null ? null : Problem.Invalid(hostProblem);
     }
 
-    private static SqlConnectionSettings NewConnection(string name, string connectionString)
+    private static Problem? HostPortProblemOf(int? hostPort) =>
+        hostPort is null or >= MinHostPort and <= MaxHostPort ? null : Problem.Invalid($"A host port is a whole number from {MinHostPort} to {MaxHostPort}.");
+
+    private static SqlConnectionSettings NewConnection(string name, string connectionString, int? hostPort)
     {
         var target = SqlConnectionStrings.Parse(connectionString)!;
 
-        return new SqlConnectionSettings { Name = name, Server = target.Server, Database = target.Database, ConnectionString = connectionString, Enabled = true };
+        return new SqlConnectionSettings { Name = name, Server = target.Server, Database = target.Database, ConnectionString = connectionString, Enabled = true, HostPort = hostPort };
     }
 
     private static Problem NotFound(string name) => Problem.NotFound($"{name} isn't a Local SQL connection of this vault.");

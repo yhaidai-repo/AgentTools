@@ -19,7 +19,7 @@ export function SqlConnectionRowForm({ connection, actions }: { connection: SqlC
         <span className="switch-knob" aria-hidden="true" />
       </label>
       <span className="resource-name-text">{connection.name}</span>
-      <span className="resource-target">{connection.server} · {connection.database || "login's default"}</span>
+      <span className="resource-target">{connection.server} · {connection.database || "login's default"}{connection.hostPort ? ` · localhost,${connection.hostPort} on this PC` : ""}</span>
       <span />
       <span className="resource-actions">
         <button type="button" className="secondary small" disabled={isPending} onClick={() => startTransition(async () => setTestResult(await actions.testSaved(connection.name)))}>{isPending ? "…" : "Test"}</button>

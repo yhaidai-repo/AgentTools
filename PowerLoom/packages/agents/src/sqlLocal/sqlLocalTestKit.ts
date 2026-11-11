@@ -17,7 +17,7 @@ export const context: OutsideAccessContext = { vault: "work", agentId: "data-fix
 export const granted = { capabilities: { integrations: { sqlLocalAdmin: true } } } as unknown as AgentDefinition;
 export const notGranted = { capabilities: { integrations: { localSql: true } } } as unknown as AgentDefinition;
 
-export const instance = { vault: "work", name: "dev", host: "powerloom-sql-work-dev", port: 1433, user: "sa", password: SA_PASSWORD, state: "running" };
+export const instance = { vault: "work", name: "dev", host: "powerloom-sql-work-dev", port: 1433, user: "sa", password: SA_PASSWORD, state: "running", hostPort: 14330 };
 
 export function ok<T>(value: T): SandboxAnswer<T> {
   return { ok: true, value };
@@ -42,7 +42,7 @@ export interface ClientCall {
 
 // A sandbox client that answers each method as told (the empty list or null for one not told) and remembers every call.
 export function fakeClient(answers: Record<string, SandboxAnswer<unknown>>, calls: ClientCall[]): SandboxClient {
-  const methods = ["listSql", "sqlConnection", "provisionSql", "loadSql", "createSqlBackup", "listSqlBackups", "restoreSql", "resetSql", "removeSql"];
+  const methods = ["listSql", "sqlConnection", "provisionSql", "publishSqlPort", "loadSql", "createSqlBackup", "listSqlBackups", "restoreSql", "resetSql", "removeSql"];
   const client: Record<string, unknown> = {};
 
   for (const method of methods) {
@@ -77,7 +77,7 @@ export interface KitOptions {
   files?: Record<string, string>;
   localSqlOn?: boolean;
   /** The vault's Local SQL connections as the backend has them now. */
-  localConnections?: { name: string; server: string }[];
+  localConnections?: { name: string; server: string; hostPort?: number; enabled?: boolean }[];
   registrationStatus?: number;
   registrationBody?: string;
   deps?: Partial<AgentDeps>;
@@ -104,7 +104,7 @@ export function kit(options: KitOptions = {}): Kit {
   const queries: RecordedQuery[] = [];
   const caller = { ...context, ...options.caller };
   const deps = { outside: { log, requests }, sandbox, docsVault: fakeVault(options.files ?? {}), powerloomUrl: "http://powerloom:8080", sql: null, localSql: null, db: fakeLogDb(options.logRows ?? (() => []), queries), ...options.deps } as unknown as AgentDeps;
-  const connections = (options.localConnections ?? []).map((connection) => ({ ...connection, database: "", connectionString: "", enabled: true }));
+  const connections = (options.localConnections ?? []).map((connection) => ({ database: "", connectionString: "", enabled: true, ...connection }));
   const sqlLocalOptions = { fetcher, readLocalSql: async () => ({ enabled: options.localSqlOn ?? true, connections }), readMemoryMb: async () => TEST_MEMORY_MB, now: () => options.now ?? NOW, activityWindowMinutes: 15 };
   const tools = createSqlLocalTools(deps, granted, caller, sqlLocalOptions);
   const env: SqlLocalEnvironment = { deps, access: sandbox as unknown as SqlLocalEnvironment["access"], context: caller, options: sqlLocalOptions };

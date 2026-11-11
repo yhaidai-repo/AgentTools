@@ -9,9 +9,19 @@ export type RegistryAnswer = { ok: true } | { ok: false; message: string };
 // Registers the container as the vault's Local SQL connection through PowerLoom's API. The sign-in goes only into this
 // request's body: every text that leaves here has it cut out, so it reaches neither the agent nor the log.
 export function registerConnection(env: SqlLocalEnvironment, connection: SqlInstanceConnection): Promise<RegistryAnswer> {
-  const body = JSON.stringify({ name: connection.name, connectionString: connectionStringOf(connection) });
+  const body = JSON.stringify({ name: connection.name, connectionString: connectionStringOf(connection), hostPort: connection.hostPort ?? null });
 
   return callApi(env, "POST", connectionsPath(env), body, connection.password);
+}
+
+// Sets the port on the PC's loopback the vault's Local SQL connection remembers for its server (a provision of the same name asks for it again).
+export function setConnectionPort(env: SqlLocalEnvironment, name: string, hostPort: number): Promise<RegistryAnswer> {
+  return callApi(env, "PUT", `${connectionsPath(env)}/${encodeURIComponent(name)}/host-port`, JSON.stringify({ hostPort }));
+}
+
+// Switches the vault's Local SQL connection on or off; a server removed with its data kept leaves its connection switched off.
+export function setConnectionEnabled(env: SqlLocalEnvironment, name: string, enabled: boolean): Promise<RegistryAnswer> {
+  return callApi(env, "PUT", `${connectionsPath(env)}/${encodeURIComponent(name)}/enabled`, JSON.stringify({ enabled }));
 }
 
 // Removes the vault's Local SQL connection of that name; the backend answers ok for a name it does not know.

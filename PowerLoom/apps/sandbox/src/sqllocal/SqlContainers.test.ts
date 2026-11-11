@@ -12,7 +12,7 @@ function failureOf(outcome: SqlLocalOutcome<unknown>): { status: number; reason:
 }
 
 describe("provisioning", () => {
-  it("creates the two labelled volumes and a container on the service's network with no published port", async () => {
+  it("creates the two labelled volumes and a container on the service's network, publishing a loopback port", async () => {
     const { docker, service } = localSqlFixture();
 
     const outcome = await service.provision(INSTANCE);
@@ -27,8 +27,7 @@ describe("provisioning", () => {
     assert.equal(container.options?.HostConfig?.NetworkMode, "compose_default");
     assert.deepEqual(container.options?.HostConfig?.RestartPolicy, { Name: "unless-stopped" });
     assert.equal(container.options?.HostConfig?.Memory, 2048 * 1024 * 1024);
-    assert.equal(container.options?.HostConfig?.PortBindings, undefined);
-    assert.equal(container.options?.ExposedPorts, undefined);
+    assert.deepEqual(container.options?.HostConfig?.PortBindings, { "1433/tcp": [{ HostIp: "127.0.0.1", HostPort: "14330" }] });
     assert.deepEqual(container.options?.HostConfig?.Mounts?.map((mount) => [mount.Source, mount.Target]), [["powerloom-sql-data-shop-main", "/var/opt/mssql"], ["powerloom-sql-backup-shop-main", "/var/opt/mssql/backup"]]);
   });
 
@@ -199,7 +198,7 @@ describe("an owner prefix", () => {
     assert.deepEqual([...docker.volumes.keys()].sort(), ["flowdev-powerloom-sql-backup-shop-main", "flowdev-powerloom-sql-data-shop-main"]);
     assert.equal(docker.volumes.get("flowdev-powerloom-sql-data-shop-main")?.["flowdev-powerloom.sql-local"], "shop/main");
     assert.equal(container.name, PREFIXED);
-    assert.deepEqual(container.labels, { "flowdev-powerloom.sql-local": "shop/main", "flowdev-powerloom.sql-local.vault": "shop" });
+    assert.deepEqual(container.labels, { "flowdev-powerloom.sql-local": "shop/main", "flowdev-powerloom.sql-local.vault": "shop", "flowdev-powerloom.sql-local.host-port": "14330" });
     assert.deepEqual(container.options?.HostConfig?.Mounts?.map((mount) => mount.Source), ["flowdev-powerloom-sql-data-shop-main", "flowdev-powerloom-sql-backup-shop-main"]);
     assert.equal(outcome.ok && outcome.value.host, PREFIXED);
     assert.equal(outcome.ok && outcome.value.password, sqlPasswordOf(TOKEN, PREFIXED));
