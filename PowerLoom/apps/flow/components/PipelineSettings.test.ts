@@ -23,7 +23,7 @@ describe("a pipeline header's trigger and approval", () => {
 
     assert.match(html, /aria-label="Trigger"/);
     assert.match(html, /<option value="" selected="">Trigger: none<\/option>/);
-    for (const label of ["New bug", "New PBI", "New ADO task", "PR assigned", "New PR comment"]) assert.match(html, new RegExp(`>${label}</option>`));
+    for (const label of ["New bug", "New PBI", "PR assigned", "New PR comment"]) assert.match(html, new RegExp(`>${label}</option>`));
     assert.match(html, /aria-label="Approval"/);
     assert.match(html, /<option value="ask" selected="">Approval: Ask<\/option>/);
     assert.match(html, /<option value="auto">Approval: Auto<\/option>/);

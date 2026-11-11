@@ -26,6 +26,7 @@ public partial class FlowTriggerEventConfiguration : IEntityTypeConfiguration<Fl
         entity.Property(e => e.RaisedAt)
             .HasDefaultValueSql("now()")
             .HasColumnName("raised_at");
+        entity.Property(e => e.ClaimedAt).HasColumnName("claimed_at");
 
         entity.HasOne(d => d.VaultNavigation).WithMany()
             .HasForeignKey(d => d.Vault)

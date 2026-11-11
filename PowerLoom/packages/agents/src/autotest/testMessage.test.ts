@@ -90,10 +90,10 @@ describe("renderTestReport with results carried over from an earlier report", ()
     const carried: TestReport = {
       ...report,
       cases: [...report.cases, { ref: "agent", title: "Export rejects a locked request", criterion: "AC 5", steps: ["Click Export on a locked request"], data: "none", expected: "An error", state: "blocked", blockedBy: "new:1" }],
-      results: [...report.results, { case: "Export rejects a locked request", criterion: "AC 5", verdict: "fail", observed: "Exported anyway", artifacts: [], bug: "bug:1" }],
+      results: [...report.results, { case: "Export rejects a locked request", criterion: "AC 5", verdict: "fail", observed: "Exported anyway", artifacts: [], bug: "BUG-30474-001" }],
     };
 
-    const body = renderTestReport(carried, ["HT-30474-014"], ["BUG-30474-001"]);
+    const body = renderTestReport(carried, ["HT-30474-014"]);
 
     assert.match(body, /\| Full Report shows the summary \| pass \| Summary visible \|  \| trace\.zip \|/);
     assert.match(body, /\| API returns 200 for XB \| blocked \| No XB data; waits for Q-30474-007 \|  \|  \|/);

@@ -127,34 +127,56 @@ docker compose up -d --build
   An app update that changes its metadata/link formats may need a reader update.
 
 ## Sync triggers (Flow)
-- Per vault, the ADO sync and the pull request sync are each handled by Management (the default: the sync queues agent tasks as
-  before) or by Flow: `vault:<name>:syncHandler:ado` and `…:pr` in the `config` table, read and written by
-  `GET`/`PUT /api/vaults/{vault}/sync-handlers` and the MCP tool `sync_saveHandlers`. In Flow mode the sync queues no `agent:*`
-  task; it publishes `SyncTriggerRaised` for the flows whose `trigger` names the event. No trigger has an "assigned" condition.
+Management and Flow stay apart (user decision 2026-11-11). A sync makes work items and publishes events; it never creates an agent
+task. There is no per-vault "Handled by" setting (the `vault:<name>:syncHandler:*` keys were deleted by migration): the events are
+always published, and an event no flow listens to is only recorded.
+- **Syncs.** The ADO sync mirrors PBIs and bugs (QA's `[BUG]` Tasks are bug work items) and publishes `ado.newBug` and `ado.newPbi`; the
+  mail import raises `ado.newPbi` for the PBIs it brings; the pull request sync publishes `pr.assigned` and `pr.newComment`; the draft
+  scan (every 10 minutes) lists drafts and closes merge tasks whose draft is gone, but creates no tech-writer task. No Management
+  refinement task, bug batch task or follow-up review comes out of a sync. Because nothing makes merge tasks, the `drafts` wait of
+  `TaskValidation` holds an agent only for a draft that has an open or running merge task; unmerged drafts show in the PBI note's "Vault drafts" table.
+  Bug batch tasks made before this (`data.bugs`) are left to close and never stand in for the PBI's own refinement.
+- **Management runs are manual.** A run starts by a person (Run on a task, Prepare or plan a PBI, `task_create`, an agent's Run now,
+  re-run) or by an agent in the pipeline (a task `hand_off` or `create_task` made). Agents' dispatch takes only tasks that exist
+  because of a person or an agent (and your own task schedules, which you configured).
+- **Flow tasks stay out of Management's pipeline.** A task of a flow execution (`data.flowExecutionId`) stays in the task lists and on
+  the PBI page, but `AgentTasks.OpenTasks` (the one-per-PBI check of Prepare and `task_create`), the "Other agents' tasks" wait
+  (`TaskValidation`) and the PBI's status derivation (`PbiStatusSync`) ignore it. A task of an execution waits only for work outside
+  its own execution.
 - A flow's `trigger` is a setting of the flow (`flow.trigger`, set with `flow_save`), not a canvas node, and so is its
   `approval` (`flow.approval`, ask by default): every execution of the flow, by hand or by a trigger, uses the flow's approval.
   - `ado.newBug`: the new bugs of one parent PBI go as one event per parent per sync (key `parentId:` + a hash of the sorted
     `bugId:appearance` list); the flow runs on the parent and the bugs (id, title, repro) are in the start nodes' task body. A bug
-    appears when it is first seen and again when it is reopened (ADO Resolved/Closed/Done/Removed → open, or reopened in PowerLoom); a text edit never fires again. Each bug gets its note and, in Flow mode, no task or stage. Nothing
-    waits for an earlier event: a bug that comes later is in a later sync's group.
-  - `ado.newPbi`: a new PBI from the mail import (`ImportSync.PrepareNewAsync`, replacing its Prepare) or from the sync (key `adoId`).
-  - `ado.newTask`: a new ADO Task in the sync's scope (key `adoId`); runs on its parent PBI, the Task's title and description in the
-    start nodes' task body. `ado.newTask` and `ado.newPbi` seed what exists on the first Flow-mode run.
+    appears when it is first seen and again when it is reopened (ADO Resolved/Closed/Done/Removed → open, or reopened in PowerLoom); a
+    text edit never fires again. Each bug gets its note, and no task or stage. Nothing waits for an earlier event: a bug that comes later
+    is in a later sync's group.
+  - `ado.newPbi` (the one trigger for new work; `ado.newTask` was folded into it and a migration moved flows saved with it): fires once
+    per PBI (key `adoId`) as it comes into PowerLoom's scope, through a new ADO Task assigned in the sprint, a mail import or a new PBI. A
+    PBI that fired does not fire again for its next Task. The first run of a vault seeds the PBIs it already has as seen. A PBI or bug
+    PowerLoom created itself (`Source = Local`) never raises it.
   - `pr.assigned` (a PR newly listed for the user, key `prId`) and `pr.newComment` (other reviewers' new comments on a reviewed PR,
     key `prId:threads:comments`) run on a review task made for the run and claimed by the flow's first agent. A comment that
-    references a Bug work item (`#id`, `_workitems/edit/id`; not `PR #n`) is the bug's: no `pr.newComment`, no follow-up review in Management; the
-    bug (fetched when PowerLoom lacks it) joins the next bug batch.
-- Management groups bugs too: one new refinement task on the parent PBI covering only the listed bugs (each bug still gets its own
-  note, once the task exists; they are marked handed over in the transaction that creates it). The parent's status does not change; the
-  bugs follow the task's status (refined when it is done). A later bug gets a later task. `bug.report` starts its parent's batch
-  at once; a bug reported by a task of a flow execution (the server reads the execution from the `taskId` given, which the autotest agent
-  sends) is that execution's (`bug.handled_*`) and fires nothing. `flow_save` leaves a flow's trigger and approval as they are when
-  they are left out (`none` clears the trigger).
+    references a Bug work item (`#id`, `_workitems/edit/id`; not `PR #n`) is the bug's: no `pr.newComment`; the bug (fetched when
+    PowerLoom lacks it) is published with the next bug event.
+- **Reported bugs** (`POST /api/bugs`, the one path: the `bug_report` tool of MCP chats, and `report_bug` for agents in runs, granted by the
+  "Report bugs" integration on the agent's Config and on by default for Autotest; it creates the bug at once with the run's task and run, and cites evidence the run read)
+  are PowerLoom work items of type Bug under the PBI they were found on (a link to a child item files it under the child's parent),
+  linked (`bug.reported_task_id`, `bug.reported_run_id`, `bug.handled_execution_id`, `bug.pr_id`) to the reporting task, its run, the flow
+  execution and the pull request when known. A report publishes `ado.newBug` at once, in one event with the parent's other bugs not
+  handed over yet, and makes no Management task. A bug reported by a task of a flow execution (the server reads the execution from the
+  `taskId` given, which the autotest agent sends) is that execution's (`bug.handled_*`) and publishes nothing. Bugs reported before this
+  rule stay as they are (`[BUG]` Tasks). The same report (vault, PBI, title, repro, priority, plus an agent's own request identity) within 24 hours returns the bug already made (`BugIdentity`, `bug_report_receipt.created_at`); a changed field is a new report. `flow_save` leaves a flow's trigger and approval as they are when they are left out (`none`
+  clears the trigger).
 - `flow_trigger_event` records each event once per vault, trigger and key with its outcome (`started`, `no-flow`, `failed`;
   `seeded` for what existed before detection began), and `flow_execution.trigger_event_id` says which event started an execution.
   Every flow on the trigger runs, one paid execution each; with none, the event is only recorded. An event is recorded before its message
   is published: a pending one is published again by a minute sweep after three minutes, and an exception in a flow's start leaves the event
-  `partial`/`failed` for the retry (5 s, 30 s, 2 min, then the dead letters), which runs only the flows without an execution.
+  `partial`/`failed` for the retry (5 s, 30 s, 2 min, then the dead letters), which runs only the flows without an execution. A message
+  claims its event (`running`, `claimed_at`) with one conditional write, so two messages never run the same event at once; a claim not
+  finished in five minutes is taken again by the sweep, and one whose message failed before writing an outcome goes back to `pending`
+  at once (`ReleaseAsync`) for the retry. A bug group is published under a per-parent advisory lock with the eligible bugs
+  read again inside it, so racing reports and syncs publish each bug once. The first PR check of a vault that Management handled counts the comments already
+  there as seen (`vault:<name>:prCommentsSeeded`), so only later ones raise `pr.newComment`; the migration marked the vaults that ran on Flow as seeded.
 
 ## Backups
 - `backup` service: one `pg_dump` at start, then daily at `BACKUP_CRON` (UTC) into `BACKUP_PATH` (default `./backups`); keeps `BACKUP_KEEP_DAYS` (14).

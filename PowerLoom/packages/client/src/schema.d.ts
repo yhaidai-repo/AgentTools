@@ -352,30 +352,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/vaults/{vault}/sync-handlers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * GET_api_vaults_vault_sync_handlers
-         * @description GET_api_vaults_vault_sync_handlers
-         */
-        get: operations["GET_api_vaults_vault_sync_handlers"];
-        /**
-         * PUT_api_vaults_vault_sync_handlers
-         * @description PUT_api_vaults_vault_sync_handlers
-         */
-        put: operations["PUT_api_vaults_vault_sync_handlers"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/status": {
         parameters: {
             query?: never;
@@ -3090,6 +3066,8 @@ export interface components {
             actor: null | string;
             clientRequestId?: null | string;
             reportingTaskId?: null | string;
+            /** Format: int64 */
+            reportingRunId?: null | number;
         };
         ReportedBug: {
             /** Format: int32 */
@@ -3227,10 +3205,6 @@ export interface components {
         SaveSkillsRequest: {
             skills: components["schemas"]["SkillChoice"][];
         };
-        SaveSyncHandlersRequest: {
-            ado: null | string;
-            pr: null | string;
-        };
         SaveTaskNotesRequest: {
             text: string;
             loadedText: null | string;
@@ -3362,10 +3336,6 @@ export interface components {
         StoredAttachments: {
             ids: number[];
             refs: string[];
-        };
-        SyncHandlersSetting: {
-            ado: string;
-            pr: string;
         };
         SyncPbisRequest: {
             vault: string;
@@ -4063,79 +4033,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StoredAttachments"];
-                };
-            };
-        };
-    };
-    GET_api_vaults_vault_sync_handlers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                vault: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SyncHandlersSetting"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    PUT_api_vaults_vault_sync_handlers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                vault: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveSyncHandlersRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SyncHandlersSetting"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

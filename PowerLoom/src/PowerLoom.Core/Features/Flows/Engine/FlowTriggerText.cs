@@ -7,9 +7,8 @@ using PowerLoom.Persistence.Entities;
 
 namespace PowerLoom.Features.Flows.Engine;
 
-// What the event that started an execution tells its start nodes beyond the PBI they work on (user decision 2026-11-09): a
-// new ADO Task is not a task of PowerLoom's, so its title and description travel in the body of the start nodes' tasks; a bug
-// batch lists its bugs (id, title, repro steps) the same way, since the PBI is their parent. A new PBI is the PBI itself, and a
+// What the event that started an execution tells its start nodes beyond the PBI they work on (user decision 2026-11-09): a bug
+// batch lists its bugs (id, title, repro steps) in the body of the start nodes' tasks, since the PBI is their parent. A new PBI is the PBI itself, and a
 // pull request is the review task the run claims. A start over carries no event of its own: the event is the one of the
 // execution it began from, however many start overs back, and the bugs the old execution found, which moved to the new one,
 // are listed the same way.
@@ -72,13 +71,14 @@ public static class FlowTriggerText
     {
         return trigger switch
         {
-            FlowTriggers.NewTask => NewTaskText(subjectKey, payload),
+            FlowTriggers.FoldedNewTask => FoldedNewTaskText(subjectKey, payload),
             FlowTriggers.NewBug => BugsText(payload),
             _ => null,
         };
     }
 
-    private static string NewTaskText(string adoId, SyncTriggerPayload payload)
+    // An event of the folded trigger: a new ADO Task is no task of PowerLoom's, so its title and description travel in the start nodes' body.
+    private static string FoldedNewTaskText(string adoId, SyncTriggerPayload payload)
     {
         var lines = new[] { $"New ADO Task {adoId} under PBI-{payload.PbiId}: {payload.Title}", payload.Description };
 

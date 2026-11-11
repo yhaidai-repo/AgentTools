@@ -105,38 +105,47 @@ public static class TaskValidation
         return missing.Select(url => $"Linked document without content: {url}").ToList();
     }
 
-    // Drafts the agent itself captured don't hold it back, nor do drafts whose merge task is blocked: nothing would merge
-    // them, so they would hold every agent forever; the user gets a task for each instead (user decision 2026-10-13).
+    // A draft holds an agent back only while a merge task for it is open or running (user decision 2026-11-11: no sync or scan makes
+    // merge tasks any more, so a draft nobody was asked to merge would hold every agent forever). Drafts the agent itself captured
+    // don't hold it back either, nor do drafts whose merge task is blocked. Unmerged drafts show in the PBI note's "Vault drafts" table
+    // (PipelineRegions), so a person sees them.
     private static async Task<List<string>> UnmergedDraftsAsync(PowerLoomDbContext db, string agentId, string vault, int pbiId, CancellationToken cancellation)
     {
         var drafts = await db.VaultCaptures.AsNoTracking()
             .Where(capture => capture.PbiId == pbiId && UnmergedDrafts.Contains(capture.Status))
             .Join(db.AgentRuns.AsNoTracking(), capture => capture.RunId, run => run.Id, (capture, run) => new { capture.Name, run.Stage })
             .ToListAsync(cancellation);
-        var stuck = await StuckDraftsAsync(db, vault, cancellation);
-        var names = drafts.Where(draft => draft.Stage != agentId && !stuck.Contains(draft.Name)).Select(draft => draft.Name).ToList();
+        var beingMerged = await DraftsBeingMergedAsync(db, vault, cancellation);
+        var names = drafts.Where(draft => draft.Stage != agentId && beingMerged.Contains(draft.Name)).Select(draft => draft.Name).ToList();
 
         return names.Count > 0 ? [$"Vault drafts not merged: {string.Join(", ", names)}"] : [];
     }
 
-    private static async Task<HashSet<string>> StuckDraftsAsync(PowerLoomDbContext db, string vault, CancellationToken cancellation)
+    private static async Task<HashSet<string>> DraftsBeingMergedAsync(PowerLoomDbContext db, string vault, CancellationToken cancellation)
     {
         var names = await db.Database
-            .SqlQuery<string>($"select data->>'draft' as \"Value\" from local_item where vault = {vault} and kind = 'docs' and status = 'blocked' and data->>'draft' is not null")
+            .SqlQuery<string>($"select data->>'draft' as \"Value\" from local_item where vault = {vault} and kind = 'docs' and status in ('open', 'in-progress') and data->>'draft' is not null")
             .ToListAsync(cancellation);
 
         return names.ToHashSet();
     }
 
-    // Other agents' work is the PBI's open agent tasks of another kind (e.g. design waits for research), whoever takes them.
+    // Other agents' work is the PBI's open agent tasks of another kind (e.g. design waits for research), whoever takes them. A
+    // Management task ignores the tasks of flow executions; a task of an execution ignores that execution's own tasks and waits only
+    // for work outside it (user decision 2026-11-11).
     private static async Task<List<string>> OtherAgentsOpenTasksAsync(PowerLoomDbContext db, string agentId, LocalItem task, CancellationToken cancellation)
     {
         var mine = AgentStages.AssigneeOf(agentId);
-        var others = await db.LocalItems.AsNoTracking()
+        var others = await PipelineOf(db, task).AsNoTracking()
             .Where(item => item.PbiId == task.PbiId && item.Assignee.StartsWith("agent:") && item.Assignee != mine && item.Kind != task.Kind && (item.Status == ItemStatus.Open || item.Status == ItemStatus.InProgress))
             .OrderBy(item => item.Id).ToListAsync(cancellation);
 
         return others.Select(other => $"Waiting for {AgentStages.WorkerOf(other)}: {other.Id}").ToList();
+    }
+
+    private static IQueryable<LocalItem> PipelineOf(PowerLoomDbContext db, LocalItem task)
+    {
+        return FlowTasks.ExecutionIdOf(task.Data) is { } executionId ? FlowTasks.OutsideExecution(db, executionId) : FlowTasks.OutsideFlows(db);
     }
 
     private static string? UrlOf(string data)

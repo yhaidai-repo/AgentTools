@@ -5,12 +5,12 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.AdoIntegration.Client;
 using PowerLoom.AdoIntegration.Client.Models;
+using PowerLoom.AdoIntegration.Features.SyncPullRequests.Models;
 using PowerLoom.AdoIntegration.Settings;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Repos;
 using PowerLoom.Domain.Reviews;
 using PowerLoom.Features.Flows;
-using PowerLoom.Infrastructure.AgentConfig;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
@@ -20,17 +20,17 @@ using PowerLoom.Persistence.Settings;
 namespace PowerLoom.AdoIntegration.Features.SyncPullRequests;
 
 // One check of the vault's pull requests; the database only (the review's notes come from the review runs).
-public sealed class PullRequestSync(PowerLoomDbContext db, AgentConfigReader agents, ILocalBranches localBranches, IAdoClientFactory clients, SyncTriggerPublisher triggers, BugReferences bugReferences)
+public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localBranches, IAdoClientFactory clients, SyncTriggerPublisher triggers, BugReferences bugReferences)
 {
     private const string Actor = "pull-requests";
     private const string UnlistedReason = "The PR was completed or abandoned in Azure DevOps, or you're no longer a reviewer.";
-    // An agent's "Azure DevOps (read)" integration (the agents' ADO_INTEGRATION key), and the task type reviews are.
-    private const string ReadsAdo = "adoTestCases";
-    private const string ReviewTaskType = "review";
     private const string BranchGoneReason = "The branch was deleted in Azure DevOps.";
     private const string PcBranchGoneReason = "The branch is gone from this PC and isn't in Azure DevOps.";
     private const string RepoNotSelectedReason = "Its repo isn't selected for code review in Settings, or is disabled there.";
     private const int CommentsKeyLength = 12;
+
+    // Per vault: set once the comments that were there before the events existed were counted as seen.
+    public const string CommentsSeededSetting = "prCommentsSeeded";
 
     public async Task<string> RunAsync(string vault, AdoSettings ado, PullRequestSettings settings, IAdoClient client, long? runId, CancellationToken cancellation)
     {
@@ -48,28 +48,25 @@ public sealed class PullRequestSync(PowerLoomDbContext db, AgentConfigReader age
 
         await MarkListedAsync(listed, cancellation);
 
-        var flow = await triggers.IsFlowAsync(vault, SyncHandlerKinds.PullRequests, cancellation);
         var added = await AddNewReviewsAsync(listed, cancellation);
         var closed = await CloseUnlistedAsync(vault, listed, mine, cancellation);
         var branches = await RefreshBranchReviewsAsync(vault, ado, client, cancellation);
-        var followUps = await QueueForReviewerCommentsAsync(vault, listed, ado, client, flow, runId, cancellation);
+        var comments = await RaiseReviewerCommentsAsync(vault, listed, ado, client, runId, cancellation);
 
-        if (flow)
-            await RaiseAssignedAsync(vault, added, mine, cancellation);
+        await RaiseAssignedAsync(vault, added, mine, cancellation);
 
         var branchNote = branches > 0 ? $", {branches} branch review(s) moved or closed" : "";
 
-        return Summary(listed.Count, mine.Count - listed.Count, updated.Count, changed.Count - updated.Count, added.Count, closed, followUps) + branchNote;
+        return Summary(listed.Count, mine.Count - listed.Count, updated.Count, changed.Count - updated.Count, added.Count, closed, comments) + branchNote;
     }
 
-    private static string Summary(int listed, int notSelected, int updated, int waiting, int added, int closed, FollowUps? followUps)
+    private static string Summary(int listed, int notSelected, int updated, int waiting, int added, int closed, CommentEvents comments)
     {
         var notSelectedNote = notSelected > 0 ? $" ({notSelected} more in repos not selected or disabled)" : "";
         var waitingNote = waiting > 0 ? $" ({waiting} next run)" : "";
-        var failedNote = followUps is { Failed: > 0 } ? $" ({followUps.Failed} PR(s) whose threads couldn't be read)" : "";
-        var followUpNote = followUps is null ? "" : $", {followUps.Queued} follow-up review(s) for reviewer comments{failedNote}";
+        var failedNote = comments.Failed > 0 ? $" ({comments.Failed} PR(s) whose threads couldn't be read)" : "";
 
-        return $"{listed} PR(s) you review{notSelectedNote}, {updated} updated{waitingNote}, {added} new review(s), {closed} closed{followUpNote}";
+        return $"{listed} PR(s) you review{notSelectedNote}, {updated} updated{waitingNote}, {added} new review(s), {closed} closed, {comments.Raised} reviewer comment event(s){failedNote}";
     }
 
     // New PRs and PRs with a new push need their details (pushes, linked work items); the rest are unchanged.
@@ -199,8 +196,8 @@ public sealed class PullRequestSync(PowerLoomDbContext db, AgentConfigReader age
         await db.PullRequests.Where(row => ids.Contains(row.Id) && !row.IsListed).ExecuteUpdateAsync(set => set.SetProperty(row => row.IsListed, true), cancellation);
     }
 
-    // A PR newly listed for the user (its review was just created) is raised as `pr.assigned` when Flow handles the PR sync; a
-    // PR the user added by its branch isn't assigned to them. Nothing is queued: the flow decides what runs.
+    // A PR newly listed for the user (its review was just created) is raised as `pr.assigned`; a PR the user added by its branch
+    // isn't assigned to them. Nothing is queued: the flows that listen decide what runs (user decision 2026-11-11).
     private async Task RaiseAssignedAsync(string vault, List<int> added, List<AdoPullRequest> mine, CancellationToken cancellation)
     {
         var raised = mine.Where(pr => added.Contains(pr.Id)).Select(pr => new SyncTriggerRaised(vault, FlowTriggers.PrAssigned, pr.Id.ToString(), new SyncTriggerPayload(pr.Title, "", PrId: pr.Id, Commit: pr.SourceCommit))).ToList();
@@ -238,60 +235,92 @@ public sealed class PullRequestSync(PowerLoomDbContext db, AgentConfigReader age
         return closed;
     }
 
-    // Other reviewers' new comments on a reviewed PR queue a follow-up review task in the pool (user decision 2026-10-16),
-    // while an enabled agent taking review tasks has Azure DevOps (read) on (null: none would read the comments). No new comment, no
-    // run: a push alone or an edited comment queues nothing (user decision 2026-10-16). Each comment counts once: the review remembers what the sync saw, so a run
-    // that fails doesn't queue again. The first check of a review counts only comments posted after it was reviewed.
-    // Your comments and the PR author's queue nothing; a PR with a review task open waits for it to finish.
-    private async Task<FollowUps?> QueueForReviewerCommentsAsync(string vault, List<AdoPullRequest> listed, AdoSettings ado, IAdoClient client, bool flow, long? runId, CancellationToken cancellation)
+    // Other reviewers' new comments on a reviewed PR are raised as `pr.newComment`, never queued as a review task (user decision
+    // 2026-11-11). No new comment, no event: a push alone or an edited comment raises nothing. Each comment counts once: the review
+    // remembers what the sync saw, so a run that fails doesn't raise again. The first check of a review counts only comments posted
+    // after it was reviewed. Your comments and the PR author's raise nothing; a PR with a review task open waits for it to finish.
+    // The first check of a vault only counts the comments that are there as seen (SeedCommentsAsync), so history raises nothing.
+    private async Task<CommentEvents> RaiseReviewerCommentsAsync(string vault, List<AdoPullRequest> listed, AdoSettings ado, IAdoClient client, long? runId, CancellationToken cancellation)
     {
-        if (!flow && !await AnyAgentReadsCommentsAsync(cancellation))
-            return null;
-
         var prs = listed.Where(pr => !pr.IsDraft).ToDictionary(pr => pr.Id);
         var ids = prs.Keys.ToList();
         var reviews = await db.CodeReviews.Where(review => ids.Contains(review.PrId) && review.Status == ReviewStatus.Active && review.ReviewedAt != null).ToListAsync(cancellation);
-        var followUps = new FollowUps();
+        var events = new CommentEvents();
+
+        if (await VaultSettings.ReadRawAsync(db, vault, CommentsSeededSetting, cancellation) is null)
+            return await SeedCommentsAsync(vault, reviews, prs, client, events, cancellation);
 
         foreach (var review in reviews)
-        {
-            if (await ReviewTasks.OpenTaskIdAsync(db, review.PrId, cancellation) is not null)
-                continue;
+            await RaiseReviewCommentsAsync(vault, review, prs[review.PrId], ado, client, runId, events, cancellation);
 
-            var pr = prs[review.PrId];
-            IReadOnlyList<AdoThreadComment> comments;
-
-            try
-            {
-                comments = await client.GetPullRequestCommentsAsync(pr.RepoId, pr.Id, cancellation);
-            }
-            catch (AdoRequestException)
-            {
-                followUps.Failed++;
-
-                continue;
-            }
-
-            var seen = SeenComments(review.SeenComments);
-            var fresh = comments.Where(comment => IsOtherReviewer(comment, pr, ado.User) && (seen is null ? comment.PublishedAt > review.ReviewedAt : !seen.Contains(comment.Key))).ToList();
-            var all = (seen ?? []).Union(comments.Select(comment => comment.Key)).ToList();
-
-            if (seen is null || all.Count != seen.Count)
-            {
-                review.SeenComments = JsonSerializer.Serialize(all);
-                await db.SaveChangesAsync(cancellation);
-            }
-
-            var forReview = await WithoutBugCommentsAsync(vault, fresh, client, runId, cancellation);
-
-            if (forReview.Count > 0 && await FollowUpAsync(vault, pr.Id, forReview, flow, cancellation))
-                followUps.Queued++;
-        }
-
-        return followUps;
+        return events;
     }
 
-    // A comment about a bug is the bug's (BugReferences): the ADO sync's bug batch handles it, in either mode.
+    // Counts every comment of the reviewed PRs as seen, raising nothing. The vault is seeded once all its PRs were read; one that
+    // couldn't be read keeps the seed for the next check, so no review falls back to "comments after it was reviewed".
+    private async Task<CommentEvents> SeedCommentsAsync(string vault, List<CodeReview> reviews, Dictionary<int, AdoPullRequest> prs, IAdoClient client, CommentEvents events, CancellationToken cancellation)
+    {
+        foreach (var review in reviews)
+        {
+            var comments = await ReadCommentsAsync(prs[review.PrId], client, events, cancellation);
+
+            if (comments is not null)
+                await RememberCommentsAsync(review, SeenComments(review.SeenComments), comments, cancellation);
+        }
+
+        if (events.Failed == 0)
+            await VaultSettings.SaveAsync(db, vault, CommentsSeededSetting, true, cancellation);
+
+        return events;
+    }
+
+    private async Task RaiseReviewCommentsAsync(string vault, CodeReview review, AdoPullRequest pr, AdoSettings ado, IAdoClient client, long? runId, CommentEvents events, CancellationToken cancellation)
+    {
+        if (await ReviewTasks.OpenTaskIdAsync(db, review.PrId, cancellation) is not null)
+            return;
+
+        var comments = await ReadCommentsAsync(pr, client, events, cancellation);
+
+        if (comments is null)
+            return;
+
+        var seen = SeenComments(review.SeenComments);
+        var fresh = comments.Where(comment => IsOtherReviewer(comment, pr, ado.User) && (seen is null ? comment.PublishedAt > review.ReviewedAt : !seen.Contains(comment.Key))).ToList();
+
+        await RememberCommentsAsync(review, seen, comments, cancellation);
+
+        var forReview = await WithoutBugCommentsAsync(vault, fresh, client, runId, cancellation);
+
+        if (forReview.Count > 0 && await RaiseCommentsAsync(vault, pr.Id, forReview, cancellation))
+            events.Raised++;
+    }
+
+    private static async Task<IReadOnlyList<AdoThreadComment>?> ReadCommentsAsync(AdoPullRequest pr, IAdoClient client, CommentEvents events, CancellationToken cancellation)
+    {
+        try
+        {
+            return await client.GetPullRequestCommentsAsync(pr.RepoId, pr.Id, cancellation);
+        }
+        catch (AdoRequestException)
+        {
+            events.Failed++;
+
+            return null;
+        }
+    }
+
+    private async Task RememberCommentsAsync(CodeReview review, List<string>? seen, IReadOnlyList<AdoThreadComment> comments, CancellationToken cancellation)
+    {
+        var all = (seen ?? []).Union(comments.Select(comment => comment.Key)).ToList();
+
+        if (seen is not null && all.Count == seen.Count)
+            return;
+
+        review.SeenComments = JsonSerializer.Serialize(all);
+        await db.SaveChangesAsync(cancellation);
+    }
+
+    // A comment about a bug is the bug's (BugReferences): the ADO sync's bug event carries it.
     private async Task<List<AdoThreadComment>> WithoutBugCommentsAsync(string vault, List<AdoThreadComment> comments, IAdoClient client, long? runId, CancellationToken cancellation)
     {
         var aboutBug = new List<bool>();
@@ -302,18 +331,13 @@ public sealed class PullRequestSync(PowerLoomDbContext db, AgentConfigReader age
         return comments.Where((comment, index) => !aboutBug[index]).ToList();
     }
 
-    // Whether the reviewers' new comments got a follow-up: a review task queued in the pool, or, when Flow handles the PR sync, the
-    // `pr.newComment` event raised. A flow is no agent task, so no agent needs Azure DevOps (read) for it.
-    private async Task<bool> FollowUpAsync(string vault, int prId, List<AdoThreadComment> fresh, bool flow, CancellationToken cancellation)
+    // Whether the reviewers' new comments raised the `pr.newComment` event (false: it was raised before).
+    private async Task<bool> RaiseCommentsAsync(string vault, int prId, List<AdoThreadComment> fresh, CancellationToken cancellation)
     {
         var threads = fresh.Select(comment => comment.ThreadId).Distinct().Order().ToList();
-
-        if (!flow)
-            return (await ReviewQueueing.QueueForReviewerCommentsAsync(db, prId, threads, cancellation)).Ok;
-
         var raised = new SyncTriggerRaised(vault, FlowTriggers.PrNewComment, CommentsKey(prId, threads, fresh), new SyncTriggerPayload($"New comments on PR {prId}", "", PrId: prId, Threads: threads));
 
-        return await triggers.PublishUnrecordedAsync([raised], cancellation) > 0;
+        return (await triggers.PublishUnrecordedAsync([raised], cancellation)).Count > 0;
     }
 
     // `prId:threads`, and which comments they are: the same thread gets new comments again later, and that is a new event.
@@ -325,11 +349,6 @@ public sealed class PullRequestSync(PowerLoomDbContext db, AgentConfigReader age
         return $"{prId}:{string.Join(",", threads)}:{hash[..CommentsKeyLength]}";
     }
 
-    private async Task<bool> AnyAgentReadsCommentsAsync(CancellationToken cancellation)
-    {
-        return (await agents.ListAsync(cancellation)).Any(agent => agent.Enabled && agent.Handles.Contains(ReviewTaskType) && agent.Integrations.Contains(ReadsAdo));
-    }
-
     private static List<string>? SeenComments(string? json) => json is null ? null : JsonSerializer.Deserialize<List<string>>(json);
 
     private static bool IsOtherReviewer(AdoThreadComment comment, AdoPullRequest pr, string user)
@@ -338,13 +357,6 @@ public sealed class PullRequestSync(PowerLoomDbContext db, AgentConfigReader age
     }
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
-
-    private sealed class FollowUps
-    {
-        public int Queued { get; set; }
-
-        public int Failed { get; set; }
-    }
 
     private async Task<bool> UnlistAsync(PullRequest pr, string reason, CancellationToken cancellation)
     {

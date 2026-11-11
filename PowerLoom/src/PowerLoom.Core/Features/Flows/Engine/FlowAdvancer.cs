@@ -41,7 +41,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
     // follow, so a failure is logged and the ticker's advance tries again.
     public async Task AdvanceForTaskAsync(LocalItem task, CancellationToken cancellation)
     {
-        var executionId = FlowTaskData.ExecutionIdOf(task.Data);
+        var executionId = FlowTasks.ExecutionIdOf(task.Data);
 
         if (executionId is null)
             return;

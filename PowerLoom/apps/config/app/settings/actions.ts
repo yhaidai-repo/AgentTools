@@ -1,12 +1,10 @@
 "use server";
 
-import { addLocalRepoCommand, enableRepoCommand, removeRepoCommand, runCleanupCommand, saveRepoCommandsCommand, saveBrowserSettingsCommand, saveSandboxSettingsCommand, saveSyncHandlersCommand, syncPullRequestsCommand, type RepoBuildCommands } from "@powerloom/core";
+import { addLocalRepoCommand, enableRepoCommand, removeRepoCommand, runCleanupCommand, saveRepoCommandsCommand, saveBrowserSettingsCommand, saveSandboxSettingsCommand, syncPullRequestsCommand, type RepoBuildCommands } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { runConfigCommand } from "@/lib/commandContext";
-import { isFlowInstalled } from "@/lib/appUrls";
 import { requireVault } from "@/lib/currentVault";
 import { powerloom, powerloomResult } from "@/lib/powerloom";
-import { handlerProblem } from "@/lib/syncHandler";
 import { messageResult } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
 import type { CleanupPreviewState } from "@/models/CleanupPreviewState";
@@ -37,7 +35,7 @@ export async function saveSettings(_previous: ActionResult | null, form: FormDat
     params: { path: { vault } },
     body: { enabled, cron: field(form, "cron"), maxItemsPerRun: Number(field(form, "maxItemsPerRun")), sprint: field(form, "sprint") || "current" },
   });
-  const result = (await saveHandler("ado", form)) ?? powerloomResult(saved, enabled ? "Saved. The next sync uses these settings." : "Saved. ADO PBI sync is off for this vault.");
+  const result = powerloomResult(saved, enabled ? "Saved. The next sync uses these settings." : "Saved. ADO PBI sync is off for this vault.");
 
   revalidatePath("/", "layout");
 
@@ -108,26 +106,11 @@ export async function savePullRequestSettingsAction(_previous: ActionResult | nu
     params: { path: { vault } },
     body: { enabled, cron: field(form, "cron"), maxPullRequestsPerRun: Number(field(form, "maxPullRequestsPerRun")), repos },
   });
-  const result = (await saveHandler("pr", form)) ?? powerloomResult(saved, enabled ? `Saved: ${repos.length === 0 ? "every repo" : `${repos.length} repo(s)`}. The next pull request check uses these settings.` : "Saved. Pull request sync is off for this vault.");
+  const result = powerloomResult(saved, enabled ? `Saved: ${repos.length === 0 ? "every repo" : `${repos.length} repo(s)`}. The next pull request check uses these settings.` : "Saved. Pull request sync is off for this vault.");
 
   revalidatePath("/", "layout");
 
   return result;
-}
-
-// The card's "Handled by" choice (sync.saveHandlers): Management or Flow, Flow only where the Flow app is installed. Null when it
-// is saved (or the form has none); the refusal otherwise.
-async function saveHandler(sync: "ado" | "pr", form: FormData): Promise<ActionResult | null> {
-  const handler = field(form, "handler");
-  const problem = handler ? handlerProblem(handler, isFlowInstalled()) : null;
-
-  if (!handler || problem) {
-    return problem ? { ok: false, message: problem } : null;
-  }
-
-  const saved = await runConfigCommand(saveSyncHandlersCommand, { vault: await requireVault(), [sync]: handler });
-
-  return saved.ok ? null : { ok: false, message: saved.error };
 }
 
 // Tests what the form holds (the saved token when the field is empty), without saving.

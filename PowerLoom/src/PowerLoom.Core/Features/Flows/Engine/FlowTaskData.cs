@@ -15,7 +15,7 @@ namespace PowerLoom.Features.Flows.Engine;
 // and flowNodeId from its parent, without a key.
 public static class FlowTaskData
 {
-    public const string ExecutionId = "flowExecutionId";
+    public const string ExecutionId = FlowTasks.ExecutionId;
     public const string NodeId = "flowNodeId";
     public const string FlowId = "flowId";
     public const string FlowVersion = "flowVersion";
@@ -35,8 +35,6 @@ public static class FlowTaskData
     private static readonly Dictionary<string, string> Prefixes = new() { [ItemKinds.Docs] = "WT", [ItemKinds.VaultReview] = "VR" };
 
     public static string KeyOf(string executionId, string nodeId) => $"{executionId}:{nodeId}";
-
-    public static string? ExecutionIdOf(string? data) => ItemData.StringOf(data, ExecutionId);
 
     public static string? NodeIdOf(string? data) => ItemData.StringOf(data, NodeId);
 

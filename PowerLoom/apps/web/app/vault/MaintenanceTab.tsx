@@ -39,7 +39,7 @@ export async function MaintenanceTab({ root, vault, params, tabs }: { root: stri
       <div className="section-label">Maintenance jobs</div>
       <ScheduleTable schedules={schedules} />
       <VaultReviewRuns vault={vault} />
-      <p className="hint">Tasks → New task (type vault-review, with a cron) schedules the vault review. The drafts job (every 10 min) gives each draft a tech-writer task.</p>
+      <p className="hint">Tasks → New task (type vault-review, with a cron) schedules the vault review. The drafts job (every 10 min) lists the vault's drafts and ends the merge tasks whose draft is gone; it makes no task.</p>
       <div className="section-label">Import</div>
       <ImportFolderChat vault={vault} />
       <RegisterFilters register={register} onlyOpen={onlyOpen} rowsByRegister={rowsByRegister} />

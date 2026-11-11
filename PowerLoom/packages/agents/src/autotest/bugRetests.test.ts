@@ -67,7 +67,7 @@ describe("the report's bugs retested section", () => {
   });
 
   it("is left out when no result retests a bug", () => {
-    const body = renderTestReport({ ...report, cases: [report.cases[1]], results: [{ ...report.results[1], bug: "bug:1" }] }, [], ["31050"]);
+    const body = renderTestReport({ ...report, cases: [report.cases[1]], results: [{ ...report.results[1], bug: "HT-31050" }] }, []);
 
     assert.doesNotMatch(body, /## Bugs retested/);
   });

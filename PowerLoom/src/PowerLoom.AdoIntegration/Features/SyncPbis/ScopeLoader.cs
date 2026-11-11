@@ -26,9 +26,7 @@ public static class ScopeLoader
         var parents = tasks.Select(ParentOf).Where(parent => parent is not null).Select(parent => parent!.Value).Distinct().Order().ToList();
         var bugs = tasks.Where(task => BugRule.IsMarkedBug(Text(task, AdoFields.Type), Text(task, AdoFields.Title))).Select(task => task.Id).ToList();
 
-        var plainTasks = tasks.Where(task => !bugs.Contains(task.Id)).Select(task => new SprintTask(task.Id, ParentOf(task), Text(task, AdoFields.Title))).ToList();
-
-        return new SyncScope(parents, bugs, iteration, ChildTaskEffort.SumByParent(tasks), plainTasks);
+        return new SyncScope(parents, bugs, iteration, ChildTaskEffort.SumByParent(tasks));
     }
 
     private static int? ParentOf(AdoWorkItem task)

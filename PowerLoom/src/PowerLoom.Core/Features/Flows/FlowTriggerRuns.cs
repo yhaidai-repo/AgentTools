@@ -7,9 +7,9 @@ using PowerLoom.Persistence;
 
 namespace PowerLoom.Features.Flows;
 
-// What a sync event of a vault set to Flow starts (user decision 2026-11-09): every flow of the vault that listens to the
+// What a sync event of a vault starts (user decisions 2026-11-09, 2026-11-11: the syncs always publish): every flow of the vault that listens to the
 // trigger runs once, in one execution each; with none listening the event is only recorded. The event is recorded first and
-// once (flow_trigger_event), and what became of each flow is the execution it started: a retried message after an unexpected
+// once (flow_trigger_event), claimed by one message at a time (FlowTriggerEvents.ClaimAsync), and what became of each flow is the execution it started: a retried message after an unexpected
 // failure runs only the flows that have none, so a paid run never starts twice, and the event shows `failed` with the error until
 // then. Approval: the flow's own setting (FlowRunTargets.ApprovalOf), ask by default.
 public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions executions, ILogger<FlowTriggerRuns> logger)
@@ -25,12 +25,28 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
             return;
         }
 
+        try
+        {
+            await RunClaimedAsync(raised, eventId.Value, cancellation);
+        }
+        catch
+        {
+            // An error before the outcome was written (the flows' query, the database) must not leave the claim held: the retry would
+            // find the event "handled before". The outcomes RunFlowsAsync wrote itself stay (failed, partial).
+            await FlowTriggerEvents.ReleaseAsync(db, eventId.Value, CancellationToken.None);
+
+            throw;
+        }
+    }
+
+    private async Task RunClaimedAsync(SyncTriggerRaised raised, long eventId, CancellationToken cancellation)
+    {
         var flowIds = await ListeningFlowIdsAsync(raised, cancellation);
 
         if (flowIds.Count == 0)
-            await FlowTriggerEvents.FinishAsync(db, eventId.Value, FlowTriggerOutcomes.NoFlow, null, cancellation);
+            await FlowTriggerEvents.FinishAsync(db, eventId, FlowTriggerOutcomes.NoFlow, null, cancellation);
         else
-            await RunFlowsAsync(raised, new TriggeredRun(eventId.Value, raised.Trigger, raised.Payload), flowIds, cancellation);
+            await RunFlowsAsync(raised, new TriggeredRun(eventId, raised.Trigger, raised.Payload), flowIds, cancellation);
     }
 
     // One query: the vault's flows with the trigger, in id order.
@@ -95,8 +111,7 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
             ExceptionDispatchInfo.Capture(error).Throw();
     }
 
-    // A bug batch is its parent PBI, a new PBI is itself and an ADO Task runs on its top-level PBI; a pull request's task is made by
-    // the run.
+    // A bug batch is its parent PBI and a new PBI is itself; a pull request's task is made by the run.
     private static FlowTargetInput TargetOf(SyncTriggerRaised raised)
     {
         return FlowTriggers.IsPullRequest(raised.Trigger) ? new FlowTargetInput(FlowTargetKinds.NewTask, null, null) : new FlowTargetInput(FlowTargetKinds.Pbi, raised.Payload.PbiId, null);

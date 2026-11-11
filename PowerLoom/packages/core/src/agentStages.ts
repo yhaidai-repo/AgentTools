@@ -4,8 +4,8 @@ import type { BlockerKind } from "./models/BlockerKind";
 export const BLOCKER_KINDS: BlockerKind[] = [
   { key: "humanItems", label: "Questions and human tasks", description: "No open question or human task on the PBI." },
   { key: "linkedDocuments", label: "Linked documents", description: "Every document the PBI links has its content attached, or the user declined it." },
-  { key: "drafts", label: "Vault drafts", description: "Every vault draft another agent captured for the PBI is merged." },
-  { key: "otherAgentTasks", label: "Other agents' tasks", description: "No other agent has an open task on the PBI (e.g. planning waits until all research is done)." },
+  { key: "drafts", label: "Vault drafts", description: "Every vault draft another agent captured for the PBI that has an open merge task is merged. A draft nobody was asked to merge holds nothing; it shows in the PBI note." },
+  { key: "otherAgentTasks", label: "Other agents' tasks", description: "No other agent has an open task on the PBI (e.g. planning waits until all research is done). The tasks of flow executions are ignored." },
 ];
 
 // A task for any agent that takes its type (user decision 2026-10-13: task types, not agent types); `agent:<id>` pins

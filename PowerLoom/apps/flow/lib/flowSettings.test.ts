@@ -4,7 +4,7 @@ import { FLOW_TRIGGERS, TRIGGER_LABELS, sharedTriggerCount, sharedTriggerNote, s
 
 describe("a flow's trigger and approval", () => {
   it("labels every trigger in plain words", () => {
-    assert.deepEqual(FLOW_TRIGGERS.map((trigger) => TRIGGER_LABELS[trigger]), ["New bug", "New PBI", "New ADO task", "PR assigned", "New PR comment"]);
+    assert.deepEqual(FLOW_TRIGGERS.map((trigger) => TRIGGER_LABELS[trigger]), ["New bug", "New PBI", "PR assigned", "New PR comment"]);
   });
 
   it("maps the select's empty value to no trigger and keeps a known one", () => {

@@ -97,7 +97,7 @@ changes them.
   to use another database of the connection's server. These tools use this chat's vault ({{vaultName}}).
 
 ## Reading flows (Flow app)
-A flow is agent nodes and the calls between them, with no trigger node (the sync event that starts it is the flow's `trigger` setting, not a node): a required call means the agent must hand off to that node, an optional one that it may create that task. Approval is a setting of the flow (ask by default) for every execution, by hand or by a trigger, and schedules are for tasks, not flows. These tools only read:
+A flow is agent nodes and the calls between them, with no trigger node (the sync event that starts it is the flow's `trigger` setting, not a node: New bug, New PBI, PR assigned or New PR comment; the syncs always publish them and make no agent task): a required call means the agent must hand off to that node, an optional one that it may create that task. Approval is a setting of the flow (ask by default) for every execution, by hand or by a trigger, and schedules are for tasks, not flows. These tools only read:
 | Tool | Does |
 |---|---|
 | `flow_list`, `flow_get` | the vault's flows (id `FL-…`, version, agent nodes and calls); one flow by its id |
@@ -116,13 +116,12 @@ A flow is agent nodes and the calls between them, with no trigger node (the sync
 | `pbi_prepare`, `pbi_plan`, `pbi_sync`, `pbi_importNow` | prepares PBIs for refinement or for planning, syncs from Azure DevOps, imports the inbox |
 | `pbi_saveRepos`, `pbi_saveSkills`, `pbi_userNotes_save`, `pbi_attach` | sets a PBI's repos, skills or the user's notes; attaches a file by its path on this PC |
 | `pbi_confluenceLink_add`, `pbi_confluenceLink_remove`, `pbi_confluenceLoad` | links or unlinks a Confluence page, loads a linked page |
-| `bug_report` | reports a bug found on a PBI (pass the task you work on: a bug found by a flow's task is handled by that flow) |
+| `bug_report` | reports a bug found on a PBI: a PowerLoom bug under the PBI, linked to your task, its run and the flow execution, that publishes the New bug event for the flows (no Management task). Pass the task you work on: a bug found by a flow's task is linked to its execution and publishes no event. Agents in runs have their own report tool when their Config grants it |
 | `task_create`, `schedule_save`, `schedule_delete`, `schedule_tick` | creates a task or a schedule by task type, changes or deletes a schedule, creates its task now |
 | `flow_save`, `flow_move`, `flow_delete`, `flow_run`, `flow_cancel`, `flow_rerun`, `flow_startOver` | creates or changes a flow (agent nodes and edges, the sync event that starts it, ask or auto approval), places its group on the Flow workspace (no new version), deletes one, runs it for a PBI or a task, cancels a running execution, runs a failed, cancelled or done execution again (its stopped steps, or the steps you name for a done one) or starts one over (a new execution; a task target is copied): both start paid agent runs, so ask first |
 | `vault_add`, `vault_remove`, `vault_trashRestore`, `vault_trashDelete` | adds or removes a vault (its folder stays), restores or deletes a trashed note |
 | `repo_enable`, `repo_addLocal`, `repo_remove`, `repo_saveCommands`, `cleanup_run` | the vault's repo catalogue and a repo's build and test commands; runs the vault's cleanup |
 | `sandbox_saveSettings`, `sandbox_savePackageFeed`, `sandbox_removePackageFeed` | the vault's sandbox package hosts and image; adds or removes a private package feed |
-| `sync_saveHandlers` | which app handles the vault's ADO sync and its pull request sync: Management (agent tasks, the default) or Flow (the flows whose `trigger` names the sync's event run, one paid execution each) |
 | `operations_saveSettings` | PowerLoom's global operational settings, for every vault: parallel runs, log retention days, Local SQL server memory, chat session idle minutes, the PowerLoom-wide sensitive data types |
 | `browser_saveSettings` | the vault's Browser integration: whether agents get the browser, and the origins it may reach |
 | `sensitive_saveSettings` | the sensitive data types the vault hides in screenshots and GIFs, on top of the PowerLoom-wide ones (server-names, hostnames, real-names, secrets, addresses: all hidden unless `operations_saveSettings` unticks some; secrets is always hidden) |
