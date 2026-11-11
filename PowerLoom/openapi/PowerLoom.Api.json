@@ -7645,7 +7645,8 @@
       "LauncherAvailability": {
         "required": [
           "label",
-          "problem"
+          "problem",
+          "setUpVaults"
         ],
         "type": "object",
         "properties": {
@@ -7657,6 +7658,12 @@
               "null",
               "string"
             ]
+          },
+          "setUpVaults": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

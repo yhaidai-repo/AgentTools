@@ -9,7 +9,7 @@ export interface VaultsDialogProps {
   vaultsRoot: string;
   /** The folders of the vaults root that aren't vaults yet. */
   freeFolders: string[];
-  /** The agent app "Configure with <agent>" opens in, and why none can open. */
+  /** The agent app "Configure with <agent>" opens in, why none can open, and the vaults it already set up ("Reconfigure"). */
   launcher: ChatLauncherState;
   /** Each app's server actions: the same core commands, run in the app's own command context. */
   addVault: (previous: AddVaultResult | null, form: FormData) => Promise<AddVaultResult>;

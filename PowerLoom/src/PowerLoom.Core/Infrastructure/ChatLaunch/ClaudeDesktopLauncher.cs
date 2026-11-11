@@ -48,4 +48,6 @@ public sealed class ClaudeDesktopLauncher : IChatLauncher
         ];
     }
 
+    // CLAUDE.md is the only step that writes into the vault and PowerLoom doesn't create it, so it shows the chat ran.
+    public bool IsVaultSetUp(string vaultFolder) => File.Exists(Path.Combine(vaultFolder, "CLAUDE.md"));
 }

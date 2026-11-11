@@ -24,6 +24,28 @@ public sealed class OpenChatTests(PowerLoomHost host)
     }
 
     [Fact]
+    public async Task The_launcher_lists_the_vaults_whose_CLAUDE_md_exists_for_the_Reconfigure_button()
+    {
+        var claudeMd = Path.Combine(host.VaultRoot, "CLAUDE.md");
+
+        var before = await host.Host.GetAsJson<LauncherAvailability>("/api/chats/launcher");
+
+        await File.WriteAllTextAsync(claudeMd, "# Docs vault");
+
+        try
+        {
+            var after = await host.Host.GetAsJson<LauncherAvailability>("/api/chats/launcher");
+
+            Assert.DoesNotContain(PowerLoomHost.Vault, before!.SetUpVaults);
+            Assert.Contains(PowerLoomHost.Vault, after!.SetUpVaults);
+        }
+        finally
+        {
+            File.Delete(claudeMd);
+        }
+    }
+
+    [Fact]
     public async Task A_vault_setup_chat_writes_its_note_and_opens_in_the_vault_s_folder()
     {
         var link = await host.Host.PostJson(new OpenChatRequest(ChatKind.Vault, PowerLoomHost.Vault), "/api/chats").Receive<ChatLink>();
