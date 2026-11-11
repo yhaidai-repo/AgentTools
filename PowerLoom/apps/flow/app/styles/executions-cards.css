@@ -35,12 +35,6 @@
   font-size: 13px;
 }
 
-/* The clock before when an execution started, on both pages: muted, on the text's baseline. */
-.clock-icon {
-  color: var(--muted);
-  vertical-align: -1px;
-}
-
 /* A finished execution's duration: the stopwatch is muted and sits on the text's baseline. */
 .execution-card-took .stopwatch-icon {
   color: var(--muted);
