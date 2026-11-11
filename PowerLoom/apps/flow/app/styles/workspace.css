@@ -101,19 +101,31 @@
   text-decoration: none;
 }
 
-/* The flow's trigger and approval selects: a size smaller than a form field, as the header's other controls. */
-.pipeline-header select {
+/* The flow's trigger: a lightning icon, muted while it runs by hand only, lit while a trigger is set, an amber dot while
+   other flows share the trigger. */
+.pipeline-header .trigger-menu {
   flex: none;
-  height: 24px;
-  padding: 0 4px;
-  font-size: 12px;
 }
 
-.pipeline-header .trigger-note {
-  flex: none;
-  font-size: 12px;
+.pipeline-header .trigger-icon {
+  position: relative;
+  display: inline-flex;
   color: var(--muted);
-  white-space: nowrap;
+}
+
+.pipeline-header .trigger-icon.on {
+  color: var(--accent);
+}
+
+.pipeline-header .trigger-icon.shared::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
 }
 
 .pipeline-header .agent-summary {

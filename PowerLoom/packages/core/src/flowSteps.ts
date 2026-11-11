@@ -28,6 +28,8 @@ export interface FlowTaskRow {
   lastRunId: number | null;
   /** Open again after a failed run or held with a reason: what a re-run reopens (the backend's TaskRerun.HasFailed). */
   hasFailed?: boolean;
+  /** The dispatcher's reasons for holding the task; empty or left out while it isn't held. */
+  heldBy?: string[];
 }
 
 // The steps of an execution from its tasks, one per agent node in the definition's order (the backend's FlowSteps):

@@ -24,7 +24,7 @@ interface StepCardProps {
 // its colour, the step's status and time, and its runs as dots. A click opens the step's task once it has one.
 export function StepCard({ card, step, runs, executionStatus, label, color }: StepCardProps) {
   const router = useRouter();
-  const look = stepCardLook(step?.status, executionStatus, runs);
+  const look = stepCardLook(step?.status, executionStatus, runs, step?.awaitsApproval !== undefined);
   const taskUrl = step?.taskUrl ?? null;
   const style = { left: card.x, top: card.y, width: CARD_WIDTH, height: CARD_HEIGHT, "--agent-color": color } as CSSProperties;
 

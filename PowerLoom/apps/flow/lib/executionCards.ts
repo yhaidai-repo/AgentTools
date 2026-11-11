@@ -11,8 +11,8 @@ import type { ExecutionView, RunView } from "./views";
 export const MAX_RUN_DOTS = 3;
 
 const STEP_WORDS: Record<CardTone, string> = {
-  pending: "waiting",
-  open: "waiting",
+  pending: "not started",
+  open: "queued",
   running: "running",
   done: "done",
   skipped: "skipped",
@@ -23,11 +23,16 @@ const STEP_WORDS: Record<CardTone, string> = {
 
 const DIMMED_TONES: readonly CardTone[] = ["pending", "open", "skipped"];
 
-/** A step card's look from its step's status (undefined while the step has no task yet) and its runs. */
-export function stepCardLook(stepStatus: string | undefined, executionStatus: ExecutionView["status"], runs: readonly RunView[]): StepCardLook {
-  const tone = stepCardTone(stepStatus, executionStatus);
+// A step whose output waits for a person's approval is where the execution stands, so it reads so and is not dimmed.
+const APPROVAL_WORDS = "waits for approval";
 
-  return { tone, line: stepLine(tone, runs), dimmed: DIMMED_TONES.includes(tone) };
+/** A step card's look from its step's status (undefined while the step has no task yet), its runs and whether its output waits for approval. */
+export function stepCardLook(stepStatus: string | undefined, executionStatus: ExecutionView["status"], runs: readonly RunView[], awaitsApproval = false): StepCardLook {
+  const tone = stepCardTone(stepStatus, executionStatus);
+  const waitsForApproval = awaitsApproval && executionStatus === "running";
+  const words = waitsForApproval ? APPROVAL_WORDS : STEP_WORDS[tone];
+
+  return { tone, line: stepLine(words, runs), dimmed: !waitsForApproval && DIMMED_TONES.includes(tone) };
 }
 
 /** A cancelled step of an execution that was not cancelled failed it; what an execution that is over left unstarted did not happen. */
@@ -45,15 +50,13 @@ function isUnreached(tone: CardTone, executionStatus: ExecutionView["status"]): 
   return executionStatus !== "running" && (tone === "pending" || tone === "open");
 }
 
-/** "done · 21m 41s": the step's word and the time its runs took, or "waiting" before any run. */
-function stepLine(tone: CardTone, runs: readonly RunView[]): string {
-  const word = STEP_WORDS[tone];
-
+/** "done · 21m 41s": the step's words and the time its runs took, or the words alone before any run. */
+function stepLine(words: string, runs: readonly RunView[]): string {
   if (runs.length === 0) {
-    return word;
+    return words;
   }
 
-  return `${word} · ${formatDuration(runs.reduce((sum, run) => sum + run.seconds, 0) * 1000)}`;
+  return `${words} · ${formatDuration(runs.reduce((sum, run) => sum + run.seconds, 0) * 1000)}`;
 }
 
 /** The latest runs as dots, oldest first, and how many earlier ones are left out. */

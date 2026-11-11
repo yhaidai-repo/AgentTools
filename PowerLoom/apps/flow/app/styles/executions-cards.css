@@ -25,20 +25,15 @@
   padding: 12px 16px 16px;
 }
 
-/* The header line: flow, execution, the target link and the time (muted), and the status pill at the right end. It stays one
-   line: the facts shorten with an ellipsis first (the shrink factor), then the flow name, and the pill never wraps. */
+/* The header line: flow, execution, the target link and the time (muted), and the actions menu at the right end; the steps
+   below show the state, so there is no status pill. It stays one line: the facts shorten with an ellipsis first (the shrink
+   factor), then the flow name. */
 .execution-card-head {
   display: flex;
   align-items: center;
   gap: 2px 10px;
   min-width: 0;
   font-size: 13px;
-}
-
-/* The clock before when an execution started, on both pages: muted, on the text's baseline. */
-.clock-icon {
-  color: var(--muted);
-  vertical-align: -1px;
 }
 
 /* A finished execution's duration: the stopwatch is muted and sits on the text's baseline. */
@@ -70,15 +65,11 @@
 .execution-card-facts {
   flex: 0 100 auto;
   min-width: 0;
+  margin-right: auto;
   overflow: hidden;
   color: var(--faint);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.execution-card-status {
-  flex: none;
-  margin-left: auto;
 }
 
 /* The diagram sits in the middle of the card, and scrolls sideways from the left when the flow is wider than the card. */

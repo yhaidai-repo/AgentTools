@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { ExecutionAttention } from "@powerloom/core/src/models/ExecutionAttention";
+import { executionStatusBadge } from "./executionStatus";
+
+const idle: ExecutionAttention = { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] };
+
+describe("executionStatusBadge", () => {
+  it("says waits for you, linked to the person's task, while nothing an agent does can go on", () => {
+    const badge = executionStatusBadge({ status: "running", attention: { ...idle, waitingForItemId: "HT-1-001" } });
+
+    assert.deepEqual(badge, { tone: "waits", label: "waits for you", title: "Waiting for you: HT-1-001", href: "/tasks/HT-1-001" });
+  });
+
+  it("says blocked with the dispatcher's reasons when its agent tasks are held for something else", () => {
+    const badge = executionStatusBadge({ status: "running", attention: { ...idle, heldReasons: ["provider limit", "no free slot"] } });
+
+    assert.deepEqual(badge, { tone: "blocked", label: "blocked", title: "provider limit; no free slot" });
+  });
+
+  it("says running while an agent works or can start, even with a person's task open", () => {
+    assert.equal(executionStatusBadge({ status: "running", attention: { ...idle, runInProgress: true, waitingForItemId: "HT-1-001" } }).label, "running");
+    assert.equal(executionStatusBadge({ status: "running", attention: { ...idle, startable: true, heldReasons: ["provider limit"] } }).label, "running");
+  });
+
+  it("keeps the status of an execution that is over, whatever is left open", () => {
+    const badges = (["done", "failed", "cancelled"] as const).map((status) => executionStatusBadge({ status, attention: { ...idle, waitingForItemId: "HT-1-001" } }));
+
+    assert.deepEqual(badges, [{ tone: "done", label: "done" }, { tone: "failed", label: "failed" }, { tone: "cancelled", label: "cancelled" }]);
+  });
+});

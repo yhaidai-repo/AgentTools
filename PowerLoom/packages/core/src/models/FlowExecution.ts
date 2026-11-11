@@ -1,4 +1,5 @@
 import type { FlowExecutionStatus, FlowTargetKind } from "@powerloom/db";
+import type { ExecutionAttention } from "./ExecutionAttention";
 import type { FlowDefinition } from "./FlowDefinition";
 import type { FlowExecutionStep } from "./FlowExecutionStep";
 import type { FlowStartedBy } from "./FlowStartedBy";
@@ -27,4 +28,6 @@ export interface FlowExecution {
   startedOverAs: string | null;
   /** The sync event that started it; null for a run started by hand. */
   startedBy: FlowStartedBy | null;
+  /** What its open tasks say about it (core's attentionOf): its display state while the stored status is running. */
+  attention: ExecutionAttention;
 }

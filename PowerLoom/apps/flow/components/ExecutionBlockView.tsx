@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TimeAgo } from "@powerloom/ui";
 import { executionBadge, stepsSummary } from "@/lib/blockLooks";
 import { executionUrl } from "@/lib/webUrl";
 import type { BlockStep } from "@/models/BlockStep";
@@ -6,14 +7,13 @@ import type { ExecutionBlock } from "@/models/ExecutionBlock";
 import { AgentStepRow } from "./AgentStepRow";
 import { BlockFold } from "./BlockFold";
 import { HumanStepRow } from "./HumanStepRow";
-import { StartedAgo } from "./StartedAgo";
 import { StatusBadge } from "./StatusBadge";
 import { TargetLink } from "./TargetLink";
 
 // One execution on the Tasks page: the header names the run and what it ran for; the rows are its steps.
 export function ExecutionBlockView({ block, defaultOpen }: { block: ExecutionBlock; defaultOpen: boolean }) {
   return (
-    <BlockFold defaultOpen={defaultOpen} waitsOnYou={block.waitsOnYou} header={<BlockHeader block={block} />} foldedNote={stepsSummary(block.progress)} aside={<StartedAgo date={block.startedAt} />}>
+    <BlockFold defaultOpen={defaultOpen} waitsOnYou={block.waitsOnYou} header={<BlockHeader block={block} />} foldedNote={stepsSummary(block.progress)} aside={<TimeAgo date={block.startedAt} />}>
       {block.steps.map((step) => <StepRow key={step.key} step={step} />)}
     </BlockFold>
   );

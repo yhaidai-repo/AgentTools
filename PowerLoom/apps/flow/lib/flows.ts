@@ -1,12 +1,15 @@
-import { flowOf, readExecutionBugs, readFlow, readFlowExecution } from "@powerloom/core/src/flows";
+import { flowOf, readExecutionAttentions, readExecutionBugs, readFlow, readFlowExecution } from "@powerloom/core/src/flows";
+import type { ExecutionAttention } from "@powerloom/core/src/models/ExecutionAttention";
 import { readFlowExecutionRuns } from "@powerloom/core/src/flowRuns";
 import { flow, flowExecution } from "@powerloom/db";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "./db";
 import type { ExecutionEntry } from "@/models/ExecutionEntry";
 import type { FlowExecutionList } from "@/models/FlowExecutionList";
+import type { RunningExecution } from "@/models/RunningExecution";
 import type { WorkspaceFlow } from "@/models/WorkspaceFlow";
 import { executionListsOf, latestExecutionId } from "./executionLists";
+import { executionStatusBadge } from "./executionStatus";
 import { executionViewOf, type ExecutionView } from "./views";
 
 // The pages' reads (core's drizzle reads with the app's database), shaped for the browser.
@@ -15,18 +18,27 @@ import { executionViewOf, type ExecutionView } from "./views";
 const FLOW_ID = sql.raw('"flow"."id"');
 
 // Every flow of the vault, oldest first (a flow without a position stacks in this order), each with its position and the
-// execution that runs now: one query, the running execution a correlated subquery.
+// execution that runs now: one query, the running execution a correlated subquery; then one query for the running
+// executions' tasks, for their pills.
 export async function listFlows(vault: string): Promise<WorkspaceFlow[]> {
   const runningExecutionId = sql<string | null>`(select ${flowExecution.id} from ${flowExecution} where ${flowExecution.flowId} = ${FLOW_ID} and ${flowExecution.status} = 'running' order by ${flowExecution.startedAt} desc, ${flowExecution.id} desc limit 1)`;
   const rows = await getDb().select({ row: flow, runningExecutionId }).from(flow).where(eq(flow.vault, vault)).orderBy(flow.createdAt, flow.id);
 
-  return rows.map(({ row, runningExecutionId: running }) => workspaceFlowOf(row, running));
+  const attentions = await readExecutionAttentions(getDb(), rows.flatMap((found) => (found.runningExecutionId ? [found.runningExecutionId] : [])));
+
+  return rows.map(({ row, runningExecutionId: running }) => workspaceFlowOf(row, running, runningOf(running, attentions)));
 }
 
-export function workspaceFlowOf(row: typeof flow.$inferSelect, runningExecutionId: string | null): WorkspaceFlow {
+function runningOf(executionId: string | null, attentions: ReadonlyMap<string, ExecutionAttention>): RunningExecution | null {
+  const attention = executionId === null ? undefined : attentions.get(executionId);
+
+  return executionId !== null && attention ? { id: executionId, badge: executionStatusBadge({ status: "running", attention }) } : null;
+}
+
+export function workspaceFlowOf(row: typeof flow.$inferSelect, runningExecutionId: string | null, running: RunningExecution | null = null): WorkspaceFlow {
   const { id, name, version, definition, updatedAt, trigger, approval } = flowOf(row);
 
-  return { id, name, version, definition, settings: { trigger, approval }, updatedAt: updatedAt.toISOString(), position: row.position, runningExecutionId };
+  return { id, name, version, definition, settings: { trigger, approval }, updatedAt: updatedAt.toISOString(), position: row.position, runningExecutionId, running };
 }
 
 export function getFlow(id: string, vault: string) {

@@ -1,4 +1,5 @@
 import type { SavedDefinition } from "./FlowDefinition";
+import type { RunningExecution } from "./RunningExecution";
 import type { FlowSettings } from "./FlowSettings";
 import type { Point } from "./Point";
 
@@ -12,4 +13,6 @@ export interface WorkspaceFlow {
   settings: FlowSettings;
   position: Point | null;
   runningExecutionId: string | null;
+  /** The running execution with its pill (waits for you, blocked or running); null while none runs. */
+  running: RunningExecution | null;
 }

@@ -17,14 +17,9 @@ export const APPROVAL_LABELS: Record<ApprovalMode, string> = { ask: "Ask", auto:
 
 export { APPROVAL_MODES, FLOW_TRIGGERS };
 
-/** The select's value for a trigger: "" for none. */
-export function triggerValue(trigger: FlowTrigger | null): string {
-  return trigger ?? "";
-}
-
-/** The trigger a select value stands for: null for "" (none) and for anything that is not one. */
-export function triggerOf(value: string): FlowTrigger | null {
-  return (FLOW_TRIGGERS as readonly string[]).includes(value) ? (value as FlowTrigger) : null;
+/** A trigger's name in the header's menu and tooltip: "None" while the flow runs by hand only. */
+export function triggerName(trigger: FlowTrigger | null): string {
+  return trigger === null ? "None" : TRIGGER_LABELS[trigger];
 }
 
 /** How many of the other saved flows have the trigger (none has no sharing). */
