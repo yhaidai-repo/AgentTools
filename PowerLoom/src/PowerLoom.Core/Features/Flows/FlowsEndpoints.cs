@@ -50,4 +50,21 @@ public static class FlowsEndpoints
 
         return cancelled.Ok ? TypedResults.Ok(await executions.ViewAsync(cancelled.Value!, cancellation)) : cancelled.Problem.ToProblemResult();
     }
+
+    [WolverinePost("/api/flow-executions/{id}/rerun")]
+    public static async Task<Results<Ok<FlowExecutionView>, ProblemHttpResult>> Rerun(string id, RerunFlowExecutionInput input, FlowExecutions executions, CancellationToken cancellation)
+    {
+        var rerun = await executions.RerunAsync(id, input, cancellation);
+
+        return rerun.Ok ? TypedResults.Ok(await executions.ViewAsync(rerun.Value, cancellation)) : rerun.Problem.ToProblemResult();
+    }
+
+    // The answer is the new execution.
+    [WolverinePost("/api/flow-executions/{id}/start-over")]
+    public static async Task<Results<Ok<FlowExecutionView>, ProblemHttpResult>> StartOver(string id, StartOverFlowInput input, FlowExecutions executions, CancellationToken cancellation)
+    {
+        var started = await executions.StartOverAsync(id, input, cancellation);
+
+        return started.Ok ? TypedResults.Ok(await executions.ViewAsync(started.Value.Execution, cancellation, started.Value.Warnings)) : started.Problem.ToProblemResult();
+    }
 }

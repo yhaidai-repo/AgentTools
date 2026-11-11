@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
@@ -11,7 +12,9 @@ using PowerLoom.Features.Tasks.CreateTask.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
+using PowerLoom.Persistence.Items;
 using PowerLoom.Persistence.Settings;
+using PowerLoom.Persistence.Vaults;
 
 namespace PowerLoom.Features.Flows;
 
@@ -21,6 +24,7 @@ namespace PowerLoom.Features.Flows;
 public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreation)
 {
     private static readonly KebabCaseNameTranslator Labels = new();
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<Problem?> ProblemAsync(string vault, FlowTargetInput target, FlowGraph graph, TriggeredRun? triggered, CancellationToken cancellation)
     {
@@ -70,6 +74,41 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         await ReloadIfTrackedAsync(taskId, cancellation);
 
         return null;
+    }
+
+    // A start over's copy of a task target is checked as a run's other targets are, except that it is made the way the engine
+    // makes a node's task: the user task types and their one-per-PBI rule don't apply, so a flow whose first node is `design` starts.
+    public async Task<Problem?> CopyProblemAsync(string vault, TaskCopy copy, FlowGraph graph, CancellationToken cancellation)
+    {
+        if (!await db.VaultExistsAsync(vault, cancellation))
+            return Problem.NotFound($"{vault} isn't an active vault.");
+
+        return FirstAgentProblem(graph) ?? await MissingPbiProblemAsync(copy.PbiId, graph, cancellation);
+    }
+
+    // Open, for any agent: the run claims it for the first node (ClaimAsync sets the agent, the kind's markers and the run config).
+    public async Task<string> CopyTaskAsync(string vault, TaskCopy copy, FlowNodeInput node, string startedOverFrom, CancellationToken cancellation)
+    {
+        var prefix = FlowTaskData.PrefixOf(node.Kind!);
+        var data = new Dictionary<string, object?> { [ItemData.Goal] = copy.AcceptanceCriteria, [ItemData.DoneWhen] = copy.AcceptanceCriteria, [ItemData.CreatedBy] = "user", [FlowTaskData.Repos] = copy.Repos, [FlowTaskData.StartedOverFrom] = startedOverFrom };
+        var task = new LocalItem
+        {
+            Id = copy.PbiId is null ? await ItemIds.NextGlobalAsync(db, prefix, cancellation) : await ItemIds.NextAsync(db, prefix, copy.PbiId.Value, cancellation),
+            Kind = node.Kind!,
+            PbiId = copy.PbiId,
+            Vault = vault,
+            Title = copy.Title,
+            Status = ItemStatus.Open,
+            Assignee = AgentStages.AnyAgent,
+            Body = copy.Description,
+            Data = JsonSerializer.Serialize(data, Json),
+            HeldBy = "[]",
+        };
+
+        db.LocalItems.Add(task);
+        await db.SaveChangesAsync(cancellation);
+
+        return task.Id;
     }
 
     // A task created in this request is tracked with the data it had before the update; the engine must read the markers.

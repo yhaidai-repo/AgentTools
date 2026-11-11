@@ -1,4 +1,4 @@
-import { handoffsOfRun, setItemStatus, type RunHandoff } from "@powerloom/core";
+import { flowMarkersOf, handoffsOfRun, setItemStatus, type RunHandoff } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import type { AgentRunResult } from "../models/AgentRunResult";
@@ -6,6 +6,7 @@ import type { ResultDraft } from "../result/models/ResultDraft";
 import { blockTask } from "../tasks/endTask";
 import { dependenciesOf, recordWaiting } from "../tasks/waiting";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
+import { executionIsCancelled } from "../taskCreation/flowCalls";
 import { askUserAboutMissingHandoffs, owedHandoffOutput, owedHandoffsOf } from "./requiredHandoffs";
 
 type ItemRow = typeof localItem.$inferSelect;
@@ -104,7 +105,7 @@ export function unfinishedReason(result: ResultDraft | null): string {
 export async function settleTask(db: PowerLoomDb, task: ItemRow, runId: number, input: Omit<SettlementInput, "openWaitingFor" | "handoffs" | "owedHandoffs">): Promise<Settlement> {
   const [current] = await db.select().from(localItem).where(eq(localItem.id, task.id));
   const handoffs = await handoffsOfRun(db, runId);
-  const owedHandoffs = await owedHandoffsOf(db, task);
+  const owedHandoffs = await owedHandoffsOfLiveTask(db, task);
   const settlement = decideSettlement({ ...input, handoffs, owedHandoffs, openWaitingFor: await openItems(db, input.result?.waitingFor ?? [], task.id) });
 
   if (current?.status !== "in-progress") {
@@ -128,6 +129,20 @@ export async function settleTask(db: PowerLoomDb, task: ItemRow, runId: number, 
   }
 
   return settlement;
+}
+
+// A run that ends in a cancelled execution owes no hand-off and asks nobody: nothing is created in that execution, and the run's
+// own result is kept (the line is its trace).
+async function owedHandoffsOfLiveTask(db: PowerLoomDb, task: ItemRow): Promise<string[]> {
+  const flow = flowMarkersOf(task.data);
+
+  if (!(await executionIsCancelled(db, flow))) {
+    return owedHandoffsOf(db, task);
+  }
+
+  console.log(`${task.id}: execution ${flow!.flowExecutionId} cancelled; nothing created`);
+
+  return [];
 }
 
 async function askUserAboutOwedHandoffs(db: PowerLoomDb, task: ItemRow, runId: number, owedHandoffs: string[]): Promise<void> {

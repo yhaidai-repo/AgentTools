@@ -52,7 +52,10 @@ export type { SprintOption } from "./models/SprintOption";
 export type { Tone } from "./models/Tone";
 
 export { AGENT_COLOR_SLOTS, OTHER_AGENTS_COLOR, agentColor } from "./lib/agentColors";
-export { confirmDialog, listenForDialogs, noticeDialog } from "./lib/confirmDialog";
+export { chooseDialog, confirmDialog, listenForDialogs, noticeDialog } from "./lib/confirmDialog";
+export type { ChoiceGroup } from "./models/ChoiceGroup";
+export type { ChoiceOption } from "./models/ChoiceOption";
+export type { Chosen } from "./models/Chosen";
 export { addVaultResultOf } from "./lib/addVaultResultOf";
 export { continueResultOf } from "./lib/continueResultOf";
 export { cronText } from "./lib/cronText";

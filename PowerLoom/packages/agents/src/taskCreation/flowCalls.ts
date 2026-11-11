@@ -22,6 +22,22 @@ export type FlowPlacement =
 
 export const FREE: FlowPlacement = { kind: "free" };
 
+/**
+ * A cancelled execution (a person's cancel, or a start over that ended it) places nothing: a run still finishing in it creates
+ * no hand-off and no task, so the execution does no more paid work. The status is read with a shared row lock, held to the end
+ * of the caller's transaction: a cancel (an update of the row) waits for a commit in progress, and a commit that starts after
+ * the cancel sees it, so no task slips into an execution that is being cancelled.
+ */
+export async function executionIsCancelled(db: PowerLoomDb, flow: FlowMarkers | null | undefined): Promise<boolean> {
+  if (!flow) {
+    return false;
+  }
+
+  const result = await db.execute(sql`select status from flow_execution where id = ${flow.flowExecutionId} for share`);
+
+  return (result.rows as { status?: string }[])[0]?.status === "cancelled";
+}
+
 export function nodeKeyOf(executionId: string, nodeId: string): string {
   return `${executionId}:${nodeId}`;
 }

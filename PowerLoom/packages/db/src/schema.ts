@@ -52,7 +52,7 @@ export const itemStatus = pgEnum("item_status", [
   "deleted", // removed by the user: hidden everywhere, kept so agents don't create it again
 ]);
 
-export const entityKind = pgEnum("entity_kind", ["pbi", "item"]);
+export const entityKind = pgEnum("entity_kind", ["pbi", "item", "flow-execution"]);
 
 // The stages that aren't agents: the two jobs that record runs too. Every other stage is an agent id.
 export const JOB_STAGES = ["sync", "pull-requests"] as const;
@@ -686,6 +686,7 @@ export const flowExecution = pgTable("flow_execution", {
   pbiId: integer("pbi_id"),
   itemId: text("item_id"),
   triggerEventId: bigint("trigger_event_id", { mode: "number" }).references((): AnyPgColumn => flowTriggerEvent.id, { onDelete: "set null" }), // the sync event that started it; null for a run started by hand
+  startedOverFrom: text("started_over_from").references((): AnyPgColumn => flowExecution.id, { onDelete: "set null" }), // the execution this one started over (any target); it carries no trigger event of its own
   status: text("status").$type<FlowExecutionStatus>().notNull(),
   error: text("error"),
   startedAt: ts("started_at").notNull().defaultNow(),
@@ -693,6 +694,7 @@ export const flowExecution = pgTable("flow_execution", {
 }, (t) => [
   index("flow_execution_vault_started_idx").on(t.vault, t.startedAt.desc()),
   index("flow_execution_trigger_event_idx").on(t.triggerEventId).where(sql`${t.triggerEventId} IS NOT NULL`),
+  index("flow_execution_started_over_from_idx").on(t.startedOverFrom).where(sql`${t.startedOverFrom} IS NOT NULL`),
 ]);
 
 // What the syncs raised for the flows (user decision 2026-11-09): one row per vault, trigger and subject (a bug `adoId:content`,

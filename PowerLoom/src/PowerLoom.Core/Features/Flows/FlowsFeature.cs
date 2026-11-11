@@ -14,6 +14,7 @@ public static class FlowsFeature
         services.AddScoped<SyncTriggerPublisher>();
         services.AddScoped<BugBatchStarter>();
         services.AddScoped<FlowRunTargets>();
+        services.AddScoped<FlowStartOverTargets>();
         services.AddScoped<FlowAdvancer>();
         services.AddSingleton<ICronSource, FlowCronSource>();
         services.AddSingleton<ICronSource, PendingTriggerCronSource>();

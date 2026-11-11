@@ -5,4 +5,5 @@ public enum EntityKind
 {
     Pbi,
     Item,
+    FlowExecution,
 }

@@ -45,6 +45,24 @@ function contextOf(nodeId: string, taskId: string): TaskCommitContext {
 }
 
 describe("a hand-off inside a flow execution", () => {
+  it("is dropped, with every other task of the run, when the execution was cancelled", async () => {
+    const { db, saved, handoffs, updated } = fakeFlowDb({ definition, executionStatus: "cancelled" });
+
+    const ids = await commitCreatedTasks(db, contextOf("left", "AT-7-001"), [handOff("implement"), handOff("test")]);
+
+    assert.deepEqual([ids, saved, handoffs, updated], [[], [], [], []]);
+  });
+
+  it("is written while the execution runs, done or failed (only a cancel ends what its runs may place)", async () => {
+    for (const executionStatus of ["running", "failed", "done"]) {
+      const { db, saved } = fakeFlowDb({ definition, executionStatus });
+
+      await commitCreatedTasks(db, contextOf("left", "AT-7-001"), [handOff("implement")]);
+
+      assert.equal(saved.length, 1, executionStatus);
+    }
+  });
+
   it("creates the called node's own task, pinned, keyed, marked and with the node's run config, waiting for the sender", async () => {
     const { db, saved, handoffs } = fakeFlowDb({ definition });
 

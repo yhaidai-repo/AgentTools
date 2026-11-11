@@ -23,7 +23,7 @@ namespace PowerLoom.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "attachment_origin", new[] { "upload", "ado", "confluence", "agent" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "bug_source", new[] { "ado", "internal" });
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "entity_kind", new[] { "pbi", "item" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "entity_kind", new[] { "pbi", "item", "flow-execution" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "item_status", new[] { "open", "in-progress", "done", "blocked", "cancelled", "answered", "dismissed", "draft", "final", "superseded", "deleted" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "note_write_action", new[] { "created", "updated" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "pipeline_status", new[] { "new", "in-progress", "waiting-human", "ready-for-dev", "development", "tested", "test-failed", "done", "stale", "closed" });
@@ -827,6 +827,10 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnName("started_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<string>("StartedOverFrom")
+                        .HasColumnType("text")
+                        .HasColumnName("started_over_from");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")
@@ -848,6 +852,9 @@ namespace PowerLoom.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("flow_execution_pkey");
+
+                    b.HasIndex(new[] { "StartedOverFrom" }, "flow_execution_started_over_from_idx")
+                        .HasFilter("(started_over_from IS NOT NULL)");
 
                     b.HasIndex(new[] { "TriggerEventId" }, "flow_execution_trigger_event_idx")
                         .HasFilter("(trigger_event_id IS NOT NULL)");
@@ -2687,6 +2694,12 @@ namespace PowerLoom.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("flow_execution_flow_id_flow_id_fk");
+
+                    b.HasOne("PowerLoom.Persistence.Entities.FlowExecution", null)
+                        .WithMany()
+                        .HasForeignKey("StartedOverFrom")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("flow_execution_started_over_from_flow_execution_id_fk");
 
                     b.HasOne("PowerLoom.Persistence.Entities.FlowTriggerEvent", "TriggerEvent")
                         .WithMany("Executions")

@@ -24,6 +24,9 @@ public partial class FlowExecution
     // The sync event that started it; null for a run started by hand.
     public long? TriggerEventId { get; set; }
 
+    // The execution this one started over (any target); it does not carry the old one's trigger event.
+    public string? StartedOverFrom { get; set; }
+
     public string Status { get; set; } = null!;
 
     public string? Error { get; set; }

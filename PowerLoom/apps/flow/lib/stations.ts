@@ -14,8 +14,13 @@ export function stationsOf(execution: ExecutionView, agents: readonly FlowAgent[
   return topologicalOrder(execution.definition).flatMap((nodeId) => {
     const step = steps.get(nodeId);
 
-    return step ? [stationOf(step, execution, labels.get(step.agent) ?? step.agent, disabled.has(step.agent))] : [];
+    return step ? [stationOf(step, execution, stepName(labels, step.agent), disabled.has(step.agent))] : [];
   });
+}
+
+/** What a step is called wherever the page names one (a station, a window): its agent's label. */
+export function stepName(labels: ReadonlyMap<string, string>, agentId: string): string {
+  return labels.get(agentId) ?? agentId;
 }
 
 /** The station's state from its task's status; what an execution that is over left unfinished did not happen. */

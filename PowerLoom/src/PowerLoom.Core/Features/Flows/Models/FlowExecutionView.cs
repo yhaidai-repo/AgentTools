@@ -13,7 +13,9 @@ public sealed record FlowExecutionView(
     DateTime StartedAt,
     DateTime? FinishedAt,
     FlowDefinitionInput Definition,
-    List<FlowStepView> Steps);
+    List<FlowStepView> Steps,
+    string? StartedOverFrom = null,
+    List<string>? Warnings = null);
 
 // One agent node of the execution and the task that stands for it (phase 2): the task's status (kebab-case, as the
 // item_status enum spells it), or "pending" while the execution runs without one, "skipped" once it finished without.

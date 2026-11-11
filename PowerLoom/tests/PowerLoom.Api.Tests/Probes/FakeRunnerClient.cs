@@ -22,6 +22,9 @@ public sealed class FakeRunnerClient : IRunnerClient
 
     public List<string> Stops { get; } = [];
 
+    // Thrown by Stop when set: a runner that times out or can't be reached.
+    public Exception? StopError { get; set; }
+
     public Task<RunnerHealth> HealthAsync(CancellationToken cancellation) => Task.FromResult(Health);
 
     public Task<bool> StopAsync(string taskId, CancellationToken cancellation)
@@ -29,6 +32,9 @@ public sealed class FakeRunnerClient : IRunnerClient
         lock (_lock)
         {
             Stops.Add(taskId);
+
+            if (StopError is not null)
+                throw StopError;
 
             return Task.FromResult(Running == taskId);
         }

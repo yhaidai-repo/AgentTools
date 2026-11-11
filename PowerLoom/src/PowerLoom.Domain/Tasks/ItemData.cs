@@ -5,6 +5,11 @@ namespace PowerLoom.Domain.Tasks;
 // Reads values the agent-runner stores in an item's `data` (jsonb), e.g. `rerunAfter`, `dependsOn`, `blocking`.
 public static class ItemData
 {
+    // The keys a user task keeps its acceptance criteria and origin under (TaskCreation writes them, a start over's copy too).
+    public const string DoneWhen = "doneWhen";
+    public const string Goal = "goal";
+    public const string CreatedBy = "createdBy";
+
     public static bool? BoolOf(string? data, string property)
     {
         if (data is null)
@@ -22,6 +27,9 @@ public static class ItemData
             _ => null,
         };
     }
+
+    // What a user task is done when: `doneWhen`, else the `goal` agents read (TaskCreation writes both).
+    public static string? AcceptanceCriteriaOf(string? data) => StringOf(data, DoneWhen) ?? StringOf(data, Goal);
 
     public static string? StringOf(string? data, string property)
     {

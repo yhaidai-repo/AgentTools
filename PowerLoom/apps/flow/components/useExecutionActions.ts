@@ -1,0 +1,48 @@
+"use client";
+
+import { chooseDialog, confirmDialog, noticeDialog } from "@powerloom/ui";
+import { useState } from "react";
+import { rerunExecutionAction, startOverExecutionAction } from "@/app/actions";
+import { rerunExecution, startExecutionOver } from "@/lib/executionActionRunner";
+import type { ExecutionView } from "@/lib/views";
+import type { ExecutionActionDeps } from "@/models/ExecutionActionDeps";
+import type { ExecutionActionHandlers } from "@/models/ExecutionActionHandlers";
+import type { ExecutionActionResult } from "@/models/ExecutionActionResult";
+import type { ExecutionActions } from "@/models/ExecutionActions";
+
+// Re-run and Start over of one execution, the same on its page and on its card (lib/executionActionRunner.ts asks and runs): the
+// refusal of the last one is kept as `problem`. `busy` is on only while a server action runs, whatever happens to it: the window
+// before it must find the button enabled, so the focus can go back to it when the window closes.
+export function useExecutionActions(view: ExecutionView, labels: ReadonlyMap<string, string>, handlers: ExecutionActionHandlers): ExecutionActions {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const whileBusy = async <T,>(action: () => Promise<T>): Promise<T> => {
+    setBusy(true);
+
+    try {
+      return await action();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deps: ExecutionActionDeps = {
+    choose: chooseDialog,
+    confirm: confirmDialog,
+    notify: noticeDialog,
+    rerun: (id, nodeIds, startOver) => whileBusy(() => rerunExecutionAction(id, nodeIds, startOver)),
+    startOver: (id, cancelRunning) => whileBusy(() => startOverExecutionAction(id, cancelRunning)),
+  };
+
+  const perform = async (action: () => Promise<ExecutionActionResult>) => {
+    setProblem((await action()).problem);
+  };
+
+  return {
+    busy,
+    problem,
+    rerun: () => perform(() => rerunExecution(view, labels, deps, handlers)),
+    startOver: () => perform(() => startExecutionOver(view, labels, deps, handlers)),
+  };
+}

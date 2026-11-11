@@ -111,6 +111,8 @@ import { deleteFlowCommand } from "./deleteFlowCommand";
 import { moveFlowCommand } from "./moveFlowCommand";
 import { runFlowCommand } from "./runFlowCommand";
 import { cancelFlowExecutionCommand } from "./cancelFlowExecutionCommand";
+import { rerunFlowExecutionCommand } from "./rerunFlowExecutionCommand";
+import { startOverFlowExecutionCommand } from "./startOverFlowExecutionCommand";
 import { listFlowsCommand } from "./listFlowsCommand";
 import { getFlowCommand } from "./getFlowCommand";
 import { listFlowExecutionsCommand } from "./listFlowExecutionsCommand";
@@ -202,6 +204,8 @@ export const COMMANDS: readonly Command<any, any>[] = [
   moveFlowCommand,
   runFlowCommand,
   cancelFlowExecutionCommand,
+  rerunFlowExecutionCommand,
+  startOverFlowExecutionCommand,
   // The read commands (stage 2 of the powerloom-mcp design, 2026-10-23): what the pages show, for the chats.
   listPbisCommand,
   listTasksCommand,

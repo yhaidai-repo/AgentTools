@@ -2,7 +2,7 @@ import { ANY_AGENT, handoffHumanTaskBody, handoffQuestionBody, insertHandoff, ne
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { and, count, eq, isNotNull, like } from "drizzle-orm";
 import type { ActualizeTaskData } from "../techWriter/models/ActualizeTaskData";
-import { FREE, dependenciesOfData, nodeMarkers, pinnedAgentOf, placementOf, waitsOf, type FlowPlacement } from "./flowCalls";
+import { FREE, dependenciesOfData, executionIsCancelled, nodeMarkers, pinnedAgentOf, placementOf, waitsOf, type FlowPlacement } from "./flowCalls";
 import type { CreatedTask } from "./models/CreatedTask";
 import type { TaskCommitContext } from "./models/TaskCommitContext";
 import type { TaskTarget } from "./models/TaskTarget";
@@ -14,8 +14,15 @@ const USER_ASSIGNEE = "human";
 
 // Writes a successful run's created tasks in order, so a `new:<n>` dependency points at an id written before it. A task
 // hand_off made gets its hand-off recorded with it. Inside a flow execution, a task for a node the creating node calls is
-// the node's own task (flowCalls): created once, then joined by every other predecessor's hand-off.
+// the node's own task (flowCalls): created once, then joined by every other predecessor's hand-off. Nothing is written for a
+// cancelled execution.
 export async function commitCreatedTasks(db: PowerLoomDb, context: TaskCommitContext, tasks: CreatedTask[]): Promise<string[]> {
+  if (await executionIsCancelled(db, context.flow)) {
+    console.log(`${context.parentTaskId}: execution ${context.flow!.flowExecutionId} cancelled; nothing created`);
+
+    return [];
+  }
+
   const ids: string[] = [];
 
   for (const task of tasks) {

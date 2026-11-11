@@ -56,8 +56,9 @@ Nothing is deployed. The compose image was never rebuilt from these branches and
   `edges: [{id, from, to, kind: "required" | "optional"}]`. At least one agent node, unique ids, no cycle through required edges,
   each node's `kind` must be in its agent's `handles`.
 - **API**: `PUT /api/flows`, `DELETE /api/flows/{id}` (409 while an execution runs), `POST /api/flows/{id}/run`
-  (`{vault, target: {kind: "pbi", pbiId} | {kind: "task", itemId}}`), `POST /api/flow-executions/{id}/cancel`.
-  Commands: `flow.save|delete|run|cancel|list|get|executions|execution`. Ids `FL-nnn`, `FX-nnn` (global).
+  (`{vault, target: {kind: "pbi", pbiId} | {kind: "task", itemId}}`), `POST /api/flow-executions/{id}/cancel`,
+  `POST /api/flow-executions/{id}/rerun` (`{vault, nodeIds?, startOver?}`) and `.../start-over` (`{vault, cancelRunning?}`, answers the new
+  execution). Commands: `flow.save|delete|run|cancel|rerun|startOver|list|get|executions|execution`. Ids `FL-nnn`, `FX-nnn` (global).
 - **Engine** (`src/PowerLoom.Core/Features/Flows/Engine/`, `FlowAdvancer`): run creates the tasks of nodes without
   incoming edges, and nothing else. A node's calls (its outgoing required and optional edges) are the run parameter of its
   tasks: `data.runConfig.createTasks` lists them (and the kinds it may hand back to) and replaces the agent's `canAssign`
@@ -74,7 +75,15 @@ Nothing is deployed. The compose image was never rebuilt from these branches and
   Advance runs on the runner callback (`AgentRunSaga`), on a person's close (`CloseItemEndpoint`) and every minute
   (`FlowCronSource`), idempotent under an advisory lock. Status: `failed` on a cancelled node task, Blocked keeps the
   execution running, `done` when every node task and inherited item is closed, cancel cancels the open flow tasks.
-  Re-run of a node task reopens that task only.
+  Re-run of a node task reopens that task only. **Re-run of an execution** (`FlowExecutions.RerunAsync`): a `failed` or `cancelled`
+  one reopens its cancelled, dismissed, failed and blocked node tasks through `TaskRerun` (done steps stay done; a deleted task
+  refuses it), a `done` one reopens the `nodeIds` named (none refused); one conditional update of the status inside the transaction
+  lets one of two concurrent re-runs win, and the change is a `status_history` row of kind `flow-execution`. The advancer then
+  carries on as for any running execution. **Start over** (`StartOverAsync`) is a new execution on the same target and the flow as
+  it is now, and ends the old one in the same transaction (waiting tasks cancelled, a running step stopped, its bugs moved to the new
+  execution; `flow_execution.started_over_from` records it, `trigger_event_id` is not inherited); a task target is copied the way the
+  engine makes a node's task (`data.startedOverFrom` names the old execution), a running execution needs `cancelRunning`. A cancelled
+  execution places no hand-offs (`commitCreatedTasks`). Both start paid agent runs: the commands say to ask first.
 - **Flow app** (`apps/flow`, see its README): reads through drizzle (`@powerloom/core`), writes through the commands;
   vault from the web's cookie `powerloom_vault` (shared on `127.0.0.1`); pages `/`, `/flows/new`, `/flows/<id>`,
   `/executions`, `/executions/<id>`; shows a notice instead of failing when the flow tables are missing.

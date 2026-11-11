@@ -2444,6 +2444,90 @@
         }
       }
     },
+    "/api/flow-executions/{id}/rerun": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Flows.FlowsEndpoints"
+        ],
+        "summary": "POST_api_flow_executions_id_rerun",
+        "description": "POST_api_flow_executions_id_rerun",
+        "operationId": "POST_api_flow_executions_id_rerun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RerunFlowExecutionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowExecutionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flow-executions/{id}/start-over": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Flows.FlowsEndpoints"
+        ],
+        "summary": "POST_api_flow_executions_id_start_over",
+        "description": "POST_api_flow_executions_id_start_over",
+        "operationId": "POST_api_flow_executions_id_start_over",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartOverFlowInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowExecutionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/drafts": {
       "post": {
         "tags": [
@@ -7159,6 +7243,21 @@
             "items": {
               "$ref": "#/components/schemas/FlowStepView"
             }
+          },
+          "startedOverFrom": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "warnings": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -8090,6 +8189,30 @@
           "parentId": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "RerunFlowExecutionInput": {
+        "required": [
+          "vault"
+        ],
+        "type": "object",
+        "properties": {
+          "vault": {
+            "type": "string"
+          },
+          "nodeIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "startOver": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -9073,6 +9196,21 @@
           },
           "enabled": {
             "type": "boolean"
+          }
+        }
+      },
+      "StartOverFlowInput": {
+        "required": [
+          "vault"
+        ],
+        "type": "object",
+        "properties": {
+          "vault": {
+            "type": "string"
+          },
+          "cancelRunning": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

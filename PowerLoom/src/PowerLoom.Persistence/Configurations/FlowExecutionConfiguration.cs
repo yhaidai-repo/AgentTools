@@ -16,6 +16,8 @@ public partial class FlowExecutionConfiguration : IEntityTypeConfiguration<FlowE
 
         entity.HasIndex(e => e.TriggerEventId, "flow_execution_trigger_event_idx").HasFilter("(trigger_event_id IS NOT NULL)");
 
+        entity.HasIndex(e => e.StartedOverFrom, "flow_execution_started_over_from_idx").HasFilter("(started_over_from IS NOT NULL)");
+
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.FlowId).HasColumnName("flow_id");
         entity.Property(e => e.FlowVersion).HasColumnName("flow_version");
@@ -27,6 +29,7 @@ public partial class FlowExecutionConfiguration : IEntityTypeConfiguration<FlowE
         entity.Property(e => e.PbiId).HasColumnName("pbi_id");
         entity.Property(e => e.ItemId).HasColumnName("item_id");
         entity.Property(e => e.TriggerEventId).HasColumnName("trigger_event_id");
+        entity.Property(e => e.StartedOverFrom).HasColumnName("started_over_from");
         entity.Property(e => e.Status).HasColumnName("status");
         entity.Property(e => e.Error).HasColumnName("error");
         entity.Property(e => e.StartedAt)
@@ -45,6 +48,12 @@ public partial class FlowExecutionConfiguration : IEntityTypeConfiguration<FlowE
             .HasForeignKey(d => d.TriggerEventId)
             .OnDelete(DeleteBehavior.SetNull)
             .HasConstraintName("flow_execution_trigger_event_id_flow_trigger_event_id_fk");
+
+        // The execution it started over; deleting that one leaves this one.
+        entity.HasOne<FlowExecution>().WithMany()
+            .HasForeignKey(d => d.StartedOverFrom)
+            .OnDelete(DeleteBehavior.SetNull)
+            .HasConstraintName("flow_execution_started_over_from_flow_execution_id_fk");
 
         OnConfigurePartial(entity);
     }
