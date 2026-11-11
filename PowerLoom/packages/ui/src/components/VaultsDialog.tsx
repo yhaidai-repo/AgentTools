@@ -6,7 +6,8 @@ import { RemoveVaultForm } from "./RemoveVaultForm";
 
 // The vaults PowerLoom works for (user decision 2026-10-05), from the top bar's menu (user decision 2026-10-06), the same
 // in every app (user decision 2026-11-08): a folder of the vaults root is added as a vault and prepared by PowerLoom,
-// removing one makes PowerLoom forget it, and "Configure with <agent>" opens a chat on the PC that prepares it.
+// removing one makes PowerLoom forget it, and "Configure with <agent>" opens a chat on the PC that prepares it. A vault
+// the agent app already set up shows a quieter "Reconfigure with <agent>" instead (user decision 2026-11-11).
 export function VaultsDialog({ vaults, vaultsRoot, freeFolders, launcher, addVault, removeVault, openChat }: VaultsDialogProps) {
   return (
     <div className="vaults-body">

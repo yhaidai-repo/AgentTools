@@ -38,6 +38,44 @@ public sealed class ClaudeDesktopLauncherTests
         Assert.True(steps.ToList().IndexOf(install) < steps.ToList().FindIndex(step => step.Contains("status_get")), "the skills are in place before the connection check");
     }
 
+    [Fact]
+    public void A_vault_is_set_up_once_it_has_a_CLAUDE_md()
+    {
+        var vault = Directory.CreateTempSubdirectory("claude-launcher-").FullName;
+
+        try
+        {
+            var withoutFile = new ClaudeDesktopLauncher().IsVaultSetUp(vault);
+
+            File.WriteAllText(Path.Combine(vault, "CLAUDE.md"), "# Docs vault");
+
+            Assert.False(withoutFile);
+            Assert.True(new ClaudeDesktopLauncher().IsVaultSetUp(vault));
+        }
+        finally
+        {
+            Directory.Delete(vault, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void A_vault_with_only_the_files_PowerLoom_writes_is_not_set_up()
+    {
+        var vault = Directory.CreateTempSubdirectory("claude-launcher-").FullName;
+
+        try
+        {
+            File.WriteAllText(Path.Combine(vault, "AGENTS.md"), "rules");
+            File.WriteAllText(Path.Combine(vault, ".mcp.json"), "{}");
+
+            Assert.False(new ClaudeDesktopLauncher().IsVaultSetUp(vault));
+        }
+        finally
+        {
+            Directory.Delete(vault, recursive: true);
+        }
+    }
+
     private static ChatRequest RequestWith(string noteText)
     {
         return new ChatRequest("Implement PBI-1", [], "D:/pc/work-projects", ["D:/pc/repos/POS"], [], new ChatHandoff(NotePath, noteText));

@@ -2882,6 +2882,7 @@ export interface components {
         LauncherAvailability: {
             label: string;
             problem: null | string;
+            setUpVaults: string[];
         };
         LoadPageRequest: {
             url: string;

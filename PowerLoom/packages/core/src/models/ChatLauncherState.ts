@@ -1,5 +1,7 @@
-// The agent app a chat opens in, and why none can open (null while one can).
+// The agent app a chat opens in, why none can open (null while one can), and the vaults it already set up (the vaults
+// dialog offers "Reconfigure" on those).
 export interface ChatLauncherState {
   label: string;
   problem: string | null;
+  setUpVaults: string[];
 }
