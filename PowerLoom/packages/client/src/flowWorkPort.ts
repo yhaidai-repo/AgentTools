@@ -105,6 +105,7 @@ function executionOf(view: components["schemas"]["FlowExecutionView"]): FlowExec
     definition: definitionOf(view.definition),
     // The API's step view carries no run id; the Flow app re-reads the execution from the database, which does.
     startedOverFrom: view.startedOverFrom ?? null,
+    startedOverAs: null,
     warnings: view.warnings ?? [],
     // A run started here is by hand; the Flow app re-reads the execution from the database, which knows the event.
     startedBy: null,

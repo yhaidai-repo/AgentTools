@@ -57,8 +57,10 @@ export interface ExecutionView {
   /** Every run of the execution's tasks, oldest first. */
   runs: RunView[];
   progress: { done: number; total: number };
-  /** "New bug 12345": the sync event that started it; null for a run by hand. */
+  /** "New bug 12345" (the sync event that started it) or "Start over of FX-1"; null for a run by hand. */
   startedBy: string | null;
+  /** The execution that started this one over; null while none did. */
+  startedOverAs: string | null;
   /** The bugs found by its tasks, which the execution handles through its calls. */
   bugs: BugView[];
 }
@@ -78,7 +80,8 @@ export function executionViewOf(execution: FlowExecution, flowName: string, runs
     steps: execution.steps.map(stepViewOf),
     runs: runs.map((run) => runViewOf(run, execution)),
     progress: executionProgress(execution.steps),
-    startedBy: startedByLabel(execution.startedBy),
+    startedBy: startedByLabel(execution.startedBy, execution.startedOverFrom),
+    startedOverAs: execution.startedOverAs,
     bugs: bugs.map((found) => ({ ...found, url: pbiUrl(found.adoId) })),
   };
 }

@@ -19,19 +19,25 @@ interface DropdownProps {
 export function Dropdown({ trigger, label, align = "left", pill = false, children }: DropdownProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const triggerButton = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
+  // Picking an item closes the menu and keeps the focus on its button, so what the pick opens (a window) gives the focus back to it.
+  const closeOnPick = useCallback(() => {
+    setOpen(false);
+    triggerButton.current?.focus();
+  }, []);
 
   useCloseOnOutside(open, root, close);
 
   return (
     <div className="dropdown" ref={root}>
-      <button type="button" className={`dropdown-trigger${pill ? " pill" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={() => setOpen(!open)}>
+      <button ref={triggerButton} type="button" className={`dropdown-trigger${pill ? " pill" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={() => setOpen(!open)}>
         {trigger}
         <Chevron />
       </button>
       {open && (
-        <div className={`dropdown-menu align-${align}`} role="menu" onClick={typeof children === "function" ? undefined : close}>
-          {typeof children === "function" ? children(close) : children}
+        <div className={`dropdown-menu align-${align}`} role="menu" onClick={typeof children === "function" ? undefined : closeOnPick}>
+          {typeof children === "function" ? children(closeOnPick) : children}
         </div>
       )}
     </div>

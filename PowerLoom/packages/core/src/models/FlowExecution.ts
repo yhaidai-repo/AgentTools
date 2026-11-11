@@ -23,6 +23,8 @@ export interface FlowExecution {
   warnings: string[];
   /** The execution this one started over (a start over carries no sync event of its own); null otherwise. */
   startedOverFrom: string | null;
+  /** The execution that started this one over (the first, if several did); null while none did. */
+  startedOverAs: string | null;
   /** The sync event that started it; null for a run started by hand. */
   startedBy: FlowStartedBy | null;
 }

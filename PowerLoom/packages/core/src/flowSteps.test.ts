@@ -36,6 +36,14 @@ describe("flowStepsOf", () => {
     ]);
   });
 
+  it("marks a step whose task is open again after a failed run, and only that one", () => {
+    const keyed = (node: string) => ({ flowExecutionId: "FX-001", flowNodeId: node, key: `FX-001:${node}` });
+    const tasks = [task("XT-1-001", "planning", "open", keyed("plan"), { hasFailed: true }), task("XT-1-002", "implementation", "open", keyed("build"))];
+    const steps = flowStepsOf("FX-001", "failed", definition, tasks);
+
+    assert.deepEqual(steps.map((step) => [step.nodeId, step.hasFailed ?? false]), [["plan", true], ["build", false], ["review", false], ["docs", false]]);
+  });
+
   it("attributes an agent-created task to the optional-only node of its kind under its parent, and skips the others once finished", () => {
     const tasks = [
       task("XT-1-001", "planning", "done", { flowExecutionId: "FX-001", flowNodeId: "plan", key: "FX-001:plan" }, { runs: 1 }),

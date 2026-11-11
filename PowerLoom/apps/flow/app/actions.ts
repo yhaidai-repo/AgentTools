@@ -3,6 +3,8 @@
 import type { Outcome } from "@powerloom/core";
 import { cancelFlowExecutionCommand } from "@powerloom/core/src/commands/cancelFlowExecutionCommand";
 import { deleteFlowCommand } from "@powerloom/core/src/commands/deleteFlowCommand";
+import { rerunFlowExecutionCommand } from "@powerloom/core/src/commands/rerunFlowExecutionCommand";
+import { startOverFlowExecutionCommand } from "@powerloom/core/src/commands/startOverFlowExecutionCommand";
 import { moveFlowCommand } from "@powerloom/core/src/commands/moveFlowCommand";
 import { runFlowCommand as runFlow } from "@powerloom/core/src/commands/runFlowCommand";
 import { saveFlowCommand } from "@powerloom/core/src/commands/saveFlowCommand";
@@ -29,7 +31,10 @@ export async function saveFlowAction(input: { id: string | null; name: string; d
   const vault = await requireVault();
   const outcome = await runFlowCommand(saveFlowCommand, { id: input.id, vault, name: input.name, definition: input.definition, trigger: input.settings.trigger ?? "none", approval: input.settings.approval });
 
-  if (!outcome.ok) return outcome;
+  if (!outcome.ok) {
+    return outcome;
+  }
+
   if (input.id === null && input.position) {
     await runFlowCommand(moveFlowCommand, { id: outcome.value.id, position: input.position });
   }
@@ -48,7 +53,9 @@ export async function moveFlowAction(id: string, position: FlowPosition): Promis
 export async function deleteFlowAction(id: string): Promise<Outcome<{ name: string }>> {
   const outcome = await runFlowCommand(deleteFlowCommand, { id });
 
-  if (!outcome.ok) return outcome;
+  if (!outcome.ok) {
+    return outcome;
+  }
 
   revalidatePath("/", "layout");
 
@@ -60,7 +67,9 @@ export async function runFlowAction(id: string, target: FlowTarget): Promise<Out
   const vault = await requireVault();
   const outcome = await runFlowCommand(runFlow, { id, vault, target });
 
-  if (!outcome.ok) return outcome;
+  if (!outcome.ok) {
+    return outcome;
+  }
 
   revalidatePath("/", "layout");
 
@@ -70,9 +79,39 @@ export async function runFlowAction(id: string, target: FlowTarget): Promise<Out
 export async function cancelExecutionAction(id: string): Promise<Outcome<{ status: string }>> {
   const outcome = await runFlowCommand(cancelFlowExecutionCommand, { id });
 
-  if (!outcome.ok) return outcome;
+  if (!outcome.ok) {
+    return outcome;
+  }
 
   revalidatePath("/", "layout");
 
   return { ok: true, value: { status: outcome.value.status } };
+}
+
+/** Runs a failed, cancelled or done execution again: its stopped steps, or the `nodeIds` of a done one. Paid agent runs start at once. */
+export async function rerunExecutionAction(id: string, nodeIds: string[], startOver: boolean): Promise<Outcome<{ status: string }>> {
+  const vault = await requireVault();
+  const outcome = await runFlowCommand(rerunFlowExecutionCommand, { id, vault, nodeIds, startOver });
+
+  if (!outcome.ok) {
+    return outcome;
+  }
+
+  revalidatePath("/", "layout");
+
+  return { ok: true, value: { status: outcome.value.status } };
+}
+
+/** A new execution on the same target; a running one is cancelled first when `cancelRunning`. `warnings` say what the start over could not do afterwards. */
+export async function startOverExecutionAction(id: string, cancelRunning: boolean): Promise<Outcome<{ executionId: string; warnings: string[] }>> {
+  const vault = await requireVault();
+  const outcome = await runFlowCommand(startOverFlowExecutionCommand, { id, vault, cancelRunning });
+
+  if (!outcome.ok) {
+    return outcome;
+  }
+
+  revalidatePath("/", "layout");
+
+  return { ok: true, value: { executionId: outcome.value.id, warnings: outcome.value.warnings } };
 }

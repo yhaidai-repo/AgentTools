@@ -16,7 +16,7 @@ const REFRESH_MS = 30_000;
 // pager fetches an older one on demand and keeps it until the viewer pages back to the newest, which then follows new
 // executions again. The shown executions that run are asked for every three seconds (like the execution page), and the
 // page is drawn again every thirty seconds to pick up new executions; both stay quiet while the tab is hidden.
-export function useShownExecutions(lists: readonly FlowExecutionList[], latest: readonly ExecutionView[]): { frames: ExecutionFrameView[]; show(flowId: string, executionId: string): Promise<void> } {
+export function useShownExecutions(lists: readonly FlowExecutionList[], latest: readonly ExecutionView[]): { frames: ExecutionFrameView[]; show(flowId: string, executionId: string): Promise<void>; reload(executionId: string): Promise<void>; follow(flowId: string): void } {
   const router = useRouter();
   const [views, setViews] = useState<Readonly<Record<string, ExecutionView>>>(() => byId(latest));
   const [chosen, setChosen] = useState<Readonly<Record<string, string>>>({});
@@ -54,7 +54,24 @@ export function useShownExecutions(lists: readonly FlowExecutionList[], latest: 
     }
   }, [views, merge, choose]);
 
-  return { frames, show };
+  // After an action on an execution (a re-run): it is read again, and the page with it.
+  const reload = useCallback(async (executionId: string) => {
+    const view = await fetchExecution(executionId);
+
+    if (view) {
+      merge([view]);
+    }
+
+    refresh();
+  }, [merge, refresh]);
+
+  // After a start over: the card follows its flow's newest execution again, which the page read finds.
+  const follow = useCallback((flowId: string) => {
+    setChosen((current) => withChoice(current, flowId, null));
+    refresh();
+  }, [refresh]);
+
+  return { frames, show, reload, follow };
 }
 
 function frameOf(list: FlowExecutionList, views: Readonly<Record<string, ExecutionView>>, chosenId: string | undefined, busy: ReadonlySet<string>): ExecutionFrameView[] {

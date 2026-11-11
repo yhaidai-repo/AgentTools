@@ -19,6 +19,8 @@ describe("a flow's trigger and approval", () => {
     assert.equal(startedByLabel(null), null);
     assert.equal(startedByLabel({ trigger: "ado.newBug", subject: "12345" }), "New bug 12345");
     assert.equal(startedByLabel({ trigger: "pr.newComment", subject: "9" }), "New PR comment 9");
+    assert.equal(startedByLabel(null, "FX-1"), "Start over of FX-1");
+    assert.equal(startedByLabel({ trigger: "ado.newBug", subject: "12345" }, null), "New bug 12345");
   });
 
   it("counts the other flows that share the trigger and notes the paid run per flow", () => {

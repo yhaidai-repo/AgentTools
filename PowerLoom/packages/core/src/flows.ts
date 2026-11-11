@@ -1,5 +1,5 @@
 import { agentRun, bug, flow, flowExecution, flowTriggerEvent, localItem, workItem, type PowerLoomDb } from "@powerloom/db";
-import { and, count, desc, eq, inArray, max, sql } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns, inArray, max, sql } from "drizzle-orm";
 import { startedByOf, type FlowStartEvent } from "./flowStartedBy";
 import { flowStepsOf, type FlowTaskRow } from "./flowSteps";
 import type { Flow } from "./models/Flow";
@@ -23,10 +23,20 @@ export async function readFlow(db: PowerLoomDb, id: string, vault: string): Prom
   return row ? flowOf(row) : null;
 }
 
+/** An execution row, with the execution that started it over (the first, if several did) when the query read it. */
+export type ExecutionRow = typeof flowExecution.$inferSelect & { startedOverAs?: string | null };
+
+// The execution row and, as a correlated subquery of the same query, the execution that started it over (the outer id is named in full: a
+// single-table select leaves a column reference unqualified, which the subquery would read as its own).
+const EXECUTION_COLUMNS = {
+  ...getTableColumns(flowExecution),
+  startedOverAs: sql<string | null>`(select min(successor.id) from flow_execution successor where successor.started_over_from = flow_execution.id)`,
+};
+
 // Newest first; `flowId` narrows to one flow.
 export async function readFlowExecutions(db: PowerLoomDb, vault: string, options: { flowId?: string | null; limit?: number } = {}): Promise<FlowExecution[]> {
   const where = options.flowId ? and(eq(flowExecution.vault, vault), eq(flowExecution.flowId, options.flowId)) : eq(flowExecution.vault, vault);
-  const rows = await db.select().from(flowExecution).where(where).orderBy(desc(flowExecution.startedAt), desc(flowExecution.id)).limit(options.limit ?? 50);
+  const rows = await db.select(EXECUTION_COLUMNS).from(flowExecution).where(where).orderBy(desc(flowExecution.startedAt), desc(flowExecution.id)).limit(options.limit ?? 50);
   const tasks = await readExecutionTasks(db, rows.map((row) => row.id));
   const events = await readStartEvents(db, rows);
 
@@ -34,9 +44,11 @@ export async function readFlowExecutions(db: PowerLoomDb, vault: string, options
 }
 
 export async function readFlowExecution(db: PowerLoomDb, id: string, vault: string): Promise<FlowExecution | null> {
-  const [row] = await db.select().from(flowExecution).where(and(eq(flowExecution.id, id), eq(flowExecution.vault, vault)));
+  const [row] = await db.select(EXECUTION_COLUMNS).from(flowExecution).where(and(eq(flowExecution.id, id), eq(flowExecution.vault, vault)));
 
-  if (!row) return null;
+  if (!row) {
+    return null;
+  }
 
   const tasks = await readExecutionTasks(db, [row.id]);
   const events = await readStartEvents(db, [row]);
@@ -63,7 +75,7 @@ export function flowOf(row: typeof flow.$inferSelect): Flow {
   return { id: row.id, vault: row.vault, name: row.name, version: row.version, definition: definitionOf(row.definition), trigger: row.trigger, approval: row.approval, createdAt: row.createdAt, updatedAt: row.updatedAt };
 }
 
-export function executionOf(row: typeof flowExecution.$inferSelect, tasks: readonly FlowTaskRow[] = [], event: FlowStartEvent | null = null): FlowExecution {
+export function executionOf(row: ExecutionRow, tasks: readonly FlowTaskRow[] = [], event: FlowStartEvent | null = null): FlowExecution {
   const definition = definitionOf(row.definition);
 
   return {
@@ -79,6 +91,7 @@ export function executionOf(row: typeof flowExecution.$inferSelect, tasks: reado
     startedAt: row.startedAt,
     finishedAt: row.finishedAt,
     startedOverFrom: row.startedOverFrom,
+    startedOverAs: row.startedOverAs ?? null,
     warnings: [],
     definition,
     steps: flowStepsOf(row.id, row.status, definition, tasks),
@@ -95,7 +108,9 @@ export async function readExecutionBugs(db: PowerLoomDb, executionId: string): P
 async function readStartEvents(db: PowerLoomDb, executions: readonly (typeof flowExecution.$inferSelect)[]): Promise<Map<number, FlowStartEvent>> {
   const ids = executions.map((execution) => execution.triggerEventId).filter((id): id is number => id !== null);
 
-  if (ids.length === 0) return new Map();
+  if (ids.length === 0) {
+    return new Map();
+  }
 
   const rows = await db.select({ id: flowTriggerEvent.id, trigger: flowTriggerEvent.trigger, subjectKey: flowTriggerEvent.subjectKey, payload: flowTriggerEvent.payload }).from(flowTriggerEvent).where(inArray(flowTriggerEvent.id, ids));
 
@@ -107,11 +122,13 @@ async function readStartEvents(db: PowerLoomDb, executions: readonly (typeof flo
 async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Promise<Map<string, FlowTaskRow[]>> {
   const byExecution = new Map<string, FlowTaskRow[]>();
 
-  if (executionIds.length === 0) return byExecution;
+  if (executionIds.length === 0) {
+    return byExecution;
+  }
 
   const executionId = sql<string>`${localItem.data}->>'flowExecutionId'`;
   const rows = await db
-    .select({ id: localItem.id, kind: localItem.kind, status: localItem.status, assignee: localItem.assignee, parentId: localItem.parentId, data: localItem.data, executionId, runs: count(agentRun.id), lastRunId: max(agentRun.id) })
+    .select({ id: localItem.id, kind: localItem.kind, status: localItem.status, assignee: localItem.assignee, parentId: localItem.parentId, data: localItem.data, attempts: localItem.attempts, heldBy: localItem.heldBy, executionId, runs: count(agentRun.id), lastRunId: max(agentRun.id) })
     .from(localItem)
     .leftJoin(agentRun, eq(agentRun.itemId, localItem.id))
     .where(inArray(executionId, executionIds))
@@ -121,7 +138,7 @@ async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Prom
   for (const row of rows) {
     const tasks = byExecution.get(row.executionId) ?? [];
 
-    tasks.push({ id: row.id, kind: row.kind, status: row.status, assignee: row.assignee, parentId: row.parentId, data: row.data, runs: Number(row.runs), lastRunId: row.lastRunId === null ? null : Number(row.lastRunId) });
+    tasks.push({ id: row.id, kind: row.kind, status: row.status, assignee: row.assignee, parentId: row.parentId, data: row.data, runs: Number(row.runs), lastRunId: row.lastRunId === null ? null : Number(row.lastRunId), hasFailed: row.status === "open" && (row.attempts > 0 || row.heldBy.length > 0) });
     byExecution.set(row.executionId, tasks);
   }
 

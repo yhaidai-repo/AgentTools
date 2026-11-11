@@ -23,7 +23,7 @@ interface ExecutionCardsProps {
 // The Executions page: one card per flow on its newest execution, the latest activity first, in a responsive grid; the
 // card's footer steps to the newer or older execution.
 export function ExecutionCards({ lists, latest, agents, agentOrder, focusFlowId }: ExecutionCardsProps) {
-  const { frames, show } = useShownExecutions(lists, latest);
+  const { frames, show, reload, follow } = useShownExecutions(lists, latest);
   const stepAgents = useMemo<StepAgents>(() => ({ labels: new Map(agents.map((agent) => [agent.id, agent.label])), order: agentOrder }), [agents, agentOrder]);
 
   if (lists.length === 0) {
@@ -32,7 +32,7 @@ export function ExecutionCards({ lists, latest, agents, agentOrder, focusFlowId 
 
   return (
     <div className="execution-cards">
-      {frames.map((frame) => <ExecutionCard key={frame.list.flowId} frame={frame} agents={stepAgents} focused={frame.list.flowId === focusFlowId} onShow={(executionId) => show(frame.list.flowId, executionId)} />)}
+      {frames.map((frame) => <ExecutionCard key={frame.list.flowId} frame={frame} agents={stepAgents} focused={frame.list.flowId === focusFlowId} onShow={(executionId) => show(frame.list.flowId, executionId)} onChanged={reload} onStartedOver={() => follow(frame.list.flowId)} />)}
     </div>
   );
 }

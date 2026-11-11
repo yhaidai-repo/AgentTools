@@ -26,6 +26,8 @@ export interface FlowTaskRow {
   data: unknown;
   runs: number;
   lastRunId: number | null;
+  /** Open again after a failed run or held with a reason: what a re-run reopens (the backend's TaskRerun.HasFailed). */
+  hasFailed?: boolean;
 }
 
 // The steps of an execution from its tasks, one per agent node in the definition's order (the backend's FlowSteps):
@@ -62,7 +64,7 @@ function stepOf(node: FlowAgentNode, task: FlowTaskRow | null, status: FlowExecu
 
   const review = awaitedReview(task, tasks);
 
-  return { nodeId: node.id, itemId: task.id, status: task.status, runs: task.runs, lastRunId: task.lastRunId, agent: agentOf(task.assignee) ?? node.agent, kind: task.kind, ...(review ? { awaitsApproval: review } : {}) };
+  return { nodeId: node.id, itemId: task.id, status: task.status, runs: task.runs, lastRunId: task.lastRunId, agent: agentOf(task.assignee) ?? node.agent, kind: task.kind, ...(task.hasFailed ? { hasFailed: true } : {}), ...(review ? { awaitsApproval: review } : {}) };
 }
 
 // With approval ask the engine makes a task depend on the review its predecessor handed to a person: until that review
