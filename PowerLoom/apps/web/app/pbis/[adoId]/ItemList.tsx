@@ -1,4 +1,6 @@
+import { FlowTag } from "@powerloom/ui";
 import Link from "next/link";
+import { flowExecutionUrl } from "@/lib/flowUrl";
 import { isOpen, itemPath } from "@/lib/items";
 import type { ItemRow } from "@/lib/pbiDetail";
 
@@ -25,6 +27,7 @@ export function ItemList({ items, empty, results = [] }: ItemListProps) {
           <span className={dotClass(item)} />
           <Link href={itemPath(item)} className="id">{item.id}</Link>
           <span className="item-title" title={item.title}>{item.title}</span>
+          <FlowTag data={item.data} executionHref={flowExecutionUrl} />
           <span className="item-state">{stateText(item)}<ResultNote result={latestResult(item, results)} /></span>
           <HeldNote item={item} />
         </div>

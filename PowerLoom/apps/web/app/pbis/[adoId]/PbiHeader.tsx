@@ -1,4 +1,5 @@
 import { isFinishable, readAdoSettings, workItemUrl } from "@powerloom/core";
+import { InFlowTags } from "@powerloom/ui";
 import Link from "next/link";
 import { AdoTag } from "@/components/AdoTag";
 import { ContinueChat } from "@/components/ContinueChat";
@@ -9,6 +10,7 @@ import { RunningStrip } from "@/components/RunningStrip";
 import { TimeAgo } from "@/components/TimeAgo";
 import { TypeTag } from "@/components/TypeTag";
 import { getDb } from "@/lib/db";
+import { flowExecutionUrl } from "@/lib/flowUrl";
 import { formatDuration, formatTokens, formatUsd } from "@/lib/format";
 import { isOpen } from "@/lib/items";
 import type { PbiDetail } from "@/lib/pbiDetail";
@@ -33,7 +35,7 @@ export async function PbiHeader({ detail, stations, changedAt }: { detail: PbiDe
       <RunWatch />
       <div className="hero-top">
         <div className="hero-title">
-          <div className="hero-id"><span className="id">{pbi.adoId}</span><AdoTag url={adoUrl} /><TypeTag type={pbi.type} bugSource={detail.bug?.source ?? null} /><PipelinePill status={pbi.pipelineStatus} /></div>
+          <div className="hero-id"><span className="id">{pbi.adoId}</span><AdoTag url={adoUrl} /><TypeTag type={pbi.type} bugSource={detail.bug?.source ?? null} /><PipelinePill status={pbi.pipelineStatus} /><InFlowTags executionIds={pbi.flowExecutions} executionHref={flowExecutionUrl} /></div>
           <h1>{pbi.title}</h1>
         </div>
         <div className="hero-actions">

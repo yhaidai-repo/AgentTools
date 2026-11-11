@@ -1,4 +1,5 @@
 import { isSettledPbi, workItemUrl, type AdoSettings } from "@powerloom/core";
+import { InFlowTags } from "@powerloom/ui";
 import Link from "next/link";
 import { AdoTag } from "@/components/AdoTag";
 import { PipelinePill } from "@/components/PipelinePill";
@@ -7,6 +8,7 @@ import { TimeAgo } from "@/components/TimeAgo";
 import { TypeTag } from "@/components/TypeTag";
 import { groupChangedAt } from "@/lib/backlogGroups";
 import { holds } from "@/lib/backlogPages";
+import { flowExecutionUrl } from "@/lib/flowUrl";
 import { sprintName } from "@/lib/sprintProgress";
 import type { BacklogGroup } from "@/models/BacklogGroup";
 import type { BacklogRow } from "@/models/BacklogRow";
@@ -70,7 +72,7 @@ function PbiRow({ row, ado, changedAt, group, parent, isLast = false }: PbiRowPr
         <Link href={`/pbis/${row.adoId}`} className="row-title" title={row.title}>{row.title}</Link>
         <RowFacts row={row} parent={parent} group={group} />
       </td>
-      <td className="col-stage"><PipelinePill status={row.pipelineStatus} /><ForYou row={row} /></td>
+      <td className="col-stage"><PipelinePill status={row.pipelineStatus} /><InFlowTags executionIds={row.flowExecutions} executionHref={flowExecutionUrl} grouped /><ForYou row={row} /></td>
       <td className="col-updated num"><TimeAgo date={changedAt} /></td>
     </tr>
   );

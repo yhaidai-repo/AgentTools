@@ -51,7 +51,7 @@ export default async function PbisPage({ searchParams }: { searchParams: SearchP
   const matches = (row: BacklogRow) => statuses.length === 0 || statuses.includes(row.pipelineStatus);
   const db = getDb();
   const ado = await readAdoSettings(db, vault);
-  const rows = await loadBacklogRows(db, vault);
+  const rows = await loadBacklogRows(db, vault, { flowExecutions: true });
   const groups = groupBacklogRows(rows, matches);
   const size = pageSizeOf(params.size);
   const focus = Number(focusParam) || null;

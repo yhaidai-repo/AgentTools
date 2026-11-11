@@ -96,7 +96,7 @@ export { MarkdownText } from "./components/MarkdownText";
 export { PbiLinkedText } from "./components/PbiLinkedText";
 export { RepoChoices } from "./components/RepoChoices";
 export { RunningStrip } from "./components/RunningStrip";
-export { FlowTag, TaskKindTag, TaskStatePill } from "./components/TaskTags";
+export { FlowTag, InFlowTags, TaskKindTag, TaskStatePill } from "./components/TaskTags";
 export { TitledList } from "./components/TitledList";
 export { gistOf } from "./lib/commentGist";
 export { GRID_REFRESH_MS } from "./lib/gridRefresh";
