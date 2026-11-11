@@ -5,7 +5,7 @@ import type { PbiOverview } from "../models/PbiOverview";
 import { pbiRepoNames } from "../pbiRepos";
 import { readAdoSettings } from "../settings";
 import { readBug } from "./bugRecords";
-import { readChildItems, topLevelPbi } from "./childItems";
+import { parentPbi, readChildItems } from "./childItems";
 
 // What `pbi.get` answers: the PBI, where it sits (parent, children, bug record) and what its agents work with.
 export async function readPbiOverview(db: PowerLoomDb, adoId: number): Promise<PbiOverview | null> {
@@ -15,7 +15,7 @@ export async function readPbiOverview(db: PowerLoomDb, adoId: number): Promise<P
     return null;
   }
 
-  const parent = row.parentId ? await topLevelPbi(db, row.adoId) : null;
+  const parent = await parentPbi(db, row.adoId);
 
   return {
     adoId: row.adoId,

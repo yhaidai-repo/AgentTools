@@ -6,7 +6,7 @@ description: How the PowerLoom Autotest agent validates or creates local test ca
 # Autotest checklist
 
 ## Analysis (before the plan)
-- The criteria are the PBI's acceptance criteria. A task without a PBI has no PBI, parent or Azure DevOps item: its criteria are the task's acceptance criteria and description.
+- The criteria are the PBI's acceptance criteria. A task without a PBI has no PBI, parent or Azure DevOps item: its criteria are what its description asks.
 - Number the acceptance criteria as the PBI or task lists them (AC 1, AC 2, …); every finding, case and result names one.
 - Test cases come from `read_test_cases`, only when that tool is listed (a PBI, with Azure DevOps on). Without it, or when it lists none, write every case yourself (`ref: agent`) from the criteria: for a task that is the normal path, not a gap.
 - Map each test case you can read to the criteria it proves; a test case that proves none is a finding, not a case.

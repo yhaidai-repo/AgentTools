@@ -1,6 +1,5 @@
 import { contentHash, pbiOwner, taskOwner, type SnapshotOwner } from "@powerloom/core";
 import type { workItem } from "@powerloom/db";
-import type { UserTaskData } from "../tasks/models/UserTaskData";
 import type { WorkSubject } from "./models/WorkSubject";
 import type { WorkTarget } from "./models/WorkTarget";
 
@@ -20,16 +19,16 @@ export function workVault(target: WorkTarget): string {
 
 // The branch planning and implementation share (one worktree per repo and branch).
 export function workBranch(target: WorkTarget): string {
-  return target.kind === "pbi" ? pbiBranch(target.pbi) : `powerloom/task-${target.root.id}`;
+  return target.kind === "pbi" ? pbiBranch(target.rootId) : `powerloom/task-${target.root.id}`;
 }
 
-// A child item (a bug of the PBI) is planned and fixed on its parent's branch.
-export function pbiBranch(pbi: Pick<PbiRow, "adoId" | "parentId">): string {
-  return `powerloom/pbi-${pbi.parentId ?? pbi.adoId}`;
+// A child item (a bug of the PBI, at any depth) is planned and fixed on the branch of the top of its parents.
+export function pbiBranch(rootId: number): string {
+  return `powerloom/pbi-${rootId}`;
 }
 
-// What the plan was made from: the PBI's own hash, or the task's title, body and acceptance criteria. Implementation
-// compares it with the same now, to tell that the work changed after its plan was reviewed.
+// What the plan was made from: the PBI's own hash, or the task's title and body (a task has no acceptance criteria).
+// Implementation compares it with the same now, to tell that the work changed after its plan was reviewed.
 export function workContentHash(target: WorkTarget): string {
   if (target.kind === "pbi") {
     return target.pbi.contentHash;
@@ -37,5 +36,5 @@ export function workContentHash(target: WorkTarget): string {
 
   const { root } = target;
 
-  return contentHash(JSON.stringify([root.title, root.body ?? "", (root.data as UserTaskData | null)?.doneWhen ?? ""]));
+  return contentHash(JSON.stringify([root.title, root.body ?? ""]));
 }

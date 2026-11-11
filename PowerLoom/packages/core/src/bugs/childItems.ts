@@ -1,18 +1,22 @@
 import { bug, pbiRepo, workItem, type PowerLoomDb } from "@powerloom/db";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { ChildItem } from "../models/ChildItem";
 import type { ParentPbi } from "../models/ParentPbi";
 
-// The PBI an item is filed under: the item itself, or its parent when it is a child. Children stay one level deep
-// (user decision 2026-10-09), so a child of a child goes to the top PBI. Null when PowerLoom doesn't have the item.
-export async function topLevelPbi(db: PowerLoomDb, adoId: number): Promise<ParentPbi | null> {
+// The item's own parent, whatever its depth (work items nest to any depth, user decision 2026-11-11); null for a top-level item
+// or one PowerLoom doesn't have.
+export async function parentPbi(db: PowerLoomDb, adoId: number): Promise<ParentPbi | null> {
   const row = await readParentPbi(db, adoId);
 
-  if (!row?.parentId) {
-    return row;
-  }
+  return row?.parentId ? readParentPbi(db, row.parentId) : null;
+}
 
-  return readParentPbi(db, row.parentId);
+// The top of the item's parents: the item itself when it has none. It names the branch the whole tree is planned and built on.
+export async function rootPbiId(db: PowerLoomDb, adoId: number): Promise<number> {
+  const chain = sql`(with recursive chain as (select ado_id, parent_id, 1 as depth from work_item where ado_id = ${adoId} union all select parent.ado_id, parent.parent_id, chain.depth + 1 from work_item parent join chain on parent.ado_id = chain.parent_id where chain.depth < 50) select ado_id from chain where parent_id is null)`;
+  const [root] = await db.select({ adoId: workItem.adoId }).from(workItem).where(inArray(workItem.adoId, chain));
+
+  return root?.adoId ?? adoId;
 }
 
 // A new child starts from its parent's context (user decision 2026-10-09): the parent's skills and repos, so its
@@ -49,8 +53,10 @@ export async function readChildItems(db: PowerLoomDb, parentId: number): Promise
     .orderBy(asc(workItem.adoId));
 }
 
+// Every work item under the PBI, at any depth.
 export async function childIds(db: PowerLoomDb, parentId: number): Promise<number[]> {
-  const rows = await db.select({ adoId: workItem.adoId }).from(workItem).where(eq(workItem.parentId, parentId));
+  const tree = sql`(with recursive tree as (select ado_id, 1 as depth from work_item where parent_id = ${parentId} union all select child.ado_id, tree.depth + 1 from work_item child join tree on child.parent_id = tree.ado_id where tree.depth < 50) select ado_id from tree)`;
+  const rows = await db.select({ adoId: workItem.adoId }).from(workItem).where(inArray(workItem.adoId, tree));
 
   return rows.map((row) => row.adoId);
 }

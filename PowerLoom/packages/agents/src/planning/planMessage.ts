@@ -10,8 +10,8 @@ import { taskPlanContext } from "./taskPlanContext";
 type ItemRow = typeof localItem.$inferSelect;
 type PbiRow = typeof workItem.$inferSelect;
 
-// What planning starts from: the PBI, its refinement and every research result, or for a task its description, criteria,
-// files and questions. The same text is the first message's part and .planning/PBI.md, the file GSD's new-project reads.
+// What planning starts from: the PBI, its refinement and every research result, or for a task its description, files
+// and questions. The same text is the first message's part and .planning/PBI.md, the file GSD's new-project reads.
 export async function buildPlanContext(db: PowerLoomDb, vaultRoot: string, task: ItemRow, target: WorkTarget): Promise<string> {
   return target.kind === "pbi" ? pbiPlanContext(db, vaultRoot, task, target.pbi) : taskPlanContext(db, task, target.root);
 }
@@ -22,7 +22,7 @@ async function pbiPlanContext(db: PowerLoomDb, vaultRoot: string, task: ItemRow,
 
   return [
     `Plan the implementation of this PBI (task ${task.id}).`,
-    userRequestBlock(task),
+    userRequestBlock(task, pbiRow.acceptanceCriteriaMd),
     pbi,
     latest ? refinementBlock(latest) : "<refinement>none</refinement>",
     await researchBlock(db, pbiRow.adoId),

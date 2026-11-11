@@ -44,9 +44,8 @@ describe("planningSeed", () => {
 });
 
 describe("pbiBranch", () => {
-  it("is the PBI's own branch, or its parent's for a child item", () => {
-    assert.equal(pbiBranch({ adoId: 41, parentId: null }), "powerloom/pbi-41");
-    assert.equal(pbiBranch({ adoId: 42, parentId: 41 }), "powerloom/pbi-41");
+  it("is named after the top of the PBI's parents", () => {
+    assert.equal(pbiBranch(41), "powerloom/pbi-41");
   });
 });
 

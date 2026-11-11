@@ -77,7 +77,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal(("running", ItemStatus.Open, false, "human"), (rerun.Status, reopened.Status, reopened.StartOver, await LastStatusActorAsync(plan.Id)));
         Assert.Equal(("running", (string?)null, (DateTime?)null), (row.Status, row.Error, row.FinishedAt));
-        Assert.Equal([("", "running", "human"), ("running", "failed", "flow"), ("failed", "running", "human")], await ExecutionHistoryAsync(execution.Id));
+        Assert.Equal([("", "running", "flow"), ("running", "failed", "flow"), ("failed", "running", "human")], await ExecutionHistoryAsync(execution.Id));
         Assert.Equal([("plan", plan.Id, "open"), ("build", null, "pending"), ("review", null, "pending")], rerun.Steps.Select(step => (step.NodeId, step.ItemId, step.Status)));
 
         await EndTaskAsync(plan.Id, ItemStatus.Done);
@@ -141,7 +141,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal([("plan", plan.Id, "done"), ("build", build.Id, "open"), ("review", null, "pending")], rerun.Steps.Select(step => (step.NodeId, step.ItemId, step.Status)));
         Assert.Equal(historyBefore, await ItemHistoryCountAsync(plan.Id));
         Assert.Equal((true, "[]"), (reopened.StartOver, reopened.HeldBy));
-        Assert.Equal([("", "running", "human"), ("running", "cancelled", "human"), ("cancelled", "running", "human")], await ExecutionHistoryAsync(execution.Id));
+        Assert.Equal([("", "running", "flow"), ("running", "cancelled", "human"), ("cancelled", "running", "human")], await ExecutionHistoryAsync(execution.Id));
 
         await EndTaskAsync(build.Id, ItemStatus.Done);
         await AdvanceAsync(execution.Id);
@@ -172,7 +172,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         await AdvanceAsync(execution.Id);
 
         Assert.Equal("done", (await LoadExecutionAsync(execution.Id)).Status);
-        Assert.Equal([("", "running", "human"), ("running", "done", "flow")], await ExecutionHistoryAsync(execution.Id));
+        Assert.Equal([("", "running", "flow"), ("running", "done", "flow")], await ExecutionHistoryAsync(execution.Id));
 
         var url = $"/api/flow-executions/{execution.Id}/rerun";
 
@@ -259,7 +259,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
     {
         const string original = "FT-70412-001";
 
-        await SeedTaskAsync(original, "Write the report", "Describe the report", "The report exists", ["Sample Repo"]);
+        await SeedTaskAsync(original, "Write the report", "Describe the report", ["Sample Repo"]);
 
         var flow = await SaveFlowAsync("Start over task", Linear());
         var first = await RunAsync(flow.Id, new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("task", null, original)));
@@ -279,12 +279,12 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(("cancelled", ItemStatus.Cancelled, first.Id), ((await LoadExecutionAsync(first.Id)).Status, target.Status, PowerLoom.Domain.Tasks.FlowTasks.ExecutionIdOf(target.Data)));
         Assert.NotEqual(original, copy.Id);
         Assert.Equal(("Write the report", "Describe the report", $"agent:{Planner}", Planning, (int?)AdoId), (copy.Title, copy.Body, copy.Assignee, copy.Kind, copy.PbiId));
-        Assert.Equal(("The report exists", first.Id, second.Id, $"{second.Id}:plan"), (Text(data, "doneWhen"), Text(data, "startedOverFrom"), Text(data, "flowExecutionId"), Text(data, "key")));
+        Assert.Equal((first.Id, second.Id, $"{second.Id}:plan", false), (Text(data, "startedOverFrom"), Text(data, "flowExecutionId"), Text(data, "key"), data.TryGetProperty("doneWhen", out _)));
         Assert.Equal([("plan", copy.Id, "open"), ("build", null, "pending"), ("review", null, "pending")], second.Steps.Select(step => (step.NodeId, step.ItemId, step.Status)));
     }
 
     [Fact]
-    public async Task Start_over_on_a_PBI_target_runs_again_as_it_is_with_the_flows_current_version_and_approval_in_any_state()
+    public async Task Start_over_of_a_run_on_a_PBI_copies_its_first_task_on_the_PBI_with_the_flows_current_version_and_approval_in_any_state()
     {
         var flow = await SaveFlowAsync("Start over PBI", Linear(), approval: "ask");
         var first = await RunAsync(flow.Id, PbiTarget());
@@ -296,9 +296,29 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         var task = Assert.Single(await TasksOfAsync(second.Id));
 
         Assert.NotEqual(first.Id, second.Id);
-        Assert.Equal(("pbi", (int?)AdoId, (string?)null, 2, "auto", first.Id), (second.TargetKind, second.PbiId, second.ItemId, second.FlowVersion, second.Definition.Approval, second.StartedOverFrom));
-        Assert.Equal(($"{second.Id}:plan", ItemStatus.Open), (KeyOf(task), task.Status));
+        Assert.NotEqual(first.ItemId, second.ItemId);
+        Assert.Equal(("task", (int?)null, task.Id, 2, "auto", first.Id), (second.TargetKind, second.PbiId, second.ItemId, second.FlowVersion, second.Definition.Approval, second.StartedOverFrom));
+        Assert.Equal(($"{second.Id}:plan", ItemStatus.Open, (int?)AdoId), (KeyOf(task), task.Status, task.PbiId));
         Assert.Equal("cancelled", (await LoadExecutionAsync(first.Id)).Status);
+    }
+
+    // An execution from before flows ran tasks only has a PBI as its target and no target task.
+    [Fact]
+    public async Task Start_over_of_an_execution_that_ran_on_a_PBI_makes_its_first_task_on_the_PBI_and_carries_the_event_text()
+    {
+        await SeedBugAsync(70413, "Crash on save", "Steps: save twice");
+
+        var flow = await SaveFlowAsync("Start over legacy", Linear());
+        var first = await FlowRunsOnPbi.RunAsync(host, flow.Id, PbiTarget(), FlowTriggers.NewBug, [new SyncTriggerBug(70413, "Crash on save", "Steps: save twice")]);
+
+        await MakeALegacyPbiExecutionAsync(first.Id);
+
+        var second = await PostAsync<FlowExecutionView>($"/api/flow-executions/{first.Id}/start-over", new StartOverFlowInput(PowerLoomHost.Vault, CancelRunning: true));
+        var task = await LoadTaskAsync(second.ItemId!);
+
+        Assert.Equal(("task", first.Id, (int?)AdoId, "Plan PBI-70412"), (second.TargetKind, second.StartedOverFrom, task.PbiId, task.Title));
+        Assert.Contains("New bug(s) under PBI-70412:", task.Body);
+        Assert.Contains("Bug 70413: Crash on save\nSteps: save twice", task.Body);
     }
 
     [Fact]
@@ -320,7 +340,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal(("cancelled", ItemStatus.InProgress, ItemStatus.Cancelled), ((await LoadExecutionAsync(first.Id)).Status, (await LoadTaskAsync(running.Id)).Status, (await LoadTaskAsync(blocked.Id)).Status));
         Assert.Equal([running.Id], runner.Stops);
-        Assert.Equal([("", "running", "human"), ("running", "cancelled", "human")], await ExecutionHistoryAsync(first.Id));
+        Assert.Equal([("", "running", "flow"), ("running", "cancelled", "human")], await ExecutionHistoryAsync(first.Id));
         Assert.Equal((first.Id, (long?)null, first.Id), (second.StartedOverFrom, row.TriggerEventId, row.StartedOverFrom));
     }
 
@@ -345,11 +365,9 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
     {
         await SeedBugAsync(70413, "Crash on save", "Steps: save twice");
 
-        var eventId = await RecordEventAsync();
         var flow = await SaveFlowAsync("Start over bugs", Linear());
-        var first = await RunAsync(flow.Id, PbiTarget());
+        var first = await FlowRunsOnPbi.RunAsync(host, flow.Id, PbiTarget(), FlowTriggers.NewBug, [new SyncTriggerBug(70413, "Crash on save", "Steps: save twice")]);
 
-        await SetTriggerEventAsync(first.Id, eventId);
         await MarkBugHandledAsync(70413, first.Id);
 
         var second = await PostAsync<FlowExecutionView>($"/api/flow-executions/{first.Id}/start-over", new StartOverFlowInput(PowerLoomHost.Vault, CancelRunning: true));
@@ -366,7 +384,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
     {
         const string original = "FT-70412-002";
 
-        await SeedTaskAsync(original, "Design the report", "Describe the report", "The design exists", ["Sample Repo"]);
+        await SeedTaskAsync(original, "Design the report", "Describe the report", ["Sample Repo"]);
 
         var flow = await SaveFlowAsync("Start over design", new FlowDefinitionInput([Agent("design", Designer, "design", "Design {target}")], []));
         var first = await RunAsync(flow.Id, new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("task", null, original)));
@@ -382,7 +400,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
     {
         const string original = "FT-70412-003";
 
-        await SeedTaskAsync(original, "Write the report", "Describe the report", "The report exists", ["Sample Repo"]);
+        await SeedTaskAsync(original, "Write the report", "Describe the report", ["Sample Repo"]);
 
         var flow = await SaveFlowAsync("Start over atomic", Linear());
         var first = await RunAsync(flow.Id, new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("task", null, original)));
@@ -531,7 +549,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         const string original = "FT-70412-004";
 
         await SeedBugAsync(70414, "Crash on load", "Steps: load twice");
-        await SeedTaskAsync(original, "Write the report", "Describe the report", "The report exists", ["Sample Repo"]);
+        await SeedTaskAsync(original, "Write the report", "Describe the report", ["Sample Repo"]);
 
         var flow = await SaveFlowAsync("Start over task bugs", FanIn());
         var first = await RunAsync(flow.Id, new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("task", null, original)));
@@ -609,25 +627,16 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().Bugs.AsNoTracking().Where(bug => bug.WorkItemId == bugId).Select(bug => bug.HandledExecutionId).SingleAsync();
     }
 
-    private async Task<long> RecordEventAsync()
-    {
-        using var scope = host.Host.Services.CreateScope();
-        var raised = new SyncTriggerRaised(PowerLoomHost.Vault, FlowTriggers.NewBug, $"{AdoId}:{Guid.NewGuid():N}", new SyncTriggerPayload("1 new bug(s) of PBI-70412", "", PbiId: AdoId, Bugs: [new SyncTriggerBug(70413, "Crash on save", "Steps: save twice")]));
-        var id = await FlowTriggerEvents.RecordAsync(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>(), raised, FlowTriggerOutcomes.Started, CancellationToken.None);
-
-        return id!.Value;
-    }
-
-    private async Task SetTriggerEventAsync(string executionId, long eventId)
+    private async Task MakeALegacyPbiExecutionAsync(string executionId)
     {
         using var scope = host.Host.Services.CreateScope();
 
-        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().FlowExecutions.Where(row => row.Id == executionId).ExecuteUpdateAsync(set => set.SetProperty(row => row.TriggerEventId, eventId));
+        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().FlowExecutions.Where(row => row.Id == executionId).ExecuteUpdateAsync(set => set.SetProperty(row => row.TargetKind, FlowTargetKinds.Pbi).SetProperty(row => row.PbiId, AdoId).SetProperty(row => row.ItemId, (string?)null));
     }
 
     private async Task<FlowExecutionView> RunAsync(string flowId, RunFlowInput input)
     {
-        return await PostAsync<FlowExecutionView>($"/api/flows/{flowId}/run", input);
+        return FlowRunsOnPbi.IsPbiTarget(input) ? await FlowRunsOnPbi.RunAsync(host, flowId, input) : await PostAsync<FlowExecutionView>($"/api/flows/{flowId}/run", input);
     }
 
     private async Task<T> PostAsync<T>(string url, object body)
@@ -769,11 +778,11 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         return task;
     }
 
-    private async Task SeedTaskAsync(string id, string title, string description, string doneWhen, string[] repos)
+    private async Task SeedTaskAsync(string id, string title, string description, string[] repos)
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var data = JsonSerializer.Serialize(new Dictionary<string, object?> { ["goal"] = doneWhen, ["doneWhen"] = doneWhen, ["createdBy"] = "user", ["repos"] = repos });
+        var data = JsonSerializer.Serialize(new Dictionary<string, object?> { ["createdBy"] = "user", ["repos"] = repos });
 
         if (!await db.LocalItems.AnyAsync(row => row.Id == id))
             db.LocalItems.Add(new LocalItem { Id = id, Kind = "planning", PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = title, Body = description, Status = ItemStatus.Open, Assignee = "agent:*", Data = data, HeldBy = "[]" });

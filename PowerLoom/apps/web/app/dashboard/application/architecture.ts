@@ -141,7 +141,7 @@ const runnerTools: SchemeNode[] = [
   node("tool-vault-capture", "vault capture", "component", "runner-tools"),
   node("tool-web", "web research", "component", "runner-tools"),
   node("tool-repos", "repo cache", "component", "runner-tools"),
-  node("tool-pbi-context", "PBI context", "component", "runner-tools", "read_pbi: the context of every run on a PBI"),
+  node("tool-pbi-context", "PBI context", "component", "runner-tools", "read_ref: the context of every run on a PBI"),
   node("tool-create-task", "create task", "component", "runner-tools", "tasks for other agents or the user"),
   node("tool-sql", "read SQL", "component", "runner-tools"),
   node("tool-azure", "read Azure", "component", "runner-tools", "Microsoft's Azure MCP Server per run (read-only, an az shim for the sign-in); Service Bus peek"),

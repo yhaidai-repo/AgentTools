@@ -35,7 +35,7 @@ describe("relatedBlock", () => {
   it("lists each reference with its kind and status, and the repos", () => {
     const block = relatedBlock([{ ref: "PBI-7:design", kind: "design", status: "v2", title: "Add a column" }], ["Repos: POS (user-confirmed)"]);
 
-    assert.equal(block, "<pbi-related>\nEverything else this PBI has. Read any of it in full by its ref (agents: read_pbi; Claude chats: the pbi.read command).\n- PBI-7:design (design, v2): Add a column\nRepos: POS (user-confirmed)\n</pbi-related>");
+    assert.equal(block, "<pbi-related>\nEverything else this PBI has. Read any of it in full by its ref (agents: read_ref; Claude chats: the ref.read command).\n- PBI-7:design (design, v2): Add a column\nRepos: POS (user-confirmed)\n</pbi-related>");
   });
 
   it("says none when nothing is related", () => {
@@ -55,7 +55,7 @@ describe("withPbiContext", () => {
 
     assert.ok(hasPbiContext(result.firstMessage));
     assert.equal(result.firstMessage, "Refine this PBI.\n\n<pbi>\nADO id: 7\n</pbi>");
-    assert.deepEqual(result.tools.map((tool) => tool.name), ["read_attachment", "read_pbi"]);
+    assert.deepEqual(result.tools.map((tool) => tool.name), ["read_attachment", "read_ref"]);
   });
 });
 

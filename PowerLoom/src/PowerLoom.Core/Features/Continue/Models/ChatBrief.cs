@@ -18,6 +18,6 @@ public sealed record ChatBrief(
 {
     public static ChatBrief For(string vault, string title) => new(vault, title, [], [], [], "", [], [], [], [], [], []);
 
-    // The PBIs the chat works on: it loads each one's prepared context with pbi.read first (user decision 2026-10-13).
+    // The PBIs the chat works on: it loads each one's prepared context with ref.read first (user decision 2026-10-13).
     public IReadOnlyList<int> Pbis { get; init; } = [];
 }

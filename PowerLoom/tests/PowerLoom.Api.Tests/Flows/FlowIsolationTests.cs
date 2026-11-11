@@ -62,8 +62,8 @@ public sealed class FlowIsolationTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
 
         var creation = scope.ServiceProvider.GetRequiredService<TaskCreation>();
-        var created = await creation.CreateAsync(new NewTask(PowerLoomHost.Vault, "refinement", "Refine the PBI", "Details", "Done when refined", Pbi, []), CancellationToken.None);
-        var second = await creation.CreateAsync(new NewTask(PowerLoomHost.Vault, "refinement", "Refine again", "Details", "Done when refined", Pbi, []), CancellationToken.None);
+        var created = await creation.CreateAsync(new NewTask(PowerLoomHost.Vault, "refinement", "Refine the PBI", "Details", Pbi, []), CancellationToken.None);
+        var second = await creation.CreateAsync(new NewTask(PowerLoomHost.Vault, "refinement", "Refine again", "Details", Pbi, []), CancellationToken.None);
 
         Assert.True(created.Ok);
         Assert.False(second.Ok);

@@ -90,10 +90,13 @@ function runAttribute(runId: number | null): string {
   return runId === null ? "" : ` run="RUN-${runId}"`;
 }
 
+// Results and items are references read_ref reads; notes are paths in the docs vault.
 function refsLines(refs: HandoffRefs): string[] {
-  const groups = [refGroup("Results", refs.results), refGroup("Items", refs.items), refGroup("Notes", refs.notes)].filter((group): group is string => group !== null);
+  const groups = [refGroup("Results", refs.results), refGroup("Items", refs.items)].filter((group): group is string => group !== null);
+  const refLine = groups.length > 0 ? [`Read with read_ref: ${groups.join("; ")}`] : [];
+  const notesLine = refs.notes.length > 0 ? [`Docs notes: ${refs.notes.join(", ")}`] : [];
 
-  return groups.length > 0 ? [`Read: ${groups.join("; ")}`] : [];
+  return [...refLine, ...notesLine];
 }
 
 function refGroup(label: string, refs: string[]): string | null {

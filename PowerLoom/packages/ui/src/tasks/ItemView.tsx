@@ -64,16 +64,14 @@ export function ItemView({ page, chosen, hrefs, actions, parts, loadResult }: It
   );
 }
 
-// An agent task's text as fields, while it isn't running (user decision 2026-10-26); the criteria are `doneWhen`, or
-// `goal` on tasks older than the field. ItemContent leaves those sections out then.
+// An agent task's text as fields, while it isn't running (user decision 2026-10-26). ItemContent leaves those sections
+// out then.
 function EditTask({ item, hrefs, action }: { item: Item; hrefs: TaskHrefs; action: ItemActions["edit"] }) {
-  const data = (item.data ?? {}) as { doneWhen?: string; goal?: string };
-
   if (!isEditableTask(item)) {
     return null;
   }
 
-  return <EditTaskForm action={action} adoId={item.pbiId} itemId={item.id} path={hrefs.task(item)} text={{ title: item.title, description: item.body ?? "", acceptanceCriteria: data.doneWhen ?? data.goal ?? "" }} />;
+  return <EditTaskForm action={action} adoId={item.pbiId} itemId={item.id} path={hrefs.task(item)} text={{ title: item.title, description: item.body ?? "" }} />;
 }
 
 // A test task's own notes (user decision 2026-10-21): editable at any time, read by the agent on every run.

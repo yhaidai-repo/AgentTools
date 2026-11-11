@@ -3,6 +3,7 @@ export { RESULT_KINDS, canContinueInChat, isOpen, isResultKind, takesFiles } fro
 export { TASK_BUCKETS, isHumanWork, taskBucket } from "./taskLooks";
 export { TASK_KINDS, bucketOf, countBy, loadTaskList, matchesTask, sortTasks, toTaskListRow } from "./taskList";
 export { TASK_TYPE_PATTERN, customTaskTypes, isCustomTaskType, taskTypeTitle } from "./customTaskTypes";
+export { NON_TASK_KINDS, TASK_ACTIONS, actionLabel, isTaskKind, type TaskAction } from "./taskActions";
 export { ATTACHMENT_SUMMARY_COLUMNS } from "./attachmentColumns";
 export { taskFilterOf } from "./taskFilterOf";
 export { TASK_PAGE_SIZES } from "./taskPageSizes";

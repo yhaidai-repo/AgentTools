@@ -24,7 +24,7 @@ describe("handoffContextBlock", () => {
   it("gives the receiving agent its hand-off, the outcome it waited for, then its previous result, in that order", () => {
     const block = handoffContextBlock({ incoming: [CONTINUE], dependencies: [APPROVED], previous: { runId: 9, status: "partial", body: "Step 1 done." } });
 
-    assert.match(block, /^<handoff from="PT-1-001" agent="planning" run="RUN-812" intent="continue" gate="none">\nImplement the approved plan\.\nRead: Items HT-1-002\n<\/handoff>/);
+    assert.match(block, /^<handoff from="PT-1-001" agent="planning" run="RUN-812" intent="continue" gate="none">\nImplement the approved plan\.\nRead with read_ref: Items HT-1-002\n<\/handoff>/);
     assert.match(block, /<handoff-outcome item="HT-1-002" intent="review" gate="approve" status="done">\n### 1\. Review the plan and decide\n\napprove\n<\/handoff-outcome>/);
     assert.match(block, /<previous-result run="RUN-9" status="partial">\nStep 1 done\.\n<\/previous-result>/);
     assert.ok(block.indexOf("<handoff ") < block.indexOf("<handoff-outcome") && block.indexOf("<handoff-outcome") < block.indexOf("<previous-result"));
@@ -47,7 +47,7 @@ describe("handoffHumanTaskBody", () => {
     const body = handoffHumanTaskBody(REVIEW, { why: "Implementation waits for it.", solves: "Approve the plan.", steps: approvalSteps("the plan") }, "## Done when\n\napprove");
 
     assert.match(body, /^\*\*Handed off by\*\* PT-1-001 \(planning, RUN-812\): review the sender's output; the tasks after it wait for your decision\./);
-    assert.match(body, /The plan archives expired orders in OrderArchiver\.\n\nRead: Results RUN-812; Notes shop\/orders\/expiry\.md/);
+    assert.match(body, /The plan archives expired orders in OrderArchiver\.\n\nRead with read_ref: Results RUN-812\n\nDocs notes: shop\/orders\/expiry\.md/);
     assert.match(body, /### Step 1: Review the plan and decide[\s\S]*\*\*Report back:\*\* `approve`, or `changes: <what to change>`/);
     assert.match(body, /### Step 2: Check the facts and assumptions it rests on[\s\S]*`ok`, or your corrections/);
     assert.match(body, /## Done when\n\napprove$/);

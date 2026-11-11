@@ -11,7 +11,7 @@ const CHAT_AGENT = "chat";
 const input = z.object({
   vault: vaultInput,
   kind: z.enum(FAILURE_KINDS).describe("tool_error: a PowerLoom tool failed and a retry didn't fix it; powerloom_unavailable: the PowerLoom server isn't answering or its tools are missing; no_results: a PowerLoom read gave nothing it should have; access_missing; limit_reached; other"),
-  tool: z.string().trim().min(1).max(80).describe(`The PowerLoom tool that failed, as named (pbi_read, run_events), or '${POWERLOOM_MCP}' for the server itself. Failures of your own tools are not reported here`),
+  tool: z.string().trim().min(1).max(80).describe(`The PowerLoom tool that failed, as named (ref_read, run_events), or '${POWERLOOM_MCP}' for the server itself. Failures of your own tools are not reported here`),
   target: z.string().trim().min(1).max(200).optional().describe("What it was aimed at, e.g. a PBI or run id or a vault; the tool's name when left out. Never data a tool returned"),
   saw: z.string().trim().min(1).max(400).describe("What happened, as you saw it: the error text or what was wrong. Never secrets or data a tool returned"),
   workaround: z.enum(FAILURE_WORKAROUNDS).describe("What you did next: other_tool, other_query, continued_without or stopped"),
@@ -30,7 +30,7 @@ export const reportFailureCommand: Command<ReportFailureInput, { text: string }>
   input,
   async run(context, input) {
     if (!await isPowerLoomTool(input.tool)) {
-      return { ok: false, error: `${input.tool} isn't a PowerLoom tool: only PowerLoom's own tools (pbi_read, run_events, …) or '${POWERLOOM_MCP}' are reported here.` };
+      return { ok: false, error: `${input.tool} isn't a PowerLoom tool: only PowerLoom's own tools (ref_read, run_events, …) or '${POWERLOOM_MCP}' are reported here.` };
     }
 
     const report = { vault: input.vault, origin: "chat" as const, agentId: CHAT_AGENT, actor: context.actor, runId: null, taskId: null, pbiId: input.pbiId ?? null, kind: input.kind, tool: input.tool, target: input.target ?? input.tool, saw: input.saw, workaround: input.workaround, instead: input.instead ?? null, impact: input.impact };

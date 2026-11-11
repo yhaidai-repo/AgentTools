@@ -1,4 +1,4 @@
-import { latestPlan, topLevelPbi } from "@powerloom/core";
+import { latestPlan, parentPbi } from "@powerloom/core";
 import { design, pullRequest, refinement, reviewComment, workItem, type PowerLoomDb } from "@powerloom/db";
 import { and, desc, eq, inArray, notInArray } from "drizzle-orm";
 import type { RepoRef } from "@agenttools/runtime";
@@ -37,15 +37,15 @@ async function loadLinkedPbis(db: PowerLoomDb, adoIds: number[]): Promise<Linked
     title: titles.get(adoId) ?? null,
     refinementSummary: titles.has(adoId) ? await latestRefinementSummary(db, adoId) : null,
     planSummary: titles.has(adoId) ? await latestPlanSummary(db, adoId) : null,
-    parent: titles.has(adoId) ? await topLevelParent(db, adoId) : null,
+    parent: titles.has(adoId) ? await parentOf(db, adoId) : null,
   })));
 }
 
-// The PBI a child item is filed under; null for a top-level PBI.
-async function topLevelParent(db: PowerLoomDb, adoId: number): Promise<LinkedPbi["parent"]> {
-  const parent = await topLevelPbi(db, adoId);
+// The PBI a child item belongs to; null for a top-level PBI.
+async function parentOf(db: PowerLoomDb, adoId: number): Promise<LinkedPbi["parent"]> {
+  const parent = await parentPbi(db, adoId);
 
-  return parent && parent.adoId !== adoId ? { adoId: parent.adoId, title: parent.title } : null;
+  return parent ? { adoId: parent.adoId, title: parent.title } : null;
 }
 
 async function latestRefinementSummary(db: PowerLoomDb, adoId: number): Promise<string | null> {

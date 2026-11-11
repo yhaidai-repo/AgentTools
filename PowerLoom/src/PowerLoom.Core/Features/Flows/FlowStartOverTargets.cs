@@ -10,10 +10,11 @@ using PowerLoom.Persistence.Enums;
 
 namespace PowerLoom.Features.Flows;
 
-// What a start over runs the flow for (user decision 2026-11-11). A PBI runs again as it is. A task is copied (title,
-// description, acceptance criteria, repos and PBI), because the original already belongs to the old execution and its history
-// should stay readable; the copy is linked to the old execution. A pull request execution gets a fresh review task from the
-// same event. The bugs the old execution found go to the new one, so the copy's description lists them.
+// What a start over runs the flow for (user decision 2026-11-11). A task is copied (title, description, repos and PBI),
+// because the original already belongs to the old execution and its history should stay readable; the copy is linked to the
+// old execution. An execution from before flows ran tasks only, with a PBI as its target, gets a first task on that PBI (its
+// event's text in the description). A pull request execution gets a fresh review task from the same event. The bugs the old
+// execution found go to the new one, so the copy's description lists them.
 public sealed class FlowStartOverTargets(PowerLoomDbContext db)
 {
     public async Task<Outcome<StartOverRun>> OfAsync(FlowExecution execution, CancellationToken cancellation)
@@ -25,9 +26,16 @@ public sealed class FlowStartOverTargets(PowerLoomDbContext db)
             return Outcome<StartOverRun>.Success(new StartOverRun(new FlowTargetInput(FlowTargetKinds.NewTask, null, null), pullRequest, origin));
 
         if (execution.ItemId is null)
-            return Outcome<StartOverRun>.Success(new StartOverRun(new FlowTargetInput(FlowTargetKinds.Pbi, execution.PbiId, null), null, origin));
+            return await FirstTaskOnPbiAsync(execution, cancellation);
 
         return await CopyOfTargetTaskAsync(execution, cancellation);
+    }
+
+    private async Task<Outcome<StartOverRun>> FirstTaskOnPbiAsync(FlowExecution execution, CancellationToken cancellation)
+    {
+        var first = new TaskCopy(null, await FlowTriggerText.EventTextAsync(db, execution, cancellation) ?? "", execution.PbiId, [], FlowTaskData.CreatedBy);
+
+        return Outcome<StartOverRun>.Success(new StartOverRun(new FlowTargetInput(FlowTargetKinds.Task, null, null), null, new StartedOver(execution.Id, first)));
     }
 
     private async Task<Outcome<StartOverRun>> CopyOfTargetTaskAsync(FlowExecution execution, CancellationToken cancellation)
@@ -37,7 +45,7 @@ public sealed class FlowStartOverTargets(PowerLoomDbContext db)
         if (original is null)
             return Outcome<StartOverRun>.Failure(Problem.Conflict($"Task {execution.ItemId}, the target of {execution.Id}, is deleted, so there is nothing to copy; run the flow for a new task instead."));
 
-        var copy = new TaskCopy(original.Title, WithoutBugs(original.Body ?? ""), ItemData.AcceptanceCriteriaOf(original.Data) ?? "", original.PbiId, ItemData.StringsOf(original.Data, FlowTaskData.Repos));
+        var copy = new TaskCopy(original.Title, WithoutBugs(original.Body ?? ""), original.PbiId, ItemData.StringsOf(original.Data, FlowTaskData.Repos));
 
         return Outcome<StartOverRun>.Success(new StartOverRun(new FlowTargetInput(FlowTargetKinds.Task, null, null), null, new StartedOver(execution.Id, copy)));
     }

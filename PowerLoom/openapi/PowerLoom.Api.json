@@ -6536,7 +6536,6 @@
           "type",
           "title",
           "description",
-          "acceptanceCriteria",
           "pbi",
           "repos",
           "actor"
@@ -6553,9 +6552,6 @@
             "type": "string"
           },
           "description": {
-            "type": "string"
-          },
-          "acceptanceCriteria": {
             "type": "string"
           },
           "pbi": {
@@ -6977,8 +6973,7 @@
         "required": [
           "adoId",
           "title",
-          "description",
-          "acceptanceCriteria"
+          "description"
         ],
         "type": "object",
         "properties": {
@@ -6993,9 +6988,6 @@
             "type": "string"
           },
           "description": {
-            "type": "string"
-          },
-          "acceptanceCriteria": {
             "type": "string"
           }
         }
@@ -7407,12 +7399,6 @@
             ]
           },
           "description": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "acceptanceCriteria": {
             "type": [
               "null",
               "string"
@@ -8993,7 +8979,6 @@
           "enabled",
           "taskType",
           "description",
-          "acceptanceCriteria",
           "pbi",
           "repos"
         ],
@@ -9022,12 +9007,6 @@
             "type": "string"
           },
           "description": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "acceptanceCriteria": {
             "type": [
               "null",
               "string"

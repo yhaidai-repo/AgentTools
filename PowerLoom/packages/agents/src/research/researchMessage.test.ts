@@ -20,7 +20,7 @@ describe("buildTaskResearchMessage", () => {
     assert.match(message, /^Answer this research task\. It belongs to no PBI\./);
     assert.match(message, /Question: Does every read tool available to this agent work\?/);
     assert.match(message, /Goal: Each tool tested and the result logged/);
-    assert.match(message, /Created by the user: the goal holds the acceptance criteria/);
+    assert.match(message, /Created by the user: the criteria are the PBI's acceptance criteria/);
     assert.match(message, /<repos>\nnone: Read repositories is off/);
   });
 });

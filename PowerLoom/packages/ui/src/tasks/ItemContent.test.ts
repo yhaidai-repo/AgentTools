@@ -22,3 +22,24 @@ describe("ItemContent of a research result", () => {
     assert.doesNotMatch(html, /\*\*/);
   });
 });
+
+describe("ItemContent of a task the user created", () => {
+  function userTask(status: string, data: Record<string, unknown>): ItemDetail["item"] {
+    return { id: "PT-1", kind: "planning", body: "Plan the export.", status, data: { createdBy: "user", ...data } } as unknown as ItemDetail["item"];
+  }
+
+  it("shows the stored criteria of an old finished task as history", () => {
+    const html = renderToStaticMarkup(createElement(ItemContent, { item: userTask("done", { doneWhen: "One row per order" }), hrefs }));
+
+    assert.match(html, /Done when \(old\)/);
+    assert.match(html, /One row per order/);
+  });
+
+  it("shows no criteria section for an open task or a task without stored criteria", () => {
+    const open = renderToStaticMarkup(createElement(ItemContent, { item: userTask("open", { doneWhen: "One row per order" }), hrefs }));
+    const plain = renderToStaticMarkup(createElement(ItemContent, { item: userTask("done", {}), hrefs }));
+
+    assert.doesNotMatch(open, /Done when/);
+    assert.doesNotMatch(plain, /Done when/);
+  });
+});

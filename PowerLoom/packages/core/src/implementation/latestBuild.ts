@@ -1,6 +1,8 @@
 import { implementationSnapshot, type PowerLoomDb } from "@powerloom/db";
 import { desc, eq } from "drizzle-orm";
 import type { BuildVersion } from "../models/BuildVersion";
+import type { SnapshotOwner } from "../models/SnapshotOwner";
+import { implementationOf, pbiOwner } from "../snapshots/snapshotOwner";
 
 const BUILD_COLUMNS = {
   id: implementationSnapshot.id,
@@ -15,8 +17,13 @@ const BUILD_COLUMNS = {
 
 // The PBI's latest implementation (the implementation agent's write_implementation); the inspect snapshot stays in the
 // table for audits.
-export async function latestBuild(db: PowerLoomDb, adoId: number): Promise<BuildVersion | null> {
-  const [row] = await db.select(BUILD_COLUMNS).from(implementationSnapshot).where(eq(implementationSnapshot.pbiId, adoId)).orderBy(desc(implementationSnapshot.version)).limit(1);
+export function latestBuild(db: PowerLoomDb, adoId: number): Promise<BuildVersion | null> {
+  return latestBuildOf(db, pbiOwner(adoId));
+}
+
+// The latest implementation of a work target: a PBI's or a task's.
+export async function latestBuildOf(db: PowerLoomDb, owner: SnapshotOwner): Promise<BuildVersion | null> {
+  const [row] = await db.select(BUILD_COLUMNS).from(implementationSnapshot).where(implementationOf(owner)).orderBy(desc(implementationSnapshot.version)).limit(1);
 
   return row ?? null;
 }

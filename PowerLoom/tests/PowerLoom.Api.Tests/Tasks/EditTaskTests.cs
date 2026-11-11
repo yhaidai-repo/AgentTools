@@ -11,8 +11,7 @@ using PowerLoom.Persistence.Items;
 
 namespace PowerLoom.Api.Tests.Tasks;
 
-// Editing an agent task's text (user decision 2026-10-26): title, description and acceptance criteria, whenever it isn't
-// running; a human task and a running one are refused, and too long a title too.
+// Editing an agent task's text (user decision 2026-10-26): title and description, whenever it isn't running; a human task and a running one are refused, and too long a title too.
 [Collection(PowerLoomCollection.Name)]
 public sealed class EditTaskTests(PowerLoomHost host)
 {
@@ -32,7 +31,7 @@ public sealed class EditTaskTests(PowerLoomHost host)
 
         Assert.Equal("GT-EDIT-1", (await edited.ReadAsJsonAsync<EditedTask>())!.Id);
         Assert.Equal(("Better title", "Check the new API", ItemStatus.Done), (task.Title, task.Body, task.Status));
-        Assert.Equal(("Lists every endpoint", "Lists every endpoint", "user"), (data["doneWhen"]!.GetValue<string>(), data["goal"]!.GetValue<string>(), data["createdBy"]!.GetValue<string>()));
+        Assert.Equal(("Old criteria", "user"), (data["doneWhen"]!.GetValue<string>(), data["createdBy"]!.GetValue<string>()));
     }
 
     [Fact]
@@ -42,7 +41,7 @@ public sealed class EditTaskTests(PowerLoomHost host)
 
         await SeedDemonstrationAsync($"Old steps\n\n{block}");
 
-        await host.Host.Scenario(scenario => scenario.Put.Json(new EditTaskRequest(null, "Demo", "New steps", "Guide ready")).ToUrl("/api/tasks/XT-EDIT-4"));
+        await host.Host.Scenario(scenario => scenario.Put.Json(new EditTaskRequest(null, "Demo", "New steps")).ToUrl("/api/tasks/XT-EDIT-4"));
 
         using var scope = host.Host.Services.CreateScope();
         var task = await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.AsNoTracking().SingleAsync(item => item.Id == "XT-EDIT-4");
@@ -50,7 +49,7 @@ public sealed class EditTaskTests(PowerLoomHost host)
         Assert.Equal($"New steps\n\n{block}", task.Body);
     }
 
-    private static EditTaskRequest Edit(string title) => new(null, title, "Check the new API", "Lists every endpoint");
+    private static EditTaskRequest Edit(string title) => new(null, title, "Check the new API");
 
     private async Task RefusedAsync(string id, EditTaskRequest request, HttpStatusCode status)
     {

@@ -37,7 +37,7 @@ function taskBlock(task: ItemRow): string {
     `Title: ${task.title}`,
     `Question: ${task.body ?? task.title}`,
     `Goal: ${data.goal ?? data.why ?? "-"}`,
-    ...(isUserTask(task) ? [`Created by the user: the goal holds the acceptance criteria. ${CHECK_EACH_CRITERION}`] : []),
+    ...(isUserTask(task) ? [`Created by the user: the criteria are the PBI's acceptance criteria. ${CHECK_EACH_CRITERION}`] : []),
     `Depth: ${data.depth ?? 1}`,
     ...(data.needsWeb ? [`Needs web research: yes. Use your web tools first. Suggested sources: ${data.sources?.join(", ") || "none"}`] : []),
     ...createdTaskLines(data),

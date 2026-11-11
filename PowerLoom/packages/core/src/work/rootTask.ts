@@ -1,4 +1,4 @@
-import { flowMarkersOf } from "@powerloom/core";
+import { flowMarkersOf } from "../flowSteps";
 import { flowExecution, localItem, type PowerLoomDb } from "@powerloom/db";
 import { eq, inArray, sql } from "drizzle-orm";
 

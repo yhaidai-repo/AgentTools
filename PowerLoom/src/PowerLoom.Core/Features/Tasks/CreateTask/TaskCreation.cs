@@ -15,8 +15,8 @@ using PowerLoom.Persistence.Vaults;
 namespace PowerLoom.Features.Tasks.CreateTask;
 
 // Tasks the user creates (user decision 2026-10-14): any enabled agent that takes the type works on it, like the tasks
-// agents create for each other. The description is the body; the acceptance criteria are `doneWhen`, and `goal` too,
-// which research reads as the task's goal (as on agent-created tasks).
+// agents create for each other. The description is the body, the one instruction; a task has no acceptance criteria of its
+// own: the PBI's apply (plan AB).
 public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTypes)
 {
     public const int TitleMax = 120;
@@ -46,7 +46,7 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         if (type is null)
             return Outcome<CreatedTask>.Failure(UnknownType(task, types));
 
-        var problem = await TypeProblemAsync(task, type, cancellation) ?? await OpenTaskProblemAsync(task, type, cancellation);
+        var problem = await TypeProblemAsync(task, type, cancellation) ?? (task.ForFlow ? null : await OpenTaskProblemAsync(task, type, cancellation));
 
         if (problem is not null)
             return Outcome<CreatedTask>.Failure(problem);
@@ -86,7 +86,6 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
     {
         return LengthProblem("Title", task.Title, TitleMax)
             ?? LengthProblem("Description", task.Description, TextMax)
-            ?? LengthProblem("Acceptance criteria", task.AcceptanceCriteria, TextMax)
             ?? RunConfigProblem(task)
             ?? PbiProblem(task, type);
     }
@@ -174,7 +173,6 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         var data = type.Kind == ItemKinds.Docs ? DocsData(task) : AgentData(task);
 
         data[ItemData.CreatedBy] = CreatedBy;
-        data[ItemData.DoneWhen] = task.AcceptanceCriteria.Trim();
 
         if (task.RunConfig is not null)
             data[RunConfigs.Key] = RunConfigs.ToElement(task.RunConfig);
@@ -190,7 +188,7 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
 
     private static Dictionary<string, object?> AgentData(NewTask task)
     {
-        return new() { [ItemData.Goal] = task.AcceptanceCriteria.Trim(), ["repos"] = task.PbiId is null ? task.Repos : Array.Empty<string>() };
+        return new() { ["repos"] = task.PbiId is null ? task.Repos : Array.Empty<string>() };
     }
 
     // The tech-writer's request task (user decision 2026-10-15): no note is named; the tech-writer finds the notes the

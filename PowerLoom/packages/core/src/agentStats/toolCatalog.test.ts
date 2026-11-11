@@ -11,7 +11,7 @@ describe("toolCatalog", () => {
   it("lists every offered tool once with its holders, unused ones included, and tools only seen in calls last", () => {
     const offers = [
       { holder: "better-research", offeredAt: "", tools: [{ name: "write_result", summary: "Record the result.", source: EVERY_AGENT }, { name: "sql_query", summary: "Run one query.", source: "Read SQL (SQL Server)" }] },
-      { holder: "chat", offeredAt: "", tools: [{ name: "sql_query", summary: "Run one query.", source: "Read SQL (SQL Server)" }, { name: "pbi_read", summary: "Read a PBI.", source: "PowerLoom commands" }] },
+      { holder: "chat", offeredAt: "", tools: [{ name: "sql_query", summary: "Run one query.", source: "Read SQL (SQL Server)" }, { name: "ref_read", summary: "Read a PBI.", source: "PowerLoom commands" }] },
     ];
     const latest = new Map([["sql_query", new Date("2026-10-25T08:00:00Z")]]);
 
@@ -19,7 +19,7 @@ describe("toolCatalog", () => {
 
     assert.deepEqual(rows.map((row) => [row.name, row.source, row.holders.join(","), row.calls, row.failed]), [
       ["write_result", EVERY_AGENT, "better-research", 0, 0],
-      ["pbi_read", "PowerLoom commands", "chat", 0, 0],
+      ["ref_read", "PowerLoom commands", "chat", 0, 0],
       ["sql_query", "Read SQL (SQL Server)", "better-research,chat", 2, 1],
       ["azure_storage_list", SEEN_IN_CALLS_ONLY, "", 1, 0],
     ]);

@@ -7,6 +7,7 @@ import { design, localItem, refinement, runResult, testCase, vaultCapture, type 
 import { and, desc, eq, ne, notInArray } from "drizzle-orm";
 import { LISTED_KINDS } from "./pbiInputs";
 import type { PbiReference } from "../models/PbiReference";
+import { itemRef, resultRefOf } from "./refNames";
 
 type WorkItemRow = typeof workItem.$inferSelect;
 
@@ -32,7 +33,7 @@ export function relatedBlock(references: PbiReference[], repos: string[]): strin
   const lines = references.map((entry) => `- ${entry.ref} (${entry.kind}, ${entry.status}): ${entry.title}`);
   const body = lines.length > 0 ? lines : ["none"];
 
-  return ["<pbi-related>", "Everything else this PBI has. Read any of it in full by its ref (agents: read_pbi; Claude chats: the pbi.read command).", ...body, ...repos, "</pbi-related>"].join("\n");
+  return ["<pbi-related>", "Everything else this PBI has. Read any of it in full by its ref (agents: read_ref; Claude chats: the ref.read command).", ...body, ...repos, "</pbi-related>"].join("\n");
 }
 
 // The PBI's repos, as one line under the references (names only: the repo tools read the code).
@@ -87,23 +88,17 @@ async function estimateReference(db: PowerLoomDb, adoId: number): Promise<PbiRef
 
 // Questions, human tasks and research tasks are in <existing-items> already; deleted items stay hidden.
 // Every run's result on the PBI, oldest first: the latest complete one of a task is its current result, the earlier ones
-// its history. The ref stays valid once the run is deleted.
+// its history. Each is read by its run (RUN-<id>); a result whose run is gone keeps RESULT-<id>.
 async function resultReferences(db: PowerLoomDb, adoId: number): Promise<PbiReference[]> {
   const rows = await db
     .select({ id: runResult.id, runId: runResult.runId, taskId: runResult.taskId, agent: runResult.agent, status: runResult.status, body: runResult.body })
     .from(runResult).where(eq(runResult.pbiId, adoId)).orderBy(runResult.createdAt);
 
-  return rows.map((row) => ({ ref: resultRef(row.id), kind: `result of ${row.taskId ?? "a deleted task"} by ${row.agent}`, status: row.status, title: short(resultTitle(row.runId, row.body)) }));
+  return rows.map((row) => ({ ref: resultRefOf(row), kind: `result of ${row.taskId ?? "a deleted task"} by ${row.agent}`, status: row.status, title: short(firstLineOf(row.body)) }));
 }
 
-function resultTitle(runId: number | null, body: string): string {
-  const firstLine = body.split(/\r?\n/).find((line) => line.trim())?.replace(/^#+\s*/, "") ?? "-";
-
-  return runId === null ? firstLine : `RUN-${runId}: ${firstLine}`;
-}
-
-export function resultRef(id: number): string {
-  return `RESULT-${id}`;
+function firstLineOf(body: string): string {
+  return body.split(/\r?\n/).find((line) => line.trim())?.replace(/^#+\s*/, "") ?? "-";
 }
 
 async function itemReferences(db: PowerLoomDb, adoId: number): Promise<PbiReference[]> {
@@ -113,7 +108,7 @@ async function itemReferences(db: PowerLoomDb, adoId: number): Promise<PbiRefere
     .where(and(eq(localItem.pbiId, adoId), notInArray(localItem.kind, [...LISTED_KINDS]), ne(localItem.status, "deleted")))
     .orderBy(localItem.id);
 
-  return rows.map((item) => ({ ref: item.id, kind: item.kind, status: item.status, title: short(item.title) }));
+  return rows.map((item) => ({ ref: itemRef(item), kind: item.kind, status: item.status, title: short(item.title) }));
 }
 
 async function draftReferences(db: PowerLoomDb, adoId: number): Promise<PbiReference[]> {

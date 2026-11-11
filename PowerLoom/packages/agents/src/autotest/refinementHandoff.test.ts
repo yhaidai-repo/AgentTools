@@ -53,7 +53,8 @@ it("hands missing test data to refinement and holds the test with its local case
   assert.equal(saved[0].assignee, "agent:*");
   assert.equal(saved[0].pbiId, 7);
   assert.equal(saved[0].parentId, "TT-7-001");
-  assert.equal((saved[0].data as Record<string, unknown>).doneWhen, input.done_when);
+  assert.equal((saved[0].data as Record<string, unknown>).doneWhen, undefined);
+  assert.ok(saved[0].body?.endsWith(`\n\nDone when: ${input.done_when}`));
   assert.deepEqual(handoffs.map((row) => [row.fromTaskId, row.fromAgent, row.toKind, row.toItemId, row.intent, row.gate]), [["TT-7-001", "autotest", "agent", "RT-7-001", "ask", "none"]]);
 
   const report: TestReport = {

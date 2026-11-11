@@ -71,7 +71,7 @@ describe("AutotestWriter on a task without a PBI", () => {
 
     assert.match(message, /^Test this task: analyse its acceptance criteria against the test cases you can read, write your own cases for the rest/);
     assert.match(message, /Id: TT-001/);
-    assert.match(message, /Created by the user: the goal holds the acceptance criteria/);
+    assert.match(message, /Created by the user: the criteria are the PBI's acceptance criteria/);
     assert.doesNotMatch(message, /read_test_cases|Refine this PBI|PBI-/);
   });
 

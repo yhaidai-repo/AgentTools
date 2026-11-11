@@ -46,7 +46,7 @@ public static class PbiFinishing
 
     private static Task<List<WorkItem>> OpenChildrenAsync(PowerLoomDbContext db, int adoId, CancellationToken cancellation)
     {
-        return db.WorkItems.Where(row => row.ParentId == adoId && !Settled.Contains(row.PipelineStatus)).ToListAsync(cancellation);
+        return PbiChildren.UnsettledDescendantsAsync(db, adoId, Settled, cancellation);
     }
 
     // The PBI must be finishable, and no run may work on it or on a child about to be finished with it.

@@ -59,7 +59,7 @@ public sealed class TaskScheduling(PowerLoomDbContext db, TaskCreation creation,
         if (pbiProblem is not null)
             return Outcome<NewTask>.Failure(pbiProblem);
 
-        return Outcome<NewTask>.Success(new NewTask(input.Vault, input.TaskType.Trim(), input.Name, input.Description ?? "", input.AcceptanceCriteria ?? "", pbiId, input.Repos ?? []));
+        return Outcome<NewTask>.Success(new NewTask(input.Vault, input.TaskType.Trim(), input.Name, input.Description ?? "", pbiId, input.Repos ?? []));
     }
 
     public Task DeleteAsync(int id, CancellationToken cancellation) => db.TaskSchedules.Where(schedule => schedule.Id == id).ExecuteDeleteAsync(cancellation);

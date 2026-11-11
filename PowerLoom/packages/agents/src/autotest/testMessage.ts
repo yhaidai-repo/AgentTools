@@ -19,7 +19,7 @@ const PC_BRANCH = "The branch is only on this PC, not pushed: start_stack builds
 type TaskData = { goal?: string; depth?: number; reason?: string; outOfScope?: string | null; pullRequestId?: number; branch?: string; repo?: string; dependsOn?: string[]; userNotes?: string };
 
 // The first message: the test task, the PBI with everything attached to it, the task's latest report when it has
-// one, and the repos. The refinement (test data), the plan (its tests) and the test cases are one read_pbi /
+// one, and the repos. The refinement (test data), the plan (its tests) and the test cases are one read_ref /
 // read_test_cases call away, named here.
 export async function buildTestMessage(db: PowerLoomDb, vaultRoot: string, task: ItemRow, pbi: WorkItemRow, repos: RepoAccess): Promise<string> {
   const pbiMessage = (await buildPbiMessage(db, vaultRoot, pbi)).replace(/^Refine this PBI\.\n\n/, "");
@@ -92,7 +92,7 @@ function taskBlock(task: ItemRow, branchOnPc: boolean): string {
     `Id: ${task.id}`,
     `Title: ${task.title}`,
     `Goal: ${data.goal ?? task.body ?? task.title}`,
-    ...(isUserTask(task) ? [`Created by the user: the goal holds the acceptance criteria. ${CHECK_EACH_CRITERION}`] : []),
+    ...(isUserTask(task) ? [`Created by the user: the criteria are the PBI's acceptance criteria. ${CHECK_EACH_CRITERION}`] : []),
     ...(data.branch ? [`Branch under test: ${data.branch}`] : []),
     ...(data.branch && branchOnPc ? [PC_BRANCH] : []),
     ...(data.pullRequestId ? [`Pull request: ${data.pullRequestId}`] : []),
@@ -116,7 +116,7 @@ function taskWhereToLook(): string {
     "<where-to-look>",
     "- The task above: its goal and acceptance criteria are what you prove; there is no PBI.",
     "- The hand-offs and items above: the result of the step before you, and answers to earlier questions.",
-    "- read_pbi(\"TR-<id>\"): an earlier report in full, when the previous-report block above isn't enough.",
+    "- read_ref(\"TR-<id>\"): an earlier report in full, when the previous-report block above isn't enough.",
     "</where-to-look>",
   ].join("\n");
 }
@@ -124,11 +124,11 @@ function taskWhereToLook(): string {
 function whereToLook(pbiId: number): string {
   return [
     "<where-to-look>",
-    `- read_test_cases: the Azure DevOps test cases of PBI-${pbiId} (then read_pbi("TC-<id>") for one in full).`,
-    `- read_pbi("PBI-${pbiId}:refinement"): the refinement, with the test data it found or asked for.`,
-    `- read_pbi("PBI-${pbiId}:plan"): the plan, its requirements coverage and the tests of its plans.`,
+    `- read_test_cases: the Azure DevOps test cases of PBI-${pbiId} (then read_ref("TC-<id>") for one in full).`,
+    `- read_ref("PBI-${pbiId}:refinement"): the refinement, with the test data it found or asked for.`,
+    `- read_ref("PBI-${pbiId}:plan"): the plan, its requirements coverage and the tests of its plans.`,
     "- The items above: answers to earlier questions, including an approval of an earlier plan.",
-    "- read_pbi(\"TR-<id>\"): an earlier report in full, when the previous-report block above isn't enough.",
+    "- read_ref(\"TR-<id>\"): an earlier report in full, when the previous-report block above isn't enough.",
     "</where-to-look>",
   ].join("\n");
 }

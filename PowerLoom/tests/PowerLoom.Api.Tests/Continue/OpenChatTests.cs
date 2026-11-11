@@ -82,7 +82,7 @@ public sealed class OpenChatTests(PowerLoomHost host)
         Assert.Contains("## At the end", note);
         Assert.Contains("finding_submit` with `{\"itemId\":\"FND-7001\",\"adoId\":null,\"type\":\"question\",\"project\":\"adoa\"", note);
         Assert.Contains("item_close` with `{\"itemId\":\"FND-7001\",\"adoId\":null,\"decision\":\"dismiss\"", note);
-        Assert.DoesNotContain("pbi_read", note);
+        Assert.DoesNotContain("ref_read", note);
         Assert.EndsWith("## Notes\nMy own remark.\n", note);
         Assert.DoesNotContain("stale", note);
         Assert.Contains("## The item", PromptOf(link));

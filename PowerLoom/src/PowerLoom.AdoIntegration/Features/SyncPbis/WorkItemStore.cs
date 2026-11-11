@@ -140,14 +140,13 @@ public sealed class WorkItemStore(PowerLoomDbContext db, AdoSettingsStore settin
         return true;
     }
 
-    // ADO's parent when it is a top-level PBI of this vault in PowerLoom (children stay one level deep); else the item is
-    // top-level itself, e.g. a PBI under a Feature.
+    // ADO's parent when PowerLoom has it in this vault, at any level; else the item is top-level itself, e.g. a PBI under a Feature.
     private async Task<int?> ParentInPowerLoomAsync(string vault, MappedWorkItem item, CancellationToken cancellation)
     {
         if (item.AdoParentId is null)
             return null;
 
-        var parent = await db.WorkItems.AsNoTracking().Where(row => row.AdoId == item.AdoParentId && row.Vault == vault && row.ParentId == null).Select(row => row.AdoId).SingleOrDefaultAsync(cancellation);
+        var parent = await db.WorkItems.AsNoTracking().Where(row => row.AdoId == item.AdoParentId && row.Vault == vault).Select(row => row.AdoId).SingleOrDefaultAsync(cancellation);
 
         return parent == 0 ? null : parent;
     }

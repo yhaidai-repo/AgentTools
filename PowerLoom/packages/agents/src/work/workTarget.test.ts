@@ -9,16 +9,16 @@ import { pbiBranch, workBranch, workContentHash, workOwner, workSubject, workVau
 
 type ItemRow = typeof localItem.$inferSelect;
 
-const pbiTarget = (overrides: Record<string, unknown> = {}): WorkTarget => ({ kind: "pbi", pbi: { adoId: 41, parentId: null, vault: "work", contentHash: "pbi-hash", ...overrides } as unknown as typeof workItem.$inferSelect });
+const pbiTarget = (overrides: Record<string, unknown> = {}, rootId = 41): WorkTarget => ({ kind: "pbi", pbi: { adoId: 41, parentId: null, vault: "work", contentHash: "pbi-hash", ...overrides } as unknown as typeof workItem.$inferSelect, rootId });
 const taskOf = (overrides: Record<string, unknown> = {}) => ({ id: "TT-001", vault: "personal", title: "Export orders", body: "As CSV", data: { doneWhen: "One row per order" }, ...overrides }) as unknown as ItemRow;
 const taskTarget = (overrides: Record<string, unknown> = {}): WorkTarget => ({ kind: "task", root: taskOf(overrides) });
 const repo = (catalogName: string): CatalogRepoRef => ({ catalogName, name: catalogName.replaceAll(" ", "-"), remoteUrl: `https://example.invalid/${catalogName}`, defaultBranch: "main" });
 
 describe("the branch of the work", () => {
-  it("is the PBI's, or its parent's for a bug of a PBI, exactly as before", () => {
+  it("is the branch of the top of the PBI's parents, at any depth", () => {
     assert.equal(workBranch(pbiTarget()), "powerloom/pbi-41");
-    assert.equal(workBranch(pbiTarget({ adoId: 42, parentId: 41 })), "powerloom/pbi-41");
-    assert.equal(pbiBranch({ adoId: 42, parentId: 41 }), "powerloom/pbi-41");
+    assert.equal(workBranch(pbiTarget({ adoId: 44, parentId: 43 }, 41)), "powerloom/pbi-41");
+    assert.equal(pbiBranch(41), "powerloom/pbi-41");
   });
 
   it("is the root task's for a task, so planning and implementation share it", () => {
@@ -45,18 +45,18 @@ describe("workContentHash", () => {
     assert.equal(workContentHash(pbiTarget()), "pbi-hash");
   });
 
-  it("changes with the task's title, body or acceptance criteria and with nothing else", () => {
+  it("changes with the task's title or body and with nothing else, a stored doneWhen included", () => {
     const planned = workContentHash(taskTarget());
 
     assert.equal(workContentHash(taskTarget({ data: { doneWhen: "One row per order", flowExecutionId: "FX-001" } })), planned);
+    assert.equal(workContentHash(taskTarget({ data: { doneWhen: "A header too" } })), planned);
     assert.notEqual(workContentHash(taskTarget({ title: "Export invoices" })), planned);
     assert.notEqual(workContentHash(taskTarget({ body: "As JSON" })), planned);
-    assert.notEqual(workContentHash(taskTarget({ data: { doneWhen: "A header too" } })), planned);
   });
 
   it("keeps the fields apart, so moving text from one to the next is a change", () => {
     assert.notEqual(workContentHash(taskTarget({ title: "AB", body: "C" })), workContentHash(taskTarget({ title: "A", body: "BC" })));
-    assert.equal(workContentHash(taskTarget({ body: null, data: null })), contentHash(JSON.stringify(["Export orders", "", ""])));
+    assert.equal(workContentHash(taskTarget({ body: null, data: null })), contentHash(JSON.stringify(["Export orders", ""])));
   });
 });
 

@@ -3,7 +3,7 @@
 
 PowerLoom keeps the PBIs of this vault ({{vaultPath}}), what its agents found, and the user's own notes. A chat reaches
 it through the `powerloom` MCP server this vault lists, in `.mcp.json` for Claude Code and in `.codex/config.toml` for
-Codex (PowerLoom writes both entries): every PowerLoom command is a tool there, named with `_` (`pbi_read`,
+Codex (PowerLoom writes both entries): every PowerLoom command is a tool there, named with `_` (`ref_read`,
 `item_close`), next to the readers the agents have (vault docs, Read SQL, Read Azure, Azure DevOps, the whole system:
 `task_list`, `run_get`, `agent_list`, `settings_get`, …). Why something failed: `run_events` for a run's own steps,
 `logs_read` for what the services logged (a task that failed before its run started, a dispatch or sync that broke).
@@ -46,13 +46,13 @@ When creating or closing a WWW/KI/OQ maintenance record (`www_create`, `register
 `chatId`. Omit unknown ids. The MCP session is captured automatically as the fallback when no actual chat id is known.
 Preserve existing `Created in` and `Updated in` lines when editing a register note.
 
-1. Start with `pbi_read` and `{"ref": "PBI-<id>"}`: the PBI's prepared context, the same the agents get. It holds the
+1. Start with `ref_read` and `{"ref": "PBI-<id>"}`: the PBI's prepared context, the same the agents get. It holds the
    ADO fields, the note (description, acceptance criteria), the user's own notes (`<user-notes>`), the parent, links,
    attachments, questions with the team's answers, and every related item as a reference (`<pbi-related>`).
-2. Read any reference it lists in full with `pbi_read` and `{"ref": "<ref>"}`: `PBI-<id>:refinement`,
+2. Read any reference it lists in full with `ref_read` and `{"ref": "<ref>"}`: `PBI-<id>:refinement`,
    `PBI-<id>:plan`, `PBI-<id>:build` (the implementation: branch, commits, verification, hand-over),
-   `PBI-<id>:design` (from before planning), `PBI-<id>:estimate` (the latest estimate from any agent), an item id (`Q-…`, `HT-…`, `AT-…`, `F-…`,
-   `RR-…`), `DRAFT-<n>`, an attachment `ATT-<n>`, a test case `TC-<id>`, or another `PBI-<id>`.
+   `PBI-<id>:design` (from before planning), `PBI-<id>:estimate` (the latest estimate from any agent), a task `TASK-<id>` (or an item id: `Q-…`, `HT-…`, `AT-…`, `F-…`,
+   `RR-…`), `TASK-<id>:plan` / `TASK-<id>:build`, a run and its result `RUN-<n>`, a flow execution `FX-<n>`, `DRAFT-<n>`, an attachment `ATT-<n>`, a test case `TC-<id>`, or another `PBI-<id>`.
 3. `pbi_get` with `{"link": "<ADO link, #id or id>"}`: fields, statuses, parent, child items, repos, skills, note path.
 
 Answers in `<existing-items>` are the team's decisions; the user's notes are their own input on the PBI.
@@ -60,7 +60,7 @@ Answers in `<existing-items>` are the team's decisions; the user's notes are the
 ## After investigating an implementation bug
 When you finish investigating a bug in an implementation produced using PowerLoom, record what went wrong through
 `www_create`. This applies to whichever chat or agent performs the investigation.
-- Read the bug and its original implementation item with `pbi_get` / `pbi_read`; verify their relationship.
+- Read the bug and its original implementation item with `pbi_get` / `ref_read`; verify their relationship.
 - Include expected behavior, actual failure, the established root cause, fault (Human or Agent), and any known
   resolution and preventive action. Ask about required facts you cannot establish; never invent blame or a fix.
 - Link both the bug and the original implementation item in the record's `happened` text, using their actual item links.

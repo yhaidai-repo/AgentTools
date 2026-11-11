@@ -63,8 +63,8 @@ function inputShape(targets: TaskTarget[]) {
     title: z.string().min(1).max(120),
     package: z.object({
       body: z.string().min(1).describe("Markdown the target reads first: what you did, what you hand over, what is still open"),
-      results: z.array(z.string()).default([]).describe("Run results it should read, as RUN-<id>"),
-      items: z.array(z.string()).default([]).describe("Item ids it should read, or new:<n> of a task you created earlier in this run"),
+      results: z.array(z.string()).default([]).describe("Run results it should read with read_ref, as RUN-<id>"),
+      items: z.array(z.string()).default([]).describe("Items it should read with read_ref, as TASK-<id> or the item id, or new:<n> of a task you created earlier in this run"),
       notes: z.array(z.string()).default([]).describe("Docs vault notes it should read, e.g. shop/orders/note.md"),
     }),
     ...taskFieldsInput,

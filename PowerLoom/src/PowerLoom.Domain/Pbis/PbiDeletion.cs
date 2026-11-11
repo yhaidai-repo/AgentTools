@@ -6,15 +6,15 @@ using PowerLoom.Persistence.Enums;
 
 namespace PowerLoom.Domain.Pbis;
 
-// Deletes a PBI in PowerLoom only (ADO untouched, user decision 2026-10-02): its child items first (they belong to it, user
-// decision 2026-10-09), then the PBI. Each is remembered so sync doesn't bring it back. The usage records stay.
+// Deletes a PBI in PowerLoom only (ADO untouched, user decision 2026-10-02): its child items first, the deepest first (they belong
+// to it, user decision 2026-10-09), then the PBI. Each is remembered so sync doesn't bring it back. The usage records stay.
 public static class PbiDeletion
 {
     // Why the PBI can't be deleted now: an agent run on it, or on a child item deleted with it, would write into rows
     // that are gone.
     public static async Task<string?> ProblemAsync(PowerLoomDbContext db, int adoId, CancellationToken cancellation)
     {
-        foreach (var id in (await PbiChildren.ChildIdsAsync(db, adoId, cancellation)).Prepend(adoId))
+        foreach (var id in (await PbiChildren.DescendantIdsAsync(db, adoId, cancellation)).Prepend(adoId))
         {
             var runId = await PbiChildren.RunningRunOnAsync(db, id, cancellation);
 
@@ -37,7 +37,7 @@ public static class PbiDeletion
         if (title is null)
             return Outcome<string>.Failure(Problem.NotFound($"PBI-{adoId} isn't in PowerLoom."));
 
-        foreach (var childId in await PbiChildren.ChildIdsAsync(db, adoId, cancellation))
+        foreach (var childId in await PbiChildren.DescendantIdsAsync(db, adoId, cancellation))
             await DeleteWorkItemAsync(db, childId, cancellation);
 
         await DeleteWorkItemAsync(db, adoId, cancellation);

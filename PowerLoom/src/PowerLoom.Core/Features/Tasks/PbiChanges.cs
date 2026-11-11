@@ -36,7 +36,7 @@ public static class PbiChanges
     {
         await PublishAsync(db, bus, adoId, actor, cancellation);
 
-        foreach (var childId in await PbiChildren.ChildIdsAsync(db, adoId, cancellation))
+        foreach (var childId in await PbiChildren.DescendantIdsAsync(db, adoId, cancellation))
             await PublishAsync(db, bus, childId, actor, cancellation);
     }
 }

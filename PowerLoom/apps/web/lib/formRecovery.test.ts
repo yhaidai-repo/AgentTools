@@ -46,7 +46,7 @@ it("schedule edits with empty or invalid cron preserve fields and never create i
       return command.name === "task.create" ? { ok: true, value: { taskId: "task-1", pbiId: null } } : { ok: true, value: { id: 7 } };
     } },
   });
-  const base = { scheduleId: "7", title: "Typed title", description: "Typed description", acceptanceCriteria: "Typed criteria", type: "research", repos: ["repo-one"], enabled: "on", cron: "" };
+  const base = { scheduleId: "7", title: "Typed title", description: "Typed description", type: "research", repos: ["repo-one"], enabled: "on", cron: "" };
   for (const cron of ["", "invalid"]) {
     const result = await actions.saveTaskAction(null, form({ ...base, cron }));
     assert.equal(result.ok, false);

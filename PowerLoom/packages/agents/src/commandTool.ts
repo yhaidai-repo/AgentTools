@@ -25,7 +25,7 @@ export function createCommandTool<I>(name: string, command: Command<I, unknown>,
   });
 }
 
-/** Every command as a tool, named for a tool catalogue (`pbi.read` → `pbi_read`); `fixedOf` gives a command's fixed inputs. */
+/** Every command as a tool, named for a tool catalogue (`ref.read` → `ref_read`); `fixedOf` gives a command's fixed inputs. */
 export function commandTools(context: CommandContext, fixedOf: (command: Command<unknown, unknown>) => Record<string, unknown> = () => ({})): ToolDefinition<any>[] {
   return COMMANDS.map((command) => createCommandTool(commandToolName(command.name), command, context, fixedOf(command)));
 }
@@ -45,7 +45,7 @@ function annotationsOf(command: Command<unknown, unknown>): ToolAnnotations | un
   return command.effect === "destructive" ? { destructive: true } : undefined;
 }
 
-// A command that answers with text (e.g. pbi.read) gives the agent just the text; anything else comes as JSON.
+// A command that answers with text (e.g. ref.read) gives the agent just the text; anything else comes as JSON.
 function resultText(value: unknown): string {
   const text = (value as { text?: unknown } | null)?.text;
 
