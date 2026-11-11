@@ -97,7 +97,7 @@ changes them.
   to use another database of the connection's server. These tools use this chat's vault ({{vaultName}}).
 
 ## Reading flows (Flow app)
-A flow is agent nodes and the calls between them, with no trigger node (the sync event that starts it is the flow's `trigger` setting, not a node): a required call means the agent must hand off to that node, an optional one that it may create that task. Approval is a setting of the flow (ask by default) for every execution, by hand or by a trigger, and schedules are for tasks, not flows. These tools only read:
+A flow is agent nodes and the calls between them, with no trigger node (the sync event that starts it is the flow's `trigger` setting, not a node): a required call means the agent must hand off to that node, an optional one that it may create that task. Calls that form a closed circle are a loop with a maximum number of rounds, counted as passes in total (default 3: the loop runs at most 3 times, so 2 hand-backs; its call back must be optional, and in the last round that agent can only hand on or stop). Approval is a setting of the flow (ask by default) for every execution, by hand or by a trigger, and schedules are for tasks, not flows. These tools only read:
 | Tool | Does |
 |---|---|
 | `flow_list`, `flow_get` | the vault's flows (id `FL-…`, version, agent nodes and calls); one flow by its id |

@@ -118,7 +118,7 @@ function insertTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTa
 // `goal` in data is what the research message shows as the task's goal, so it carries the done-when.
 async function insertAgentTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask, target: TaskTarget, placement: FlowPlacement): Promise<string> {
   const id = await nextId(db, target.prefix as ItemPrefix, context.pbiId);
-  const data = { ...decisionData(task), ...reposData(context), ...flowData(context), ...nodeData(context, placement), dependsOn: waitsOf(task, context, placement), goal: task.doneWhen, depth: context.depth + 1 };
+  const data = { ...decisionData(task), ...reposData(context), ...flowData(context), ...inheritedRound(context, placement), ...nodeData(context, placement), dependsOn: waitsOf(task, context, placement), goal: task.doneWhen, depth: context.depth + 1 };
 
   await db.insert(localItem).values({ ...pbiItem(context, id), kind: target.kind, title: task.title, status: "open", assignee: pinnedAgentOf(placement) ?? ANY_AGENT, body: task.goal, data });
 
@@ -150,7 +150,7 @@ async function insertDocsTask(db: PowerLoomDb, context: TaskCommitContext, task:
   };
 
   await db.insert(localItem).values({
-    id, kind: target.kind, pbiId: null, vault: context.docsVault, parentId: context.parentTaskId, title: task.title, status: "open", assignee: pinnedAgentOf(placement) ?? ANY_AGENT, body: task.goal, data: { ...data, ...decisionData(task), ...flowData(context) }, createdByRun: context.runId,
+    id, kind: target.kind, pbiId: null, vault: context.docsVault, parentId: context.parentTaskId, title: task.title, status: "open", assignee: pinnedAgentOf(placement) ?? ANY_AGENT, body: task.goal, data: { ...data, ...decisionData(task), ...flowData(context), ...inheritedRound(context, placement) }, createdByRun: context.runId,
   });
 
   return id;
@@ -166,14 +166,14 @@ function insertUserTask(db: PowerLoomDb, context: TaskCommitContext, task: Creat
 export async function insertHumanTask(db: PowerLoomDb, context: TaskCommitContext, task: { title: string; body: string; data: object }): Promise<string> {
   const id = await nextId(db, "HT", context.pbiId);
 
-  await db.insert(localItem).values({ ...pbiItem(context, id), kind: "human", title: task.title, status: "open", assignee: USER_ASSIGNEE, body: task.body, data: { ...task.data, ...flowData(context) } });
+  await db.insert(localItem).values({ ...pbiItem(context, id), kind: "human", title: task.title, status: "open", assignee: USER_ASSIGNEE, body: task.body, data: { ...task.data, ...flowData(context), ...inheritedRound(context) } });
 
   return id;
 }
 
 async function insertQuestion(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask): Promise<string> {
   const id = await nextId(db, "Q", context.pbiId);
-  const data = { why: task.reason, options: task.options, ...decisionData(task), ...flowData(context) };
+  const data = { why: task.reason, options: task.options, ...decisionData(task), ...flowData(context), ...inheritedRound(context) };
 
   await db.insert(localItem).values({ ...pbiItem(context, id), kind: "question", title: task.title, status: "open", assignee: USER_ASSIGNEE, body: questionBodyOf(context, task), data });
 
@@ -210,6 +210,11 @@ function targetKindOf(task: CreatedTask): NewHandoff["toKind"] {
 // phase 2): the Flow app shows it with the execution, and the engine waits for it to close before the execution is done.
 function flowData(context: TaskCommitContext): Partial<FlowMarkers> {
   return context.flow ? { flowExecutionId: context.flow.flowExecutionId, flowNodeId: context.flow.flowNodeId } : {};
+}
+
+// A task created for something other than a node of the flow (a plain task, a human task or a question under a loop's node) stays in the round of the task that made it.
+function inheritedRound(context: TaskCommitContext, placement: FlowPlacement = FREE): { flowRound?: number } {
+  return placement.kind !== "node" && context.flow?.flowRound ? { flowRound: context.flow.flowRound } : {};
 }
 
 // A task without a PBI names its own repos (the Tasks page's choice); one an agent creates inherits its run's.

@@ -13,6 +13,8 @@ export interface FlowExecutionStep {
   lastRunId: number | null;
   agent: string;
   kind: string;
+  /** The round of the step's task, for a node in a loop; left out otherwise. */
+  round?: number;
   /** The task is open again after a failed run, or held with a reason (the Flow app's read: the API view has none); left out otherwise. */
   hasFailed?: boolean;
   /** The review (a person's task of the execution) the step's task waits behind while that review is open; left out otherwise. The Flow app's read: the API view has none. */

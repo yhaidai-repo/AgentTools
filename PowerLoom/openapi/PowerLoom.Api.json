@@ -7209,6 +7209,15 @@
               "null",
               "string"
             ]
+          },
+          "loops": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FlowLoopInput"
+            }
           }
         }
       },
@@ -7249,7 +7258,8 @@
           "startedAt",
           "finishedAt",
           "definition",
-          "steps"
+          "steps",
+          "loops"
         ],
         "type": "object",
         "properties": {
@@ -7311,6 +7321,12 @@
               "$ref": "#/components/schemas/FlowStepView"
             }
           },
+          "loops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowLoopView"
+            }
+          },
           "startedOverFrom": {
             "type": [
               "null",
@@ -7359,6 +7375,78 @@
             ]
           },
           "approval": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FlowLoopInput": {
+        "required": [
+          "closingEdge"
+        ],
+        "type": "object",
+        "properties": {
+          "closingEdge": {
+            "type": "string"
+          },
+          "max": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "nodes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "entry": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FlowLoopView": {
+        "required": [
+          "entry",
+          "nodes",
+          "closingEdge",
+          "round",
+          "max",
+          "stopReason"
+        ],
+        "type": "object",
+        "properties": {
+          "entry": {
+            "type": "string"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "closingEdge": {
+            "type": "string"
+          },
+          "round": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "stopReason": {
             "type": [
               "null",
               "string"
@@ -7469,6 +7557,13 @@
           },
           "kind": {
             "type": "string"
+          },
+          "round": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -8407,6 +8502,37 @@
             "items": {
               "type": "string"
             }
+          },
+          "loop": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RunConfigLoop"
+              }
+            ]
+          }
+        }
+      },
+      "RunConfigLoop": {
+        "required": [
+          "round",
+          "max",
+          "decider"
+        ],
+        "type": "object",
+        "properties": {
+          "round": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "decider": {
+            "type": "boolean"
           }
         }
       },

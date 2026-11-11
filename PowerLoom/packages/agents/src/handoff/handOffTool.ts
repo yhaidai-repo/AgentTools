@@ -10,6 +10,7 @@ import { taskFieldsInput, taskProblems } from "../taskCreation/createTaskTool";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { TaskCreationLimits } from "../taskCreation/models/TaskCreationLimits";
 import type { TaskTarget } from "../taskCreation/models/TaskTarget";
+import { loopProblems, type LoopGuard } from "../taskCreation/loopProblems";
 import { noteCreatedTask } from "../taskCreation/noteCreatedTask";
 import { PERSON, USER, allowedTargets, assigneeProblems } from "../taskCreation/taskTargets";
 import { handoffProblems } from "./handoffProblems";
@@ -35,7 +36,7 @@ type Input = z.infer<z.ZodObject<ReturnType<typeof inputShape>>>;
 // The one hand-off tool every agent gets (user decision 2026-10-28): it hands work on to an agent task type the config
 // allows or to a person (a human task or a question), with a package and what it asks. The run's commit creates the
 // item, records the hand-off and the dependency; the task's settlement follows the intent.
-export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits): ToolDefinition<any> {
+export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard): ToolDefinition<any> {
   const targets = allowedTargets(canAssign);
 
   return defineTool({
@@ -44,7 +45,7 @@ export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], gua
     input: inputShape(targets),
     handler: async (input: Input) => {
       const task = toCreatedTask(input);
-      const problems = [...handoffProblems(input, tasks.length), ...assigneeProblems(task.assignee, targets), ...taskProblems(task, tasks, readLog, limits)];
+      const problems = [...handoffProblems(input, tasks.length), ...assigneeProblems(task.assignee, targets), ...taskProblems(task, tasks, readLog, limits), ...await loopProblems(task, tasks, loopGuard)];
 
       return noteCreatedTask(task, problems, tasks, guard);
     },

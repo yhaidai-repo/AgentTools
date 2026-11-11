@@ -1,6 +1,7 @@
 import { agentRun, bug, flow, flowExecution, flowTriggerEvent, localItem, workItem, type PowerLoomDb } from "@powerloom/db";
 import { and, count, desc, eq, getTableColumns, inArray, max, sql } from "drizzle-orm";
 import { startedByOf, type FlowStartEvent } from "./flowStartedBy";
+import { flowLoopRoundsOf } from "./flowLoopRounds";
 import { flowStepsOf, type FlowTaskRow } from "./flowSteps";
 import type { Flow } from "./models/Flow";
 import { flowDefinitionSchema, type FlowDefinition } from "./models/FlowDefinition";
@@ -95,6 +96,7 @@ export function executionOf(row: ExecutionRow, tasks: readonly FlowTaskRow[] = [
     warnings: [],
     definition,
     steps: flowStepsOf(row.id, row.status, definition, tasks),
+    loops: flowLoopRoundsOf(row.id, definition, tasks),
     startedBy: startedByOf(event),
   };
 }

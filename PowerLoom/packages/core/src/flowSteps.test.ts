@@ -24,6 +24,45 @@ function task(id: string, kind: string, status: FlowTaskRow["status"], data: Rec
 
 // The steps mirror the backend's FlowSteps: the engine's task by its key, an agent-created task for an optional-only
 // node by kind and parent, "pending" while running, "skipped" once finished.
+// develop → review (required); review → develop (optional, goes another round).
+const looping: FlowDefinition = {
+  nodes: [
+    { id: "develop", type: "agent", agent: "dev", kind: "develop", title: "Develop", position: { x: 1, y: 0 } },
+    { id: "review", type: "agent", agent: "rev", kind: "review", title: "Review", position: { x: 2, y: 0 } },
+  ],
+  edges: [
+    { id: "e1", from: "develop", to: "review", kind: "required" },
+    { id: "e2", from: "review", to: "develop", kind: "optional" },
+  ],
+  loops: [{ closingEdge: "e2" }],
+};
+
+describe("flowStepsOf in a loop", () => {
+  it("shows the latest round's task of each loop node, with its round", () => {
+    const tasks = [
+      task("T-1", "develop", "done", { flowExecutionId: "FX-001", flowNodeId: "develop", key: "FX-001:develop", flowRound: 1 }),
+      task("T-2", "review", "done", { flowExecutionId: "FX-001", flowNodeId: "review", key: "FX-001:review", flowRound: 1 }),
+      task("T-3", "develop", "open", { flowExecutionId: "FX-001", flowNodeId: "develop", key: "FX-001:develop:r2", flowRound: 2 }),
+    ];
+
+    assert.deepEqual(flowStepsOf("FX-001", "running", looping, tasks).map((step) => [step.nodeId, step.itemId, step.status, step.round]), [["develop", "T-3", "open", 2], ["review", "T-2", "done", 1]]);
+  });
+
+  it("keeps a node outside every loop without a round", () => {
+    const tasks = [task("XT-1-001", "planning", "done", { flowExecutionId: "FX-001", flowNodeId: "plan", key: "FX-001:plan" })];
+
+    assert.equal(flowStepsOf("FX-001", "running", definition, tasks)[0].round, undefined);
+  });
+});
+
+describe("flowMarkersOf with a round", () => {
+  it("reads the round a loop task carries and leaves it out otherwise", () => {
+    assert.deepEqual(flowMarkersOf({ flowExecutionId: "FX-001", flowNodeId: "develop", flowRound: 2 }), { flowExecutionId: "FX-001", flowNodeId: "develop", flowRound: 2 });
+    assert.deepEqual(flowMarkersOf({ flowExecutionId: "FX-001", flowNodeId: "develop" }), { flowExecutionId: "FX-001", flowNodeId: "develop" });
+    assert.deepEqual(flowMarkersOf({ flowExecutionId: "FX-001", flowNodeId: "develop", flowRound: "2" }), { flowExecutionId: "FX-001", flowNodeId: "develop" });
+  });
+});
+
 describe("flowStepsOf", () => {
   it("shows the engine's task of each node and pending for the rest while running", () => {
     const tasks = [task("XT-1-001", "planning", "done", { flowExecutionId: "FX-001", flowNodeId: "plan", key: "FX-001:plan" }, { assignee: "agent:planner", runs: 2, lastRunId: 42 })];
