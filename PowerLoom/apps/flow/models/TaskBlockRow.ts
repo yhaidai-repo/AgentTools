@@ -12,6 +12,8 @@ export interface TaskBlockRow {
   /** The PBI's or the task's title; null when the target is gone. */
   targetTitle: string | null;
   startedAt: Date;
+  /** The latest of its start, its end and its tasks' changes (a timestamp the driver may hand back as text). */
+  lastChangeAt: Date | string;
   /** A human task of the execution is still open. */
   waitsOnYou: boolean;
   /** The definition the execution started from (core's flowDefinitionSchema parses it). */

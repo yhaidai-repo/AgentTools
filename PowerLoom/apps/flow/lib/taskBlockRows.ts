@@ -28,6 +28,7 @@ export function loadTaskBlockRows(scope: RunScope | null, since: Date | null, va
       itemId: flowExecution.itemId,
       targetTitle: sql<string | null>`coalesce(${targetTask.title}, ${workItem.title})`,
       startedAt: flowExecution.startedAt,
+      lastChangeAt: lastChange(),
       waitsOnYou: waitsOnYou(),
       definition: flowExecution.definition,
       tasks: executionTasks(),
