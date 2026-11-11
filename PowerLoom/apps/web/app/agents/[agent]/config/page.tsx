@@ -8,7 +8,7 @@ import { NoVault } from "@/components/NoVault";
 import { getAgentConfig } from "@/lib/agentConfig";
 import { connectedModels, loadAiProviders } from "@/lib/aiProviders";
 import { loadAgentTotals } from "@/lib/agentTotals";
-import { budgetReservedToday, spentToday } from "@/lib/budgetUsage";
+import { budgetReservedToday, spendToday } from "@/lib/budgetUsage";
 import { currentVault } from "@/lib/currentVault";
 import { fixedPeriodStart } from "@/lib/ranges";
 import { loadRunCounts } from "@/lib/runCounts";
@@ -40,7 +40,7 @@ export default async function AgentConfigPage({ params }: { params: Promise<{ ag
 
   const since = fixedPeriodStart(HEADER_RANGE, new Date());
   const agents = await store.list();
-  const spent = await spentToday({ agent: agent.id });
+  const spend = await spendToday({ agent: agent.id });
 
   return (
     <>
@@ -49,7 +49,8 @@ export default async function AgentConfigPage({ params }: { params: Promise<{ ag
         slot={agents.findIndex((candidate) => candidate.id === agent.id)}
         totals={(await loadAgentTotals(since, vault)).get(agent.id)}
         counts={(await loadRunCounts(since, vault)).get(agent.id)}
-        spentTodayUsd={spent}
+        spentTodayUsd={spend.costUsd}
+        estimatedRuns={spend.estimatedRuns}
         budgetReservedUsd={await budgetReservedToday(agent.id)}
         paused={isPaused(await store.getGlobal())}
         running={await loadRunningRuns(agent.id, vault)}
@@ -64,7 +65,8 @@ export default async function AgentConfigPage({ params }: { params: Promise<{ ag
         skillFolders={skillFolders()}
         blockerKinds={BLOCKER_KINDS}
         taskTypes={await taskTypeChoices()}
-        spentTodayUsd={spent}
+        spentTodayUsd={spend.costUsd}
+        estimatedRuns={spend.estimatedRuns}
       />
     </>
   );

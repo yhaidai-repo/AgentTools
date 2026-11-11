@@ -76,7 +76,7 @@ function entryOf({ run, task, usage }: RunListRow): RunListEntry {
     endedAt: run.endedAt,
     outcome: run.outcome,
     error: run.error,
-    costUsd: usage?.accountingComplete === false ? null : usage?.costUsd ?? null,
+    costUsd: usage?.costUsd ?? null,
     accountingComplete: usage?.accountingComplete,
     tokens: usage ? tokensOf(usage) : null,
     continuesRunId: run.continuesRunId === null ? null : runRef(run.continuesRunId),

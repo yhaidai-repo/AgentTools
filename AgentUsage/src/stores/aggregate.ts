@@ -41,6 +41,7 @@ function totalsOfGroup(group: string, records: UsageRecord[]): UsageTotals {
     cacheWriteTokens: sum((record) => record.cacheWriteTokens),
     costUsd: sum((record) => record.costUsd),
     accountingComplete: records.every((record) => record.accountingComplete !== false),
+    estimatedRuns: records.filter((record) => record.accountingComplete === false).length,
     durationMs: sum((record) => record.durationMs),
     lastRunAt: latest?.endedAt ?? null,
     lastOutcome: latest?.outcome ?? null,

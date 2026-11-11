@@ -28,6 +28,7 @@ export default async function NewAgentPage() {
         blockerKinds={BLOCKER_KINDS}
         taskTypes={await taskTypeChoices()}
         spentTodayUsd={0}
+        estimatedRuns={0}
       />
     </>
   );

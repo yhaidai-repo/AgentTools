@@ -1,6 +1,6 @@
 import type { UsageRecord } from "@agenttools/usage";
 import { z } from "zod";
-import { conversationChain, conversationCostUsd } from "../agentRuns/conversationChain";
+import { conversationChain, conversationCost } from "../agentRuns/conversationChain";
 import { loadRun, loadRunUsage, tokensOf } from "../agentRuns/runDetail";
 import { runRef } from "../agentRuns/vaultRuns";
 import { readLogEntriesAbout } from "../logs/logEntries";
@@ -35,7 +35,7 @@ interface RunDetail {
   continuesRunId: string | null;
   continuedByRunId: string | null;
   /** The whole conversation this run is part of; null when it stands alone. */
-  conversation: { runs: number; costUsd: number | null } | null;
+  conversation: { runs: number; costUsd: number; isCostEstimated: boolean } | null;
   task: { id: string; kind: string; title: string; status: string } | null;
   usage: { costUsd: number | null; accountingComplete: boolean; tokens: number; turns: number; durationMs: number } | null;
   outputs: string[];
@@ -65,7 +65,8 @@ export const getRunCommand: Command<RunInput, RunDetail> = {
     }
 
     const chain = await conversationChain(context.db, found.run);
-    const conversation = chain.length > 1 ? { runs: chain.length, costUsd: await conversationCostUsd(context.usage, chain) } : null;
+    const cost = chain.length > 1 ? await conversationCost(context.usage, chain) : null;
+    const conversation = cost ? { runs: chain.length, costUsd: cost.totalCostUsd, isCostEstimated: cost.isCostEstimated } : null;
     const usage = await loadRunUsage(context.usage, found.run.id);
     const errors = await readLogEntriesAbout(context.db, { taskId: found.task?.id ?? null, runId: found.run.id }, found.run.startedAt);
 
@@ -93,7 +94,7 @@ function detailOf({ run, task }: Pick<RunListRow, "run" | "task">, chain: AgentR
     continuedByRunId: next ? runRef(next.id) : null,
     conversation,
     task: task ? { id: task.id, kind: task.kind, title: task.title, status: task.status } : null,
-    usage: usage ? { costUsd: usage.accountingComplete === false ? null : usage.costUsd, accountingComplete: usage.accountingComplete !== false, tokens: tokensOf(usage), turns: usage.turns, durationMs: usage.durationMs } : null,
+    usage: usage ? { costUsd: usage.costUsd, accountingComplete: usage.accountingComplete !== false, tokens: tokensOf(usage), turns: usage.turns, durationMs: usage.durationMs } : null,
     outputs: run.outputs ?? [],
   };
 }

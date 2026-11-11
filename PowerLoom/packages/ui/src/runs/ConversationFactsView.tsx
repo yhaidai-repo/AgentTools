@@ -10,7 +10,7 @@ export function ConversationFactsView({ facts, hrefs }: { facts: ConversationFac
     <>
       {facts.continuesRunId && <span className="fact"><b>Continues</b><Link href={hrefs.run(facts.continuesRunId)}>RUN-{facts.continuesRunId}</Link></span>}
       {facts.continuedByRunId && <span className="fact"><b>Continued by</b><Link href={hrefs.run(facts.continuedByRunId)}>RUN-{facts.continuedByRunId}</Link></span>}
-      <span className="fact"><b>Conversation</b><span className="mono">{facts.runs} runs · {formatUsd(facts.totalCostUsd)}</span></span>
+      <span className="fact"><b>Conversation</b><span className="mono">{facts.runs} runs · {formatUsd(facts.totalCostUsd, !facts.isCostEstimated)}</span></span>
     </>
   );
 }

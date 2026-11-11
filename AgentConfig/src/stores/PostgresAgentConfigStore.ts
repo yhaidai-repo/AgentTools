@@ -9,13 +9,14 @@ import type { ProviderLimit } from "../models/ProviderLimit";
 import { isRemovable } from "../removable";
 import { validateAgent, validateGlobal } from "../schemas";
 import { CHANGE_CHANNEL, CLEAR_PROVIDER_LIMITS_SQL, HOLD_PROVIDER_SQL, SCHEMA_SQL, WRITE_GLOBAL_SQL } from "./postgresSchema";
+import { runSchemaScript } from "./runSchemaScript";
 
 // Saves notify every listener over LISTEN/NOTIFY, so a change from any client reaches the host at once.
 export class PostgresAgentConfigStore implements AgentConfigStore {
   constructor(private readonly pool: Pool) {}
 
   async ensureSchema(): Promise<void> {
-    await this.pool.query(SCHEMA_SQL);
+    await runSchemaScript(this.pool, "agent_config_schema", SCHEMA_SQL);
   }
 
   async ensureDefaults(agents: AgentDefinition[], global: AgentsGlobal): Promise<void> {

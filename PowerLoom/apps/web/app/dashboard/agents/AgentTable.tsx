@@ -40,7 +40,7 @@ export function AgentTable({ agents, byAgent, today, budget, range }: AgentTable
         </thead>
         <tbody>
           {agents.map((agent, slot) => (
-            <AgentRow key={agent.id} agent={agent} slot={slot} activity={byAgent.get(agent.id)} spentToday={today?.accountingComplete === false ? null : today?.costByAgent[agent.id] ?? 0} limit={limitOf(budget, agent.id)} range={range} />
+            <AgentRow key={agent.id} agent={agent} slot={slot} activity={byAgent.get(agent.id)} spentToday={today?.budgetCostByAgent[agent.id] ?? 0} estimatedRuns={today?.estimatedRunsByAgent[agent.id] ?? 0} limit={limitOf(budget, agent.id)} range={range} />
           ))}
         </tbody>
       </table>
@@ -52,13 +52,16 @@ interface AgentRowProps {
   agent: AgentDefinition;
   slot: number;
   activity?: AgentActivity;
-  spentToday: number | null;
+  /** What the daily budget counts for the agent in this vault today (budgetCost). */
+  spentToday: number;
+  /** How many of today's runs that counts at an estimate. */
+  estimatedRuns: number;
   limit: number | null;
   range: string;
 }
 
 // Averages are over finished runs: a running run has no usage yet.
-function AgentRow({ agent, slot, activity, spentToday, limit, range }: AgentRowProps) {
+function AgentRow({ agent, slot, activity, spentToday, estimatedRuns, limit, range }: AgentRowProps) {
   const finished = activity?.finishedRuns ?? 0;
   const failures = activity?.failures ?? 0;
 
@@ -71,23 +74,23 @@ function AgentRow({ agent, slot, activity, spentToday, limit, range }: AgentRowP
       <td className="num">{formatUsd(average(activity?.costUsd ?? 0, finished), activity?.accountingComplete)}</td>
       <td className="num">{formatTokens(Math.round(average(activity?.tokens ?? 0, finished)))}</td>
       <td className="num">{formatDuration(average(activity?.durationMs ?? 0, finished))}</td>
-      <td><BudgetMeter spent={spentToday} limit={limit} /></td>
+      <td><BudgetMeter spent={spentToday} estimated={estimatedRuns > 0} limit={limit} /></td>
     </tr>
   );
 }
 
 // The bar turns amber from 80 % of the limit and rose at the limit (BUDGET_WARN_AT).
-function BudgetMeter({ spent, limit }: { spent: number | null; limit: number | null }) {
+function BudgetMeter({ spent, estimated, limit }: { spent: number; estimated: boolean; limit: number | null }) {
   const level = limit === null ? null : budgetLevel(spent, limit);
 
-  if (spent === null || level === null || limit === null) {
-    return <span className="num">{formatUsd(spent)}</span>;
+  if (level === null || limit === null) {
+    return <span className="num">{formatUsd(spent, !estimated)}</span>;
   }
 
   return (
     <span className="budget">
       <span className={METER_CLASSES[level]}><span style={{ width: `${Math.round(Math.min(spent / limit, 1) * 100)}%` }} /></span>
-      <span className="amount">{formatUsd(spent)} / {formatUsd(limit)}</span>
+      <span className="amount">{formatUsd(spent, !estimated)} / {formatUsd(limit)}</span>
     </span>
   );
 }

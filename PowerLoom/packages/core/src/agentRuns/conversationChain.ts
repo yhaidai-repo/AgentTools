@@ -23,13 +23,14 @@ export async function loadConversationFacts(db: PowerLoomDb, usage: UsageStore, 
 
   const next = chain[chain.indexOf(run) + 1];
 
-  return { continuesRunId: run.continuesRunId, continuedByRunId: next?.id ?? null, runs: chain.length, totalCostUsd: await conversationCostUsd(usage, chain) };
+  return { continuesRunId: run.continuesRunId, continuedByRunId: next?.id ?? null, runs: chain.length, ...(await conversationCost(usage, chain)) };
 }
 
-export async function conversationCostUsd(usage: UsageStore, chain: AgentRunRow[]): Promise<number | null> {
-  const records = await Promise.all(chain.map((run) => usage.records({ from: new Date(0), match: { run: String(run.id) } }, 1)));
+// The conversation's cost: the runs' costs added, those without a provider total at their token cost (isCostEstimated).
+export async function conversationCost(usage: UsageStore, chain: AgentRunRow[]): Promise<{ totalCostUsd: number; isCostEstimated: boolean }> {
+  const records = await usage.records({ from: new Date(0), runIds: chain.map((run) => String(run.id)) });
 
-  return records.some(([record]) => record?.accountingComplete === false) ? null : records.reduce((sum, [record]) => sum + (record?.costUsd ?? 0), 0);
+  return { totalCostUsd: records.reduce((sum, record) => sum + record.costUsd, 0), isCostEstimated: records.some((record) => record.accountingComplete === false) };
 }
 
 async function earlierRuns(db: PowerLoomDb, run: AgentRunRow): Promise<AgentRunRow[]> {

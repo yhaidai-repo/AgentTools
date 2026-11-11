@@ -64,7 +64,7 @@ export { missingTaskFields } from "./lib/missingTaskFields";
 export { COOKIE_MAX_AGE_SECONDS, VAULT_COOKIE } from "./lib/vaultCookie";
 export { vaultInitials } from "./lib/vaultInitials";
 export { VAULTS_DIALOG_ID, closeVaultsDialog, openVaultsDialog } from "./lib/vaultsDialog";
-export { formatAge, formatBytes, formatDuration, formatSharePercent, formatTokens, formatUsd } from "./lib/format";
+export { formatAge, formatBytes, formatDuration, formatEstimatedRuns, formatSharePercent, formatTokens, formatUsd } from "./lib/format";
 export { pagingOf } from "./lib/paging";
 export { toneClass } from "./lib/tone";
 

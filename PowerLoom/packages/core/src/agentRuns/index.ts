@@ -5,7 +5,7 @@ export { MAX_RUNS, loadRunList } from "./runList";
 export { loadRun, loadRunUsage, tokensOf } from "./runDetail";
 export { loadRunPage } from "./runPage";
 export { loadRunExport } from "./runExport";
-export { conversationChain, conversationCostUsd, loadConversationFacts } from "./conversationChain";
+export { conversationChain, conversationCost, loadConversationFacts } from "./conversationChain";
 export { loadRunOutputs } from "./runOutputs";
 export { loadRunCaptures, loadRunFailureReports } from "./runReports";
 export { loadRunShares, recentUsageRecords } from "./runShares";

@@ -29,7 +29,7 @@ interface RunningRun {
 }
 
 interface AgentDetail extends AgentDefinition {
-  dailySpentUsd: number | null;
+  dailySpentUsd: number;
   running: RunningRun[];
   last30Days: ReturnType<typeof periodStats>;
 }

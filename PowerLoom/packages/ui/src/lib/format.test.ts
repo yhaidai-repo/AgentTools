@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatDuration } from "./format";
+import { formatDuration, formatEstimatedRuns, formatUsd } from "./format";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -27,5 +27,20 @@ describe("formatDuration", () => {
   it("rounds to the nearest second before choosing the units", () => {
     assert.equal(formatDuration(HOUR - 400), "1h 0m");
     assert.equal(formatDuration(0), "0s");
+  });
+});
+
+describe("formatUsd", () => {
+  it("shows a sum that includes a run counted at its token cost as an estimate, not as unknown", () => {
+    assert.equal(formatUsd(0.346, false), "≈ $0.35 (estimated)");
+    assert.equal(formatUsd(0.004, false), "≈ <$0.01 (estimated)");
+    assert.equal(formatUsd(0.346), "$0.35");
+    assert.equal(formatUsd(null), "Unknown");
+    assert.equal(formatUsd(null, false), "Unknown");
+  });
+
+  it("says how many runs a total estimates", () => {
+    assert.equal(formatEstimatedRuns(1), "1 run estimated");
+    assert.equal(formatEstimatedRuns(3), "3 runs estimated");
   });
 });

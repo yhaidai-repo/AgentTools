@@ -1,6 +1,6 @@
 import { JOB_STAGES, NOT_FAILED_OUTCOMES, USER_STOP_OUTCOME } from "@powerloom/core";
 import { agentRun, localItem, workItem } from "@powerloom/db";
-import type { UsageRecord } from "@agenttools/usage";
+import { budgetCost, type UsageRecord } from "@agenttools/usage";
 import { and, eq, gte, notInArray, sql } from "drizzle-orm";
 import type { AgentActivity } from "@/models/AgentActivity";
 import type { DayActivity } from "@/models/DayActivity";
@@ -97,7 +97,7 @@ async function vaultRecords(from: Date, vault: string): Promise<UsageRecord[]> {
 }
 
 function emptyDay(day: string): DayActivity {
-  return { day, runs: 0, failures: 0, budgetStops: 0, userStops: 0, costByAgent: {}, tokensByAgent: {}, durationMsByAgent: {} };
+  return { day, runs: 0, failures: 0, budgetStops: 0, userStops: 0, costByAgent: {}, budgetCostByAgent: {}, estimatedRunsByAgent: {}, tokensByAgent: {}, durationMsByAgent: {} };
 }
 
 function setRuns(day: DayActivity | undefined, row: RunDay): void {
@@ -119,6 +119,8 @@ function addDayUsage(day: DayActivity | undefined, record: UsageRecord): void {
   const agent = agentOf(record);
 
   day.costByAgent[agent] = (day.costByAgent[agent] ?? 0) + record.costUsd;
+  day.budgetCostByAgent[agent] = (day.budgetCostByAgent[agent] ?? 0) + budgetCost(record);
+  day.estimatedRunsByAgent[agent] = (day.estimatedRunsByAgent[agent] ?? 0) + (record.accountingComplete === false ? 1 : 0);
   day.accountingComplete = day.accountingComplete !== false && record.accountingComplete !== false;
   day.tokensByAgent[agent] = (day.tokensByAgent[agent] ?? 0) + tokensOf(record);
   day.durationMsByAgent[agent] = (day.durationMsByAgent[agent] ?? 0) + record.durationMs;
