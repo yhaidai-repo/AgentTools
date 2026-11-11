@@ -276,7 +276,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.NotEqual(first.Id, second.Id);
         Assert.Equal(("running", changed.Version, "task", flow.Id, first.Id), (second.Status, second.FlowVersion, second.TargetKind, second.FlowId, second.StartedOverFrom));
-        Assert.Equal(("cancelled", ItemStatus.Cancelled, first.Id), ((await LoadExecutionAsync(first.Id)).Status, target.Status, FlowTaskData.ExecutionIdOf(target.Data)));
+        Assert.Equal(("cancelled", ItemStatus.Cancelled, first.Id), ((await LoadExecutionAsync(first.Id)).Status, target.Status, PowerLoom.Domain.Tasks.FlowTasks.ExecutionIdOf(target.Data)));
         Assert.NotEqual(original, copy.Id);
         Assert.Equal(("Write the report", "Describe the report", $"agent:{Planner}", Planning, (int?)AdoId), (copy.Title, copy.Body, copy.Assignee, copy.Kind, copy.PbiId));
         Assert.Equal(("The report exists", first.Id, second.Id, $"{second.Id}:plan"), (Text(data, "doneWhen"), Text(data, "startedOverFrom"), Text(data, "flowExecutionId"), Text(data, "key")));
@@ -356,7 +356,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         var plan = Assert.Single(await TasksOfAsync(second.Id));
 
         Assert.Equal(((long?)null, first.Id, second.Id), ((await LoadExecutionAsync(second.Id)).TriggerEventId, (await LoadExecutionAsync(second.Id)).StartedOverFrom, await BugHandlerAsync(70413)));
-        Assert.Contains("under PBI-70412: Fix the crash", plan.Body);
+        Assert.Contains("New bug(s) under PBI-70412:", plan.Body);
         Assert.Contains("Bugs found by an earlier execution, now handled by this one:", plan.Body);
         Assert.Contains("Bug 70413: Crash on save\nSteps: save twice", plan.Body);
     }
@@ -612,7 +612,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
     private async Task<long> RecordEventAsync()
     {
         using var scope = host.Host.Services.CreateScope();
-        var raised = new SyncTriggerRaised(PowerLoomHost.Vault, FlowTriggers.NewTask, $"70499-{Guid.NewGuid():N}", new SyncTriggerPayload("Fix the crash", "Details here", AdoId));
+        var raised = new SyncTriggerRaised(PowerLoomHost.Vault, FlowTriggers.NewBug, $"{AdoId}:{Guid.NewGuid():N}", new SyncTriggerPayload("1 new bug(s) of PBI-70412", "", PbiId: AdoId, Bugs: [new SyncTriggerBug(70413, "Crash on save", "Steps: save twice")]));
         var id = await FlowTriggerEvents.RecordAsync(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>(), raised, FlowTriggerOutcomes.Started, CancellationToken.None);
 
         return id!.Value;

@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.AdoIntegration.Features.SyncPbis;
 using PowerLoom.Contracts;
+using PowerLoom.Domain.Pbis;
+using PowerLoom.Domain.Pbis.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
@@ -11,8 +13,8 @@ using Wolverine.Tracking;
 
 namespace PowerLoom.Api.Tests.Ado;
 
-// `ado.newPbi` (user decision 2026-11-09): a new PBI from the sync or the mail import, assigned or not, replaces its automatic
-// Prepare when Flow handles the ADO sync.
+// `ado.newPbi` (user decisions 2026-11-09, 2026-11-11): the one trigger for new work. A new PBI from the sync or the mail import fires
+// once as it comes into scope; the syncs always publish it and queue no Prepare. A PBI PowerLoom created itself never fires it.
 [Collection(PowerLoomCollection.Name)]
 public sealed class NewPbiTriggersTests(PowerLoomHost host)
 {
@@ -21,8 +23,8 @@ public sealed class NewPbiTriggersTests(PowerLoomHost host)
     [Fact]
     public async Task The_first_run_seeds_the_PBIs_there_are_and_only_a_PBI_that_came_later_is_raised_once_but_never_a_bug_or_a_child_item()
     {
+        await SyncTestState.ResetAsync(host);
         await SeedPbiAsync(54001, "Product Backlog Item");
-        await SyncHandlerChoice.SetAsync(host, "ado", "flow");
 
         try
         {
@@ -48,66 +50,91 @@ public sealed class NewPbiTriggersTests(PowerLoomHost host)
         }
         finally
         {
-            await SyncHandlerChoice.ResetAsync(host);
+            await SyncTestState.ResetAsync(host);
             await ForgetAsync(54001, 54002, 54003, 54004, 54005);
         }
     }
 
     [Fact]
-    public async Task The_first_mail_import_in_Flow_mode_is_raised_not_seeded_and_a_run_of_Management_makes_the_switch_back_seed_again()
+    public async Task The_first_mail_import_is_raised_not_seeded()
     {
+        await SyncTestState.ResetAsync(host);
         await SeedPbiAsync(54011, "Product Backlog Item");
-        await SyncHandlerChoice.SetAsync(host, "ado", "flow");
 
         try
         {
+            IReadOnlyCollection<int> published = [];
             var imported = await TrackAsync(async (scope, _) =>
             {
                 await SeedPbiAsync(54012, "Product Backlog Item");
-                await scope.ServiceProvider.GetRequiredService<NewPbiTriggers>().RaiseAsync(PowerLoomHost.Vault, [54012], CancellationToken.None);
+                published = await scope.ServiceProvider.GetRequiredService<NewPbiTriggers>().RaiseAsync(PowerLoomHost.Vault, [54012], CancellationToken.None);
             });
 
             // The import's own PBI is not swallowed by the first run's seed; the older one is seeded.
             Assert.Equal(["54012"], imported.Sent.MessagesOf<SyncTriggerRaised>().Where(message => message.Trigger == FlowTriggers.NewPbi).Select(message => message.SubjectKey));
             Assert.Equal(FlowTriggerOutcomes.Seeded, await OutcomeAsync("54011"));
+            Assert.Equal([54012], published);
 
-            await SyncHandlerChoice.SetAsync(host, "ado", "management");
-            await RunAsync();
-
+            // Raised again once the event is recorded: nothing is published, so the import does not report it as raised.
             using var scope = host.Host.Services.CreateScope();
 
-            Assert.Null(await VaultSettings.ReadRawAsync(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>(), PowerLoomHost.Vault, NewPbiTriggers.SeededSetting, CancellationToken.None));
+            Assert.Empty(await scope.ServiceProvider.GetRequiredService<NewPbiTriggers>().RaiseAsync(PowerLoomHost.Vault, [54012], CancellationToken.None));
         }
         finally
         {
-            await SyncHandlerChoice.ResetAsync(host);
+            await SyncTestState.ResetAsync(host);
             await ForgetAsync(54011, 54012);
         }
     }
 
     [Fact]
-    public async Task A_new_ADO_task_under_a_child_item_runs_on_the_top_level_PBI()
+    public async Task A_PBI_PowerLoom_created_itself_never_raises_the_trigger_but_the_next_ADO_PBI_still_does()
     {
+        await SyncTestState.ResetAsync(host);
         await SeedPbiAsync(54021, "Product Backlog Item");
-        await SeedPbiAsync(54022, "Product Backlog Item", parent: 54021);
-        await SyncHandlerChoice.SetAsync(host, "ado", "flow");
 
         try
         {
-            var client = host.Host.Services.GetRequiredService<PowerLoom.Api.Tests.Probes.FakeAdoClientFactory>().Client;
+            await RunAsync();
 
-            // The first run seeds (nothing); the next one raises the Task that is new.
-            await TrackAsync((scope, _) => scope.ServiceProvider.GetRequiredService<NewTaskTriggers>().RunAsync(PowerLoomHost.Vault, [], client, CancellationToken.None));
+            var localId = await CreateLocalPbiAsync("Created in PowerLoom", "Product Backlog Item", null);
+            var localBug = await CreateLocalPbiAsync("Reported in PowerLoom", "Bug", 54021);
 
-            var next = await TrackAsync((scope, _) => scope.ServiceProvider.GetRequiredService<NewTaskTriggers>().RunAsync(PowerLoomHost.Vault, [new PowerLoom.AdoIntegration.Features.SyncPbis.Models.SprintTask(54023, 54022, "A task")], client, CancellationToken.None));
-            var raised = Assert.Single(next.Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.NewTask);
+            await SeedPbiAsync(54022, "Product Backlog Item");
 
-            Assert.Equal(("54023", 54021), (raised.SubjectKey, raised.Payload.PbiId));
+            var next = await RunAsync();
+            var raised = Assert.Single(next.Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.NewPbi);
+
+            Assert.Equal("54022", raised.SubjectKey);
+            Assert.Null(await OutcomeAsync(localId.ToString()));
+            Assert.Null(await OutcomeAsync(localBug.ToString()));
         }
         finally
         {
-            await SyncHandlerChoice.ResetAsync(host);
+            await SyncTestState.ResetAsync(host);
+            await ForgetLocalPbisAsync();
             await ForgetAsync(54021, 54022);
+        }
+    }
+
+    [Fact]
+    public async Task The_mail_import_never_raises_a_PBI_that_is_local()
+    {
+        await SyncTestState.ResetAsync(host);
+
+        try
+        {
+            await RunAsync();
+
+            var localId = await CreateLocalPbiAsync("Created in PowerLoom", "Product Backlog Item", null);
+            var imported = await TrackAsync((scope, _) => scope.ServiceProvider.GetRequiredService<NewPbiTriggers>().RaiseAsync(PowerLoomHost.Vault, [localId], CancellationToken.None));
+
+            Assert.DoesNotContain(imported.Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.NewPbi);
+        }
+        finally
+        {
+            await SyncTestState.ResetAsync(host);
+            await ForgetLocalPbisAsync();
         }
     }
 
@@ -132,6 +159,21 @@ public sealed class NewPbiTriggersTests(PowerLoomHost host)
         await db.SaveChangesAsync();
     }
 
+    private async Task<int> CreateLocalPbiAsync(string title, string type, int? parent)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await LocalPbis.CreateAsync(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>(), "human", new NewPbi(PowerLoomHost.Vault, title, type, 2, null, null, parent), CancellationToken.None);
+    }
+
+    private async Task ForgetLocalPbisAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await db.WorkItems.Where(item => item.Source == WorkItemSource.Local && item.Vault == PowerLoomHost.Vault && (item.Title == "Created in PowerLoom" || item.Title == "Reported in PowerLoom")).ExecuteDeleteAsync();
+    }
+
     private async Task SeedBugRowAsync(int bugId, int parent)
     {
         using var scope = host.Host.Services.CreateScope();
@@ -153,7 +195,7 @@ public sealed class NewPbiTriggersTests(PowerLoomHost host)
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        await db.FlowTriggerEvents.Where(row => row.Vault == PowerLoomHost.Vault && (row.Trigger == FlowTriggers.NewPbi || row.Trigger == FlowTriggers.NewTask)).ExecuteDeleteAsync();
-        await SyncHandlerChoice.ForgetPbisAsync(host, ids);
+        await db.FlowTriggerEvents.Where(row => row.Vault == PowerLoomHost.Vault && row.Trigger == FlowTriggers.NewPbi).ExecuteDeleteAsync();
+        await SyncTestState.ForgetPbisAsync(host, ids);
     }
 }

@@ -41,7 +41,7 @@ public static class AgentTasks
         return id;
     }
 
-    // The PBI's own open or running agent task of this type, if any (a bug batch task is not its own).
+    // The PBI's own open or running agent task of this type, if any (a task of a flow execution is not Management's).
     public static Task<string?> OpenTaskIdAsync(PowerLoomDbContext db, string kind, int adoId, CancellationToken cancellation)
     {
         return OpenTasks(db, kind, adoId).Select(item => item.Id).FirstOrDefaultAsync(cancellation);
@@ -52,9 +52,11 @@ public static class AgentTasks
         return OpenTasks(db, kind, adoId).AnyAsync(cancellation);
     }
 
-    // A bug batch task (BugBatchTasks) is not the PBI's own task of the type: one may run beside the PBI's own refinement.
+    // A flow execution's task is not the PBI's own pipeline task of the type (user decision 2026-11-11): an open flow task never
+    // stops Management's Prepare or task_create. Neither does a legacy bug batch task (`data.bugs`, made by syncs before that day and
+    // left to close): one may run beside the PBI's own refinement.
     private static IQueryable<LocalItem> OpenTasks(PowerLoomDbContext db, string kind, int adoId)
     {
-        return db.LocalItems.FromSql($"select * from local_item where data -> 'bugs' is null").Where(item => item.PbiId == adoId && item.Kind == kind && item.Assignee.StartsWith("agent:") && (item.Status == ItemStatus.Open || item.Status == ItemStatus.InProgress));
+        return db.LocalItems.FromSql($"select * from local_item where data -> 'bugs' is null and coalesce(data->>'flowExecutionId', '') = ''").Where(item => item.PbiId == adoId && item.Kind == kind && item.Assignee.StartsWith("agent:") && (item.Status == ItemStatus.Open || item.Status == ItemStatus.InProgress));
     }
 }

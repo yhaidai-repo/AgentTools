@@ -9,43 +9,38 @@ using PowerLoom.Persistence.Settings;
 
 namespace PowerLoom.AdoIntegration.Features.SyncPbis;
 
-// `ado.newPbi` (user decision 2026-11-09): a new PBI the vault got from the mail import or from the sync, assigned or not, for a
-// vault whose ADO sync Flow handles; the target is the PBI. It replaces the mail import's automatic Prepare. Child items and bugs
-// go the bug way (BugBatchStarter), and ADO Tasks are `ado.newTask`. Which PBIs are new: those not recorded yet. The first
-// Flow-mode run seeds every PBI there is as seen, except the ones the mail import is raising just then, so nothing fires for old
-// ones and the import's own PBI is not swallowed. A run of Management in between forgets the seed, so the first run after the switch
-// back seeds again and the PBIs that arrived meanwhile don't fire (no burst of paid runs).
+// `ado.newPbi` (user decisions 2026-11-09 and 2026-11-11): the one trigger for new work. It fires once per PBI when the PBI first comes
+// into PowerLoom's scope: through a new ADO Task assigned to the user in the sprint (which brings its parent PBI), a mail import, or
+// as a new PBI itself; the target is the PBI. A PBI that fired doesn't fire again for its next Task. Events are always published (a
+// flow that listens runs, otherwise the event is only recorded), and no agent task is queued. Child items and bugs go the bug way
+// (BugBatchStarter). Which PBIs are new: those not recorded yet, and only PBIs from Azure DevOps: a PBI or bug PowerLoom created
+// itself never raises it (leak 2 of the isolation plan; a bug reported in PowerLoom has its own event). The first run of a vault seeds
+// every PBI there is as seen, except the ones the mail import is raising just then, so nothing fires for old ones and the
+// import's own PBI is not swallowed.
 public sealed class NewPbiTriggers(PowerLoomDbContext db, SyncTriggerPublisher triggers)
 {
     public const string SeededSetting = "newPbiTriggerSeeded";
 
     private const int MaxPerRun = 50;
 
-    // After a sync of the vault; the count of events published.
-    public async Task<int> RunAsync(string vault, CancellationToken cancellation)
+    // After a sync of the vault; the PBIs whose event was published.
+    public async Task<IReadOnlyCollection<int>> RunAsync(string vault, CancellationToken cancellation)
     {
-        if (!await triggers.IsFlowAsync(vault, SyncHandlerKinds.Ado, cancellation))
-        {
-            await VaultSettings.DeleteAsync(db, vault, SeededSetting, cancellation);
-
-            return 0;
-        }
-
         if (await SeedFirstAsync(vault, [], cancellation))
-            return 0;
+            return [];
 
         return await RaiseAsync(vault, await FreshQuery(vault).Select(item => item.AdoId).Take(MaxPerRun).ToListAsync(cancellation), cancellation);
     }
 
-    // The PBIs among `adoIds` that are new: the mail import's, which can't wait for the next sync.
-    public async Task<int> RaiseAsync(string vault, IReadOnlyCollection<int> adoIds, CancellationToken cancellation)
+    // The PBIs among `adoIds` that are new: the mail import's, which can't wait for the next sync. Those whose event was published.
+    public async Task<IReadOnlyCollection<int>> RaiseAsync(string vault, IReadOnlyCollection<int> adoIds, CancellationToken cancellation)
     {
         await SeedFirstAsync(vault, adoIds, cancellation);
 
         var fresh = await FreshQuery(vault).Where(item => adoIds.Contains(item.AdoId)).Select(item => new { item.AdoId, item.Title }).ToListAsync(cancellation);
         var raised = fresh.Select(item => new SyncTriggerRaised(vault, FlowTriggers.NewPbi, item.AdoId.ToString(), new SyncTriggerPayload(item.Title, "", PbiId: item.AdoId))).ToList();
 
-        return await triggers.PublishUnrecordedAsync(raised, cancellation);
+        return (await triggers.PublishUnrecordedAsync(raised, cancellation)).Select(published => published.Payload.PbiId!.Value).ToList();
     }
 
     // PBIs (not child items, not bugs) the sync mirrored and nobody has prepared, with no `ado.newPbi` recorded.

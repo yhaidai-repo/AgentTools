@@ -43,7 +43,7 @@ export interface PowerLoomPort extends PbiWorkPort, TaskWorkPort, ReviewWorkPort
   stopTask(itemId: string): Promise<Outcome<string>>;
   // Soft-deletes a question or task.
   deleteItem(adoId: number | null, itemId: string): Promise<Outcome<string>>;
-  // Files a bug under a PBI as a [BUG] child item, prepared right away.
+  // Files a bug under a PBI as a PowerLoom work item of type Bug and publishes the New bug event (no Management task).
   reportBug(input: ReportBugInput, actor: string): Promise<Outcome<ReportedBug>>;
   // Answers a code-review comment (an empty answer takes it back); the comment's pull request.
   answerReviewComment(commentId: string, answer: string | null): Promise<Outcome<{ prId: number; answered: boolean }>>;

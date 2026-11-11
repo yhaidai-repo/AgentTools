@@ -12,6 +12,7 @@ using PowerLoom.Api.Tests.Probes;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
+using PowerLoom.Persistence.Settings;
 using Wolverine;
 using Wolverine.Tracking;
 using PowerLoom.Api.Tests.Persistence;
@@ -109,84 +110,9 @@ public sealed class SyncPullRequestsTests(PowerLoomHost host)
     }
 
     [Fact]
-    public async Task Another_reviewers_new_comment_on_a_reviewed_pull_request_queues_a_follow_up_review_in_the_pool()
+    public async Task A_newly_listed_pull_request_is_raised_once_with_no_review_task_and_a_draft_waits()
     {
         await ConfigureAsync();
-        await SetBetterReviewAsync(true);
-
-        try
-        {
-            var ado = host.Host.Services.GetRequiredService<FakeAdoClientFactory>().Client;
-            var reviewedAt = DateTime.UtcNow.AddHours(-1);
-
-            ado.PullRequests = [PullRequest(7401, "POS", "sam@x.io", "c1")];
-            ado.Threads[7401] = [new AdoThreadComment(1, 1, "lee@x.io", reviewedAt.AddHours(-1))];
-
-            await Sync();
-            Assert.Empty(await ReviewTasksAsync(7401));
-
-            await MarkReviewedAsync(7401, reviewedAt);
-            ado.Threads[7401] =
-            [
-                new AdoThreadComment(1, 1, "lee@x.io", reviewedAt.AddHours(-1)),
-                new AdoThreadComment(2, 1, "sam@x.io", DateTime.UtcNow),
-                new AdoThreadComment(3, 1, "pat@x.io", DateTime.UtcNow),
-            ];
-
-            await Sync();
-            Assert.Empty(await ReviewTasksAsync(7401));
-
-            ado.Threads[7401] = [.. ado.Threads[7401], new AdoThreadComment(1, 2, "Lee@x.io", DateTime.UtcNow)];
-
-            await Sync();
-            await Sync();
-            var queued = Assert.Single(await ReviewTasksAsync(7401));
-
-            Assert.Equal(("agent:*", ItemStatus.Open), (queued.Assignee, queued.Status));
-            using var data = JsonDocument.Parse(queued.Data!);
-
-            Assert.Equal("reviewer-comments", data.RootElement.GetProperty("trigger").GetString());
-            Assert.Equal([1], data.RootElement.GetProperty("threads").EnumerateArray().Select(thread => thread.GetInt32()));
-
-            await SetTaskStatusAsync(queued.Id, ItemStatus.Done);
-            await Sync();
-            Assert.Single(await ReviewTasksAsync(7401));
-
-            ado.PullRequests = [PullRequest(7401, "POS", "sam@x.io", "c2")];
-
-            await Sync();
-            Assert.Single(await ReviewTasksAsync(7401));
-        }
-        finally
-        {
-            await SetBetterReviewAsync(false);
-        }
-    }
-
-    [Fact]
-    public async Task Reviewer_comments_queue_nothing_while_better_review_is_off()
-    {
-        await ConfigureAsync();
-        await SetBetterReviewAsync(false);
-
-        var ado = host.Host.Services.GetRequiredService<FakeAdoClientFactory>().Client;
-
-        ado.PullRequests = [PullRequest(7311, "POS", "sam@x.io", "c1")];
-
-        await Sync();
-        await MarkReviewedAsync(7311, DateTime.UtcNow.AddHours(-1));
-        ado.Threads[7311] = [new AdoThreadComment(1, 1, "lee@x.io", DateTime.UtcNow)];
-
-        await Sync();
-
-        Assert.Empty(await ReviewTasksAsync(7311));
-    }
-
-    [Fact]
-    public async Task In_a_vault_Flow_handles_a_newly_listed_pull_request_is_raised_once_and_a_draft_waits()
-    {
-        await ConfigureAsync();
-        await SyncHandlerChoice.SetAsync(host, "pr", "flow");
 
         try
         {
@@ -210,19 +136,57 @@ public sealed class SyncPullRequestsTests(PowerLoomHost host)
             // The draft was published: it is newly listed now.
             Assert.Equal(["7602"], assigned.Where(message => message.Payload.PrId == 7602).Select(message => message.SubjectKey));
             Assert.Empty(await ReviewTasksAsync(7601));
+            Assert.Empty(await ReviewTasksAsync(7602));
         }
         finally
         {
-            await SyncHandlerChoice.ResetAsync(host);
+            await SyncTestState.ResetAsync(host);
         }
     }
 
+    // The comments there were before the events existed raise nothing: the first check of a vault counts them as seen, so a Management
+    // vault does not burst on the first run after the deploy.
     [Fact]
-    public async Task In_a_vault_Flow_handles_a_reviewers_new_comment_is_raised_instead_of_queued_and_a_later_comment_in_the_same_thread_is_a_new_event()
+    public async Task The_first_check_of_a_vault_counts_the_comments_already_there_as_seen_and_only_a_later_one_raises()
     {
         await ConfigureAsync();
-        await SetBetterReviewAsync(false);
-        await SyncHandlerChoice.SetAsync(host, "pr", "flow");
+
+        var ado = host.Host.Services.GetRequiredService<FakeAdoClientFactory>().Client;
+        var reviewedAt = DateTime.UtcNow.AddHours(-1);
+
+        ado.PullRequests = [PullRequest(7901, "POS", "sam@x.io", "c1")];
+        ado.Threads[7901] = [];
+
+        await Sync();
+        await MarkReviewedAsync(7901, reviewedAt);
+        await ForgetCommentsSeededAsync();
+
+        // History: comments after the review, never raised in a vault that was handled by Management.
+        ado.Threads[7901] = [new AdoThreadComment(1, 1, "lee@x.io", DateTime.UtcNow.AddMinutes(-30)), new AdoThreadComment(2, 2, "pat@x.io", DateTime.UtcNow.AddMinutes(-20))];
+
+        var first = await Sync();
+
+        ado.Threads[7901] = [.. ado.Threads[7901], new AdoThreadComment(2, 3, "lee@x.io", DateTime.UtcNow)];
+
+        var next = await Sync();
+        var raised = Assert.Single(next.Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.PrNewComment && message.Payload.PrId == 7901);
+
+        Assert.DoesNotContain(first.Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.PrNewComment);
+        Assert.Equal([2], raised.Payload.Threads);
+        Assert.Empty(await ReviewTasksAsync(7901));
+    }
+
+    private async Task ForgetCommentsSeededAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await VaultSettings.DeleteAsync(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>(), PowerLoomHost.Vault, PullRequestSync.CommentsSeededSetting, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task A_reviewers_new_comment_is_raised_and_never_queued_and_a_later_comment_in_the_same_thread_is_a_new_event()
+    {
+        await ConfigureAsync();
 
         try
         {
@@ -235,6 +199,11 @@ public sealed class SyncPullRequestsTests(PowerLoomHost host)
             await Sync();
             await MarkReviewedAsync(7701, reviewedAt);
 
+            // The PR author's and your own comments raise nothing; another reviewer's does.
+            ado.Threads[7701] = [.. ado.Threads[7701], new AdoThreadComment(2, 1, "sam@x.io", DateTime.UtcNow), new AdoThreadComment(3, 1, "pat@x.io", DateTime.UtcNow)];
+
+            Assert.DoesNotContain((await Sync()).Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.PrNewComment && message.Payload.PrId == 7701);
+
             ado.Threads[7701] = [.. ado.Threads[7701], new AdoThreadComment(1, 2, "lee@x.io", DateTime.UtcNow)];
 
             var first = await Sync();
@@ -244,29 +213,28 @@ public sealed class SyncPullRequestsTests(PowerLoomHost host)
 
             var next = await Sync();
 
-            var comment = Assert.Single(first.Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.PrNewComment);
-            var later = Assert.Single(next.Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.PrNewComment);
+            var comment = Assert.Single(first.Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.PrNewComment && message.Payload.PrId == 7701);
+            var later = Assert.Single(next.Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.PrNewComment && message.Payload.PrId == 7701);
 
             Assert.Equal([1], comment.Payload.Threads);
             Assert.Equal(7701, comment.Payload.PrId);
             Assert.StartsWith("7701:1:", comment.SubjectKey);
             Assert.NotEqual(comment.SubjectKey, later.SubjectKey);
-            Assert.DoesNotContain(again.Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.PrNewComment);
-            // Nothing is queued in the pool: the flow decides what runs.
+            Assert.DoesNotContain(again.Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.PrNewComment && message.Payload.PrId == 7701);
+            // Nothing is queued in the pool, in any case: the flows that listen decide what runs (user decision 2026-11-11).
             Assert.Empty(await ReviewTasksAsync(7701));
         }
         finally
         {
-            await SyncHandlerChoice.ResetAsync(host);
+            await SyncTestState.ResetAsync(host);
         }
     }
 
-    // QA writes a comment and a Bug for one finding (user decision 2026-11-09): the comment is the bug's, in either mode.
+    // QA writes a comment and a Bug for one finding (user decision 2026-11-09): the comment is the bug's.
     [Fact]
-    public async Task A_reviewers_comment_that_references_a_bug_raises_no_event_and_queues_no_follow_up_review_while_the_other_comments_do()
+    public async Task A_reviewers_comment_that_references_a_bug_raises_no_event_while_the_other_comments_do()
     {
         await ConfigureAsync();
-        await SetBetterReviewAsync(true);
         await SeedBugAsync(7810, 7811);
 
         try
@@ -285,34 +253,31 @@ public sealed class SyncPullRequestsTests(PowerLoomHost host)
             ado.Threads[7801] = [new AdoThreadComment(1, 1, "lee@x.io", DateTime.UtcNow, "See bug #7811, it breaks")];
             ado.Threads[7802] = [new AdoThreadComment(1, 1, "lee@x.io", DateTime.UtcNow, "See https://dev.azure.com/org/proj/_workitems/edit/7811"), new AdoThreadComment(2, 1, "lee@x.io", DateTime.UtcNow, "Rename this, see #7811 is unrelated to #1")];
 
-            var management = await Sync();
+            var first = await Sync();
 
-            Assert.Empty(await ReviewTasksAsync(7801));
-            // Thread 2 mentions the bug too, so it is the bug's as well: nothing is queued for either PR.
-            Assert.Empty(await ReviewTasksAsync(7802));
+            // Thread 2 mentions the bug too, so it is the bug's as well: nothing is raised for either PR.
+            Assert.DoesNotContain(first.Sent.MessagesOf<SyncTriggerRaised>(), raised => raised.Trigger == FlowTriggers.PrNewComment && raised.Payload.PrId is 7801 or 7802);
 
             ado.Threads[7802] = [.. ado.Threads[7802], new AdoThreadComment(3, 1, "lee@x.io", DateTime.UtcNow, "Rename this variable")];
 
-            await Sync();
+            var next = await Sync();
+            var raised = Assert.Single(next.Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.PrNewComment && message.Payload.PrId is 7801 or 7802);
 
-            using var data = JsonDocument.Parse(Assert.Single(await ReviewTasksAsync(7802)).Data!);
-
-            Assert.Equal([3], data.RootElement.GetProperty("threads").EnumerateArray().Select(thread => thread.GetInt32()));
-            Assert.DoesNotContain(management.Sent.MessagesOf<SyncTriggerRaised>(), raised => raised.Trigger == FlowTriggers.PrNewComment);
+            Assert.Equal(7802, raised.Payload.PrId);
+            Assert.Equal([3], raised.Payload.Threads);
+            Assert.Empty(await ReviewTasksAsync(7801));
+            Assert.Empty(await ReviewTasksAsync(7802));
         }
         finally
         {
-            await SetBetterReviewAsync(false);
-            await SyncHandlerChoice.ForgetPbisAsync(host, 7810, 7811);
+            await SyncTestState.ForgetPbisAsync(host, 7810, 7811);
         }
     }
 
     [Fact]
-    public async Task In_Flow_a_comment_on_a_bug_fetched_from_ADO_joins_the_next_bug_batch_so_the_finding_triggers_once()
+    public async Task A_comment_on_a_bug_fetched_from_ADO_joins_the_next_bug_event_so_the_finding_triggers_once()
     {
         await ConfigureAsync();
-        await SyncHandlerChoice.SetAsync(host, "pr", "flow");
-        await SyncHandlerChoice.SetAsync(host, "ado", "flow");
         await SeedParentAsync(7820);
 
         try
@@ -351,8 +316,8 @@ public sealed class SyncPullRequestsTests(PowerLoomHost host)
         }
         finally
         {
-            await SyncHandlerChoice.ResetAsync(host);
-            await SyncHandlerChoice.ForgetPbisAsync(host, 7820, 7821, 7822);
+            await SyncTestState.ResetAsync(host);
+            await SyncTestState.ForgetPbisAsync(host, 7820, 7821, 7822);
         }
     }
 
@@ -367,7 +332,6 @@ public sealed class SyncPullRequestsTests(PowerLoomHost host)
     public async Task A_comment_on_a_bug_of_a_PBI_PowerLoom_does_not_have_stays_a_comment_and_the_bug_is_not_stored()
     {
         await ConfigureAsync();
-        await SyncHandlerChoice.SetAsync(host, "pr", "flow");
 
         try
         {
@@ -391,7 +355,7 @@ public sealed class SyncPullRequestsTests(PowerLoomHost host)
         }
         finally
         {
-            await SyncHandlerChoice.ResetAsync(host);
+            await SyncTestState.ResetAsync(host);
         }
     }
 
@@ -470,14 +434,6 @@ public sealed class SyncPullRequestsTests(PowerLoomHost host)
         return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().AgentRuns.AsNoTracking().Where(run => run.Stage == JobStages.PullRequests).OrderByDescending(run => run.Id).Select(run => run.Outcome).FirstAsync();
     }
 
-    private async Task SetBetterReviewAsync(bool enabled)
-    {
-        using var scope = host.Host.Services.CreateScope();
-        var definition = JsonSerializer.Serialize(new { id = "better-review", label = "Better Review", enabled, handles = new[] { "review" }, capabilities = new { integrations = new { adoTestCases = true } } });
-
-        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().Database.ExecuteSqlAsync($"INSERT INTO agent_config.agent (id, definition) VALUES ('better-review', {definition}::jsonb) ON CONFLICT (id) DO UPDATE SET definition = excluded.definition");
-    }
-
     private async Task MarkReviewedAsync(int prId, DateTime reviewedAt)
     {
         using var scope = host.Host.Services.CreateScope();
@@ -490,13 +446,6 @@ public sealed class SyncPullRequestsTests(PowerLoomHost host)
         using var scope = host.Host.Services.CreateScope();
 
         return await ReviewTasks.Of(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>(), prId).AsNoTracking().ToListAsync();
-    }
-
-    private async Task SetTaskStatusAsync(string id, ItemStatus status)
-    {
-        using var scope = host.Host.Services.CreateScope();
-
-        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.Where(item => item.Id == id).ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, status));
     }
 
     private async Task AddRepoAsync(string id, string name)

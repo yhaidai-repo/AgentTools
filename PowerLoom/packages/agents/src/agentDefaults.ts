@@ -15,6 +15,7 @@ import { GITHUB_WRITE_INTEGRATION } from "./github/githubWriteTools";
 import { GOOGLE_DRIVE_INTEGRATION } from "./googleDrive/googleDriveTools";
 import { POWERLOOM_WEB_INTEGRATION } from "./webSearch/powerloomWebIntegration";
 import { ESTIMATE_INTEGRATION } from "./estimate/estimateTool";
+import { REPORT_BUGS_INTEGRATION } from "./reportBug/reportBugTool";
 import { RESEARCH_RESULT_INTEGRATION } from "./betterResearch/ResearchResultWriter";
 import { WRITE_NOTES_INTEGRATION } from "./techWriter/TechWriterWriter";
 import { VAULT_REVIEW_INTEGRATION } from "./vaultReview/VaultReviewWriter";
@@ -326,6 +327,11 @@ const INTEGRATIONS: AgentIntegrationSpec[] = [
     label: "Give estimates",
     description: "The agent may record an estimate of its PBI with record_estimate: hours for a developer without an agent and hours for an agent implementing it. The PBI shows the latest estimate from any agent. Refinement agents must give one when this is on.",
   },
+  {
+    key: REPORT_BUGS_INTEGRATION,
+    label: "Report bugs",
+    description: "The agent may report a bug it proved with report_bug: a PowerLoom bug under its PBI, linked to its task and run, that publishes the New bug event for the flows (the same path as the bug_report tool of chats). No Management task is made; a bug found by a task of a flow execution is that execution's and publishes no event. On a task without a PBI the bug is a task for you.",
+  },
   // An agent-specific output tool belongs to the system agent that owns it (user decisions 2026-10-28 and 2026-10-29,
   // replacing 2026-10-22: granted like readers): always on there, offered to no other agent.
   {
@@ -557,7 +563,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     limits: { maxTurns: 120, timeoutMinutes: 45 },
     budgets: { perRunUsd: 10, dailyUsd: 20 },
     // DevHub (the stack), the browser and the ADO test cases are its job (user decisions 2026-10-20, 2026-10-30).
-    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: true, [BROWSER_INTEGRATION]: true, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [AUTOTEST_INTEGRATION]: true } },
+    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: true, [BROWSER_INTEGRATION]: true, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [REPORT_BUGS_INTEGRATION]: true, [AUTOTEST_INTEGRATION]: true } },
     skills: ["powerloom-autotest-checklist"],
     options: { batchSize: 1, maxFailures: 3, maxDepth: 3, maxTasksPerRun: 8, maxTasksPerPbi: 20, repoRefreshMinutes: 30 },
     optionSpecs: withToolsetOptions(BETTER_RESEARCH_OPTIONS),

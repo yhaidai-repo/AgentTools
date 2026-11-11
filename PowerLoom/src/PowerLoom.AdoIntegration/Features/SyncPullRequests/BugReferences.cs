@@ -10,9 +10,9 @@ namespace PowerLoom.AdoIntegration.Features.SyncPullRequests;
 
 // QA writes a pull request comment and a Bug for one finding, so it must trigger once (user decision 2026-11-09): a reviewer's
 // comment that references a PowerLoom bug (`#12345` or a `_workitems/edit/12345` link) is the bug's, and goes the bug way (the ADO
-// sync's batch of the bug's parent), not a `pr.newComment`. A PowerLoom bug is a `[BUG]` Task under a PBI of the vault, whether
-// PowerLoom has it yet or ADO does; a bug PowerLoom doesn't have yet is fetched with the single work-item sync, so it joins the
-// next bug batch. Any other work item referenced (a Task, a PBI, a bug of another parent) leaves the comment as it is, and is never
+// sync's `ado.newBug` event of the bug's parent), not a `pr.newComment`. A PowerLoom bug is a bug recorded in PowerLoom (QA's `[BUG]` Task
+// or a bug reported in PowerLoom) under a PBI of the vault, whether PowerLoom has it yet or ADO does; a bug PowerLoom doesn't have yet
+// is fetched with the single work-item sync, so it joins the next bug event. Any other work item referenced (a Task, a PBI, a bug of another parent) leaves the comment as it is, and is never
 // stored here: a referenced item must not become a top-level PBI or an `ado.newPbi`.
 public sealed partial class BugReferences(PowerLoomDbContext db, SinglePbiSync singleSync)
 {

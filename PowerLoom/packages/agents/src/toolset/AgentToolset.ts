@@ -27,6 +27,7 @@ import { FailureReportRun } from "../failureReport/FailureReportRun";
 import { createReportFailureTool } from "../failureReport/reportFailureTool";
 import { commitEstimate } from "../estimate/commitEstimate";
 import { createEstimateTools, ESTIMATE_INTEGRATION, offersEstimate } from "../estimate/estimateTool";
+import { createReportBugTools, REPORT_BUGS_INTEGRATION } from "../reportBug/reportBugTool";
 import { RunEstimate } from "../estimate/RunEstimate";
 import { withEstimateFirst } from "../estimate/withEstimateFirst";
 import { withLimitNotes } from "../limits/limitNotes";
@@ -326,6 +327,7 @@ export class AgentToolset {
       { source: EVERY_AGENT, tools: [createReportFailureTool(new DbFailureReportStore(deps.db), outsideAccessContext(agent.id, this.session.runId, this.task), this.failureReports)] },
       { source: EVERY_AGENT, tools: deps.captureRules && this.task.pbiId !== null ? [createVaultCaptureTool(this.captures, deps.captureRules)] : [] },
       { source: grantSource(agent, ESTIMATE_INTEGRATION), tools: createEstimateTools(this.estimate) },
+      { source: grantSource(agent, REPORT_BUGS_INTEGRATION), tools: createReportBugTools(this.context, this.task, this.session.runId, log) },
     ];
     // A writer's tool with a shared tool's name gives way to it.
     const own = this.writers.map((writer) => ({ source: grantSource(agent, writer.integration), tools: ownTools(writer.tools(log, { estimate: this.estimate, tasks: this.tasks }), toolsOf(shared)) }));

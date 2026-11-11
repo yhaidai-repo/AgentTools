@@ -62,7 +62,7 @@ it("hands missing test data to refinement and holds the test with its local case
     cases: [{ ref: "agent", title: "API returns XB", criterion: "AC 1", steps: ["GET the request"], data: "Missing; new:1", expected: "An XB response", state: "blocked", blockedBy: "new:1" }],
     services: [], results: [], adoEdits: [], nextReason: "Wait for refinement.",
   };
-  const committed = await commitTestReport({ db, powerloomUrl: "http://unused" }, { id: "TT-7-001", title: "Test AC 1" } as typeof localItem.$inferSelect, { adoId: 7 } as typeof workItem.$inferSelect, 1, { report, bugs: [] }, { tasks, taskIds }, { commits: {}, docsRead: [], docsVault: "personal" });
+  const committed = await commitTestReport({ db, powerloomUrl: "http://unused" }, { id: "TT-7-001", title: "Test AC 1" } as typeof localItem.$inferSelect, { adoId: 7 } as typeof workItem.$inferSelect, 1, { report }, { tasks, taskIds }, { commits: {}, docsRead: [], docsVault: "personal" });
   assert.deepEqual(stems, ["RT-7-", "TR-7-"]);
   const storedReport = (saved[1].data as { report: TestReport }).report;
   assert.equal(storedReport.cases[0].ref, "agent");

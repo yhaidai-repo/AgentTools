@@ -8,7 +8,6 @@ import type { RunWriter } from "../toolset/models/RunWriter";
 import type { WriterRunContext } from "../toolset/models/WriterRunContext";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
-import { createBugTool } from "./bugTool";
 import { commitTestReport } from "./commitTestReport";
 import type { AutotestDraft } from "./models/AutotestDraft";
 import { createReportTool } from "./reportTool";
@@ -19,22 +18,23 @@ type WorkItemRow = typeof workItem.$inferSelect;
 
 export const AUTOTEST_INTEGRATION = "writeTestReports";
 
-// Autotest's tools as a granted writer (stage 2b, 2026-10-23): write_test_report and report_bug; the first message
+// Autotest's tool as a granted writer (stage 2b, 2026-10-23): write_test_report (its bugs go through the shared report_bug of the Config's
+// grant, user decision 2026-11-11); the first message
 // carries the PBI's test cases, its plan and refinement and the previous report, or, for a task without a PBI, the task
-// and the previous report. The report (TR) and the bugs are written once the run succeeds; a report that waits for an
+// and the previous report. The report (TR) is written once the run succeeds; a report that waits for an
 // answer sends the task back to open.
 export class AutotestWriter implements RunWriter {
   readonly integration = AUTOTEST_INTEGRATION;
   commitDraft(): unknown { return this.draft; }
 
-  private readonly draft: AutotestDraft = { report: null, tasks: [], captures: [], bugs: [] };
+  private readonly draft: AutotestDraft = { report: null, tasks: [], captures: [] };
   private blocking: string[] = [];
   private pbi: WorkItemRow | null = null;
 
   constructor(private readonly context: TaskContext) {}
 
   tools(log: ReadLog): ToolDefinition<any>[] {
-    return [createReportTool(this.draft, log), createBugTool(this.draft, log)];
+    return [createReportTool(this.draft, log)];
   }
 
   async contextBlocks(task: ItemRow, run: WriterRunContext): Promise<string[]> {
@@ -54,7 +54,7 @@ export class AutotestWriter implements RunWriter {
     const { deps } = target;
     const extra = { commits: target.repos.commits, docsRead: await docsReadInRun(deps, target.runId), docsVault: deps.docsVaultName };
 
-    this.blocking = (await commitTestReport(deps, target.task, this.pbi, target.runId, { report: this.draft.report, bugs: this.draft.bugs }, { tasks: target.tasks, taskIds: target.taskIds }, extra)).blocking;
+    this.blocking = (await commitTestReport(deps, target.task, this.pbi, target.runId, { report: this.draft.report }, { tasks: target.tasks, taskIds: target.taskIds }, extra)).blocking;
 
     return [];
   }

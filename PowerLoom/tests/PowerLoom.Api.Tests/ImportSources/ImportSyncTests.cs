@@ -24,9 +24,10 @@ public sealed class ImportSyncTests(PowerLoomHost host)
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
     [Fact]
-    public async Task Each_waiting_item_is_imported_its_new_pbis_prepared_and_the_source_told()
+    public async Task Each_waiting_item_is_imported_its_new_pbis_raised_not_prepared_and_the_source_told()
     {
         await ConfigureAsync();
+        await SyncTestState.ResetAsync(host);
         var ado = host.Host.Services.GetRequiredService<FakeAdoClientFactory>().Client;
 
         ado.WorkItems.Add(WorkItemMapperTests.Item(52001, 1, """{"System.WorkItemType":"Product Backlog Item","System.Title":"From Outlook","System.State":"New","System.IterationPath":"proj\\Sprint 9"}"""));
@@ -39,14 +40,17 @@ public sealed class ImportSyncTests(PowerLoomHost host)
         var session = await host.Host.Services.TrackActivity().Timeout(Timeout).ExecuteAndWaitAsync(bus => bus.PublishAsync(new SyncPbis(PowerLoomHost.Vault, null, SyncSources.Imports)).AsTask());
         var imports = await LoadImportsAsync();
 
-        Assert.Equal(52001, session.Executed.SingleMessage<PreparePbi>().AdoId);
-        Assert.Equal([new PbiImportResult(52001, "prepared")], Results(imports["<m52001@x>"]));
+        // A sync makes work items and events, never agent tasks (user decision 2026-11-11): the import raises `ado.newPbi` and queues no Prepare.
+        Assert.Empty(session.Executed.MessagesOf<PreparePbi>());
+        // The end of the run raises it again before the first message has been recorded; the event table keeps one.
+        Assert.Equal(["52001"], session.Sent.MessagesOf<SyncTriggerRaised>().Where(raised => raised.Trigger == FlowTriggers.NewPbi).Select(raised => raised.SubjectKey).Distinct());
+        Assert.Equal([new PbiImportResult(52001, "raised")], Results(imports["<m52001@x>"]));
         Assert.Equal([new PbiImportResult(52002, "refused", "PBI-52002 is Active in Azure DevOps; only New or Ready for Dev PBIs enter PowerLoom")], Results(imports["<m1@x>"]));
         Assert.Equal(("Please look", "pat@x.io"), (imports["<m1@x>"].Title, imports["<m1@x>"].Sender));
         Assert.False(File.Exists(Path.Combine(host.ImportRoot, "outlook", "mail-52001.json")));
         Assert.False(File.Exists(Path.Combine(host.ImportRoot, "outlook", "mail-1.json")));
         Assert.Equal("Not valid JSON", (await File.ReadAllTextAsync(Path.Combine(host.ImportRoot, "outlook", "failed", "broken.json.reason.txt")))[..14]);
-        Assert.Equal(PipelineStatus.InProgress, await StatusAsync(52001));
+        Assert.Equal(PipelineStatus.New, await StatusAsync(52001));
         Assert.Contains(new ImportSourceStatus("outlook", 0, 1), (await ImportStatusAsync()).Sources);
         Assert.False(await ExistsAsync(52002));
     }

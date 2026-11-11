@@ -6,7 +6,6 @@ import type { ImportSourceActivity } from "./ImportSourceActivity";
 import type { OperationsView } from "./OperationsView";
 import type { PullRequestSettings } from "./PullRequestSettings";
 import type { SandboxSettingsView } from "./SandboxSettingsView";
-import type { SyncHandlers } from "./SyncHandlers";
 import type { SensitiveType } from "./SensitiveType";
 import type { SyncSettings } from "./SyncSettings";
 
@@ -17,8 +16,6 @@ export interface VaultSettingsView {
   features: { adoSync: boolean; mailSync: boolean; pullRequests: boolean } | null;
   ado: { enabled: boolean; configured: boolean; orgUrl: string; project: string; team: string; user: string; hasToken: boolean };
   sync: SyncSettings;
-  /** Which app handles the ADO sync and the pull request sync: management (agent tasks) or flow (events for the flows that listen to them). */
-  syncHandlers: SyncHandlers;
   imports: { settings: ImportSettings; sources: ImportSourceActivity[] };
   pullRequests: PullRequestSettings;
   repos: { id: string; name: string; kind: string; enabled: boolean; defaultBranch: string | null; build: string | null; test: string | null }[];

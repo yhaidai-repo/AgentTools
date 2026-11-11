@@ -1,14 +1,15 @@
 import { APPROVAL_MODES, type ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
-import { FLOW_TRIGGERS, type FlowTrigger } from "@powerloom/db/src/models/FlowTrigger";
+import { FLOW_TRIGGERS, type FlowTrigger, type RecordedFlowTrigger } from "@powerloom/db/src/models/FlowTrigger";
 import type { FlowStartedBy } from "@powerloom/core/src/models/FlowStartedBy";
 import type { FlowSettings } from "@/models/FlowSettings";
 
 export const NO_SETTINGS: FlowSettings = { trigger: null, approval: "ask" };
 
-export const TRIGGER_LABELS: Record<FlowTrigger, string> = {
+export const TRIGGER_LABELS: Record<RecordedFlowTrigger, string> = {
   "ado.newBug": "New bug",
   "ado.newPbi": "New PBI",
-  "ado.newTask": "New ADO task",
+  // Not a choice any more (folded into New PBI): the label of executions it started before.
+  "ado.newTask": "New ADO task (old)",
   "pr.assigned": "PR assigned",
   "pr.newComment": "New PR comment",
 };

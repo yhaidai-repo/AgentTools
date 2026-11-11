@@ -42,9 +42,8 @@ public static class SyncPbisHandler
         }
     }
 
-    // Bugs are prepared without the user (user decision 2026-10-09), one batch per parent PBI (user decision 2026-11-09): right
-    // after the sync that brought them, the new or changed bugs of each parent get their notes and one refinement task on the
-    // parent, or, when Flow handles the ADO sync, go out as `ado.newBug` events. Flow also gets the new PBIs (`ado.newPbi`).
+    // A sync makes work items and events, never agent tasks (user decision 2026-11-11): right after the sync that brought them, the
+    // new or reopened bugs of each parent go out as one `ado.newBug` event (with their notes), and the new PBIs as `ado.newPbi`.
     private static async Task HandOutNewItemsAsync(string vault, BugBatchStarter bugBatches, NewPbiTriggers newPbis, CancellationToken cancellation)
     {
         await bugBatches.StartAsync(null, cancellation);

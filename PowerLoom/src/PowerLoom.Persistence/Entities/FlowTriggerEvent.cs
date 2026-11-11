@@ -2,9 +2,9 @@ using System;
 
 namespace PowerLoom.Persistence.Entities;
 
-// One occurrence a sync raised for the flows of a vault (a new bug, a new ADO Task, a PR listed for the user, new reviewer
+// One occurrence a sync raised for the flows of a vault (a new bug, a new PBI, a PR listed for the user, new reviewer
 // comments), recorded once per vault, trigger and subject; `Outcome` says what became of it. The executions it started
-// carry its id (`flow_execution.trigger_event_id`). For `ado.newTask` the rows are also the ADO Tasks already seen.
+// carry its id (`flow_execution.trigger_event_id`). For `ado.newPbi` the rows are also the PBIs already seen.
 public partial class FlowTriggerEvent
 {
     public long Id { get; set; }
@@ -22,6 +22,9 @@ public partial class FlowTriggerEvent
     public string? Detail { get; set; }
 
     public DateTime RaisedAt { get; set; }
+
+    // When the message that is running the event's flows claimed it (outcome `running`).
+    public DateTime? ClaimedAt { get; set; }
 
     public virtual Vault VaultNavigation { get; set; } = null!;
 

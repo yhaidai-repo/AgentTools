@@ -23,7 +23,6 @@ public static class AdoIntegrationSetup
         builder.Services.AddScoped<WorkItemStore>();
         builder.Services.AddScoped<SyncBookkeeping>();
         builder.Services.AddScoped<SprintSync>();
-        builder.Services.AddScoped<NewTaskTriggers>();
         builder.Services.AddScoped<NewPbiTriggers>();
         builder.Services.AddScoped<SinglePbiSync>();
         builder.Services.AddScoped<ImportSync>();

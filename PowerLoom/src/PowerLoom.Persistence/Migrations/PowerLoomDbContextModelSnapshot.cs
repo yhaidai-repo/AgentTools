@@ -311,10 +311,22 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("pbi_id");
 
+                    b.Property<int?>("PrId")
+                        .HasColumnType("integer")
+                        .HasColumnName("pr_id");
+
                     b.Property<string>("ReportedBy")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("reported_by");
+
+                    b.Property<long?>("ReportedRunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reported_run_id");
+
+                    b.Property<string>("ReportedTaskId")
+                        .HasColumnType("text")
+                        .HasColumnName("reported_task_id");
 
                     b.Property<BugSource>("Source")
                         .HasColumnType("bug_source")
@@ -324,6 +336,12 @@ namespace PowerLoom.Persistence.Migrations
                         .HasName("bug_pkey");
 
                     b.HasIndex(new[] { "PbiId" }, "bug_pbi_idx");
+
+                    b.HasIndex(new[] { "PrId" }, "bug_pr_idx");
+
+                    b.HasIndex(new[] { "ReportedRunId" }, "bug_reported_run_idx");
+
+                    b.HasIndex(new[] { "ReportedTaskId" }, "bug_reported_task_idx");
 
                     b.ToTable("bug", (string)null);
                 });
@@ -873,6 +891,10 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseSerialColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime?>("ClaimedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("claimed_at");
 
                     b.Property<string>("Detail")
                         .HasColumnType("text")
@@ -2602,6 +2624,24 @@ namespace PowerLoom.Persistence.Migrations
                         .HasForeignKey("PbiId")
                         .IsRequired()
                         .HasConstraintName("bug_pbi_id_work_item_ado_id_fk");
+
+                    b.HasOne("PowerLoom.Persistence.Entities.PullRequest", null)
+                        .WithMany()
+                        .HasForeignKey("PrId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("bug_pr_id_pull_request_id_fk");
+
+                    b.HasOne("PowerLoom.Persistence.Entities.AgentRun", null)
+                        .WithMany()
+                        .HasForeignKey("ReportedRunId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("bug_reported_run_id_agent_run_id_fk");
+
+                    b.HasOne("PowerLoom.Persistence.Entities.LocalItem", null)
+                        .WithMany()
+                        .HasForeignKey("ReportedTaskId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("bug_reported_task_id_local_item_id_fk");
 
                     b.HasOne("PowerLoom.Persistence.Entities.WorkItem", "WorkItem")
                         .WithOne("BugWorkItem")

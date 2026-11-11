@@ -6,6 +6,10 @@ public static class FlowTriggerOutcomes
     // Recorded, its flows not run yet (or not all).
     public const string Pending = "pending";
 
+    // Claimed by the one message that is running its flows (`claimed_at`); a second message for the event leaves it alone. A claim that
+    // never finishes (a crash) is resumed after FlowTriggerEvents.ClaimStaleMinutes.
+    public const string Running = "running";
+
     // At least one flow started an execution (they carry the event's id).
     public const string Started = "started";
 

@@ -11,12 +11,16 @@ public static class FlowTriggerEvents
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    // The id of the occurrence to run: a new record, or the existing one when it is still pending or failed (a retried message
-    // resumes it: the flows that started stay started, FlowTriggerRuns). Null when it was handled before. The unique key
-    // decides, so two syncs racing for the same occurrence can't both win.
+    // A claim that never finished (the message died) can be taken again after this long.
+    public const int ClaimStaleMinutes = 5;
+
+    // The id of the occurrence this message runs: a new record, or the existing one when it is still pending, failed or partial (a
+    // retried message resumes it: the flows that started stay started, FlowTriggerRuns), or whose claim went stale. Null when it was
+    // handled before or another message holds it. The claim is one conditional write (outcome `running`), so two messages for the
+    // same event, or two syncs racing for the same occurrence, can't both win.
     public static async Task<long?> ClaimAsync(PowerLoomDbContext db, SyncTriggerRaised raised, CancellationToken cancellation)
     {
-        return await RecordAsync(db, raised, FlowTriggerOutcomes.Pending, cancellation) ?? await ResumableAsync(db, raised, cancellation);
+        return await RecordClaimedAsync(db, raised, cancellation) ?? await ResumeAsync(db, raised, cancellation);
     }
 
     // The id of the new record, or null when the occurrence was recorded before.
@@ -38,6 +42,14 @@ public static class FlowTriggerEvents
         return db.FlowTriggerEvents.Where(row => row.Id == id).ExecuteUpdateAsync(set => set.SetProperty(row => row.Outcome, outcome).SetProperty(row => row.Detail, detail), cancellation);
     }
 
+    // Gives a claim back (pending) when its message failed before writing an outcome, so the retry resumes the event. An event that has
+    // an outcome already is left as it is.
+    public static Task ReleaseAsync(PowerLoomDbContext db, long id, CancellationToken cancellation)
+    {
+        return db.FlowTriggerEvents.Where(row => row.Id == id && row.Outcome == FlowTriggerOutcomes.Running)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.Outcome, FlowTriggerOutcomes.Pending).SetProperty(row => row.ClaimedAt, (DateTime?)null), cancellation);
+    }
+
     // The subject keys among `keys` already recorded for the trigger in the vault.
     public static async Task<HashSet<string>> RecordedAsync(PowerLoomDbContext db, string vault, string trigger, IReadOnlyCollection<string> keys, CancellationToken cancellation)
     {
@@ -46,27 +58,30 @@ public static class FlowTriggerEvents
         return recorded.ToHashSet();
     }
 
-    // Counted as seen without firing, in one statement: the ADO Tasks of the sync's scope that were there before the vault's task
-    // detection began (key, title and top-level PBI of each).
-    public static Task SeedAsync(PowerLoomDbContext db, string vault, string trigger, IReadOnlyList<(string Key, string Title, int? PbiId)> seen, CancellationToken cancellation)
+    private static async Task<long?> RecordClaimedAsync(PowerLoomDbContext db, SyncTriggerRaised raised, CancellationToken cancellation)
     {
-        var keys = seen.Select(item => item.Key).ToArray();
-        var titles = seen.Select(item => item.Title).ToArray();
-        var pbis = seen.Select(item => item.PbiId).ToArray();
-
-        return db.Database.ExecuteSqlAsync($"""
-            insert into flow_trigger_event (vault, "trigger", subject_key, payload, outcome)
-            select {vault}, {trigger}, seen.key, jsonb_build_object('title', seen.title, 'description', '', 'pbiId', seen.pbi), {FlowTriggerOutcomes.Seeded}
-            from unnest({keys}, {titles}, {pbis}) as seen(key, title, pbi)
+        var payload = JsonSerializer.Serialize(raised.Payload, Json);
+        var inserted = await db.Database.SqlQuery<long>($"""
+            insert into flow_trigger_event (vault, "trigger", subject_key, payload, outcome, claimed_at)
+            values ({raised.Vault}, {raised.Trigger}, {raised.SubjectKey}, {payload}::jsonb, {FlowTriggerOutcomes.Running}, now())
             on conflict (vault, "trigger", subject_key) do nothing
-            """, cancellation);
+            returning id as "Value"
+            """).ToListAsync(cancellation);
+
+        return inserted.Count == 0 ? null : inserted[0];
     }
 
-    private static async Task<long?> ResumableAsync(PowerLoomDbContext db, SyncTriggerRaised raised, CancellationToken cancellation)
+    private static async Task<long?> ResumeAsync(PowerLoomDbContext db, SyncTriggerRaised raised, CancellationToken cancellation)
     {
-        return await db.FlowTriggerEvents.AsNoTracking()
-            .Where(row => row.Vault == raised.Vault && row.Trigger == raised.Trigger && row.SubjectKey == raised.SubjectKey && (row.Outcome == FlowTriggerOutcomes.Pending || row.Outcome == FlowTriggerOutcomes.Failed || row.Outcome == FlowTriggerOutcomes.Partial))
-            .Select(row => (long?)row.Id)
-            .FirstOrDefaultAsync(cancellation);
+        var resumable = new[] { FlowTriggerOutcomes.Pending, FlowTriggerOutcomes.Failed, FlowTriggerOutcomes.Partial };
+        var claimed = await db.Database.SqlQuery<long>($"""
+            update flow_trigger_event
+            set outcome = {FlowTriggerOutcomes.Running}, claimed_at = now()
+            where vault = {raised.Vault} and "trigger" = {raised.Trigger} and subject_key = {raised.SubjectKey}
+              and (outcome = any({resumable}) or (outcome = {FlowTriggerOutcomes.Running} and claimed_at < now() - make_interval(mins => {ClaimStaleMinutes})))
+            returning id as "Value"
+            """).ToListAsync(cancellation);
+
+        return claimed.Count == 0 ? null : claimed[0];
     }
 }

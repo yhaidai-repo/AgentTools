@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PowerLoom.Domain.Tasks;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
@@ -7,8 +8,9 @@ using PowerLoom.Persistence.Items;
 namespace PowerLoom.Domain.Pbis;
 
 // Recalculates a PBI's status from its tasks after a change (PowerLoom's syncPipelineStatus). Returns the new status, or
-// null when it stayed. A bug also follows the refinement task on its parent that lists it (BugBatchTasks); the parent itself
-// ignores that task, and a change of it recalculates the bugs it lists in one go (RecalculateBugsOfBatchesAsync).
+// null when it stayed. The tasks of a flow execution are not Management's pipeline (user decision 2026-11-11): they never move it. A bug
+// also follows a legacy batch task of its parent that lists it (BugBatchTasks); the parent itself ignores that task, and a change of it
+// recalculates the bugs it lists in one go (RecalculateBugsOfBatchesAsync).
 public static class PbiStatusSync
 {
     // Set by sync (new, stale, closed) or by the user (prepare; Finish → done), never derived; development only by its
@@ -35,8 +37,8 @@ public static class PbiStatusSync
         return next;
     }
 
-    // The bugs listed by the parent's batch tasks that are open or changed lately, recalculated with two queries and one save;
-    // the ids of those whose status changed (their notes show it).
+    // The bugs listed by the parent's legacy batch tasks that are open or changed lately, recalculated with two queries and one save;
+    // the ids of those whose status changed (their notes show it). Only rows with `data.bugs` are read: nothing makes them any more.
     public static async Task<List<int>> RecalculateBugsOfBatchesAsync(PowerLoomDbContext db, int parentId, string actor, CancellationToken cancellation)
     {
         var batches = await db.LocalItems.FromSql($"""
@@ -50,7 +52,7 @@ public static class PbiStatusSync
             return [];
 
         var bugs = await db.WorkItems.Where(item => bugIds.Contains(item.AdoId)).ToListAsync(cancellation);
-        var own = (await db.LocalItems.AsNoTracking().Where(item => item.PbiId != null && bugIds.Contains(item.PbiId.Value)).ToListAsync(cancellation)).ToLookup(item => item.PbiId!.Value);
+        var own = (await FlowTasks.OutsideFlows(db).AsNoTracking().Where(item => item.PbiId != null && bugIds.Contains(item.PbiId.Value)).ToListAsync(cancellation)).ToLookup(item => item.PbiId!.Value);
         var changed = new List<int>();
 
         foreach (var bug in bugs)
@@ -84,15 +86,15 @@ public static class PbiStatusSync
         return next == pbi.PipelineStatus ? null : next;
     }
 
-    // Its own items, and for a bug the parent's batch tasks that list it.
+    // Its own items outside flows, and for a bug the parent's legacy batch tasks that list it.
     private static async Task<List<LocalItem>> ItemsOfAsync(PowerLoomDbContext db, WorkItem pbi, CancellationToken cancellation)
     {
-        var items = await db.LocalItems.AsNoTracking().Where(item => item.PbiId == pbi.AdoId).ToListAsync(cancellation);
+        var items = await FlowTasks.OutsideFlows(db).AsNoTracking().Where(item => item.PbiId == pbi.AdoId).ToListAsync(cancellation);
 
         if (pbi.ParentId is not { } parentId || !await db.Bugs.AnyAsync(bug => bug.WorkItemId == pbi.AdoId, cancellation))
             return items;
 
-        var batches = await db.LocalItems.AsNoTracking().Where(item => item.PbiId == parentId && item.Kind == ItemKinds.Refinement).ToListAsync(cancellation);
+        var batches = await db.LocalItems.FromSql($"select * from local_item where pbi_id = {parentId} and kind = 'refinement' and data -> 'bugs' is not null").AsNoTracking().ToListAsync(cancellation);
 
         return [.. items, .. AsTasksOf(pbi, batches)];
     }

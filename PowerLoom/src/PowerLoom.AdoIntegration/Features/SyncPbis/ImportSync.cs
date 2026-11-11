@@ -3,30 +3,24 @@ using Microsoft.EntityFrameworkCore;
 using PowerLoom.AdoIntegration.Client;
 using PowerLoom.AdoIntegration.Features.SyncPbis.Models;
 using PowerLoom.AdoIntegration.Settings;
-using PowerLoom.Contracts;
 using PowerLoom.Contracts.Imports;
-using PowerLoom.Features.Flows;
 using PowerLoom.Features.ImportSources;
 using PowerLoom.Features.ImportSources.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
-using PowerLoom.Persistence.Settings;
-using Wolverine;
 
 namespace PowerLoom.AdoIntegration.Features.SyncPbis;
 
 // One run over the vault's import sources (user decision 2026-10-02): each waiting item's PBIs are synced, the new
-// ones prepared when the item says so, and the source is told how it went. At most maxItemsPerRun items over all
+// ones raised as `ado.newPbi` when the item says so (no task is queued: user decision 2026-11-11), and the source is told how it went. At most maxItemsPerRun items over all
 // sources; the rest wait for the next run.
-public sealed class ImportSync(PowerLoomDbContext db, IEnumerable<IPbiImportSource> sources, ImportSettingsStore settings, SinglePbiSync singleSync, SyncBookkeeping bookkeeping, NewPbiTriggers newPbis, SyncTriggerPublisher triggers, IMessageBus bus, Microsoft.Extensions.Options.IOptions<ImportOptions> options)
+public sealed class ImportSync(PowerLoomDbContext db, IEnumerable<IPbiImportSource> sources, ImportSettingsStore settings, SinglePbiSync singleSync, SyncBookkeeping bookkeeping, NewPbiTriggers newPbis, Microsoft.Extensions.Options.IOptions<ImportOptions> options)
 {
-    private const string Actor = "import";
-
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     // Statuses a PBI has before it's prepared (or after ADO content changed); any other status means it's in the
-    // pipeline, and an import must not start a re-refinement (assumption, 2026-10-02).
+    // pipeline, and an import must not raise it again (assumption, 2026-10-02).
     private static readonly PipelineStatus[] Preparable = [PipelineStatus.New, PipelineStatus.Stale];
 
     public async Task<SyncOutcome> RunAsync(string vault, AdoSettings ado, IAdoClient client, long runId, CancellationToken cancellation)
@@ -93,7 +87,7 @@ public sealed class ImportSync(PowerLoomDbContext db, IEnumerable<IPbiImportSour
 
         var ids = (request.AdoIds ?? []).Concat(PbiLinks.Extract(ado, request.Html, request.Text)).Distinct().ToList();
         var synced = await SyncAllAsync(vault, client, runId, ids, cancellation);
-        var results = request.Prepare == false ? synced : await PrepareNewAsync(vault, synced, cancellation);
+        var results = request.Prepare == false ? synced : await RaiseNewAsync(vault, synced, cancellation);
 
         await SaveImportAsync(previous, vault, request, results, cancellation);
 
@@ -127,40 +121,25 @@ public sealed class ImportSync(PowerLoomDbContext db, IEnumerable<IPbiImportSour
         }
     }
 
-    // The new PBIs go to Prepare (their notes and refinement task follow on the vault's queue), or, when Flow handles the vault's
-    // ADO sync, are raised as `ado.newPbi` for the flows instead (user decision 2026-11-09); the others are left alone.
-    private async Task<List<PbiImportResult>> PrepareNewAsync(string vault, List<PbiImportResult> results, CancellationToken cancellation)
+    // The new PBIs are raised as `ado.newPbi` for the flows that listen (user decision 2026-11-09, 2026-11-11); the others are left
+    // alone, in the pipeline already.
+    private async Task<List<PbiImportResult>> RaiseNewAsync(string vault, List<PbiImportResult> results, CancellationToken cancellation)
     {
         var syncedIds = results.Where(result => result.Outcome == PbiImportResult.Synced).Select(result => result.AdoId).ToList();
         var preparable = (await db.WorkItems.AsNoTracking().Where(row => syncedIds.Contains(row.AdoId) && Preparable.Contains(row.PipelineStatus)).Select(row => row.AdoId).ToListAsync(cancellation)).ToHashSet();
 
-        var handedOver = await HandOverAsync(vault, preparable, cancellation);
+        var raised = (await newPbis.RaiseAsync(vault, preparable, cancellation)).ToHashSet();
 
-        return results.Select(result => result.Outcome != PbiImportResult.Synced ? result : result with { Outcome = OutcomeOf(preparable.Contains(result.AdoId), handedOver) }).ToList();
+        return results.Select(result => result.Outcome != PbiImportResult.Synced ? result : result with { Outcome = OutcomeOf(result.AdoId, preparable, raised) }).ToList();
     }
 
-    // Prepared for Management, raised for the flows when Flow handles the ADO sync; or left alone, in the pipeline already.
-    private static string OutcomeOf(bool preparable, string handedOver) => preparable ? handedOver : PbiImportResult.InPipeline;
-
-    // The outcome of the PBIs handed over.
-    private async Task<string> HandOverAsync(string vault, HashSet<int> preparable, CancellationToken cancellation)
+    // Raised only when the event was published now; a PBI that could be raised but whose event was recorded before stays "synced".
+    private static string OutcomeOf(int adoId, HashSet<int> preparable, HashSet<int> raised)
     {
-        if (!await triggers.IsFlowAsync(vault, SyncHandlerKinds.Ado, cancellation))
-        {
-            await PrepareAsync(vault, preparable);
+        if (!preparable.Contains(adoId))
+            return PbiImportResult.InPipeline;
 
-            return PbiImportResult.Prepared;
-        }
-
-        await newPbis.RaiseAsync(vault, preparable, cancellation);
-
-        return PbiImportResult.Raised;
-    }
-
-    private async Task PrepareAsync(string vault, HashSet<int> preparable)
-    {
-        foreach (var adoId in preparable)
-            await bus.PublishAsync(new PreparePbi(vault, adoId, Actor));
+        return raised.Contains(adoId) ? PbiImportResult.Raised : PbiImportResult.Synced;
     }
 
     // A re-sent item with a failed PBI is imported again; its row is updated with the new results.
@@ -180,7 +159,7 @@ public sealed class ImportSync(PowerLoomDbContext db, IEnumerable<IPbiImportSour
 
     private static bool HasFailed(string results) => JsonSerializer.Deserialize<List<PbiImportResult>>(results, Json)?.Any(result => result.Outcome == PbiImportResult.Failed) == true;
 
-    // "4 PBI(s): 2 prepared, 1 in-pipeline, 1 failed", or "no PBI links".
+    // "4 PBI(s): 2 raised, 1 in-pipeline, 1 failed", or "no PBI links".
     private static string Summary(List<PbiImportResult> results)
     {
         if (results.Count == 0)

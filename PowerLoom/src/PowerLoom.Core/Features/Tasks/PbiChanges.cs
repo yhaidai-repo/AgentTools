@@ -24,7 +24,7 @@ public static class PbiChanges
         await PublishBugsOfBatchesAsync(db, bus, vault, adoId.Value, actor, cancellation);
     }
 
-    // The bugs a batch task of this PBI lists follow it: the ones whose status changed show it in their notes.
+    // The bugs a legacy batch task of this PBI lists follow it: the ones whose status changed show it in their notes.
     private static async Task PublishBugsOfBatchesAsync(PowerLoomDbContext db, IMessageBus bus, string vault, int adoId, string actor, CancellationToken cancellation)
     {
         foreach (var bugId in await PbiStatusSync.RecalculateBugsOfBatchesAsync(db, adoId, actor, cancellation))

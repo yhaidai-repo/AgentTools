@@ -15,6 +15,12 @@ public partial class BugConfiguration : IEntityTypeConfiguration<Bug>
 
         entity.HasIndex(e => e.PbiId, "bug_pbi_idx");
 
+        entity.HasIndex(e => e.ReportedTaskId, "bug_reported_task_idx");
+
+        entity.HasIndex(e => e.ReportedRunId, "bug_reported_run_idx");
+
+        entity.HasIndex(e => e.PrId, "bug_pr_idx");
+
         entity.Property(e => e.WorkItemId)
             .ValueGeneratedNever()
             .HasColumnName("work_item_id");
@@ -44,6 +50,25 @@ public partial class BugConfiguration : IEntityTypeConfiguration<Bug>
         entity.Property(e => e.HandledBatch).HasColumnName("handled_batch");
         entity.Property(e => e.HandledExecutionId).HasColumnName("handled_execution_id");
         entity.Property(e => e.HandledAt).HasColumnName("handled_at");
+
+        entity.Property(e => e.ReportedTaskId).HasColumnName("reported_task_id");
+        entity.Property(e => e.ReportedRunId).HasColumnName("reported_run_id");
+        entity.Property(e => e.PrId).HasColumnName("pr_id");
+
+        entity.HasOne<LocalItem>().WithMany()
+            .HasForeignKey(d => d.ReportedTaskId)
+            .OnDelete(DeleteBehavior.SetNull)
+            .HasConstraintName("bug_reported_task_id_local_item_id_fk");
+
+        entity.HasOne<AgentRun>().WithMany()
+            .HasForeignKey(d => d.ReportedRunId)
+            .OnDelete(DeleteBehavior.SetNull)
+            .HasConstraintName("bug_reported_run_id_agent_run_id_fk");
+
+        entity.HasOne<PullRequest>().WithMany()
+            .HasForeignKey(d => d.PrId)
+            .OnDelete(DeleteBehavior.SetNull)
+            .HasConstraintName("bug_pr_id_pull_request_id_fk");
 
         entity.HasOne(d => d.HandledExecution).WithMany()
             .HasForeignKey(d => d.HandledExecutionId)

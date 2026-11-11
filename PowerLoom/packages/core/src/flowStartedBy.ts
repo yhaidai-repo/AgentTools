@@ -1,9 +1,9 @@
-import type { FlowTrigger } from "@powerloom/db";
+import type { RecordedFlowTrigger } from "@powerloom/db";
 import type { FlowStartedBy } from "./models/FlowStartedBy";
 
 /** The recorded event an execution started from (flow_trigger_event). */
 export interface FlowStartEvent {
-  trigger: FlowTrigger;
+  trigger: RecordedFlowTrigger;
   subjectKey: string;
   payload: Record<string, unknown>;
 }

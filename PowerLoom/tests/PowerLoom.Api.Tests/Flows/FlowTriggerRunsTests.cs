@@ -3,6 +3,7 @@ using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Contracts;
+using PowerLoom.Domain.SyncTriggers;
 using PowerLoom.Features.Flows;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Persistence;
@@ -60,7 +61,7 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
     {
         var first = await SaveFlowAsync("Bug flow A", FlowTriggers.NewBug, Planner, "planning");
         var second = await SaveFlowAsync("Bug flow B", FlowTriggers.NewBug, Planner, "planning");
-        var other = await SaveFlowAsync("Task flow", FlowTriggers.NewTask, Planner, "planning");
+        var other = await SaveFlowAsync("PBI flow", FlowTriggers.NewPbi, Planner, "planning");
 
         await HandleAsync(Bug(BugId, $"{BugId}:abc"));
 
@@ -78,20 +79,19 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_new_ADO_task_runs_on_its_parent_pbi_and_its_title_and_description_reach_the_start_nodes()
+    public async Task A_new_PBI_starts_every_flow_listening_to_it_on_the_PBI()
     {
-        var flow = await SaveFlowAsync("ADO task flow", FlowTriggers.NewTask, Planner, "planning");
-        var payload = new SyncTriggerPayload("Wire the endpoint", "The **endpoint** must return 404.", PbiId: ParentId);
+        var flow = await SaveFlowAsync("New PBI flow", FlowTriggers.NewPbi, Planner, "planning");
+        var payload = new SyncTriggerPayload("Wire the endpoint", "", PbiId: ParentId);
 
-        await HandleAsync(new SyncTriggerRaised(PowerLoomHost.Vault, FlowTriggers.NewTask, "71250", payload));
+        await HandleAsync(new SyncTriggerRaised(PowerLoomHost.Vault, FlowTriggers.NewPbi, ParentId.ToString(), payload));
 
-        var raised = Assert.Single(await EventsAsync(FlowTriggers.NewTask, "71250"));
+        var raised = Assert.Single(await EventsAsync(FlowTriggers.NewPbi, ParentId.ToString()));
         var execution = Assert.Single(await ExecutionsOfAsync(raised.Id));
         var task = Assert.Single(await TasksOfPbiAsync(ParentId));
 
-        Assert.Equal((flow, ParentId), (execution.FlowId, execution.PbiId));
-        Assert.Contains("New ADO Task 71250 under PBI-71202: Wire the endpoint", task.Body);
-        Assert.Contains("The **endpoint** must return 404.", task.Body);
+        Assert.Equal((flow, ParentId, FlowTriggerOutcomes.Started), (execution.FlowId, execution.PbiId, raised.Outcome));
+        Assert.DoesNotContain("New ADO Task", task.Body ?? "");
     }
 
     [Fact]
@@ -245,6 +245,82 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
 
         return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().Flows.AsNoTracking().Where(flow => flow.Id == flowId).Select(flow => flow.Definition).SingleAsync();
+    }
+
+    // Two messages for one pending event (a sweep republishing it while the first still runs, or a retry) claim it one at a time: each
+    // flow starts once.
+    [Fact]
+    public async Task Messages_resuming_the_same_pending_event_at_once_start_each_flow_once()
+    {
+        var first = await SaveFlowAsync("Claim flow A", FlowTriggers.NewBug, Planner, "planning");
+        var second = await SaveFlowAsync("Claim flow B", FlowTriggers.NewBug, Planner, "planning");
+        var raised = Bug(ResumedBugId, "claim-key");
+
+        await RecordPendingAsync(raised);
+        await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => HandleAsync(raised)));
+
+        var recorded = Assert.Single(await EventsAsync(FlowTriggers.NewBug, "claim-key"));
+        var executions = await ExecutionsOfAsync(recorded.Id);
+
+        Assert.Equal([first, second], executions.Select(execution => execution.FlowId).Order());
+        Assert.Equal(FlowTriggerOutcomes.Started, recorded.Outcome);
+    }
+
+    // A claim that never finished (the message died) is taken again after five minutes; a fresh one is left to the message that holds it.
+    [Fact]
+    public async Task A_running_event_is_left_alone_until_its_claim_is_stale()
+    {
+        await SaveFlowAsync("Stale claim flow", FlowTriggers.NewBug, Planner, "planning");
+
+        var raised = Bug(ThrownBugId, "stale-key");
+        var id = await RecordPendingAsync(raised);
+
+        await SetRunningAsync(id, DateTime.UtcNow);
+        await HandleAsync(raised);
+
+        Assert.Empty(await ExecutionsOfAsync(id));
+
+        await SetRunningAsync(id, DateTime.UtcNow.AddMinutes(-10));
+        await HandleAsync(raised);
+
+        Assert.Single(await ExecutionsOfAsync(id));
+        Assert.Equal(FlowTriggerOutcomes.Started, Assert.Single(await EventsAsync(FlowTriggers.NewBug, "stale-key")).Outcome);
+    }
+
+    // A message that fails before writing an outcome gives its claim back, so the retry resumes the event (an outcome already written stays).
+    [Fact]
+    public async Task A_claim_is_released_to_pending_unless_the_event_has_an_outcome()
+    {
+        var running = await RecordPendingAsync(Bug(ThrownBugId, "release-key"));
+        var finished = await RecordPendingAsync(Bug(ThrownBugId, "release-finished-key"));
+
+        await SetRunningAsync(running, DateTime.UtcNow);
+        await SetRunningAsync(finished, DateTime.UtcNow);
+
+        using (var scope = host.Host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+            await FlowTriggerEvents.FinishAsync(db, finished, FlowTriggerOutcomes.Partial, "one threw", CancellationToken.None);
+            await FlowTriggerEvents.ReleaseAsync(db, running, CancellationToken.None);
+            await FlowTriggerEvents.ReleaseAsync(db, finished, CancellationToken.None);
+        }
+
+        Assert.Equal((FlowTriggerOutcomes.Pending, FlowTriggerOutcomes.Partial), (Assert.Single(await EventsAsync(FlowTriggers.NewBug, "release-key")).Outcome, Assert.Single(await EventsAsync(FlowTriggers.NewBug, "release-finished-key")).Outcome));
+    }
+
+    private async Task<long> RecordPendingAsync(SyncTriggerRaised raised)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return (await FlowTriggerEvents.RecordAsync(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>(), raised, FlowTriggerOutcomes.Pending, CancellationToken.None))!.Value;
+    }
+
+    private async Task SetRunningAsync(long id, DateTime claimedAt)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().FlowTriggerEvents.Where(row => row.Id == id).ExecuteUpdateAsync(set => set.SetProperty(row => row.Outcome, FlowTriggerOutcomes.Running).SetProperty(row => row.ClaimedAt, claimedAt));
     }
 
     private static SyncTriggerRaised Bug(int pbiId, string key) => new(PowerLoomHost.Vault, FlowTriggers.NewBug, key, new SyncTriggerPayload($"Bug {pbiId}", "", PbiId: pbiId));

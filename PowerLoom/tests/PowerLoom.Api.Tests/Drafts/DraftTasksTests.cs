@@ -19,8 +19,9 @@ public sealed class DraftTasksTests(PowerLoomHost host)
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
+    // The scan makes no agent task (user decision 2026-11-11); tasks that exist for a draft end when the draft is gone.
     [Fact]
-    public async Task Every_draft_gets_a_tech_writer_task_and_a_gone_draft_ends_its_task_and_marks_the_capture_merged()
+    public async Task The_scan_creates_no_tech_writer_task_and_a_gone_draft_ends_its_task_and_marks_the_capture_merged()
     {
         const int adoId = 67001;
         var capture = host.Host.Services.GetRequiredService<FakeVaultCapture>();
@@ -33,31 +34,35 @@ public sealed class DraftTasksTests(PowerLoomHost host)
         ];
 
         await ScanAsync();
-
-        var tasks = await DraftTasksAsync();
-        var topic = tasks.Single(task => task.Body == "pos-topic");
-        var chat = tasks.Single(task => task.Body == "chat-note");
-
-        Assert.Equal(2, tasks.Count);
-        Assert.Equal((ItemKinds.Docs, AgentStages.AnyAgent, ItemStatus.Open, adoId, "Merge draft: Topic"), (topic.Kind, topic.Assignee, topic.Status, topic.PbiId, topic.Title));
-        Assert.Equal(("Merge draft: Chat note", (int?)null), (chat.Title, chat.PbiId));
-        Assert.Contains("\"key\": \"merge:pos-topic:2026-10-10\"", topic.Data);
-        Assert.Contains("\"path\": \"draft/pos-topic.md\"", topic.Data);
-        Assert.True(string.CompareOrdinal(topic.Id, chat.Id) < 0, "PowerLoom's draft is taken first");
-
-        // A second scan creates nothing; then the topic draft is merged by hand.
         await ScanAsync();
+
+        Assert.Empty(await DraftTasksAsync());
+
+        var topic = await SeedTaskAsync("WT-67001-1", "pos-topic", adoId);
+        var chat = await SeedTaskAsync("WT-67001-2", "chat-note", null);
+
         capture.Drafts[PowerLoomHost.Vault].RemoveAll(draft => draft.Name == "pos-topic");
         await ScanAsync();
 
-        var ended = await LoadTaskAsync(topic.Id);
+        var ended = await LoadTaskAsync(topic);
 
         Assert.Equal(2, (await DraftTasksAsync()).Count);
         Assert.Equal(ItemStatus.Done, ended.Status);
         Assert.StartsWith("The draft is no longer in draft/", ended.Resolution);
-        Assert.Equal(ItemStatus.Open, (await LoadTaskAsync(chat.Id)).Status);
+        Assert.Equal(ItemStatus.Open, (await LoadTaskAsync(chat)).Status);
         Assert.Equal("merged", await CaptureStatusAsync(captureId));
         Assert.Contains(await CronEntriesAsync(), entry => entry.Key == $"drafts:{PowerLoomHost.Vault}" && entry.Message is ScanVaultDrafts scan && scan.Vault == PowerLoomHost.Vault);
+    }
+
+    private async Task<string> SeedTaskAsync(string id, string draft, int? pbiId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        db.LocalItems.Add(new LocalItem { Id = id, Kind = ItemKinds.Docs, PbiId = pbiId, Vault = PowerLoomHost.Vault, Title = $"Merge draft: {draft}", Status = ItemStatus.Open, Assignee = AgentStages.AnyAgent, Body = draft, Data = $$"""{"draft":"{{draft}}"}""", HeldBy = "[]" });
+        await db.SaveChangesAsync();
+
+        return id;
     }
 
     private async Task ScanAsync()

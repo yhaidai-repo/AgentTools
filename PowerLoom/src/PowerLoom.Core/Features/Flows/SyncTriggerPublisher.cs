@@ -1,23 +1,17 @@
 using PowerLoom.Contracts;
 using PowerLoom.Domain.SyncTriggers;
 using PowerLoom.Persistence;
-using PowerLoom.Persistence.Settings;
 using Wolverine;
 
 namespace PowerLoom.Features.Flows;
 
-// What the syncs use to hand their events to Flow: whether a vault's sync is Flow's (the vault's `syncHandler` setting), and
-// the publishing of events not recorded yet, so a sync that sees the same thing on every run (a bug nobody prepared, a
-// listed PR) sends it once.
+// What the syncs use to hand their events to Flow: the publishing of events not recorded yet, so a sync that sees the same
+// thing on every run (a listed PR, a bug) sends it once. Events are always published (user decision 2026-11-11): no flow
+// listening only records them.
 public sealed class SyncTriggerPublisher(PowerLoomDbContext db, IMessageBus bus)
 {
-    public Task<bool> IsFlowAsync(string vault, string sync, CancellationToken cancellation) => VaultSyncHandlers.IsFlowAsync(db, vault, sync, cancellation);
-
-    // The vaults among `vaults` whose `sync` Flow handles.
-    public Task<HashSet<string>> FlowVaultsAsync(IEnumerable<string> vaults, string sync, CancellationToken cancellation) => VaultSyncHandlers.FlowVaultsAsync(db, vaults, sync, cancellation);
-
-    // The count published.
-    public async Task<int> PublishUnrecordedAsync(IReadOnlyList<SyncTriggerRaised> events, CancellationToken cancellation)
+    // The events published: those not recorded before.
+    public async Task<List<SyncTriggerRaised>> PublishUnrecordedAsync(IReadOnlyList<SyncTriggerRaised> events, CancellationToken cancellation)
     {
         var unrecorded = new List<SyncTriggerRaised>();
 
@@ -27,7 +21,7 @@ public sealed class SyncTriggerPublisher(PowerLoomDbContext db, IMessageBus bus)
         foreach (var raised in unrecorded)
             await bus.PublishAsync(raised);
 
-        return unrecorded.Count;
+        return unrecorded;
     }
 
     private async Task<IEnumerable<SyncTriggerRaised>> UnrecordedAsync(string vault, string trigger, List<SyncTriggerRaised> events, CancellationToken cancellation)
