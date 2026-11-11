@@ -33,7 +33,8 @@ interface AgentFormProps {
   blockerKinds: BlockerKind[];
   taskTypes: TaskTypeChoices;
   /** This agent's finished runs today, what its daily budget counts. */
-  spentTodayUsd: number | null;
+  spentTodayUsd: number;
+  estimatedRuns: number;
   /** Created in the UI, so it may be deleted; decided on the server (the config package's entry point needs node:fs). */
   removable: boolean;
   /** The prompt file shipped with the code, when the agent has one. */
@@ -48,7 +49,7 @@ interface AgentFormProps {
 // like New PBI (user decision 2026-10-18): who it is, how it runs, its limits and access on the left; its place in the
 // pipeline, prompt, skills and options on the right; Save in a bar that stays on screen. The New agent page is the same
 // form on the template's defaults (user decision 2026-10-24).
-export function AgentForm({ agent, catalog, skills, skillFolders, blockerKinds, taskTypes, spentTodayUsd, removable, promptFile, promptVersions, isNew = false }: AgentFormProps) {
+export function AgentForm({ agent, catalog, skills, skillFolders, blockerKinds, taskTypes, spentTodayUsd, estimatedRuns, removable, promptFile, promptVersions, isNew = false }: AgentFormProps) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(isNew ? createAgentAction : saveAgentAction, null);
 
   return (
@@ -57,7 +58,7 @@ export function AgentForm({ agent, catalog, skills, skillFolders, blockerKinds, 
         <div>
           <IdentitySection agent={agent} isNew={isNew} />
           <RunSection agent={agent} catalog={catalog} />
-          <LimitsSection agent={agent} spentTodayUsd={spentTodayUsd} />
+          <LimitsSection agent={agent} spentTodayUsd={spentTodayUsd} estimatedRuns={estimatedRuns} />
           <AccessSection agent={agent} />
         </div>
         <div>
@@ -102,7 +103,7 @@ export function RunSection({ agent, catalog }: { agent: AgentDefinition; catalog
   );
 }
 
-export function LimitsSection({ agent, spentTodayUsd }: { agent: AgentDefinition; spentTodayUsd: number | null }) {
+export function LimitsSection({ agent, spentTodayUsd, estimatedRuns }: { agent: AgentDefinition; spentTodayUsd: number; estimatedRuns: number }) {
   return (
     <section className="panel config-section">
       <h3>Limits and budget <small>API-price estimate</small></h3>
@@ -112,7 +113,7 @@ export function LimitsSection({ agent, spentTodayUsd }: { agent: AgentDefinition
         <label className="field"><span>Budget per run, $</span><input name="perRunUsd" type="number" step="0.1" min={0} defaultValue={agent.budgets.perRunUsd} required /></label>
         <label className="field"><span>Budget per day, $</span><input name="dailyUsd" type="number" step="0.5" min={0} defaultValue={agent.budgets.dailyUsd} required /></label>
       </div>
-      <DailyBudgetStatus spentUsd={spentTodayUsd} limitUsd={agent.budgets.dailyUsd} />
+      <DailyBudgetStatus spentUsd={spentTodayUsd} limitUsd={agent.budgets.dailyUsd} estimatedRuns={estimatedRuns} />
     </section>
   );
 }

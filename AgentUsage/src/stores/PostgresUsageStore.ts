@@ -6,10 +6,11 @@ import type { UsageLabels } from "../models/UsageLabels";
 import type { UsageQuery } from "../models/UsageQuery";
 import type { UsageRecord } from "../models/UsageRecord";
 import type { UsageStore } from "../models/UsageStore";
+import type { UsageSpend } from "../models/UsageSpend";
 import type { UsageTotals } from "../models/UsageTotals";
-import { SCHEMA_SQL } from "./postgresSchema";
+import { SCHEMA_SQL, SPEND_BY_AGENT_SINCE_SQL, SPEND_SINCE_SQL } from "./postgresSchema";
+import { runSchemaScript } from "./runSchemaScript";
 import { NOT_FAILED_OUTCOMES } from "../outcome";
-import { IncompleteAccountingError } from "../IncompleteAccountingError";
 
 type Row = Record<string, any>;
 
@@ -17,7 +18,7 @@ export class PostgresUsageStore implements UsageStore {
   constructor(private readonly pool: Pool) {}
 
   async ensureSchema(): Promise<void> {
-    await this.pool.query(SCHEMA_SQL);
+    await runSchemaScript(this.pool, "agent_usage_schema", SCHEMA_SQL);
   }
 
   async saveRecord(record: UsageRecord): Promise<void> {
@@ -45,13 +46,19 @@ export class PostgresUsageStore implements UsageStore {
   }
 
   async costSince(from: Date, match: UsageLabels): Promise<number> {
-    const result = await this.pool.query(
-      "SELECT coalesce(sum(CASE WHEN accounting_complete THEN cost_usd ELSE budget_reservation_usd END), 0) AS cost, bool_and(accounting_complete OR (budget_reservation_usd IS NOT NULL AND budget_reservation_usd > 0 AND budget_reservation_usd >= cost_usd AND budget_reservation_usd < 'Infinity'::numeric)) AS complete FROM agent_usage.usage_record WHERE started_at >= $1 AND labels @> $2",
-      [from, JSON.stringify(match)],
-    );
+    return (await this.spendSince(from, match)).costUsd;
+  }
 
-    if (result.rows[0].complete === false) throw new IncompleteAccountingError();
-    return Number(result.rows[0].cost);
+  async spendSince(from: Date, match: UsageLabels): Promise<UsageSpend> {
+    const result = await this.pool.query(SPEND_SINCE_SQL, [from, JSON.stringify(match)]);
+
+    return { costUsd: Number(result.rows[0].cost), estimatedRuns: Number(result.rows[0].estimated) };
+  }
+
+  async spendByAgentSince(from: Date): Promise<Map<string, UsageSpend>> {
+    const result = await this.pool.query(SPEND_BY_AGENT_SINCE_SQL, [from]);
+
+    return new Map(result.rows.map((row) => [row.agent as string, { costUsd: Number(row.cost), estimatedRuns: Number(row.estimated) }]));
   }
 
   async latestSubscription(provider: string, from: Date): Promise<SubscriptionUsage[]> {
@@ -73,6 +80,7 @@ export class PostgresUsageStore implements UsageStore {
       `SELECT labels ->> $4 AS grp, count(*) AS runs, count(*) FILTER (WHERE outcome <> ALL($5::text[])) AS failures,
          sum(input_tokens) AS input, sum(output_tokens) AS output, sum(cache_read_tokens) AS cache_read,
          sum(cache_write_tokens) AS cache_write, sum(cost_usd) AS cost, sum(duration_ms) AS duration, bool_and(accounting_complete) AS complete,
+         count(*) FILTER (WHERE NOT accounting_complete) AS estimated,
          max(ended_at) AS last_at, (array_agg(outcome ORDER BY started_at DESC))[1] AS last_outcome
        FROM agent_usage.usage_record
        WHERE started_at >= $1 AND started_at < $2 AND labels @> $3 AND ($6::text[] IS NULL OR run_id = ANY($6::text[]))
@@ -122,6 +130,7 @@ function toTotals(row: Row): UsageTotals {
     cacheWriteTokens: Number(row.cache_write),
     costUsd: Number(row.cost),
     accountingComplete: row.complete !== false,
+    estimatedRuns: Number(row.estimated ?? 0),
     durationMs: Number(row.duration),
     lastRunAt: row.last_at,
     lastOutcome: row.last_outcome as RunOutcome | null,

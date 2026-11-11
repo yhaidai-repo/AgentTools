@@ -6,6 +6,7 @@ import type { UsageQuery } from "../models/UsageQuery";
 import type { UsageRecord } from "../models/UsageRecord";
 import type { UsageStore } from "../models/UsageStore";
 import type { SubscriptionUsage } from "../models/SubscriptionUsage";
+import type { UsageSpend } from "../models/UsageSpend";
 import type { UsageTotals } from "../models/UsageTotals";
 import { inQuery, labelsMatch, totalsOf } from "./aggregate";
 import { budgetCost } from "../budgetCost";
@@ -26,9 +27,19 @@ export class JsonlUsageStore implements UsageStore {
   }
 
   async costSince(from: Date, match: UsageLabels): Promise<number> {
+    return (await this.spendSince(from, match)).costUsd;
+  }
+
+  async spendSince(from: Date, match: UsageLabels): Promise<UsageSpend> {
     const records = (await this.readRecords()).filter((record) => record.startedAt >= from && labelsMatch(record.labels, match));
-    return records
-      .reduce((total, record) => total + budgetCost(record), 0);
+
+    return { costUsd: records.reduce((total, record) => total + budgetCost(record), 0), estimatedRuns: records.filter((record) => record.accountingComplete === false).length };
+  }
+
+  async spendByAgentSince(from: Date): Promise<Map<string, UsageSpend>> {
+    const agents = new Set((await this.readRecords()).filter((record) => record.startedAt >= from && record.labels.agent !== undefined).map((record) => record.labels.agent));
+
+    return new Map(await Promise.all([...agents].map(async (agent) => [agent, await this.spendSince(from, { agent })] as const)));
   }
 
   async latestSubscription(provider: string, from: Date): Promise<SubscriptionUsage[]> {

@@ -35,3 +35,24 @@ CREATE TABLE IF NOT EXISTS agent_usage.run_event (
 );
 CREATE INDEX IF NOT EXISTS run_event_at_idx ON agent_usage.run_event (at);
 `;
+
+// Parameters: from, labels. What a period's runs count for in a budget (budgetCost, in SQL): a run with a provider total at its
+// cost; one without at its token cost, or its reservation if larger, or $0. "estimated" counts the runs without a provider total.
+export const SPEND_SINCE_SQL = `
+SELECT
+  coalesce(sum(CASE WHEN accounting_complete THEN cost_usd ELSE greatest(cost_usd, coalesce(budget_reservation_usd, 0)) END), 0) AS cost,
+  count(*) FILTER (WHERE NOT accounting_complete) AS estimated
+FROM agent_usage.usage_record
+WHERE started_at >= $1 AND labels @> $2
+`;
+
+// Parameter: from. SPEND_SINCE_SQL for every agent (labels.agent) at once.
+export const SPEND_BY_AGENT_SINCE_SQL = `
+SELECT
+  labels ->> 'agent' AS agent,
+  coalesce(sum(CASE WHEN accounting_complete THEN cost_usd ELSE greatest(cost_usd, coalesce(budget_reservation_usd, 0)) END), 0) AS cost,
+  count(*) FILTER (WHERE NOT accounting_complete) AS estimated
+FROM agent_usage.usage_record
+WHERE started_at >= $1 AND labels ? 'agent'
+GROUP BY 1
+`;

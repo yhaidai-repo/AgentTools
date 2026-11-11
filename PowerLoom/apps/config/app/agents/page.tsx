@@ -4,7 +4,7 @@ import { GlobalAgentForm } from "@/app/settings/GlobalAgentForm";
 import { CapacityCard } from "@/app/settings/OperationsCards";
 import { getAgentConfig } from "@/lib/agentConfig";
 import { managementUrl } from "@/lib/appUrls";
-import { spentToday } from "@/lib/budgetUsage";
+import { spendToday } from "@/lib/budgetUsage";
 import { readPromptFile } from "@/lib/promptFiles";
 import { loadPromptVersions } from "@/lib/promptVersions";
 
@@ -14,10 +14,11 @@ export const dynamic = "force-dynamic";
 export default async function AgentsPage() {
   const global = await getAgentConfig().getGlobal();
   const versions = await loadPromptVersions(FRAMEWORK_ID);
+  const spend = await spendToday();
 
   return (
     <>
-      <GlobalAgentForm global={global} spentTodayUsd={await spentToday()} agentsUrl={`${managementUrl()}/agents`} />
+      <GlobalAgentForm global={global} spentTodayUsd={spend.costUsd} estimatedRuns={spend.estimatedRuns} agentsUrl={`${managementUrl()}/agents`} />
       <CapacityCard />
       <FrameworkForm
         stored={global.framework ?? ""}

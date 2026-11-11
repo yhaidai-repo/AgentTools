@@ -19,17 +19,17 @@ async function checkIncomplete(store: UsageStore, scope: string): Promise<void> 
   assert.equal(record.accountingComplete, false);
   await store.saveRecord(record);
   const guard = new BudgetGuard({ perRunUsd: null, daily: [{ match: { scope }, limitUsd: 10 }] }, store);
-  const decision = await guard.canStart({ scope });
-  assert.equal(decision.allowed, false);
-  assert.match(decision.reason!, /accounting is incomplete/);
+  assert.equal((await guard.canStart({ scope })).allowed, true, "a run with no token data counts at $0, as an estimate");
   const query = { from: new Date(0), match: { scope } };
   assert.equal((await store.records(query, 10))[0].accountingComplete, false);
   assert.equal((await store.totals(query, "scope"))[0].accountingComplete, false);
+  assert.equal((await store.totals(query, "scope"))[0].estimatedRuns, 1);
+  assert.deepEqual(await store.spendSince(query.from, query.match), { costUsd: 0, estimatedRuns: 1 });
   const unrelated = new BudgetGuard({ perRunUsd: null, daily: [{ match: { scope: "other" }, limitUsd: 10 }] }, store);
   assert.equal((await unrelated.canStart({ scope: "other" })).allowed, true);
 }
 
-it("persists incomplete usage and refuses matching JSONL daily budgets instead of charging zero", async (t) => {
+it("persists incomplete usage and counts it at $0 as an estimate for JSONL daily budgets", async (t) => {
   const folder = await mkdtemp(join(tmpdir(), "usage-accounting-"));
   t.after(() => rm(folder, { recursive: true, force: true }));
   await checkIncomplete(new JsonlUsageStore(folder), randomUUID());
@@ -44,7 +44,7 @@ it("keeps measured normal accounting available for successful runs", () => {
 });
 
 const databaseUrl = process.env.AGENT_USAGE_TEST_DATABASE_URL;
-it("persists incomplete accounting through PostgreSQL and refuses matching daily budgets", { skip: !databaseUrl }, async () => {
+it("persists incomplete accounting through PostgreSQL and counts it at $0 as an estimate for daily budgets", { skip: !databaseUrl }, async () => {
   assert.equal(new URL(databaseUrl!).hostname, "127.0.0.1");
   const pool = new Pool({ connectionString: databaseUrl });
   const store = new PostgresUsageStore(pool);

@@ -1,6 +1,5 @@
 import { budgetDayStart } from "./budgetDay";
 import { BudgetReservations, SHARED_BUDGET_RESERVATIONS, matchesLabels, type BudgetReservation } from "./BudgetReservations";
-import { IncompleteAccountingError } from "./IncompleteAccountingError";
 import type { BudgetDecision } from "./models/BudgetDecision";
 import type { BudgetPolicy } from "./models/BudgetPolicy";
 import type { DailyBudget } from "./models/DailyBudget";
@@ -47,13 +46,7 @@ export class BudgetGuard {
   }
 
   private async checkDaily(budget: DailyBudget, dayStart: Date): Promise<BudgetDecision> {
-    let spent: number;
-    try {
-      spent = await this.store.costSince(dayStart, budget.match);
-    } catch (error) {
-      if (error instanceof IncompleteAccountingError) return { allowed: false, reason: error.message };
-      throw error;
-    }
+    const spent = await this.store.costSince(dayStart, budget.match);
     const reserved = this.reservations.reservedFor(budget.match);
     const scope = Object.keys(budget.match).length > 0 ? JSON.stringify(budget.match) : "all runs";
     const held = reserved > 0 ? ` plus $${reserved.toFixed(4)} reserved by runs in progress` : "";
