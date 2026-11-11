@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { formatDuration, TimeAgo } from "@powerloom/ui";
 import { diagramLayoutOf } from "@/lib/executionDiagram";
-import { executionStatusBadge } from "@/lib/executionStatus";
 import type { ExecutionView } from "@/lib/views";
 import { executionUrl } from "@/lib/webUrl";
 import type { ExecutionActions } from "@/models/ExecutionActions";
@@ -16,7 +15,6 @@ import { ExecutionDiagram } from "./ExecutionDiagram";
 import { LinkedExecutions } from "./LinkedExecutions";
 import { StartedBy } from "./StartedBy";
 import { StartedOverAs } from "./StartedOverAs";
-import { StatusBadge } from "./StatusBadge";
 import { StopwatchIcon } from "./StopwatchIcon";
 import { TargetLink } from "./TargetLink";
 import { useExecutionActions } from "./useExecutionActions";
@@ -62,7 +60,6 @@ function CardHeader({ list, view, actions }: { list: FlowExecutionList; view: Ex
       <Link href={`/?flow=${encodeURIComponent(list.flowId)}`} className="execution-card-flow">{list.flowName}</Link>
       <Link href={executionUrl(view.id)} className="execution-card-id">{view.id}</Link>
       <span className="execution-card-facts">→ <TargetLink target={view.target} /> · <Timing view={view} /> · <StartedBy view={view} />{view.startedOverAs !== null && <> · <StartedOverAs view={view} /></>}</span>
-      <span className="execution-card-status"><StatusBadge {...executionStatusBadge(view)} /></span>
       <CardMenu view={view} actions={actions} />
     </div>
   );
