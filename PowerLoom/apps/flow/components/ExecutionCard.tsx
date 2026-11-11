@@ -13,7 +13,6 @@ import type { StepAgents } from "@/models/StepAgents";
 import { ExecutionCardFooter } from "./ExecutionCardFooter";
 import { ExecutionDiagram } from "./ExecutionDiagram";
 import { LinkedExecutions } from "./LinkedExecutions";
-import { StartedBy } from "./StartedBy";
 import { StartedOverAs } from "./StartedOverAs";
 import { StopwatchIcon } from "./StopwatchIcon";
 import { TargetLink } from "./TargetLink";
@@ -59,7 +58,7 @@ function CardHeader({ list, view, actions }: { list: FlowExecutionList; view: Ex
     <div className="execution-card-head">
       <Link href={`/?flow=${encodeURIComponent(list.flowId)}`} className="execution-card-flow">{list.flowName}</Link>
       <Link href={executionUrl(view.id)} className="execution-card-id">{view.id}</Link>
-      <span className="execution-card-facts">→ <TargetLink target={view.target} /> · <Timing view={view} /> · <StartedBy view={view} />{view.startedOverAs !== null && <> · <StartedOverAs view={view} /></>}</span>
+      <span className="execution-card-facts">→ <TargetLink target={view.target} /> · <Timing view={view} />{view.startedBy !== null && <> · <span title={`Started by ${view.startedBy}`}><LinkedExecutions text={view.startedBy} /></span></>}{view.startedOverAs !== null && <> · <StartedOverAs view={view} /></>}</span>
       <CardMenu view={view} actions={actions} />
     </div>
   );
