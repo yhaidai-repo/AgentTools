@@ -31,6 +31,7 @@ import "./styles/reviews.css";
 import "./styles/vault.css";
 import "@powerloom/ui/runs.css";
 import "./styles/agents.css";
+import "./styles/tools.css";
 import "@powerloom/ui/results.css";
 
 export const metadata: Metadata = {

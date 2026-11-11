@@ -1,0 +1,22 @@
+import type { CapabilityKey } from "@powerloom/core";
+
+// One line drawing per capability group, in the text's colour.
+const PATHS: Record<CapabilityKey, string> = {
+  code: "M5.5 4 2 8l3.5 4M10.5 4 14 8l-3.5 4",
+  docs: "M4 1.5h5l3 3v10H4zM9 1.5v3h3M6 8h4M6 11h4",
+  data: "M3 4c0-1.1 2.2-2 5-2s5 .9 5 2-2.2 2-5 2-5-.9-5-2zM3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2",
+  browser: "M2 3h12v10H2zM2 6h12M4 4.5h.01M6 4.5h.01",
+  workItems: "M3 4h1.5M3 8h1.5M3 12h1.5M7 4h6M7 8h6M7 12h6",
+  environments: "M2 2.5h12v4.5H2zM2 9h12v4.5H2zM4.5 4.75h.01M4.5 11.25h.01",
+  tasks: "M2 8h9M8 5l3 3-3 3M13.5 3v10",
+  findings: "M4 14.5V2M4 2.5h8l-2 3 2 3H4",
+  other: "M3.5 8h.01M8 8h.01M12.5 8h.01",
+};
+
+export function CapabilityIcon({ group }: { group: CapabilityKey }) {
+  return (
+    <svg className="capability-icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path d={PATHS[group]} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}

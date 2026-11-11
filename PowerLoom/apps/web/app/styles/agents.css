@@ -228,21 +228,6 @@ tr:hover .row-action,
 /* Tools. */
 .tools-table .col-agents { width: 140px; }
 
-/* Under a resource's name: its type as a tag, what it reads, rows returned. */
-.resource-detail {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  margin-top: 3px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.resource-detail code {
-  font: 12px var(--font-mono);
-}
-
 .resource-name {
   display: block;
   overflow: hidden;
@@ -267,7 +252,7 @@ tr:hover .row-action,
 
 .call-row > summary {
   display: grid;
-  grid-template-columns: 72px auto minmax(0, 1fr) auto 64px 80px;
+  grid-template-columns: var(--call-columns);
   gap: 12px;
   align-items: center;
   padding: 8px 0;
@@ -280,14 +265,9 @@ tr:hover .row-action,
   display: none;
 }
 
-.call-when,
-.call-ms {
+.call-when {
   font: 11.5px var(--font-mono);
   color: var(--faint);
-}
-
-.call-ms {
-  text-align: right;
 }
 
 .call-tool {
@@ -452,15 +432,4 @@ tr:hover .row-action,
   padding: 0 6px;
   font-size: 13px;
   color: var(--muted);
-}
-
-/* All tools: one header row per source (every agent, a grant, the skills, the commands). */
-.tool-group-row th {
-  padding: 12px 20px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-align: left;
-  text-transform: uppercase;
-  color: var(--faint);
 }

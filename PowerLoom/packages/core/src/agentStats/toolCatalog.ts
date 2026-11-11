@@ -1,4 +1,5 @@
-import type { DataAccessCall } from "../models/DataAccessCall";
+import type { ToolCallCount } from "../models/ToolCallCount";
+import type { ToolCallOutcomes } from "../models/ToolCallOutcomes";
 import type { ToolCatalogRow } from "../models/ToolCatalogRow";
 import type { ToolOffer } from "../models/ToolOffer";
 
@@ -8,40 +9,49 @@ export const EVERY_AGENT = "Every agent";
 // A tool that was called but no current run or session has (an older grant, a tool the Azure MCP server named).
 export const SEEN_IN_CALLS_ONLY = "Seen in calls only";
 
-/** Every tool the runs and chats were given, plus any other tool called in the period: who has it, its calls in the
- *  period, and its last call ever. Ordered by what gives it, then by name. */
-export function toolCatalog(offers: ToolOffer[], inPeriod: DataAccessCall[], latestEver: Map<string, Date>): ToolCatalogRow[] {
+// The holder of the chats' offer, the agents' CHAT_AGENT_ID: what it holds is exposed to chats over PowerLoom's MCP server.
+export const CHAT_HOLDER = "chat";
+
+const NO_CALLS: ToolCallOutcomes = { calls: 0, ok: 0, refused: 0, denied: 0, failed: 0, callers: [] };
+
+/** Every tool the runs and chats were given, plus any other tool called in the period: who has it, its parameters and
+ *  its calls in the period. Ordered by what gives it, then by name. */
+export function toolCatalog(offers: ToolOffer[], counts: ToolCallCount[]): ToolCatalogRow[] {
   const rows = new Map<string, ToolCatalogRow>();
 
   for (const offer of byOfferedAt(offers)) {
     addOffer(rows, offer);
   }
 
-  for (const call of inPeriod) {
-    addCall(rows, call);
+  for (const count of counts) {
+    addCount(rows, count);
   }
 
-  return [...rows.values()].map((row) => ({ ...row, holders: row.holders.sort(), lastUsed: latestEver.get(row.name) ?? null })).sort(bySourceThenName);
+  return [...rows.values()].map((row) => ({ ...row, holders: row.holders.sort() })).sort(bySourceThenName);
 }
 
-// Oldest first, so the newest offer's source and summary are the ones left on each row.
+export function isOfferedToChats(row: ToolCatalogRow): boolean {
+  return row.holders.includes(CHAT_HOLDER);
+}
+
+// Oldest first, so the newest offer's source, summary and parameters are the ones left on each row.
 function byOfferedAt(offers: ToolOffer[]): ToolOffer[] {
   return [...offers].sort((left, right) => left.offeredAt.localeCompare(right.offeredAt));
 }
 
 function addOffer(rows: Map<string, ToolCatalogRow>, offer: ToolOffer): void {
   for (const tool of offer.tools) {
-    const row = rows.get(tool.name) ?? { ...tool, holders: [], calls: 0, failed: 0, lastUsed: null };
+    const row = rows.get(tool.name) ?? { ...tool, ...NO_CALLS, holders: [], parameters: null };
 
-    rows.set(tool.name, { ...row, ...tool, holders: [...new Set([...row.holders, offer.holder])] });
+    rows.set(tool.name, { ...row, ...tool, parameters: tool.parameters ?? row.parameters, holders: [...new Set([...row.holders, offer.holder])] });
   }
 }
 
-function addCall(rows: Map<string, ToolCatalogRow>, call: DataAccessCall): void {
-  const row = rows.get(call.tool) ?? { name: call.tool, summary: "", source: SEEN_IN_CALLS_ONLY, holders: [], calls: 0, failed: 0, lastUsed: null };
-  const failed = call.outcome === "ok" ? 0 : 1;
+function addCount(rows: Map<string, ToolCatalogRow>, count: ToolCallCount): void {
+  const { tool, ...outcomes } = count;
+  const row = rows.get(tool) ?? { name: tool, summary: "", source: SEEN_IN_CALLS_ONLY, ...NO_CALLS, holders: [], parameters: null };
 
-  rows.set(call.tool, { ...row, calls: row.calls + 1, failed: row.failed + failed });
+  rows.set(tool, { ...row, ...outcomes });
 }
 
 function bySourceThenName(left: ToolCatalogRow, right: ToolCatalogRow): number {
