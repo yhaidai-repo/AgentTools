@@ -170,6 +170,8 @@ export { deleteFlowCommand } from "./commands/deleteFlowCommand";
 export { moveFlowCommand } from "./commands/moveFlowCommand";
 export { runFlowCommand } from "./commands/runFlowCommand";
 export { cancelFlowExecutionCommand } from "./commands/cancelFlowExecutionCommand";
+export { rerunFlowExecutionCommand } from "./commands/rerunFlowExecutionCommand";
+export { startOverFlowExecutionCommand } from "./commands/startOverFlowExecutionCommand";
 export { listFlowsCommand } from "./commands/listFlowsCommand";
 export { getFlowCommand } from "./commands/getFlowCommand";
 export { listFlowExecutionsCommand } from "./commands/listFlowExecutionsCommand";

@@ -72,7 +72,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             {
                 await transaction.CommitAsync(cancellation);
 
-                return new FlowAdvanceResult(executionId, execution?.Status, []);
+                return new FlowAdvanceResult(executionId, execution?.Status, [], execution);
             }
 
             var graph = FlowGraph.Of(FlowJson.Parse(execution.Definition));
@@ -99,7 +99,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
 
         logger.LogInformation("flow {Execution}: {Status}, created {Created}", executionId, execution.Status, created.Count == 0 ? "nothing" : string.Join(", ", created.Select(task => task.Id)));
 
-        return new FlowAdvanceResult(executionId, execution.Status, created.Select(task => task.Id).ToList());
+        return new FlowAdvanceResult(executionId, execution.Status, created.Select(task => task.Id).ToList(), execution);
     }
 
     // The PBI the execution's tasks belong to: the target PBI, or the target task's (a task without one gives none).
@@ -181,7 +181,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
     private async Task InsertTargetHandoffAsync(string flowName, LocalItem task, string title, string targetId, CancellationToken cancellation)
     {
         var target = await db.LocalItems.AsNoTracking().SingleAsync(item => item.Id == targetId, cancellation);
-        var criteria = ItemData.StringOf(target.Data, "doneWhen") ?? ItemData.StringOf(target.Data, "goal");
+        var criteria = ItemData.AcceptanceCriteriaOf(target.Data);
         var lines = new[] { $"{flowName} → {title}: continue with the task {target.Title}", target.Body, criteria is null ? null : $"Acceptance criteria: {criteria}" };
         var agent = AgentStages.AgentIdOf(target.Assignee) ?? target.Assignee;
 
@@ -202,7 +202,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
     // in Done and nothing created inside the execution is open. A node the engine never creates (optional-only) counts
     // as skipped unless an agent created its task; what agents created inside the execution must close, in any way,
     // before the execution is done (assumption).
-    private static void Settle(FlowExecution execution, FlowGraph graph, FlowExecutionTasks tasks, List<LocalItem> created)
+    private void Settle(FlowExecution execution, FlowGraph graph, FlowExecutionTasks tasks, List<LocalItem> created)
     {
         var failed = graph.AgentNodes.Select(node => tasks.Of(node.Id)).FirstOrDefault(task => task is not null && tasks.IsEngineTask(task) && Failing.Contains(task.Status));
 
@@ -223,8 +223,10 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             Finish(execution, FlowStatuses.Done, null);
     }
 
-    private static void Finish(FlowExecution execution, string status, string? error)
+    private void Finish(FlowExecution execution, string status, string? error)
     {
+        FlowExecutionHistory.Add(db, execution.Id, execution.Status, status, Actor);
+
         execution.Status = status;
         execution.Error = error;
         execution.FinishedAt = DateTime.UtcNow;

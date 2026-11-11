@@ -173,8 +173,8 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
     {
         var data = type.Kind == ItemKinds.Docs ? DocsData(task) : AgentData(task);
 
-        data["createdBy"] = CreatedBy;
-        data["doneWhen"] = task.AcceptanceCriteria.Trim();
+        data[ItemData.CreatedBy] = CreatedBy;
+        data[ItemData.DoneWhen] = task.AcceptanceCriteria.Trim();
 
         if (task.RunConfig is not null)
             data[RunConfigs.Key] = RunConfigs.ToElement(task.RunConfig);
@@ -190,7 +190,7 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
 
     private static Dictionary<string, object?> AgentData(NewTask task)
     {
-        return new() { ["goal"] = task.AcceptanceCriteria.Trim(), ["repos"] = task.PbiId is null ? task.Repos : Array.Empty<string>() };
+        return new() { [ItemData.Goal] = task.AcceptanceCriteria.Trim(), ["repos"] = task.PbiId is null ? task.Repos : Array.Empty<string>() };
     }
 
     // The tech-writer's request task (user decision 2026-10-15): no note is named; the tech-writer finds the notes the

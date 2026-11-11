@@ -5,6 +5,8 @@ type Row = Record<string, any>;
 
 export interface FakeFlowOptions {
   definition: FlowDefinition;
+  /** The execution's status; running when left out. */
+  executionStatus?: string;
   /** The task the execution already has for the node being called (found by its key), if any. */
   existing?: { id: string; status: string; data: Row } | null;
   /** The ids of the node's other required predecessors' tasks that exist. */
@@ -31,7 +33,7 @@ export function fakeFlowDb(options: FakeFlowOptions): FakeFlowDb {
   const updated: { data: Row }[] = [];
   const db = {
     select: (shape: Row) => ({ from: (table: unknown) => ({ where: () => resultOf(rowsOf(options, table, shape)) }) }),
-    execute: async () => ({ rows: [{ id: "AT-7-002" }] }),
+    execute: async () => ({ rows: [{ id: "AT-7-002", status: options.executionStatus ?? "running" }] }),
     insert: (table: unknown) => ({
       values: async (value: Row) => {
         if (table === localItem) saved.push(value);

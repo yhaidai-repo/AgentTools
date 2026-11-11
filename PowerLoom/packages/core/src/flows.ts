@@ -78,6 +78,8 @@ export function executionOf(row: typeof flowExecution.$inferSelect, tasks: reado
     error: row.error,
     startedAt: row.startedAt,
     finishedAt: row.finishedAt,
+    startedOverFrom: row.startedOverFrom,
+    warnings: [],
     definition,
     steps: flowStepsOf(row.id, row.status, definition, tasks),
     startedBy: startedByOf(event),

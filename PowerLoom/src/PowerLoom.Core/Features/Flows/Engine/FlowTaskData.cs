@@ -24,6 +24,7 @@ public static class FlowTaskData
     public const string CreatedBy = "flow";
     public const string ReadsReview = "readsReview";
     public const string ImplementKind = "implement";
+    public const string StartedOverFrom = "startedOverFrom";
 
     private const int TitleMax = 120;
     private const string CustomPrefix = "XT";

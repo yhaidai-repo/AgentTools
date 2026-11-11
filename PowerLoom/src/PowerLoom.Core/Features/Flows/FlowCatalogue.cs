@@ -5,6 +5,7 @@ using PowerLoom.Features.Flows.Models;
 using PowerLoom.Infrastructure.AgentConfig;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
+using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Vaults;
 
 namespace PowerLoom.Features.Flows;
@@ -104,8 +105,13 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
         if (await db.FlowExecutions.AnyAsync(execution => execution.FlowId == id && execution.Status == FlowStatuses.Running, cancellation))
             return Outcome<string>.Failure(Problem.Conflict($"Flow {id} has a running execution; cancel it first."));
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+
+        await db.StatusHistories.Where(row => row.EntityKind == EntityKind.FlowExecution && db.FlowExecutions.Any(execution => execution.FlowId == id && execution.Id == row.EntityId)).ExecuteDeleteAsync(cancellation);
+
         db.Flows.Remove(flow);
         await db.SaveChangesAsync(cancellation);
+        await transaction.CommitAsync(cancellation);
 
         return Outcome<string>.Success(flow.Name);
     }

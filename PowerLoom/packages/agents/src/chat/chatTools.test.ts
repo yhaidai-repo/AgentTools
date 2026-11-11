@@ -198,7 +198,7 @@ describe("a chat session's tools", () => {
   });
 });
 
-const FLOW_TOOLS = ["flow_save", "flow_move", "flow_delete", "flow_run", "flow_cancel", "flow_list", "flow_get", "flow_executions", "flow_execution"];
+const FLOW_TOOLS = ["flow_save", "flow_move", "flow_delete", "flow_run", "flow_cancel", "flow_rerun", "flow_startOver", "flow_list", "flow_get", "flow_executions", "flow_execution"];
 const SCOPE_INPUTS = ["flowId", "executionId"];
 
 function flowCommands() {
@@ -227,7 +227,7 @@ describe("a chat session's Flow tools", () => {
   it("say in every writer's description what to ask, confirm, show or offer first", () => {
     const writers = FLOW_TOOLS.map(sessionToolByName).filter((tool) => tool.annotations?.readOnly !== true);
 
-    assert.equal(writers.length, 5);
+    assert.equal(writers.length, 7);
     assert.deepEqual(writers.filter((tool) => !ASK_OR_CONFIRM.test(tool.description)).map((tool) => tool.name), []);
   });
 

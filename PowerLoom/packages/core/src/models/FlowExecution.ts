@@ -19,6 +19,10 @@ export interface FlowExecution {
   finishedAt: Date | null;
   definition: FlowDefinition;
   steps: FlowExecutionStep[];
+  /** What a start over could not do after it committed (a runner that did not stop a running step); empty otherwise. */
+  warnings: string[];
+  /** The execution this one started over (a start over carries no sync event of its own); null otherwise. */
+  startedOverFrom: string | null;
   /** The sync event that started it; null for a run started by hand. */
   startedBy: FlowStartedBy | null;
 }

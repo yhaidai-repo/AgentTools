@@ -32,13 +32,19 @@ public static class TaskRerun
         if (task is null || !IsRerunnable(task))
             return Outcome<string>.Failure(Problem.Conflict($"{itemId} isn't a finished or failed agent task of {ItemScope.PbiLabel(adoId)}."));
 
+        await ReopenAsync(db, task, startOver, cancellation);
+
+        return Outcome<string>.Success(task.Id);
+    }
+
+    // The reopening itself, for a task the caller has found and checked (a flow execution's re-run reopens a cancelled one too).
+    public static async Task ReopenAsync(PowerLoomDbContext db, LocalItem task, bool startOver, CancellationToken cancellation)
+    {
         task.Attempts = 0;
         task.HeldBy = EmptyHeldBy;
         task.HandedOnAt = null;
         task.StartOver = startOver;
 
         await ItemStatusChange.SetAsync(db, task, ItemStatus.Open, Actor, null, cancellation);
-
-        return Outcome<string>.Success(task.Id);
     }
 }

@@ -49,6 +49,12 @@ public static class Bugs
             """, cancellation);
     }
 
+    // A start over: the bugs the old execution found are the new execution's, so none is left with an execution that ended.
+    public static Task MoveExecutionAsync(PowerLoomDbContext db, string fromExecutionId, string toExecutionId, CancellationToken cancellation)
+    {
+        return db.Bugs.Where(bug => bug.HandledExecutionId == fromExecutionId).ExecuteUpdateAsync(set => set.SetProperty(bug => bug.HandledExecutionId, toExecutionId), cancellation);
+    }
+
     // The bug was reopened: it appears again. No row (the item is no bug) changes nothing.
     public static Task AppearAgainAsync(PowerLoomDbContext db, int workItemId, CancellationToken cancellation)
     {

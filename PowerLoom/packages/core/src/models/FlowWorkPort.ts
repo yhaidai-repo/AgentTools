@@ -18,4 +18,8 @@ export interface FlowWorkPort {
   runFlow(id: string, vault: string, target: FlowTarget): Promise<Outcome<FlowExecution>>;
   // Cancels a running execution; the execution as it is now.
   cancelFlowExecution(id: string): Promise<Outcome<FlowExecution>>;
+  // Runs a failed, cancelled or done execution of the vault again (a done one needs `nodeIds`, the steps to reopen); the execution as it is now.
+  rerunFlowExecution(id: string, vault: string, nodeIds: string[], startOver: boolean): Promise<Outcome<FlowExecution>>;
+  // Starts an execution over: a new one on the same target and the flow as it is now (a running one is cancelled first when `cancelRunning`); the new execution.
+  startOverFlowExecution(id: string, vault: string, cancelRunning: boolean): Promise<Outcome<FlowExecution>>;
 }

@@ -7,7 +7,9 @@ import { listRunsCommand } from "./listRunsCommand";
 import { listTasksCommand } from "./listTasksCommand";
 import { moveFlowCommand } from "./moveFlowCommand";
 import { runFlowCommand } from "./runFlowCommand";
+import { rerunFlowExecutionCommand } from "./rerunFlowExecutionCommand";
 import { saveFlowCommand } from "./saveFlowCommand";
+import { startOverFlowExecutionCommand } from "./startOverFlowExecutionCommand";
 
 const definition = {
   nodes: [
@@ -74,6 +76,46 @@ describe("the flow commands", () => {
     assert.deepEqual(runFlowCommand.input.parse({ id: "FL-001", vault: "work", target: { kind: "new-task", title: " Fix it ", description: "What to do", acceptanceCriteria: "It works" } }).target, { kind: "new-task", title: "Fix it", description: "What to do", acceptanceCriteria: "It works", repos: [], approval: "ask" });
     assert.deepEqual(runFlowCommand.input.parse({ id: "FL-001", vault: "work", target: { kind: "new-task", title: "Fix it", description: "What to do", acceptanceCriteria: "It works", repos: ["Sample Repo"], approval: "auto" } }).target, { kind: "new-task", title: "Fix it", description: "What to do", acceptanceCriteria: "It works", repos: ["Sample Repo"], approval: "auto" });
     assert.equal(runFlowCommand.input.safeParse({ id: "FL-001", vault: "work", target: { kind: "new-task", title: "Fix it", description: "What to do", acceptanceCriteria: "It works", approval: "maybe" } }).success, false);
+  });
+
+  it("re-run an execution through PowerLoom, with the steps and the start-over choice, and pass its refusal on", async () => {
+    const calls: unknown[] = [];
+    const powerloom = {
+      rerunFlowExecution: async (id: string, vault: string, nodeIds: string[], startOver: boolean) => (calls.push(["rerun", id, vault, nodeIds, startOver]), nodeIds.length === 0 ? { ok: false, error: "Execution FX-002 is done: name the steps to re-run (nodeIds)." } : { ok: true, value: { id, status: "running" } }),
+    };
+    const context = { powerloom } as unknown as CommandContext;
+
+    const failed = await rerunFlowExecutionCommand.run(context, rerunFlowExecutionCommand.input.parse({ id: "FX-001", vault: "work" }));
+    const chosen = await rerunFlowExecutionCommand.run(context, rerunFlowExecutionCommand.input.parse({ id: " FX-002 ", vault: "work", nodeIds: ["plan", " build "], startOver: true }));
+
+    assert.deepEqual(failed, { ok: false, error: "Execution FX-002 is done: name the steps to re-run (nodeIds)." });
+    assert.deepEqual(chosen, { ok: true, value: { id: "FX-002", status: "running" } });
+    assert.deepEqual(calls, [["rerun", "FX-001", "work", [], false], ["rerun", "FX-002", "work", ["plan", "build"], true]]);
+    assert.equal(rerunFlowExecutionCommand.input.safeParse({ id: "FX-001", vault: "work", nodeIds: [""] }).success, false);
+    assert.equal(rerunFlowExecutionCommand.input.safeParse({ id: "", vault: "work" }).success, false);
+    assert.equal(rerunFlowExecutionCommand.input.safeParse({ id: "FX-001" }).success, false);
+  });
+
+  it("start an execution over through PowerLoom, and cancel a running one only when told to", async () => {
+    const calls: unknown[] = [];
+    const powerloom = { startOverFlowExecution: async (id: string, vault: string, cancelRunning: boolean) => (calls.push(["startOver", id, vault, cancelRunning]), { ok: true, value: { id: "FX-009", status: "running" } }) };
+    const context = { powerloom } as unknown as CommandContext;
+
+    const plain = await startOverFlowExecutionCommand.run(context, startOverFlowExecutionCommand.input.parse({ id: "FX-001", vault: "work" }));
+    const cancelling = await startOverFlowExecutionCommand.run(context, startOverFlowExecutionCommand.input.parse({ id: "FX-002", vault: "work", cancelRunning: true }));
+
+    assert.deepEqual(plain, { ok: true, value: { id: "FX-009", status: "running" } });
+    assert.deepEqual(cancelling, { ok: true, value: { id: "FX-009", status: "running" } });
+    assert.deepEqual(calls, [["startOver", "FX-001", "work", false], ["startOver", "FX-002", "work", true]]);
+    assert.equal(startOverFlowExecutionCommand.input.safeParse({ id: "FX-001", vault: "work", cancelRunning: "yes" }).success, false);
+  });
+
+  it("say in both descriptions that they start paid agent runs and to ask the user first", () => {
+    for (const command of [rerunFlowExecutionCommand, startOverFlowExecutionCommand]) {
+      assert.match(command.description, /paid agent runs/, command.name);
+      assert.match(command.description, /Ask the user first/, command.name);
+      assert.notEqual(command.effect, "read", command.name);
+    }
   });
 
   it("move a flow's group through PowerLoom, with a finite position and nothing else", async () => {

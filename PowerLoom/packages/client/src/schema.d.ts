@@ -1076,6 +1076,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/flow-executions/{id}/rerun": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_flow_executions_id_rerun
+         * @description POST_api_flow_executions_id_rerun
+         */
+        post: operations["POST_api_flow_executions_id_rerun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/flow-executions/{id}/start-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_flow_executions_id_start_over
+         * @description POST_api_flow_executions_id_start_over
+         */
+        post: operations["POST_api_flow_executions_id_start_over"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/drafts": {
         parameters: {
             query?: never;
@@ -2804,6 +2844,8 @@ export interface components {
             finishedAt: null | string;
             definition: components["schemas"]["FlowDefinitionInput"];
             steps: components["schemas"]["FlowStepView"][];
+            startedOverFrom?: null | string;
+            warnings?: null | string[];
         };
         FlowInput: {
             id: null | string;
@@ -3032,6 +3074,12 @@ export interface components {
             adoId: number;
             /** Format: int32 */
             parentId: number;
+        };
+        RerunFlowExecutionInput: {
+            vault: string;
+            nodeIds?: null | string[];
+            /** @default false */
+            startOver: boolean;
         };
         RerunRequest: {
             tasks: components["schemas"]["TaskRef"][];
@@ -3272,6 +3320,11 @@ export interface components {
             server: string;
             database: string;
             enabled: boolean;
+        };
+        StartOverFlowInput: {
+            vault: string;
+            /** @default false */
+            cancelRunning: boolean;
         };
         /** @enum {unknown} */
         StateLevel: "ok" | "degraded" | "failed";
@@ -5111,6 +5164,58 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowExecutionView"];
+                };
+            };
+        };
+    };
+    POST_api_flow_executions_id_rerun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RerunFlowExecutionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowExecutionView"];
+                };
+            };
+        };
+    };
+    POST_api_flow_executions_id_start_over: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartOverFlowInput"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

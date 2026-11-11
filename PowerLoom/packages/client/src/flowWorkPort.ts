@@ -32,6 +32,16 @@ export function flowWorkPort(powerloom: PowerLoomClient): FlowWorkPort {
 
       return data ? { ok: true, value: executionOf(data) } : powerloomFailure(error, response);
     },
+    async rerunFlowExecution(id, vault, nodeIds, startOver) {
+      const { data, error, response } = await powerloom.POST("/api/flow-executions/{id}/rerun", { params: { path: { id } }, body: { vault, nodeIds, startOver } });
+
+      return data ? { ok: true, value: executionOf(data) } : powerloomFailure(error, response);
+    },
+    async startOverFlowExecution(id, vault, cancelRunning) {
+      const { data, error, response } = await powerloom.POST("/api/flow-executions/{id}/start-over", { params: { path: { id } }, body: { vault, cancelRunning } });
+
+      return data ? { ok: true, value: executionOf(data) } : powerloomFailure(error, response);
+    },
   };
 }
 
@@ -94,6 +104,8 @@ function executionOf(view: components["schemas"]["FlowExecutionView"]): FlowExec
     finishedAt: view.finishedAt ? new Date(view.finishedAt) : null,
     definition: definitionOf(view.definition),
     // The API's step view carries no run id; the Flow app re-reads the execution from the database, which does.
+    startedOverFrom: view.startedOverFrom ?? null,
+    warnings: view.warnings ?? [],
     // A run started here is by hand; the Flow app re-reads the execution from the database, which knows the event.
     startedBy: null,
     steps: view.steps.map((step) => ({ nodeId: step.nodeId, itemId: step.itemId ?? null, status: step.status as FlowExecution["steps"][number]["status"], runs: step.runs, lastRunId: null, agent: step.agent, kind: step.kind })),
