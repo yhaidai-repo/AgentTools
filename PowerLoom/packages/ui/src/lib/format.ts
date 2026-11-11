@@ -7,17 +7,21 @@ export function formatTokens(count: number): string {
 }
 
 // Two decimals everywhere (user, 2026-10-18: $0.6916 next to $15.27 read unevenly); a cheap run under a cent says so
-// instead of showing $0.00.
+// instead of showing $0.00. A sum that includes a run counted at its token cost, because the provider reported no total for
+// it, reads "≈ $0.35 (estimated)"; with no amount at all it is unknown.
 export function formatUsd(amount: number | null, accountingComplete = true): string {
-  if (amount === null || !accountingComplete) {
+  if (amount === null) {
     return "Unknown";
   }
 
-  if (amount > 0 && amount < 0.01) {
-    return "<$0.01";
-  }
+  const text = amount > 0 && amount < 0.01 ? "<$0.01" : `$${amount.toFixed(2)}`;
 
-  return `$${amount.toFixed(2)}`;
+  return accountingComplete ? text : `≈ ${text} (estimated)`;
+}
+
+// "1 run estimated", for a total that counts some runs at their token cost.
+export function formatEstimatedRuns(count: number): string {
+  return `${count} ${count === 1 ? "run" : "runs"} estimated`;
 }
 
 const MINUTE_SECONDS = 60;

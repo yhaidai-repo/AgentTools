@@ -26,7 +26,7 @@ it("renders measured costs in each actual SVG tooltip, including combined segmen
   assert.deepEqual(titles(AGENT_METRICS.cost.format, [12.5, 3.25]), ["2026-10-27 · Autotest: $12.50", "2026-10-27 · Design: $3.25"]);
   assert.deepEqual(titles(AGENT_METRICS.cost.format, [12.5, 3.25], true), ["2026-10-27 · Autotest / Design: $12.50 + $3.25"]);
   assert.equal(formatUsd(null), "Unknown");
-  assert.equal(formatUsd(12.5, false), "Unknown");
+  assert.equal(formatUsd(12.5, false), "≈ $12.50 (estimated)");
 });
 
 it("preserves token, duration and run tooltips", () => {

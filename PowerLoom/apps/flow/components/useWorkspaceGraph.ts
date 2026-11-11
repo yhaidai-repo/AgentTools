@@ -32,6 +32,7 @@ import {
 } from "@/lib/workspace";
 import type { CanvasNode } from "@/models/CanvasNode";
 import type { FlowEdge } from "@/models/FlowDefinition";
+import type { RunningExecution } from "@/models/RunningExecution";
 import type { FlowAgent } from "@/models/FlowAgent";
 import type { FlowSettings } from "@/models/FlowSettings";
 import type { PipelineFrame } from "@/models/PipelineFrame";
@@ -50,7 +51,7 @@ export interface WorkspaceGraphOptions {
   /** False until the viewer's collapsed pipelines are known: the frames' sizes, and so any overlap, depend on them. */
   ready: boolean;
   /** The execution that runs now, by flow id (read live from the page, not kept here). */
-  running: ReadonlyMap<string, string>;
+  running: ReadonlyMap<string, RunningExecution>;
   onRenamed(from: string, to: string): void;
   onRemoved(id: string): void;
 }
@@ -304,8 +305,8 @@ function openedState(flow: WorkspaceFlow, definition: ReturnType<typeof pipeline
   return { name: flow.name, settings: flow.settings, saved: snapshotOf(flow.name, definition, flow.settings), version: flow.version, savedAt: flow.updatedAt, problems: [], busy: false, frame };
 }
 
-function viewOf(id: string, state: PipelineState, sharedTrigger: number, dirty: boolean, collapsed: boolean, agentCount: number, runningExecutionId: string | null, selected: boolean): PipelineView {
-  return { id, name: state.name, settings: state.settings, sharedTrigger, saved: state.saved !== null, dirty, busy: state.busy, problems: state.problems, collapsed, agentCount, runningExecutionId, selected };
+function viewOf(id: string, state: PipelineState, sharedTrigger: number, dirty: boolean, collapsed: boolean, agentCount: number, running: RunningExecution | null, selected: boolean): PipelineView {
+  return { id, name: state.name, settings: state.settings, sharedTrigger, saved: state.saved !== null, dirty, busy: state.busy, problems: state.problems, collapsed, agentCount, runningExecutionId: running?.id ?? null, running, selected };
 }
 
 // The other pipelines' saved settings: a flow that was never saved starts nothing yet.

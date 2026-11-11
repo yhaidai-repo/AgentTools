@@ -6,7 +6,7 @@ import { periodStart } from "@/lib/periodStart";
 import { periodOf } from "@/lib/ranges";
 import { withWriteActions } from "@/lib/vaultNoteWrites";
 import { listVaultNotes, notesWrittenByPowerLoom } from "@/lib/vaultNotes";
-import { ALL_AGENTS, agentChoices, isUsed, noteUsage, useCount } from "@/lib/vaultUsage";
+import { ALL_AGENTS, agentChoices, eventsInPeriod, isUsed, noteUsage, useCount } from "@/lib/vaultUsage";
 import { readUsageEvents } from "@powerloom/vault";
 import { MostUsedPanel } from "./MostUsedPanel";
 import { NotUsedPanel } from "./NotUsedPanel";
@@ -31,6 +31,7 @@ export async function UsageTab({ root, vault, params, tabs }: { root: string; va
   const agent = agents.find((choice) => choice === params.agent) ?? ALL_AGENTS;
   const since = await periodStart(range, vault);
   const usage = noteUsage(notes, events, since, agent);
+  const counted = eventsInPeriod(events, since, agent);
   const written = await withWriteActions(getDb(), vault, notesWrittenByPowerLoom(notes, since));
   const used = usage.filter(isUsed).sort((a, b) => useCount(b) - useCount(a)).slice(0, MOST_USED);
   const unused = usage.filter((entry) => !isUsed(entry)).sort((a, b) => (a.lastUsed?.getTime() ?? 0) - (b.lastUsed?.getTime() ?? 0));
@@ -46,7 +47,7 @@ export async function UsageTab({ root, vault, params, tabs }: { root: string; va
       <div className="band">
         <StatTile label="Notes" value={String(notes.length)} />
         <StatTile label="Written by PowerLoom" value={String(written.length)} note={`${created} new · ${written.length - created} updated`} />
-        <StatTile label="Usage events" value={String(events.length)} note={loggedSince ? <>logged since <TimeAgo date={loggedSince} /></> : "none logged yet"} />
+        <StatTile label="Usage events" value={String(counted.length)} note={loggedSince ? <>in the period, of {events.length} logged since <TimeAgo date={loggedSince} /></> : "none logged yet"} />
         <StatTile label="Not used" value={String(unused.length)} note="in the period" />
       </div>
       <WrittenNotesPanel vault={vault} notes={written} page={Number(params.page) || 1} size={Number(params.size) || 0} keep={keep} />

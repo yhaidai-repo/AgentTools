@@ -101,19 +101,66 @@
   text-decoration: none;
 }
 
-/* The flow's trigger and approval selects: a size smaller than a form field, as the header's other controls. */
-.pipeline-header select {
-  flex: none;
+/* One height for every control on the header line, as the icon buttons: the execution chip, the Ask | Auto switch and
+   the trigger's pill. */
+.pipeline-header .badge,
+.pipeline-header .approval-switch,
+.pipeline-header .trigger-menu .dropdown-trigger {
+  box-sizing: border-box;
   height: 24px;
-  padding: 0 4px;
+}
+
+.pipeline-header .badge,
+.pipeline-header .approval-option {
   font-size: 12px;
 }
 
-.pipeline-header .trigger-note {
-  flex: none;
+.pipeline-header .badge {
+  padding: 0 10px;
+}
+
+.pipeline-header .approval-option {
+  padding: 0 10px;
+  line-height: 22px;
+}
+
+.pipeline-header .trigger-menu .dropdown-trigger {
+  gap: 6px;
+  padding: 0 10px;
   font-size: 12px;
+}
+
+/* The flow's trigger: a lightning icon, muted while it runs by hand only, lit while a trigger is set, an amber dot while
+   other flows share the trigger. */
+.pipeline-header .trigger-menu {
+  flex: none;
+}
+
+/* While the trigger's menu is open its pipeline sits above every card: React Flow draws the agent cards over their
+   group, so the menu dropping over the frame would be hidden behind them. The node's z-index is inline, hence !important. */
+.react-flow__node-pipeline:has(.trigger-menu .dropdown-trigger[aria-expanded="true"]) {
+  z-index: 2000 !important;
+}
+
+.pipeline-header .trigger-icon {
+  position: relative;
+  display: inline-flex;
   color: var(--muted);
-  white-space: nowrap;
+}
+
+.pipeline-header .trigger-icon.on {
+  color: var(--accent);
+}
+
+.pipeline-header .trigger-icon.shared::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
 }
 
 .pipeline-header .agent-summary {

@@ -13,11 +13,17 @@ import { JsonlUsageStore } from "./stores/JsonlUsageStore";
 import { PostgresUsageStore } from "./stores/PostgresUsageStore";
 import type { UsageStore } from "./models/UsageStore";
 
-test("requires a finite positive reservation covering the known charge", () => {
-  for (const budgetReservationUsd of [undefined, null, 0, -1, 5, NaN, Infinity]) {
-    assert.throws(() => budgetCost({ costUsd: 6, accountingComplete: false, budgetReservationUsd }), /accounting is incomplete/);
+test("a run without a provider total and without a usable reservation counts at its token cost, or $0 with none", () => {
+  for (const budgetReservationUsd of [undefined, null, 0, -1, NaN, Infinity]) {
+    assert.equal(budgetCost({ costUsd: 0, accountingComplete: false, budgetReservationUsd }), 0);
+    assert.equal(budgetCost({ costUsd: 6, accountingComplete: false, budgetReservationUsd }), 6);
   }
+});
+
+test("a run without a provider total counts at its reservation when that is larger than its token cost", () => {
+  assert.equal(budgetCost({ costUsd: 0, accountingComplete: false, budgetReservationUsd: 10 }), 10);
   assert.equal(budgetCost({ costUsd: 6, accountingComplete: false, budgetReservationUsd: 10 }), 10);
+  assert.equal(budgetCost({ costUsd: 6, accountingComplete: false, budgetReservationUsd: 5 }), 6);
   assert.equal(budgetCost({ costUsd: 6, accountingComplete: true, budgetReservationUsd: 10 }), 6);
 });
 
@@ -39,6 +45,7 @@ async function checkReservation(store: UsageStore, scope: string, pool?: Pool) {
   assert.equal((await guard.canStart({ scope })).allowed, false, "reservation still consumes the original daily limit");
   const totals = (await store.totals({ from: new Date(0), match: { scope } }, "scope"))[0];
   assert.equal(totals.accountingComplete, false);
+  assert.equal(totals.estimatedRuns, 1);
   assert.equal(totals.costUsd, 16.5, "historical cost is not replaced with the reservation");
   const record = (await store.records({ from: new Date(0), match: { scope } })).find(r => r.runId === scope)!;
   assert.equal(record.costUsd, 6);

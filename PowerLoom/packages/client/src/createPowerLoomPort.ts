@@ -177,7 +177,5 @@ function chatRequest(target: ChatTarget): components["schemas"]["OpenChatRequest
       return { kind: "review", id: String(target.prId) };
     case "vault":
       return { kind: "vault", id: target.vault };
-    case "import":
-      return { kind: "import", id: target.vault, folder: target.folder };
   }
 }

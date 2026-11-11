@@ -2,7 +2,7 @@
 export { mountedVaultRoot, vaultRootOf } from "./vaultRoot";
 export { listVaultNotes, notesWrittenByPowerLoom } from "./vaultNotes";
 export { withWriteActions } from "./vaultNoteWrites";
-export { ALL_NOTE_AGENTS, noteAgentChoices, isNoteUsed, noteUsage, useCount } from "./vaultUsage";
+export { ALL_NOTE_AGENTS, eventsInPeriod, noteAgentChoices, isNoteUsed, noteUsage, useCount } from "./vaultUsage";
 export { WWW_LOG_PATH, isOpenWww, readVaultRegisters } from "./vaultRegisters";
 export { REGISTERS, registerRows, wwwRows, type RegisterKey } from "./registerRows";
 export { listVaultNotesCommand } from "../commands/listVaultNotesCommand";

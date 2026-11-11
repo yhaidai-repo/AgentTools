@@ -154,10 +154,13 @@
   color: var(--muted);
 }
 
+/* The task id links to the task, above the row's own link. */
 .flow-tasks .step-id {
+  position: relative;
+  z-index: 1;
   flex: none;
   font: 500 12px var(--font-mono);
-  color: var(--muted);
+  color: var(--accent);
 }
 
 .flow-tasks .step-ask {

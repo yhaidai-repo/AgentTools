@@ -8,7 +8,7 @@ public sealed class ChatConversations(IEnumerable<IChatTarget> targets, ChatLaun
 {
     public async Task<Outcome<ChatConversationChoices>> ChoicesAsync(ChatKind kind, string id, string? search, CancellationToken cancellation)
     {
-        if (kind is ChatKind.Vault or ChatKind.Import || string.IsNullOrWhiteSpace(id) || search?.Length > 200)
+        if (kind is ChatKind.Vault || string.IsNullOrWhiteSpace(id) || search?.Length > 200)
             return Outcome<ChatConversationChoices>.Failure(Problem.Invalid("Choose a PBI, item or review and a search of at most 200 characters."));
 
         var launcher = await launchers.CurrentAsync(cancellation);

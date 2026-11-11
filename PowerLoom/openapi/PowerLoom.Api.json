@@ -724,101 +724,6 @@
         }
       }
     },
-    "/api/vaults/{vault}/sync-handlers": {
-      "get": {
-        "tags": [
-          "PowerLoom.Features.SyncHandlers.SyncHandlersEndpoints"
-        ],
-        "summary": "GET_api_vaults_vault_sync_handlers",
-        "description": "GET_api_vaults_vault_sync_handlers",
-        "operationId": "GET_api_vaults_vault_sync_handlers",
-        "parameters": [
-          {
-            "name": "vault",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SyncHandlersSetting"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "PowerLoom.Features.SyncHandlers.SyncHandlersEndpoints"
-        ],
-        "summary": "PUT_api_vaults_vault_sync_handlers",
-        "description": "PUT_api_vaults_vault_sync_handlers",
-        "operationId": "PUT_api_vaults_vault_sync_handlers",
-        "parameters": [
-          {
-            "name": "vault",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SaveSyncHandlersRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SyncHandlersSetting"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/status": {
       "get": {
         "tags": [
@@ -6062,8 +5967,7 @@
           "pbi",
           "item",
           "review",
-          "vault",
-          "import"
+          "vault"
         ]
       },
       "ChatLink": {
@@ -7741,7 +7645,8 @@
       "LauncherAvailability": {
         "required": [
           "label",
-          "problem"
+          "problem",
+          "setUpVaults"
         ],
         "type": "object",
         "properties": {
@@ -7753,6 +7658,12 @@
               "null",
               "string"
             ]
+          },
+          "setUpVaults": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -7845,12 +7756,6 @@
           },
           "id": {
             "type": "string"
-          },
-          "folder": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "destination": {
             "oneOf": [
@@ -8334,6 +8239,13 @@
               "null",
               "string"
             ]
+          },
+          "reportingRunId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -8940,27 +8852,6 @@
           }
         }
       },
-      "SaveSyncHandlersRequest": {
-        "required": [
-          "ado",
-          "pr"
-        ],
-        "type": "object",
-        "properties": {
-          "ado": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "pr": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
       "SaveTaskNotesRequest": {
         "required": [
           "text",
@@ -9466,21 +9357,6 @@
             "items": {
               "type": "string"
             }
-          }
-        }
-      },
-      "SyncHandlersSetting": {
-        "required": [
-          "ado",
-          "pr"
-        ],
-        "type": "object",
-        "properties": {
-          "ado": {
-            "type": "string"
-          },
-          "pr": {
-            "type": "string"
           }
         }
       },
@@ -10279,9 +10155,6 @@
     },
     {
       "name": "PowerLoom.Features.Tasks.AttachToTask.TaskAttachmentsEndpoint"
-    },
-    {
-      "name": "PowerLoom.Features.SyncHandlers.SyncHandlersEndpoints"
     },
     {
       "name": "PowerLoom.Features.Status.StatusEndpoint"

@@ -1,4 +1,5 @@
 import type { FlowSettings } from "./FlowSettings";
+import type { RunningExecution } from "./RunningExecution";
 
 /** A pipeline as its header shows it. */
 export interface PipelineView {
@@ -15,6 +16,8 @@ export interface PipelineView {
   /** How many agents the pipeline holds: a collapsed header says it, since the cards are hidden. */
   agentCount: number;
   runningExecutionId: string | null;
+  /** The running execution and its pill, for the header's chip. */
+  running: RunningExecution | null;
   /** One of its nodes is selected: the frame and the header's controls show as on hover. */
   selected: boolean;
 }

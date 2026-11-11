@@ -45,6 +45,26 @@ public sealed class CodexDesktopLauncherTests
     }
 
     [Fact]
+    public void A_vault_is_never_set_up_because_Codex_leaves_nothing_in_it()
+    {
+        var vault = Directory.CreateTempSubdirectory("codex-launcher-").FullName;
+
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(vault, ".codex"));
+            File.WriteAllText(Path.Combine(vault, ".codex", "config.toml"), "");
+            File.WriteAllText(Path.Combine(vault, "AGENTS.md"), "rules");
+            File.WriteAllText(Path.Combine(vault, "CLAUDE.md"), "# Docs vault");
+
+            Assert.False(new CodexDesktopLauncher().IsVaultSetUp(vault));
+        }
+        finally
+        {
+            Directory.Delete(vault, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Setup_copies_the_global_rules_and_the_skills_where_Codex_reads_them_and_asks_before_overwriting()
     {
         var steps = new CodexDesktopLauncher().VaultSetupSteps("D:/vault", "D:/tools");

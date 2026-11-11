@@ -10,6 +10,10 @@ export interface DayActivity {
   /** Runs the user stopped in PowerLoom: not failures either (user decision 2026-10-29). */
   userStops: number;
   costByAgent: Record<string, number>;
+  /** What the daily budget counts per agent (budgetCost: a run without a provider total at its token cost or reservation), for the budget meters. */
+  budgetCostByAgent: Record<string, number>;
+  /** Runs counted at an estimate per agent. */
+  estimatedRunsByAgent: Record<string, number>;
   accountingComplete?: boolean;
   tokensByAgent: Record<string, number>;
   durationMsByAgent: Record<string, number>;

@@ -25,20 +25,15 @@
   padding: 12px 16px 16px;
 }
 
-/* The header line: flow, execution, the target link and the time (muted), and the status pill at the right end. It stays one
-   line: the facts shorten with an ellipsis first (the shrink factor), then the flow name, and the pill never wraps. */
+/* The header line: flow, execution, the target link and the time (muted), and the actions menu at the right end; the steps
+   below show the state, so there is no status pill. It stays one line: the facts shorten with an ellipsis first (the shrink
+   factor), then the flow name. */
 .execution-card-head {
   display: flex;
   align-items: center;
   gap: 2px 10px;
   min-width: 0;
   font-size: 13px;
-}
-
-/* The clock before when an execution started, on both pages: muted, on the text's baseline. */
-.clock-icon {
-  color: var(--muted);
-  vertical-align: -1px;
 }
 
 /* A finished execution's duration: the stopwatch is muted and sits on the text's baseline. */
@@ -70,15 +65,11 @@
 .execution-card-facts {
   flex: 0 100 auto;
   min-width: 0;
+  margin-right: auto;
   overflow: hidden;
   color: var(--faint);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.execution-card-status {
-  flex: none;
-  margin-left: auto;
 }
 
 /* The diagram sits in the middle of the card, and scrolls sideways from the left when the flow is wider than the card. */
@@ -150,6 +141,40 @@
 .agent-card-dots .dot.off {
   background: var(--warn);
   border: none;
+}
+
+/* A held step's run that hasn't started: a hollow dot after the runs, the dispatcher's reason on hover. */
+.agent-card-dots .dot.held {
+  background: transparent;
+  border: 1.5px solid var(--muted);
+}
+
+/* The gate marker: the person glyph of a task for you (tasks.css .for-who), amber, in a round tint. On a connection it sits
+   at the line's middle, above the lines. */
+.exec-gate {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 36%, var(--warn) 0 2.5px, transparent 3px),
+    radial-gradient(ellipse at 50% 100%, var(--warn) 0 5px, transparent 5.5px),
+    color-mix(in srgb, var(--warn) 14%, var(--surface-solid));
+}
+
+.exec-gate.on-line {
+  position: absolute;
+  z-index: 1;
+  width: 20px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+}
+
+.exec-gate:hover,
+.exec-gate:focus-visible {
+  border-color: var(--warn);
 }
 
 .run-dots-more {

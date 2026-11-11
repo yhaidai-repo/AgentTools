@@ -1,18 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { FLOW_TRIGGERS, TRIGGER_LABELS, sharedTriggerCount, sharedTriggerNote, startedByLabel, triggerOf, triggerValue } from "./flowSettings";
+import { FLOW_TRIGGERS, TRIGGER_LABELS, sharedTriggerCount, sharedTriggerNote, startedByLabel, triggerName } from "./flowSettings";
 
 describe("a flow's trigger and approval", () => {
   it("labels every trigger in plain words", () => {
-    assert.deepEqual(FLOW_TRIGGERS.map((trigger) => TRIGGER_LABELS[trigger]), ["New bug", "New PBI", "New ADO task", "PR assigned", "New PR comment"]);
+    assert.deepEqual(FLOW_TRIGGERS.map((trigger) => TRIGGER_LABELS[trigger]), ["New bug", "New PBI", "PR assigned", "New PR comment"]);
   });
 
-  it("maps the select's empty value to no trigger and keeps a known one", () => {
-    assert.equal(triggerOf(""), null);
-    assert.equal(triggerOf("ado.newBug"), "ado.newBug");
-    assert.equal(triggerOf("pr.merged"), null);
-    assert.equal(triggerValue(null), "");
-    assert.equal(triggerValue("pr.assigned"), "pr.assigned");
+  it("names no trigger None and a trigger by its label", () => {
+    assert.equal(triggerName(null), "None");
+    assert.equal(triggerName("pr.assigned"), "PR assigned");
   });
 
   it("says what started an execution, or nothing for a run by hand", () => {

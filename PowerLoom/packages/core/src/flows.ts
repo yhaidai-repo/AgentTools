@@ -1,12 +1,14 @@
 import { agentRun, bug, flow, flowExecution, flowTriggerEvent, localItem, workItem, type PowerLoomDb } from "@powerloom/db";
 import { and, count, desc, eq, getTableColumns, inArray, max, sql } from "drizzle-orm";
 import { startedByOf, type FlowStartEvent } from "./flowStartedBy";
+import { attentionOf } from "./flowAttention";
 import { flowLoopRoundsOf } from "./flowLoopRounds";
 import { flowStepsOf, type FlowTaskRow } from "./flowSteps";
 import type { Flow } from "./models/Flow";
 import { flowDefinitionSchema, type FlowDefinition } from "./models/FlowDefinition";
 import type { FlowExecution } from "./models/FlowExecution";
 import type { FlowExecutionBug } from "./models/FlowExecutionBug";
+import type { ExecutionAttention } from "./models/ExecutionAttention";
 
 // Flows and their executions are saved through PowerLoom (the Flows feature); the Flow app reads them here, as the web
 // reads its pages. A row's definition is parsed with the one schema, so a page never sees a shape the API didn't write.
@@ -98,6 +100,7 @@ export function executionOf(row: ExecutionRow, tasks: readonly FlowTaskRow[] = [
     steps: flowStepsOf(row.id, row.status, definition, tasks),
     loops: flowLoopRoundsOf(row.id, definition, tasks),
     startedBy: startedByOf(event),
+    attention: attentionOf(tasks),
   };
 }
 
@@ -117,6 +120,14 @@ async function readStartEvents(db: PowerLoomDb, executions: readonly (typeof flo
   const rows = await db.select({ id: flowTriggerEvent.id, trigger: flowTriggerEvent.trigger, subjectKey: flowTriggerEvent.subjectKey, payload: flowTriggerEvent.payload }).from(flowTriggerEvent).where(inArray(flowTriggerEvent.id, ids));
 
   return new Map(rows.map((row) => [row.id, { trigger: row.trigger, subjectKey: row.subjectKey, payload: row.payload }]));
+}
+
+// The attention of each execution, by id, from its tasks in one query: the Flows canvas shows it on a pipeline's running
+// execution.
+export async function readExecutionAttentions(db: PowerLoomDb, executionIds: string[]): Promise<Map<string, ExecutionAttention>> {
+  const tasks = await readExecutionTasks(db, executionIds);
+
+  return new Map(executionIds.map((id) => [id, attentionOf(tasks.get(id) ?? [])]));
 }
 
 // Every task of the executions, a deleted one too (it still stands for its node, and the execution fails on it), with its
@@ -140,7 +151,7 @@ async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Prom
   for (const row of rows) {
     const tasks = byExecution.get(row.executionId) ?? [];
 
-    tasks.push({ id: row.id, kind: row.kind, status: row.status, assignee: row.assignee, parentId: row.parentId, data: row.data, runs: Number(row.runs), lastRunId: row.lastRunId === null ? null : Number(row.lastRunId), hasFailed: row.status === "open" && (row.attempts > 0 || row.heldBy.length > 0) });
+    tasks.push({ id: row.id, kind: row.kind, status: row.status, assignee: row.assignee, parentId: row.parentId, data: row.data, runs: Number(row.runs), lastRunId: row.lastRunId === null ? null : Number(row.lastRunId), hasFailed: row.status === "open" && (row.attempts > 0 || row.heldBy.length > 0), heldBy: row.heldBy });
     byExecution.set(row.executionId, tasks);
   }
 

@@ -48,4 +48,8 @@ public sealed class CodexDesktopLauncher : IChatLauncher
             $"Trust the project {vaultFolder} so its .codex/config.toml loads. Allow the \"powerloom\" MCP server listed there, then call its status_get tool once; an answer with PowerLoom's state means the vault's chats reach PowerLoom.",
         ];
     }
+
+    // Every step is global (~/.codex, ~/.agents) and the vault's .codex/config.toml is PowerLoom's own, so nothing in the
+    // vault shows that the chat ran.
+    public bool IsVaultSetUp(string vaultFolder) => false;
 }

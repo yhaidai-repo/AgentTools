@@ -163,7 +163,7 @@ public sealed class WorkItemStore(PowerLoomDbContext db, AdoSettingsStore settin
             await PbiChildren.InheritParentContextAsync(db, item.AdoId, parentId.Value, cancellation);
 
         if (BugRule.IsMarkedBug(item.Type, item.Title))
-            await Bugs.RecordAsync(db, item.AdoId, parentId.Value, BugSource.Ado, Actor, cancellation);
+            await Bugs.RecordAsync(db, item.AdoId, parentId.Value, BugSource.Ado, Actor, null, cancellation);
     }
 
     private static void Mirror(WorkItem row, MappedWorkItem item)

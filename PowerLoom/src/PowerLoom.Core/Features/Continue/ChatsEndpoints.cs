@@ -27,11 +27,11 @@ public static class ChatsEndpoints
 
     // Every button's label and, when no chat can open, the reason; checking changes nothing.
     [WolverineGet("/api/chats/launcher")]
-    public static async Task<LauncherAvailability> Launcher(ChatLaunchers launchers, CancellationToken cancellation)
+    public static async Task<LauncherAvailability> Launcher(ChatLaunchers launchers, SetUpVaults setUpVaults, CancellationToken cancellation)
     {
         var current = await launchers.CurrentAsync(cancellation);
 
-        return new LauncherAvailability(await launchers.LabelAsync(cancellation), current.Ok ? null : current.Problem.Detail);
+        return new LauncherAvailability(await launchers.LabelAsync(cancellation), current.Ok ? null : current.Problem.Detail, await setUpVaults.NamesAsync(cancellation));
     }
 
     // Settings → AI providers: the apps a chat can open in, whether each is connected, and the chosen one.

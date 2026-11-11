@@ -58,7 +58,7 @@ function connectorOf(edge: SavedEdge, from: DiagramCard | undefined, to: Diagram
     return [];
   }
 
-  return [{ id: edge.id, kind: edge.kind, x1: from.x + CARD_WIDTH, y1: from.y + CARD_HEIGHT / 2, x2: to.x, y2: to.y + CARD_HEIGHT / 2 }];
+  return [{ id: edge.id, kind: edge.kind, to: edge.to, x1: from.x + CARD_WIDTH, y1: from.y + CARD_HEIGHT / 2, x2: to.x, y2: to.y + CARD_HEIGHT / 2 }];
 }
 
 function diagramWidth(columnCount: number): number {

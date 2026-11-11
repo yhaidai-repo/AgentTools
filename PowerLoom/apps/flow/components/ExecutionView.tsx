@@ -4,12 +4,11 @@ import { useRouter } from "next/navigation";
 import { StationLine, confirmDialog } from "@powerloom/ui";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cancelExecutionAction } from "@/app/actions";
-import { runsSignature } from "@/lib/executionRuns";
+import { runningRunsOf, runsSignature } from "@/lib/executionRuns";
 import { executionUrl } from "@/lib/webUrl";
 import { stationsOf } from "@/lib/stations";
 import type { ExecutionView as View } from "@/lib/views";
 import type { FlowAgent } from "@/models/FlowAgent";
-import { CurrentRuns } from "./CurrentRuns";
 import { ExecutionBugs } from "./ExecutionBugs";
 import { ExecutionHeader } from "./ExecutionHeader";
 import { LinkedExecutions } from "./LinkedExecutions";
@@ -17,7 +16,7 @@ import { useExecutionActions } from "./useExecutionActions";
 
 const POLL_MS = 3000;
 
-// One execution: its header (with Cancel while it runs), its stations line, the run in progress and the results of every
+// One execution: its header (with Cancel while it runs and a strip per run in progress), its stations line and the results of every
 // run (drawn by the page: `results`). While running, the page asks /api/executions/<id> every three seconds (quiet while the tab is hidden);
 // when a run starts or ends, the results are drawn again.
 export function ExecutionView({ initial, agents, results }: { initial: View; agents: FlowAgent[]; results: ReactNode }) {
@@ -86,17 +85,15 @@ export function ExecutionView({ initial, agents, results }: { initial: View; age
     router.refresh();
   };
   const actions = useExecutionActions(execution, labels, { onRerun: showFresh, onStartedOver: async (executionId) => router.push(executionUrl(executionId)) });
-  const currentRuns = execution.runs.filter((run) => run.outcome === "running");
 
   return (
     <div className="execution ui-views">
-      <ExecutionHeader execution={execution} busy={busy || actions.busy} isCancelling={busy} onCancel={cancel} actions={actions} />
+      <ExecutionHeader execution={execution} labels={labels} busy={busy || actions.busy} isCancelling={busy} onCancel={cancel} actions={actions} />
       {execution.error && <div className="problems">{execution.error}</div>}
       {error && <div className="problems">{error}</div>}
       {actions.problem && <div className="problems"><LinkedExecutions text={actions.problem} /></div>}
       {execution.bugs.length > 0 && <ExecutionBugs bugs={execution.bugs} />}
-      <StationLine stations={stationsOf(execution, agents)} running={currentRuns.length > 0} />
-      {running && <CurrentRuns runs={currentRuns} />}
+      <StationLine stations={stationsOf(execution, agents)} running={runningRunsOf(execution.runs).length > 0} />
       {results}
     </div>
   );

@@ -12,7 +12,7 @@ describe("what started an execution", () => {
 
     assert.deepEqual(startedByOf(bugs), { trigger: "ado.newBug", subject: "101, 102" });
     assert.deepEqual(startedByOf({ trigger: "ado.newPbi", subjectKey: "55", payload: { pbiId: 55 } }), { trigger: "ado.newPbi", subject: "55" });
-    assert.deepEqual(startedByOf({ trigger: "ado.newTask", subjectKey: "77", payload: { pbiId: 5 } }), { trigger: "ado.newTask", subject: "77" });
+    assert.deepEqual(startedByOf({ trigger: "ado.newPbi", subjectKey: "77", payload: { pbiId: 5 } }), { trigger: "ado.newPbi", subject: "77" });
     assert.deepEqual(startedByOf({ trigger: "pr.newComment", subjectKey: "9:1:abc", payload: { prId: 9 } }), { trigger: "pr.newComment", subject: "9" });
     assert.deepEqual(startedByOf({ trigger: "ado.newBug", subjectKey: "100:abc", payload: { pbiId: 100 } }), { trigger: "ado.newBug", subject: "100" });
   });

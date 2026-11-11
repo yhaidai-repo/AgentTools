@@ -37,10 +37,15 @@ describe("stepCardLook", () => {
     assert.deepEqual(stepCardLook("in-progress", "running", [run(3, 1088, "running")]), { tone: "running", line: "running · 18m 8s", dimmed: false });
   });
 
-  it("dims a waiting or skipped step", () => {
-    assert.deepEqual(stepCardLook(undefined, "running", []), { tone: "pending", line: "waiting", dimmed: true });
-    assert.deepEqual(stepCardLook("open", "running", []), { tone: "open", line: "waiting", dimmed: true });
+  it("dims a step not started, queued or skipped", () => {
+    assert.deepEqual(stepCardLook(undefined, "running", []), { tone: "pending", line: "not started", dimmed: true });
+    assert.deepEqual(stepCardLook("open", "running", []), { tone: "open", line: "queued", dimmed: true });
     assert.deepEqual(stepCardLook("skipped", "done", []), { tone: "skipped", line: "skipped", dimmed: true });
+  });
+
+  it("says a step waits for approval while the execution runs, undimmed", () => {
+    assert.deepEqual(stepCardLook("open", "running", [run(1, 143)], true), { tone: "open", line: "waits for approval · 2m 23s", dimmed: false });
+    assert.deepEqual(stepCardLook("open", "cancelled", [run(1, 143)], true).line, "skipped · 2m 23s");
   });
 });
 

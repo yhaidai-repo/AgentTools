@@ -630,7 +630,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
         var id = $"HT-{from.Id}-{Guid.NewGuid():N}"[..24];
-        var data = JsonSerializer.Serialize(new { flowExecutionId = FlowTaskData.ExecutionIdOf(from.Data), flowNodeId = FlowTaskData.NodeIdOf(from.Data) });
+        var data = JsonSerializer.Serialize(new { flowExecutionId = PowerLoom.Domain.Tasks.FlowTasks.ExecutionIdOf(from.Data), flowNodeId = FlowTaskData.NodeIdOf(from.Data) });
 
         db.LocalItems.Add(new LocalItem { Id = id, Kind = ItemKinds.Human, PbiId = from.PbiId, Vault = PowerLoomHost.Vault, ParentId = from.Id, Title = "Review the plan", Status = status, Assignee = "human", Data = data, HeldBy = "[]" });
         await db.SaveChangesAsync();

@@ -24,7 +24,7 @@ import type { HandoffStatus } from "./models/HandoffStatus";
 import type { HandoffTargetKind } from "./models/HandoffTargetKind";
 import type { FlowExecutionStatus } from "./models/FlowExecutionStatus";
 import type { FlowTargetKind } from "./models/FlowTargetKind";
-import type { FlowTrigger } from "./models/FlowTrigger";
+import type { FlowTrigger, RecordedFlowTrigger } from "./models/FlowTrigger";
 import type { FlowTriggerOutcome } from "./models/FlowTriggerOutcome";
 import type { PlanContent } from "./models/PlanContent";
 import type { BuildContent } from "./models/BuildContent";
@@ -170,8 +170,17 @@ export const bug = pgTable("bug", {
   handledBatch: text("handled_batch"), // the event key or the refinement task of the batch
   handledExecutionId: text("handled_execution_id").references((): AnyPgColumn => flowExecution.id, { onDelete: "set null" }),
   handledAt: ts("handled_at"),
+  // What a bug reported in PowerLoom is linked to, when known (user decision 2026-11-11); the flow execution that found it is handledExecutionId.
+  reportedTaskId: text("reported_task_id").references((): AnyPgColumn => localItem.id, { onDelete: "set null" }),
+  reportedRunId: bigint("reported_run_id", { mode: "number" }).references((): AnyPgColumn => agentRun.id, { onDelete: "set null" }),
+  prId: integer("pr_id").references((): AnyPgColumn => pullRequest.id, { onDelete: "set null" }),
   createdAt: createdAt(),
-}, (t) => [index("bug_pbi_idx").on(t.pbiId)]);
+}, (t) => [
+  index("bug_pbi_idx").on(t.pbiId),
+  index("bug_reported_task_idx").on(t.reportedTaskId),
+  index("bug_reported_run_idx").on(t.reportedRunId),
+  index("bug_pr_idx").on(t.prId),
+]);
 
 // One agent execution (or a sync run, with 0 tokens).
 
@@ -698,17 +707,18 @@ export const flowExecution = pgTable("flow_execution", {
 ]);
 
 // What the syncs raised for the flows (user decision 2026-11-09): one row per vault, trigger and subject (a bug `adoId:content`,
-// an ADO Task `adoId`, a PR `prId`, new comments `prId:threads:comments`), with what became of it; the executions it started
-// carry its id. For `ado.newTask` the rows are also the ADO Tasks already seen. The backend writes it.
+// a PBI `adoId`, a PR `prId`, new comments `prId:threads:comments`), with what became of it; the executions it started
+// carry its id. For `ado.newPbi` the rows are also the PBIs already seen. The backend writes it.
 export const flowTriggerEvent = pgTable("flow_trigger_event", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
   vault: vaultName(),
-  trigger: text("trigger").$type<FlowTrigger>().notNull(),
+  trigger: text("trigger").$type<RecordedFlowTrigger>().notNull(),
   subjectKey: text("subject_key").notNull(),
   payload: jsonb("payload").$type<Record<string, unknown>>().notNull(), // the backend's SyncTriggerPayload
   outcome: text("outcome").$type<FlowTriggerOutcome>().notNull(),
   detail: text("detail"), // why no flow started, when none did
   raisedAt: ts("raised_at").notNull().defaultNow(),
+  claimedAt: ts("claimed_at"), // when the message running the event's flows claimed it (outcome running); a claim never finished is taken again after five minutes
 }, (t) => [
   uniqueIndex("flow_trigger_event_subject_key").on(t.vault, t.trigger, t.subjectKey),
 ]);

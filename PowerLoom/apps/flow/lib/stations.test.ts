@@ -34,7 +34,7 @@ function run(runId: number, nodeId: string, seconds: number): RunView {
 }
 
 function execution(status: ExecutionView["status"], steps: StepView[], runs: RunView[] = []): ExecutionView {
-  return { id: "FX-1", flowId: "f", flowName: "F", flowVersion: 1, status, error: null, startedAt: "", finishedAt: null, target: { kind: "task", label: "", url: "", external: false }, definition, steps, runs, progress: { done: 0, total: 0 }, startedBy: null, startedOverAs: null, bugs: [] };
+  return { id: "FX-1", flowId: "f", flowName: "F", flowVersion: 1, status, error: null, startedAt: "", finishedAt: null, target: { kind: "task", label: "", url: "", external: false }, definition, steps, runs, progress: { done: 0, total: 0 }, startedBy: null, startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] } };
 }
 
 describe("topologicalOrder", () => {

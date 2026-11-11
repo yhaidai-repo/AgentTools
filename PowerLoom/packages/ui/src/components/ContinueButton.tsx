@@ -14,7 +14,7 @@ import { useOpenChat } from "./useOpenChat";
 export function ContinueButton({ target, label, problem, verb, openChat, listChats }: { target: ChatTarget; label: string; problem: string | null; verb: string; openChat: OpenChat; listChats: ListChats }) {
   const launch = useOpenChat(openChat);
   const { open, isPending } = launch;
-  const canPick = target.kind !== "vault" && target.kind !== "import" && problem === null;
+  const canPick = target.kind !== "vault" && problem === null;
 
   const main = <button type="button" onClick={() => { launch.reset(); void open(target); }} disabled={isPending || problem !== null} title={problem ?? undefined}>{isPending ? "Opening…" : `${verb} with ${label}`}</button>;
 

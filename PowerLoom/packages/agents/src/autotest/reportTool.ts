@@ -40,7 +40,7 @@ const INPUT = {
     verdict: z.enum(["pass", "fail", "blocked", "not_run"]),
     observed: z.string().min(1).describe("What was seen against the expected result; for blocked / not_run: why"),
     artifacts: z.array(z.string()).default([]).describe("The case's recording files (from browser_close)"),
-    bug: z.string().optional().describe("For a failed case: 'bug:<n>' from report_bug, or an existing bug id. For a case that retests a PBI bug: that bug's 'PBI-<id>', whatever the verdict (pass = fixed)"),
+    bug: z.string().optional().describe("For a failed case: the id report_bug answered with, or an existing bug id. For a case that retests a PBI bug: that bug's 'PBI-<id>', whatever the verdict (pass = fixed)"),
   })).default([]).describe("One entry per case you ran or could not run; empty while nothing ran yet"),
   ado_edits: z.array(z.string()).default([]).describe("Azure DevOps test cases to update by hand, one line each with the decision it follows; never a task"),
   next_reason: z.string().min(1).describe("Why the tasks you created with create_task are needed, or why no next step is"),

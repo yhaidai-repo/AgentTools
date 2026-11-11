@@ -13,38 +13,27 @@ using PowerLoom.Persistence.Items;
 namespace PowerLoom.Domain.Reviews;
 
 // The user starts every review (user decision 2026-10-02): a review task for the PR's current commit, unless one is
-// already open; a closed review is reopened. One exception (user decision 2026-10-16): the PR sync queues a follow-up
-// when other reviewers comment on a PR that was reviewed. Both go to the pool (`agent:*`) like every other task.
+// already open; a closed review is reopened. It goes to the pool (`agent:*`) like every other task. The PR sync queues none
+// (user decision 2026-11-11): it raises `pr.assigned` and `pr.newComment` for the flows.
 public static class ReviewQueueing
 {
     public const string ReviewerCommentsTrigger = "reviewer-comments";
 
     private const int TitleMax = 120;
 
-    public static Task<Outcome<string>> QueueAsync(PowerLoomDbContext db, int prId, CancellationToken cancellation)
-    {
-        return QueueAsync(db, prId, new { prId }, cancellation);
-    }
-
-    // A review task in the pool like any other (any agent taking review tasks picks it up on its schedule); `threads`: the
-    // ADO threads with new comments, which Better Review weighs first.
-    public static Task<Outcome<string>> QueueForReviewerCommentsAsync(PowerLoomDbContext db, int prId, IReadOnlyList<int> threads, CancellationToken cancellation)
-    {
-        return QueueAsync(db, prId, ReviewerCommentsSubject(prId, threads), cancellation);
-    }
-
-    private static async Task<Outcome<string>> QueueAsync(PowerLoomDbContext db, int prId, object subject, CancellationToken cancellation)
+    public static async Task<Outcome<string>> QueueAsync(PowerLoomDbContext db, int prId, CancellationToken cancellation)
     {
         var open = await ReviewTasks.OpenTaskIdAsync(db, prId, cancellation);
 
         if (open is not null)
             return Outcome<string>.Failure(Problem.Conflict($"{open} is already queued for this pull request."));
 
-        return await CreateTaskAsync(db, prId, subject, cancellation);
+        return await CreateTaskAsync(db, prId, new { prId }, cancellation);
     }
 
-    // What a flow started by a pull request trigger runs for (the flow's start node takes the task over): the task the PR sync
-    // would have queued, whether or not one is open (each flow listening to the trigger gets its own).
+    // What a flow started by a pull request trigger runs for (the flow's start node takes the task over): a review task made
+    // whether or not one is open (each flow listening to the trigger gets its own); `threads`: the ADO threads with new comments,
+    // which Better Review weighs first.
     public static Task<Outcome<string>> CreateForFlowAsync(PowerLoomDbContext db, int prId, IReadOnlyList<int>? threads, CancellationToken cancellation)
     {
         return CreateTaskAsync(db, prId, threads is null ? new { prId } : ReviewerCommentsSubject(prId, threads), cancellation);

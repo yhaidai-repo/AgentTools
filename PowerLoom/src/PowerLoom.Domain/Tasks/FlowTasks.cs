@@ -1,0 +1,28 @@
+using Microsoft.EntityFrameworkCore;
+using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
+
+namespace PowerLoom.Domain.Tasks;
+
+// The tasks of a flow execution carry `data.flowExecutionId`. They stay visible in Management but outside its pipeline (user
+// decision 2026-11-11): the one-per-PBI check, the other-agents wait and the PBI's status ignore them, and inside an execution
+// only the execution's own tasks are ignored.
+public static class FlowTasks
+{
+    public const string ExecutionId = "flowExecutionId";
+
+    // The items that belong to no flow execution: what Management's pipeline sees.
+    public static IQueryable<LocalItem> OutsideFlows(PowerLoomDbContext db)
+    {
+        return db.LocalItems.FromSql($"select * from local_item where coalesce(data->>'flowExecutionId', '') = ''");
+    }
+
+    // The items outside one execution (Management's, and other executions'): what a flow task waits for.
+    public static IQueryable<LocalItem> OutsideExecution(PowerLoomDbContext db, string executionId)
+    {
+        return db.LocalItems.FromSql($"select * from local_item where coalesce(data->>'flowExecutionId', '') <> {executionId}");
+    }
+
+    // The execution a task belongs to; none for a task of Management, an empty marker included. The one reading of the marker.
+    public static string? ExecutionIdOf(string? data) => ItemData.StringOf(data, ExecutionId) is { Length: > 0 } id ? id : null;
+}

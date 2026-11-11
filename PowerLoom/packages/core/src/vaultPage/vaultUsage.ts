@@ -19,10 +19,19 @@ export function noteAgentChoices(events: VaultUsageEvent[]): string[] {
 // Each note's use in the period by the chosen agent; "used" = read, search or shell. lastUsed looks at the whole log, so an
 // unused note shows when it was last used, if ever.
 export function noteUsage(notes: VaultNote[], events: VaultUsageEvent[], since: Date, agent: string): NoteUsage[] {
-  const byAgent = events.filter((event) => matchesAgent(event.agent, agent));
+  const byAgent = eventsByAgent(events, agent);
   const inPeriod = byAgent.filter((event) => event.at >= since);
 
   return notes.map((note) => usageOf(note, inPeriod.filter((event) => event.file === note.path), byAgent.filter((event) => event.file === note.path)));
+}
+
+// The log's events in the period by the chosen agent: the Usage events tile counts them, as the panels below do.
+export function eventsInPeriod(events: VaultUsageEvent[], since: Date, agent: string): VaultUsageEvent[] {
+  return eventsByAgent(events, agent).filter((event) => event.at >= since);
+}
+
+function eventsByAgent(events: VaultUsageEvent[], agent: string): VaultUsageEvent[] {
+  return events.filter((event) => matchesAgent(event.agent, agent));
 }
 
 export function isNoteUsed(usage: NoteUsage): boolean {

@@ -15,3 +15,8 @@ export function runsByTask(runs: readonly RunView[]): Map<string, RunView[]> {
 export function runsSignature(runs: readonly RunView[]): string {
   return runs.map((run) => `${run.runId}:${run.outcome}`).join(",");
 }
+
+// The runs in progress right now (parallel nodes can have several).
+export function runningRunsOf(runs: readonly RunView[]): RunView[] {
+  return runs.filter((run) => run.outcome === "running");
+}

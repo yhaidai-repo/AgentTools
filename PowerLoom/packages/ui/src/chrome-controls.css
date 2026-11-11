@@ -85,6 +85,11 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
+/* An icon-only menu (a card's ⋯, a pipeline's trigger): even padding, no room kept for a chevron. */
+:where(.ui-views) .dropdown-trigger.icon-only {
+  padding: 4px 6px;
+}
+
 :where(.ui-views) .dropdown-chevron {
   color: var(--muted);
   font-size: 11px;

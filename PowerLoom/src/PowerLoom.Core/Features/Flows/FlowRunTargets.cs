@@ -195,7 +195,7 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         if (!AgentStages.IsAgentTask(task.Assignee))
             return Problem.Conflict($"Task {taskId} is assigned to {task.Assignee}, not to an agent; only an agent's task can start a flow.");
 
-        var execution = FlowTaskData.ExecutionIdOf(task.Data);
+        var execution = FlowTasks.ExecutionIdOf(task.Data);
 
         return execution is null ? Problem.Conflict($"Task {taskId} changed while the flow started.") : Problem.Conflict($"Task {taskId} is already in flow execution {execution}.");
     }

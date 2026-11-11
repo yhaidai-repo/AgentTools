@@ -6,8 +6,8 @@ using PowerLoom.Persistence.Enums;
 
 namespace PowerLoom.Domain.Pbis;
 
-// Bugs go out to their parents without the user (user decision 2026-10-09, 2026-11-09): a bug that appeared (first seen, or
-// reopened) and was not handed over at that appearance is handed over, grouped by parent PBI, once per sync. PBIs stay manual.
+// Bugs go out to the flows without the user (user decisions 2026-10-09, 2026-11-09, 2026-11-11): a bug that appeared (first seen, or
+// reopened) and was not handed over at that appearance is published as an `ado.newBug` event, grouped by parent PBI, once per sync.
 public static class Bugs
 {
     public const string BatchKind = "batch";
@@ -25,8 +25,9 @@ public static class Bugs
             .ToListAsync(cancellation);
     }
 
-    // The bugs are handed over at the appearance that was read with them (`batch` names the event's key or the refinement task).
-    public static Task MarkHandedOverAsync(PowerLoomDbContext db, IReadOnlyCollection<BugToPrepare> bugs, string batch, CancellationToken cancellation)
+    // The bugs are handed over at the appearance that was read with them (`batch` names the event's key). Only a bug still eligible at
+    // that appearance is marked, so a bug another report or sync handed over meanwhile is not taken twice; the count says how many were.
+    public static Task<int> MarkHandedOverAsync(PowerLoomDbContext db, IReadOnlyCollection<BugToPrepare> bugs, string batch, CancellationToken cancellation)
     {
         var ids = bugs.Select(bug => bug.AdoId).ToArray();
         var appearances = bugs.Select(bug => bug.Appearance).ToArray();
@@ -36,6 +37,7 @@ public static class Bugs
             set handled_kind = {BatchKind}, handled_batch = {batch}, handled_execution_id = null, handled_at = now(), handled_appearance = handed.appearance
             from unnest({ids}, {appearances}) as handed(id, appearance)
             where bug.work_item_id = handed.id
+              and (bug.handled_kind is null or (bug.handled_kind <> {ExecutionKind} and bug.handled_appearance < handed.appearance))
             """, cancellation);
     }
 
@@ -61,16 +63,16 @@ public static class Bugs
         return db.Bugs.Where(bug => bug.WorkItemId == workItemId).ExecuteUpdateAsync(set => set.SetProperty(bug => bug.Appearance, bug => bug.Appearance + 1), cancellation);
     }
 
-    // Records a child work item as a bug of its parent, with the parent's status at that moment. A bug already recorded
-    // keeps its first record.
-    public static async Task RecordAsync(PowerLoomDbContext db, int workItemId, int pbiId, BugSource source, string reportedBy, CancellationToken cancellation)
+    // Records a child work item as a bug of its parent, with the parent's status at that moment and what it is linked to when known.
+    // A bug already recorded keeps its first record.
+    public static async Task RecordAsync(PowerLoomDbContext db, int workItemId, int pbiId, BugSource source, string reportedBy, BugOrigin? origin, CancellationToken cancellation)
     {
         if (await db.Bugs.AnyAsync(bug => bug.WorkItemId == workItemId, cancellation))
             return;
 
         var parentStatus = await db.WorkItems.AsNoTracking().Where(row => row.AdoId == pbiId).Select(row => row.PipelineStatus).SingleAsync(cancellation);
 
-        db.Bugs.Add(new Bug { WorkItemId = workItemId, PbiId = pbiId, Source = source, ReportedBy = reportedBy, FoundIn = parentStatus });
+        db.Bugs.Add(new Bug { WorkItemId = workItemId, PbiId = pbiId, Source = source, ReportedBy = reportedBy, FoundIn = parentStatus, ReportedTaskId = origin?.TaskId, ReportedRunId = origin?.RunId, PrId = origin?.PrId });
 
         await db.SaveChangesAsync(cancellation);
     }

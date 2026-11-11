@@ -32,7 +32,7 @@ function reportInput(overrides: object = {}) {
 
 describe("write_test_report", () => {
   it("saves a report whose evidence the run read", async () => {
-    const draft: AutotestDraft = { report: null, tasks: [], captures: [], bugs: [] };
+    const draft: AutotestDraft = { report: null, tasks: [], captures: [] };
     const tool = createReportTool(draft, readLogWith("AC 2 expects a warning"));
 
     const result = await tool.handler(reportInput());
@@ -42,7 +42,7 @@ describe("write_test_report", () => {
   });
 
   it("refuses a blocked case without the task that unblocks it", async () => {
-    const draft: AutotestDraft = { report: null, tasks: [], captures: [], bugs: [] };
+    const draft: AutotestDraft = { report: null, tasks: [], captures: [] };
     const tool = createReportTool(draft, readLogWith("AC 2 expects a warning"));
     const cases = reportInput().cases.map((planned) => ({ ...planned, blocked_by: undefined }));
 
@@ -54,7 +54,7 @@ describe("write_test_report", () => {
   });
 
   it("can save an unexecuted case when neither refinement delegation nor task creation is available", async () => {
-    const draft: AutotestDraft = { report: null, tasks: [], captures: [], bugs: [] };
+    const draft: AutotestDraft = { report: null, tasks: [], captures: [] };
     const tool = createReportTool(draft, readLogWith("AC 2 expects a warning"));
     const planned = { ...reportInput().cases[1], state: "planned" as const, blocked_by: undefined, data: "The required record is missing" };
     const result = await tool.handler(reportInput({
@@ -71,7 +71,7 @@ describe("write_test_report", () => {
   });
 
   it("refuses evidence from a source the run never read", async () => {
-    const draft: AutotestDraft = { report: null, tasks: [], captures: [], bugs: [] };
+    const draft: AutotestDraft = { report: null, tasks: [], captures: [] };
     const tool = createReportTool(draft, readLogWith("AC 2 expects a warning"));
     const analysis = reportInput().analysis.map((finding) => ({ ...finding, evidence: [{ ...evidence[0], source: "S5" }] }));
 
@@ -84,7 +84,7 @@ describe("write_test_report", () => {
 
 describe("renderTestReport", () => {
   it("resolves new:<n> to the created task ids and lays out findings and cases", async () => {
-    const draft: AutotestDraft = { report: null, tasks: [], captures: [], bugs: [] };
+    const draft: AutotestDraft = { report: null, tasks: [], captures: [] };
 
     await createReportTool(draft, readLogWith("AC 2 expects a warning")).handler(reportInput());
 

@@ -38,7 +38,8 @@ public sealed class ChatAppTests(PowerLoomHost host) : IAsyncLifetime
         var note = await File.ReadAllTextAsync(Path.Combine(host.BacklogRoot, PowerLoomHost.Vault, "chats", "vault-test-vault.md"));
 
         Assert.Equal(ProbeChatLauncher.LauncherId, saved!.Current);
-        Assert.Equal(new LauncherAvailability("Probe App", null), launcher);
+        Assert.Equal("Probe App", launcher!.Label);
+        Assert.Null(launcher.Problem);
         Assert.StartsWith("probe://chat?folder=", link!.Url);
         Assert.Contains("# Configure the vault test-vault for Probe App", note);
         Assert.Contains("Set up", note);
@@ -78,7 +79,9 @@ public sealed class ChatAppTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Contains("Connect Codex in Settings → AI providers", await refused.ReadAsTextAsync());
         Assert.Equal(CodexDesktopLauncher.LauncherId, saved!.Current);
         Assert.Contains(new ChatApp(CodexDesktopLauncher.LauncherId, "Codex", true), saved.Apps);
-        Assert.Equal(new LauncherAvailability("Codex", null), launcher);
+        Assert.Equal("Codex", launcher!.Label);
+        Assert.Null(launcher.Problem);
+        Assert.Empty(launcher.SetUpVaults);
         Assert.StartsWith("codex://new?path=", link!.Url);
     }
 

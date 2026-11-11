@@ -8,5 +8,5 @@ export interface ReviewRead extends ReviewSummary {
   summaryMd: string | null;
   allComments: ReviewCommentRead[];
   tasks: { id: string; status: string; title: string; createdAt: Date }[];
-  runs: { id: number; outcome: RunOutcome; startedAt: Date; endedAt: Date | null; costUsd: number | null }[];
+  runs: { id: number; outcome: RunOutcome; startedAt: Date; endedAt: Date | null; costUsd: number | null; isCostEstimated: boolean }[];
 }

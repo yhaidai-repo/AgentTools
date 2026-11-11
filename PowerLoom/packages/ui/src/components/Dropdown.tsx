@@ -10,13 +10,15 @@ interface DropdownProps {
   align?: "left" | "right";
   /** A framed pill button (a filter on a page) rather than the bare one of the top menu. */
   pill?: boolean;
+  /** The chevron after the trigger; false for an icon-only menu (a card's ⋯). */
+  chevron?: boolean;
   /** The items; a function gets `close` and keeps the menu open on clicks inside (a search box, a list). */
   children: ReactNode | ((close: () => void) => ReactNode);
 }
 
 // One dropdown look for every picker (user, 2026-10-18: no unstyled system lists): an opaque menu under its button;
 // a click inside picks and closes it, a click outside or Escape closes it.
-export function Dropdown({ trigger, label, align = "left", pill = false, children }: DropdownProps) {
+export function Dropdown({ trigger, label, align = "left", pill = false, chevron = true, children }: DropdownProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const triggerButton = useRef<HTMLButtonElement>(null);
@@ -31,9 +33,9 @@ export function Dropdown({ trigger, label, align = "left", pill = false, childre
 
   return (
     <div className="dropdown" ref={root}>
-      <button ref={triggerButton} type="button" className={`dropdown-trigger${pill ? " pill" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={() => setOpen(!open)}>
+      <button ref={triggerButton} type="button" className={`dropdown-trigger${pill ? " pill" : ""}${chevron ? "" : " icon-only"}`} aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={() => setOpen(!open)}>
         {trigger}
-        <Chevron />
+        {chevron && <Chevron />}
       </button>
       {open && (
         <div className={`dropdown-menu align-${align}`} role="menu" onClick={typeof children === "function" ? undefined : closeOnPick}>

@@ -19,4 +19,6 @@ export interface FlowExecutionStep {
   hasFailed?: boolean;
   /** The review (a person's task of the execution) the step's task waits behind while that review is open; left out otherwise. The Flow app's read: the API view has none. */
   awaitsApproval?: string;
+  /** The dispatcher's reasons for holding the step's task; left out while it isn't held. The Flow app's read. */
+  heldBy?: string[];
 }
