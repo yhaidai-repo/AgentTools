@@ -33,7 +33,7 @@ export function Dropdown({ trigger, label, align = "left", pill = false, chevron
 
   return (
     <div className="dropdown" ref={root}>
-      <button ref={triggerButton} type="button" className={`dropdown-trigger${pill ? " pill" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={() => setOpen(!open)}>
+      <button ref={triggerButton} type="button" className={`dropdown-trigger${pill ? " pill" : ""}${chevron ? "" : " icon-only"}`} aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={() => setOpen(!open)}>
         {trigger}
         {chevron && <Chevron />}
       </button>

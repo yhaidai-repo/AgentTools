@@ -111,8 +111,9 @@ button.small {
   box-shadow: none;
 }
 
-/* The Required | Optional switch: the current kind is lit. */
-.edge-kind-switch {
+/* The Required | Optional switch of a connection and the pipeline header's Ask | Auto switch: the current choice is lit. */
+.edge-kind-switch,
+.approval-switch {
   display: flex;
   overflow: hidden;
   background: var(--surface-solid);
@@ -121,7 +122,12 @@ button.small {
   pointer-events: all;
 }
 
-.edge-kind-option {
+.approval-switch {
+  flex: none;
+}
+
+.edge-kind-option,
+.approval-option {
   padding: 1px 9px;
   font: 500 11px/1.6 var(--font-sans);
   color: var(--muted);
@@ -131,13 +137,16 @@ button.small {
   box-shadow: none;
 }
 
-.edge-kind-option.active {
+.edge-kind-option.active,
+.approval-option.active {
   color: var(--text);
   background: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .edge-kind-option:hover,
-.edge-kind-option:focus-visible {
+.edge-kind-option:focus-visible,
+.approval-option:hover:not(:disabled),
+.approval-option:focus-visible {
   filter: none;
   color: var(--text);
   box-shadow: none;
