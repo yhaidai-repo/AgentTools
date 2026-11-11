@@ -63,6 +63,8 @@ export interface ExecutionView {
   startedOverAs: string | null;
   /** The bugs found by its tasks, which the execution handles through its calls. */
   bugs: BugView[];
+  /** A task of the execution is open and assigned to a person (core's FlowExecution.waitsOnYou). */
+  waitsOnYou: boolean;
 }
 
 export function executionViewOf(execution: FlowExecution, flowName: string, runs: readonly FlowExecutionRun[] = [], bugs: readonly FlowExecutionBug[] = []): ExecutionView {
@@ -83,6 +85,7 @@ export function executionViewOf(execution: FlowExecution, flowName: string, runs
     startedBy: startedByLabel(execution.startedBy, execution.startedOverFrom),
     startedOverAs: execution.startedOverAs,
     bugs: bugs.map((found) => ({ ...found, url: pbiUrl(found.adoId) })),
+    waitsOnYou: execution.waitsOnYou,
   };
 }
 

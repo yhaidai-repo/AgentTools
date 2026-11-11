@@ -26,7 +26,7 @@ function step(nodeId: string, status: StepView["status"], extra: Partial<StepVie
 }
 
 function view(status: ExecutionView["status"], steps: StepView[], extra: Partial<ExecutionView> = {}): ExecutionView {
-  return { id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "", external: true }, definition, steps, runs: [], progress: { done: 0, total: 0 }, startedBy: null, startedOverAs: null, bugs: [], ...extra };
+  return { id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "", external: true }, definition, steps, runs: [], progress: { done: 0, total: 0 }, startedBy: null, startedOverAs: null, bugs: [], waitsOnYou: false, ...extra };
 }
 
 describe("which actions an execution is offered", () => {

@@ -9,11 +9,11 @@ import { ExecutionHeader } from "./ExecutionHeader";
 
 Object.assign(globalThis, { React });
 
-const execution = (status: ExecutionView["status"], extra: Partial<ExecutionView> = {}): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "", external: true }, definition: { nodes: [], edges: [] }, steps: [], runs: [], progress: { done: 0, total: 0 }, startedBy: "Start over of FX-1", startedOverAs: null, bugs: [], ...extra });
+const execution = (status: ExecutionView["status"], extra: Partial<ExecutionView> = {}): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "", external: true }, definition: { nodes: [], edges: [] }, steps: [], runs: [], progress: { done: 0, total: 0 }, startedBy: "Start over of FX-1", startedOverAs: null, bugs: [], waitsOnYou: false, ...extra });
 const actions: ExecutionActions = { busy: false, problem: null, rerun: async () => undefined, startOver: async () => undefined };
 
-function header(view: ExecutionView, options: { busy?: boolean; isCancelling?: boolean } = {}): string {
-  return renderToStaticMarkup(createElement(ExecutionHeader, { execution: view, busy: options.busy ?? false, isCancelling: options.isCancelling ?? false, onCancel: () => undefined, actions }));
+function header(view: ExecutionView, options: { busy?: boolean; isCancelling?: boolean; labels?: Map<string, string> } = {}): string {
+  return renderToStaticMarkup(createElement(ExecutionHeader, { execution: view, labels: options.labels ?? new Map(), busy: options.busy ?? false, isCancelling: options.isCancelling ?? false, onCancel: () => undefined, actions }));
 }
 
 // The actions' state rule is the page's own (actionsOffered): the header is given the execution, not what to show.
@@ -69,5 +69,26 @@ describe("a card's menu", () => {
       assert.match(menu(execution(status)), /aria-label="Execution actions"/, status);
       assert.equal(menu(execution(status, { startedOverAs: "FX-4" })), "", status);
     }
+  });
+});
+
+describe("the execution page's running strips", () => {
+  const run = { runId: 7, agent: "plan", taskId: "XT-1", taskTitle: "Plan", outcome: "running", startedAt: "2026-11-11T08:00:00Z", taskUrl: "/tasks/XT-1", runUrl: "/runs/7" } as ExecutionView["runs"][number];
+
+  it("shows one strip per run in progress, with the agent's label, the task and the run", () => {
+    const html = header(execution("running", { runs: [run, { ...run, runId: 8 }] }), { labels: new Map([["plan", "Planner"]]) });
+
+    assert.equal(html.match(/running-strip/g)?.length, 2);
+    assert.match(html, /<b>Planner<\/b> is working/);
+    assert.match(html, /href="\/runs\/7"/);
+  });
+
+  it("shows none while no run is in progress", () => {
+    assert.doesNotMatch(header(execution("running", { runs: [{ ...run, outcome: "success" }] })), /running-strip/);
+  });
+
+  it("says waits for you instead of running while a person's task is open and no run is in progress", () => {
+    assert.match(header(execution("running", { waitsOnYou: true })), /badge waits">waits for you</);
+    assert.match(header(execution("running", { waitsOnYou: true, runs: [run] })), /badge running">running</);
   });
 });

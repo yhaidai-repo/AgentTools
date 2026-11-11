@@ -6,6 +6,7 @@ import type { Flow } from "./models/Flow";
 import { flowDefinitionSchema, type FlowDefinition } from "./models/FlowDefinition";
 import type { FlowExecution } from "./models/FlowExecution";
 import type { FlowExecutionBug } from "./models/FlowExecutionBug";
+import { isOpen } from "./tasks/items";
 
 // Flows and their executions are saved through PowerLoom (the Flows feature); the Flow app reads them here, as the web
 // reads its pages. A row's definition is parsed with the one schema, so a page never sees a shape the API didn't write.
@@ -96,6 +97,7 @@ export function executionOf(row: ExecutionRow, tasks: readonly FlowTaskRow[] = [
     definition,
     steps: flowStepsOf(row.id, row.status, definition, tasks),
     startedBy: startedByOf(event),
+    waitsOnYou: tasks.some((task) => isOpen(task) && task.assignee === "human"),
   };
 }
 

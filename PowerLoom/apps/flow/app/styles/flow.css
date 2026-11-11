@@ -354,7 +354,6 @@ div.problems {
   margin-top: 8px;
 }
 
-.current-run,
 .run-result-head {
   display: flex;
   flex-wrap: wrap;
@@ -362,7 +361,6 @@ div.problems {
   gap: 12px;
 }
 
-.current-run .end,
 .run-result-head .end {
   margin-left: auto;
 }
@@ -380,9 +378,4 @@ div.problems {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-
-main:has(.execution) {
-  max-width: none;
-  padding: 16px 24px 24px;
 }

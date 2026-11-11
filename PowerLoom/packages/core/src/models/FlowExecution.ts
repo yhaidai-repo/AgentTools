@@ -27,4 +27,6 @@ export interface FlowExecution {
   startedOverAs: string | null;
   /** The sync event that started it; null for a run started by hand. */
   startedBy: FlowStartedBy | null;
+  /** A task of the execution is open and assigned to a person (core's isOpen; a human task is assigned to "human"): it waits on them. */
+  waitsOnYou: boolean;
 }
