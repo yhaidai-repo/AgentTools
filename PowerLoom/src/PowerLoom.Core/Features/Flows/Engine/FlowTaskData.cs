@@ -20,6 +20,7 @@ public static class FlowTaskData
     public const string FlowId = "flowId";
     public const string FlowVersion = "flowVersion";
     public const string Key = "key";
+    public const string Round = "flowRound";
     public const string Repos = "repos";
     public const string CreatedBy = "flow";
     public const string ReadsReview = "readsReview";
@@ -34,15 +35,32 @@ public static class FlowTaskData
     // Built-in kinds without a pipeline stage keep the prefix the Tasks page gives them; a kind of an agent's own is XT.
     private static readonly Dictionary<string, string> Prefixes = new() { [ItemKinds.Docs] = "WT", [ItemKinds.VaultReview] = "VR" };
 
-    public static string KeyOf(string executionId, string nodeId) => $"{executionId}:{nodeId}";
+    // Round 1 keeps the plain key (every flow task made before loops has it); a later round of a loop's node adds ":r<round>".
+    public static string KeyOf(string executionId, string nodeId, int round = 1) => round <= 1 ? $"{executionId}:{nodeId}" : $"{executionId}:{nodeId}:r{round}";
+
+    /// <summary>The round a key stands for in the node's key family ("FX-1:review" is round 1, "FX-1:review:r2" round 2); null when the key is another node's.</summary>
+    public static int? RoundOfKey(string? key, string executionId, string nodeId)
+    {
+        var plain = KeyOf(executionId, nodeId);
+
+        if (key == plain)
+            return 1;
+
+        var later = key is not null && key.StartsWith($"{plain}:r", StringComparison.Ordinal) ? key[(plain.Length + 2)..] : null;
+
+        return int.TryParse(later, out var round) && round >= 2 && later == round.ToString() ? round : null;
+    }
+
+    /// <summary>The round a task of a loop's node carries (1 when it has none).</summary>
+    public static int RoundOf(string? data) => ItemData.IntOf(data, Round) ?? 1;
 
     public static string? NodeIdOf(string? data) => ItemData.StringOf(data, NodeId);
 
     public static string PrefixOf(string kind) => AgentStages.PbiPrefixOf(kind) ?? (Prefixes.TryGetValue(kind, out var prefix) ? prefix : CustomPrefix);
 
-    public static string Serialize(FlowExecution execution, FlowNodeInput node, RunConfig runConfig, string goal, IReadOnlyList<string> dependsOn, IReadOnlyList<string> repos)
+    public static string Serialize(FlowExecution execution, FlowNodeInput node, RunConfig runConfig, string goal, IReadOnlyList<string> dependsOn, IReadOnlyList<string> repos, int? round = null)
     {
-        var data = Markers(execution, node, runConfig);
+        var data = Markers(execution, node, runConfig, round);
 
         data["goal"] = goal;
         data["depth"] = 0;
@@ -56,10 +74,10 @@ public static class FlowTaskData
     }
 
     // What makes a task the node's task: the execution and node, the flow and version, and the key the engine finds it by;
-    // with the run config the flow sets for the node.
-    public static string MarkersJson(FlowExecution execution, FlowNodeInput node, RunConfig runConfig) => JsonSerializer.Serialize(Markers(execution, node, runConfig), Json);
+    // with the run config the flow sets for the node. A node in a loop carries its round, and a later round its own key.
+    public static string MarkersJson(FlowExecution execution, FlowNodeInput node, RunConfig runConfig, int? round = null) => JsonSerializer.Serialize(Markers(execution, node, runConfig, round), Json);
 
-    private static Dictionary<string, object?> Markers(FlowExecution execution, FlowNodeInput node, RunConfig runConfig)
+    private static Dictionary<string, object?> Markers(FlowExecution execution, FlowNodeInput node, RunConfig runConfig, int? round)
     {
         var markers = new Dictionary<string, object?>
         {
@@ -67,9 +85,12 @@ public static class FlowTaskData
             [NodeId] = node.Id,
             [FlowId] = execution.FlowId,
             [FlowVersion] = execution.FlowVersion,
-            [Key] = KeyOf(execution.Id, node.Id),
+            [Key] = KeyOf(execution.Id, node.Id, round ?? 1),
             [RunConfigs.Key] = RunConfigs.ToElement(runConfig),
         };
+
+        if (round is not null)
+            markers[Round] = round;
 
         // The implementation agent reads the plan review itself and hands changes back to planning (HandoffGates lets a
         // review that asked for changes through to a task marked so).

@@ -13,7 +13,7 @@ public static class FlowDefinitionRules
 {
     public static Problem? Check(FlowDefinitionInput definition, string? trigger = null, string approval = RunConfigs.Ask)
     {
-        return NodesProblem(definition.Nodes) ?? ApprovalProblem(definition) ?? EdgesProblem(definition) ?? RequiredCycleProblem(definition) ?? OptionalOnlySourceProblem(definition) ?? TriggerProblem(definition, trigger) ?? FlowApprovalProblem(approval);
+        return NodesProblem(definition.Nodes) ?? ApprovalProblem(definition) ?? EdgesProblem(definition) ?? RequiredCycleProblem(definition) ?? LoopsProblem(definition) ?? OptionalOnlySourceProblem(definition) ?? TriggerProblem(definition, trigger) ?? FlowApprovalProblem(approval);
     }
 
     public static async Task<Problem?> CheckAgentsAsync(FlowDefinitionInput definition, AgentConfigReader agents, CancellationToken cancellation)
@@ -134,6 +134,9 @@ public static class FlowDefinitionRules
 
         return null;
     }
+
+    // A cycle of calls is a loop (FlowLoops): one circle with one way in, closed by an optional call, with a maximum number of rounds.
+    private static Problem? LoopsProblem(FlowDefinitionInput definition) => FlowLoops.Of(definition).Problem;
 
     // The engine never creates the task of a node that only optional edges lead into, so a required edge out of it would
     // wait for a task that may never exist.

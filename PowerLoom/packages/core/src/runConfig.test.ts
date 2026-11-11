@@ -15,6 +15,12 @@ describe("runConfigOf", () => {
     assert.deepEqual(runConfigOf({ runConfig: { nextStep: "flow" } }), DEFAULT_RUN_CONFIG);
   });
 
+  it("reads the loop a flow task records, and none when it is left out or unreadable", () => {
+    assert.deepEqual(runConfigOf({ runConfig: { approval: "auto", loop: { round: 2, max: 3, decider: true } } }).loop, { round: 2, max: 3, decider: true });
+    assert.equal("loop" in runConfigOf({ runConfig: { approval: "auto" } }), false);
+    assert.deepEqual(runConfigOf({ runConfig: { loop: { round: 0, max: 3, decider: true } } }), DEFAULT_RUN_CONFIG);
+  });
+
   it("falls back to the defaults for a config it can't read", () => {
     assert.deepEqual(runConfigOf({ runConfig: { approval: "never" } }), DEFAULT_RUN_CONFIG);
     assert.deepEqual(runConfigOf({ runConfig: "auto" }), DEFAULT_RUN_CONFIG);

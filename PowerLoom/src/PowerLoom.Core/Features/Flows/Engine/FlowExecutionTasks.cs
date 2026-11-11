@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Domain.Tasks;
+using PowerLoom.Features.Flows.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
@@ -11,13 +12,18 @@ namespace PowerLoom.Features.Flows.Engine;
 // engine made it for a start node, an agent's hand-off for a node it calls (packages/agents commitCreatedTasks). A node
 // fed only by optional edges whose task has no key (an older execution's) is stood for by the task an upstream agent
 // created for it: the first task of the node's kind whose parent is a task of one of the node's optional predecessors.
+// A node in a loop (FlowLoops) has a task per round: round 1 under the plain key, round n under "<key>:r<n>". The task that
+// stands for the node is its latest round's; the others are the node's history (RoundTasksOf).
 public sealed class FlowExecutionTasks
 {
-    private FlowExecutionTasks(List<LocalItem> all, Dictionary<string, LocalItem> byNode, HashSet<string> engineTaskIds)
+    private readonly Dictionary<string, List<RoundTask>> _rounds;
+
+    private FlowExecutionTasks(List<LocalItem> all, Dictionary<string, LocalItem> byNode, HashSet<string> engineTaskIds, Dictionary<string, List<RoundTask>> rounds)
     {
         All = all;
         ByNode = byNode;
         EngineTaskIds = engineTaskIds;
+        _rounds = rounds;
     }
 
     public IReadOnlyList<LocalItem> All { get; }
@@ -31,6 +37,9 @@ public sealed class FlowExecutionTasks
 
     public bool IsEngineTask(LocalItem task) => EngineTaskIds.Contains(task.Id);
 
+    /// <summary>Every round's task of the node, round 1 first; empty when it has none.</summary>
+    public IReadOnlyList<RoundTask> RoundTasksOf(string nodeId) => _rounds.GetValueOrDefault(nodeId) ?? [];
+
     // Deleted tasks are loaded too: a deleted node task still stands for its node (the execution fails on it), or the
     // engine would create the node's task again and meet the unique key.
     public static async Task<FlowExecutionTasks> LoadAsync(PowerLoomDbContext db, FlowExecution execution, FlowGraph graph, CancellationToken cancellation)
@@ -38,16 +47,18 @@ public sealed class FlowExecutionTasks
         var all = await ItemsOf(db, execution.Id).ToListAsync(cancellation);
         var byNode = new Dictionary<string, LocalItem>();
         var engineTaskIds = new HashSet<string>();
+        var rounds = new Dictionary<string, List<RoundTask>>();
 
         foreach (var node in graph.AgentNodes)
         {
-            var own = all.FirstOrDefault(task => KeyOf(task) == FlowTaskData.KeyOf(execution.Id, node.Id));
+            var own = RoundTasksOf(all, execution.Id, node.Id);
 
-            if (own is null)
+            if (own.Count == 0)
                 continue;
 
-            byNode[node.Id] = own;
-            engineTaskIds.Add(own.Id);
+            rounds[node.Id] = own;
+            byNode[node.Id] = own[^1].Task;
+            own.ForEach(round => engineTaskIds.Add(round.Task.Id));
         }
 
         foreach (var node in graph.AgentNodes.Where(node => !byNode.ContainsKey(node.Id) && graph.IsOptionalOnly(node.Id)))
@@ -59,7 +70,17 @@ public sealed class FlowExecutionTasks
                 byNode[node.Id] = attributed;
         }
 
-        return new FlowExecutionTasks(all, byNode, engineTaskIds);
+        return new FlowExecutionTasks(all, byNode, engineTaskIds, rounds);
+    }
+
+    private static List<RoundTask> RoundTasksOf(List<LocalItem> all, string executionId, string nodeId)
+    {
+        return all
+            .Select(task => new RoundTask(FlowTaskData.RoundOfKey(KeyOf(task), executionId, nodeId) ?? 0, task))
+            .Where(round => round.Round > 0)
+            .OrderBy(round => round.Round)
+            .ThenBy(round => round.Task.CreatedAt)
+            .ToList();
     }
 
     // Tracked: the caller may close them (a cancel). Deleted items are left out: there is nothing to cancel.

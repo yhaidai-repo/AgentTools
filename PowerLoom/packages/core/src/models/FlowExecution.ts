@@ -2,6 +2,7 @@ import type { FlowExecutionStatus, FlowTargetKind } from "@powerloom/db";
 import type { ExecutionAttention } from "./ExecutionAttention";
 import type { FlowDefinition } from "./FlowDefinition";
 import type { FlowExecutionStep } from "./FlowExecutionStep";
+import type { FlowLoopRounds } from "./FlowLoopRounds";
 import type { FlowStartedBy } from "./FlowStartedBy";
 
 // One run of a flow for a PBI or a task, with the definition snapshot it started from and, per agent node, the task the
@@ -20,6 +21,8 @@ export interface FlowExecution {
   finishedAt: Date | null;
   definition: FlowDefinition;
   steps: FlowExecutionStep[];
+  /** Per loop of the definition: the round reached, the maximum and why it ended. Empty for a flow without loops. */
+  loops: FlowLoopRounds[];
   /** What a start over could not do after it committed (a runner that did not stop a running step); empty otherwise. */
   warnings: string[];
   /** The execution this one started over (a start over carries no sync event of its own); null otherwise. */
