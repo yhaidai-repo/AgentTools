@@ -67,14 +67,14 @@ describe("diagramLayoutOf", () => {
     assert.equal(spot("review")?.agentId, "review-agent");
   });
 
-  it("draws each edge from the middle of its source's right edge to the middle of its target's left edge, keeping its kind", () => {
+  it("draws each edge from the middle of its source's right edge to the middle of its target's left edge, keeping its kind and the node it feeds", () => {
     const layout = diagramLayoutOf(fanOutIn);
     const plan = layout.cards.find((card) => card.nodeId === "plan");
     const test = layout.cards.find((card) => card.nodeId === "test");
     const e2 = layout.connectors.find((connector) => connector.id === "e2");
 
     assert.equal(layout.connectors.length, 4);
-    assert.deepEqual(e2, { id: "e2", kind: "optional", x1: (plan?.x ?? 0) + CARD_WIDTH, y1: (plan?.y ?? 0) + CARD_HEIGHT / 2, x2: test?.x, y2: (test?.y ?? 0) + CARD_HEIGHT / 2 });
+    assert.deepEqual(e2, { id: "e2", kind: "optional", to: "test", x1: (plan?.x ?? 0) + CARD_WIDTH, y1: (plan?.y ?? 0) + CARD_HEIGHT / 2, x2: test?.x, y2: (test?.y ?? 0) + CARD_HEIGHT / 2 });
   });
 
   it("is empty for a flow without steps", () => {
