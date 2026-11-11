@@ -4,9 +4,11 @@ import type { ExecutionView as View, RunView } from "@/lib/views";
 import { actionsOffered } from "@/lib/executionRerun";
 import { runningRunsOf } from "@/lib/executionRuns";
 import { executionStatusBadge } from "@/lib/executionStatus";
+import { loopAgentOf, loopFactsOf } from "@/lib/loopFacts";
 import { stepName } from "@/lib/stations";
 import type { ExecutionActions } from "@/models/ExecutionActions";
 import type { ExecutionBadge } from "@/models/ExecutionBadge";
+import { LoopFacts } from "./LoopFacts";
 import { StartedBy } from "./StartedBy";
 import { StartedOverAs } from "./StartedOverAs";
 import { StatusBadge } from "./StatusBadge";
@@ -31,7 +33,7 @@ export function ExecutionHeader({ execution, labels, busy, isCancelling, onCance
           <div className="hero-title">
             <div className="hero-id"><span className="id">{execution.id}</span><ExecutionPill badge={badge} /></div>
             <h1 className="item-title-head"><Link href={`/?flow=${encodeURIComponent(execution.flowId)}`}>{execution.flowName}</Link> → <TargetLink target={execution.target} /></h1>
-            <ExecutionFacts execution={execution} />
+            <ExecutionFacts execution={execution} labels={labels} />
           </div>
           <div className="hero-actions">
             {offered.rerun && <button type="button" className="secondary" onClick={actions.rerun} disabled={busy}>Re-run</button>}
@@ -56,12 +58,13 @@ function RunStrip({ run, labels }: { run: RunView; labels: ReadonlyMap<string, s
   return <RunningStrip run={{ id: run.runId, itemId: run.taskId, startedAt: new Date(run.startedAt) }} agentLabel={stepName(labels, run.agent)} itemHref={run.taskUrl} runHref={run.runUrl} />;
 }
 
-function ExecutionFacts({ execution }: { execution: View }) {
+function ExecutionFacts({ execution, labels }: { execution: View; labels: ReadonlyMap<string, string> }) {
   return (
     <p className="exec-facts">
       <span>v{execution.flowVersion}</span>
       <StartedBy view={execution} />
       <StartedOverAs view={execution} />
+      <LoopFacts facts={loopFactsOf(execution.loops, loopAgentOf(execution.definition, labels))} />
       <span>started <LocalTime date={execution.startedAt} /></span>
       {execution.finishedAt && <span>finished <LocalTime date={execution.finishedAt} /></span>}
       {execution.status === "running" && <span className="exec-live">live</span>}

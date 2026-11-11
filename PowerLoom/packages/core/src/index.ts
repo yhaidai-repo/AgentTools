@@ -186,7 +186,7 @@ export type { RunConfig, RunConfigLoop } from "./models/RunConfig";
 export { DEFAULT_RUN_CONFIG, runConfigSchema, runConfigOf, assignableTypes } from "./runConfig";
 export type { RunConfigInput } from "./runConfig";
 export { flowRunConfigOf } from "./flowRunConfig";
-export { DEFAULT_LOOP_MAX, MOST_LOOP_ROUNDS, callRound, detectedLoopsOf, flowLoopsOf, flowTaskKey, isLastRoundDecider, loopCallOf, loopOfNode, roundOfData, roundOfKey, storedLoopsOf } from "./flowLoops";
+export { DEFAULT_LOOP_MAX, MOST_LOOP_ROUNDS, callRound, detectedLoopsOf, flowLoopsOf, flowTaskKey, isLastRoundDecider, isLoopProblem, loopCallOf, loopOfNode, roundOfData, roundOfKey, storedLoopsOf } from "./flowLoops";
 export type { CallRound } from "./models/CallRound";
 export type { FlowLoop } from "./models/FlowLoop";
 export type { FlowRoundTask } from "./models/FlowRoundTask";

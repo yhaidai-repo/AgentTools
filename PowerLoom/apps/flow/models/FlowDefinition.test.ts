@@ -50,3 +50,48 @@ describe("the canvas and the saved definition", () => {
     assert.equal(plan.runs, 1);
   });
 });
+
+// develop → review (required); review → develop (optional, goes another round): a loop, whose maximum passes the canvas edits on the closing call.
+const looping: SavedDefinition = {
+  nodes: [
+    { id: "develop", type: "agent", agent: "planner", kind: "planning", title: "Develop", runs: 1, position: { x: 100, y: 80 } },
+    { id: "review", type: "agent", agent: "builder", kind: "implementation", title: "Review", runs: 1, position: { x: 400, y: 80 } },
+  ],
+  edges: [
+    { id: "e1", from: "develop", to: "review", kind: "required" },
+    { id: "e2", from: "review", to: "develop", kind: "optional" },
+  ],
+  loops: [{ closingEdge: "e2", max: 5 }],
+};
+
+describe("the canvas and a loop's maximum passes", () => {
+  it("carries the maximum on the call that closes the loop and writes it back as loops[].max", () => {
+    const canvas = fromSavedDefinition(looping, agents);
+
+    assert.equal(canvas.edges.find((edge) => edge.id === "e2")?.data?.loopMax, 5);
+    assert.equal(canvas.edges.find((edge) => edge.id === "e1")?.data?.loopMax, undefined);
+    assert.deepEqual(toSavedDefinition(canvas.nodes, canvas.edges), looping);
+  });
+
+  it("saves the default of 3 for a loop the canvas just formed, and a changed number as given", () => {
+    const canvas = fromSavedDefinition({ ...looping, loops: undefined }, agents);
+    const edited = canvas.edges.map((edge) => (edge.id === "e2" ? { ...edge, data: { ...edge.data!, loopMax: 2 } } : edge));
+
+    assert.deepEqual(toSavedDefinition(canvas.nodes, canvas.edges).loops, [{ closingEdge: "e2", max: 3 }]);
+    assert.deepEqual(toSavedDefinition(canvas.nodes, edited).loops, [{ closingEdge: "e2", max: 2 }]);
+  });
+
+  it("writes no loops for calls that form no valid loop: a cycle of required calls, or no cycle", () => {
+    const canvas = fromSavedDefinition({ ...looping, loops: undefined, edges: [looping.edges[0], { id: "e2", from: "review", to: "develop", kind: "required" }] }, agents);
+
+    assert.equal("loops" in toSavedDefinition(canvas.nodes, canvas.edges), false);
+    assert.equal("loops" in toSavedDefinition(fromSavedDefinition(saved, agents).nodes, fromSavedDefinition(saved, agents).edges), false);
+  });
+
+  it("keeps the maximum when a call's kind is switched", () => {
+    const canvas = fromSavedDefinition(looping, agents);
+    const merged = canvas.edges.map((edge) => (edge.id === "e2" ? { ...edge, data: { ...edge.data!, kind: "optional" as const } } : edge));
+
+    assert.equal(toSavedDefinition(canvas.nodes, merged).loops?.[0].max, 5);
+  });
+});

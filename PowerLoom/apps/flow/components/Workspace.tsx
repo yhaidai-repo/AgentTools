@@ -2,9 +2,11 @@
 
 import { Background, ConnectionMode, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow, type DefaultEdgeOptions, type EdgeTypes, type NodeTypes } from "@xyflow/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { confirmDialog } from "@powerloom/ui";
 import type { AgentPalette } from "@/lib/agents";
+import { dimmedChips, workspaceLoops } from "@/lib/loopChips";
+import { withLoopMaxKept } from "@/lib/loopMaxKept";
 import { matchingPipelines, pipelineAt, pipelineOf, targetPipeline, withFrames } from "@/lib/workspace";
 import type { CanvasNode } from "@/models/CanvasNode";
 import type { FlowAgent } from "@/models/FlowAgent";
@@ -15,6 +17,7 @@ import type { WorkspaceFlow } from "@/models/WorkspaceFlow";
 import { AgentNode } from "./AgentNode";
 import { FlowEdgeView } from "./FlowEdgeView";
 import { focusPipelineName } from "./focusPipelineName";
+import { LoopChips } from "./LoopChips";
 import { minimapLooks } from "./minimapLooks";
 import { DRAG_TYPE, Palette } from "./Palette";
 import { PipelineContext } from "./PipelineContext";
@@ -89,8 +92,20 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
   const dimmed = useMemo(() => new Set(matching ? views.filter((view) => !matching.has(view.id)).map((view) => view.id) : []), [matching, views]);
   const drawn = useMemo(() => withFrames(graph.nodes, { collapsed: prefs.collapsed, dimmed }), [graph.nodes, prefs.collapsed, dimmed]);
   const minimap = useMemo(() => minimapLooks(palette.order), [palette.order]);
+  const loops = useMemo(() => workspaceLoops(graph.nodes, graph.edges, prefs.collapsed), [graph.nodes, graph.edges, prefs.collapsed]);
+  const loopChips = useMemo(() => dimmedChips(loops.chips, dimmed), [loops.chips, dimmed]);
+  const loopMaxima = useRef(new Map<string, number>());
 
   useLeaveWarning(dirtyCount > 0);
+
+  // A loop's maximum follows its loop: a call drawn again keeps it, a call that closes no loop gives it up.
+  useEffect(() => {
+    const kept = withLoopMaxKept(graph.edges, loops.closingEdgeIds, loopMaxima.current);
+
+    if (kept !== graph.edges) {
+      graph.setEdges([...kept]);
+    }
+  }, [loops.closingEdgeIds, graph.edges]);
 
   useEffect(() => {
     if (running.size === 0) {
@@ -226,6 +241,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
             proOptions={{ hideAttribution: false }}
           >
             <Background gap={24} />
+            <LoopChips chips={loopChips} />
             <Controls orientation="horizontal" />
             <MiniMap<CanvasNode> pannable zoomable nodeColor={minimap.nodeColor} nodeStrokeColor={minimap.nodeStrokeColor} nodeStrokeWidth={1} nodeBorderRadius={4} />
           </ReactFlow>

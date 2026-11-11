@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { callRound, detectedLoopsOf, flowLoopsOf, flowTaskKey, isLastRoundDecider, loopCallOf, loopOfNode, roundOfData, roundOfKey, storedLoopsOf } from "./flowLoops";
+import { callRound, detectedLoopsOf, flowLoopsOf, flowTaskKey, isLastRoundDecider, isLoopProblem, loopCallOf, loopOfNode, roundOfData, roundOfKey, storedLoopsOf } from "./flowLoops";
 import { flowDefinitionProblems, flowDefinitionSchema, type FlowDefinition, type FlowEdge } from "./models/FlowDefinition";
 
 const at = { x: 0, y: 0 };
@@ -147,5 +147,21 @@ describe("callRound", () => {
     const [loop] = storedLoopsOf(developReview);
 
     assert.deepEqual([isLastRoundDecider(loop, "review", 3), isLastRoundDecider(loop, "review", 2), isLastRoundDecider(loop, "develop", 3)], [true, false, false]);
+  });
+});
+
+describe("isLoopProblem", () => {
+  it("recognises every message the loop rules give, and no other problem", () => {
+    const twoWays = flow(["develop", "review"], [edge("e1", "develop", "review", "optional"), edge("e2", "review", "develop", "optional")]);
+    const overlapping = flow(["plan", "develop", "review", "test"], [edge("e0", "plan", "develop"), edge("e1", "develop", "review"), edge("e2", "review", "develop", "optional"), edge("e3", "review", "test"), edge("e4", "test", "develop", "optional")]);
+    const required = flow(["plan", "develop", "review"], [edge("e0", "plan", "develop"), edge("e1", "develop", "review"), edge("e2", "review", "develop")]);
+    const exit = flow(["develop", "review", "release"], [edge("e1", "develop", "review"), edge("e2", "review", "develop", "optional"), edge("e3", "review", "release")]);
+    const range = { ...developReview, loops: [{ closingEdge: "e2", max: 25 }] };
+    const messages = [twoWays, overlapping, required, exit, range].map((definition) => flowLoopsOf(definition).problem as string);
+    const cycle = flowDefinitionProblems(flow(["develop", "review"], [edge("e1", "develop", "review"), edge("e2", "review", "develop")]))[0];
+
+    assert.equal(messages.every((message) => typeof message === "string"), true);
+    assert.deepEqual([...messages, cycle].map(isLoopProblem), [true, true, true, true, true, true]);
+    assert.deepEqual(["Give the pipeline a name.", 'Vault work already has a flow named "Loop".', 'Node id "a" is used twice.', "A loop of luck", 'Edge "e1" connects "a" to itself.'].map(isLoopProblem), [false, false, false, false, false]);
   });
 });
