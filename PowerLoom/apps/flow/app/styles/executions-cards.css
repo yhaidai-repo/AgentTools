@@ -143,6 +143,40 @@
   border: none;
 }
 
+/* A held step's run that hasn't started: a hollow dot after the runs, the dispatcher's reason on hover. */
+.agent-card-dots .dot.held {
+  background: transparent;
+  border: 1.5px solid var(--muted);
+}
+
+/* The gate marker: the person glyph of a task for you (tasks.css .for-who), amber, in a round tint. On a connection it sits
+   at the line's middle, above the lines. */
+.exec-gate {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 36%, var(--warn) 0 2.5px, transparent 3px),
+    radial-gradient(ellipse at 50% 100%, var(--warn) 0 5px, transparent 5.5px),
+    color-mix(in srgb, var(--warn) 14%, var(--surface-solid));
+}
+
+.exec-gate.on-line {
+  position: absolute;
+  z-index: 1;
+  width: 20px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+}
+
+.exec-gate:hover,
+.exec-gate:focus-visible {
+  border-color: var(--warn);
+}
+
 .run-dots-more {
   font: 10px var(--font-mono);
   color: var(--muted);

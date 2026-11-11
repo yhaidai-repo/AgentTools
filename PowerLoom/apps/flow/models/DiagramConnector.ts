@@ -4,6 +4,8 @@ import type { FlowEdgeKind } from "./FlowDefinition";
 export interface DiagramConnector {
   id: string;
   kind: FlowEdgeKind;
+  /** The node it feeds. */
+  to: string;
   x1: number;
   y1: number;
   x2: number;

@@ -66,7 +66,7 @@ function stepOf(node: FlowAgentNode, task: FlowTaskRow | null, status: FlowExecu
 
   const review = awaitedReview(task, tasks);
 
-  return { nodeId: node.id, itemId: task.id, status: task.status, runs: task.runs, lastRunId: task.lastRunId, agent: agentOf(task.assignee) ?? node.agent, kind: task.kind, ...(task.hasFailed ? { hasFailed: true } : {}), ...(review ? { awaitsApproval: review } : {}) };
+  return { nodeId: node.id, itemId: task.id, status: task.status, runs: task.runs, lastRunId: task.lastRunId, agent: agentOf(task.assignee) ?? node.agent, kind: task.kind, ...(task.hasFailed ? { hasFailed: true } : {}), ...(review ? { awaitsApproval: review } : {}), ...(task.heldBy?.length ? { heldBy: task.heldBy } : {}) };
 }
 
 // With approval ask the engine makes a task depend on the review its predecessor handed to a person: until that review
