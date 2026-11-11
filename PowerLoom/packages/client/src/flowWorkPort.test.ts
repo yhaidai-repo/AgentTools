@@ -37,6 +37,19 @@ describe("flowWorkPort.saveFlow", () => {
     assert.deepEqual(saved.ok ? saved.value.definition : null, definition);
   });
 
+  it("sends a loop's maximum with the definition and reads the loops back; a flow without loops sends none", async () => {
+    const sent: { body?: any } = {};
+    const looping: FlowDefinition = { ...definition, edges: [...definition.edges, { id: "e3", from: "build", to: "plan", kind: "optional" }], loops: [{ closingEdge: "e3", max: 5 }] };
+    const saved = await flowWorkPort(echoing(sent)).saveFlow({ id: null, vault: "work", name: "Flow", definition: looping });
+
+    assert.deepEqual(sent.body.definition.loops, [{ closingEdge: "e3", max: 5, nodes: null, entry: null }]);
+    assert.deepEqual(saved.ok ? saved.value.definition.loops : null, [{ closingEdge: "e3", max: 5 }]);
+
+    await flowWorkPort(echoing(sent)).saveFlow({ id: null, vault: "work", name: "Flow", definition });
+
+    assert.equal(sent.body.definition.loops, null);
+  });
+
   it("leaves a mode out when the flow sets none, instead of inventing one", async () => {
     const sent: { body?: any } = {};
     const { approval: _flowMode, ...unset } = definition;

@@ -66,7 +66,7 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
     public async Task<Problem?> ClaimAsync(FlowExecution execution, FlowGraph graph, FlowNodeInput node, string taskId, CancellationToken cancellation)
     {
         var assignee = AgentStages.AssigneeOf(node.Agent!);
-        var markers = FlowTaskData.MarkersJson(execution, node, FlowRunConfig.Of(graph, node));
+        var markers = FlowTaskData.MarkersJson(execution, node, FlowRunConfig.Of(graph, node), graph.StartRoundOf(node.Id));
         var now = DateTime.UtcNow;
         var claimed = await db.Database.ExecuteSqlAsync($"""
             update local_item

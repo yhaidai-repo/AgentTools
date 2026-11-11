@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Tasks;
+using PowerLoom.Features.Flows.Engine;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Infrastructure.AgentConfig;
 using PowerLoom.Persistence;
@@ -36,7 +37,8 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
 
         var trigger = TriggerOf(input.Trigger, row);
         var approval = ApprovalOf(input.Approval, row);
-        var problem = FlowDefinitionRules.Check(input.Definition, trigger, approval) ?? await FlowDefinitionRules.CheckAgentsAsync(input.Definition, agents, cancellation);
+        var definition = WithKeptLoops(input.Definition, row);
+        var problem = FlowDefinitionRules.Check(definition, trigger, approval) ?? await FlowDefinitionRules.CheckAgentsAsync(definition, agents, cancellation);
 
         if (problem is not null)
             return Failure(problem);
@@ -50,7 +52,7 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
             row.Version += 1;
 
         row.Name = name;
-        row.Definition = FlowJson.Serialize(input.Definition);
+        row.Definition = FlowJson.Serialize(FlowLoops.Resolved(definition));
         row.Trigger = trigger;
         row.Approval = approval;
         row.UpdatedAt = DateTime.UtcNow;
@@ -58,6 +60,13 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
         await db.SaveChangesAsync(cancellation);
 
         return Outcome<Flow>.Success(row);
+    }
+
+    // Left out (null), the flow keeps the maximum rounds of its loops (matched by the closing edge's id), as it keeps its trigger: the Flow
+    // canvas and the MCP save send none. An empty list sets every loop back to the default.
+    private static FlowDefinitionInput WithKeptLoops(FlowDefinitionInput definition, Flow? row)
+    {
+        return definition.Loops is null && row is not null ? definition with { Loops = FlowJson.Parse(row.Definition).Loops } : definition;
     }
 
     // Left out (null), the flow keeps the trigger it has (none for a new flow), so a caller that doesn't know the setting, like an older

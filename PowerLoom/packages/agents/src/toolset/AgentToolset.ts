@@ -56,6 +56,8 @@ import { commitStep } from "../tasks/commitStep";
 import { commitCreatedTasks, resolveTask } from "../taskCreation/commitCreatedTasks";
 import { createTaskTool } from "../taskCreation/createTaskTool";
 import { createHandOffTool } from "../handoff/handOffTool";
+import { loopRefusalOf } from "../taskCreation/flowCalls";
+import type { LoopGuard } from "../taskCreation/loopProblems";
 import { joinAskedToReceivers } from "../handoff/askedDependencies";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { TaskCreationLimits } from "../taskCreation/models/TaskCreationLimits";
@@ -319,10 +321,12 @@ export class AgentToolset {
     const { deps, agent } = this.context;
     const assignable = assignableTypes(runConfigOf(this.task.data), agent.canAssign);
     const hasCreateTask = assignable.length > 0;
+    const flow = flowMarkersOf(this.task.data);
+    const loopGuard: LoopGuard = (kind, earlierKinds) => loopRefusalOf(deps.db, flow, kind, earlierKinds);
 
     const shared = [
-      { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits)] },
-      { source: HAND_ON_SOURCE, tools: hasCreateTask ? [createTaskTool(assignable, this.tasks, this.guard, log, this.limits)] : [] },
+      { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard)] },
+      { source: HAND_ON_SOURCE, tools: hasCreateTask ? [createTaskTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard)] : [] },
       { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, this.webDocuments) },
       { source: EVERY_AGENT, tools: [createReportFailureTool(new DbFailureReportStore(deps.db), outsideAccessContext(agent.id, this.session.runId, this.task), this.failureReports)] },
       { source: EVERY_AGENT, tools: deps.captureRules && this.task.pbiId !== null ? [createVaultCaptureTool(this.captures, deps.captureRules)] : [] },

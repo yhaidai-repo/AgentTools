@@ -1,19 +1,27 @@
 import type { FlowExecutionStatus } from "@powerloom/db";
+import { loopOfNode, roundOfKey, roundOfData } from "./flowLoops";
+import type { FlowRoundTask } from "./models/FlowRoundTask";
 import { agentNodesOf, isOptionalOnly, type FlowAgentNode, type FlowDefinition } from "./models/FlowDefinition";
 import type { FlowExecutionStep, FlowStepStatus } from "./models/FlowExecutionStep";
 
 // What a flow task carries in `local_item.data` (the backend's FlowTaskData): the execution and node it belongs to. A
 // task an agent creates inside an execution for a node its own node calls is that node's task and carries the key
 // "<execution>:<node>" too; any other task it creates inherits both from its parent (packages/agents commitCreatedTasks).
+// A task of a loop's node (flowLoopsOf) also carries its round (`flowRound`), which a task created under it inherits.
 export interface FlowMarkers {
   flowExecutionId: string;
   flowNodeId: string;
+  flowRound?: number;
 }
 
 export function flowMarkersOf(data: unknown): FlowMarkers | null {
-  const { flowExecutionId, flowNodeId } = (data as Partial<Record<keyof FlowMarkers, unknown>> | null) ?? {};
+  const { flowExecutionId, flowNodeId, flowRound } = (data as Partial<Record<keyof FlowMarkers, unknown>> | null) ?? {};
 
-  return typeof flowExecutionId === "string" && typeof flowNodeId === "string" ? { flowExecutionId, flowNodeId } : null;
+  if (typeof flowExecutionId !== "string" || typeof flowNodeId !== "string") {
+    return null;
+  }
+
+  return typeof flowRound === "number" && Number.isInteger(flowRound) && flowRound >= 1 ? { flowExecutionId, flowNodeId, flowRound } : { flowExecutionId, flowNodeId };
 }
 
 /** A task of an execution, as the steps need it. */
@@ -40,9 +48,11 @@ export function flowStepsOf(executionId: string, status: FlowExecutionStatus, de
   const own = new Map<string, FlowTaskRow>();
 
   for (const node of nodes) {
-    const task = tasks.find((row) => keyOf(row.data) === `${executionId}:${node.id}`);
+    const latest = roundTasksOf(executionId, node.id, tasks).at(-1);
 
-    if (task) own.set(node.id, task);
+    if (latest) {
+      own.set(node.id, latest.task);
+    }
   }
 
   const optionalOnly = new Set(nodes.filter((node) => isOptionalOnly(definition, node.id)).map((node) => node.id));
@@ -56,17 +66,32 @@ export function flowStepsOf(executionId: string, status: FlowExecutionStatus, de
     if (attributed) byNode.set(node.id, attributed);
   }
 
-  return nodes.map((node) => stepOf(node, byNode.get(node.id) ?? null, status, tasks));
+  return nodes.map((node) => stepOf(node, byNode.get(node.id) ?? null, status, tasks, loopOfNode(definition, node.id) !== null));
 }
 
-function stepOf(node: FlowAgentNode, task: FlowTaskRow | null, status: FlowExecutionStatus, tasks: readonly FlowTaskRow[]): FlowExecutionStep {
+/** Every round's task of a node (its key, plain for round 1, "<key>:r<n>" after): by round, then in the order the tasks were created (the order the rows come in). */
+export function roundTasksOf(executionId: string, nodeId: string, tasks: readonly FlowTaskRow[]): FlowRoundTask[] {
+  const found: (FlowRoundTask & { created: number })[] = [];
+
+  tasks.forEach((task, created) => {
+    const round = roundOfKey(keyOf(task.data), executionId, nodeId);
+
+    if (round !== null) {
+      found.push({ round, task, created });
+    }
+  });
+
+  return found.sort((a, b) => a.round - b.round || a.created - b.created).map(({ round, task }) => ({ round, task }));
+}
+
+function stepOf(node: FlowAgentNode, task: FlowTaskRow | null, status: FlowExecutionStatus, tasks: readonly FlowTaskRow[], inLoop: boolean): FlowExecutionStep {
   if (!task) {
     return { nodeId: node.id, itemId: null, status: status === "running" ? "pending" : "skipped", runs: 0, lastRunId: null, agent: node.agent, kind: node.kind };
   }
 
   const review = awaitedReview(task, tasks);
 
-  return { nodeId: node.id, itemId: task.id, status: task.status, runs: task.runs, lastRunId: task.lastRunId, agent: agentOf(task.assignee) ?? node.agent, kind: task.kind, ...(task.hasFailed ? { hasFailed: true } : {}), ...(review ? { awaitsApproval: review } : {}) };
+  return { nodeId: node.id, itemId: task.id, status: task.status, runs: task.runs, lastRunId: task.lastRunId, agent: agentOf(task.assignee) ?? node.agent, kind: task.kind, ...(inLoop ? { round: roundOfData(task.data) } : {}), ...(task.hasFailed ? { hasFailed: true } : {}), ...(review ? { awaitsApproval: review } : {}), ...(task.heldBy?.length ? { heldBy: task.heldBy } : {}) };
 }
 
 // With approval ask the engine makes a task depend on the review its predecessor handed to a person: until that review

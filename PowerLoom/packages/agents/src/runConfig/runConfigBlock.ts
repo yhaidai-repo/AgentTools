@@ -1,9 +1,23 @@
-import type { RunConfig } from "@powerloom/core";
+import type { RunConfig, RunConfigLoop } from "@powerloom/core";
 
 // The first message's statement of the run config (data.runConfig): what the run may create, what it must hand off to
 // and whether it waits for approval. The tools refuse what it forbids; this tells the agent before it tries.
 export function runConfigBlock(config: RunConfig): string {
-  return ["<run-config>", `approval: ${approvalLine(config)}`, `must hand off: ${mustHandOffLine(config)}`, `may create: ${createLine(config)}`, "</run-config>"].join("\n");
+  const loop = config.loop ? [`loop: ${loopLine(config.loop)}`] : [];
+
+  return ["<run-config>", `approval: ${approvalLine(config)}`, `must hand off: ${mustHandOffLine(config)}`, `may create: ${createLine(config)}`, ...loop, "</run-config>"].join("\n");
+}
+
+function loopLine(loop: RunConfigLoop): string {
+  const place = `round ${loop.round} of at most ${loop.max} (the loop runs ${loop.max} times at most).`;
+
+  if (!loop.decider) {
+    return `${place} Your step is part of a loop that goes on until the agent closing it stops.`;
+  }
+
+  return loop.round >= loop.max
+    ? `${place} This is the last round: you can't hand back to the loop's first step. Hand on to the step after the loop (with what is still open), or stop.`
+    : `${place} You decide whether the loop goes another round: hand back to its first step (the next round), hand on to the step after the loop, or stop when nothing is left to do.`;
 }
 
 function approvalLine(config: RunConfig): string {

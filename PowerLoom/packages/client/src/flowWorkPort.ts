@@ -62,6 +62,7 @@ function definitionBody(definition: Flow["definition"]): DefinitionBody {
     nodes: definition.nodes.map((node) => ({ id: node.id, type: node.type, agent: node.agent, kind: node.kind, title: node.title, runs: node.runs ?? null, position: node.position, approval: node.approval ?? null })),
     edges: definition.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, kind: edge.kind })),
     approval: definition.approval ?? null,
+    loops: definition.loops?.map((loop) => ({ closingEdge: loop.closingEdge, max: loop.max ?? null, nodes: loop.nodes ?? null, entry: loop.entry ?? null })) ?? null,
   };
 }
 
@@ -71,7 +72,13 @@ function definitionOf(definition: DefinitionBody): Flow["definition"] {
     nodes: definition.nodes.map((node) => ({ id: node.id, type: "agent" as const, agent: node.agent ?? "", kind: node.kind ?? "", title: node.title ?? "", position: node.position, ...(node.runs != null ? { runs: node.runs } : {}), ...approvalOf(node.approval) })),
     edges: definition.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, kind: edge.kind === "optional" ? "optional" : "required" })),
     ...approvalOf(definition.approval),
+    ...loopsOf(definition.loops),
   };
+}
+
+// The loops a save wrote (the closing call, its maximum, the nodes from the entry), or nothing for a flow without loops.
+function loopsOf(loops: DefinitionBody["loops"]): Pick<Flow["definition"], "loops"> {
+  return loops?.length ? { loops: loops.map((loop) => ({ closingEdge: loop.closingEdge, ...(loop.max != null ? { max: loop.max } : {}), ...(loop.nodes ? { nodes: loop.nodes } : {}), ...(loop.entry ? { entry: loop.entry } : {}) })) } : {};
 }
 
 // The approval mode as the schema has it, or nothing: a flow that never set one is "ask".
@@ -110,7 +117,8 @@ function executionOf(view: components["schemas"]["FlowExecutionView"]): FlowExec
     startedBy: null,
     // The API's view has no tasks: shown as running until the Flow app re-reads it from the database.
     attention: { runInProgress: false, startable: true, waitingForItemId: null, heldReasons: [] },
-    steps: view.steps.map((step) => ({ nodeId: step.nodeId, itemId: step.itemId ?? null, status: step.status as FlowExecution["steps"][number]["status"], runs: step.runs, lastRunId: null, agent: step.agent, kind: step.kind })),
+    steps: view.steps.map((step) => ({ nodeId: step.nodeId, itemId: step.itemId ?? null, status: step.status as FlowExecution["steps"][number]["status"], runs: step.runs, lastRunId: null, agent: step.agent, kind: step.kind, ...(step.round != null ? { round: step.round } : {}) })),
+    loops: view.loops.map((loop) => ({ entry: loop.entry, nodes: loop.nodes, closingEdge: loop.closingEdge, round: loop.round, max: loop.max, stopReason: loop.stopReason === "exited" || loop.stopReason === "limit-reached" ? loop.stopReason : null })),
   };
 }
 

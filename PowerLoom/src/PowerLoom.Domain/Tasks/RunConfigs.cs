@@ -23,7 +23,10 @@ public static class RunConfigs
         if (config.CreateTasks?.Any(string.IsNullOrWhiteSpace) == true)
             return "Run config createTasks names a task type with no name.";
 
-        return config.MustHandOff?.Any(string.IsNullOrWhiteSpace) == true ? "Run config mustHandOff names a task type with no name." : null;
+        if (config.MustHandOff?.Any(string.IsNullOrWhiteSpace) == true)
+            return "Run config mustHandOff names a task type with no name.";
+
+        return config.Loop is { Round: < 1 } or { Max: < 1 } ? "Run config loop needs a round and a maximum of at least 1." : null;
     }
 
     // The config as JSON with the fields it leaves out omitted, so a reader's defaults apply to them; as an element it can

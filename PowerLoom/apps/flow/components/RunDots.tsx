@@ -7,7 +7,7 @@ import { runDotsOf, runDotTitle } from "@/lib/executionCards";
 import type { RunView } from "@/lib/views";
 
 // A step card's runs, one dot each coloured by its outcome, the latest few with "+N" for the earlier ones, which opens the
-// step's task. A dot opens its run's page; neither takes the card's own click.
+// step's task. A dot opens its run's page; neither takes the card's own click. The card's dots row holds them.
 export function RunDots({ runs }: { runs: readonly RunView[] }) {
   const dots = runDotsOf(runs);
 
@@ -16,10 +16,10 @@ export function RunDots({ runs }: { runs: readonly RunView[] }) {
   }
 
   return (
-    <span className="agent-card-dots">
+    <>
       {dots.hidden > 0 && <Link href={dots.shown[0].taskUrl} className="run-dots-more" onClick={keepFromCard}>+{dots.hidden}</Link>}
       {dots.shown.map((run) => <Link key={run.runId} href={run.runUrl} className={`dot ${outcomeDot(run.outcome)}`} title={runDotTitle(run)} aria-label={runDotTitle(run)} onClick={keepFromCard} />)}
-    </span>
+    </>
   );
 }
 

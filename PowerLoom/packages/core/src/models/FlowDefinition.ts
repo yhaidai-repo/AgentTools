@@ -1,6 +1,7 @@
 // A deep import of the pure word list: this module also runs in the apps' client code, which must not pull in the db package's driver.
 import { FLOW_TRIGGERS } from "@powerloom/db/src/models/FlowTrigger";
 import { z } from "zod";
+import { flowLoopsOf, MOST_LOOP_ROUNDS } from "../flowLoops";
 import { APPROVAL_MODES, type ApprovalMode } from "./ApprovalMode";
 
 // A flow's canvas (PowerLoom Flow, design 2026-11-03): the one definition of what `flow.definition` holds, mirrored by
@@ -38,7 +39,16 @@ export const flowEdgeSchema = z.object({
   kind: z.enum(FLOW_EDGE_KINDS).describe("required: the source's agent must hand off to the target node; optional: the source's agent may create that task"),
 });
 
+// A loop is a cycle of calls (flowLoopsOf); a save finds them all, so a caller sets only the closing call's `max` (3 when left out).
+export const flowLoopSchema = z.object({
+  closingEdge: z.string().trim().min(1).describe("The id of the optional call that goes back into the loop's first node"),
+  max: z.number().int().min(1).max(MOST_LOOP_ROUNDS).optional().describe("The maximum rounds: passes through the loop in total, so 3 means the loop runs at most 3 times (2 hand-backs). 3 when left out; in the last round the agent that closes the loop can only hand on to the step after it, or stop"),
+  nodes: z.array(nodeId).optional().describe("Filled in by the save: the loop's nodes from its first round the circle"),
+  entry: nodeId.optional().describe("Filled in by the save: the loop's first node"),
+});
+
 export type FlowAgentNode = z.infer<typeof agentNodeSchema>;
+export type FlowLoopSetting = z.infer<typeof flowLoopSchema>;
 export type FlowNode = FlowAgentNode;
 export type FlowEdge = z.infer<typeof flowEdgeSchema>;
 
@@ -47,6 +57,8 @@ export interface FlowDefinition {
   edges: FlowEdge[];
   /** Whether a person approves before the next step: `ask` (the default when left out) or `auto`; a node may override it. */
   approval?: ApprovalMode;
+  /** The loops (closed circles of calls) with their maximum rounds; a save writes the ones it finds (flowLoopsOf). */
+  loops?: FlowLoopSetting[];
 }
 
 // The structural rules, as the backend checks them (FlowDefinitionRules.Check); one message per problem. `trigger`: the sync event
@@ -73,7 +85,11 @@ export function flowDefinitionProblems(definition: FlowDefinition, trigger: stri
 
   const cycle = requiredCycle(definition);
 
-  if (cycle) problems.push(`Required edges form a cycle through "${cycle}".`);
+  if (cycle) {
+    problems.push(`Required edges form a cycle through "${cycle}".`);
+  } else if (structureIsSound(nodeIds, definition)) {
+    problems.push(...loopProblems(definition));
+  }
 
   const waiting = requiredEdgeOutOfOptionalOnlyNode(definition);
 
@@ -90,11 +106,23 @@ export const flowDefinitionSchema: z.ZodType<FlowDefinition> = z.object({
   nodes: z.array(flowNodeSchema).describe("The agent nodes"),
   edges: z.array(flowEdgeSchema).describe("What follows what"),
   approval: z.enum(APPROVAL_MODES).optional().describe("Not used: kept for flows saved with it. Approval is the flow's own setting (flow_save)"),
+  loops: z.array(flowLoopSchema).optional().describe("The maximum rounds of each loop, as passes in total (a closed circle of calls, which needs an optional call back to its first node); a save finds the loops itself and keeps the `max` given here"),
 }).superRefine((definition, context) => {
   for (const message of flowDefinitionProblems(definition)) {
     context.addIssue({ code: "custom", message });
   }
 });
+
+// Loops are looked for once the nodes and edges are sound, as the backend does (it checks them in order).
+function structureIsSound(nodeIds: Set<string>, definition: FlowDefinition): boolean {
+  return nodeIds.size === definition.nodes.length && definition.nodes.length > 0 && definition.edges.every((edge) => nodeIds.has(edge.from) && nodeIds.has(edge.to) && edge.from !== edge.to);
+}
+
+function loopProblems(definition: FlowDefinition): string[] {
+  const { problem } = flowLoopsOf(definition);
+
+  return problem ? [problem] : [];
+}
 
 function triggerProblemOf(definition: FlowDefinition, trigger: string | null): string | null {
   if (trigger === null) return null;

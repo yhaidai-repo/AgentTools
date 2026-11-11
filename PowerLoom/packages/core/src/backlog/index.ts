@@ -1,5 +1,5 @@
 // The backlog domain: the reads the web pages and the read commands share (stage 2 of the powerloom-mcp design, 2026-10-23).
-export { loadBacklogRows, loadChangedAt, loadLastSyncedAt } from "./backlogRows";
+export { flowExecutionIds, loadBacklogRows, loadChangedAt, loadLastSyncedAt } from "./backlogRows";
 export { groupBacklogRows, groupChangedAt } from "./backlogGroups";
 export { listBacklogRows, toBacklogListRow } from "./backlogList";
 export type { BacklogRow } from "../models/BacklogRow";

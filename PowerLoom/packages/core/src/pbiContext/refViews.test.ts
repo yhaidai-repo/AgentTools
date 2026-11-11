@@ -63,6 +63,7 @@ const EXECUTION: FlowExecution = {
   startedOverFrom: null,
   startedOverAs: null,
   startedBy: null,
+  loops: [],
   attention: { runInProgress: false, startable: true, waitingForItemId: null, heldReasons: [] },
 };
 

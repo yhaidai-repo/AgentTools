@@ -2815,6 +2815,7 @@ export interface components {
             nodes: components["schemas"]["FlowNodeInput"][];
             edges: components["schemas"]["FlowEdgeInput"][];
             approval?: null | string;
+            loops?: null | components["schemas"]["FlowLoopInput"][];
         };
         FlowEdgeInput: {
             id: string;
@@ -2840,6 +2841,7 @@ export interface components {
             finishedAt: null | string;
             definition: components["schemas"]["FlowDefinitionInput"];
             steps: components["schemas"]["FlowStepView"][];
+            loops: components["schemas"]["FlowLoopView"][];
             startedOverFrom?: null | string;
             warnings?: null | string[];
         };
@@ -2850,6 +2852,23 @@ export interface components {
             definition: components["schemas"]["FlowDefinitionInput"];
             trigger?: null | string;
             approval?: null | string;
+        };
+        FlowLoopInput: {
+            closingEdge: string;
+            /** Format: int32 */
+            max?: null | number;
+            nodes?: null | string[];
+            entry?: null | string;
+        };
+        FlowLoopView: {
+            entry: string;
+            nodes: string[];
+            closingEdge: string;
+            /** Format: int32 */
+            round: number;
+            /** Format: int32 */
+            max: number;
+            stopReason: null | string;
         };
         FlowNodeInput: {
             id: string;
@@ -2876,6 +2895,8 @@ export interface components {
             runs: number;
             agent: string;
             kind: string;
+            /** Format: int32 */
+            round?: null | number;
         };
         FlowTargetInput: {
             kind: string;
@@ -3104,6 +3125,14 @@ export interface components {
             approval?: null | string;
             createTasks?: null | string[];
             mustHandOff?: null | string[];
+            loop?: null | components["schemas"]["RunConfigLoop"];
+        };
+        RunConfigLoop: {
+            /** Format: int32 */
+            round: number;
+            /** Format: int32 */
+            max: number;
+            decider: boolean;
         };
         RunFlowInput: {
             vault: string;

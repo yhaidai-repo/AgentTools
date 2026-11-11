@@ -133,9 +133,9 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
 
     public async Task<FlowExecutionView> ViewAsync(FlowExecution row, CancellationToken cancellation, IReadOnlyList<string>? warnings = null)
     {
-        var steps = await FlowSteps.ComputeAsync(db, row, cancellation);
+        var progress = await FlowSteps.ProgressAsync(db, row, cancellation);
 
-        return new FlowExecutionView(row.Id, row.FlowId, row.FlowVersion, row.Vault, row.TargetKind, row.PbiId, row.ItemId, row.Status, row.Error, row.StartedAt, row.FinishedAt, FlowJson.Parse(row.Definition), steps, row.StartedOverFrom, warnings?.ToList());
+        return new FlowExecutionView(row.Id, row.FlowId, row.FlowVersion, row.Vault, row.TargetKind, row.PbiId, row.ItemId, row.Status, row.Error, row.StartedAt, row.FinishedAt, FlowJson.Parse(row.Definition), progress.Steps, progress.Loops, row.StartedOverFrom, warnings?.ToList());
     }
 
     // Approval comes from the flow (FlowRunTargets.ApprovalOf, user decision 2026-11-09): it becomes the definition

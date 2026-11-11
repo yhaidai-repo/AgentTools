@@ -150,7 +150,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             Status = ItemStatus.Open,
             Assignee = AgentStages.AssigneeOf(node.Agent!),
             Body = BodyOf(execution, pbiId, flowName, title, triggerText),
-            Data = FlowTaskData.Serialize(execution, node, runConfig, [], repos),
+            Data = FlowTaskData.Serialize(execution, node, runConfig, [], repos, graph.StartRoundOf(node.Id)),
             HeldBy = "[]",
         };
 

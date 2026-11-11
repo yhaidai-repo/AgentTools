@@ -16,6 +16,7 @@ public sealed class FlowGraph
     private readonly ILookup<string, string> _optionalOut;
     private readonly ILookup<string, string> _requiredOut;
     private readonly ILookup<string, string> _forwardOptional;
+    private readonly List<FlowLoop> _loops;
 
     private FlowGraph(FlowDefinitionInput definition)
     {
@@ -27,6 +28,7 @@ public sealed class FlowGraph
         _requiredOut = definition.Edges.Where(edge => edge.Kind == FlowEdgeKinds.Required && _nodes.ContainsKey(edge.From) && _nodes.ContainsKey(edge.To)).ToLookup(edge => edge.From, edge => edge.To);
         Approval = definition.Approval;
         _forwardOptional = ForwardOptionalEdges(definition);
+        _loops = FlowLoops.Stored(definition);
     }
 
     /// <summary>The flow's approval mode; null when the definition leaves it out (ask).</summary>
@@ -39,6 +41,15 @@ public sealed class FlowGraph
 
     /// <summary>The nodes the engine creates with the execution (the only tasks it creates): no required predecessor, and not optional-only.</summary>
     public IReadOnlyList<FlowNodeInput> StartNodes => _agentNodes.Where(node => !_required[node.Id].Any() && !IsOptionalOnly(node.Id)).ToList();
+
+    /// <summary>The loops of the flow (closed circles of calls, FlowLoops), each with its maximum rounds.</summary>
+    public IReadOnlyList<FlowLoop> Loops => _loops;
+
+    /// <summary>The loop this node is part of; null for a node outside any loop.</summary>
+    public FlowLoop? LoopOf(string nodeId) => _loops.FirstOrDefault(loop => loop.Nodes.Contains(nodeId));
+
+    /// <summary>The round the first task of this node belongs to: 1 for a node in a loop, null otherwise.</summary>
+    public int? StartRoundOf(string nodeId) => LoopOf(nodeId) is null ? null : 1;
 
     public FlowNodeInput? Node(string id) => _nodes.GetValueOrDefault(id);
 
