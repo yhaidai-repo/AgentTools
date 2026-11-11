@@ -1,3 +1,4 @@
+import type { ExecutionAttention } from "@powerloom/core/src/models/ExecutionAttention";
 import type { FlowExecution } from "@powerloom/core/src/models/FlowExecution";
 import type { FlowExecutionBug } from "@powerloom/core/src/models/FlowExecutionBug";
 import type { FlowExecutionRun } from "@powerloom/core/src/models/FlowExecutionRun";
@@ -63,8 +64,8 @@ export interface ExecutionView {
   startedOverAs: string | null;
   /** The bugs found by its tasks, which the execution handles through its calls. */
   bugs: BugView[];
-  /** A task of the execution is open and assigned to a person (core's FlowExecution.waitsOnYou). */
-  waitsOnYou: boolean;
+  /** What its open tasks say about it (core's FlowExecution.attention): the pill's waits for you or blocked. */
+  attention: ExecutionAttention;
 }
 
 export function executionViewOf(execution: FlowExecution, flowName: string, runs: readonly FlowExecutionRun[] = [], bugs: readonly FlowExecutionBug[] = []): ExecutionView {
@@ -85,7 +86,7 @@ export function executionViewOf(execution: FlowExecution, flowName: string, runs
     startedBy: startedByLabel(execution.startedBy, execution.startedOverFrom),
     startedOverAs: execution.startedOverAs,
     bugs: bugs.map((found) => ({ ...found, url: pbiUrl(found.adoId) })),
-    waitsOnYou: execution.waitsOnYou,
+    attention: execution.attention,
   };
 }
 

@@ -6,6 +6,7 @@ import { runningRunsOf } from "@/lib/executionRuns";
 import { executionStatusBadge } from "@/lib/executionStatus";
 import { stepName } from "@/lib/stations";
 import type { ExecutionActions } from "@/models/ExecutionActions";
+import type { ExecutionBadge } from "@/models/ExecutionBadge";
 import { StartedBy } from "./StartedBy";
 import { StartedOverAs } from "./StartedOverAs";
 import { StatusBadge } from "./StatusBadge";
@@ -28,7 +29,7 @@ export function ExecutionHeader({ execution, labels, busy, isCancelling, onCance
       <section className="pbi-hero">
         <div className="hero-top">
           <div className="hero-title">
-            <div className="hero-id"><span className="id">{execution.id}</span><StatusBadge tone={badge.tone} label={badge.label} /></div>
+            <div className="hero-id"><span className="id">{execution.id}</span><ExecutionPill badge={badge} /></div>
             <h1 className="item-title-head"><Link href={`/?flow=${encodeURIComponent(execution.flowId)}`}>{execution.flowName}</Link> → <TargetLink target={execution.target} /></h1>
             <ExecutionFacts execution={execution} />
           </div>
@@ -42,6 +43,13 @@ export function ExecutionHeader({ execution, labels, busy, isCancelling, onCance
       </section>
     </>
   );
+}
+
+// The pill links to the person's task when the execution waits on one.
+function ExecutionPill({ badge }: { badge: ExecutionBadge }) {
+  const pill = <StatusBadge tone={badge.tone} label={badge.label} title={badge.title} />;
+
+  return badge.href ? <Link href={badge.href}>{pill}</Link> : pill;
 }
 
 function RunStrip({ run, labels }: { run: RunView; labels: ReadonlyMap<string, string> }) {

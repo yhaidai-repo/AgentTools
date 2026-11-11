@@ -12,7 +12,7 @@ Object.assign(globalThis, { React });
 const actions = {} as PipelineActions;
 
 function view(changes: Partial<PipelineView>): PipelineView {
-  return { id: "FL-001", name: "F", settings: { trigger: null, approval: "ask" }, sharedTrigger: 0, saved: true, dirty: false, busy: false, problems: [], collapsed: false, agentCount: 1, runningExecutionId: null, selected: false, ...changes };
+  return { id: "FL-001", name: "F", settings: { trigger: null, approval: "ask" }, sharedTrigger: 0, saved: true, dirty: false, busy: false, problems: [], collapsed: false, agentCount: 1, runningExecutionId: null, running: null, selected: false, ...changes };
 }
 
 const render = (changes: Partial<PipelineView>) => renderToStaticMarkup(createElement(PipelineSettings, { view: view(changes), actions }));

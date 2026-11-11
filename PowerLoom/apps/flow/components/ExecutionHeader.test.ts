@@ -9,7 +9,7 @@ import { ExecutionHeader } from "./ExecutionHeader";
 
 Object.assign(globalThis, { React });
 
-const execution = (status: ExecutionView["status"], extra: Partial<ExecutionView> = {}): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "", external: true }, definition: { nodes: [], edges: [] }, steps: [], runs: [], progress: { done: 0, total: 0 }, startedBy: "Start over of FX-1", startedOverAs: null, bugs: [], waitsOnYou: false, ...extra });
+const execution = (status: ExecutionView["status"], extra: Partial<ExecutionView> = {}): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "", external: true }, definition: { nodes: [], edges: [] }, steps: [], runs: [], progress: { done: 0, total: 0 }, startedBy: "Start over of FX-1", startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] }, ...extra });
 const actions: ExecutionActions = { busy: false, problem: null, rerun: async () => undefined, startOver: async () => undefined };
 
 function header(view: ExecutionView, options: { busy?: boolean; isCancelling?: boolean; labels?: Map<string, string> } = {}): string {
@@ -88,7 +88,9 @@ describe("the execution page's running strips", () => {
   });
 
   it("says waits for you instead of running while a person's task is open and no run is in progress", () => {
-    assert.match(header(execution("running", { waitsOnYou: true })), /badge waits">waits for you</);
-    assert.match(header(execution("running", { waitsOnYou: true, runs: [run] })), /badge running">running</);
+    const waiting = { runInProgress: false, startable: false, waitingForItemId: "HT-1-001", heldReasons: [] };
+
+    assert.match(header(execution("running", { attention: waiting })), /href="\/tasks\/HT-1-001"><span class="badge waits" title="Waiting for you: HT-1-001">waits for you</);
+    assert.match(header(execution("running", { attention: { ...waiting, runInProgress: true } })), /badge running">running</);
   });
 });

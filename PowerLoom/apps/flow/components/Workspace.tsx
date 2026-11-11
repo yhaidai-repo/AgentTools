@@ -66,7 +66,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
 
   const agents = useMemo(() => new Map(palette.agents.map((agent) => [agent.id, { label: agent.label, handles: agent.handles }])), [palette.agents]);
   const pausedAgents = useMemo(() => new Set(palette.agents.filter((agent) => !agent.enabled).map((agent) => agent.id)), [palette.agents]);
-  const running = useMemo(() => new Map(flows.flatMap((flow) => (flow.runningExecutionId ? [[flow.id, flow.runningExecutionId] as const] : []))), [flows]);
+  const running = useMemo(() => new Map(flows.flatMap((flow) => (flow.running ? [[flow.id, flow.running] as const] : []))), [flows]);
   const graph = useWorkspaceGraph({
     flows,
     agents,

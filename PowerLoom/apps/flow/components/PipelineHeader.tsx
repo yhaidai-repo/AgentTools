@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PopoverAnchor } from "@/models/PopoverAnchor";
 import type { PipelineView } from "@/models/PipelineView";
+import type { RunningExecution } from "@/models/RunningExecution";
 import { PipelineSettings } from "./PipelineSettings";
 
 // The header of a pipeline's group: its name, while folded how many agents it holds, an unsaved dot and a chip linking to
@@ -18,7 +19,7 @@ export function PipelineHeader({ view, actions }: HeaderPartProps) {
       {view.collapsed && <AgentSummary count={view.agentCount} />}
       {!view.collapsed && <PipelineSettings view={view} actions={actions} />}
       {view.dirty && <UnsavedDot saved={view.saved} />}
-      {view.runningExecutionId && <ExecutionChip executionId={view.runningExecutionId} />}
+      {view.running && <ExecutionChip running={view.running} />}
       <div className="pipeline-controls reveal">
         <CollapseButton view={view} actions={actions} />
         {view.dirty && <SaveButton view={view} actions={actions} />}
@@ -155,10 +156,11 @@ function TrashIcon() {
   );
 }
 
-function ExecutionChip({ executionId }: { executionId: string }) {
+// The running execution's id and pill words (waits for you, blocked or running), its reason on hover.
+function ExecutionChip({ running }: { running: RunningExecution }) {
   return (
-    <Link href={`/executions/${encodeURIComponent(executionId)}`} className="badge running nodrag" title="The execution that runs now">
-      {executionId} running
+    <Link href={`/executions/${encodeURIComponent(running.id)}`} className={`badge ${running.badge.tone} nodrag`} title={running.badge.title ?? "The execution that runs now"}>
+      {running.id} {running.badge.label}
     </Link>
   );
 }

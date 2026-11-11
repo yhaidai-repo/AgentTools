@@ -109,7 +109,8 @@ function executionOf(view: components["schemas"]["FlowExecutionView"]): FlowExec
     warnings: view.warnings ?? [],
     // A run started here is by hand; the Flow app re-reads the execution from the database, which knows the event.
     startedBy: null,
-    waitsOnYou: false,
+    // The API's view has no tasks: shown as running until the Flow app re-reads it from the database.
+    attention: { runInProgress: false, startable: true, waitingForItemId: null, heldReasons: [] },
     steps: view.steps.map((step) => ({ nodeId: step.nodeId, itemId: step.itemId ?? null, status: step.status as FlowExecution["steps"][number]["status"], runs: step.runs, lastRunId: null, agent: step.agent, kind: step.kind })),
   };
 }

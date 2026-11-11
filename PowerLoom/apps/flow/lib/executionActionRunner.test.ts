@@ -15,7 +15,7 @@ function step(nodeId: string, status: StepView["status"]): StepView {
 function view(status: ExecutionView["status"], steps: StepView[]): ExecutionView {
   const definition = { nodes: [{ id: "plan", type: "agent" as const, agent: "plan", kind: "planning", title: "Plan", runs: 1, position: at }, { id: "build", type: "agent" as const, agent: "build", kind: "implement", title: "Build", runs: 1, position: at }], edges: [{ id: "e1", from: "plan", to: "build", kind: "required" as const }] };
 
-  return { id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "", external: true }, definition, steps, runs: [], progress: { done: 0, total: 0 }, startedBy: null, startedOverAs: null, bugs: [], waitsOnYou: false };
+  return { id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "", external: true }, definition, steps, runs: [], progress: { done: 0, total: 0 }, startedBy: null, startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] } };
 }
 
 // The windows and server actions are faked: what the action asks and sends is recorded.
