@@ -1,13 +1,13 @@
 import type { CodexOptions, ThreadOptions } from "@openai/codex-sdk";
 import type { AgentRequest } from "../../models/AgentRequest";
+import { cliBaseEnv } from "../../shell/cliBaseEnv";
 import { codexInstructions } from "./codexToolNames";
 import type { CodexToolServer } from "./CodexToolServer";
 
 export function codexOptions(request: AgentRequest, codexHome: string, server: CodexToolServer): CodexOptions {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key, value]) => value !== undefined && !/^(?:CODEX_|OPENAI_|ANTHROPIC_|CLAUDE_|POWERLOOM_CODEX_)/i.test(key))) as Record<string, string>;
-
+  // Only what the Codex CLI needs of the runner's environment (cliBaseEnv); its sign-in is in CODEX_HOME, never in a variable.
   return {
-    env: { ...env, CODEX_HOME: codexHome },
+    env: { ...cliBaseEnv(process.env), CODEX_HOME: codexHome },
     config: {
       developer_instructions: codexInstructions(request.systemPrompt, request.tools),
       project_doc_max_bytes: 0,

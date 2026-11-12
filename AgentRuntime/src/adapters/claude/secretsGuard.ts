@@ -10,6 +10,7 @@ const TARGET_FIELDS: Record<string, string[]> = {
   Write: ["file_path"],
   Grep: ["path", "glob"],
   Glob: ["path", "pattern"],
+  NotebookEdit: ["notebook_path"],
   Bash: ["command"],
   PowerShell: ["command"],
 };
@@ -17,6 +18,8 @@ const TARGET_FIELDS: Record<string, string[]> = {
 // Where a path segment ends: a separator, quote, shell operator or glob character, or the end of the text.
 const END = String.raw`(?=$|[\s/\\"'\`;|&<>()*?,\]])`;
 const START = String.raw`(?:^|[\s/\\"'\`=:(\[])`;
+// Where an absolute path starts: not after another path segment.
+const ROOTED = String.raw`(?:^|[\s"'\`=:(\[;|&<>,])`;
 
 // Files that hold secrets: env files (an example, sample or template env file holds none), keys and certificates,
 // .NET environment settings and user secrets, git remotes with stored credentials, Claude's own login.
@@ -27,6 +30,14 @@ const SECRET_FILES: { pattern: RegExp; label: string }[] = [
   { pattern: new RegExp(String.raw`${START}secrets\.json${END}`, "i"), label: "secrets.json" },
   { pattern: new RegExp(String.raw`\.git[/\\]config${END}|${START}\.git-credentials${END}`, "i"), label: "git credentials" },
   { pattern: new RegExp(String.raw`\.claude[/\\]\.credentials\.json${END}`, "i"), label: "Claude credentials" },
+  // The repo cache's record of each clone's good config: read by the runner to undo what a run planted, so a run may not change it.
+  { pattern: new RegExp(String.raw`${START}\.config-snapshots${END}`, "i"), label: "repo cache snapshots" },
+  // The agent-runner's own process files and secret mounts, from the root only (a repo folder called `proc` is fine):
+  // /proc/<pid>/environ holds the runner's and the CLI's environment (the database URL, the Claude token); the others hold
+  // the Codex sign-in, Claude's login and transcripts, the host's git config and mounted secrets. /proc/1 stays reachable
+  // by a path built at run time or from another folder until the shell runs in a sandbox.
+  ...[["proc", "process files (/proc)"], ["codex-home", "Codex sign-in"], ["agent-sessions", "Claude login and transcripts"], ["run/secrets", "mounted secrets"], ["user-gitconfig", "host git config"]]
+    .map(([folder, label]) => ({ pattern: new RegExp(String.raw`${ROOTED}[/\\]${folder}${END}`, "i"), label })),
 ];
 
 // Keeps an agent with Claude Code's own tools away from the host's secret files.

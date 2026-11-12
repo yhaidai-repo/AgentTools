@@ -5,6 +5,7 @@ import type { HookCallback, PreToolUseHookInput, PreToolUseHookSpecificOutput, S
 import type { AgentRequest } from "../../models/AgentRequest";
 import type { ShellRoute } from "../../models/ShellRoute";
 import { RunAbort } from "../../RunAbort";
+import { AgentShellEnv } from "../../shell/AgentShellEnv";
 import { buildSdkOptions } from "./sdkOptions";
 import { toolPolicyHook } from "./toolPolicyHook";
 
@@ -72,7 +73,7 @@ describe("a shell route in the tool policy hook", () => {
     const request: AgentRequest = { runId: "run-1", model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" }, systemPrompt: "system", firstMessage: "hello", tools: [], limits: { maxTurns: 10, timeoutMs: 2000 }, shellRoute: routeBuilds };
 
     try {
-      const options = buildSdkOptions(request, abort, { projectDir: WORKTREE, conversation: undefined, apiProxied: false });
+      const options = buildSdkOptions(request, abort, { projectDir: WORKTREE, conversation: undefined, apiProxied: false, shellEnv: new AgentShellEnv() });
 
       assert.equal(options.hooks?.PreToolUse?.length, 1);
       assert.ok((options.hooks?.PreToolUse?.[0].timeout ?? 0) >= 30 * 60);

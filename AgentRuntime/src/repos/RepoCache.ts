@@ -1,4 +1,4 @@
-import { access, readFile, rm } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { PullRequestCheckout } from "../models/PullRequestCheckout";
 import type { PullRequestRef } from "../models/PullRequestRef";
@@ -8,6 +8,12 @@ import type { RepoRef } from "../models/RepoRef";
 import type { RepoRefReader } from "../models/RepoRefReader";
 import { GitRefReader } from "./GitRefReader";
 import { git } from "./git";
+import { CommonConfigGuard } from "./CommonConfigGuard";
+import { lockRepoControlFiles } from "./controlFiles";
+import { guardRepos } from "./repoGuards";
+import { RepoGuardError } from "./RepoGuardError";
+import { StaleWorktreeError } from "./StaleWorktreeError";
+import { removeCheckoutFolder, removeFolder } from "./removeFolder";
 
 // One checkout per repo, cloned once and refreshed at most every `refreshMinutes`.
 // A repo in use by a run is never refreshed under it; read-only agents share the checkout.
@@ -18,7 +24,11 @@ export class RepoCache {
   /** Other branches and commits of the cached repos, fetched on demand (the repo tools' `ref`). */
   readonly refs: RepoRefReader;
 
+  private readonly config: CommonConfigGuard;
+
   constructor(private readonly options: RepoCacheOptions) {
+    this.config = new CommonConfigGuard(options.root, join(options.root, ".config-snapshots"));
+    guardRepos(this.config);
     this.refs = new GitRefReader(options.root, (args, cwd) => this.git(args, cwd, true));
   }
 
@@ -63,7 +73,7 @@ export class RepoCache {
     const targetCommit = (await this.git(["rev-parse", targetRef], cwd)).trim();
     const mergeBase = (await this.git(["merge-base", targetCommit, sourceCommit], cwd)).trim();
 
-    await rm(path, { recursive: true, force: true });
+    await removeFolder(path);
     // A partial clone downloads the files it checks out, hence the auth.
     await this.git(["worktree", "add", "--detach", "--force", path, sourceCommit], cwd, true);
 
@@ -77,8 +87,9 @@ export class RepoCache {
     const cwd = this.path(repo);
     const remoteBase = `refs/remotes/origin/${base}`;
 
+    await this.refuseHeld(path);
     await this.git(["fetch", "origin", `+refs/heads/${base}:${remoteBase}`], cwd, true);
-    await rm(path, { recursive: true, force: true });
+    await removeFolder(path);
     // A partial clone downloads the files it checks out, hence the auth.
     await this.git(["worktree", "add", "--force", "-B", branch, path, remoteBase], cwd, true);
 
@@ -123,9 +134,29 @@ export class RepoCache {
       return null;
     }
 
-    const gitDir = (await this.git(["rev-parse", "--absolute-git-dir"], path)).trim();
+    const adminDir = await this.adminDirOf(path);
 
-    return readFile(join(gitDir, "locked"), "utf8").then((reason) => reason.trim(), () => null);
+    return adminDir === null ? null : readFile(join(adminDir, "locked"), "utf8").then((reason) => reason.trim(), () => null);
+  }
+
+  // The worktree's admin dir in the cache, read from the cache and not from the worktree's own `.git`: a run can write that.
+  // A worktree git no longer knows has no hold; one the cache does not know (a repo of the agent's own) is refused.
+  private async adminDirOf(path: string): Promise<string | null> {
+    try {
+      const dirs = await this.config.locate(path);
+
+      if (!dirs) {
+        throw new RepoGuardError(`${path} has a .git that is not one of a cached repo's; its hold is not read.`);
+      }
+
+      return dirs.env.GIT_DIR ?? null;
+    } catch (error) {
+      if (error instanceof StaleWorktreeError) {
+        return null;
+      }
+
+      throw error;
+    }
   }
 
   /** Commits every change of a worktree as `author`; null when there is nothing to commit. Hooks don't run. */
@@ -164,7 +195,7 @@ export class RepoCache {
     const cwd = this.path(repo);
 
     await this.git(["worktree", "remove", "--force", path], cwd).catch(() => "");
-    await rm(path, { recursive: true, force: true });
+    await removeFolder(path);
     await this.git(["worktree", "prune"], cwd);
   }
 
@@ -177,9 +208,19 @@ export class RepoCache {
       return false;
     }
 
-    const head = await this.git(["rev-parse", "--abbrev-ref", "HEAD"], path).catch(() => "");
+    // A worktree git no longer knows is not on the branch and is made again; one the guard refuses stays as it is.
+    const head = await this.git(["rev-parse", "--abbrev-ref", "HEAD"], path).catch(keepGuardRefusal);
 
     return head.trim() === branch;
+  }
+
+  // A held worktree is a person's: it is never removed or made again under them.
+  private async refuseHeld(path: string): Promise<void> {
+    const held = await this.heldReason(path);
+
+    if (held !== null) {
+      throw new Error(`The worktree ${path} is held (${held || "locked"}); it is left as it is.`);
+    }
   }
 
   private hasLocalBranch(repo: RepoRef, branch: string): Promise<boolean> {
@@ -190,13 +231,9 @@ export class RepoCache {
   // branch while reviewing it) is never removed.
   private async checkoutLocalBranch(repo: RepoRef, branch: string, path: string): Promise<void> {
     const cwd = this.path(repo);
-    const held = await this.heldReason(path);
 
-    if (held !== null) {
-      throw new Error(`The worktree ${path} is held (${held || "locked"}) and is no longer on ${branch}; it is left as it is.`);
-    }
-
-    await rm(path, { recursive: true, force: true });
+    await this.refuseHeld(path);
+    await removeFolder(path);
     await this.git(["worktree", "prune"], cwd);
     // A partial clone downloads the files it checks out, hence the auth.
     await this.git(["worktree", "add", path, branch], cwd, true);
@@ -237,10 +274,16 @@ export class RepoCache {
       return false;
     }
 
+    // A clone from before the guard may hold settings the runner's own clone does not write: they are removed, the clone and
+    // its branches stay (CommonConfigGuard).
+    await this.config.adopt(this.path(repo), repo.remoteUrl);
+
     const hasHead = await this.git(["rev-parse", "--verify", "HEAD"], this.path(repo)).then(() => true, () => false);
 
     if (!hasHead) {
-      await rm(this.path(repo), { recursive: true, force: true });
+      await removeCheckoutFolder(this.path(repo));
+    } else {
+      await lockRepoControlFiles(this.path(repo));
     }
 
     return hasHead;
@@ -249,6 +292,8 @@ export class RepoCache {
   private async clone(repo: RepoRef): Promise<void> {
     // Partial clone: full history for git_log, file contents only for the checked-out version.
     await this.git(["clone", "--filter=blob:none", "--single-branch", "--branch", repo.defaultBranch, repo.remoteUrl, this.path(repo)], undefined, true);
+    await this.config.record(this.path(repo));
+    await lockRepoControlFiles(this.path(repo));
     this.lastFetch.set(repo.name, Date.now());
   }
 
@@ -266,6 +311,7 @@ export class RepoCache {
     return isIdle && age >= refreshMinutes * 60_000;
   }
 
+  // git() checks the shared config before the runner's git touches the repo (CommonConfigGuard, registered above).
   private git(args: string[], cwd?: string, needsAuth = false): Promise<string> {
     return git(args, cwd, needsAuth ? this.authConfig() : [], (this.options.gitTimeoutMinutes ?? 15) * 60_000);
   }
@@ -281,6 +327,15 @@ export class RepoCache {
   private path(repo: RepoRef): string {
     return join(this.options.root, repo.name);
   }
+}
+
+// For a git call whose failure means "not there": a refusal of the guard is not that, and is let through.
+function keepGuardRefusal(error: unknown): string {
+  if (error instanceof RepoGuardError) {
+    throw error;
+  }
+
+  return "";
 }
 
 async function exists(path: string): Promise<boolean> {

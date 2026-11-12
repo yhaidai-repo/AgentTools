@@ -3,6 +3,7 @@ import type { AgentRequest } from "../../models/AgentRequest";
 import type { Conversation } from "../../models/Conversation";
 import type { ShellRoute } from "../../models/ShellRoute";
 import type { ToolPolicy } from "../../models/ToolPolicy";
+import type { AgentShellEnv } from "../../shell/AgentShellEnv";
 import type { RunAbort } from "../../RunAbort";
 import { allPolicies } from "./allPolicies";
 import { autoAllowedBuiltInTools, builtInTools, permissionMode, projectSkillTools, writesUnattended } from "./builtInTools";
@@ -41,7 +42,7 @@ export function buildSdkOptions(request: AgentRequest, abort: RunAbort, host: Sd
     settings: { autoMemoryEnabled: false },
     env: runEnv(request, host),
     canUseTool: unattendedPermission,
-    ...policyOptions(toolPolicies(request, cwd), request.shellRoute ?? null),
+    ...policyOptions(toolPolicies(request, cwd), request.shellRoute ?? null, shellEnvOf(request, host)),
     ...conversationOptions(host.conversation),
   };
 }
@@ -71,8 +72,13 @@ function toolPolicies(request: AgentRequest, cwd: string): ToolPolicy[] {
 }
 
 // A shell route needs the hook even for a run with no policy: it hands the commands over there.
-function policyOptions(policies: ToolPolicy[], route: ShellRoute | null): Partial<Options> {
-  return policies.length > 0 || route ? { hooks: toolPolicyHooks(allPolicies(policies), route) } : {};
+function policyOptions(policies: ToolPolicy[], route: ShellRoute | null, shell: AgentShellEnv | null): Partial<Options> {
+  return policies.length > 0 || route ? { hooks: toolPolicyHooks(allPolicies(policies), route, shell) } : {};
+}
+
+// A run with a shell runs every command of it under the clean environment of shellEnvironment.
+function shellEnvOf(request: AgentRequest, host: SdkOptionsHost): AgentShellEnv | null {
+  return request.capabilities?.shell ? host.shellEnv : null;
 }
 
 // A continued conversation is forked into the run's own id, so the earlier run's transcript stays as it was.
