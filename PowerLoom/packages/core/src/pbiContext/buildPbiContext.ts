@@ -73,6 +73,7 @@ function fieldLines(row: WorkItemRow): string[] {
     `Area: ${row.areaPath ?? "-"}`,
     `Assigned to: ${row.assignedTo ?? "-"}`,
     `Tags: ${row.tags ?? "-"}`,
+    `Work branch: ${row.workBranch ?? "-"}`,
   ];
 }
 
