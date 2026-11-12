@@ -17,7 +17,7 @@ public static class FlowTaskData
 {
     public const string ExecutionId = FlowTasks.ExecutionId;
     public const string NodeId = "flowNodeId";
-    public const string FlowId = "flowId";
+    public const string FlowId = FlowTasks.FlowId;
     public const string FlowVersion = "flowVersion";
     public const string Key = "key";
     public const string Round = "flowRound";

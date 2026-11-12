@@ -43,6 +43,7 @@ function source(inspect: unknown = INSPECT, files: Record<string, string> = FILE
     planning: { inspect: async () => inspect, read: async (path) => files[path] ?? null },
     commits: async (base) => (base === "main" ? [{ sha: "a1", message: "feat(01-01): archive expired orders" }, { sha: "b2", message: "test(01-02): report" }] : []),
     head: async () => "b2",
+    agentFilesAdded: async () => [],
   };
 }
 

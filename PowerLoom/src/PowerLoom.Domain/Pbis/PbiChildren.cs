@@ -32,7 +32,27 @@ public static class PbiChildren
     // The work items under the PBI, at any depth, that are not in one of the settled states (tracked: the caller changes them).
     public static Task<List<WorkItem>> UnsettledDescendantsAsync(PowerLoomDbContext db, int adoId, IReadOnlyCollection<PipelineStatus> settled, CancellationToken cancellation)
     {
-        return db.WorkItems.FromSqlRaw(Tree + " select work_item.* from work_item where ado_id in (select ado_id from tree where ado_id <> {0})", adoId, DepthLimit).Where(row => !settled.Contains(row.PipelineStatus)).ToListAsync(cancellation);
+        return Descendants(db, adoId).Where(row => !settled.Contains(row.PipelineStatus)).ToListAsync(cancellation);
+    }
+
+    // Which of the PBIs have a work item under them, at any depth, that is not done or closed: one query for all of them.
+    public static Task<List<int>> RootsWithUnsettledDescendantAsync(PowerLoomDbContext db, IReadOnlyCollection<int> adoIds, CancellationToken cancellation)
+    {
+        var roots = adoIds.ToArray();
+
+        return db.Database.SqlQuery<int>($"""
+            with recursive below as (
+                select ado_id as root, ado_id as id, 0 as depth from work_item where ado_id = any({roots})
+                union all
+                select below.root, child.ado_id, below.depth + 1 from work_item child join below on child.parent_id = below.id where below.depth < {DepthLimit})
+            select distinct below.root as "Value" from below join work_item on work_item.ado_id = below.id
+            where below.depth > 0 and work_item.pipeline_status::text not in ('done', 'closed')
+            """).ToListAsync(cancellation);
+    }
+
+    private static IQueryable<WorkItem> Descendants(PowerLoomDbContext db, int adoId)
+    {
+        return db.WorkItems.FromSqlRaw(Tree + " select work_item.* from work_item where ado_id in (select ado_id from tree where ado_id <> {0})", adoId, DepthLimit);
     }
 
     // The work item itself, as the parent a new child or a bug goes under (a child of a child stays where it is put). Null when

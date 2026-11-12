@@ -60,7 +60,7 @@ public sealed class AgentRunSaga : Saga
         // No hand-on: agents create the next tasks themselves (create_task; user decision 2026-10-13). A task of a flow
         // execution is the exception: the flow engine creates what the flow says follows it (PowerLoom Flow phase 2).
         logger.LogInformation("run {Task}: {Agent} ended with {Outcome}{Error}", Id, AgentId, message.Outcome, message.Error is null ? "" : $" ({message.Error})");
-        await PbiChanges.PublishAsync(db, bus, PbiId, Actor, cancellation);
+        await PbiChanges.PublishItemAsync(db, bus, PbiId, Id, Actor, cancellation);
 
         var task = await db.LocalItems.AsNoTracking().SingleOrDefaultAsync(item => item.Id == Id, cancellation);
 
@@ -81,7 +81,7 @@ public sealed class AgentRunSaga : Saga
         await db.AgentRuns.Where(run => run.ItemId == Id && run.EndedAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(run => run.Outcome, RunOutcome.Timeout).SetProperty(run => run.Error, reason).SetProperty(run => run.EndedAt, DateTime.UtcNow), cancellation);
         logger.LogWarning("run {Task}: timed out ({Reason}); the task is open again", Id, reason);
-        await PbiChanges.PublishAsync(db, bus, PbiId, Actor, cancellation);
+        await PbiChanges.PublishItemAsync(db, bus, PbiId, Id, Actor, cancellation);
         MarkCompleted();
     }
 

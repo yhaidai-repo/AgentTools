@@ -45,9 +45,14 @@ function annotationsOf(command: Command<unknown, unknown>): ToolAnnotations | un
   return command.effect === "destructive" ? { destructive: true } : undefined;
 }
 
-// A command that answers with text (e.g. ref.read) gives the agent just the text; anything else comes as JSON.
+// A command that answers with text (e.g. ref.read) gives the agent just the text, led by the file it is when it names one
+// (`File: <vault>/<path>` in the backlog vault); anything else comes as JSON.
 function resultText(value: unknown): string {
-  const text = (value as { text?: unknown } | null)?.text;
+  const { text, file } = (value ?? {}) as { text?: unknown; file?: unknown };
 
-  return typeof text === "string" ? text : JSON.stringify(value, null, 2);
+  if (typeof text !== "string") {
+    return JSON.stringify(value, null, 2);
+  }
+
+  return typeof file === "string" && file !== "" ? `File: ${file}\n\n${text}` : text;
 }

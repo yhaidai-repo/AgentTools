@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using PowerLoom.Contracts;
 using PowerLoom.Features.Pbis.Notes.Models;
 using PowerLoom.Infrastructure.Backlog;
+using PowerLoom.Infrastructure.Backlog.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
@@ -8,27 +10,47 @@ using PowerLoom.Persistence.Enums;
 namespace PowerLoom.Features.Pbis.Notes;
 
 // Shared by Prepare and the render after a change, so a PBI note always looks the same whichever path wrote it.
-public sealed class PbiNoteWriter(PowerLoomDbContext db, BacklogFiles files, IWorkItemLinks links)
+public sealed class PbiNoteWriter(PowerLoomDbContext db, BacklogFiles files, IWorkItemLinks links, BacklogLayout layout, BacklogRelocator relocator, BacklogRootCheck root, ILogger<PbiNoteWriter> logger)
 {
     private static readonly KebabCaseNameTranslator Labels = new();
 
-    // Writes the note and the PBI's uploads, stores the note's path; returns the path.
-    public async Task<string> WritePbiAsync(WorkItem row, PipelineStatus status, CancellationToken cancellation)
+    // Writes the note in the work item's folder (inside its parent's), moving the folder first when the parent changed, and
+    // stores the note's path; returns the path, or why nothing was written: the backlog folder may not be mounted, or the work
+    // item has no place.
+    public async Task<Outcome<string>> WritePbiAsync(WorkItem row, PipelineStatus status, CancellationToken cancellation)
     {
-        var vaultPath = row.VaultPath ?? BacklogPaths.PbiNotePath(row.AdoId, row.Title);
+        var usable = await root.ForWritingAsync(row.Vault, cancellation);
+
+        if (!usable.Ok)
+            return usable;
+
+        var place = await PlaceAsync(row, cancellation);
+
+        if (!place.Ok)
+            return place;
+
+        var vaultPath = place.Value;
         var template = await files.ReadOrCreateAsync(row.Vault, BacklogPaths.PbiTemplatePath, PbiTemplate.Default, cancellation);
         var note = await ToNoteAsync(row, status, cancellation);
         var regions = await PipelineRegions.BuildAsync(db, row.AdoId, cancellation);
 
         await files.WriteNoteAsync(row.Vault, vaultPath, notesSection => PbiNoteRenderer.Render(template, note, notesSection, regions), cancellation);
         await db.WorkItems.Where(item => item.AdoId == row.AdoId).ExecuteUpdateAsync(set => set.SetProperty(item => item.VaultPath, vaultPath), cancellation);
-        await VaultAttachments.WriteFilesAsync(db, files, row.Vault, vaultPath, row.AdoId, cancellation);
 
-        return vaultPath;
+        return Outcome<string>.Success(vaultPath);
     }
 
     public async Task WriteIndexAsync(string vault, CancellationToken cancellation)
     {
+        var usable = await root.ForWritingAsync(vault, cancellation);
+
+        if (!usable.Ok)
+        {
+            logger.LogWarning("index of vault {Vault} not written: {Reason}", vault, usable.Problem.Detail);
+
+            return;
+        }
+
         var rows = await db.WorkItems.AsNoTracking()
             .Where(row => row.Vault == vault && row.VaultPath != null)
             .OrderBy(row => row.BacklogPriority).ThenBy(row => row.AdoId)
@@ -37,6 +59,31 @@ public sealed class PbiNoteWriter(PowerLoomDbContext db, BacklogFiles files, IWo
         var index = rows.Select(row => new IndexRow(row.AdoId, row.Title, row.AdoState, Labels.TranslateMemberName(row.PipelineStatus.ToString()), row.IterationPath)).ToList();
 
         await files.WriteNoteAsync(vault, BacklogPaths.IndexPath, notesSection => BacklogIndexRenderer.Render(index, notesSection), cancellation);
+    }
+
+    private async Task<Outcome<string>> PlaceAsync(WorkItem row, CancellationToken cancellation)
+    {
+        var folder = await layout.PbiFolderAsync(new PbiPlace(row.AdoId, row.Title, row.ParentId, row.VaultPath, row.Vault), cancellation);
+        var wanted = folder.Ok ? BacklogTree.Check(BacklogTree.PbiNote(folder.Value, row.AdoId)) : folder;
+
+        if (!wanted.Ok)
+            return KeptOrRefused(row, wanted);
+
+        if (row.VaultPath is null || row.VaultPath == wanted.Value)
+            return wanted;
+
+        return Outcome<string>.Success(await relocator.MovePbiAsync(row.Vault, row.VaultPath, wanted.Value, cancellation));
+    }
+
+    // A work item whose place cannot be worked out keeps the valid path it has; one with none is refused with the reason.
+    private Outcome<string> KeptOrRefused(WorkItem row, Outcome<string> refused)
+    {
+        if (row.VaultPath is null || !BacklogTree.Check(row.VaultPath).Ok)
+            return refused;
+
+        logger.LogWarning("PBI-{AdoId} keeps {Path}: {Problem}", row.AdoId, row.VaultPath, refused.Problem!.Detail);
+
+        return Outcome<string>.Success(row.VaultPath);
     }
 
     private async Task<PbiNote> ToNoteAsync(WorkItem row, PipelineStatus status, CancellationToken cancellation)

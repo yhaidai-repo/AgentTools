@@ -95,7 +95,7 @@ public static class DispatchAgentHandler
         if (refusals.Count > 0)
         {
             await TaskClaims.BlockAsync(db, task.Id, refusals, Actor, cancellation);
-            await PbiChanges.PublishAsync(db, bus, task.PbiId, Actor, cancellation);
+            await PbiChanges.PublishItemAsync(db, bus, task.PbiId, task.Id, Actor, cancellation);
 
             return false;
         }
@@ -118,7 +118,7 @@ public static class DispatchAgentHandler
             return false;
 
         await bus.PublishAsync(new AgentRunRequested(task.Id, agent.Id, task.PbiId, task.Vault, agent.TimeoutMinutes));
-        await PbiChanges.PublishAsync(db, bus, task.PbiId, Actor, cancellation);
+        await PbiChanges.PublishItemAsync(db, bus, task.PbiId, task.Id, Actor, cancellation);
 
         return true;
     }

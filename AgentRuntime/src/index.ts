@@ -3,6 +3,8 @@ export { ClaudeAgentSdkRuntime } from "./adapters/claude/ClaudeAgentSdkRuntime";
 export { RuntimeRegistry } from "./RuntimeRegistry";
 export { RepoCache } from "./repos/RepoCache";
 export { git } from "./repos/git";
+export { agentFilesOnBranch } from "./repos/agentFilesAdded";
+export { branchFilesRefusal } from "./repos/agentWorkingFiles";
 export { lockControlFiles, unlockControlFiles } from "./repos/controlFiles";
 export { networkEnv } from "./shell/cliBaseEnv";
 export { withShellEnvironment } from "./shell/withShellEnvironment";

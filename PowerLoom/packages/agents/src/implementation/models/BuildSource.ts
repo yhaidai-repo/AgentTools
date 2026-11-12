@@ -7,4 +7,6 @@ export interface BuildSource {
   /** The commits on the branch since the remote's `base`, oldest first. */
   commits(base: string): Promise<BuildCommit[]>;
   head(): Promise<string | null>;
+  /** The agent working files (.planning, .claude, ...) the branch's commits since `base` add to the tree. */
+  agentFilesAdded(base: string): Promise<string[]>;
 }

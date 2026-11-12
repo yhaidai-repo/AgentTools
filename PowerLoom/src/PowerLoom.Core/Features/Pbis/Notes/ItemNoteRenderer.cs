@@ -19,7 +19,7 @@ public static class ItemNoteRenderer
 
     public static string Render(ItemNote item, string notesSection)
     {
-        var pbi = $"[[{BacklogPaths.PbiNoteName(item.AdoId)}]]";
+        var pbi = item.AdoId == 0 ? null : $"[[{BacklogPaths.PbiNoteName(item.AdoId)}]]";
         var parentLink = item.ParentId is null ? "" : $" · From: [[{item.ParentId}]]";
         var noteType = NoteTypes.GetValueOrDefault(item.Kind, item.Kind);
         var parts = new List<string>
@@ -37,11 +37,11 @@ public static class ItemNoteRenderer
                 ("created_by", item.ParentId is null ? "agent:refinement" : "agent:research"),
                 ("created", NoteText.IsoDate(item.Created)),
                 ("updated", NoteText.IsoDate(item.Updated)),
-                ("tags", new[] { "powerloom", $"pbi-{item.AdoId}", noteType }),
-                ("related", new[] { pbi }),
+                ("tags", pbi is null ? new[] { "powerloom", noteType } : new[] { "powerloom", $"pbi-{item.AdoId}", noteType }),
+                ("related", pbi is null ? Array.Empty<string>() : new[] { pbi }),
             ]),
             $"# {item.Id} {item.Title}",
-            $"PBI: {pbi}{parentLink} · Status: {item.Status} · Assignee: {item.Assignee}",
+            $"PBI: {pbi ?? NoteText.Empty}{parentLink} · Status: {item.Status} · Assignee: {item.Assignee}",
         };
 
         parts.AddRange(Sections(item));
