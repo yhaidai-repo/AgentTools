@@ -134,6 +134,7 @@
    larger): thin rows, no fixed width. */
 .pipeline-header .trigger-menu .dropdown-menu {
   min-width: 0;
+  max-height: none;
   padding: 4px;
   font-size: 13px;
   border-radius: 10px;
@@ -143,6 +144,43 @@
   padding: 5px 10px;
   white-space: nowrap;
   border-radius: 6px;
+}
+
+/* New mail's filter, inline under the trigger's items. */
+.pipeline-header .trigger-menu .mail-filter {
+  display: grid;
+  gap: 8px;
+  min-width: 260px;
+  padding: 8px 6px 4px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border-hi);
+}
+
+.pipeline-header .trigger-menu .mail-filter label {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.pipeline-header .trigger-menu .mail-filter .mail-filter-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--warn);
+}
+
+.pipeline-header .trigger-menu .mail-filter label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pipeline-header .trigger-menu .mail-filter input:not([type="checkbox"]),
+.pipeline-header .trigger-menu .mail-filter select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 8px;
+  font-size: 13px;
 }
 
 /* The flow's trigger: a lightning icon, muted while it runs by hand only, lit while a trigger is set, an amber dot while

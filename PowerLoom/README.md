@@ -154,7 +154,7 @@ always published, and an event no flow listens to is only recorded.
     PBI that fired does not fire again for its next Task. The first run of a vault seeds the PBIs it already has as seen. A PBI or bug
     PowerLoom created itself (`Source = Local`) never raises it.
   - `mail.new` (a mail in a connected mailbox, key `mailboxId:messageId:flowId`): one event per mail and flow whose filter (the flow's
-    `trigger_filter`: sender address or domain, subject contains) matches; the flow runs on a new task (the mail's subject as title and
+    `trigger_filter`: mailbox, sender address or domain, subject contains) matches; the flow runs on a new task (the mail's subject as title and
     first line, the mail as `.eml` plus its attachments as files, no PBI). See `docs/mail-sync.md`.
   - `pr.assigned` (a PR newly listed for the user, key `prId`) and `pr.newComment` (other reviewers' new comments on a reviewed PR,
     key `prId:threads:comments`) run on a review task made for the run and claimed by the flow's first agent. A comment that

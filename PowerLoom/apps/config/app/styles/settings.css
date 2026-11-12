@@ -194,6 +194,21 @@
   font-size: 12.5px;
 }
 
+/* A mailbox: name, where it reads, how it synced and its buttons; Edit folds under the row. */
+.resource-row.mailbox-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.5fr) auto;
+}
+
+.field-grid .mail-tls {
+  grid-column: 1 / -1;
+  white-space: normal;
+}
+
+.mailbox-row .resource-result,
+.mailbox-row .resource-commands {
+  grid-column: 1 / -1;
+}
+
 /* A repo's build and test commands under its row: the summary shows them, open to edit. */
 .resource-commands {
   grid-column: 2 / -1;

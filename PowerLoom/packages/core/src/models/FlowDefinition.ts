@@ -1,5 +1,5 @@
 // A deep import of the pure word list: this module also runs in the apps' client code, which must not pull in the db package's driver.
-import { ALL_FLOW_TRIGGERS } from "@powerloom/db/src/models/FlowTrigger";
+import { FLOW_TRIGGERS } from "@powerloom/db/src/models/FlowTrigger";
 import { z } from "zod";
 import { flowLoopsOf, MOST_LOOP_ROUNDS } from "../flowLoops";
 import { APPROVAL_MODES, type ApprovalMode } from "./ApprovalMode";
@@ -62,7 +62,7 @@ export interface FlowDefinition {
 }
 
 // The structural rules, as the backend checks them (FlowDefinitionRules.Check); one message per problem. `trigger`: the sync event
-// the flow is started by (ALL_FLOW_TRIGGERS), null for none; a triggered flow needs a start node to hand the event to.
+// the flow is started by (FLOW_TRIGGERS), null for none; a triggered flow needs a start node to hand the event to.
 export function flowDefinitionProblems(definition: FlowDefinition, trigger: string | null = null): string[] {
   const problems: string[] = [];
   const nodeIds = new Set<string>();
@@ -126,7 +126,7 @@ function loopProblems(definition: FlowDefinition): string[] {
 
 function triggerProblemOf(definition: FlowDefinition, trigger: string | null): string | null {
   if (trigger === null) return null;
-  if (!(ALL_FLOW_TRIGGERS as readonly string[]).includes(trigger)) return `Trigger "${trigger}" isn't one of: ${ALL_FLOW_TRIGGERS.join(", ")}.`;
+  if (!(FLOW_TRIGGERS as readonly string[]).includes(trigger)) return `Trigger "${trigger}" isn't one of: ${FLOW_TRIGGERS.join(", ")}.`;
 
   return startNodesOf(definition).length === 0 ? `A flow started by "${trigger}" needs a start node (an agent node no required edge leads into), or the event would have no task to start with.` : null;
 }

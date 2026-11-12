@@ -1,4 +1,4 @@
-import { ALL_FLOW_TRIGGERS, type Flow, type FlowExecution, type FlowTarget, type FlowWorkPort } from "@powerloom/core";
+import { FLOW_TRIGGERS, type Flow, type FlowExecution, type FlowTarget, type FlowWorkPort } from "@powerloom/core";
 import type { PowerLoomClient } from "./createPowerLoomClient";
 import type { components } from "./schema";
 import { powerloomFailure } from "./powerloomFailure";
@@ -92,7 +92,7 @@ function flowOf(saved: components["schemas"]["SavedFlow"]): Flow {
 
 // The flow's trigger as the schema has it; null for a word this client doesn't know.
 function triggerOf(trigger: string | null | undefined): Flow["trigger"] {
-  return (ALL_FLOW_TRIGGERS as readonly (string | null | undefined)[]).includes(trigger) ? (trigger as Flow["trigger"]) : null;
+  return (FLOW_TRIGGERS as readonly (string | null | undefined)[]).includes(trigger) ? (trigger as Flow["trigger"]) : null;
 }
 
 function executionOf(view: components["schemas"]["FlowExecutionView"]): FlowExecution {

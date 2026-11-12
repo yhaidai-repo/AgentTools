@@ -1,4 +1,5 @@
 import type { AgentColorSource } from "@powerloom/ui";
+import type { MailboxChoice } from "./MailboxChoice";
 import type { PipelineActions } from "./PipelineActions";
 import type { PipelineView } from "./PipelineView";
 
@@ -10,4 +11,6 @@ export interface PipelineContextValue {
   agentColors: readonly AgentColorSource[];
   /** The agents that are turned off: their cards show it, and their steps wait until they are turned on. */
   pausedAgents: ReadonlySet<string>;
+  /** The vault's connected mailboxes: a New mail trigger's filter picks one; null when they could not be read. */
+  mailboxes: readonly MailboxChoice[] | null;
 }

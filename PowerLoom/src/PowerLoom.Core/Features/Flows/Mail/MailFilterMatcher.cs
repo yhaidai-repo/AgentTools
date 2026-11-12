@@ -4,16 +4,18 @@ namespace PowerLoom.Features.Flows.Mail;
 
 // Whether a mail matches a New mail flow's filter (plan AD): the sender is an address (the whole address, case-insensitive) or a domain
 // (the sender's domain is that domain or a subdomain of it), the subject contains the text (case-insensitive). Both, when set, must
-// match, and a filter that requires DMARC pass needs the verdict `pass`; an empty filter matches nothing, so a flow never fires for every mail by accident.
+// match, a filter may name one mailbox, and a filter that requires DMARC pass needs the verdict `pass`; an empty filter matches nothing, so a flow never fires for every mail by accident.
 public static class MailFilterMatcher
 {
-    public static bool Matches(MailTriggerFilter filter, string senderAddress, string subject, string dmarc)
+    public static bool Matches(MailTriggerFilter filter, string mailboxId, string senderAddress, string subject, string dmarc)
     {
         if (filter.IsEmpty)
             return false;
 
-        return SenderMatches(filter.Sender, senderAddress) && SubjectMatches(filter.Subject, subject) && DmarcMatches(filter, dmarc);
+        return MailboxMatches(filter.Mailbox, mailboxId) && SenderMatches(filter.Sender, senderAddress) && SubjectMatches(filter.Subject, subject) && DmarcMatches(filter, dmarc);
     }
+
+    private static bool MailboxMatches(string? wanted, string mailboxId) => string.IsNullOrWhiteSpace(wanted) || wanted.Trim() == mailboxId;
 
     private static bool DmarcMatches(MailTriggerFilter filter, string dmarc) => filter.RequireDmarcPass != true || dmarc == "pass";
 

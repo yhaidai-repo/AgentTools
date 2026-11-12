@@ -8134,8 +8134,11 @@
               "boolean"
             ]
           },
-          "isEmpty": {
-            "type": "boolean"
+          "mailbox": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -8173,7 +8176,8 @@
           "lastRunAt",
           "lastError",
           "lastHandled",
-          "lastFailed"
+          "lastFailed",
+          "parked"
         ],
         "type": "object",
         "properties": {
@@ -8241,6 +8245,10 @@
             "format": "int32"
           },
           "lastFailed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "parked": {
             "type": "integer",
             "format": "int32"
           }

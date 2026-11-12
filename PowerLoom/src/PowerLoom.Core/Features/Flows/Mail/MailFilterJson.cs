@@ -18,7 +18,7 @@ public static class MailFilterJson
     // Blank texts are no condition; the texts are trimmed.
     public static MailTriggerFilter Normalised(MailTriggerFilter filter)
     {
-        return new MailTriggerFilter(NullIfBlank(filter.Sender), NullIfBlank(filter.Subject), filter.RequireDmarcPass == true ? true : null);
+        return new MailTriggerFilter(NullIfBlank(filter.Sender), NullIfBlank(filter.Subject), filter.RequireDmarcPass == true ? true : null, NullIfBlank(filter.Mailbox));
     }
 
     // A New mail flow needs a condition (the trigger starts a paid run per mail); the sender is one address or one domain.

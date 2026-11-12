@@ -49,8 +49,11 @@ Each mail is handled once and does two separate things:
 - **Folder:** the Inbox by default. A mailbox can name one folder instead (Gmail: a label).
 
 ## The New mail filter
-Stored in the flow's trigger setting (`flow.trigger_filter`, `{"sender": ..., "subject": ..., "requireDmarcPass": ...}`); set it with
-`flow.save` (`trigger: "mail.new"`, `triggerFilter`).
+Stored in the flow's trigger setting (`flow.trigger_filter`, `{"mailbox": ..., "sender": ..., "subject": ..., "requireDmarcPass": ...}`);
+set it in the Flow app (the trigger menu: **New mail** opens the filter beside the items, saved with the pipeline) or with `flow.save`
+(`trigger: "mail.new"`, `triggerFilter`).
+- **mailbox:** the id of the one mailbox to read from; empty = any mailbox. It narrows the filter and is no condition of its own: a flow
+  still needs a sender or a subject.
 - **sender:** an address (`billing@example.com`, the whole address) or a domain (`example.com`, which also matches
   `mail.example.com`). Case-insensitive.
 - **subject:** a "contains", case-insensitive.
@@ -77,7 +80,8 @@ evidence, not instructions.
 
 ## Connecting a mailbox
 The API (`/api/vaults/{vault}/mail`, see the OpenAPI document) lists, saves and removes mailboxes, tests one, and starts the
-sign-in. Configuration's page for it comes in the next stage. Mailboxes, tokens and pending sign-ins are changed only by
+sign-in. Configuration's **Integrations → Mail** card is its page: the OAuth apps, the mailboxes (kind, account, folder or label, last
+sync, error, parked mails), Sign in, Test, Disconnect, and per mailbox its folder or label and link job subjects. Mailboxes, tokens and pending sign-ins are changed only by
 conditional updates of the settings value, so a token refresh never overwrites an edit or brings back a removed mailbox, and two
 sign-ins started at once both survive.
 

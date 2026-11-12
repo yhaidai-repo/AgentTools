@@ -88,7 +88,7 @@ public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher trigger
 
     private async Task RaiseEventsAsync(string vault, MailboxConnection mailbox, MailRef mail, ParsedMail parsed, MailMessage row, byte[] eml, IReadOnlyList<MailTriggerFlow> flows, CancellationToken cancellation)
     {
-        var matching = MailTriggerFlows.Matching(flows, parsed);
+        var matching = MailTriggerFlows.Matching(flows, mailbox.Id, parsed);
 
         if (matching.Count == 0)
             return;
