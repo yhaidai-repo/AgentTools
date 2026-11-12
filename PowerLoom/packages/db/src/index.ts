@@ -59,5 +59,5 @@ export type { HandoffStatus } from "./models/HandoffStatus";
 export type { HandoffRefs } from "./models/HandoffRefs";
 export { FLOW_EXECUTION_STATUSES, type FlowExecutionStatus } from "./models/FlowExecutionStatus";
 export { FLOW_TARGET_KINDS, type FlowTargetKind } from "./models/FlowTargetKind";
-export { FLOW_TRIGGERS, type FlowTrigger, type RecordedFlowTrigger } from "./models/FlowTrigger";
+export { ALL_FLOW_TRIGGERS, FLOW_TRIGGERS, MAIL_TRIGGER, type AnyFlowTrigger, type FlowTrigger, type MailTriggerFilter, type RecordedFlowTrigger } from "./models/FlowTrigger";
 export { FLOW_TRIGGER_OUTCOMES, type FlowTriggerOutcome } from "./models/FlowTriggerOutcome";

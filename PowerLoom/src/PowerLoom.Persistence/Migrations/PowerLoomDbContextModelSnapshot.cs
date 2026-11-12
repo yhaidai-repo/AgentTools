@@ -774,6 +774,10 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("trigger");
 
+                    b.Property<string>("TriggerFilter")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("trigger_filter");
+
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -1204,6 +1208,87 @@ namespace PowerLoom.Persistence.Migrations
                     b.HasIndex(new[] { "TaskId" }, "log_entry_task_idx");
 
                     b.ToTable("log_entry", (string)null);
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.MailMessage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseSerialColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<byte[]>("Eml")
+                        .HasColumnType("bytea")
+                        .HasColumnName("eml");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("text")
+                        .HasColumnName("error");
+
+                    b.Property<string>("FetchKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("fetch_key");
+
+                    b.Property<string>("MailboxId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("mailbox_id");
+
+                    b.Property<string>("MessageId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("message_id");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("Sender")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sender");
+
+                    b.Property<long?>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("subject");
+
+                    b.Property<string>("Vault")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("vault");
+
+                    b.HasKey("Id")
+                        .HasName("mail_message_pkey");
+
+                    b.HasIndex(new[] { "Vault", "CreatedAt" }, "mail_message_vault_created_idx");
+
+                    b.HasIndex(new[] { "Vault", "MailboxId", "MessageId" }, "mail_message_vault_mailbox_message_key")
+                        .IsUnique();
+
+                    b.ToTable("mail_message", (string)null);
                 });
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.PbiEstimate", b =>
@@ -2845,6 +2930,17 @@ namespace PowerLoom.Persistence.Migrations
                     b.Navigation("Parent");
 
                     b.Navigation("Pbi");
+
+                    b.Navigation("VaultNavigation");
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.MailMessage", b =>
+                {
+                    b.HasOne("PowerLoom.Persistence.Entities.Vault", "VaultNavigation")
+                        .WithMany()
+                        .HasForeignKey("Vault")
+                        .IsRequired()
+                        .HasConstraintName("mail_message_vault_vault_name_fk");
 
                     b.Navigation("VaultNavigation");
                 });

@@ -31,7 +31,8 @@ describe("a flow definition", () => {
 
     assert.deepEqual(flowDefinitionProblems(chain, "pr.newComment"), []);
     assert.deepEqual(flowDefinitionProblems(chain, null), []);
-    assert.deepEqual(flowDefinitionProblems(chain, "pr.merged"), ["Trigger \"pr.merged\" isn't one of: ado.newBug, ado.newPbi, pr.assigned, pr.newComment."]);
+    assert.deepEqual(flowDefinitionProblems(chain, "pr.merged"), ["Trigger \"pr.merged\" isn't one of: ado.newBug, ado.newPbi, pr.assigned, pr.newComment, mail.new."]);
+    assert.deepEqual(flowDefinitionProblems(chain, "mail.new"), []);
     assert.deepEqual(startNodesOf(chain).map((node) => node.id), ["plan"]);
     assert.deepEqual(startNodesOf(optionalOnly).map((node) => node.id), ["plan"]);
     assert.deepEqual(startNodesOf(flow([], [plan, build])).map((node) => node.id), ["plan", "build"]);

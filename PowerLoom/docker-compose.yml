@@ -419,7 +419,8 @@ services:
       Vaults__TemplateHome: /app/templates/vault  # root files of a new vault (Settings → Add vault)
       Vaults__Exclude: ${VAULTS_EXCLUDE:-powerloom-backlog}
       Backlog__Root: /vault  # PowerLoom's backlog vault: the chat notes are written here
-      Import__InboxRoot: /import-inbox  # the import sources' files (Outlook mails, inbox requests)
+      Import__InboxRoot: /import-inbox  # the meetings import's files (tools/audio-capture)
+      Mail__PublicBaseUrl: ${MAIL_PUBLIC_BASE_URL:-}  # where the browser reaches this API; the OAuth redirect URI of the Gmail and Microsoft 365 sign-in is this + /api/mail/oauth/callback (docs/mail-sync.md)
       Confluence__Email: ${CONFLUENCE_EMAIL:-}  # the fallback account of a vault with no Confluence settings of its own (they are per vault)
       Confluence__ApiToken: ${CONFLUENCE_API_TOKEN:-}
       Confluence__Site: ${CONFLUENCE_SITE:-}
@@ -450,7 +451,7 @@ services:
     volumes:
       - ${VAULTS_ROOT:?set in .env}:/vaults  # read-write: trash, records and notes are written here
       - ${VAULT_PATH:?set in .env}:/vault  # PowerLoom's backlog vault: chat notes
-      # PBI import requests from tools outside Docker (e.g. the Outlook exporter); read files are deleted.
+      # Meeting files from tools outside Docker (tools/audio-capture); read files are deleted.
       - ${IMPORT_INBOX_PATH:-./import-inbox}:/import-inbox
       - ../VaultCapture:/app/VaultCapture:ro
       - ./templates/vault:/app/templates/vault:ro

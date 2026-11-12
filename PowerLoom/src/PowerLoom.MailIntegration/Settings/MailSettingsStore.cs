@@ -1,0 +1,49 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using PowerLoom.Persistence;
+using PowerLoom.Persistence.Settings;
+
+namespace PowerLoom.MailIntegration.Settings;
+
+// The vault's mail settings (key `mail`). Every change goes through UpdateAsync: it reads the value, applies the change and writes it only if
+// the value is still the one it read (one conditional update), else it reads again. So a token rotation never overwrites an edit or brings a
+// removed mailbox back, and two sign-ins started at once both survive.
+public sealed class MailSettingsStore(PowerLoomDbContext db)
+{
+    private const string StoredKey = "mail";
+    private const int MaxAttempts = 8;
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public async Task<MailSettings> ReadAsync(string vault, CancellationToken cancellation) => await VaultSettings.ReadAsync<MailSettings>(db, vault, StoredKey, cancellation) ?? new MailSettings();
+
+    /// <summary>Applies <paramref name="change"/> to the current settings; it says whether they were changed (<c>Save</c>). Runs again on a concurrent change.</summary>
+    public async Task<T> UpdateAsync<T>(string vault, Func<MailSettings, (T Result, bool Save)> change, CancellationToken cancellation)
+    {
+        var key = VaultSettings.KeyOf(vault, StoredKey);
+
+        for (var attempt = 0; attempt < MaxAttempts; attempt++)
+        {
+            var current = await db.Configs.AsNoTracking().Where(row => row.Key == key).Select(row => row.Value).SingleOrDefaultAsync(cancellation);
+            var settings = current is null ? new MailSettings() : JsonSerializer.Deserialize<MailSettings>(current, Json) ?? new MailSettings();
+            var (result, save) = change(settings);
+
+            if (!save || await TrySaveAsync(key, current, settings, cancellation))
+                return result;
+        }
+
+        throw new InvalidOperationException("The mail settings changed too often at the same time; try again.");
+    }
+
+    private async Task<bool> TrySaveAsync(string key, string? previous, MailSettings next, CancellationToken cancellation)
+    {
+        var json = JsonSerializer.Serialize(next, Json);
+        var now = DateTime.UtcNow;
+
+        var changed = previous is null
+            ? await db.Database.ExecuteSqlAsync($"insert into config (key, value, updated_at) values ({key}, {json}::jsonb, {now}) on conflict (key) do nothing", cancellation)
+            : await db.Database.ExecuteSqlAsync($"update config set value = {json}::jsonb, updated_at = {now} where key = {key} and value = {previous}::jsonb", cancellation);
+
+        return changed == 1;
+    }
+}
