@@ -72,13 +72,13 @@ public sealed class AddVaultTests(PowerLoomHost host)
 
     // A fresh install reviews its vaults as the user's PC does (user decision 2026-10-24).
     [Fact]
-    public async Task A_new_vault_gets_the_vault_review_schedule_once()
+    public async Task A_new_vault_gets_the_daily_vault_review_schedule_once()
     {
         await host.Host.PostJson(new AddVaultRequest($"{PowerLoomHost.HostRoot}/reviewed-vault"), "/api/vaults").Receive<AddedVault>();
 
         var schedules = await SchedulesOfAsync("reviewed-vault");
 
-        Assert.Equal([("vault-review", "0 6 * * 1,4", true)], schedules.Select(schedule => (schedule.TaskType, schedule.Cron, schedule.Enabled)));
+        Assert.Equal([("vault-review", "0 6 * * *", true)], schedules.Select(schedule => (schedule.TaskType, schedule.Cron, schedule.Enabled)));
         Assert.Equal("Vault review schedule", schedules[0].Name);
     }
 
