@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AgentTag } from "@/components/AgentTag";
 import { TimeAgo } from "@/components/TimeAgo";
+import { formatDuration } from "@/lib/format";
 import type { DataAccessRow } from "@/lib/toolUsage";
 
 // Each call as one line under labelled columns (When · Caller · Tool · Target · Result); the request as sent opens
@@ -46,5 +47,10 @@ function targetOf(row: DataAccessRow): string {
 function resultOf(row: DataAccessRow): string {
   const rows = row.rows === null ? "" : ` · ${row.rows} rows${row.truncated ? " (cut)" : ""}`;
 
-  return `${row.outcome}${rows} · ${row.durationMs} ms`;
+  return `${row.outcome}${rows} · ${durationOf(row.durationMs)}`;
+}
+
+// Under a second in milliseconds, as most calls take; longer as minutes and seconds ("5m 4s", not "304257 ms").
+function durationOf(ms: number): string {
+  return ms < 1000 ? `${ms} ms` : formatDuration(ms);
 }
