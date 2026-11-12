@@ -18,6 +18,11 @@ public partial class FlowExecutionConfiguration : IEntityTypeConfiguration<FlowE
 
         entity.HasIndex(e => e.StartedOverFrom, "flow_execution_started_over_from_idx").HasFilter("(started_over_from IS NOT NULL)");
 
+        // One active execution per PBI and per task target (user rule 2026-11-12): two starts at the same moment can't both win.
+        entity.HasIndex(e => e.TargetPbiId, FlowExecutionIndexes.ActivePbi).IsUnique().HasFilter(FlowExecutionIndexes.ActiveFilter("target_pbi_id"));
+
+        entity.HasIndex(e => e.TargetItemId, FlowExecutionIndexes.ActiveItem).IsUnique().HasFilter(FlowExecutionIndexes.ActiveFilter("target_item_id"));
+
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.FlowId).HasColumnName("flow_id");
         entity.Property(e => e.FlowVersion).HasColumnName("flow_version");
@@ -28,6 +33,8 @@ public partial class FlowExecutionConfiguration : IEntityTypeConfiguration<FlowE
         entity.Property(e => e.TargetKind).HasColumnName("target_kind");
         entity.Property(e => e.PbiId).HasColumnName("pbi_id");
         entity.Property(e => e.ItemId).HasColumnName("item_id");
+        entity.Property(e => e.TargetPbiId).HasColumnName("target_pbi_id");
+        entity.Property(e => e.TargetItemId).HasColumnName("target_item_id");
         entity.Property(e => e.TriggerEventId).HasColumnName("trigger_event_id");
         entity.Property(e => e.StartedOverFrom).HasColumnName("started_over_from");
         entity.Property(e => e.Status).HasColumnName("status");

@@ -26,6 +26,11 @@ public partial class FlowTriggerEvent
     // When the message that is running the event's flows claimed it (outcome `running`).
     public DateTime? ClaimedAt { get; set; }
 
+    // Outcome `waiting`: the execution that holds the event's PBI, and since when the event waits for it.
+    public string? WaitingFor { get; set; }
+
+    public DateTime? WaitingSince { get; set; }
+
     public virtual Vault VaultNavigation { get; set; } = null!;
 
     public virtual ICollection<FlowExecution> Executions { get; set; } = new List<FlowExecution>();

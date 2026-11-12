@@ -10,6 +10,9 @@ public static class FlowStatuses
     public const string Failed = "failed";
 
     public const string Cancelled = "cancelled";
+
+    // Every other status is active and holds the execution's PBI and task (FlowTargetGuard).
+    public static readonly string[] Finished = [Done, Failed, Cancelled];
 }
 
 public static class FlowTargetKinds

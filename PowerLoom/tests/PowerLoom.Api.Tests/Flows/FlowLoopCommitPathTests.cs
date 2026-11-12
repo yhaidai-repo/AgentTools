@@ -49,7 +49,7 @@ public sealed class FlowLoopCommitPathTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        await db.FlowExecutions.Where(execution => execution.Status == FlowStatuses.Running).ExecuteUpdateAsync(set => set.SetProperty(execution => execution.Status, FlowStatuses.Cancelled));
+        await FlowTestExecutions.CancelActiveAsync(db);
         await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id = {Builder}");
         await _ado.RestoreAsync(db);
     }
