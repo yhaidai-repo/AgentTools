@@ -54,3 +54,40 @@ describe("owned grants", () => {
     assert.deepEqual(saved?.capabilities.integrations, { readRepos: false, writeDesign: true });
   });
 });
+
+describe("agent_create colour", () => {
+  const base = { id: "my-agent", label: "Mine", prompt: "A prompt of at least twenty chars", handles: ["research"] };
+
+  function savedFrom(context: CommandContext): { saved?: AgentDefinition } {
+    const box: { saved?: AgentDefinition } = {};
+
+    context.agents!.save = async (next) => { box.saved = next; };
+    context.powerloom = { addPromptVersion: async (_id: string, version: number) => ({ ok: true, value: version }) } as unknown as CommandContext["powerloom"];
+    context.db = { select: () => ({ from: () => ({ where: () => ({ orderBy: () => ({ limit: async () => [] }) }) }) }) } as unknown as CommandContext["db"];
+
+    return box;
+  }
+
+  it("keeps a colour it is given", async () => {
+    const context = contextOf([design, research]);
+    const box = savedFrom(context);
+
+    const result = await createAgentCommand.run(context, createAgentCommand.input.parse({ ...base, color: "#12ab34" }));
+
+    assert.ok(result.ok);
+    assert.equal(box.saved?.color, "#12ab34");
+  });
+
+  it("leaves the colour unset when none is given", async () => {
+    const context = contextOf([design, research]);
+    const box = savedFrom(context);
+
+    await createAgentCommand.run(context, createAgentCommand.input.parse(base));
+
+    assert.equal("color" in (box.saved ?? {}), false);
+  });
+
+  it("refuses a colour that is not #rrggbb", () => {
+    assert.equal(createAgentCommand.input.safeParse({ ...base, color: "red" }).success, false);
+  });
+});

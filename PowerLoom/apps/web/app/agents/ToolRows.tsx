@@ -1,3 +1,4 @@
+import type { AgentColorSource } from "@powerloom/ui";
 import type { ToolConnectionCount } from "@powerloom/core";
 import { AgentDots } from "@/components/AgentDots";
 import { StackedBar } from "@/components/StackedBar";
@@ -10,7 +11,7 @@ interface ToolRowsProps {
   /** The owning agent's name of each owned tool (the Actions group). */
   owners: Map<string, string>;
   connections: Map<string, ToolConnectionCount[]>;
-  palette: string[];
+  palette: AgentColorSource[];
 }
 
 // The chosen group's tools: name, what it does, MCP when chats get it, calls in the period by outcome, and the agents
@@ -34,7 +35,7 @@ export function ToolRows({ tools, owners, connections, palette }: ToolRowsProps)
   );
 }
 
-function ToolRow({ tool, owner, connections, palette }: { tool: ToolCatalogRow; owner: string | undefined; connections: ToolConnectionCount[]; palette: string[] }) {
+function ToolRow({ tool, owner, connections, palette }: { tool: ToolCatalogRow; owner: string | undefined; connections: ToolConnectionCount[]; palette: AgentColorSource[] }) {
   return (
     <details className="tool-row">
       <summary>

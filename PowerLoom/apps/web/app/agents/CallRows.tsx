@@ -1,3 +1,4 @@
+import type { AgentColorSource } from "@powerloom/ui";
 import Link from "next/link";
 import { AgentTag } from "@/components/AgentTag";
 import { TimeAgo } from "@/components/TimeAgo";
@@ -6,7 +7,7 @@ import type { DataAccessRow } from "@/lib/toolUsage";
 
 // Each call as one line under labelled columns (When · Caller · Tool · Target · Result); the request as sent opens
 // under it and wraps instead of widening the page (user decision 2026-10-18).
-export function CallRows({ rows, palette }: { rows: DataAccessRow[]; palette: string[] }) {
+export function CallRows({ rows, palette }: { rows: DataAccessRow[]; palette: AgentColorSource[] }) {
   if (rows.length === 0) {
     return <p className="hint">No calls in the period.</p>;
   }

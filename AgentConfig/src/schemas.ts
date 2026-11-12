@@ -6,6 +6,8 @@ import type { AgentsGlobal } from "./models/AgentsGlobal";
 import type { ValidationResult } from "./models/ValidationResult";
 
 const CRON = /^(\S+\s+){4}\S+$/;
+// Shared with the agent commands, so every way in accepts the same colours.
+export const agentColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "a colour as #rrggbb");
 
 // Shared by every store and client, so all of them accept and reject the same input.
 export const agentDefinitionSchema = z.object({
@@ -13,6 +15,7 @@ export const agentDefinitionSchema = z.object({
   label: z.string().min(1),
   description: z.string(),
   enabled: z.boolean(),
+  color: agentColorSchema.optional(),
   schedule: z.string().regex(CRON, "cron needs 5 fields").nullable(),
   model: z.object({
     provider: z.string().min(1),

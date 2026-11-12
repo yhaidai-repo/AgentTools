@@ -1,7 +1,7 @@
 import type { AgentDefinition } from "@agenttools/config";
 import Link from "next/link";
 import { Panel } from "@/components/Panel";
-import { agentColor } from "@/lib/agentColors";
+import { agentColorOf } from "@/lib/agentColors";
 import { budgetLevel } from "@/lib/budget";
 import { average, formatDuration, formatTokens, formatUsd } from "@/lib/format";
 import type { SystemStatus } from "@/lib/systemStatus";
@@ -39,8 +39,8 @@ export function AgentTable({ agents, byAgent, today, budget, range }: AgentTable
           </tr>
         </thead>
         <tbody>
-          {agents.map((agent, slot) => (
-            <AgentRow key={agent.id} agent={agent} slot={slot} activity={byAgent.get(agent.id)} spentToday={today?.budgetCostByAgent[agent.id] ?? 0} estimatedRuns={today?.estimatedRunsByAgent[agent.id] ?? 0} limit={limitOf(budget, agent.id)} range={range} />
+          {agents.map((agent) => (
+            <AgentRow key={agent.id} agent={agent} color={agentColorOf(agents, agent.id)} activity={byAgent.get(agent.id)} spentToday={today?.budgetCostByAgent[agent.id] ?? 0} estimatedRuns={today?.estimatedRunsByAgent[agent.id] ?? 0} limit={limitOf(budget, agent.id)} range={range} />
           ))}
         </tbody>
       </table>
@@ -50,7 +50,7 @@ export function AgentTable({ agents, byAgent, today, budget, range }: AgentTable
 
 interface AgentRowProps {
   agent: AgentDefinition;
-  slot: number;
+  color: string;
   activity?: AgentActivity;
   /** What the daily budget counts for the agent in this vault today (budgetCost). */
   spentToday: number;
@@ -61,13 +61,13 @@ interface AgentRowProps {
 }
 
 // Averages are over finished runs: a running run has no usage yet.
-function AgentRow({ agent, slot, activity, spentToday, estimatedRuns, limit, range }: AgentRowProps) {
+function AgentRow({ agent, color, activity, spentToday, estimatedRuns, limit, range }: AgentRowProps) {
   const finished = activity?.finishedRuns ?? 0;
   const failures = activity?.failures ?? 0;
 
   return (
     <tr className={agent.enabled ? undefined : "off"}>
-      <td><span className="swatch" style={{ background: agentColor(slot) }} />{agent.label}{!agent.enabled && <span className="off-tag">off</span>}</td>
+      <td><span className="swatch" style={{ background: color }} />{agent.label}{!agent.enabled && <span className="off-tag">off</span>}</td>
       <td className="num"><Link href={`/agents?tab=runs&agent=${agent.id}&range=${range}`} title="Show runs">{activity?.runs ?? 0}</Link></td>
       <td className={`num${failures > 0 ? " text-error" : ""}`}>{failures}</td>
       <td className="num">{formatUsd(activity?.costUsd ?? 0, activity?.accountingComplete)}</td>

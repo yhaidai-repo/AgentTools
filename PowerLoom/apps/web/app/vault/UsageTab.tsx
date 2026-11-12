@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { StatTile } from "@/components/StatTile";
 import { TimeAgo } from "@/components/TimeAgo";
 import { getDb } from "@/lib/db";
+import { loadAgentColors } from "@/lib/loadAgentColors";
 import { periodStart } from "@/lib/periodStart";
 import { periodOf } from "@/lib/ranges";
 import { withWriteActions } from "@/lib/vaultNoteWrites";
@@ -51,7 +52,7 @@ export async function UsageTab({ root, vault, params, tabs }: { root: string; va
         <StatTile label="Not used" value={String(unused.length)} note="in the period" />
       </div>
       <WrittenNotesPanel vault={vault} notes={written} page={Number(params.page) || 1} size={Number(params.size) || 0} keep={keep} />
-      <MostUsedPanel vault={vault} rows={used} palette={agents} agent={agent} />
+      <MostUsedPanel vault={vault} rows={used} palette={await loadAgentColors()} agent={agent} />
       <NotUsedPanel vault={vault} rows={unused} showAll={params.unused === SHOW_ALL} keep={keep} />
     </>
   );

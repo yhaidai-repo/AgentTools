@@ -51,7 +51,9 @@ export type { PickerOption } from "./models/PickerOption";
 export type { SprintOption } from "./models/SprintOption";
 export type { Tone } from "./models/Tone";
 
-export { AGENT_COLOR_SLOTS, OTHER_AGENTS_COLOR, agentColor } from "./lib/agentColors";
+export { AGENT_COLOR_SLOTS, OTHER_AGENTS_COLOR, agentColor, agentColorOf } from "./lib/agentColors";
+export { NEUTRAL_HEX, SERIES_HEX, agentHexOf, colorsOfOthers, isHardToRead, randomAgentColor } from "./lib/agentColorPick";
+export type { AgentColorSource } from "./models/AgentColorSource";
 export { chooseDialog, confirmDialog, listenForDialogs, noticeDialog } from "./lib/confirmDialog";
 export type { ChoiceGroup } from "./models/ChoiceGroup";
 export type { ChoiceOption } from "./models/ChoiceOption";

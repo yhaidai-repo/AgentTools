@@ -46,7 +46,7 @@ export default async function AgentConfigPage({ params }: { params: Promise<{ ag
     <>
       <AgentHeader
         agent={agent}
-        slot={agents.findIndex((candidate) => candidate.id === agent.id)}
+        agents={agents}
         totals={(await loadAgentTotals(since, vault)).get(agent.id)}
         counts={(await loadRunCounts(since, vault)).get(agent.id)}
         spentTodayUsd={spend.costUsd}

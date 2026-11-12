@@ -1,3 +1,4 @@
+import type { AgentColorSource } from "@powerloom/ui";
 import { AgentDots } from "@/components/AgentDots";
 import { Panel } from "@/components/Panel";
 import { BarLegend, StackedBar } from "@/components/StackedBar";
@@ -16,7 +17,7 @@ const USE_KINDS: Pick<BarPart, "label" | "className">[] = [
 
 // The notes used most in the period by the chosen agent: one stacked bar of reads, searches, shell uses and writes, and
 // the agents as dots (user decision 2026-10-18), instead of seven columns.
-export function MostUsedPanel({ vault, rows, palette, agent }: { vault: string; rows: NoteUsage[]; palette: string[]; agent: string }) {
+export function MostUsedPanel({ vault, rows, palette, agent }: { vault: string; rows: NoteUsage[]; palette: AgentColorSource[]; agent: string }) {
   return (
     <Panel title={<span>Most used <small>by {agentLabel(agent).toLowerCase()}</small></span>} aside={<BarLegend parts={USE_KINDS} />} table>
       {rows.length === 0 ? <p className="panel-body hint">No note was used in the period.</p> : (

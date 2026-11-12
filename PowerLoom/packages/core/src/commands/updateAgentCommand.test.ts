@@ -97,3 +97,32 @@ it("a save keeps the code-tool capabilities the form does not show and still cha
   assert.ok(result.ok);
   assert.deepEqual(f.definition().capabilities, { webAccess: true, integrations: { readRepos: true }, readCode: true, editCode: true, shell: true, subAgents: true });
 });
+
+it("chooses an agent's colour and puts it back to Auto with null", async () => {
+  const f = fixture();
+
+  assert.ok((await updateAgentCommand.run(f.context, { id: "review-repair-test", color: "#12ab34" })).ok);
+  assert.equal(f.definition().color, "#12ab34");
+
+  assert.ok((await updateAgentCommand.run(f.context, { id: "review-repair-test", color: null })).ok);
+  assert.equal("color" in JSON.parse(JSON.stringify(f.definition())), false);
+});
+
+it("keeps the chosen colour through an edit that does not name it", async () => {
+  const f = fixture();
+
+  await updateAgentCommand.run(f.context, { id: "review-repair-test", color: "#12ab34" });
+  const result = await updateAgentCommand.run(f.context, { id: "review-repair-test", label: "Renamed" });
+
+  assert.ok(result.ok);
+  assert.equal(f.definition().color, "#12ab34");
+});
+
+it("refuses a colour that is not #rrggbb and leaves the agent as it was", async () => {
+  const f = fixture();
+  const parsed = updateAgentCommand.input.safeParse({ id: "review-repair-test", color: "red" });
+
+  assert.equal(parsed.success, false);
+  assert.equal((await updateAgentCommand.run(f.context, { id: "review-repair-test", color: "red" })).ok, false);
+  assert.equal(f.definition().color, undefined);
+});

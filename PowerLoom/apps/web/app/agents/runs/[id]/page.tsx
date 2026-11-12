@@ -2,7 +2,7 @@ import { loadRunPage } from "@powerloom/core";
 import { RunDetail, RunRerun } from "@powerloom/ui";
 import { notFound } from "next/navigation";
 import { NoVault } from "@/components/NoVault";
-import { getAgentConfig } from "@/lib/agentConfig";
+import { loadAgentColors } from "@/lib/loadAgentColors";
 import { agentsUrl } from "@/lib/agentsUrl";
 import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
@@ -34,5 +34,5 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   const crumbs = [{ label: "Agents", href: agentsUrl({ tab: "overview" }) }, { label: "Runs", href: agentsUrl({ tab: "runs", agent: run.stage }) }, { label: `RUN-${run.id}` }];
   const rerun = <RunRerun task={task} isRunning={run.outcome === "running"} RerunButton={RerunTaskButton} StopButton={StopTaskButton} />;
 
-  return <RunDetail data={data} palette={(await getAgentConfig().list()).map((agent) => agent.id)} crumbs={crumbs} hrefs={runHrefs} rerun={rerun} loadRunEvents={loadRunEvents} noteHref={obsidianLink} />;
+  return <RunDetail data={data} palette={await loadAgentColors()} crumbs={crumbs} hrefs={runHrefs} rerun={rerun} loadRunEvents={loadRunEvents} noteHref={obsidianLink} />;
 }

@@ -3,6 +3,8 @@ export interface CreateAgentInput {
   id: string;
   label: string;
   description: string;
+  /** The colour the agent is drawn in (`#rrggbb`); left out, it takes the colour of its position in the list. */
+  color?: string;
   prompt: string;
   handles: string[];
   skills: string[];
