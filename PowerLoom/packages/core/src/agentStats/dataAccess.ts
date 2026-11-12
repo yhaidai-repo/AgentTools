@@ -1,5 +1,5 @@
 import { dataAccess, type DataAccessKind, type PowerLoomDb } from "@powerloom/db";
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, type SQL } from "drizzle-orm";
 import type { ConfiguredResource } from "../models/ConfiguredResource";
 import type { DataAccessCall } from "../models/DataAccessCall";
 import type { ResourceUsage } from "../models/ResourceUsage";
@@ -9,9 +9,14 @@ export const ALL_ACCESS_AGENTS = "all";
 
 // The vault's log rows since the period's start, newest first, by the chosen agent.
 export async function loadDataAccess(db: PowerLoomDb, vault: string, since: Date, agent: string): Promise<DataAccessCall[]> {
+  return db.select().from(dataAccess).where(callsInPeriod(vault, since, agent)).orderBy(desc(dataAccess.startedAt));
+}
+
+/** The vault's log rows since the period's start by the chosen agent, as a query condition. */
+export function callsInPeriod(vault: string, since: Date, agent: string): SQL | undefined {
   const byAgent = agent === ALL_ACCESS_AGENTS ? [] : [eq(dataAccess.agentId, agent)];
 
-  return db.select().from(dataAccess).where(and(eq(dataAccess.vault, vault), gte(dataAccess.startedAt, since), ...byAgent)).orderBy(desc(dataAccess.startedAt));
+  return and(eq(dataAccess.vault, vault), gte(dataAccess.startedAt, since), ...byAgent);
 }
 
 // Agents in the vault's log, for the filter.
