@@ -75,3 +75,24 @@ never reach git history:
   and removed in the next is found too. A file the base already has is never refused, `.claude/` ones included.
 - The worktree shell also refuses an obvious `git commit` (or GSD's `commit`) early, naming the paths (`commitRefusal`). It
   reads the command, so it can be got around; the checks above are the ones that count.
+
+## Templates
+
+One C# renderer writes every note's body from a template. PowerLoom ships a default for each (`Features/Pbis/Notes/Templates/`,
+embedded), and a vault overrides one by putting the file in the backlog vault's `_templates/`. PowerLoom writes nothing there.
+
+| Template | Used for | Placeholders |
+|---|---|---|
+| `pbi.md`, `bug.md` | a work item (a `Bug` type takes the vault's `bug.md`, else its `pbi.md`, else the shipped `bug.md`) | `id title facts description acceptance_criteria` and `ado_id ado_url ado_type ado_state status iteration area assigned_to priority tags created updated`; regions `refinement`, `items` |
+| `task.md` | an action task (and an old research result) | `id title action pbi parent status assignee body goal details` |
+| `human-task.md` | a human task, question or finding | `id title kind pbi parent status assignee details answer` |
+| `result.md` | a run's result | `id title pbi task agent status body evidence` |
+
+- `{{name}}` is replaced by its value; `{{?name}}…{{/name}}` stays only when the value is not empty; an unknown name stays as
+  written, so a typo shows. The frontmatter is always written by PowerLoom.
+- A header and fixed sections, nothing else: `facts` and the optional blocks leave out what a work item does not have.
+- **Overriding.** The file is read on every render. A file that is blank, or still equals the text older versions seeded to
+  `_templates/pbi.md`, is not an override (the new default applies).
+- **`## Notes` is the user's.** Everything from the `## Notes` heading to the end of the file is kept as it is on every render,
+  whichever template made the note; a note an older version wrote without the `<!-- powerloom:user-notes -->` marker keeps its
+  notes and gets the marker. A quoted marker or `## Notes` line inside generated text (a comment, a result) cannot take over.

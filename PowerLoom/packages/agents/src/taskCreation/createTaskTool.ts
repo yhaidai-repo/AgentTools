@@ -103,6 +103,7 @@ function toCreatedTask(input: Input): CreatedTask {
     dependsOn: input.depends_on,
     options: [],
     steps: [],
+    form: null,
     docPath: input.doc_path === null ? null : normalizeNotePath(input.doc_path),
     handoff: null,
   };

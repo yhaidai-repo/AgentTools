@@ -39,6 +39,14 @@ public sealed class RefinementNoteRendererTests
         Assert.DoesNotContain("## Estimate", text);
     }
 
+    [Fact]
+    public void The_refinement_note_ends_with_the_marker_and_the_users_notes()
+    {
+        var text = RefinementNoteRenderer.Render(Note(null, estimate: null), "## Notes\n\nmine\n");
+
+        Assert.EndsWith("\n\n<!-- powerloom:user-notes -->\n## Notes\n\nmine\n", text);
+    }
+
     private static readonly EstimateNote RunEstimate = new("better-refinement", 1133, 6.5m, 2m, null, null, "one report column");
 
     private static RefinementNote Note(RefinementDetails? details, EstimateNote? estimate) =>

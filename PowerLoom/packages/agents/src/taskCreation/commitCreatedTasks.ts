@@ -1,4 +1,4 @@
-import { ANY_AGENT, handoffHumanTaskBody, handoffQuestionBody, insertHandoff, nextGlobalItemId, nextItemId, nextScopedItemId, renderHumanTaskBody, vaultOfPbiSql, type FlowMarkers, type HumanTaskData, type ItemPrefix, type NewHandoff } from "@powerloom/core";
+import { ANY_AGENT, handoffHumanTaskBody, handoffQuestionBody, insertHandoff, nextGlobalItemId, nextItemId, nextScopedItemId, renderHumanTaskBody, vaultOfPbiSql, type FlowMarkers, type AnswerForm, type HumanTaskData, type ItemPrefix, type NewHandoff } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { and, count, eq, isNotNull, like } from "drizzle-orm";
 import type { ActualizeTaskData } from "../techWriter/models/ActualizeTaskData";
@@ -159,7 +159,7 @@ async function insertDocsTask(db: PowerLoomDb, context: TaskCommitContext, task:
 function insertUserTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask): Promise<string> {
   const human = { why: task.reason, solves: task.goal, steps: task.steps };
 
-  return insertHumanTask(db, context, { title: task.title, body: humanTaskBodyOf(context, task, human), data: { ...human, ...decisionData(task) } });
+  return insertHumanTask(db, context, { title: task.title, body: humanTaskBodyOf(context, task, human), data: { ...human, ...formData(task), ...decisionData(task) } });
 }
 
 // A task for a person, under the creating task and inside its flow execution, if it has one.
@@ -173,11 +173,16 @@ export async function insertHumanTask(db: PowerLoomDb, context: TaskCommitContex
 
 async function insertQuestion(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask): Promise<string> {
   const id = await nextId(db, "Q", context.pbiId);
-  const data = { why: task.reason, options: task.options, ...decisionData(task), ...flowData(context), ...inheritedRound(context) };
+  const data = { why: task.reason, options: task.options, ...formData(task), ...decisionData(task), ...flowData(context), ...inheritedRound(context) };
 
   await db.insert(localItem).values({ ...pbiItem(context, id), kind: "question", title: task.title, status: "open", assignee: USER_ASSIGNEE, body: questionBodyOf(context, task), data });
 
   return id;
+}
+
+// The form a person answers with, kept in the item's data next to its steps or options.
+function formData(task: CreatedTask): { form?: AnswerForm } {
+  return task.form ? { form: task.form } : {};
 }
 
 // A person's item shows the hand-off's package with it, rendered as the agents read it.

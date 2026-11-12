@@ -1,5 +1,7 @@
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
+import { optionalAnswerForm } from "@powerloom/core";
 import { z } from "zod";
+import { checkedForm } from "./forms/checkedForm";
 import type { AgentDeps } from "./models/AgentDeps";
 import type { FindingDraft } from "./techWriter/models/FindingDraft";
 
@@ -19,9 +21,16 @@ function recordFindingTool(findings: FindingDraft[]) {
       text: z.string().min(1).describe("1-3 lines: what and why it matters, with the symbols involved"),
       default: z.array(z.string()).default([]).describe("Questions: what holds until it is answered"),
       options: z.array(z.string()).default([]).describe("Questions: the possible answers"),
+      form: optionalAnswerForm,
     },
     handler: async (input) => {
-      findings.push(input);
+      const form = checkedForm(input.form);
+
+      if (!form.ok) {
+        return { text: `Not noted: ${form.error}`, isError: true };
+      }
+
+      findings.push({ ...input, form: form.value });
 
       return { text: `Finding ${findings.length} noted for the user's review.` };
     },

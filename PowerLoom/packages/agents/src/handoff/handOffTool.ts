@@ -1,9 +1,10 @@
-import { approvalSteps } from "@powerloom/core";
+import { approvalSteps, optionalAnswerForm, type AnswerForm } from "@powerloom/core";
 import { HANDOFF_GATES, HANDOFF_INTENTS } from "@powerloom/db";
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { z } from "zod";
 import type { DuplicateGuard } from "../DuplicateGuard";
 import type { ReadLog } from "../evidence/ReadLog";
+import { checkedForm } from "../forms/checkedForm";
 import { stepInput } from "../humanTasks/humanTaskTool";
 import { normalizeNotePath } from "../techWriter/notePaths";
 import { taskFieldsInput, taskProblems } from "../taskCreation/createTaskTool";
@@ -44,7 +45,13 @@ export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], gua
     description: describeTool(targets),
     input: inputShape(targets),
     handler: async (input: Input) => {
-      const task = toCreatedTask(input);
+      const form = checkedForm(input.form);
+
+      if (!form.ok) {
+        return { text: `Not created, fix and retry: ${form.error}`, isError: true };
+      }
+
+      const task = toCreatedTask(input, form.value);
       const problems = [...handoffProblems(input, tasks.length), ...assigneeProblems(task.assignee, targets), ...taskProblems(task, tasks, readLog, limits), ...await loopProblems(task, tasks, loopGuard)];
 
       return noteCreatedTask(task, problems, tasks, guard);
@@ -71,6 +78,7 @@ function inputShape(targets: TaskTarget[]) {
     ...taskFieldsInput,
     options: z.array(z.string()).default([]).describe("Questions: the choices you see"),
     steps: z.array(stepInput).default([]).describe("Tasks for a person: what to do, step by step; none with gate approve, whose answers are fixed"),
+    form: optionalAnswerForm,
     doc_path: z.string().nullable().default(null).describe("Docs tasks: the note's path in the docs vault"),
   };
 }
@@ -95,7 +103,7 @@ function stepsOf(input: Input): CreatedTask["steps"] {
   return hasFixedAnswers ? approvalSteps(`"${input.title}"`) : input.steps;
 }
 
-function toCreatedTask(input: Input): CreatedTask {
+function toCreatedTask(input: Input, form: AnswerForm | null): CreatedTask {
   return {
     assignee: input.to === PERSON ? USER : input.to,
     kind: input.item,
@@ -110,6 +118,7 @@ function toCreatedTask(input: Input): CreatedTask {
     dependsOn: input.depends_on,
     options: input.options,
     steps: stepsOf(input),
+    form,
     docPath: input.doc_path === null ? null : normalizeNotePath(input.doc_path),
     handoff: { intent: input.intent, gate: input.gate, package: { body: input.package.body, refs: { results: input.package.results, items: input.package.items, notes: input.package.notes } } },
   };

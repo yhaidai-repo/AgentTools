@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Features.Pbis.Notes.Models;
+using PowerLoom.Features.Pbis.Notes.Templating;
 using PowerLoom.Infrastructure.Backlog;
 using PowerLoom.Infrastructure.Backlog.Models;
 using PowerLoom.Persistence;
@@ -10,7 +11,7 @@ using PowerLoom.Persistence.Enums;
 namespace PowerLoom.Features.Pbis.Notes;
 
 // Shared by Prepare and the render after a change, so a PBI note always looks the same whichever path wrote it.
-public sealed class PbiNoteWriter(PowerLoomDbContext db, BacklogFiles files, IWorkItemLinks links, BacklogLayout layout, BacklogRelocator relocator, BacklogRootCheck root, ILogger<PbiNoteWriter> logger)
+public sealed class PbiNoteWriter(PowerLoomDbContext db, BacklogFiles files, IWorkItemLinks links, BacklogLayout layout, BacklogRelocator relocator, BacklogRootCheck root, NoteTemplates templates, ILogger<PbiNoteWriter> logger)
 {
     private static readonly KebabCaseNameTranslator Labels = new();
 
@@ -30,8 +31,8 @@ public sealed class PbiNoteWriter(PowerLoomDbContext db, BacklogFiles files, IWo
             return place;
 
         var vaultPath = place.Value;
-        var template = await files.ReadOrCreateAsync(row.Vault, BacklogPaths.PbiTemplatePath, PbiTemplate.Default, cancellation);
         var note = await ToNoteAsync(row, status, cancellation);
+        var template = PbiNoteRenderer.TemplateFor(await templates.LoadAsync(row.Vault, cancellation), note);
         var regions = await PipelineRegions.BuildAsync(db, row.AdoId, cancellation);
 
         await files.WriteNoteAsync(row.Vault, vaultPath, notesSection => PbiNoteRenderer.Render(template, note, notesSection, regions), cancellation);

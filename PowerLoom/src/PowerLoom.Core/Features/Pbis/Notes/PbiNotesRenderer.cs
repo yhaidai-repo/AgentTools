@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Features.Pbis.Notes.Models;
+using PowerLoom.Features.Pbis.Notes.Templating;
+using PowerLoom.Features.Pbis.Notes.Templating.Models;
 using PowerLoom.Infrastructure.Backlog;
 using PowerLoom.Infrastructure.Backlog.Models;
 using PowerLoom.Persistence;
@@ -13,7 +15,7 @@ namespace PowerLoom.Features.Pbis.Notes;
 // agents' drafts first (a rejected one becomes a human task, which the notes then show), then its notes: refinement
 // note, design note, item notes, every run's result note, the PBI note's regions and the index (unchanged files are
 // skipped). Every path comes from BacklogTree through BacklogLayout; a note whose place changed is moved there first.
-public sealed class PbiNotesRenderer(PowerLoomDbContext db, BacklogFiles files, PbiNoteWriter notes, DraftWriter drafts, BacklogLayout layout, BacklogRelocator relocator, ILogger<PbiNotesRenderer> logger)
+public sealed class PbiNotesRenderer(PowerLoomDbContext db, BacklogFiles files, PbiNoteWriter notes, DraftWriter drafts, BacklogLayout layout, BacklogRelocator relocator, NoteTemplates templates, ILogger<PbiNotesRenderer> logger)
 {
     private static readonly KebabCaseNameTranslator Labels = new();
 
@@ -46,14 +48,16 @@ public sealed class PbiNotesRenderer(PowerLoomDbContext db, BacklogFiles files, 
         var items = await db.LocalItems.Where(item => item.PbiId == row.AdoId).ToListAsync(cancellation);
         var places = await layout.PlacesAsync(folder, items, cancellation);
 
+        var noteTemplates = await templates.LoadAsync(row.Vault, cancellation);
+
         await VaultAttachments.WriteFilesAsync(db, files, row.Vault, places, items, row.AdoId, logger, cancellation);
 
         var attachments = await VaultAttachments.ListAsync(db, row.AdoId, cancellation);
 
         await WriteRefinementAsync(row.Vault, folder, row.AdoId, cancellation);
         await WriteDesignAsync(row.Vault, folder, row.AdoId, cancellation);
-        await WriteItemsAsync(row.Vault, places, items, row.AdoId, attachments, cancellation);
-        await WriteResultsAsync(row.Vault, places, items, row.AdoId, cancellation);
+        await WriteItemsAsync(row.Vault, noteTemplates, places, items, row.AdoId, attachments, cancellation);
+        await WriteResultsAsync(row.Vault, noteTemplates, places, items, row.AdoId, cancellation);
         // The handoff note moved to the chat notes (chats/pbi-<id>.md, 2026-10-11): one from before is removed.
         files.Remove(row.Vault, BacklogTree.ImplementNote(folder, row.AdoId));
     }
@@ -90,16 +94,16 @@ public sealed class PbiNotesRenderer(PowerLoomDbContext db, BacklogFiles files, 
 
     // Every run's result, one note each in its run's folder under its task (user decision 2026-10-22): a task's history stays
     // readable. A result whose task is gone stays with the work item.
-    private async Task WriteResultsAsync(string vault, PbiPlaces places, IReadOnlyList<LocalItem> items, int adoId, CancellationToken cancellation)
+    private async Task WriteResultsAsync(string vault, NoteTemplateSet noteTemplates, PbiPlaces places, IReadOnlyList<LocalItem> items, int adoId, CancellationToken cancellation)
     {
         var results = await db.RunResults.AsNoTracking().Where(row => row.PbiId == adoId).OrderBy(row => row.CreatedAt).ToListAsync(cancellation);
         var tasks = items.Where(PbiPlaces.IsTask).ToDictionary(item => item.Id);
 
         foreach (var result in results)
-            await WriteResultAsync(vault, places, tasks, result, cancellation);
+            await WriteResultAsync(vault, noteTemplates, places, tasks, result, cancellation);
     }
 
-    private async Task WriteResultAsync(string vault, PbiPlaces places, IReadOnlyDictionary<string, LocalItem> tasks, RunResult result, CancellationToken cancellation)
+    private async Task WriteResultAsync(string vault, NoteTemplateSet noteTemplates, PbiPlaces places, IReadOnlyDictionary<string, LocalItem> tasks, RunResult result, CancellationToken cancellation)
     {
         var path = ResultPathOf(places, tasks, result);
 
@@ -112,7 +116,7 @@ public sealed class PbiNotesRenderer(PowerLoomDbContext db, BacklogFiles files, 
 
         var note = new ResultNote(result.PbiId ?? 0, result.Id, result.RunId, result.TaskId, result.Agent, result.Status, result.Body, NoteJson.List<ResultEvidence>(result.Evidence), result.CreatedAt);
 
-        await files.WriteNoteAsync(vault, path.Value, notesSection => ResultNoteRenderer.Render(note, notesSection), cancellation);
+        await files.WriteNoteAsync(vault, path.Value, notesSection => ResultNoteRenderer.Render(noteTemplates.Result, note, notesSection), cancellation);
     }
 
     private static Outcome<string> ResultPathOf(PbiPlaces places, IReadOnlyDictionary<string, LocalItem> tasks, RunResult result)
@@ -123,15 +127,15 @@ public sealed class PbiNotesRenderer(PowerLoomDbContext db, BacklogFiles files, 
         return BacklogTree.Check(path);
     }
 
-    private async Task WriteItemsAsync(string vault, PbiPlaces places, IReadOnlyList<LocalItem> items, int adoId, IReadOnlyList<VaultAttachment> attachments, CancellationToken cancellation)
+    private async Task WriteItemsAsync(string vault, NoteTemplateSet noteTemplates, PbiPlaces places, IReadOnlyList<LocalItem> items, int adoId, IReadOnlyList<VaultAttachment> attachments, CancellationToken cancellation)
     {
         foreach (var item in items)
-            await PublishItemAsync(vault, places, item, attachments.Where(entry => entry.ItemId == item.Id).Select(entry => entry.VaultName).ToList(), adoId, cancellation);
+            await PublishItemAsync(vault, noteTemplates, places, item, attachments.Where(entry => entry.ItemId == item.Id).Select(entry => entry.VaultName).ToList(), adoId, cancellation);
 
         await db.SaveChangesAsync(cancellation);
     }
 
-    private async Task PublishItemAsync(string vault, PbiPlaces places, LocalItem item, IReadOnlyList<string> attachments, int adoId, CancellationToken cancellation)
+    private async Task PublishItemAsync(string vault, NoteTemplateSet noteTemplates, PbiPlaces places, LocalItem item, IReadOnlyList<string> attachments, int adoId, CancellationToken cancellation)
     {
         if (item.Status == ItemStatus.Deleted)
         {
@@ -140,7 +144,7 @@ public sealed class PbiNotesRenderer(PowerLoomDbContext db, BacklogFiles files, 
             return;
         }
 
-        await WriteItemAsync(vault, places, item, attachments, adoId, cancellation);
+        await WriteItemAsync(vault, noteTemplates, places, item, attachments, adoId, cancellation);
     }
 
     // A deleted item leaves the vault: its note goes, and the PBI note's table no longer lists it. Its runs and files stay in
@@ -154,7 +158,7 @@ public sealed class PbiNotesRenderer(PowerLoomDbContext db, BacklogFiles files, 
         item.VaultPath = null;
     }
 
-    private async Task WriteItemAsync(string vault, PbiPlaces places, LocalItem item, IReadOnlyList<string> attachments, int adoId, CancellationToken cancellation)
+    private async Task WriteItemAsync(string vault, NoteTemplateSet noteTemplates, PbiPlaces places, LocalItem item, IReadOnlyList<string> attachments, int adoId, CancellationToken cancellation)
     {
         var wanted = places.NoteOf(item);
 
@@ -168,7 +172,7 @@ public sealed class PbiNotesRenderer(PowerLoomDbContext db, BacklogFiles files, 
         var path = await SettleAsync(vault, item, wanted.Value, cancellation);
         var note = new ItemNote(item.Id, item.Kind, adoId, item.ParentId, item.Title, Labels.TranslateMemberName(item.Status.ToString()), item.Assignee, item.Body, NoteJson.Element(item.Data), item.Resolution, attachments, item.CreatedByRun, item.CreatedAt, item.UpdatedAt);
 
-        await files.WriteNoteAsync(vault, path, notesSection => ItemNoteRenderer.Render(note, notesSection), cancellation);
+        await files.WriteNoteAsync(vault, path, notesSection => ItemNoteRenderer.Render(noteTemplates, note, notesSection), cancellation);
         item.VaultPath = path;
     }
 

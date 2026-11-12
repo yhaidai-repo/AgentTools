@@ -1,4 +1,4 @@
-import type { HumanTaskStep } from "@powerloom/core";
+import type { AnswerForm, HumanTaskStep } from "@powerloom/core";
 import type { Evidence } from "../../models/Evidence";
 import type { HandoffDraft } from "./HandoffDraft";
 import type { TaskEffort } from "./TaskEffort";
@@ -21,6 +21,8 @@ export interface CreatedTask {
   dependsOn: string[];
   options: string[];
   steps: HumanTaskStep[];
+  /** The preset controls a person answers with, instead of free text; null for none. */
+  form: AnswerForm | null;
   docPath: string | null;
   /** What hand_off asks of the item; null for create_task's plain tasks. */
   handoff: HandoffDraft | null;

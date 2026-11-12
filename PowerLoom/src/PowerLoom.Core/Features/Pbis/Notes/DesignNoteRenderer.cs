@@ -11,7 +11,7 @@ public static class DesignNoteRenderer
         var pbi = $"[[{BacklogPaths.PbiNoteName(note.AdoId)}]]";
         var name = BacklogPaths.DesignNoteName(note.AdoId);
 
-        return string.Join("\n\n",
+        var generated = string.Join("\n\n",
         [
             NoteText.Frontmatter(
             [
@@ -44,8 +44,9 @@ public static class DesignNoteRenderer
             NoteText.Bullets(note.Tests.Select(item => $"{item.Kind}: {item.Case}")),
             "## Assumptions",
             NoteText.Bullets(note.Assumptions),
-            notesSection,
         ]);
+
+        return NotesSection.Append(generated, notesSection);
     }
 
     // The estimate this design's run recorded; the PBI note shows the PBI's latest from any agent.
