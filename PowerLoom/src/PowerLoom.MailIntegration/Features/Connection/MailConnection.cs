@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using PowerLoom.Contracts;
 using PowerLoom.MailIntegration.Client;
 using PowerLoom.MailIntegration.Features.Connection.Models;
+using PowerLoom.MailIntegration.Features.Sync;
 using PowerLoom.MailIntegration.Settings;
 using PowerLoom.Persistence;
 
@@ -11,15 +12,16 @@ namespace PowerLoom.MailIntegration.Features.Connection;
 // Configuration → integrations → Mail (plan AD): the OAuth apps, the vault's mailboxes (connect, change, disconnect), the test of a
 // mailbox, and what the page may see (MailSummary: ids and flags, never a secret, token or password). Every change of the settings is one
 // MailSettingsStore.UpdateAsync, so it can't overwrite a concurrent change.
-public sealed class MailConnection(MailSettingsStore settings, MailStateStore states, IMailboxReaders readers, MailTokenCache tokens, IOptions<MailOptions> options, PowerLoomDbContext db)
+public sealed class MailConnection(MailSettingsStore settings, MailStateStore states, MailLedger ledger, IMailboxReaders readers, MailTokenCache tokens, IOptions<MailOptions> options, PowerLoomDbContext db)
 {
     public async Task<MailSummary> SummaryAsync(string vault, CancellationToken cancellation)
     {
         var all = await settings.ReadAsync(vault, cancellation);
+        var parked = await ledger.FailedCountsAsync(vault, all.Mailboxes.Select(mailbox => mailbox.Id).ToList(), cancellation);
         var mailboxes = new List<MailboxSummary>();
 
         foreach (var mailbox in all.Mailboxes)
-            mailboxes.Add(MailboxSummaryOf(mailbox, await states.ReadAsync(vault, mailbox.Id, cancellation)));
+            mailboxes.Add(MailboxSummaryOf(mailbox, await states.ReadAsync(vault, mailbox.Id, cancellation), parked.GetValueOrDefault(mailbox.Id)));
 
         return new MailSummary(OAuthSummary(all.OAuth), mailboxes, MailSignIn.RedirectUriOf(options.Value.PublicBaseUrl));
     }
@@ -107,7 +109,7 @@ public sealed class MailConnection(MailSettingsStore settings, MailStateStore st
 
         Apply(mailbox, request);
 
-        return (Outcome<MailboxSummary>.Success(MailboxSummaryOf(mailbox, null)), true);
+        return (Outcome<MailboxSummary>.Success(MailboxSummaryOf(mailbox, null, 0)), true);
     }
 
     private static (Outcome<string>, bool) RemoveMailbox(MailSettings all, string vault, string id)
@@ -216,8 +218,8 @@ public sealed class MailConnection(MailSettingsStore settings, MailStateStore st
         return new MailOAuthSummary(clients.GoogleClientId, clients.GoogleClientSecret.Length > 0, clients.MicrosoftClientId, clients.MicrosoftClientSecret.Length > 0, clients.MicrosoftTenant);
     }
 
-    private static MailboxSummary MailboxSummaryOf(MailboxConnection mailbox, MailboxState? state)
+    private static MailboxSummary MailboxSummaryOf(MailboxConnection mailbox, MailboxState? state, int parked)
     {
-        return new MailboxSummary(mailbox.Id, mailbox.Name, mailbox.Kind, mailbox.Enabled, mailbox.Folder, mailbox.Account, mailbox.IsConnected, mailbox.ImapHost, mailbox.ImapPort, mailbox.ImapSsl, mailbox.ImapUser, mailbox.ImapPassword.Length > 0, mailbox.LinkJobSubjects, mailbox.DmarcAuthservId, state?.LastRunAt, state?.LastError, state?.LastHandled ?? 0, state?.LastFailed ?? 0);
+        return new MailboxSummary(mailbox.Id, mailbox.Name, mailbox.Kind, mailbox.Enabled, mailbox.Folder, mailbox.Account, mailbox.IsConnected, mailbox.ImapHost, mailbox.ImapPort, mailbox.ImapSsl, mailbox.ImapUser, mailbox.ImapPassword.Length > 0, mailbox.LinkJobSubjects, mailbox.DmarcAuthservId, state?.LastRunAt, state?.LastError, state?.LastHandled ?? 0, state?.LastFailed ?? 0, parked);
     }
 }

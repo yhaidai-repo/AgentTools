@@ -9,7 +9,7 @@ export function ImportStatus({ status, activity }: { status: ImportRunStatus | n
   }
 
   if (!status.configured) {
-    return <p className="text-warn">No mailbox has been read yet: connect one (docs/mail-sync.md).</p>;
+    return <p className="text-warn">No mailbox has been read yet: connect one in Integrations → Mail.</p>;
   }
 
   return (

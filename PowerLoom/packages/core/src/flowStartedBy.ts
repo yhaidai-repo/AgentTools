@@ -15,9 +15,16 @@ export function startedByOf(event: FlowStartEvent | null): FlowStartedBy | null 
 
 function subjectOf(event: FlowStartEvent): string {
   if (event.trigger === "ado.newBug") return bugIdsOf(event.payload).join(", ") || String(event.payload.pbiId ?? event.subjectKey);
+  if (event.trigger === "mail.new") return mailSubjectOf(event.payload) ?? event.subjectKey;
   if (event.trigger === "pr.assigned" || event.trigger === "pr.newComment") return String(event.payload.prId ?? event.subjectKey);
 
   return event.subjectKey;
+}
+
+function mailSubjectOf(payload: Record<string, unknown>): string | null {
+  const subject = (payload.mail as { subject?: unknown } | null | undefined)?.subject;
+
+  return typeof subject === "string" && subject.trim() !== "" ? subject.trim() : null;
 }
 
 function bugIdsOf(payload: Record<string, unknown>): number[] {

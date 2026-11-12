@@ -1,6 +1,7 @@
 namespace PowerLoom.MailIntegration.Features.Connection.Models;
 
 // A connected mailbox as the page sees it: never a token or a password, only whether they are set; and how its last sync went.
+// `Parked`: the mails given up after their attempts (all runs), which the sync no longer tries.
 public sealed record MailboxSummary(
     string Id,
     string Name,
@@ -19,4 +20,5 @@ public sealed record MailboxSummary(
     DateTime? LastRunAt,
     string? LastError,
     int LastHandled,
-    int LastFailed);
+    int LastFailed,
+    int Parked);

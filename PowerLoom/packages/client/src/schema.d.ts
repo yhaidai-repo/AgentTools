@@ -3115,7 +3115,7 @@ export interface components {
             sender?: null | string;
             subject?: null | string;
             requireDmarcPass?: null | boolean;
-            isEmpty?: boolean;
+            mailbox?: null | string;
         };
         MailboxCheck: {
             ok: boolean;
@@ -3144,6 +3144,8 @@ export interface components {
             lastHandled: number;
             /** Format: int32 */
             lastFailed: number;
+            /** Format: int32 */
+            parked: number;
         };
         MessagingStatus: {
             /** Format: int32 */

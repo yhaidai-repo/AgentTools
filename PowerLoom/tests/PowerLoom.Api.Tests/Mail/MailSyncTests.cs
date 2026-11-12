@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using PowerLoom.Contracts;
 using PowerLoom.MailIntegration;
 using PowerLoom.MailIntegration.Client;
+using PowerLoom.MailIntegration.Features.Connection;
 using PowerLoom.MailIntegration.Features.Sync;
 using PowerLoom.MailIntegration.Settings;
 using PowerLoom.Persistence;
@@ -110,6 +111,12 @@ public sealed class MailSyncTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal((MailStatuses.Failed, 3), (last.Status, last.Attempts));
         Assert.Contains("could not deliver", last.Error);
+
+        using var scope = host.Host.Services.CreateScope();
+
+        var summary = await scope.ServiceProvider.GetRequiredService<MailConnection>().SummaryAsync(PowerLoomHost.Vault, CancellationToken.None);
+
+        Assert.Equal(1, summary.Mailboxes.Single(entry => entry.Id == connection.Id).Parked);
 
         await _kit.SyncAsync();
 

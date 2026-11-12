@@ -4,6 +4,7 @@ import { addLocalRepoCommand, enableRepoCommand, removeRepoCommand, runCleanupCo
 import { revalidatePath } from "next/cache";
 import { runConfigCommand } from "@/lib/commandContext";
 import { requireVault } from "@/lib/currentVault";
+import { field, isEnabled } from "@/lib/formFields";
 import { powerloom, powerloomResult } from "@/lib/powerloom";
 import { messageResult } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
@@ -493,13 +494,4 @@ export async function saveCodexLoginFileAction(_previous: ActionResult | null, f
   revalidatePath("/", "layout");
 
   return result;
-}
-
-// Every feature section's switch (user decision 2026-10-06).
-function isEnabled(form: FormData): boolean {
-  return form.get("enabled") === "on";
-}
-
-function field(form: FormData, name: string): string {
-  return String(form.get(name) ?? "").trim();
 }

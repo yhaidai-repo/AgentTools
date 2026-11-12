@@ -27,9 +27,9 @@ public sealed class MailTriggerFlows(PowerLoomDbContext db, ILogger<MailTriggerF
     }
 
     // The flows whose filter the mail matches, in id order.
-    public static List<MailTriggerFlow> Matching(IEnumerable<MailTriggerFlow> flows, ParsedMail mail)
+    public static List<MailTriggerFlow> Matching(IEnumerable<MailTriggerFlow> flows, string mailboxId, ParsedMail mail)
     {
-        return flows.Where(flow => MailFilterMatcher.Matches(flow.Filter, mail.From, mail.Subject, mail.Dmarc)).ToList();
+        return flows.Where(flow => MailFilterMatcher.Matches(flow.Filter, mailboxId, mail.From, mail.Subject, mail.Dmarc)).ToList();
     }
 
     private MailTriggerFilter? TryParse(string flowId, string? stored)

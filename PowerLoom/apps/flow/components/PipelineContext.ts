@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import { agentColorOf } from "@powerloom/ui";
+import type { MailboxChoice } from "@/models/MailboxChoice";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PipelineContextValue } from "@/models/PipelineContextValue";
 import type { PipelineView } from "@/models/PipelineView";
@@ -23,6 +24,11 @@ export function useAgentColor(agentId: string): string {
 /** Whether the agent is turned off, so its card shows it paused. */
 export function useIsAgentPaused(agentId: string): boolean {
   return useWorkspaceContext().pausedAgents.has(agentId);
+}
+
+/** The vault's connected mailboxes, for a New mail trigger's filter; null when they could not be read (or outside the workspace). */
+export function useMailboxes(): readonly MailboxChoice[] | null {
+  return useContext(PipelineContext)?.mailboxes ?? null;
 }
 
 function useWorkspaceContext(): PipelineContextValue {

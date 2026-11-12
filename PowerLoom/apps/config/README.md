@@ -2,7 +2,7 @@
 
 The Settings of PowerLoom as an app of its own (phase 7 of the Flow plan; the other two apps are Management, `apps/web`,
 and Flow, `apps/flow`). Every tab of the old web `/settings` is a page here, a link in the header (`/` redirects to the first):
-`/integrations` (Azure DevOps and GitHub), `/sync` (PBI sync, mail import, pull requests, cleanup), `/repos`, `/data` (Read SQL,
+`/integrations` (Azure DevOps, Confluence, Mail and GitHub), `/sync` (PBI sync, mail import, pull requests, cleanup), `/repos`, `/data` (Read SQL,
 Local SQL, Read Azure, Google Drive, web search, sandbox, browser, sensitive data), `/devhub`, `/agents` (the shared daily
 budget and framework) and `/ai` (Claude token, Codex, chat app). The old `/settings` and `/settings?tab=…` redirect to the
 matching page. The Google Drive sign-in is `/settings/google-drive/*`. Adding and removing vaults is in the vault button of

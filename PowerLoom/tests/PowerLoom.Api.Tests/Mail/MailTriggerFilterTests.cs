@@ -38,7 +38,7 @@ public sealed class MailTriggerFilterTests(PowerLoomHost host) : IAsyncLifetime
     [InlineData("vendor.test", "vendor.test@other.test", false)]
     public void A_sender_filter_is_an_address_or_a_domain(string wanted, string sender, bool expected)
     {
-        Assert.Equal(expected, MailFilterMatcher.Matches(new MailTriggerFilter(wanted, null), sender, "any subject", "unknown"));
+        Assert.Equal(expected, MailFilterMatcher.Matches(new MailTriggerFilter(wanted, null), "mbx-1", sender, "any subject", "unknown"));
     }
 
     [Theory]
@@ -47,7 +47,7 @@ public sealed class MailTriggerFilterTests(PowerLoomHost host) : IAsyncLifetime
     [InlineData("invoice", "receipt", false)]
     public void A_subject_filter_is_a_case_insensitive_contains(string wanted, string subject, bool expected)
     {
-        Assert.Equal(expected, MailFilterMatcher.Matches(new MailTriggerFilter(null, wanted), "a@vendor.test", subject, "unknown"));
+        Assert.Equal(expected, MailFilterMatcher.Matches(new MailTriggerFilter(null, wanted), "mbx-1", "a@vendor.test", subject, "unknown"));
     }
 
     [Theory]
@@ -56,7 +56,33 @@ public sealed class MailTriggerFilterTests(PowerLoomHost host) : IAsyncLifetime
     [InlineData("vendor.test", "overdue", "a@vendor.test", "Invoice", false)]
     public void When_both_are_set_both_must_match(string sender, string subject, string from, string mailSubject, bool expected)
     {
-        Assert.Equal(expected, MailFilterMatcher.Matches(new MailTriggerFilter(sender, subject), from, mailSubject, "unknown"));
+        Assert.Equal(expected, MailFilterMatcher.Matches(new MailTriggerFilter(sender, subject), "mbx-1", from, mailSubject, "unknown"));
+    }
+
+    [Theory]
+    [InlineData("mbx-1", "mbx-1", true)]
+    [InlineData("mbx-1", "mbx-2", false)]
+    [InlineData(null, "mbx-2", true)]
+    [InlineData("  ", "mbx-2", true)]
+    public void A_filter_may_name_one_mailbox_and_otherwise_reads_any(string? wanted, string mailbox, bool expected)
+    {
+        Assert.Equal(expected, MailFilterMatcher.Matches(new MailTriggerFilter("vendor.test", null, null, wanted), mailbox, "a@vendor.test", "any", "unknown"));
+    }
+
+    [Fact]
+    public void The_stored_filter_keeps_its_four_settings_and_not_the_computed_IsEmpty()
+    {
+        var stored = MailFilterJson.Serialize(new MailTriggerFilter("vendor.test", "invoice", true, "mbx-1"));
+
+        Assert.Equal("""{"sender":"vendor.test","subject":"invoice","requireDmarcPass":true,"mailbox":"mbx-1"}""", stored);
+        Assert.Equal(new MailTriggerFilter("vendor.test", "invoice", true, "mbx-1"), MailFilterJson.Parse(stored));
+        Assert.Equal(new MailTriggerFilter("a.test"), MailFilterJson.Parse("""{"sender":"a.test","isEmpty":false}"""));
+    }
+
+    [Fact]
+    public void A_mailbox_alone_is_no_condition()
+    {
+        Assert.False(MailFilterMatcher.Matches(new MailTriggerFilter(null, null, null, "mbx-1"), "mbx-1", "a@vendor.test", "any", "pass"));
     }
 
     [Theory]
@@ -64,7 +90,7 @@ public sealed class MailTriggerFilterTests(PowerLoomHost host) : IAsyncLifetime
     [InlineData("", "  ")]
     public void An_empty_filter_matches_nothing(string? sender, string? subject)
     {
-        Assert.False(MailFilterMatcher.Matches(new MailTriggerFilter(sender, subject), "a@vendor.test", "anything", "pass"));
+        Assert.False(MailFilterMatcher.Matches(new MailTriggerFilter(sender, subject), "mbx-1", "a@vendor.test", "anything", "pass"));
     }
 
     [Theory]
@@ -74,16 +100,16 @@ public sealed class MailTriggerFilterTests(PowerLoomHost host) : IAsyncLifetime
     [InlineData("unknown", false)]
     public void A_filter_that_requires_dmarc_pass_needs_the_verdict_pass(string dmarc, bool expected)
     {
-        Assert.Equal(expected, MailFilterMatcher.Matches(new MailTriggerFilter("vendor.test", null, true), "a@vendor.test", "any", dmarc));
-        Assert.True(MailFilterMatcher.Matches(new MailTriggerFilter("vendor.test", null, false), "a@vendor.test", "any", dmarc));
+        Assert.Equal(expected, MailFilterMatcher.Matches(new MailTriggerFilter("vendor.test", null, true), "mbx-1", "a@vendor.test", "any", dmarc));
+        Assert.True(MailFilterMatcher.Matches(new MailTriggerFilter("vendor.test", null, false), "mbx-1", "a@vendor.test", "any", dmarc));
     }
 
     [Fact]
     public async Task The_filter_is_part_of_the_flows_trigger_setting_and_is_kept_until_the_trigger_changes()
     {
-        var created = await SaveAsync(null, "Mail filter one", FlowTriggers.NewMail, new MailTriggerFilter("  vendor.test ", " Invoice ", true));
+        var created = await SaveAsync(null, "Mail filter one", FlowTriggers.NewMail, new MailTriggerFilter("  vendor.test ", " Invoice ", true, " mbx-1 "));
 
-        Assert.Equal(new MailTriggerFilter("vendor.test", "Invoice", true), created.TriggerFilter);
+        Assert.Equal(new MailTriggerFilter("vendor.test", "Invoice", true, "mbx-1"), created.TriggerFilter);
 
         // Left out, the flow keeps trigger and filter.
         var kept = await SaveAsync(created.Id, "Mail filter one", null, null);
@@ -91,7 +117,7 @@ public sealed class MailTriggerFilterTests(PowerLoomHost host) : IAsyncLifetime
         var changed = await SaveAsync(created.Id, "Mail filter one", FlowTriggers.NewMail, new MailTriggerFilter(null, "receipt"));
         var moved = await SaveAsync(created.Id, "Mail filter one", FlowTriggers.NewPbi, null);
 
-        Assert.Equal((FlowTriggers.NewMail, new MailTriggerFilter("vendor.test", "Invoice", true)), (kept.Trigger, kept.TriggerFilter));
+        Assert.Equal((FlowTriggers.NewMail, new MailTriggerFilter("vendor.test", "Invoice", true, "mbx-1")), (kept.Trigger, kept.TriggerFilter));
         Assert.Equal(new MailTriggerFilter(null, "receipt"), changed.TriggerFilter);
         Assert.Equal((FlowTriggers.NewPbi, (MailTriggerFilter?)null), (moved.Trigger, moved.TriggerFilter));
         Assert.Null(await StoredFilterAsync(created.Id));

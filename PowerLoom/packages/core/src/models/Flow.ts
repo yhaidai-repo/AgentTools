@@ -9,9 +9,9 @@ export interface Flow {
   name: string;
   version: number;
   definition: FlowDefinition;
-  /** The sync event that starts the flow; null = started by hand only. A New mail flow (`mail.new`) comes through as that string until the Flow app lists the trigger (item AD, stage 2). */
+  /** The sync event that starts the flow; null = started by hand only. */
   trigger: FlowTrigger | null;
-  /** New mail only: the flow's sender/subject filter. */
+  /** New mail only: the flow's mailbox/sender/subject filter. */
   triggerFilter?: MailTriggerFilter | null;
   /** Whether a person approves before the next step, for every execution of the flow, run by hand or by a trigger. */
   approval: ApprovalMode;

@@ -16,4 +16,11 @@ describe("what started an execution", () => {
     assert.deepEqual(startedByOf({ trigger: "pr.newComment", subjectKey: "9:1:abc", payload: { prId: 9 } }), { trigger: "pr.newComment", subject: "9" });
     assert.deepEqual(startedByOf({ trigger: "ado.newBug", subjectKey: "100:abc", payload: { pbiId: 100 } }), { trigger: "ado.newBug", subject: "100" });
   });
+
+  it("names a mail by its subject, else by its key", () => {
+    const mail = { trigger: "mail.new" as const, subjectKey: "mbx-1:m1:FL-001", payload: { mail: { subject: " Invoice 7 " } } };
+
+    assert.deepEqual(startedByOf(mail), { trigger: "mail.new", subject: "Invoice 7" });
+    assert.deepEqual(startedByOf({ ...mail, payload: {} }), { trigger: "mail.new", subject: "mbx-1:m1:FL-001" });
+  });
 });
