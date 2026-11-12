@@ -6,6 +6,7 @@ using PowerLoom.Domain.Reviews;
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Flows.Engine;
+using PowerLoom.Features.Flows.Mail;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Features.Tasks.CreateTask;
 using PowerLoom.Features.Tasks.CreateTask.Models;
@@ -21,14 +22,14 @@ namespace PowerLoom.Features.Flows;
 // node's task, so it must be open, assigned to an agent and in no execution yet; a new task is made for the run and goes the
 // same way (user, 2026-11-06). A sync event on a PBI (New PBI, New bug) makes that first task itself, on the PBI: the PBI is
 // PowerLoom's own work item, so nothing here asks for Azure DevOps.
-public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreation)
+public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreation, MailTaskAttachments mailFiles)
 {
     private static readonly KebabCaseNameTranslator Labels = new();
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<Problem?> ProblemAsync(string vault, FlowTargetInput target, FlowGraph graph, TriggeredRun? triggered, CancellationToken cancellation)
     {
-        if (triggered is { IsPullRequest: true })
+        if (triggered is { IsPullRequest: true } or { IsMail: true })
             return FirstAgentProblem(graph) ?? await MissingPbiProblemAsync(null, graph, cancellation);
 
         if (triggered is not null)
@@ -52,6 +53,9 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         if (triggered is { IsPullRequest: true, Payload.PrId: { } prId })
             return await ReviewQueueing.CreateForFlowAsync(db, prId, triggered.Trigger == FlowTriggers.PrNewComment ? triggered.Payload.Threads ?? [] : null, cancellation);
 
+        if (triggered is { IsMail: true, Payload.Mail: { } mail })
+            return Outcome<string>.Success(await CreateMailTaskAsync(flow, node, mail, cancellation));
+
         if (triggered is { IsPullRequest: false })
             return Outcome<string>.Success(await CreateFirstTaskAsync(flow, SyncTask(target, triggered), node, null, cancellation));
 
@@ -59,6 +63,19 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         var created = await taskCreation.CreateAsync(newTask, cancellation);
 
         return created.Ok ? Outcome<string>.Success(created.Value.Id) : Outcome<string>.Failure(created.Problem);
+    }
+
+    // A mail's task: its title is the mail's subject, its description starts with it and says what is attached, and the mail (.eml) and its
+    // attachments are the task's files. It has no PBI, so no other execution holds it.
+    private async Task<string> CreateMailTaskAsync(Flow flow, FlowNodeInput node, SyncTriggerMail mail, CancellationToken cancellation)
+    {
+        var files = await mailFiles.ReadAsync(flow.Vault, mail, cancellation);
+        var copy = new TaskCopy(MailTaskText.TitleOf(mail), MailTaskText.DescriptionOf(mail, files), null, [], FlowTaskData.CreatedBy);
+        var taskId = await CreateFirstTaskAsync(flow, copy, node, null, cancellation);
+
+        await mailFiles.AttachAsync(taskId, files, cancellation);
+
+        return taskId;
     }
 
     // One conditional update, as TaskClaims.ClaimAsync hands a task out: only an open agent task that is in no execution

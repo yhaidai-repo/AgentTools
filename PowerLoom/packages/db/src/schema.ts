@@ -24,7 +24,7 @@ import type { HandoffStatus } from "./models/HandoffStatus";
 import type { HandoffTargetKind } from "./models/HandoffTargetKind";
 import type { FlowExecutionStatus } from "./models/FlowExecutionStatus";
 import type { FlowTargetKind } from "./models/FlowTargetKind";
-import type { FlowTrigger, RecordedFlowTrigger } from "./models/FlowTrigger";
+import type { FlowTrigger, MailTriggerFilter, RecordedFlowTrigger } from "./models/FlowTrigger";
 import type { FlowTriggerOutcome } from "./models/FlowTriggerOutcome";
 import type { PlanContent } from "./models/PlanContent";
 import type { BuildContent } from "./models/BuildContent";
@@ -458,7 +458,7 @@ export const deletedPbi = pgTable("deleted_pbi", {
   deletedAt: ts("deleted_at").notNull().defaultNow(),
 });
 
-// PBIs brought in from a source (Outlook, a script, a future job): one row per source item, so a re-sent item isn't
+// PBIs brought in from a source (the mail sync; older rows: Outlook, a script): one row per source item, so a re-sent item isn't
 // imported twice. An item with a failed PBI is imported again when re-sent.
 export const pbiImport = pgTable("pbi_import", {
   id: serial("id").primaryKey(),
@@ -677,6 +677,7 @@ export const flow = pgTable("flow", {
   position: jsonb("position").$type<{ x: number; y: number }>(), // the group's place on the Flow workspace canvas; null until moved or saved there (not part of the definition)
   approval: text("approval").$type<"ask" | "auto">().notNull().default("ask"), // whether a person approves before the next step, for every execution of the flow (user decision 2026-11-09)
   trigger: text("trigger").$type<FlowTrigger>(), // the sync event that starts the flow (sync triggers, user decision 2026-11-09); null = by hand only
+  triggerFilter: jsonb("trigger_filter").$type<MailTriggerFilter>(), // the trigger's own setting: for mail.new the sender (address or domain) and subject ("contains") filter; null = none
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
@@ -730,6 +731,28 @@ export const flowTriggerEvent = pgTable("flow_trigger_event", {
 }, (t) => [
   uniqueIndex("flow_trigger_event_subject_key").on(t.vault, t.trigger, t.subjectKey),
   index("flow_trigger_event_waiting_idx").on(t.waitingSince).where(sql`${t.outcome} = 'waiting'`),
+]);
+
+// A mail the mail sync has seen in a connected mailbox, once per mailbox and message id (plan AD). `eml` is the raw mail, kept only while
+// a New mail event may need it for its task's attachments. The backend writes it.
+export const mailMessage = pgTable("mail_message", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  vault: vaultName(),
+  mailboxId: text("mailbox_id").notNull(),
+  messageId: text("message_id").notNull(), // the provider's own id (Gmail id, Graph id, IMAP UIDVALIDITY:UID)
+  fetchKey: text("fetch_key").notNull(),
+  sizeBytes: bigint("size_bytes", { mode: "number" }),
+  subject: text("subject").notNull(),
+  sender: text("sender").notNull(),
+  receivedAt: ts("received_at").notNull(),
+  status: text("status").$type<"pending" | "handled" | "failed" | "skipped">().notNull(),
+  attempts: integer("attempts").notNull(),
+  error: text("error"),
+  eml: bytea("eml"),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("mail_message_vault_mailbox_message_key").on(t.vault, t.mailboxId, t.messageId),
+  index("mail_message_vault_created_idx").on(t.vault, t.createdAt),
 ]);
 
 // The vault-review agent's decisions (user decision 2026-10-03): a decided note drops out of its list tools for a while,

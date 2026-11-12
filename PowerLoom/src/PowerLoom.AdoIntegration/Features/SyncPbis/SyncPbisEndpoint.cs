@@ -9,7 +9,7 @@ using Wolverine.Http;
 
 namespace PowerLoom.AdoIntegration.Features.SyncPbis;
 
-// Backlog → Sync now (the sprint), Import now (the import sources) and Sync PBI (one id): queued, the list updates
+// Backlog → Sync now (the sprint), Import now (the mail sync) and Sync PBI (one id): queued, the list updates
 // in a few seconds.
 public static class SyncPbisEndpoint
 {
@@ -19,8 +19,13 @@ public static class SyncPbisEndpoint
         if (!await db.VaultExistsAsync(request.Vault, cancellation))
             return Problem.NotFound($"{request.Vault} isn't a vault.").ToProblemResult();
 
-        await bus.PublishAsync(new SyncPbis(request.Vault, request.AdoId, request.Sources ?? SyncSources.Sprint));
+        if (IsMailSync(request))
+            await bus.PublishAsync(new SyncMail(request.Vault));
+        else
+            await bus.PublishAsync(new SyncPbis(request.Vault, request.AdoId));
 
         return TypedResults.Accepted((string?)null);
     }
+
+    private static bool IsMailSync(SyncPbisRequest request) => request.AdoId is null && request.Sources == SyncSources.Imports;
 }

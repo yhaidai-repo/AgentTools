@@ -31,7 +31,7 @@ describe("the flow commands", () => {
     const broken = saveFlowCommand.input.safeParse({ vault: "work", name: "Plan", definition: { ...definition, edges: [{ id: "e1", from: "plan", to: "gone", kind: "required" }] } });
 
     assert.deepEqual(saved, { ok: true, value: flow });
-    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: null, approval: null }]);
+    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: null, approval: null, triggerFilter: null }]);
     assert.equal(broken.success, false);
     assert.match(broken.success ? "" : broken.error.issues.map((issue) => issue.message).join("\n"), /no such node/);
   });
@@ -44,7 +44,7 @@ describe("the flow commands", () => {
 
     await saveFlowCommand.run(context, input);
 
-    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "ado.newBug", approval: null }]);
+    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "ado.newBug", approval: null, triggerFilter: null }]);
     assert.equal(saveFlowCommand.input.parse({ vault: "work", name: "Plan", definition, approval: "auto" }).approval, "auto");
     assert.equal(saveFlowCommand.input.safeParse({ vault: "work", name: "Plan", definition, approval: "never" }).success, false);
     assert.equal(saveFlowCommand.input.safeParse({ vault: "work", name: "Plan", definition, trigger: "ado.newPbi" }).success, true);
@@ -52,6 +52,18 @@ describe("the flow commands", () => {
     assert.equal(saveFlowCommand.input.parse({ vault: "work", name: "Plan", definition }).approval, null);
     assert.equal(saveFlowCommand.input.safeParse({ vault: "work", name: "Plan", definition, trigger: "bug.new" }).success, false);
     assert.equal(saveFlowCommand.input.parse({ vault: "work", name: "Plan", definition }).trigger, null);
+  });
+
+  it("save the New mail trigger with its sender and subject filter, which only that trigger takes along", async () => {
+    const sent: unknown[] = [];
+    const flow = { id: "FL-003", vault: "work", name: "Plan", version: 1, definition, trigger: "mail.new", triggerFilter: { sender: "vendor.test", subject: "invoice" }, approval: "ask", createdAt: new Date(0), updatedAt: new Date(0) };
+    const context = { powerloom: { saveFlow: async (input: unknown) => (sent.push(input), { ok: true, value: flow }) } } as unknown as CommandContext;
+    const input = saveFlowCommand.input.parse({ vault: "work", name: "Plan", definition, trigger: "mail.new", triggerFilter: { sender: " vendor.test ", subject: "invoice" } });
+
+    await saveFlowCommand.run(context, input);
+
+    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "mail.new", approval: null, triggerFilter: { sender: "vendor.test", subject: "invoice" } }]);
+    assert.equal(saveFlowCommand.input.parse({ vault: "work", name: "Plan", definition }).triggerFilter, null);
   });
 
   it("delete, run and cancel through PowerLoom and pass its refusal on", async () => {

@@ -29,6 +29,9 @@ public partial class FlowConfiguration : IEntityTypeConfiguration<Flow>
             .HasColumnType("jsonb")
             .HasColumnName("position");
         entity.Property(e => e.Trigger).HasColumnName("trigger");
+        entity.Property(e => e.TriggerFilter)
+            .HasColumnType("jsonb")
+            .HasColumnName("trigger_filter");
         entity.Property(e => e.Approval)
             .HasDefaultValue("ask")
             .HasColumnName("approval");

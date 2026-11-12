@@ -9,6 +9,7 @@
     <ProjectReference Include="..\PowerLoom.DevHubIntegration\PowerLoom.DevHubIntegration.csproj" />
     <ProjectReference Include="..\PowerLoom.GitHubIntegration\PowerLoom.GitHubIntegration.csproj" />
     <ProjectReference Include="..\PowerLoom.GoogleDriveIntegration\PowerLoom.GoogleDriveIntegration.csproj" />
+    <ProjectReference Include="..\PowerLoom.MailIntegration\PowerLoom.MailIntegration.csproj" />
   </ItemGroup>
 
 </Project>

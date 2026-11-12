@@ -5,6 +5,7 @@ using PowerLoom.Contracts;
 using PowerLoom.Domain.SyncTriggers;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
 
 namespace PowerLoom.Features.Flows;
 
@@ -55,7 +56,15 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
     // One query: the vault's flows with the trigger, in id order.
     private async Task<List<string>> ListeningFlowIdsAsync(SyncTriggerRaised raised, CancellationToken cancellation)
     {
-        return await db.Flows.AsNoTracking().Where(flow => flow.Vault == raised.Vault && flow.Trigger == raised.Trigger).OrderBy(flow => flow.Id).Select(flow => flow.Id).ToListAsync(cancellation);
+        var listening = db.Flows.AsNoTracking().Where(flow => flow.Vault == raised.Vault && flow.Trigger == raised.Trigger);
+
+        return await ForTheEventsFlow(listening, raised).OrderBy(flow => flow.Id).Select(flow => flow.Id).ToListAsync(cancellation);
+    }
+
+    // A mail event is one mail's for one flow (its filter matched that flow); the other events go to every flow with the trigger.
+    private static IQueryable<Flow> ForTheEventsFlow(IQueryable<Flow> flows, SyncTriggerRaised raised)
+    {
+        return raised.Payload.FlowId is { } flowId ? flows.Where(flow => flow.Id == flowId) : flows;
     }
 
     private async Task RunFlowsAsync(SyncTriggerRaised raised, TriggeredRun triggered, List<string> flowIds, CancellationToken cancellation)
@@ -158,9 +167,9 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
     }
 
     // The run makes its first task (FlowRunTargets): for a bug batch on its parent PBI, for a new PBI on itself, for a pull request
-    // its review task.
+    // its review task, for a mail its own task (no PBI).
     private static FlowTargetInput TargetOf(SyncTriggerRaised raised)
     {
-        return new FlowTargetInput(FlowTargetKinds.NewTask, FlowTriggers.IsPullRequest(raised.Trigger) ? null : raised.Payload.PbiId, null);
+        return new FlowTargetInput(FlowTargetKinds.NewTask, FlowTriggers.IsPullRequest(raised.Trigger) || FlowTriggers.IsMail(raised.Trigger) ? null : raised.Payload.PbiId, null);
     }
 }

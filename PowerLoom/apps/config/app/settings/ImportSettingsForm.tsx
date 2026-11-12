@@ -15,13 +15,13 @@ interface ImportSettingsFormProps {
   status: ReactNode;
 }
 
-// Mail import: reads the Outlook exporter's mails; each PBI is synced and, if new, prepared for refinement.
+// Mail import: the schedule and cap of the mail sync (connected mailboxes) and the meetings import; PBIs linked in a mail are synced and New mail flows start.
 export function ImportSettingsForm({ enabled, importFolder, inboxPath, settings, status }: ImportSettingsFormProps) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveImportSettingsAction, null);
 
   return (
     <KeptForm action={action} className="panel settings-card">
-      <SettingsHead title="Mail import" description="Reads Outlook mails from the exporter; a new PBI is prepared for refinement." enabled={enabled} />
+      <SettingsHead title="Mail import" description="Reads the connected mailboxes: PBIs linked in a mail are synced, and New mail flows start. Also reads the meetings inbox." enabled={enabled} />
       <div className="settings-body">
         {status}
         <div className="field-grid">

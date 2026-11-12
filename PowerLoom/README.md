@@ -22,7 +22,6 @@ agents, a TypeScript agent runner and a Next.js web UI. Design and status: the `
 | `packages/*` | the TypeScript libraries the apps share (`db`, `core`, `agents`, `notes`, `ado`, `confluence`, `attachments`, `vault`, `ui`) |
 | `skills/` | PowerLoom's own skills for agents (`powerloom-*`) |
 | `templates/vault` | root files of a new vault (Settings → Add vault) |
-| `tools/outlook-export` | the Outlook mail export for the `outlook` import source |
 | `scripts/` | backup and restore, schema tooling |
 
 The npm workspace root is the repository root (`AgentTools`) (with `AgentConfig`, `AgentRuntime`, `AgentUsage`); `Dockerfile.apps`
@@ -131,7 +130,7 @@ Management and Flow stay apart (user decision 2026-11-11). A sync makes work ite
 task. There is no per-vault "Handled by" setting (the `vault:<name>:syncHandler:*` keys were deleted by migration): the events are
 always published, and an event no flow listens to is only recorded.
 - **Syncs.** The ADO sync mirrors PBIs and bugs (QA's `[BUG]` Tasks are bug work items) and publishes `ado.newBug` and `ado.newPbi`; the
-  mail import raises `ado.newPbi` for the PBIs it brings; the pull request sync publishes `pr.assigned` and `pr.newComment`; the draft
+  mail sync raises `ado.newPbi` for the PBIs its mails link and `mail.new` for the mails a flow's filter matches; the pull request sync publishes `pr.assigned` and `pr.newComment`; the draft
   scan (every 10 minutes) lists drafts and closes merge tasks whose draft is gone, but creates no tech-writer task. No Management
   refinement task, bug batch task or follow-up review comes out of a sync. Because nothing makes merge tasks, the `drafts` wait of
   `TaskValidation` holds an agent only for a draft that has an open or running merge task; unmerged drafts show in the PBI note's "Vault drafts" table.
@@ -151,9 +150,12 @@ always published, and an event no flow listens to is only recorded.
     text edit never fires again. Each bug gets its note, and no task or stage. Nothing waits for an earlier event: a bug that comes later
     is in a later sync's group.
   - `ado.newPbi` (the one trigger for new work; `ado.newTask` was folded into it and a migration moved flows saved with it): fires once
-    per PBI (key `adoId`) as it comes into PowerLoom's scope, through a new ADO Task assigned in the sprint, a mail import or a new PBI. A
+    per PBI (key `adoId`) as it comes into PowerLoom's scope, through a new ADO Task assigned in the sprint, a mail's work item link or a new PBI. A
     PBI that fired does not fire again for its next Task. The first run of a vault seeds the PBIs it already has as seen. A PBI or bug
     PowerLoom created itself (`Source = Local`) never raises it.
+  - `mail.new` (a mail in a connected mailbox, key `mailboxId:messageId:flowId`): one event per mail and flow whose filter (the flow's
+    `trigger_filter`: sender address or domain, subject contains) matches; the flow runs on a new task (the mail's subject as title and
+    first line, the mail as `.eml` plus its attachments as files, no PBI). See `docs/mail-sync.md`.
   - `pr.assigned` (a PR newly listed for the user, key `prId`) and `pr.newComment` (other reviewers' new comments on a reviewed PR,
     key `prId:threads:comments`) run on a review task made for the run and claimed by the flow's first agent. A comment that
     references a Bug work item (`#id`, `_workitems/edit/id`; not `PR #n`) is the bug's: no `pr.newComment`; the bug (fetched when
@@ -266,13 +268,13 @@ a vault's next run builds without fetching again, and restores into it take turn
 start the cache over. A package a repo doesn't reference yet is fetched with `sandbox_restore`'s `packages` (the restore
 runs `dotnet add package`); `run_command` refuses `dotnet add package`, having no network.
 
-## PBI import
-The PBI sync (Settings import schedule, default every 5 min, or **Import now** on the Backlog) reads every import source
-(`src/PowerLoom.Core/Features/ImportSources`), syncs the PBIs each item links and prepares the new ones. Both sources read
-folders under `IMPORT_INBOX_PATH` (default `./import-inbox`); read files are deleted, unusable ones move to `failed/` with a
-`.reason.txt`. Write `<name>.json.tmp`, then rename to `.json`.
-- `outlook`: `import-inbox/outlook/*.json`, mails written by `tools/outlook-export` (classic Outlook, Inbox by subject).
-- `inbox`: `import-inbox/*.json`, a ready request from any tool: `source`, `sourceRef`, optional `title`, `from`, `occurredAt`, and `adoIds` and/or `html` / `text` with ADO work item links; `prepare` defaults to true.
+## Mail sync
+Connected mailboxes (Gmail, Microsoft 365 / Outlook, IMAP; read only; per vault) are read on the vault's import schedule (Settings,
+default every 5 min, or **Import now** on the Backlog; `src/PowerLoom.MailIntegration`). Each mail is handled once: ADO work item
+links in it sync those PBIs and raise New PBI, and each New mail flow whose sender/subject filter matches gets an event and runs on a
+new task with the mail attached (the link job only for the mailbox's link job subjects). Each mailbox keeps the provider's own cursor; its first run marks the mail already there as seen. Setting up the Google and Entra
+OAuth apps, the redirect URI (`Mail__PublicBaseUrl`) and the filter: `docs/mail-sync.md`. The import inbox folder
+(`IMPORT_INBOX_PATH`, default `./import-inbox`) is only the meetings import's now (`tools/audio-capture`).
 
 ## Local development
 ```bash

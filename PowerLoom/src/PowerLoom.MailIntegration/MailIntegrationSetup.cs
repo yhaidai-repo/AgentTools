@@ -1,0 +1,45 @@
+using Microsoft.Extensions.Options;
+using PowerLoom.Contracts;
+using PowerLoom.Infrastructure.Scheduling;
+using PowerLoom.MailIntegration.Client;
+using PowerLoom.MailIntegration.Client.Imap;
+using PowerLoom.MailIntegration.Features.Connection;
+using PowerLoom.MailIntegration.Features.Sync;
+using PowerLoom.MailIntegration.Settings;
+using Wolverine;
+
+namespace PowerLoom.MailIntegration;
+
+public static class MailIntegrationSetup
+{
+    public const string HttpClientName = "mail";
+    public const string QueueName = "mail";
+
+    public static WebApplicationBuilder AddMailIntegration(this WebApplicationBuilder builder)
+    {
+        builder.Services.AddOptions<MailOptions>().BindConfiguration(MailOptions.Section);
+        builder.Services.AddHttpClient(HttpClientName).ConfigureHttpClient((provider, client) => client.MaxResponseContentBufferSize = provider.GetRequiredService<IOptions<MailOptions>>().Value.MaxMessageBytes * 2);
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<MailTokenCache>();
+        builder.Services.AddSingleton<IImapSessions, MailKitImapSessions>();
+        builder.Services.AddScoped<OAuthTokens>();
+        builder.Services.AddScoped<MailTokenSource>();
+        builder.Services.AddScoped<IMailboxReaders, MailboxReaders>();
+        builder.Services.AddScoped<MailSettingsStore>();
+        builder.Services.AddScoped<MailStateStore>();
+        builder.Services.AddScoped<MailConnection>();
+        builder.Services.AddScoped<MailSignIn>();
+        builder.Services.AddScoped<MailLedger>();
+        builder.Services.AddScoped<MailTriggerFlows>();
+        builder.Services.AddScoped<MailHandling>();
+        builder.Services.AddScoped<MailboxSync>();
+        builder.Services.AddScoped<MailSync>();
+        builder.Services.AddSingleton<MailRunLog>();
+        builder.Services.AddSingleton<ICronSource, MailCronSource>();
+
+        // Its own sequential queue, outside the shared vault slots: a slow mailbox holds up only other mail syncs, and no two overlap.
+        builder.Services.ConfigureWolverine(options => options.PublishMessage<SyncMail>().ToLocalQueue(QueueName).Sequential());
+
+        return builder;
+    }
+}
