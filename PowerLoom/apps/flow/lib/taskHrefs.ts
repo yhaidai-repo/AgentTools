@@ -4,7 +4,7 @@ import { runHrefs } from "./runHrefs";
 import { executionUrl, webUrl } from "./webUrl";
 
 // Where the shared task and result views link to from Flow: tasks, runs and executions on Flow's own pages (a task of a
-// PBI opens here too); PBIs, files, full result pages and reviews still open the web app.
+// PBI opens here too); files, full result pages and reviews still open the web app.
 export const taskHrefs: TaskHrefs = {
   ...runHrefs,
   pbiResult: (adoId, kind) => `${webUrl()}/results/${kind}/PBI-${adoId}`,

@@ -35,11 +35,9 @@ export interface TargetView {
   kind: FlowExecution["targetKind"];
   label: string;
   url: string;
-  /** The web app's page (a PBI): it opens in a new tab; a task opens in Flow. */
-  external: boolean;
 }
 
-/** A bug found inside an execution, linked to its page in the web app. */
+/** A bug found inside an execution, linked to its page in Flow. */
 export interface BugView extends FlowExecutionBug {
   url: string;
 }
@@ -120,10 +118,10 @@ function runViewOf(run: FlowExecutionRun, execution: FlowExecution): RunView {
 
 export function targetOf(execution: Pick<FlowExecution, "targetKind" | "itemId" | "pbiId">): TargetView {
   if (execution.targetKind === "task" && execution.itemId) {
-    return { kind: "task", label: execution.itemId, url: taskUrl(execution.itemId), external: false };
+    return { kind: "task", label: execution.itemId, url: taskUrl(execution.itemId) };
   }
 
   const pbiId = execution.pbiId ?? 0;
 
-  return { kind: "pbi", label: `PBI-${pbiId}`, url: pbiUrl(pbiId), external: true };
+  return { kind: "pbi", label: `PBI-${pbiId}`, url: pbiUrl(pbiId) };
 }

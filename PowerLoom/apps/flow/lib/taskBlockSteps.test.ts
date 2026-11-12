@@ -74,6 +74,23 @@ describe("blockStepsOf", () => {
     assert.deepEqual(stepsOf([open, closed]).filter((step) => step.type === "human").map((step) => step.bucket), ["you", "done"]);
   });
 
+  it("shows a question and a finding like a human task, each as its own kind, after the step of the task they came from", () => {
+    const plan = task("XT-1", "plan", { data: { key: "FX-1:plan", dependsOn: null } });
+    const question = task("Q-2", "plan", { kind: "question", assignee: "human", status: "open", parentId: "XT-1" });
+    const finding = task("F-3", "plan", { kind: "finding", assignee: "human", status: "open", parentId: "XT-1" });
+    const steps = stepsOf([plan, question, finding]);
+
+    assert.deepEqual(steps.map((step) => `${step.type}:${step.key}`), ["agent:plan", "human:Q-2", "human:F-3", "agent:build"]);
+    assert.deepEqual(steps.flatMap((step) => (step.type === "human" ? [step.kind] : [])), ["question", "finding"]);
+    assert.deepEqual(steps.flatMap((step) => (step.type === "human" ? [step.bucket] : [])), ["you", "you"]);
+  });
+
+  it("keeps a human task's kind human", () => {
+    const review = task("HT-1", "plan", { kind: "human", assignee: "human", status: "open" });
+
+    assert.deepEqual(stepsOf([review]).flatMap((step) => (step.type === "human" ? [step.kind] : [])), ["human"]);
+  });
+
   it("leaves out a deleted human task and keeps one of no step at the end", () => {
     const deleted = task("HT-1", "plan", { kind: "human", assignee: "human", status: "deleted" });
     const loose = task("HT-2", "gone", { kind: "human", assignee: "human", status: "open" });

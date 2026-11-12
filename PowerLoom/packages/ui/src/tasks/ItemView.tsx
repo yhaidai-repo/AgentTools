@@ -5,6 +5,7 @@ import { showsHandoff } from "@powerloom/core/src/tasks/showsHandoff";
 import { isEditableTask } from "@powerloom/core/src/rerunTask";
 import { isHumanTaskData } from "@powerloom/core/src/humanTasks";
 import { formOf } from "@powerloom/core/src/answerForms/formOf";
+import { hasOwnForm } from "../lib/hasOwnForm";
 import { isOpen, takesFiles } from "@powerloom/core/src/tasks/items";
 import Link from "next/link";
 import { MarkdownBlock } from "../components/MarkdownBlock";
@@ -226,11 +227,6 @@ function OpenForms({ item, hrefs, parts, actions }: { item: Item; hrefs: TaskHre
       <CloseItemForm action={actions.close} adoId={item.pbiId} itemId={item.id} kind={item.kind} accept={parts.accept} form={form} />
     </>
   );
-}
-
-// The form an agent declared, as against the one a human task's steps give (those keep their per-step answer cards).
-function hasOwnForm(data: unknown): boolean {
-  return typeof data === "object" && data !== null && "form" in data && (data as { form: unknown }).form !== null;
 }
 
 function ClosedOutcome({ detail, hrefs }: { detail: ItemPageData["detail"]; hrefs: TaskHrefs }) {

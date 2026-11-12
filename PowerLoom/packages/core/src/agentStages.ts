@@ -17,9 +17,14 @@ export const ANY_AGENT = "agent:*";
 // is the type of tasks from before planning replaced the design agent: the planning agent still takes them, but none is created.
 export const AGENT_TASK_TYPES = ["refinement", "research", "planning", "design", "docs", "review", "vault-review", "meeting", "test"];
 export const CREATABLE_TASK_TYPES = ["refinement", "research", "planning", "docs", "test"];
+// The actions a person creates but agents don't create for each other with create_task: an implement task builds a reviewed plan,
+// a review task reviews a pull request and a demonstration task needs its input block, none of which that tool carries. A task
+// made without what it needs is blocked with the reason when its agent would start it (the writers' inputProblem).
+const PERSON_ONLY_TASK_TYPES = ["implement", "review", "demonstration"];
+
 // The task types the user creates on the Tasks page (user decision 2026-10-14): the actions in TASK_ACTIONS' order that
-// PowerLoom's TaskCreation accepts today (plan AB). The vault review is a system task its schedule creates.
-export const USER_TASK_TYPES = TASK_ACTIONS.map((action) => action.kind).filter((kind) => CREATABLE_TASK_TYPES.includes(kind));
+// PowerLoom's TaskCreation accepts (plan AB: all eight). The vault review and the meeting are system tasks.
+export const USER_TASK_TYPES = TASK_ACTIONS.map((action) => action.kind).filter((kind) => CREATABLE_TASK_TYPES.includes(kind) || PERSON_ONLY_TASK_TYPES.includes(kind));
 
 // Who works on an agent task, for display: the pinned agent, or any agent taking its type.
 export function workerLabel(assignee: string, kind: string): string {

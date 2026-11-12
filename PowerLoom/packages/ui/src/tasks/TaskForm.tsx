@@ -17,6 +17,8 @@ const PBI_HINTS: Record<string, string> = {
   planning: "optional; without one, the agent plans for the task and reads the repositories",
   research: "optional; without one, the agent reads the repositories",
   test: "optional; a PBI or bug id, else the agent tests the task and reads the repositories",
+  implement: "required; a PBI whose plan a person reviewed",
+  demonstration: "optional; the PBI the guide shows",
 };
 
 const WITHOUT_PBI_READ_REPOS = ["research", "refinement", "planning", "test"];

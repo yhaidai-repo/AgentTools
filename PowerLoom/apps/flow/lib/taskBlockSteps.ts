@@ -6,6 +6,7 @@ import { agentColorOf, type AgentColorSource } from "@powerloom/ui";
 import type { AgentBlockStep } from "@/models/AgentBlockStep";
 import type { BlockStep } from "@/models/BlockStep";
 import type { HumanBlockStep } from "@/models/HumanBlockStep";
+import type { HumanItemKind } from "@/models/HumanItemKind";
 import type { StepAgents } from "@/models/StepAgents";
 import type { TaskBlockRow } from "@/models/TaskBlockRow";
 import type { TaskBlockTask } from "@/models/TaskBlockTask";
@@ -37,7 +38,7 @@ function flowTaskRowOf(task: TaskBlockTask): FlowTaskRow {
   return { id: task.id, kind: task.kind, status: task.status, assignee: task.assignee, parentId: task.parentId, data: task.data, runs: task.runs.length, lastRunId: task.runs[0]?.id ?? null };
 }
 
-// A person's tasks that are not a step's own task; a deleted one is gone from the page, as from the shared list.
+// A person's tasks, questions and findings that are not a step's own task; a deleted one is gone from the page, as from the shared list.
 function humanTasksOf(tasks: readonly TaskBlockTask[], steps: readonly FlowExecutionStep[]): TaskBlockTask[] {
   const stepTaskIds = new Set(steps.map((step) => step.itemId));
 
@@ -65,5 +66,9 @@ function agentStepOf(step: FlowExecutionStep, number: number, task: TaskBlockTas
 }
 
 function humanStepOf(task: TaskBlockTask): HumanBlockStep {
-  return { type: "human", key: task.id, taskId: task.id, title: task.title, status: task.status, bucket: taskBucket(task), updatedAt: task.updatedAt };
+  return { type: "human", kind: humanKindOf(task.kind), key: task.id, taskId: task.id, title: task.title, status: task.status, bucket: taskBucket(task), updatedAt: task.updatedAt };
+}
+
+function humanKindOf(kind: string): HumanItemKind {
+  return kind === "question" || kind === "finding" ? kind : "human";
 }

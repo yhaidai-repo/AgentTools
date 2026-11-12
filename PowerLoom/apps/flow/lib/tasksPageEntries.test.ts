@@ -5,7 +5,7 @@ import type { TaskOutsideFlow } from "@/models/TaskOutsideFlow";
 import { tasksPageEntries } from "./tasksPageEntries";
 
 function block(id: string, status: ExecutionBlock["status"], waitsOnYou: boolean, lastChangeAt: string): ExecutionBlock {
-  return { id, flowName: "F", status, waitsOnYou, target: { kind: "task", label: "", url: "", external: false }, targetTitle: null, startedAt: "", lastChangeAt, steps: [], progress: { done: 0, total: 0 } };
+  return { id, flowName: "F", status, waitsOnYou, target: { kind: "task", label: "", url: "" }, targetTitle: null, startedAt: "", lastChangeAt, steps: [], progress: { done: 0, total: 0 } };
 }
 
 function task(id: string, bucket: TaskOutsideFlow["bucket"], updatedAt: string): TaskOutsideFlow {

@@ -6,7 +6,7 @@ import type { BlockStep } from "@/models/BlockStep";
 import type { ExecutionBlock } from "@/models/ExecutionBlock";
 import { AgentStepRow } from "./AgentStepRow";
 import { BlockFold } from "./BlockFold";
-import { HumanStepRow } from "./HumanStepRow";
+import { HumanStepItem } from "./HumanStepItem";
 import { StatusBadge } from "./StatusBadge";
 import { TargetLink } from "./TargetLink";
 
@@ -33,5 +33,5 @@ function BlockHeader({ block }: { block: ExecutionBlock }) {
 }
 
 function StepRow({ step }: { step: BlockStep }) {
-  return step.type === "agent" ? <AgentStepRow step={step} /> : <HumanStepRow step={step} />;
+  return step.type === "agent" ? <AgentStepRow step={step} /> : <HumanStepItem step={step} />;
 }

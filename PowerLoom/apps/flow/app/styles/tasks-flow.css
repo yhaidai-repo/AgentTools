@@ -117,6 +117,15 @@
   text-align: center;
 }
 
+/* A question and a finding are person's items too: the row keeps the human design under its own colour. */
+.flow-tasks .task-step.question {
+  --human: var(--accent-2);
+}
+
+.flow-tasks .task-step.finding {
+  --human: var(--series-4);
+}
+
 .flow-tasks .task-step.human .step-mark {
   color: var(--human);
 }
@@ -132,6 +141,40 @@
 .flow-tasks .step-human {
   font-weight: 500;
   color: var(--human);
+}
+
+/* A row that waits on you opens in place: its name is a button that looks like the link it replaces. */
+.flow-tasks .step-toggle {
+  padding: 0;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  color: var(--human);
+  background: none;
+  border: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.flow-tasks .step-toggle:hover {
+  filter: none;
+  box-shadow: none;
+}
+
+/* What an open row shows under it, in the row's own column. */
+.flow-tasks .step-inline {
+  padding: 10px 14px 14px 42px;
+  background: var(--surface-hi);
+  border-top: 1px solid var(--grid);
+}
+
+.flow-tasks .step-inline + .task-step {
+  border-top: 1px solid var(--grid);
+}
+
+.flow-tasks .step-inline-page {
+  margin: 8px 0 0;
+  font-size: 12px;
 }
 
 .flow-tasks .step-kind {

@@ -36,7 +36,7 @@ describe("LoopFacts", () => {
 });
 
 describe("an execution card's header", () => {
-  const view = (loops: ReturnType<typeof rounds>): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status: "running", error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "", external: true }, definition: { nodes: [{ id: "develop", type: "agent", agent: "dev", kind: "k", title: "t", position: { x: 0, y: 0 } }], edges: [] }, steps: [], loops, runs: [], progress: { done: 0, total: 0 }, startedBy: null, startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] } });
+  const view = (loops: ReturnType<typeof rounds>): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status: "running", error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "" }, definition: { nodes: [{ id: "develop", type: "agent", agent: "dev", kind: "k", title: "t", position: { x: 0, y: 0 } }], edges: [] }, steps: [], loops, runs: [], progress: { done: 0, total: 0 }, startedBy: null, startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] } });
   const list = { flowId: "f", flowName: "Flow", executions: [] } as unknown as FlowExecutionList;
   const actions: ExecutionActions = { busy: false, problem: null, rerun: async () => undefined, startOver: async () => undefined };
   const header = (loops: ReturnType<typeof rounds>) => renderToStaticMarkup(createElement(CardHeader, { list, view: view(loops), actions, agents: { labels: new Map([["dev", "Developer"]]), colors: [] } }));

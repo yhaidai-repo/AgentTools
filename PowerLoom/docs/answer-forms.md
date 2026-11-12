@@ -51,5 +51,9 @@ value; a left-out field takes its default). The item's `resolution` column also 
 - **`<existing-items>`** in the PBI context: `Form:` lines while open, `Answer:` with `label → value` lines (and `Comment →`) once
   answered. A finding is listed there when it has a form.
 
-UI: until the shared controls of stage 4, the item page draws each field with a plain control (`FormFieldControl`); a `buttons`
-field's buttons submit the form, Enter in an input never does, and the steps of a task with a form show above it as instructions.
+UI: one shared component, `AnswerFormFields` (`packages/ui/src/answerForm`), draws the form on the item page in Flow and in
+Management (`CloseItemForm`): a select in a labelled field, a multiselect as toggle chips, a switch, a checkbox, a text box and
+a number input, then the optional comment. A `buttons` field is drawn in the form's row of buttons (`AnswerButtons`), after the
+comment, and its buttons submit the form; Enter in an input never does, and the steps of a task with a form show above it as
+instructions. Dismiss and Cancel send no answers.
+In an execution's list in Flow, an open human task, question or finding opens in place (`InlineItem`: its text and this same form) and is answered or dismissed there; a required field left empty is pointed at before the answer is sent (`missingAnswers`).

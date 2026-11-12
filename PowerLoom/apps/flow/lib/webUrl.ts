@@ -23,6 +23,7 @@ export function agentUrl(agentId: string): string {
   return `${webUrl()}/agents/${encodeURIComponent(agentId)}`;
 }
 
+// A PBI's page in Flow.
 export function pbiUrl(adoId: number): string {
-  return `${webUrl()}/pbis/${adoId}`;
+  return `/pbis/${adoId}`;
 }

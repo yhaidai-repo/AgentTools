@@ -1,12 +1,11 @@
 import { ACCEPTED_EXTENSIONS } from "@powerloom/attachments";
 import { attachmentRef, documentUrl, linkedDocumentKind, pbiLinkedUrls, readAdoSettings } from "@powerloom/core";
-import { ExternalLink } from "@powerloom/ui";
+import { AttachmentRow, ExternalLink } from "@powerloom/ui";
 import Link from "next/link";
 import { MarkdownBlock } from "@/components/MarkdownBlock";
 import { Panel } from "@/components/Panel";
 import { TimeAgo } from "@/components/TimeAgo";
 import { getDb } from "@/lib/db";
-import { formatBytes } from "@/lib/format";
 import type { PbiDetail } from "@/lib/pbiDetail";
 import { shortUrl } from "@/lib/shortUrl";
 import { AttachmentForm } from "./AttachmentForm";
@@ -16,9 +15,6 @@ import { LoadFromConfluenceButton } from "./LoadFromConfluenceButton";
 import { RemoveLinkButton } from "./RemoveLinkButton";
 
 const ACCEPT = ACCEPTED_EXTENSIONS.join(",");
-
-// Who added the file: the user, or the worker fetching a linked document (refreshed when that document changes).
-const ORIGINS: Record<string, string> = { upload: "you", ado: "ADO (linked)", confluence: "Confluence (linked)", agent: "agent's notes (linked)" };
 
 const LINK_ADDED_BY: Record<string, string> = { user: "you", refinement: "refinement", research: "research", design: "design" };
 
@@ -99,18 +95,13 @@ function AttachmentRows({ detail }: { detail: PbiDetail }) {
   return (
     <div className="item-rows">
       {detail.attachments.map((entry) => (
-        <div key={entry.id} className="item-row file-row">
-          <span className="id">{attachmentRef(entry.id)}</span>
-          <span className="item-title">
-            <a href={`/pbis/${detail.pbi.adoId}/attachments/${entry.id}`}>{entry.fileName}</a>
-            <span className="file-meta">
-              {ORIGINS[entry.origin]}{entry.sourceVersion ? ` v${entry.sourceVersion}` : ""}
-              {entry.itemId && <> · for <Link href={`/pbis/${detail.pbi.adoId}/items/${entry.itemId}`}>{entry.itemId}</Link></>}
-              {entry.sourceUrl && <> · content of <span title={entry.sourceUrl}>{shortUrl(entry.sourceUrl)}</span></>}
-            </span>
-          </span>
-          <span className="item-state">{formatBytes(entry.sizeBytes)} · {entry.textChars === null ? "no text (image)" : `${entry.textChars} chars`} · <TimeAgo date={entry.createdAt} /></span>
-        </div>
+        <AttachmentRow
+          key={entry.id}
+          entry={entry}
+          href={`/pbis/${detail.pbi.adoId}/attachments/${entry.id}`}
+          itemHref={entry.itemId ? `/pbis/${detail.pbi.adoId}/items/${entry.itemId}` : null}
+          sourceNote={entry.sourceUrl && <> · content of <span title={entry.sourceUrl}>{shortUrl(entry.sourceUrl)}</span></>}
+        />
       ))}
       {detail.pbi.confluencePages.map((page) => (
         <div key={page.url} className="item-row file-row">
