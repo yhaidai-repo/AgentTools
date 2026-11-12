@@ -32,6 +32,7 @@ const SECRET_FILES: { pattern: RegExp; label: string }[] = [
   { pattern: new RegExp(String.raw`\.claude[/\\]\.credentials\.json${END}`, "i"), label: "Claude credentials" },
   // The repo cache's record of each clone's good config: read by the runner to undo what a run planted, so a run may not change it.
   { pattern: new RegExp(String.raw`${START}\.config-snapshots${END}`, "i"), label: "repo cache snapshots" },
+  { pattern: new RegExp(String.raw`${START}\.ref-snapshots${END}`, "i"), label: "repo cache ref records" },
   // The agent-runner's own process files and secret mounts, from the root only (a repo folder called `proc` is fine):
   // /proc/<pid>/environ holds the runner's and the CLI's environment (the database URL, the Claude token); the others hold
   // the Codex sign-in, Claude's login and transcripts, the host's git config and mounted secrets. /proc/1 stays reachable

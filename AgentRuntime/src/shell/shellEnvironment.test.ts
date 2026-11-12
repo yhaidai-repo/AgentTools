@@ -69,9 +69,11 @@ describe("shellEnvironment", () => {
     const env = build();
     const settings = Array.from({ length: Number(env.GIT_CONFIG_COUNT) }, (_, index) => [env[`GIT_CONFIG_KEY_${index}`], env[`GIT_CONFIG_VALUE_${index}`]]);
 
-    assert.equal(env.GIT_CONFIG_COUNT, "3");
+    assert.equal(env.GIT_CONFIG_COUNT, "5");
     assert.deepEqual(settings.find(([key]) => key === "safe.bareRepository"), ["safe.bareRepository", "explicit"]);
     assert.deepEqual(settings.find(([key]) => key === "core.hooksPath"), ["core.hooksPath", "/dev/null"]);
     assert.deepEqual(settings.find(([key]) => key === "core.fsmonitor"), ["core.fsmonitor", "false"]);
+    assert.deepEqual(settings.find(([key]) => key === "diff.ignoreSubmodules"), ["diff.ignoreSubmodules", "all"]);
+    assert.deepEqual(settings.find(([key]) => key === "submodule.recurse"), ["submodule.recurse", "false"]);
   });
 });

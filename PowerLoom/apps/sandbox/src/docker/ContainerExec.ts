@@ -1,4 +1,4 @@
-import { PassThrough, type Duplex } from "node:stream";
+import { PassThrough, type Duplex, type Writable } from "node:stream";
 import type Docker from "dockerode";
 import type { ExecOptions } from "../models/ExecOptions";
 import type { ExecResult } from "../models/ExecResult";
@@ -28,9 +28,19 @@ export class ContainerExec {
     return { exitCode: inspected.ExitCode ?? -1, stdout: Buffer.concat(stdout), stderr: Buffer.concat(stderr).toString("utf8") };
   }
 
+  /** Runs `argv` and writes its stdout into `sink` as it comes (the caller ends the sink); its stderr is dropped. */
+  async streamTo(argv: string[], sink: Writable, deadlineMs: number): Promise<void> {
+    const exec = await this.container().exec({ Cmd: argv, User: SANDBOX_USER, AttachStdout: true, AttachStderr: true, AttachStdin: false, Tty: false });
+    const stream = await exec.start({ hijack: true, stdin: false });
+
+    this.docker.modem.demuxStream(stream, sink, new PassThrough());
+    await ended(stream, deadlineMs);
+  }
+
   /** Starts `argv` in a terminal and hands back its stream: what it prints, and its stdin. */
-  async startTty(argv: string[], cwd: string): Promise<TtyProcess> {
-    const exec = await this.container().exec({ Cmd: argv, User: SANDBOX_USER, WorkingDir: cwd, AttachStdout: true, AttachStderr: true, AttachStdin: true, Tty: true, Env: ["TERM=dumb"] });
+  async startTty(argv: string[], cwd: string, env: Record<string, string> = {}): Promise<TtyProcess> {
+    const variables = ["TERM=dumb", ...Object.entries(env).map(([name, value]) => `${name}=${value}`)];
+    const exec = await this.container().exec({ Cmd: argv, User: SANDBOX_USER, WorkingDir: cwd, AttachStdout: true, AttachStderr: true, AttachStdin: true, Tty: true, Env: variables });
     const stream = await exec.start({ hijack: true, stdin: true, Tty: true });
 
     return { stream, exitCode: async () => (await exec.inspect()).ExitCode ?? null };

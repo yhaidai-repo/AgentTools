@@ -24,7 +24,7 @@ export class WorkspaceRuntime implements AgentRuntime {
     try {
       yield* this.inner.run(workspace.request);
     } finally {
-      workspace.release();
+      await workspace.release();
     }
   }
 

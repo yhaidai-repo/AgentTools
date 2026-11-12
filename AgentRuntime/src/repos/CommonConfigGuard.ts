@@ -1,12 +1,13 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstat, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { GitConfigValues } from "../models/GitConfigValues";
 import type { RepoGitDirs } from "../models/RepoGitDirs";
 import { foreignConfigValues } from "./clonesOwnConfig";
+import { readAdminText } from "./gitAdminFile";
 import { setWritable } from "./fileModes";
 import { RepoGuardError } from "./RepoGuardError";
 import { StaleWorktreeError } from "./StaleWorktreeError";
@@ -84,8 +85,13 @@ export class CommonConfigGuard {
   }
 
   private async locateWorktree(folder: string, dotGit: string): Promise<RepoGitDirs | null> {
-    const text = await readFile(dotGit, "utf8");
+    const text = (await readAdminText(dotGit)) ?? "";
     const target = text.startsWith(POINTER_PREFIX) ? text.slice(POINTER_PREFIX.length).trim() : "";
+
+    if (this.isRunRepo(folder, resolve(folder, target))) {
+      return this.locateRunWorktree(folder, dotGit);
+    }
+
     const adminDir = resolve(folder, target);
     const commonDir = dirname(dirname(adminDir));
 
@@ -97,13 +103,41 @@ export class CommonConfigGuard {
       throw new StaleWorktreeError(`The worktree ${folder} is stale: git no longer knows it (${adminDir} is gone).`);
     }
 
-    const backLink = (await readFile(join(adminDir, "gitdir"), "utf8").catch(() => "")).trim();
+    const backLink = ((await readAdminText(join(adminDir, "gitdir"))) ?? "").trim();
 
     if (!backLink || !samePath(resolve(adminDir, backLink), resolve(dotGit))) {
       throw new RepoGuardError(`The worktree ${folder} is not one of the cache's: its .git file names ${adminDir}, which does not lead back to it.`);
     }
 
     return { commonDir, env: { GIT_DIR: adminDir, GIT_COMMON_DIR: commonDir, GIT_WORK_TREE: resolve(folder) } };
+  }
+
+  // A worktree whose sandbox has its own git dir: its `.git` file names `<runs folder>/<repo>/<runId>`, which the sandbox writes and nothing here
+  // reads or runs git in. The shared admin dir is found from the cache: the one whose `gitdir` file (the runner's) leads back to this worktree.
+  private isRunRepo(folder: string, target: string): boolean {
+    const runs = join(dirname(this.root), ".runs", basename(this.root));
+
+    return samePath(dirname(dirname(target)), runs) && basename(dirname(target)) === basename(dirname(resolve(folder)));
+  }
+
+  private async locateRunWorktree(folder: string, dotGit: string): Promise<RepoGitDirs> {
+    const commonDir = join(this.root, basename(dirname(resolve(folder))), ".git");
+    const adminDir = await this.adminDirLeadingBack(commonDir, dotGit);
+
+    if (adminDir === null) {
+      throw new StaleWorktreeError(`The worktree ${folder} is stale: git no longer knows it (no admin dir of ${commonDir} leads back to it).`);
+    }
+
+    return { commonDir, env: { GIT_DIR: adminDir, GIT_COMMON_DIR: commonDir, GIT_WORK_TREE: resolve(folder) } };
+  }
+
+  private async adminDirLeadingBack(commonDir: string, dotGit: string): Promise<string | null> {
+    const names = await readdir(join(commonDir, "worktrees")).catch(() => [] as string[]);
+    const admins = names.map((name) => join(commonDir, "worktrees", name));
+    const links = await Promise.all(admins.map(async (admin) => ((await readAdminText(join(admin, "gitdir"))) ?? "").trim()));
+    const found = admins.findIndex((admin, index) => links[index] !== "" && samePath(resolve(admin, links[index]), resolve(dotGit)));
+
+    return found === -1 ? null : admins[found];
   }
 
   private async verifyDir(commonDir: string): Promise<void> {

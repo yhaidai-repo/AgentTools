@@ -11,7 +11,11 @@ import { VaultCaptureCli } from "@powerloom/notes";
 import { SqlReader, SqlWriter } from "@powerloom/sql";
 import { VaultWriter } from "@powerloom/vault";
 import { PostgresAgentConfigStore, type AgentDefinition, type AgentsGlobal } from "@agenttools/config";
-import { RepoCache, type RuntimeRegistry } from "@agenttools/runtime";
+import { RepoCache, worktreeFolderName, type RuntimeRegistry } from "@agenttools/runtime";
+import { MAX_IMPORT_ATTEMPTS, importLeftoverRun } from "./importLeftoverRun";
+import { existsSync } from "node:fs";
+import { readdir } from "node:fs/promises";
+import { join } from "node:path";
 import { PostgresUsageStore, PriceBook } from "@agenttools/usage";
 import type { Pool } from "pg";
 import { AccessRequests } from "../AccessRequests";
@@ -314,6 +318,55 @@ export class AgentDepsFactory {
     this.repoCaches.set(vault, cache);
 
     return cache;
+  }
+
+  /** At the runner's start: puts back, in every vault's repo cache, the refs a run's git moved in other branches and that a crash kept
+   *  from being put back (ForeignRefGuard), except the branches whose worktree a person holds. Runs that are live here are left alone. */
+  async putBackLeftoverRefs(liveRunIds: ReadonlySet<string>): Promise<string[]> {
+    const entries = await readdir(this.env.repoCacheRoot, { withFileTypes: true }).catch(() => []);
+    const vaults = entries.filter((entry) => entry.isDirectory() && existsSync(join(this.env.repoCacheRoot, entry.name, ".ref-snapshots")));
+    const restored: string[][] = [];
+
+    for (const vault of vaults) {
+      restored.push(await this.putBackIn(vault.name, liveRunIds));
+    }
+
+    return restored.flat();
+  }
+
+  /** At the runner's start: the runs whose sandbox had a git dir of its own and that were cut off. A throwaway sandbox of the vault's image, with the run's
+   *  worktree and git dir mounted read-only, makes the bundle of the run's branch and the runner takes it as for a run that ended; a run that was already
+   *  taken just loses its git dir. Runs that are live here are left alone. Returns what was done, for the log. */
+  async importLeftoverRuns(liveRunIds: ReadonlySet<string>): Promise<string[]> {
+    const entries = await readdir(this.env.repoCacheRoot, { withFileTypes: true }).catch(() => []);
+    const vaults = entries.filter((entry) => entry.isDirectory() && existsSync(join(this.env.repoCacheRoot, entry.name, ".run-records")));
+    const done: string[][] = [];
+
+    for (const vault of vaults) {
+      done.push(await this.importLeftoversOf(vault.name, liveRunIds));
+    }
+
+    return done.flat();
+  }
+
+  private async importLeftoversOf(vault: string, liveRunIds: ReadonlySet<string>): Promise<string[]> {
+    const cache = await this.repoCacheOf(vault);
+    const access = await this.sandboxAccessOf(vault);
+    const records = (await cache.runRepoRecords()).filter((record) => !liveRunIds.has(record.runId) && (record.attempts ?? 0) < MAX_IMPORT_ATTEMPTS);
+    const done: string[] = [];
+
+    for (const record of records) {
+      done.push(await importLeftoverRun(cache, access, record));
+    }
+
+    return done;
+  }
+
+  private async putBackIn(vault: string, liveRunIds: ReadonlySet<string>): Promise<string[]> {
+    const cache = await this.repoCacheOf(vault);
+    const worktrees = join(this.env.repoCacheRoot, ".worktrees", vault);
+
+    return cache.restoreLeftoverRefs(liveRunIds, (snapshot) => async (branch) => (await cache.heldReason(join(worktrees, snapshot.repo, worktreeFolderName(branch)))) !== null);
   }
 
   private async repoGitAuthOf(vault: string): Promise<string[]> {

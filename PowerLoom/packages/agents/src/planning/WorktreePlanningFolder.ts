@@ -1,38 +1,21 @@
-import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { promisify } from "node:util";
-import { withShellEnvironment } from "@agenttools/runtime";
+import { join } from "node:path/posix";
+import { readWorktreeText } from "@agenttools/runtime";
 import type { PlanningFolder } from "./models/PlanningFolder";
+import type { PlanningInspector } from "./PlanningInspector";
 
-const run = promisify(execFile);
+const PLANNING = ".planning";
 
-// GSD's local install puts its tools here (GsdWorktreePreparer installs with --local --claude).
-const GSD_TOOLS = join(".claude", "gsd-core", "bin", "gsd-tools.cjs");
-const INSPECT_TIMEOUT_MS = 60_000;
-const INSPECT_MAX_BUFFER = 20 * 1024 * 1024;
-
-// The .planning/ folder of the run's worktree. `planning inspect` runs in the worktree itself: it has its own .planning/,
-// so gsd-tools never remaps to the main checkout. The tool is a file of the worktree, which a run's shell can reach, so it runs
-// with the minimal environment of an agent's shell and not the runner's.
+// The .planning/ folder of the run's worktree. `planning inspect` runs in the worktree itself (it has its own .planning/, so
+// gsd-tools never remaps to the main checkout), by the `inspector`: the run's sandbox, as the tool is a file of the worktree that a
+// run's shell can reach. The files are read by the runner without following links (a run can leave one anywhere in its worktree).
 export class WorktreePlanningFolder implements PlanningFolder {
-  constructor(private readonly worktree: string) {}
+  constructor(private readonly worktree: string, private readonly inspector: PlanningInspector) {}
 
-  async inspect(): Promise<unknown> {
-    const { stdout } = await withShellEnvironment((env) => run(process.execPath, [join(this.worktree, GSD_TOOLS), "planning", "inspect"], { cwd: this.worktree, timeout: INSPECT_TIMEOUT_MS, maxBuffer: INSPECT_MAX_BUFFER, env }));
-
-    return JSON.parse(stdout);
+  inspect(): Promise<unknown> {
+    return this.inspector(this.worktree);
   }
 
-  async read(path: string): Promise<string | null> {
-    try {
-      return await readFile(join(this.worktree, ".planning", path), "utf8");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        return null;
-      }
-
-      throw error;
-    }
+  read(path: string): Promise<string | null> {
+    return readWorktreeText(this.worktree, join(PLANNING, path));
   }
 }

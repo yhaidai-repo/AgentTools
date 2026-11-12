@@ -290,6 +290,10 @@ services:
       # to PowerLoom/sandbox-images.json and the image rebuilt.
       SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json
       SANDBOX_RUNTIME: ${SANDBOX_RUNTIME:-}  # e.g. runsc where gVisor is installed; empty = Docker's default
+      # A run's git worktree is mounted into its sandbox from the agent-runner's repo-cache volume (volume subpaths, at the same
+      # paths as on the runner). The name must match the repo-cache volume at the bottom of this file.
+      SANDBOX_WORKTREE_VOLUME: adoa_repo-cache
+      SANDBOX_WORKTREE_ROOT: /repo-cache
       SANDBOX_CPUS: ${SANDBOX_CPUS:-4}
       SANDBOX_MEMORY_MB: ${SANDBOX_MEMORY_MB:-8192}
       SANDBOX_DISK_MB: ${SANDBOX_DISK_MB:-20480}

@@ -7,4 +7,6 @@ export interface ToolPolicyCall {
   taskId: string | null;
   /** The calling sub-agent's type (`gsd-planner`); null for the main session. */
   agentType: string | null;
+  /** The shell's current folder when the CLI called the tool: relative paths of the file tools are relative to it, not to the run's folder. */
+  cwd?: string;
 }

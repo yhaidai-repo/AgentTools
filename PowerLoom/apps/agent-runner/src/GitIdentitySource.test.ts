@@ -7,6 +7,7 @@ import { after, before, describe, it } from "node:test";
 import { promisify } from "node:util";
 import { RepoCache, type RepoRef } from "@agenttools/runtime";
 import { GitIdentitySource } from "./GitIdentitySource";
+import { SandboxWorktreePrep } from "./SandboxWorktreePrep";
 import { WorkspaceResolver } from "./WorkspaceResolver";
 
 const run = promisify(execFile);
@@ -85,7 +86,7 @@ describe("GitIdentitySource", () => {
 
   it("makes a run worktree's commits carry the identity read from the repo config", async () => {
     const cache = new RepoCache({ root: join(root, "cache"), refreshMinutes: 60 });
-    const resolver = new WorkspaceResolver(cache, { prepare: async () => SEED_IDENTITY }, { worktreeRoot: join(root, "worktrees"), gsdCore: null, identities: new GitIdentitySource(globalConfig) }, { current: null }, { current: null });
+    const resolver = new WorkspaceResolver(cache, { prepare: async () => SEED_IDENTITY, extensionsOf: async () => ({ plugins: [], skills: [], agents: {}, settings: {} }) }, { worktreeRoot: join(root, "worktrees"), gsdCore: null, identities: new GitIdentitySource(globalConfig), sandboxPrep: new SandboxWorktreePrep() }, { current: null }, { current: null });
     const repo = repoAt(sourceWithIdentity);
 
     const resolved = await resolver.resolve({ runId: "run-1", model: { provider: "anthropic", model: "m", effort: "high" }, systemPrompt: "s", firstMessage: "m", tools: [], limits: { maxTurns: 1, timeoutMs: 1000 }, workspace: { repo, branch: "feature/1-x", baseBranch: "main", gsd: false } });
@@ -94,7 +95,7 @@ describe("GitIdentitySource", () => {
     await writeFile(join(worktree, "change.md"), "changed by a run\n");
     await git(["add", "--all"], worktree);
     await git(["-c", "commit.gpgsign=false", "commit", "-q", "-m", "run commit"], worktree, resolved.request.env);
-    resolved.release();
+    await resolved.release();
 
     assert.equal(await git(["log", "-1", "--format=%an <%ae>|%cn <%ce>"], worktree), "Repo Owner <owner@repo.test>|Repo Owner <owner@repo.test>");
   });

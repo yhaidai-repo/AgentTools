@@ -24,6 +24,7 @@ import { createPlanTools } from "./planTools";
 import { planningDocsOnly } from "./planningDocsOnly";
 import { planningSeed } from "./planningSeed";
 import { planningWorkspace, workspaceBlock } from "./planningWorkspace";
+import { inspectorFor } from "./inspectorFor";
 import { WorktreePlanningFolder } from "./WorktreePlanningFolder";
 
 type ItemRow = typeof localItem.$inferSelect;
@@ -47,7 +48,7 @@ export class PlanWriter implements RunWriter {
   private config: RunConfig = DEFAULT_RUN_CONFIG;
   private hasEarlierPlan = false;
 
-  constructor(private readonly context: TaskContext, private readonly folderAt: (worktree: string) => PlanningFolder = (worktree) => new WorktreePlanningFolder(worktree)) {}
+  constructor(private readonly context: TaskContext, private readonly folderAt: (worktree: string) => PlanningFolder = (worktree) => new WorktreePlanningFolder(worktree, inspectorFor(context.deps))) {}
 
   tools(log: ReadLog): ToolDefinition<any>[] {
     return createPlanTools(this.draft, () => this.runFolder());

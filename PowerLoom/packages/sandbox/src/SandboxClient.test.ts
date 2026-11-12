@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import type { Dispatcher } from "undici";
 import { SandboxClient } from "./SandboxClient";
@@ -110,4 +113,47 @@ test("Node's fetch honours the waiting dispatcher's headers timeout", async () =
     server.closeAllConnections();
     server.close();
   }
+});
+
+function fileResponse(...chunks: string[]): typeof fetch {
+  return (async () => new Response(new ReadableStream({
+    start: (controller) => {
+      chunks.forEach((chunk) => controller.enqueue(new TextEncoder().encode(chunk)));
+      controller.close();
+    },
+  }), { status: 200 })) as typeof fetch;
+}
+
+function tempFile(): string {
+  return join(mkdtempSync(join(tmpdir(), "download-")), "run.bundle");
+}
+
+test("a downloaded file is streamed to its destination and the dispatcher is let go", async () => {
+  const { client, recorded } = recordingClient(fileResponse("PACK", "DATA"));
+  const destination = tempFile();
+  const answer = await client.downloadFile("box", "/workspace/.out/run.bundle", destination, 100);
+
+  assert.deepEqual(answer, { ok: true, value: { bytes: 8 } });
+  assert.equal(readFileSync(destination, "utf8"), "PACKDATA");
+  assert.equal(recorded.destroyed, 1);
+});
+
+test("a download over the cap is cut off and its partial file removed", async () => {
+  const { client } = recordingClient(fileResponse("12345", "67890"));
+  const destination = tempFile();
+  const answer = await client.downloadFile("box", "/workspace/.out/run.bundle", destination, 7);
+
+  assert.equal(answer.ok, false);
+  assert.equal(existsSync(destination), false);
+});
+
+test("a refusal of the service comes back as its message and writes no file", async () => {
+  const refusing = (async () => new Response(JSON.stringify({ error: "/etc/passwd is not a file under /workspace/.out" }), { status: 422 })) as typeof fetch;
+  const { client } = recordingClient(refusing);
+  const destination = tempFile();
+  const answer = await client.downloadFile("box", "/etc/passwd", destination, 100);
+
+  assert.equal(answer.ok, false);
+  assert.match(answer.ok ? "" : answer.message, /not a file under \/workspace\/\.out/);
+  assert.equal(existsSync(destination), false);
 });

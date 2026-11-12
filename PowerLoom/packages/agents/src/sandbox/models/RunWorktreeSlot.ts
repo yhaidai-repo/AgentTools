@@ -4,4 +4,6 @@ import type { RunWorktree } from "./RunWorktree";
 // (its runtime does that as the run starts), so they read `current` when they are called.
 export interface RunWorktreeSlot {
   current: RunWorktree | null;
+  /** The last worktree the run had; stays when the run's agent has ended, for the writers that read its files afterwards. */
+  last?: RunWorktree | null;
 }

@@ -26,6 +26,10 @@ export interface SandboxConfig {
   imageCatalogPath: string | null;
   /** The stack's owner prefix (POWERLOOM_OWNER_PREFIX; empty for the live stack): marks what the service makes and bounds what its start removes. */
   ownerPrefix: string;
+  /** The repo-cache volume a run's worktree is mounted from (subpaths of it, at the same paths as on the runner); null = no worktree mounts. */
+  worktreeVolume: string | null;
+  /** Where that volume is mounted on the runner (REPO_CACHE_ROOT), and so in a sandbox. */
+  worktreeRoot: string;
   /** The compose project the service runs in, put on its containers so they group with it; null = outside compose. */
   composeProject: string | null;
 }

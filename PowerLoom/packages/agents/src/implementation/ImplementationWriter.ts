@@ -21,6 +21,7 @@ import type { ImplementationHandoffs } from "./models/ImplementationHandoffs";
 import type { PreparedImplementation } from "./models/PreparedImplementation";
 import type { ReviewOutcome } from "./models/ReviewOutcome";
 import { prepareImplementation } from "./prepareImplementation";
+import { inspectorFor } from "../planning/inspectorFor";
 import { WorktreeBuildSource } from "./WorktreeBuildSource";
 
 type ItemRow = typeof localItem.$inferSelect;
@@ -44,7 +45,7 @@ export class ImplementationWriter implements RunWriter {
 
   constructor(
     private readonly context: TaskContext,
-    private readonly sourceAt: (worktree: string) => BuildSource = (worktree) => new WorktreeBuildSource(worktree),
+    private readonly sourceAt: (worktree: string) => BuildSource = (worktree) => new WorktreeBuildSource(worktree, inspectorFor(context.deps)),
     private readonly prepareFor: (task: ItemRow) => Promise<PreparedImplementation> = (task) => prepareFromDb(context, task),
   ) {}
 

@@ -82,7 +82,7 @@ export class ClaudeAgentSdkRuntime implements AgentRuntime {
   private buildOptions(request: AgentRequest, abort: RunAbort, run: { reports: ToolReports; shell: AgentShellEnv }): Options {
     const conversation = this.conversations ? request.conversation : undefined;
 
-    return buildSdkOptions(request, abort, { projectDir: this.projectDir, conversation, apiProxied: this.options.apiProxied ?? false, toolReports: run.reports, shellEnv: run.shell });
+    return buildSdkOptions(request, abort, { projectDir: this.projectDir, conversation, apiProxied: this.options.apiProxied ?? false, toolReports: run.reports, shellEnv: run.shell, shellLocal: this.options.shellLocal ?? process.env.AGENT_SHELL_LOCAL === "1" });
   }
 
   private remember(event: AgentEvent): void {

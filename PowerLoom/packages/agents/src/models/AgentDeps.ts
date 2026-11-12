@@ -22,6 +22,7 @@ import type { GitHubAccess } from "../github/models/GitHubAccess";
 import type { GoogleDriveAccess } from "../googleDrive/models/GoogleDriveAccess";
 import type { RunBuildLog } from "../sandbox/models/RunBuildLog";
 import type { RunShellRouteSlot } from "../sandbox/models/RunShellRouteSlot";
+import type { RunSandboxHandle } from "../sandbox/RunSandboxHandle";
 import type { RunWorktreeSlot } from "../sandbox/models/RunWorktreeSlot";
 import type { SandboxAccess } from "../sandbox/models/SandboxAccess";
 import type { WebSearchAccess } from "../webSearch/models/WebSearchAccess";
@@ -84,6 +85,8 @@ export interface AgentDeps {
   runWorktree?: RunWorktreeSlot;
   /** Where the run's sandbox tools leave the route of its worktree shell's builds and tests, for the runner to give the run. */
   runShellRoute?: RunShellRouteSlot;
+  /** The run's one sandbox, shared by its shell host and its sandbox tools (opened on first use); the runner makes it per run. Absent: the sandbox tools make their own. */
+  runSandbox?: RunSandboxHandle;
   /** The builds and tests the run's sandbox ran, which write_implementation records with the build. */
   runBuildLog?: RunBuildLog;
   /** PowerLoom's own web search (search_web) while Settings → Data access → Web search is on; null otherwise. */

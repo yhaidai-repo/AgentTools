@@ -1,4 +1,4 @@
-import { access, readFile } from "node:fs/promises";
+import { access } from "node:fs/promises";
 import { join } from "node:path";
 import type { PullRequestCheckout } from "../models/PullRequestCheckout";
 import type { PullRequestRef } from "../models/PullRequestRef";
@@ -6,6 +6,7 @@ import type { RepoCacheOptions } from "../models/RepoCacheOptions";
 import type { RepoProgress } from "../models/RepoProgress";
 import type { RepoRef } from "../models/RepoRef";
 import type { RepoRefReader } from "../models/RepoRefReader";
+import type { WorktreeGitDirs } from "../models/WorktreeGitDirs";
 import { GitRefReader } from "./GitRefReader";
 import { agentFilesOnBranch, agentFilesStaged } from "./agentFilesAdded";
 import { agentFilesRefusal, branchFilesRefusal } from "./agentWorkingFiles";
@@ -13,6 +14,20 @@ import { excludeAgentFiles } from "./excludeAgentFiles";
 import { git } from "./git";
 import { CommitRefusedError } from "./CommitRefusedError";
 import { CommonConfigGuard } from "./CommonConfigGuard";
+import { ForeignRefGuard } from "./ForeignRefGuard";
+import { RunRepos } from "./RunRepos";
+// A partial clone fetches a missing object from its remote on its own; the runner's git on a worktree the agent writes, and on the bundle it imports,
+// must not (a tree may name any object).
+const NO_LAZY_FETCH = { GIT_NO_LAZY_FETCH: "1" };
+import { agentControlChanges } from "./agentControlChanges";
+import type { BaseFileRead } from "../models/BaseFileRead";
+import type { GitRunner } from "../models/GitRunner";
+import type { OpenedRunRepo } from "../models/OpenedRunRepo";
+import type { RunImportOutcome } from "../models/RunImportOutcome";
+import type { RunRepoRecord } from "../models/RunRepoRecord";
+import { readAdminText } from "./gitAdminFile";
+import type { BranchHolder } from "../models/BranchHolder";
+import type { BranchHolderFor } from "../models/BranchHolderFor";
 import { lockRepoControlFiles } from "./controlFiles";
 import { guardRepos } from "./repoGuards";
 import { RepoGuardError } from "./RepoGuardError";
@@ -29,10 +44,16 @@ export class RepoCache {
   readonly refs: RepoRefReader;
 
   private readonly config: CommonConfigGuard;
+  private readonly foreignRefs: ForeignRefGuard;
+  private readonly runRepos: RunRepos;
+  private readonly guardedGit: GitRunner;
 
   constructor(private readonly options: RepoCacheOptions) {
     this.config = new CommonConfigGuard(options.root, join(options.root, ".config-snapshots"));
     guardRepos(this.config);
+    this.foreignRefs = new ForeignRefGuard(options.root, (args, cwd) => this.git(args, cwd));
+    this.guardedGit = (args, cwd, config, env) => git(args, cwd, config, (options.gitTimeoutMinutes ?? 15) * 60_000, { ...NO_LAZY_FETCH, ...env });
+    this.runRepos = new RunRepos(options.root, this.guardedGit);
     this.refs = new GitRefReader(options.root, (args, cwd) => this.git(args, cwd, true));
   }
 
@@ -140,7 +161,7 @@ export class RepoCache {
 
     const adminDir = await this.adminDirOf(path);
 
-    return adminDir === null ? null : readFile(join(adminDir, "locked"), "utf8").then((reason) => reason.trim(), () => null);
+    return adminDir === null ? null : readAdminText(join(adminDir, "locked")).then((reason) => reason?.trim() ?? null);
   }
 
   // The worktree's admin dir in the cache, read from the cache and not from the worktree's own `.git`: a run can write that.
@@ -163,13 +184,89 @@ export class RepoCache {
     }
   }
 
+  /** Makes the run's own git dir for the sandbox of a worktree that is open (see RunRepos); the worktree's `.git` file then names it. */
+  openRunRepo(repo: RepoRef, runId: string, branch: string, worktree: string, sharedAdmin: string): Promise<OpenedRunRepo> {
+    return this.runRepos.open({ repo: repo.name, runId, branch, worktree, sharedAdmin });
+  }
+
+  /** Takes the run's branch from the bundle its sandbox made (RunRepos.import). */
+  importRunBranch(repo: RepoRef, runId: string, bundleFile: string): Promise<RunImportOutcome> {
+    return this.runRepos.import(repo.name, runId, bundleFile);
+  }
+
+  /** A run that made no commit: its git dir may be removed. */
+  markRunRepoDone(repo: RepoRef, runId: string): Promise<void> {
+    return this.runRepos.markNothingToImport(repo.name, runId);
+  }
+
+  /** Removes the run's git dir and record; the worktree's `.git` file names the shared clone's admin dir again. */
+  removeRunRepo(repo: RepoRef, runId: string): Promise<void> {
+    return this.runRepos.remove(repo.name, runId);
+  }
+
+  /** A file of `origin/<base>` in the shared clone, read with the runner's git (`git show`), never from a worktree: what the agent writes there, or commits on its
+   *  own branch, is not what this returns. Not read when the file is not there or is over `maxBytes`. */
+  async readBaseFile(repo: RepoRef, base: string, path: string, maxBytes: number): Promise<BaseFileRead> {
+    const spec = `origin/${base}:${path}`;
+    const size = await this.git(["cat-file", "-s", spec], this.path(repo), true).then((output) => Number(output.trim()), () => null);
+
+    if (size === null || Number.isNaN(size)) {
+      return { found: false, reason: `${path} is not in origin/${base}` };
+    }
+
+    if (size > maxBytes) {
+      return { found: false, reason: `${path} in origin/${base} is ${size} bytes, over the ${maxBytes} that are read` };
+    }
+
+    return { found: true, text: await this.git(["show", spec], this.path(repo), true) };
+  }
+
+  /** Counts a failed try to take a cut-off run's branch; returns how many there have been. */
+  noteFailedRunImport(repo: RepoRef, runId: string): Promise<number> {
+    return this.runRepos.noteFailedImport(repo.name, runId);
+  }
+
+  /** The agent control files and submodules the commits of the worktree's branch have changed since `origin/<base>`, which a run that loads the worktree's
+   *  `.claude` or `.codex` would execute: none for a branch started from the base and imported through RunRepos. */
+  controlFilesChangedSince(worktree: string, base: string): Promise<string[]> {
+    return agentControlChanges(this.guardedGit, worktree, `origin/${base}`, "HEAD");
+  }
+
+  /** The runs whose git dirs the runner has not finished with (for the import after a crash). */
+  runRepoRecords(): Promise<RunRepoRecord[]> {
+    return this.runRepos.records();
+  }
+
+  /** Records the repo's branch refs for a run whose worktree is open, to put back what the run's git moves in other branches (ForeignRefGuard). */
+  recordForeignRefs(repo: RepoRef, runId: string, ownBranch: string): Promise<void> {
+    return this.foreignRefs.record(repo.name, this.path(repo), runId, ownBranch);
+  }
+
+  /** When the run ends: puts back the refs the run moved or deleted, but not a branch `isHeld` calls someone else's. Returns the refs put back. */
+  restoreForeignRefs(repo: RepoRef, runId: string, isHeld?: BranchHolder): Promise<string[]> {
+    return this.foreignRefs.restore(repo.name, runId, isHeld);
+  }
+
+  /** At the runner's start: puts back the refs of runs that were cut off by a crash (their records are still here). */
+  restoreLeftoverRefs(liveRunIds: ReadonlySet<string>, holderFor?: BranchHolderFor): Promise<string[]> {
+    return this.foreignRefs.restoreLeftovers(liveRunIds, holderFor);
+  }
+
+  /** The git dirs of a worktree of the cache, from the cache and not from the worktree's own `.git`; null for a folder that is no worktree of it. */
+  async worktreeGitDirs(path: string): Promise<WorktreeGitDirs | null> {
+    const dirs = await this.config.locate(path);
+    const adminDir = dirs?.env.GIT_DIR;
+
+    return dirs && adminDir ? { commonDir: dirs.commonDir, adminDir } : null;
+  }
+
   /** Commits every change of a worktree as `author`; null when there is nothing to commit. Hooks don't run. A commit that
    *  carries the run's working files (.planning, .claude, ...) is refused with a CommitRefusedError that names them; nothing is
    *  committed, and what was staged stays staged. */
   async commitAll(path: string, message: string, author: { name: string; email: string }): Promise<string | null> {
-    await this.git(["add", "--all"], path);
+    await this.stageAll(path, false);
 
-    if (!(await this.git(["diff", "--cached", "--name-only"], path)).trim()) {
+    if (!(await this.git(["diff", "--cached", "--name-only"], path, false, NO_LAZY_FETCH)).trim()) {
       return null;
     }
 
@@ -179,14 +276,31 @@ export class RepoCache {
       throw new CommitRefusedError(refusal);
     }
 
-    await this.git(["-c", `user.name=${author.name}`, "-c", `user.email=${author.email}`, "commit", "--no-verify", "--quiet", "-m", message], path);
+    await this.git(["-c", `user.name=${author.name}`, "-c", `user.email=${author.email}`, "commit", "--no-verify", "--quiet", "-m", message], path, false, NO_LAZY_FETCH);
 
-    return (await this.git(["rev-parse", "HEAD"], path)).trim();
+    return (await this.git(["rev-parse", "HEAD"], path, false, NO_LAZY_FETCH)).trim();
+  }
+
+  // `git add --all` of everything but the folders that hold a repo of their own, tracked (a gitlink) or not: git would otherwise look inside, at a `.git`
+  // and a config the agent wrote, and could run what they name (a filter, a promisor remote's program) with the runner's rights.
+  private async stageAll(path: string, isIntentToAdd: boolean): Promise<void> {
+    const nested = await this.embeddedRepos(path);
+    const skip = nested.map((folder) => `:(exclude,literal)${folder}`);
+
+    await this.git(["add", "--all", ...(isIntentToAdd ? ["--intent-to-add"] : []), "--", ".", ...skip], path, false, NO_LAZY_FETCH);
+  }
+
+  // The untracked repos (`ls-files --others` names one as a folder, without looking inside) and the gitlinks of the index.
+  private async embeddedRepos(path: string): Promise<string[]> {
+    const untracked = (await this.git(["ls-files", "--others", "--exclude-standard", "-z"], path, false, NO_LAZY_FETCH)).split("\0").filter((name) => name.endsWith("/"));
+    const tracked = (await this.git(["ls-files", "--stage", "-z"], path, false, NO_LAZY_FETCH)).split("\0").filter((line) => line.startsWith("160000 ")).map((line) => line.slice(line.indexOf("\t") + 1));
+
+    return [...new Set([...untracked, ...tracked])].map((name) => name.replace(/\/$/, ""));
   }
 
   /** The worktree's changes since its last commit, new files included (`git add --intent-to-add`). */
   async workingDiff(path: string): Promise<string> {
-    await this.git(["add", "--all", "--intent-to-add"], path);
+    await this.stageAll(path, true);
 
     return this.git(["diff", "--no-color", "--no-ext-diff", "--find-renames", "HEAD"], path, true);
   }
@@ -334,8 +448,8 @@ export class RepoCache {
   }
 
   // git() checks the shared config before the runner's git touches the repo (CommonConfigGuard, registered above).
-  private git(args: string[], cwd?: string, needsAuth = false): Promise<string> {
-    return git(args, cwd, needsAuth ? this.authConfig() : [], (this.options.gitTimeoutMinutes ?? 15) * 60_000);
+  private git(args: string[], cwd?: string, needsAuth = false, env: Record<string, string> = {}): Promise<string> {
+    return git(args, cwd, needsAuth ? this.authConfig() : [], (this.options.gitTimeoutMinutes ?? 15) * 60_000, env);
   }
 
   private authConfig(): string[] {

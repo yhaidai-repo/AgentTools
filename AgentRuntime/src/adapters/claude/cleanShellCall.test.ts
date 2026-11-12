@@ -24,7 +24,7 @@ function hookOf(fields: Partial<AgentRequest>, shellEnv: AgentShellEnv): HookCal
   const abort = new RunAbort(2000);
 
   try {
-    const options = buildSdkOptions(request(fields), abort, { projectDir: PROJECT_DIR, conversation: undefined, apiProxied: false, shellEnv });
+    const options = buildSdkOptions(request(fields), abort, { projectDir: PROJECT_DIR, conversation: undefined, apiProxied: false, shellEnv, shellLocal: true });
 
     return options.hooks?.PreToolUse?.[0].hooks[0] as HookCallback;
   } finally {
