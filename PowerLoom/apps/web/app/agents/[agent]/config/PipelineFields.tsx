@@ -1,4 +1,5 @@
-import { actionLabel, withMissingTypes, type BlockerKind } from "@powerloom/core";
+import type { BlockerKind } from "@powerloom/core";
+import { actionLabel, withMissingTypes } from "@powerloom/core/src/tasks/taskActions";
 import type { AgentDefinition } from "@agenttools/config";
 import { SwitchField } from "@/components/SwitchField";
 import type { TaskTypeChoices } from "@/models/TaskTypeChoices";
