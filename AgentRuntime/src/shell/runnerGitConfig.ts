@@ -25,6 +25,9 @@ export const RUNNER_GIT_CONFIG: readonly string[] = [
   "gpg.ssh.program=false",
   // A promisor remote or a url rewrite in a planted config could name an `ext::` command.
   "protocol.ext.allow=never",
+  // A gitlink in a worktree names a folder with a `.git` the agent wrote: diff and status must not run git inside it.
+  "diff.ignoreSubmodules=all",
+  "submodule.recurse=false",
 ];
 
 /** Arguments that keep a diff, log or show from running a program named in config or attributes (textconv, external diff, a

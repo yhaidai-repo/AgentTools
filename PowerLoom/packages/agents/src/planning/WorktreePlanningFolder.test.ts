@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
+import { localPlanningInspector } from "./localPlanningInspector";
 import { WorktreePlanningFolder } from "./WorktreePlanningFolder";
 
 const SECRETS = { DATABASE_URL: "postgres://runner:db-password@db/app", CLAUDE_CODE_OAUTH_TOKEN: "oauth-token-value", SANDBOX_TOKEN: "sandbox-token-value", POSTGRES_PASSWORD: "db-password" };
@@ -42,7 +43,7 @@ describe("WorktreePlanningFolder.inspect", () => {
 
     const worktree = worktreeWithTool();
 
-    const seen = (await new WorktreePlanningFolder(worktree).inspect()) as { args: string[]; env: Record<string, string>; home: string };
+    const seen = (await new WorktreePlanningFolder(worktree, localPlanningInspector).inspect()) as { args: string[]; env: Record<string, string>; home: string };
 
     assert.deepEqual(seen.args, ["planning", "inspect"]);
 

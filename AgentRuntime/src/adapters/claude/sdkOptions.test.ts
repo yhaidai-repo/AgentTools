@@ -41,7 +41,7 @@ describe("buildSdkOptions", () => {
     assert.deepEqual(options.tools, []);
     assert.equal(options.hooks, undefined);
     assert.equal(options.persistSession, false);
-    assert.deepEqual(options.settings, { autoMemoryEnabled: false });
+    assert.deepEqual(options.settings, { autoMemoryEnabled: false, disableSkillShellExecution: true });
   });
 
   it("takes the request's folder and setting sources", () => {
@@ -49,6 +49,30 @@ describe("buildSdkOptions", () => {
 
     assert.equal(options.cwd, "D:/runs/run-1");
     assert.deepEqual(options.settingSources, ["project", "local"]);
+  });
+
+  it("gives the plugins, sub-agents and settings the runner names, offers Skill for the plugins' commands, and keeps its own protections over the given settings", () => {
+    const options = optionsFor({
+      cwd: "D:/runs/run-1",
+      settingSources: [],
+      capabilities: { readCode: true },
+      extensions: { plugins: ["/tmp/gsd-plugin"], skills: ["gsd:gsd-x"], agents: { "gsd-x": { description: "d", prompt: "p", tools: ["Read"] } }, settings: { hooks: { PreToolUse: [] }, autoMemoryEnabled: true, disableSkillShellExecution: false } },
+    });
+
+    assert.deepEqual(options.settingSources, []);
+    assert.deepEqual(options.plugins, [{ type: "local", path: "/tmp/gsd-plugin" }]);
+    assert.deepEqual(Object.keys(options.agents ?? {}), ["gsd-x"]);
+    assert.deepEqual(options.skills, ["gsd:gsd-x"]);
+    assert.deepEqual(options.tools, ["Read", "Grep", "Glob", "Skill"]);
+    assert.deepEqual(options.settings, { hooks: { PreToolUse: [] }, autoMemoryEnabled: false, disableSkillShellExecution: true });
+  });
+
+  it("gives no plugins or agents to a run without extensions", () => {
+    const options = optionsFor({ cwd: "D:/runs/run-1", capabilities: { readCode: true } });
+
+    assert.equal(options.plugins, undefined);
+    assert.equal(options.agents, undefined);
+    assert.deepEqual(options.tools, ["Read", "Grep", "Glob"]);
   });
 
   it("offers and allows Skill when the run loads its folder's project settings, so the folder's commands can run", () => {

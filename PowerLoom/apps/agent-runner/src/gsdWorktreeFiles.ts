@@ -1,20 +1,19 @@
-import type { GsdSeedFile } from "@agenttools/runtime";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { ensureWorktreeFolder, readWorktreeText, writeWorktreeText, type GsdSeedFile } from "@agenttools/runtime";
+import { isAbsolute, join, normalize } from "node:path/posix";
 
-export async function createPlanningFolder(worktree: string): Promise<string> {
-  const folder = join(worktree, ".planning");
+// The runner's writes into the run's worktree go through the no-follow file functions of the runtime: a link a run left in
+// .planning/ (config.json pointing at a file the runner may write) is refused, never followed.
+export const PLANNING_FOLDER = ".planning";
 
-  await mkdir(folder, { recursive: true });
-
-  return folder;
+export async function createPlanningFolder(worktree: string): Promise<void> {
+  await ensureWorktreeFolder(worktree, PLANNING_FOLDER);
 }
 
 /** Keeps every key already in config.json and merges the seed's over it, one level deep (a seeded `workflow` switch keeps
  *  the other `workflow` keys); `commit_docs` is always false. Unchanged settings leave the file as it was. */
-export async function writePlanningConfig(planningFolder: string, seed: Record<string, unknown>): Promise<void> {
-  const file = join(planningFolder, "config.json");
-  const text = await readOrEmpty(file);
+export async function writePlanningConfig(worktree: string, seed: Record<string, unknown>): Promise<void> {
+  const file = join(PLANNING_FOLDER, "config.json");
+  const text = (await readWorktreeText(worktree, file)) ?? "";
   const config = parseJsonObject(file, text);
   const merged = { ...mergeOneLevel(config, seed), commit_docs: false };
   const isUnchanged = text.trim() !== "" && JSON.stringify(merged) === JSON.stringify(config);
@@ -23,23 +22,22 @@ export async function writePlanningConfig(planningFolder: string, seed: Record<s
     return;
   }
 
-  await writeFile(file, `${JSON.stringify(merged, null, 2)}\n`, "utf8");
+  await writeWorktreeText(worktree, file, `${JSON.stringify(merged, null, 2)}\n`);
 }
 
 /** Writes each seed file inside the planning folder; a path that leaves the folder is refused before anything is written. */
-export async function writeSeedFiles(planningFolder: string, files: GsdSeedFile[]): Promise<void> {
-  const targets = files.map((file) => ({ path: insideFolder(planningFolder, file.path), content: file.content }));
+export async function writeSeedFiles(worktree: string, files: GsdSeedFile[]): Promise<void> {
+  const targets = files.map((file) => ({ path: insideFolder(PLANNING_FOLDER, file.path), content: file.content }));
 
   for (const target of targets) {
-    await mkdir(dirname(target.path), { recursive: true });
-    await writeFile(target.path, target.content, "utf8");
+    await writeWorktreeText(worktree, target.path, target.content);
   }
 }
 
 /** A folder-local .gitignore of `*` hides the folder and itself without touching the repo's own ignore files. */
-export async function ignoreFolderContents(folder: string): Promise<void> {
-  await mkdir(folder, { recursive: true });
-  await writeFile(join(folder, ".gitignore"), "*\n", "utf8");
+export async function ignoreFolderContents(worktree: string, folder: string): Promise<void> {
+  await ensureWorktreeFolder(worktree, folder);
+  await writeWorktreeText(worktree, join(folder, ".gitignore"), "*\n");
 }
 
 function parseJsonObject(file: string, text: string): Record<string, unknown> {
@@ -72,25 +70,14 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+// The seed file's path below the worktree's root, as a path that stays inside the folder.
 function insideFolder(folder: string, path: string): string {
-  const target = resolve(folder, path);
-  const fromFolder = relative(resolve(folder), target);
+  const forward = path.replace(/\\/g, "/");
+  const target = normalize(join(folder, forward));
 
-  if (fromFolder === "" || fromFolder.startsWith("..") || isAbsolute(fromFolder)) {
+  if (isAbsolute(forward) || forward.split("/").includes("..") || !target.startsWith(`${folder}/`)) {
     throw new Error(`The GSD seed file "${path}" is not inside .planning/.`);
   }
 
   return target;
-}
-
-async function readOrEmpty(file: string): Promise<string> {
-  try {
-    return await readFile(file, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return "";
-    }
-
-    throw error;
-  }
 }

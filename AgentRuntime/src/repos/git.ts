@@ -13,12 +13,12 @@ const DEFAULT_TIMEOUT_MS = 15 * 60_000;
 // git, and these would run with the runner's whole environment; see RUNNER_GIT_CONFIG), and killed after `timeoutMs`
 // with a clear error. `config`:
 // `key=value` settings for this command only (e.g. a sign-in header), never stored and left out of error messages.
-export async function git(args: string[], cwd?: string, config: string[] = [], timeoutMs = DEFAULT_TIMEOUT_MS): Promise<string> {
+export async function git(args: string[], cwd?: string, config: string[] = [], timeoutMs = DEFAULT_TIMEOUT_MS, env: Record<string, string> = {}): Promise<string> {
   const settings = [...RUNNER_GIT_CONFIG, ...config].flatMap((setting) => ["-c", setting]);
   const repoEnv = await guardedRepoEnv(cwd);
 
   try {
-    const { stdout } = await run("git", [...settings, ...withoutDiffPrograms(args)], { cwd, maxBuffer: MAX_OUTPUT, timeout: timeoutMs, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...repoEnv } });
+    const { stdout } = await run("git", [...settings, ...withoutDiffPrograms(args)], { cwd, maxBuffer: MAX_OUTPUT, timeout: timeoutMs, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...env, ...repoEnv } });
 
     return stdout;
   } catch (error) {

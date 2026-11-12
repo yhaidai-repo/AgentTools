@@ -1,5 +1,6 @@
 import type { PermissionMode } from "@anthropic-ai/claude-agent-sdk";
 import type { AgentCapabilities } from "../../models/AgentCapabilities";
+import type { AgentExtensions } from "../../models/AgentExtensions";
 import type { ProjectSettingSource } from "../../models/ProjectSettingSource";
 
 type Grant = keyof AgentCapabilities;
@@ -30,10 +31,10 @@ export function autoAllowedBuiltInTools(capabilities: AgentCapabilities | undefi
   return grantsOf(capabilities).filter((grant) => !ACCEPTED_BY_MODE.includes(grant)).flatMap((grant) => GRANTED_TOOLS[grant]);
 }
 
-// The folder's own commands (GSD's /gsd-* workflows) are skills the project settings load; without Skill the agent could
+// The commands (GSD's /gsd-* workflows) are skills, from the project settings or from the plugins the runner gives; without Skill the agent could
 // see them listed but never run one.
-export function projectSkillTools(settingSources: ProjectSettingSource[] | undefined): string[] {
-  return settingSources?.includes("project") ? ["Skill"] : [];
+export function projectSkillTools(settingSources: ProjectSettingSource[] | undefined, extensions: AgentExtensions | undefined): string[] {
+  return settingSources?.includes("project") || (extensions?.plugins.length ?? 0) > 0 ? ["Skill"] : [];
 }
 
 export function writesUnattended(capabilities: AgentCapabilities | undefined): boolean {

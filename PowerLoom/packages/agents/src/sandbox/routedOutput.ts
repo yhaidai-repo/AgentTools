@@ -22,10 +22,11 @@ export function failureDigestCommand(outputFile: string): string {
 
 /** What the run's shell shows for a routed command: where it ran, its notes, the failure lines of a cut output, and the
  *  output itself. */
-export function routedText(folder: string, result: CommandResult, notes: string[], digest: string | null): string {
+export function routedText(folder: string, result: CommandResult, notes: string[], digest: string | null, isLive = false): string {
   const seconds = (result.durationMs / 1000).toFixed(1);
   const status = result.timedOut ? `timed out after ${seconds} s and was killed` : `exit code ${result.exitCode} in ${seconds} s${errorCountText(result.output)}`;
-  const header = `[Ran in the run's sandbox, in ${folder} of a fresh copy of the worktree: ${status}. The whole output is in ${result.outputFile} there.]`;
+  const place = isLive ? "your worktree (mounted as it is)" : "a fresh copy of the worktree";
+  const header = `[Ran in the run's sandbox, in ${folder} of ${place}: ${status}. The whole output is in ${result.outputFile} there.]`;
   const failures = digest ? [`[The output below is cut; its failure lines:]\n${digest.trimEnd()}`] : [];
   const lead = [header, ...[...notes, ...buildNotes(result)].map((note) => `[${note}]`), ...failures].join("\n");
 

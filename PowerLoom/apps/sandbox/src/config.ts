@@ -64,6 +64,8 @@ function readConfig(): SandboxConfig {
     proxySecret: process.env.SANDBOX_PROXY_SECRET || null,
     imageCatalogPath: process.env.SANDBOX_IMAGES || null,
     ownerPrefix: ownerPrefix(),
+    worktreeVolume: process.env.SANDBOX_WORKTREE_VOLUME || null,
+    worktreeRoot: (process.env.SANDBOX_WORKTREE_ROOT || "/repo-cache").replace(/\/+$/, ""),
     composeProject: process.env.COMPOSE_PROJECT_NAME || null,
   };
 }

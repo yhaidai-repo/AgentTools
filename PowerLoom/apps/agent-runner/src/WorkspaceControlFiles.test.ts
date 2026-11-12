@@ -3,10 +3,11 @@ import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, rmSync, writ
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, it } from "node:test";
-import type { AgentRequest, RepoRef } from "@agenttools/runtime";
+import type { AgentExtensions, AgentRequest, BaseFileRead, OpenedRunRepo, RepoRef, WorktreeGitDirs } from "@agenttools/runtime";
 import type { GitIdentityEnv } from "./models/GitIdentityEnv";
 import type { GsdWorktreeOptions } from "./models/GsdWorktreeOptions";
 import type { WorkspaceRepos } from "./models/WorkspaceRepos";
+import { SandboxWorktreePrep } from "./SandboxWorktreePrep";
 import { WorkspaceResolver } from "./WorkspaceResolver";
 
 // A file mode does not stop the root user.
@@ -26,6 +27,34 @@ class FakeRepos implements WorkspaceRepos {
   }
 
   release(): void {}
+
+  async recordForeignRefs(): Promise<void> {}
+
+  async openRunRepo(): Promise<OpenedRunRepo> {
+    throw new Error("these tests run no sandbox");
+  }
+
+  async markRunRepoDone(): Promise<void> {}
+
+  async controlFilesChangedSince(): Promise<string[]> {
+    return [];
+  }
+
+  async readBaseFile(): Promise<BaseFileRead> {
+    return { found: false, reason: "none in these tests" };
+  }
+
+  async restoreForeignRefs(): Promise<string[]> {
+    return [];
+  }
+
+  async heldReason(): Promise<string | null> {
+    return null;
+  }
+
+  async worktreeGitDirs(): Promise<WorktreeGitDirs | null> {
+    return { commonDir: this.cacheGit, adminDir: join(this.cacheGit, "worktrees", "wt") };
+  }
 
   // The repo is cloned once; later runs find its config and hooks as they are.
   private writeOnce(file: string, content: string): void {
@@ -55,6 +84,10 @@ class FakeGsd {
 
     return env;
   }
+
+  async extensionsOf(): Promise<AgentExtensions> {
+    return { plugins: [], skills: [], agents: {}, settings: {} };
+  }
 }
 
 function write(file: string, content: string): void {
@@ -79,7 +112,7 @@ function setup(): { resolver: WorkspaceResolver; worktree: string; cacheGit: str
 
   roots.push(root);
 
-  return { cacheGit, resolver: new WorkspaceResolver(new FakeRepos(cacheGit), new FakeGsd(), { worktreeRoot: join(root, "worktrees"), gsdCore: "gsd-core", identities: { of: async () => identity } }, { current: null }, { current: null }), worktree };
+  return { cacheGit, resolver: new WorkspaceResolver(new FakeRepos(cacheGit), new FakeGsd(), { worktreeRoot: join(root, "worktrees"), gsdCore: "gsd-core", identities: { of: async () => identity }, sandboxPrep: new SandboxWorktreePrep() }, { current: null }, { current: null }), worktree };
 }
 
 function request(gsd: boolean): AgentRequest {

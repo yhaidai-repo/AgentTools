@@ -2,6 +2,7 @@ import { agentFilesOnBranch, git } from "@agenttools/runtime";
 import type { BuildCommit } from "@powerloom/db";
 import { WorktreePlanningFolder } from "../planning/WorktreePlanningFolder";
 import type { PlanningFolder } from "../planning/models/PlanningFolder";
+import type { PlanningInspector } from "../planning/PlanningInspector";
 import type { BuildSource } from "./models/BuildSource";
 
 const GIT_TIMEOUT_MS = 60_000;
@@ -12,8 +13,8 @@ const FIELD = "\u001f";
 export class WorktreeBuildSource implements BuildSource {
   readonly planning: PlanningFolder;
 
-  constructor(private readonly worktree: string) {
-    this.planning = new WorktreePlanningFolder(worktree);
+  constructor(private readonly worktree: string, inspector: PlanningInspector) {
+    this.planning = new WorktreePlanningFolder(worktree, inspector);
   }
 
   async commits(base: string): Promise<BuildCommit[]> {

@@ -1,3 +1,4 @@
+import type Docker from "dockerode";
 import type { ContainerCreateOptions, HostConfig } from "dockerode";
 import { PACKAGES, SANDBOX_EXPIRES_LABEL, SANDBOX_LABEL, SANDBOX_OWNER_LABEL, SANDBOX_STACK_LABEL, WORKSPACE } from "@powerloom/sandbox";
 import type { SandboxConfig } from "../models/SandboxConfig";
@@ -20,19 +21,23 @@ const OFFLINE_ENV = [`RestoreSources=${PACKAGES}/nuget`, "NuGetAudit=false", "np
 export const NUGET_TMP = "/tmp/nuget";
 const NUGET_SCRATCH_ENV = [`NUGET_HTTP_CACHE_PATH=${NUGET_TMP}/http-cache`, `NUGET_PLUGINS_CACHE_PATH=${NUGET_TMP}/plugins-cache`, `NUGET_SCRATCH=${NUGET_TMP}/scratch`];
 
+const TRUST_ALL_FOLDERS = ["GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=safe.directory", "GIT_CONFIG_VALUE_0=*"];
+
 // The isolation is the enforcement (user decision 2026-10-28): no network, nothing of the host or the runner (no env,
 // no mounts but its own volumes), not root, a read-only root, no capabilities, no privilege gain, and hard limits.
 // Nothing the caller sends reaches these options except the owner and the expiry, which are labels only, and the
 // package cache's key, only as part of a volume name (packagesVolumeOf).
 // `packages`: the packages volume (PackagesVolume), written by restores, read-only here.
-export function sandboxContainerOptions(config: SandboxConfig, image: string, packages: string, id: string, owner: string, expiresAt: Date): ContainerCreateOptions {
+// `worktree`: the mounts of the run's worktree (worktreeMounts), when it has one; git then trusts every folder (the volume's
+// files belong to the runner's uid and to this one, and the root filesystem is read-only, so the setting comes by environment).
+export function sandboxContainerOptions(config: SandboxConfig, image: string, packages: string, id: string, owner: string, expiresAt: Date, worktree: Docker.MountSettings[] = []): ContainerCreateOptions {
   return {
     name: `powerloom-sandbox-${id}`,
     Image: image,
     Cmd: ["sleep", "infinity"],
     User: SANDBOX_USER,
     WorkingDir: WORKSPACE,
-    Env: [...sandboxEnv(), ...OFFLINE_ENV],
+    Env: [...sandboxEnv(), ...OFFLINE_ENV, ...(worktree.length > 0 ? TRUST_ALL_FOLDERS : [])],
     Labels: labels(config, "sandbox-run", id, owner, expiresAt),
     NetworkDisabled: true,
     HostConfig: {
@@ -40,7 +45,7 @@ export function sandboxContainerOptions(config: SandboxConfig, image: string, pa
       NetworkMode: "none",
       // An anonymous workspace volume, removed with the container and filled from the image's /workspace (owned by the
       // user); the packages volume read-only.
-      Mounts: [{ Type: "volume", Source: "", Target: WORKSPACE }, { Type: "volume", Source: packages, Target: PACKAGES, ReadOnly: true }],
+      Mounts: [{ Type: "volume", Source: "", Target: WORKSPACE }, { Type: "volume", Source: packages, Target: PACKAGES, ReadOnly: true }, ...worktree],
     },
   };
 }

@@ -9,6 +9,7 @@ import type { RunWorktree } from "./models/RunWorktree";
 import type { SandboxRouteParts } from "./models/SandboxRouteParts";
 import { failureDigestCommand, routedText } from "./routedOutput";
 import { sandboxFolderOf, withSandboxPaths } from "./routedPaths";
+import { folderInMount } from "./mountedFolder";
 import { resourceOf } from "./sandboxResults";
 
 // A build may run as long as the sandbox lets a command run; a shorter timeout from the call is raised to this.
@@ -63,25 +64,36 @@ export class SandboxShellRoute implements ShellRoute {
       return notRun(ready.reason);
     }
 
-    const repoFolder = `${this.parts.sandbox.info!.workspace}/${worktree.repo}`;
-    const folder = sandboxFolderOf(worktree.path, cwd, repoFolder);
-    const sandboxCommand = withOwnExitCode(withSandboxPaths(command, worktree.path, repoFolder));
-    const answer = await this.loggedRun(sandboxCommand, folder, Math.max(timeoutMs ?? 0, ROUTED_TIMEOUT_MS));
+    const place = this.placeOf(worktree, command, cwd);
+    const answer = await this.loggedRun(place.command, place.folder, Math.max(timeoutMs ?? 0, ROUTED_TIMEOUT_MS));
 
     if (!answer.ok) {
       return notRun(answer.message);
     }
 
-    const output = routedText(folder, answer.value, ready.notes, await this.failureDigest(answer.value));
+    const output = routedText(place.folder, answer.value, ready.notes, await this.failureDigest(answer.value), place.isLive);
 
     return { ran: true, exitCode: exitCodeOf(answer.value), output, problem: ready.notes.join(" ") || null };
+  }
+
+  // A mounted worktree is the sandbox's own: the command runs where the shell is, as it is. Without a mount the repo is a copy
+  // in /workspace, and the worktree's paths are turned into the copy's.
+  private placeOf(worktree: RunWorktree, command: string, cwd: string): { command: string; folder: string; isLive: boolean } {
+    if (this.parts.handle.mounted) {
+      return { command: withOwnExitCode(command), folder: folderInMount(worktree.path, cwd), isLive: true };
+    }
+
+    const repoFolder = `${this.parts.sandbox.info!.workspace}/${worktree.repo}`;
+
+    return { command: withOwnExitCode(withSandboxPaths(command, worktree.path, repoFolder)), folder: sandboxFolderOf(worktree.path, cwd, repoFolder), isLive: false };
   }
 
   // The sandbox with the worktree's current files: opened (which copies them) or synced, and its packages restored once.
   private async freshCopy(worktree: RunWorktree): Promise<{ ok: true; notes: string[] } | { ok: false; reason: string }> {
     const { tools, sandbox } = this.parts;
     const isCopied = sandbox.info !== null && sandbox.repos.includes(worktree.repo);
-    const copied = isCopied ? await tools.sync.handler({}) : await tools.open.handler({ repos: [worktree.repo] });
+    // A mounted worktree needs no sync: the sandbox sees its files as they are.
+    const copied = isCopied ? (this.parts.handle.mounted ? { isError: false, text: "" } : await tools.sync.handler({})) : await tools.open.handler({ repos: [worktree.repo] });
 
     if (copied.isError) {
       return { ok: false, reason: copied.text };

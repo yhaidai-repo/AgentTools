@@ -47,7 +47,7 @@ describe("AgentShellEnv", () => {
     assert.notEqual(value("HOME"), scratch.home);
     assert.equal(value("GIT_AUTHOR_NAME"), "Ada User");
     assert.equal(value("GIT_TERMINAL_PROMPT"), "0");
-    assert.equal(value("GIT_CONFIG_COUNT"), "3");
+    assert.equal(value("GIT_CONFIG_COUNT"), "5");
     assert.equal(value("GIT_CONFIG_KEY_1"), "core.hooksPath");
     assert.equal(value("GIT_CONFIG_VALUE_1"), "/dev/null");
   });

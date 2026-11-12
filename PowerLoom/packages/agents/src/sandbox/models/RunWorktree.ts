@@ -5,4 +5,9 @@ export interface RunWorktree {
   repo: string;
   /** The worktree's folder on the runner. */
   path: string;
+  /** The run's own git dir and the shared clone's object store (read-only), which the sandbox mounts at the same paths; a worktree without them is not mounted. */
+  runRepo?: string;
+  objectsDir?: string;
+  /** Mount them all read-only: a throwaway sandbox that only makes the bundle of a run that was cut off. */
+  readOnly?: boolean;
 }

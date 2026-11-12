@@ -175,6 +175,16 @@ describe("CommonConfigGuard config", () => {
     assert.deepEqual(fixture.restored[0].sort(), ["core.fsmonitor", "extensions.worktreeconfig", "remote.origin.url", "user.email"]);
   });
 
+  it("removes core.sharedRepository, whatever its value: no process but the runner's writes a clone any more, so nothing shares it", async () => {
+    const fixture = setup();
+
+    fixture.scratch.run("git config core.sharedRepository group", fixture.cache);
+
+    await fixture.guard.adopt(fixture.cache, REMOTE);
+
+    assert.doesNotMatch(fixture.config(), /sharedrepository/i);
+  });
+
   it("removes only the foreign value of a key that holds several: the clone's own fetch spec stays", async () => {
     const fixture = setup();
 

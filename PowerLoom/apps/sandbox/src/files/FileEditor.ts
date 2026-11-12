@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import type { EditApplied, EditRequest, FileWritten, PatchApplied, WriteFileRequest } from "@powerloom/sandbox";
+import { WORKSPACE, type EditApplied, type EditRequest, type FileWritten, type PatchApplied, type WriteFileRequest } from "@powerloom/sandbox";
 import { editText } from "../edit/editText";
 import type { FileStore } from "../models/FileStore";
 import type { Outcome } from "../models/Outcome";
@@ -12,7 +12,10 @@ const MAX_WRITE_BYTES = 1024 * 1024;
 
 // The sandbox's file tools: a patch (Codex's format), a string edit (Claude's Edit) and a whole-file write.
 export class FileEditor {
-  constructor(private readonly files: FileStore) {}
+  constructor(
+    private readonly files: FileStore,
+    private readonly roots: readonly string[] = [WORKSPACE],
+  ) {}
 
   async applyPatch(patch: string): Promise<Outcome<PatchApplied>> {
     const parsed = PatchParser.parse(patch);
@@ -21,7 +24,7 @@ export class FileEditor {
       return parsed;
     }
 
-    const operations = inWorkspace(parsed.value);
+    const operations = inWorkspace(parsed.value, this.roots);
 
     if (!operations.ok) {
       return operations;
@@ -33,7 +36,7 @@ export class FileEditor {
   }
 
   async edit(request: EditRequest): Promise<Outcome<EditApplied>> {
-    const path = workspacePath(request.path);
+    const path = workspacePath(request.path, this.roots);
 
     if (!path.ok) {
       return path;
@@ -57,7 +60,7 @@ export class FileEditor {
   }
 
   async writeFile(request: WriteFileRequest): Promise<Outcome<FileWritten>> {
-    const path = workspacePath(request.path);
+    const path = workspacePath(request.path, this.roots);
     const bytes = Buffer.byteLength(request.content, "utf8");
 
     if (!path.ok) {
@@ -75,11 +78,11 @@ export class FileEditor {
 }
 
 // Every path of the patch as an absolute workspace path; one outside it refuses the whole patch.
-function inWorkspace(operations: PatchOperation[]): Outcome<PatchOperation[]> {
+function inWorkspace(operations: PatchOperation[], roots: readonly string[]): Outcome<PatchOperation[]> {
   const resolved: PatchOperation[] = [];
 
   for (const operation of operations) {
-    const one = resolvedOperation(operation);
+    const one = resolvedOperation(operation, roots);
 
     if (!one.ok) {
       return one;
@@ -91,9 +94,9 @@ function inWorkspace(operations: PatchOperation[]): Outcome<PatchOperation[]> {
   return { ok: true, value: resolved };
 }
 
-function resolvedOperation(operation: PatchOperation): Outcome<PatchOperation> {
-  const path = workspacePath(operation.path);
-  const moveTo = operation.kind === "update" && operation.moveTo !== null ? workspacePath(operation.moveTo) : null;
+function resolvedOperation(operation: PatchOperation, roots: readonly string[]): Outcome<PatchOperation> {
+  const path = workspacePath(operation.path, roots);
+  const moveTo = operation.kind === "update" && operation.moveTo !== null ? workspacePath(operation.moveTo, roots) : null;
 
   if (!path.ok) {
     return path;
