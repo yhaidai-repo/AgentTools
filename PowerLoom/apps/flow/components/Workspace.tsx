@@ -91,7 +91,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
   const matching = useMemo(() => matchingPipelines(views, query), [views, query]);
   const dimmed = useMemo(() => new Set(matching ? views.filter((view) => !matching.has(view.id)).map((view) => view.id) : []), [matching, views]);
   const drawn = useMemo(() => withFrames(graph.nodes, { collapsed: prefs.collapsed, dimmed }), [graph.nodes, prefs.collapsed, dimmed]);
-  const minimap = useMemo(() => minimapLooks(palette.order), [palette.order]);
+  const minimap = useMemo(() => minimapLooks(palette.colors), [palette.colors]);
   const loops = useMemo(() => workspaceLoops(graph.nodes, graph.edges, prefs.collapsed), [graph.nodes, graph.edges, prefs.collapsed]);
   const loopChips = useMemo(() => dimmedChips(loops.chips, dimmed), [loops.chips, dimmed]);
   const loopMaxima = useRef(new Map<string, number>());
@@ -213,7 +213,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
   const initialFit = useMemo(() => ({ padding: focusFlowId ? 0.2 : 0.15, maxZoom: 1, nodes: focusFlowId ? [{ id: focusFlowId }] : undefined }), [focusFlowId]);
 
   return (
-    <PipelineContext.Provider value={{ views: graph.views, actions: headerActions, agentOrder: palette.order, pausedAgents }}>
+    <PipelineContext.Provider value={{ views: graph.views, actions: headerActions, agentColors: palette.colors, pausedAgents }}>
       <div className="workspace">
         {prefs.ready && (
           <ReactFlow

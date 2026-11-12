@@ -15,7 +15,7 @@ const definition: FlowDefinition = {
   edges: [{ id: "e1", from: "plan", to: "build", kind: "required" }],
 };
 
-const agents = stepAgentsOf({ agents: [{ id: "planner", label: "Planner" }, { id: "builder", label: "Builder" }], order: ["planner", "builder"] });
+const agents = stepAgentsOf({ agents: [{ id: "planner", label: "Planner" }, { id: "builder", label: "Builder" }], colors: [{ id: "planner" }, { id: "builder" }] });
 
 function task(id: string, nodeId: string, overrides: Partial<TaskBlockTask> = {}): TaskBlockTask {
   return { id, kind: "planning", status: "done", assignee: "agent:planner", heldBy: [], parentId: null, title: id, nodeId, data: { key: null, dependsOn: null }, updatedAt: "2026-11-08T10:00:00Z", runs: [], ...overrides };
@@ -49,6 +49,13 @@ describe("blockStepsOf", () => {
     assert.equal(first.type === "agent" && first.agentLabel, "Planner");
     assert.equal(first.type === "agent" && first.color, "var(--series-1)");
     assert.deepEqual(first.type === "agent" && first.runs.map((run) => run.id), [19, 18]);
+  });
+
+  it("colours a step in the colour chosen for its agent, and the other steps by their slot", () => {
+    const chosen = stepAgentsOf({ agents: [{ id: "planner", label: "Planner" }, { id: "builder", label: "Builder" }], colors: [{ id: "planner", color: "#12ab34" }, { id: "builder" }] });
+    const steps = blockStepsOf({ id: "FX-1", status: "running", tasks: [] }, definition, chosen);
+
+    assert.deepEqual(steps.map((step) => step.type === "agent" && step.color), ["#12ab34", "var(--series-2)"]);
   });
 
   it("shows each agent step's task title, and none for a step without a task", () => {

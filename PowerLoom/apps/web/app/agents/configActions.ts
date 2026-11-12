@@ -44,6 +44,21 @@ export async function saveAgentAction(_previous: ActionResult | null, form: Form
   return { ok: true, message: `${current.label} saved. The agent-runner applies it right away.` };
 }
 
+// The colour picker on the agent's page saves at once, apart from the form: only the colour changes (agent.update), and
+// null is Auto, the colour of its position in the list.
+export async function saveAgentColorAction(agentId: string, color: string | null): Promise<ActionResult> {
+  const saved = await runWebCommand(updateAgentCommand, { id: agentId, color });
+
+  if (!saved.ok) {
+    return { ok: false, message: saved.error };
+  }
+
+  revalidatePath("/agents");
+  revalidatePath(`/agents/${agentId}/config`);
+
+  return { ok: true, message: "Colour saved." };
+}
+
 // A new agent (user decision 2026-10-23; the Config form itself since 2026-10-24): the whole form on the template's
 // defaults, a skill written with it, through agent.create. It runs on the generic executor.
 export async function createAgentAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {

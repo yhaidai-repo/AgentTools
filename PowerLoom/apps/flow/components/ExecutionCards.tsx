@@ -1,5 +1,6 @@
 "use client";
 
+import type { AgentColorSource } from "@powerloom/ui";
 import { useMemo } from "react";
 import type { ExecutionView } from "@/lib/views";
 import type { FlowAgent } from "@/models/FlowAgent";
@@ -14,17 +15,17 @@ interface ExecutionCardsProps {
   /** Each flow's newest execution in full. */
   latest: ExecutionView[];
   agents: FlowAgent[];
-  /** Every stored agent's id in the config's order: a step card's colour is its agent's slot here. */
-  agentOrder: string[];
+  /** Every stored agent in the config's order with its chosen colour: a step card's colour is its agent's. */
+  agentColors: AgentColorSource[];
   /** The flow `?flow=` named: its card is scrolled to and highlighted. */
   focusFlowId: string | null;
 }
 
 // The Executions page: one card per flow on its newest execution, the latest activity first, in a responsive grid; the
 // card's footer steps to the newer or older execution.
-export function ExecutionCards({ lists, latest, agents, agentOrder, focusFlowId }: ExecutionCardsProps) {
+export function ExecutionCards({ lists, latest, agents, agentColors, focusFlowId }: ExecutionCardsProps) {
   const { frames, show, reload, follow } = useShownExecutions(lists, latest);
-  const stepAgents = useMemo<StepAgents>(() => ({ labels: new Map(agents.map((agent) => [agent.id, agent.label])), order: agentOrder }), [agents, agentOrder]);
+  const stepAgents = useMemo<StepAgents>(() => ({ labels: new Map(agents.map((agent) => [agent.id, agent.label])), colors: agentColors }), [agents, agentColors]);
 
   if (lists.length === 0) {
     return <p className="empty-note">No executions yet</p>;

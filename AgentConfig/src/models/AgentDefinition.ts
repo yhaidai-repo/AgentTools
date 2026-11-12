@@ -13,6 +13,8 @@ export interface AgentDefinition {
   label: string;
   description: string;
   enabled: boolean;
+  /** The colour the agent is drawn in, `#rrggbb`; unset = the palette colour of its position in the list. */
+  color?: string;
   /** Cron expression, or null for manual runs only. */
   schedule: string | null;
   model: ModelChoice;

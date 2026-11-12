@@ -6,6 +6,7 @@ import { AutoRefresh } from "../components/AutoRefresh";
 import { Panel } from "../components/Panel";
 import { runEndPanel } from "../lib/runOutcomes";
 import { outputProducers } from "../lib/sessionLooks";
+import type { AgentColorSource } from "../models/AgentColorSource";
 import type { Crumb } from "../models/Crumb";
 import type { RunHrefs } from "../models/RunHrefs";
 import { RunCaptures } from "./RunCaptures";
@@ -21,7 +22,7 @@ const LARGE_TRACE_EVENTS = 1500;
 
 interface RunDetailProps {
   data: RunPageData;
-  palette: string[];
+  palette: AgentColorSource[];
   /** Where the page sits: the app's lists above it, the run itself last. */
   crumbs: Crumb[];
   hrefs: RunHrefs;

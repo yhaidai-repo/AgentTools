@@ -1,3 +1,4 @@
+import type { AgentColorSource } from "@powerloom/ui";
 import { Fragment } from "react";
 import { AgentDots } from "@/components/AgentDots";
 import { TimeAgo } from "@/components/TimeAgo";
@@ -6,7 +7,7 @@ import type { ToolCatalogRow } from "@/lib/toolUsage";
 // Every tool the agents' latest runs and the latest chat were given, used or not (user request 2026-10-25), grouped by
 // what gives it: every agent, a grant on the Config page, the skills, the PowerLoom commands. A tool of a grant no agent
 // has appears once an agent with it has run.
-export function AllToolsPanel({ rows, palette }: { rows: ToolCatalogRow[]; palette: string[] }) {
+export function AllToolsPanel({ rows, palette }: { rows: ToolCatalogRow[]; palette: AgentColorSource[] }) {
   return (
     <details className="panel fold-panel">
       <summary>
@@ -18,7 +19,7 @@ export function AllToolsPanel({ rows, palette }: { rows: ToolCatalogRow[]; palet
   );
 }
 
-function ToolTable({ rows, palette }: { rows: ToolCatalogRow[]; palette: string[] }) {
+function ToolTable({ rows, palette }: { rows: ToolCatalogRow[]; palette: AgentColorSource[] }) {
   if (rows.length === 0) {
     return <p className="panel-body hint">No run or chat has recorded its tools yet: they appear after the next run.</p>;
   }
@@ -42,7 +43,7 @@ function ToolTable({ rows, palette }: { rows: ToolCatalogRow[]; palette: string[
   );
 }
 
-function ToolRow({ row, palette }: { row: ToolCatalogRow; palette: string[] }) {
+function ToolRow({ row, palette }: { row: ToolCatalogRow; palette: AgentColorSource[] }) {
   return (
     <tr>
       <td className="title"><span className="mono resource-name">{row.name}</span><span className="note-path">{row.summary}</span></td>

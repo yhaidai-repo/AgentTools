@@ -1,12 +1,13 @@
 import { PostgresAgentConfigStore, type AgentDefinition } from "@agenttools/config";
 import { withoutRetiredAgents } from "@powerloom/core";
+import type { AgentColorSource } from "@powerloom/ui";
 import type { FlowAgent } from "@/models/FlowAgent";
 import { getPool } from "./db";
 
 export interface AgentPalette {
   agents: FlowAgent[];
-  /** Every stored agent's id in the config's order (retired ones too): an agent's slot, and so its colour, on the canvas. */
-  order: string[];
+  /** Every stored agent (retired ones too) in the config's order with its chosen colour: an agent's colour on the canvas is the chosen one, else its slot here. */
+  colors: AgentColorSource[];
   /** Where the list came from: the DB, or the stub (FLOW_AGENTS_STUB=1). */
   source: "database" | "stub";
   /** Set when the DB read failed; the palette is then empty. */
@@ -17,22 +18,26 @@ export interface AgentPalette {
 // FLOW_AGENTS_STUB=1 serves a fixed list instead, for a PC without the compose stack.
 export async function loadAgentPalette(): Promise<AgentPalette> {
   if (process.env.FLOW_AGENTS_STUB === "1") {
-    return { agents: STUB_AGENTS, order: STUB_AGENTS.map((agent) => agent.id), source: "stub", error: null };
+    return { agents: STUB_AGENTS, colors: STUB_AGENTS.map((agent) => ({ id: agent.id })), source: "stub", error: null };
   }
 
   try {
     const definitions = await new PostgresAgentConfigStore(getPool()).list();
 
-    return { agents: paletteAgentsOf(definitions), order: definitions.map((agent) => agent.id), source: "database", error: null };
+    return { agents: paletteAgentsOf(definitions), colors: colorsOf(definitions), source: "database", error: null };
   } catch (error) {
-    return { agents: [], order: [], source: "database", error: error instanceof Error ? error.message : String(error) };
+    return { agents: [], colors: [], source: "database", error: error instanceof Error ? error.message : String(error) };
   }
 }
 
-// Every stored agent's id in the config's order (retired ones too): an agent keeps its colour on the run pages whatever
-// the palette shows.
-export async function loadAgentIds(): Promise<string[]> {
-  return (await new PostgresAgentConfigStore(getPool()).list()).map((agent) => agent.id);
+// Every stored agent in the config's order (retired ones too): an agent keeps its colour on the run pages whatever the
+// palette shows.
+export async function loadAgentColors(): Promise<AgentColorSource[]> {
+  return colorsOf(await new PostgresAgentConfigStore(getPool()).list());
+}
+
+function colorsOf(definitions: AgentDefinition[]): AgentColorSource[] {
+  return definitions.map((agent) => ({ id: agent.id, color: agent.color }));
 }
 
 // An agent's name as people read it; null when it is no longer configured.

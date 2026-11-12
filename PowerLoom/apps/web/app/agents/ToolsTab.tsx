@@ -1,5 +1,7 @@
+import type { AgentColorSource } from "@powerloom/ui";
 import type { ReactNode } from "react";
 import { AgentDots } from "@/components/AgentDots";
+import { loadAgentColors } from "@/lib/loadAgentColors";
 import { LinkPicker } from "@/components/LinkPicker";
 import { Pager } from "@/components/Pager";
 import { Panel } from "@/components/Panel";
@@ -44,7 +46,7 @@ export async function ToolsTab({ vault, params, tabs }: { vault: string; params:
   const usage = resourceUsage(configured, calls, await latestCalls(db, vault));
   const used = usage.filter(isUsed).sort((a, b) => b.calls - a.calls).slice(0, MOST_USED);
   const unused = usage.filter((entry) => !isUsed(entry)).sort((a, b) => (a.lastUsed?.getTime() ?? 0) - (b.lastUsed?.getTime() ?? 0));
-  const palette = agents.filter((choice) => choice !== ALL_AGENTS);
+  const palette = await loadAgentColors();
   const tools = toolsOfAgent(toolCatalog(await readToolOffers(db, vault), calls, await latestToolCalls(db, vault)), agent);
   const size = CALL_PAGE_SIZES.includes(Number(params.size)) ? Number(params.size) : CALL_PAGE_SIZES[0];
   const pages = Math.max(Math.ceil(calls.length / size), 1);
@@ -77,7 +79,7 @@ export async function ToolsTab({ vault, params, tabs }: { vault: string; params:
   );
 }
 
-function ResourceTable({ rows, palette, empty }: { rows: ResourceUsage[]; palette: string[]; empty: string }) {
+function ResourceTable({ rows, palette, empty }: { rows: ResourceUsage[]; palette: AgentColorSource[]; empty: string }) {
   if (rows.length === 0) {
     return <p className="panel-body hint">{empty}</p>;
   }

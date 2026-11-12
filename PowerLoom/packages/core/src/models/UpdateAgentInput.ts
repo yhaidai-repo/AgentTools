@@ -6,6 +6,8 @@ export interface UpdateAgentInput {
   label?: string;
   description?: string;
   enabled?: boolean;
+  /** The colour the agent is drawn in (`#rrggbb`); null puts it back on the colour of its position in the list. */
+  color?: string | null;
   /** A cron, or null for manual runs only. */
   schedule?: string | null;
   model?: ModelChoice;

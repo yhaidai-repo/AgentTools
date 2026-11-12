@@ -1,3 +1,4 @@
+import type { AgentColorSource } from "@powerloom/ui";
 import type { FailureReportGroup } from "@powerloom/core";
 import { AgentDots } from "@/components/AgentDots";
 import { Panel } from "@/components/Panel";
@@ -5,7 +6,7 @@ import { TimeAgo } from "@/components/TimeAgo";
 
 // What agents and chats reported about failures (report_failure, failure_report): the same cause in many runs is the
 // top row. Their claims; the calls themselves are in the log below.
-export function ReportedProblems({ groups, palette }: { groups: FailureReportGroup[]; palette: string[] }) {
+export function ReportedProblems({ groups, palette }: { groups: FailureReportGroup[]; palette: AgentColorSource[] }) {
   return (
     <Panel title={<span>Reported by agents <small>the most reported cause first · the failed calls are in the log below</small></span>} aside={<small>{groups.length}</small>} table>
       {groups.length === 0 ? <p className="panel-body hint">No problems reported in the period.</p> : <GroupTable groups={groups} palette={palette} />}
@@ -13,7 +14,7 @@ export function ReportedProblems({ groups, palette }: { groups: FailureReportGro
   );
 }
 
-function GroupTable({ groups, palette }: { groups: FailureReportGroup[]; palette: string[] }) {
+function GroupTable({ groups, palette }: { groups: FailureReportGroup[]; palette: AgentColorSource[] }) {
   return (
     <table className="data-table vault-table tools-table">
       <thead>
