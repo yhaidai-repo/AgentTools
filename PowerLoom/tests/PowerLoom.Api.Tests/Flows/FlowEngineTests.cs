@@ -47,6 +47,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
+        await FlowTestExecutions.CancelActiveAsync(db);
         await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id IN ({Planner}, {Builder}, {Refiner})");
         await _ado.RestoreAsync(db);
     }
@@ -174,7 +175,6 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     {
         var flow = await SaveFlowAsync("Cancel me", Linear(Builder));
         var (failing, _) = await RunAsync(flow.Id, PbiTarget());
-        var (cancelling, _) = await RunAsync(flow.Id, PbiTarget());
         var first = Assert.Single(await TasksOfAsync(failing.Id));
 
         // A person cancels the first node's task: the close endpoint's hook fails the execution; nothing follows.
@@ -188,7 +188,8 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Single(await TasksOfAsync(failing.Id));
         Assert.Equal([("plan", first.Id, "cancelled", 0, Builder, Planning), ("build", null, "skipped", 0, Builder, Building), ("review", null, "skipped", 0, Builder, Reviewing)], Shaped(await StepsAsync(failing.Id)));
 
-        // The user cancels the other execution: its waiting agent task is cancelled as a person would.
+        // The user cancels the next execution on the PBI: its waiting agent task is cancelled as a person would.
+        var (cancelling, _) = await RunAsync(flow.Id, PbiTarget());
         var waiting = Assert.Single(await TasksOfAsync(cancelling.Id));
         var cancelled = await host.Host.PostJson(new { }, $"/api/flow-executions/{cancelling.Id}/cancel").Receive<FlowExecutionView>();
         var task = await LoadTaskAsync(waiting.Id);
@@ -355,7 +356,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
 
         var (taken, _) = await RunAsync(flow.Id, TaskTarget("FT-70411-104"));
 
-        Assert.Contains($"is already in flow execution {taken.Id}", await RefusedAsync(flow.Id, TaskTarget("FT-70411-104"), 409));
+        Assert.Contains($"{taken.Id} (flow \"Take it\") is still active on task FT-70411-104: a task has one active flow execution at a time", await RefusedAsync(flow.Id, TaskTarget("FT-70411-104"), 409));
         Assert.Equal(1, await ExecutionCountAsync(flow.Id));
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{taken.Id}/cancel").Receive<FlowExecutionView>();
@@ -486,12 +487,12 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await SetRunConfigAsync("FT-70411-109", """{"approval":"auto"}""");
         await SeedTaskAsync("FT-70411-110");
 
-        var (task, _) = await RunAsync(asking.Id, TaskTarget("FT-70411-109"));
-        var (pbi, _) = await RunAsync(asking.Id, PbiTarget());
+        var task = await RunAndCancelAsync(asking.Id, TaskTarget("FT-70411-109"));
+        var pbi = await RunAndCancelAsync(asking.Id, PbiTarget());
         var newTask = NewTaskTarget("Write the report", "Describe the report");
-        var (created, _) = await RunAsync(asking.Id, newTask with { Target = newTask.Target with { Approval = "auto" } });
-        var (autoTask, _) = await RunAsync(automatic.Id, TaskTarget("FT-70411-110"));
-        var (autoPbi, _) = await RunAsync(automatic.Id, PbiTarget());
+        var created = await RunAndCancelAsync(asking.Id, newTask with { Target = newTask.Target with { Approval = "auto" } });
+        var autoTask = await RunAndCancelAsync(automatic.Id, TaskTarget("FT-70411-110"));
+        var autoPbi = await RunAndCancelAsync(automatic.Id, PbiTarget());
 
         Assert.Equal(("ask", "auto"), (asking.Approval, automatic.Approval));
         Assert.All(new[] { task, pbi, created }, execution => Assert.Equal("ask", execution.Definition.Approval));
@@ -503,9 +504,6 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(("auto", Building, Building), RunConfigOf(Assert.Single(await TasksOfAsync(autoTask.Id))));
         Assert.Equal(("auto", Building, Building), RunConfigOf(Assert.Single(await TasksOfAsync(autoPbi.Id))));
         Assert.Contains("Run config approval \"maybe\" isn't \"ask\" or \"auto\".", await RefusedAsync(asking.Id, newTask with { Target = newTask.Target with { Approval = "maybe" } }, 400));
-
-        foreach (var execution in new[] { task, pbi, created, autoTask, autoPbi })
-            await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     // Approval ask is the user's setting (decision 2026-11-07), held by the code: packages/agents flowCalls puts the review the
@@ -738,6 +736,16 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         var session = await host.Host.Services.TrackActivity().Timeout(Timeout).ExecuteAndWaitAsync((Func<IMessageContext, Task>)(async _ => execution = FlowRunsOnPbi.IsPbiTarget(input) ? await FlowRunsOnPbi.RunAsync(host, flowId, input) : await host.Host.PostJson(input, $"/api/flows/{flowId}/run").Receive<FlowExecutionView>()));
 
         return (execution!, session);
+    }
+
+    // A PBI holds one active execution at a time (FlowTargetGuard): a test that starts several on the PBI ends each before the next.
+    private async Task<FlowExecutionView> RunAndCancelAsync(string flowId, RunFlowInput input)
+    {
+        var (execution, _) = await RunAsync(flowId, input);
+
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+
+        return execution;
     }
 
     private async Task<string> RefusedAsync(string flowId, RunFlowInput input, int status)

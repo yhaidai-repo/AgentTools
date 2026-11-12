@@ -695,6 +695,8 @@ export const flowExecution = pgTable("flow_execution", {
   targetKind: text("target_kind").$type<FlowTargetKind>().notNull(),
   pbiId: integer("pbi_id"),
   itemId: text("item_id"),
+  targetPbiId: integer("target_pbi_id"), // what it holds while active (one active execution per PBI and per task, the backend writes both): its target's PBI
+  targetItemId: text("target_item_id"), // and its target task
   triggerEventId: bigint("trigger_event_id", { mode: "number" }).references((): AnyPgColumn => flowTriggerEvent.id, { onDelete: "set null" }), // the sync event that started it; null for a run started by hand
   startedOverFrom: text("started_over_from").references((): AnyPgColumn => flowExecution.id, { onDelete: "set null" }), // the execution this one started over (any target); it carries no trigger event of its own
   status: text("status").$type<FlowExecutionStatus>().notNull(),
@@ -705,6 +707,9 @@ export const flowExecution = pgTable("flow_execution", {
   index("flow_execution_vault_started_idx").on(t.vault, t.startedAt.desc()),
   index("flow_execution_trigger_event_idx").on(t.triggerEventId).where(sql`${t.triggerEventId} IS NOT NULL`),
   index("flow_execution_started_over_from_idx").on(t.startedOverFrom).where(sql`${t.startedOverFrom} IS NOT NULL`),
+  // One active flow execution per PBI and per task target (user rule 2026-11-12); active is any status but done, failed and cancelled.
+  uniqueIndex("flow_execution_active_pbi_uidx").on(t.targetPbiId).where(sql`${t.targetPbiId} IS NOT NULL AND ${t.status} NOT IN ('done', 'failed', 'cancelled')`),
+  uniqueIndex("flow_execution_active_item_uidx").on(t.targetItemId).where(sql`${t.targetItemId} IS NOT NULL AND ${t.status} NOT IN ('done', 'failed', 'cancelled')`),
 ]);
 
 // What the syncs raised for the flows (user decision 2026-11-09): one row per vault, trigger and subject (a bug `adoId:content`,
@@ -720,8 +725,11 @@ export const flowTriggerEvent = pgTable("flow_trigger_event", {
   detail: text("detail"), // why no flow started, when none did
   raisedAt: ts("raised_at").notNull().defaultNow(),
   claimedAt: ts("claimed_at"), // when the message running the event's flows claimed it (outcome running); a claim never finished is taken again after five minutes
+  waitingFor: text("waiting_for").references((): AnyPgColumn => flowExecution.id, { onDelete: "set null" }), // outcome waiting: the execution holding the event's PBI
+  waitingSince: ts("waiting_since"), // since when it waits; it ends as failed after the backend's FlowTriggers:MaxWaitDays
 }, (t) => [
   uniqueIndex("flow_trigger_event_subject_key").on(t.vault, t.trigger, t.subjectKey),
+  index("flow_trigger_event_waiting_idx").on(t.waitingSince).where(sql`${t.outcome} = 'waiting'`),
 ]);
 
 // The vault-review agent's decisions (user decision 2026-10-03): a decided note drops out of its list tools for a while,

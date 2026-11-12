@@ -854,10 +854,18 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("status");
 
+                    b.Property<string>("TargetItemId")
+                        .HasColumnType("text")
+                        .HasColumnName("target_item_id");
+
                     b.Property<string>("TargetKind")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("target_kind");
+
+                    b.Property<int?>("TargetPbiId")
+                        .HasColumnType("integer")
+                        .HasColumnName("target_pbi_id");
 
                     b.Property<long?>("TriggerEventId")
                         .HasColumnType("bigint")
@@ -870,6 +878,14 @@ namespace PowerLoom.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("flow_execution_pkey");
+
+                    b.HasIndex(new[] { "TargetItemId" }, "flow_execution_active_item_uidx")
+                        .IsUnique()
+                        .HasFilter("((target_item_id IS NOT NULL) AND (status <> ALL (ARRAY['done'::text, 'failed'::text, 'cancelled'::text])))");
+
+                    b.HasIndex(new[] { "TargetPbiId" }, "flow_execution_active_pbi_uidx")
+                        .IsUnique()
+                        .HasFilter("((target_pbi_id IS NOT NULL) AND (status <> ALL (ARRAY['done'::text, 'failed'::text, 'cancelled'::text])))");
 
                     b.HasIndex(new[] { "StartedOverFrom" }, "flow_execution_started_over_from_idx")
                         .HasFilter("(started_over_from IS NOT NULL)");
@@ -931,11 +947,22 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("vault");
 
+                    b.Property<string>("WaitingFor")
+                        .HasColumnType("text")
+                        .HasColumnName("waiting_for");
+
+                    b.Property<DateTime?>("WaitingSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("waiting_since");
+
                     b.HasKey("Id")
                         .HasName("flow_trigger_event_pkey");
 
                     b.HasIndex(new[] { "Vault", "Trigger", "SubjectKey" }, "flow_trigger_event_subject_key")
                         .IsUnique();
+
+                    b.HasIndex(new[] { "WaitingSince" }, "flow_trigger_event_waiting_idx")
+                        .HasFilter("(outcome = 'waiting'::text)");
 
                     b.ToTable("flow_trigger_event", (string)null);
                 });
@@ -2763,6 +2790,12 @@ namespace PowerLoom.Persistence.Migrations
                         .HasForeignKey("Vault")
                         .IsRequired()
                         .HasConstraintName("flow_trigger_event_vault_vault_name_fk");
+
+                    b.HasOne("PowerLoom.Persistence.Entities.FlowExecution", null)
+                        .WithMany()
+                        .HasForeignKey("WaitingFor")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("flow_trigger_event_waiting_for_flow_execution_id_fk");
 
                     b.Navigation("VaultNavigation");
                 });
