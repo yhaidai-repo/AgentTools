@@ -1,23 +1,36 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { NO_DIFF_PROGRAMS, RUNNER_GIT_CONFIG } from "../shell/runnerGitConfig";
+import { guardedRepoEnv } from "./repoGuards";
 
 const run = promisify(execFile);
 const MAX_OUTPUT = 20 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 15 * 60_000;
 
 // git without a shell: arguments are passed as-is, so paths and queries can't inject commands.
-// Never interactive (no credential prompt can hang it), and killed after `timeoutMs` with a clear error. `config`:
+// Never interactive (no credential prompt can hang it), never runs a program named in a repo's config or attributes (hooks,
+// file-system monitor, textconv, credential and signing helpers: the repo's shared config can be written by an agent's
+// git, and these would run with the runner's whole environment; see RUNNER_GIT_CONFIG), and killed after `timeoutMs`
+// with a clear error. `config`:
 // `key=value` settings for this command only (e.g. a sign-in header), never stored and left out of error messages.
 export async function git(args: string[], cwd?: string, config: string[] = [], timeoutMs = DEFAULT_TIMEOUT_MS): Promise<string> {
-  const auth = config.flatMap((setting) => ["-c", setting]);
+  const settings = [...RUNNER_GIT_CONFIG, ...config].flatMap((setting) => ["-c", setting]);
+  const repoEnv = await guardedRepoEnv(cwd);
 
   try {
-    const { stdout } = await run("git", [...auth, ...args], { cwd, maxBuffer: MAX_OUTPUT, timeout: timeoutMs, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
+    const { stdout } = await run("git", [...settings, ...withoutDiffPrograms(args)], { cwd, maxBuffer: MAX_OUTPUT, timeout: timeoutMs, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...repoEnv } });
 
     return stdout;
   } catch (error) {
     throw new Error(describeFailure(args, error, timeoutMs));
   }
+}
+
+// A diff, log or show may run the textconv or external diff program a repo's config or attributes name.
+function withoutDiffPrograms(args: string[]): string[] {
+  const [subcommand, ...rest] = args;
+
+  return ["diff", "log", "show"].includes(subcommand) ? [subcommand, ...NO_DIFF_PROGRAMS, ...rest] : args;
 }
 
 export async function gitOrEmpty(args: string[], cwd?: string): Promise<string> {

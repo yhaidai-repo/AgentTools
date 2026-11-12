@@ -1,5 +1,5 @@
 import { MissingGitIdentityError, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
-import type { AgentRequest, AgentWorkspace } from "@agenttools/runtime";
+import { lockControlFiles, unlockControlFiles, type AgentRequest, type AgentWorkspace } from "@agenttools/runtime";
 import { join } from "node:path";
 import { identityEnv } from "./GsdWorktreePreparer";
 import type { GitIdentity } from "./models/GitIdentity";
@@ -74,10 +74,17 @@ export class WorkspaceResolver {
     return identity;
   }
 
+  // The previous run left the worktree's control files read-only (lockControlFiles); the runner writes around them while it
+  // opens and prepares the worktree, and locks them again before the agent's shell starts.
   private async openWorktree(workspace: AgentWorkspace, worktree: string, identity: GitIdentity): Promise<GitIdentityEnv> {
+    await unlockControlFiles(worktree);
     await this.repos.openBranchWorktree(workspace.repo, workspace.baseBranch, workspace.branch, worktree);
 
-    return workspace.gsd ? this.prepareGsd(worktree, workspace, identity) : identityEnv(identity);
+    const env = workspace.gsd ? await this.prepareGsd(worktree, workspace, identity) : identityEnv(identity);
+
+    await lockControlFiles(worktree);
+
+    return env;
   }
 
   private prepareGsd(worktree: string, workspace: AgentWorkspace, identity: GitIdentity): Promise<GitIdentityEnv> {

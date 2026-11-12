@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import type { HookCallback, PreToolUseHookInput } from "@anthropic-ai/claude-agent-sdk";
 import type { AgentRequest } from "../../models/AgentRequest";
 import { RunAbort } from "../../RunAbort";
+import { AgentShellEnv } from "../../shell/AgentShellEnv";
 import { childEnv } from "./childEnv";
 import { buildSdkOptions } from "./sdkOptions";
 import { toolPolicyHook } from "./toolPolicyHook";
@@ -17,7 +18,7 @@ function optionsFor(fields: Partial<AgentRequest> = {}) {
   const abort = new RunAbort(2000);
 
   try {
-    return buildSdkOptions(request(fields), abort, { projectDir: PROJECT_DIR, conversation: undefined, apiProxied: false });
+    return buildSdkOptions(request(fields), abort, { projectDir: PROJECT_DIR, conversation: undefined, apiProxied: false, shellEnv: new AgentShellEnv() });
   } finally {
     abort.dispose();
   }
@@ -152,12 +153,33 @@ describe("childEnv", () => {
     CLAUDE_CODE_ENTRYPOINT: "claude-desktop",
     CLAUDE_AGENT_SDK_VERSION: "0.3.286",
     ANTHROPIC_BASE_URL: "http://localhost:1234",
+    DATABASE_URL: "postgres://runner:password@db/app",
+    SANDBOX_TOKEN: "sandbox-token",
+    BROWSER_TOKEN: "browser-token",
+    CONFLUENCE_API_TOKEN: "confluence-token",
+    POSTGRES_PASSWORD: "password",
+    OPENAI_API_KEY: "openai-key",
+    ProgramFiles: "C:/Program Files",
+    "ProgramFiles(x86)": "C:/Program Files (x86)",
+    HTTPS_PROXY: "http://proxy:3128",
+    NODE_OPTIONS: "--no-network-family-autoselection",
+    CLAUDE_CODE_GIT_BASH_PATH: "C:/Program Files/Git/bin/bash.exe",
   };
 
   it("drops a parent Claude Code session's variables and keeps the OAuth token", () => {
     const env = childEnv(parentEnv, "app/1.0", false);
 
-    assert.deepEqual(env, { PATH: "/bin", CLAUDE_CONFIG_DIR: "/claude", CLAUDE_CODE_OAUTH_TOKEN: "token", CLAUDE_AGENT_SDK_CLIENT_APP: "app/1.0" });
+    assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, "token");
+    assert.equal(env.CLAUDE_CONFIG_DIR, "/claude");
+    assert.equal(env.CLAUDECODE, undefined);
+    assert.equal(env.CLAUDE_CODE_ENTRYPOINT, undefined);
+    assert.equal(env.CLAUDE_AGENT_SDK_VERSION, undefined);
+  });
+
+  it("passes on only what the CLI needs to start, sign in and reach the API, and none of the runner's other secrets", () => {
+    const env = childEnv(parentEnv, "app/1.0", false);
+
+    assert.deepEqual(Object.keys(env).sort(), ["CLAUDE_AGENT_SDK_CLIENT_APP", "CLAUDE_CODE_GIT_BASH_PATH", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR", "HTTPS_PROXY", "NODE_OPTIONS", "PATH", "ProgramFiles", "ProgramFiles(x86)"]);
   });
 
   it("keeps ANTHROPIC_BASE_URL when the host proxies the API", () => {

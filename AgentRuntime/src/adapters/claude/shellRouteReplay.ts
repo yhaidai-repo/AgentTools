@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ShellRouted } from "../../models/ShellRouted";
+import { shellQuote } from "../../shell/shellQuote";
 
 const REPLAY_FOLDER = "agenttools-shell-routes";
 const MAX_EXIT_CODE = 255;
@@ -15,11 +16,7 @@ export function replayCommand(callId: string, routed: ShellRouted): string {
   mkdirSync(folder, { recursive: true });
   writeFileSync(file, routed.output, "utf8");
 
-  return `cat -- ${quoted(file)}; rm -f -- ${quoted(file)}; exit ${exitCodeOf(routed.exitCode)}`;
-}
-
-function quoted(path: string): string {
-  return `'${path.replace(/'/g, "'\\''")}'`;
+  return `cat -- ${shellQuote(file)}; rm -f -- ${shellQuote(file)}; exit ${exitCodeOf(routed.exitCode)}`;
 }
 
 // A shell exit code is 0 to 255; anything else (a killed process) is a plain failure.

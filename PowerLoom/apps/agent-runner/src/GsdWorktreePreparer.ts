@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { networkEnv, withShellEnvironment } from "@agenttools/runtime";
 import { createPlanningFolder, ignoreFolderContents, writePlanningConfig, writeSeedFiles } from "./gsdWorktreeFiles";
 import type { GitIdentity } from "./models/GitIdentity";
 import type { GitIdentityEnv } from "./models/GitIdentityEnv";
@@ -43,7 +44,9 @@ export class GsdWorktreePreparer {
   }
 
   private async installGsd(worktree: string, gsdCore: string): Promise<void> {
-    await run(process.execPath, [join(gsdCore, "bin", "install.js"), ...INSTALL_ARGS], { cwd: worktree });
+    // The installer is GSD's code; it runs with the minimal environment of an agent's shell (and a temp home) and not the runner's,
+    // plus the network settings (proxy, CA certificates, npm's cache) a download behind a proxy needs.
+    await withShellEnvironment((env) => run(process.execPath, [join(gsdCore, "bin", "install.js"), ...INSTALL_ARGS], { cwd: worktree, env }), {}, process.env, networkEnv(process.env));
   }
 
   private requireIdentity(identity: GitIdentity): void {
