@@ -8,7 +8,7 @@ const NEW_TASK = /^new:(\d+)$/;
 // What only a hand-off can get wrong; the task fields are checked as create_task checks them. A gate is a person's
 // decision, so only a person's item carries one, and approve has fixed answers the backend reads.
 export function handoffProblems(request: HandoffRequest, createdInRun: number): string[] {
-  return [...gateProblems(request), reviewProblem(request), ...refProblems(request, createdInRun)].filter((problem): problem is string => problem !== null);
+  return [...gateProblems(request), reviewProblem(request), formProblem(request), ...refProblems(request, createdInRun)].filter((problem): problem is string => problem !== null);
 }
 
 function gateProblems(request: HandoffRequest): (string | null)[] {
@@ -23,6 +23,19 @@ function approveTargetProblem(request: HandoffRequest): string | null {
   const isPersonReview = request.to === PERSON && request.item === "task" && request.intent === "review";
 
   return isPersonReview ? null : "gate approve needs to: person, item: task, intent: review";
+}
+
+// A form is the way a person answers; a review with gate approve keeps its fixed answers.
+function formProblem(request: HandoffRequest): string | null {
+  if (!request.form) {
+    return null;
+  }
+
+  if (request.to !== PERSON) {
+    return "a form is for a person's task or question, not for an agent";
+  }
+
+  return request.gate === "approve" ? "gate approve has fixed answers: leave the form out" : null;
 }
 
 function reviewProblem(request: HandoffRequest): string | null {

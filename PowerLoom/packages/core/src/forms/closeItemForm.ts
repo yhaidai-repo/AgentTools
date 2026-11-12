@@ -10,7 +10,7 @@ import type { CloseDecision, CloseItemRequest } from "../models/CloseItemRequest
 import type { CommandContext } from "../models/CommandContext";
 import type { SubmitFindingRequest } from "../models/SubmitFindingRequest";
 import { formAdoId, formLines, formText, readUploads } from "./formFields";
-import { answersFromForm } from "./humanTaskAnswers";
+import { answersForDecision } from "./humanTaskAnswers";
 
 type UploadedFiles = Awaited<ReturnType<typeof readUploads>>;
 
@@ -18,9 +18,9 @@ type UploadedFiles = Awaited<ReturnType<typeof readUploads>>;
 // are stored first, and only if the item can be closed (PowerLoom's dry run).
 export async function closeItemFromForm(context: CommandContext, form: FormData): Promise<ActionMessage> {
   const files = await readUploads(form, "file");
-  const request = readCloseRequest(form, files.length > 0);
-  const [item] = await context.db.select().from(localItem).where(and(eq(localItem.id, request.itemId), itemOfPbi(request.adoId)));
-  const checked = item ? await context.powerloom.closeItem(request, true) : { ok: false as const, error: `${request.itemId} is not an item of this PBI.` };
+  const [item] = await context.db.select().from(localItem).where(and(eq(localItem.id, String(form.get("itemId"))), itemOfPbi(formAdoId(form))));
+  const request = readCloseRequest(form, files.length > 0, item?.kind);
+  const checked = item ? await context.powerloom.closeItem({ ...request, answers: answersForDecision(item, form, request.decision) }, true) : { ok: false as const, error: `${request.itemId} is not an item of this PBI.` };
 
   if (!item || !checked.ok) {
     return { ok: false, message: checked.ok ? "Unknown item." : checked.error };
@@ -32,7 +32,7 @@ export async function closeItemFromForm(context: CommandContext, form: FormData)
     return { ok: false, message: uploadProblem };
   }
 
-  const closed = await runCommand(closeItemCommand, context, { ...request, answers: answersFromForm(item, form) });
+  const closed = await runCommand(closeItemCommand, context, { ...request, comment: null, answers: answersForDecision(item, form, request.decision) });
 
   return closed.ok ? { ok: true, message: `${request.itemId} ${closed.value.status}.` } : { ok: false, message: closed.error };
 }
@@ -58,11 +58,15 @@ async function storeItemFiles(context: CommandContext, files: UploadedFiles, req
   return stored.ok ? null : stored.error;
 }
 
-function readCloseRequest(form: FormData, hasAttachment: boolean): CloseItemRequest {
+// A form with a buttons field has no decision buttons of its own to click for the main outcome: the click on the field's button
+// submits it, and the item closes the way its kind closes when answered.
+const DEFAULT_DECISIONS: Record<string, CloseDecision> = { question: "answer", finding: "answer", human: "done" };
+
+function readCloseRequest(form: FormData, hasAttachment: boolean, kind: string | undefined): CloseItemRequest {
   return {
     itemId: String(form.get("itemId")),
     adoId: formAdoId(form),
-    decision: String(form.get("decision")) as CloseDecision,
+    decision: (formText(form, "decision") ?? DEFAULT_DECISIONS[kind ?? ""] ?? "answer") as CloseDecision,
     resolution: formText(form, "resolution"),
     hasAttachment,
   };

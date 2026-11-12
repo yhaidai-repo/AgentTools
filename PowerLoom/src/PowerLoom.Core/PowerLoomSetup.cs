@@ -23,6 +23,7 @@ using PowerLoom.Features.Vaults;
 using PowerLoom.Infrastructure.Backlog;
 using PowerLoom.Infrastructure.ChatLaunch;
 using PowerLoom.Infrastructure.Mcp;
+using PowerLoom.Infrastructure.OpenApi;
 using PowerLoom.Infrastructure.ErrorLog;
 using PowerLoom.Infrastructure.Health;
 using PowerLoom.Infrastructure.Http;
@@ -74,7 +75,7 @@ public static class PowerLoomSetup
         builder.Services.AddWebSearchFeature();
         builder.Services.AddSandboxFeature();
         builder.Services.AddStatusFeature();
-        builder.Services.AddOpenApi();
+        builder.Services.AddOpenApi(options => options.AddOpenValueDictionaries());
 
         return builder;
     }

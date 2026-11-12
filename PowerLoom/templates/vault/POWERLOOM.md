@@ -57,6 +57,12 @@ Preserve existing `Created in` and `Updated in` lines when editing a register no
 
 Answers in `<existing-items>` are the team's decisions; the user's notes are their own input on the PBI.
 
+A human task, question or finding can carry an answer form: preset controls (select, multiselect, switch, checkbox, buttons,
+text, number) instead of free text, plus an optional comment. An open item lists its `Form:`; an answered one shows
+`label → value` lines and the comment, in `<existing-items>`, in `ref_read` (`form`, `answer`) and in the item's note. Agents
+that create such items add a form when the answer is a decision or a few short facts; close one with `item_close` and
+`answers` as `{fieldId: value}` plus `comment`.
+
 ## After investigating an implementation bug
 When you finish investigating a bug in an implementation produced using PowerLoom, record what went wrong through
 `www_create`. This applies to whichever chat or agent performs the investigation.
@@ -108,7 +114,7 @@ A flow is agent nodes and the calls between them, with no trigger node (the sync
 ## Tools that change PowerLoom (ask first)
 | Tool | Does |
 |---|---|
-| `item_close` | answers or dismisses a question or finding, finishes (`answers`: one per step) or cancels a human task |
+| `item_close` | answers or dismisses a question or finding, finishes or cancels a human task; an item with a form takes `answers` as `{fieldId: value}` and a `comment` |
 | `item_delete`, `task_rerun`, `task_stop`, `task_edit`, `task_notes_save` | deletes a question or task, runs a finished agent task again, stops one that is running, edits a task's text, saves a test task's notes |
 | `finding_submit` | records a finding in a project's register (open question or known issue) and closes it |
 | `review_add`, `review_addLocal`, `review_queue`, `review_close`, `review_delete`, `review_answerComment`, `pullRequests_sync` | adds a review (of an Azure DevOps branch, or of a local repo's branch without Azure DevOps), starts, closes or deletes (from PowerLoom only) one, answers a comment, checks for new pull requests |

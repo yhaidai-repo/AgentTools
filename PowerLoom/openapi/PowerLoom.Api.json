@@ -6255,6 +6255,13 @@
           "dryRun": {
             "type": "boolean",
             "default": false
+          },
+          "answers": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": { }
           }
         }
       },

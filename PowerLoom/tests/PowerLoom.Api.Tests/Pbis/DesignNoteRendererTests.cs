@@ -32,6 +32,16 @@ public sealed class DesignNoteRendererTests
         Assert.Equal("6 h human, agent h not given (refinement): one form", PbiEstimates.Text(estimate));
     }
 
+    [Fact]
+    public void The_design_note_and_the_index_end_with_the_marker_and_the_users_notes()
+    {
+        var design = DesignNoteRenderer.Render(Note(null), "## Notes\n\nmine\n");
+        var index = BacklogIndexRenderer.Render([], "## Notes\n\nmine\n");
+
+        Assert.EndsWith("\n\n<!-- powerloom:user-notes -->\n## Notes\n\nmine\n", design);
+        Assert.EndsWith("\n\n<!-- powerloom:user-notes -->\n## Notes\n\nmine\n", index);
+    }
+
     private static DesignNote Note(EstimateNote? estimate) =>
         new(36756, 1, 1140, new DateTime(2026, 10, 18, 0, 0, 0, DateTimeKind.Utc), "Map the key to the vendor name.", [], [], [], [], [], estimate);
 }
