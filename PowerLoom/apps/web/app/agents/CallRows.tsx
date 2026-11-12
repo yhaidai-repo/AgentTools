@@ -45,7 +45,7 @@ function targetOf(row: DataAccessRow): string {
 }
 
 function resultOf(row: DataAccessRow): string {
-  const rows = row.rows === null ? "" : ` · ${row.rows} rows${row.truncated ? " (cut)" : ""}`;
+  const rows = row.rows === null ? "" : ` · ${row.rows} ${row.rows === 1 ? "row" : "rows"}${row.truncated ? " (cut)" : ""}`;
 
   return `${row.outcome}${rows} · ${durationOf(row.durationMs)}`;
 }

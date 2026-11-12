@@ -1,4 +1,4 @@
-import { CAPABILITY_GROUPS, capabilityOf, type CapabilityGroup, type ToolCatalogRow, type ToolConnectionCount } from "@powerloom/core";
+import { actionOf, CAPABILITY_GROUPS, capabilityOf, type CapabilityGroup, type CapabilityKey, type OwnedAction, type ToolCatalogRow, type ToolConnectionCount } from "@powerloom/core";
 import type { CapabilityTools } from "@/models/CapabilityTools";
 import type { ToolSort } from "@/models/ToolSort";
 
@@ -8,7 +8,9 @@ export const TOOL_SORTS: { key: ToolSort; label: string }[] = [
   { key: "name", label: "Name" },
 ];
 
-const OTHER = "other";
+// Shown after the sorted groups, in this order, and only when they hold a tool: the owned tools are a different kind
+// from the capabilities, and Other is what is left.
+const TRAILING: CapabilityKey[] = ["actions", "other"];
 
 type Ranked = { name: string; calls: number };
 
@@ -23,13 +25,20 @@ export function toolSortOf(value: string | undefined): ToolSort {
 }
 
 /** The capability groups with their tools, both in the chosen order (groups by their total calls). Groups with equal
- *  calls keep their own order; Other comes last, and only when a tool fits no named group. */
-export function capabilityTools(rows: ToolCatalogRow[], sort: ToolSort): CapabilityTools[] {
-  const groups = CAPABILITY_GROUPS.map((group) => toolsOfGroup(group, rows, sort));
-  const named = groups.filter((group) => group.key !== OTHER).sort(ORDERS[sort]);
-  const other = groups.filter((group) => group.key === OTHER && group.tools.length > 0);
+ *  calls keep their own order; Actions and Other come last, each only when it holds a tool. */
+export function capabilityTools(rows: ToolCatalogRow[], sort: ToolSort, actions: OwnedAction[]): CapabilityTools[] {
+  const groups = CAPABILITY_GROUPS.map((group) => toolsOfGroup(group, rows, sort, actions));
+  const sorted = groups.filter((group) => !TRAILING.includes(group.key)).sort(ORDERS[sort]);
+  const trailing = groups.filter((group) => TRAILING.includes(group.key) && group.tools.length > 0);
 
-  return [...named, ...other];
+  return [...sorted, ...trailing];
+}
+
+/** The owning agent's name of each tool an owned grant gives, by tool name. */
+export function toolOwners(rows: ToolCatalogRow[], actions: OwnedAction[]): Map<string, string> {
+  const owned = rows.map((row) => [row.name, actionOf(row, actions)?.ownerName] as const);
+
+  return new Map(owned.filter((entry): entry is readonly [string, string] => entry[1] !== undefined));
 }
 
 /** The group the URL names, else the first in the chosen order. */
@@ -48,8 +57,8 @@ export function connectionsByTool(counts: ToolConnectionCount[]): Map<string, To
   return byTool;
 }
 
-function toolsOfGroup(group: CapabilityGroup, rows: ToolCatalogRow[], sort: ToolSort): CapabilityTools {
-  const tools = rows.filter((row) => capabilityOf(row) === group.key).sort((left, right) => ORDERS[sort](left, right) || left.name.localeCompare(right.name));
+function toolsOfGroup(group: CapabilityGroup, rows: ToolCatalogRow[], sort: ToolSort, actions: OwnedAction[]): CapabilityTools {
+  const tools = rows.filter((row) => capabilityOf(row, actions) === group.key).sort((left, right) => ORDERS[sort](left, right) || left.name.localeCompare(right.name));
 
   return { ...group, calls: tools.reduce((sum, tool) => sum + tool.calls, 0), tools };
 }

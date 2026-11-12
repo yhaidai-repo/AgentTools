@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { capabilityTools, connectionsByTool, selectedGroup, toolSortOf } from "./capabilityView";
+import { capabilityTools, connectionsByTool, selectedGroup, toolOwners, toolSortOf } from "./capabilityView";
 import type { ToolCatalogRow } from "./toolUsage";
 
 function row(name: string, source: string, calls: number): ToolCatalogRow {
@@ -16,7 +16,7 @@ const ROWS = [
 
 describe("capabilityTools", () => {
   it("orders the groups by their calls, most first, keeping their own order on equal calls, and leaves out an empty Other", () => {
-    const groups = capabilityTools(ROWS, "most");
+    const groups = capabilityTools(ROWS, "most", []);
 
     assert.deepEqual(groups.slice(0, 4).map((group) => [group.key, group.calls]), [["browser", 5], ["data", 2], ["tasks", 1], ["code", 0]]);
     assert.equal(groups.length, 8);
@@ -24,12 +24,22 @@ describe("capabilityTools", () => {
   });
 
   it("brings unused tools first when least used, and orders by name when asked", () => {
-    assert.deepEqual(capabilityTools(ROWS, "least").find((group) => group.key === "data")?.tools.map((tool) => tool.name), ["sql_describe", "sql_query"]);
-    assert.deepEqual(capabilityTools(ROWS, "name").slice(0, 3).map((group) => group.name), ["Browser", "Code and repos", "Data"]);
+    assert.deepEqual(capabilityTools(ROWS, "least", []).find((group) => group.key === "data")?.tools.map((tool) => tool.name), ["sql_describe", "sql_query"]);
+    assert.deepEqual(capabilityTools(ROWS, "name", []).slice(0, 3).map((group) => group.name), ["Browser", "Code and repos", "Data"]);
+  });
+
+  it("puts the owned tools in Actions, after the sorted groups and before Other, with their owning agent", () => {
+    const actions = [{ key: "writeRefinement", label: "Write refinements", owner: "better-refinement", ownerName: "Better Refinement" }];
+    const rows = [...ROWS, row("write_refinement", "Write refinements", 50), row("settings_get", "PowerLoom commands", 9)];
+
+    const groups = capabilityTools(rows, "most", actions);
+
+    assert.deepEqual(groups.slice(-2).map((group) => [group.key, group.tools.map((tool) => tool.name).join(",")]), [["actions", "write_refinement"], ["other", "settings_get"]]);
+    assert.deepEqual([...toolOwners(rows, actions)], [["write_refinement", "Better Refinement"]]);
   });
 
   it("shows Other last when a tool fits no group", () => {
-    const groups = capabilityTools([...ROWS, row("settings_get", "PowerLoom commands", 9)], "most");
+    const groups = capabilityTools([...ROWS, row("settings_get", "PowerLoom commands", 9)], "most", []);
 
     assert.deepEqual(groups.at(-1)?.tools.map((tool) => tool.name), ["settings_get"]);
   });
@@ -37,7 +47,7 @@ describe("capabilityTools", () => {
 
 describe("selectedGroup", () => {
   it("takes the group the URL names, else the first in order", () => {
-    const groups = capabilityTools(ROWS, "most");
+    const groups = capabilityTools(ROWS, "most", []);
 
     assert.equal(selectedGroup(groups, "tasks").key, "tasks");
     assert.equal(selectedGroup(groups, "nope").key, "browser");

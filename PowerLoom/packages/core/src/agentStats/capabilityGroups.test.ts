@@ -45,6 +45,14 @@ describe("capabilityOf", () => {
     assert.equal(capabilityOf({ name: "azure_storage_list", source: SEEN_IN_CALLS_ONLY }), "data");
   });
 
+  it("puts every tool of an owned grant in actions, whatever its name says", () => {
+    const actions = [{ key: "writeRefinement", label: "Write refinements", owner: "better-refinement", ownerName: "Better Refinement" }];
+
+    assert.equal(capabilityOf({ name: "write_refinement", source: "Write refinements" }, actions), "actions");
+    assert.equal(capabilityOf({ name: "fix_link", source: "writeRefinement" }, actions), "actions");
+    assert.equal(capabilityOf({ name: "write_refinement", source: "Write refinements" }), "tasks");
+  });
+
   it("puts a tool that fits no group in other", () => {
     assert.equal(capabilityOf({ name: "settings_get", source: COMMANDS }), "other");
     assert.equal(capabilityOf({ name: "repository_lookup", source: "Skills" }), "other");

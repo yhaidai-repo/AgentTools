@@ -117,6 +117,12 @@
   transition: color var(--motion-fast);
 }
 
+/* An action's owning agent, after its name. */
+:where(.ui-views) .tool-owner {
+  font: 12.5px var(--font-sans);
+  color: var(--muted);
+}
+
 :where(.ui-views) .tool-summary {
   color: var(--muted);
 }
@@ -203,6 +209,21 @@
   font-size: 12px;
   color: var(--faint);
 }
+
+/* Reported by agents: the counts, agents and date keep their widths and the text columns wrap, so the table fits a
+   narrow window instead of scrolling sideways. */
+:where(.ui-views) .problems-table th,
+:where(.ui-views) .problems-table td {
+  min-width: 0;
+  padding-right: 12px;
+  padding-left: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+:where(.ui-views) .problems-table .col-count { width: 76px; }
+:where(.ui-views) .problems-table .col-agents { width: 120px; overflow: hidden; white-space: nowrap; }
+:where(.ui-views) .problems-table .col-when { width: 116px; white-space: nowrap; }
 
 /* The calls' columns: When · Caller · Tool · Target · Result, the head on the rows' grid. */
 :where(.ui-views) .call-rows {

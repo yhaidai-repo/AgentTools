@@ -15,16 +15,16 @@ export function ReportedProblems({ groups, palette }: { groups: FailureReportGro
 
 function GroupTable({ groups, palette }: { groups: FailureReportGroup[]; palette: string[] }) {
   return (
-    <table className="data-table vault-table tools-table">
+    <table className="data-table vault-table problems-table">
       <thead>
-        <tr><th>Cause</th><th>Tool</th><th>Target</th><th className="num">Reports</th><th className="num">Runs</th><th className="col-agents">Agents</th><th className="col-when num">Last reported</th></tr>
+        <tr><th>Cause</th><th>Tool</th><th>Target</th><th className="num col-count">Reports</th><th className="num col-count">Runs</th><th className="col-agents">Agents</th><th className="col-when num">Last reported</th></tr>
       </thead>
       <tbody>
         {groups.map((group) => (
           <tr key={`${group.kind}:${group.tool}:${group.target}`}>
             <td>{group.kind}</td>
             <td className="mono">{group.tool}</td>
-            <td className="title" title={group.target}>{group.target}</td>
+            <td title={group.target}>{group.target}</td>
             <td className="num">{group.reports}</td>
             <td className="num">{group.runs}</td>
             <td className="col-agents"><AgentDots agents={group.agents} palette={palette} /></td>

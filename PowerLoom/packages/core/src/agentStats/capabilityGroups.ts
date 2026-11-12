@@ -1,8 +1,10 @@
 import type { CapabilityGroup } from "../models/CapabilityGroup";
 import type { CapabilityKey } from "../models/CapabilityKey";
+import type { OwnedAction } from "../models/OwnedAction";
+import { actionOf } from "./ownedActions";
 
-// The Tools tab's capability groups in their own order (user decision 2026-11-11); "Other" shows only when a tool fits
-// no group.
+// The Tools tab's capability groups in their own order (user decision 2026-11-11); "Actions" (2026-11-12) holds the
+// tools of owned grants, and like "Other" shows only when it has tools.
 export const CAPABILITY_GROUPS: CapabilityGroup[] = [
   { key: "code", name: "Code and repos", purpose: "Read repositories and review pull requests." },
   { key: "docs", name: "Docs and vault", purpose: "Read and write vault notes, registers, Confluence and Google Drive." },
@@ -12,6 +14,7 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
   { key: "environments", name: "Environments", purpose: "DevHub, sandbox." },
   { key: "tasks", name: "Tasks and flows", purpose: "Create, hand off and follow tasks and flows." },
   { key: "findings", name: "Findings", purpose: "Record findings, what went wrong and failures." },
+  { key: "actions", name: "Actions", purpose: "Tools that belong to one agent's work; always on for that agent" },
   { key: "other", name: "Other", purpose: "Tools that fit no group." },
 ];
 
@@ -43,8 +46,13 @@ const NAME_WORDS: [string, CapabilityKey][] = [
   ...words("environments", "list_services", "list_secret_names", "exec_command", "write_stdin", "stack", "start_stack", "stop_stack", "sandbox"),
 ];
 
-/** The capability group of a tool: by the grant that gives it, else by its name; "other" when neither says. */
-export function capabilityOf(tool: { name: string; source: string }): CapabilityKey {
+/** The capability group of a tool: "actions" when an owned grant gives it, else by the grant that gives it, else by its
+ *  name; "other" when none says. */
+export function capabilityOf(tool: { name: string; source: string }, actions: OwnedAction[] = []): CapabilityKey {
+  if (actionOf(tool, actions)) {
+    return "actions";
+  }
+
   return groupOfSource(tool.source) ?? groupOfName(tool.name) ?? "other";
 }
 
