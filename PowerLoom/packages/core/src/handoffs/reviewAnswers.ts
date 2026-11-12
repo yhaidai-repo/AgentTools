@@ -6,7 +6,7 @@ const NEXT_HEADING = "\n### ";
 const DECISION_WRAPPING = /^[`"'*.!\s]+|[`"'*.!\s]+$/g;
 const FACTS_CONFIRMED = ["ok", "okay"];
 
-// The answers of a review human task as humanTaskResolution writes them (`### <n>. <action>`, a blank line, the answer);
+// The answers of a review human task as PowerLoom's FormAnswerText.Resolution writes them (`### <n>. <action>`, a blank line, the answer);
 // the backend's HandoffGates.FirstAnswerOf reads step 1 the same way.
 export function reviewAnswers(resolution: string | null): ReviewAnswers {
   return { decision: stepAnswer(resolution, 1), facts: stepAnswer(resolution, 2) };

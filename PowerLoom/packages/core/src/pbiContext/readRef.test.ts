@@ -16,7 +16,7 @@ const TABLES = [
   "create table planning_snapshot(id serial primary key, pbi_id integer, task_id text, version integer not null, run_id bigint, created_at timestamptz not null default now(), plan jsonb not null)",
   "create table implementation_snapshot(id serial primary key, pbi_id integer, task_id text, version integer not null, plan_version integer, run_id bigint, created_at timestamptz not null default now(), build jsonb not null)",
   "create table flow(id text primary key, name text not null)",
-  "create table flow_execution(id text primary key, flow_id text not null, flow_version integer not null, definition jsonb not null, vault text not null, target_kind text not null, pbi_id integer, item_id text, trigger_event_id bigint, started_over_from text, status text not null, error text, started_at timestamptz not null default now(), finished_at timestamptz)",
+  "create table flow_execution(id text primary key, flow_id text not null, flow_version integer not null, definition jsonb not null, vault text not null, target_kind text not null, pbi_id integer, item_id text, target_pbi_id integer, target_item_id text, trigger_event_id bigint, started_over_from text, status text not null, error text, started_at timestamptz not null default now(), finished_at timestamptz)",
 ];
 
 const DEFINITION = {

@@ -5,7 +5,6 @@ namespace PowerLoom.Infrastructure.Backlog;
 public static class BacklogPaths
 {
     public const string IndexPath = "backlog-index.md";
-    public const string PbiTemplatePath = "_templates/pbi.md";
 
     public static string PbiNoteName(int adoId) => BacklogTree.PbiName(adoId);
 

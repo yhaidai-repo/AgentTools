@@ -113,7 +113,7 @@ public sealed class OpenChatTests(PowerLoomHost host)
         var note = await File.ReadAllTextAsync(Path.Combine(host.BacklogRoot, PowerLoomHost.Vault, "chats", "item-HT-7003.md"));
 
         Assert.Contains("# Help me with human task HT-7003: Check the queue", note);
-        Assert.Contains("\"decision\":\"done\",\"answers\":[\"<result of step 1>\",\"<result of step 2>\"]", note);
+        Assert.Contains("\"decision\":\"done\",\"answers\":{\"step1\":\"<result of step 1>\",\"step2\":\"<result of step 2>\"}", note);
         Assert.Contains("\"decision\":\"cancel\"", note);
     }
 

@@ -2,6 +2,7 @@ import type { AgentDefinition } from "@agenttools/config";
 import type { ToolDefinition } from "@agenttools/runtime";
 import type { OfferedTool } from "@powerloom/core";
 import type { ToolGroup } from "./models/ToolGroup";
+import { parametersOf } from "./toolParameters";
 import { summaryOf } from "./toolsPromptSection";
 
 // What gives a tool, as the Tools tab's All tools panel names it. A grant is named as the Config page names it.
@@ -18,9 +19,10 @@ export function toolsOf(groups: ToolGroup[]): ToolDefinition<any>[] {
   return groups.flatMap((group) => group.tools);
 }
 
-/** The tools as the Tools tab lists them: each once, with its description's first sentence and what gave it. */
+/** The tools as the Tools tab lists them: each once, with its description's first sentence, what gave it and its parameters. */
 export function offeredTools(groups: ToolGroup[]): OfferedTool[] {
-  const tools = groups.flatMap((group) => group.tools.map((tool) => ({ name: tool.name, summary: summaryOf(tool.description), source: group.source })));
+  const tools = groups.flatMap((group) => group.tools.map((tool) => ({ tool, source: group.source })));
+  const firsts = tools.filter((entry, index) => tools.findIndex((other) => other.tool.name === entry.tool.name) === index);
 
-  return tools.filter((tool, index) => tools.findIndex((other) => other.name === tool.name) === index);
+  return firsts.map(({ tool, source }) => ({ name: tool.name, summary: summaryOf(tool.description), source, parameters: parametersOf(tool.input) }));
 }

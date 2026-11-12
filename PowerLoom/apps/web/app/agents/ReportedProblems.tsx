@@ -5,7 +5,7 @@ import { Panel } from "@/components/Panel";
 import { TimeAgo } from "@/components/TimeAgo";
 
 // What agents and chats reported about failures (report_failure, failure_report): the same cause in many runs is the
-// top row. Their claims; the calls themselves are in the log below.
+// top row, under labelled columns (cause, tool, target, counts). Their claims; the calls themselves are in the log below.
 export function ReportedProblems({ groups, palette }: { groups: FailureReportGroup[]; palette: AgentColorSource[] }) {
   return (
     <Panel title={<span>Reported by agents <small>the most reported cause first · the failed calls are in the log below</small></span>} aside={<small>{groups.length}</small>} table>
@@ -16,16 +16,18 @@ export function ReportedProblems({ groups, palette }: { groups: FailureReportGro
 
 function GroupTable({ groups, palette }: { groups: FailureReportGroup[]; palette: AgentColorSource[] }) {
   return (
-    <table className="data-table vault-table tools-table">
+    <table className="data-table vault-table problems-table">
       <thead>
-        <tr><th>Cause</th><th className="col-uses">Reports</th><th className="col-uses">Runs</th><th className="col-agents">Agents</th><th className="col-when num">Last reported</th></tr>
+        <tr><th>Cause</th><th>Tool</th><th>Target</th><th className="num col-count">Reports</th><th className="num col-count">Runs</th><th className="col-agents">Agents</th><th className="col-when num">Last reported</th></tr>
       </thead>
       <tbody>
         {groups.map((group) => (
           <tr key={`${group.kind}:${group.tool}:${group.target}`}>
-            <td className="title"><span className="mono resource-name">{group.tool ? `${group.tool} · ` : ""}{group.target}</span><span className="note-path">{group.kind}</span></td>
-            <td className="col-uses">{group.reports}</td>
-            <td className="col-uses">{group.runs}</td>
+            <td>{group.kind}</td>
+            <td className="mono">{group.tool}</td>
+            <td title={group.target}>{group.target}</td>
+            <td className="num">{group.reports}</td>
+            <td className="num">{group.runs}</td>
             <td className="col-agents"><AgentDots agents={group.agents} palette={palette} /></td>
             <td className="col-when num"><TimeAgo date={group.lastReportedAt} /></td>
           </tr>

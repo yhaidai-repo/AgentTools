@@ -4,6 +4,7 @@ import { attachmentRef } from "@powerloom/core/src/attachmentIds";
 import { showsHandoff } from "@powerloom/core/src/tasks/showsHandoff";
 import { isEditableTask } from "@powerloom/core/src/rerunTask";
 import { isHumanTaskData } from "@powerloom/core/src/humanTasks";
+import { formOf } from "@powerloom/core/src/answerForms/formOf";
 import { isOpen, takesFiles } from "@powerloom/core/src/tasks/items";
 import Link from "next/link";
 import { MarkdownBlock } from "../components/MarkdownBlock";
@@ -205,13 +206,14 @@ function Resolution({ detail, hrefs, parts, actions }: ResolutionProps) {
 }
 
 function OpenForms({ item, hrefs, parts, actions }: { item: Item; hrefs: TaskHrefs; parts: ItemParts; actions: ItemActions }) {
+  const form = hasOwnForm(item.data) ? formOf(item.data) : null;
   const steps = isHumanTaskData(item.data) ? item.data.steps : [];
 
   if (item.kind !== "finding") {
     return (
       <>
         <h2 id="answer">{item.kind === "question" ? "Your answer" : "Close the task"}</h2>
-        <CloseItemForm action={actions.close} adoId={item.pbiId} itemId={item.id} kind={item.kind} accept={parts.accept} steps={steps} stepViews={steps.map((step, index) => <StepView key={index} step={step} hrefs={hrefs} />)} />
+        <CloseItemForm action={actions.close} adoId={item.pbiId} itemId={item.id} kind={item.kind} accept={parts.accept} steps={steps} stepViews={steps.map((step, index) => <StepView key={index} step={step} hrefs={hrefs} />)} form={form} />
       </>
     );
   }
@@ -221,9 +223,14 @@ function OpenForms({ item, hrefs, parts, actions }: { item: Item; hrefs: TaskHre
       <h2 id="answer">Submit to vault</h2>
       <FindingForm action={actions.submitFinding} adoId={item.pbiId} itemId={item.id} title={item.title} text={item.body ?? ""} data={item.data as FindingData} />
       <h2>Or close it here</h2>
-      <CloseItemForm action={actions.close} adoId={item.pbiId} itemId={item.id} kind={item.kind} accept={parts.accept} />
+      <CloseItemForm action={actions.close} adoId={item.pbiId} itemId={item.id} kind={item.kind} accept={parts.accept} form={form} />
     </>
   );
+}
+
+// The form an agent declared, as against the one a human task's steps give (those keep their per-step answer cards).
+function hasOwnForm(data: unknown): boolean {
+  return typeof data === "object" && data !== null && "form" in data && (data as { form: unknown }).form !== null;
 }
 
 function ClosedOutcome({ detail, hrefs }: { detail: ItemPageData["detail"]; hrefs: TaskHrefs }) {

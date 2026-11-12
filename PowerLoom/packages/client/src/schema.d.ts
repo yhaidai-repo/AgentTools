@@ -2616,6 +2616,9 @@ export interface components {
             hasAttachment: boolean;
             /** @default false */
             dryRun: boolean;
+            answers?: null | {
+                [key: string]: unknown;
+            };
         };
         CloseReviewsRequest: {
             prIds: number[];

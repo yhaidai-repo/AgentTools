@@ -26,6 +26,12 @@
     <ProjectReference Include="..\PowerLoom.Persistence\PowerLoom.Persistence.csproj" />
   </ItemGroup>
 
+  <!-- The default note templates (a vault overrides them in _templates/); Seeded/ holds the text older versions wrote there. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Features\Pbis\Notes\Templates\*.md" LogicalName="PowerLoom.NoteTemplates.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Features\Pbis\Notes\Templates\Seeded\*.md" LogicalName="PowerLoom.NoteTemplates.Seeded.%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="WolverineFx.Http" />
     <PackageReference Include="WolverineFx.Postgresql" />

@@ -1,6 +1,8 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using PowerLoom.Domain.Pbis;
+using PowerLoom.Domain.Tasks.Forms;
+using PowerLoom.Domain.Tasks.Forms.Models;
 using PowerLoom.Features.Docs.Records.Models;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Items;
@@ -38,17 +40,13 @@ public static class ItemChatEndings
 
     private static IEnumerable<string> Question(LocalItem item)
     {
-        yield return Close(item, "Use the answer", "answer", "<the answer, markdown>");
+        yield return FormClose(item, "Use the answer", "answer") ?? Close(item, "Use the answer", "answer", "<the answer, markdown>");
         yield return Close(item, "Dismiss the question", "dismiss", "<why it needs no answer>");
     }
 
     private static IEnumerable<string> HumanTask(LocalItem item)
     {
-        var steps = StepCount(item.Data);
-        var answers = Enumerable.Range(1, steps).Select(step => $"<result of step {step}>").ToArray();
-        var done = new { itemId = item.Id, adoId = item.PbiId, decision = "done", answers, resolution = "<note, or empty>" };
-
-        yield return $"Task done: `{Tool("item.close")}` with {Serialize(done)}: one entry per step in order, \"\" for a step without a result.";
+        yield return FormClose(item, "Task done", "done") ?? Close(item, "Task done", "done", "<note, or empty>");
         yield return Close(item, "Cancel the task", "cancel", "<why>");
     }
 
@@ -61,7 +59,7 @@ public static class ItemChatEndings
 
         yield return $"Submit to the vault as an open question: `{Tool("finding.submit")}` with {Serialize(question)}.";
         yield return $"Submit as a known issue: `{Tool("finding.submit")}` with {Serialize(issue)}.";
-        yield return Close(item, "Answer it without a record", "answer", "<the answer>");
+        yield return FormClose(item, "Answer it without a record", "answer") ?? Close(item, "Answer it without a record", "answer", "<the answer>");
         yield return Close(item, "Dismiss it", "dismiss", "<why>");
     }
 
@@ -79,18 +77,41 @@ public static class ItemChatEndings
         return $"{label}: `{Tool("item.close")}` with {Serialize(input)}.";
     }
 
+    // An item with an answer form closes with `answers` per field (a step of an older human task is a text field `stepN`) and
+    // the form's comment; null for an item without one.
+    private static string? FormClose(LocalItem item, string label, string decision)
+    {
+        var form = AnswerForms.Has(item.Data) ? AnswerForms.Read(item.Data) : null;
+
+        if (form is null || !form.Ok)
+            return null;
+
+        var answers = form.Value.Fields.ToDictionary(field => field.Id, Placeholder);
+        var input = new { itemId = item.Id, adoId = item.PbiId, decision, answers, resolution = "<comment, or empty>" };
+
+        return $"{label}: `{Tool("item.close")}` with {Serialize(input)}: one entry per field of the form (a left-out field takes its default, a buttons field is required); `resolution` is the form's comment.";
+    }
+
+    private static object Placeholder(FormField field)
+    {
+        return field.Kind switch
+        {
+            FieldKind.Select or FieldKind.Buttons => $"<{string.Join("|", field.Options)}>",
+            FieldKind.Multiselect => new[] { "<option>" },
+            FieldKind.Switch or FieldKind.Checkbox => true,
+            FieldKind.Number => 0,
+            _ => TextPlaceholder(field),
+        };
+    }
+
+    private static string TextPlaceholder(FormField field)
+    {
+        var isStep = field.Id.StartsWith("step", StringComparison.Ordinal) && int.TryParse(field.Id[4..], out _);
+
+        return isStep ? $"<result of step {field.Id[4..]}>" : $"<{field.Label}>";
+    }
+
     private static string Tool(string command) => ChatNote.Tool(command);
 
     private static string Serialize(object input) => $"`{JsonSerializer.Serialize(input, Json)}`";
-
-    // A structured human task's `data` holds its steps; a plain one has none and takes the note alone.
-    private static int StepCount(string? data)
-    {
-        if (data is null)
-            return 0;
-
-        using var document = JsonDocument.Parse(data);
-
-        return document.RootElement.TryGetProperty("steps", out var steps) && steps.ValueKind == JsonValueKind.Array ? steps.GetArrayLength() : 0;
-    }
 }

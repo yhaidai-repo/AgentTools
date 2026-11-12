@@ -1,5 +1,7 @@
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { eq, sql } from "drizzle-orm";
+import { formOf } from "../answerForms/formOf";
+import { answersViewOf } from "../answerForms/itemForms";
 import { attachmentRef } from "../attachmentIds";
 import { latestBuildOf } from "../implementation/latestBuild";
 import type { ParsedRef } from "../models/ParsedRef";
@@ -49,6 +51,8 @@ export function taskView(task: TaskRefRow): object {
     parent: task.parentId === null ? null : taskRef(task.parentId),
     body: task.body,
     resolution: task.resolution,
+    form: formOf(task.data),
+    answer: answersViewOf(task.data),
     data: task.data,
     createdAt: task.createdAt,
     closedAt: task.closedAt,

@@ -134,5 +134,7 @@ public sealed class BacklogSeed(PowerLoomHost host)
 
     public byte[] Read(string relative) => File.ReadAllBytes(Path.Combine(Root, relative));
 
+    public string ReadText(string relative) => Encoding.UTF8.GetString(Read(relative));
+
     public string[] Files() => Directory.GetFiles(Root, "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(Root, file).Replace('\\', '/')).Order().ToArray();
 }

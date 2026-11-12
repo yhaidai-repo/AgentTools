@@ -1,6 +1,7 @@
-import { MAX_PBI_SKILLS, enabledRepos, pbiSkillProblems } from "@powerloom/core";
+import { MAX_PBI_SKILLS, enabledRepos, optionalAnswerForm, pbiSkillProblems } from "@powerloom/core";
 import { relevantPageProblems, relevantPagesInput } from "../relevantPages";
 import type { PowerLoomDb } from "@powerloom/db";
+import { checkedForm } from "../forms/checkedForm";
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { z } from "zod";
 import type { DuplicateGuard } from "../DuplicateGuard";
@@ -118,15 +119,21 @@ function createQuestionTool(draft: RefinementDraft, guard: DuplicateGuard) {
       question: z.string().min(1),
       why: z.string().min(1).describe("Why the answer matters"),
       options: z.array(z.string()).describe("Possible answers, if you can name them"),
+      form: optionalAnswerForm,
     },
     handler: async (input) => {
+      const form = checkedForm(input.form);
       const duplicate = guard.check("question", input.question);
+
+      if (!form.ok) {
+        return { text: `Not noted: ${form.error}`, isError: true };
+      }
 
       if (duplicate) {
         return { text: duplicate, isError: true };
       }
 
-      draft.questions.push(input);
+      draft.questions.push({ question: input.question, why: input.why, options: input.options, form: form.value });
       guard.remember("question", `question ${draft.questions.length}`, input.question);
 
       return { text: `Question ${draft.questions.length} noted.` };
