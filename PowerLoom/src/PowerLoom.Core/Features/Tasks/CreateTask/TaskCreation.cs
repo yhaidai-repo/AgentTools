@@ -32,14 +32,20 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
     // One open Management task per type per PBI (OnePerPbi); the tasks a flow makes neither count nor are counted (AgentTasks.OpenTasks
     // ignores them), so a flow's task is never held by a Management one and never holds it.
     //
-    // The types are the actions of TaskActions that need a rule here, then the system ones; the other actions (implement, review,
-    // demonstrate) are created by agents, or come in as the types agents handle.
+    // The types are the actions of TaskActions that have a rule here (all eight), then the system ones. Implement, review and
+    // demonstrate are the ones whose inputs a task made here may lack: an implement task builds a plan a person reviewed, a review
+    // task reviews the pull request it names and a demonstration task carries its input block (the task_create command checks that
+    // at creation). Their agents block such a task with the reason before a run starts (the writers' inputProblem), they never
+    // fail one. They have no pipeline stage, so their ids are XT-<pbi>-001 or XT-001, as the flow engine numbers them.
     private static readonly IReadOnlyDictionary<string, UserTaskType> Rules = new Dictionary<string, UserTaskType>
     {
         [ItemKinds.Refinement] = new("refinement", ItemKinds.Refinement, PbiUse.Optional, OnePerPbi: true, NoPbiPrefix: "RT"),
         [ItemKinds.Research] = new("research", ItemKinds.Research, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "GT"),
         [ItemKinds.Planning] = new("planning", ItemKinds.Planning, PbiUse.Optional, OnePerPbi: true, NoPbiPrefix: "DT"),
+        [ItemKinds.Implement] = new("implement", ItemKinds.Implement, PbiUse.Required, OnePerPbi: false, NoPbiPrefix: "XT"),
         [ItemKinds.Test] = new("test", ItemKinds.Test, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "TT"),
+        [ItemKinds.Review] = new("review", ItemKinds.Review, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "XT"),
+        [ItemKinds.Demonstration] = new("demonstration", ItemKinds.Demonstration, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "XT"),
         [ItemKinds.Docs] = new("docs", ItemKinds.Docs, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "WT"),
         [ItemKinds.VaultReview] = new("vault-review", ItemKinds.VaultReview, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "VR"),
     };
@@ -120,6 +126,9 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         return type is null ? null : MissingPbiProblem(type, pbiId);
     }
 
+    // "A research task", "An implement task".
+    private static string AWithArticle(string name) => "aeiou".Contains(char.ToLowerInvariant(name[0])) ? $"An {name}" : $"A {name}";
+
     private static Problem? PbiProblem(NewTask task, UserTaskType type)
     {
         var missing = MissingPbiProblem(type, task.PbiId);
@@ -127,12 +136,12 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         if (missing is not null)
             return missing;
 
-        return type.Pbi == PbiUse.None && task.PbiId is not null ? Problem.Invalid($"A {type.Name} task takes no PBI.") : null;
+        return type.Pbi == PbiUse.None && task.PbiId is not null ? Problem.Invalid($"{AWithArticle(type.Name)} task takes no PBI.") : null;
     }
 
     private static Problem? MissingPbiProblem(UserTaskType type, int? pbiId)
     {
-        return type.Pbi == PbiUse.Required && pbiId is null ? Problem.Invalid($"A {type.Name} task needs a PBI.") : null;
+        return type.Pbi == PbiUse.Required && pbiId is null ? Problem.Invalid($"{AWithArticle(type.Name)} task needs a PBI.") : null;
     }
 
     // Each type is checked against what it works on: its PBI, or the repos it may read.

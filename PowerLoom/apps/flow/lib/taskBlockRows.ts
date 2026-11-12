@@ -58,9 +58,15 @@ export function blockOrder(): SQL[] {
   return [desc(waitsOnYou()), desc(sql`${flowExecution.status} = 'running'`), desc(lastChange()), desc(flowExecution.id)];
 }
 
-// The open statuses are core's isOpen; a human task is assigned to "human" (core's isHumanWork).
+// The open statuses are core's isOpen; a human item (task, question, finding) is assigned to "human" (core's isHumanWork).
 function waitsOnYou(): SQL<boolean> {
-  return sql<boolean>`exists (select 1 from local_item h where h.data->>'flowExecutionId' = ${EXECUTION_ID} and h.assignee = 'human' and h.status in ('open', 'in-progress'))`;
+  return sql<boolean>`exists (select 1 from local_item h where ${belongsToExecution("h")} and h.assignee = 'human' and h.status in ('open', 'in-progress'))`;
+}
+
+// What the execution created (data.flowExecutionId), and the findings its tasks reported: a finding carries no flow
+// markers, only the task it came from (parent_id).
+function belongsToExecution(alias: string): SQL {
+  return sql`(${sql.raw(alias)}.data->>'flowExecutionId' = ${EXECUTION_ID} or (${sql.raw(alias)}.kind = 'finding' and exists (select 1 from local_item p where p.id = ${sql.raw(alias)}.parent_id and p.data->>'flowExecutionId' = ${EXECUTION_ID})))`;
 }
 
 // greatest() skips nulls: an execution without tasks or not finished yet still has its start.
@@ -69,13 +75,14 @@ function lastChange(): SQL<Date> {
 }
 
 // Every task of the execution, a deleted one too (it still stands for its node, as core's readExecutionTasks reads
-// them), oldest first, with only the data keys the steps read and its runs newest first.
+// them), and its findings (placed after the node of the task that reported them), oldest first, with only the data keys
+// the steps read and its runs newest first.
 function executionTasks(): SQL<TaskBlockTask[]> {
   return sql<TaskBlockTask[]>`(select coalesce(json_agg(json_build_object(
     'id', t.id, 'kind', t.kind, 'status', t.status, 'assignee', t.assignee, 'heldBy', t.held_by, 'parentId', t.parent_id, 'title', t.title,
-    'nodeId', t.data->>'flowNodeId', 'data', json_build_object('key', t.data->'key', 'dependsOn', t.data->'dependsOn'),
+    'nodeId', coalesce(t.data->>'flowNodeId', (select o.data->>'flowNodeId' from local_item o where o.id = t.parent_id and t.kind = 'finding')), 'data', json_build_object('key', t.data->'key', 'dependsOn', t.data->'dependsOn'),
     'updatedAt', t.updated_at, 'runs', ${taskRuns()}
-  ) order by t.created_at, t.id), '[]'::json) from local_item t where t.data->>'flowExecutionId' = ${EXECUTION_ID})`;
+  ) order by t.created_at, t.id), '[]'::json) from local_item t where ${belongsToExecution("t")})`;
 }
 
 function taskRuns(): SQL {

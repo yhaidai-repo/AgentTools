@@ -15,7 +15,7 @@ describe("the actions of a task", () => {
   });
 
   it("give what a person creates on the Tasks page: the actions TaskCreation accepts, in their order, without the system tasks", () => {
-    assert.deepEqual(USER_TASK_TYPES, ["refinement", "research", "planning", "test", "docs"]);
+    assert.deepEqual(USER_TASK_TYPES, ["refinement", "research", "planning", "implement", "test", "review", "demonstration", "docs"]);
     assert.equal(USER_TASK_TYPES.every((type) => TASK_ACTIONS.some((action) => action.kind === type)), true);
     assert.equal(USER_TASK_TYPES.includes("vault-review"), false);
     assert.equal(USER_TASK_TYPES.includes("meeting"), false);

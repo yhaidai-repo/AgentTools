@@ -1,9 +1,11 @@
 import type { FlowStepStatus } from "@powerloom/core/src/models/FlowExecutionStep";
 import type { TaskBucket } from "@powerloom/core/src/models/TaskBucket";
+import type { HumanItemKind } from "./HumanItemKind";
 
-// A person's task between agent steps (an approval or a hand-over), placed after the step it follows.
+// A person's task, question or finding between agent steps (an approval, a hand-over, a question an agent asked), placed after the step it follows.
 export interface HumanBlockStep {
   type: "human";
+  kind: HumanItemKind;
   /** The task's id. */
   key: string;
   taskId: string;

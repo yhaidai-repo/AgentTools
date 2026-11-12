@@ -20,6 +20,7 @@ public sealed class CreateTaskTests(PowerLoomHost host)
     private const int AdoId = 64714;
     private const int NotesAdoId = 64771;
     private const int PlanningAdoId = 64719;
+    private const int ImplementAdoId = 64723;
 
     [Fact]
     public async Task Research_without_a_PBI_is_a_goal_for_any_research_agent_on_the_chosen_repos()
@@ -104,6 +105,29 @@ public sealed class CreateTaskTests(PowerLoomHost host)
         Assert.Contains("Run config createTasks names a task type with no name.", unnamed);
     }
 
+    // Implement, review and demonstrate (plan AB, all eight actions): they have no pipeline stage, so they are numbered XT.
+    [Fact]
+    public async Task An_implement_task_needs_a_PBI_and_a_review_task_takes_none_a_demonstration_may_have_one()
+    {
+        await SeedPbiAsync(ImplementAdoId);
+
+        var implementWithoutPbi = await PostAsync(Request("implement"), 400);
+        var implement = await host.Host.PostJson(Request("implement", pbi: ImplementAdoId.ToString()), "/api/tasks").Receive<CreatedTask>();
+        var secondImplement = await host.Host.PostJson(Request("implement", pbi: ImplementAdoId.ToString()), "/api/tasks").Receive<CreatedTask>();
+        var reviewWithPbi = await PostAsync(Request("review", pbi: ImplementAdoId.ToString()), 400);
+        var review = await host.Host.PostJson(Request("review"), "/api/tasks").Receive<CreatedTask>();
+        var demonstrationWithoutPbi = await host.Host.PostJson(Request("demonstration"), "/api/tasks").Receive<CreatedTask>();
+        var demonstration = await host.Host.PostJson(Request("demonstration", pbi: ImplementAdoId.ToString()), "/api/tasks").Receive<CreatedTask>();
+
+        Assert.Contains("An implement task needs a PBI.", implementWithoutPbi);
+        Assert.Equal(($"XT-{ImplementAdoId}-001", $"XT-{ImplementAdoId}-002"), (implement!.Id, secondImplement!.Id));
+        Assert.Contains("A review task takes no PBI.", reviewWithPbi);
+        Assert.Matches("^XT-[0-9]+$", review!.Id);
+        Assert.Matches("^XT-[0-9]+$", demonstrationWithoutPbi!.Id);
+        Assert.Equal((ItemKinds.Implement, "agent:*", (int?)ImplementAdoId), ((await LoadAsync(implement.Id)).Kind, (await LoadAsync(implement.Id)).Assignee, (await LoadAsync(implement.Id)).PbiId));
+        Assert.Equal((ItemKinds.Review, ItemKinds.Demonstration), ((await LoadAsync(review.Id)).Kind, (await LoadAsync(demonstration!.Id)).Kind));
+    }
+
     [Fact]
     public async Task A_docs_task_names_no_note_and_takes_no_PBI()
     {
@@ -172,7 +196,7 @@ public sealed class CreateTaskTests(PowerLoomHost host)
     {
         var unknownType = await PostAsync(Request("deploy"), 400);
 
-        Assert.Contains("Unknown task type deploy; one of: refinement, research, planning, test, docs, vault-review.", unknownType);
+        Assert.Contains("Unknown task type deploy; one of: refinement, research, planning, implement, test, review, demonstration, docs, vault-review.", unknownType);
     }
 
     private static RunConfig? RunConfigOf(LocalItem task)

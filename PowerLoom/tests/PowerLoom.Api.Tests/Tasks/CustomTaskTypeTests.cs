@@ -54,7 +54,7 @@ public sealed class CustomTaskTypeTests(PowerLoomHost host)
         {
             var refused = await PostAsync(Request("security-audit"), 400);
 
-            Assert.Contains("Unknown task type security-audit; one of: refinement, research, planning, test, docs, vault-review, security-review.", refused);
+            Assert.Contains("Unknown task type security-audit; one of: refinement, research, planning, implement, test, review, demonstration, docs, vault-review, security-review.", refused);
         }
         finally
         {

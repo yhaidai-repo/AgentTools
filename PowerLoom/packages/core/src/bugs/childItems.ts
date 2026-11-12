@@ -1,8 +1,10 @@
 import { bug, pbiRepo, workItem, type PowerLoomDb } from "@powerloom/db";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { nestChildItems } from "./nestChildItems";
 import { belowItem, topOfChain, WORK_ITEMS } from "../work/itemChain";
 import type { ChildItem } from "../models/ChildItem";
+import type { NestedChildItem } from "../models/NestedChildItem";
 import type { ParentPbi } from "../models/ParentPbi";
 
 // The item's own parent, whatever its depth (work items nest to any depth, user decision 2026-11-11); null for a top-level item
@@ -41,22 +43,35 @@ export async function inheritParentContext(db: PowerLoomDb, childId: number, par
   await db.insert(pbiRepo).values(repos.map((row) => ({ pbiId: childId, repoId: row.repoId, source: row.source }))).onConflictDoNothing();
 }
 
+const CHILD_COLUMNS = {
+  adoId: workItem.adoId,
+  title: workItem.title,
+  type: workItem.type,
+  source: workItem.source,
+  adoState: workItem.adoState,
+  pipelineStatus: workItem.pipelineStatus,
+  bugSource: bug.source,
+};
+
 // The PBI's child items with their bug source (null for a child that isn't a bug).
 export async function readChildItems(db: PowerLoomDb, parentId: number): Promise<ChildItem[]> {
   return db
-    .select({
-      adoId: workItem.adoId,
-      title: workItem.title,
-      type: workItem.type,
-      source: workItem.source,
-      adoState: workItem.adoState,
-      pipelineStatus: workItem.pipelineStatus,
-      bugSource: bug.source,
-    })
+    .select(CHILD_COLUMNS)
     .from(workItem)
     .leftJoin(bug, eq(bug.workItemId, workItem.adoId))
     .where(eq(workItem.parentId, parentId))
     .orderBy(asc(workItem.adoId));
+}
+
+// Every work item under the PBI at any depth, in tree order with its depth (the Flow app's PBI page lists them nested).
+export async function readDescendantItems(db: PowerLoomDb, parentId: number): Promise<NestedChildItem[]> {
+  const rows = await db
+    .select({ ...CHILD_COLUMNS, parentId: workItem.parentId })
+    .from(workItem)
+    .leftJoin(bug, eq(bug.workItemId, workItem.adoId))
+    .where(inArray(workItem.adoId, belowItem(WORK_ITEMS, parentId)));
+
+  return nestChildItems(parentId, rows);
 }
 
 // Every work item under the PBI, at any depth.

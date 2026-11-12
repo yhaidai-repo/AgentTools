@@ -271,3 +271,30 @@ describe("ImplementationWriter", () => {
     assert.equal(writer.settlement(), null);
   });
 });
+
+// A database whose latest-plan query answers with the given rows.
+function planDb(rows: unknown[]): PowerLoomDb {
+  return { select: () => ({ from: () => ({ where: () => ({ orderBy: () => ({ limit: async () => rows }) }) }) }) } as unknown as PowerLoomDb;
+}
+
+function writerOverPlans(rows: unknown[]): ImplementationWriter {
+  return new ImplementationWriter({ deps: { db: planDb(rows) } } as unknown as TaskContext);
+}
+
+describe("ImplementationWriter inputProblem", () => {
+  it("blocks a task that builds nothing: no PBI and no task it came from, before a run starts", async () => {
+    const problem = await writerOverPlans([]).inputProblem({ id: "XT-001", pbiId: null, parentId: null } as never);
+
+    assert.match(problem ?? "", /builds the approved plan of a PBI or of a task, and this task has neither/);
+  });
+
+  it("blocks a task of a PBI that has no stored plan yet, and says what to do", async () => {
+    const problem = await writerOverPlans([]).inputProblem({ id: "XT-7-001", pbiId: 7, parentId: null } as never);
+
+    assert.match(problem ?? "", /the work has no plan to build yet\. Run a Plan task on it and have a person review it, then Re-run\./);
+  });
+
+  it("lets a task of a PBI with a stored plan start (its review is the run's own check)", async () => {
+    assert.equal(await writerOverPlans([{ id: 3, version: 1 }]).inputProblem({ id: "XT-7-001", pbiId: 7, parentId: null } as never), null);
+  });
+});
