@@ -7,7 +7,11 @@ import type { RepoProgress } from "../models/RepoProgress";
 import type { RepoRef } from "../models/RepoRef";
 import type { RepoRefReader } from "../models/RepoRefReader";
 import { GitRefReader } from "./GitRefReader";
+import { agentFilesOnBranch, agentFilesStaged } from "./agentFilesAdded";
+import { agentFilesRefusal, branchFilesRefusal } from "./agentWorkingFiles";
+import { excludeAgentFiles } from "./excludeAgentFiles";
 import { git } from "./git";
+import { CommitRefusedError } from "./CommitRefusedError";
 import { CommonConfigGuard } from "./CommonConfigGuard";
 import { lockRepoControlFiles } from "./controlFiles";
 import { guardRepos } from "./repoGuards";
@@ -159,12 +163,20 @@ export class RepoCache {
     }
   }
 
-  /** Commits every change of a worktree as `author`; null when there is nothing to commit. Hooks don't run. */
+  /** Commits every change of a worktree as `author`; null when there is nothing to commit. Hooks don't run. A commit that
+   *  carries the run's working files (.planning, .claude, ...) is refused with a CommitRefusedError that names them; nothing is
+   *  committed, and what was staged stays staged. */
   async commitAll(path: string, message: string, author: { name: string; email: string }): Promise<string | null> {
     await this.git(["add", "--all"], path);
 
     if (!(await this.git(["diff", "--cached", "--name-only"], path)).trim()) {
       return null;
+    }
+
+    const refusal = agentFilesRefusal(await agentFilesStaged(path));
+
+    if (refusal) {
+      throw new CommitRefusedError(refusal);
     }
 
     await this.git(["-c", `user.name=${author.name}`, "-c", `user.email=${author.email}`, "commit", "--no-verify", "--quiet", "-m", message], path);
@@ -179,8 +191,16 @@ export class RepoCache {
     return this.git(["diff", "--no-color", "--no-ext-diff", "--find-renames", "HEAD"], path, true);
   }
 
-  /** Pushes a worktree's commits to the remote's `branch`; never forced, so it can't overwrite anyone's commits. */
-  async pushBranch(path: string, branch: string): Promise<void> {
+  /** Pushes a worktree's commits to the remote's `branch`; never forced, so it can't overwrite anyone's commits. With the
+   *  `base` the branch was started from, a branch whose commits add the run's working files (whatever made them) is refused
+   *  with a CommitRefusedError and nothing is pushed. */
+  async pushBranch(path: string, branch: string, base?: string): Promise<void> {
+    const added = base ? await agentFilesOnBranch(path, `origin/${base}`) : [];
+
+    if (added.length > 0) {
+      throw new CommitRefusedError(branchFilesRefusal(added));
+    }
+
     await this.git(["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`], path, true);
   }
 
@@ -242,6 +262,8 @@ export class RepoCache {
   private async acquireOne(repo: RepoRef, refreshMinutes: number): Promise<RepoProgress> {
     const started = Date.now();
     const action = await this.ensure(repo, refreshMinutes);
+
+    await excludeAgentFiles(join(this.path(repo), ".git"));
 
     this.inUse.set(repo.name, (this.inUse.get(repo.name) ?? 0) + 1);
 

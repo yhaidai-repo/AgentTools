@@ -9,7 +9,7 @@ public static class ResultNoteRenderer
 
     public static string Render(ResultNote note, string notesSection)
     {
-        var pbi = $"[[{BacklogPaths.PbiNoteName(note.AdoId)}]]";
+        var pbi = note.AdoId == 0 ? null : $"[[{BacklogPaths.PbiNoteName(note.AdoId)}]]";
         var name = BacklogPaths.ResultNoteName(note.Id, note.RunId);
         var task = note.TaskId is null ? null : $"[[{note.TaskId}]]";
 
@@ -18,6 +18,7 @@ public static class ResultNoteRenderer
             NoteText.Frontmatter(
             [
                 ("id", name),
+                ("aliases", new[] { name }),
                 ("type", "result"),
                 ("title", Summary(note.Body)),
                 ("status", note.Status),
@@ -28,11 +29,11 @@ public static class ResultNoteRenderer
                 ("created_by", $"agent:{note.Agent}"),
                 ("created", NoteText.IsoDate(note.Created)),
                 ("updated", NoteText.IsoDate(note.Created)),
-                ("tags", new[] { "powerloom", $"pbi-{note.AdoId}", "result" }),
-                ("related", task is null ? new[] { pbi } : new[] { pbi, task }),
+                ("tags", pbi is null ? new[] { "powerloom", "result" } : new[] { "powerloom", $"pbi-{note.AdoId}", "result" }),
+                ("related", new[] { pbi, task }.OfType<string>().ToArray()),
             ]),
             $"# {name} {Summary(note.Body)}",
-            $"PBI: {pbi}{(task is null ? "" : $" · Task: {task}")} · Agent: {note.Agent} · Status: {note.Status}",
+            $"PBI: {pbi ?? NoteText.Empty}{(task is null ? "" : $" · Task: {task}")} · Agent: {note.Agent} · Status: {note.Status}",
             note.Body,
             "## Evidence",
             note.Evidence.Count == 0 ? "–" : NoteText.Bullets(note.Evidence.Select(EvidenceLine)),

@@ -1,6 +1,7 @@
 import { posix, win32, type PlatformPath } from "node:path";
 import type { ToolPolicy } from "../../models/ToolPolicy";
 import type { ToolPolicyDecision } from "../../models/ToolPolicyDecision";
+import { commitRefusal } from "./commitCheck";
 import { isControlPath } from "./controlPaths";
 import { shellRefusal } from "./shellAllowlist";
 
@@ -79,7 +80,7 @@ export function isOutside(folder: string, target: string): boolean {
   return relative.split(path.sep)[0] === ".." || path.isAbsolute(relative);
 }
 
-function checkCommand(folder: string, toolName: string, command: string): ToolPolicyDecision {
+async function checkCommand(folder: string, toolName: string, command: string): Promise<ToolPolicyDecision> {
   const publishing = PUBLISHING_COMMANDS.find((entry) => entry.pattern.test(command));
 
   if (publishing) {
@@ -94,7 +95,13 @@ function checkCommand(folder: string, toolName: string, command: string): ToolPo
 
   const outsideWord = pathWords(command).find((word) => isOutside(folder, word));
 
-  return outsideWord ? outside(toolName, outsideWord) : { allow: true };
+  if (outsideWord) {
+    return outside(toolName, outsideWord);
+  }
+
+  const refused = await commitRefusal(folder, command);
+
+  return refused ? { allow: false, reason: `${toolName} was blocked: ${refused}` } : { allow: true };
 }
 
 // A quoted string without spaces is one argument (`cat "/etc/passwd"`) and is checked like an unquoted word; quoted

@@ -243,6 +243,8 @@ export { readRefCommand } from "./commands/readRefCommand";
 export { buildPbiContext, hasPbiContext, pbiContextBlocks } from "./pbiContext/buildPbiContext";
 export type { PbiContextBlock } from "./models/PbiContextBlock";
 export { readRef } from "./pbiContext/readRef";
+export { refFile } from "./pbiContext/refFiles";
+export { executionFolderIn, orphanResultFileOf, resultFileOf, taskFolderOf } from "./pbiContext/treeFiles";
 export { parseRef } from "./pbiContext/refParser";
 export type { ParsedRef } from "./models/ParsedRef";
 export type { RefFamily } from "./models/RefFamily";

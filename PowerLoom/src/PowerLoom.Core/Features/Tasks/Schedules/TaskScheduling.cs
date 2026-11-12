@@ -96,7 +96,7 @@ public sealed class TaskScheduling(PowerLoomDbContext db, TaskCreation creation,
         var created = await creation.CreateAsync(TaskParams.Of(schedule.Params).ToTask(schedule), cancellation);
 
         if (created.Ok)
-            await PbiChanges.PublishAsync(db, bus, created.Value.PbiId, "task-schedule", cancellation);
+            await PbiChanges.PublishItemAsync(db, bus, created.Value.PbiId, created.Value.Id, "task-schedule", cancellation);
 
         return created.Ok ? $"{created.Value.Id} created" : $"no task: {created.Problem.Detail}";
     }

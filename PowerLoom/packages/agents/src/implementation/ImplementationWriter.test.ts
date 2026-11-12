@@ -34,6 +34,7 @@ const SOURCE: BuildSource = {
   },
   commits: async () => [{ sha: "a1", message: "feat(01-01): archive expired orders" }],
   head: async () => "a1",
+  agentFilesAdded: async () => [],
 };
 
 function step(action: string) {
@@ -156,6 +157,18 @@ describe("ImplementationWriter", () => {
 
     const snapshot = recorded.inserted.find((entry) => entry.table === implementationSnapshot)?.values;
     assert.deepEqual([snapshot.pbiId, snapshot.taskId, snapshot.version, snapshot.planVersion, snapshot.runId], [null, "TT-001", 1, 2, 52]);
+  });
+
+  it("saves no build while the branch's commits add the run's working files, and says which", async () => {
+    const recorded = recordingDb();
+    const writer = writerWith(recorded.db, APPROVED, restoredLog(TESTED), { ...SOURCE, agentFilesAdded: async () => [".planning/STATE.md"] });
+
+    await writer.contextBlocks(TASK);
+
+    const saved = await writeImplementation(writer);
+
+    assert.equal(saved.isError, true);
+    assert.match(saved.text, /^Not saved: The branch was not handed over: its commits add \.planning\/STATE\.md/);
   });
 
   it("misses the build, then the hand-over, of an approved plan", async () => {

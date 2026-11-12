@@ -1,4 +1,4 @@
-import { git } from "@agenttools/runtime";
+import { agentFilesOnBranch, git } from "@agenttools/runtime";
 import type { BuildCommit } from "@powerloom/db";
 import { WorktreePlanningFolder } from "../planning/WorktreePlanningFolder";
 import type { PlanningFolder } from "../planning/models/PlanningFolder";
@@ -20,6 +20,10 @@ export class WorktreeBuildSource implements BuildSource {
     const log = await this.git(["log", "--reverse", `--format=%H${FIELD}%s`, `origin/${base}..HEAD`]);
 
     return log.split(/\r?\n/).filter(Boolean).map(commitOf);
+  }
+
+  agentFilesAdded(base: string): Promise<string[]> {
+    return agentFilesOnBranch(this.worktree, `origin/${base}`);
   }
 
   async head(): Promise<string | null> {

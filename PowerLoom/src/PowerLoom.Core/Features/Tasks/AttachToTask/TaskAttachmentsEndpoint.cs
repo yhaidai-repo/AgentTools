@@ -41,7 +41,7 @@ public static class TaskAttachmentsEndpoint
         if (!stored.Ok)
             return stored.Problem!.ToProblemResult();
 
-        await PbiChanges.PublishAsync(db, bus, task.PbiId, Actor, cancellation);
+        await PbiChanges.PublishItemAsync(db, bus, task.PbiId, id, Actor, cancellation);
 
         return TypedResults.Ok(new StoredAttachments(stored.Value!, stored.Value!.Select(BacklogPaths.AttachmentRef).ToList()));
     }

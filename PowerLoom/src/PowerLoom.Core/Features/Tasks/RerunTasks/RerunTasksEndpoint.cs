@@ -37,6 +37,6 @@ public static class RerunTasksEndpoint
 
         result.Reopened.Add(reopened.Value!);
 
-        await PbiChanges.PublishAsync(db, bus, task.AdoId, Actor, cancellation);
+        await PbiChanges.PublishItemAsync(db, bus, task.AdoId, task.ItemId, Actor, cancellation);
     }
 }

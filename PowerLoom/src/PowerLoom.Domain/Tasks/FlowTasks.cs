@@ -10,6 +10,7 @@ namespace PowerLoom.Domain.Tasks;
 public static class FlowTasks
 {
     public const string ExecutionId = "flowExecutionId";
+    public const string FlowId = "flowId";
 
     // The items that belong to no flow execution: what Management's pipeline sees.
     public static IQueryable<LocalItem> OutsideFlows(PowerLoomDbContext db)
@@ -25,4 +26,7 @@ public static class FlowTasks
 
     // The execution a task belongs to; none for a task of Management, an empty marker included. The one reading of the marker.
     public static string? ExecutionIdOf(string? data) => ItemData.StringOf(data, ExecutionId) is { Length: > 0 } id ? id : null;
+
+    // The flow the task was cut from, as the engine recorded it: what still names the flow after its execution is gone.
+    public static string? FlowIdOf(string? data) => ItemData.StringOf(data, FlowId) is { Length: > 0 } id ? id : null;
 }

@@ -16,7 +16,8 @@ public sealed class ResultNoteRendererTests
 
         var text = ResultNoteRenderer.Render(note, "");
 
-        Assert.Equal("pbi/PBI-30474-x/tasks/AT-30474-001/RUN-2085.md", BacklogPaths.ResultNotePath("pbi/PBI-30474-x/PBI-30474.md", "AT-30474-001", 7, 2085));
+        Assert.Equal("pbi/PBI-30474-x/management/AT-30474-001/RUN-2085/result.md", BacklogTree.ResultNote("pbi/PBI-30474-x/management/AT-30474-001", 2085, 7));
+        Assert.Contains("aliases: [\"RUN-2085\"]", text);
         Assert.Contains("id: \"RUN-2085\"", text);
         Assert.Contains("title: \"The key is shown raw\"", text);
         Assert.Contains("task: \"[[AT-30474-001]]\"", text);
@@ -26,13 +27,13 @@ public sealed class ResultNoteRendererTests
     }
 
     [Fact]
-    public void A_result_whose_run_and_task_are_gone_keeps_its_own_name_in_the_tasks_folder()
+    public void A_result_whose_run_and_task_are_gone_keeps_its_own_name_in_the_work_items_management_folder()
     {
         var note = new ResultNote(30474, 7, null, null, "design", "blocked", "Blocked on Q-30474-002.", [], Created);
 
         var text = ResultNoteRenderer.Render(note, "");
 
-        Assert.Equal("pbi/PBI-30474-x/tasks/RESULT-7.md", BacklogPaths.ResultNotePath("pbi/PBI-30474-x/PBI-30474.md", null, 7, null));
+        Assert.Equal("pbi/PBI-30474-x/management/RESULT-7/result.md", BacklogTree.OrphanResultNote("pbi/PBI-30474-x", null, 7));
         Assert.Contains("id: \"RESULT-7\"", text);
         Assert.Contains("task: null", text);
         Assert.Contains("## Evidence\n\n–", text);

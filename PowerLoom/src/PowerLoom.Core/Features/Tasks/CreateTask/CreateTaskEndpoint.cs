@@ -31,7 +31,7 @@ public static class CreateTaskEndpoint
         if (!created.Ok)
             return created.Problem.ToProblemResult();
 
-        await PbiChanges.PublishAsync(db, bus, created.Value.PbiId, ActorOf(request), cancellation);
+        await PbiChanges.PublishItemAsync(db, bus, created.Value.PbiId, created.Value.Id, ActorOf(request), cancellation);
 
         return TypedResults.Ok(created.Value);
     }

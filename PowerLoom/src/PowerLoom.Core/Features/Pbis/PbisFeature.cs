@@ -10,6 +10,7 @@ public static class PbisFeature
     {
         services.AddScoped<PbiNoteWriter>();
         services.AddScoped<PbiNotesRenderer>();
+        services.AddScoped<TaskNotesRenderer>();
         services.AddScoped<DraftWriter>();
         services.AddScoped<UserNotesFile>();
         // An integration library replaces this with links to its tracker.
