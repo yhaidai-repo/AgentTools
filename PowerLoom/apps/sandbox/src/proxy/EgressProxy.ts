@@ -41,7 +41,7 @@ export class EgressProxy {
 
     if (port !== HTTPS_PORT || !allowlist.allows(host)) {
       console.log(`refused ${host}:${port} for ${from}`);
-      client.end(`HTTP/1.1 403 Forbidden\r\n\r\n${host}:${port} is not one of the vault's package hosts (Settings → Data access → Sandbox)\r\n`);
+      client.end(`HTTP/1.1 403 Forbidden\r\n\r\n${host}:${port} is not one of the vault's package hosts (Configuration → Agents → Sandbox)\r\n`);
 
       return;
     }

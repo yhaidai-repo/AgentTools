@@ -14,5 +14,7 @@ public sealed class ImportSettingsStore(PowerLoomDbContext db)
 
     public Task SaveAsync(string vault, ImportSettings settings, CancellationToken cancellation) => VaultSettings.SaveAsync(db, vault, SettingsKey, settings, cancellation);
 
+    public Task<ImportRunStatus?> ReadStatusAsync(string vault, CancellationToken cancellation) => VaultSettings.ReadAsync<ImportRunStatus>(db, vault, StatusKey, cancellation);
+
     public Task SaveStatusAsync(string vault, ImportRunStatus status, CancellationToken cancellation) => VaultSettings.SaveAsync(db, vault, StatusKey, status, cancellation);
 }

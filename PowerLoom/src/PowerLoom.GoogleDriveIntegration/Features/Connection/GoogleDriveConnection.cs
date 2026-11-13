@@ -7,7 +7,7 @@ using PowerLoom.GoogleDriveIntegration.Settings;
 
 namespace PowerLoom.GoogleDriveIntegration.Features.Connection;
 
-// Settings → Data access → Google Drive (user decision 2026-10-25): the vault's switch and OAuth client, the sign-in
+// Configuration → Data → Google Drive (user decision 2026-10-25): the vault's switch and OAuth client, the sign-in
 // (traded here, so the secret and the token never reach the browser), and the folders agents may read, each checked
 // against Drive when added.
 public sealed partial class GoogleDriveConnection(GoogleDriveSettingsStore store, IGoogleApi google)

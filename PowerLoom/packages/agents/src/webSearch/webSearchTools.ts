@@ -16,7 +16,7 @@ const MAX_COUNT = 20;
 const DEFAULT_COUNT = 10;
 
 // search_web (user decision 2026-10-28): PowerLoom's own search, for an agent with PowerLoom web switched on while
-// Settings → Data access → Web search is on, next to the provider's native search. Every call goes to the data access log, with the engines that
+// Configuration → Agents → Web search is on, next to the provider's native search. Every call goes to the data access log, with the engines that
 // didn't respond.
 export function createWebSearchTools(deps: AgentDeps, agent: AgentDefinition, context: OutsideAccessContext): ToolDefinition<any>[] {
   if (agent.capabilities.integrations?.[POWERLOOM_WEB_INTEGRATION] !== true || !deps.webSearch) {
@@ -69,7 +69,7 @@ async function answered(access: WebSearchAccess, query: string, count: number, f
 }
 
 function limitReached(max: number): OutsideToolResult {
-  const refusal = `${max} searches per run (Settings → Data access → Web search)`;
+  const refusal = `${max} searches per run (Configuration → Agents → Web search)`;
 
   return { text: `Web search limit reached: ${refusal}. Use your own web search.`, isError: true, refusal };
 }

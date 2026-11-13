@@ -1,4 +1,4 @@
-// A vault's sandbox (Settings → Data access → Sandbox; PowerLoom's API saves it as SandboxSetting, key `sandbox`).
+// A vault's sandbox (Configuration → Agents → Sandbox; PowerLoom's API saves it as SandboxSetting, key `sandbox`).
 export interface SandboxSettings {
   /** The hosts the vault's package restores may reach: exact names or `*.domain`. */
   packageHosts: string[];

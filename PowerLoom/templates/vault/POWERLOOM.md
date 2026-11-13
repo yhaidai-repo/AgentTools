@@ -78,7 +78,7 @@ When you finish investigating a bug in an implementation produced using PowerLoo
   keep the investigation findings available and do not claim the WWW record was written successfully.
 
 ## Reading SQL
-The vault's Read SQL connections (Settings > Read SQL), with the agents' guards: one `SELECT` or `WITH`, rolled back,
+The vault's Read SQL connections (Configuration → Data → Read SQL), with the agents' guards: one `SELECT` or `WITH`, rolled back,
 at most 200 rows. Every read goes to the data access log.
 
 - `sql_describe` with `{"connection": "<name>"}` lists the tables; add `"table": "dbo.Subscription"` for its columns.
@@ -89,7 +89,7 @@ at most 200 rows. Every read goes to the data access log.
 - A wrong or disabled connection name answers with the enabled ones. These tools read this chat's vault ({{vaultName}}).
 
 ## Changing Local SQL
-The vault's Local SQL connections (Settings > Data access > Local SQL) are SQL Server databases on this PC, for the chat
+The vault's Local SQL connections (Configuration → Data → Local SQL) are SQL Server databases on this PC, for the chat
 when its Config grants Local SQL. `sql_describe`, `sql_query` and `sql_databases` read them like Read SQL's; `sql_execute`
 changes them.
 

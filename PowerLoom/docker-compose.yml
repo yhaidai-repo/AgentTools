@@ -139,7 +139,7 @@ services:
       TELEMETRY_INTERNAL_URL: ${OTEL_EXPORTER_OTLP_ENDPOINT:+http://telemetry:18888}
       # Legacy Grafana URL/port values keep existing installations on the same local address.
       TELEMETRY_URL: ${TELEMETRY_URL:-${GRAFANA_URL:-http://127.0.0.1:${TELEMETRY_PORT:-${GRAFANA_PORT:-3200}}}}
-      SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json  # Settings → Data access → Sandbox lists its images
+      SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json  # Configuration → Agents → Sandbox lists its images
     ports:
       - "127.0.0.1:${WEB_PORT:-3100}:3000"
     volumes:
@@ -193,7 +193,7 @@ services:
       VAULTS_DIR: /vaults  # Settings adds vaults from here
       CONTINUE_FOLDER: ${VAULTS_ROOT:?set in .env}  # the vaults root as the PC sees it, shown in the Vaults dialog
       REPOS_ROOT: ${REPOS_ROOT:-}
-      SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json  # Settings → Data access → Sandbox lists its images
+      SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json  # Configuration → Agents → Sandbox lists its images
       WEB_URL: ${WEB_URL-http://127.0.0.1:${WEB_PORT:-3100}}  # the Management app (web) as the browser sees it: the header link
       FLOW_URL: ${FLOW_URL-http://127.0.0.1:${FLOW_PORT:-3120}}  # the Flow app as the browser sees it: the header link
       # The defaults of the Configuration app's Agents, Sync and Data pages (parallel runs, log retention, Local SQL memory, MCP idle minutes)
@@ -286,7 +286,7 @@ services:
       SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}  # required: the service refuses to start without it
       SANDBOX_PORT: "3300"
       DOCKER_HOST: tcp://docker-proxy:2375
-      # The images a vault may pick (Settings → Data access → Sandbox), from the app image; a vault's own image is added
+      # The images a vault may pick (Configuration → Agents → Sandbox), from the app image; a vault's own image is added
       # to PowerLoom/sandbox-images.json and the image rebuilt.
       SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json
       SANDBOX_RUNTIME: ${SANDBOX_RUNTIME:-}  # e.g. runsc where gVisor is installed; empty = Docker's default
@@ -328,7 +328,7 @@ services:
     restart: unless-stopped
 
   # The restore containers' only way out: HTTPS tunnels to the hosts a restore's signed pass names (its vault's
-  # package hosts, Settings → Data access → Sandbox), every tunnel logged. It sees host names only, never the traffic or
+  # package hosts, Configuration → Agents → Sandbox), every tunnel logged. It sees host names only, never the traffic or
   # a feed's token. Without SANDBOX_PROXY_SECRET every restore gets the fixed list SANDBOX_PACKAGE_HOSTS instead.
   sandbox-egress:
     <<: *app
@@ -344,7 +344,7 @@ services:
   # The agents' browser (docs/browser-service.md, user decision 2026-10-30): one headless Chromium driven by its own
   # Playwright MCP per run or chat session, recorded (video, trace, screenshots) into the browser-recordings volume. The
   # agent-runner and the MCP server reach it with BROWSER_TOKEN; it sits on an internal network whose only way out is
-  # browser-egress, which lets each case reach its vault's origins only (Settings → Data access → Browser). Off unless
+  # browser-egress, which lets each case reach its vault's origins only (Configuration → Agents → Browser). Off unless
   # COMPOSE_PROFILES has `browser`.
   browser:
     image: powerloom-browser
@@ -505,7 +505,7 @@ services:
     restart: unless-stopped
 
   # search_web's SearXNG (user decision 2026-10-28): general engines, searching from this PC's address. Reached only by
-  # the agent-runner on Docker's network (no published port); Settings → Data access → Web search switches it on for
+  # the agent-runner on Docker's network (no published port); Configuration → Agents → Web search switches it on for
   # agents. Pinned, so engines change only when the tag is updated here.
   searxng:
     image: searxng/searxng:2026.10.24-ef0ec03da

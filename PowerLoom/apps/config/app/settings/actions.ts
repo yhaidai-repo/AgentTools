@@ -392,7 +392,7 @@ export async function removeClaudeTokenAction(): Promise<ActionResult> {
   return result;
 }
 
-// Settings → Data access → Web search, one for the whole PowerLoom: counts from each run's next search.
+// Configuration → Agents → Web search, one for the whole PowerLoom: counts from each run's next search.
 export async function saveWebSearchAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const enabled = isEnabled(form);
   const saved = await powerloom.PUT("/api/web-search", {
@@ -412,7 +412,7 @@ export async function saveWebSearchAction(_previous: ActionResult | null, form: 
   return result;
 }
 
-// Settings → Data access → Sandbox of the vault: counts from each run's next sandbox and restore. The same command as
+// Configuration → Agents → Sandbox of the vault: counts from each run's next sandbox and restore. The same command as
 // the MCP tool sandbox_saveSettings, so the hosts are checked in one place.
 export async function saveSandboxAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const packageHosts = field(form, "packageHosts").split(/[\s,]+/);
@@ -423,7 +423,7 @@ export async function saveSandboxAction(_previous: ActionResult | null, form: Fo
   return saved.ok ? { ok: true, message: "Saved. The vault's next sandboxes and restores use it." } : { ok: false, message: saved.error };
 }
 
-// Settings → Data access → Browser of the vault: counts from each run's next browser case. The same command as the MCP
+// Configuration → Agents → Browser of the vault: counts from each run's next browser case. The same command as the MCP
 // tool browser_saveSettings, so the origins are checked in one place.
 export async function saveBrowserAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const enabled = isEnabled(form);

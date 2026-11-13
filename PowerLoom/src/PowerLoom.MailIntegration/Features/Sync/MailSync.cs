@@ -19,7 +19,11 @@ public sealed class MailSync(MailSettingsStore settings, MailStateStore states, 
         var mailboxes = (await settings.ReadAsync(vault, cancellation)).Mailboxes.Where(mailbox => mailbox.Enabled && mailbox.IsConnected).ToList();
 
         if (mailboxes.Count == 0)
+        {
+            await ClearStatusAsync(vault, cancellation);
+
             return 0;
+        }
 
         var max = (await imports.ReadAsync(vault, cancellation)).MaxItemsPerRun;
         var flows = await triggerFlows.OfVaultAsync(vault, cancellation);
@@ -88,6 +92,18 @@ public sealed class MailSync(MailSettingsStore settings, MailStateStore states, 
         {
             logger.LogWarning(error, "mail sync {Vault}: the steps after the link job failed; the ADO sync runs them again", vault);
         }
+    }
+
+    // A vault with no connected mailbox has no sources: a status an earlier run (or the old Outlook exporter) left would show them, and a
+    // "last read" time, for ever. Written only when there is something to forget, so an idle vault doesn't write on every tick.
+    private async Task ClearStatusAsync(string vault, CancellationToken cancellation)
+    {
+        var saved = await imports.ReadStatusAsync(vault, cancellation);
+
+        if (saved is null || (!saved.Configured && saved.Sources.Count == 0))
+            return;
+
+        await imports.SaveStatusAsync(vault, new ImportRunStatus(false, time.GetUtcNow().UtcDateTime.ToString("O"), []), cancellation);
     }
 
     // The Backlog and Configuration show the last look at each source; the mailboxes are the sources now.

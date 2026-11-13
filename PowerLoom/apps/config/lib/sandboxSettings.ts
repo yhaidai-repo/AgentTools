@@ -5,7 +5,7 @@ import type { SandboxImageOption } from "@/models/SandboxImageOption";
 
 export type SandboxSetting = components["schemas"]["SandboxSetting"];
 
-// Settings → Data access → Sandbox of a vault; null while PowerLoom isn't reachable.
+// Configuration → Agents → Sandbox of a vault; null while PowerLoom isn't reachable.
 export async function loadSandbox(vault: string): Promise<SandboxSetting | null> {
   const { data } = await powerloom.GET("/api/vaults/{vault}/sandbox", { params: { path: { vault } } });
 

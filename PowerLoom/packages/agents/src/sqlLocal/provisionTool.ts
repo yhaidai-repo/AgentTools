@@ -140,5 +140,5 @@ function databasesText(existed: boolean): string {
 }
 
 function notRegisteredText(name: string, message: string): string {
-  return `The local SQL Server ${name} is running, but registering it as a Local SQL connection failed: ${message} Repeat sql_local_provision with the same name to register it again, or ask a person to add it in Settings → Data access → Local SQL.`;
+  return `The local SQL Server ${name} is running, but registering it as a Local SQL connection failed: ${message} Repeat sql_local_provision with the same name to register it again, or ask a person to add it in Configuration → Data → Local SQL.`;
 }

@@ -9,15 +9,15 @@ type ItemData = { rerunAfter?: string[]; accessRequest?: { kind: string; resourc
 
 // The fix a person makes per kind: what the human task asks for.
 const FIXES: Record<string, string> = {
-  sql: "Settings → Read SQL (or Local SQL): Test the connection; the server refused its login. Fix the login or the connection string, or grant the login db_datareader (db_datawriter for Local SQL).",
+  sql: "Configuration → Data → Read SQL (or Local SQL): Test the connection; the server refused its login. Fix the login or the connection string, or grant the login db_datareader (db_datawriter for Local SQL).",
   confluence: "Configuration → Integrations → Confluence: Test the connection (the account email and API token), and check that the account may see the page.",
-  azure: "Settings → Read Azure: sign in again with your account (the sign-in expired or was refused), or the account has no read role on the resource: ask an Azure admin for Reader on it.",
-  cosmos: "Settings → Read Azure: sign in again with your account, or the account may not list the Cosmos DB account's keys: ask an Azure admin for Cosmos DB Account Reader on it.",
-  serviceBus: "Settings → Read Azure → Service Bus: the namespace refused its connection string (a rotated key or a policy without Listen); remove the namespace and add it again with a current Listen-only connection string.",
-  mongo: "Settings → Read Azure: sign in again with your account, or the account may not list the Cosmos DB for MongoDB account's connection strings: ask an Azure admin for Cosmos DB Account Reader on it. A server added by connection string: its user or password was refused; remove it and add it again with a current read-only user's string.",
+  azure: "Configuration → Integrations → Azure: sign in again with your account (the sign-in expired or was refused), or the account has no read role on the resource: ask an Azure admin for Reader on it.",
+  cosmos: "Configuration → Integrations → Azure: sign in again with your account, or the account may not list the Cosmos DB account's keys: ask an Azure admin for Cosmos DB Account Reader on it.",
+  serviceBus: "Configuration → Integrations → Service Bus: the namespace refused its connection string (a rotated key or a policy without Listen); remove the namespace and add it again with a current Listen-only connection string.",
+  mongo: "Configuration → Integrations → Azure: sign in again with your account, or the account may not list the Cosmos DB for MongoDB account's connection strings: ask an Azure admin for Cosmos DB Account Reader on it. A server added by connection string: its user or password was refused; remove it and add it again with a current read-only user's string.",
   ado: "Settings → Azure DevOps: check that the PAT has Work Items (Read) and Code (Read) and hasn't expired; save a new one if it lacks a scope or has expired.",
   github: "Settings → Repositories → GitHub: the token was refused or lacks a permission. Give it Contents and Pull requests (Read; Read and write for an agent with GitHub (write)) on the repo, or save a new one if it expired.",
-  googleDrive: "Settings → Data access → Google Drive: sign in with Google again (the sign-in expired or was revoked), or the signed-in account may not see the file: share its folder with that account.",
+  googleDrive: "Configuration → Data → Google Drive: sign in with Google again (the sign-in expired or was revoked), or the signed-in account may not see the file: share its folder with that account.",
 };
 
 const OPEN = ["open", "in-progress"] as const;

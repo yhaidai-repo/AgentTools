@@ -9,7 +9,7 @@ using PowerLoom.GoogleDriveIntegration.Settings;
 
 namespace PowerLoom.Api.Tests.GoogleDrive;
 
-// Settings → Data access → Google Drive (user decision 2026-10-25): the user's OAuth client, the sign-in traded by
+// Configuration → Data → Google Drive (user decision 2026-10-25): the user's OAuth client, the sign-in traded by
 // PowerLoom, and the folders agents may read.
 [Collection(PowerLoomCollection.Name)]
 public sealed class GoogleDriveConnectionTests(PowerLoomHost host)

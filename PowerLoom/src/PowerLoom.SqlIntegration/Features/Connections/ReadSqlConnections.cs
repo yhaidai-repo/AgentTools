@@ -4,7 +4,7 @@ using PowerLoom.SqlIntegration.Settings;
 
 namespace PowerLoom.SqlIntegration.Features.Connections;
 
-// Settings → Read SQL: the vault's switch and its connections. A connection is added once and then only switched or
+// Configuration → Data → Read SQL: the vault's switch and its connections. A connection is added once and then only switched or
 // removed; its string is never read back by the page. A name Local SQL uses is refused, so a tool call can't mean either server.
 public sealed partial class ReadSqlConnections(ReadSqlSettingsStore store, LocalSqlSettingsStore localSqlStore)
 {

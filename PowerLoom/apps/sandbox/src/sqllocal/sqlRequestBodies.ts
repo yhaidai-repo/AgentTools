@@ -101,7 +101,7 @@ function requiredText(body: Body, key: string): SqlLocalOutcome<string> {
   return typeof value === "string" && value.length > 0 ? succeed(value) : refuse(400, `"${key}" is required: a non-empty string`);
 }
 
-// The container's memory limit in MB (Settings → Data access → Local SQL); left out, the service's own limit applies.
+// The container's memory limit in MB (Configuration → Data → Local SQL); left out, the service's own limit applies.
 function optionalMemory(body: Body): SqlLocalOutcome<number | undefined> {
   const value = body.memoryMb;
 

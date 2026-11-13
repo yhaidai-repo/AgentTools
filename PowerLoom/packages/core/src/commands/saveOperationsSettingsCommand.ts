@@ -9,7 +9,7 @@ type OperationsInput = { [Field in keyof OperationsSettings]?: OperationsSetting
 
 const unset = "; null puts the .env default back, left out keeps the saved value";
 
-// Settings → Agents, Sync and Data access (Configuration app): the operational settings that were once only
+// Configuration → Agents, Sync and Data: the operational settings that were once only
 // env variables. They are one value for the whole PowerLoom and apply without a restart, except where a field says so.
 export const saveOperationsSettingsCommand: Command<OperationsInput, OperationsView> = {
   name: "operations.saveSettings",
