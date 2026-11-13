@@ -59,7 +59,7 @@ export async function setVaultFeature(db: PowerLoomDb, name: string, feature: ke
   await db.update(vault).set({ features: { ...row.features, [feature]: enabled } }).where(eq(vault.name, name));
 }
 
-// The mail import folder: a folder inside the import inbox; null = the inbox root.
+// The meetings folder: a folder inside the import inbox; null = the inbox root.
 export async function saveVaultImportFolder(db: PowerLoomDb, name: string, importFolder: string | null): Promise<void> {
   await db.update(vault).set({ importFolder }).where(eq(vault.name, name));
 }

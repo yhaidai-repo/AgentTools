@@ -1,6 +1,7 @@
 import { loadSprintChoices } from "@powerloom/ado";
-import { readCleanupSettings, readCurrentSprint, readGitHubCheckStatus, readImportSettings, readImportSourceActivity, readImportStatus, readPullRequestSettings, readSyncSettings, readVault, type AdoSettings, type GitHubSettings, type RepoRow } from "@powerloom/core";
+import { readCleanupSettings, readCurrentSprint, readGitHubCheckStatus, readImportSettings, readPullRequestSettings, readSyncSettings, readVault, type AdoSettings, type GitHubSettings, type RepoRow } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
+import { loadMail } from "@/lib/mailSettings";
 import { CleanupSettingsForm } from "./CleanupSettingsForm";
 import { ImportSettingsForm } from "./ImportSettingsForm";
 import { ImportStatus } from "./ImportStatus";
@@ -14,7 +15,7 @@ import { SettingsForm } from "./SettingsForm";
 export async function SyncTab({ db, current, ado, github, repos }: { db: PowerLoomDb; current: string; ado: AdoSettings | null; github: GitHubSettings | null; repos: RepoRow[] }) {
   return (
     <>
-      {ado ? <AdoSyncs db={db} current={current} ado={ado} /> : <p className="quiet-line">PBI sync and mail import need the Azure DevOps integration: set it up on the Integrations page.</p>}
+      {ado ? <AdoSyncs db={db} current={current} ado={ado} /> : <p className="quiet-line">PBI sync and mail sync need the Azure DevOps integration: set it up on the Integrations page.</p>}
       {ado || github ? <PullRequestsCard db={db} current={current} ado={ado} github={github} repos={repos} /> : <p className="quiet-line">Pull requests need Azure DevOps or GitHub: set one up on the Integrations page.</p>}
       <CleanupSettingsForm key={`cleanup-${current}`} settings={await readCleanupSettings(db, current)} />
       <RetentionCard />
@@ -35,7 +36,7 @@ async function PullRequestsCard({ db, current, ado, github, repos }: { db: Power
 async function AdoSyncs({ db, current, ado }: { db: PowerLoomDb; current: string; ado: AdoSettings }) {
   const vault = (await readVault(db, current))!;
   const sync = await readSyncSettings(db, current);
-  const importStatus = <ImportStatus status={await readImportStatus(db, current)} activity={await readImportSourceActivity(db, current)} />;
+  const importStatus = <ImportStatus mailboxes={(await loadMail(current))?.mailboxes ?? null} />;
 
   return (
     <>

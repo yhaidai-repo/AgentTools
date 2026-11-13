@@ -2,7 +2,7 @@
 // the tools answer `denied`, which raises an access request asking the user to sign in again.
 export class NotSignedInError extends Error {
   constructor(vault: string) {
-    super(`Nobody is signed in for Azure on ${vault}: Settings → Read Azure → Sign in with my account.`);
+    super(`Nobody is signed in for Azure on ${vault}: Configuration → Integrations → Azure → Sign in with my account.`);
     this.name = "NotSignedInError";
   }
 }

@@ -8,7 +8,7 @@ import { useFreshResult } from "@/lib/useFreshResult";
 import type { SandboxImageOption } from "@/models/SandboxImageOption";
 import { saveSandboxAction } from "./actions";
 
-// Settings → Data access → Sandbox (design agent-sandbox, phase 3b): the hosts this vault's package restores may reach
+// Configuration → Agents → Sandbox (design agent-sandbox, phase 3b): the hosts this vault's package restores may reach
 // and the image its sandboxes start from. Which agents get a sandbox is each agent's own switch.
 export function SandboxForm({ setting, images }: { setting: SandboxSetting | null; images: SandboxImageOption[] }) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveSandboxAction, null);

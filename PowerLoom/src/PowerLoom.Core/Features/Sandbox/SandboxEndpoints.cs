@@ -8,7 +8,7 @@ using Wolverine.Http;
 
 namespace PowerLoom.Features.Sandbox;
 
-// Settings → Data access → Sandbox, per vault. Which agents get a sandbox is each agent's own switch (the `sandbox`
+// Configuration → Agents → Sandbox, per vault. Which agents get a sandbox is each agent's own switch (the `sandbox`
 // integration in its Config).
 public static class SandboxEndpoints
 {

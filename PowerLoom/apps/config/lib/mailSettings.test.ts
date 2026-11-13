@@ -13,5 +13,6 @@ describe("Integrations → Mail's data", () => {
     assert.deepEqual(await loadMail("work", answering), summary);
     assert.deepEqual(asked, [["/api/vaults/{vault}/mail", { params: { path: { vault: "work" } } }]]);
     assert.equal(await loadMail("work", down), null);
+    assert.equal(await loadMail("work", { GET: async () => { throw new TypeError("fetch failed"); } } as unknown as PowerLoomClient), null);
   });
 });

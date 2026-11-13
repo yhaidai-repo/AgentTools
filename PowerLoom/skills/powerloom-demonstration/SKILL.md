@@ -11,7 +11,7 @@ Only inspected, approved screenshots and GIFs enter the package. Screenshots are
 ## Rendered GIFs
 Write a scenario for render_demonstration_gif instead of recording steps. Composition, timing, cursor and approval are PowerLoom's; yours are the steps and the stated end state.
 - One workflow, 3–8 steps from a known page to its visible result; no navigation tour.
-- Targets as a reader sees them: `{ "role": "button", "name": "Save" }`, `{ "label": "Package hosts" }`, `{ "text": "Data access" }`. Each must match one visible element; check names in a browser_snapshot first.
+- Targets as a reader sees them: `{ "role": "button", "name": "Save" }`, `{ "label": "Package hosts" }`, `{ "text": "Sandbox" }`. Each must match one visible element; check names in a browser_snapshot first.
 - Add a `wait` for the text a save or load shows before the next step. Captions are short imperatives (at most 80 characters).
 - `endState.visibleText` is what proves the result (a success message, the new value); `path` when the page matters.
 - Run against the demo vault (the task's start cookies); demo data only, never a secret. Renders change that data: make the scenario repeatable, or reset the vault with the seed script.

@@ -229,7 +229,7 @@ To prepare a host and a vault:
    (`flowdev-powerloom-run-<id>`), so its sweeps never reach the other stack's sandboxes, browser cases or DevHub stacks;
    the sandbox service also marks its containers with the prefix (label `powerloom.stack`) and removes only its own
    stack's leftovers at its start. It needs its own image tag, token, proxy secret and networks.
-3. Settings → Data access → Sandbox (or the MCP tool `sandbox_saveSettings`; `settings_get` lists them): the image
+3. Configuration → Agents → Sandbox (or the MCP tool `sandbox_saveSettings`; `settings_get` lists them): the image
    (empty = `general`) and the package hosts (default `api.nuget.org`, `registry.npmjs.org`): names, `*.example.com` for
    every host under it, or `*` inside a label; a host a feed redirects downloads to (a CDN, a blob storage) needs its own
    entry. The vault's own Azure DevOps feeds are signed in with its Azure DevOps token and need no entry. Stored as the
@@ -259,7 +259,7 @@ through the same proxy. Secrets stay in DevHub: with the vault's DevHub on, `bro
 To prepare a host and a vault:
 1. `.env`: `browser` in `COMPOSE_PROFILES`, `BROWSER_URL=http://browser:3400`, `BROWSER_TOKEN` and
    `BROWSER_PROXY_SECRET` (long random values), then `docker compose up -d` (builds `powerloom-browser`).
-2. Settings → Data access → Browser (or the MCP tool `browser_saveSettings`; `settings_get` shows it): switch it on and
+2. Configuration → Agents → Browser (or the MCP tool `browser_saveSettings`; `settings_get` shows it): switch it on and
    list the origins, e.g. `http://localhost:5000`, `https://localhost:5001`. Stored as the vault setting `browser`.
 3. Agents page: switch on the agent's Browser integration (agents saved with DevHub on keep the browser).
 

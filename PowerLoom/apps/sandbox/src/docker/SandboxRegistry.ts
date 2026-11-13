@@ -35,7 +35,7 @@ export class SandboxRegistry {
     const image = imageNamed(this.catalog, request.image ?? "");
 
     if (!image) {
-      return { ok: false, reason: `The vault's sandbox image "${request.image}" is not in the image catalog (${this.catalog.map((entry) => entry.name).join(", ")}): pick one in Settings → Data access → Sandbox` };
+      return { ok: false, reason: `The vault's sandbox image "${request.image}" is not in the image catalog (${this.catalog.map((entry) => entry.name).join(", ")}): pick one in Configuration → Agents → Sandbox` };
     }
 
     const mounts = request.worktree ? worktreeMounts(this.config, request.worktree) : { ok: true as const, value: [] };

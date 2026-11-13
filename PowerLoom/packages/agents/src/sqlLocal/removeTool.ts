@@ -72,11 +72,11 @@ async function unregisterOwn(env: SqlLocalEnvironment, name: string, host: strin
 
   const answer = await unregisterConnection(env, name);
 
-  return answer.ok ? { text: `Unregistered the Local SQL connection ${name}; a provision of the same name registers it again.`, failed: false } : { text: `Unregistering the Local SQL connection ${name} failed: ${answer.message} Remove it in Settings → Data access → Local SQL.`, failed: true };
+  return answer.ok ? { text: `Unregistered the Local SQL connection ${name}; a provision of the same name registers it again.`, failed: false } : { text: `Unregistering the Local SQL connection ${name} failed: ${answer.message} Remove it in Configuration → Data → Local SQL.`, failed: true };
 }
 
 async function switchOff(env: SqlLocalEnvironment, name: string): Promise<{ text: string; failed: boolean }> {
   const answer = await setConnectionEnabled(env, name, false);
 
-  return answer.ok ? { text: `Switched off the Local SQL connection ${name}; it keeps the server's port, and a provision of the same name switches it on again.`, failed: false } : { text: `Switching off the Local SQL connection ${name} failed: ${answer.message} Switch it off in Settings → Data access → Local SQL.`, failed: true };
+  return answer.ok ? { text: `Switched off the Local SQL connection ${name}; it keeps the server's port, and a provision of the same name switches it on again.`, failed: false } : { text: `Switching off the Local SQL connection ${name} failed: ${answer.message} Switch it off in Configuration → Data → Local SQL.`, failed: true };
 }
