@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { DiagramConnector } from "@/models/DiagramConnector";
-import { gatesOnLines, heldReasonsOf } from "./executionMarkers";
+import { gatesOnLines, heldReasonsOf, personTaskOf } from "./executionMarkers";
 
 const line = (id: string, from: string, to: string, kind: DiagramConnector["kind"] = "required"): DiagramConnector => ({ id, kind, from, to, x1: 100, y1: 40, x2: 200, y2: 80 });
 
@@ -26,5 +26,14 @@ describe("gatesOnLines", () => {
     const gates = gatesOnLines([line("e1", "plan", "build"), line("e2", "plan", "research", "optional")], steps);
 
     assert.deepEqual(gates.map((gate) => gate.id), ["e1:plan"]);
+  });
+});
+
+describe("personTaskOf", () => {
+  it("takes the review a step depends on, else the first task its waiting-for-you hold names", () => {
+    assert.equal(personTaskOf({ awaitsApproval: "HT-1-003", heldBy: ["Waiting for you: Q-1-001"] }), "HT-1-003");
+    assert.equal(personTaskOf({ heldBy: ["provider limit", "Waiting for you: Q-1-001, HT-1-002"] }), "Q-1-001");
+    assert.equal(personTaskOf({ heldBy: ["provider limit"] }), undefined);
+    assert.equal(personTaskOf(undefined), undefined);
   });
 });

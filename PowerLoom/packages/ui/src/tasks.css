@@ -131,14 +131,18 @@
   color: var(--human);
 }
 
+/* The person glyph of work for a person: an outlined head and shoulders, drawn as a mask so it takes the text colour.
+   Flow's gate marker on a connection uses it too. */
+:root {
+  --person-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='7.5' r='4'/%3E%3Cpath d='M5 21v-1.5a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5V21'/%3E%3C/svg%3E");
+}
+
 .for-who::before {
   content: "";
   width: 12px;
   height: 12px;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 36%, var(--human) 0 2.5px, transparent 3px),
-    radial-gradient(ellipse at 50% 100%, var(--human) 0 5px, transparent 5.5px);
+  background: currentColor;
+  mask: var(--person-glyph) center / contain no-repeat;
 }
 
 .status-pill.for-you-pill {

@@ -150,7 +150,7 @@
 }
 
 /* The gate marker on a connection, at the line's middle above the lines: the person glyph of a task for you (tasks.css
-   .for-who), amber, in a round tint. */
+   --person-glyph), amber, in a round tint. */
 .exec-gate {
   position: absolute;
   z-index: 1;
@@ -158,11 +158,16 @@
   height: 20px;
   border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent);
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 36%, var(--warn) 0 2.5px, transparent 3px),
-    radial-gradient(ellipse at 50% 100%, var(--warn) 0 5px, transparent 5.5px),
-    color-mix(in srgb, var(--warn) 14%, var(--surface-solid));
+  background: color-mix(in srgb, var(--warn) 14%, var(--surface-solid));
   transform: translate(-50%, -50%);
+}
+
+.exec-gate::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  background: var(--warn);
+  mask: var(--person-glyph) center / contain no-repeat;
 }
 
 .exec-gate:hover,
