@@ -21,6 +21,7 @@ export type { OfferedTool } from "../models/OfferedTool";
 export type { ToolOffer } from "../models/ToolOffer";
 export type { ToolCatalogRow } from "../models/ToolCatalogRow";
 export type { ToolParameter } from "../models/ToolParameter";
+export type { ToolHints } from "../models/ToolHints";
 export type { ToolCallCount } from "../models/ToolCallCount";
 export type { ToolCallOutcomes } from "../models/ToolCallOutcomes";
 export type { ToolConnectionCount } from "../models/ToolConnectionCount";

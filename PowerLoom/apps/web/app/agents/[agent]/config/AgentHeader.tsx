@@ -43,8 +43,8 @@ export function AgentHeader({ agent, agents, totals, counts, spentTodayUsd, esti
         <RunWatch />
         <div className="hero-top">
           <div className="hero-title">
-            <div className="hero-id"><span className="agent-tag">{agent.id}</span><span className={agent.enabled ? "task-pill task-done" : "task-pill task-off"}>{agent.enabled ? "on" : "off"}</span><AgentColorPicker agentId={agent.id} chosen={agent.color} shown={agentHexOf(agents, agent.id)} taken={colorsOfOthers(agents, agent.id)} /></div>
-            <h1 className="item-title-head"><span className="agent-dot big" />{agent.label}</h1>
+            <div className="hero-id"><span className="agent-tag">{agent.id}</span><span className={agent.enabled ? "task-pill task-done" : "task-pill task-off"}>{agent.enabled ? "on" : "off"}</span></div>
+            <h1 className="item-title-head"><AgentColorPicker agentId={agent.id} chosen={agent.color} shown={agentHexOf(agents, agent.id)} taken={colorsOfOthers(agents, agent.id)} />{agent.label}</h1>
             <p className="hero-description">{agent.description}</p>
           </div>
           <div className="hero-actions"><RunNowButton agentId={agent.id} disabled={paused || !agent.enabled} /></div>

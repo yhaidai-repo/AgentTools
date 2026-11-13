@@ -34,22 +34,22 @@ export function isOfferedToChats(row: ToolCatalogRow): boolean {
   return row.holders.includes(CHAT_HOLDER);
 }
 
-// Oldest first, so the newest offer's source, summary and parameters are the ones left on each row.
+// Oldest first, so the newest offer's source, summary, parameters and annotations are the ones left on each row.
 function byOfferedAt(offers: ToolOffer[]): ToolOffer[] {
   return [...offers].sort((left, right) => left.offeredAt.localeCompare(right.offeredAt));
 }
 
 function addOffer(rows: Map<string, ToolCatalogRow>, offer: ToolOffer): void {
   for (const tool of offer.tools) {
-    const row = rows.get(tool.name) ?? { ...tool, ...NO_CALLS, holders: [], parameters: null };
+    const row = rows.get(tool.name) ?? { ...tool, ...NO_CALLS, holders: [], parameters: null, annotations: null };
 
-    rows.set(tool.name, { ...row, ...tool, parameters: tool.parameters ?? row.parameters, holders: [...new Set([...row.holders, offer.holder])] });
+    rows.set(tool.name, { ...row, ...tool, parameters: tool.parameters ?? row.parameters, annotations: tool.annotations ?? row.annotations, holders: [...new Set([...row.holders, offer.holder])] });
   }
 }
 
 function addCount(rows: Map<string, ToolCatalogRow>, count: ToolCallCount): void {
   const { tool, ...outcomes } = count;
-  const row = rows.get(tool) ?? { name: tool, summary: "", source: SEEN_IN_CALLS_ONLY, ...NO_CALLS, holders: [], parameters: null };
+  const row = rows.get(tool) ?? { name: tool, summary: "", source: SEEN_IN_CALLS_ONLY, ...NO_CALLS, holders: [], parameters: null, annotations: null };
 
   rows.set(tool, { ...row, ...outcomes });
 }

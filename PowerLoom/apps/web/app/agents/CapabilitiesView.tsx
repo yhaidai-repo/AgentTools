@@ -43,7 +43,7 @@ export async function CapabilitiesView({ vault, since, agent, palette, sort, gro
       </Panel>
       <Panel title={<span>{selected.name} <small>{selected.purpose}</small></span>} aside={<span className="capability-aside"><BarLegend parts={CALL_OUTCOMES} /><ToolSortMenu sort={sort} hrefOf={sortHref} /></span>}>
         <ToolRows tools={selected.tools} owners={toolOwners(selected.tools, actions)} connections={connections} palette={palette} />
-        <p className="capability-legend"><span className="mcp-tag">MCP</span> offered to chats over PowerLoom&apos;s MCP server · no tag: agent runs only</p>
+        <p className="capability-legend"><span className="mcp-tag">MCP</span> offered to chats over PowerLoom&apos;s MCP server · no tag: agent runs only · <span className="effect-tag writes">writes</span> changes something · <span className="effect-tag deletes">deletes</span> hard to undo</p>
       </Panel>
     </div>
   );
