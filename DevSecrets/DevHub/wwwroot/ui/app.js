@@ -5,7 +5,7 @@ import { renderProblems } from "./problems.js";
 import { renderSecrets } from "./secrets.js";
 import { renderStack } from "./stack.js";
 
-// The DevSecrets configuration UI: apps (services.json), who calls whom and every project's settings (map.json), the
+// The DevSecrets configuration UI: apps (manifest.json), who calls whom and every project's settings (map.json), the
 // named values (values.*.json), what the scripts would refuse, and the local stack. This file only switches tabs and holds
 // the token.
 

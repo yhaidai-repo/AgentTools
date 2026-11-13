@@ -5,7 +5,8 @@ description: Configure PVS.Internal, PVS or VAPI services for a local run on thi
 
 # Configure a local run
 
-Tool: `D:/Projects/AgentTools/DevSecrets` (scripts, `services.json`, `map.json`, patches, `README.md`; in the AgentTools git repo, no secrets).
+Tool: `D:/Projects/AgentTools/DevSecrets` (scripts, hooks, patches, the AppHost, `README.md`; in the AgentTools git repo, no secrets).
+Project files: `D:/Projects/dev-secrets/projects/<key>/manifest.json` (the services: what each starts, ports, readiness, dependencies, hooks) and `map.json` beside it (config key → value name, or a call to a service). Scripts take the project from `DEV_SECRETS_PROJECT`, or the only folder there.
 Values: `D:/Projects/dev-secrets/values.*.json` (outside git; never copy them into AgentTools). Read the tool's `README.md` when something here is not enough.
 Never print, copy into chat or commit a secret value. Show key names, value names, hosts only.
 
@@ -27,7 +28,7 @@ Never print, copy into chat or commit a secret value. Show key names, value name
 | `rabbitmq` | local RabbitMQ container (added automatically for consumers) | rabbitmq://localhost:5673/pvs-local |
 | `vapi` | VAPI.Api (+ X12Transfer) | http://localhost:15788 |
 
-`services.json` is the source of truth; re-read it if the table seems out of date.
+The `manifest.json` is the source of truth; re-read it if the table seems out of date.
 
 - "Configure Signals for a local run" → `-Local signals` (all dependencies remote).
 - "Run Signals and Verifications locally" → `-Local signals,verifications` (Signals calls the local Verifications API).
@@ -71,6 +72,6 @@ Tell the user, in a few lines:
 
 - New secret: add the value to `D:/Projects/dev-secrets/values.dev.json` (and `values.local.json` when it differs locally), then `"<config key>": "<value name>"` under the project in `map.json`.
 - New call to another service: map its URL and key settings to `@<service>.url` and `@<service>.key`; the links `<service>-url` / `-key` live in `values.local.json` (local) and `values.dev.json` (dev).
-- New project: needs a `UserSecretsId` (in the project, else add a conditional block to `D:/Projects/Directory.Build.props`; never edit the tracked `.csproj` for this), an entry in `map.json` (`<repo>/<path to csproj>`) and in the service's `projects` in `services.json`.
-- New service: add it to `services.json` with `projects` and `run`; its links go to `values.local.json` (`<service>-url`, `<service>-key` = `dev` when its launch settings or AppHost use that) and `values.dev.json`.
-- Edit the JSON with a script that validates every reference before writing, then run `-DryRun -All` to check.
+- New project: needs a `UserSecretsId` (in the project, else add a conditional block to `D:/Projects/Directory.Build.props`; never edit the tracked `.csproj` for this), an entry in `map.json` (`<repo>/<path to csproj>`) and in the service's `configProjects` in `manifest.json`.
+- New service: add a resource to `manifest.json` (`type` dotnet, `repo`, `path`, `launchProfile`, `configProjects`, `health`; see `DevHub.AppHost/README.md`); its links go to `values.local.json` (`<service>-url`, `<service>-key` = `dev` when its launch settings or AppHost use that) and `values.dev.json`.
+- Edit the JSON with a script that validates every reference before writing, then run `-DryRun -All` to check; `dotnet run --project D:/Projects/AgentTools/DevSecrets/DevHub.AppHost -- --manifest <manifest.json> --validate` checks the manifest itself.

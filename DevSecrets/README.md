@@ -6,15 +6,37 @@ This folder (in the AgentTools repo) holds no secrets. The values live outside g
 
 | File | What it holds |
 |---|---|
-| `services.json` | Runnable services: their projects, how to run them (`run`), whether they consume the bus (`consumesBus`). No links: those are values. |
-| `map.json` | Repos, and per project: config key → value name, or a call to an app (`@patients.url`). |
+| `D:/Projects/dev-secrets/projects/<key>/manifest.json` | The project's resources: what each one starts (type, repo, path, ports, readiness, `dependsOn`, switchable targets, hooks), the projects whose settings it gets (`configProjects`), whether it consumes the bus (`consumesBus`). No links: those are values. Replaces `services.json`; see "Manifest and AppHost". |
+| `D:/Projects/dev-secrets/projects/<key>/map.json` | Beside the manifest. Repos, and per project: config key → value name, or a call to an app (`@patients.url`). |
 | `D:/Projects/dev-secrets/values.<environment>.json` | One file per **environment** (user decision 2026-10-14): `values.dev.json` (Azure dev: connection strings, keys, every app's links `<app>-url`, `-key`, `-user`, `-connection`), `values.local.json` (`"$extends": "dev"`; every app's local links, e.g. `patients-url = https://localhost:7058`, plus local infrastructure overrides). `values.stage.json` later. |
 | `Use-DevSecrets.ps1` | Writes the secrets and routing of the services you run locally into their .NET user secrets. |
+| `DevHub.AppHost/`, `DevHub.AppHost.Tests/`, `samples/` | The generic Aspire AppHost that runs a project from its manifest, its tests, and a small non-PVS project to try it on. |
+| `hooks/` | The project-only steps a manifest names (Deno cache, npm install, worker configuration, source identity, RabbitMQ shovel); thin wrappers over the `LocalStack.*.ps1` functions. |
+| `Convert-ServicesToManifest.ps1` | One-off: writes a manifest from the old `services.json`. |
 | `Use-LocalPatches.ps1` + `patches/` | Local-only code fixes, applied and hidden from git. |
 | `Start-LocalStack.ps1`, `Get-LocalStack.ps1`, `Stop-LocalStack.ps1` | Start a chain of local services pointed at each other (config as environment variables), show it, stop it. |
 | `rabbitmq/` | Local RabbitMQ container (compose, definitions) for stacks with bus consumers. |
 | `Start-DevHub.ps1` + `DevHub/` | DevHub: the configuration UI, and the HTTP API over the stack scripts for PowerLoom's agents in Docker. |
 | `DevSecrets.*.ps1`, `LocalStack.*.ps1` | Helpers the scripts dot-source. |
+
+## Manifest and AppHost
+
+Which project a script or DevHub reads: `DEV_SECRETS_PROJECT` names a folder of `D:/Projects/dev-secrets/projects`; with exactly one folder there it is taken. `DEV_SECRETS_STORE_DIR` points at a folder with a candidate `manifest.json` and `map.json` (DevHub's UI checks a change on a copy that way).
+
+`DevHub.AppHost` is one generic Aspire AppHost (Aspire pinned at 13.5.3): it names no service and runs a project from its manifest alone. Resources start by hand, with fixed ports and no proxy.
+
+```powershell
+$env:DEVHUB_MANIFEST   = "D:/Projects/dev-secrets/projects/pvs/manifest.json"
+$env:DEVHUB_VALUES_DIR = "D:/Projects/dev-secrets"
+aspire start --apphost D:/Projects/AgentTools/DevSecrets/DevHub.AppHost --non-interactive --nologo
+aspire resource rabbitmq start --apphost D:/Projects/AgentTools/DevSecrets/DevHub.AppHost
+aspire resource signals start --apphost D:/Projects/AgentTools/DevSecrets/DevHub.AppHost
+aspire stop --apphost D:/Projects/AgentTools/DevSecrets/DevHub.AppHost
+```
+
+The manifest format and the other settings (`--values-env`, `--config`, `--validate`) are in `DevHub.AppHost/README.md`. `Convert-ServicesToManifest.ps1` wrote the PVS manifest once from `services.json`; it is only needed to convert another project of that shape.
+
+Until the AppHost replaces the stack scripts, `Start-LocalStack.ps1` and DevHub's stack calls read the same manifest through `Read-Services` (`DevSecrets.Manifest.ps1`), which turns each resource into the old catalog entry.
 
 ## Configure a local run
 
@@ -29,7 +51,7 @@ This folder (in the AgentTools repo) holds no secrets. The values live outside g
 Then restart the AppHosts / services.
 
 - `-Local` lists the services you run. Only their projects are written. Their calls to each other read the links of `values.local.json`; every other call and value comes from the environment (`-Values`, default `dev`).
-- Services: `signals`, `patients`, `verifications`, `bff`, `mappings`, `configuration`, `pvs-web`, `pvs-api`, `pvs-internal-api`, `pvs-background` (jobs host), `pvs-transaction-consumer`, `pvs-failed-transaction-consumer`, `pvs-patient-processing-consumer`, `pvs-verification-delta-consumer`, `pvs-failed-verification-delta-consumer`, `pvs-scheduler`, `rabbitmq`, `vapi` (see `services.json` for URLs and projects).
+- Services: `signals`, `patients`, `verifications`, `bff`, `mappings`, `configuration`, `pvs-web`, `pvs-api`, `pvs-internal-api`, `pvs-background` (jobs host), `pvs-transaction-consumer`, `pvs-failed-transaction-consumer`, `pvs-patient-processing-consumer`, `pvs-verification-delta-consumer`, `pvs-failed-verification-delta-consumer`, `pvs-scheduler`, `rabbitmq`, `vapi` (see the manifest for projects and ports).
 - `-All` writes every project (with the same routing), `-Project "<repo>/<path pattern>"` a subset.
 - `-Values <environment>` picks the environment for everything not run locally: `dev` (default), `local` (all local, falling back to dev for what it doesn't define).
 
@@ -62,7 +84,7 @@ Open `http://127.0.0.1:47811/` while DevHub runs (`Start-DevHub.ps1`); sign in w
 
 | Tab | Shows |
 |---|---|
-| Apps | `services.json`: what each app starts, when it is ready, bus, projects; its local link and its links in dev (values; a name opens it in Secrets); add, edit, delete |
+| Apps | `manifest.json`: what each app starts, when it is ready, bus, projects; its local link and its links in dev (values; a name opens it in Secrets); add, edit, delete |
 | Dependencies | who calls whom, and every project's settings from `map.json` (value name, or a call: the app's `<app>-<part>` link from the local file while it runs, else from the environment); add a project, add / edit / delete a setting |
 | Secrets | every `values.*.json` value masked, with who reads it; Show / Copy reveal one value; add, replace, delete |
 | Problems | `Use-DevSecrets.ps1 -All -Check` per values file (what a start would refuse), plus unused values and projects without an app |
@@ -86,7 +108,7 @@ PowerLoom's agents run in Docker and cannot run these scripts; DevHub runs them 
 | Call | Does |
 |---|---|
 | `GET /health` | no token |
-| `GET /services` | runnable services from `services.json` |
+| `GET /services` | runnable resources of `manifest.json` |
 | `POST /stack {services, branch?, ttlMinutes?}` | runs `Start-LocalStack.ps1` in the background (202); 409 while a stack runs |
 | `GET /stack` | `phase` (idle, starting, ready, failed, stopping), services, last 200 lines of script output |
 | `GET /stack/logs/{service}?lines=200&error=false` | tail of the service's log |
@@ -151,8 +173,8 @@ Local inbound keys: Signals, Verifications and BFF read `ApiKey=dev` from their 
 
 - New secret: add the value to `values.dev.json` (and to `values.local.json` when it differs locally) and `"<config key>": "<value name>"` under the project in `map.json` (`:` for nesting).
 - New call to another service: map the URL and key settings to `@<service>.url` and `@<service>.key`; the app's links `<service>-url` / `-key` must exist in `values.local.json` and in every environment.
-- New project: give it a `UserSecretsId` (in the project or in `D:/Projects/Directory.Build.props`), add it to `map.json` and to its service's `projects` in `services.json`.
-- New runnable service: add its local link `<service>-url` to `values.local.json`, and in `services.json` add `run` (`project`, `launchProfile`, and `readyLog` or `readyProcess` when it has no URL) and `consumesBus: true` when it consumes RabbitMQ.
+- New project: give it a `UserSecretsId` (in the project or in `D:/Projects/Directory.Build.props`), add it to `map.json` and to its resource's `configProjects` in `manifest.json`.
+- New runnable service: add its local link `<service>-url` to `values.local.json`, and in `manifest.json` add a `dotnet` resource (`repo`, `path`, `launchProfile`, `configProjects`, and `health.log` or `health.process` when it has no URL) with `consumesBus: true` when it consumes RabbitMQ.
 - Local infrastructure: override in `values.local.json`. Change together: `signals-storage` and `signals-blob-host` (Deno runner allowed host; `127.0.0.1` for Azurite).
 
 ## Other local-only settings

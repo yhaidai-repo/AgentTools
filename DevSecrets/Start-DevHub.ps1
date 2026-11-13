@@ -60,6 +60,9 @@ function Get-HubToken() {
 
 $env:DevHub__Token = Get-HubToken
 $env:DevHub__ScriptsDir = $PSScriptRoot
+$env:DevHub__ProjectDir = Get-StoreDir
+# The scripts DevHub runs inherit this: they must read the project DevHub reads, not resolve it again.
+$env:DEV_SECRETS_STORE_DIR = $env:DevHub__ProjectDir
 $env:DevHub__ValuesDir = $ValuesDir
 $env:ASPNETCORE_URLS = "http://127.0.0.1:$Port"
 

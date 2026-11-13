@@ -2,3 +2,10 @@ values.*.json
 *.bak
 DevHub/bin/
 DevHub/obj/
+DevHub.AppHost/bin/
+DevHub.AppHost/obj/
+DevHub.AppHost.Tests/bin/
+DevHub.AppHost.Tests/obj/
+samples/**/bin/
+samples/**/obj/
+.aspire/
