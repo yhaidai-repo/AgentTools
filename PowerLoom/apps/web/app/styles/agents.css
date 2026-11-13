@@ -300,13 +300,19 @@ tr:hover .row-action,
   border-radius: 10px;
 }
 
-/* The colour picker: a swatch in the header's tag row that opens a panel. */
-.color-swatch {
-  display: block;
-  width: 12px;
-  height: 12px;
-  border: 1px solid var(--border-hi);
-  border-radius: 50%;
+/* The colour picker: the dot before the agent's name opens a panel. */
+.item-title-head .dropdown {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+.item-title-head .dropdown-trigger.icon-only {
+  padding: 4px;
+}
+
+.item-title-head .dropdown-trigger .agent-dot {
+  margin-right: 0;
 }
 
 .color-panel {
