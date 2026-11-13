@@ -125,6 +125,28 @@ docker compose up -d --build
   `session_index.jsonl`. Archived and delegated conversations are excluded; user-created forks stay selectable.
   An app update that changes its metadata/link formats may need a reader update.
 
+## Facts (docs vaults)
+A fact is a short claim proven right (user decision 2026-11-13), kept per project in `<key>/<key>-facts.md` (created with the first fact) as
+`## FACT-nnn <claim>`, `> **Current|Stale|Retired** · Created … · Updated … · Re-check after YYYY-MM-DD`, an optional `**Checked in**` line and,
+for a Stale fact, `**Stale because**`. Ids are never renumbered or deleted. Agents and chats treat Current facts as trusted knowledge.
+- **Propose, confirm, write.** An agent (`fact_propose`, every agent) or a chat (`fact_propose` over MCP) only proposes: `POST /api/vaults/{vault}/fact-proposals`
+  makes a question with Accept and Reject buttons (a form with one `buttons` field; the same proposal still waiting is not asked twice). Accept, on the item
+  page or with `item_close` (`answers: {decision: "Accept"}`), writes the fact through VaultCapture `register-add` before the item closes, once: the accept holds
+  the question's row lock, keeps the written id in `data.fact.writtenId` and refuses a second answer (409), so a double click or a retry after a failed close
+  writes nothing twice; a write that fails leaves the question open; Reject and a dismissal write nothing. A chat that already has the user's yes uses `register_add` with `kind: "facts"`;
+  `register_close` with status `retired` retires one (heading `[RESOLVED]`, status Retired).
+- **Re-check period.** A fact carries `Re-check after` = the day it is confirmed + the period: the proposal's `recheckDays`, else the vault's setting
+  (config key `vault:<name>:facts`, `recheckDays`; the default, 90, is PowerLoom's `FactPeriod.DefaultDays` and the only one: PowerLoom sends VaultCapture both dates, from one clock reading; `fact_saveSettings` over MCP calls `PUT /api/vaults/{vault}/fact-settings`, the one writer, and `settings_get` shows the saved value, null while none; no Configuration page for it yet). The vault
+  review does not check facts in `reviewCandidates`; stage 2's fact check takes only the due ones from `readDueFacts(root, today, limit)` (Current facts
+  past their date, most overdue first, capped, with `totalDue`). Facts are written only through PowerLoom's API, so the Stale and re-date edits for it are `POST /api/vaults/{vault}/facts/stale`
+  (`path`, `id`, `reason`) and `POST /api/vaults/{vault}/facts/redate` (`path`, `id`, `recheckDays`) (`FactRegister`, under the register's lock); a fact that
+  still holds becomes Current with a new date. Agents cannot write a register note: the tech-writer's `write_note` refuses `<key>-facts.md`, `-known-issues.md` and `-open-questions.md`.
+- **Readers.** `readVaultRegisters` returns `facts` as a fourth register, `vault_registers` takes `kind: facts`, `read_ref` reads `FACT-<n>` or
+  `<project>/FACT-<n>` (ids are per project; a chat or run reads its own vault), and a PBI's context has a short `<project-facts>` pointer (project, register
+  path, counts; never the facts).
+- Instructions: the framework (`_framework.md`, v11), the vault's `POWERLOOM.md` and the `AGENTS.md` template each have a short paragraph. An existing
+  vault's `AGENTS.md` is the user's and is not rewritten.
+
 ## Sync triggers (Flow)
 Management and Flow stay apart (user decision 2026-11-11). A sync makes work items and publishes events; it never creates an agent
 task. There is no per-vault "Handled by" setting (the `vault:<name>:syncHandler:*` keys were deleted by migration): the events are

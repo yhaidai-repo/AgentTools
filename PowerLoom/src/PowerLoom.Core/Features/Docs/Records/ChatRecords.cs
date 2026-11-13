@@ -1,4 +1,5 @@
 using PowerLoom.Contracts;
+using PowerLoom.Features.Docs.Facts;
 using PowerLoom.Features.Docs.Records.Models;
 using PowerLoom.Infrastructure.VaultCapture;
 using PowerLoom.Infrastructure.VaultCapture.Models;
@@ -12,10 +13,10 @@ namespace PowerLoom.Features.Docs.Records;
 // The capture tools for chats without file access (stage 5 of the powerloom-mcp design, open decision MCPQ-008: the
 // vault read tools plus these, no raw note writes). An agent stages the same writes for the end of its run; a chat has
 // no run and the user has already said yes, so each one is written at once, in the format the agents' are.
-public sealed class ChatRecords(IVaultCapture capture, VaultFiles files, TimeProvider clock, PowerLoomDbContext db)
+public sealed class ChatRecords(IVaultCapture capture, VaultFiles files, PowerLoomDbContext db, FactRecheckDates recheckDates)
 {
-    private static readonly string[] RegisterKinds = [MaintenanceRecords.Questions, MaintenanceRecords.Issues];
-    private static readonly string[] ClosingStatuses = ["fixed", "resolved", "duplicate"];
+    private static readonly string[] RegisterKinds = [MaintenanceRecords.Questions, MaintenanceRecords.Issues, MaintenanceRecords.Facts];
+    private static readonly string[] ClosingStatuses = ["fixed", "resolved", "duplicate", "retired"];
 
     // A rejected draft is an answer (the module's errors, to fix and send again), not a failure.
     public Task<DraftCaptureResult> CaptureDraftAsync(string vault, CaptureDraftRequest request, CancellationToken cancellation)
@@ -28,15 +29,38 @@ public sealed class ChatRecords(IVaultCapture capture, VaultFiles files, TimePro
     public async Task<Outcome<AddedRegisterRecord>> AddRegisterRecordAsync(string vault, AddRegisterRecordRequest request, CancellationToken cancellation)
     {
         if (!RegisterKinds.Contains(request.Kind))
-            return Outcome<AddedRegisterRecord>.Failure(Problem.Invalid("kind is questions (open questions) or issues (known issues)."));
+            return Outcome<AddedRegisterRecord>.Failure(Problem.Invalid("kind is questions (open questions), issues (known issues) or facts."));
 
         var contextProblem = await RecordContextValidation.ProblemAsync(request.Context, vault, db, cancellation);
         if (contextProblem is not null) return Outcome<AddedRegisterRecord>.Failure(Problem.Invalid(contextProblem));
 
-        var record = new NewRegisterRecord(request.Project, request.Kind, request.Title, request.Text, request.Default ?? [], request.Options ?? [], request.Context);
-        var added = await capture.AddRegisterRecordAsync(vault, record, cancellation);
+        var record = await NewRecordAsync(vault, request, cancellation);
+
+        if (!record.Ok)
+            return Outcome<AddedRegisterRecord>.Failure(record.Problem);
+
+        var added = await capture.AddRegisterRecordAsync(vault, record.Value, cancellation);
 
         return added.Ok ? Outcome<AddedRegisterRecord>.Success(new AddedRegisterRecord(added.Value)) : Outcome<AddedRegisterRecord>.Failure(added.Problem);
+    }
+
+    // A fact takes its re-check date from the period the chat gave, else the vault's; it has no text, only the claim.
+    private async Task<Outcome<NewRegisterRecord>> NewRecordAsync(string vault, AddRegisterRecordRequest request, CancellationToken cancellation)
+    {
+        if (request.Kind != MaintenanceRecords.Facts)
+            return Outcome<NewRegisterRecord>.Success(new NewRegisterRecord(request.Project, request.Kind, request.Title, request.Text, request.Default ?? [], request.Options ?? [], request.Context));
+
+        var shape = FactShape.ProblemOf(request.Title, request.CheckedIn, request.RecheckDays);
+
+        if (shape is not null)
+            return Outcome<NewRegisterRecord>.Failure(Problem.Invalid(shape));
+
+        var dates = await recheckDates.AfterAsync(vault, request.RecheckDays, cancellation);
+
+        if (!dates.Ok)
+            return Outcome<NewRegisterRecord>.Failure(dates.Problem);
+
+        return Outcome<NewRegisterRecord>.Success(new NewRegisterRecord(request.Project, request.Kind, request.Title, "", [], [], request.Context, request.CheckedIn, FactRecheckDates.Format(dates.Value.RecheckAfter), FactRecheckDates.Format(dates.Value.Today)));
     }
 
     // Only the register note changes; heading links elsewhere that name the record are left for the vault review, which
@@ -75,7 +99,7 @@ public sealed class ChatRecords(IVaultCapture capture, VaultFiles files, TimePro
         if (problem is not null)
             return Outcome<ClosedRegisterRecord>.Failure(Problem.Invalid(problem));
 
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var today = recheckDates.Today;
 
         var updated = RegisterRecordClosing.Close(text!, record, ClosingOf(request, today), today);
         var closed = MaintenanceRecords.Of(request.Path, updated).First(candidate => candidate.Id == request.Id);
@@ -98,7 +122,10 @@ public sealed class ChatRecords(IVaultCapture capture, VaultFiles files, TimePro
     private static string? StatusProblem(MaintenanceRecord record, CloseRegisterRecordRequest request)
     {
         if (!ClosingStatuses.Contains(request.Status))
-            return "status is fixed, resolved or duplicate.";
+            return "status is fixed, resolved, duplicate or retired.";
+
+        if ((record.Kind == MaintenanceRecords.Facts) != (request.Status == "retired"))
+            return record.Kind == MaintenanceRecords.Facts ? "a fact is retired: use status retired." : "only a fact is retired.";
 
         if (request.Status == "fixed" && record.Kind != MaintenanceRecords.Issues)
             return "only a known issue (KI) is fixed; use resolved.";
@@ -127,8 +154,10 @@ public sealed class ChatRecords(IVaultCapture capture, VaultFiles files, TimePro
     {
         var decision = OneLine($"{DuplicateNote(request)}{request.Decision}");
 
-        return new RecordClosingEdit(request.Status == "fixed" ? "Fixed" : "Resolved", $"{OneLine(request.DecidedBy)}, {today:yyyy-MM-dd}", decision);
+        return new RecordClosingEdit(StatusWordOf(request.Status), $"{OneLine(request.DecidedBy)}, {today:yyyy-MM-dd}", decision);
     }
+
+    private static string StatusWordOf(string status) => status switch { "fixed" => "Fixed", "retired" => "Retired", _ => "Resolved" };
 
     // "Duplicate of KI-001. ", with the register when it is another one.
     private static string DuplicateNote(CloseRegisterRecordRequest request)

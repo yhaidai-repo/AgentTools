@@ -7,7 +7,10 @@ namespace PowerLoom.Infrastructure.VaultScan;
 // the older one with the title as a bold line under `## OQ-001`. The same layouts VaultCapture's `register` reads.
 public static partial class RegisterRecords
 {
+    public const string FactIdPrefix = "FACT-";
+
     private const string OpenStatus = "open";
+    private const string RetiredStatus = "retired";
 
     public static IReadOnlyList<RegisterRecord> Parse(string noteText)
     {
@@ -21,16 +24,27 @@ public static partial class RegisterRecords
         var statusMatch = MetadataStatus().Match(body);
         var status = statusMatch.Success ? statusMatch.Groups[1].Value : "";
         var markedResolved = heading.Groups[1].Success;
+        var id = heading.Groups[2].Value;
         var title = heading.Groups[3].Value.Trim();
         var bold = BoldLine().Match(body);
 
         return new RegisterRecord(
-            heading.Groups[2].Value,
+            id,
             title.Length > 0 ? title : bold.Success ? bold.Groups[1].Value : "",
             status,
-            markedResolved || (status.Length > 0 && !status.Equals(OpenStatus, StringComparison.OrdinalIgnoreCase)),
+            markedResolved || IsClosedStatus(id, status),
             DateAfter(body, "Created"),
-            DateAfter(body, "Updated"));
+            DateAfter(body, "Updated"),
+            DateAfter(body, "Re-check after"));
+    }
+
+    // A fact is live (Current or Stale) until it is retired; the other records are open until they carry another status.
+    private static bool IsClosedStatus(string id, string status)
+    {
+        if (id.StartsWith(FactIdPrefix, StringComparison.Ordinal))
+            return status.Equals(RetiredStatus, StringComparison.OrdinalIgnoreCase);
+
+        return status.Length > 0 && !status.Equals(OpenStatus, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? DateAfter(string body, string label)

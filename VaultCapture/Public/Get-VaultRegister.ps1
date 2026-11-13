@@ -1,4 +1,4 @@
-# The records of a project's open-questions or known-issues register, so writers can check what is already recorded.
+# The records of a project's open-questions, known-issues or facts register, so writers can check what is already recorded.
 function Get-VaultRegister {
     [CmdletBinding()]
     param(
@@ -16,6 +16,10 @@ function Get-VaultRegister {
     $register = Resolve-RegisterFile -Vault $vaultInfo -Project $Project -Kind $Kind
     if ($register.Error) {
         return New-RegisterResult -Errors $register.Error
+    }
+
+    if (-not $register.Exists) {
+        return New-RegisterResult -Records @() -Path $register.Path
     }
 
     try { $lines = @((Read-DraftFile -Path $register.Path -Root $register.Root -ScopeRoot (Split-Path -Parent $register.Path)).Lines) }

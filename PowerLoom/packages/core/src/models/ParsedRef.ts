@@ -5,4 +5,6 @@ export interface ParsedRef {
   family: RefFamily;
   id: string;
   version?: string;
+  /** FACT only: the project whose facts register holds it (`shop/FACT-12`); left out, every project of the vault is searched. */
+  project?: string;
 }

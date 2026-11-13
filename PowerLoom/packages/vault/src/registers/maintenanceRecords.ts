@@ -4,19 +4,24 @@ import { parseWwwRecords } from "../www/wwwLog";
 import { parseRegisterRecords } from "./parseRegisterRecords";
 
 const WWW_LOG_PATH = "www-log.md";
-const PROJECT_REGISTERS: [suffix: string, kind: RegisterKind][] = [["known-issues", "issues"], ["open-questions", "questions"]];
+const PROJECT_REGISTERS: [suffix: string, kind: RegisterKind][] = [["known-issues", "issues"], ["open-questions", "questions"], ["facts", "facts"]];
 const RECORD_HEADING = /^## (?:\[RESOLVED\] )?[A-Z]+-\d+\b/gm;
 const NEXT_HEADING = /^#{1,2} /m;
 const OPEN_WWW_STATUS = "open";
 
 // The registers the vault review checks (user decision 2026-10-06): the vault's www-log.md and each project's
-// `<key>/<key>-known-issues.md` and `<key>/<key>-open-questions.md`. Feature-local question files aren't registers.
+// `<key>/<key>-known-issues.md` and `<key>/<key>-open-questions.md`, and the project's `<key>/<key>-facts.md` (facts are open
+// until retired; the review checks only the due ones). Feature-local question files aren't registers.
+// Compared without regard to case: a vault on a case-insensitive disk (a Windows bind mount) opens `Shop/Shop-Facts.md` as the
+// register, so a case variant of a register's path is the register.
 export function registerKindOf(path: string): RegisterKind | null {
-  if (path === WWW_LOG_PATH) {
+  const lower = path.toLowerCase();
+
+  if (lower === WWW_LOG_PATH) {
     return "www";
   }
 
-  const [project, file, ...deeper] = path.split("/");
+  const [project, file, ...deeper] = lower.split("/");
 
   if (!file || deeper.length > 0) {
     return null;

@@ -1,3 +1,4 @@
+using PowerLoom.Features.Docs.Facts;
 using PowerLoom.Features.Docs.Records;
 
 namespace PowerLoom.Features.Docs;
@@ -8,6 +9,11 @@ public static class DocsFeature
     {
         services.AddScoped<RecordSources>();
         services.AddScoped<ChatRecords>();
+        services.AddScoped<FactSettingsStore>();
+        services.AddScoped<FactRecheckDates>();
+        services.AddScoped<FactProposals>();
+        services.AddScoped<FactProposalAnswers>();
+        services.AddScoped<FactRegister>();
         services.AddScoped<IRecordWriter, WwwRecordWriter>();
         services.AddScoped<IRecordWriter, FindingRecordWriter>();
 
