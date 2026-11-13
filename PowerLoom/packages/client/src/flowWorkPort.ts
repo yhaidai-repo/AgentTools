@@ -7,7 +7,7 @@ import { powerloomFailure } from "./powerloomFailure";
 export function flowWorkPort(powerloom: PowerLoomClient): FlowWorkPort {
   return {
     async saveFlow(input) {
-      const { data, error, response } = await powerloom.PUT("/api/flows", { body: { id: input.id, vault: input.vault, name: input.name, definition: definitionBody(input.definition), trigger: input.trigger ?? null, approval: input.approval ?? null } });
+      const { data, error, response } = await powerloom.PUT("/api/flows", { body: { id: input.id, vault: input.vault, name: input.name, definition: definitionBody(input.definition), trigger: input.trigger ?? null, approval: input.approval ?? null, triggerFilter: input.triggerFilter ?? null } });
 
       return data ? { ok: true, value: flowOf(data) } : powerloomFailure(error, response);
     },
@@ -47,13 +47,12 @@ export function flowWorkPort(powerloom: PowerLoomClient): FlowWorkPort {
 
 type DefinitionBody = components["schemas"]["FlowDefinitionInput"];
 
-const NO_TEXT = { title: null, description: null, acceptanceCriteria: null, repos: null };
+const NO_TEXT = { title: null, description: null, repos: null };
 
 function targetBody(target: FlowTarget): components["schemas"]["FlowTargetInput"] {
   switch (target.kind) {
-    case "pbi": return { kind: "pbi", pbiId: target.pbiId, itemId: null, ...NO_TEXT };
     case "task": return { kind: "task", pbiId: null, itemId: target.itemId, ...NO_TEXT };
-    case "new-task": return { kind: "new-task", pbiId: null, itemId: null, title: target.title, description: target.description, acceptanceCriteria: target.acceptanceCriteria, repos: target.repos, approval: target.approval ?? null };
+    case "new-task": return { kind: "new-task", pbiId: target.pbiId ?? null, itemId: null, title: target.title, description: target.description, repos: target.repos, approval: target.approval ?? null };
   }
 }
 
@@ -88,7 +87,7 @@ function approvalOf(approval: string | null | undefined): { approval?: "ask" | "
 }
 
 function flowOf(saved: components["schemas"]["SavedFlow"]): Flow {
-  return { id: saved.id, vault: saved.vault, name: saved.name, version: saved.version, definition: definitionOf(saved.definition), trigger: triggerOf(saved.trigger), approval: saved.approval === "auto" ? "auto" : "ask", createdAt: new Date(saved.createdAt), updatedAt: new Date(saved.updatedAt) };
+  return { id: saved.id, vault: saved.vault, name: saved.name, version: saved.version, definition: definitionOf(saved.definition), trigger: triggerOf(saved.trigger), triggerFilter: saved.triggerFilter ?? null, approval: saved.approval === "auto" ? "auto" : "ask", createdAt: new Date(saved.createdAt), updatedAt: new Date(saved.updatedAt) };
 }
 
 // The flow's trigger as the schema has it; null for a word this client doesn't know.

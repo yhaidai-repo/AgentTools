@@ -12,7 +12,7 @@ export interface TaskBlockTask {
   heldBy: string[];
   parentId: string | null;
   title: string;
-  /** The node the task belongs to (data.flowNodeId): a human task follows that node's step. */
+  /** The node the task belongs to (data.flowNodeId; a finding's is its task's): a human item follows that node's step. */
   nodeId: string | null;
   /** Only the keys flowStepsOf reads of `local_item.data`: the node's own task key and the reviews it waits behind. */
   data: { key: unknown; dependsOn: unknown };

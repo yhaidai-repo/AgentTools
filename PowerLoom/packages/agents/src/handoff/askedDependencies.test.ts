@@ -8,7 +8,7 @@ import { joinAskedToReceivers } from "./askedDependencies";
 function created(assignee: string, intent: "continue" | "ask" | "review" | "return" | null): CreatedTask {
   const handoff = intent ? { intent, gate: "none" as const, package: { body: "x", refs: { results: [], items: [], notes: [] } } } : null;
 
-  return { assignee, kind: assignee === "user" ? "question" : "task", title: "t", goal: "g", doneWhen: "d", outOfScope: null, effort: "lookup", reason: "r", evidence: [], blocking: true, dependsOn: [], options: [], steps: [], docPath: null, handoff };
+  return { assignee, kind: assignee === "user" ? "question" : "task", title: "t", goal: "g", doneWhen: "d", outOfScope: null, effort: "lookup", reason: "r", evidence: [], blocking: true, dependsOn: [], options: [], steps: [], form: null, docPath: null, handoff };
 }
 
 // Records each update: the table, the receivers and the ids the dependsOn union adds.

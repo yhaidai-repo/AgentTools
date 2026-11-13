@@ -64,7 +64,7 @@ public static class HandoffGates
         return IsApproval(decision) || readsReview ? null : $"{dependency.ItemId} asked for changes: {decision}";
     }
 
-    // The review's step 1 answer, as core's humanTaskResolution writes it: `### 1. <action>`, a blank line, the answer.
+    // The review's step 1 answer, as FormAnswerText.Resolution writes it: `### 1. <label>`, a blank line, the answer.
     public static string FirstAnswerOf(string? resolution)
     {
         var start = resolution?.IndexOf(FirstAnswerHeading, StringComparison.Ordinal) ?? -1;

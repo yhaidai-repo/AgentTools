@@ -5,7 +5,16 @@ import { classifyToolCall } from "./toolKinds";
 describe("classifyToolCall", () => {
   it("reads a PowerLoom command, as a chat calls it over MCP, as PowerLoom's own", () => {
     assert.deepEqual(classifyToolCall("agent_create", { id: "probe" }), { kind: "internal", resource: "agent_create", target: "agent_create", request: "{\"id\":\"probe\"}" });
-    assert.equal(classifyToolCall("pbi_read", {}).kind, "internal");
+    assert.equal(classifyToolCall("ref_read", {}).kind, "internal");
+  });
+
+  it("reads the agents' read_ref as PowerLoom's own", () => {
+    assert.equal(classifyToolCall("read_ref", { ref: "RUN-12" }).kind, "internal");
+  });
+
+  it("reads the deprecated read_pbi and pbi_read as PowerLoom's own", () => {
+    assert.equal(classifyToolCall("read_pbi", { ref: "PBI-7" }).kind, "internal");
+    assert.equal(classifyToolCall("pbi_read", { ref: "PBI-7" }).kind, "internal");
   });
 
   it("reads report_failure as PowerLoom's own, though report_ is no write prefix", () => {

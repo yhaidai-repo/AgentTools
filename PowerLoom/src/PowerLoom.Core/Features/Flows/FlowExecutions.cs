@@ -15,14 +15,14 @@ using Wolverine;
 
 namespace PowerLoom.Features.Flows;
 
-// A flow's executions: started here with the definition as it is now (a task target becomes the first agent's task in the
-// same transaction; the engine creates the other first nodes' tasks at once and the rest as their predecessors finish:
-// FlowAdvancer), cancelled by the user (its waiting agent tasks with it; a running one finishes its run first, as a
+// A flow's executions: started here with the definition as it is now (the target task becomes the first agent's task in the
+// same transaction, a task made for a sync event on a PBI included; the engine creates the other first nodes' tasks at once and
+// the rest as their predecessors finish: FlowAdvancer), cancelled by the user (its waiting agent tasks with it; a running one finishes its run first, as a
 // person's cancel works today). A failed, cancelled or done execution is re-run (its stopped or chosen steps reopen and the
 // engine carries on), and any execution can be started over (user decision 2026-11-11): a new one on the same target that ends
 // the old one in the same transaction (the old one's waiting tasks are cancelled and its running step is stopped), so it does
 // no more paid work, and takes over the bugs the old one found.
-public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer, FlowRunTargets targets, FlowStartOverTargets startOvers, IRunnerClient runner, IMessageBus bus, ILogger<FlowExecutions> logger)
+public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer, FlowRunTargets targets, FlowStartOverTargets startOvers, FlowTargetGuard guard, IRunnerClient runner, IMessageBus bus, ILogger<FlowExecutions> logger)
 {
     private const string IdPrefix = "FX";
 
@@ -30,25 +30,30 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
 
     public Task<Outcome<FlowExecution>> RunAsync(string flowId, RunFlowInput input, CancellationToken cancellation) => RunAsync(flowId, input, null, cancellation);
 
-    // `triggered`: the sync event the run is for (FlowTriggerRuns); its executions carry the event's id.
     public async Task<Outcome<FlowExecution>> RunAsync(string flowId, RunFlowInput input, TriggeredRun? triggered, CancellationToken cancellation)
+    {
+        return (await StartRunAsync(flowId, input, triggered, cancellation)).Outcome;
+    }
+
+    // `triggered`: the sync event the run is for (FlowTriggerRuns); its executions carry the event's id.
+    public async Task<FlowStart> StartRunAsync(string flowId, RunFlowInput input, TriggeredRun? triggered, CancellationToken cancellation)
     {
         var flow = await db.Flows.AsNoTracking().SingleOrDefaultAsync(row => row.Id == flowId && row.Vault == input.Vault, cancellation);
 
         if (flow is null)
-            return Failure(Problem.NotFound($"Flow {flowId} isn't in vault {input.Vault}."));
+            return FlowStart.Failed(Problem.NotFound($"Flow {flowId} isn't in vault {input.Vault}."));
 
         var saved = FlowJson.Parse(flow.Definition);
         var graph = FlowGraph.Of(saved);
         var problem = await targets.ProblemAsync(input.Vault, input.Target, graph, triggered, cancellation);
 
         if (problem is not null)
-            return Failure(problem);
+            return FlowStart.Failed(problem);
 
         var started = await StartAsync(flow, saved, input.Target, graph, triggered, null, cancellation);
 
-        if (started.Ok)
-            await GetGoingAsync(started.Value, graph, cancellation);
+        if (started.Outcome.Ok)
+            await GetGoingAsync(started.Outcome.Value, graph, cancellation);
 
         return started;
     }
@@ -62,7 +67,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         if (execution is null)
             return Failure(NotInVault(id, input.Vault));
 
-        var problem = RerunProblem(execution, input.NodeIds ?? []);
+        var problem = RerunProblem(execution, input.NodeIds ?? []) ?? await SuccessorProblemAsync(id, cancellation);
 
         if (problem is not null)
             return Failure(problem);
@@ -146,71 +151,84 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         return definition with { Approval = approval, Nodes = definition.Nodes.Select(node => node with { Approval = null }).ToList() };
     }
 
-    // The execution row and, for a task target, the task becoming the first agent's: one transaction, so a task that
-    // can't be taken leaves no execution behind (inside the caller's transaction when there is one: a start over's). A new
-    // task, or a start over's copy, is created in it too, and is recorded as a task target. The run's approval is read from
-    // that task once it exists.
-    private async Task<Outcome<FlowExecution>> StartAsync(Flow flow, FlowDefinitionInput saved, FlowTargetInput target, FlowGraph graph, TriggeredRun? triggered, StartedOver? startedOver, CancellationToken cancellation)
+    // The execution row and the target task becoming the first agent's: one transaction, so a task that can't be taken leaves
+    // no execution behind (inside the caller's transaction when there is one: a start over's). A new task, a task for a sync
+    // event, or a start over's copy, is created in it too. Every execution is recorded as a task target.
+    private async Task<FlowStart> StartAsync(Flow flow, FlowDefinitionInput saved, FlowTargetInput target, FlowGraph graph, TriggeredRun? triggered, StartedOver? startedOver, CancellationToken cancellation)
     {
         await using var ownTransaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellation) : null;
 
-        var (itemId, problem) = await TargetTaskIdAsync(flow.Vault, target, graph, triggered, startedOver, cancellation);
+        var (itemId, problem) = await TargetTaskIdAsync(flow, target, graph, triggered, startedOver, cancellation);
 
         if (problem is not null)
-            return Failure(problem);
+            return FlowStart.Failed(problem);
 
         var definition = WithRunApproval(saved, FlowRunTargets.ApprovalOf(flow));
         var runGraph = FlowGraph.Of(definition);
-        var execution = await NewExecutionAsync(flow, FlowJson.Serialize(definition), target, itemId, triggered, startedOver, cancellation);
+        var execution = await NewExecutionAsync(flow, FlowJson.Serialize(definition), itemId, triggered, startedOver, cancellation);
+        var held = await guard.HoldAsync(execution, () => AddAsync(execution, startedOver is null && triggered is not null, cancellation), cancellation);
 
-        db.FlowExecutions.Add(execution);
-        FlowExecutionHistory.Add(db, execution.Id, null, FlowStatuses.Running, startedOver is null && triggered is not null ? FlowAdvancer.Actor : FlowExecutionHistory.HumanActor);
-        await db.SaveChangesAsync(cancellation);
+        if (held is not null)
+            return FlowStart.Refused(held);
 
-        var claim = itemId is null ? null : await targets.ClaimAsync(execution, runGraph, runGraph.StartNodes[0], itemId, cancellation);
+        var claim = await targets.ClaimAsync(execution, runGraph, runGraph.StartNodes[0], itemId!, cancellation);
 
         if (claim is not null)
-            return Failure(claim);
+            return FlowStart.Failed(claim);
 
         if (ownTransaction is not null)
             await ownTransaction.CommitAsync(cancellation);
 
-        return Outcome<FlowExecution>.Success(execution);
+        return new FlowStart(Outcome<FlowExecution>.Success(execution));
     }
 
-    // The task the run is for: the target task, a task created now for a new-task target (a copy of the old one for a
-    // start over), none for a PBI.
-    private async Task<(string? ItemId, Problem? Problem)> TargetTaskIdAsync(string vault, FlowTargetInput target, FlowGraph graph, TriggeredRun? triggered, StartedOver? startedOver, CancellationToken cancellation)
+    private async Task<Problem?> AddAsync(FlowExecution execution, bool byTrigger, CancellationToken cancellation)
+    {
+        db.FlowExecutions.Add(execution);
+        FlowExecutionHistory.Add(db, execution.Id, null, FlowStatuses.Running, byTrigger ? FlowAdvancer.Actor : FlowExecutionHistory.HumanActor);
+        await db.SaveChangesAsync(cancellation);
+
+        return null;
+    }
+
+    // The task the run is for: the target task, or a task created now (a new-task target, a sync event's, or a copy of the
+    // old one for a start over).
+    private async Task<(string? ItemId, Problem? Problem)> TargetTaskIdAsync(Flow flow, FlowTargetInput target, FlowGraph graph, TriggeredRun? triggered, StartedOver? startedOver, CancellationToken cancellation)
     {
         if (startedOver?.Copy is { } copy)
-            return (await targets.CopyTaskAsync(vault, copy, graph.StartNodes[0], startedOver.FromExecutionId, cancellation), null);
+            return (await targets.CreateFirstTaskAsync(flow, copy, graph.StartNodes[0], startedOver.FromExecutionId, cancellation), null);
 
-        if (triggered is not { IsPullRequest: true } && target.Kind != FlowTargetKinds.NewTask)
-            return (target.Kind == FlowTargetKinds.Task ? target.ItemId : null, null);
+        if (triggered is null && target.Kind == FlowTargetKinds.Task)
+            return (target.ItemId, null);
 
-        var created = await targets.CreateTaskAsync(vault, target, graph.StartNodes[0], triggered, cancellation);
+        var created = await targets.CreateTaskAsync(flow, target, graph.StartNodes[0], triggered, cancellation);
 
         return created.Ok ? (created.Value, null) : (null, created.Problem);
     }
 
     // A start over records the execution it began from and no sync event of its own (FlowTriggerText finds the event through it).
-    private async Task<FlowExecution> NewExecutionAsync(Flow flow, string definition, FlowTargetInput target, string? itemId, TriggeredRun? triggered, StartedOver? startedOver, CancellationToken cancellation)
+    // It holds its target task and that task's PBI (FlowTargetGuard).
+    private async Task<FlowExecution> NewExecutionAsync(Flow flow, string definition, string? itemId, TriggeredRun? triggered, StartedOver? startedOver, CancellationToken cancellation)
     {
-        return new FlowExecution
+        var execution = new FlowExecution
         {
             Id = await ItemIds.NextGlobalAsync(db, IdPrefix, cancellation),
             FlowId = flow.Id,
             FlowVersion = flow.Version,
             Definition = definition,
             Vault = flow.Vault,
-            TargetKind = itemId is null ? FlowTargetKinds.Pbi : FlowTargetKinds.Task,
-            PbiId = target.Kind == FlowTargetKinds.Pbi ? target.PbiId : null,
+            TargetKind = FlowTargetKinds.Task,
             ItemId = itemId,
+            TargetItemId = itemId,
             TriggerEventId = startedOver is null ? triggered?.EventId : null,
             StartedOverFrom = startedOver?.FromExecutionId,
             Status = FlowStatuses.Running,
             StartedAt = DateTime.UtcNow,
         };
+
+        execution.TargetPbiId = await FlowAdvancer.TargetPbiIdAsync(db, execution, cancellation);
+
+        return execution;
     }
 
     // The first tasks are created and dispatched at once, and a claimed task goes to its agent as the tasks the engine creates do.
@@ -222,9 +240,6 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
 
     private async Task HandToFirstAgentAsync(FlowExecution execution, FlowGraph graph, CancellationToken cancellation)
     {
-        if (execution.ItemId is null)
-            return;
-
         await bus.PublishAsync(new DispatchAgent(graph.StartNodes[0].Agent!));
         await PbiChanges.PublishAsync(db, bus, await FlowAdvancer.TargetPbiIdAsync(db, execution, cancellation), FlowAdvancer.Actor, cancellation);
     }
@@ -244,7 +259,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         if (ending is not null)
             return Failure(ending);
 
-        var started = await StartAsync(flow, saved, run.Target, graph, run.PullRequest, await startOvers.WithBugsAsync(run.Origin, cancellation), cancellation);
+        var started = (await StartAsync(flow, saved, run.Target, graph, run.PullRequest, await startOvers.WithBugsAsync(run.Origin, cancellation), cancellation)).Outcome;
 
         if (!started.Ok)
         {
@@ -390,9 +405,17 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         return seen.Status == FlowStatuses.Done ? FlowRerunSteps.ChosenOf(graph, tasks, input.NodeIds ?? []) : FlowRerunSteps.StoppedOf(tasks);
     }
 
-    // Only the execution still in the state the caller saw is taken: the update waits for a re-run or start over in progress and
-    // then finds the status changed. Null when it is taken; otherwise why not (changed, or already started over).
+    // Only the execution still in the state the caller saw is taken, and only while no other execution is active on its target
+    // (FlowTargetGuard): the update waits for a re-run or start over in progress and then finds the status changed. Null when it
+    // is taken; otherwise why not (another execution holds the target, it changed, or it was already started over).
     private async Task<Problem?> ClaimForRerunAsync(FlowExecution seen, CancellationToken cancellation)
+    {
+        var refusal = await guard.HoldAsync(seen, () => SetRunningAsync(seen, cancellation), cancellation);
+
+        return refusal?.Problem;
+    }
+
+    private async Task<Problem?> SetRunningAsync(FlowExecution seen, CancellationToken cancellation)
     {
         var claimed = await db.Database.ExecuteSqlAsync($"update flow_execution set status = {FlowStatuses.Running}, error = null, finished_at = null where id = {seen.Id} and status = {seen.Status}", cancellation);
 

@@ -140,11 +140,11 @@ describe("hand_off", () => {
   it("refuses package refs that aren't runs, item ids or earlier new:<n>", async () => {
     const { tool } = setup();
 
-    const result = await tool.handler(handOff({ package: { body: "x", results: ["812"], items: ["new:1", "Q-1-001"], notes: [] } }));
+    const result = await tool.handler(handOff({ package: { body: "x", results: ["812"], items: ["new:1", "Q-1-001", "TASK-DT-1-002"], notes: [] } }));
 
     assert.match(result.text, /package result "812" is not RUN-<id>/);
     assert.match(result.text, /package item "new:1" is neither/);
-    assert.doesNotMatch(result.text, /Q-1-001/);
+    assert.doesNotMatch(result.text, /Q-1-001|TASK-DT-1-002/);
   });
 
   it("caps agent targets but never a person", async () => {
@@ -170,7 +170,7 @@ describe("hand_off", () => {
     assert.equal(items[0].kind, "human");
     assert.match(items[0].body, /^\*\*Handed off by\*\* PT-1 \(planning, RUN-812\): review the sender's output/);
     assert.match(items[0].body, /### Step 1: Review "Review the plan for expired orders" and decide/);
-    assert.match(items[0].body, /Read: Results RUN-812; Notes shop\/orders\/expiry\.md/);
+    assert.match(items[0].body, /Read with read_ref: Results RUN-812\n\nDocs notes: shop\/orders\/expiry\.md/);
     assert.deepEqual(items[1].data.dependsOn, ["ID-1"]);
     assert.deepEqual(handoffs.map((row) => [row.fromTaskId, row.fromAgent, row.fromRunId, row.toKind, row.toItemId, row.intent, row.gate]), [
       ["PT-1", "planning", 812, "human", "ID-1", "review", "approve"],
@@ -188,5 +188,73 @@ describe("hand_off", () => {
 
     assert.equal(items[0].kind, "question");
     assert.match(items[0].body, /^\*\*Handed off by\*\* PT-1 \(planning, RUN-812\): answer this; the sender waits for it and runs again\.\n\nThe plan archives orders past their expiry \(step 2\)\.[\s\S]*\n\n\*\*Question:\*\* Archive after 7 or 30 days\?$/);
+  });
+});
+
+const DECISION_FORM = { fields: [{ id: "decision", label: "Approve the plan?", kind: "buttons", options: ["approve", "changes"] }, { id: "env", label: "Environment", kind: "select", options: ["dev", "stage"], default: "stage" }] };
+
+describe("hand_off with an answer form", () => {
+  it("describes the form to the agent, with its kinds and when to use it", () => {
+    const { tool } = setup();
+    const schema = z.toJSONSchema(z.object(tool.input)) as { properties: Record<string, { description?: string }> };
+
+    assert.match(schema.properties.form.description ?? "", /buttons.*submits the form/);
+    assert.match(schema.properties.form.description ?? "", /select.*multiselect.*switch.*checkbox.*text.*number/);
+    assert.match(schema.properties.form.description ?? "", /label → value/);
+    assert.equal(JSON.stringify(schema).split("preset controls the person fills in").length - 1, 1);
+  });
+
+  it("notes a question with a form, and the commit stores the form next to its options", async () => {
+    const { tasks, tool } = setup();
+    const input = z.object(tool.input).parse(handOff({ item: "question", intent: "ask", gate: "answer", options: ["approve", "changes"], form: DECISION_FORM }));
+
+    const result = await tool.handler(input);
+    const { db, items } = recordingDb();
+
+    await commitCreatedTasks(db, CONTEXT, tasks);
+
+    assert.equal(result.isError, undefined);
+    assert.equal(tasks[0].form?.fields[0].required, true);
+    assert.deepEqual((items[0].data as { form: unknown }).form, tasks[0].form);
+    assert.equal(items[0].kind, "question");
+  });
+
+  it("notes a person's task with steps and a form, and stores both", async () => {
+    const { tasks, tool } = setup();
+    const input = z.object(tool.input).parse(handOff({ intent: "ask", gate: "none", steps: [userStep], form: { fields: [{ id: "ttl", label: "TTL in days", kind: "number" }] } }));
+
+    await tool.handler(input);
+    const { db, items } = recordingDb();
+
+    await commitCreatedTasks(db, CONTEXT, tasks);
+
+    assert.equal(items[0].kind, "human");
+    assert.equal((items[0].data as { steps: unknown[] }).steps.length, 1);
+    assert.equal((items[0].data as { form: { fields: { id: string }[] } }).form.fields[0].id, "ttl");
+  });
+
+  it("tells the agent what is wrong with a form and notes nothing", async () => {
+    const { tasks, tool } = setup();
+
+    const kind = await tool.handler(handOff({ intent: "ask", gate: "none", steps: [userStep], form: { fields: [{ id: "x", label: "X", kind: "slider" }] } }));
+    const options = await tool.handler(handOff({ intent: "ask", gate: "none", steps: [userStep], form: { fields: [{ id: "x", label: "X", kind: "select", options: ["only"] }] } }));
+    const twoButtons = await tool.handler(handOff({ intent: "ask", gate: "none", steps: [userStep], form: { fields: [DECISION_FORM.fields[0], { id: "b", label: "B", kind: "buttons", options: ["x", "y"] }] } }));
+
+    assert.match(kind.text, /Not created, fix and retry: Form field 1 has the kind `slider`/);
+    assert.match(options.text, /give 2 to 20 `options`/);
+    assert.match(twoButtons.text, /at most one buttons field/);
+    assert.deepEqual([kind.isError, options.isError, twoButtons.isError], [true, true, true]);
+    assert.equal(tasks.length, 0);
+  });
+
+  it("refuses a form for an agent and for a review with fixed answers", async () => {
+    const { tasks, tool } = setup();
+
+    const toAgent = await tool.handler(handOff({ to: "research", intent: "ask", gate: "none", form: DECISION_FORM }));
+    const approve = await tool.handler(handOff({ form: DECISION_FORM }));
+
+    assert.match(toAgent.text, /a form is for a person's task or question/);
+    assert.match(approve.text, /gate approve has fixed answers: leave the form out/);
+    assert.equal(tasks.length, 0);
   });
 });

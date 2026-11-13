@@ -1,4 +1,4 @@
-import { ANY_AGENT, handoffHumanTaskBody, handoffQuestionBody, insertHandoff, nextGlobalItemId, nextItemId, nextScopedItemId, renderHumanTaskBody, vaultOfPbiSql, type FlowMarkers, type HumanTaskData, type ItemPrefix, type NewHandoff } from "@powerloom/core";
+import { ANY_AGENT, handoffHumanTaskBody, handoffQuestionBody, insertHandoff, nextGlobalItemId, nextItemId, nextScopedItemId, renderHumanTaskBody, vaultOfPbiSql, type FlowMarkers, type AnswerForm, type HumanTaskData, type ItemPrefix, type NewHandoff } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { and, count, eq, isNotNull, like } from "drizzle-orm";
 import type { ActualizeTaskData } from "../techWriter/models/ActualizeTaskData";
@@ -8,6 +8,7 @@ import type { TaskCommitContext } from "./models/TaskCommitContext";
 import type { TaskTarget } from "./models/TaskTarget";
 import { USER, targetOf } from "./taskTargets";
 import { normalizeNotePath, notePathProblem } from "../techWriter/notePaths";
+import { bodyWithDoneWhen } from "./taskBody";
 
 const NEW_TASK = /^new:(\d+)$/;
 const USER_ASSIGNEE = "human";
@@ -115,12 +116,11 @@ function insertTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTa
   return target.scope === "global" ? insertDocsTask(db, context, task, target, placement) : insertAgentTask(db, context, task, target, placement);
 }
 
-// `goal` in data is what the research message shows as the task's goal, so it carries the done-when.
 async function insertAgentTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask, target: TaskTarget, placement: FlowPlacement): Promise<string> {
   const id = await nextId(db, target.prefix as ItemPrefix, context.pbiId);
-  const data = { ...decisionData(task), ...reposData(context), ...flowData(context), ...inheritedRound(context, placement), ...nodeData(context, placement), dependsOn: waitsOf(task, context, placement), goal: task.doneWhen, depth: context.depth + 1 };
+  const data = { ...decisionData(task), ...reposData(context), ...flowData(context), ...inheritedRound(context, placement), ...nodeData(context, placement), dependsOn: waitsOf(task, context, placement), depth: context.depth + 1 };
 
-  await db.insert(localItem).values({ ...pbiItem(context, id), kind: target.kind, title: task.title, status: "open", assignee: pinnedAgentOf(placement) ?? ANY_AGENT, body: task.goal, data });
+  await db.insert(localItem).values({ ...pbiItem(context, id), kind: target.kind, title: task.title, status: "open", assignee: pinnedAgentOf(placement) ?? ANY_AGENT, body: bodyWithDoneWhen(task.goal, task.doneWhen), data });
 
   return id;
 }
@@ -150,7 +150,7 @@ async function insertDocsTask(db: PowerLoomDb, context: TaskCommitContext, task:
   };
 
   await db.insert(localItem).values({
-    id, kind: target.kind, pbiId: null, vault: context.docsVault, parentId: context.parentTaskId, title: task.title, status: "open", assignee: pinnedAgentOf(placement) ?? ANY_AGENT, body: task.goal, data: { ...data, ...decisionData(task), ...flowData(context), ...inheritedRound(context, placement) }, createdByRun: context.runId,
+    id, kind: target.kind, pbiId: null, vault: context.docsVault, parentId: context.parentTaskId, title: task.title, status: "open", assignee: pinnedAgentOf(placement) ?? ANY_AGENT, body: bodyWithDoneWhen(task.goal, task.doneWhen), data: { ...data, ...decisionData(task), ...flowData(context), ...inheritedRound(context, placement) }, createdByRun: context.runId,
   });
 
   return id;
@@ -159,7 +159,7 @@ async function insertDocsTask(db: PowerLoomDb, context: TaskCommitContext, task:
 function insertUserTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask): Promise<string> {
   const human = { why: task.reason, solves: task.goal, steps: task.steps };
 
-  return insertHumanTask(db, context, { title: task.title, body: humanTaskBodyOf(context, task, human), data: { ...human, ...decisionData(task) } });
+  return insertHumanTask(db, context, { title: task.title, body: humanTaskBodyOf(context, task, human), data: { ...human, ...formData(task), ...decisionData(task) } });
 }
 
 // A task for a person, under the creating task and inside its flow execution, if it has one.
@@ -173,11 +173,16 @@ export async function insertHumanTask(db: PowerLoomDb, context: TaskCommitContex
 
 async function insertQuestion(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask): Promise<string> {
   const id = await nextId(db, "Q", context.pbiId);
-  const data = { why: task.reason, options: task.options, ...decisionData(task), ...flowData(context), ...inheritedRound(context) };
+  const data = { why: task.reason, options: task.options, ...formData(task), ...decisionData(task), ...flowData(context), ...inheritedRound(context) };
 
   await db.insert(localItem).values({ ...pbiItem(context, id), kind: "question", title: task.title, status: "open", assignee: USER_ASSIGNEE, body: questionBodyOf(context, task), data });
 
   return id;
+}
+
+// The form a person answers with, kept in the item's data next to its steps or options.
+function formData(task: CreatedTask): { form?: AnswerForm } {
+  return task.form ? { form: task.form } : {};
 }
 
 // A person's item shows the hand-off's package with it, rendered as the agents read it.
@@ -233,5 +238,5 @@ export function nextId(db: PowerLoomDb, prefix: ItemPrefix, pbiId: number | null
 
 // Why the task exists and what it holds: kept on every created item (framework P9; Ready for dev reads `blocking`).
 function decisionData(task: CreatedTask) {
-  return { reason: task.reason, evidence: task.evidence, blocking: task.blocking, dependsOn: task.dependsOn, doneWhen: task.doneWhen, outOfScope: task.outOfScope, effort: task.effort };
+  return { reason: task.reason, evidence: task.evidence, blocking: task.blocking, dependsOn: task.dependsOn, outOfScope: task.outOfScope, effort: task.effort };
 }

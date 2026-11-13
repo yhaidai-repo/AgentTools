@@ -28,6 +28,7 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
+        await FlowTestExecutions.CancelActiveAsync(db);
         await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id IN ({Planner}, {Builder})");
         await _ado.RestoreAsync(db);
     }
@@ -138,18 +139,17 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
     {
         var flow = await host.Host.PutJson(Input(null, "Run me"), "/api/flows").Receive<SavedFlow>();
 
-        Assert.Contains("PBI 1 isn't in vault test-vault", await RefusedAsync(new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("pbi", 1, null)), $"/api/flows/{flow!.Id}/run", 404));
+        Assert.Contains("A flow runs a task, never a PBI", await RefusedAsync(new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("pbi", AdoId, null)), $"/api/flows/{flow!.Id}/run", 400));
+        Assert.Contains("PBI 1 isn't in vault test-vault", await RefusedAsync(new RunFlowInput(PowerLoomHost.Vault, NewTaskOn(1)), $"/api/flows/{flow.Id}/run", 404));
         Assert.Contains("Task NOPE-1 isn't in vault test-vault", await RefusedAsync(new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("task", null, "NOPE-1")), $"/api/flows/{flow.Id}/run", 404));
         Assert.Contains("Target kind \"pr\" isn't", await RefusedAsync(new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("pr", null, null)), $"/api/flows/{flow.Id}/run", 400));
-        Assert.Contains("isn't in vault other-vault", await RefusedAsync(new RunFlowInput("other-vault", new FlowTargetInput("pbi", AdoId, null)), $"/api/flows/{flow.Id}/run", 404));
+        Assert.Contains("isn't in vault other-vault", await RefusedAsync(new RunFlowInput("other-vault", NewTaskOn(AdoId)), $"/api/flows/{flow.Id}/run", 404));
 
-        var forPbi = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("pbi", AdoId, null)), $"/api/flows/{flow.Id}/run").Receive<FlowExecutionView>();
-        var forTask = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("task", null, TaskId)), $"/api/flows/{flow.Id}/run").Receive<FlowExecutionView>();
+        var forPbi = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, NewTaskOn(AdoId)), $"/api/flows/{flow.Id}/run").Receive<FlowExecutionView>();
 
         Assert.StartsWith("FX-", forPbi!.Id);
-        Assert.Equal((flow.Id, 1, PowerLoomHost.Vault, "pbi", AdoId, (string?)null, "running"), (forPbi.FlowId, forPbi.FlowVersion, forPbi.Vault, forPbi.TargetKind, forPbi.PbiId, forPbi.ItemId, forPbi.Status));
-        Assert.Equal(("task", (int?)null, TaskId), (forTask!.TargetKind, forTask.PbiId, forTask.ItemId));
-        Assert.Equal(["plan", "build"], forTask.Definition.Nodes.Select(node => node.Id));
+        Assert.Equal((flow.Id, 1, PowerLoomHost.Vault, "task", (int?)null, "running"), (forPbi.FlowId, forPbi.FlowVersion, forPbi.Vault, forPbi.TargetKind, forPbi.PbiId, forPbi.Status));
+        Assert.NotNull(forPbi.ItemId);
         Assert.Null(forPbi.FinishedAt);
 
         // A running execution keeps its flow; a change of the flow doesn't reach it (the snapshot stays at version 1).
@@ -163,6 +163,12 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Contains($"Execution {forPbi.Id} is already cancelled", await RefusedAsync(new { }, $"/api/flow-executions/{forPbi.Id}/cancel", 409));
         Assert.Contains("doesn't exist", await RefusedAsync(new { }, "/api/flow-executions/FX-nope/cancel", 404));
 
+        // The task is on the same PBI, so it runs once the PBI's execution has ended.
+        var forTask = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("task", null, TaskId)), $"/api/flows/{flow.Id}/run").Receive<FlowExecutionView>();
+
+        Assert.Equal(("task", (int?)null, TaskId), (forTask!.TargetKind, forTask.PbiId, forTask.ItemId));
+        Assert.Equal(["plan", "build"], forTask.Definition.Nodes.Select(node => node.Id));
+
         await host.Host.PostJson(new { }, $"/api/flow-executions/{forTask.Id}/cancel").Receive<FlowExecutionView>();
         await DeleteAsync(flow.Id);
 
@@ -170,29 +176,29 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_PBI_target_needs_Azure_DevOps_enabled_and_configured_on_the_vault()
+    public async Task A_PBI_is_never_a_target_and_a_task_on_a_PBI_runs_whatever_Azure_DevOps_is_set_to()
     {
-        var flow = await host.Host.PutJson(Input(null, "Needs ADO"), "/api/flows").Receive<SavedFlow>();
-        var target = new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("pbi", AdoId, null));
+        var flow = await host.Host.PutJson(Input(null, "No ADO needed"), "/api/flows").Receive<SavedFlow>();
         var url = $"/api/flows/{flow!.Id}/run";
         var incomplete = new { enabled = true, orgUrl = "https://dev.azure.com/test", project = "Test", team = "", user = "user@test.io", pat = "pat" };
         var disabled = new { enabled = false, orgUrl = "https://dev.azure.com/test", project = "Test", team = "Team", user = "user@test.io", pat = "pat" };
 
+        Assert.Contains("A flow runs a task, never a PBI", await RefusedAsync(new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("pbi", AdoId, null)), url, 400));
+
         await WithDbAsync(db => _ado.SaveAsync(db, incomplete));
-        Assert.Contains("Azure DevOps isn't enabled and configured in vault test-vault", await RefusedAsync(target, url, 409));
+        var withIncompleteAdo = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, NewTaskOn(AdoId)), url).Receive<FlowExecutionView>();
 
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{withIncompleteAdo!.Id}/cancel").Receive<FlowExecutionView>();
         await WithDbAsync(db => _ado.SaveAsync(db, disabled));
-        Assert.Contains("Azure DevOps isn't enabled and configured in vault test-vault", await RefusedAsync(target, url, 409));
+        var withAdoOff = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, NewTaskOn(AdoId, "Plan it again")), url).Receive<FlowExecutionView>();
 
-        await WithDbAsync(_ado.EnableAsync);
+        Assert.Equal([("task", (int?)null), ("task", (int?)null)], new[] { withIncompleteAdo!, withAdoOff! }.Select(execution => (execution.TargetKind, execution.PbiId)));
 
-        var execution = await host.Host.PostJson(target, url).Receive<FlowExecutionView>();
-
-        Assert.Equal(("pbi", AdoId), (execution!.TargetKind, execution.PbiId));
-
-        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{withAdoOff!.Id}/cancel").Receive<FlowExecutionView>();
         await DeleteAsync(flow.Id);
     }
+
+    private static FlowTargetInput NewTaskOn(int pbiId, string title = "Plan the PBI") => new("new-task", pbiId, null, title, "Details");
 
     private static FlowInput Input(string? id, string name, FlowDefinitionInput? definition = null) => new(id, PowerLoomHost.Vault, name, definition ?? TwoSteps());
 

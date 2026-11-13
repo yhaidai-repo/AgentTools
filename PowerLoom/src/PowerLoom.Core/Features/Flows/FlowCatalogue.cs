@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Flows.Engine;
+using PowerLoom.Features.Flows.Mail;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Infrastructure.AgentConfig;
 using PowerLoom.Persistence;
@@ -37,8 +38,9 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
 
         var trigger = TriggerOf(input.Trigger, row);
         var approval = ApprovalOf(input.Approval, row);
+        var filter = FilterOf(input.TriggerFilter, trigger, row);
         var definition = WithKeptLoops(input.Definition, row);
-        var problem = FlowDefinitionRules.Check(definition, trigger, approval) ?? await FlowDefinitionRules.CheckAgentsAsync(definition, agents, cancellation);
+        var problem = FlowDefinitionRules.Check(definition, trigger, approval) ?? MailFilterJson.ProblemOf(trigger, filter) ?? await FlowDefinitionRules.CheckAgentsAsync(definition, agents, cancellation);
 
         if (problem is not null)
             return Failure(problem);
@@ -54,6 +56,7 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
         row.Name = name;
         row.Definition = FlowJson.Serialize(FlowLoops.Resolved(definition));
         row.Trigger = trigger;
+        row.TriggerFilter = MailFilterJson.Serialize(filter);
         row.Approval = approval;
         row.UpdatedAt = DateTime.UtcNow;
 
@@ -77,6 +80,16 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
             return row?.Trigger;
 
         return string.IsNullOrWhiteSpace(requested) || requested.Trim() == FlowTriggers.None ? null : requested.Trim();
+    }
+
+    // The filter belongs to the New mail trigger only: left out (null) the flow keeps its own while it stays on that trigger, any other
+    // trigger has none.
+    private static MailTriggerFilter? FilterOf(MailTriggerFilter? requested, string? trigger, Flow? row)
+    {
+        if (trigger != FlowTriggers.NewMail)
+            return null;
+
+        return requested is null ? MailFilterJson.Parse(row?.TriggerFilter) : MailFilterJson.Normalised(requested);
     }
 
     // Left out (null), the flow keeps its approval (ask for a new flow).
@@ -125,7 +138,7 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
         return Outcome<string>.Success(flow.Name);
     }
 
-    public static SavedFlow Summary(Flow row) => new(row.Id, row.Vault, row.Name, row.Version, FlowJson.Parse(row.Definition), row.CreatedAt, row.UpdatedAt, row.Trigger, row.Approval);
+    public static SavedFlow Summary(Flow row) => new(row.Id, row.Vault, row.Name, row.Version, FlowJson.Parse(row.Definition), row.CreatedAt, row.UpdatedAt, row.Trigger, row.Approval, MailFilterJson.Parse(row.TriggerFilter));
 
     private static Outcome<Flow> Failure(Problem problem) => Outcome<Flow>.Failure(problem);
 }

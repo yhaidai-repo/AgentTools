@@ -16,7 +16,7 @@ export const PBI_TAG = "<pbi>";
 
 // Everything a PBI holds, for every agent run and Claude chat on it (user decision 2026-10-13): its content inline (ADO
 // fields, the note with description and acceptance criteria, the user's own notes) and everything related by
-// reference, read in full with pbi.read (read_pbi for agents).
+// reference, read in full with ref.read (read_ref for agents).
 export async function buildPbiContext(db: PowerLoomDb, backlogMount: string, row: WorkItemRow): Promise<string> {
   const blocks = await pbiContextBlocks(db, backlogMount, row);
 
@@ -50,7 +50,9 @@ async function readNote(backlogMount: string, row: WorkItemRow): Promise<string>
     return "(no note: the PBI isn't prepared yet)";
   }
 
-  return readFile(noteFile(vaultBacklogRoot(backlogMount, row.vault), row.vaultPath), "utf8");
+  return readFile(noteFile(vaultBacklogRoot(backlogMount, row.vault), row.vaultPath), "utf8").catch((error: NodeJS.ErrnoException) => {
+    throw error.code === "ENOENT" ? new Error(`The note of PBI-${row.adoId} is not at ${row.vaultPath} in the backlog. PowerLoom moves the notes into its file tree when it starts and renders the note again after any change: try again in a minute.`) : error;
+  });
 }
 
 // The note path comes from the database; it must still stay inside the vault's backlog.
@@ -73,6 +75,7 @@ function fieldLines(row: WorkItemRow): string[] {
     `Area: ${row.areaPath ?? "-"}`,
     `Assigned to: ${row.assignedTo ?? "-"}`,
     `Tags: ${row.tags ?? "-"}`,
+    `Work branch: ${row.workBranch ?? "-"}`,
   ];
 }
 

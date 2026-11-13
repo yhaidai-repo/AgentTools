@@ -53,7 +53,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       <div className="page-head">
         <h1>Tasks</h1>
         <AutoRefresh active intervalMs={GRID_REFRESH_MS} />
-        <Link className="button page-action" href={newTaskUrl(scopedFlowId(scope))}>New task</Link>
+        <Link className="button page-action" href={newTaskUrl(scopedFlowId(scope))}>New item</Link>
       </div>
       <FlowTasksFilters pill={pill} counts={pillCounts(loaded)} range={range} periods={scope?.kind === "execution" ? [] : PERIOD_OPTIONS} scope={scope} />
       {entries.length === 0 ? <p className="empty-note">Nothing matches.</p> : entries.map((entry) => <EntryView key={entry.key} entry={entry} scope={scope} />)}

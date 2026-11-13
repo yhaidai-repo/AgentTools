@@ -53,7 +53,7 @@ async function createTask(form: FormData): Promise<ActionResult> {
 async function saveSchedule(form: FormData): Promise<ActionResult> {
   const id = formText(form, "scheduleId") === null ? null : Number(formText(form, "scheduleId"));
   const task = newTaskFromForm(form);
-  const saved = await runWebCommand(saveScheduleCommand, { id, vault: await requireVault(), name: task.title, cron: formText(form, "cron") ?? "", enabled: form.get("enabled") === "on", type: task.type, description: task.description, acceptanceCriteria: task.acceptanceCriteria, pbi: task.pbi, repos: task.repos, demonstration: task.demonstration });
+  const saved = await runWebCommand(saveScheduleCommand, { id, vault: await requireVault(), name: task.title, cron: formText(form, "cron") ?? "", enabled: form.get("enabled") === "on", type: task.type, description: task.description, pbi: task.pbi, repos: task.repos, demonstration: task.demonstration });
 
   if (!saved.ok) {
     return { ok: false, message: saved.error };

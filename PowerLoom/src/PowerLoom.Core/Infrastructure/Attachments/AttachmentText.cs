@@ -21,6 +21,7 @@ public static class AttachmentText
         [".md"] = PlainText,
         [".markdown"] = PlainText,
         [".txt"] = PlainText,
+        [".eml"] = EmlText.Read,
     };
 
     public static Outcome<ExtractedText> Extract(UploadedFile file)

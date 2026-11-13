@@ -8,6 +8,7 @@ import { HeroStat } from "../components/HeroStat";
 import { TimeAgo } from "../components/TimeAgo";
 import { formatDuration, formatTokens, formatUsd } from "../lib/format";
 import { outcomeDot } from "../lib/runOutcomes";
+import type { AgentColorSource } from "../models/AgentColorSource";
 import type { Crumb } from "../models/Crumb";
 import type { RunHrefs } from "../models/RunHrefs";
 import { ConversationFactsView } from "./ConversationFactsView";
@@ -17,7 +18,7 @@ interface RunHeaderProps {
   run: AgentRunRow;
   task: RunListRow["task"];
   usage?: UsageRecord;
-  palette: string[];
+  palette: AgentColorSource[];
   /** Where the page sits: the app's lists above it, the run itself last. */
   crumbs: Crumb[];
   hrefs: RunHrefs;

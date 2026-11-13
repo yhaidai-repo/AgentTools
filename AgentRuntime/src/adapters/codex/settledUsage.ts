@@ -49,3 +49,7 @@ function totals(value: unknown): CodexTokenTotals | null {
   if (!values.every(v => typeof v === "number" && Number.isSafeInteger(v) && v >= 0) || Number(t.cached_input_tokens) > Number(t.input_tokens)) return null;
   return { input: Number(t.input_tokens), cachedInput: Number(t.cached_input_tokens), output: Number(t.output_tokens) };
 }
+
+export function addTotals(own: CodexTokenTotals, others: CodexTokenTotals[]): CodexTokenTotals {
+  return others.reduce((sum, entry) => ({ input: sum.input + entry.input, cachedInput: sum.cachedInput + entry.cachedInput, output: sum.output + entry.output }), own);
+}

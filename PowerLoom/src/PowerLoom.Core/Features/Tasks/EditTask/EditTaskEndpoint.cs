@@ -18,7 +18,7 @@ public static class EditTaskEndpoint
         var edited = await TaskEdit.SaveAsync(db, id, request, cancellation);
 
         if (edited.Ok)
-            await PbiChanges.PublishAsync(db, bus, request.AdoId, Actor, cancellation);
+            await PbiChanges.PublishItemAsync(db, bus, request.AdoId, id, Actor, cancellation);
 
         return edited.ToResult();
     }

@@ -47,7 +47,7 @@ public sealed class FlowLoopEngineTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        await db.FlowExecutions.Where(execution => execution.Status == FlowStatuses.Running).ExecuteUpdateAsync(set => set.SetProperty(execution => execution.Status, FlowStatuses.Cancelled));
+        await FlowTestExecutions.CancelActiveAsync(db);
         await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id = {Builder}");
         await _ado.RestoreAsync(db);
     }
@@ -408,7 +408,7 @@ public sealed class FlowLoopEngineTests(PowerLoomHost host) : IAsyncLifetime
 
     private async Task<FlowExecutionView> RunAsync(string flowId)
     {
-        return await PostAsync<FlowExecutionView>($"/api/flows/{flowId}/run", new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("pbi", AdoId, null)));
+        return await FlowRunsOnPbi.RunAsync(host, flowId, new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("pbi", AdoId, null)));
     }
 
     private async Task<T> PostAsync<T>(string url, object body)

@@ -15,7 +15,7 @@ export interface TaskWorkPort {
   tickSchedule(id: number): Promise<Outcome<string>>;
   // The user's notes on an agent task; `loadedText` as for a PBI's notes.
   saveTaskNotes(itemId: string, text: string, loadedText: string): Promise<Outcome<string>>;
-  // An agent task's title, description and acceptance criteria, while it isn't running; its id.
+  // An agent task's title and description, while it isn't running; its id.
   editTask(edit: TaskEdit): Promise<Outcome<string>>;
   // Stores files on a task that is still to do (and on its PBI, when it has one); their refs (ATT-nnn).
   attachToTask(itemId: string, files: AttachmentFile[]): Promise<Outcome<string[]>>;

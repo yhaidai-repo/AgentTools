@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PowerLoom.Domain.Pbis;
 using PowerLoom.Features.Cleanup.Models;
 using PowerLoom.Features.Pbis.Notes;
 using PowerLoom.Infrastructure.Backlog;
@@ -8,10 +9,15 @@ using PowerLoom.Persistence.PullRequests;
 
 namespace PowerLoom.Features.Cleanup.Cleaners;
 
-// A PBI closed or done for longer than the buffer: its backlog folder (notes, tasks, research, attachments), its chat
-// note and its pull requests' review notes move to the backlog's `.trash/`. The user's `## Notes` live only in the
+// A PBI closed or done for longer than the buffer: its backlog folder (notes, tasks, runs, attachments, and the child items
+// nested in it), its chat note and its pull requests' review notes move to the backlog's `.trash/`. Only a folder directly
+// under pbi/ goes, and only when every child item in it is settled too: a closed child waits in its parent's folder until
+// the parent goes, so nothing moves into the trash twice (the trash replaces a stale copy of a path). A folder that still
+// holds the notes of a work item outside it (a child re-parented but not moved out yet) stays until that child is rendered
+// again, and nothing is trashed while the backlog folder may not be mounted.
+// The user's `## Notes` live only in the
 // note file (UserNotesFile), so they are saved into work_item first; everything else is in the database already.
-public sealed class ClosedPbiFoldersCleaner(PowerLoomDbContext db, BacklogFiles files, PbiNoteWriter notes) : IArtefactCleaner
+public sealed class ClosedPbiFoldersCleaner(PowerLoomDbContext db, BacklogFiles files, PbiNoteWriter notes, BacklogRootCheck root, ILogger<ClosedPbiFoldersCleaner> logger) : IArtefactCleaner
 {
     public const string StoreName = "closed-pbis";
     private const string ChatKind = "pbi";
@@ -24,6 +30,11 @@ public sealed class ClosedPbiFoldersCleaner(PowerLoomDbContext db, BacklogFiles 
 
         if (cutoff is null)
             return CleanerResult.Off;
+
+        var usable = await root.ForWritingAsync(context.Vault, cancellation);
+
+        if (!usable.Ok)
+            return CleanerResult.Skipped(usable.Problem.Detail);
 
         var actions = new List<CleanupAction>();
 
@@ -41,7 +52,7 @@ public sealed class ClosedPbiFoldersCleaner(PowerLoomDbContext db, BacklogFiles 
     private async Task<List<ClosedPbi>> DuePbisAsync(string vault, DateTimeOffset cutoff, CancellationToken cancellation)
     {
         var closed = await db.WorkItems.AsNoTracking()
-            .Where(pbi => pbi.Vault == vault && pbi.VaultPath != null && (pbi.PipelineStatus == PipelineStatus.Done || pbi.PipelineStatus == PipelineStatus.Closed))
+            .Where(pbi => pbi.Vault == vault && pbi.VaultPath != null && pbi.VaultPath.StartsWith("pbi/") && (pbi.PipelineStatus == PipelineStatus.Done || pbi.PipelineStatus == PipelineStatus.Closed))
             .Select(pbi => new { pbi.AdoId, pbi.VaultPath, pbi.AdoChangedAt })
             .ToListAsync(cancellation);
         var ids = closed.Select(pbi => pbi.AdoId.ToString()).ToList();
@@ -51,31 +62,78 @@ public sealed class ClosedPbiFoldersCleaner(PowerLoomDbContext db, BacklogFiles 
             .Select(group => new { Id = group.Key, At = group.Max(row => row.At) })
             .ToDictionaryAsync(row => row.Id, row => row.At, cancellation);
 
-        return closed
+        var due = closed
             .Select(pbi => new ClosedPbi(pbi.AdoId, pbi.VaultPath!, closedAt.TryGetValue(pbi.AdoId.ToString(), out var at) ? at : pbi.AdoChangedAt))
-            .Where(pbi => pbi.ClosedAt is not null && pbi.ClosedAt < cutoff.UtcDateTime && Directory.Exists(files.PathOf(vault, BacklogPaths.FolderOf(pbi.VaultPath))))
+            .Where(pbi => IsTopLevel(pbi.VaultPath) && pbi.ClosedAt is not null && pbi.ClosedAt < cutoff.UtcDateTime && Directory.Exists(files.PathOf(vault, BacklogTree.FolderOf(pbi.VaultPath))))
             .OrderBy(pbi => pbi.AdoId)
             .ToList();
+
+        return await WithoutOpenChildrenAsync(due, cancellation);
+    }
+
+    // `pbi/PBI-1-x/PBI-1.md`: the folder is directly under pbi/.
+    private static bool IsTopLevel(string notePath) => notePath.Split('/').Length == 3;
+
+    private async Task<List<ClosedPbi>> WithoutOpenChildrenAsync(List<ClosedPbi> due, CancellationToken cancellation)
+    {
+        var open = await PbiChildren.RootsWithUnsettledDescendantAsync(db, due.Select(pbi => pbi.AdoId).ToList(), cancellation);
+
+        return due.Where(pbi => !open.Contains(pbi.AdoId)).ToList();
     }
 
     private async Task<IReadOnlyList<CleanupAction>> TrashAsync(CleanupContext context, ClosedPbi pbi, CancellationToken cancellation)
     {
-        var paths = new List<string> { BacklogPaths.FolderOf(pbi.VaultPath), BacklogPaths.ChatNotePath(ChatKind, pbi.AdoId.ToString()) };
+        var family = await WithNestedChildrenAsync(pbi, cancellation);
 
-        paths.AddRange(await ReviewNotesAsync(context.Vault, pbi.AdoId, cancellation));
+        if (await HoldsOtherWorkAsync(context.Vault, pbi, family, cancellation))
+            return [];
+
+        var paths = new List<string> { BacklogTree.FolderOf(pbi.VaultPath) };
+
+        paths.AddRange(family.Select(member => BacklogPaths.ChatNotePath(ChatKind, member.AdoId.ToString())));
+        paths.AddRange(await ReviewNotesAsync(context.Vault, family.Select(member => member.AdoId).ToHashSet(), cancellation));
 
         if (!context.DryRun)
-            await SaveUserNotesAsync(context.Vault, pbi, cancellation);
+            await SaveUserNotesAsync(context.Vault, family, cancellation);
 
         return paths.Where(Exists(context.Vault)).Select(path => Trash(context, path)).ToList();
     }
 
-    // The review notes of the pull requests that list the PBI (`work_item_ids`, a JSON list of ADO ids).
-    private async Task<List<string>> ReviewNotesAsync(string vault, int adoId, CancellationToken cancellation)
+    private async Task<bool> HoldsOtherWorkAsync(string vault, ClosedPbi pbi, List<ClosedPbi> family, CancellationToken cancellation)
+    {
+        var folder = BacklogTree.FolderOf(pbi.VaultPath);
+        var others = await BacklogLiveRows.PathsUnderAsync(db, vault, folder, family.Select(member => member.AdoId).ToList(), cancellation);
+
+        if (others.Count == 0)
+            return false;
+
+        logger.LogWarning("cleanup leaves {Folder} in place: {Count} paths of work items outside it are still in it (a child re-parented and not moved yet)", folder, others.Count);
+
+        return true;
+    }
+
+    // The PBI and the child items at any depth, each with the note it has: the folder takes all their notes into the trash, so
+    // each one's own notes, chat note and review notes go the way the PBI's do.
+    private async Task<List<ClosedPbi>> WithNestedChildrenAsync(ClosedPbi pbi, CancellationToken cancellation)
+    {
+        var childIds = await PbiChildren.DescendantIdsAsync(db, pbi.AdoId, cancellation);
+        var children = await db.WorkItems.AsNoTracking().Where(row => childIds.Contains(row.AdoId) && row.VaultPath != null).Select(row => new ClosedPbi(row.AdoId, row.VaultPath!, null)).ToListAsync(cancellation);
+
+        return [pbi, .. children];
+    }
+
+    // The review notes of the pull requests that list any of the PBIs (`work_item_ids`, a JSON list of ADO ids).
+    private async Task<List<string>> ReviewNotesAsync(string vault, HashSet<int> adoIds, CancellationToken cancellation)
     {
         var prIds = await db.PullRequests.AsNoTracking().Where(pr => pr.Vault == vault).Select(pr => new { pr.Id, pr.WorkItemIds }).ToListAsync(cancellation);
 
-        return prIds.Where(pr => PullRequestWorkItems.Parse(pr.WorkItemIds).Contains(adoId)).Select(pr => $"reviews/{BacklogPaths.ReviewNoteName(pr.Id)}.md").ToList();
+        return prIds.Where(pr => PullRequestWorkItems.Parse(pr.WorkItemIds).Any(adoIds.Contains)).Select(pr => $"reviews/{BacklogPaths.ReviewNoteName(pr.Id)}.md").ToList();
+    }
+
+    private async Task SaveUserNotesAsync(string vault, List<ClosedPbi> family, CancellationToken cancellation)
+    {
+        foreach (var member in family)
+            await SaveUserNotesAsync(vault, member, cancellation);
     }
 
     private async Task SaveUserNotesAsync(string vault, ClosedPbi pbi, CancellationToken cancellation)

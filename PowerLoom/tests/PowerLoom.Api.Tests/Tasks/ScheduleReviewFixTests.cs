@@ -57,7 +57,7 @@ public sealed class ScheduleReviewFixTests(PowerLoomHost host)
             ReviewFixSeed.Pbi(db, id, PowerLoomHost.Vault);
             await db.SaveChangesAsync();
         }
-        var input = new ScheduleInput(null, "Scheduled test", PowerLoomHost.Vault, "0 7 * * 1", true, "test", "Test the PBI", "Verify the result", id.ToString(), []);
+        var input = new ScheduleInput(null, "Scheduled test", PowerLoomHost.Vault, "0 7 * * 1", true, "test", "Test the PBI", id.ToString(), []);
         var saved = await host.Host.PutJson(input, "/api/task-schedules").Receive<SavedSchedule>();
         var changes = await host.Host.Services.TrackActivity().Timeout(TimeSpan.FromSeconds(30)).ExecuteAndWaitAsync((Func<IMessageContext, Task>)(async bus =>
         {
@@ -85,7 +85,7 @@ public sealed class ScheduleReviewFixTests(PowerLoomHost host)
             ReviewFixSeed.Item(db, $"RT-{id}-001", PowerLoomHost.Vault, "refinement", id);
             await db.SaveChangesAsync();
         }
-        var input = new ScheduleInput(null, "Refused refinement", PowerLoomHost.Vault, "0 7 * * 1", true, "refinement", "Refine", "Complete", id.ToString(), []);
+        var input = new ScheduleInput(null, "Refused refinement", PowerLoomHost.Vault, "0 7 * * 1", true, "refinement", "Refine", id.ToString(), []);
         var saved = await host.Host.PutJson(input, "/api/task-schedules").Receive<SavedSchedule>();
         TickResult? result = null;
         var changes = await host.Host.Services.TrackActivity().Timeout(TimeSpan.FromSeconds(30)).ExecuteAndWaitAsync((Func<IMessageContext, Task>)(async _ =>

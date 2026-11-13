@@ -16,7 +16,7 @@ const WINDOW_MARGIN = 16;
 const ANCHOR_GAP = 6;
 
 // Run a flow from its header's ▶ (user decision 2026-11-09): a small glass panel under the button with a search over the
-// vault's open agent tasks (and PBIs, with active Azure DevOps; lists from /api/targets). A row starts the run at once,
+// vault's open agent tasks (listed from /api/targets; a flow runs tasks only). A row starts the run at once,
 // with the flow's approval, and the browser goes to the execution's page; "+ New task" opens Flow's New
 // task page for this flow. Esc or a click outside closes it.
 export function RunPopover({ flowId, anchor, onClose }: { flowId: string; anchor: PopoverAnchor; onClose: () => void }) {

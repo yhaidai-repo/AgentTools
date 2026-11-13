@@ -26,6 +26,7 @@ type ItemRow = typeof localItem.$inferSelect;
 
 export const BETTER_REVIEW_INTEGRATION = "reviewPullRequests";
 const DEFAULT_MAX_DIFF_LINES = 3000;
+const NO_PULL_REQUEST = "The review can't start: it reviews a pull request and this task names none. Queue the review from the pull request, then Re-run.";
 
 // Better Review's tools as a granted writer (stage 2b, 2026-10-23): the PR's PBIs in full, the repo's review rules, the
 // other reviewers' threads, research tasks, and a follow-up anchored to the last reviewed commit; the PR is checked out
@@ -48,6 +49,13 @@ export class BetterReviewWriter implements RunWriter {
   };
 
   constructor(private readonly context: TaskContext) {}
+
+  // A review is of a pull request the task names (data.prId, set when a PR is queued); a task made without one has nothing to review.
+  inputProblem(task: ItemRow): string | null {
+    const prId = (task.data as Partial<ReviewTaskData> | null)?.prId;
+
+    return Number.isInteger(prId) ? null : NO_PULL_REQUEST;
+  }
 
   async repoSources(task: ItemRow): Promise<RepoSource[]> {
     const reviewed = await loadPullRequest(this.context.deps.db, (task.data as ReviewTaskData).prId);

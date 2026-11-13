@@ -1,0 +1,181 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.AdoIntegration.Features.SyncPbis.Models;
+using PowerLoom.AdoIntegration.Settings;
+using PowerLoom.Api.Tests.Ado;
+using PowerLoom.Api.Tests.Probes;
+using PowerLoom.Contracts;
+using PowerLoom.Contracts.Imports;
+using PowerLoom.Features.ImportSources.Models;
+using PowerLoom.MailIntegration.Features.Sync;
+using PowerLoom.MailIntegration.Settings;
+using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
+using PowerLoom.Persistence.Settings;
+
+namespace PowerLoom.Api.Tests.Mail;
+
+// The mail sync keeps the link job (plan AD): ADO work item links in a mail sync those PBIs and each new one raises New PBI, as the folder
+// import did; a mail that links nothing is not a PBI import.
+[Collection(PowerLoomCollection.Name)]
+public sealed class MailLinkJobTests(PowerLoomHost host) : IAsyncLifetime
+{
+    private const int LinkedPbi = 52101;
+    private const int StartedPbi = 52102;
+
+    private readonly MailTestKit _kit = new(host);
+
+    public async Task InitializeAsync()
+    {
+        await _kit.SeedAgentAsync();
+        await SyncTestState.ResetAsync(host);
+    }
+
+    public async Task DisposeAsync()
+    {
+        await _kit.CleanAsync();
+        await SyncTestState.ForgetPbisAsync(host, LinkedPbi, StartedPbi);
+        await SyncTestState.ResetAsync(host);
+
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await db.PbiImports.Where(row => row.Source == "mail").ExecuteDeleteAsync();
+        await db.FlowTriggerEvents.Where(row => row.Trigger == FlowTriggers.NewPbi && (row.SubjectKey == LinkedPbi.ToString() || row.SubjectKey == StartedPbi.ToString())).ExecuteDeleteAsync();
+    }
+
+    [Fact]
+    public async Task A_link_in_a_mail_syncs_the_pbi_and_raises_it_as_new_and_the_import_is_recorded_as_a_mail()
+    {
+        await ConfigureAdoAsync();
+        Ado().WorkItems.Add(WorkItemMapperTests.Item(LinkedPbi, 1, """{"System.WorkItemType":"Product Backlog Item","System.Title":"From a mail","System.State":"New","System.IterationPath":"proj\\Sprint 9"}"""));
+        Ado().WorkItems.Add(WorkItemMapperTests.Item(StartedPbi, 1, """{"System.WorkItemType":"Product Backlog Item","System.Title":"Started already","System.State":"Active"}"""));
+
+        var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Gmail);
+
+        await _kit.SyncAsync();
+
+        var withLinks = mailbox.Add("Sprint Planning: please look", "pat@vendor.test", "text", DateTimeOffset.UtcNow, $"""<a href="https://dev.azure.com/org/proj/_workitems/edit/{LinkedPbi}">PBI</a> <a href="https://dev.azure.com/org/proj/_workitems/edit/{StartedPbi}">another</a>""");
+        var session = await _kit.SyncAsync();
+
+        Assert.Equal([LinkedPbi.ToString()], session.Sent.MessagesOf<SyncTriggerRaised>().Where(raised => raised.Trigger == FlowTriggers.NewPbi).Select(raised => raised.SubjectKey).Distinct());
+
+        var import = Assert.Single(await ImportsAsync());
+        var results = JsonSerializer.Deserialize<List<PbiImportResult>>(import.Results, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+
+        Assert.Equal(($"{connection.Id}:{withLinks.MessageId}", "Sprint Planning: please look", "pat@vendor.test"), (import.SourceRef, import.Title, import.Sender));
+        Assert.Contains(new PbiImportResult(LinkedPbi, "raised"), results);
+        Assert.Contains(results, result => result.AdoId == StartedPbi && result.Outcome == "refused");
+        Assert.Equal(MailStatuses.Handled, Assert.Single(await _kit.MessagesAsync(connection.Id)).Status);
+    }
+
+    [Fact]
+    public async Task A_mail_without_a_work_item_link_is_handled_without_touching_azure_devops()
+    {
+        await ConfigureAdoAsync();
+
+        var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Imap);
+        var asked = Ado().WorkItems.Count;
+
+        await _kit.SyncAsync();
+        mailbox.Add("Lunch?", "pat@vendor.test", "see https://example.com/page/_other/1", DateTimeOffset.UtcNow);
+        await _kit.SyncAsync();
+
+        Assert.Empty(await ImportsAsync());
+        Assert.Equal(MailStatuses.Handled, Assert.Single(await _kit.MessagesAsync(connection.Id)).Status);
+        Assert.Equal(asked, Ado().WorkItems.Count);
+    }
+
+    [Fact]
+    public async Task Without_azure_devops_settings_the_link_job_is_skipped_and_the_mail_is_still_handled()
+    {
+        await ConfigureAdoAsync(configured: false);
+
+        var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Microsoft365);
+
+        await _kit.SyncAsync();
+        mailbox.Add("Backlog Refinement look", "pat@vendor.test", "text", DateTimeOffset.UtcNow, $"""<a href="https://dev.azure.com/org/proj/_workitems/edit/{LinkedPbi}">PBI</a>""");
+        await _kit.SyncAsync();
+
+        Assert.Empty(await ImportsAsync());
+
+        var row = Assert.Single(await _kit.MessagesAsync(connection.Id));
+
+        Assert.Equal((MailStatuses.Handled, 1), (row.Status, row.Attempts));
+    }
+
+    [Theory]
+    [InlineData("Newsletter with a work item link")]
+    [InlineData("sprint planning notes", true)]
+    public async Task The_link_job_follows_links_only_in_mails_whose_subject_the_mailbox_lists_and_not_when_the_list_is_empty(string subject, bool listIsEmpty = false)
+    {
+        await ConfigureAdoAsync();
+
+        var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Gmail);
+        var flow = await _kit.SaveFlowAsync("Separate", new MailTriggerFilter(null, "link"));
+
+        if (listIsEmpty)
+            await _kit.ChangeMailboxAsync(connection.Id, entry => entry.LinkJobSubjects = []);
+
+        await _kit.SyncAsync();
+        mailbox.Add(subject + " link", "pat@vendor.test", "text", DateTimeOffset.UtcNow, $"""<a href="https://dev.azure.com/org/proj/_workitems/edit/{LinkedPbi}">PBI</a>""");
+        await _kit.SyncAsync();
+
+        Assert.Empty(await ImportsAsync());
+        Assert.False(await ExistsAsync(LinkedPbi));
+        Assert.Single(await _kit.ExecutionsAsync(flow));
+    }
+
+    [Fact]
+    public async Task The_default_subjects_are_the_ones_the_outlook_exporter_took()
+    {
+        await _kit.ConnectAsync(MailboxKinds.Imap);
+
+        Assert.Equal(["Backlog Refinement", "Sprint Planning"], MailboxConnection.DefaultLinkJobSubjects);
+        Assert.True(MailHandling.SubjectIsListed(new MailboxConnection(), "Re: BACKLOG refinement of 12 Nov"));
+        Assert.False(MailHandling.SubjectIsListed(new MailboxConnection(), "Pipeline failed"));
+        Assert.False(MailHandling.SubjectIsListed(new MailboxConnection { LinkJobSubjects = [] }, "Backlog Refinement"));
+    }
+
+    [Fact]
+    public async Task The_mail_sync_records_each_mailbox_as_a_source_for_the_pages()
+    {
+        var (_, mailbox) = await _kit.ConnectAsync(MailboxKinds.Imap, name: "Work imap");
+
+        await _kit.SyncAsync();
+        mailbox.Add("Hello", "pat@vendor.test", "text", DateTimeOffset.UtcNow);
+        await _kit.SyncAsync();
+
+        using var scope = host.Host.Services.CreateScope();
+        var status = await VaultSettings.ReadAsync<ImportRunStatus>(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>(), PowerLoomHost.Vault, "importStatus", CancellationToken.None);
+
+        Assert.True(status!.Configured);
+        Assert.Contains(new ImportSourceStatus("Work imap", 0, 0), status.Sources);
+    }
+
+    private async Task<bool> ExistsAsync(int adoId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().WorkItems.AnyAsync(row => row.AdoId == adoId);
+    }
+
+    private FakeAdoClient Ado() => host.Host.Services.GetRequiredService<FakeAdoClientFactory>().Client;
+
+    private async Task ConfigureAdoAsync(bool configured = true)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<AdoSettingsStore>();
+        var settings = configured ? new AdoSettings { Enabled = true, OrgUrl = "https://dev.azure.com/org", Project = "proj", Team = "Team", User = "sam@x.io", Pat = "token" } : new AdoSettings();
+
+        await store.SaveAdoAsync(PowerLoomHost.Vault, settings, CancellationToken.None);
+    }
+
+    private async Task<List<PbiImport>> ImportsAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().PbiImports.AsNoTracking().Where(row => row.Source == "mail").ToListAsync();
+    }
+}

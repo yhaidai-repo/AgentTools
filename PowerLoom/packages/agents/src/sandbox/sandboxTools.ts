@@ -18,6 +18,7 @@ import type { RunWorktreeSlot } from "./models/RunWorktreeSlot";
 import type { SandboxAccess } from "./models/SandboxAccess";
 import { isWorktreeRepo, snapshotOf } from "./repoSnapshot";
 import { restoreTool } from "./restoreTool";
+import { RunSandboxHandle } from "./RunSandboxHandle";
 import { SandboxShellRoute } from "./SandboxShellRoute";
 import { failure, noSandbox, resourceOf } from "./sandboxResults";
 import { createSessionTools } from "./sessionTools";
@@ -46,15 +47,19 @@ export function createSandboxTools(deps: AgentDeps, agent: AgentDefinition, cont
   }
 
   const access = deps.sandbox;
-  const sandbox: RunSandbox = { info: null, repos: [], restored: [] };
   const ttlMinutes = agent.limits.timeoutMinutes + TTL_MARGIN_MINUTES;
   const worktree = deps.runWorktree ?? null;
-  const open = openTool(deps, context, access, sandbox, repos, worktree, ttlMinutes);
+  const handle = deps.runSandbox ?? new RunSandboxHandle(access, worktree ?? { current: null });
+  const sandbox = handle.state;
+
+  handle.identify({ owner: context.owner, ttlMinutes });
+
+  const open = openTool(deps, context, access, handle, repos, worktree);
   const restore = restoreTool(deps, context, access, sandbox);
-  const sync = worktree ? [syncTool(deps, context, access, sandbox, worktree)] : [];
+  const sync = worktree ? [syncTool(deps, context, access, sandbox, worktree, handle)] : [];
 
   if (worktree && deps.runShellRoute) {
-    deps.runShellRoute.current = new SandboxShellRoute({ tools: { open, sync: sync[0], restore }, access, sandbox, worktree, outside: deps.outside, context, log: deps.runBuildLog ?? null }, access.buildCommands);
+    deps.runShellRoute.current = new SandboxShellRoute({ tools: { open, sync: sync[0], restore }, access, sandbox, handle, worktree, outside: deps.outside, context, log: deps.runBuildLog ?? null }, access.buildCommands);
   }
 
   return [
@@ -64,11 +69,13 @@ export function createSandboxTools(deps: AgentDeps, agent: AgentDefinition, cont
     runCommandTool(deps, context, access, sandbox),
     ...createSessionTools(deps, context, access, sandbox),
     ...createEditTools(deps, context, access, sandbox),
-    closeTool(deps, context, access, sandbox),
+    closeTool(deps, context, access, handle),
   ];
 }
 
-function openTool(deps: AgentDeps, context: OutsideAccessContext, access: SandboxAccess, sandbox: RunSandbox, repos: RepoAccess, worktree: RunWorktreeSlot | null, ttlMinutes: number) {
+function openTool(deps: AgentDeps, context: OutsideAccessContext, access: SandboxAccess, handle: RunSandboxHandle, repos: RepoAccess, worktree: RunWorktreeSlot | null) {
+  const sandbox = handle.state;
+
   return defineOutsideTool(deps.outside, context, {
     name: "sandbox_open",
     description: `Open your sandbox before any other sandbox tool: a Linux container with your repos copied in at /workspace/<repo> (each a git repo of its own at the run's commit), where you can build, run tests, grep and run scripts. It has no network: fetch the packages a build needs with sandbox_restore. Call it again to copy in more repos (open_repo first). Nothing you change leaves the sandbox: put what you found in your result.${worktreeNote(worktree)}`,
@@ -84,15 +91,15 @@ function openTool(deps: AgentDeps, context: OutsideAccessContext, access: Sandbo
         return { text: `Not repos of this run: ${unknown.join(", ")}. Your repos: ${known.join(", ") || "none"}; add one with open_repo first.`, isError: true };
       }
 
-      const opened = await ensureOpen(access, sandbox, context.owner, ttlMinutes);
+      const opened = await handle.ensureOpen();
 
-      if (opened) {
-        return opened;
+      if (!opened.ok) {
+        return failure(opened);
       }
 
       const copied = await copyRepos(deps, access, sandbox, repos, worktree?.current ?? null, wanted.filter((name) => !sandbox.repos.includes(name)));
 
-      return copied ?? { text: layoutText(sandbox, repos, worktree?.current ?? null), rows: sandbox.repos.length };
+      return copied ?? { text: layoutText(sandbox, repos, worktree?.current ?? null, handle.mounted), rows: sandbox.repos.length };
     },
   });
 }
@@ -133,7 +140,9 @@ function runCommandTool(deps: AgentDeps, context: OutsideAccessContext, access: 
   });
 }
 
-function closeTool(deps: AgentDeps, context: OutsideAccessContext, access: SandboxAccess, sandbox: RunSandbox) {
+function closeTool(deps: AgentDeps, context: OutsideAccessContext, access: SandboxAccess, handle: RunSandboxHandle) {
+  const sandbox = handle.state;
+
   return defineOutsideTool(deps.outside, context, {
     name: "sandbox_close",
     description: "Remove your sandbox and everything in it now. Optional: it is removed when your run ends anyway.",
@@ -147,29 +156,11 @@ function closeTool(deps: AgentDeps, context: OutsideAccessContext, access: Sandb
 
       const answer = await access.client.remove(sandbox.info.id);
 
-      sandbox.info = null;
-      sandbox.repos = [];
-      sandbox.restored = [];
+      handle.forget();
 
       return answer.ok ? { text: "The sandbox is removed." } : failure(answer);
     },
   });
-}
-
-async function ensureOpen(access: SandboxAccess, sandbox: RunSandbox, owner: string, ttlMinutes: number): Promise<OutsideToolResult | null> {
-  if (sandbox.info) {
-    return null;
-  }
-
-  const answer = await access.client.open({ owner, ttlMinutes, image: access.image, packageCache: access.packageCache });
-
-  if (!answer.ok) {
-    return failure(answer);
-  }
-
-  sandbox.info = answer.value;
-
-  return null;
 }
 
 function worktreeNote(worktree: RunWorktreeSlot | null): string {
@@ -177,7 +168,7 @@ function worktreeNote(worktree: RunWorktreeSlot | null): string {
     return "";
   }
 
-  return ` If your run has a worktree, its own repo is copied from the worktree instead of the base commit (with what you committed and changed there); call sandbox_sync to bring later commits in. Edits you make with the sandbox's edit tools stay in the sandbox: change code in your worktree.`;
+  return ` If your run has a worktree, it is already mounted in the sandbox at its own path, live: the sandbox sees your files and commits as they are, your Bash commands run there too, and edits made in the sandbox are in your worktree (no sandbox_sync needed). Where the host cannot mount it, the repo is copied from the worktree instead (with what you committed and changed there) and sandbox_sync brings later commits in; edits made in such a copy stay in the sandbox.`;
 }
 
 async function copyRepos(deps: AgentDeps, access: SandboxAccess, sandbox: RunSandbox, repos: RepoAccess, worktree: RunWorktree | null, names: string[]): Promise<OutsideToolResult | null> {
@@ -195,15 +186,19 @@ async function copyRepos(deps: AgentDeps, access: SandboxAccess, sandbox: RunSan
   return null;
 }
 
-function layoutText(sandbox: RunSandbox, repos: RepoAccess, worktree: RunWorktree | null): string {
+function layoutText(sandbox: RunSandbox, repos: RepoAccess, worktree: RunWorktree | null, mounted: RunWorktree | null): string {
   const info = sandbox.info!;
-  const lines = sandbox.repos.map((name) => `- ${info.workspace}/${name} (${sourceOf(repos, worktree, name)})`);
+  const lines = sandbox.repos.map((name) => `- ${mounted?.repo === name ? mounted.path : `${info.workspace}/${name}`} (${sourceOf(repos, worktree, name, mounted)})`);
   const toolchains = info.toolchains ? `\nToolchains: ${info.toolchains}` : "";
 
   return `Sandbox ${info.id} is open until ${info.expiresAt}.\nRepos:\n${lines.join("\n") || "- none"}${toolchains}\nNo network (sandbox_restore fetches packages); Linux only (projects that need Windows don't build here). git status / git diff show your changes.`;
 }
 
-function sourceOf(repos: RepoAccess, worktree: RunWorktree | null, name: string): string {
+function sourceOf(repos: RepoAccess, worktree: RunWorktree | null, name: string, mounted: RunWorktree | null): string {
+  if (mounted?.repo === name) {
+    return "your worktree, mounted live: its files and commits as they are";
+  }
+
   if (isWorktreeRepo(worktree, name)) {
     return "your worktree's files";
   }

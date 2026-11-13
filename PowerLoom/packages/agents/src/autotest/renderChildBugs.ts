@@ -1,6 +1,6 @@
 import type { ChildBug } from "./models/ChildBug";
 
-// Long repro steps are cut: the full bug is one read_pbi away, and the message stays small with many bugs.
+// Long repro steps are cut: the full bug is one read_ref away, and the message stays small with many bugs.
 const MAX_STEPS_CHARS = 1500;
 
 // The PBI's bugs as the run retests them: each becomes a case with ref PBI-<id>, unless a planned case already
@@ -24,11 +24,11 @@ function bugLines(bug: ChildBug): string {
 
 function stepsText(steps: string | null): string {
   if (!steps?.trim()) {
-    return "none written: read_pbi it, or write the steps from its title and say so";
+    return "none written: read_ref it, or write the steps from its title and say so";
   }
 
   const oneLine = steps.trim().replace(/\s*\n\s*/g, " / ");
-  const cut = oneLine.length > MAX_STEPS_CHARS ? ` … [cut, read_pbi for the rest]` : "";
+  const cut = oneLine.length > MAX_STEPS_CHARS ? ` … [cut, read_ref for the rest]` : "";
 
   return `${oneLine.slice(0, MAX_STEPS_CHARS)}${cut}`;
 }

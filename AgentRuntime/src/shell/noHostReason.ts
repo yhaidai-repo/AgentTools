@@ -1,0 +1,1 @@
+export const NO_HOST_REASON = "Bash was blocked: this run's shell runs in its sandbox, and no sandbox is reachable (the sandbox service is off or does not answer). The runner's own shell is not used.";

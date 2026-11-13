@@ -14,6 +14,8 @@ public partial class FlowTriggerEventConfiguration : IEntityTypeConfiguration<Fl
 
         entity.HasIndex(e => new { e.Vault, e.Trigger, e.SubjectKey }, "flow_trigger_event_subject_key").IsUnique();
 
+        entity.HasIndex(e => e.WaitingSince, "flow_trigger_event_waiting_idx").HasFilter("(outcome = 'waiting'::text)");
+
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.Vault).HasColumnName("vault");
         entity.Property(e => e.Trigger).HasColumnName("trigger");
@@ -27,11 +29,19 @@ public partial class FlowTriggerEventConfiguration : IEntityTypeConfiguration<Fl
             .HasDefaultValueSql("now()")
             .HasColumnName("raised_at");
         entity.Property(e => e.ClaimedAt).HasColumnName("claimed_at");
+        entity.Property(e => e.WaitingFor).HasColumnName("waiting_for");
+        entity.Property(e => e.WaitingSince).HasColumnName("waiting_since");
 
         entity.HasOne(d => d.VaultNavigation).WithMany()
             .HasForeignKey(d => d.Vault)
             .OnDelete(DeleteBehavior.ClientSetNull)
             .HasConstraintName("flow_trigger_event_vault_vault_name_fk");
+
+        // The execution it waits for; deleting that one leaves the event to be tried again.
+        entity.HasOne<FlowExecution>().WithMany()
+            .HasForeignKey(d => d.WaitingFor)
+            .OnDelete(DeleteBehavior.SetNull)
+            .HasConstraintName("flow_trigger_event_waiting_for_flow_execution_id_fk");
 
         OnConfigurePartial(entity);
     }

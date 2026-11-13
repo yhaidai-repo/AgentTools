@@ -8,7 +8,7 @@ namespace PowerLoom.Features.Pbis.UserNotes;
 
 // The user's own notes on a PBI (user decision 2026-10-13): the `## Notes` section of its vault note, so Obsidian edits
 // the same text and every agent that reads the note sees it.
-public sealed class UserNotesFile(PowerLoomDbContext db, BacklogFiles files)
+public sealed class UserNotesFile(PowerLoomDbContext db, BacklogFiles files, BacklogRootCheck root)
 {
     public async Task<Outcome<PbiUserNotes>> ReadAsync(int adoId, CancellationToken cancellation)
     {
@@ -36,6 +36,11 @@ public sealed class UserNotesFile(PowerLoomDbContext db, BacklogFiles files)
 
         if (!location.Ok)
             return Outcome<PbiUserNotes>.Failure(location.Problem);
+
+        var mounted = await root.ForWritingAsync(location.Value.Vault, cancellation);
+
+        if (!mounted.Ok)
+            return Outcome<PbiUserNotes>.Failure(mounted.Problem);
 
         var note = await files.ReadTextAsync(location.Value.Vault, location.Value.Path, cancellation);
         var problem = SaveProblem(note, request);

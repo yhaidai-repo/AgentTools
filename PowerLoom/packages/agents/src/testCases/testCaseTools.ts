@@ -28,7 +28,7 @@ export function chatTestCaseTools(deps: AgentDeps, context: OutsideAccessContext
   return [
     defineOutsideTool(deps.outside, context, {
       name: "read_test_cases",
-      description: "Read the Azure DevOps Test Cases that test a PBI (its Tested By links), with their steps and expected results, and save them to the PBI. Lists them; read one in full with pbi_read(TC-<id>). Call it again to refresh after the test cases change in ADO.",
+      description: "Read the Azure DevOps Test Cases that test a PBI (its Tested By links), with their steps and expected results, and save them to the PBI. Lists them; read one in full with ref_read(TC-<id>). Call it again to refresh after the test cases change in ADO.",
       input: { pbiId: z.number().int().positive().describe("The PBI's id, e.g. 38519") },
       resource: () => adoResource(access, TEST_CASES),
       request: (input) => `Tested By of PBI-${input.pbiId}`,
@@ -42,7 +42,7 @@ export function chatTestCaseTools(deps: AgentDeps, context: OutsideAccessContext
 function readTestCasesTool(deps: AgentDeps, context: OutsideAccessContext, access: AdoAccess, pbiId: number) {
   return defineOutsideTool(deps.outside, context, {
     name: "read_test_cases",
-    description: `Read the Azure DevOps Test Cases that test PBI-${pbiId} (its Tested By links), with their steps and expected results, and save them to the PBI. Lists them; read one in full with read_pbi(TC-<id>). Call it again to refresh after the test cases change in ADO.`,
+    description: `Read the Azure DevOps Test Cases that test PBI-${pbiId} (its Tested By links), with their steps and expected results, and save them to the PBI. Lists them; read one in full with read_ref(TC-<id>). Call it again to refresh after the test cases change in ADO.`,
     input: {},
     resource: () => adoResource(access, TEST_CASES),
     request: () => `Tested By of PBI-${pbiId}`,
@@ -69,7 +69,7 @@ function listText(pbiId: number, cases: TestCaseRecord[]): string {
 
   const lines = cases.map((item) => `- TC-${item.adoId} (${item.state}, ${stepCount(item)} steps): ${item.title}`);
 
-  return [`${cases.length} Test Case(s) of PBI-${pbiId}, saved to the PBI. Read one in full with pbi_read(TC-${cases[0].adoId}) or read_pbi.`, ...lines].join("\n");
+  return [`${cases.length} Test Case(s) of PBI-${pbiId}, saved to the PBI. Read one in full with ref_read(TC-${cases[0].adoId}) or read_ref.`, ...lines].join("\n");
 }
 
 function stepCount(item: TestCaseRecord): number {

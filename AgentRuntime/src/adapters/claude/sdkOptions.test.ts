@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import type { HookCallback, PreToolUseHookInput } from "@anthropic-ai/claude-agent-sdk";
 import type { AgentRequest } from "../../models/AgentRequest";
 import { RunAbort } from "../../RunAbort";
+import { AgentShellEnv } from "../../shell/AgentShellEnv";
 import { childEnv } from "./childEnv";
 import { buildSdkOptions } from "./sdkOptions";
 import { toolPolicyHook } from "./toolPolicyHook";
@@ -17,7 +18,7 @@ function optionsFor(fields: Partial<AgentRequest> = {}) {
   const abort = new RunAbort(2000);
 
   try {
-    return buildSdkOptions(request(fields), abort, { projectDir: PROJECT_DIR, conversation: undefined, apiProxied: false });
+    return buildSdkOptions(request(fields), abort, { projectDir: PROJECT_DIR, conversation: undefined, apiProxied: false, shellEnv: new AgentShellEnv() });
   } finally {
     abort.dispose();
   }
@@ -40,7 +41,7 @@ describe("buildSdkOptions", () => {
     assert.deepEqual(options.tools, []);
     assert.equal(options.hooks, undefined);
     assert.equal(options.persistSession, false);
-    assert.deepEqual(options.settings, { autoMemoryEnabled: false });
+    assert.deepEqual(options.settings, { autoMemoryEnabled: false, disableSkillShellExecution: true });
   });
 
   it("takes the request's folder and setting sources", () => {
@@ -48,6 +49,30 @@ describe("buildSdkOptions", () => {
 
     assert.equal(options.cwd, "D:/runs/run-1");
     assert.deepEqual(options.settingSources, ["project", "local"]);
+  });
+
+  it("gives the plugins, sub-agents and settings the runner names, offers Skill for the plugins' commands, and keeps its own protections over the given settings", () => {
+    const options = optionsFor({
+      cwd: "D:/runs/run-1",
+      settingSources: [],
+      capabilities: { readCode: true },
+      extensions: { plugins: ["/tmp/gsd-plugin"], skills: ["gsd:gsd-x"], agents: { "gsd-x": { description: "d", prompt: "p", tools: ["Read"] } }, settings: { hooks: { PreToolUse: [] }, autoMemoryEnabled: true, disableSkillShellExecution: false } },
+    });
+
+    assert.deepEqual(options.settingSources, []);
+    assert.deepEqual(options.plugins, [{ type: "local", path: "/tmp/gsd-plugin" }]);
+    assert.deepEqual(Object.keys(options.agents ?? {}), ["gsd-x"]);
+    assert.deepEqual(options.skills, ["gsd:gsd-x"]);
+    assert.deepEqual(options.tools, ["Read", "Grep", "Glob", "Skill"]);
+    assert.deepEqual(options.settings, { hooks: { PreToolUse: [] }, autoMemoryEnabled: false, disableSkillShellExecution: true });
+  });
+
+  it("gives no plugins or agents to a run without extensions", () => {
+    const options = optionsFor({ cwd: "D:/runs/run-1", capabilities: { readCode: true } });
+
+    assert.equal(options.plugins, undefined);
+    assert.equal(options.agents, undefined);
+    assert.deepEqual(options.tools, ["Read", "Grep", "Glob"]);
   });
 
   it("offers and allows Skill when the run loads its folder's project settings, so the folder's commands can run", () => {
@@ -152,12 +177,33 @@ describe("childEnv", () => {
     CLAUDE_CODE_ENTRYPOINT: "claude-desktop",
     CLAUDE_AGENT_SDK_VERSION: "0.3.286",
     ANTHROPIC_BASE_URL: "http://localhost:1234",
+    DATABASE_URL: "postgres://runner:password@db/app",
+    SANDBOX_TOKEN: "sandbox-token",
+    BROWSER_TOKEN: "browser-token",
+    CONFLUENCE_API_TOKEN: "confluence-token",
+    POSTGRES_PASSWORD: "password",
+    OPENAI_API_KEY: "openai-key",
+    ProgramFiles: "C:/Program Files",
+    "ProgramFiles(x86)": "C:/Program Files (x86)",
+    HTTPS_PROXY: "http://proxy:3128",
+    NODE_OPTIONS: "--no-network-family-autoselection",
+    CLAUDE_CODE_GIT_BASH_PATH: "C:/Program Files/Git/bin/bash.exe",
   };
 
   it("drops a parent Claude Code session's variables and keeps the OAuth token", () => {
     const env = childEnv(parentEnv, "app/1.0", false);
 
-    assert.deepEqual(env, { PATH: "/bin", CLAUDE_CONFIG_DIR: "/claude", CLAUDE_CODE_OAUTH_TOKEN: "token", CLAUDE_AGENT_SDK_CLIENT_APP: "app/1.0" });
+    assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, "token");
+    assert.equal(env.CLAUDE_CONFIG_DIR, "/claude");
+    assert.equal(env.CLAUDECODE, undefined);
+    assert.equal(env.CLAUDE_CODE_ENTRYPOINT, undefined);
+    assert.equal(env.CLAUDE_AGENT_SDK_VERSION, undefined);
+  });
+
+  it("passes on only what the CLI needs to start, sign in and reach the API, and none of the runner's other secrets", () => {
+    const env = childEnv(parentEnv, "app/1.0", false);
+
+    assert.deepEqual(Object.keys(env).sort(), ["CLAUDE_AGENT_SDK_CLIENT_APP", "CLAUDE_CODE_GIT_BASH_PATH", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR", "HTTPS_PROXY", "NODE_OPTIONS", "PATH", "ProgramFiles", "ProgramFiles(x86)"]);
   });
 
   it("keeps ANTHROPIC_BASE_URL when the host proxies the API", () => {

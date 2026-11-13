@@ -7,5 +7,6 @@ export interface HandoffRequest {
   intent: HandoffIntent;
   gate: HandoffGate;
   steps: unknown[];
+  form?: unknown | null;
   package: { results: string[]; items: string[] };
 }

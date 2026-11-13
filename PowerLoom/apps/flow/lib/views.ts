@@ -3,6 +3,7 @@ import type { FlowExecution } from "@powerloom/core/src/models/FlowExecution";
 import type { FlowExecutionBug } from "@powerloom/core/src/models/FlowExecutionBug";
 import type { FlowExecutionRun } from "@powerloom/core/src/models/FlowExecutionRun";
 import type { FlowExecutionStep } from "@powerloom/core/src/models/FlowExecutionStep";
+import type { FlowLoopRounds } from "@powerloom/core/src/models/FlowLoopRounds";
 import type { SavedDefinition } from "@/models/FlowDefinition";
 import { startedByLabel } from "./flowSettings";
 import { executionProgress } from "./stepLooks";
@@ -34,11 +35,9 @@ export interface TargetView {
   kind: FlowExecution["targetKind"];
   label: string;
   url: string;
-  /** The web app's page (a PBI): it opens in a new tab; a task opens in Flow. */
-  external: boolean;
 }
 
-/** A bug found inside an execution, linked to its page in the web app. */
+/** A bug found inside an execution, linked to its page in Flow. */
 export interface BugView extends FlowExecutionBug {
   url: string;
 }
@@ -55,6 +54,8 @@ export interface ExecutionView {
   target: TargetView;
   definition: SavedDefinition;
   steps: StepView[];
+  /** Per loop of the flow: the round reached, the maximum passes and why it ended (core's FlowExecution.loops). */
+  loops: FlowLoopRounds[];
   /** Every run of the execution's tasks, oldest first. */
   runs: RunView[];
   progress: { done: number; total: number };
@@ -81,6 +82,7 @@ export function executionViewOf(execution: FlowExecution, flowName: string, runs
     target: targetOf(execution),
     definition: execution.definition,
     steps: execution.steps.map(stepViewOf),
+    loops: execution.loops,
     runs: runs.map((run) => runViewOf(run, execution)),
     progress: executionProgress(execution.steps),
     startedBy: startedByLabel(execution.startedBy, execution.startedOverFrom),
@@ -116,10 +118,10 @@ function runViewOf(run: FlowExecutionRun, execution: FlowExecution): RunView {
 
 export function targetOf(execution: Pick<FlowExecution, "targetKind" | "itemId" | "pbiId">): TargetView {
   if (execution.targetKind === "task" && execution.itemId) {
-    return { kind: "task", label: execution.itemId, url: taskUrl(execution.itemId), external: false };
+    return { kind: "task", label: execution.itemId, url: taskUrl(execution.itemId) };
   }
 
   const pbiId = execution.pbiId ?? 0;
 
-  return { kind: "pbi", label: `PBI-${pbiId}`, url: pbiUrl(pbiId), external: true };
+  return { kind: "pbi", label: `PBI-${pbiId}`, url: pbiUrl(pbiId) };
 }

@@ -1,8 +1,8 @@
 import type { ImportSourceStatus } from "./ImportSourceStatus";
 
-// The pbi-import job's last look at its sources; saved because the web can't see the import inbox folder.
+// The mail sync's last look at its sources (the connected mailboxes).
 export interface ImportRunStatus {
-  /** False when IMPORT_INBOX_ROOT isn't set for the worker. */
+  /** True once the mail sync has read a mailbox. */
   configured: boolean;
   checkedAt: string;
   sources: ImportSourceStatus[];

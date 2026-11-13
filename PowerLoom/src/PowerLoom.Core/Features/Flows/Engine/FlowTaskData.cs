@@ -17,14 +17,13 @@ public static class FlowTaskData
 {
     public const string ExecutionId = FlowTasks.ExecutionId;
     public const string NodeId = "flowNodeId";
-    public const string FlowId = "flowId";
+    public const string FlowId = FlowTasks.FlowId;
     public const string FlowVersion = "flowVersion";
     public const string Key = "key";
     public const string Round = "flowRound";
     public const string Repos = "repos";
     public const string CreatedBy = "flow";
     public const string ReadsReview = "readsReview";
-    public const string ImplementKind = "implement";
     public const string StartedOverFrom = "startedOverFrom";
 
     private const int TitleMax = 120;
@@ -58,11 +57,10 @@ public static class FlowTaskData
 
     public static string PrefixOf(string kind) => AgentStages.PbiPrefixOf(kind) ?? (Prefixes.TryGetValue(kind, out var prefix) ? prefix : CustomPrefix);
 
-    public static string Serialize(FlowExecution execution, FlowNodeInput node, RunConfig runConfig, string goal, IReadOnlyList<string> dependsOn, IReadOnlyList<string> repos, int? round = null)
+    public static string Serialize(FlowExecution execution, FlowNodeInput node, RunConfig runConfig, IReadOnlyList<string> dependsOn, IReadOnlyList<string> repos, int? round = null)
     {
         var data = Markers(execution, node, runConfig, round);
 
-        data["goal"] = goal;
         data["depth"] = 0;
         data["dependsOn"] = dependsOn;
         data["createdBy"] = CreatedBy;
@@ -94,27 +92,37 @@ public static class FlowTaskData
 
         // The implementation agent reads the plan review itself and hands changes back to planning (HandoffGates lets a
         // review that asked for changes through to a task marked so).
-        if (node.Kind == ImplementKind)
+        if (node.Kind == ItemKinds.Implement)
             markers[ReadsReview] = true;
 
         return markers;
     }
 
     // The node's title with its placeholders filled: {kind}, {agent}, {flow}, {pbi} (PBI-<id>, or nothing) and {target}
-    // (the PBI or the task the flow runs for).
-    public static string TitleOf(FlowNodeInput node, string flowName, FlowExecution execution, int? pbiId)
+    // (the PBI the flow runs for when there is one, else the task).
+    public static string TitleOf(FlowNodeInput node, string flowName, string target, int? pbiId)
     {
         var title = (node.Title ?? node.Kind ?? node.Id)
             .Replace("{kind}", node.Kind ?? "", StringComparison.OrdinalIgnoreCase)
             .Replace("{agent}", node.Agent ?? "", StringComparison.OrdinalIgnoreCase)
             .Replace("{flow}", flowName, StringComparison.OrdinalIgnoreCase)
             .Replace("{pbi}", pbiId is null ? "" : $"PBI-{pbiId}", StringComparison.OrdinalIgnoreCase)
-            .Replace("{target}", TargetOf(execution, pbiId), StringComparison.OrdinalIgnoreCase)
+            .Replace("{target}", target, StringComparison.OrdinalIgnoreCase)
             .Trim();
 
         return title.Length <= TitleMax ? title : title[..TitleMax];
     }
 
-    // What the flow runs for, as the tasks name it: the target task, else the PBI.
-    public static string TargetOf(FlowExecution execution, int? pbiId) => execution.ItemId ?? (pbiId is null ? execution.Id : $"PBI-{pbiId}");
+    // What the flow runs for, as the tasks name it: the PBI when there is one, else the target task (or the execution, from before
+    // flows ran tasks only).
+    public static string TargetOf(FlowExecution execution, int? pbiId) => pbiId is null ? execution.ItemId ?? execution.Id : PbiLabelOf(pbiId, execution.Id);
+
+    public static string PbiLabelOf(int? pbiId, string fallback) => pbiId is null ? fallback : $"PBI-{pbiId}";
+
+    public static string StepText(string title, string flowName, string? executionId, string target)
+    {
+        var execution = executionId is null ? "" : $" ({executionId})";
+
+        return $"Step \"{title}\" of flow \"{flowName}\"{execution} for {target}.";
+    }
 }

@@ -13,11 +13,11 @@ function formOf(values: Record<string, string>): FormData {
 }
 
 describe("missingTaskFields", () => {
-  it("has nothing to say once title, description and acceptance criteria are filled in", () => {
-    assert.deepEqual(missingTaskFields(formOf({ title: "Export orders", description: "As CSV", acceptanceCriteria: "One row per order" })), {});
+  it("has nothing to say once title and description are filled in", () => {
+    assert.deepEqual(missingTaskFields(formOf({ title: "Export orders", description: "As CSV" })), {});
   });
 
   it("tells each empty or blank field what is missing", () => {
-    assert.deepEqual(missingTaskFields(formOf({ title: "  ", description: "As CSV" })), { title: "Give the task a title.", acceptanceCriteria: "Say when it is done." });
+    assert.deepEqual(missingTaskFields(formOf({ title: "  ", description: "" })), { title: "Give the task a title.", description: "Say what to do." });
   });
 });

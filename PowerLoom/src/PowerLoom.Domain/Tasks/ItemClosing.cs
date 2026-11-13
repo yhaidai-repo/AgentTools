@@ -1,5 +1,8 @@
+using System.Text.Json.Nodes;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
+using PowerLoom.Domain.Tasks.Forms;
+using PowerLoom.Domain.Tasks.Forms.Models;
 using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
@@ -46,6 +49,9 @@ public static class ItemClosing
 
         item.Resolution = request.Resolution;
 
+        if (status is ItemStatus.Answered or ItemStatus.Done)
+            StoreFormAnswer(item, request);
+
         await RepoConfirmation.ApplyAsync(db, item, request, cancellation);
         await ItemStatusChange.SetAsync(db, item, status, Actor, null, cancellation);
 
@@ -70,12 +76,71 @@ public static class ItemClosing
         if (!Decisions.TryGetValue(item.Kind, out var decisions) || !decisions.ContainsKey(request.Decision))
             return Problem.Invalid($"\"{Label(request.Decision)}\" doesn't apply to a {item.Kind}.");
 
-        if (request.Decision == CloseDecision.Answer && string.IsNullOrWhiteSpace(request.Resolution) && !request.HasAttachment)
-            return Problem.Invalid("Write an answer or attach a file.");
+        var answerProblem = AnswerProblemOf(item, request);
+
+        if (answerProblem is not null)
+            return answerProblem;
 
         var repoProblem = await RepoConfirmation.ProblemAsync(db, item, request, cancellation);
 
         return repoProblem is null ? null : Problem.Invalid(repoProblem);
+    }
+
+    // An item with a form is answered through it; any other item with text, or a file.
+    private static Problem? AnswerProblemOf(LocalItem item, CloseItemRequest request)
+    {
+        // A dismissal or a cancellation takes no answers: any that come with one (a form's switches and defaults) are ignored.
+        if (request.Decision is not (CloseDecision.Answer or CloseDecision.Done))
+            return null;
+
+        if (!AnswerForms.Has(item.Data))
+            return request.Answers is { Count: > 0 } ? Problem.Invalid($"{item.Id} has no form to answer; give the answer as text.") : TextAnswerProblemOf(request);
+
+        return FormAnswerOf(item, request).Problem;
+    }
+
+    private static Problem? TextAnswerProblemOf(CloseItemRequest request)
+    {
+        var isMissing = request.Decision == CloseDecision.Answer && string.IsNullOrWhiteSpace(request.Resolution) && !request.HasAttachment;
+
+        return isMissing ? Problem.Invalid("Write an answer or attach a file.") : null;
+    }
+
+    // Checks the answers against the item's form again (the form was checked when the item was created, but the row is the truth).
+    private static Outcome<FormAnswer> FormAnswerOf(LocalItem item, CloseItemRequest request)
+    {
+        var form = AnswerForms.Read(item.Data);
+
+        if (!form.Ok)
+            return Outcome<FormAnswer>.Failure(form.Problem);
+
+        var answers = AnswersOf(request);
+
+        if (request.Decision == CloseDecision.Answer && FormAnswerChecker.IsEmpty(answers, request.Resolution) && !request.HasAttachment)
+            return Outcome<FormAnswer>.Failure(Problem.Invalid("Answer a field, write a comment or attach a file."));
+
+        return FormAnswerChecker.Check(form.Value, answers, request.Resolution, Actor, DateTime.UtcNow);
+    }
+
+    // Stores the checked answer next to the form and writes the resolution the other readers know from it.
+    private static void StoreFormAnswer(LocalItem item, CloseItemRequest request)
+    {
+        if (!AnswerForms.Has(item.Data))
+            return;
+
+        var form = AnswerForms.Read(item.Data).Value!;
+        var answer = FormAnswerOf(item, request).Value!;
+
+        ItemAnswers.Store(item, answer);
+        item.Resolution = FormAnswerText.Resolution(form, answer);
+    }
+
+    private static JsonObject? AnswersOf(CloseItemRequest request)
+    {
+        if (request.Answers is null)
+            return null;
+
+        return new JsonObject(request.Answers.Select(entry => KeyValuePair.Create(entry.Key, JsonNode.Parse(entry.Value.GetRawText()))));
     }
 
     private static string Label<T>(T value) where T : struct, Enum => new KebabCaseNameTranslator().TranslateMemberName(value.ToString());

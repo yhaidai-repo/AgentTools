@@ -34,6 +34,13 @@ public static partial class NotesSection
     // Line endings differ between the browser (CRLF) and the vault (LF); surrounding blank lines don't count.
     public static string Clean(string text) => text.ReplaceLineEndings("\n").Trim();
 
+    // A rendered note: the generated text, then the marker and the user's section. A marker inside the generated text (an answer
+    // or comment that quotes one) is dropped, so the first marker in the file is always the real one.
+    public static string Append(string generated, string notesSection)
+    {
+        return $"{generated.Replace(Marker, "", StringComparison.Ordinal).TrimEnd()}\n\n{Marker}\n{notesSection}";
+    }
+
     // The body before the user's section (the template's own `## Notes` is replaced by it).
     public static string Before(string body)
     {

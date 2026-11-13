@@ -82,7 +82,7 @@ public sealed class OpenChatTests(PowerLoomHost host)
         Assert.Contains("## At the end", note);
         Assert.Contains("finding_submit` with `{\"itemId\":\"FND-7001\",\"adoId\":null,\"type\":\"question\",\"project\":\"adoa\"", note);
         Assert.Contains("item_close` with `{\"itemId\":\"FND-7001\",\"adoId\":null,\"decision\":\"dismiss\"", note);
-        Assert.DoesNotContain("pbi_read", note);
+        Assert.DoesNotContain("ref_read", note);
         Assert.EndsWith("## Notes\nMy own remark.\n", note);
         Assert.DoesNotContain("stale", note);
         Assert.Contains("## The item", PromptOf(link));
@@ -113,7 +113,7 @@ public sealed class OpenChatTests(PowerLoomHost host)
         var note = await File.ReadAllTextAsync(Path.Combine(host.BacklogRoot, PowerLoomHost.Vault, "chats", "item-HT-7003.md"));
 
         Assert.Contains("# Help me with human task HT-7003: Check the queue", note);
-        Assert.Contains("\"decision\":\"done\",\"answers\":[\"<result of step 1>\",\"<result of step 2>\"]", note);
+        Assert.Contains("\"decision\":\"done\",\"answers\":{\"step1\":\"<result of step 1>\",\"step2\":\"<result of step 2>\"}", note);
         Assert.Contains("\"decision\":\"cancel\"", note);
     }
 

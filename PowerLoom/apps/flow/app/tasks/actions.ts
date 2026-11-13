@@ -19,7 +19,7 @@ export async function submitFindingAction(_previous: ActionResult | null, form: 
   return changed(await submitFindingFromForm(flowCommandContext(), form));
 }
 
-// Edit on an agent task's page: its title, description and acceptance criteria, while it isn't running.
+// Edit on an agent task's page: its title and description, while it isn't running.
 export async function editTaskAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   return changed(await editTaskFromForm(flowCommandContext(), form));
 }

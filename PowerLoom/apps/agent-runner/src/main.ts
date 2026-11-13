@@ -1,13 +1,14 @@
 // First import: @powerloom/agents patches dns.lookup, and imports run in order, so no client is created before it.
-import { AGENT_DEFAULTS, AgentDepsFactory, CodexDeviceLogin, CodexHome, DevHubLeases, GLOBAL_DEFAULTS, clearReviewCheckouts, closeOrphanedBrowser, closeRunBrowser, createAzureUserLogin, depsEnvFromProcess, devHubsOfVaults, liveRunsOf, recoverInterruptedRuns, removeOrphanedSandboxes, removeRunSandbox, requireEnv, runAgentTask, spawnCodexLogin, stackOwner, stopOrphanedStack, stopRunStack, WorktreeLeases, type AgentDeps, type LiveRuns, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
+import { AGENT_DEFAULTS, AgentDepsFactory, CodexDeviceLogin, CodexHome, DevHubLeases, GLOBAL_DEFAULTS, clearReviewCheckouts, closeOrphanedBrowser, closeRunBrowser, createAzureUserLogin, depsEnvFromProcess, devHubsOfVaults, liveRunsOf, recoverInterruptedRuns, removeOrphanedSandboxes, removeRunSandbox, requireEnv, runAgentTask, spawnCodexLogin, stackOwner, stopOrphanedStack, stopRunStack, WorktreeLeases, RunSandboxHandle, createSandboxFiles, createSandboxShell, handOverRunBranch, type AgentDeps, type LiveRuns, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
 import { captureConsoleErrors, saveClaudeEnvTokenReport, type AgentRunJob } from "@powerloom/core";
 import { OUTSIDE_KINDS, createDb, dataAccess, localItem, runFailureReport } from "@powerloom/db";
 import { BrowserClient } from "@powerloom/browser";
 import { DevHubClient, checkDevHub } from "@powerloom/devhub";
 import { SandboxClient } from "@powerloom/sandbox";
 import { SqlReader } from "@powerloom/sql";
-import { ClaudeAgentSdkRuntime, CodexSdkRuntime, RuntimeRegistry } from "@agenttools/runtime";
+import { ClaudeAgentSdkRuntime, CodexSdkRuntime, RuntimeRegistry, prepareCliAccount } from "@agenttools/runtime";
 import { and, eq, lt, notInArray } from "drizzle-orm";
+import { sweepGsdExtensions } from "./gsdExtensions";
 import { PowerLoomCallback, type CompletedRun } from "./powerloomCallback";
 import { RunnerServer } from "./runnerServer";
 import { runAcceptedJob } from "./runAcceptedJob";
@@ -16,6 +17,7 @@ import { RunnerMaintenance } from "./RunnerMaintenance";
 import { GitIdentitySource } from "./GitIdentitySource";
 import { LiveOperations } from "./LiveOperations";
 import { GsdWorktreePreparer } from "./GsdWorktreePreparer";
+import { SandboxWorktreePrep } from "./SandboxWorktreePrep";
 import { WorkspaceResolver } from "./WorkspaceResolver";
 import { workspaceRuntimes } from "./workspaceRuntimes";
 
@@ -40,6 +42,9 @@ const env = depsEnvFromProcess(`http://127.0.0.1:${runnerPort}`);
 // Claude's transcripts are kept only where CLAUDE_CONFIG_DIR is set to a volume (compose), so a task's next run can
 // continue a run that didn't finish, even after a restart (user decision 2026-10-19).
 const keepConversations = Boolean(process.env.CLAUDE_CONFIG_DIR);
+
+// The Claude CLI runs as the sandbox's user and Codex as root: each gets its own state folder, and nobody else's.
+await prepareCliAccount({ claudeConfigDir: process.env.CLAUDE_CONFIG_DIR, codexHome: process.env.CODEX_HOME });
 const runtimes = new RuntimeRegistry().register(new ClaudeAgentSdkRuntime(keepConversations));
 // Codex signs in to PowerLoom's own home (PowerLoom/agent-homes/codex, mounted at CODEX_HOME; never the user's ~/.codex).
 // It is always registered when the home is there: the connected check before a run decides whether it may run.
@@ -81,6 +86,9 @@ for (const taskId of await recoverInterruptedRuns(db, live.taskIds)) {
 
 await stopOrphanedStacks(live);
 await removeOrphanedRunSandboxes(live);
+await removeLeftoverGsdPlugins();
+await putBackLeftoverRefs(live);
+await importLeftoverRuns(live);
 await clearReviewCheckouts(env.repoCacheRoot, live.runIds);
 
 server.listen(runnerPort);
@@ -93,6 +101,7 @@ process.once("SIGINT", stop);
 async function runAndReport(job: AgentRunJob, stop: AbortSignal): Promise<void> {
   let devHub: AgentDeps["devHub"] = null;
   let azure: AgentDeps["azure"] = null;
+  let repoCache: AgentDeps["repoCache"] | null = null;
 
   await runAcceptedJob(job, {
     maintain: purgeOldTraces,
@@ -102,14 +111,21 @@ async function runAndReport(job: AgentRunJob, stop: AbortSignal): Promise<void> 
       azure = runDeps.azure;
       const runWorktree: RunWorktreeSlot = { current: null };
       const runShellRoute: RunShellRouteSlot = { current: null };
-      const runtimes = workspaceRuntimes(runDeps.runtimes, workspaceResolver(runDeps, runWorktree, runShellRoute, stop));
-      const result = await runAgentTask({ ...runDeps, runtimes, runWorktree, runShellRoute, runBuildLog: { runs: [], restores: [] }, stop, devHubLeases }, job);
+      const runSandbox = new RunSandboxHandle(runDeps.sandbox, runWorktree);
+      repoCache = runDeps.repoCache;
+      const runtimes = workspaceRuntimes(runDeps.runtimes, workspaceResolver(runDeps, runWorktree, runShellRoute, stop, runSandbox));
+      const result = await runAgentTask({ ...runDeps, runtimes, runWorktree, runShellRoute, runSandbox, runBuildLog: { runs: [], restores: [] }, stop, devHubLeases }, job);
       return result ? { runId: result.runId, outcome: result.outcome, error: result.error ?? null } : null;
     },
     cleanups: [
       async (completed) => { if (browser && completed.runId !== null) logStackNote(await closeRunBrowser(browser, completed.runId)); },
       async (completed) => { if (devHub && completed.runId !== null) logStackNote(await stopRunStack(devHub.client, completed.runId)); },
       async (completed) => { if (sandbox && completed.runId !== null) logStackNote(await removeRunSandbox(sandbox, completed.runId)); },
+      async (completed) => {
+        if (repoCache && completed.runId !== null) {
+          await removeTakenRunRepos(repoCache, completed.runId);
+        }
+      },
       async (completed) => { if (completed.runId !== null) devHubLeases.release(stackOwner(completed.runId)); },
       async (completed) => { if (completed.runId !== null) worktreeLeases.release(String(completed.runId)); },
       async () => { await deps.closeAzure(azure); },
@@ -120,10 +136,10 @@ async function runAndReport(job: AgentRunJob, stop: AbortSignal): Promise<void> 
 
 // A run with a workspace runs in its branch's worktree of the vault's repo cache; GSD comes from GSD_CORE_DIR. Its commits carry
 // the user's git identity (the source repo's, else the global git config mounted at GIT_IDENTITY_CONFIG), never one of the agents'.
-function workspaceResolver(runDeps: AgentDeps, runWorktree: RunWorktreeSlot, runShellRoute: RunShellRouteSlot, stop: AbortSignal): WorkspaceResolver {
+function workspaceResolver(runDeps: AgentDeps, runWorktree: RunWorktreeSlot, runShellRoute: RunShellRouteSlot, stop: AbortSignal, runSandbox: RunSandboxHandle): WorkspaceResolver {
   const worktreeRoot = join(runDeps.repoCacheRoot, WORKTREES, basename(runDeps.repoCache.root));
 
-  return new WorkspaceResolver(runDeps.repoCache, new GsdWorktreePreparer(), { worktreeRoot, gsdCore: process.env.GSD_CORE_DIR ?? null, identities }, runWorktree, runShellRoute, { leases: worktreeLeases, signal: stop });
+  return new WorkspaceResolver(runDeps.repoCache, new GsdWorktreePreparer(), { worktreeRoot, gsdCore: process.env.GSD_CORE_DIR ?? null, identities, sandboxPrep: new SandboxWorktreePrep(), shellHost: (request) => (runSandbox.isAvailable ? createSandboxShell(runSandbox, request) : null), fileHost: (request) => (runSandbox.isAvailable ? createSandboxFiles(runSandbox, request) : null), sandboxAvailable: () => runSandbox.isAvailable, handOver: (run) => handOverRunBranch(runDeps.repoCache, runSandbox, run) }, runWorktree, runShellRoute, { leases: worktreeLeases, signal: stop });
 }
 
 // At start: a browser case a run left behind (the runner stopped mid-run) is closed, and its stack is stopped on every
@@ -142,6 +158,39 @@ async function stopOrphanedStacks(live: LiveRuns): Promise<void> {
 async function removeOrphanedRunSandboxes(live: LiveRuns): Promise<void> {
   if (sandbox) {
     logStackNote(await removeOrphanedSandboxes(sandbox, live.owners));
+  }
+}
+
+// At start: the refs a run's git moved in other branches and that a crash kept from being put back (ForeignRefGuard) are put back,
+// in every vault's repo cache (the ones the runs use), except for runs that are live here.
+// At start: the commands made for a GSD run that was cut off are in a temp folder of their own; they are removed once they are old enough to be nobody's.
+async function removeLeftoverGsdPlugins(): Promise<void> {
+  const removed = await sweepGsdExtensions();
+
+  if (removed > 0) {
+    console.log(`removed ${removed} leftover GSD plugin folder(s)`);
+  }
+}
+
+async function putBackLeftoverRefs(live: LiveRuns): Promise<void> {
+  const restored = await deps.putBackLeftoverRefs(new Set([...live.runIds].map(String)));
+
+  restored.forEach((ref) => console.log(`put back ${ref} after a run was cut off`));
+}
+
+// At start: a run whose sandbox had a git dir of its own and that a crash cut off has its branch taken by a throwaway sandbox (see AgentDepsFactory).
+async function importLeftoverRuns(live: LiveRuns): Promise<void> {
+  const done = await deps.importLeftoverRuns(new Set([...live.runIds].map(String)));
+
+  done.forEach((note) => console.log(note));
+}
+
+// After a run: its git dir goes once its branch is in the shared clone (it stays, with its record, when taking the branch failed: the next start retries).
+async function removeTakenRunRepos(cache: AgentDeps["repoCache"], runId: number): Promise<void> {
+  const taken = (await cache.runRepoRecords()).filter((record) => record.runId === String(runId) && record.isImported === true);
+
+  for (const record of taken) {
+    await cache.removeRunRepo({ name: record.repo, remoteUrl: "", defaultBranch: "" }, record.runId);
   }
 }
 

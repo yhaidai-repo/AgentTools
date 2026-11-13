@@ -1,4 +1,5 @@
 import type { BlockerKind } from "@powerloom/core";
+import { actionLabel, withMissingTypes } from "@powerloom/core/src/tasks/taskActions";
 import type { AgentDefinition } from "@agenttools/config";
 import { SwitchField } from "@/components/SwitchField";
 import type { TaskTypeChoices } from "@/models/TaskTypeChoices";
@@ -12,7 +13,7 @@ export function PipelineFields({ agent, blockerKinds, taskTypes }: { agent: Agen
       <h3>Pipeline</h3>
       <div className="field">
         <span>Takes tasks of type<small>besides the tasks pinned to it; when several agents take a type, the first free one does</small></span>
-        <TypeChips name="handles" types={taskTypes.agent} checked={agent.handles} />
+        <TypeChips name="handles" types={withHandled(taskTypes.agent, agent.handles)} checked={agent.handles} />
         <input name="newTaskType" pattern="[a-z][a-z0-9-]*" placeholder="A new type of its own, e.g. security-review" aria-label="New task type" />
       </div>
       <div className="field">
@@ -25,14 +26,19 @@ export function PipelineFields({ agent, blockerKinds, taskTypes }: { agent: Agen
   );
 }
 
-// Each type is a checkbox drawn as a chip that lights up when chosen (as the repositories on New task).
+// A system type the agent already takes (vault-review, meeting, the legacy design) stays a chip, so saving keeps it.
+function withHandled(types: string[], handles: string[]): string[] {
+  return withMissingTypes(types, handles);
+}
+
+// Each type is a checkbox drawn as a chip that lights up when chosen (as the repositories on New task), under its label.
 function TypeChips({ name, types, checked }: { name: string; types: string[]; checked: string[] }) {
   return (
     <div className="repo-chips">
       {types.map((type) => (
         <label key={type} className="repo-check">
           <input type="checkbox" name={name} value={type} defaultChecked={checked.includes(type)} />
-          <span>{type}</span>
+          <span title={type}>{actionLabel(type)}</span>
         </label>
       ))}
     </div>

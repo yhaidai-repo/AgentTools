@@ -1,9 +1,11 @@
 using System.Runtime.ExceptionServices;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.SyncTriggers;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
 
 namespace PowerLoom.Features.Flows;
 
@@ -11,8 +13,10 @@ namespace PowerLoom.Features.Flows;
 // trigger runs once, in one execution each; with none listening the event is only recorded. The event is recorded first and
 // once (flow_trigger_event), claimed by one message at a time (FlowTriggerEvents.ClaimAsync), and what became of each flow is the execution it started: a retried message after an unexpected
 // failure runs only the flows that have none, so a paid run never starts twice, and the event shows `failed` with the error until
-// then. Approval: the flow's own setting (FlowRunTargets.ApprovalOf), ask by default.
-public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions executions, ILogger<FlowTriggerRuns> logger)
+// then. Approval: the flow's own setting (FlowRunTargets.ApprovalOf), ask by default. A flow refused because its PBI has an active
+// execution (FlowTargetGuard) waits instead of being dropped: a New-bug event has already handed its bugs over, so dropping it would
+// lose them. The flows of one trigger on one PBI therefore run one after another.
+public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions executions, IOptions<FlowTriggerOptions> options, ILogger<FlowTriggerRuns> logger)
 {
     public async Task HandleAsync(SyncTriggerRaised raised, CancellationToken cancellation)
     {
@@ -46,13 +50,21 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
         if (flowIds.Count == 0)
             await FlowTriggerEvents.FinishAsync(db, eventId, FlowTriggerOutcomes.NoFlow, null, cancellation);
         else
-            await RunFlowsAsync(raised, new TriggeredRun(eventId, raised.Trigger, raised.Payload), flowIds, cancellation);
+            await RunFlowsAsync(raised, new TriggeredRun(eventId, raised.Trigger, raised.Payload, raised.SubjectKey), flowIds, cancellation);
     }
 
     // One query: the vault's flows with the trigger, in id order.
     private async Task<List<string>> ListeningFlowIdsAsync(SyncTriggerRaised raised, CancellationToken cancellation)
     {
-        return await db.Flows.AsNoTracking().Where(flow => flow.Vault == raised.Vault && flow.Trigger == raised.Trigger).OrderBy(flow => flow.Id).Select(flow => flow.Id).ToListAsync(cancellation);
+        var listening = db.Flows.AsNoTracking().Where(flow => flow.Vault == raised.Vault && flow.Trigger == raised.Trigger);
+
+        return await ForTheEventsFlow(listening, raised).OrderBy(flow => flow.Id).Select(flow => flow.Id).ToListAsync(cancellation);
+    }
+
+    // A mail event is one mail's for one flow (its filter matched that flow); the other events go to every flow with the trigger.
+    private static IQueryable<Flow> ForTheEventsFlow(IQueryable<Flow> flows, SyncTriggerRaised raised)
+    {
+        return raised.Payload.FlowId is { } flowId ? flows.Where(flow => flow.Id == flowId) : flows;
     }
 
     private async Task RunFlowsAsync(SyncTriggerRaised raised, TriggeredRun triggered, List<string> flowIds, CancellationToken cancellation)
@@ -66,9 +78,41 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
         var failures = results.Where(result => !result.Started).ToList();
         var startedCount = alreadyStarted.Count + results.Count - failures.Count;
 
-        await FlowTriggerEvents.FinishAsync(db, triggered.EventId, OutcomeOf(startedCount, failures), failures.Count == 0 ? null : string.Join(" ", failures.Select(failure => failure.Failure)), cancellation);
+        await RecordOutcomeAsync(raised, triggered.EventId, startedCount, failures, cancellation);
         logger.LogInformation("flow trigger {Trigger} {Subject} in {Vault}: {Started} of {Flows} flow(s) started", raised.Trigger, raised.SubjectKey, raised.Vault, startedCount, flowIds.Count);
         ThrowFirstError(failures);
+    }
+
+    private async Task RecordOutcomeAsync(SyncTriggerRaised raised, long eventId, int startedCount, List<FlowTriggerRunResult> failures, CancellationToken cancellation)
+    {
+        var detail = failures.Count == 0 ? null : string.Join(" ", failures.Select(failure => failure.Failure));
+        var waiting = failures.FirstOrDefault(failure => failure.Waiting);
+
+        if (waiting is null)
+        {
+            await FlowTriggerEvents.FinishAsync(db, eventId, OutcomeOf(startedCount, failures), detail, cancellation);
+
+            return;
+        }
+
+        await WaitOrGiveUpAsync(raised, eventId, startedCount, waiting.Busy!, detail!, cancellation);
+    }
+
+    // Giving up keeps the flows that started: the event ends partial then, failed when none did.
+    private async Task WaitOrGiveUpAsync(SyncTriggerRaised raised, long eventId, int startedCount, FlowTargetRefusal busy, string detail, CancellationToken cancellation)
+    {
+        var since = await FlowTriggerEvents.WaitingSinceAsync(db, eventId, cancellation);
+        var maxWait = options.Value.MaxWait;
+
+        if (since is null || DateTime.UtcNow - since.Value < maxWait)
+        {
+            await FlowTriggerEvents.WaitAsync(db, eventId, busy.HolderId, detail, cancellation);
+
+            return;
+        }
+
+        logger.LogWarning("flow trigger {Trigger} {Subject} in {Vault}: gave up after waiting {Days} days for {Holder}", raised.Trigger, raised.SubjectKey, raised.Vault, options.Value.MaxWaitDays, busy.HolderId);
+        await FlowTriggerEvents.FinishAsync(db, eventId, startedCount == 0 ? FlowTriggerOutcomes.Failed : FlowTriggerOutcomes.Partial, $"Gave up after waiting {options.Value.MaxWaitDays} days for {busy.HolderId ?? "the active execution on the PBI"}. {detail}", cancellation);
     }
 
     // A flow that threw leaves the event resumable (failed, or partial when others started); one that was only refused doesn't.
@@ -85,14 +129,25 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
     {
         try
         {
-            var started = await executions.RunAsync(flowId, new RunFlowInput(raised.Vault, TargetOf(raised)), triggered, cancellation);
+            var started = await executions.StartRunAsync(flowId, new RunFlowInput(raised.Vault, TargetOf(raised)), triggered, cancellation);
 
-            return started.Ok ? new FlowTriggerRunResult(flowId, null, null) : Failed(new FlowTriggerRunResult(flowId, started.Problem.Detail, null));
+            return started.Outcome.Ok ? new FlowTriggerRunResult(flowId, null, null) : Failed(Refused(raised, flowId, started));
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
             return Failed(new FlowTriggerRunResult(flowId, null, error));
         }
+    }
+
+    // Only the guard's busy refusal waits; any other refusal is dropped.
+    private FlowTriggerRunResult Refused(SyncTriggerRaised raised, string flowId, FlowStart started)
+    {
+        var busy = started.Refusal is { Busy: true } refusal ? refusal : null;
+        var problem = started.Outcome.Problem!.Detail;
+
+        logger.LogInformation("flow trigger {Trigger} {Subject} in {Vault}: flow {Flow} not started, {Disposition}: {Problem}", raised.Trigger, raised.SubjectKey, raised.Vault, flowId, busy is null ? "dropped" : "waits for the PBI's active execution to end", problem);
+
+        return new FlowTriggerRunResult(flowId, problem, null, busy);
     }
 
     // What the failed start left in the context (a rolled-back execution, a task) must not reach the next flow's save.
@@ -111,9 +166,10 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
             ExceptionDispatchInfo.Capture(error).Throw();
     }
 
-    // A bug batch is its parent PBI and a new PBI is itself; a pull request's task is made by the run.
+    // The run makes its first task (FlowRunTargets): for a bug batch on its parent PBI, for a new PBI on itself, for a pull request
+    // its review task, for a mail its own task (no PBI).
     private static FlowTargetInput TargetOf(SyncTriggerRaised raised)
     {
-        return FlowTriggers.IsPullRequest(raised.Trigger) ? new FlowTargetInput(FlowTargetKinds.NewTask, null, null) : new FlowTargetInput(FlowTargetKinds.Pbi, raised.Payload.PbiId, null);
+        return new FlowTargetInput(FlowTargetKinds.NewTask, FlowTriggers.IsPullRequest(raised.Trigger) || FlowTriggers.IsMail(raised.Trigger) ? null : raised.Payload.PbiId, null);
     }
 }

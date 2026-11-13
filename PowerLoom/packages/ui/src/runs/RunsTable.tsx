@@ -7,6 +7,7 @@ import { SelectAll } from "../components/SelectAll";
 import { TimeAgo } from "../components/TimeAgo";
 import { formatDuration, formatSharePercent, formatTokens, formatUsd } from "../lib/format";
 import { outcomeDot } from "../lib/runOutcomes";
+import type { AgentColorSource } from "../models/AgentColorSource";
 import type { RunHrefs } from "../models/RunHrefs";
 import { RunSelect } from "./RunSelect";
 import { HrefLink } from "../components/HrefLink";
@@ -14,7 +15,7 @@ import { HrefLink } from "../components/HrefLink";
 interface RunsTableProps {
   rows: RunListRow[];
   shares: Map<string, RunSubscriptionShare[]>;
-  palette: string[];
+  palette: AgentColorSource[];
   hrefs: RunHrefs;
 }
 
@@ -43,7 +44,7 @@ export function RunsTable({ rows, shares, palette, hrefs }: RunsTableProps) {
   );
 }
 
-function RunRowView({ row, shares, palette, hrefs }: { row: RunListRow; shares: RunSubscriptionShare[]; palette: string[]; hrefs: RunHrefs }) {
+function RunRowView({ row, shares, palette, hrefs }: { row: RunListRow; shares: RunSubscriptionShare[]; palette: AgentColorSource[]; hrefs: RunHrefs }) {
   const { run, task, usage } = row;
   const tokens = usage ? usage.inputTokens + usage.outputTokens + usage.cacheReadTokens + usage.cacheWriteTokens : 0;
 

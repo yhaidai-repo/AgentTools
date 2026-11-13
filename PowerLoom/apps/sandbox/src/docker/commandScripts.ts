@@ -1,0 +1,60 @@
+import { WORKSPACE } from "@powerloom/sandbox";
+
+export const OUTPUT_DIR = `${WORKSPACE}/.out`;
+export const MAX_COMMAND_CHARS = 30_000;
+// What a long output keeps in front of and behind the cut note: together with the note they stay under MAX_COMMAND_CHARS.
+const HEAD_BYTES = 9_900;
+const TAIL_BYTES = 19_900;
+const CUT_BYTES = HEAD_BYTES + TAIL_BYTES;
+
+// GSD's tools are named `$HOME/.claude/gsd-core` and `$HOME/.codex/gsd-core` in its skills and workflows; the sandbox's home is its own, so each exec links
+// those names to the worktree's copy of the install (a read-only mount of the runner's files). `root` names the argument that holds the worktree's path;
+// it is empty for a sandbox without a worktree, which links nothing.
+function linkGsdHome(root: string): string {
+  // A folder that is a link is left alone (the link would be followed); what the agent left at the name, a real folder included, is removed first (`ln -sfn` would
+  // put the link inside it); the link itself is then made fresh.
+  return String.raw`if [ -n "${root}" ]; then for tool in .claude .codex; do [ -L "$HOME/$tool" ] || { mkdir -p "$HOME/$tool" && rm -rf -- "$HOME/$tool/gsd-core" && ln -s "${root}/$tool/gsd-core" "$HOME/$tool/gsd-core"; }; done 2>/dev/null; fi`;
+}
+
+// One shell call. Arguments: $1 the command (never pasted into the script, so no quoting of it can break out), $2 the output file,
+// $3 the file that holds the process group's id, $4 the file the command's last folder is written to, $5 the worktree's path (or empty).
+// - The command runs in a session and process group of its own (setsid), its output in a file: a process it leaves running in the
+//   background holds the file, not the call's stream, so the call ends with the command. The group is killed when the call ends
+//   (or, with the trap, when `timeout` or a cancel ends it), so `cmd &` does not linger.
+// - The reply is the output (cut in the middle when long), and on stderr, which the command itself never reaches (it is in the
+//   file): the folder the command ended in and the output's size.
+export const CALL_SCRIPT = String.raw`
+mkdir -p "$(dirname "$2")"
+${linkGsdHome("$5")}
+pgidfile=$3
+stop_group() { kill -KILL -- "-$(cat "$pgidfile" 2>/dev/null)" 2>/dev/null; }
+trap stop_group TERM INT
+setsid bash -c 'echo $$ > "$2"; exec bash -lc "$1"' bash "$1" "$3" < /dev/null > "$2" 2>&1 &
+wait $!
+code=$?
+stop_group
+size=$(stat -c %s "$2")
+if [ "$size" -le ${MAX_COMMAND_CHARS} ]; then
+  cat "$2"
+else
+  head -c ${HEAD_BYTES} "$2"
+  printf '\n\n[… %s characters cut; the whole output is in %s]\n\n' "$((size - ${CUT_BYTES}))" "$2"
+  tail -c ${TAIL_BYTES} "$2"
+fi
+printf '%s\n%s\n' "$(cat "$4" 2>/dev/null)" "$size" >&2
+rm -f "$3" "$4"
+exit "$code"
+`;
+
+// A process that keeps running (a dev server, a watcher), in a terminal: its output goes to the terminal's stream, which the session
+// buffers, and to a file. $1 the command, $2 the output file, $3 the file that holds the process group's id: the terminal's process
+// is the group's leader, so the group is the process and everything it starts. $4 the worktree's path (or empty).
+export const BACKGROUND_SCRIPT = String.raw`mkdir -p "$(dirname "$2")"; echo $$ > "$3"; ${linkGsdHome("$4")}; bash -lc "$1" 2>&1 | tee "$2"`;
+
+/** The command with the line that reports its last folder (`pwd -P`) when it ends, however it ends. */
+export function withFolderReport(command: string, folderFile: string): string {
+  return `trap 'pwd -P > ${folderFile}' EXIT\n${command}`;
+}
+
+/** Kills a process group by the id in its file; an unreadable file kills nothing. */
+export const KILL_GROUP_SCRIPT = 'kill -"${2:-KILL}" -- "-$(cat "$1" 2>/dev/null)" 2>/dev/null; true';

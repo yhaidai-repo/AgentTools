@@ -133,23 +133,16 @@ export function AccessSection({ agent }: { agent: AgentDefinition }) {
   );
 }
 
-// The agent's own output tools (user decision 2026-10-28): always on, so they are shown but not posted.
+// The agent's own output tools (user decisions 2026-10-28 and 2026-11-12): always on, so a plain list, not switches,
+// and never posted.
 function OwnedTools({ specs }: { specs: AgentDefinition["integrationSpecs"] }) {
   return (
     <div className="owned-tools">
-      <h4>Part of this agent</h4>
-      {specs.map((spec) => <OwnedTool key={spec.key} spec={spec} />)}
+      <h4>Actions (always on)</h4>
+      <ul>
+        {specs.map((spec) => <li key={spec.key} title={spec.description}>{spec.label}</li>)}
+      </ul>
     </div>
-  );
-}
-
-function OwnedTool({ spec }: { spec: AgentDefinition["integrationSpecs"][number] }) {
-  return (
-    <label className="switch-field">
-      <input type="checkbox" checked disabled readOnly />
-      <span className="switch-knob" aria-hidden="true" />
-      <span className="switch-text">{spec.label}<small>{spec.description}</small></span>
-    </label>
   );
 }
 

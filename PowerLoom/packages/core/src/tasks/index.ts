@@ -3,6 +3,7 @@ export { RESULT_KINDS, canContinueInChat, isOpen, isResultKind, takesFiles } fro
 export { TASK_BUCKETS, isHumanWork, taskBucket } from "./taskLooks";
 export { TASK_KINDS, bucketOf, countBy, loadTaskList, matchesTask, sortTasks, toTaskListRow } from "./taskList";
 export { TASK_TYPE_PATTERN, customTaskTypes, isCustomTaskType, taskTypeTitle } from "./customTaskTypes";
+export { NON_TASK_KINDS, TASK_ACTIONS, actionKindsWith, actionLabel, isTaskKind, withMissingTypes } from "./taskActions";
 export { ATTACHMENT_SUMMARY_COLUMNS } from "./attachmentColumns";
 export { taskFilterOf } from "./taskFilterOf";
 export { TASK_PAGE_SIZES } from "./taskPageSizes";
@@ -10,6 +11,7 @@ export { loadItemDetail } from "./itemDetail";
 export { loadItemPage, showsHandoff, type ItemPage } from "./itemPage";
 export { ACTION_WORDS, isSelectableTask, taskListActionOf, taskListRefusal } from "./taskListActions";
 export { listTestCases } from "./testCases";
+export type { TaskAction } from "../models/TaskAction";
 export type { TaskListAction } from "../models/TaskListAction";
 export type { TaskBucket } from "../models/TaskBucket";
 export type { TaskLike } from "../models/TaskLike";

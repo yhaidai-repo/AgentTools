@@ -330,3 +330,51 @@ test("a run the provider refuses before any model activity says so; one stopped 
     await rm(home, { recursive: true, force: true });
   }
 });
+
+function toolCalls(count: number): ThreadEvent[] {
+  return Array.from({ length: count }, (_, index): ThreadEvent => ({ type: "item.completed", item: { id: "call-" + index, type: "mcp_tool_call", server: "agent", tool: "mcp__agent__Read", arguments: {}, status: "completed", result: { content: [{ type: "text", text: "ok" }], structured_content: null } } }));
+}
+
+test("ends a run that only calls tools at its tool call cap, as at its turn limit, with the reason", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-runtime-test-"));
+
+  try {
+    const events = [{ type: "thread.started", thread_id: "thread-calls" } as ThreadEvent, ...toolCalls(5)];
+    const runtime = new CodexSdkRuntime({ codexHome: home }, fake(events, true));
+    const result = (await collect(runtime.run({ ...request(), limits: { maxTurns: 10, timeoutMs: 2000, maxToolCalls: 3 } }))).at(-1) as { reason: string; message: string };
+
+    assert.equal(result.reason, "max-turns");
+    assert.match(result.message, /more than 3 tool calls, the cap of its "Tool calls per run" option/);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("lets a run with many tool calls and few messages finish under its caps", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-runtime-test-"));
+
+  try {
+    const events = [{ type: "thread.started", thread_id: "thread-many" } as ThreadEvent, ...toolCalls(40), ...success.slice(1)];
+    const runtime = new CodexSdkRuntime({ codexHome: home }, fake(events));
+    const result = (await collect(runtime.run({ ...request(), limits: { maxTurns: 3, timeoutMs: 2000, maxToolCalls: 40 } }))).at(-1) as { reason: string };
+
+    assert.equal(result.reason, "success");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("caps tool calls at 1500 when the request sets no cap", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-runtime-test-"));
+
+  try {
+    const events = [{ type: "thread.started", thread_id: "thread-default" } as ThreadEvent, ...toolCalls(1501)];
+    const runtime = new CodexSdkRuntime({ codexHome: home }, fake(events, true));
+    const result = (await collect(runtime.run({ ...request(), limits: { maxTurns: 10, timeoutMs: 5000 } }))).at(-1) as { reason: string; message: string };
+
+    assert.equal(result.reason, "max-turns");
+    assert.match(result.message, /more than 1500 tool calls/);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});

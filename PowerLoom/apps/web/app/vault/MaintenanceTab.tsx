@@ -38,7 +38,7 @@ export async function MaintenanceTab({ root, vault, params, tabs }: { root: stri
       <div className="section-label">Maintenance jobs</div>
       <ScheduleTable schedules={schedules} />
       <VaultReviewRuns vault={vault} />
-      <p className="hint">Tasks → New task (type vault-review, with a cron) schedules the vault review. The drafts job (every 10 min) lists the vault's drafts and ends the merge tasks whose draft is gone; it makes no task.</p>
+      <p className="hint">PowerLoom schedules the vault review when the vault is added; its cron is edited on the Tasks page. The drafts job (every 10 min) lists the vault's drafts and ends the merge tasks whose draft is gone; it makes no task.</p>
       <RegisterFilters register={register} onlyOpen={onlyOpen} rowsByRegister={rowsByRegister} />
       <RegisterTable vault={vault} rows={rows.slice((page - 1) * size, page * size)} onlyOpen={onlyOpen} />
       {rows.length > size && <Pager page={page} size={size} sizes={PAGE_SIZES} pages={pages} total={rows.length} noun="records" hrefOf={(change) => vaultUrl({ tab: "maintenance", register, show: onlyOpen ? "open" : "all", page: change.page, size: change.size ?? size })} />}

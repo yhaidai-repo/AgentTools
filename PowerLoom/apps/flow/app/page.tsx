@@ -4,6 +4,7 @@ import { Workspace } from "@/components/Workspace";
 import { loadAgentPalette } from "@/lib/agents";
 import { currentVault } from "@/lib/currentVault";
 import { listFlows } from "@/lib/flows";
+import { listMailboxChoices } from "@/lib/mailboxes";
 import { unlessFlowTablesMissing } from "@/lib/flowTables";
 import { agentUrl } from "@/lib/webUrl";
 
@@ -18,16 +19,16 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     return <NoVault title="Flows" />;
   }
 
-  const loaded = await unlessFlowTablesMissing(() => Promise.all([listFlows(vault), loadAgentPalette()]));
+  const loaded = await unlessFlowTablesMissing(() => Promise.all([listFlows(vault), loadAgentPalette(), listMailboxChoices(vault)]));
 
   if (!loaded) {
     return <FlowTablesMissing title="Flows" />;
   }
 
-  const [flows, palette] = loaded;
+  const [flows, palette, mailboxes] = loaded;
   const { flow } = await searchParams;
   const focusFlowId = typeof flow === "string" && flows.some((candidate) => candidate.id === flow) ? flow : null;
   const agentUrls = Object.fromEntries(palette.agents.map((agent) => [agent.id, agentUrl(agent.id)]));
 
-  return <Workspace key={vault} flows={flows} palette={palette} agentUrls={agentUrls} vault={vault} focusFlowId={focusFlowId} />;
+  return <Workspace key={vault} flows={flows} palette={palette} agentUrls={agentUrls} mailboxes={mailboxes} vault={vault} focusFlowId={focusFlowId} />;
 }

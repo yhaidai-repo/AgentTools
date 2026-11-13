@@ -1,11 +1,12 @@
 import type { AgentDefinition } from "@agenttools/config";
+import { agentHexOf, colorsOfOthers } from "@powerloom/ui";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { HeroStat } from "@/components/HeroStat";
 import { RunWatch } from "@/components/RunWatch";
 import { RunningStrip } from "@/components/RunningStrip";
 import { TimeAgo } from "@/components/TimeAgo";
-import { agentColor } from "@/lib/agentColors";
+import { agentColorOf } from "@/lib/agentColors";
 import { agentsUrl } from "@/lib/agentsUrl";
 import { budgetFill, isNearBudget } from "@/lib/budget";
 import { cronText } from "@/lib/cronText";
@@ -15,10 +16,12 @@ import { outcomeDot } from "@/lib/runOutcomes";
 import type { AgentTotals } from "@/models/AgentTotals";
 import type { RunCounts } from "@/models/RunCounts";
 import { RunNowButton } from "../../AgentControls";
+import { AgentColorPicker } from "./AgentColorPicker";
 
 interface AgentHeaderProps {
   agent: AgentDefinition;
-  slot: number;
+  /** Every stored agent, in the config's order: where this one sits gives its colour while none is chosen. */
+  agents: AgentDefinition[];
   totals?: AgentTotals;
   counts?: RunCounts;
   spentTodayUsd: number;
@@ -32,15 +35,15 @@ interface AgentHeaderProps {
 // An agent's header, like the PBI page's (user decision 2026-10-18): where it sits, its colour, name and state, what it
 // does, Run now, its facts, and four numbers of the last 30 days with today's spend against its daily budget. While it
 // works, the PBI and task pages' running strip, one per run in progress (user, 2026-10-21).
-export function AgentHeader({ agent, slot, totals, counts, spentTodayUsd, estimatedRuns = 0, budgetReservedUsd = 0, paused, running }: AgentHeaderProps) {
+export function AgentHeader({ agent, agents, totals, counts, spentTodayUsd, estimatedRuns = 0, budgetReservedUsd = 0, paused, running }: AgentHeaderProps) {
   return (
     <>
       <Breadcrumbs crumbs={[{ label: "Agents", href: agentsUrl({ tab: "overview" }) }, { label: agent.label }]} />
-      <section className="pbi-hero" style={{ "--c": agentColor(slot) } as React.CSSProperties}>
+      <section className="pbi-hero" style={{ "--c": agentColorOf(agents, agent.id) } as React.CSSProperties}>
         <RunWatch />
         <div className="hero-top">
           <div className="hero-title">
-            <div className="hero-id"><span className="agent-tag">{agent.id}</span><span className={agent.enabled ? "task-pill task-done" : "task-pill task-off"}>{agent.enabled ? "on" : "off"}</span></div>
+            <div className="hero-id"><span className="agent-tag">{agent.id}</span><span className={agent.enabled ? "task-pill task-done" : "task-pill task-off"}>{agent.enabled ? "on" : "off"}</span><AgentColorPicker agentId={agent.id} chosen={agent.color} shown={agentHexOf(agents, agent.id)} taken={colorsOfOthers(agents, agent.id)} /></div>
             <h1 className="item-title-head"><span className="agent-dot big" />{agent.label}</h1>
             <p className="hero-description">{agent.description}</p>
           </div>

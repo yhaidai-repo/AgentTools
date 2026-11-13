@@ -1,7 +1,7 @@
 import { LinkPicker, OutcomePills, Pager, RerunForm, RunsTable, pagingOf } from "@powerloom/ui";
 import type { ReactNode } from "react";
 import { PeriodPicker } from "@/components/PeriodPicker";
-import { getAgentConfig } from "@/lib/agentConfig";
+import { loadAgentColors } from "@/lib/loadAgentColors";
 import { agentsUrl } from "@/lib/agentsUrl";
 import { periodStart } from "@/lib/periodStart";
 import { periodOf } from "@/lib/ranges";
@@ -19,7 +19,8 @@ type RunsParams = { agent?: string; range?: string; outcome?: string; page?: str
 // outcome as pills with counts, the runs in six columns, and Re-run for the selected ones' tasks.
 export async function RunsTab({ vault, params, tabs }: { vault: string; params: RunsParams; tabs: ReactNode }) {
   const range = periodOf(params.range);
-  const agents = (await getAgentConfig().list()).map((agent) => agent.id);
+  const colors = await loadAgentColors();
+  const agents = colors.map((agent) => agent.id);
   const agent = agents.find((choice) => choice === params.agent) ?? "";
   const outcome = RUN_OUTCOME_GROUPS.find((group) => group.key === params.outcome)?.key ?? "";
   const rows = await loadRunList({ agent, range, outcome: "" }, await periodStart(range, vault), vault);
@@ -37,7 +38,7 @@ export async function RunsTab({ vault, params, tabs }: { vault: string; params: 
         </div>
       </div>
       <OutcomePills rows={rows} outcome={outcome} hrefOf={(next) => agentsUrl({ ...keep, outcome: next })} />
-      {shown.length === 0 ? <p className="quiet-line">No runs match in this period.</p> : <RerunForm action={rerunSelected}><RunsTable rows={shown.slice((page - 1) * size, page * size)} shares={await loadRunShares()} palette={agents} hrefs={runHrefs} /></RerunForm>}
+      {shown.length === 0 ? <p className="quiet-line">No runs match in this period.</p> : <RerunForm action={rerunSelected}><RunsTable rows={shown.slice((page - 1) * size, page * size)} shares={await loadRunShares()} palette={colors} hrefs={runHrefs} /></RerunForm>}
       {shown.length > size && <Pager page={page} size={size} sizes={PAGE_SIZES} pages={pages} total={shown.length} noun="runs" hrefOf={(change) => agentsUrl({ ...keep, page: change.page, size: change.size ?? size })} />}
     </>
   );

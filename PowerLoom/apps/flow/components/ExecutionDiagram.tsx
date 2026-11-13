@@ -1,12 +1,12 @@
 "use client";
 
+import { agentColorOf } from "@powerloom/ui";
 import { useId } from "react";
 import { gatesOnLines } from "@/lib/executionMarkers";
 import type { ExecutionView } from "@/lib/views";
 import type { DiagramLayout } from "@/models/DiagramLayout";
 import type { StepAgents } from "@/models/StepAgents";
 import { GateMarker } from "./GateMarker";
-import { agentColorIn } from "./PipelineContext";
 import { StepCard } from "./StepCard";
 
 // An execution's steps on its card, left to right in the order the flow runs them (its layout from lib/executionDiagram), the
@@ -29,7 +29,7 @@ export function ExecutionDiagram({ view, layout, agents }: { view: ExecutionView
             runs={view.runs.filter((run) => run.nodeId === card.nodeId)}
             executionStatus={view.status}
             label={agents.labels.get(card.agentId) ?? card.agentId}
-            color={agentColorIn(agents.order, card.agentId)}
+            color={agentColorOf(agents.colors, card.agentId)}
           />
         ))}
       </div>

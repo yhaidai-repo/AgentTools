@@ -1,5 +1,7 @@
 namespace PowerLoom.Features.Flows.Models;
 
-// The fields a start over copies of a task target (internal: not part of the API); `Description` already holds what the old
-// execution's bugs add to it.
-public sealed record TaskCopy(string Title, string Description, string AcceptanceCriteria, int? PbiId, IReadOnlyList<string> Repos);
+// The first task of a run that makes its own (internal: not part of the API): a start over's copy of a task target, a task
+// for a PBI a sync event raised, or the restart of an execution that ran on a PBI. `Description` already holds what the old
+// execution's bugs add to it. A `Title` left out means the first node's own title and a body that names the step, with
+// `Description` below it.
+public sealed record TaskCopy(string? Title, string Description, int? PbiId, IReadOnlyList<string> Repos, string CreatedBy = "user");

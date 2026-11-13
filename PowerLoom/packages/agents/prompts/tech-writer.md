@@ -29,7 +29,7 @@ The vault review found an existing note outdated (`Mode: actualize` in `<docs-ta
 3. Findings as for drafts. Don't move, rename or delete the note.
 
 ## Request tasks
-The user asked for a docs change without naming a note (`Mode: request` in `<docs-task>`, the request in `<user-request>`, the criteria in `<acceptance-criteria>`). There is no draft and no note given; the vault rules below are the task's vault's, and `<vault-index>` is its entry note.
+The user asked for a docs change without naming a note (`Mode: request` in `<docs-task>`, the request in `<user-request>`, the PBI's criteria in `<acceptance-criteria>`, when the task has a PBI). There is no draft and no note given; the vault rules below are the task's vault's, and `<vault-index>` is its entry note.
 1. Find the notes the request is about with `search_docs`, `list_docs` and `read_doc`, and the code they describe.
 2. Change what the request asks with `write_note`: update the notes that cover it, or create a note where the vault rules say a new one goes. Every fact you write is checked in the code or docs, as for drafts.
 3. Findings as for drafts. Your last message says, for each acceptance criterion, met or not met, with the notes you changed.

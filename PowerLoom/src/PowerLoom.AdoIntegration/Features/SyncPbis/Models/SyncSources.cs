@@ -1,7 +1,7 @@
 namespace PowerLoom.AdoIntegration.Features.SyncPbis.Models;
 
-// Which sources one sync run reads: the vault's sprint (Backlog → Sync now, the sync cron) or the import sources
-// (Backlog → Import now, the import cron). Both end in the same sync; the sources decide prepare and acknowledge.
+// What a sync request asks for: the vault's sprint (Backlog → Sync now, the sync cron) or the mail sync (Backlog → Import now: the
+// connected mailboxes are read, which is the Mail integration's SyncMail).
 public enum SyncSources
 {
     Sprint,

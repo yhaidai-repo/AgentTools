@@ -2,10 +2,12 @@ using System.Text.Json;
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.SyncTriggers;
 using PowerLoom.Features.Flows;
 using PowerLoom.Features.Flows.Models;
+using PowerLoom.Infrastructure.Scheduling;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
@@ -24,6 +26,8 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
     private const int ResumedBugId = 71212;
     private const int ThrownBugId = 71213;
     private const int FirstPr = 71301;
+    private const int CrowdPbiId = 71215;
+    private const string CrowdPrefix = "crowd-";
 
     private readonly FlowTestAdo _ado = new();
     private readonly List<string> _flows = [];
@@ -35,6 +39,9 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
+        // The host's own sweep would run these again in later tests: the hand-made ones, and those waiting for this class's executions.
+        await db.FlowTriggerEvents.Where(row => row.SubjectKey.StartsWith(CrowdPrefix) || row.SubjectKey.StartsWith("sweep-")).ExecuteDeleteAsync();
+        await db.FlowTriggerEvents.Where(row => row.Outcome == FlowTriggerOutcomes.Waiting && db.FlowExecutions.Any(execution => execution.Id == row.WaitingFor && _flows.Contains(execution.FlowId))).ExecuteDeleteAsync();
         await db.FlowExecutions.Where(execution => _flows.Contains(execution.FlowId)).ExecuteDeleteAsync();
         await db.Flows.Where(flow => _flows.Contains(flow.Id)).ExecuteDeleteAsync();
         await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id IN ({Planner}, {Reviewer})");
@@ -56,23 +63,46 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Empty(await TasksOfPbiAsync(UnlistenedBugId));
     }
 
+    // One active execution per PBI (user rule 2026-11-12): the first listening flow starts, the next one waits for it, and the sweep runs
+    // the event again once that execution has ended.
     [Fact]
-    public async Task A_new_bug_starts_every_flow_listening_to_it_on_the_bug_and_two_executions_on_one_pbi_do_not_collide()
+    public async Task A_new_bug_starts_every_flow_listening_to_it_on_the_bug_one_after_another()
     {
         var first = await SaveFlowAsync("Bug flow A", FlowTriggers.NewBug, Planner, "planning");
         var second = await SaveFlowAsync("Bug flow B", FlowTriggers.NewBug, Planner, "planning");
         var other = await SaveFlowAsync("PBI flow", FlowTriggers.NewPbi, Planner, "planning");
+        var raised = Bug(BugId, $"{BugId}:abc");
 
-        await HandleAsync(Bug(BugId, $"{BugId}:abc"));
+        await HandleAsync(raised);
 
-        var raised = Assert.Single(await EventsAsync(FlowTriggers.NewBug, $"{BugId}:abc"));
-        var executions = await ExecutionsOfAsync(raised.Id);
+        var waiting = Assert.Single(await EventsAsync(FlowTriggers.NewBug, $"{BugId}:abc"));
+        var started = Assert.Single(await ExecutionsOfAsync(waiting.Id));
+
+        Assert.Equal((FlowTriggerOutcomes.Waiting, first, started.Id), (waiting.Outcome, started.FlowId, waiting.WaitingFor));
+        Assert.Contains($"{second}: {started.Id} (flow \"Bug flow A\") is still active on PBI {BugId}", waiting.Detail);
+        Assert.Single(await TasksOfPbiAsync(BugId));
+        Assert.DoesNotContain(raised.SubjectKey, await SweepKeysAsync());
+
+        await HandleAsync(raised);
+
+        Assert.Single(await ExecutionsOfAsync(waiting.Id));
+
+        await CancelAsync(started.Id);
+
+        Assert.Contains(raised.SubjectKey, await SweepKeysAsync());
+
+        await HandleAsync(raised);
+
+        var finished = Assert.Single(await EventsAsync(FlowTriggers.NewBug, $"{BugId}:abc"));
+        var executions = await ExecutionsOfAsync(finished.Id);
         var tasks = await TasksOfPbiAsync(BugId);
 
-        Assert.Equal(FlowTriggerOutcomes.Started, raised.Outcome);
+        Assert.Equal((FlowTriggerOutcomes.Started, (string?)null, (string?)null, (DateTime?)null), (finished.Outcome, finished.Detail, finished.WaitingFor, finished.WaitingSince));
         Assert.Equal([first, second], executions.Select(execution => execution.FlowId).Order());
         Assert.DoesNotContain(other, executions.Select(execution => execution.FlowId));
-        Assert.All(executions, execution => Assert.Equal(("pbi", BugId, FlowStatuses.Running), (execution.TargetKind, execution.PbiId, execution.Status)));
+        Assert.Equal([("task", FlowStatuses.Cancelled, (int?)BugId), ("task", FlowStatuses.Running, (int?)BugId)], executions.Select(execution => (execution.TargetKind, execution.Status, execution.TargetPbiId)));
+        Assert.Equal(executions.Select(execution => execution.ItemId).Order(), tasks.Select(task => task.Id).Order());
+        Assert.All(tasks, task => Assert.Equal(BugId, task.PbiId));
         // The key names the execution, so the unique (pbi, key) index lets both executions have a "start" task on the bug.
         Assert.Equal(executions.Select(execution => $"{execution.Id}:start").Order(), tasks.Select(task => KeyOf(task)).Order());
         Assert.Equal(["agent:trigger-planner", "agent:trigger-planner"], tasks.Select(task => task.Assignee));
@@ -90,7 +120,8 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
         var execution = Assert.Single(await ExecutionsOfAsync(raised.Id));
         var task = Assert.Single(await TasksOfPbiAsync(ParentId));
 
-        Assert.Equal((flow, ParentId, FlowTriggerOutcomes.Started), (execution.FlowId, execution.PbiId, raised.Outcome));
+        Assert.Equal((flow, FlowTriggerOutcomes.Started, "task", task.Id), (execution.FlowId, raised.Outcome, execution.TargetKind, execution.ItemId));
+        Assert.Equal((ParentId, "flow"), (task.PbiId, JsonDocument.Parse(task.Data!).RootElement.GetProperty("createdBy").GetString()));
         Assert.DoesNotContain("New ADO Task", task.Body ?? "");
     }
 
@@ -151,7 +182,7 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Empty(await ExecutionsOfAsync(raised.Id));
     }
 
-    // A message retried after an unexpected failure resumes the event: the flows that started stay as they are.
+    // A resumed event runs only the flows that have no execution: the flows that started stay as they are.
     [Fact]
     public async Task A_resumed_event_runs_only_the_flows_that_have_no_execution_yet()
     {
@@ -164,20 +195,13 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
         var recorded = Assert.Single(await EventsAsync(FlowTriggers.NewBug, "resume-key"));
         var before = await ExecutionsOfAsync(recorded.Id);
 
-        // The second flow's start did not survive, and the event was left pending.
-        using (var scope = host.Host.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-
-            await db.FlowExecutions.Where(execution => execution.TriggerEventId == recorded.Id && execution.FlowId == second).ExecuteDeleteAsync();
-            await db.FlowTriggerEvents.Where(row => row.Id == recorded.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.Outcome, FlowTriggerOutcomes.Pending));
-        }
-
+        // The second flow waits for the first execution on the PBI; once that ends, the resumed event starts only the second.
+        await CancelAsync(Assert.Single(before).Id);
         await HandleAsync(raised);
 
         var after = await ExecutionsOfAsync(recorded.Id);
 
-        Assert.Equal([first, second], before.Select(execution => execution.FlowId).Order());
+        Assert.Equal([first], before.Select(execution => execution.FlowId));
         Assert.Equal([first, second], after.Select(execution => execution.FlowId).Order());
         Assert.Equal(before.Single(execution => execution.FlowId == first).Id, after.Single(execution => execution.FlowId == first).Id);
         Assert.Equal(FlowTriggerOutcomes.Started, Assert.Single(await EventsAsync(FlowTriggers.NewBug, "resume-key")).Outcome);
@@ -207,6 +231,7 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal([first], (await ExecutionsOfAsync(recorded.Id)).Select(execution => execution.FlowId));
 
         await SetDefinitionAsync(second, original);
+        await CancelAsync(Assert.Single(await ExecutionsOfAsync(recorded.Id)).Id);
         await HandleAsync(raised);
 
         var after = await ExecutionsOfAsync(recorded.Id);
@@ -226,11 +251,172 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
             await db.Database.ExecuteSqlAsync($"insert into flow_trigger_event (vault, \"trigger\", subject_key, payload, outcome, raised_at) values ({PowerLoomHost.Vault}, {FlowTriggers.NewBug}, 'sweep-old', '{{\"title\":\"x\",\"description\":\"\",\"pbiId\":71211}}'::jsonb, 'pending', now() - interval '10 minutes'), ({PowerLoomHost.Vault}, {FlowTriggers.NewBug}, 'sweep-new', '{{\"title\":\"x\",\"description\":\"\",\"pbiId\":71211}}'::jsonb, 'pending', now())");
         }
 
-        var entries = await new PendingTriggerCronSource(host.Host.Services.GetRequiredService<IServiceScopeFactory>()).EntriesAsync(CancellationToken.None);
-        var keys = entries.Select(entry => ((SyncTriggerRaised)entry.Message).SubjectKey).ToList();
+        var keys = await SweepKeysAsync();
 
         Assert.Contains("sweep-old", keys);
         Assert.DoesNotContain("sweep-new", keys);
+    }
+
+    // Events that wait for days on a busy PBI have their own cap, so a lost event is still recovered; only a waiting event whose holder
+    // has ended is run again.
+    [Fact]
+    public async Task Waiting_events_do_not_crowd_out_a_lost_event_and_only_those_whose_holder_ended_are_run_again()
+    {
+        var flow = await SaveFlowAsync("Crowd holder", FlowTriggers.NewPbi, Planner, "planning");
+
+        await InsertHolderAsync("FX-TR-CROWD", flow, CrowdPbiId, FlowStatuses.Running);
+        await InsertHolderAsync("FX-TR-ENDED", flow, CrowdPbiId + 1000, FlowStatuses.Cancelled);
+
+        using (var scope = host.Host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+            var payload = $"{{\"title\":\"x\",\"description\":\"\",\"pbiId\":{CrowdPbiId}}}";
+
+            await db.Database.ExecuteSqlAsync($"insert into flow_trigger_event (vault, \"trigger\", subject_key, payload, outcome, raised_at, waiting_for, waiting_since) select {PowerLoomHost.Vault}, {FlowTriggers.NewBug}, {CrowdPrefix} || 'wait-' || n, {payload}::jsonb, 'waiting', now() - interval '1 hour', 'FX-TR-CROWD', now() - interval '1 hour' from generate_series(1, 60) as n");
+            await db.Database.ExecuteSqlAsync($"insert into flow_trigger_event (vault, \"trigger\", subject_key, payload, outcome, raised_at, waiting_for, waiting_since) values ({PowerLoomHost.Vault}, {FlowTriggers.NewBug}, {CrowdPrefix + "freed"}, {payload}::jsonb, 'waiting', now(), 'FX-TR-ENDED', now())");
+            await db.Database.ExecuteSqlAsync($"insert into flow_trigger_event (vault, \"trigger\", subject_key, payload, outcome, raised_at) values ({PowerLoomHost.Vault}, {FlowTriggers.NewBug}, {CrowdPrefix + "lost"}, {payload}::jsonb, 'pending', now() - interval '10 minutes')");
+        }
+
+        var keys = await SweepKeysAsync();
+
+        Assert.Contains(CrowdPrefix + "lost", keys);
+        Assert.Contains(CrowdPrefix + "freed", keys);
+        Assert.DoesNotContain(keys, key => key.StartsWith(CrowdPrefix + "wait-"));
+    }
+
+    // Only the guard's busy refusal waits: a flow that can't start for another reason is dropped even while the PBI is busy.
+    [Fact]
+    public async Task A_refusal_that_is_not_a_busy_PBI_is_dropped_even_while_the_PBI_is_busy()
+    {
+        var holder = await SaveFlowAsync("Busy PBI holder", FlowTriggers.NewPbi, Planner, "planning");
+        var broken = await SaveFlowAsync("No first agent", FlowTriggers.NewBug, Planner, "planning");
+
+        await InsertHolderAsync("FX-TR-BUSY", holder, ThrownBugId, FlowStatuses.Running);
+        await SetDefinitionAsync(broken, "{\"nodes\": [], \"edges\": []}");
+        await HandleAsync(Bug(ThrownBugId, "busy-other-key"));
+
+        var recorded = Assert.Single(await EventsAsync(FlowTriggers.NewBug, "busy-other-key"));
+
+        Assert.Equal((FlowTriggerOutcomes.Failed, (string?)null), (recorded.Outcome, recorded.WaitingFor));
+        Assert.Contains("no first agent", recorded.Detail);
+    }
+
+    [Fact]
+    public async Task An_event_that_waits_longer_than_the_limit_ends_as_failed_naming_the_holder()
+    {
+        var holder = await SaveFlowAsync("Long holder", FlowTriggers.NewPbi, Planner, "planning");
+
+        await SaveFlowAsync("Long wait", FlowTriggers.NewBug, Planner, "planning");
+        await InsertHolderAsync("FX-TR-LONG", holder, ResumedBugId, FlowStatuses.Running);
+
+        var raised = Bug(ResumedBugId, "long-key");
+
+        await HandleAsync(raised);
+
+        var waiting = Assert.Single(await EventsAsync(FlowTriggers.NewBug, "long-key"));
+
+        Assert.Equal((FlowTriggerOutcomes.Waiting, "FX-TR-LONG"), (waiting.Outcome, waiting.WaitingFor));
+
+        using (var scope = host.Host.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().FlowTriggerEvents.Where(row => row.Id == waiting.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.WaitingSince, DateTime.UtcNow.AddDays(-8)));
+        }
+
+        Assert.Contains("long-key", await SweepKeysAsync());
+
+        await HandleAsync(raised);
+
+        var failed = Assert.Single(await EventsAsync(FlowTriggers.NewBug, "long-key"));
+
+        Assert.Equal((FlowTriggerOutcomes.Failed, (string?)null), (failed.Outcome, failed.WaitingFor));
+        Assert.StartsWith("Gave up after waiting 7 days for FX-TR-LONG.", failed.Detail);
+        Assert.Empty(await ExecutionsOfAsync(waiting.Id));
+    }
+
+    // A busy refusal whose holder had already ended when the guard read it again records no holder; the next sweep runs it again.
+    [Fact]
+    public async Task A_waiting_event_without_a_holder_is_run_again_on_the_next_sweep()
+    {
+        var holder = await SaveFlowAsync("No holder holder", FlowTriggers.NewPbi, Planner, "planning");
+
+        await SaveFlowAsync("No holder wait", FlowTriggers.NewBug, Planner, "planning");
+        await InsertHolderAsync("FX-TR-GONE", holder, ResumedBugId, FlowStatuses.Running);
+
+        var raised = Bug(ResumedBugId, "no-holder-key");
+
+        await HandleAsync(raised);
+
+        var recorded = Assert.Single(await EventsAsync(FlowTriggers.NewBug, "no-holder-key"));
+
+        using (var scope = host.Host.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().FlowTriggerEvents.Where(row => row.Id == recorded.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.WaitingFor, (string?)null));
+        }
+
+        Assert.Contains("no-holder-key", await SweepKeysAsync());
+
+        await HandleAsync(raised);
+
+        Assert.Equal((FlowTriggerOutcomes.Waiting, "FX-TR-GONE"), (recorded.Outcome, Assert.Single(await EventsAsync(FlowTriggers.NewBug, "no-holder-key")).WaitingFor));
+
+        await CancelAsync("FX-TR-GONE");
+        await HandleAsync(raised);
+
+        Assert.Equal(FlowTriggerOutcomes.Started, Assert.Single(await EventsAsync(FlowTriggers.NewBug, "no-holder-key")).Outcome);
+        Assert.Single(await ExecutionsOfAsync(recorded.Id));
+    }
+
+    [Fact]
+    public async Task Giving_up_on_one_flow_while_another_of_the_event_started_ends_the_event_partial()
+    {
+        var first = await SaveFlowAsync("Partial A", FlowTriggers.NewBug, Planner, "planning");
+
+        await SaveFlowAsync("Partial B", FlowTriggers.NewBug, Planner, "planning");
+
+        var raised = Bug(ParentId, "partial-give-up-key");
+
+        await HandleAsync(raised);
+
+        var waiting = Assert.Single(await EventsAsync(FlowTriggers.NewBug, "partial-give-up-key"));
+        var started = Assert.Single(await ExecutionsOfAsync(waiting.Id));
+
+        using (var scope = host.Host.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().FlowTriggerEvents.Where(row => row.Id == waiting.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.WaitingSince, DateTime.UtcNow.AddDays(-8)));
+        }
+
+        await HandleAsync(raised);
+
+        var ended = Assert.Single(await EventsAsync(FlowTriggers.NewBug, "partial-give-up-key"));
+
+        Assert.Equal((first, FlowTriggerOutcomes.Partial), (started.FlowId, ended.Outcome));
+        Assert.StartsWith($"Gave up after waiting 7 days for {started.Id}.", ended.Detail);
+        Assert.Equal([started.Id], (await ExecutionsOfAsync(waiting.Id)).Select(execution => execution.Id));
+    }
+
+    [Fact]
+    public void A_maximum_wait_below_one_day_is_refused_at_startup()
+    {
+        var validators = host.Host.Services.GetServices<IValidateOptions<FlowTriggerOptions>>().ToList();
+        var results = validators.Select(validator => validator.Validate(Options.DefaultName, new FlowTriggerOptions { MaxWaitDays = 0 })).ToList();
+
+        Assert.Contains(results, result => result.Failed && result.FailureMessage.Contains("FlowTriggers:MaxWaitDays must be at least 1"));
+    }
+
+    // An execution of `flowId` that holds `pbiId`, written as the start would.
+    private async Task InsertHolderAsync(string id, string flowId, int pbiId, string status)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().Database.ExecuteSqlAsync($"insert into flow_execution (id, flow_id, flow_version, definition, vault, target_kind, target_pbi_id, status) values ({id}, {flowId}, 1, '{{\"nodes\": [], \"edges\": []}}'::jsonb, {PowerLoomHost.Vault}, 'task', {pbiId}, {status})");
+    }
+
+    private async Task<List<string>> SweepKeysAsync()
+    {
+        var sweep = host.Host.Services.GetServices<ICronSource>().OfType<PendingTriggerCronSource>().Single();
+        var entries = await sweep.EntriesAsync(CancellationToken.None);
+
+        return entries.Select(entry => ((SyncTriggerRaised)entry.Message).SubjectKey).ToList();
     }
 
     private async Task SetDefinitionAsync(string flowId, string definitionJson)
@@ -248,7 +434,7 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     // Two messages for one pending event (a sweep republishing it while the first still runs, or a retry) claim it one at a time: each
-    // flow starts once.
+    // flow starts once, and the second keeps waiting for the first's execution on the PBI.
     [Fact]
     public async Task Messages_resuming_the_same_pending_event_at_once_start_each_flow_once()
     {
@@ -262,8 +448,9 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
         var recorded = Assert.Single(await EventsAsync(FlowTriggers.NewBug, "claim-key"));
         var executions = await ExecutionsOfAsync(recorded.Id);
 
-        Assert.Equal([first, second], executions.Select(execution => execution.FlowId).Order());
-        Assert.Equal(FlowTriggerOutcomes.Started, recorded.Outcome);
+        Assert.Equal([first], executions.Select(execution => execution.FlowId));
+        Assert.Equal(FlowTriggerOutcomes.Waiting, recorded.Outcome);
+        Assert.Contains(second, recorded.Detail);
     }
 
     // A claim that never finished (the message died) is taken again after five minutes; a fresh one is left to the message that holds it.
@@ -324,6 +511,11 @@ public sealed class FlowTriggerRunsTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     private static SyncTriggerRaised Bug(int pbiId, string key) => new(PowerLoomHost.Vault, FlowTriggers.NewBug, key, new SyncTriggerPayload($"Bug {pbiId}", "", PbiId: pbiId));
+
+    private Task CancelAsync(string executionId)
+    {
+        return host.Host.PostJson(new { }, $"/api/flow-executions/{executionId}/cancel").Receive<FlowExecutionView>();
+    }
 
     private async Task HandleAsync(SyncTriggerRaised raised)
     {

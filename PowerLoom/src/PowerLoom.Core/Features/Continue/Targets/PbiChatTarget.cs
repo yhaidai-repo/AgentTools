@@ -80,10 +80,10 @@ public sealed class PbiChatTarget(PowerLoomDbContext db, HostPaths hostPaths, Pb
         var links = new List<ReadFirstLink> { new(BacklogPaths.PbiNoteName(pbi.AdoId), hostPaths.BacklogPath(pbi.Vault, pbi.VaultPath), "the PBI: description, acceptance criteria") };
 
         if (await db.Refinements.AnyAsync(row => row.PbiId == pbi.AdoId, cancellation))
-            links.Add(new ReadFirstLink(BacklogPaths.RefinementNoteName(pbi.AdoId), hostPaths.BacklogPath(pbi.Vault, BacklogPaths.RefinementNotePath(pbi.VaultPath, pbi.AdoId)), "refinement: scope, gaps, relevant docs"));
+            links.Add(new ReadFirstLink(BacklogPaths.RefinementNoteName(pbi.AdoId), hostPaths.BacklogPath(pbi.Vault, BacklogTree.RefinementNote(BacklogTree.FolderOf(pbi.VaultPath), pbi.AdoId)), "refinement: scope, gaps, relevant docs"));
 
         if (hasDesign)
-            links.Add(new ReadFirstLink(BacklogPaths.DesignNoteName(pbi.AdoId), hostPaths.BacklogPath(pbi.Vault, BacklogPaths.DesignNotePath(pbi.VaultPath, pbi.AdoId)), "design: approach, risks, assumptions"));
+            links.Add(new ReadFirstLink(BacklogPaths.DesignNoteName(pbi.AdoId), hostPaths.BacklogPath(pbi.Vault, BacklogTree.DesignNote(BacklogTree.FolderOf(pbi.VaultPath), pbi.AdoId)), "design: approach, risks, assumptions"));
 
         var items = await db.LocalItems.AsNoTracking().Where(item => item.PbiId == pbi.AdoId && item.VaultPath != null).ToListAsync(cancellation);
 

@@ -1,14 +1,22 @@
+import { createWriteStream } from "node:fs";
+import { rm } from "node:fs/promises";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import type { Dispatcher } from "undici";
+import type { BackgroundRequest } from "./models/BackgroundRequest";
+import type { BackgroundStarted } from "./models/BackgroundStarted";
 import type { CommandRequest } from "./models/CommandRequest";
 import type { CommandResult } from "./models/CommandResult";
 import type { DispatcherFor } from "./models/DispatcherFor";
 import type { EditApplied } from "./models/EditApplied";
 import type { EditRequest } from "./models/EditRequest";
 import type { FeedCredential } from "./models/FeedCredential";
+import type { FileRead } from "./models/FileRead";
 import type { FileWritten } from "./models/FileWritten";
 import type { OpenSandboxRequest } from "./models/OpenSandboxRequest";
 import type { PackageAddition } from "./models/PackageAddition";
 import type { PatchApplied } from "./models/PatchApplied";
+import type { ReadFileRequest } from "./models/ReadFileRequest";
 import type { RepoUploaded } from "./models/RepoUploaded";
 import type { RestoreProgress } from "./models/RestoreProgress";
 import type { RestoreResult } from "./models/RestoreResult";
@@ -83,8 +91,24 @@ export class SandboxClient {
     return this.call("GET", `/sandboxes/${encodeURIComponent(id)}/restore/${encodeURIComponent(repo)}`);
   }
 
-  run(id: string, request: CommandRequest): Promise<SandboxAnswer<CommandResult>> {
-    return this.call("POST", `/sandboxes/${encodeURIComponent(id)}/commands`, request, request.timeoutMs + COMMAND_MARGIN_MS);
+  /** Runs a command to its end. `signal`: aborting it stops waiting; stop the process itself with cancelCommand. */
+  run(id: string, request: CommandRequest, signal?: AbortSignal): Promise<SandboxAnswer<CommandResult>> {
+    return this.call("POST", `/sandboxes/${encodeURIComponent(id)}/commands`, request, request.timeoutMs + COMMAND_MARGIN_MS, signal);
+  }
+
+  /** Kills the process group of the running command named `callId`; the answer says whether one was running. */
+  cancelCommand(id: string, callId: string): Promise<SandboxAnswer<{ stopped: boolean }>> {
+    return this.call("DELETE", `/sandboxes/${encodeURIComponent(id)}/commands/${encodeURIComponent(callId)}`);
+  }
+
+  /** Starts a process that keeps running after the call, in its own process group; it ends with the sandbox. */
+  startBackground(id: string, request: BackgroundRequest): Promise<SandboxAnswer<BackgroundStarted>> {
+    return this.call("POST", `/sandboxes/${encodeURIComponent(id)}/background`, request, request.yieldMs + COMMAND_MARGIN_MS);
+  }
+
+  /** Stops a background process (and everything it started); the answer is its last output. */
+  stopBackground(id: string, sessionId: string): Promise<SandboxAnswer<SessionOutput>> {
+    return this.call("DELETE", `/sandboxes/${encodeURIComponent(id)}/background/${encodeURIComponent(sessionId)}`);
   }
 
   startSession(id: string, request: SessionStartRequest): Promise<SandboxAnswer<SessionOutput>> {
@@ -95,12 +119,29 @@ export class SandboxClient {
     return this.call("POST", `/sandboxes/${encodeURIComponent(id)}/sessions/${encodeURIComponent(sessionId)}/stdin`, request, request.yieldMs + COMMAND_MARGIN_MS);
   }
 
+  /** Streams a file of the sandbox's output folder (/workspace/.out) to `destination` on this machine; refused when it is over `maxBytes`. */
+  async downloadFile(id: string, path: string, destination: string, maxBytes: number): Promise<SandboxAnswer<{ bytes: number }>> {
+    const query = `path=${encodeURIComponent(path)}&maxBytes=${maxBytes}`;
+    const dispatcher = this.dispatcherFor(UPLOAD_TIMEOUT_MS);
+
+    try {
+      return await downloaded(await this.sendRaw("GET", `/sandboxes/${encodeURIComponent(id)}/export?${query}`, UPLOAD_TIMEOUT_MS, dispatcher), destination, maxBytes);
+    } finally {
+      await dispatcher.destroy();
+    }
+  }
+
   applyPatch(id: string, patch: string): Promise<SandboxAnswer<PatchApplied>> {
     return this.call("POST", `/sandboxes/${encodeURIComponent(id)}/patch`, { patch });
   }
 
   edit(id: string, request: EditRequest): Promise<SandboxAnswer<EditApplied>> {
     return this.call("POST", `/sandboxes/${encodeURIComponent(id)}/edit`, request);
+  }
+
+  /** A file of the sandbox as the sandbox user reads it, numbered by line. */
+  readFile(id: string, request: ReadFileRequest): Promise<SandboxAnswer<FileRead>> {
+    return this.call("POST", `/sandboxes/${encodeURIComponent(id)}/read`, request);
   }
 
   writeFile(id: string, request: WriteFileRequest): Promise<SandboxAnswer<FileWritten>> {
@@ -175,10 +216,19 @@ export class SandboxClient {
     return this.call("DELETE", `${sqlPath(vault, name)}?volumes=${volumes}`);
   }
 
-  private call<T>(method: string, path: string, body?: unknown, timeoutMs = REQUEST_TIMEOUT_MS): Promise<SandboxAnswer<T>> {
+  private call<T>(method: string, path: string, body?: unknown, timeoutMs = REQUEST_TIMEOUT_MS, signal?: AbortSignal): Promise<SandboxAnswer<T>> {
     const json = body === undefined ? undefined : JSON.stringify(body);
 
-    return this.send(method, path, { body: json, contentType: json === undefined ? undefined : "application/json", timeoutMs });
+    return this.send(method, path, { body: json, contentType: json === undefined ? undefined : "application/json", timeoutMs, signal });
+  }
+
+  // The service's response as it is, for a caller that reads its body itself.
+  private async sendRaw(method: string, path: string, timeoutMs: number, dispatcher: Dispatcher): Promise<Response | { message: string }> {
+    try {
+      return await this.fetcher(`${this.url}${path}`, this.requestInit(method, { timeoutMs }, dispatcher));
+    } catch (error) {
+      return { message: `The sandbox service at ${this.url} doesn't answer (${(error as Error).message}).` };
+    }
   }
 
   private async send<T>(method: string, path: string, options: SandboxRequestOptions): Promise<SandboxAnswer<T>> {
@@ -203,7 +253,45 @@ export class SandboxClient {
     }
 
     // `duplex`: a streamed body (the repo upload) needs it in Node's fetch; `dispatcher` is Node's fetch's own option.
-    return { method, headers, body: options.body, signal: AbortSignal.timeout(options.timeoutMs), duplex: "half", dispatcher } as RequestInit;
+    return { method, headers, body: options.body, signal: withTimeout(options), duplex: "half", dispatcher } as RequestInit;
+  }
+}
+
+// The call's own timeout, and the caller's signal when it sends one.
+function withTimeout(options: SandboxRequestOptions): AbortSignal {
+  const timeout = AbortSignal.timeout(options.timeoutMs);
+
+  return options.signal ? AbortSignal.any([timeout, options.signal]) : timeout;
+}
+
+// A downloaded body goes to the file, and is cut off (the file removed) the moment it passes the cap.
+async function downloaded(response: Response | { message: string }, destination: string, maxBytes: number): Promise<SandboxAnswer<{ bytes: number }>> {
+  if (!(response instanceof Response)) {
+    return { ok: false, message: response.message, failure: "failed" };
+  }
+
+  if (!response.ok || !response.body) {
+    const answer = await answerOf<unknown>(response);
+
+    return answer.ok ? { ok: false, message: "The sandbox service sent no file.", failure: "failed" } : answer;
+  }
+
+  let bytes = 0;
+  const counter = new Transform({
+    transform(chunk: Buffer, _encoding, done) {
+      bytes += chunk.length;
+      done(bytes > maxBytes ? new Error(`the file is over ${maxBytes} bytes`) : null, chunk);
+    },
+  });
+
+  try {
+    await pipeline(Readable.fromWeb(response.body as import("node:stream/web").ReadableStream), counter, createWriteStream(destination));
+
+    return { ok: true, value: { bytes } };
+  } catch (error) {
+    await rm(destination, { force: true });
+
+    return { ok: false, message: `Taking the file out of the sandbox failed (${(error as Error).message}).`, failure: "failed" };
   }
 }
 

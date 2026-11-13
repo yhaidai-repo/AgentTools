@@ -29,6 +29,14 @@ describe("blockOrder", () => {
   });
 });
 
+describe("an execution's items", () => {
+  it("counts a finding of one of its tasks as waiting on you, like the items it created", () => {
+    const order = orderOf();
+
+    assert.match(order, /h\.data->>'flowExecutionId' = "flow_execution"\."id" or \(h\.kind = 'finding' and exists \(select 1 from local_item p where p\.id = h\.parent_id/);
+  });
+});
+
 describe("blockConditions", () => {
   it("shows one execution, whenever it started", () => {
     const { sql: text, params } = render(and(...blockConditions({ kind: "execution", id: "FX-7", label: "FX-7" }, SINCE)) as SQL);

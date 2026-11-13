@@ -2,12 +2,15 @@
 
 import { Background, ConnectionMode, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow, type DefaultEdgeOptions, type EdgeTypes, type NodeTypes } from "@xyflow/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { confirmDialog } from "@powerloom/ui";
 import type { AgentPalette } from "@/lib/agents";
+import { dimmedChips, workspaceLoops } from "@/lib/loopChips";
+import { withLoopMaxKept } from "@/lib/loopMaxKept";
 import { matchingPipelines, pipelineAt, pipelineOf, targetPipeline, withFrames } from "@/lib/workspace";
 import type { CanvasNode } from "@/models/CanvasNode";
 import type { FlowAgent } from "@/models/FlowAgent";
+import type { MailboxChoice } from "@/models/MailboxChoice";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { Point } from "@/models/Point";
 import type { PopoverAnchor } from "@/models/PopoverAnchor";
@@ -15,6 +18,7 @@ import type { WorkspaceFlow } from "@/models/WorkspaceFlow";
 import { AgentNode } from "./AgentNode";
 import { FlowEdgeView } from "./FlowEdgeView";
 import { focusPipelineName } from "./focusPipelineName";
+import { LoopChips } from "./LoopChips";
 import { minimapLooks } from "./minimapLooks";
 import { DRAG_TYPE, Palette } from "./Palette";
 import { PipelineContext } from "./PipelineContext";
@@ -38,6 +42,8 @@ interface WorkspaceProps {
   palette: AgentPalette;
   /** Each palette agent's page in Management, by agent id. */
   agentUrls: Readonly<Record<string, string>>;
+  /** The vault's connected mailboxes: the New mail filter picks one; null when they could not be read. */
+  mailboxes: readonly MailboxChoice[] | null;
   vault: string;
   /** The flow `?flow=` named: the view opens on its group. */
   focusFlowId: string | null;
@@ -54,7 +60,7 @@ export function Workspace(props: WorkspaceProps) {
 // One canvas with every pipeline of the vault, each edited in place and saved on its own. The palette floats on the left:
 // a drop lands in the pipeline under the pointer, or starts a new one on empty canvas. The search dims the other pipelines
 // and fits the view to the matches.
-function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: WorkspaceProps) {
+function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, vault, focusFlowId }: WorkspaceProps) {
   const router = useRouter();
   const { screenToFlowPosition, fitView } = useReactFlow();
   const prefs = useWorkspacePrefs(vault);
@@ -88,9 +94,21 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
   const matching = useMemo(() => matchingPipelines(views, query), [views, query]);
   const dimmed = useMemo(() => new Set(matching ? views.filter((view) => !matching.has(view.id)).map((view) => view.id) : []), [matching, views]);
   const drawn = useMemo(() => withFrames(graph.nodes, { collapsed: prefs.collapsed, dimmed }), [graph.nodes, prefs.collapsed, dimmed]);
-  const minimap = useMemo(() => minimapLooks(palette.order), [palette.order]);
+  const minimap = useMemo(() => minimapLooks(palette.colors), [palette.colors]);
+  const loops = useMemo(() => workspaceLoops(graph.nodes, graph.edges, prefs.collapsed), [graph.nodes, graph.edges, prefs.collapsed]);
+  const loopChips = useMemo(() => dimmedChips(loops.chips, dimmed), [loops.chips, dimmed]);
+  const loopMaxima = useRef(new Map<string, number>());
 
   useLeaveWarning(dirtyCount > 0);
+
+  // A loop's maximum follows its loop: a call drawn again keeps it, a call that closes no loop gives it up.
+  useEffect(() => {
+    const kept = withLoopMaxKept(graph.edges, loops.closingEdgeIds, loopMaxima.current);
+
+    if (kept !== graph.edges) {
+      graph.setEdges([...kept]);
+    }
+  }, [loops.closingEdgeIds, graph.edges]);
 
   useEffect(() => {
     if (running.size === 0) {
@@ -198,7 +216,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
   const initialFit = useMemo(() => ({ padding: focusFlowId ? 0.2 : 0.15, maxZoom: 1, nodes: focusFlowId ? [{ id: focusFlowId }] : undefined }), [focusFlowId]);
 
   return (
-    <PipelineContext.Provider value={{ views: graph.views, actions: headerActions, agentOrder: palette.order, pausedAgents }}>
+    <PipelineContext.Provider value={{ views: graph.views, actions: headerActions, agentColors: palette.colors, pausedAgents, mailboxes }}>
       <div className="workspace">
         {prefs.ready && (
           <ReactFlow
@@ -226,6 +244,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
             proOptions={{ hideAttribution: true }}
           >
             <Background gap={24} />
+            <LoopChips chips={loopChips} />
             <Controls orientation="horizontal" />
             <MiniMap<CanvasNode> pannable zoomable nodeColor={minimap.nodeColor} nodeStrokeColor={minimap.nodeStrokeColor} nodeStrokeWidth={1} nodeBorderRadius={4} />
           </ReactFlow>

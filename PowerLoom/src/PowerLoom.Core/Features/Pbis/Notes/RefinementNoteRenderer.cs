@@ -10,7 +10,7 @@ public static class RefinementNoteRenderer
         var pbi = $"[[{BacklogPaths.PbiNoteName(note.AdoId)}]]";
         var name = BacklogPaths.RefinementNoteName(note.AdoId);
 
-        return string.Join("\n\n",
+        var generated = string.Join("\n\n",
         [
             NoteText.Frontmatter(
             [
@@ -49,8 +49,9 @@ public static class RefinementNoteRenderer
             "## Docs read",
             NoteText.Bullets(note.DocsRead.Select(path => $"`{path}`")),
             .. DetailSections(note.Details),
-            notesSection,
         ]);
+
+        return NotesSection.Append(generated, notesSection);
     }
 
     // The estimate this refinement's run recorded; the PBI note shows the PBI's latest from any agent.

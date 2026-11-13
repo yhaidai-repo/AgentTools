@@ -26,7 +26,7 @@ function step(nodeId: string, status: StepView["status"], extra: Partial<StepVie
 }
 
 function view(status: ExecutionView["status"], steps: StepView[], extra: Partial<ExecutionView> = {}): ExecutionView {
-  return { id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "", external: true }, definition, steps, runs: [], progress: { done: 0, total: 0 }, startedBy: null, startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] }, ...extra };
+  return { id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "" }, definition, steps, runs: [], loops: [], progress: { done: 0, total: 0 }, startedBy: null, startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] }, ...extra };
 }
 
 describe("which actions an execution is offered", () => {
@@ -150,7 +150,7 @@ describe("the Re-run window", () => {
 
 describe("the Start over window", () => {
   it("names the steps that run again and the cost, and the task copy for a task target", () => {
-    const task = view("done", [step("plan", "done"), step("build", "done"), step("review", "skipped", { itemId: null })], { target: { kind: "task", label: "FT-1", url: "", external: false } });
+    const task = view("done", [step("plan", "done"), step("build", "done"), step("review", "skipped", { itemId: null })], { target: { kind: "task", label: "FT-1", url: "" } });
     const message = startOverMessage(task, labels);
 
     assert.match(message, /Start FX-3 over\? A new execution runs the whole flow again for FT-1 \(Planner → Builder → Reviewer\)/);

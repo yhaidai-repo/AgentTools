@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { and, type SQL } from "drizzle-orm";
+import { NON_TASK_KINDS } from "@powerloom/core";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { outsideConditions } from "./outsideTaskRows";
 
@@ -16,6 +17,20 @@ describe("outsideConditions", () => {
 
     assert.match(sql, /"data"->>'flowExecutionId' is null/);
     assert.match(sql, /not exists \(select 1 from flow_execution x where x\.item_id = "local_item"\."id" and x\.vault = \$\d+\)/);
+  });
+
+  it("lists only the tasks the user created: agents' tasks outside a flow show in Management only", () => {
+    assert.match(render(SINCE).sql, /"data"->>'createdBy' = 'user'/);
+  });
+
+  it("lists only tasks: no question, finding, human task or result", () => {
+    const { params } = render(SINCE);
+
+    for (const kind of NON_TASK_KINDS) {
+      assert.ok(params.includes(kind), kind);
+    }
+
+    assert.ok(!params.includes("research"));
   });
 
   it("keeps to the vault and leaves out results and deleted tasks, as Management lists them", () => {

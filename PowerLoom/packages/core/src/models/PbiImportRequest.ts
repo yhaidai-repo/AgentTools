@@ -1,7 +1,6 @@
-// One item from an import source (a mail, a file, a future job's find): the PBIs it names, by id or by links in its
-// content. Each import source turns its items into requests.
+// One item for the link job (a mail from the mail sync): the PBIs it names, by id or by links in its content.
 export interface PbiImportRequest {
-  /** Who sent it, e.g. "outlook"; shown in the Imports panel. */
+  /** Who sent it, "mail" for the mail sync (older rows: "outlook"); shown in the Imports panel. */
   source: string;
   /** The item's id in the source (mail id, file name…); a re-sent item isn't imported twice. */
   sourceRef: string;

@@ -1,4 +1,4 @@
-export { agentDefinitionSchema, agentsGlobalSchema, validateAgent, validateGlobal } from "./schemas";
+export { agentColorSchema, agentDefinitionSchema, agentsGlobalSchema, validateAgent, validateGlobal } from "./schemas";
 export { isPaused, mergeWithDefaults, refreshSystemAgent, sharedSpecs } from "./defaults";
 export { activeProviderLimits, providerAccountName, providerLimitOf, withProviderLimit } from "./providerLimits";
 export { CODE_OWNED_FIELDS, shippedFieldsOf } from "./shippedFields";

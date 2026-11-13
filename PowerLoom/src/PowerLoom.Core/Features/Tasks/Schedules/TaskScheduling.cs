@@ -59,7 +59,7 @@ public sealed class TaskScheduling(PowerLoomDbContext db, TaskCreation creation,
         if (pbiProblem is not null)
             return Outcome<NewTask>.Failure(pbiProblem);
 
-        return Outcome<NewTask>.Success(new NewTask(input.Vault, input.TaskType.Trim(), input.Name, input.Description ?? "", input.AcceptanceCriteria ?? "", pbiId, input.Repos ?? []));
+        return Outcome<NewTask>.Success(new NewTask(input.Vault, input.TaskType.Trim(), input.Name, input.Description ?? "", pbiId, input.Repos ?? []));
     }
 
     public Task DeleteAsync(int id, CancellationToken cancellation) => db.TaskSchedules.Where(schedule => schedule.Id == id).ExecuteDeleteAsync(cancellation);
@@ -96,7 +96,7 @@ public sealed class TaskScheduling(PowerLoomDbContext db, TaskCreation creation,
         var created = await creation.CreateAsync(TaskParams.Of(schedule.Params).ToTask(schedule), cancellation);
 
         if (created.Ok)
-            await PbiChanges.PublishAsync(db, bus, created.Value.PbiId, "task-schedule", cancellation);
+            await PbiChanges.PublishItemAsync(db, bus, created.Value.PbiId, created.Value.Id, "task-schedule", cancellation);
 
         return created.Ok ? $"{created.Value.Id} created" : $"no task: {created.Problem.Detail}";
     }

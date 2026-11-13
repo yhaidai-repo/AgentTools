@@ -4,6 +4,7 @@ using PowerLoom.AdoIntegration.Features.SyncPbis.Models;
 using PowerLoom.AdoIntegration.Settings;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Persistence;
+using PowerLoom.Persistence.Settings;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
@@ -59,7 +60,7 @@ public sealed class WorkItemStore(PowerLoomDbContext db, AdoSettingsStore settin
         PbiStatusChange.Set(db, row, null, status, Actor, runId);
 
         await db.SaveChangesAsync(cancellation);
-        await LinkChildAsync(item, null, parentId, cancellation);
+        await LinkChildAsync(item, null, parentId, null, cancellation);
     }
 
     private async Task UpdateAsync(string vault, long runId, WorkItem existing, MappedWorkItem item, CancellationToken cancellation)
@@ -78,7 +79,7 @@ public sealed class WorkItemStore(PowerLoomDbContext db, AdoSettingsStore settin
             PbiStatusChange.Set(db, existing, existing.PipelineStatus, status, Actor, runId);
 
         await db.SaveChangesAsync(cancellation);
-        await LinkChildAsync(item, previousParentId, parentId, cancellation);
+        await LinkChildAsync(item, previousParentId, parentId, existing, cancellation);
         await CloseWhenOverAsync(existing, closedInAdo, reassigned, runId, cancellation);
 
         if (reopened)
@@ -135,26 +136,25 @@ public sealed class WorkItemStore(PowerLoomDbContext db, AdoSettingsStore settin
         existing.ParentId = parentId;
 
         await db.SaveChangesAsync(cancellation);
-        await LinkChildAsync(item, null, parentId, cancellation);
+        await LinkChildAsync(item, null, parentId, existing, cancellation);
 
         return true;
     }
 
-    // ADO's parent when it is a top-level PBI of this vault in PowerLoom (children stay one level deep); else the item is
-    // top-level itself, e.g. a PBI under a Feature.
+    // ADO's parent when PowerLoom has it in this vault, at any level; else the item is top-level itself, e.g. a PBI under a Feature.
     private async Task<int?> ParentInPowerLoomAsync(string vault, MappedWorkItem item, CancellationToken cancellation)
     {
         if (item.AdoParentId is null)
             return null;
 
-        var parent = await db.WorkItems.AsNoTracking().Where(row => row.AdoId == item.AdoParentId && row.Vault == vault && row.ParentId == null).Select(row => row.AdoId).SingleOrDefaultAsync(cancellation);
+        var parent = await db.WorkItems.AsNoTracking().Where(row => row.AdoId == item.AdoParentId && row.Vault == vault).Select(row => row.AdoId).SingleOrDefaultAsync(cancellation);
 
         return parent == 0 ? null : parent;
     }
 
     // A new child starts from its parent's skills and repos (user decision 2026-10-09); a [BUG] Task is recorded as a
-    // bug of its parent (once).
-    private async Task LinkChildAsync(MappedWorkItem item, int? previousParentId, int? parentId, CancellationToken cancellation)
+    // bug of its parent (once). `existed` is the row PowerLoom already had, when there is one.
+    private async Task LinkChildAsync(MappedWorkItem item, int? previousParentId, int? parentId, WorkItem? existed, CancellationToken cancellation)
     {
         if (parentId is null)
             return;
@@ -163,7 +163,23 @@ public sealed class WorkItemStore(PowerLoomDbContext db, AdoSettingsStore settin
             await PbiChildren.InheritParentContextAsync(db, item.AdoId, parentId.Value, cancellation);
 
         if (BugRule.IsMarkedBug(item.Type, item.Title))
-            await Bugs.RecordAsync(db, item.AdoId, parentId.Value, BugSource.Ado, Actor, null, cancellation);
+            await Bugs.RecordAsync(db, item.AdoId, parentId.Value, BugSource.Ado, Actor, null, cancellation, alreadyHandedOver: await PredatesNestingAsync(existed, previousParentId, parentId.Value, cancellation));
+    }
+
+    // An item that sat top-level while only top-level PBIs were parents: PowerLoom had it before nesting began, and it gets a parent
+    // that is itself a child, the case the old rule refused. That is old work, so its bug is recorded as handed over and linking it
+    // starts no paid run. Any other bug that gets its parent later (a deleted parent synced again, a bug created without one) is new.
+    private async Task<bool> PredatesNestingAsync(WorkItem? existed, int? previousParentId, int parentId, CancellationToken cancellation)
+    {
+        if (existed is null || previousParentId is not null)
+            return false;
+
+        var startedAt = await GlobalSettings.ReadAsync<string>(db, WorkItemNesting.StartedAtKey, cancellation);
+
+        if (startedAt is null || existed.CreatedAt >= DateTime.Parse(startedAt, null, System.Globalization.DateTimeStyles.RoundtripKind))
+            return false;
+
+        return await db.WorkItems.AsNoTracking().AnyAsync(row => row.AdoId == parentId && row.ParentId != null, cancellation);
     }
 
     private static void Mirror(WorkItem row, MappedWorkItem item)

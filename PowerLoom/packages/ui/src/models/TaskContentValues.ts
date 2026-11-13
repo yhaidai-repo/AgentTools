@@ -2,6 +2,5 @@
 export interface TaskContentValues {
   title: string;
   description: string;
-  acceptanceCriteria: string;
   repos: string[];
 }

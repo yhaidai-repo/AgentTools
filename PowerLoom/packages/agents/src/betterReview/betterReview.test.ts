@@ -9,6 +9,7 @@ import type { DiffFile } from "../review/models/DiffFile";
 import { ReadLog } from "../evidence/ReadLog";
 import { noRepos } from "../repos/openRepos";
 import { loadPrompt } from "../prompts";
+import { BetterReviewWriter } from "./BetterReviewWriter";
 import { createBetterReviewTools } from "./betterReviewTools";
 import { buildBetterReviewMessage } from "./betterReviewMessage";
 import type { BetterReviewContext } from "./models/BetterReviewContext";
@@ -341,8 +342,21 @@ describe("Better Review summary and prompt", () => {
   it("starts from the shared framework", async () => {
     const prompt = await loadPrompt("better-review", { team: "Core" });
 
-    assert.match(prompt.version, /^v4\+framework\./);
+    assert.match(prompt.version, /^v5\+framework\./);
     assert.match(prompt.text, /## How you work/);
     assert.match(prompt.text, /Better Review of the Core team/);
+  });
+});
+
+describe("BetterReviewWriter inputProblem", () => {
+  const writer = new BetterReviewWriter({} as never);
+
+  it("blocks a review task that names no pull request, before a run starts", () => {
+    assert.match(writer.inputProblem({ id: "XT-001", data: {} } as never) ?? "", /reviews a pull request and this task names none/);
+    assert.match(writer.inputProblem({ id: "XT-002", data: null } as never) ?? "", /names none/);
+  });
+
+  it("lets a queued review start", () => {
+    assert.equal(writer.inputProblem({ id: "XT-003", data: { prId: 12, commit: "abc" } } as never), null);
   });
 });

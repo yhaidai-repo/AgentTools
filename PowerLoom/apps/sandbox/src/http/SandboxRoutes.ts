@@ -7,12 +7,19 @@ import type { Outcome } from "../models/Outcome";
 import type { RestoreOptions } from "../models/RestoreOptions";
 import type { SqlLocalRoutes } from "../sqllocal/SqlLocalRoutes";
 import { readJson, sendJson, sendProblem } from "./httpIo";
-import { commandRequest, editRequest, openRequest, patchText, sessionStartRequest, stdinRequest, writeFileRequest } from "./requestBodies";
+import { backgroundRequest, commandRequest, editRequest, openRequest, patchText, readFileRequest, sessionStartRequest, stdinRequest, writeFileRequest } from "./requestBodies";
+
+const DEFAULT_EXPORT_BYTES = 256 * 1024 * 1024;
 
 type SandboxAction = (sandbox: Sandbox, request: IncomingMessage, parts: string[], url: URL) => Promise<Outcome<unknown>>;
 
 // The routes under /sandboxes/{id}: the second path part names the action, the rest is its own.
 const SANDBOX_ACTIONS: Record<string, Record<string, SandboxAction>> = {
+  DELETE: {
+    // A running command's call, by the name the caller gave it: its process group is killed.
+    commands: async (sandbox, _request, parts) => ({ ok: true, value: { stopped: await sandbox.commands.cancel(parts[3] ?? "") } }),
+    background: async (sandbox, _request, parts) => sandbox.commands.stopBackground(parts[3] ?? ""),
+  },
   GET: {
     // A restore answers only at its end (its PUT); this reads what it does meanwhile.
     restore: async (sandbox, _request, parts) => sandbox.packages.progress(parts[3] ?? ""),
@@ -24,9 +31,11 @@ const SANDBOX_ACTIONS: Record<string, Record<string, SandboxAction>> = {
   },
   POST: {
     commands: async (sandbox, request) => sandbox.commands.run(commandRequest(await readJson(request))),
+    background: async (sandbox, request) => sandbox.commands.startBackground(backgroundRequest(await readJson(request))),
     sessions: async (sandbox, request, parts) => parts.length > 3 ? sandbox.commands.writeStdin(parts[3], stdinRequest(await readJson(request))) : sandbox.commands.startSession(sessionStartRequest(await readJson(request))),
     patch: async (sandbox, request) => sandbox.files.applyPatch(patchText(await readJson(request))),
     edit: async (sandbox, request) => sandbox.files.edit(editRequest(await readJson(request))),
+    read: async (sandbox, request) => sandbox.files.read(readFileRequest(await readJson(request))),
   },
 };
 
@@ -84,6 +93,10 @@ export class SandboxRoutes {
       return sendJson(response, 200, { owners: await this.registry.removeWhere((candidate) => candidate === sandbox.value) });
     }
 
+    if (request.method === "GET" && parts[2] === "export") {
+      return this.export(sandbox.value, response, url);
+    }
+
     const action = SANDBOX_ACTIONS[request.method ?? ""]?.[parts[2] ?? ""];
 
     if (!action) {
@@ -92,6 +105,24 @@ export class SandboxRoutes {
 
     return sendOutcome(response, await action(sandbox.value, request, parts, url));
   }
+
+  private export(sandbox: Sandbox, response: ServerResponse, url: URL): Promise<void> {
+    return exportFile(sandbox, response, url);
+  }
+}
+
+// GET /sandboxes/{id}/export?path=…&maxBytes=…: a file of the sandbox's output folder, streamed.
+async function exportFile(sandbox: Sandbox, response: ServerResponse, url: URL): Promise<void> {
+  const maxBytes = Number(url.searchParams.get("maxBytes"));
+  const size = await sandbox.exports.sizeOf(url.searchParams.get("path") ?? "", Number.isFinite(maxBytes) && maxBytes > 0 ? maxBytes : DEFAULT_EXPORT_BYTES);
+
+  if (!size.ok) {
+    return sendProblem(response, 422, size.reason);
+  }
+
+  response.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": String(size.value) });
+  await sandbox.exports.stream(url.searchParams.get("path") ?? "", size.value, response);
+  response.end();
 }
 
 // DELETE /sandboxes takes ?owner= (one run's) or ?ownerPrefix= (every run's); without either it removes nothing.

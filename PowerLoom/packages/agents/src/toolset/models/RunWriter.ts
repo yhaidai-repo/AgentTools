@@ -18,7 +18,7 @@ export interface RunWriter {
   commit(target: WriterTarget): Promise<string[]>;
   /** Why the task can't run at all (input the writer's work needs is missing or invalid): the task is blocked with it
    *  before a run starts. Null when it can run. */
-  inputProblem?(task: typeof localItem.$inferSelect): string | null;
+  inputProblem?(task: typeof localItem.$inferSelect): string | null | Promise<string | null>;
   /** Only the draft to persist; stable across replay, without mutable read context or timestamps. */
   commitDraft?(): unknown;
   /** After the commit (or without one): what the writer's own output says about the task's end; the generic executor

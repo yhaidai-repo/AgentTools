@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type Docker from "dockerode";
+import type { ContainerCreateOptions } from "dockerode";
 import { SANDBOX_LABEL, SANDBOX_OWNER_LABEL, SANDBOX_STACK_LABEL, WORKSPACE, imageNamed, readImageCatalog, type OpenSandboxRequest, type SandboxImage, type SandboxSummary } from "@powerloom/sandbox";
 import type { Outcome } from "../models/Outcome";
 import type { SandboxConfig } from "../models/SandboxConfig";
@@ -8,6 +9,7 @@ import { PACKAGE_CACHE_LABEL, packagesVolumeOf } from "./packagesVolume";
 import { RestoreQueue } from "./RestoreQueue";
 import { Sandbox } from "./Sandbox";
 import { sandboxContainerOptions } from "./sandboxContainerOptions";
+import { worktreeMounts } from "./worktreeMounts";
 
 const TOOLCHAINS_LABEL = "powerloom.toolchains";
 const MAX_TTL_MINUTES = 24 * 60;
@@ -36,26 +38,48 @@ export class SandboxRegistry {
       return { ok: false, reason: `The vault's sandbox image "${request.image}" is not in the image catalog (${this.catalog.map((entry) => entry.name).join(", ")}): pick one in Settings → Data access → Sandbox` };
     }
 
-    return { ok: true, value: await this.start(request, image) };
+    const mounts = request.worktree ? worktreeMounts(this.config, request.worktree) : { ok: true as const, value: [] };
+
+    if (!mounts.ok) {
+      return mounts;
+    }
+
+    return this.start(request, image, mounts.value);
   }
 
-  private async start(request: OpenSandboxRequest, image: SandboxImage): Promise<Sandbox> {
+  private async start(request: OpenSandboxRequest, image: SandboxImage, worktree: Docker.MountSettings[]): Promise<Outcome<Sandbox>> {
     const id = randomBytes(6).toString("hex");
     const expiresAt = new Date(Date.now() + Math.min(request.ttlMinutes, MAX_TTL_MINUTES) * 60_000);
     const packages = packagesVolumeOf(id, request.packageCache, this.config.ownerPrefix);
 
     await this.createPackagesVolume(packages, id, request);
 
-    const container = await this.docker.createContainer(sandboxContainerOptions(this.config, image.image, packages.name, id, request.owner, expiresAt));
-
-    await container.start();
-
+    const containerId = await this.startContainer(sandboxContainerOptions(this.config, image.image, packages.name, id, request.owner, expiresAt, worktree), packages);
     const info = { id, owner: request.owner, expiresAt: expiresAt.toISOString(), workspace: WORKSPACE, image: image.image, toolchains: await this.toolchainsOf(image) };
-    const sandbox = new Sandbox(info, container.id, packages, this.docker, this.config, this.restores);
+    const sandbox = new Sandbox(info, containerId, packages, this.docker, this.config, this.restores, request.worktree ?? null);
 
     this.sandboxes.set(id, sandbox);
 
-    return sandbox;
+    return { ok: true, value: sandbox };
+  }
+
+  // A container that cannot start (a mount that is missing or escapes its volume) is removed with its cache, not left created.
+  private async startContainer(options: ContainerCreateOptions, packages: PackagesVolume): Promise<string> {
+    const container = await this.docker.createContainer(options);
+
+    try {
+      await container.start();
+    } catch (error) {
+      await this.discard(container.id, packages);
+      throw error;
+    }
+
+    return container.id;
+  }
+
+  private async discard(containerId: string, packages: PackagesVolume): Promise<void> {
+    await this.docker.getContainer(containerId).remove({ force: true, v: true });
+    await this.removeOwnPackages(packages);
   }
 
   // Creating a shared cache that exists already gives the existing one: the vault's next sandbox finds its packages.

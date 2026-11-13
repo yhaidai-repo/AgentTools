@@ -16,13 +16,18 @@ public static class FlowTriggers
     // Not a trigger any more: events of the trigger folded into `ado.newPbi` stay recorded, and the executions they started keep reading them.
     public const string FoldedNewTask = "ado.newTask";
 
+    // A mail in a connected mailbox that matches the flow's own filter (sender, subject); one event per mail and flow (plan AD).
+    public const string NewMail = "mail.new";
+
     public const string PrAssigned = "pr.assigned";
 
     public const string PrNewComment = "pr.newComment";
 
-    public static readonly IReadOnlyList<string> All = [NewBug, NewPbi, PrAssigned, PrNewComment];
+    public static readonly IReadOnlyList<string> All = [NewBug, NewPbi, NewMail, PrAssigned, PrNewComment];
 
     public static bool IsKnown(string? trigger) => trigger is not null && All.Contains(trigger);
 
     public static bool IsPullRequest(string trigger) => trigger is PrAssigned or PrNewComment;
+
+    public static bool IsMail(string trigger) => trigger == NewMail;
 }

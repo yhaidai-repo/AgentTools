@@ -22,6 +22,21 @@ describe("secretsGuard", () => {
     ["Glob", { pattern: "**/.env*" }],
     ["Bash", { command: "cat .env | head" }],
     ["Bash", { command: "cat ~/.git-credentials" }],
+    ["Read", { file_path: "/proc/self/environ" }],
+    ["Read", { file_path: "/proc/1/environ" }],
+    ["Grep", { pattern: "TOKEN", path: "/proc/1" }],
+    ["Glob", { pattern: "/proc/*/environ" }],
+    ["Bash", { command: "cat /proc/$PPID/environ" }],
+    ["Bash", { command: "git status && cat /proc/self/environ" }],
+    ["Read", { file_path: "/codex-home/auth.json" }],
+    ["Read", { file_path: "/agent-sessions/.credentials.json" }],
+    ["Glob", { pattern: "/agent-sessions/**/*.jsonl" }],
+    ["Read", { file_path: "/run/secrets/db_password" }],
+    ["Read", { file_path: "/user-gitconfig" }],
+    ["Read", { file_path: "/repo-cache/.config-snapshots/ab12.json" }],
+    ["Glob", { pattern: "/repo-cache/.config-snapshots/*" }],
+    ["Bash", { command: "cat /repo-cache/.config-snapshots/ab12.json" }],
+    ["NotebookEdit", { notebook_path: "/proc/self/environ" }],
     ["PowerShell", { command: "Get-Content 'D:\\repo\\appsettings.Production.json'" }],
   ] as const) {
     it(`denies ${name} on ${JSON.stringify(input)}`, async () => {
@@ -40,6 +55,10 @@ describe("secretsGuard", () => {
     ["Grep", { pattern: "\\.env", path: "src" }],
     ["Bash", { command: "node -e \"console.log(process.env.HOME)\"" }],
     ["Bash", { command: "git config user.name" }],
+    ["Read", { file_path: "src/proc/handler.ts" }],
+    ["Read", { file_path: "docs/agent-sessions.md" }],
+    ["Read", { file_path: "src/codex-home/readme.md" }],
+    ["Grep", { pattern: "/proc/", path: "src" }],
     ["read_pbi", { file_path: ".env" }],
   ] as const) {
     it(`allows ${name} on ${JSON.stringify(input)}`, async () => {

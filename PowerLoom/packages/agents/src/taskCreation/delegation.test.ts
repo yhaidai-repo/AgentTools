@@ -40,7 +40,8 @@ for (const assignee of ["docs", "user", "research", "planning", "test", "custom-
     } as unknown as PowerLoomDb;
     await commitCreatedTasks(db, { pbiId: null, vault: "personal", docsVault: "personal", parentTaskId: "AT-1", agent: "synthetic", runId: 7, depth: 0 }, tasks);
     assert.ok(saved);
-    assert.equal(saved.data.doneWhen, "A checked result is saved");
+    assert.equal(saved.data.doneWhen, undefined);
+    assert.equal(saved.data.goal, undefined);
     assert.equal(saved.data.outOfScope, "Do not change billing rules");
     assert.equal(saved.data.effort, "trace");
     assert.equal(saved.data.reason, "A decision depends on this");
@@ -51,6 +52,7 @@ for (const assignee of ["docs", "user", "research", "planning", "test", "custom-
       assert.equal(saved.data.key, "actualize:personal:shop/returns.md:RUN-7");
     }
     if (assignee === "user") assert.match(saved.body, /Done when[\s\S]*A checked result is saved[\s\S]*Do not change billing rules/);
+    if (assignee !== "user") assert.equal(saved.body, "Inspect the synthetic record\n\nDone when: A checked result is saved");
     const firstMessage = await buildFirstMessage(db, { ...saved, startOver: false } as typeof localItem.$inferSelect, { repos: noRepos(), toolset: null, writers: [] }, ["Synthetic writer context"], "");
     for (const expected of ["A checked result is saved", "Do not change billing rules", "Effort: trace", "A decision depends on this", "Known facts", "Depends on: HT-1", "Synthetic writer context"]) assert.ok(firstMessage.includes(expected), expected);
   });

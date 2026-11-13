@@ -1,6 +1,6 @@
 import type { BacklogRow } from "./BacklogRow";
 
-// One PBI as pbi.list answers it: the Backlog row's columns a chat reads, without the PBI's texts (pbi.read gives those).
+// One PBI as pbi.list answers it: the Backlog row's columns a chat reads, without the PBI's texts (ref.read gives those).
 export interface BacklogListRow {
   adoId: number;
   title: string;

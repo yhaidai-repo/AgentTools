@@ -1,3 +1,4 @@
+import { DEFAULT_MAX_TOOL_CALLS } from "@agenttools/runtime";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { AgentRunSession } from "../AgentRunSession";
 import type { AgentRunInfo } from "../models/AgentRunInfo";
@@ -13,7 +14,7 @@ import { isEarlyStop, keepsOnlyResult, stoppedResult } from "../limits/earlyStop
 import { pbiRepoSources } from "../repos/agentRepos";
 import { closeRepos, noRepos, openRepos } from "../repos/openRepos";
 import { reposBlock } from "../repos/reposBlock";
-import { acceptanceCriteriaBlock } from "../tasks/userTasks";
+import { acceptanceCriteriaBlock, pbiAcceptanceCriteria } from "../tasks/userTasks";
 import { noteVault } from "../techWriter/taskVault";
 import { AgentToolset, grantedWriters } from "../toolset/AgentToolset";
 import { recordToolOffer } from "../toolset/recordToolOffer";
@@ -22,6 +23,7 @@ import type { GenericRun } from "./models/GenericRun";
 import { runContextBlock } from "./previousResult";
 import { runCapabilities, workspaceInput, writerWorkspace } from "./runWorkspace";
 import { settleTask } from "./settleTask";
+import { numberOption } from "../stage";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -133,7 +135,7 @@ async function prepare(context: TaskContext, session: AgentRunSession, task: Ite
     systemPrompt: [prompt.text, await environmentPromptSection(deps.docsRoot, deps.docsVaultName, agent.id), ...(await toolset.promptSections()), skills.promptSection, toolsPromptSection(tools)].filter(Boolean).join("\n\n"),
     firstMessage,
     tools,
-    limits: { maxTurns: agent.limits.maxTurns, timeoutMs: agent.limits.timeoutMinutes * 60_000 },
+    limits: { maxTurns: agent.limits.maxTurns, timeoutMs: agent.limits.timeoutMinutes * 60_000, maxToolCalls: numberOption(agent, "maxToolCalls", DEFAULT_MAX_TOOL_CALLS) },
     perRunBudgetUsd: agent.budgets.perRunUsd,
     observe: (event) => toolset.observe(event),
     hasRequiredOutput: () => toolset.result.isWritten,
@@ -167,7 +169,7 @@ async function repoSources(context: TaskContext, task: ItemRow, writers: RunWrit
 export async function buildFirstMessage(db: PowerLoomDb, task: ItemRow, run: GenericRun, writerBlocks: string[], webDocuments: string): Promise<string> {
   return [
     taskBlock(task),
-    acceptanceCriteriaBlock(task),
+    acceptanceCriteriaBlock(task, await pbiAcceptanceCriteria(db, task)),
     ...writerBlocks,
     // The task row was read before the run began, so it still holds the Start over the run clears.
     await runContextBlock(db, task),
@@ -178,13 +180,12 @@ export async function buildFirstMessage(db: PowerLoomDb, task: ItemRow, run: Gen
 }
 
 function taskBlock(task: ItemRow): string {
-  const data = (task.data ?? {}) as { why?: string; reason?: string; doneWhen?: string; outOfScope?: string; effort?: string; evidence?: unknown[]; dependsOn?: string[]; blocking?: boolean };
+  const data = (task.data ?? {}) as { why?: string; reason?: string; outOfScope?: string; effort?: string; evidence?: unknown[]; dependsOn?: string[]; blocking?: boolean };
   const lines = [
     `Id: ${task.id}`,
     `Kind: ${task.kind}`,
     `Title: ${task.title}`,
     ...(data.reason || data.why ? [`Why: ${data.reason || data.why}`] : []),
-    ...(data.doneWhen ? [`Done when: ${data.doneWhen}`] : []),
     ...(data.outOfScope ? [`Out of scope: ${data.outOfScope}`] : []),
     ...(data.effort ? [`Effort: ${data.effort}`] : []),
     ...(data.blocking !== undefined ? [`Blocking: ${data.blocking}`] : []),

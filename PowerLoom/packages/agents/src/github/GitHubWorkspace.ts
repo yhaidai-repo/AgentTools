@@ -82,7 +82,7 @@ export class GitHubWorkspace {
   }
 
   async push(copy: WorkCopy): Promise<void> {
-    await this.cache.pushBranch(copy.path, copy.branch);
+    await this.cache.pushBranch(copy.path, copy.branch, copy.base);
     copy.pushed = true;
   }
 

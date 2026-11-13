@@ -1,7 +1,7 @@
 import type { AgentDefinition } from "@agenttools/config";
 import Link from "next/link";
 import { TimeAgo } from "@/components/TimeAgo";
-import { agentColor } from "@/lib/agentColors";
+import { agentColorOf } from "@/lib/agentColors";
 import { agentsUrl } from "@/lib/agentsUrl";
 import { budgetFill } from "@/lib/budget";
 import { cronText } from "@/lib/cronText";
@@ -30,7 +30,6 @@ export function AgentsTable({ agents, totals, counts, spentToday, range, paused 
     return <p className="quiet-line">No agents yet: they appear once the agent-runner has started.</p>;
   }
 
-  const slots = new Map(agents.map((agent, slot) => [agent.id, slot]));
   const sorted = [...agents].sort((a, b) => Number(b.enabled) - Number(a.enabled) || costOf(totals, b) - costOf(totals, a));
 
   return (
@@ -41,7 +40,7 @@ export function AgentsTable({ agents, totals, counts, spentToday, range, paused 
             <tr><th>Agent</th><th className="col-runs num">Runs</th><th className="col-cost num">Cost</th><th className="col-last num">Last run</th><th className="col-act" aria-label="Actions" /></tr>
           </thead>
           <tbody>
-            {sorted.map((agent) => <AgentRow key={agent.id} agent={agent} color={agentColor(slots.get(agent.id) ?? 0)} totals={totals.get(agent.id)} counts={counts.get(agent.id)} spentToday={spentToday.has(agent.id) ? spentToday.get(agent.id)! : 0} range={range} paused={paused} />)}
+            {sorted.map((agent) => <AgentRow key={agent.id} agent={agent} color={agentColorOf(agents, agent.id)} totals={totals.get(agent.id)} counts={counts.get(agent.id)} spentToday={spentToday.has(agent.id) ? spentToday.get(agent.id)! : 0} range={range} paused={paused} />)}
           </tbody>
         </table>
       </RunNowResults>

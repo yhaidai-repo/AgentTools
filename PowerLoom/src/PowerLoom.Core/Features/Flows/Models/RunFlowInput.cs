@@ -1,9 +1,9 @@
 namespace PowerLoom.Features.Flows.Models;
 
-// Run a flow for one target of its vault: a PBI (`pbiId`), an open task (`itemId`), or a new task made for the run
-// (`title`, `description`, `acceptanceCriteria`, the `repos` its agents work in and the `pbiId` it is for, when Azure DevOps
-// is active). A task becomes the task of the flow's first agent. A new task's `approval` ("ask" when left out) goes on its
-// run config, which the run reads like any task's.
+// Run a flow for one target of its vault, always a task (plan AB): an open task (`itemId`), or a new task made for the run
+// (`title`, `description` as its one instruction, the `repos` its agents work in and the `pbiId` it is for). A task becomes
+// the task of the flow's first agent. A new task's `approval` ("ask" when left out) goes on its run config, which the run reads
+// like any task's. A PBI is no target: a sync event on a PBI makes the first task itself (FlowTriggerRuns).
 public sealed record RunFlowInput(string Vault, FlowTargetInput Target);
 
-public sealed record FlowTargetInput(string Kind, int? PbiId, string? ItemId, string? Title = null, string? Description = null, string? AcceptanceCriteria = null, List<string>? Repos = null, string? Approval = null);
+public sealed record FlowTargetInput(string Kind, int? PbiId, string? ItemId, string? Title = null, string? Description = null, List<string>? Repos = null, string? Approval = null);

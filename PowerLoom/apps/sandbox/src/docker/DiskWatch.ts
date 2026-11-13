@@ -1,8 +1,7 @@
-import { WORKSPACE } from "@powerloom/sandbox";
 import type { Outcome } from "../models/Outcome";
 import type { ContainerExec } from "./ContainerExec";
 
-// Docker Desktop's volumes have no size quota, so the workspace is measured instead: at most once a minute (du on a
+// Docker Desktop's volumes have no size quota, so the workspace (and the run's worktree) is measured instead: at most once a minute (du on a
 // big tree takes seconds), and once over the cap every new command is refused. The cap is soft: one command can pass it.
 const MEASURE_EVERY_MS = 60_000;
 const MEASURE_DEADLINE_MS = 120_000;
@@ -14,6 +13,7 @@ export class DiskWatch {
   constructor(
     private readonly exec: ContainerExec,
     private readonly capMb: number,
+    private readonly folders: readonly string[],
   ) {}
 
   async check(): Promise<Outcome<null>> {
@@ -31,9 +31,10 @@ export class DiskWatch {
       return;
     }
 
-    const result = await this.exec.run(["du", "-sxm", WORKSPACE], { deadlineMs: MEASURE_DEADLINE_MS });
+    const result = await this.exec.run(["du", "-scxm", ...this.folders], { deadlineMs: MEASURE_DEADLINE_MS });
+    const total = result.stdout.toString("utf8").trim().split("\n").at(-1) ?? "";
 
-    this.usedMb = Number.parseInt(result.stdout.toString("utf8"), 10) || this.usedMb;
+    this.usedMb = Number.parseInt(total, 10) || this.usedMb;
     this.measuredAt = Date.now();
   }
 }

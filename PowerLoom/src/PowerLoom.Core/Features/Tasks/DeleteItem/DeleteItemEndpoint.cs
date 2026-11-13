@@ -21,7 +21,7 @@ public static class DeleteItemEndpoint
         if (!deleted.Ok)
             return deleted.Problem!.ToProblemResult();
 
-        await PbiChanges.PublishAsync(db, bus, request.AdoId, Actor, cancellation);
+        await PbiChanges.PublishItemAsync(db, bus, request.AdoId, id, Actor, cancellation);
 
         return TypedResults.Ok(new DeletedItem(id));
     }

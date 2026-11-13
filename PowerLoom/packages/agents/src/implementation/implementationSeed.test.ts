@@ -114,4 +114,30 @@ describe("implementationPolicy", () => {
     assert.match((refused as { reason: string }).reason, /never pushes or opens a pull request/);
     assert.deepEqual(await implementationPolicy(call("Skill", { skill: "gsd-execute-phase", args: "1" })), { allow: true });
   });
+
+  it("refuses GSD's ship step to a run without the Skill tool: its skill file and workflow", async () => {
+    for (const [name, input] of [
+      ["Read", { file_path: ".codex/skills/gsd-ship/SKILL.md" }],
+      ["Read", { file_path: ".claude/skills/gsd-ship/SKILL.md" }],
+      ["Read", { file_path: ".codex/gsd-core/workflows/ship.md" }],
+      ["Bash", { command: "cat .codex/skills/gsd-ship/SKILL.md" }],
+    ] as const) {
+      assert.equal((await implementationPolicy(call(name, input))).allow, false, JSON.stringify(input));
+    }
+
+    assert.deepEqual(await implementationPolicy(call("Read", { file_path: ".codex/skills/gsd-execute-phase/SKILL.md" })), { allow: true });
+    assert.deepEqual(await implementationPolicy(call("Read", { file_path: "docs/shipping.md" })), { allow: true });
+  });
+
+  it("refuses the ship skill and workflow named by a glob, and lets other globs run", async () => {
+    for (const command of ["cat .codex/skills/gsd-sh*/SKILL.md", "cat .claude/skills/gsd-s?ip/SKILL.md", "cat .codex/skills/*/SKILL.md", "cat .codex/skills/gsd-[s]hip/SKILL.md", "cat .codex/gsd-core/workflows/s*.md", "ls .codex/skills/gsd-*"]) {
+      assert.equal((await implementationPolicy(call("Bash", { command }))).allow, false, command);
+    }
+
+    assert.equal((await implementationPolicy(call("Read", { file_path: ".codex/skills/gsd-sh*/SKILL.md" }))).allow, false);
+
+    for (const command of ["cat .codex/skills/gsd-plan*/SKILL.md", "cat .codex/skills/gsd-exec?te-phase/SKILL.md", "cat .codex/gsd-core/workflows/plan*.md", "grep -rn ship src/*.ts"]) {
+      assert.deepEqual(await implementationPolicy(call("Bash", { command })), { allow: true }, command);
+    }
+  });
 });
