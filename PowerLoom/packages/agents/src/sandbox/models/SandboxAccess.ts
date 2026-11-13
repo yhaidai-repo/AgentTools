@@ -1,7 +1,7 @@
 import type { FeedCredential, SandboxClient } from "@powerloom/sandbox";
 
 // The sandbox service while the host has one (SANDBOX_URL and SANDBOX_TOKEN set): its client, where it points, and
-// the run's vault's own part (Settings → Data access → Sandbox, its Azure DevOps feeds, and the vault settings
+// the run's vault's own part (Configuration → Agents → Sandbox, its Azure DevOps feeds, and the vault settings
 // `packageFeeds` and `repoCommands`).
 export interface SandboxAccess {
   client: SandboxClient;

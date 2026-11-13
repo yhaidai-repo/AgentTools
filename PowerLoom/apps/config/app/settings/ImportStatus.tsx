@@ -1,36 +1,28 @@
-import type { ImportRunStatus, ImportSourceActivity, ImportSourceStatus } from "@powerloom/core";
-import { TimeAgo } from "@powerloom/ui";
+import { mailboxHasProblem } from "@/lib/mailboxStatus";
+import type { MailboxValues } from "@/lib/mailSettings";
+import { MailboxStatus } from "./MailboxStatus";
 
-// Each source as the import job last saw it, and when it last imported something; a quiet source (it may be broken)
-// gets an amber dot, never red text (user decision 2026-10-18).
-export function ImportStatus({ status, activity }: { status: ImportRunStatus | null; activity: ImportSourceActivity[] }) {
-  if (!status) {
-    return <p className="hint">Not run yet (Backlog → Import now, or wait for the schedule).</p>;
+// The sources of the mail sync as they are now: each connected mailbox, with how its last sync went (the same line as on its row in
+// Integrations → Mail). An amber dot for a mailbox that can't be read or gave up on mails, never red text (user decision 2026-10-18).
+// `mailboxes` is null while PowerLoom isn't reachable.
+export function ImportStatus({ mailboxes }: { mailboxes: MailboxValues[] | null }) {
+  if (mailboxes === null) {
+    return <p className="hint">PowerLoom isn&apos;t reachable: the mailboxes can&apos;t be read.</p>;
   }
 
-  if (!status.configured) {
-    return <p className="text-warn">No mailbox has been read yet: connect one in Integrations → Mail.</p>;
+  if (mailboxes.length === 0) {
+    return <p className="text-warn">No mailbox connected: add one in Integrations → Mail.</p>;
   }
 
   return (
     <div className="source-rows">
-      <p className="hint">Last run <TimeAgo date={status.checkedAt} />.</p>
-      {/* Older saved statuses may still contain the retired generic inbox source until the next import run. */}
-      {status.sources.filter((source) => source.source !== "inbox").map((source) => <SourceRow key={source.source} source={source} activity={activity.find((entry) => entry.source === source.source)} />)}
-    </div>
-  );
-}
-
-function SourceRow({ source, activity }: { source: ImportSourceStatus; activity: ImportSourceActivity | undefined }) {
-  return (
-    <div className="source-row">
-      <span className={activity?.isQuiet ? "dot warn" : "dot ok"} />
-      <span>{source.source}</span>
-      <span className="hint">{source.waiting} waiting · {source.failed} failed</span>
-      <small className={activity?.isQuiet ? "text-warn" : undefined}>
-        {activity ? <>last import <TimeAgo date={activity.lastImportAt} /></> : "nothing imported yet"}
-        {activity?.isQuiet && ": nothing for over a day, is the source still running?"}
-      </small>
+      {mailboxes.map((mailbox) => (
+        <div key={mailbox.id} className="source-row">
+          <span className={mailboxHasProblem(mailbox) ? "dot warn" : "dot ok"} />
+          <span>{mailbox.name}</span>
+          <MailboxStatus mailbox={mailbox} className="hint" />
+        </div>
+      ))}
     </div>
   );
 }

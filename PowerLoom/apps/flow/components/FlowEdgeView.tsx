@@ -12,20 +12,17 @@ const EDGE_HIT_WIDTH = 20;
 // How far the controls sit above the cards' layer: more than the lift of a selected card, so they stay on top where they reach over one.
 const EDGE_CONTROLS_RAISE = 2000;
 
-const EDGE_KINDS: EdgeKind[] = ["required", "optional"];
-
-const KIND_LABELS: Record<EdgeKind, string> = { required: "Required", optional: "Optional" };
-
 // What hovering the line says (the native tooltip), since the line carries no text.
 const KIND_TIPS: Record<EdgeKind, string> = {
-  required: "Required: the agent must hand off · click to select",
-  optional: "Optional: the agent may create this task · click to select"
+  required: "Required: the agent must hand off · click to make optional",
+  optional: "Optional: the agent may create this task · click to make required"
 };
 
 // An edge with its kind drawn by the line alone: solid for required (the source's agent must hand off to the target), dashed
-// for optional (it may create the target). Hovering the line tells the kind. A selected edge shows its controls at the
-// midpoint, above the line so they never sit on it or on a card (on an edge too short to hold them between its cards, above
-// both cards; lib/edgeControls): a × that removes it (Delete works too) and a Required | Optional switch.
+// for optional (it may create the target). Hovering the line tells the kind; a click on it switches the kind and selects it
+// (the workspace's onEdgeClick, and Enter or Space on the focused line). A selected edge shows its × at the midpoint, above
+// the line so it never sits on it or on a card (on an edge too short to hold it between its cards, above both cards;
+// lib/edgeControls): it removes the edge (Delete works too).
 export function FlowEdgeView({ id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd, selected }: EdgeProps<FlowEdge>) {
   const kind = data?.kind ?? "required";
   const layer = useStore(useCallback((state: ReactFlowState) => edgeLayer(state, source, target), [source, target]));
@@ -39,40 +36,18 @@ export function FlowEdgeView({ id, source, target, sourceX, sourceY, targetX, ta
       <BaseEdge id={id} path={path} markerEnd={markerEnd} className={kind} interactionWidth={EDGE_HIT_WIDTH} style={selected ? { stroke: "var(--xy-edge-stroke-selected)" } : undefined} />
       {selected && (
         <EdgeLabelRenderer>
-          <EdgeControls id={id} kind={kind} style={place} />
+          <EdgeControls id={id} style={place} />
         </EdgeLabelRenderer>
       )}
     </>
   );
 }
 
-function EdgeControls({ id, kind, style }: { id: string; kind: EdgeKind; style: CSSProperties }) {
+function EdgeControls({ id, style }: { id: string; style: CSSProperties }) {
   return (
     <div className="edge-label nodrag nopan" style={style}>
       <RemoveButton id={id} />
-      <KindSwitch id={id} kind={kind} />
     </div>
-  );
-}
-
-function KindSwitch({ id, kind }: { id: string; kind: EdgeKind }) {
-  return (
-    <div className="edge-kind-switch" role="group" aria-label="Connection kind">
-      {EDGE_KINDS.map((option) => (
-        <KindOption key={option} id={id} option={option} active={option === kind} />
-      ))}
-    </div>
-  );
-}
-
-function KindOption({ id, option, active }: { id: string; option: EdgeKind; active: boolean }) {
-  const { updateEdgeData } = useReactFlow();
-  const choose = () => updateEdgeData(id, { kind: option });
-
-  return (
-    <button type="button" className={`edge-kind-option${active ? " active" : ""}`} aria-pressed={active} onClick={choose}>
-      {KIND_LABELS[option]}
-    </button>
   );
 }
 

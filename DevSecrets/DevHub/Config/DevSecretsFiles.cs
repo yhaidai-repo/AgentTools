@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using DevSecrets.DevHub.Models;
@@ -5,15 +6,41 @@ using Microsoft.Extensions.Options;
 
 namespace DevSecrets.DevHub.Config;
 
-// The DevSecrets files, read fresh on every call: services.json and map.json next to the scripts (in git), the named
-// values in values.<name>.json (outside git).
+// The DevSecrets files, read fresh on every call: the project's manifest.json and map.json (outside git, in the project
+// folder), the named values in values.<name>.json (outside git).
 public sealed partial class DevSecretsFiles(IOptions<DevHubOptions> options)
 {
     public const string ExtendsKey = "$extends";
 
-    public JsonObject ReadServices() => ReadObject(Path.Combine(options.Value.ScriptsDir, "services.json"));
+    private static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-    public JsonObject ReadMap() => ReadObject(Path.Combine(options.Value.ScriptsDir, "map.json"));
+    public JsonObject ReadManifest() => ReadLenient(ManifestPath);
+
+    // The manifest's resources: what the UI calls apps.
+    public JsonObject ReadServices() => ResourcesOf(ReadManifest());
+
+    public JsonObject ReadMap() => ReadLenient(MapPath);
+
+    // The UI writes both files as plain JSON: a file with comments or trailing commas (which the AppHost and the scripts
+    // accept) would lose them silently, so a change is refused until the file is edited by hand.
+    public string? CommentsRefusal() =>
+        new[] { ManifestPath, MapPath }.Where(HasCommentsOrTrailingCommas).Select(Path.GetFileName).FirstOrDefault() is { } name
+            ? $"{name} has comments or trailing commas: saving from the UI would drop them. Edit the file by hand."
+            : null;
+
+    public static JsonObject ResourcesOf(JsonObject manifest)
+    {
+        if (manifest["resources"] is JsonObject existing)
+        {
+            return existing;
+        }
+
+        var created = new JsonObject();
+
+        manifest["resources"] = created;
+
+        return created;
+    }
 
     // The environments: "dev", "local", … from values.<name>.json.
     public string[] ValuesFileNames()
@@ -35,7 +62,28 @@ public sealed partial class DevSecretsFiles(IOptions<DevHubOptions> options)
     // Guards the file name against paths: it comes from the URL.
     public static bool IsValuesFileName(string file) => ValuesFileName().IsMatch(file);
 
+    private string ManifestPath => Path.Combine(options.Value.ProjectDir, StoreFileWriter.ManifestFile);
+
+    private string MapPath => Path.Combine(options.Value.ProjectDir, StoreFileWriter.MapFile);
+
     private static JsonObject ReadObject(string path) => JsonNode.Parse(File.ReadAllText(path))?.AsObject() ?? [];
+
+    private static JsonObject ReadLenient(string path) =>
+        JsonNode.Parse(File.ReadAllText(path), documentOptions: Lenient)?.AsObject() ?? [];
+
+    private static bool HasCommentsOrTrailingCommas(string path)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(path));
+
+            return false;
+        }
+        catch (JsonException)
+        {
+            return true;
+        }
+    }
 
     [GeneratedRegex("^[a-z0-9-]+$")]
     private static partial Regex ValuesFileName();

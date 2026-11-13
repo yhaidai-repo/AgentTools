@@ -41,9 +41,9 @@ public sealed class ConfigProblems(ScriptCheck check, DevSecretsFiles files, Con
     }
 
     private static IEnumerable<ConfigProblem> ProjectsWithoutApp(IEnumerable<ProjectView> projects) =>
-        projects.Where(project => project.App is null).Select(project => new ConfigProblem("warning", "map.json", $"{project.Project} belongs to no app in services.json: no stack starts or configures it"));
+        projects.Where(project => project.App is null).Select(project => new ConfigProblem("warning", "map.json", $"{project.Project} belongs to no resource of the manifest: no stack starts or configures it"));
 
     private static IEnumerable<ConfigProblem> RunProjectsNotListed(IEnumerable<AppView> apps) =>
         apps.Where(app => app.Run?.Project is not null && !app.Projects.Contains(app.Run.Project))
-            .Select(app => new ConfigProblem("warning", "services.json", $"{app.Name} starts {app.Run!.Project}, which is not in its projects: that project gets no configuration"));
+            .Select(app => new ConfigProblem("warning", "manifest.json", $"{app.Name} starts {app.Run!.Project}, which is not in its projects: that project gets no configuration"));
 }

@@ -10,7 +10,7 @@ using Wolverine.Http;
 
 namespace PowerLoom.GoogleDriveIntegration.Features.Connection;
 
-// Settings → Data access → Google Drive (user decision 2026-10-25). Which agents may read it is each agent's own switch
+// Configuration → Data → Google Drive (user decision 2026-10-25). Which agents may read it is each agent's own switch
 // (the `readGoogleDrive` integration in its Config).
 public static class GoogleDriveEndpoints
 {

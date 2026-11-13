@@ -1,6 +1,6 @@
 namespace DevSecrets.DevHub.Models;
 
-// One app of services.json as the UI shows it: where it answers on this PC ("<app>-url" of values.local.json) and where
+// One resource of manifest.json as the UI shows it: where it answers on this PC ("<app>-url" of values.local.json) and where
 // calls to it go in the environment (Remote).
 public sealed record AppView(
     string Name,

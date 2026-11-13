@@ -79,7 +79,7 @@ button.small {
   stroke-dasharray: 7 5;
 }
 
-/* What a selected edge shows above its midpoint: the remove × and the kind switch beside it, the pair centred on the midpoint. */
+/* What a selected edge shows above its midpoint: the remove ×, centred on the midpoint. */
 .edge-label {
   position: absolute;
   display: flex;
@@ -111,8 +111,7 @@ button.small {
   box-shadow: none;
 }
 
-/* The Required | Optional switch of a connection and the pipeline header's Ask | Auto switch: the current choice is lit. */
-.edge-kind-switch,
+/* The pipeline header's Ask | Auto switch: the current choice is lit. */
 .approval-switch {
   display: flex;
   overflow: hidden;
@@ -126,7 +125,6 @@ button.small {
   flex: none;
 }
 
-.edge-kind-option,
 .approval-option {
   padding: 1px 9px;
   font: 500 11px/1.6 var(--font-sans);
@@ -137,14 +135,11 @@ button.small {
   box-shadow: none;
 }
 
-.edge-kind-option.active,
 .approval-option.active {
   color: var(--text);
   background: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
-.edge-kind-option:hover,
-.edge-kind-option:focus-visible,
 .approval-option:hover:not(:disabled),
 .approval-option:focus-visible {
   filter: none;

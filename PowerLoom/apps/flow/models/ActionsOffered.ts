@@ -2,4 +2,6 @@
 export interface ActionsOffered {
   rerun: boolean;
   startOver: boolean;
+  /** While it runs, on its card (the page has its own Cancel button). */
+  cancel: boolean;
 }

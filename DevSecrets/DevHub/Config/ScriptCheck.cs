@@ -4,7 +4,7 @@ using DevSecrets.DevHub.Models;
 namespace DevSecrets.DevHub.Config;
 
 // Use-DevSecrets.ps1 -All -Check: the scripts' own validation of every project with one values file, on the real
-// services.json and map.json or on a candidate copy (DEV_SECRETS_STORE_DIR).
+// the project's manifest.json and map.json or on a candidate copy (DEV_SECRETS_STORE_DIR).
 public sealed class ScriptCheck(ScriptRunner runner)
 {
     private const string CheckScript = "Use-DevSecrets.ps1";

@@ -1,4 +1,4 @@
-/** Re-run and Start over of one execution, as a page or card uses them. */
+/** Re-run, Start over and Cancel of one execution, as a page or card uses them. */
 export interface ExecutionActions {
   /** An action is under way. */
   busy: boolean;
@@ -6,4 +6,5 @@ export interface ExecutionActions {
   problem: string | null;
   rerun(): Promise<void>;
   startOver(): Promise<void>;
+  cancel(): Promise<void>;
 }

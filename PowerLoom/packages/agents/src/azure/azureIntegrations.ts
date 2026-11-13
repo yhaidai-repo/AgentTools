@@ -11,22 +11,22 @@ export const AZURE_INTEGRATION_SPECS: AgentIntegrationSpec[] = [
   {
     key: AZURE_ACCESS_INTEGRATION,
     label: "Azure access (read)",
-    description: "The agent may read Azure with the vault's sign-in (Settings → Read Azure) through Microsoft's Azure MCP Server, read-only: App Insights and Log Analytics queries, metrics and activity logs, Service Bus queue and topic counts, resource groups and subscriptions. It sees what the signed-in account sees.",
+    description: "The agent may read Azure with the vault's sign-in (Configuration → Integrations → Azure) through Microsoft's Azure MCP Server, read-only: App Insights and Log Analytics queries, metrics and activity logs, Service Bus queue and topic counts, resource groups and subscriptions. It sees what the signed-in account sees.",
   },
   {
     key: READ_COSMOS_INTEGRATION,
     label: "Read Azure: Cosmos DB",
-    description: "The agent may list and query the vault's enabled Cosmos DB accounts (Settings → Read Azure → Cosmos DB) with the sign-in's read-only keys.",
+    description: "The agent may list and query the vault's enabled Cosmos DB accounts (Configuration → Integrations → Cosmos DB) with the sign-in's read-only keys.",
   },
   {
     key: READ_MONGO_INTEGRATION,
     label: "Read Azure: Mongo",
-    description: "The agent may list, find and aggregate documents in the vault's enabled Mongo resources (Settings → Read Azure → Mongo), read-only: Cosmos DB for MongoDB accounts with the read-only connection string the sign-in fetches at call time, other Mongo servers with their stored connection string.",
+    description: "The agent may list, find and aggregate documents in the vault's enabled Mongo resources (Configuration → Integrations → Mongo), read-only: Cosmos DB for MongoDB accounts with the read-only connection string the sign-in fetches at call time, other Mongo servers with their stored connection string.",
   },
   {
     key: READ_SERVICE_BUS_INTEGRATION,
     label: "Read Azure: Service Bus",
-    description: "The agent may peek messages in the vault's enabled Service Bus namespaces (Settings → Read Azure → Service Bus) with each namespace's Listen-only connection string. Peek only; nothing is received. Counts come with Azure access.",
+    description: "The agent may peek messages in the vault's enabled Service Bus namespaces (Configuration → Integrations → Service Bus) with each namespace's Listen-only connection string. Peek only; nothing is received. Counts come with Azure access.",
   },
 ];
 

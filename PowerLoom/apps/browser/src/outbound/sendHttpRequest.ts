@@ -72,7 +72,7 @@ function tunnelOutcome(answer: IncomingMessage, socket: Socket, target: string):
 
   socket.destroy();
 
-  return { ok: false, status: answer.statusCode === 403 ? 403 : 502, reason: `The egress proxy refused ${target} (${answer.statusCode}): only the vault's browser origins are reachable (Settings → Data access → Browser).` };
+  return { ok: false, status: answer.statusCode === 403 ? 403 : 502, reason: `The egress proxy refused ${target} (${answer.statusCode}): only the vault's browser origins are reachable (Configuration → Agents → Browser).` };
 }
 
 function sendBody(request: ClientRequest, body: string | null): Promise<Outcome<IncomingMessage>> {

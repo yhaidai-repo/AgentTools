@@ -1,6 +1,6 @@
 namespace DevSecrets.DevHub.Models;
 
-// How the stack runner starts an app (services.json "run"); Kind is set for non-dotnet apps (the RabbitMQ container).
+// How the stack runner starts an app (the manifest resource); Kind is set for a container (RabbitMQ, Redis).
 public sealed record AppRun(
     string? Kind,
     string? Project,

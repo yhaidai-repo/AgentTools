@@ -6,7 +6,7 @@ import { KeptForm, ResultLine, SettingsHead } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
 import { saveBrowserAction } from "./actions";
 
-// Settings → Data access → Browser (docs/browser-service.md, user decision 2026-10-30): PowerLoom's own headless
+// Configuration → Agents → Browser (docs/browser-service.md, user decision 2026-10-30): PowerLoom's own headless
 // browser for this vault's agents, and the origins it may reach through the egress proxy. Which agents get it is each
 // agent's own switch.
 export function BrowserForm({ settings }: { settings: BrowserSettings }) {

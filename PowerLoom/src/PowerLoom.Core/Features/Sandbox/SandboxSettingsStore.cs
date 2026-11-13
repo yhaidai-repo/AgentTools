@@ -6,7 +6,7 @@ using PowerLoom.Persistence.Settings;
 
 namespace PowerLoom.Features.Sandbox;
 
-// Settings → Data access → Sandbox (design agent-sandbox, phase 3b): the hosts a vault's package restores may reach and
+// Configuration → Agents → Sandbox (design agent-sandbox, phase 3b): the hosts a vault's package restores may reach and
 // the image its sandboxes start from. The agent-runner reads the same key for every restore and sandbox.
 public sealed partial class SandboxSettingsStore(PowerLoomDbContext db)
 {

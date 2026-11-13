@@ -16,7 +16,7 @@ type SensitiveDataFormProps = {
   optionalTypes: SensitiveType[];
 };
 
-// Settings → Data access → Sensitive data: one row and one Save for every type (user decision 2026-11-09). The
+// Configuration → Agents → Sensitive data: one row and one Save for every type (user decision 2026-11-09). The
 // PowerLoom-wide types (the Operations setting alwaysHiddenTypes, secrets locked on) and the ones this vault adds on top
 // (tagged "this vault") are still two settings; the action saves both. A disabled checkbox is not posted, so the hidden
 // input keeps the locked type in the form.

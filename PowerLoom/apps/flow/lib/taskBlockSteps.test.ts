@@ -26,6 +26,14 @@ function stepsOf(tasks: TaskBlockTask[], status: "running" | "done" = "running")
 }
 
 describe("blockStepsOf", () => {
+  it("leaves out a step only optional connections lead to while it has no task, and shows it once it has one", () => {
+    const withDocs: FlowDefinition = { ...definition, nodes: [...definition.nodes, { id: "docs", type: "agent", agent: "writer", kind: "docs", title: "Docs", position: at }], edges: [...definition.edges, { id: "e2", from: "build", to: "docs", kind: "optional" }] };
+    const docs = task("XT-9", "docs", { kind: "docs", assignee: "agent:writer", status: "open", data: { key: "FX-1:docs", dependsOn: null } });
+
+    assert.deepEqual(blockStepsOf({ id: "FX-1", status: "running", tasks: [] }, withDocs, agents).map((step) => step.key), ["plan", "build"]);
+    assert.deepEqual(blockStepsOf({ id: "FX-1", status: "running", tasks: [docs] }, withDocs, agents).map((step) => step.key), ["plan", "build", "docs"]);
+  });
+
   it("orders the agent steps as the flow runs them, not as the canvas lists them", () => {
     const steps = stepsOf([]);
 

@@ -5,7 +5,7 @@ using PowerLoom.SqlIntegration.Settings;
 
 namespace PowerLoom.SqlIntegration.Features.LocalSql;
 
-// Settings → Local SQL: the vault's switch and its connections, kept apart from Read SQL's. A connection is added once and
+// Configuration → Data → Local SQL: the vault's switch and its connections, kept apart from Read SQL's. A connection is added once and
 // then only switched or removed; its string is never read back by the page. Saving one is refused unless its host is on
 // this PC or a container PowerLoom started (LocalSqlHostCheck), and a name Read SQL uses is refused too, so a tool call
 // can't mean either server.

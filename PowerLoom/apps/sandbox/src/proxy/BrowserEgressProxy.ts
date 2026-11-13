@@ -54,7 +54,7 @@ export class BrowserEgressProxy {
     }
 
     if (verdict === "refuse") {
-      client.end(`HTTP/1.1 403 Forbidden\r\n\r\n${target.host}:${target.port} is not one of the vault's browser origins (Settings → Data access → Browser)\r\n`);
+      client.end(`HTTP/1.1 403 Forbidden\r\n\r\n${target.host}:${target.port} is not one of the vault's browser origins (Configuration → Agents → Browser)\r\n`);
 
       return;
     }
@@ -89,7 +89,7 @@ export class BrowserEgressProxy {
 
     if (verdict === "refuse") {
       response.writeHead(403, { "Content-Type": "text/plain" });
-      response.end(`${url.origin} is not one of the vault's browser origins (Settings → Data access → Browser)\n`);
+      response.end(`${url.origin} is not one of the vault's browser origins (Configuration → Agents → Browser)\n`);
 
       return;
     }

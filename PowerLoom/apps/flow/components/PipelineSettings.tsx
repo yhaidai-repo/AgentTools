@@ -19,7 +19,7 @@ interface SettingsProps {
 
 // The flow's own settings in its header (user decision 2026-11-09), in the canvas's minimal look (user decision 2026-11-11):
 // the pages' pill dropdown (as the Tasks page's filters) with a lightning icon and the trigger's name, picking the sync event
-// that starts the flow (None = by hand only); the icon is lit while one is set, with an amber dot while other flows share it (each event starts a paid run in each, said on hover); and an Ask | Auto switch,
+// that starts the flow (Manual = by hand only); the icon is lit while one is set, with an amber dot while other flows share it (each event starts a paid run in each, said on hover); and an Ask | Auto switch,
 // whether a person approves each step, for every execution. Saved with the pipeline. New mail opens its small filter (mailbox,
 // sender, subject) in the same menu, and the pill then names the sender it waits for (and says when its mailbox was removed). The canvas has no ui-views scope, so
 // the trigger's menu carries it: the shared dropdown's look is scoped to it.

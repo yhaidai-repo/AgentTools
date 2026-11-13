@@ -2,13 +2,15 @@
 
 import { Background, ConnectionMode, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow, type DefaultEdgeOptions, type EdgeTypes, type NodeTypes } from "@xyflow/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { confirmDialog } from "@powerloom/ui";
 import type { AgentPalette } from "@/lib/agents";
+import { isEdgeToggleKey, isPlainClick, withEdgeLabels } from "@/lib/edgeKind";
 import { dimmedChips, workspaceLoops } from "@/lib/loopChips";
 import { withLoopMaxKept } from "@/lib/loopMaxKept";
 import { matchingPipelines, pipelineAt, pipelineOf, targetPipeline, withFrames } from "@/lib/workspace";
 import type { CanvasNode } from "@/models/CanvasNode";
+import type { FlowEdge } from "@/models/FlowDefinition";
 import type { FlowAgent } from "@/models/FlowAgent";
 import type { MailboxChoice } from "@/models/MailboxChoice";
 import type { PipelineActions } from "@/models/PipelineActions";
@@ -97,6 +99,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, vault, focusFlo
   const minimap = useMemo(() => minimapLooks(palette.colors), [palette.colors]);
   const loops = useMemo(() => workspaceLoops(graph.nodes, graph.edges, prefs.collapsed), [graph.nodes, graph.edges, prefs.collapsed]);
   const loopChips = useMemo(() => dimmedChips(loops.chips, dimmed), [loops.chips, dimmed]);
+  const drawnEdges = useMemo(() => withEdgeLabels(graph.edges, graph.nodes), [graph.edges, graph.nodes]);
   const loopMaxima = useRef(new Map<string, number>());
 
   useLeaveWarning(dirtyCount > 0);
@@ -211,6 +214,22 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, vault, focusFlo
     graph.actions.addAgent(target, agent, point);
   };
 
+  // A click on a connection also selects it (React Flow does that); Enter and Space on the focused line do the same pair.
+  const onEdgeClick = (event: MouseEvent, edge: FlowEdge) => {
+    if (isPlainClick(event)) {
+      graph.actions.toggleEdgeKind(edge.id);
+    }
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const id = isEdgeToggleKey(event.key) && !event.repeat ? focusedEdgeId(event.target) : null;
+
+    if (id !== null) {
+      event.preventDefault();
+      graph.actions.toggleEdgeKind(id);
+    }
+  };
+
   const startsFitted = prefs.viewport === null || focusFlowId !== null;
   // A new object on every render would replace the options of a fitView call still queued in React Flow's store.
   const initialFit = useMemo(() => ({ padding: focusFlowId ? 0.2 : 0.15, maxZoom: 1, nodes: focusFlowId ? [{ id: focusFlowId }] : undefined }), [focusFlowId]);
@@ -221,7 +240,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, vault, focusFlo
         {prefs.ready && (
           <ReactFlow
             nodes={drawn}
-            edges={graph.edges}
+            edges={drawnEdges}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
             defaultEdgeOptions={defaultEdgeOptions}
@@ -229,6 +248,8 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, vault, focusFlo
             onNodesChange={graph.onNodesChange}
             onEdgesChange={graph.onEdgesChange}
             onConnect={graph.actions.connect}
+            onEdgeClick={onEdgeClick}
+            onKeyDown={onKeyDown}
             isValidConnection={graph.actions.isValidConnection}
             onNodeClick={(_event, node) => setActiveId(pipelineOf(node as CanvasNode))}
             onNodeDragStart={(_event, node) => setActiveId(pipelineOf(node as CanvasNode))}
@@ -241,7 +262,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, vault, focusFlo
             defaultViewport={prefs.viewport ?? undefined}
             fitView={startsFitted}
             fitViewOptions={initialFit}
-            proOptions={{ hideAttribution: false }}
+            proOptions={{ hideAttribution: true }}
           >
             <Background gap={24} />
             <LoopChips chips={loopChips} />
@@ -260,4 +281,9 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, vault, focusFlo
       </div>
     </PipelineContext.Provider>
   );
+}
+
+// The id of the connection the key was pressed on, or null for a key pressed anywhere else (the × inside a selected connection's controls is not on the line).
+function focusedEdgeId(target: EventTarget): string | null {
+  return target instanceof Element ? (target.closest(".react-flow__edge")?.getAttribute("data-id") ?? null) : null;
 }

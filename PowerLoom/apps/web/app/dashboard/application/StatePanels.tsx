@@ -68,13 +68,14 @@ function MessagingPanel({ messaging }: { messaging: SystemStatus["messaging"] })
   );
 }
 
-// The vault's Azure DevOps sync and mail import, Confluence, then the outside systems the agents read, each once.
+// The vault's Azure DevOps sync, mail sync, Confluence, then the outside systems the agents read, each once.
 function IntegrationsPanel({ status, vault }: { status: SystemStatus; vault: VaultStatus | null }) {
   const outsideTones = status.outside.map((entry) => toneOfState(entry.state));
 
   return (
     <Panel title="Integrations" aside={<small>this vault</small>} tone={worstProblemTone(outsideTones)}>
       <AdoRows vault={vault} />
+      <MailRow vault={vault} />
       <StatusRow name="Confluence" value={status.confluenceConfigured ? "configured" : "off"} tone={status.confluenceConfigured ? "good" : "plain"} />
       {status.outside.length > 0 && <p className="panel-subhead">Agents read</p>}
       {status.outside.map((entry) => (
@@ -104,9 +105,13 @@ function AdoRows({ vault }: { vault: VaultStatus | null }) {
     <>
       <StatusRow name="PBI sync" value={<TimeAgo date={vault.lastPbiSyncAt} />} tone="good" />
       <StatusRow name="PR check" value={<TimeAgo date={vault.lastPullRequestSyncAt} />} tone="good" />
-      {vault.importConfigured && <StatusRow name="Mail import" value={<TimeAgo date={vault.importCheckedAt} />} tone="good" />}
     </>
   );
+}
+
+// When the mail sync last looked at the connected mailboxes: needs no Azure DevOps, and is gone again once the last mailbox is.
+function MailRow({ vault }: { vault: VaultStatus | null }) {
+  return vault?.importConfigured ? <StatusRow name="Mail sync" value={<TimeAgo date={vault.importCheckedAt} />} tone="good" /> : null;
 }
 
 // A panel breathes only for a problem; healthy panels stay plain.

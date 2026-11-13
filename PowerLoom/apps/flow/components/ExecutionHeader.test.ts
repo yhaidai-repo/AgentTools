@@ -10,7 +10,7 @@ import { ExecutionHeader } from "./ExecutionHeader";
 Object.assign(globalThis, { React });
 
 const execution = (status: ExecutionView["status"], extra: Partial<ExecutionView> = {}): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "" }, definition: { nodes: [], edges: [] }, steps: [], runs: [], loops: [], progress: { done: 0, total: 0 }, startedBy: "Start over of FX-1", startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] }, ...extra });
-const actions: ExecutionActions = { busy: false, problem: null, rerun: async () => undefined, startOver: async () => undefined };
+const actions: ExecutionActions = { busy: false, problem: null, rerun: async () => undefined, startOver: async () => undefined, cancel: async () => undefined };
 
 function header(view: ExecutionView, options: { busy?: boolean; isCancelling?: boolean; labels?: Map<string, string> } = {}): string {
   return renderToStaticMarkup(createElement(ExecutionHeader, { execution: view, labels: options.labels ?? new Map(), busy: options.busy ?? false, isCancelling: options.isCancelling ?? false, onCancel: () => undefined, actions }));
@@ -64,11 +64,16 @@ describe("the execution page's actions", () => {
 describe("a card's menu", () => {
   const menu = (view: ExecutionView) => renderToStaticMarkup(createElement(CardMenu, { view, actions }));
 
-  it("is there for every execution that can be re-run or started over, and not for one that was started over", () => {
+  it("is there for every execution that can be re-run, started over or cancelled, and not for a finished one that was started over", () => {
     for (const status of ["failed", "cancelled", "done", "running"] as const) {
       assert.match(menu(execution(status)), /aria-label="Execution actions"/, status);
+    }
+
+    for (const status of ["failed", "cancelled", "done"] as const) {
       assert.equal(menu(execution(status, { startedOverAs: "FX-4" })), "", status);
     }
+
+    assert.match(menu(execution("running", { startedOverAs: "FX-4" })), /aria-label="Execution actions"/);
   });
 });
 

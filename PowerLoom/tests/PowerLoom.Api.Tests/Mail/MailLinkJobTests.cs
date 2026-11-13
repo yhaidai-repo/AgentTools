@@ -154,6 +154,21 @@ public sealed class MailLinkJobTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Contains(new ImportSourceStatus("Work imap", 0, 0), status.Sources);
     }
 
+    [Fact]
+    public async Task A_vault_with_no_connected_mailbox_has_no_sources_left_from_an_earlier_status()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await VaultSettings.SaveAsync(db, PowerLoomHost.Vault, "importStatus", new ImportRunStatus(true, DateTime.UtcNow.AddDays(-30).ToString("O"), [new ImportSourceStatus("outlook", 0, 0)]), CancellationToken.None);
+        await _kit.SyncAsync();
+
+        var status = await VaultSettings.ReadAsync<ImportRunStatus>(db, PowerLoomHost.Vault, "importStatus", CancellationToken.None);
+
+        Assert.False(status!.Configured);
+        Assert.Empty(status.Sources);
+    }
+
     private async Task<bool> ExistsAsync(int adoId)
     {
         using var scope = host.Host.Services.CreateScope();

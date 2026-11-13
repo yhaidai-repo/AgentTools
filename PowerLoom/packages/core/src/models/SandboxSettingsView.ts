@@ -1,6 +1,6 @@
 import type { PackageFeedView } from "./PackageFeedView";
 
-// Settings → Data access → Sandbox as a chat may read it: the image, the package hosts and the private feeds without their tokens.
+// Configuration → Agents → Sandbox as a chat may read it: the image, the package hosts and the private feeds without their tokens.
 export interface SandboxSettingsView {
   /** A name from the sandbox image catalog; empty for the catalog's first image. */
   image: string;

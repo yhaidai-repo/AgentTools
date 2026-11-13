@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace DevSecrets.DevHub.Config;
 
-// The UI's changes to services.json and map.json. Each change is made on a candidate copy, checked by the scripts
+// The UI's changes to the project's manifest.json (its resources) and map.json. Each change is made on a candidate copy, checked by the scripts
 // (Use-DevSecrets.ps1 -Check on the copy, per values file) and written only when it adds no error the files didn't
 // already have. Expected refusals are results.
 public sealed partial class ConfigEditor(DevSecretsFiles files, ScriptCheck check, IOptions<DevHubOptions> options)
@@ -49,30 +49,36 @@ public sealed partial class ConfigEditor(DevSecretsFiles files, ScriptCheck chec
 
     private async Task<HubResult> ChangeLockedAsync(Func<JsonObject, JsonObject, HubResult?> change, CancellationToken cancellationToken)
     {
-        var services = files.ReadServices();
+        if (files.CommentsRefusal() is { } commentsRefusal)
+        {
+            return HubResult.Conflict(commentsRefusal);
+        }
+
+        var manifest = files.ReadManifest();
+        var services = DevSecretsFiles.ResourcesOf(manifest);
         var map = files.ReadMap();
         var refusal = change(services, map);
 
         if (refusal is not null)
             return refusal;
 
-        var newErrors = await NewErrorsAsync(services, map, cancellationToken);
+        var newErrors = await NewErrorsAsync(manifest, map, cancellationToken);
 
         if (newErrors.Count > 0)
             return HubResult.Conflict($"Not saved, the scripts would refuse it: {string.Join(" | ", newErrors)}");
 
-        StoreFileWriter.Write(options.Value.ScriptsDir, services, map);
+        StoreFileWriter.Write(options.Value.ProjectDir, manifest, map);
 
         return HubResult.Ok();
     }
 
-    private async Task<IReadOnlyList<string>> NewErrorsAsync(JsonObject services, JsonObject map, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<string>> NewErrorsAsync(JsonObject manifest, JsonObject map, CancellationToken cancellationToken)
     {
         var folder = Directory.CreateTempSubdirectory("devsecrets-check-").FullName;
 
         try
         {
-            StoreFileWriter.Write(folder, services, map);
+            StoreFileWriter.Write(folder, manifest, map);
 
             return await NewErrorsInAsync(folder, cancellationToken);
         }
@@ -171,7 +177,7 @@ public sealed partial class ConfigEditor(DevSecretsFiles files, ScriptCheck chec
         if (!MapChanges.HasProject(map, project))
             return HubResult.NotFound($"No project {project}.");
 
-        var starter = services.FirstOrDefault(app => app.Value?["run"]?["project"]?.ToString() == project).Key;
+        var starter = services.FirstOrDefault(app => ManifestResources.RunProject(app.Value!.AsObject()) == project).Key;
 
         return starter is null ? null : HubResult.Conflict($"{starter} starts {project}: change what it starts first.");
     }

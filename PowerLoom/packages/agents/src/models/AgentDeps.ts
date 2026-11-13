@@ -89,7 +89,7 @@ export interface AgentDeps {
   runSandbox?: RunSandboxHandle;
   /** The builds and tests the run's sandbox ran, which write_implementation records with the build. */
   runBuildLog?: RunBuildLog;
-  /** PowerLoom's own web search (search_web) while Settings → Data access → Web search is on; null otherwise. */
+  /** PowerLoom's own web search (search_web) while Configuration → Agents → Web search is on; null otherwise. */
   webSearch: WebSearchAccess | null;
   /** The vault's Azure DevOps while its integration is on (the ADO tools). */
   ado: AdoAccess | null;

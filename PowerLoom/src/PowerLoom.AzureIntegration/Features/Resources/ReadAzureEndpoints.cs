@@ -10,7 +10,7 @@ using Wolverine.Http;
 
 namespace PowerLoom.AzureIntegration.Features.Resources;
 
-// Settings → Read Azure (user decisions 2026-10-12/14): one switch per kind, the user's own sign-in (the Azure MCP
+// Configuration → Integrations → Azure (user decisions 2026-10-12/14): one switch per kind, the user's own sign-in (the Azure MCP
 // server reads with it), the default subscription, the Cosmos / Mongo accounts and the Service Bus namespaces. Which
 // agents may read is each agent's own switch per kind (`azureAccess`, `readCosmos`, `readMongo`, `readServiceBus`).
 public static class ReadAzureEndpoints

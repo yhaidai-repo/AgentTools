@@ -11,7 +11,7 @@ using Wolverine.Http;
 
 namespace PowerLoom.SqlIntegration.Features.Connections;
 
-// Settings → Read SQL (user decision 2026-10-12): the vault's switch, its connections and the connection test. Which
+// Configuration → Data → Read SQL (user decision 2026-10-12): the vault's switch, its connections and the connection test. Which
 // agents may read is each agent's own switch (the `readSql` integration in its Config).
 public static class ReadSqlEndpoints
 {
