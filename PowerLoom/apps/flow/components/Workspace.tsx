@@ -241,7 +241,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, vault, focusFlo
             defaultViewport={prefs.viewport ?? undefined}
             fitView={startsFitted}
             fitViewOptions={initialFit}
-            proOptions={{ hideAttribution: false }}
+            proOptions={{ hideAttribution: true }}
           >
             <Background gap={24} />
             <LoopChips chips={loopChips} />

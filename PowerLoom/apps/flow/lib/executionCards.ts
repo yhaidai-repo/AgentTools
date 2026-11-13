@@ -32,7 +32,7 @@ export function stepCardLook(stepStatus: string | undefined, executionStatus: Ex
   const waitsForApproval = awaitsApproval && executionStatus === "running";
   const words = waitsForApproval ? APPROVAL_WORDS : STEP_WORDS[tone];
 
-  return { tone, line: stepLine(words, runs), dimmed: !waitsForApproval && DIMMED_TONES.includes(tone) };
+  return { tone, line: stepLine(words, runs), dimmed: !waitsForApproval && !isWhereItStands(tone, runs) && DIMMED_TONES.includes(tone) };
 }
 
 /** A cancelled step of an execution that was not cancelled failed it; what an execution that is over left unstarted did not happen. */
@@ -48,6 +48,11 @@ export function stepCardTone(stepStatus: string | undefined, executionStatus: Ex
 
 function isUnreached(tone: CardTone, executionStatus: ExecutionView["status"]): boolean {
   return executionStatus !== "running" && (tone === "pending" || tone === "open");
+}
+
+// An open step that has run is where the execution stands (between runs, or held): it stays lit like a running one.
+function isWhereItStands(tone: CardTone, runs: readonly RunView[]): boolean {
+  return tone === "open" && runs.length > 0;
 }
 
 /** "done · 21m 41s": the step's words and the time its runs took, or the words alone before any run. */

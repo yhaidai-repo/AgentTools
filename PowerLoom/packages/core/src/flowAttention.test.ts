@@ -25,6 +25,12 @@ describe("attentionOf", () => {
     assert.equal(attentionOf([task("DT-1-001", "open")]).startable, true);
   });
 
+  it("names the question the dispatcher holds an agent task behind when no person's task of the execution is open", () => {
+    const tasks = [task("DT-1-001", "open", { heldBy: ["Waiting for you: Q-1-001, HT-1-002"] }), task("HT-1-001", "done", { kind: "human", assignee: "human" })];
+
+    assert.equal(attentionOf(tasks).waitingForItemId, "Q-1-001");
+  });
+
   it("ignores closed tasks", () => {
     const tasks = [task("DT-1-001", "done"), task("HT-1-001", "done", { kind: "human", assignee: "human" })];
 
