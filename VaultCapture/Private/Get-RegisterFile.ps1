@@ -1,7 +1,9 @@
-# A project's registers: <project>/<project>-open-questions.md (OQ) and <project>/<project>-known-issues.md (KI).
+# A project's registers: <project>/<project>-open-questions.md (OQ), <project>/<project>-known-issues.md (KI) and
+# <project>/<project>-facts.md (FACT). A project has no facts register until its first fact: Creatable.
 $script:RegisterKinds = @{
-    questions = @{ Suffix = 'open-questions'; Prefix = 'OQ'; Label = 'Question' }
-    issues    = @{ Suffix = 'known-issues'; Prefix = 'KI'; Label = 'Issue' }
+    questions = @{ Suffix = 'open-questions'; Prefix = 'OQ'; Label = 'Question'; Creatable = $false }
+    issues    = @{ Suffix = 'known-issues'; Prefix = 'KI'; Label = 'Issue'; Creatable = $false }
+    facts     = @{ Suffix = 'facts'; Prefix = 'FACT'; Label = 'Fact'; Creatable = $true }
 }
 
 function Resolve-RegisterFile {
@@ -22,11 +24,12 @@ function Resolve-RegisterFile {
     $path = Join-Path $Vault.Root $Project "$Project-$($kindInfo.Suffix).md"
     try { Assert-VaultFilePath -Root $Vault.Root -Path $path -ScopeRoot (Join-Path $Vault.Root $Project) }
     catch { return [pscustomobject]@{ Error = $_.Exception.Message } }
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+    $exists = Test-Path -LiteralPath $path -PathType Leaf
+    if (-not $exists -and -not ($kindInfo.Creatable -and (Test-Path -LiteralPath (Join-Path $Vault.Root $Project) -PathType Container))) {
         return [pscustomobject]@{ Error = "project '$Project' has no $($kindInfo.Suffix) register." }
     }
 
-    return [pscustomobject]@{ Path = $path; Root = $Vault.Root; Prefix = $kindInfo.Prefix; Label = $kindInfo.Label; Error = $null }
+    return [pscustomobject]@{ Path = $path; Root = $Vault.Root; Project = $Project; Kind = $Kind; Exists = $exists; Prefix = $kindInfo.Prefix; Label = $kindInfo.Label; Error = $null }
 }
 
 # Records as the vault rules lay them out ("## [RESOLVED] OQ-001 Title" + "> **Status** · …"), and the older layout with

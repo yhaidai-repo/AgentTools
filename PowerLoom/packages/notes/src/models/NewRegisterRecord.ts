@@ -2,7 +2,7 @@
 export interface NewRegisterRecord {
   context?: { pbiId?: number; taskId?: string; chatId?: string; sessionId?: string };
   project: string;
-  kind: "questions" | "issues";
+  kind: "questions" | "issues" | "facts";
   title: string;
   text: string;
   default: string[];

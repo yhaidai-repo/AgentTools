@@ -24,6 +24,7 @@ Other vaults are separate: no links, relations or shared notes between vaults.
 └── <key>/                  one project
     ├── <key>-index.md          project entry: repo path, feature table
     ├── <key>-known-issues.md   <key>-open-questions.md   <key>-glossary.md
+    ├── <key>-facts.md          created with the project's first fact
     └── <feature>/              all notes of one feature (business + tech)
 ```
 - New project → `<key>/` with the 4 `<key>-*` registers, plus a row in [[index]].
@@ -66,10 +67,16 @@ target: "[[note]] or folder where it should end up"
 ```
 Body: `## Captured` holds the facts as given (unverified). `## To fill` lists what still needs research. Whoever fills it verifies it, moves it to the target, and deletes the draft.
 
+## Facts
+A **fact** is a short claim proven right, kept in `<key>-facts.md` as `FACT-nnn` (ids stable, never renumbered or deleted). Record layout:
+`## FACT-001 <claim>`, then `> **Current|Stale|Retired** · Created … · Updated … · Re-check after YYYY-MM-DD`, an optional `**Checked in**: <file, symbol or note>`
+line and, for a Stale fact, `**Stale because**: …`. Treat a Current fact as trusted knowledge; a Stale one is in doubt. **Propose** a fact to the
+user and write it only after a yes (in PowerLoom: `fact_propose`); the vault review re-checks a fact only after its `Re-check after` date.
+
 ## Rules
 - **One fact, one place.** Link, never copy. Business notes summarise; tech notes hold the detail.
 - **Cite symbols, not line numbers.**
-- **Stable IDs** per project: issues `KI-nnn`, questions `OQ-nnn`, feature-local prefixes allowed (e.g. `FTQ-nnn`). Never renumber or delete; set `status`. Cross-project reference: `[[adoa-known-issues#KI-001]]`.
+- **Stable IDs** per project: issues `KI-nnn`, questions `OQ-nnn`, facts `FACT-nnn`, feature-local prefixes allowed (e.g. `FTQ-nnn`). Never renumber or delete; set `status`. Cross-project reference: `[[adoa-known-issues#KI-001]]`.
 - **Record layout** for issues and questions (`KI`, `OQ`, feature-local like `FTQ`): a metadata line right under the title, then labelled blocks. Set both dates on creation. Bump `Updated` on any content change, not on link-only rewrites. WWW records use the field list in [[www-log]].
   ```
   ## [RESOLVED] FTQ-001 Title as a question
@@ -86,7 +93,7 @@ Body: `## Captured` holds the facts as given (unverified). `## To fill` lists wh
 ```yaml
 title: string
 project: <key>           # omit for common root notes
-type: business | tech | feature | issues | questions | glossary | meta
+type: business | tech | feature | issues | questions | facts | glossary | meta
 audience: [dev, agent, business]
 scope: string            # = feature folder; omit for project registers
 status: current | needs-review | stale

@@ -15,17 +15,18 @@ public static class ProtectedNotes
     {
         var parts = path.Split('/');
 
-        if (parts.Length == 1 || parts[0] == DraftFolder)
+        if (parts.Length == 1 || parts[0].Equals(DraftFolder, StringComparison.OrdinalIgnoreCase))
             return true;
 
-        return parts.Length == 2 && parts[1].StartsWith($"{parts[0]}-", StringComparison.Ordinal);
+        return parts.Length == 2 && parts[1].StartsWith($"{parts[0]}-", StringComparison.OrdinalIgnoreCase);
     }
 
-    // Notes whose links the vault review may fix: all but root files (the vault's rules) and drafts (the tech-writer's).
+    // Notes whose links the vault review may fix: all but root files (the vault's rules), drafts (the tech-writer's) and a project's facts
+    // register, whose claims are the user's confirmed text.
     public static bool IsLinkEditable(string path)
     {
         var parts = path.Split('/');
 
-        return parts.Length > 1 && parts[0] != DraftFolder;
+        return parts.Length > 1 && !parts[0].Equals(DraftFolder, StringComparison.OrdinalIgnoreCase) && MaintenanceRecords.RegisterKindOf(path) != MaintenanceRecords.Facts;
     }
 }

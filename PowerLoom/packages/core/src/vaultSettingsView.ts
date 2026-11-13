@@ -1,6 +1,7 @@
 import type { PowerLoomDb } from "@powerloom/db";
 import { readBrowserSettings } from "./browserSettings";
 import { readConfluenceView } from "./confluenceSettings";
+import { readFactSettings } from "./factSettings";
 import type { VaultSettingsView } from "./models/VaultSettingsView";
 import type { RepoCommandSettings } from "./models/RepoCommandSettings";
 import type { RepoRow } from "./models/RepoRow";
@@ -41,6 +42,7 @@ export async function readVaultSettingsView(db: PowerLoomDb, vault: string): Pro
     googleDrive: { enabled: drive.enabled, account: drive.account, folders: drive.folders },
     confluence: await readConfluenceView(db, vault),
     cleanup: await readCleanupSettings(db, vault),
+    facts: await readFactSettings(db, vault),
     operations,
   };
 }

@@ -142,7 +142,7 @@ function stageLinkFix(index: VaultIndex, draft: VaultReviewDraft, limits: Review
 
 function linkFixProblem(index: VaultIndex, draft: VaultReviewDraft, limits: ReviewLimits, fix: LinkFix): string | null {
   if (!isLinkEditable(fix.path)) {
-    return `${fix.path} is a root file or a draft; its links aren't the review's to change.`;
+    return `${fix.path} is a root file, a draft or a facts register; its links aren't the review's to change.`;
   }
 
   if (!index.linksFrom(fix.path).some((link) => linkKey(link.target) === linkKey(fix.target))) {

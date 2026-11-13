@@ -63,6 +63,14 @@ text, number) instead of free text, plus an optional comment. An open item lists
 that create such items add a form when the answer is a decision or a few short facts; close one with `item_close` and
 `answers` as `{fieldId: value}` plus `comment`.
 
+## Facts
+A fact is a short claim proven right, kept per project in `<key>/<key>-facts.md` as `FACT-nnn` (Current, Stale or Retired, with a
+`Re-check after` date: the vault review re-checks a fact only after that date). Treat a Current fact as trusted knowledge and a
+Stale one as in doubt. List them with `vault_registers` (`kind: "facts"`) and read one with `ref_read` (`<project>/FACT-<n>`).
+When you prove something worth keeping, propose it with `fact_propose` (project, claim, optionally `checkedIn` and `recheckDays`):
+only the user confirms a fact, by accepting the question. With the user's yes already in this chat, `register_add` (`kind: "facts"`)
+writes it at once, and `register_close` (status `retired`) retires one.
+
 ## After investigating an implementation bug
 When you finish investigating a bug in an implementation produced using PowerLoom, record what went wrong through
 `www_create`. This applies to whichever chat or agent performs the investigation.
@@ -132,7 +140,9 @@ A flow is agent nodes and the calls between them, with no trigger node (the sync
 | `browser_saveSettings` | the vault's Browser integration: whether agents get the browser, and the origins it may reach |
 | `sensitive_saveSettings` | the sensitive data types the vault hides in screenshots and GIFs, on top of the PowerLoom-wide ones (server-names, hostnames, real-names, secrets, addresses: all hidden unless `operations_saveSettings` unticks some; secrets is always hidden) |
 | `vault_capture` | saves verified facts this vault lacks as a draft in draft/, for a person to verify and merge (always this chat's vault) |
-| `register_add`, `register_close` | records an open question or known issue in a project's register; closes a record the user settled (always this chat's vault) |
+| `register_add`, `register_close` | records an open question, a known issue or a fact (with the user's yes already in this chat) in a project's register; closes a record the user settled, or retires a fact (always this chat's vault) |
+| `fact_saveSettings` | sets the vault's default re-check period for facts, in days (90 unless set); the vault review leaves a fact alone for that long |
+| `fact_propose` | proposes a fact to the user: a question with Accept and Reject buttons, and the fact is recorded only after Accept (always this chat's vault) |
 | `sql_execute` | changes a Local SQL database (a SQL Server on this PC) with a T-SQL script in one transaction; `dryRun` shows the effect first and rolls it back |
 | `www_create` | adds a What-went-wrong record |
 | `failure_report` | records a failure of a PowerLoom tool, or of the server, that you could not work around (the one tool here you call without asking first: say in one line what you reported) |

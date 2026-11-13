@@ -1192,6 +1192,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vaults/{vault}/fact-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_fact_proposals
+         * @description POST_api_vaults_vault_fact_proposals
+         */
+        post: operations["POST_api_vaults_vault_fact_proposals"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/facts/stale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_facts_stale
+         * @description POST_api_vaults_vault_facts_stale
+         */
+        post: operations["POST_api_vaults_vault_facts_stale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/facts/redate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_facts_redate
+         * @description POST_api_vaults_vault_facts_redate
+         */
+        post: operations["POST_api_vaults_vault_facts_redate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/fact-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET_api_vaults_vault_fact_settings
+         * @description GET_api_vaults_vault_fact_settings
+         */
+        get: operations["GET_api_vaults_vault_fact_settings"];
+        /**
+         * PUT_api_vaults_vault_fact_settings
+         * @description PUT_api_vaults_vault_fact_settings
+         */
+        put: operations["PUT_api_vaults_vault_fact_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dead-letters": {
         parameters: {
             query?: never;
@@ -2560,6 +2644,9 @@ export interface components {
             default: null | string[];
             options: null | string[];
             context?: null | components["schemas"]["RecordWorkContext"];
+            checkedIn?: null | string;
+            /** Format: int32 */
+            recheckDays?: null | number;
         };
         AddReviewRequest: {
             vault: string;
@@ -2653,6 +2740,12 @@ export interface components {
             assumptions: null | string[];
             toFill: null | string[];
             source: string;
+        };
+        ChangedFact: {
+            path: string;
+            id: string;
+            status: string;
+            recheckAfter: string;
         };
         ChatApp: {
             id: string;
@@ -2945,6 +3038,10 @@ export interface components {
         EnabledRequest: {
             enabled: boolean;
         };
+        FactSettings: {
+            /** Format: int32 */
+            recheckDays?: number;
+        };
         FinishRequest: {
             /** Format: int32 */
             rating: number;
@@ -3147,6 +3244,11 @@ export interface components {
             /** Format: int32 */
             parked: number;
         };
+        MarkFactStaleRequest: {
+            path: string;
+            id: string;
+            reason: string;
+        };
         MessagingStatus: {
             /** Format: int32 */
             incoming: number;
@@ -3238,6 +3340,20 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        ProposeFactRequest: {
+            project: string;
+            claim: string;
+            checkedIn?: null | string;
+            /** Format: int32 */
+            recheckDays?: null | number;
+            context?: null | components["schemas"]["RecordWorkContext"];
+            /** Format: int64 */
+            runId?: null | number;
+        };
+        ProposedFact: {
+            itemId: string;
+            existing: boolean;
+        };
         /** @enum {unknown} */
         ProviderSource: "settings" | "env" | null;
         ProviderStatus: {
@@ -3265,6 +3381,12 @@ export interface components {
             taskId?: null | string;
             chatId?: null | string;
             sessionId?: null | string;
+        };
+        RedateFactRequest: {
+            path: string;
+            id: string;
+            /** Format: int32 */
+            recheckDays?: null | number;
         };
         RemoveLinkRequest: {
             url: string;
@@ -5559,6 +5681,184 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreatedWwwRecord"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_fact_proposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposeFactRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposedFact"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_facts_stale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkFactStaleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedFact"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_facts_redate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedateFactRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedFact"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GET_api_vaults_vault_fact_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactSettings"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PUT_api_vaults_vault_fact_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FactSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactSettings"];
                 };
             };
             /** @description Bad Request */

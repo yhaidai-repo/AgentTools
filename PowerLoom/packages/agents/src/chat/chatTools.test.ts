@@ -164,7 +164,7 @@ describe("a chat session's tools", () => {
     const tool = sessionTools({ powerloom } as unknown as CommandContext).find((candidate) => candidate.name === "register_add")!;
 
     const result = await tool.handler({ vault: "other", project: "pos", kind: "issues", title: "Wrong total", text: "Sums twice." });
-    const inputs = ["vault_capture", "register_add", "register_close"].map((name) => Object.keys(sessionTools().find((candidate) => candidate.name === name)!.input));
+    const inputs = ["vault_capture", "register_add", "register_close", "fact_propose", "fact_saveSettings"].map((name) => Object.keys(sessionTools().find((candidate) => candidate.name === name)!.input));
 
     assert.equal(result.isError, undefined);
     assert.deepEqual(vaults, ["work"]);

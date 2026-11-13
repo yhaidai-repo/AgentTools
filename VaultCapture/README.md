@@ -62,7 +62,7 @@ pwsh -NoProfile -File vault-capture.ps1 is-draft -Vault work-projects -Name pos-
 - `is-draft`: `{"ok":true,"drafts":{"pos-topic":true,"pos-other":false}}`. `false` = no longer in `draft/` (merged or deleted). A caller waiting for drafts polls this.
 - Both return `{"ok":false,"errors":[…]}` with exit code 1 for an unknown vault or a name that isn't a note name.
 
-### Registers (open questions, known issues)
+### Registers (open questions, known issues, facts)
 
 ```bash
 pwsh -NoProfile -File vault-capture.ps1 register -Vault work-projects -Project pos -Kind questions
@@ -71,6 +71,7 @@ echo '{"vault":"work-projects","project":"pos","kind":"issues","title":"Short ti
 
 - `register`: `{"ok":true,"records":[{"id":"OQ-001","title":"…","status":"Open","resolved":false}],"path":"…"}` from `<project>/<project>-open-questions.md` or `-known-issues.md`. Reads the AGENTS.md record layout and the older one (title as a bold line under `## OQ-001`).
 - `register-add`: appends a record with the next id in the AGENTS.md layout (heading with id and title, `> **Open** · Created … · Updated …`, `**Question**`/`**Issue**`, optional `**Default**` and numbered `**Options**`). Returns `{"ok":true,"id":"OQ-009","path":"…"}`. The caller must have the user's yes (vault rule "ask the user first").
+- Facts (`-Kind facts`, `<project>/<project>-facts.md`, ids `FACT-nnn`): a short claim proven right. `register-add` takes `title` (the claim; no `text`), an optional one-line `checkedIn`, a required `recheckAfter` date (`YYYY-MM-DD`; the caller works out the period, this module has no default) and an optional `date` (the day it is recorded, default today: the caller sends both from one clock reading) and writes `## FACT-001 <claim>`, `> **Current** · Created … · Updated … · Re-check after …` and an optional `**Checked in**: …` line. The register note is created with the first fact (the project's folder must exist); `register` on a project without one returns no records. Only the user confirms a fact: callers add one after the user's yes (PowerLoom's `fact_propose` asks the user first).
 
 ## Claude Code adapter
 

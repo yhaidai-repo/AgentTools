@@ -41,10 +41,10 @@ function recordFindingTool(findings: FindingDraft[]) {
 function listRegisterTool(listRegister: NonNullable<AgentDeps["listRegister"]>) {
   return defineTool({
     name: "list_register",
-    description: "List a project's open questions or known issues (id, title, status), so you don't report what is already recorded.",
+    description: "List a project's open questions, known issues or facts (id, title, status), so you don't report or propose what is already recorded.",
     input: {
       project: z.string().min(1),
-      kind: z.enum(["questions", "issues"]),
+      kind: z.enum(["questions", "issues", "facts"]),
     },
     handler: async (input) => {
       const records = await listRegister(input.project, input.kind);

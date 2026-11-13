@@ -1,0 +1,33 @@
+import { z } from "zod";
+import type { Command } from "../models/Command";
+import type { FactProposalInput } from "../models/FactProposalInput";
+import type { ProposedFact } from "../models/ProposedFact";
+import { DEFAULT_RECHECK_DAYS, MAX_RECHECK_DAYS } from "../factPeriod";
+import { oneLineInput, vaultInput } from "./inputs";
+import { recordContextFields, recordContextInput } from "./recordContext";
+
+// What the proposal tools tell their callers; `check` names the way this caller lists a project's facts (a chat has vault_registers,
+// an agent has list_register and read_doc).
+export function factProposalHelp(check: string): string {
+  return `A fact is a short claim proven right, in your own words; the user confirms it, so it is only a proposal until then. Propose one only for something you proved (read in the code, run, or found in a vault note), never a guess or a task. Check ${check} first so it isn't proposed twice.`;
+}
+
+// fact_propose: an agent or a chat proposes a fact; the user gets a question with Accept and Reject buttons, and the fact is
+// written with the next FACT-nnn only after Accept (user decision 2026-11-13). Nothing is written by this call.
+export const proposeFactCommand: Command<FactProposalInput & { vault: string }, ProposedFact> = {
+  name: "fact.propose",
+  description: `Propose a fact for a project: ${factProposalHelp("vault_registers (kind facts)")} PowerLoom asks the user (a question with Accept and Reject buttons, answered on its page or with item_close); Accept records it as FACT-nnn, Reject writes nothing. Answers with the question's id.`,
+  input: z.object({
+    context: recordContextInput,
+    vault: vaultInput,
+    project: z.string().trim().min(1).describe("The project key, e.g. shop"),
+    claim: oneLineInput.describe("The claim: one short line a reader can trust, e.g. Orders are archived after 30 days"),
+    checkedIn: oneLineInput.optional().describe("Where it was checked: a file, symbol or note, e.g. OrderArchiver.Run"),
+    recheckDays: z.number().int().min(1).max(MAX_RECHECK_DAYS).optional().describe(`Days until the claim is re-checked; shorter for something that changes often, longer for something stable. The vault's period (${DEFAULT_RECHECK_DAYS} days unless set) when left out`),
+  }),
+  async run(context, input) {
+    const { vault, ...proposal } = input;
+
+    return context.powerloom.proposeFact(vault, { ...proposal, ...recordContextFields(context, input.context) });
+  },
+};
