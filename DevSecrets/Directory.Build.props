@@ -1,0 +1,13 @@
+<Project>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Aspire is pinned at 13.5.3. Its own packages and its MessagePack dependency carry advisories (MessagePack GHSA-qhrr-8q5h-9q3h; Aspire.Hosting GHSA-f7vh-h5g3-7jrh, macOS only; Aspire.Dashboard GHSA-4g86-54fm-h9h8, fixed in 13.6.5). The pin stays until it is lifted on purpose. -->
+    <WarningsNotAsErrors>NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+</Project>

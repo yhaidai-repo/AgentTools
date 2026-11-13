@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "devhub": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:6101",
+      "environmentVariables": {
+        "CATALOG_INSTANCE": "local"
+      }
+    }
+  }
+}

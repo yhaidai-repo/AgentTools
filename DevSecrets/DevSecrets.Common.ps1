@@ -1,7 +1,5 @@
 # Shared by the DevSecrets scripts (dot-sourced). No secrets, no state.
 
-# services.json and map.json; DevHub's UI points DEV_SECRETS_STORE_DIR at a candidate copy to check a change.
-$StoreDir = if ($env:DEV_SECRETS_STORE_DIR) { $env:DEV_SECRETS_STORE_DIR } else { $PSScriptRoot }
 # Secret values stay outside any git repo; override with DEV_SECRETS_VALUES_DIR.
 $ValuesDir = if ($env:DEV_SECRETS_VALUES_DIR) { $env:DEV_SECRETS_VALUES_DIR } else { "D:/Projects/dev-secrets" }
 $PropsPath = "D:/Projects/Directory.Build.props"
@@ -10,20 +8,15 @@ $PropsPath = "D:/Projects/Directory.Build.props"
 $StackDir = if ($env:LOCAL_STACK_DIR) { $env:LOCAL_STACK_DIR } else { Join-Path $ValuesDir "stack" }
 $StatePath = Join-Path $StackDir "stack.json"
 
+# The project's manifest.json and map.json (Read-Manifest, Read-Store, Read-Services).
+. "$PSScriptRoot/DevSecrets.Manifest.ps1"
+
 function Read-JsonFile([string] $Path) {
     if (-not (Test-Path -LiteralPath $Path)) {
         throw "File not found: $Path"
     }
 
     return Get-Content -Raw -LiteralPath $Path | ConvertFrom-Json -AsHashtable
-}
-
-function Read-Store() {
-    return Read-JsonFile (Join-Path $StoreDir "map.json")
-}
-
-function Read-Services() {
-    return Read-JsonFile (Join-Path $StoreDir "services.json")
 }
 
 function Get-ServiceNames([string[]] $Names) {

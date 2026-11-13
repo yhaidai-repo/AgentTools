@@ -4,18 +4,18 @@ using System.Text.Json.Nodes;
 
 namespace DevSecrets.DevHub.Config;
 
-// Writes services.json and map.json the way they are kept in git: two-space JSON, LF, apps and projects sorted, every
-// project's settings sorted case-insensitively; an app's own keys keep their order.
+// Writes the project's manifest.json and map.json in one form: two-space JSON, LF, resources and projects sorted, every
+// project's settings sorted case-insensitively; a resource's own keys and the manifest's other keys keep their order.
 public static class StoreFileWriter
 {
-    public const string ServicesFile = "services.json";
+    public const string ManifestFile = "manifest.json";
     public const string MapFile = "map.json";
 
     private static readonly JsonSerializerOptions FileJson = new() { WriteIndented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    public static void Write(string folder, JsonObject services, JsonObject map)
+    public static void Write(string folder, JsonObject manifest, JsonObject map)
     {
-        WriteFile(Path.Combine(folder, ServicesFile), SortedKeys(services, StringComparer.Ordinal));
+        WriteFile(Path.Combine(folder, ManifestFile), SortedResources(manifest));
         WriteFile(Path.Combine(folder, MapFile), SortedMap(map));
     }
 
@@ -25,6 +25,18 @@ public static class StoreFileWriter
 
         File.WriteAllText(temp, content.ToJsonString(FileJson) + "\n");
         File.Move(temp, path, overwrite: true);
+    }
+
+    private static JsonObject SortedResources(JsonObject manifest)
+    {
+        var sorted = new JsonObject();
+
+        foreach (var entry in manifest)
+        {
+            sorted[entry.Key] = entry.Key == "resources" ? SortedKeys(entry.Value!.AsObject(), StringComparer.Ordinal) : entry.Value?.DeepClone();
+        }
+
+        return sorted;
     }
 
     private static JsonObject SortedMap(JsonObject map)

@@ -1,0 +1,31 @@
+{
+  "projects": {
+    "shop/catalog/src/Catalog.Api/Catalog.Api.csproj": {
+      "ConnectionStrings:db": "catalog-db",
+      "OrdersApiKey": "@orders.key",
+      "services:orders:https:0": "@orders.url"
+    },
+    "shop/catalog/src/Catalog.AppHost/Catalog.AppHost.csproj": {
+      "ConnectionStrings:db": "catalog-db",
+      "parameters:api-key": "@catalog.key"
+    },
+    "shop/orders/src/Orders.Api/Orders.Api.csproj": {
+      "ConnectionStrings:cache": "@cache.connection",
+      "ConnectionStrings:db": "orders-db"
+    },
+    "shop/worker/Worker.csproj": {
+      "ConnectionStrings:bus": "@broker.connection",
+      "services:orders:https:0": "@orders.url"
+    },
+    "shop/web/Web.csproj": {
+      "services:catalog:https:0": "@catalog.url",
+      "services:orders:https:0": "@orders.url"
+    },
+    "shop/reports/Reports.csproj": {
+      "ConnectionStrings:db": "reports-db"
+    }
+  },
+  "repos": {
+    "shop": "C:/example/shop"
+  }
+}
