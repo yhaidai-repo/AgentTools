@@ -6,11 +6,11 @@ import type { TaskOutsideFlow } from "@/models/TaskOutsideFlow";
 import { pillCounts, shownBlocks, shownOutside, taskPillOf } from "./taskPills";
 
 function human(key: string, bucket: "you" | "done" | "cancelled"): BlockStep {
-  return { type: "human", key, taskId: key, title: key, status: "open", bucket, updatedAt: "" };
+  return { type: "human", kind: "human", key, taskId: key, title: key, status: "open", bucket, updatedAt: "" };
 }
 
 function block(id: string, steps: BlockStep[]): ExecutionBlock {
-  return { id, flowName: "F", status: "running", waitsOnYou: false, target: { kind: "task", label: "", url: "", external: false }, targetTitle: null, startedAt: "", lastChangeAt: "", steps, progress: { done: 0, total: 0 } };
+  return { id, flowName: "F", status: "running", waitsOnYou: false, target: { kind: "task", label: "", url: "" }, targetTitle: null, startedAt: "", lastChangeAt: "", steps, progress: { done: 0, total: 0 } };
 }
 
 function outsideTask(id: string, bucket: TaskOutsideFlow["bucket"]): TaskOutsideFlow {

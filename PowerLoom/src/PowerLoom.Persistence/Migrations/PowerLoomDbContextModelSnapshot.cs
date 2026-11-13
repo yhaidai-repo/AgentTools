@@ -774,6 +774,10 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("trigger");
 
+                    b.Property<string>("TriggerFilter")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("trigger_filter");
+
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -854,10 +858,18 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("status");
 
+                    b.Property<string>("TargetItemId")
+                        .HasColumnType("text")
+                        .HasColumnName("target_item_id");
+
                     b.Property<string>("TargetKind")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("target_kind");
+
+                    b.Property<int?>("TargetPbiId")
+                        .HasColumnType("integer")
+                        .HasColumnName("target_pbi_id");
 
                     b.Property<long?>("TriggerEventId")
                         .HasColumnType("bigint")
@@ -870,6 +882,14 @@ namespace PowerLoom.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("flow_execution_pkey");
+
+                    b.HasIndex(new[] { "TargetItemId" }, "flow_execution_active_item_uidx")
+                        .IsUnique()
+                        .HasFilter("((target_item_id IS NOT NULL) AND (status <> ALL (ARRAY['done'::text, 'failed'::text, 'cancelled'::text])))");
+
+                    b.HasIndex(new[] { "TargetPbiId" }, "flow_execution_active_pbi_uidx")
+                        .IsUnique()
+                        .HasFilter("((target_pbi_id IS NOT NULL) AND (status <> ALL (ARRAY['done'::text, 'failed'::text, 'cancelled'::text])))");
 
                     b.HasIndex(new[] { "StartedOverFrom" }, "flow_execution_started_over_from_idx")
                         .HasFilter("(started_over_from IS NOT NULL)");
@@ -931,11 +951,22 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("vault");
 
+                    b.Property<string>("WaitingFor")
+                        .HasColumnType("text")
+                        .HasColumnName("waiting_for");
+
+                    b.Property<DateTime?>("WaitingSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("waiting_since");
+
                     b.HasKey("Id")
                         .HasName("flow_trigger_event_pkey");
 
                     b.HasIndex(new[] { "Vault", "Trigger", "SubjectKey" }, "flow_trigger_event_subject_key")
                         .IsUnique();
+
+                    b.HasIndex(new[] { "WaitingSince" }, "flow_trigger_event_waiting_idx")
+                        .HasFilter("(outcome = 'waiting'::text)");
 
                     b.ToTable("flow_trigger_event", (string)null);
                 });
@@ -1177,6 +1208,87 @@ namespace PowerLoom.Persistence.Migrations
                     b.HasIndex(new[] { "TaskId" }, "log_entry_task_idx");
 
                     b.ToTable("log_entry", (string)null);
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.MailMessage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseSerialColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<byte[]>("Eml")
+                        .HasColumnType("bytea")
+                        .HasColumnName("eml");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("text")
+                        .HasColumnName("error");
+
+                    b.Property<string>("FetchKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("fetch_key");
+
+                    b.Property<string>("MailboxId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("mailbox_id");
+
+                    b.Property<string>("MessageId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("message_id");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("Sender")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sender");
+
+                    b.Property<long?>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("subject");
+
+                    b.Property<string>("Vault")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("vault");
+
+                    b.HasKey("Id")
+                        .HasName("mail_message_pkey");
+
+                    b.HasIndex(new[] { "Vault", "CreatedAt" }, "mail_message_vault_created_idx");
+
+                    b.HasIndex(new[] { "Vault", "MailboxId", "MessageId" }, "mail_message_vault_mailbox_message_key")
+                        .IsUnique();
+
+                    b.ToTable("mail_message", (string)null);
                 });
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.PbiEstimate", b =>
@@ -2465,6 +2577,10 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("vault_path");
 
+                    b.Property<string>("WorkBranch")
+                        .HasColumnType("text")
+                        .HasColumnName("work_branch");
+
                     b.HasKey("AdoId")
                         .HasName("work_item_pkey");
 
@@ -2760,6 +2876,12 @@ namespace PowerLoom.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("flow_trigger_event_vault_vault_name_fk");
 
+                    b.HasOne("PowerLoom.Persistence.Entities.FlowExecution", null)
+                        .WithMany()
+                        .HasForeignKey("WaitingFor")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("flow_trigger_event_waiting_for_flow_execution_id_fk");
+
                     b.Navigation("VaultNavigation");
                 });
 
@@ -2808,6 +2930,17 @@ namespace PowerLoom.Persistence.Migrations
                     b.Navigation("Parent");
 
                     b.Navigation("Pbi");
+
+                    b.Navigation("VaultNavigation");
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.MailMessage", b =>
+                {
+                    b.HasOne("PowerLoom.Persistence.Entities.Vault", "VaultNavigation")
+                        .WithMany()
+                        .HasForeignKey("Vault")
+                        .IsRequired()
+                        .HasConstraintName("mail_message_vault_vault_name_fk");
 
                     b.Navigation("VaultNavigation");
                 });

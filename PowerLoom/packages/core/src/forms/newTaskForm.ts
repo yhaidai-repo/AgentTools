@@ -5,7 +5,7 @@ import type { TaskFormValues } from "../models/TaskFormValues";
 import { formText } from "./formFields";
 
 // A new task: one task now, or a schedule once a cron is filled in.
-export const NEW_TASK_VALUES: TaskFormValues = { type: "research", title: "", description: "", acceptanceCriteria: "", pbi: "", repos: [], scheduleId: null, cron: "", enabled: true };
+export const NEW_TASK_VALUES: TaskFormValues = { type: "research", title: "", description: "", pbi: "", repos: [], scheduleId: null, cron: "", enabled: true };
 
 // A task created with files the backend refused: it stays, so the user attaches them on its page instead of creating it
 // again.
@@ -19,7 +19,6 @@ export function newTaskFromForm(form: FormData) {
     type: formText(form, "type") ?? "",
     title: formText(form, "title") ?? "",
     description: formText(form, "description") ?? "",
-    acceptanceCriteria: formText(form, "acceptanceCriteria") ?? "",
     pbi: formText(form, "pbi"),
     repos: form.getAll("repos").map(String).filter(Boolean),
     demonstration: guideInputs(form),
@@ -41,7 +40,6 @@ export function submittedTaskValues(form: FormData): TaskFormValues {
     type: text("type"),
     title: text("title"),
     description: text("description"),
-    acceptanceCriteria: text("acceptanceCriteria"),
     pbi: text("pbi"),
     repos: form.getAll("repos").map(String).filter(Boolean),
     scheduleId: scheduleId === null ? null : Number(scheduleId),

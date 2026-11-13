@@ -5,6 +5,7 @@ using PowerLoom.AdoIntegration.Features.SyncPbis;
 using PowerLoom.AdoIntegration.Features.SyncPullRequests;
 using PowerLoom.AdoIntegration.Scheduling;
 using PowerLoom.AdoIntegration.Settings;
+using PowerLoom.Contracts;
 using PowerLoom.Infrastructure.Backlog;
 using PowerLoom.Infrastructure.Scheduling;
 
@@ -26,6 +27,7 @@ public static class AdoIntegrationSetup
         builder.Services.AddScoped<NewPbiTriggers>();
         builder.Services.AddScoped<SinglePbiSync>();
         builder.Services.AddScoped<ImportSync>();
+        builder.Services.AddScoped<IMailLinkJob, MailLinkJob>();
         builder.Services.AddScoped<DiscussionSync>();
         builder.Services.AddScoped<PullRequestSync>();
         builder.Services.AddScoped<BugReferences>();

@@ -5,9 +5,14 @@ import { firstAgentKind } from "./firstAgent";
 
 type PickableFlow = Pick<WorkspaceFlow, "id" | "name" | "definition">;
 
-/** New task's address for a flow, or for no flow when the id is empty. */
+/** New item's address for a task, for a flow, or for no flow when the id is empty. */
 export function newTaskUrl(flowId: string): string {
   return flowId === "" ? "/tasks/new" : `/tasks/new?flow=${encodeURIComponent(flowId)}`;
+}
+
+/** New item's address for a PBI; the flow picked for a task is kept, so switching back finds it. */
+export function newPbiUrl(flowId: string): string {
+  return flowId === "" ? "/tasks/new?item=pbi" : `/tasks/new?item=pbi&flow=${encodeURIComponent(flowId)}`;
 }
 
 /** The flow a page narrowed to a flow stands for; empty under any other scope. */

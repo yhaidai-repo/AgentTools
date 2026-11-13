@@ -72,6 +72,13 @@ const TASK_CREATION_OPTIONS: AgentOptionSpec[] = [
 const TOOLSET_OPTIONS: AgentOptionSpec[] = [
   ...TASK_CREATION_OPTIONS,
   {
+    key: "maxToolCalls",
+    label: "Tool calls per run (Codex)",
+    description: "Most tool calls (shell, file and PowerLoom tools) a Codex run may make before it stops as at its turn limit; Codex counts its turns in messages, so this is what stops a run that only calls tools. Claude runs ignore it. Default 1500.",
+    min: 50,
+    max: 20000,
+  },
+  {
     key: "maxOpenedRepos",
     label: "Repos opened per run",
     description: "Most repos of the catalog one run may add with open_repo beyond the ones attached to its task; a clone of a big repo takes minutes.",
@@ -518,7 +525,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     label: "Vault review",
     description: "Reviews the vaults chosen in Settings: decides stale and unlinked notes (keep, remove to .trash, actualize via the tech-writer), fixes invalid links, and closes WWW/KI/OQ records the vault already settles or repeats.",
     enabled: true,
-    schedule: "15 6 * * 1,4", // 15 minutes after the vault's review schedule creates its task (Monday and Thursday 06:00)
+    schedule: "15 6 * * *", // 15 minutes after the vault's review schedule creates its task (every day at 06:00 UTC)
     model: { provider: "anthropic", model: "claude-sonnet-5" },
     limits: { maxTurns: 40, timeoutMinutes: 15 },
     budgets: { perRunUsd: 1, dailyUsd: 3 },

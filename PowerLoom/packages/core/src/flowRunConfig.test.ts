@@ -19,6 +19,7 @@ const definition: FlowDefinition = {
     { id: "e3", from: "plan", to: "scout", kind: "optional" },
     { id: "e4", from: "review", to: "build", kind: "optional" },
   ],
+  loops: [{ closingEdge: "e4" }],
 };
 
 const node = (id: string) => definition.nodes.find((candidate) => candidate.id === id)!;
@@ -29,12 +30,23 @@ describe("flowRunConfigOf", () => {
   });
 
   it("adds the kinds of the required predecessors as hand-back and takes the node's own approval", () => {
-    assert.deepEqual(flowRunConfigOf(definition, node("build")), { approval: "auto", createTasks: ["review", "planning"], mustHandOff: ["review"] });
+    assert.deepEqual(flowRunConfigOf(definition, node("build")), { approval: "auto", createTasks: ["review", "planning"], mustHandOff: ["review"], loop: { round: 1, max: 3, decider: false } });
   });
 
   it("gives a node with no calls only the hand-back kinds and no required call", () => {
     assert.deepEqual(flowRunConfigOf(definition, node("scout")), { approval: "ask", createTasks: [], mustHandOff: [] });
-    assert.deepEqual(flowRunConfigOf(definition, node("review")), { approval: "ask", createTasks: ["implement"], mustHandOff: [] });
+    assert.deepEqual(flowRunConfigOf(definition, node("review")), { approval: "ask", createTasks: ["implement"], mustHandOff: [], loop: { round: 1, max: 3, decider: true } });
+  });
+
+  it("records the round of a loop node, and takes the call back into the entry from the deciding node in the last round only", () => {
+    assert.deepEqual(flowRunConfigOf(definition, node("review"), 2), { approval: "ask", createTasks: ["implement"], mustHandOff: [], loop: { round: 2, max: 3, decider: true } });
+    assert.deepEqual(flowRunConfigOf(definition, node("review"), 3), { approval: "ask", createTasks: [], mustHandOff: [], loop: { round: 3, max: 3, decider: true } });
+    assert.deepEqual(flowRunConfigOf(definition, node("build"), 3).createTasks, ["review", "planning"]);
+    assert.deepEqual(flowRunConfigOf({ ...definition, loops: [{ closingEdge: "e4", max: 2 }] }, node("review"), 2).createTasks, []);
+  });
+
+  it("gives a node outside every loop no loop", () => {
+    assert.equal("loop" in flowRunConfigOf(definition, node("plan")), false);
   });
 });
 

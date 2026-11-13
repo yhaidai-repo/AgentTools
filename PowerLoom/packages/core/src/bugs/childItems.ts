@@ -1,18 +1,30 @@
 import { bug, pbiRepo, workItem, type PowerLoomDb } from "@powerloom/db";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { nestChildItems } from "./nestChildItems";
+import { belowItem, topOfChain, WORK_ITEMS } from "../work/itemChain";
 import type { ChildItem } from "../models/ChildItem";
+import type { NestedChildItem } from "../models/NestedChildItem";
 import type { ParentPbi } from "../models/ParentPbi";
 
-// The PBI an item is filed under: the item itself, or its parent when it is a child. Children stay one level deep
-// (user decision 2026-10-09), so a child of a child goes to the top PBI. Null when PowerLoom doesn't have the item.
-export async function topLevelPbi(db: PowerLoomDb, adoId: number): Promise<ParentPbi | null> {
-  const row = await readParentPbi(db, adoId);
+// The item's own parent, whatever its depth (work items nest to any depth, user decision 2026-11-11); null for a top-level item
+// or one PowerLoom doesn't have.
+export async function parentPbi(db: PowerLoomDb, adoId: number): Promise<ParentPbi | null> {
+  const parent = alias(workItem, "parent");
+  const [row] = await db
+    .select({ adoId: parent.adoId, title: parent.title, vault: parent.vault, pipelineStatus: parent.pipelineStatus })
+    .from(workItem)
+    .innerJoin(parent, eq(parent.adoId, workItem.parentId))
+    .where(eq(workItem.adoId, adoId));
 
-  if (!row?.parentId) {
-    return row;
-  }
+  return row ?? null;
+}
 
-  return readParentPbi(db, row.parentId);
+// The top of the item's parents: the item itself when it has none. It names the branch the whole tree is planned and built on.
+export async function rootPbiId(db: PowerLoomDb, adoId: number): Promise<number> {
+  const [root] = await db.select({ adoId: workItem.adoId }).from(workItem).where(inArray(workItem.adoId, topOfChain(WORK_ITEMS, adoId)));
+
+  return root?.adoId ?? adoId;
 }
 
 // A new child starts from its parent's context (user decision 2026-10-09): the parent's skills and repos, so its
@@ -31,35 +43,40 @@ export async function inheritParentContext(db: PowerLoomDb, childId: number, par
   await db.insert(pbiRepo).values(repos.map((row) => ({ pbiId: childId, repoId: row.repoId, source: row.source }))).onConflictDoNothing();
 }
 
+const CHILD_COLUMNS = {
+  adoId: workItem.adoId,
+  title: workItem.title,
+  type: workItem.type,
+  source: workItem.source,
+  adoState: workItem.adoState,
+  pipelineStatus: workItem.pipelineStatus,
+  bugSource: bug.source,
+};
+
 // The PBI's child items with their bug source (null for a child that isn't a bug).
 export async function readChildItems(db: PowerLoomDb, parentId: number): Promise<ChildItem[]> {
   return db
-    .select({
-      adoId: workItem.adoId,
-      title: workItem.title,
-      type: workItem.type,
-      source: workItem.source,
-      adoState: workItem.adoState,
-      pipelineStatus: workItem.pipelineStatus,
-      bugSource: bug.source,
-    })
+    .select(CHILD_COLUMNS)
     .from(workItem)
     .leftJoin(bug, eq(bug.workItemId, workItem.adoId))
     .where(eq(workItem.parentId, parentId))
     .orderBy(asc(workItem.adoId));
 }
 
-export async function childIds(db: PowerLoomDb, parentId: number): Promise<number[]> {
-  const rows = await db.select({ adoId: workItem.adoId }).from(workItem).where(eq(workItem.parentId, parentId));
+// Every work item under the PBI at any depth, in tree order with its depth (the Flow app's PBI page lists them nested).
+export async function readDescendantItems(db: PowerLoomDb, parentId: number): Promise<NestedChildItem[]> {
+  const rows = await db
+    .select({ ...CHILD_COLUMNS, parentId: workItem.parentId })
+    .from(workItem)
+    .leftJoin(bug, eq(bug.workItemId, workItem.adoId))
+    .where(inArray(workItem.adoId, belowItem(WORK_ITEMS, parentId)));
 
-  return rows.map((row) => row.adoId);
+  return nestChildItems(parentId, rows);
 }
 
-async function readParentPbi(db: PowerLoomDb, adoId: number): Promise<(ParentPbi & { parentId: number | null }) | null> {
-  const [row] = await db
-    .select({ adoId: workItem.adoId, title: workItem.title, vault: workItem.vault, pipelineStatus: workItem.pipelineStatus, parentId: workItem.parentId })
-    .from(workItem)
-    .where(eq(workItem.adoId, adoId));
+// Every work item under the PBI, at any depth.
+export async function childIds(db: PowerLoomDb, parentId: number): Promise<number[]> {
+  const rows = await db.select({ adoId: workItem.adoId }).from(workItem).where(inArray(workItem.adoId, belowItem(WORK_ITEMS, parentId)));
 
-  return row ?? null;
+  return rows.map((row) => row.adoId);
 }

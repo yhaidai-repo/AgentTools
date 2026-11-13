@@ -7,7 +7,7 @@ import { DuplicateGuard } from "../DuplicateGuard";
 import { commitCreatedTasks, resolveTaskDependencies } from "../taskCreation/commitCreatedTasks";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 
-const draft = (title: string, dependsOn: string[] = []): CreatedTask => ({ assignee: "research", kind: "task", title, dependsOn, goal: "Synthetic", doneWhen: "Done", outOfScope: null, effort: "trace", reason: "Synthetic", evidence: [], blocking: true, options: [], steps: [], docPath: null, handoff: null });
+const draft = (title: string, dependsOn: string[] = []): CreatedTask => ({ assignee: "research", kind: "task", title, dependsOn, goal: "Synthetic", doneWhen: "Done", outOfScope: null, effort: "trace", reason: "Synthetic", evidence: [], blocking: true, options: [], steps: [], form: null, docPath: null, handoff: null });
 const drafts = () => [draft("First"), draft("Second", ["new:1", "HT-existing"]), draft("Third", ["new:1", "new:2"])];
 
 function fixture() {

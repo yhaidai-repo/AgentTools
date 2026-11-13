@@ -8,7 +8,6 @@ export interface TaskScheduleInput {
   enabled: boolean;
   taskType: string;
   description: string | null;
-  acceptanceCriteria: string | null;
   pbi: string | null;
   repos: string[];
 }

@@ -98,8 +98,8 @@ public sealed class BugBatchTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Matches($"^{Parent}:[0-9a-f]{{16}}$", raised.SubjectKey);
         Assert.Equal((Parent, FlowTriggers.NewBug), (raised.Payload.PbiId, raised.Trigger));
         Assert.Equal([53041, 53042], raised.Payload.Bugs!.Select(bug => bug.AdoId));
-        Assert.Equal(("pbi", Parent), (execution.TargetKind, execution.PbiId));
-        // The start nodes get the bugs in their task body: id, title and repro steps.
+        Assert.Equal(("task", task.Id, Parent), (execution.TargetKind, execution.ItemId, task.PbiId));
+        // The first task, on the parent, gets the bugs in its body: id, title and repro steps.
         Assert.Contains("Bug 53041: [BUG] bug 53041", task.Body);
         Assert.Contains("repro 53042", task.Body);
         // Each bug gets its note and nothing else: no task holds it, so it never moves to refinement.
@@ -220,7 +220,7 @@ public sealed class BugBatchTests(PowerLoomHost host) : IAsyncLifetime
     public async Task A_bug_reported_by_a_task_of_a_flow_execution_is_that_executions_and_never_fires_a_trigger_or_joins_a_batch()
     {
         var flow = await SaveFlowAsync("Bug in flow");
-        var running = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("pbi", Parent, null)), $"/api/flows/{flow}/run").Receive<FlowExecutionView>();
+        var running = await FlowRunsOnPbi.RunAsync(host, flow, new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("pbi", Parent, null)));
         var reporting = Assert.Single(await TasksOfAsync(Parent));
 
         var session = await TrackedPostAsync(new ReportBugRequest(Parent.ToString(), "Found by the flow", "Steps", 2, "agent:autotest", null, reporting.Id));

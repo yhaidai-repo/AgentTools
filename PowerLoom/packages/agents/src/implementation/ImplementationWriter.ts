@@ -1,3 +1,4 @@
+import { latestPlanOf } from "@powerloom/core";
 import type { BuildContent, localItem } from "@powerloom/db";
 import type { ToolDefinition } from "@agenttools/runtime";
 import type { ReadLog } from "../evidence/ReadLog";
@@ -20,11 +21,14 @@ import type { ImplementationHandoffs } from "./models/ImplementationHandoffs";
 import type { PreparedImplementation } from "./models/PreparedImplementation";
 import type { ReviewOutcome } from "./models/ReviewOutcome";
 import { prepareImplementation } from "./prepareImplementation";
+import { inspectorFor } from "../planning/inspectorFor";
 import { WorktreeBuildSource } from "./WorktreeBuildSource";
 
 type ItemRow = typeof localItem.$inferSelect;
 
 export const WRITE_IMPLEMENTATION_INTEGRATION = "writeImplementation";
+const NO_PLAN_YET = "The implementation can't start: the work has no plan to build yet. Run a Plan task on it and have a person review it, then Re-run.";
+const NO_PLAN_SUBJECT = "The implementation can't start: it builds the approved plan of a PBI or of a task, and this task has neither. Create it on a PBI that has a reviewed plan, then Re-run.";
 
 // The implementation agent's output (wave 3, user decisions 2026-10-28/29): the review outcome first; an approved plan is
 // executed by GSD on the work's branch (a PBI's or a task's) in the run's worktree, write_implementation stores what was
@@ -41,9 +45,21 @@ export class ImplementationWriter implements RunWriter {
 
   constructor(
     private readonly context: TaskContext,
-    private readonly sourceAt: (worktree: string) => BuildSource = (worktree) => new WorktreeBuildSource(worktree),
+    private readonly sourceAt: (worktree: string) => BuildSource = (worktree) => new WorktreeBuildSource(worktree, inspectorFor(context.deps)),
     private readonly prepareFor: (task: ItemRow) => Promise<PreparedImplementation> = (task) => prepareFromDb(context, task),
   ) {}
+
+  // The task builds the stored plan of a PBI or of the task it came from: one with neither (made on the Tasks page without a PBI),
+  // or whose work has no plan yet, is blocked with that before a run starts. Whether the plan was reviewed is the run's own check.
+  async inputProblem(task: ItemRow): Promise<string | null> {
+    if (task.pbiId === null && task.parentId === null) {
+      return NO_PLAN_SUBJECT;
+    }
+
+    const plan = await latestPlanOf(this.context.deps.db, await workOwnerOf(this.context.deps.db, task));
+
+    return plan ? null : NO_PLAN_YET;
+  }
 
   tools(log: ReadLog): ToolDefinition<any>[] {
     return createImplementationTools(this.draft, () => this.buildTarget());

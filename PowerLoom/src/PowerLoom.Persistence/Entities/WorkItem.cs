@@ -69,6 +69,8 @@ public partial class WorkItem
 
     public int? ParentId { get; set; }
 
+    public string? WorkBranch { get; set; }
+
     public PipelineStatus PipelineStatus { get; set; }
 
     // The user closed it in PowerLoom (user decision 2026-10-16): the sync keeps it closed, whatever its ADO state, until

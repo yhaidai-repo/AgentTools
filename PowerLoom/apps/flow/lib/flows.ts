@@ -38,7 +38,7 @@ function runningOf(executionId: string | null, attentions: ReadonlyMap<string, E
 export function workspaceFlowOf(row: typeof flow.$inferSelect, runningExecutionId: string | null, running: RunningExecution | null = null): WorkspaceFlow {
   const { id, name, version, definition, updatedAt, trigger, approval } = flowOf(row);
 
-  return { id, name, version, definition, settings: { trigger, approval }, updatedAt: updatedAt.toISOString(), position: row.position, runningExecutionId, running };
+  return { id, name, version, definition, settings: { trigger, approval, triggerFilter: row.triggerFilter ?? null }, updatedAt: updatedAt.toISOString(), position: row.position, runningExecutionId, running };
 }
 
 export function getFlow(id: string, vault: string) {

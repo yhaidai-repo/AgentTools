@@ -1,6 +1,7 @@
 import type { ToolDefinition } from "@agenttools/runtime";
 import type { OutsideAccessContext } from "../../models/OutsideAccessContext";
 import type { OutsideAccessServices } from "../../models/OutsideAccessServices";
+import type { RunSandboxHandle } from "../RunSandboxHandle";
 import type { RunBuildLog } from "./RunBuildLog";
 import type { RunSandbox } from "./RunSandbox";
 import type { RunWorktreeSlot } from "./RunWorktreeSlot";
@@ -12,6 +13,8 @@ export interface SandboxRouteParts {
   tools: { open: ToolDefinition<any>; sync: ToolDefinition<any>; restore: ToolDefinition<any> };
   access: SandboxAccess;
   sandbox: RunSandbox;
+  /** The run's sandbox: where the worktree is mounted live (builds run there as they are) or not (they run on a copy of it). */
+  handle: RunSandboxHandle;
   worktree: RunWorktreeSlot;
   outside: OutsideAccessServices;
   context: OutsideAccessContext;

@@ -9,8 +9,8 @@ type WorkItemRow = typeof workItem.$inferSelect;
 // An estimate: about 4 characters per token for English and markdown. A run page shows the real input tokens.
 const CHARS_PER_TOKEN = 4;
 
-// The context every agent run and Continue chat on the PBI starts with (pbi.read), measured part by part. References
-// an agent reads on top (read_pbi, attachments) aren't counted.
+// The context every agent run and Continue chat on the PBI starts with (ref.read), measured part by part. References
+// an agent reads on top (read_ref, attachments) aren't counted.
 export async function loadPbiContextSize(pbi: WorkItemRow): Promise<PbiContextSize> {
   const blocks = await pbiContextBlocks(getDb(), backlogMount(), pbi);
   const parts = blocks.map((block) => ({ name: block.name, chars: block.text.length, tokens: estimateTokens(block.text.length) }));

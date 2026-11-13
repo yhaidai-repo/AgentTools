@@ -1,4 +1,8 @@
+import type { AgentRequest, FileHost } from "@agenttools/runtime";
+import type { RunBranchHandOver } from "./RunBranchHandOver";
+import type { RunShellHost } from "./RunShellHost";
 import type { WorkspaceIdentities } from "./WorkspaceIdentities";
+import type { WorktreeSandboxPrep } from "./WorktreeSandboxPrep";
 
 export interface WorkspaceOptions {
   /** Where the runs' branch worktrees are kept: `<worktreeRoot>/<repo>/<branch>`. */
@@ -7,4 +11,14 @@ export interface WorkspaceOptions {
   gsdCore: string | null;
   /** Author and committer of the runs' commits: the user, found per repo. */
   identities: WorkspaceIdentities;
+  /** Makes the worktree ready to be mounted into the run's sandbox. */
+  sandboxPrep: WorktreeSandboxPrep;
+  /** The shell host of a run that has the shell grant: where all of its shell commands run (the run's sandbox). None: the run has no shell. */
+  shellHost?: (request: AgentRequest) => RunShellHost | null;
+  /** The file host of a Codex run in a worktree (its Read, Edit and Write work in the run's sandbox). None: the run has no file tools. */
+  fileHost?: (request: AgentRequest) => FileHost | null;
+  /** True while the run's sandbox can be reached: a run with the shell grant then works in the sandbox, with a git dir of its own (RunRepos). */
+  sandboxAvailable?: () => boolean;
+  /** Takes a sandboxed run's branch back into the shared clone. */
+  handOver?: RunBranchHandOver;
 }

@@ -27,6 +27,7 @@ async function createGsdCore(root: string, version = GSD_CORE_VERSION): Promise<
     "fs.mkdirSync('.claude', { recursive: true });",
     "fs.writeFileSync('.claude/settings.local.json', '{}');",
     "fs.writeFileSync('.claude/install-args.log', process.argv.slice(2).join(' '));",
+    "fs.writeFileSync('.claude/install-home.log', [process.env.HOME, process.env.USERPROFILE].join('|'));",
   ].join("\n"));
 
   return core;
@@ -65,8 +66,9 @@ it("creates .planning, merges config.json, ignores both folders and installs GSD
     assert.deepEqual(config, { mode: "yolo", commit_docs: false });
     assert.equal(await readFile(join(worktree, ".planning", ".gitignore"), "utf8"), "*\n");
     assert.equal(await readFile(join(worktree, ".claude", ".gitignore"), "utf8"), "*\n");
+    assert.equal(await readFile(join(worktree, ".codex", ".gitignore"), "utf8"), "*\n");
     assert.doesNotMatch(await readFile(join(main, ".git", "info", "exclude"), "utf8"), /\.planning|\.claude/);
-    assert.equal(await readFile(join(worktree, ".claude", "install-args.log"), "utf8"), "--local --claude --relative-includes --no-legacy-cleanup");
+    assert.equal(await readFile(join(worktree, ".claude", "install-args.log"), "utf8"), "--local --claude --codex --relative-includes --no-legacy-cleanup");
     assert.equal(git(worktree, "status", "--porcelain").trim(), "");
   });
 });
@@ -145,5 +147,38 @@ it("refuses a gsd-core that is not the pinned version", async () => {
 it("refuses an empty commit identity before it changes git config", async () => {
   await withRepo(async ({ worktree, core }) => {
     await assert.rejects(new GsdWorktreePreparer().prepare({ worktree, gsdCore: core, identity: { name: "", email: "x@y.z" } }), /name and an email/);
+  });
+});
+
+it("installs GSD with a home of its own, removed afterwards, so the installer never writes the user's ~/.gsd", async () => {
+  await withRepo(async ({ worktree, core }) => {
+    await new GsdWorktreePreparer().prepare({ worktree, gsdCore: core, identity });
+
+    const [home, profile] = (await readFile(join(worktree, ".claude", "install-home.log"), "utf8")).split("|");
+
+    assert.equal(home, profile);
+    assert.notEqual(home, process.env.HOME);
+    assert.match(home, /agenttools-process-/);
+    assert.equal(await exists(home), false);
+  });
+});
+
+const claudeSeed = { config: { model_profile: "adaptive", model_overrides: { "gsd-planner": "claude-opus-5-5" } }, files: [] };
+
+it("prepares a Codex run without Claude's model ids and with GSD's Codex settings", async () => {
+  await withRepo(async ({ worktree, core }) => {
+    await new GsdWorktreePreparer().prepare({ worktree, gsdCore: core, identity, seed: claudeSeed });
+    await new GsdWorktreePreparer().prepare({ worktree, gsdCore: core, identity, seed: claudeSeed, runtime: "codex" });
+
+    assert.deepEqual(JSON.parse(await readFile(join(worktree, ".planning", "config.json"), "utf8")), { model_profile: "adaptive", runtime: "codex", resolve_model_ids: "omit", commit_docs: false });
+  });
+});
+
+it("a Claude run after a Codex run gets its own settings back", async () => {
+  await withRepo(async ({ worktree, core }) => {
+    await new GsdWorktreePreparer().prepare({ worktree, gsdCore: core, identity, seed: claudeSeed, runtime: "codex" });
+    await new GsdWorktreePreparer().prepare({ worktree, gsdCore: core, identity, seed: claudeSeed });
+
+    assert.deepEqual(JSON.parse(await readFile(join(worktree, ".planning", "config.json"), "utf8")), { ...claudeSeed.config, commit_docs: false });
   });
 });

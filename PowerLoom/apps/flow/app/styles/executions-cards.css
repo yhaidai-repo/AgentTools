@@ -149,26 +149,19 @@
   border: 1.5px solid var(--muted);
 }
 
-/* The gate marker: the person glyph of a task for you (tasks.css .for-who), amber, in a round tint. On a connection it sits
-   at the line's middle, above the lines. */
+/* The gate marker on a connection, at the line's middle above the lines: the person glyph of a task for you (tasks.css
+   .for-who), amber, in a round tint. */
 .exec-gate {
-  display: inline-block;
-  flex: none;
-  width: 16px;
-  height: 16px;
+  position: absolute;
+  z-index: 1;
+  width: 20px;
+  height: 20px;
   border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent);
   border-radius: 50%;
   background:
     radial-gradient(circle at 50% 36%, var(--warn) 0 2.5px, transparent 3px),
     radial-gradient(ellipse at 50% 100%, var(--warn) 0 5px, transparent 5.5px),
     color-mix(in srgb, var(--warn) 14%, var(--surface-solid));
-}
-
-.exec-gate.on-line {
-  position: absolute;
-  z-index: 1;
-  width: 20px;
-  height: 20px;
   transform: translate(-50%, -50%);
 }
 

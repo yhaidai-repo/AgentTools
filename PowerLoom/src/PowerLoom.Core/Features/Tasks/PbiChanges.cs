@@ -24,6 +24,22 @@ public static class PbiChanges
         await PublishBugsOfBatchesAsync(db, bus, vault, adoId.Value, actor, cancellation);
     }
 
+    // After a change to one task: its PBI's notes, or, for a task without a PBI, its own.
+    public static async Task PublishItemAsync(PowerLoomDbContext db, IMessageBus bus, int? adoId, string itemId, string actor, CancellationToken cancellation)
+    {
+        if (adoId is not null)
+        {
+            await PublishAsync(db, bus, adoId, actor, cancellation);
+
+            return;
+        }
+
+        var vault = await db.LocalItems.AsNoTracking().Where(item => item.Id == itemId).Select(item => item.Vault).SingleOrDefaultAsync(cancellation);
+
+        if (vault is not null)
+            await bus.PublishAsync(new TaskChanged(vault, itemId));
+    }
+
     // The bugs a legacy batch task of this PBI lists follow it: the ones whose status changed show it in their notes.
     private static async Task PublishBugsOfBatchesAsync(PowerLoomDbContext db, IMessageBus bus, string vault, int adoId, string actor, CancellationToken cancellation)
     {
@@ -36,7 +52,7 @@ public static class PbiChanges
     {
         await PublishAsync(db, bus, adoId, actor, cancellation);
 
-        foreach (var childId in await PbiChildren.ChildIdsAsync(db, adoId, cancellation))
+        foreach (var childId in await PbiChildren.DescendantIdsAsync(db, adoId, cancellation))
             await PublishAsync(db, bus, childId, actor, cancellation);
     }
 }

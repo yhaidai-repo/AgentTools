@@ -1,7 +1,7 @@
 # First installation of PowerLoom on a Windows PC with Docker Desktop (user decision 2026-10-24). Safe to run again:
 # every step keeps what is already there (.env, folders, the database volume, vaults).
 # The agents and their prompts need no step: the agent-runner adds every built-in agent with the prompt files shipped in
-# the code when it starts. Each vault added here gets the vault review schedule (every 6 hours) from Add vault.
+# the code when it starts. Each vault added here gets the vault review schedule (daily, 06:00 UTC) from Add vault.
 #
 #   pwsh scripts/install.ps1 -Vaults <folder>/<vault>[,<folder>/<other vault>] [-ReposRoot <folder>] [-SkillsPath <folder>]
 #       [-Apps management,flow,config,mcp,sandbox,browser,observability] [-ClaudeToken <token>] [-ConnectCodex]

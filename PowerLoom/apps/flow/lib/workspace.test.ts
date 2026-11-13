@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { SavedDefinition } from "@/models/FlowDefinition";
+import type { FlowSettings } from "@/models/FlowSettings";
 import type { PipelineFrame } from "@/models/PipelineFrame";
 import type { PipelineNode } from "@/models/PipelineNode";
 import { NO_SETTINGS } from "./flowSettings";
@@ -214,11 +215,23 @@ describe("a pipeline's dirty state", () => {
   it("is dirty when only the trigger or the approval changed", () => {
     const { definitionOf } = workspaceOf({ id: "FL-001", position: null });
     const definition = definitionOf("FL-001");
-    const snapshot = snapshotOf("Refine", definition, { trigger: "ado.newBug", approval: "ask" });
+    const settings: FlowSettings = { trigger: "ado.newBug", approval: "ask", triggerFilter: null };
+    const snapshot = snapshotOf("Refine", definition, settings);
 
-    assert.equal(isDirty(snapshot, "Refine", definition, { trigger: "ado.newBug", approval: "ask" }), false);
-    assert.equal(isDirty(snapshot, "Refine", definition, { trigger: null, approval: "ask" }), true);
-    assert.equal(isDirty(snapshot, "Refine", definition, { trigger: "ado.newBug", approval: "auto" }), true);
+    assert.equal(isDirty(snapshot, "Refine", definition, settings), false);
+    assert.equal(isDirty(snapshot, "Refine", definition, { ...settings, trigger: null }), true);
+    assert.equal(isDirty(snapshot, "Refine", definition, { ...settings, approval: "auto" }), true);
+  });
+
+  it("is dirty when a New mail filter changed, but not for a blank text or a filter left on another trigger", () => {
+    const { definitionOf } = workspaceOf({ id: "FL-001", position: null });
+    const definition = definitionOf("FL-001");
+    const mail: FlowSettings = { trigger: "mail.new", approval: "ask", triggerFilter: { sender: "vendor.test" } };
+    const snapshot = snapshotOf("Refine", definition, mail);
+
+    assert.equal(isDirty(snapshot, "Refine", definition, { ...mail, triggerFilter: { sender: " vendor.test ", subject: "" } }), false);
+    assert.equal(isDirty(snapshot, "Refine", definition, { ...mail, triggerFilter: { sender: "vendor.test", subject: "invoice" } }), true);
+    assert.equal(isDirty(snapshotOf("Refine", definition, { ...mail, trigger: "ado.newPbi" }), "Refine", definition, { ...mail, trigger: "ado.newPbi", triggerFilter: null }), false);
   });
 
   it("is per pipeline: a change in one leaves the other clean", () => {

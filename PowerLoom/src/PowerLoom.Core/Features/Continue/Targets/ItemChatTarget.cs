@@ -44,7 +44,7 @@ public sealed class ItemChatTarget(PowerLoomDbContext db, HostPaths hostPaths, P
             readFirst.Add(new ReadFirstLink(item.Id, hostPaths.BacklogPath(item.Vault, item.VaultPath), "the item"));
 
         if (pbiPath is not null)
-            readFirst.Add(new ReadFirstLink(BacklogPaths.PbiNoteName(adoId), hostPaths.BacklogPath(item.Vault, BacklogPaths.FolderOf(pbiPath)), "the PBI's folder: its note, the refinement, the design when present, research/"));
+            readFirst.Add(new ReadFirstLink(BacklogPaths.PbiNoteName(adoId), hostPaths.BacklogPath(item.Vault, BacklogTree.FolderOf(pbiPath)), "the PBI's folder: its note, the refinement, the design when present, its tasks, runs and files"));
 
         return brief with { Pbis = [adoId], ReadFirst = readFirst, Repos = await pbiRepos.NamesAsync(adoId, cancellation) };
     }

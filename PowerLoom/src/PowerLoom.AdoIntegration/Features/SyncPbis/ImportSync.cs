@@ -3,19 +3,17 @@ using Microsoft.EntityFrameworkCore;
 using PowerLoom.AdoIntegration.Client;
 using PowerLoom.AdoIntegration.Features.SyncPbis.Models;
 using PowerLoom.AdoIntegration.Settings;
+using PowerLoom.Contracts;
 using PowerLoom.Contracts.Imports;
-using PowerLoom.Features.ImportSources;
-using PowerLoom.Features.ImportSources.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 
 namespace PowerLoom.AdoIntegration.Features.SyncPbis;
 
-// One run over the vault's import sources (user decision 2026-10-02): each waiting item's PBIs are synced, the new
-// ones raised as `ado.newPbi` when the item says so (no task is queued: user decision 2026-11-11), and the source is told how it went. At most maxItemsPerRun items over all
-// sources; the rest wait for the next run.
-public sealed class ImportSync(PowerLoomDbContext db, IEnumerable<IPbiImportSource> sources, ImportSettingsStore settings, SinglePbiSync singleSync, SyncBookkeeping bookkeeping, NewPbiTriggers newPbis, Microsoft.Extensions.Options.IOptions<ImportOptions> options)
+// The link job of the mail sync (plan AD): an item from the mail sync names PBIs by the ADO work item links in it; each is synced and the new
+// ones raised as `ado.newPbi` when the item says so (no task is queued: user decision 2026-11-11). Reached through IMailLinkJob (MailLinkJob).
+public sealed class ImportSync(PowerLoomDbContext db, SinglePbiSync singleSync, SyncBookkeeping bookkeeping, NewPbiTriggers newPbis)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -23,67 +21,13 @@ public sealed class ImportSync(PowerLoomDbContext db, IEnumerable<IPbiImportSour
     // pipeline, and an import must not raise it again (assumption, 2026-10-02).
     private static readonly PipelineStatus[] Preparable = [PipelineStatus.New, PipelineStatus.Stale];
 
-    public async Task<SyncOutcome> RunAsync(string vault, AdoSettings ado, IAdoClient client, long runId, CancellationToken cancellation)
-    {
-        var checkedAt = DateTime.UtcNow.ToString("O");
-
-        if (string.IsNullOrWhiteSpace(options.Value.InboxRoot))
-        {
-            await settings.SaveStatusAsync(vault, new ImportRunStatus(false, checkedAt, []), cancellation);
-
-            return new SyncOutcome(RunOutcome.NoOp, "Import:InboxRoot is not set");
-        }
-
-        var messages = await ImportFromSourcesAsync(vault, ado, client, runId, cancellation);
-        var statuses = new List<ImportSourceStatus>();
-
-        foreach (var source in sources)
-            statuses.Add(await source.StatusAsync(vault, cancellation));
-
-        await settings.SaveStatusAsync(vault, new ImportRunStatus(true, checkedAt, statuses), cancellation);
-
-        return new SyncOutcome(RunOutcome.Success, messages.Count > 0 ? string.Join("; ", messages) : "nothing waiting");
-    }
-
-    private async Task<List<string>> ImportFromSourcesAsync(string vault, AdoSettings ado, IAdoClient client, long runId, CancellationToken cancellation)
-    {
-        var max = (await settings.ReadAsync(vault, cancellation)).MaxItemsPerRun;
-        var messages = new List<string>();
-
-        foreach (var source in sources)
-        {
-            var pending = await source.ReadPendingAsync(vault, max - messages.Count, cancellation);
-
-            foreach (var item in pending)
-                messages.Add($"{item.Label}: {await ImportOneAsync(vault, ado, client, runId, item, cancellation)}");
-        }
-
-        return messages;
-    }
-
-    private async Task<string> ImportOneAsync(string vault, AdoSettings ado, IAdoClient client, long runId, PendingImport item, CancellationToken cancellation)
-    {
-        if (!item.Request.Ok)
-        {
-            await item.Reject(item.Request.Problem!.Detail, cancellation);
-
-            return $"set aside: {item.Request.Problem.Detail}";
-        }
-
-        var summary = await ImportPbisAsync(vault, ado, client, runId, item.Request.Value!, cancellation);
-
-        await item.Complete(cancellation);
-
-        return summary;
-    }
-
-    // Same source + sourceRef imported before without failures → nothing done (re-sent items are harmless).
-    private async Task<string> ImportPbisAsync(string vault, AdoSettings ado, IAdoClient client, long runId, PbiImportRequest request, CancellationToken cancellation)
+    // Same source + sourceRef imported before without failures → nothing done (re-sent items are harmless). A summary of what was done, or a problem (status 502) naming the PBIs that failed, which a retry can fix.
+    public async Task<Outcome<string>> ImportAsync(string vault, AdoSettings ado, IAdoClient client, long runId, PbiImportRequest request, CancellationToken cancellation)
     {
         var previous = await db.PbiImports.SingleOrDefaultAsync(row => row.Source == request.Source && row.SourceRef == request.SourceRef, cancellation);
 
         if (previous is not null && !HasFailed(previous.Results))
-            return "imported before";
+            return Outcome<string>.Success("imported before");
 
         var ids = (request.AdoIds ?? []).Concat(PbiLinks.Extract(ado, request.Html, request.Text)).Distinct().ToList();
         var synced = await SyncAllAsync(vault, client, runId, ids, cancellation);
@@ -91,7 +35,7 @@ public sealed class ImportSync(PowerLoomDbContext db, IEnumerable<IPbiImportSour
 
         await SaveImportAsync(previous, vault, request, results, cancellation);
 
-        return Summary(results);
+        return results.Any(result => result.Outcome == PbiImportResult.Failed) ? Outcome<string>.Failure(new Problem(502, Summary(results))) : Outcome<string>.Success(Summary(results));
     }
 
     // PBIs deleted in PowerLoom stay deleted (assumption, 2026-10-02): only Sync PBI on the Backlog brings one back. One PBI

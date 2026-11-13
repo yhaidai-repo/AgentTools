@@ -24,8 +24,9 @@ namespace PowerLoom.Features.Flows.Engine;
 // before it is created (the unique index (pbi_id, data->>'key') is the backstop on a PBI). A blocked task doesn't fail the
 // execution: the person Re-runs it as today and the execution goes on (assumption); that includes a task blocked for a
 // required hand-off its run never made. Each task carries the run config the flow sets for its node (FlowRunConfig).
-// A task target is the first start node's task from the start (FlowExecutions claims it with the node's key); the other
-// start nodes get their own tasks with a hand-off from the target carrying its description and acceptance criteria.
+// A flow runs a task, never a PBI (plan AB): the target task is the first start node's task from the start (FlowExecutions
+// claims it with the node's key); the other start nodes get their own tasks with a hand-off from the target carrying its
+// description. An execution from before that, with a PBI as its target, makes all its start tasks here and finishes as it was.
 public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger<FlowAdvancer> logger)
 {
     public const string Actor = "flow";
@@ -82,7 +83,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             pbiId = await TargetPbiIdAsync(db, execution, cancellation);
 
             var repos = await TargetReposAsync(db, execution, cancellation);
-            var triggerText = graph.StartNodes.Any(node => tasks.Of(node.Id) is null) ? await FlowTriggerText.ReadAsync(db, execution, cancellation) : null;
+            var triggerText = execution.ItemId is null && graph.StartNodes.Any(node => tasks.Of(node.Id) is null) ? await FlowTriggerText.ReadAsync(db, execution, cancellation) : null;
 
             created = await CreateStartTasksAsync(execution, pbiId, repos, graph, flowName, triggerText, tasks, cancellation);
             toDispatch = AgentsToDispatch(tasks, created).ToList();
@@ -135,7 +136,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
 
     private async Task<LocalItem> CreateTaskAsync(FlowExecution execution, int? pbiId, IReadOnlyList<string> repos, FlowGraph graph, FlowNodeInput node, string flowName, string? triggerText, CancellationToken cancellation)
     {
-        var title = FlowTaskData.TitleOf(node, flowName, execution, pbiId);
+        var title = FlowTaskData.TitleOf(node, flowName, FlowTaskData.TargetOf(execution, pbiId), pbiId);
         var prefix = FlowTaskData.PrefixOf(node.Kind!);
         var runConfig = FlowRunConfig.Of(graph, node);
         var task = new LocalItem
@@ -149,7 +150,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             Status = ItemStatus.Open,
             Assignee = AgentStages.AssigneeOf(node.Agent!),
             Body = BodyOf(execution, pbiId, flowName, title, triggerText),
-            Data = FlowTaskData.Serialize(execution, node, runConfig, title, [], repos),
+            Data = FlowTaskData.Serialize(execution, node, runConfig, [], repos, graph.StartRoundOf(node.Id)),
             HeldBy = "[]",
         };
 
@@ -164,7 +165,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
 
     private static string BodyOf(FlowExecution execution, int? pbiId, string flowName, string title, string? triggerText)
     {
-        var step = $"Step \"{title}\" of flow \"{flowName}\" ({execution.Id}) for {FlowTaskData.TargetOf(execution, pbiId)}.";
+        var step = FlowTaskData.StepText(title, flowName, execution.Id, FlowTaskData.TargetOf(execution, pbiId));
 
         return triggerText is null ? step : $"{step}{Paragraphs}{triggerText}";
     }
@@ -176,13 +177,11 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
         return tasks.All.Concat(created).Where(task => task.Status == ItemStatus.Open).Select(task => AgentStages.AgentIdOf(task.Assignee)).OfType<string>().Distinct();
     }
 
-    // The target task is the sender; it has no run of its own to hand off yet, so its description and acceptance criteria
-    // travel in the body.
+    // The target task is the sender; it has no run of its own to hand off yet, so its description travels in the body.
     private async Task InsertTargetHandoffAsync(string flowName, LocalItem task, string title, string targetId, CancellationToken cancellation)
     {
         var target = await db.LocalItems.AsNoTracking().SingleAsync(item => item.Id == targetId, cancellation);
-        var criteria = ItemData.AcceptanceCriteriaOf(target.Data);
-        var lines = new[] { $"{flowName} → {title}: continue with the task {target.Title}", target.Body, criteria is null ? null : $"Acceptance criteria: {criteria}" };
+        var lines = new[] { $"{flowName} → {title}: continue with the task {target.Title}", target.Body };
         var agent = AgentStages.AgentIdOf(target.Assignee) ?? target.Assignee;
 
         await InsertHandoffRowAsync(target.Id, agent, null, task.Id, string.Join(Paragraphs, lines.Where(line => !string.IsNullOrWhiteSpace(line))), RefsOf(target.Id), cancellation);

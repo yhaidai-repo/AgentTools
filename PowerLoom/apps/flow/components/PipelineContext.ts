@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { agentColor } from "@powerloom/ui";
+import { agentColorOf } from "@powerloom/ui";
+import type { MailboxChoice } from "@/models/MailboxChoice";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PipelineContextValue } from "@/models/PipelineContextValue";
 import type { PipelineView } from "@/models/PipelineView";
@@ -15,9 +16,9 @@ export function usePipeline(id: string): { view: PipelineView | null; actions: P
   return { view: context.views.get(id) ?? null, actions: context.actions };
 }
 
-/** An agent's colour: its slot in the config's order, as AgentTag and the Dashboard colour it; past the end when unknown. */
+/** An agent's colour, as AgentTag and the Dashboard colour it: the chosen one, else its slot in the config's order. */
 export function useAgentColor(agentId: string): string {
-  return agentColorIn(useWorkspaceContext().agentOrder, agentId);
+  return agentColorOf(useWorkspaceContext().agentColors, agentId);
 }
 
 /** Whether the agent is turned off, so its card shows it paused. */
@@ -25,10 +26,9 @@ export function useIsAgentPaused(agentId: string): boolean {
   return useWorkspaceContext().pausedAgents.has(agentId);
 }
 
-export function agentColorIn(agentOrder: readonly string[], agentId: string): string {
-  const slot = agentOrder.indexOf(agentId);
-
-  return agentColor(slot < 0 ? agentOrder.length : slot);
+/** The vault's connected mailboxes, for a New mail trigger's filter; null when they could not be read (or outside the workspace). */
+export function useMailboxes(): readonly MailboxChoice[] | null {
+  return useContext(PipelineContext)?.mailboxes ?? null;
 }
 
 function useWorkspaceContext(): PipelineContextValue {

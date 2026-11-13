@@ -1,5 +1,5 @@
 import type Docker from "dockerode";
-import type { SandboxInfo } from "@powerloom/sandbox";
+import { WORKSPACE, type SandboxInfo, type SandboxWorktree } from "@powerloom/sandbox";
 import { ContainerFileStore } from "../files/ContainerFileStore";
 import { FileEditor } from "../files/FileEditor";
 import type { PackagesVolume } from "../models/PackagesVolume";
@@ -8,6 +8,7 @@ import { SessionRegistry } from "../sessions/SessionRegistry";
 import { CommandRunner } from "./CommandRunner";
 import { ContainerExec } from "./ContainerExec";
 import { DiskWatch } from "./DiskWatch";
+import { FileExport } from "./FileExport";
 import { PackageRestore } from "./PackageRestore";
 import { RepoImporter } from "./RepoImporter";
 import type { RestoreQueue } from "./RestoreQueue";
@@ -18,6 +19,7 @@ export class Sandbox {
   readonly files: FileEditor;
   readonly repos: RepoImporter;
   readonly packages: PackageRestore;
+  readonly exports: FileExport;
 
   constructor(
     readonly info: SandboxInfo,
@@ -26,12 +28,15 @@ export class Sandbox {
     docker: Docker,
     config: SandboxConfig,
     restores: RestoreQueue,
+    readonly worktree: SandboxWorktree | null = null,
   ) {
     const exec = new ContainerExec(docker, containerId);
+    const folders = worktree ? [WORKSPACE, worktree.path] : [WORKSPACE];
 
-    this.commands = new CommandRunner(exec, new DiskWatch(exec, config.diskMb), new SessionRegistry(config.maxSessions), config.maxCommandMs);
-    this.files = new FileEditor(new ContainerFileStore(exec));
+    this.commands = new CommandRunner(exec, new DiskWatch(exec, config.diskMb, folders), new SessionRegistry(config.maxSessions), config.maxCommandMs, folders, worktree?.path ?? null);
+    this.files = new FileEditor(new ContainerFileStore(exec), folders);
     this.repos = new RepoImporter(exec);
+    this.exports = new FileExport(exec);
     this.packages = new PackageRestore(docker, config, restores, packagesVolume.name);
   }
 

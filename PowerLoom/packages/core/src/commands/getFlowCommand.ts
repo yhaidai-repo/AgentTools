@@ -12,7 +12,7 @@ type GetFlowInput = z.infer<typeof input>;
 export const getFlowCommand: Command<GetFlowInput, Flow> = {
   name: "flow.get",
   effect: "read",
-  description: "Read one flow by its id: name, version, the sync event that starts it (`trigger`, null = by hand only) and the definition. A flow is agent nodes (agent, task kind, title) and the calls between them, with no trigger node: a required edge means the source agent must hand off to the target node, an optional edge that it may create that task. A node nothing leads into starts with the execution. `approval` (ask or auto) is the flow's own mode for every execution, by hand or by a trigger.",
+  description: "Read one flow by its id: name, version, the sync event that starts it (`trigger`, null = by hand only) and the definition. A flow is agent nodes (agent, task kind, title) and the calls between them, with no trigger node: a required edge means the source agent must hand off to the target node, an optional edge that it may create that task. A node nothing leads into starts with the execution. `loops` lists the closed circles of calls with their `max` rounds (passes through the loop in total: 3 means at most 3 runs of the loop, 2 hand-backs). `approval` (ask or auto) is the flow's own mode for every execution, by hand or by a trigger.",
   input,
   async run(context, input) {
     const flow = await readFlow(context.db, input.id, input.vault);

@@ -34,6 +34,7 @@ const SOURCE: BuildSource = {
   },
   commits: async () => [{ sha: "a1", message: "feat(01-01): archive expired orders" }],
   head: async () => "a1",
+  agentFilesAdded: async () => [],
 };
 
 function step(action: string) {
@@ -158,6 +159,18 @@ describe("ImplementationWriter", () => {
     assert.deepEqual([snapshot.pbiId, snapshot.taskId, snapshot.version, snapshot.planVersion, snapshot.runId], [null, "TT-001", 1, 2, 52]);
   });
 
+  it("saves no build while the branch's commits add the run's working files, and says which", async () => {
+    const recorded = recordingDb();
+    const writer = writerWith(recorded.db, APPROVED, restoredLog(TESTED), { ...SOURCE, agentFilesAdded: async () => [".planning/STATE.md"] });
+
+    await writer.contextBlocks(TASK);
+
+    const saved = await writeImplementation(writer);
+
+    assert.equal(saved.isError, true);
+    assert.match(saved.text, /^Not saved: The branch was not handed over: its commits add \.planning\/STATE\.md/);
+  });
+
   it("misses the build, then the hand-over, of an approved plan", async () => {
     const unbuilt = recordingDb();
     const unbuiltWriter = writerWith(unbuilt.db, APPROVED);
@@ -256,5 +269,32 @@ describe("ImplementationWriter", () => {
     assert.match(String(note[0]), /\*\*Build in the sandbox:\*\* not built: shop has no build command/);
     assert.match((await writer.contextBlocks(TASK))[0], /No build command is configured for this repo/);
     assert.equal(writer.settlement(), null);
+  });
+});
+
+// A database whose latest-plan query answers with the given rows.
+function planDb(rows: unknown[]): PowerLoomDb {
+  return { select: () => ({ from: () => ({ where: () => ({ orderBy: () => ({ limit: async () => rows }) }) }) }) } as unknown as PowerLoomDb;
+}
+
+function writerOverPlans(rows: unknown[]): ImplementationWriter {
+  return new ImplementationWriter({ deps: { db: planDb(rows) } } as unknown as TaskContext);
+}
+
+describe("ImplementationWriter inputProblem", () => {
+  it("blocks a task that builds nothing: no PBI and no task it came from, before a run starts", async () => {
+    const problem = await writerOverPlans([]).inputProblem({ id: "XT-001", pbiId: null, parentId: null } as never);
+
+    assert.match(problem ?? "", /builds the approved plan of a PBI or of a task, and this task has neither/);
+  });
+
+  it("blocks a task of a PBI that has no stored plan yet, and says what to do", async () => {
+    const problem = await writerOverPlans([]).inputProblem({ id: "XT-7-001", pbiId: 7, parentId: null } as never);
+
+    assert.match(problem ?? "", /the work has no plan to build yet\. Run a Plan task on it and have a person review it, then Re-run\./);
+  });
+
+  it("lets a task of a PBI with a stored plan start (its review is the run's own check)", async () => {
+    assert.equal(await writerOverPlans([{ id: 3, version: 1 }]).inputProblem({ id: "XT-7-001", pbiId: 7, parentId: null } as never), null);
   });
 });

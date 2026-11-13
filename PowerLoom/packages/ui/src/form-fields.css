@@ -228,3 +228,43 @@
 .form-footer-note b {
   color: var(--text);
 }
+
+/* An item's answer form (AnswerFormFields): the controls and the comment in a column; the buttons field's buttons sit in the
+   form's row of buttons. */
+.answer-fields {
+  display: grid;
+  gap: 4px;
+}
+
+.answer-fields .field {
+  margin-bottom: 4px;
+}
+
+.answer-chips {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 4px;
+  padding: 0;
+  border: 0;
+}
+
+.check-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.check-field small {
+  margin-left: 6px;
+  color: var(--faint);
+}
+
+.answer-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

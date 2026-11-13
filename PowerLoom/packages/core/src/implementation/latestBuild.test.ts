@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { implementationSnapshot, type BuildContent, type PowerLoomDb } from "@powerloom/db";
 import type { BuildVersion } from "../models/BuildVersion";
-import { readPbiReference } from "../pbiContext/readPbiReference";
+import { readRef } from "../pbiContext/readRef";
 import { buildLines } from "./latestBuild";
 
 const CONTENT: BuildContent = {
@@ -43,9 +43,9 @@ describe("buildLines", () => {
   });
 });
 
-describe("readPbiReference PBI-<id>:build", () => {
+describe("readRef PBI-<id>:build", () => {
   it("reads the latest implementation with the run that wrote it", async () => {
-    const outcome = await readPbiReference(dbWith([LATEST]), "", "PBI-7:build");
+    const outcome = await readRef(dbWith([LATEST]), "", "PBI-7:build");
 
     assert.equal(outcome.ok, true);
     const read = JSON.parse(outcome.ok ? outcome.value : "{}");
@@ -57,7 +57,7 @@ describe("readPbiReference PBI-<id>:build", () => {
   });
 
   it("says when the PBI has no implementation yet", async () => {
-    const outcome = await readPbiReference(dbWith([]), "", "PBI-7:build");
+    const outcome = await readRef(dbWith([]), "", "PBI-7:build");
 
     assert.equal(outcome.ok, false);
   });

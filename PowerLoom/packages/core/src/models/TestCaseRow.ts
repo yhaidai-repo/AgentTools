@@ -1,6 +1,6 @@
-// One Test Case of a PBI as testcase.list answers it; pbi.read with the id gives the steps.
+// One Test Case of a PBI as testcase.list answers it; ref.read with the id gives the steps.
 export interface TestCaseRow {
-  /** `TC-<adoId>`, the reference pbi.read takes. */
+  /** `TC-<adoId>`, the reference ref.read takes. */
   id: string;
   adoId: number;
   title: string;

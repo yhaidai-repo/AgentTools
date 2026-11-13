@@ -1,14 +1,11 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { agentFilesOnBranch, git } from "@agenttools/runtime";
 import type { BuildCommit } from "@powerloom/db";
 import { WorktreePlanningFolder } from "../planning/WorktreePlanningFolder";
 import type { PlanningFolder } from "../planning/models/PlanningFolder";
+import type { PlanningInspector } from "../planning/PlanningInspector";
 import type { BuildSource } from "./models/BuildSource";
 
-const run = promisify(execFile);
-
 const GIT_TIMEOUT_MS = 60_000;
-const GIT_MAX_BUFFER = 20 * 1024 * 1024;
 const FIELD = "\u001f";
 
 // The run's worktree as write_implementation reads it: GSD's .planning/ folder and the branch's local commits. Only local
@@ -16,8 +13,8 @@ const FIELD = "\u001f";
 export class WorktreeBuildSource implements BuildSource {
   readonly planning: PlanningFolder;
 
-  constructor(private readonly worktree: string) {
-    this.planning = new WorktreePlanningFolder(worktree);
+  constructor(private readonly worktree: string, inspector: PlanningInspector) {
+    this.planning = new WorktreePlanningFolder(worktree, inspector);
   }
 
   async commits(base: string): Promise<BuildCommit[]> {
@@ -26,14 +23,16 @@ export class WorktreeBuildSource implements BuildSource {
     return log.split(/\r?\n/).filter(Boolean).map(commitOf);
   }
 
+  agentFilesAdded(base: string): Promise<string[]> {
+    return agentFilesOnBranch(this.worktree, `origin/${base}`);
+  }
+
   async head(): Promise<string | null> {
     return (await this.git(["rev-parse", "HEAD"])).trim() || null;
   }
 
-  private async git(args: string[]): Promise<string> {
-    const { stdout } = await run("git", args, { cwd: this.worktree, timeout: GIT_TIMEOUT_MS, maxBuffer: GIT_MAX_BUFFER });
-
-    return stdout;
+  private git(args: string[]): Promise<string> {
+    return git(args, this.worktree, [], GIT_TIMEOUT_MS);
   }
 }
 

@@ -1,9 +1,9 @@
 import { APPROVAL_MODES, type ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
-import { FLOW_TRIGGERS, type FlowTrigger, type RecordedFlowTrigger } from "@powerloom/db/src/models/FlowTrigger";
+import { FLOW_TRIGGERS, MAIL_TRIGGER, type FlowTrigger, type MailTriggerFilter, type RecordedFlowTrigger } from "@powerloom/db/src/models/FlowTrigger";
 import type { FlowStartedBy } from "@powerloom/core/src/models/FlowStartedBy";
 import type { FlowSettings } from "@/models/FlowSettings";
 
-export const NO_SETTINGS: FlowSettings = { trigger: null, approval: "ask" };
+export const NO_SETTINGS: FlowSettings = { trigger: null, approval: "ask", triggerFilter: null };
 
 export const TRIGGER_LABELS: Record<RecordedFlowTrigger, string> = {
   "ado.newBug": "New bug",
@@ -12,7 +12,10 @@ export const TRIGGER_LABELS: Record<RecordedFlowTrigger, string> = {
   "ado.newTask": "New ADO task (old)",
   "pr.assigned": "PR assigned",
   "pr.newComment": "New PR comment",
+  "mail.new": "New mail",
 };
+
+const SUMMARY_MAX_LENGTH = 28;
 
 export const APPROVAL_LABELS: Record<ApprovalMode, string> = { ask: "Ask", auto: "Auto" };
 
@@ -21,6 +24,33 @@ export { APPROVAL_MODES, FLOW_TRIGGERS };
 /** A trigger's name in the header's menu and tooltip: "None" while the flow runs by hand only. */
 export function triggerName(trigger: FlowTrigger | null): string {
   return trigger === null ? "None" : TRIGGER_LABELS[trigger];
+}
+
+/** The trigger's pill: its name, and for New mail the sender (else the subject text) it waits for, so the pill says what starts the flow; "mailbox removed" when the filter names a mailbox that is gone. */
+export function triggerSummary(settings: FlowSettings, isMailboxRemoved = false): string {
+  if (settings.trigger !== MAIL_TRIGGER) {
+    return triggerName(settings.trigger);
+  }
+
+  const wanted = mailFilterWanted(settings.triggerFilter);
+  const parts = [triggerName(settings.trigger), wanted === "" ? "" : shortened(wanted), isMailboxRemoved ? "mailbox removed" : ""];
+
+  return parts.filter((part) => part !== "").join(" · ");
+}
+
+function mailFilterWanted(filter: MailTriggerFilter | null): string {
+  return filter?.sender?.trim() || (filter?.subject?.trim() ? `"${filter.subject.trim()}"` : "");
+}
+
+function shortened(text: string): string {
+  return text.length > SUMMARY_MAX_LENGTH ? `${text.slice(0, SUMMARY_MAX_LENGTH - 1)}…` : text;
+}
+
+/** The filter as a save would send it: blank texts are no condition, and only a New mail flow has one. Two settings with the same key save the same. */
+export function triggerFilterKey(settings: FlowSettings): string {
+  const filter = settings.trigger === MAIL_TRIGGER ? settings.triggerFilter : null;
+
+  return JSON.stringify([filter?.mailbox?.trim() || null, filter?.sender?.trim() || null, filter?.subject?.trim() || null, filter?.requireDmarcPass === true]);
 }
 
 /** How many of the other saved flows have the trigger (none has no sharing). */

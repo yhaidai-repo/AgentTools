@@ -24,7 +24,7 @@ import type { HandoffStatus } from "./models/HandoffStatus";
 import type { HandoffTargetKind } from "./models/HandoffTargetKind";
 import type { FlowExecutionStatus } from "./models/FlowExecutionStatus";
 import type { FlowTargetKind } from "./models/FlowTargetKind";
-import type { FlowTrigger, RecordedFlowTrigger } from "./models/FlowTrigger";
+import type { FlowTrigger, MailTriggerFilter, RecordedFlowTrigger } from "./models/FlowTrigger";
 import type { FlowTriggerOutcome } from "./models/FlowTriggerOutcome";
 import type { PlanContent } from "./models/PlanContent";
 import type { BuildContent } from "./models/BuildContent";
@@ -138,8 +138,9 @@ export const workItem = pgTable("work_item", {
   vault: vaultName(),
   source: workItemSource("source").notNull().default("ado"),
   // The PBI this item is a child of (user decision 2026-10-09): ADO's System.Parent when that PBI is in PowerLoom, or the
-  // parent a local child was created under. One level: a parent is never a child itself.
+  // parent a local child was created under. Nested to any depth.
   parentId: integer("parent_id").references((): AnyPgColumn => workItem.adoId),
+  workBranch: text("work_branch"), // the branch planning and implementation use for it, stored on first use so a changed parent never moves it
   // App data, never written by sync. Refinement replaces the list until the user saves it (skills_edited_at set).
   skills: jsonb("skills").$type<PbiSkill[]>().notNull().default([]),
   skillsEditedAt: ts("skills_edited_at"),
@@ -457,7 +458,7 @@ export const deletedPbi = pgTable("deleted_pbi", {
   deletedAt: ts("deleted_at").notNull().defaultNow(),
 });
 
-// PBIs brought in from a source (Outlook, a script, a future job): one row per source item, so a re-sent item isn't
+// PBIs brought in from a source (the mail sync; older rows: Outlook, a script): one row per source item, so a re-sent item isn't
 // imported twice. An item with a failed PBI is imported again when re-sent.
 export const pbiImport = pgTable("pbi_import", {
   id: serial("id").primaryKey(),
@@ -676,6 +677,7 @@ export const flow = pgTable("flow", {
   position: jsonb("position").$type<{ x: number; y: number }>(), // the group's place on the Flow workspace canvas; null until moved or saved there (not part of the definition)
   approval: text("approval").$type<"ask" | "auto">().notNull().default("ask"), // whether a person approves before the next step, for every execution of the flow (user decision 2026-11-09)
   trigger: text("trigger").$type<FlowTrigger>(), // the sync event that starts the flow (sync triggers, user decision 2026-11-09); null = by hand only
+  triggerFilter: jsonb("trigger_filter").$type<MailTriggerFilter>(), // the trigger's own setting: for mail.new the sender (address or domain) and subject ("contains") filter; null = none
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
@@ -694,6 +696,8 @@ export const flowExecution = pgTable("flow_execution", {
   targetKind: text("target_kind").$type<FlowTargetKind>().notNull(),
   pbiId: integer("pbi_id"),
   itemId: text("item_id"),
+  targetPbiId: integer("target_pbi_id"), // what it holds while active (one active execution per PBI and per task, the backend writes both): its target's PBI
+  targetItemId: text("target_item_id"), // and its target task
   triggerEventId: bigint("trigger_event_id", { mode: "number" }).references((): AnyPgColumn => flowTriggerEvent.id, { onDelete: "set null" }), // the sync event that started it; null for a run started by hand
   startedOverFrom: text("started_over_from").references((): AnyPgColumn => flowExecution.id, { onDelete: "set null" }), // the execution this one started over (any target); it carries no trigger event of its own
   status: text("status").$type<FlowExecutionStatus>().notNull(),
@@ -704,6 +708,9 @@ export const flowExecution = pgTable("flow_execution", {
   index("flow_execution_vault_started_idx").on(t.vault, t.startedAt.desc()),
   index("flow_execution_trigger_event_idx").on(t.triggerEventId).where(sql`${t.triggerEventId} IS NOT NULL`),
   index("flow_execution_started_over_from_idx").on(t.startedOverFrom).where(sql`${t.startedOverFrom} IS NOT NULL`),
+  // One active flow execution per PBI and per task target (user rule 2026-11-12); active is any status but done, failed and cancelled.
+  uniqueIndex("flow_execution_active_pbi_uidx").on(t.targetPbiId).where(sql`${t.targetPbiId} IS NOT NULL AND ${t.status} NOT IN ('done', 'failed', 'cancelled')`),
+  uniqueIndex("flow_execution_active_item_uidx").on(t.targetItemId).where(sql`${t.targetItemId} IS NOT NULL AND ${t.status} NOT IN ('done', 'failed', 'cancelled')`),
 ]);
 
 // What the syncs raised for the flows (user decision 2026-11-09): one row per vault, trigger and subject (a bug `adoId:content`,
@@ -719,8 +726,33 @@ export const flowTriggerEvent = pgTable("flow_trigger_event", {
   detail: text("detail"), // why no flow started, when none did
   raisedAt: ts("raised_at").notNull().defaultNow(),
   claimedAt: ts("claimed_at"), // when the message running the event's flows claimed it (outcome running); a claim never finished is taken again after five minutes
+  waitingFor: text("waiting_for").references((): AnyPgColumn => flowExecution.id, { onDelete: "set null" }), // outcome waiting: the execution holding the event's PBI
+  waitingSince: ts("waiting_since"), // since when it waits; it ends as failed after the backend's FlowTriggers:MaxWaitDays
 }, (t) => [
   uniqueIndex("flow_trigger_event_subject_key").on(t.vault, t.trigger, t.subjectKey),
+  index("flow_trigger_event_waiting_idx").on(t.waitingSince).where(sql`${t.outcome} = 'waiting'`),
+]);
+
+// A mail the mail sync has seen in a connected mailbox, once per mailbox and message id (plan AD). `eml` is the raw mail, kept only while
+// a New mail event may need it for its task's attachments. The backend writes it.
+export const mailMessage = pgTable("mail_message", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  vault: vaultName(),
+  mailboxId: text("mailbox_id").notNull(),
+  messageId: text("message_id").notNull(), // the provider's own id (Gmail id, Graph id, IMAP UIDVALIDITY:UID)
+  fetchKey: text("fetch_key").notNull(),
+  sizeBytes: bigint("size_bytes", { mode: "number" }),
+  subject: text("subject").notNull(),
+  sender: text("sender").notNull(),
+  receivedAt: ts("received_at").notNull(),
+  status: text("status").$type<"pending" | "handled" | "failed" | "skipped">().notNull(),
+  attempts: integer("attempts").notNull(),
+  error: text("error"),
+  eml: bytea("eml"),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("mail_message_vault_mailbox_message_key").on(t.vault, t.mailboxId, t.messageId),
+  index("mail_message_vault_created_idx").on(t.vault, t.createdAt),
 ]);
 
 // The vault-review agent's decisions (user decision 2026-10-03): a decided note drops out of its list tools for a while,

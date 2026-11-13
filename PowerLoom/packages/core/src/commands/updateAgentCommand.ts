@@ -1,4 +1,4 @@
-import { validateAgent, type AgentDefinition } from "@agenttools/config";
+import { agentColorSchema, validateAgent, type AgentDefinition } from "@agenttools/config";
 import { z } from "zod";
 import { AGENT_DESCRIPTION_MAX } from "../agents/agentText";
 import { TASK_TYPE_PATTERN } from "../tasks/customTaskTypes";
@@ -21,6 +21,7 @@ const input = z.object({
   label: z.string().trim().min(1).max(80).optional(),
   description: z.string().trim().max(AGENT_DESCRIPTION_MAX).optional(),
   enabled: z.boolean().optional(),
+  color: agentColorSchema.nullable().optional().describe("The colour the agent is drawn in (#rrggbb), or null to go back to the colour of its position in the list"),
   schedule: z.string().trim().regex(CRON, "cron needs 5 fields").nullable().optional().describe("A cron (5 fields), or null for manual runs only"),
   model: z.object({ provider: z.string().min(1), model: z.string().min(1), effort: z.enum(["low", "medium", "high", "xhigh", "max"]).optional() }).optional(),
   limits: z.object({ maxTurns: z.number().int().min(1), timeoutMinutes: z.number().int().min(1) }).optional(),
@@ -39,7 +40,7 @@ const input = z.object({
 // change, AgentConfig validates the whole definition, and a changed prompt is a new stored version.
 export const updateAgentCommand: Command<UpdateAgentInput, { id: string; promptVersion: number; enabled: boolean; changed: string[] }> = {
   name: "agent.update",
-  description: "Change an existing agent's Config: label, description, enabled, cron schedule, model, limits, budgets, web access, grants (integration keys), skills, options, task types it takes or hands on, what it waits for, and its prompt (every edit is a new stored version; the shipped file's text puts it back on the file). Only the fields given change. Read it with agent_get first. Change only what the user asked for and show the new values before calling, as the Config page's form does.",
+  description: "Change an existing agent's Config: label, description, enabled, colour (#rrggbb, or null for the colour of its position), cron schedule, model, limits, budgets, web access, grants (integration keys), skills, options, task types it takes or hands on, what it waits for, and its prompt (every edit is a new stored version; the shipped file's text puts it back on the file). Only the fields given change. Read it with agent_get first. Change only what the user asked for and show the new values before calling, as the Config page's form does.",
   input,
   async run(context, input) {
     const agents = context.agents;
@@ -117,6 +118,7 @@ function applyChanges(current: AgentDefinition, input: UpdateAgentInput): AgentD
     label: input.label ?? current.label,
     description: input.description ?? current.description,
     enabled: input.enabled ?? current.enabled,
+    color: colorAfter(current.color, input.color),
     schedule: input.schedule === undefined ? current.schedule : input.schedule,
     model: input.model ? withModelProvider(input.model) : current.model,
     limits: input.limits ?? current.limits,
@@ -129,6 +131,15 @@ function applyChanges(current: AgentDefinition, input: UpdateAgentInput): AgentD
     waitFor: input.waitFor ?? current.waitFor,
     prompt: input.prompt ?? current.prompt ?? "",
   };
+}
+
+// A colour given is set, null clears it (Auto), and none given keeps the current one.
+function colorAfter(current: string | undefined, given: string | null | undefined): string | undefined {
+  if (given === undefined) {
+    return current;
+  }
+
+  return given ?? undefined;
 }
 
 async function save(context: CommandContext, current: AgentDefinition, next: AgentDefinition): Promise<Outcome<boolean>> {

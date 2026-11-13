@@ -1,4 +1,5 @@
 import type { Edge, Node } from "@xyflow/react";
+import { detectedLoopsOf } from "@powerloom/core/src/flowLoops";
 import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import type { FlowDefinition as SavedDefinition, FlowEdge as SavedEdge, FlowEdgeKind, FlowNode as SavedNode } from "@powerloom/core/src/models/FlowDefinition";
 
@@ -24,6 +25,8 @@ export type AgentNodeData = {
 
 export type FlowEdgeData = {
   kind: EdgeKind;
+  /** On the call that closes a loop: the loop's maximum passes (the chip in the loop's middle edits it). Saved as `loops[].max`. */
+  loopMax?: number;
 };
 
 export type AgentNode = Node<AgentNodeData, "agent">;
@@ -38,18 +41,34 @@ export const DEFAULT_TITLE = "{kind} for {flow}";
  * written: approval is the flow's own setting (FlowSettings), saved beside the definition (user decision 2026-11-09).
  */
 export function toSavedDefinition(nodes: FlowNode[], edges: FlowEdge[], prefix = ""): SavedDefinition {
-  const bare = (id: string) => (prefix && id.startsWith(prefix) ? id.slice(prefix.length) : id);
+  const shape = savedShape(nodes, edges, prefix);
+  const { loops: _given, ...definition } = shape;
+  const loops = detectedLoopsOf(shape).map((loop) => ({ closingEdge: loop.closingEdge, max: loop.max }));
 
-  return {
+  return loops.length === 0 ? definition : { ...definition, loops };
+}
+
+/**
+ * The nodes and edges as the contract has them, with the maximum of every call that carries one in `loops` (no detection: a call
+ * that closes no loop keeps its number here until the canvas drops it). What the loop rules are checked on (lib/loopChips); the
+ * saved definition is toSavedDefinition's, which keeps only the calls that do close a loop.
+ */
+export function savedShape(nodes: FlowNode[], edges: FlowEdge[], prefix = ""): SavedDefinition {
+  const bare = (id: string) => (prefix && id.startsWith(prefix) ? id.slice(prefix.length) : id);
+  const maxima = edges.flatMap((edge) => (edge.data?.loopMax === undefined ? [] : [{ closingEdge: bare(edge.id), max: edge.data.loopMax }]));
+  const definition: SavedDefinition = {
     nodes: nodes.map((node): SavedNode => ({ id: bare(node.id), type: "agent", agent: node.data.agentId, kind: node.data.kind, title: node.data.titleTemplate.trim() || DEFAULT_TITLE, runs: Math.max(1, node.data.runs), ...(node.data.approval ? { approval: node.data.approval } : {}), position: node.position })),
     edges: edges.map((edge): SavedEdge => ({ id: bare(edge.id), from: bare(edge.source), to: bare(edge.target), kind: edge.data?.kind ?? "required" })),
   };
+
+  return maxima.length === 0 ? definition : { ...definition, loops: maxima };
 }
 
 /** The contract back on the canvas; `agents` supplies the labels and handles the palette knows, `prefix` goes before every id. */
 export function fromSavedDefinition(definition: SavedDefinition, agents: ReadonlyMap<string, { label: string; handles: string[] }>, prefix = ""): { nodes: FlowNode[]; edges: FlowEdge[] } {
   const nodes = definition.nodes.map((node): FlowNode => ({ id: prefix + node.id, type: "agent", position: node.position, data: { agentId: node.agent, agentLabel: agents.get(node.agent)?.label ?? node.agent, handles: handlesOf(agents.get(node.agent)?.handles, node.kind), kind: node.kind, titleTemplate: node.title, runs: node.runs ?? 1, ...(node.approval ? { approval: node.approval } : {}) } }));
-  const edges = definition.edges.map((edge): FlowEdge => ({ id: prefix + edge.id, source: prefix + edge.from, target: prefix + edge.to, type: "flow", data: { kind: edge.kind } }));
+  const maxima = new Map((definition.loops ?? []).flatMap((loop) => (loop.max === undefined ? [] : [[loop.closingEdge, loop.max] as const])));
+  const edges = definition.edges.map((edge): FlowEdge => ({ id: prefix + edge.id, source: prefix + edge.from, target: prefix + edge.to, type: "flow", data: { kind: edge.kind, ...(maxima.has(edge.id) ? { loopMax: maxima.get(edge.id) } : {}) } }));
 
   return { nodes, edges };
 }

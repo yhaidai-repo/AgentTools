@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { NoVault } from "@/components/NoVault";
 import { RerunTaskButton } from "@/components/RerunTaskButton";
 import { StopTaskButton } from "@/components/StopTaskButton";
-import { loadAgentIds } from "@/lib/agents";
+import { loadAgentColors } from "@/lib/agents";
 import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { runHrefs } from "@/lib/runHrefs";
@@ -35,7 +35,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
 
   return (
     <div className="ui-views">
-      <RunDetail data={data} palette={await loadAgentIds()} crumbs={crumbs} hrefs={runHrefs} rerun={rerun} loadRunEvents={loadRunEvents} />
+      <RunDetail data={data} palette={await loadAgentColors()} crumbs={crumbs} hrefs={runHrefs} rerun={rerun} loadRunEvents={loadRunEvents} />
     </div>
   );
 }

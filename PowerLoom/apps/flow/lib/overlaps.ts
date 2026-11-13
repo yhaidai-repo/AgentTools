@@ -1,15 +1,17 @@
 import type { FrameRect } from "@/models/FrameRect";
 import type { Point } from "@/models/Point";
 import type { Size } from "@/models/Size";
+import { rectanglesOverlap } from "./rectangles";
 import { HEADER_HEIGHT, PIPELINE_GAP } from "./workspace";
 
 // A pipeline's header sits above its frame, so the space a pipeline takes starts HEADER_HEIGHT above the frame's corner.
 
 function overlap(a: FrameRect, b: FrameRect): boolean {
-  const sideBySide = a.x < b.x + b.width && b.x < a.x + a.width;
-  const stacked = a.y - HEADER_HEIGHT < b.y + b.height && b.y - HEADER_HEIGHT < a.y + a.height;
+  return rectanglesOverlap(withHeader(a), withHeader(b));
+}
 
-  return sideBySide && stacked;
+function withHeader(frame: FrameRect): FrameRect {
+  return { ...frame, y: frame.y - HEADER_HEIGHT, height: frame.height + HEADER_HEIGHT };
 }
 
 // Moves a frame down until it clears every frame already settled.

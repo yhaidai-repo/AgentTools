@@ -129,12 +129,6 @@
   color: var(--faint);
 }
 
-/* A child item's title on its own line under its id, type and pipeline (ChildItemRows). */
-.child-row-title {
-  flex-basis: 100%;
-  color: var(--text);
-}
-
 .item-held {
   flex-basis: 100%;
   padding-left: 18px;
@@ -147,11 +141,6 @@
   background: var(--accent);
   border: none;
   animation: pulse-dot calc(var(--motion-ambient) / 3) var(--motion-ease) infinite;
-}
-
-.file-row .item-title {
-  display: grid;
-  white-space: normal;
 }
 
 .file-meta {

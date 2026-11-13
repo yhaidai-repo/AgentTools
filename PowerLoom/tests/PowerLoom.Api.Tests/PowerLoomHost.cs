@@ -9,6 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.AdoIntegration.Client;
 using PowerLoom.GitHubIntegration.Client;
 using PowerLoom.GoogleDriveIntegration.Client;
+using PowerLoom.Api.Tests.Mail;
+using PowerLoom.MailIntegration.Client;
 using PowerLoom.AzureIntegration.Features.Resources;
 using PowerLoom.ConfluenceIntegration.Client;
 using PowerLoom.Infrastructure.Runner;
@@ -107,6 +109,8 @@ public sealed class PowerLoomHost : IAsyncLifetime
         services.AddSingleton<IGitHubClientFactory>(provider => provider.GetRequiredService<FakeGitHubClientFactory>());
         services.AddSingleton<FakeGoogleApi>();
         services.AddSingleton<IGoogleApi>(provider => provider.GetRequiredService<FakeGoogleApi>());
+        services.AddSingleton<FakeMailboxReaders>();
+        services.AddSingleton<IMailboxReaders>(provider => provider.GetRequiredService<FakeMailboxReaders>());
         services.AddSingleton<FakeConfluenceClientFactory>();
         services.AddSingleton<IConfluenceClientFactory>(provider => provider.GetRequiredService<FakeConfluenceClientFactory>());
         services.AddSingleton<IVaultCapture>(provider => provider.GetRequiredService<FakeVaultCapture>());

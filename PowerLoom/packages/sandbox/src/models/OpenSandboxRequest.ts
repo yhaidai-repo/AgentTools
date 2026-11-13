@@ -1,3 +1,5 @@
+import type { SandboxWorktree } from "./SandboxWorktree";
+
 export interface OpenSandboxRequest {
   /** Who it belongs to: `powerloom-run-<id>`; the run's end removes it by this name. */
   owner: string;
@@ -8,4 +10,6 @@ export interface OpenSandboxRequest {
   /** The package cache it shares with every sandbox of the same key (the run's vault): what one run restores, the next
    *  builds from offline. Left out, the sandbox gets a cache of its own, removed with it. */
   packageCache?: string;
+  /** The run's git worktree, mounted at the same paths as on the runner (the runner sends it, never the agent). Without it the sandbox holds an empty /workspace only. */
+  worktree?: SandboxWorktree;
 }

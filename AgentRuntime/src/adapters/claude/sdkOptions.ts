@@ -3,6 +3,7 @@ import type { AgentRequest } from "../../models/AgentRequest";
 import type { Conversation } from "../../models/Conversation";
 import type { ShellRoute } from "../../models/ShellRoute";
 import type { ToolPolicy } from "../../models/ToolPolicy";
+import type { AgentShellEnv } from "../../shell/AgentShellEnv";
 import type { RunAbort } from "../../RunAbort";
 import { allPolicies } from "./allPolicies";
 import { autoAllowedBuiltInTools, builtInTools, permissionMode, projectSkillTools, writesUnattended } from "./builtInTools";
@@ -10,6 +11,9 @@ import { childEnv } from "./childEnv";
 import type { SdkOptionsHost } from "./models/SdkOptionsHost";
 import { secretsGuard } from "./secretsGuard";
 import { TOOL_SERVER_NAME, createToolServer, sdkToolNamer, sdkToolNames, withSdkToolNaming } from "./toSdkTools";
+import { cliSpawner } from "./spawnCli";
+import { realPathGuard } from "./realPathGuard";
+import type { ShellHosting } from "./models/ShellHosting";
 import { toolPolicyHooks } from "./toolPolicyHook";
 import { workspaceGuard } from "./workspaceGuard";
 
@@ -32,16 +36,21 @@ export function buildSdkOptions(request: AgentRequest, abort: RunAbort, host: Sd
     systemPrompt: withSdkToolNaming(sdkToolNamer(request.tools)(request.systemPrompt), request.tools),
     maxTurns: request.limits.maxTurns,
     abortController: abort.controller,
-    tools: [...builtInTools(request.capabilities), ...projectSkillTools(request.settingSources)],
+    tools: [...builtInTools(request.capabilities), ...projectSkillTools(request.settingSources, request.extensions)],
     mcpServers: { [TOOL_SERVER_NAME]: createToolServer(request.tools, host.toolReports) },
-    allowedTools: [...sdkToolNames(request.tools), ...autoAllowedBuiltInTools(request.capabilities), ...projectSkillTools(request.settingSources)],
+    allowedTools: [...sdkToolNames(request.tools), ...autoAllowedBuiltInTools(request.capabilities), ...projectSkillTools(request.settingSources, request.extensions)],
     permissionMode: permissionMode(request.capabilities),
     cwd,
     settingSources: request.settingSources ?? [],
-    settings: { autoMemoryEnabled: false },
+    // No skill or custom command runs a shell line of its own (`!command`): a skill file can be written by the agent's sandbox. The runner's own settings
+    // (GSD's allowed hooks) come first, so nothing in them can switch these off.
+    settings: { ...request.extensions?.settings, autoMemoryEnabled: false, disableSkillShellExecution: true },
+    ...extensionOptions(request),
     env: runEnv(request, host),
     canUseTool: unattendedPermission,
-    ...policyOptions(toolPolicies(request, cwd), request.shellRoute ?? null),
+    strictMcpConfig: true,
+    ...cliProcessOptions(),
+    ...policyOptions(toolPolicies(request, cwd), request.shellRoute ?? null, shellEnvOf(request, host), hostingOf(request, host)),
     ...conversationOptions(host.conversation),
   };
 }
@@ -64,15 +73,47 @@ function toolPolicies(request: AgentRequest, cwd: string): ToolPolicy[] {
   const hasBuiltInTools = builtInTools(request.capabilities).length > 0;
   const guards = [
     ...(hasBuiltInTools ? [secretsGuard] : []),
+    ...(hasBuiltInTools && request.cwd ? [realPathGuard(cwd)] : []),
     ...(writesUnattended(request.capabilities) ? [workspaceGuard(cwd)] : []),
   ];
 
   return request.toolPolicy ? [...guards, request.toolPolicy] : guards;
 }
 
-// A shell route needs the hook even for a run with no policy: it hands the commands over there.
-function policyOptions(policies: ToolPolicy[], route: ShellRoute | null): Partial<Options> {
-  return policies.length > 0 || route ? { hooks: toolPolicyHooks(allPolicies(policies), route) } : {};
+// The plugins and sub-agents the runner gives the run; a run with them loads nothing of the kind from its folder (the request has no project setting source).
+function extensionOptions(request: AgentRequest): Partial<Options> {
+  const extensions = request.extensions;
+
+  if (!extensions) {
+    return {};
+  }
+
+  return { plugins: extensions.plugins.map((path) => ({ type: "local" as const, path })), agents: extensions.agents, skills: extensions.skills };
+}
+
+// The CLI runs as the sandbox's user where the runner is root (see cliSpawner).
+function cliProcessOptions(): Partial<Options> {
+  const spawnClaudeCodeProcess = cliSpawner();
+
+  return spawnClaudeCodeProcess ? { spawnClaudeCodeProcess } : {};
+}
+
+// A shell route or host needs the hook even for a run with no policy: it hands the commands over there.
+function policyOptions(policies: ToolPolicy[], route: ShellRoute | null, shell: AgentShellEnv | null, hosting: ShellHosting): Partial<Options> {
+  return policies.length > 0 || route || hosting.host || hosting.required ? { hooks: toolPolicyHooks(allPolicies(policies), route, shell, hosting) } : {};
+}
+
+// Every shell command of a run goes to its host (the sandbox). A run with the shell grant and no host gets no shell, unless the
+// runner's own may be used.
+function hostingOf(request: AgentRequest, host: SdkOptionsHost): ShellHosting {
+  const required = request.capabilities?.shell === true && !host.shellLocal;
+
+  return { host: request.shellHost ?? null, required: required && !request.shellHost };
+}
+
+// A run with a shell runs every command of it under the clean environment of shellEnvironment.
+function shellEnvOf(request: AgentRequest, host: SdkOptionsHost): AgentShellEnv | null {
+  return request.capabilities?.shell ? host.shellEnv : null;
 }
 
 // A continued conversation is forked into the run's own id, so the earlier run's transcript stays as it was.

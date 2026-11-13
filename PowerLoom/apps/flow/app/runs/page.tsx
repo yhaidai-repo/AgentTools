@@ -2,7 +2,7 @@ import { periodStart, type RunListFilter } from "@powerloom/core";
 import { OutcomePills, Pager, RUN_OUTCOME_GROUPS, RerunForm, RunsTable, outcomeGroupOf, pagingOf } from "@powerloom/ui";
 import { NoVault } from "@/components/NoVault";
 import { RunsFilters } from "@/components/RunsFilters";
-import { loadAgentIds } from "@/lib/agents";
+import { loadAgentColors } from "@/lib/agents";
 import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { runHrefs } from "@/lib/runHrefs";
@@ -30,7 +30,8 @@ export default async function RunsPage({ searchParams }: { searchParams: Promise
   const params = await searchParams;
   const scope = await resolveRunScope(params, vault);
   const range = runsPeriodOf(params.range, scope);
-  const agents = await loadAgentIds();
+  const colors = await loadAgentColors();
+  const agents = colors.map((choice) => choice.id);
   const agent = agents.find((choice) => choice === params.agent) ?? "";
   const outcome = RUN_OUTCOME_GROUPS.find((group) => group.key === params.outcome)?.key ?? "";
   const rows = await loadRunList(filterOf(scope, range, agent), await runsStartOf(scope, range, vault), vault);
@@ -43,7 +44,7 @@ export default async function RunsPage({ searchParams }: { searchParams: Promise
       <h1>Runs</h1>
       <RunsFilters scope={scope} range={range} agent={agent} outcome={outcome} agents={agents} />
       <OutcomePills rows={rows} outcome={outcome} hrefOf={(next) => runsUrl({ ...keep, outcome: next })} />
-      {shown.length === 0 ? <p className="quiet-line">No runs match in this period.</p> : <RerunForm action={rerunSelected}><RunsTable rows={shown.slice((page - 1) * size, page * size)} shares={await loadRunShares()} palette={agents} hrefs={runHrefs} /></RerunForm>}
+      {shown.length === 0 ? <p className="quiet-line">No runs match in this period.</p> : <RerunForm action={rerunSelected}><RunsTable rows={shown.slice((page - 1) * size, page * size)} shares={await loadRunShares()} palette={colors} hrefs={runHrefs} /></RerunForm>}
       {shown.length > size && <Pager page={page} size={size} sizes={PAGE_SIZES} pages={pages} total={shown.length} noun="runs" hrefOf={(change) => runsUrl({ ...keep, page: change.page, size: change.size ?? size })} />}
     </div>
   );

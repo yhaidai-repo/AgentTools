@@ -14,7 +14,7 @@ public static class FlowTriggerEvents
     // A claim that never finished (the message died) can be taken again after this long.
     public const int ClaimStaleMinutes = 5;
 
-    // The id of the occurrence this message runs: a new record, or the existing one when it is still pending, failed or partial (a
+    // The id of the occurrence this message runs: a new record, or the existing one when it is still pending, waiting, failed or partial (a
     // retried message resumes it: the flows that started stay started, FlowTriggerRuns), or whose claim went stale. Null when it was
     // handled before or another message holds it. The claim is one conditional write (outcome `running`), so two messages for the
     // same event, or two syncs racing for the same occurrence, can't both win.
@@ -39,7 +39,28 @@ public static class FlowTriggerEvents
 
     public static Task FinishAsync(PowerLoomDbContext db, long id, string outcome, string? detail, CancellationToken cancellation)
     {
-        return db.FlowTriggerEvents.Where(row => row.Id == id).ExecuteUpdateAsync(set => set.SetProperty(row => row.Outcome, outcome).SetProperty(row => row.Detail, detail), cancellation);
+        return db.FlowTriggerEvents.Where(row => row.Id == id).ExecuteUpdateAsync(set => set
+            .SetProperty(row => row.Outcome, outcome)
+            .SetProperty(row => row.Detail, detail)
+            .SetProperty(row => row.WaitingFor, (string?)null)
+            .SetProperty(row => row.WaitingSince, (DateTime?)null), cancellation);
+    }
+
+    // The wait counts from the first time the event waited, whichever execution holds the PBI now.
+    public static Task WaitAsync(PowerLoomDbContext db, long id, string? holderId, string detail, CancellationToken cancellation)
+    {
+        var now = DateTime.UtcNow;
+
+        return db.FlowTriggerEvents.Where(row => row.Id == id).ExecuteUpdateAsync(set => set
+            .SetProperty(row => row.Outcome, FlowTriggerOutcomes.Waiting)
+            .SetProperty(row => row.Detail, detail)
+            .SetProperty(row => row.WaitingFor, holderId)
+            .SetProperty(row => row.WaitingSince, row => row.WaitingSince ?? now), cancellation);
+    }
+
+    public static Task<DateTime?> WaitingSinceAsync(PowerLoomDbContext db, long id, CancellationToken cancellation)
+    {
+        return db.FlowTriggerEvents.AsNoTracking().Where(row => row.Id == id).Select(row => row.WaitingSince).SingleAsync(cancellation);
     }
 
     // Gives a claim back (pending) when its message failed before writing an outcome, so the retry resumes the event. An event that has
@@ -73,7 +94,7 @@ public static class FlowTriggerEvents
 
     private static async Task<long?> ResumeAsync(PowerLoomDbContext db, SyncTriggerRaised raised, CancellationToken cancellation)
     {
-        var resumable = new[] { FlowTriggerOutcomes.Pending, FlowTriggerOutcomes.Failed, FlowTriggerOutcomes.Partial };
+        var resumable = new[] { FlowTriggerOutcomes.Pending, FlowTriggerOutcomes.Waiting, FlowTriggerOutcomes.Failed, FlowTriggerOutcomes.Partial };
         var claimed = await db.Database.SqlQuery<long>($"""
             update flow_trigger_event
             set outcome = {FlowTriggerOutcomes.Running}, claimed_at = now()

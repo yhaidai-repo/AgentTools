@@ -7,7 +7,7 @@ import { powerloomFailure } from "./powerloomFailure";
 export function flowWorkPort(powerloom: PowerLoomClient): FlowWorkPort {
   return {
     async saveFlow(input) {
-      const { data, error, response } = await powerloom.PUT("/api/flows", { body: { id: input.id, vault: input.vault, name: input.name, definition: definitionBody(input.definition), trigger: input.trigger ?? null, approval: input.approval ?? null } });
+      const { data, error, response } = await powerloom.PUT("/api/flows", { body: { id: input.id, vault: input.vault, name: input.name, definition: definitionBody(input.definition), trigger: input.trigger ?? null, approval: input.approval ?? null, triggerFilter: input.triggerFilter ?? null } });
 
       return data ? { ok: true, value: flowOf(data) } : powerloomFailure(error, response);
     },
@@ -47,13 +47,12 @@ export function flowWorkPort(powerloom: PowerLoomClient): FlowWorkPort {
 
 type DefinitionBody = components["schemas"]["FlowDefinitionInput"];
 
-const NO_TEXT = { title: null, description: null, acceptanceCriteria: null, repos: null };
+const NO_TEXT = { title: null, description: null, repos: null };
 
 function targetBody(target: FlowTarget): components["schemas"]["FlowTargetInput"] {
   switch (target.kind) {
-    case "pbi": return { kind: "pbi", pbiId: target.pbiId, itemId: null, ...NO_TEXT };
     case "task": return { kind: "task", pbiId: null, itemId: target.itemId, ...NO_TEXT };
-    case "new-task": return { kind: "new-task", pbiId: null, itemId: null, title: target.title, description: target.description, acceptanceCriteria: target.acceptanceCriteria, repos: target.repos, approval: target.approval ?? null };
+    case "new-task": return { kind: "new-task", pbiId: target.pbiId ?? null, itemId: null, title: target.title, description: target.description, repos: target.repos, approval: target.approval ?? null };
   }
 }
 
@@ -63,6 +62,7 @@ function definitionBody(definition: Flow["definition"]): DefinitionBody {
     nodes: definition.nodes.map((node) => ({ id: node.id, type: node.type, agent: node.agent, kind: node.kind, title: node.title, runs: node.runs ?? null, position: node.position, approval: node.approval ?? null })),
     edges: definition.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, kind: edge.kind })),
     approval: definition.approval ?? null,
+    loops: definition.loops?.map((loop) => ({ closingEdge: loop.closingEdge, max: loop.max ?? null, nodes: loop.nodes ?? null, entry: loop.entry ?? null })) ?? null,
   };
 }
 
@@ -72,7 +72,13 @@ function definitionOf(definition: DefinitionBody): Flow["definition"] {
     nodes: definition.nodes.map((node) => ({ id: node.id, type: "agent" as const, agent: node.agent ?? "", kind: node.kind ?? "", title: node.title ?? "", position: node.position, ...(node.runs != null ? { runs: node.runs } : {}), ...approvalOf(node.approval) })),
     edges: definition.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, kind: edge.kind === "optional" ? "optional" : "required" })),
     ...approvalOf(definition.approval),
+    ...loopsOf(definition.loops),
   };
+}
+
+// The loops a save wrote (the closing call, its maximum, the nodes from the entry), or nothing for a flow without loops.
+function loopsOf(loops: DefinitionBody["loops"]): Pick<Flow["definition"], "loops"> {
+  return loops?.length ? { loops: loops.map((loop) => ({ closingEdge: loop.closingEdge, ...(loop.max != null ? { max: loop.max } : {}), ...(loop.nodes ? { nodes: loop.nodes } : {}), ...(loop.entry ? { entry: loop.entry } : {}) })) } : {};
 }
 
 // The approval mode as the schema has it, or nothing: a flow that never set one is "ask".
@@ -81,7 +87,7 @@ function approvalOf(approval: string | null | undefined): { approval?: "ask" | "
 }
 
 function flowOf(saved: components["schemas"]["SavedFlow"]): Flow {
-  return { id: saved.id, vault: saved.vault, name: saved.name, version: saved.version, definition: definitionOf(saved.definition), trigger: triggerOf(saved.trigger), approval: saved.approval === "auto" ? "auto" : "ask", createdAt: new Date(saved.createdAt), updatedAt: new Date(saved.updatedAt) };
+  return { id: saved.id, vault: saved.vault, name: saved.name, version: saved.version, definition: definitionOf(saved.definition), trigger: triggerOf(saved.trigger), triggerFilter: saved.triggerFilter ?? null, approval: saved.approval === "auto" ? "auto" : "ask", createdAt: new Date(saved.createdAt), updatedAt: new Date(saved.updatedAt) };
 }
 
 // The flow's trigger as the schema has it; null for a word this client doesn't know.
@@ -111,7 +117,8 @@ function executionOf(view: components["schemas"]["FlowExecutionView"]): FlowExec
     startedBy: null,
     // The API's view has no tasks: shown as running until the Flow app re-reads it from the database.
     attention: { runInProgress: false, startable: true, waitingForItemId: null, heldReasons: [] },
-    steps: view.steps.map((step) => ({ nodeId: step.nodeId, itemId: step.itemId ?? null, status: step.status as FlowExecution["steps"][number]["status"], runs: step.runs, lastRunId: null, agent: step.agent, kind: step.kind })),
+    steps: view.steps.map((step) => ({ nodeId: step.nodeId, itemId: step.itemId ?? null, status: step.status as FlowExecution["steps"][number]["status"], runs: step.runs, lastRunId: null, agent: step.agent, kind: step.kind, ...(step.round != null ? { round: step.round } : {}) })),
+    loops: view.loops.map((loop) => ({ entry: loop.entry, nodes: loop.nodes, closingEdge: loop.closingEdge, round: loop.round, max: loop.max, stopReason: loop.stopReason === "exited" || loop.stopReason === "limit-reached" ? loop.stopReason : null })),
   };
 }
 

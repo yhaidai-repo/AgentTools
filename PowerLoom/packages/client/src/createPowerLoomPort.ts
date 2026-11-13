@@ -57,7 +57,7 @@ export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
     async closeItem(request: CloseItemRequest, dryRun = false) {
       const { data, error, response } = await powerloom.POST("/api/items/{id}/close", {
         params: { path: { id: request.itemId } },
-        body: { adoId: request.adoId, decision: request.decision, resolution: request.resolution, hasAttachment: request.hasAttachment, dryRun },
+        body: { adoId: request.adoId, decision: request.decision, resolution: request.resolution, hasAttachment: request.hasAttachment, dryRun, answers: answersOf(request) },
       });
 
       return data ? { ok: true, value: { status: data.status as ItemStatus } } : powerloomFailure(error, response);
@@ -156,6 +156,10 @@ export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
       return data ? { ok: true, value: data.map(deadLetterOf) } : powerloomFailure(error, response);
     },
   };
+}
+
+function answersOf(request: CloseItemRequest): CloseItemRequest["answers"] {
+  return request.answers && Object.keys(request.answers).length > 0 ? request.answers : undefined;
 }
 
 function deadLetterOf(letter: components["schemas"]["DeadLetterInfo"]): DeadLetter {

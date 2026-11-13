@@ -1,3 +1,4 @@
+import type { AgentColorSource } from "@powerloom/ui";
 import { Pager } from "@/components/Pager";
 import { Panel } from "@/components/Panel";
 import { agentsUrl } from "@/lib/agentsUrl";
@@ -12,7 +13,7 @@ interface CallsViewProps {
   vault: string;
   since: Date;
   agent: string;
-  palette: string[];
+  palette: AgentColorSource[];
   page: string | undefined;
   size: string | undefined;
   keep: Record<string, string>;

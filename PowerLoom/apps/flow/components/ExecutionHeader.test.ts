@@ -9,7 +9,7 @@ import { ExecutionHeader } from "./ExecutionHeader";
 
 Object.assign(globalThis, { React });
 
-const execution = (status: ExecutionView["status"], extra: Partial<ExecutionView> = {}): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "", external: true }, definition: { nodes: [], edges: [] }, steps: [], runs: [], progress: { done: 0, total: 0 }, startedBy: "Start over of FX-1", startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] }, ...extra });
+const execution = (status: ExecutionView["status"], extra: Partial<ExecutionView> = {}): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status, error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "" }, definition: { nodes: [], edges: [] }, steps: [], runs: [], loops: [], progress: { done: 0, total: 0 }, startedBy: "Start over of FX-1", startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] }, ...extra });
 const actions: ExecutionActions = { busy: false, problem: null, rerun: async () => undefined, startOver: async () => undefined };
 
 function header(view: ExecutionView, options: { busy?: boolean; isCancelling?: boolean; labels?: Map<string, string> } = {}): string {
@@ -92,5 +92,15 @@ describe("the execution page's running strips", () => {
 
     assert.match(header(execution("running", { attention: waiting })), /href="\/tasks\/HT-1-001"><span class="badge waits" title="Waiting for you: HT-1-001">waits for you</);
     assert.match(header(execution("running", { attention: { ...waiting, runInProgress: true } })), /badge running">running</);
+  });
+});
+
+describe("the execution page's loops", () => {
+  const loops = (round: number, stopReason: "exited" | "limit-reached" | null) => [{ entry: "develop", nodes: ["develop", "review"], closingEdge: "e2", round, max: 3, stopReason }];
+
+  it("says the round of a loop in the facts, and why it ended", () => {
+    assert.match(header(execution("running", { loops: loops(2, null) })), /round 2 of 3/);
+    assert.match(header(execution("done", { loops: loops(3, "limit-reached") })), /round 3 of 3.*loop limit reached/);
+    assert.doesNotMatch(header(execution("done")), /round \d/);
   });
 });

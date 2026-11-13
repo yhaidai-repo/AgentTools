@@ -9,6 +9,7 @@ export const runConfigSchema = z.object({
   approval: z.enum(APPROVAL_MODES).optional().describe("ask: the agent hands off a review with gate approve and what follows waits for it; auto: no review is required (default ask)"),
   createTasks: z.array(z.string().trim().min(1)).optional().describe("The task types the run may create with hand_off and create_task; they replace the agent's own (default: the agent's own); a person can always be asked"),
   mustHandOff: z.array(z.string().trim().min(1)).optional().describe("The task types the run must hand off to itself; it isn't done without them (default none)"),
+  loop: z.object({ round: z.number().int().min(1), max: z.number().int().min(1), decider: z.boolean() }).nullable().optional().describe("Set by the flow engine for a task of a loop: its round, the loop's maximum rounds and whether its agent decides to go another round"),
 });
 
 export type RunConfigInput = z.infer<typeof runConfigSchema>;
@@ -22,7 +23,7 @@ export function runConfigOf(data: unknown): RunConfig {
 }
 
 export function withDefaults(input: RunConfigInput): RunConfig {
-  return { approval: input.approval ?? DEFAULT_RUN_CONFIG.approval, createTasks: input.createTasks ?? DEFAULT_RUN_CONFIG.createTasks, mustHandOff: input.mustHandOff ?? DEFAULT_RUN_CONFIG.mustHandOff };
+  return { approval: input.approval ?? DEFAULT_RUN_CONFIG.approval, createTasks: input.createTasks ?? DEFAULT_RUN_CONFIG.createTasks, mustHandOff: input.mustHandOff ?? DEFAULT_RUN_CONFIG.mustHandOff, ...(input.loop ? { loop: input.loop } : {}) };
 }
 
 /** The task types a run may create: the run config's own when it sets them (a flow node's calls), else the agent's `canAssign`. */

@@ -29,7 +29,7 @@ function withMergedSwitches(integrations: Record<string, boolean>): Record<strin
   return { ...integrations, ...Object.fromEntries(folded) };
 }
 
-// What the user sets: the switch, schedule, model, limits, budgets, options and integrations persist; fields newer
+// What the user sets: the switch, colour, schedule, model, limits, budgets, options and integrations persist; fields newer
 // defaults added are filled in. Option and integration specs and the built-in tool grants always come from the code;
 // values the code no longer declares are dropped.
 function userSettings(stored: Partial<AgentDefinition>, defaults: AgentDefinition): AgentDefinition {
@@ -42,6 +42,7 @@ function userSettings(stored: Partial<AgentDefinition>, defaults: AgentDefinitio
   return {
     ...defaults,
     enabled: stored.enabled ?? defaults.enabled,
+    ...(stored.color === undefined ? {} : { color: stored.color }),
     schedule: stored.schedule === undefined ? defaults.schedule : stored.schedule,
     model: { ...defaults.model, ...stored.model },
     limits: { ...defaults.limits, ...stored.limits },

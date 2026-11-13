@@ -47,6 +47,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
+        await FlowTestExecutions.CancelActiveAsync(db);
         await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id IN ({Planner}, {Builder}, {Refiner})");
         await _ado.RestoreAsync(db);
     }
@@ -63,8 +64,9 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(("running", 1), (execution.Status, execution.FlowVersion));
         Assert.StartsWith($"XT-{AdoId}-", plan.Id);
         Assert.Equal(($"agent:{Planner}", Planning, AdoId, (string?)null, $"Plan PBI-{AdoId}"), (plan.Assignee, plan.Kind, plan.PbiId, plan.ParentId, plan.Title));
-        Assert.Equal((execution.Id, "plan", flow.Id, 1, $"{execution.Id}:plan", $"Plan PBI-{AdoId}", 0, "flow"), (Text(data, "flowExecutionId"), Text(data, "flowNodeId"), Text(data, "flowId"), data.GetProperty("flowVersion").GetInt32(), Text(data, "key"), Text(data, "goal"), data.GetProperty("depth").GetInt32(), Text(data, "createdBy")));
-        Assert.Empty(data.GetProperty("dependsOn").EnumerateArray());
+        Assert.Equal((execution.Id, "plan", flow.Id, 1, $"{execution.Id}:plan", "flow"), (Text(data, "flowExecutionId"), Text(data, "flowNodeId"), Text(data, "flowId"), data.GetProperty("flowVersion").GetInt32(), Text(data, "key"), Text(data, "createdBy")));
+        Assert.False(data.TryGetProperty("goal", out _));
+        Assert.Equal(("task", plan.Id), (execution.TargetKind, execution.ItemId));
         Assert.Null(plan.CreatedByRun);
         Assert.Contains(run.Executed.MessagesOf<DispatchAgent>(), message => message.AgentId == Planner);
         Assert.Contains(host.Host.Services.GetRequiredService<Probes.FakeRunnerClient>().Requests, request => request.TaskId == plan.Id);
@@ -109,7 +111,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     [Fact]
     public async Task Fan_in_creates_no_task_for_the_node_the_predecessors_call_and_advancing_twice_creates_nothing_twice()
     {
-        await SeedTaskAsync(TargetTask, "Write the report", "Describe the report", "The report exists");
+        await SeedTaskAsync(TargetTask, "Write the report", "Describe the report");
 
         var flow = await SaveFlowAsync("Fan in", FanIn());
         var (execution, _) = await RunAsync(flow.Id, TaskTarget(TargetTask));
@@ -124,7 +126,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal((TargetTask, "Write the report", (string?)null, ItemStatus.Open), (a.Id, a.Title, a.ParentId, a.Status));
         Assert.Equal((TargetTask, AdoId, ItemStatus.Open, $"{Building} for Fan in"), (b.ParentId, b.PbiId, b.Status, b.Title));
         Assert.Equal((TargetTask, Builder, (long?)null, "agent", "continue", "none", "open"), (targetHandoff.FromTaskId, targetHandoff.FromAgent, targetHandoff.FromRunId, targetHandoff.ToKind, targetHandoff.Intent, targetHandoff.Gate, targetHandoff.Status));
-        Assert.Equal($"Fan in → {Building} for Fan in: continue with the task Write the report\n\nDescribe the report\n\nAcceptance criteria: The report exists", targetHandoff.Body);
+        Assert.Equal($"Fan in → {Building} for Fan in: continue with the task Write the report\n\nDescribe the report", targetHandoff.Body);
         Assert.Equal($$"""{"items": ["{{TargetTask}}"], "notes": [], "results": []}""", targetHandoff.Refs);
 
         await EndTaskAsync(a.Id, ItemStatus.Done, Builder);
@@ -173,7 +175,6 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     {
         var flow = await SaveFlowAsync("Cancel me", Linear(Builder));
         var (failing, _) = await RunAsync(flow.Id, PbiTarget());
-        var (cancelling, _) = await RunAsync(flow.Id, PbiTarget());
         var first = Assert.Single(await TasksOfAsync(failing.Id));
 
         // A person cancels the first node's task: the close endpoint's hook fails the execution; nothing follows.
@@ -187,7 +188,8 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Single(await TasksOfAsync(failing.Id));
         Assert.Equal([("plan", first.Id, "cancelled", 0, Builder, Planning), ("build", null, "skipped", 0, Builder, Building), ("review", null, "skipped", 0, Builder, Reviewing)], Shaped(await StepsAsync(failing.Id)));
 
-        // The user cancels the other execution: its waiting agent task is cancelled as a person would.
+        // The user cancels the next execution on the PBI: its waiting agent task is cancelled as a person would.
+        var (cancelling, _) = await RunAsync(flow.Id, PbiTarget());
         var waiting = Assert.Single(await TasksOfAsync(cancelling.Id));
         var cancelled = await host.Host.PostJson(new { }, $"/api/flow-executions/{cancelling.Id}/cancel").Receive<FlowExecutionView>();
         var task = await LoadTaskAsync(waiting.Id);
@@ -267,7 +269,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     {
         const string target = "FT-70411-101";
 
-        await SeedTaskAsync(target, "Write the report", "Describe the report", "The report exists");
+        await SeedTaskAsync(target, "Write the report", "Describe the report");
 
         var flow = await SaveFlowAsync("Task first", Linear(Planner));
         var (execution, run) = await RunAsync(flow.Id, TaskTarget(target));
@@ -278,7 +280,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(("task", target, (int?)null), (execution.TargetKind, execution.ItemId, execution.PbiId));
         Assert.Equal((target, $"agent:{Planner}", Planning, "Write the report", "Describe the report", AdoId), (task.Id, task.Assignee, task.Kind, task.Title, task.Body, task.PbiId));
         Assert.Equal((execution.Id, "plan", flow.Id, 1, $"{execution.Id}:plan"), (Text(data, "flowExecutionId"), Text(data, "flowNodeId"), Text(data, "flowId"), data.GetProperty("flowVersion").GetInt32(), Text(data, "key")));
-        Assert.Equal(("The report exists", "user"), (Text(data, "doneWhen"), Text(data, "createdBy")));
+        Assert.Equal(("user", false), (Text(data, "createdBy"), data.TryGetProperty("doneWhen", out _)));
         Assert.Contains(run.Executed.MessagesOf<DispatchAgent>(), message => message.AgentId == Planner);
         Assert.Contains(host.Host.Services.GetRequiredService<Probes.FakeRunnerClient>().Requests, request => request.TaskId == target);
         Assert.Equal([("plan", target), ("build", null), ("review", null)], execution.Steps.Select(step => (step.NodeId, step.ItemId)));
@@ -354,7 +356,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
 
         var (taken, _) = await RunAsync(flow.Id, TaskTarget("FT-70411-104"));
 
-        Assert.Contains($"is already in flow execution {taken.Id}", await RefusedAsync(flow.Id, TaskTarget("FT-70411-104"), 409));
+        Assert.Contains($"{taken.Id} (flow \"Take it\") is still active on task FT-70411-104: a task has one active flow execution at a time", await RefusedAsync(flow.Id, TaskTarget("FT-70411-104"), 409));
         Assert.Equal(1, await ExecutionCountAsync(flow.Id));
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{taken.Id}/cancel").Receive<FlowExecutionView>();
@@ -365,17 +367,17 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     {
         var flow = await SaveFlowAsync("From scratch", Linear(Builder));
 
-        Assert.Contains("Title: 1 to 120 characters required", await RefusedAsync(flow.Id, NewTaskTarget(" ", "Describe the report", "The report exists"), 400));
+        Assert.Contains("Title: 1 to 120 characters required", await RefusedAsync(flow.Id, NewTaskTarget(" ", "Describe the report"), 400));
         Assert.Equal(0, await ExecutionCountAsync(flow.Id));
 
-        var (execution, _) = await RunAsync(flow.Id, NewTaskTarget("Write the report", "Describe the report", "The report exists"));
+        var (execution, _) = await RunAsync(flow.Id, NewTaskTarget("Write the report", "Describe the report"));
         var task = Assert.Single(await TasksOfAsync(execution.Id));
         var data = JsonDocument.Parse(task.Data!).RootElement;
 
         Assert.Equal(("task", task.Id, (int?)null), (execution.TargetKind, execution.ItemId, execution.PbiId));
         Assert.StartsWith("XT-", task.Id);
         Assert.Equal(($"agent:{Builder}", Planning, (int?)null, PowerLoomHost.Vault, "Write the report", "Describe the report"), (task.Assignee, task.Kind, task.PbiId, task.Vault, task.Title, task.Body));
-        Assert.Equal((execution.Id, "plan", $"{execution.Id}:plan", "The report exists", "user"), (Text(data, "flowExecutionId"), Text(data, "flowNodeId"), Text(data, "key"), Text(data, "doneWhen"), Text(data, "createdBy")));
+        Assert.Equal((execution.Id, "plan", $"{execution.Id}:plan", false, "user"), (Text(data, "flowExecutionId"), Text(data, "flowNodeId"), Text(data, "key"), data.TryGetProperty("doneWhen", out _), Text(data, "createdBy")));
         Assert.Equal([("plan", task.Id, "open", 0, Builder, Planning), ("build", null, "pending", 0, Builder, Building), ("review", null, "pending", 0, Builder, Reviewing)], Shaped(await StepsAsync(execution.Id)));
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
@@ -399,10 +401,10 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         {
             var flow = await SaveFlowAsync("Repo picked", Linear(Builder));
 
-            Assert.Contains("Not among the vault's enabled repositories: Nope.", await RefusedAsync(flow.Id, NewTaskTarget("Write the report", "Describe the report", "The report exists", ["Nope"]), 400));
+            Assert.Contains("Not among the vault's enabled repositories: Nope.", await RefusedAsync(flow.Id, NewTaskTarget("Write the report", "Describe the report", ["Nope"]), 400));
             Assert.Equal(0, await ExecutionCountAsync(flow.Id));
 
-            var (execution, _) = await RunAsync(flow.Id, NewTaskTarget("Write the report", "Describe the report", "The report exists", [repoName]));
+            var (execution, _) = await RunAsync(flow.Id, NewTaskTarget("Write the report", "Describe the report", [repoName]));
             var task = Assert.Single(await TasksOfAsync(execution.Id));
 
             Assert.Equal([repoName], JsonDocument.Parse(task.Data!).RootElement.GetProperty("repos").EnumerateArray().Select(repo => repo.GetString()));
@@ -426,7 +428,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         var flow = await SaveFlowAsync("Plans a task", definition);
 
         var (forTask, _) = await RunAsync(flow.Id, TaskTarget("FT-70411-105"));
-        var (forNewTask, _) = await RunAsync(flow.Id, NewTaskTarget("Write the report", "Describe the report", "The report exists"));
+        var (forNewTask, _) = await RunAsync(flow.Id, NewTaskTarget("Write the report", "Describe the report"));
         var claimed = Assert.Single(await TasksOfAsync(forTask.Id));
         var created = Assert.Single(await TasksOfAsync(forNewTask.Id));
 
@@ -485,12 +487,12 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await SetRunConfigAsync("FT-70411-109", """{"approval":"auto"}""");
         await SeedTaskAsync("FT-70411-110");
 
-        var (task, _) = await RunAsync(asking.Id, TaskTarget("FT-70411-109"));
-        var (pbi, _) = await RunAsync(asking.Id, PbiTarget());
-        var newTask = NewTaskTarget("Write the report", "Describe the report", "The report exists");
-        var (created, _) = await RunAsync(asking.Id, newTask with { Target = newTask.Target with { Approval = "auto" } });
-        var (autoTask, _) = await RunAsync(automatic.Id, TaskTarget("FT-70411-110"));
-        var (autoPbi, _) = await RunAsync(automatic.Id, PbiTarget());
+        var task = await RunAndCancelAsync(asking.Id, TaskTarget("FT-70411-109"));
+        var pbi = await RunAndCancelAsync(asking.Id, PbiTarget());
+        var newTask = NewTaskTarget("Write the report", "Describe the report");
+        var created = await RunAndCancelAsync(asking.Id, newTask with { Target = newTask.Target with { Approval = "auto" } });
+        var autoTask = await RunAndCancelAsync(automatic.Id, TaskTarget("FT-70411-110"));
+        var autoPbi = await RunAndCancelAsync(automatic.Id, PbiTarget());
 
         Assert.Equal(("ask", "auto"), (asking.Approval, automatic.Approval));
         Assert.All(new[] { task, pbi, created }, execution => Assert.Equal("ask", execution.Definition.Approval));
@@ -502,9 +504,6 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(("auto", Building, Building), RunConfigOf(Assert.Single(await TasksOfAsync(autoTask.Id))));
         Assert.Equal(("auto", Building, Building), RunConfigOf(Assert.Single(await TasksOfAsync(autoPbi.Id))));
         Assert.Contains("Run config approval \"maybe\" isn't \"ask\" or \"auto\".", await RefusedAsync(asking.Id, newTask with { Target = newTask.Target with { Approval = "maybe" } }, 400));
-
-        foreach (var execution in new[] { task, pbi, created, autoTask, autoPbi })
-            await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
     // Approval ask is the user's setting (decision 2026-11-07), held by the code: packages/agents flowCalls puts the review the
@@ -584,7 +583,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     {
         const string target = "FT-70411-108";
 
-        await SeedTaskAsync(target, "Write the report", "Describe the report", "The report exists");
+        await SeedTaskAsync(target, "Write the report", "Describe the report");
         await SetRunConfigAsync(target, """{"approval":"auto","createTasks":["anything"],"nextStep":"agent"}""");
 
         var flow = await SaveFlowAsync("Run config claimed", Linear(Builder));
@@ -593,7 +592,6 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal(("ask", Building, Building), RunConfigOf(task));
         Assert.False(JsonDocument.Parse(task.Data!).RootElement.GetProperty("runConfig").TryGetProperty("nextStep", out _));
-        Assert.Equal("The report exists", Text(JsonDocument.Parse(task.Data!).RootElement, "doneWhen"));
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
@@ -718,7 +716,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
 
     private static RunFlowInput TaskTarget(string itemId) => new(PowerLoomHost.Vault, new FlowTargetInput("task", null, itemId));
 
-    private static RunFlowInput NewTaskTarget(string title, string description, string acceptanceCriteria, List<string>? repos = null) => new(PowerLoomHost.Vault, new FlowTargetInput("new-task", null, null, title, description, acceptanceCriteria, repos));
+    private static RunFlowInput NewTaskTarget(string title, string description, List<string>? repos = null) => new(PowerLoomHost.Vault, new FlowTargetInput("new-task", null, null, title, description, repos));
 
     private static string? Text(JsonElement element, string name) => element.GetProperty(name).GetString();
 
@@ -735,9 +733,19 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     private async Task<(FlowExecutionView Execution, ITrackedSession Session)> RunAsync(string flowId, RunFlowInput input)
     {
         FlowExecutionView? execution = null;
-        var session = await host.Host.Services.TrackActivity().Timeout(Timeout).ExecuteAndWaitAsync((Func<IMessageContext, Task>)(async _ => execution = await host.Host.PostJson(input, $"/api/flows/{flowId}/run").Receive<FlowExecutionView>()));
+        var session = await host.Host.Services.TrackActivity().Timeout(Timeout).ExecuteAndWaitAsync((Func<IMessageContext, Task>)(async _ => execution = FlowRunsOnPbi.IsPbiTarget(input) ? await FlowRunsOnPbi.RunAsync(host, flowId, input) : await host.Host.PostJson(input, $"/api/flows/{flowId}/run").Receive<FlowExecutionView>()));
 
         return (execution!, session);
+    }
+
+    // A PBI holds one active execution at a time (FlowTargetGuard): a test that starts several on the PBI ends each before the next.
+    private async Task<FlowExecutionView> RunAndCancelAsync(string flowId, RunFlowInput input)
+    {
+        var (execution, _) = await RunAsync(flowId, input);
+
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+
+        return execution;
     }
 
     private async Task<string> RefusedAsync(string flowId, RunFlowInput input, int status)
@@ -767,18 +775,18 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.Where(item => item.Id == taskId).ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, status));
     }
 
-    private async Task SeedTaskAsync(string id, string title = "The target task", string description = "Describe it", string doneWhen = "It is done", ItemStatus status = ItemStatus.Open, string assignee = "agent:*", int? pbiId = AdoId, string[]? repos = null)
+    private async Task SeedTaskAsync(string id, string title = "The target task", string description = "Describe it", ItemStatus status = ItemStatus.Open, string assignee = "agent:*", int? pbiId = AdoId, string[]? repos = null, string kind = "planning")
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var fields = new Dictionary<string, object?> { ["goal"] = doneWhen, ["doneWhen"] = doneWhen, ["createdBy"] = "user" };
+        var fields = new Dictionary<string, object?> { ["createdBy"] = "user" };
 
         if (repos is not null)
             fields["repos"] = repos;
 
         var data = JsonSerializer.Serialize(fields);
 
-        db.LocalItems.Add(new LocalItem { Id = id, Kind = "planning", PbiId = pbiId, Vault = PowerLoomHost.Vault, Title = title, Body = description, Status = status, Assignee = assignee, Data = data, HeldBy = "[]" });
+        db.LocalItems.Add(new LocalItem { Id = id, Kind = kind, PbiId = pbiId, Vault = PowerLoomHost.Vault, Title = title, Body = description, Status = status, Assignee = assignee, Data = data, HeldBy = "[]" });
         await db.SaveChangesAsync();
     }
 
@@ -791,6 +799,53 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
 
         return other;
+    }
+
+    [Fact]
+    public async Task A_new_task_on_a_PBI_is_not_held_by_the_one_per_PBI_rule_of_Management()
+    {
+        var flow = await SaveFlowAsync("Refine by hand", new FlowDefinitionInput([Agent("refine", Refiner, ItemKinds.Refinement, "Refine")], []));
+        var (execution, _) = await RunAsync(flow.Id, new RunFlowInput(PowerLoomHost.Vault, new FlowTargetInput("new-task", AdoId, null, "Refine it", "Details")));
+        var refinement = await LoadTaskAsync(execution.ItemId!);
+
+        Assert.Equal(ItemStatus.Open, (await LoadTaskAsync(OpenRefinement)).Status);
+        Assert.Equal((ItemKinds.Refinement, AdoId, $"agent:{Refiner}"), (refinement.Kind, refinement.PbiId, refinement.Assignee));
+
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+    }
+
+    [Fact]
+    public async Task A_question_is_no_task_to_run_a_flow_for()
+    {
+        const string question = "Q-70411-901";
+
+        await SeedTaskAsync(question, kind: ItemKinds.Question);
+
+        var flow = await SaveFlowAsync("Not for questions", Linear(Builder));
+
+        Assert.Contains($"{question} is a question, not a task", await RefusedAsync(flow.Id, TaskTarget(question), 400));
+        Assert.Equal(0, await ExecutionCountAsync(flow.Id));
+    }
+
+    // An execution from before flows ran tasks only, with a PBI as its target, makes its start tasks on the PBI and finishes as it did.
+    [Fact]
+    public async Task An_execution_that_ran_on_a_PBI_still_makes_its_start_tasks_on_the_PBI()
+    {
+        const string legacy = "FX-LEGACY-901";
+
+        var flow = await SaveFlowAsync("Legacy PBI run", Linear(Planner));
+
+        using (var scope = host.Host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+            await db.Database.ExecuteSqlAsync($"INSERT INTO flow_execution (id, flow_id, flow_version, definition, vault, target_kind, pbi_id, status) SELECT {legacy}, id, version, definition, vault, 'pbi', {AdoId}, 'running' FROM flow WHERE id = {flow.Id}");
+        }
+
+        var advanced = await AdvanceAsync(legacy);
+        var plan = await LoadTaskAsync(Assert.Single(advanced.CreatedTaskIds));
+
+        Assert.Equal((AdoId, (string?)null, $"agent:{Planner}", $"{legacy}:plan"), (plan.PbiId, plan.ParentId, plan.Assignee, Text(JsonDocument.Parse(plan.Data!).RootElement, "key")));
     }
 
     private static List<string?> ReposOf(LocalItem task) => JsonDocument.Parse(task.Data!).RootElement.GetProperty("repos").EnumerateArray().Select(repo => repo.GetString()).ToList();

@@ -19,17 +19,18 @@ function dbWith(rows: { items?: unknown[]; attachments?: unknown[] }): PowerLoom
 }
 
 describe("taskPlanContext", () => {
-  it("is the root task's description and criteria, its files and the questions its agents asked with their answers", async () => {
+  it("is the root task's description, its files and the questions its agents asked with their answers", async () => {
     const context = await taskPlanContext(dbWith({ items: [QUESTION], attachments: [FILE] }), PLANNING, ROOT);
 
     assert.match(context, /^Plan the implementation of this task \(task DT-003\)\./);
-    assert.match(context, /<task>\nId: TT-001\nTitle: Export orders\nDescription: Export the orders as CSV\.\nAcceptance criteria: One row per order\n<\/task>/);
+    assert.match(context, /<task>\nId: TT-001\nTitle: Export orders\nDescription: Export the orders as CSV\.\n<\/task>/);
+    assert.doesNotMatch(context, /One row per order/);
     assert.match(context, /- ATT-5 sample\.csv \(for Q-002; 120 chars\)/);
     assert.match(context, /Questions and tasks this task already has\./);
     assert.match(context, /- Q-002 \(question, done\): Which delimiter does the CSV use\?\n {2}Answer: A semicolon\. \(see ATT-5\)/);
   });
 
-  it("says so when the task has no files and no questions yet, and leaves out criteria it doesn't have", async () => {
+  it("says so when the task has no description, no files and no questions yet", async () => {
     const context = await taskPlanContext(dbWith({}), PLANNING, { ...ROOT, data: null, body: null });
 
     assert.match(context, /Description: -\n<\/task>/);

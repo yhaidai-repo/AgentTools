@@ -36,7 +36,7 @@ public sealed class SchedulesTests(PowerLoomHost host)
         Assert.StartsWith("GT-", task.Id);
         Assert.Equal((ItemKinds.Research, "agent:*", "Weekly look", "Check the retries", ItemStatus.Open), (task.Kind, task.Assignee, task.Title, task.Body, task.Status));
         Assert.Contains($"\"scheduleId\": {saved.Id}", task.Data);
-        Assert.Contains("\"doneWhen\": \"Lists every retry\"", task.Data);
+        Assert.DoesNotContain("doneWhen", task.Data);
         Assert.Equal($"{task.Id} still waits; no new task", second!.Result);
         Assert.Contains(await CronEntriesAsync(), entry => entry.Key == $"task-schedule:{saved.Id}" && entry.Message is CreateScheduledTask created && created.ScheduleId == saved.Id);
     }
@@ -77,7 +77,7 @@ public sealed class SchedulesTests(PowerLoomHost host)
 
     private static ScheduleInput TypedInput(string type, string? pbi = null, List<string>? repos = null)
     {
-        return new ScheduleInput(null, "Weekly look", PowerLoomHost.Vault, "0 7 * * 1", true, type, "Check the retries", "Lists every retry", pbi, repos);
+        return new ScheduleInput(null, "Weekly look", PowerLoomHost.Vault, "0 7 * * 1", true, type, "Check the retries", pbi, repos);
     }
 
     private async Task SeedPbiWithOpenRefinementAsync(int adoId)

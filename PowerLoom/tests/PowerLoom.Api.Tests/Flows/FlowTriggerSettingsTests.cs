@@ -50,7 +50,7 @@ public sealed class FlowTriggerSettingsTests(PowerLoomHost host) : IAsyncLifetim
         Assert.Equal((FlowTriggers.PrAssigned, "auto"), (left.Trigger, left.Approval));
         Assert.Equal(((string?)null, "auto", 4), (cleared.Trigger, cleared.Approval, cleared.Version));
         Assert.Equal((FlowTriggers.PrNewComment, (string?)null), (blank.Trigger, blanked.Trigger));
-        Assert.Contains("Trigger \"bug.new\" isn't one of: ado.newBug, ado.newPbi, pr.assigned, pr.newComment.", await RefusedAsync("Trigger setting two", "bug.new"));
+        Assert.Contains("Trigger \"bug.new\" isn't one of: ado.newBug, ado.newPbi, mail.new, pr.assigned, pr.newComment.", await RefusedAsync("Trigger setting two", "bug.new"));
         // ado.newTask was folded into ado.newPbi (user decision 2026-11-11).
         Assert.Contains("Trigger \"ado.newTask\" isn't one of", await RefusedAsync("Trigger setting three", "ado.newTask"));
     }

@@ -30,6 +30,9 @@ public sealed class MeetingTaskCreation(PowerLoomDbContext db, VaultFiles files)
         if (existing is not null)
             return new MeetingImportOutcome(null, $"imported before as {existing}");
 
+        if (!files.FolderExists(vault))
+            return new MeetingImportOutcome(null, VaultFiles.NotMountedMessage(vault));
+
         await files.WriteTextAsync(vault, notePath, MeetingTranscriptNote.Render(meeting), cancellation);
 
         var id = await ItemIds.NextGlobalAsync(db, Prefix, cancellation);

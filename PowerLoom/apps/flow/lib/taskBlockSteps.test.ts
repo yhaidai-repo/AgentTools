@@ -15,7 +15,7 @@ const definition: FlowDefinition = {
   edges: [{ id: "e1", from: "plan", to: "build", kind: "required" }],
 };
 
-const agents = stepAgentsOf({ agents: [{ id: "planner", label: "Planner" }, { id: "builder", label: "Builder" }], order: ["planner", "builder"] });
+const agents = stepAgentsOf({ agents: [{ id: "planner", label: "Planner" }, { id: "builder", label: "Builder" }], colors: [{ id: "planner" }, { id: "builder" }] });
 
 function task(id: string, nodeId: string, overrides: Partial<TaskBlockTask> = {}): TaskBlockTask {
   return { id, kind: "planning", status: "done", assignee: "agent:planner", heldBy: [], parentId: null, title: id, nodeId, data: { key: null, dependsOn: null }, updatedAt: "2026-11-08T10:00:00Z", runs: [], ...overrides };
@@ -51,6 +51,13 @@ describe("blockStepsOf", () => {
     assert.deepEqual(first.type === "agent" && first.runs.map((run) => run.id), [19, 18]);
   });
 
+  it("colours a step in the colour chosen for its agent, and the other steps by their slot", () => {
+    const chosen = stepAgentsOf({ agents: [{ id: "planner", label: "Planner" }, { id: "builder", label: "Builder" }], colors: [{ id: "planner", color: "#12ab34" }, { id: "builder" }] });
+    const steps = blockStepsOf({ id: "FX-1", status: "running", tasks: [] }, definition, chosen);
+
+    assert.deepEqual(steps.map((step) => step.type === "agent" && step.color), ["#12ab34", "var(--series-2)"]);
+  });
+
   it("shows each agent step's task title, and none for a step without a task", () => {
     const plan = task("XT-1", "plan", { title: "Add a slugify function with tests", data: { key: "FX-1:plan", dependsOn: null } });
     const [first, second] = stepsOf([plan]);
@@ -65,6 +72,23 @@ describe("blockStepsOf", () => {
     const closed = task("HT-2", "plan", { kind: "human", assignee: "human", status: "done" });
 
     assert.deepEqual(stepsOf([open, closed]).filter((step) => step.type === "human").map((step) => step.bucket), ["you", "done"]);
+  });
+
+  it("shows a question and a finding like a human task, each as its own kind, after the step of the task they came from", () => {
+    const plan = task("XT-1", "plan", { data: { key: "FX-1:plan", dependsOn: null } });
+    const question = task("Q-2", "plan", { kind: "question", assignee: "human", status: "open", parentId: "XT-1" });
+    const finding = task("F-3", "plan", { kind: "finding", assignee: "human", status: "open", parentId: "XT-1" });
+    const steps = stepsOf([plan, question, finding]);
+
+    assert.deepEqual(steps.map((step) => `${step.type}:${step.key}`), ["agent:plan", "human:Q-2", "human:F-3", "agent:build"]);
+    assert.deepEqual(steps.flatMap((step) => (step.type === "human" ? [step.kind] : [])), ["question", "finding"]);
+    assert.deepEqual(steps.flatMap((step) => (step.type === "human" ? [step.bucket] : [])), ["you", "you"]);
+  });
+
+  it("keeps a human task's kind human", () => {
+    const review = task("HT-1", "plan", { kind: "human", assignee: "human", status: "open" });
+
+    assert.deepEqual(stepsOf([review]).flatMap((step) => (step.type === "human" ? [step.kind] : [])), ["human"]);
   });
 
   it("leaves out a deleted human task and keeps one of no step at the end", () => {

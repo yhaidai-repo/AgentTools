@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
+import { existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { RunShellRouteSlot, RunWorktreeSlot } from "@powerloom/agents";
-import type { AgentEvent, AgentRequest, AgentRuntime, RepoRef } from "@agenttools/runtime";
+import type { AgentEvent, AgentExtensions, BaseFileRead, AgentRequest, AgentRuntime, FileHost, OpenedRunRepo, RepoRef, WorktreeGitDirs } from "@agenttools/runtime";
+import type { WorktreeSandboxPrep } from "./models/WorktreeSandboxPrep";
 import type { GitIdentityEnv } from "./models/GitIdentityEnv";
 import type { GsdWorktreeOptions } from "./models/GsdWorktreeOptions";
 import type { WorkspaceIdentities } from "./models/WorkspaceIdentities";
 import type { WorkspaceLeasing } from "./models/WorkspaceLeasing";
+import type { WorkspaceOptions } from "./models/WorkspaceOptions";
 import type { WorkspaceRepos } from "./models/WorkspaceRepos";
 import { MissingGitIdentityError, WorktreeLeases, isMissingGitIdentity } from "@powerloom/agents";
 import { WorkspaceResolver } from "./WorkspaceResolver";
@@ -19,6 +23,20 @@ const identities: WorkspaceIdentities = { of: async () => identity };
 const noIdentity: WorkspaceIdentities = { of: async () => null };
 const gsdEnv: GitIdentityEnv = { GIT_AUTHOR_NAME: "gsd", GIT_AUTHOR_EMAIL: "gsd@x", GIT_COMMITTER_NAME: "gsd", GIT_COMMITTER_EMAIL: "gsd@x" };
 const worktree = join(ROOT, "app", "feature-123-totals");
+const DIRS: WorktreeGitDirs = { commonDir: "/cache/app/.git", adminDir: "/cache/app/.git/worktrees/feature-123-totals" };
+
+// Records the sandbox preparation of the worktree in the order it happens.
+class FakePrep implements WorktreeSandboxPrep {
+  readonly calls: string[] = [];
+
+  async repair(path: string): Promise<void> {
+    this.calls.push(`repair ${path}`);
+  }
+
+  async prepare(path: string): Promise<void> {
+    this.calls.push(`prepare ${path}`);
+  }
+}
 
 // Records what the resolver asks of the repo cache; `failOpen` makes opening the worktree fail.
 class FakeRepos implements WorkspaceRepos {
@@ -34,6 +52,58 @@ class FakeRepos implements WorkspaceRepos {
 
   release(repos: RepoRef[]): void {
     this.calls.push(`release ${repos.map((entry) => entry.name).join()}`);
+  }
+
+  async recordForeignRefs(entry: RepoRef, runId: string, branch: string): Promise<void> {
+    this.calls.push(`record ${entry.name} ${runId} ${branch}`);
+  }
+
+  isHeld: ((branch: string) => Promise<boolean>) | null = null;
+  held: Record<string, string> = {};
+
+  async restoreForeignRefs(entry: RepoRef, runId: string, isHeld?: (branch: string) => Promise<boolean>): Promise<string[]> {
+    this.calls.push(`restore ${entry.name} ${runId}`);
+    this.isHeld = isHeld ?? null;
+
+    return [];
+  }
+
+  async heldReason(path: string): Promise<string | null> {
+    return this.held[path] ?? null;
+  }
+
+  runRepo: OpenedRunRepo = { runRepo: "/cache/.runs/vault/app/run-1", objectsDir: "/cache/app/.git/objects", base: "abc123" };
+
+  async openRunRepo(entry: RepoRef, runId: string, branch: string, path: string, sharedAdmin: string): Promise<OpenedRunRepo> {
+    this.calls.push(`run-repo ${entry.name} ${runId} ${branch} ${path} ${sharedAdmin}`);
+
+    return this.runRepo;
+  }
+
+  changedControlFiles: string[] = [];
+  baseFile: BaseFileRead = { found: false, reason: "CLAUDE.md is not in origin/develop" };
+  readBaseFileCalls: string[] = [];
+
+  async readBaseFile(entry: RepoRef, base: string, path: string, maxBytes: number): Promise<BaseFileRead> {
+    this.readBaseFileCalls.push(`${entry.name} ${base} ${path} ${maxBytes}`);
+
+    return this.baseFile;
+  }
+
+  async controlFilesChangedSince(path: string, base: string): Promise<string[]> {
+    this.calls.push(`control-files ${path} ${base}`);
+
+    return this.changedControlFiles;
+  }
+
+  async markRunRepoDone(entry: RepoRef, runId: string): Promise<void> {
+    this.calls.push(`done ${entry.name} ${runId}`);
+  }
+
+  async worktreeGitDirs(path: string): Promise<WorktreeGitDirs | null> {
+    this.calls.push(`dirs ${path}`);
+
+    return DIRS;
   }
 
   async openBranchWorktree(entry: RepoRef, base: string, branch: string, path: string): Promise<void> {
@@ -53,6 +123,18 @@ class FakeGsd {
 
     return gsdEnv;
   }
+
+  readonly extended: string[] = [];
+
+  async extensionsOf(worktree: string, runtime = "claude"): Promise<AgentExtensions> {
+    this.extended.push(`${runtime} ${worktree}`);
+
+    if (runtime === "codex") {
+      return { plugins: [], skills: [], agents: {}, settings: {}, cliHome: "/tmp/gsd-home" };
+    }
+
+    return { plugins: [], skills: [], agents: { "gsd-x": { description: "d", prompt: "p" } }, settings: { permissions: { allow: ["Read(.planning/*)"] } } };
+  }
 }
 
 function request(fields: Partial<AgentRequest> = {}): AgentRequest {
@@ -65,8 +147,8 @@ function workspaceRequest(gsd: boolean): AgentRequest {
   return request({ env: { KEEP: "1" }, settingSources: ["project"], workspace: { repo, branch: "feature/123-totals", baseBranch: "develop", gsd, gsdSeed: seed } });
 }
 
-function resolver(repos: WorkspaceRepos, gsd: FakeGsd, gsdCore: string | null = "D:/gsd-core", slot: RunWorktreeSlot = { current: null }, route: RunShellRouteSlot = { current: null }, leasing: WorkspaceLeasing | null = null, found: WorkspaceIdentities = identities): WorkspaceResolver {
-  return new WorkspaceResolver(repos, gsd, { worktreeRoot: ROOT, gsdCore, identities: found }, slot, route, leasing);
+function resolver(repos: WorkspaceRepos, gsd: FakeGsd, gsdCore: string | null = "D:/gsd-core", slot: RunWorktreeSlot = { current: null }, route: RunShellRouteSlot = { current: null }, leasing: WorkspaceLeasing | null = null, found: WorkspaceIdentities = identities, sandboxPrep: WorktreeSandboxPrep = new FakePrep()): WorkspaceResolver {
+  return new WorkspaceResolver(repos, gsd, { worktreeRoot: ROOT, gsdCore, identities: found, sandboxPrep }, slot, route, leasing);
 }
 
 function leasedResolver(leases: WorktreeLeases, waitSignal?: AbortSignal): WorkspaceResolver {
@@ -83,7 +165,7 @@ describe("WorkspaceResolver", () => {
     const plain = request();
 
     const resolved = await resolver(repos, new FakeGsd()).resolve(plain);
-    resolved.release();
+    await resolved.release();
 
     assert.equal(resolved.request, plain);
     assert.deepEqual(repos.calls, []);
@@ -95,11 +177,56 @@ describe("WorkspaceResolver", () => {
 
     const resolved = await resolver(repos, gsd).resolve(workspaceRequest(true));
 
-    assert.deepEqual(repos.calls, ["acquire app", `open app develop feature/123-totals ${worktree}`]);
-    assert.deepEqual(gsd.prepared, [{ worktree, gsdCore: "D:/gsd-core", identity, seed }]);
+    assert.deepEqual(repos.calls, ["acquire app", `open app develop feature/123-totals ${worktree}`, `control-files ${worktree} develop`, `dirs ${worktree}`, `record app run-1 feature/123-totals`]);
+    assert.deepEqual(gsd.prepared, [{ worktree, gsdCore: "D:/gsd-core", identity, seed, runtime: "claude" }]);
     assert.equal(resolved.request.cwd, worktree);
-    assert.deepEqual(resolved.request.settingSources, ["project", "local"]);
+    assert.deepEqual(resolved.request.settingSources, []);
+    assert.deepEqual(Object.keys(resolved.request.extensions?.agents ?? {}), ["gsd-x"]);
     assert.deepEqual(resolved.request.env, { KEEP: "1", ...gsdEnv });
+  });
+
+  describe("a run on Codex", () => {
+    const codexRun = (fields: Partial<AgentRequest> = {}, gsd = true): AgentRequest => ({ ...workspaceRequest(gsd), model: { provider: "openai-codex", model: "gpt-6.1-sol", effort: "high" }, ...fields });
+    const hosts = { shellHost: () => ({ run: async () => ({ exitCode: 0, output: "" }) }), fileHost: () => FILES, sandboxAvailable: () => true };
+    const FILES: FileHost = { read: async () => ({ ok: true, text: "" }), edit: async () => ({ ok: true, text: "" }), write: async () => ({ ok: true, text: "" }) };
+    const codexResolver = (repos: FakeRepos, gsd: FakeGsd, slot: RunWorktreeSlot = { current: null }): WorkspaceResolver =>
+      new WorkspaceResolver(repos, gsd, { worktreeRoot: ROOT, gsdCore: "D:/gsd-core", identities, sandboxPrep: new FakePrep(), ...hosts }, slot, { current: null });
+
+    it("prepares GSD for Codex, gives it GSD's skills in a home of the runner's own and GSD's runtime in the shell's variables", async () => {
+      const gsd = new FakeGsd();
+      const resolved = await codexResolver(new FakeRepos(), gsd).resolve(codexRun({ capabilities: { readCode: true, editCode: true, shell: true } }));
+
+      assert.equal(gsd.prepared[0].runtime, "codex");
+      assert.deepEqual(gsd.extended, [`codex ${worktree}`]);
+      assert.equal(resolved.request.extensions?.cliHome, "/tmp/gsd-home");
+      assert.equal(resolved.request.env?.GSD_RUNTIME, "codex");
+      assert.equal(resolved.request.cwd, worktree);
+    });
+
+    it("works in the run's sandbox, with its own git dir, for its file tools as for its shell, and gets the file host", async () => {
+      const repos = new FakeRepos();
+      const slot: RunWorktreeSlot = { current: null };
+      const reading = await codexResolver(repos, new FakeGsd(), slot).resolve(codexRun({ capabilities: { readCode: true } }, false));
+
+      assert.deepEqual(repos.calls.filter((call) => call.startsWith("run-repo")), [`run-repo app run-1 feature/123-totals ${worktree} ${DIRS.adminDir}`]);
+      assert.equal(slot.current?.runRepo, repos.runRepo.runRepo);
+      assert.equal(reading.request.fileHost, FILES);
+      assert.equal("shellHost" in reading.request, false);
+    });
+
+    it("gives a Claude run no file host: its CLI has file tools of its own", async () => {
+      const claude = await codexResolver(new FakeRepos(), new FakeGsd()).resolve({ ...workspaceRequest(false), capabilities: { readCode: true, shell: true } });
+
+      assert.equal("fileHost" in claude.request, false);
+      assert.ok(claude.request.shellHost);
+    });
+
+    it("gives a Codex run in no sandbox neither host, so its tools are refused rather than run in the runner", async () => {
+      const resolved = await new WorkspaceResolver(new FakeRepos(), new FakeGsd(), { worktreeRoot: ROOT, gsdCore: "D:/gsd-core", identities, sandboxPrep: new FakePrep(), sandboxAvailable: () => false }, { current: null }, { current: null }).resolve(codexRun({ capabilities: { readCode: true, shell: true } }, false));
+
+      assert.equal("fileHost" in resolved.request, false);
+      assert.equal("shellHost" in resolved.request, false);
+    });
   });
 
   it("gives a workspace without GSD the user's identity and the request's own settings", async () => {
@@ -123,11 +250,245 @@ describe("WorkspaceResolver", () => {
     assert.deepEqual(gsd.prepared, []);
   });
 
+  it("repairs the worktree before it is opened and prepares it for the sandbox after GSD, with the git dirs the cache names", async () => {
+    const repos = new FakeRepos();
+    const prep = new FakePrep();
+    const order: string[] = [];
+    const gsd = { prepare: async (options: GsdWorktreeOptions) => { order.push(`gsd ${options.worktree}`); return gsdEnv; }, extensionsOf: async () => ({ plugins: [], skills: [], agents: {}, settings: {} }) } as unknown as FakeGsd;
+    const traced: WorktreeSandboxPrep = { repair: async (path) => { order.push("repair"); await prep.repair(path); }, prepare: async (path) => { order.push("prepare"); await prep.prepare(path); } };
+
+    await resolver(repos, gsd, "D:/gsd-core", { current: null }, { current: null }, null, identities, traced).resolve(workspaceRequest(true));
+
+    assert.deepEqual(order, ["repair", `gsd ${worktree}`, "prepare"]);
+    assert.deepEqual(prep.calls, [`repair ${worktree}`, `prepare ${worktree}`]);
+    assert.deepEqual(repos.calls, ["acquire app", `open app develop feature/123-totals ${worktree}`, `control-files ${worktree} develop`, `dirs ${worktree}`, `record app run-1 feature/123-totals`]);
+  });
+
+  it("releases the repo and starts nothing when the cache does not know the worktree", async () => {
+    const repos = new FakeRepos();
+
+    repos.worktreeGitDirs = async () => null;
+
+    await assert.rejects(resolver(repos, new FakeGsd()).resolve(workspaceRequest(false)), /not a worktree of the repo cache/);
+
+    assert.equal(repos.calls.at(-1), "release app");
+  });
+
+  it("gives every run with the shell grant the shell host, with or without a worktree, and none to a run without the grant", async () => {
+    const host = { run: async () => ({ exitCode: 0, output: "" }) };
+    const withHost = (): WorkspaceResolver => new WorkspaceResolver(new FakeRepos(), new FakeGsd(), { worktreeRoot: ROOT, gsdCore: "D:/gsd-core", identities, sandboxPrep: new FakePrep(), shellHost: () => host }, { current: null }, { current: null });
+    const shell = { capabilities: { shell: true } };
+
+    const planned = await withHost().resolve(request({ ...shell, workspace: { repo, branch: "feature/1-x", baseBranch: "develop", gsd: true, gsdSeed: seed } }));
+    const plain = await withHost().resolve(request(shell));
+    const noShell = await withHost().resolve(request({ capabilities: { readCode: true } }));
+
+    assert.equal(planned.request.shellHost, host);
+    assert.equal(plain.request.shellHost, host);
+    assert.equal("shellHost" in noShell.request, false);
+  });
+
+  it("ends the shell host's processes before the workspace is released", async () => {
+    const order: string[] = [];
+    const repos = new FakeRepos();
+    const host = { run: async () => ({ exitCode: 0, output: "" }), quiesce: async () => { order.push("quiesce"); } };
+    const resolved = await new WorkspaceResolver(repos, new FakeGsd(), { worktreeRoot: ROOT, gsdCore: "D:/gsd-core", identities, sandboxPrep: new FakePrep(), shellHost: () => host }, { current: null }, { current: null }).resolve({ ...workspaceRequest(true), capabilities: { shell: true } });
+
+    repos.release = () => { order.push("release"); };
+    await resolved.release();
+
+    assert.deepEqual(order, ["quiesce", "release"]);
+  });
+
+  it("still releases the workspace when ending the shell host's processes fails", async () => {
+    const repos = new FakeRepos();
+    const host = { run: async () => ({ exitCode: 0, output: "" }), quiesce: async () => { throw new Error("service gone"); } };
+    const resolved = await new WorkspaceResolver(repos, new FakeGsd(), { worktreeRoot: ROOT, gsdCore: "D:/gsd-core", identities, sandboxPrep: new FakePrep(), shellHost: () => host }, { current: null }, { current: null }).resolve({ ...workspaceRequest(true), capabilities: { shell: true } });
+
+    await resolved.release();
+
+    assert.deepEqual(repos.calls.filter((call) => call.startsWith("release")), ["release app"]);
+  });
+
+  describe("a run whose shell runs in a sandbox", () => {
+    const sandboxed = (repos: FakeRepos, handOver?: WorkspaceOptions["handOver"], slot: RunWorktreeSlot = { current: null }): WorkspaceResolver =>
+      new WorkspaceResolver(repos, new FakeGsd(), { worktreeRoot: ROOT, gsdCore: "D:/gsd-core", identities, sandboxPrep: new FakePrep(), shellHost: () => ({ run: async () => ({ exitCode: 0, output: "" }) }), sandboxAvailable: () => true, handOver }, slot, { current: null });
+    const shellRun = () => ({ ...workspaceRequest(false), capabilities: { shell: true } });
+
+    it("gets a git dir of its own after the worktree is prepared, tells the sandbox tools about it, and takes no record of the shared clone's refs", async () => {
+      const repos = new FakeRepos();
+      const slot: RunWorktreeSlot = { current: null };
+
+      const resolved = await sandboxed(repos, undefined, slot).resolve(shellRun());
+
+      assert.deepEqual(repos.calls, ["acquire app", `open app develop feature/123-totals ${worktree}`, `control-files ${worktree} develop`, `dirs ${worktree}`, `run-repo app run-1 feature/123-totals ${worktree} ${DIRS.adminDir}`]);
+      assert.deepEqual(slot.current, { repo: "app", path: worktree, runRepo: repos.runRepo.runRepo, objectsDir: repos.runRepo.objectsDir });
+      assert.equal(resolved.request.env?.GIT_DIR, DIRS.adminDir);
+      assert.equal(resolved.request.env?.GIT_COMMON_DIR, DIRS.commonDir);
+      assert.equal(resolved.request.env?.GIT_WORK_TREE, worktree);
+      assert.equal(resolved.request.env?.GIT_CEILING_DIRECTORIES, join(ROOT, "app"));
+    });
+
+    it("gives a GSD run the repo's CLAUDE.md of its base branch, in a labelled section after the system prompt, and no other run", async () => {
+    const repos = new FakeRepos();
+
+    repos.baseFile = { found: true, text: "Always run the linter.\n" };
+
+    const gsd = await resolver(repos, new FakeGsd()).resolve(workspaceRequest(true));
+    const plain = await resolver(new FakeRepos(), new FakeGsd()).resolve(workspaceRequest(false));
+
+    assert.deepEqual(repos.readBaseFileCalls, ["app develop CLAUDE.md 65536"]);
+    assert.match(gsd.request.systemPrompt, /^system\n\n# Project instructions\n\nContents of CLAUDE.md .*base branch develop.*:\n\nAlways run the linter\.\n$/s);
+    assert.equal(plain.request.systemPrompt, "system");
+  });
+
+  it("gives no project instructions, and says why, when the base branch has no CLAUDE.md, it is too big, or reading it fails", async () => {
+    const missing = new FakeRepos();
+    const failing = new FakeRepos();
+    const lines: string[] = [];
+    const log = console.log;
+
+    failing.readBaseFile = async () => { throw new Error("git failed"); };
+    console.log = (line: string) => { lines.push(line); };
+
+    try {
+      missing.baseFile = { found: false, reason: "CLAUDE.md in origin/develop is 70000 bytes, over the 65536 that are read" };
+
+      const one = await resolver(missing, new FakeGsd()).resolve(workspaceRequest(true));
+      const two = await resolver(failing, new FakeGsd()).resolve(workspaceRequest(true));
+
+      assert.equal(one.request.systemPrompt, "system");
+      assert.equal(two.request.systemPrompt, "system");
+    } finally {
+      console.log = log;
+    }
+
+    assert.match(lines.join("\n"), /no project instructions for app: CLAUDE.md in origin\/develop is 70000 bytes/);
+    assert.match(lines.join("\n"), /no project instructions for app: reading it failed: git failed/);
+  });
+
+  it("removes the commands made for a GSD run when the run fails to start after they were made, and the repo is given back", async () => {
+    const plugin = mkdtempSync(join(tmpdir(), "gsd-plugin-gone-"));
+    const repos = new FakeRepos();
+    const gsd = new FakeGsd();
+
+    gsd.extensionsOf = async () => ({ plugins: [plugin], skills: [], agents: {}, settings: {} });
+    repos.recordForeignRefs = async () => { throw new Error("refs failed"); };
+
+    await assert.rejects(resolver(repos, gsd).resolve(workspaceRequest(true)), /refs failed/);
+    assert.equal(existsSync(plugin), false);
+    assert.equal(repos.calls.at(-1), "release app");
+  });
+
+  it("loads no setting source of the worktree for any run whose shell is in a sandbox, whatever the request asks, GSD or not", async () => {
+    const resolved = await sandboxed(new FakeRepos()).resolve(shellRun());
+
+    assert.deepEqual(workspaceRequest(false).settingSources, ["project"]);
+    assert.deepEqual(resolved.request.settingSources, []);
+  });
+
+  it("gives the CLI's git the shell's settings: no hooks, no fsmonitor, no descent into a submodule", async () => {
+      const resolved = await sandboxed(new FakeRepos()).resolve(shellRun());
+      const env = resolved.request.env ?? {};
+      const settings = Array.from({ length: Number(env.GIT_CONFIG_COUNT) }, (_, index) => `${env[`GIT_CONFIG_KEY_${index}`]}=${env[`GIT_CONFIG_VALUE_${index}`]}`);
+
+      assert.ok(settings.includes("diff.ignoreSubmodules=all"));
+      assert.ok(settings.includes("submodule.recurse=false"));
+      assert.ok(settings.includes("core.hooksPath=/dev/null"));
+    });
+
+    it("does not open a branch that carries agent control files or submodules its base does not have, and gives the repo back", async () => {
+      const repos = new FakeRepos();
+
+      repos.changedControlFiles = [".claude/settings.json", "sub"];
+
+      await assert.rejects(sandboxed(repos).resolve(shellRun()), /feature\/123-totals carries changes to agent control files or submodules that develop does not have \(\.claude\/settings\.json, sub\)/);
+      assert.equal(repos.calls.some((call) => call.startsWith("run-repo")), false);
+      assert.equal(repos.calls.at(-1), "release app");
+    });
+
+    it("takes the run's branch back when the run ends, with the commit it started at, before the repo is given back", async () => {
+      const repos = new FakeRepos();
+      const seen: unknown[] = [];
+      const resolved = await sandboxed(repos, async (run) => { seen.push([run.runId, run.branch, run.base, run.worktree]); repos.calls.push("hand-over"); return { tip: "def456", commits: 2 }; }).resolve(shellRun());
+
+      await resolved.release();
+
+      assert.deepEqual(seen, [["run-1", "feature/123-totals", "abc123", worktree]]);
+      assert.deepEqual(repos.calls.slice(-2), ["hand-over", "release app"]);
+      assert.equal(repos.calls.some((call) => call.startsWith("restore ")), false);
+    });
+
+    it("marks a run that made no commit as done, and still gives the repo back when taking the branch fails", async () => {
+      const quiet = new FakeRepos();
+      const failing = new FakeRepos();
+
+      await (await sandboxed(quiet, async () => null).resolve(shellRun())).release();
+      await (await sandboxed(failing, async () => { throw new Error("bundle refused"); }).resolve(shellRun())).release();
+
+      assert.ok(quiet.calls.includes("done app run-1"));
+      assert.equal(failing.calls.includes("done app run-1"), false);
+      assert.equal(failing.calls.at(-1), "release app");
+    });
+
+    it("leaves a run without the shell grant, or without a sandbox, on the shared clone", async () => {
+      const noShell = new FakeRepos();
+      const noSandbox = new FakeRepos();
+
+      await sandboxed(noShell).resolve(workspaceRequest(false));
+      await new WorkspaceResolver(noSandbox, new FakeGsd(), { worktreeRoot: ROOT, gsdCore: "D:/gsd-core", identities, sandboxPrep: new FakePrep(), sandboxAvailable: () => false }, { current: null }, { current: null }).resolve(shellRun());
+
+      for (const repos of [noShell, noSandbox]) {
+        assert.equal(repos.calls.some((call) => call.startsWith("run-repo")), false);
+        assert.ok(repos.calls.some((call) => call.startsWith("record ")));
+      }
+    });
+  });
+
+  it("records the other branches' refs once the worktree is open, and puts them back before the repo is given back", async () => {
+    const repos = new FakeRepos();
+    const resolved = await resolver(repos, new FakeGsd()).resolve(workspaceRequest(false));
+
+    await resolved.release();
+
+    assert.deepEqual(repos.calls.filter((call) => /^(record|restore|release)/.test(call)), ["record app run-1 feature/123-totals", "restore app run-1", "release app"]);
+  });
+
+  it("calls a branch someone else's when another run holds its lease or a person holds its worktree, and the run's own lease not", async () => {
+    const repos = new FakeRepos();
+    const leases = new WorktreeLeases();
+    const branchPath = (branch: string) => join(ROOT, "app", branch.replace(/[^\w.-]+/g, "-"));
+
+    await leases.acquire({ path: branchPath("feature/other-run"), repo: "app", branch: "feature/other-run" }, "run-2");
+    repos.held[branchPath("feature/held-by-a-person")] = "review";
+
+    const resolved = await resolver(repos, new FakeGsd(), "D:/gsd-core", { current: null }, { current: null }, { leases }).resolve(workspaceRequest(false));
+
+    await resolved.release();
+
+    assert.equal(await repos.isHeld?.("feature/other-run"), true);
+    assert.equal(await repos.isHeld?.("feature/held-by-a-person"), true);
+    assert.equal(await repos.isHeld?.("feature/free"), false);
+    assert.equal(await repos.isHeld?.("feature/123-totals"), false);
+  });
+
+  it("gives the repo back even when putting the refs back fails", async () => {
+    const repos = new FakeRepos();
+
+    repos.restoreForeignRefs = async () => { throw new Error("git failed"); };
+
+    const resolved = await resolver(repos, new FakeGsd()).resolve(workspaceRequest(false));
+
+    await resolved.release();
+
+    assert.deepEqual(repos.calls.filter((call) => call.startsWith("release")), ["release app"]);
+  });
+
   it("releases the repo once, when the caller releases the workspace", async () => {
     const repos = new FakeRepos();
 
     const resolved = await resolver(repos, new FakeGsd()).resolve(workspaceRequest(true));
-    resolved.release();
+    await resolved.release();
 
     assert.deepEqual(repos.calls.filter((call) => call.startsWith("release")), ["release app"]);
   });
@@ -148,7 +509,7 @@ describe("WorkspaceResolver", () => {
 
     assert.deepEqual(slot.current, { repo: "app", path: worktree });
 
-    resolved.release();
+    await resolved.release();
 
     assert.equal(slot.current, null);
   });

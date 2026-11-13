@@ -44,7 +44,7 @@ interface RunDetail {
 }
 
 // A first message carries the whole PBI context (tens of thousands of characters); a chat reads its head here and the
-// PBI itself with pbi.read.
+// PBI itself with ref.read.
 const INPUT_CHARS = 4000;
 
 // One run as its page shows it: the header's facts, its task, its usage once ended, its outputs and its conversation.

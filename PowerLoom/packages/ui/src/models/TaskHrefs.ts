@@ -8,6 +8,7 @@ export interface TaskHrefs extends RunHrefs {
   /** The latest result of a kind (refinement, plan, build, design or estimate) a PBI has. */
   pbiResult: (adoId: number, kind: string) => string;
   /** A flow execution's page. */
+  /** The execution's page in the Flow app; empty when there is none (Flow is not installed): the flow tags then show nothing. */
   execution: (executionId: string) => string;
   /** A file attached to a task. */
   attachment: (item: { id: string; pbiId: number | null }, attachmentId: number) => string;

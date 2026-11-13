@@ -288,7 +288,7 @@ public sealed class SyncPbisTests(PowerLoomHost host)
         var note = await File.ReadAllTextAsync(noteFile);
 
         Assert.Contains(second.Sent.MessagesOf<PbiChanged>(), changed => changed.AdoId == adoId);
-        Assert.Contains("| ADO state | Committed |", note);
+        Assert.Contains("State: Committed", note);
         Assert.Contains("## Discussion\n\n### Ann · 2026-10-01\n\n> Use the old API.\n\n### Bo · 2026-10-02\n\n> ## Notes", note);
         // A heading inside a comment is quoted, so the user's own section still starts at the last line.
         Assert.EndsWith("## Notes\n\nKeep this.\n", note);

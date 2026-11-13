@@ -1,6 +1,8 @@
 import { posix, win32, type PlatformPath } from "node:path";
 import type { ToolPolicy } from "../../models/ToolPolicy";
 import type { ToolPolicyDecision } from "../../models/ToolPolicyDecision";
+import { commitRefusal } from "./commitCheck";
+import { isControlPath } from "./controlPaths";
 import { shellRefusal } from "./shellAllowlist";
 
 // Claude Code's tools that write, with the input field naming the file.
@@ -53,8 +55,18 @@ export function workspaceGuard(folder: string): ToolPolicy {
       return { allow: true };
     }
 
-    return isOutside(folder, target) ? outside(call.name, target) : { allow: true };
+    if (isOutside(folder, target)) {
+      return outside(call.name, target);
+    }
+
+    return isControlTarget(folder, target) ? controlFile(call.name, target) : { allow: true };
   };
+}
+
+function isControlTarget(folder: string, target: string): boolean {
+  const path = pathModule(folder);
+
+  return isControlPath(path.relative(path.resolve(folder), path.resolve(folder, toFolderStyle(path, target))));
 }
 
 export function isOutside(folder: string, target: string): boolean {
@@ -68,7 +80,7 @@ export function isOutside(folder: string, target: string): boolean {
   return relative.split(path.sep)[0] === ".." || path.isAbsolute(relative);
 }
 
-function checkCommand(folder: string, toolName: string, command: string): ToolPolicyDecision {
+async function checkCommand(folder: string, toolName: string, command: string): Promise<ToolPolicyDecision> {
   const publishing = PUBLISHING_COMMANDS.find((entry) => entry.pattern.test(command));
 
   if (publishing) {
@@ -83,7 +95,13 @@ function checkCommand(folder: string, toolName: string, command: string): ToolPo
 
   const outsideWord = pathWords(command).find((word) => isOutside(folder, word));
 
-  return outsideWord ? outside(toolName, outsideWord) : { allow: true };
+  if (outsideWord) {
+    return outside(toolName, outsideWord);
+  }
+
+  const refused = await commitRefusal(folder, command);
+
+  return refused ? { allow: false, reason: `${toolName} was blocked: ${refused}` } : { allow: true };
 }
 
 // A quoted string without spaces is one argument (`cat "/etc/passwd"`) and is checked like an unquoted word; quoted
@@ -116,6 +134,10 @@ function toFolderStyle(path: PlatformPath, target: string): string {
 // The folder's own style decides, not the host's: a Windows folder is compared case-insensitively with either slash.
 function pathModule(folder: string): PlatformPath {
   return /^(?:[a-z]:|\\\\)/i.test(folder) ? win32 : posix;
+}
+
+function controlFile(toolName: string, target: string): ToolPolicyDecision {
+  return { allow: false, reason: `${toolName} was blocked: ${target} is a control file of the run (git's own files, Claude's settings and hooks, GSD's tool, Codex's folder); the runner prepares it.` };
 }
 
 function outside(toolName: string, target: string): ToolPolicyDecision {

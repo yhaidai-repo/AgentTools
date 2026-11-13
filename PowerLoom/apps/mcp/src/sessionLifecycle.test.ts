@@ -193,7 +193,7 @@ describe("MCP session resource lifetime", { timeout: 15_000 }, () => {
       assert.equal(f.cleanups(), 0);
       const listed = await fetch(f.url, { method: "POST", headers: { ...HEADERS, "mcp-session-id": id, "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }) });
       assert.equal(listed.status, 200);
-      assert.match(await listed.text(), /pbi_read/);
+      assert.match(await listed.text(), /ref_read/);
       await Promise.all([f.sessions.closeAll(), f.sessions.closeAll()]);
       assert.equal(f.sessions.count, 0);
       assert.equal(f.cleanups(), 1);

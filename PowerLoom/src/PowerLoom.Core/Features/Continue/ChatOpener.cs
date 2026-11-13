@@ -7,7 +7,7 @@ using PowerLoom.Infrastructure.ChatLaunch.Models;
 namespace PowerLoom.Features.Continue;
 
 // One flow for every kind: the launcher, the kind's brief, the chat note written into the vault's backlog, the link.
-public sealed class ChatOpener(IEnumerable<IChatTarget> targets, ChatLaunchers launchers, BacklogFiles backlog, HostPaths hostPaths, TimeProvider clock, DesktopConversationCatalog catalog)
+public sealed class ChatOpener(IEnumerable<IChatTarget> targets, ChatLaunchers launchers, BacklogFiles backlog, BacklogRootCheck root, HostPaths hostPaths, TimeProvider clock, DesktopConversationCatalog catalog)
 {
     public async Task<Outcome<ChatLink>> OpenAsync(OpenChatRequest request, CancellationToken cancellation)
     {
@@ -42,6 +42,11 @@ public sealed class ChatOpener(IEnumerable<IChatTarget> targets, ChatLaunchers l
 
         if (!brief.Ok)
             return Outcome<ChatLink>.Failure(brief.Problem);
+
+        var mounted = await root.ForWritingAsync(brief.Value.Vault, cancellation);
+
+        if (!mounted.Ok)
+            return Outcome<ChatLink>.Failure(mounted.Problem);
 
         var briefed = WithHandoff(brief.Value, request.Handoff);
         var handoff = await HandoffAsync(briefed, kind, id, launcher.Value.Label, request.Destination is not null, cancellation);

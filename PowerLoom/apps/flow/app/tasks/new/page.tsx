@@ -1,7 +1,8 @@
 import { ACCEPTED_EXTENSIONS } from "@powerloom/attachments/src/limits";
 import { NEW_TASK_VALUES, USER_TASK_TYPES, customTaskTypes, enabledRepos } from "@powerloom/core";
-import { TaskForm } from "@powerloom/ui";
+import { NewPbiForm, TaskForm } from "@powerloom/ui";
 import { notFound } from "next/navigation";
+import { NewItemChoice } from "@/components/NewItemChoice";
 import { NewTaskFlowSelect } from "@/components/NewTaskFlowSelect";
 import { NoVault } from "@/components/NoVault";
 import { loadAgentPalette } from "@/lib/agents";
@@ -10,20 +11,42 @@ import { getDb } from "@/lib/db";
 import { listFlows } from "@/lib/flows";
 import { flowsForNewTask, newTaskChoiceOf } from "@/lib/newTask";
 import { createTaskAction, createTaskAndRunAction } from "./actions";
+import { createPbiAction } from "./pbiActions";
 
 export const dynamic = "force-dynamic";
 
-// Flow's New task (user decision 2026-11-09): the Flow select opens it for a flow (`?flow=<id>`) or for none. For a flow
-// it is Management's New task page with the type fixed to the flow's first agent's and no schedule; Create makes the
-// task and runs the flow for it. Without a flow every type Management offers is open and Create only makes the task.
-export default async function NewFlowTaskPage({ searchParams }: { searchParams: Promise<{ flow?: string }> }) {
+type NewItemParams = { flow?: string; item?: string };
+
+// Flow's New item (plan AB): first a task or a PBI. A PBI is PowerLoom's own work item: title, description, acceptance criteria,
+// a parent of any depth and files. A task is Flow's New task (user decision 2026-11-09): the Flow select opens it for a flow
+// (`?flow=<id>`) or for none. For a flow it is Management's New task page with the type fixed to the flow's first agent's and
+// no schedule; Create makes the task and runs the flow for it. Without a flow every type Management offers is open and Create
+// only makes the task.
+export default async function NewItemPage({ searchParams }: { searchParams: Promise<NewItemParams> }) {
   const vault = await currentVault();
 
   if (!vault) {
-    return <NoVault title="New task" />;
+    return <NoVault title="New item" />;
   }
 
-  const flowId = ((await searchParams).flow ?? "").trim();
+  const { flow, item } = await searchParams;
+  const flowId = (flow ?? "").trim();
+  const isPbi = item === "pbi";
+
+  return (
+    <div className="ui-views">
+      <h1>New item</h1>
+      <NewItemChoice isPbi={isPbi} flowId={flowId} />
+      {isPbi ? <NewPbi vault={vault} /> : <NewTask vault={vault} flowId={flowId} />}
+    </div>
+  );
+}
+
+function NewPbi({ vault }: { vault: string }) {
+  return <NewPbiForm action={createPbiAction} accept={ACCEPTED_EXTENSIONS.join(",")} cancelHref="/tasks" withParent note={<>Creates a PowerLoom PBI in <b>{vault}</b></>} />;
+}
+
+async function NewTask({ vault, flowId }: { vault: string; flowId: string }) {
   const flows = flowsForNewTask(await listFlows(vault));
   const choice = newTaskChoiceOf(flows, flowId);
 
@@ -36,8 +59,7 @@ export default async function NewFlowTaskPage({ searchParams }: { searchParams: 
   const flowType = choice.kind === "flow" ? choice.type : undefined;
 
   return (
-    <div className="ui-views">
-      <h1>New task</h1>
+    <>
       <NewTaskFlowSelect flowId={flowId} flows={flows.map(({ id, name }) => ({ id, name }))} />
       <TaskForm
         key={flowId}
@@ -53,6 +75,6 @@ export default async function NewFlowTaskPage({ searchParams }: { searchParams: 
         showApproval={false}
         submitLabel={choice.kind === "flow" ? "Create and run" : "Create"}
       />
-    </div>
+    </>
   );
 }

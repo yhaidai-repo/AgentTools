@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using PowerLoom.GoogleDriveIntegration.Client.Models;
+using PowerLoom.Infrastructure.OAuth;
 
 namespace PowerLoom.GoogleDriveIntegration.Client;
 
@@ -59,17 +60,7 @@ public sealed class GoogleApi(IHttpClientFactory httpClients) : IGoogleApi
     }
 
     // The account's email from the sign-in's ID token (scope `email`); read only for the page, so not verified here.
-    private static string EmailOf(string? idToken)
-    {
-        var payload = idToken?.Split('.').ElementAtOrDefault(1);
-
-        if (string.IsNullOrEmpty(payload))
-            return "";
-
-        var padded = payload.Replace('-', '+').Replace('_', '/').PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
-
-        return JsonDocument.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(padded))).RootElement.TryGetProperty("email", out var email) ? email.GetString() ?? "" : "";
-    }
+    private static string EmailOf(string? idToken) => IdTokenClaims.Claim(idToken, "email") ?? "";
 
     private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellation)
     {

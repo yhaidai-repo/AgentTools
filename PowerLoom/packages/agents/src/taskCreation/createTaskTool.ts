@@ -11,6 +11,7 @@ import type { CreatedTask } from "./models/CreatedTask";
 import type { TaskCreationLimits } from "./models/TaskCreationLimits";
 import type { TaskTarget } from "./models/TaskTarget";
 import { USER, allowedTargets, assigneeProblems, targetOf } from "./taskTargets";
+import { loopProblems, type LoopGuard } from "./loopProblems";
 
 const NEW_TASK = /^new:(\d+)$/;
 const ITEM_ID = /^[A-Z]{1,3}-\d+(-\d+)?$/;
@@ -33,7 +34,7 @@ type Input = z.infer<z.ZodObject<ReturnType<typeof inputShape>>>;
 // Plain task creation (chaining v2): work for another agent, among the task types the agent's config lets it create; any
 // agent that handles the type takes it. Nothing waits for it: handing work on, to an agent or a person, is hand_off's
 // (user decision 2026-10-28). Tasks are only noted here; the run's commit writes them.
-export function createTaskTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits): ToolDefinition<any> {
+export function createTaskTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard): ToolDefinition<any> {
   const targets = allowedTargets(canAssign);
 
   return defineTool({
@@ -43,7 +44,7 @@ export function createTaskTool(canAssign: string[], tasks: CreatedTask[], guard:
     handler: async (input: Input) => {
       const task = toCreatedTask(input);
 
-      const problems = [...assigneeProblems(task.assignee, targets), ...taskProblems(task, tasks, readLog, limits)];
+      const problems = [...assigneeProblems(task.assignee, targets), ...taskProblems(task, tasks, readLog, limits), ...await loopProblems(task, tasks, loopGuard)];
 
       return noteCreatedTask(task, problems, tasks, guard);
     },
@@ -102,6 +103,7 @@ function toCreatedTask(input: Input): CreatedTask {
     dependsOn: input.depends_on,
     options: [],
     steps: [],
+    form: null,
     docPath: input.doc_path === null ? null : normalizeNotePath(input.doc_path),
     handoff: null,
   };

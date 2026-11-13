@@ -1,11 +1,16 @@
+import { answerTextOf, formTextOf } from "../answerForms/itemForms";
 import { attachmentRef } from "../attachmentIds";
 import { attachment, localItem, type PowerLoomDb } from "@powerloom/db";
-import { and, eq, gt, inArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, gt, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { AttachmentSummary } from "../models/AttachmentSummary";
 import type { ExistingItem } from "../models/ExistingItem";
 import type { PbiInputs } from "../models/PbiInputs";
+import { itemAndBelow, LOCAL_ITEMS } from "../work/itemChain";
 
 export const LISTED_KINDS = ["question", "human", "research"] as const;
+
+// A finding is listed only when it asks for a form, so the next run reads the answers.
+const findingWithForm = and(eq(localItem.kind, "finding"), sql`${localItem.data} ? 'form'`);
 
 export async function loadPbiInputs(db: PowerLoomDb, adoId: number): Promise<PbiInputs> {
   const attachments = await loadAttachments(db, eq(attachment.pbiId, adoId));
@@ -15,14 +20,10 @@ export async function loadPbiInputs(db: PowerLoomDb, adoId: number): Promise<Pbi
 
 // The same for work without a PBI: what the task and the tasks under it (the questions and tasks its agents created) have.
 export async function loadTaskTreeInputs(db: PowerLoomDb, rootId: string): Promise<PbiInputs> {
-  const tree = taskTree(rootId);
+  const tree = itemAndBelow(LOCAL_ITEMS, rootId);
   const attachments = await loadAttachments(db, inArray(attachment.itemId, tree));
 
   return { attachments, items: await loadItems(db, inArray(localItem.id, tree), attachments) };
-}
-
-function taskTree(rootId: string): SQL {
-  return sql`(with recursive tree as (select id from local_item where id = ${rootId} union all select child.id from local_item child join tree on child.parent_id = tree.id) select id from tree)`;
 }
 
 // A task's own files (for a task without a PBI, the only files its agent has); with `since`, only those attached after it.
@@ -55,11 +56,29 @@ export function itemsBlock(items: ExistingItem[], owner = "PBI"): string {
 }
 
 function itemLine(item: ExistingItem): string {
-  const files = item.attachmentIds.length > 0 ? ` (see ${item.attachmentIds.join(", ")})` : "";
-  const answer = item.resolution || files ? `\n  Answer: ${item.resolution ?? "-"}${files}` : "";
   const status = item.status === "deleted" ? "deleted by the user: never create it again" : item.status;
 
-  return `- ${item.id} (${item.kind}, ${status}): ${item.text}${answer}`;
+  return `- ${item.id} (${item.kind}, ${status}): ${item.text}${formPart(item)}${answerPart(item)}`;
+}
+
+// A form the person has yet to fill in, so a later agent knows what the item asks for.
+function formPart(item: ExistingItem): string {
+  return item.form ? `\n  Form:\n${indent(item.form)}` : "";
+}
+
+// The person's answer: `label → value` per field of a form, else the text; files they attached come with it.
+function answerPart(item: ExistingItem): string {
+  const files = item.attachmentIds.length > 0 ? ` (see ${item.attachmentIds.join(", ")})` : "";
+
+  if (item.answers) {
+    return `\n  Answer:\n${indent(item.answers)}${files}`;
+  }
+
+  return item.resolution || files ? `\n  Answer: ${item.resolution ?? "-"}${files}` : "";
+}
+
+function indent(lines: string): string {
+  return lines.split("\n").map((line) => `    ${line}`).join("\n");
 }
 
 async function loadAttachments(db: PowerLoomDb, owner: SQL): Promise<AttachmentSummary[]> {
@@ -74,9 +93,9 @@ async function loadAttachments(db: PowerLoomDb, owner: SQL): Promise<AttachmentS
 
 async function loadItems(db: PowerLoomDb, owner: SQL, attachments: AttachmentSummary[]): Promise<ExistingItem[]> {
   const rows = await db
-    .select()
+    .select({ id: localItem.id, kind: localItem.kind, status: localItem.status, title: localItem.title, body: localItem.body, resolution: localItem.resolution, data: localItem.data })
     .from(localItem)
-    .where(and(owner, inArray(localItem.kind, [...LISTED_KINDS])))
+    .where(and(owner, or(inArray(localItem.kind, [...LISTED_KINDS]), findingWithForm)))
     .orderBy(localItem.id);
 
   return rows.map((row) => ({
@@ -85,6 +104,8 @@ async function loadItems(db: PowerLoomDb, owner: SQL, attachments: AttachmentSum
     status: row.status,
     text: row.body ?? row.title,
     resolution: row.resolution,
+    answers: answerTextOf(row.data),
+    form: row.status === "open" ? formTextOf(row.data) : null,
     attachmentIds: attachments.filter((entry) => entry.itemId === row.id).map((entry) => entry.id),
   }));
 }

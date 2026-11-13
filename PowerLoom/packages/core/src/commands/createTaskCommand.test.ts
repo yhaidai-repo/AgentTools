@@ -4,10 +4,11 @@ import { z } from "zod";
 import { readGuideRequest } from "../demonstrations/request";
 import type { CommandContext } from "../models/CommandContext";
 import { createTaskCommand } from "./createTaskCommand";
+import { editTaskCommand } from "./editTaskCommand";
 import { runCommand } from "./runCommand";
 import { saveScheduleCommand } from "./saveScheduleCommand";
 
-const task = { vault: "work", type: "demonstration", title: "Guide the admin flow", description: "Show turning the setting on and off.", acceptanceCriteria: "A ready guide" };
+const task = { vault: "work", type: "demonstration", title: "Guide the admin flow", description: "Show turning the setting on and off." };
 const demonstration = { mode: "local-stack", url: "http://localhost:5000/admin", branch: "feature/example", services: ["web"], audience: "Support", environment: "local", permittedActions: "view, toggle the setting", data: "seeded test data", owner: "Support" };
 
 function recordingContext(sent: { description: string }[]): CommandContext {
@@ -31,7 +32,7 @@ describe("task_create with a run config", () => {
     return { actor: "human", db: null, powerloom: { createTask: created, saveSchedule: created } } as unknown as CommandContext;
   }
 
-  const plain = { vault: "work", type: "planning", title: "Plan the export", description: "As CSV", acceptanceCriteria: "One row per order" };
+  const plain = { vault: "work", type: "planning", title: "Plan the export", description: "As CSV" };
 
   it("sends what the caller set and nothing for a plain task", async () => {
     const sent: { runConfig?: unknown }[] = [];
@@ -62,6 +63,36 @@ describe("task_create with a run config", () => {
   });
 });
 
+describe("a task's text without acceptance criteria", () => {
+  const plain = { vault: "work", type: "planning", title: "Plan the export", description: "As CSV" };
+
+  it("creates a task and a schedule from the title and the instruction alone", async () => {
+    const sent: Record<string, unknown>[] = [];
+
+    const created = await runCommand(createTaskCommand, recordingContext(sent as never), plain);
+    const scheduled = await runCommand(createTaskCommand, recordingContext(sent as never), { ...plain, cron: "0 7 * * 1" });
+
+    assert.equal(created.ok, true);
+    assert.equal(scheduled.ok, true);
+    assert.deepEqual(sent.map((value) => "acceptanceCriteria" in value), [false, false]);
+  });
+
+  it("saves a schedule without criteria", async () => {
+    const sent: Record<string, unknown>[] = [];
+
+    const saved = await runCommand(saveScheduleCommand, recordingContext(sent as never), { vault: "work", name: "Plan the export", cron: "0 7 * * 1", type: "planning", description: "As CSV" });
+
+    assert.equal(saved.ok, true);
+    assert.equal("acceptanceCriteria" in sent[0], false);
+  });
+
+  it("edits a task's title and description only", () => {
+    const edit = editTaskCommand.input.parse({ adoId: null, itemId: "PT-001", title: " Plan it ", description: "As CSV", acceptanceCriteria: "Ignored" });
+
+    assert.deepEqual(edit, { adoId: null, itemId: "PT-001", title: "Plan it", description: "As CSV" });
+  });
+});
+
 describe("task_create for a demonstration", () => {
   it("writes the demonstration inputs into the new task's description", async () => {
     const sent: { description: string }[] = [];
@@ -85,7 +116,7 @@ describe("task_create for a demonstration", () => {
   it("gives a schedule's tasks the same input block", async () => {
     const sent: { description: string }[] = [];
 
-    const saved = await runCommand(saveScheduleCommand, recordingContext(sent), { vault: "work", name: task.title, cron: "0 7 * * 1", type: task.type, description: task.description, acceptanceCriteria: task.acceptanceCriteria, demonstration });
+    const saved = await runCommand(saveScheduleCommand, recordingContext(sent), { vault: "work", name: task.title, cron: "0 7 * * 1", type: task.type, description: task.description, demonstration });
 
     assert.equal(saved.ok, true);
     assert.equal(readGuideRequest(sent[0].description).branch, "feature/example");

@@ -6,6 +6,10 @@ public static class FlowTriggerOutcomes
     // Recorded, its flows not run yet (or not all).
     public const string Pending = "pending";
 
+    // A flow was refused because the event's PBI has an active execution (`waiting_for`); it is tried again once that one ends, and
+    // given up as failed after FlowTriggerOptions.MaxWaitDays.
+    public const string Waiting = "waiting";
+
     // Claimed by the one message that is running its flows (`claimed_at`); a second message for the event leaves it alone. A claim that
     // never finishes (a crash) is resumed after FlowTriggerEvents.ClaimStaleMinutes.
     public const string Running = "running";

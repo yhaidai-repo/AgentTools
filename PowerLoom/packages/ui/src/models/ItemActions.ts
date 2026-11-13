@@ -4,7 +4,7 @@ import type { FormAction } from "./FormAction";
 export interface ItemActions {
   /** Answer, dismiss, finish or cancel an open item, with its files. */
   close: FormAction;
-  /** Edit an agent task's title, description and acceptance criteria. */
+  /** Edit an agent task's title and description. */
   edit: FormAction;
   /** Save a test task's own notes. */
   saveNotes: FormAction;

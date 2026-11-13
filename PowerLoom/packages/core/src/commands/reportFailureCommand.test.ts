@@ -4,7 +4,7 @@ import type { CommandContext } from "../models/CommandContext";
 import type { NewFailureReport } from "../models/NewFailureReport";
 import { reportFailureCommand } from "./reportFailureCommand";
 
-const failure = { vault: "work", kind: "tool_error", tool: "pbi_read", saw: "500 from the server", workaround: "continued_without", impact: "weaker_evidence" };
+const failure = { vault: "work", kind: "tool_error", tool: "ref_read", saw: "500 from the server", workaround: "continued_without", impact: "weaker_evidence" };
 
 // A database that holds the rows inserted so far and answers the duplicate lookup with the first of them.
 function fakeContext(): { context: CommandContext; inserted: NewFailureReport[] } {
@@ -24,7 +24,7 @@ describe("failure.report", () => {
     const outcome = await reportFailureCommand.run(context, reportFailureCommand.input.parse(failure));
 
     assert.deepEqual(outcome, { ok: true, value: { text: "Recorded as FR-1." } });
-    assert.deepEqual(inserted, [{ vault: "work", origin: "chat", agentId: "chat", actor: "claude-code", runId: null, taskId: null, pbiId: null, kind: "tool_error", tool: "pbi_read", target: "pbi_read", saw: "500 from the server", workaround: "continued_without", instead: null, impact: "weaker_evidence" }]);
+    assert.deepEqual(inserted, [{ vault: "work", origin: "chat", agentId: "chat", actor: "claude-code", runId: null, taskId: null, pbiId: null, kind: "tool_error", tool: "ref_read", target: "ref_read", saw: "500 from the server", workaround: "continued_without", instead: null, impact: "weaker_evidence" }]);
   });
 
   it("accepts the server itself as the failing tool", async () => {

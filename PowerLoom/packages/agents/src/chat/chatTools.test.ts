@@ -116,7 +116,7 @@ describe("a chat session's tools", () => {
     const sourceOf = (name: string) => offered.find((tool) => tool.name === name)?.source;
 
     assert.deepEqual(offered.map((tool) => tool.name), tools.map((tool) => tool.name));
-    assert.equal(sourceOf("pbi_read"), COMMANDS_SOURCE);
+    assert.equal(sourceOf("ref_read"), COMMANDS_SOURCE);
     assert.equal(sourceOf("list_repos"), "Every agent");
     assert.equal(sourceOf("sql_query"), "Read SQL (SQL Server)");
   });

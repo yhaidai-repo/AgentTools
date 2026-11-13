@@ -1,4 +1,4 @@
-import { approvalOf, assigneeOfAgent, callNodeFor, flowRunConfigOf, readExecutionSnapshot, type ExecutionSnapshot, type FlowAgentNode, type FlowDefinition, type FlowMarkers } from "@powerloom/core";
+import { approvalOf, assigneeOfAgent, callNodeFor, callRound, flowRunConfigOf, flowTaskKey, loopCallOf, loopOfNode, readExecutionSnapshot, type ExecutionSnapshot, type FlowAgentNode, type FlowDefinition, type FlowMarkers } from "@powerloom/core";
 import { handoff, localItem, type PowerLoomDb } from "@powerloom/db";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { TaskCommitContext } from "./models/TaskCommitContext";
@@ -13,8 +13,8 @@ type DependsOnData = { dependsOn?: unknown } | null;
 export type FlowPlacement =
   /** The node already has a task that is still open: the hand-off joins it (a hand-off row and a dependency). `review` is the approval the sender's run asked for, if the node's task must wait for it. */
   | { kind: "attach"; taskId: string; data: object; review: string | null }
-  /** The node has no task yet: the hand-off creates it, keyed and marked as the node's own, waiting for the node's other required predecessors and for the sender's approval review. */
-  | { kind: "node"; node: FlowAgentNode; snapshot: ExecutionSnapshot; waitsFor: string[]; review: string | null }
+  /** The node has no task yet: the hand-off creates it, keyed and marked as the node's own, waiting for the node's other required predecessors and for the sender's approval review. `round` is the round of the node's loop the task belongs to (null for a node outside any loop). */
+  | { kind: "node"; node: FlowAgentNode; snapshot: ExecutionSnapshot; waitsFor: string[]; review: string | null; round: number | null }
   /** The node's task is closed already (a hand-back loop) or the kind is a docs one: a plain task for the node's agent. */
   | { kind: "pinned"; agent: string }
   /** Outside an execution, or to a kind the creating node doesn't call: today's plain task, for any agent of the kind. */
@@ -38,14 +38,46 @@ export async function executionIsCancelled(db: PowerLoomDb, flow: FlowMarkers | 
   return (result.rows as { status?: string }[])[0]?.status === "cancelled";
 }
 
-export function nodeKeyOf(executionId: string, nodeId: string): string {
-  return `${executionId}:${nodeId}`;
+/**
+ * Why a hand-off (or create_task) of `kind` from the creating task must not be made, for the tool to say so while the agent can
+ * still change its mind (the commit refuses the same hand-back as a backstop): the call that goes another round past the loop's
+ * maximum, and a hand-back and a hand-on out of the loop in the same run (`earlierKinds`: what the run noted before). Null when it may be made.
+ */
+export async function loopRefusalOf(db: PowerLoomDb, flow: FlowMarkers | null | undefined, kind: string, earlierKinds: readonly string[]): Promise<string | null> {
+  const snapshot = flow ? await readExecutionSnapshot(db, flow.flowExecutionId) : null;
+  const node = flow && snapshot ? callNodeFor(snapshot.definition, flow.flowNodeId, kind) : null;
+
+  if (!flow || !snapshot || !node) {
+    return null;
+  }
+
+  const { refusal } = callRound(snapshot.definition, flow.flowNodeId, node.id, flow.flowRound ?? 1);
+
+  return refusal ?? loopConflictOf(snapshot.definition, flow, node.id, earlierKinds);
+}
+
+// Handing back (another round) and handing on out of the loop (it ends) are two answers to the same question: the second one is refused.
+function loopConflictOf(definition: FlowDefinition, flow: FlowMarkers, nodeId: string, earlierKinds: readonly string[]): string | null {
+  const call = loopCallOf(definition, flow.flowNodeId, nodeId);
+  const earlier = earlierKinds.map((kind) => callNodeFor(definition, flow.flowNodeId, kind)).map((node) => (node ? loopCallOf(definition, flow.flowNodeId, node.id) : null));
+
+  if (call === "back" && earlier.includes("on")) {
+    return `You already handed on out of the loop in this run, which ends it: you can't hand back to "${nodeId}" as well.`;
+  }
+
+  return call === "on" && earlier.includes("back") ? `You already handed back to the loop's first step in this run: you can't hand on to "${nodeId}" as well. Choose one.` : null;
+}
+
+export function nodeKeyOf(executionId: string, nodeId: string, round: number | null = null): string {
+  return flowTaskKey(executionId, nodeId, round);
 }
 
 // The calls of the creating node (its edges out, required and optional) say which node a task of `kind` is for. The node's
 // own task is found by its key under an advisory lock, so two predecessors handing off at once meet one task, not two.
 // The node's task waits for the review the sender's task handed to a person with gate approve when the sender's approval
 // is `ask` (user decision 2026-11-07), whatever depends_on the agent set: approval is enforced here, not asked of the agent.
+// A node in a loop has a task per round (callRound): the call that closes the loop makes the next round's task, and past the loop's
+// maximum it is refused with an error that says so, whatever the sender's run config allowed.
 export async function placementOf(db: PowerLoomDb, flow: FlowMarkers | null | undefined, kind: string, joinsNodeTask: boolean, senderTaskId: string): Promise<FlowPlacement> {
   if (!flow) {
     return FREE;
@@ -62,7 +94,13 @@ export async function placementOf(db: PowerLoomDb, flow: FlowMarkers | null | un
     return { kind: "pinned", agent: node.agent };
   }
 
-  const key = nodeKeyOf(flow.flowExecutionId, node.id);
+  const { round, refusal } = callRound(snapshot.definition, flow.flowNodeId, node.id, flow.flowRound ?? 1);
+
+  if (refusal) {
+    throw new Error(refusal);
+  }
+
+  const key = nodeKeyOf(flow.flowExecutionId, node.id, round);
 
   await db.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
 
@@ -76,7 +114,7 @@ export async function placementOf(db: PowerLoomDb, flow: FlowMarkers | null | un
 
   return existing
     ? { kind: "attach", taskId: existing.id, data: existing.data ?? {}, review }
-    : { kind: "node", node, snapshot, waitsFor: await predecessorTasks(db, snapshot.definition, flow, node.id), review };
+    : { kind: "node", node, snapshot, waitsFor: await predecessorTasks(db, snapshot.definition, flow, node.id, round), review, round };
 }
 
 // The latest review the sender's task handed to a person with gate approve, when the sender's approval is ask: what must be
@@ -98,11 +136,13 @@ async function approvalReviewOf(db: PowerLoomDb, definition: FlowDefinition, flo
   return review?.id ?? null;
 }
 
-// The tasks of the node's other required predecessors that exist already: the node waits for all of them (fan-in).
-async function predecessorTasks(db: PowerLoomDb, definition: FlowDefinition, flow: FlowMarkers, nodeId: string): Promise<string[]> {
+// The tasks of the node's other required predecessors that exist already: the node waits for all of them (fan-in). A predecessor
+// in the node's own loop is the one of the node's round.
+async function predecessorTasks(db: PowerLoomDb, definition: FlowDefinition, flow: FlowMarkers, nodeId: string, round: number | null): Promise<string[]> {
+  const loop = loopOfNode(definition, nodeId);
   const keys = definition.edges
     .filter((edge) => edge.kind === "required" && edge.to === nodeId && edge.from !== flow.flowNodeId)
-    .map((edge) => nodeKeyOf(flow.flowExecutionId, edge.from));
+    .map((edge) => nodeKeyOf(flow.flowExecutionId, edge.from, loop?.nodes.includes(edge.from) ? round : null));
 
   if (keys.length === 0) {
     return [];
@@ -124,14 +164,15 @@ export function pinnedAgentOf(placement: FlowPlacement): string | null {
 
 /** What makes the created task the node's own (the backend's FlowTaskData.Markers): execution, node, flow, key and the node's run config. */
 export function nodeMarkers(placement: Extract<FlowPlacement, { kind: "node" }>, flow: FlowMarkers): object {
-  const { node, snapshot } = placement;
+  const { node, snapshot, round } = placement;
   const markers = {
     flowExecutionId: flow.flowExecutionId,
     flowNodeId: node.id,
     flowId: snapshot.flowId,
     flowVersion: snapshot.flowVersion,
-    key: nodeKeyOf(flow.flowExecutionId, node.id),
-    runConfig: flowRunConfigOf(snapshot.definition, node),
+    key: nodeKeyOf(flow.flowExecutionId, node.id, round),
+    runConfig: flowRunConfigOf(snapshot.definition, node, round ?? 1),
+    ...(round === null ? {} : { flowRound: round }),
   };
 
   return node.kind === IMPLEMENT_KIND ? { ...markers, readsReview: true } : markers;

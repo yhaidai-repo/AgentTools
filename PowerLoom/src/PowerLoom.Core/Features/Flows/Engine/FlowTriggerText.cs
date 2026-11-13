@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
+using PowerLoom.Features.Flows.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 
@@ -20,11 +21,20 @@ public static class FlowTriggerText
 
     public static async Task<string?> ReadAsync(PowerLoomDbContext db, FlowExecution execution, CancellationToken cancellation)
     {
-        var eventId = await EventIdOfAsync(db, execution, cancellation);
-        var raised = eventId is null ? null : await RaisedAsync(db, eventId.Value, cancellation);
-        var lines = new[] { raised is null ? null : TextOf(raised.Value.Trigger, raised.Value.SubjectKey, raised.Value.Payload), await BugsOfStartOverAsync(db, execution, cancellation) };
+        var lines = new[] { await EventTextAsync(db, execution, cancellation), await BugsOfStartOverAsync(db, execution, cancellation) };
 
         return lines.Any(line => line is not null) ? string.Join(BugBatchText.Paragraphs, lines.OfType<string>()) : null;
+    }
+
+    // What the event itself says (the bugs of a batch); the first task of a run the event started carries it.
+    public static string? EventText(TriggeredRun triggered) => TextOf(triggered.Trigger, triggered.SubjectKey, triggered.Payload);
+
+    public static async Task<string?> EventTextAsync(PowerLoomDbContext db, FlowExecution execution, CancellationToken cancellation)
+    {
+        var eventId = await EventIdOfAsync(db, execution, cancellation);
+        var raised = eventId is null ? null : await RaisedAsync(db, eventId.Value, cancellation);
+
+        return raised is null ? null : TextOf(raised.Value.Trigger, raised.Value.SubjectKey, raised.Value.Payload);
     }
 
     // The event an execution came from: its own, or the one of the execution it started over (the first one back that has one).

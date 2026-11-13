@@ -45,7 +45,7 @@ public sealed class PreparePbiTests(PowerLoomHost host)
         Assert.Contains("## Scope in\n\n- Login", await File.ReadAllTextAsync(Path.Combine(folder, $"PBI-{adoId}-refinement.md")));
         Assert.Contains("| 1 | Add the form | POS | src/Login.tsx | new component | yes |", await File.ReadAllTextAsync(Path.Combine(folder, $"PBI-{adoId}-design.md")));
         Assert.Contains("## Options\n\n- A\n- B", await File.ReadAllTextAsync(Path.Combine(folder, "questions", $"Q-{adoId}-001.md")));
-        Assert.True(File.Exists(Path.Combine(folder, "tasks", $"RT-{adoId}-001.md")));
+        Assert.True(File.Exists(Path.Combine(folder, "management", $"RT-{adoId}-001.md")));
         Assert.Contains($"| [[PBI-{adoId}]] | The login page | Committed |", index);
 
         await host.Host.Services.TrackActivity().Timeout(Timeout).ExecuteAndWaitAsync(_ => host.Host.Scenario(scenario =>

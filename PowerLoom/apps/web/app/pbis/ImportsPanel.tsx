@@ -6,9 +6,9 @@ import { ImportNowForm } from "./ImportNowForm";
 
 type ImportRow = typeof pbiImport.$inferSelect;
 
-const SOURCE_NAMES: Record<string, string> = { outlook: "Outlook", inbox: "Inbox", meetings: "Meetings" };
+const SOURCE_NAMES: Record<string, string> = { mail: "Mail", outlook: "Outlook", inbox: "Inbox", meetings: "Meetings" };
 
-// The latest PBI imports of every source (Outlook, scripts, future jobs) and what each did with its PBIs; times as
+// The latest PBI imports of every source (mail, older Outlook imports, future jobs) and what each did with its PBIs; times as
 // "2d ago", the exact one on hover.
 export function ImportsPanel({ imports }: { imports: ImportRow[] }) {
   return (

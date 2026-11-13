@@ -7,7 +7,6 @@ import { CARD_HEIGHT, CARD_WIDTH } from "@/lib/executionDiagram";
 import type { ExecutionView, RunView, StepView } from "@/lib/views";
 import { heldReasonsOf } from "@/lib/executionMarkers";
 import type { DiagramCard } from "@/models/DiagramCard";
-import { GateMarker } from "./GateMarker";
 import { RunDots } from "./RunDots";
 
 interface StepCardProps {
@@ -20,15 +19,13 @@ interface StepCardProps {
   label: string;
   /** The agent's colour: its slot in the config's order, as on the Flows canvas. */
   color: string;
-  /** The gate it waits behind is drawn on a connection into it, so its dots row leaves it out. */
-  gateOnLine: boolean;
 }
 
 // One step of an execution's diagram, in the agent card look the Flows canvas shares (agent-card.css): the agent's name in
 // its colour and its runs as dots, no status words (user decision 2026-11-11): the status and time are the card's tooltip.
-// A held step adds a hollow dot (the reason on hover); a step waiting for a person with no connection into it shows the gate
-// marker beside its dots. A click opens the step's task once it has one.
-export function StepCard({ card, step, runs, executionStatus, label, color, gateOnLine }: StepCardProps) {
+// A held step adds a hollow dot (the reason on hover); what it waits for from a person is on its connections. A click opens
+// the step's task once it has one.
+export function StepCard({ card, step, runs, executionStatus, label, color }: StepCardProps) {
   const router = useRouter();
   const look = stepCardLook(step?.status, executionStatus, runs, step?.awaitsApproval !== undefined);
   const taskUrl = step?.taskUrl ?? null;
@@ -54,7 +51,6 @@ export function StepCard({ card, step, runs, executionStatus, label, color, gate
       <span className="agent-card-dots">
         <RunDots runs={runs} />
         <HeldDot reasons={heldReasonsOf(step)} />
-        {step?.awaitsApproval && !gateOnLine && <GateMarker reviewId={step.awaitsApproval} />}
       </span>
     </div>
   );

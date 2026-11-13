@@ -64,12 +64,15 @@ function DetailsContent(item: ItemRow, _data: ItemData, editable: boolean, hrefs
   return editable ? null : <Section title="Details" text={item.body} hrefs={hrefs} />;
 }
 
-// Created on the Tasks page (user decision 2026-10-14): what to do, when it is done, and the note or repos it works on.
+// Created on the Tasks page (user decision 2026-10-14): what to do, and the note or repos it works on. Tasks have no
+// acceptance criteria since plan AB; a finished task from before keeps its stored ones as history.
 function UserTaskContent(item: ItemRow, data: ItemData, editable: boolean, hrefs: TaskHrefs) {
+  const oldDoneWhen = isOpen(item) ? undefined : data.doneWhen ?? data.goal;
+
   return (
     <>
       {!editable && <Section title="Description" text={item.body} hrefs={hrefs} />}
-      {!editable && <Section title="Acceptance criteria" text={data.doneWhen} hrefs={hrefs} />}
+      {!editable && oldDoneWhen && <Section title="Done when (old)" text={oldDoneWhen} hrefs={hrefs} />}
       {data.path && <p>Note: <code>{data.path}</code></p>}
       {data.repos && data.repos.length > 0 && <p>Repositories: {data.repos.join(", ")}</p>}
     </>

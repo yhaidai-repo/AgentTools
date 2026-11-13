@@ -34,7 +34,7 @@ export default async function ExecutionsPage({ searchParams }: { searchParams: P
         <h1>Executions</h1>
         <span className="live" title="Running steps update every 3 s; new executions appear every 30 s">Live</span>
       </div>
-      <ExecutionCards key={vault} lists={lists} latest={latest} agents={palette.agents} agentOrder={palette.order} focusFlowId={focusFlowId} />
+      <ExecutionCards key={vault} lists={lists} latest={latest} agents={palette.agents} agentColors={palette.colors} focusFlowId={focusFlowId} />
     </div>
   );
 }

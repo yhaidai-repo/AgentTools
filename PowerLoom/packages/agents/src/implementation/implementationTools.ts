@@ -1,4 +1,4 @@
-import { defineTool, type ToolDefinition, type ToolResult } from "@agenttools/runtime";
+import { branchFilesRefusal, defineTool, type ToolDefinition, type ToolResult } from "@agenttools/runtime";
 import { z } from "zod";
 import type { BuildContent } from "@powerloom/db";
 import { buildChecksOf } from "./buildChecks";
@@ -51,6 +51,12 @@ async function saveBuild(draft: BuildDraft, run: BuildTarget, reported: Reported
 
   if (unbuilt) {
     return { text: [`Not saved: ${unbuilt}.`, ...restoreFirst(run.buildLog, run.place.repo), BUILD_FIRST].join("\n"), isError: true };
+  }
+
+  const added = await run.source.agentFilesAdded(run.place.baseBranch);
+
+  if (added.length > 0) {
+    return { text: `Not saved: ${branchFilesRefusal(added)}`, isError: true };
   }
 
   const reading = await readBuild(run.source, run.place, reported);

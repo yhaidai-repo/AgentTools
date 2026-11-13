@@ -84,6 +84,24 @@ Nothing is deployed. The compose image was never rebuilt from these branches and
   execution; `flow_execution.started_over_from` records it, `trigger_event_id` is not inherited); a task target is copied the way the
   engine makes a node's task (`data.startedOverFrom` names the old execution), a running execution needs `cancelRunning`. A cancelled
   execution places no hand-offs (`commitCreatedTasks`). Both start paid agent runs: the commands say to ask first.
+- **Loops** (2026-11-11; `FlowLoops.cs` / `packages/core/src/flowLoops.ts`): calls that form a closed circle are a loop. A save finds
+  every loop from the edges and writes `definition.loops: [{nodes, entry, closingEdge, max}]`; a caller only gives `max` (found by
+  the closing edge's id; 3 when left out, 1 to 20), and a save that sends no `loops` keeps each loop's stored `max`. A definition
+  holds only the loops its `loops` name, so one saved before loops (and an execution running at deploy) has none. Rules (the same
+  message in `FlowDefinitionRules` and `flowDefinitionProblems`): the circle has one way in (its `entry`: a start node, or the node a
+  call from outside leads into), the call back into the entry (`closingEdge`, from the `decider`) is optional, every call from a loop
+  node to a node outside it is optional, and overlapping or nested cycles are refused (every node of a loop has one call in and one
+  out inside it). A **round** is one pass through the loop; `max` is the passes in total (max 3: the loop runs at most 3 times, so 2 hand-backs; the third is refused). Round 1 keeps
+  today's key `<FX>:<node>`; round n of a loop node is the task `<FX>:<node>:r<n>`, with `data.flowRound = n` (a task a loop
+  node's agent creates inherits it, a human task or question too). The call that closes the loop makes round n+1 (`callRound`); past
+  `max` the `hand_off` / `create_task` tools answer with that error (`loopRefusalOf`, also for a helper task the decider created, and for
+  a hand-back and a hand-on out of the loop in one run: the second is refused) and `placementOf` throws it again at commit,
+  writing nothing. A re-run of a done execution may name a loop's deciding step only (the loop resumes there). The task that stands for a node is its latest round's (`FlowExecutionTasks.ByNode`), so
+  Settle, steps and re-run work on the current round. In the last round the decider's run config loses the entry's kind and says
+  `loop: {round, max, decider}`, which the first message states (`runConfigBlock`). The rounds are not counted anywhere: the
+  execution read (`FlowExecutionView.Loops`, `FlowExecution.loops`, `flow_execution`) takes them from the keyed node tasks:
+  `round` (0 before the first), `max`, and `stopReason` once every task of the loop is Done (`limit-reached` when that was the
+  last round, `exited` before it).
 - **Flow app** (`apps/flow`, see its README): reads through drizzle (`@powerloom/core`), writes through the commands;
   vault from the web's cookie `powerloom_vault` (shared on `127.0.0.1`); pages `/`, `/flows/new`, `/flows/<id>`,
   `/executions`, `/executions/<id>`; shows a notice instead of failing when the flow tables are missing.

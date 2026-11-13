@@ -25,6 +25,9 @@
 /* A task of a flow execution links to the Flow app (PowerLoom Flow phase 3). */
 .kind-flow { color: var(--series-11); border-color: color-mix(in srgb, var(--series-11) 35%, transparent); }
 .kind-flow:hover { background: color-mix(in srgb, var(--series-11) 10%, transparent); }
+/* Right after a stage pill in a plain cell (the Backlog's pipeline column) the chip keeps a gap; a flex row has its own. */
+.stage-pill + .kind-flow { margin-inline-start: 6px; }
+.hero-id .stage-pill + .kind-flow { margin-inline-start: 0; }
 
 .task-pill {
   display: inline-flex;
@@ -242,4 +245,62 @@
 
 .text-ok {
   color: var(--ok);
+}
+
+/* What a work item is and where it stands in the pipeline (the PBI pages of the web and Flow apps). */
+.type-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  border: 1px solid;
+  border-radius: 6px;
+}
+
+.type-tag.pbi {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.type-tag.bug {
+  color: #f9a8d4;
+  border-color: color-mix(in srgb, #f9a8d4 35%, transparent);
+  background: color-mix(in srgb, #f9a8d4 7%, transparent);
+}
+
+.type-tag.task {
+  color: var(--state-todo);
+  border-color: color-mix(in srgb, var(--state-todo) 30%, transparent);
+  background: color-mix(in srgb, var(--state-todo) 6%, transparent);
+}
+
+.stage-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  border: 1px solid;
+  border-radius: 999px;
+}
+
+.stage-new { color: var(--state-todo); border-color: color-mix(in srgb, var(--state-todo) 30%, transparent); }
+.stage-progress { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.stage-human { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); background: color-mix(in srgb, var(--warn) 6%, transparent); }
+.stage-dev { color: var(--state-ready); border-color: color-mix(in srgb, var(--state-ready) 35%, transparent); background: color-mix(in srgb, var(--state-ready) 6%, transparent); }
+.stage-done { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); background: color-mix(in srgb, var(--ok) 6%, transparent); }
+.stage-closed { color: var(--faint); border-color: var(--border); }
+.stage-stale { color: var(--muted); border-style: dashed; border-color: var(--border-hi); }
+
+/* A child item's title on its own line under its id, type and pipeline (ChildItemRows). */
+.child-row-title {
+  flex-basis: 100%;
+  color: var(--text);
+}
+
+.file-row .item-title {
+  display: grid;
+  white-space: normal;
 }

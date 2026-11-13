@@ -5329,6 +5329,350 @@
           }
         }
       }
+    },
+    "/api/vaults/{vault}/mail": {
+      "get": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Connection.MailEndpoints"
+        ],
+        "summary": "GET_api_vaults_vault_mail",
+        "description": "GET_api_vaults_vault_mail",
+        "operationId": "GET_api_vaults_vault_mail",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/mail/oauth": {
+      "put": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Connection.MailEndpoints"
+        ],
+        "summary": "PUT_api_vaults_vault_mail_oauth",
+        "description": "PUT_api_vaults_vault_mail_oauth",
+        "operationId": "PUT_api_vaults_vault_mail_oauth",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMailOAuthRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/mail/mailboxes": {
+      "put": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Connection.MailEndpoints"
+        ],
+        "summary": "PUT_api_vaults_vault_mail_mailboxes",
+        "description": "PUT_api_vaults_vault_mail_mailboxes",
+        "operationId": "PUT_api_vaults_vault_mail_mailboxes",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMailboxRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/mail/mailboxes/{id}": {
+      "delete": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Connection.MailEndpoints"
+        ],
+        "summary": "DELETE_api_vaults_vault_mail_mailboxes_id",
+        "description": "DELETE_api_vaults_vault_mail_mailboxes_id",
+        "operationId": "DELETE_api_vaults_vault_mail_mailboxes_id",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/mail/mailboxes/{id}/test": {
+      "post": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Connection.MailEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_mail_mailboxes_id_test",
+        "description": "POST_api_vaults_vault_mail_mailboxes_id_test",
+        "operationId": "POST_api_vaults_vault_mail_mailboxes_id_test",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxCheck"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/mail/mailboxes/{id}/authorize": {
+      "post": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Connection.MailEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_mail_mailboxes_id_authorize",
+        "description": "POST_api_vaults_vault_mail_mailboxes_id_authorize",
+        "operationId": "POST_api_vaults_vault_mail_mailboxes_id_authorize",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailAuthorizeUrl"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mail/oauth/callback": {
+      "get": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Connection.MailOAuthCallbackEndpoint"
+        ],
+        "summary": "GET_api_mail_oauth_callback",
+        "description": "GET_api_mail_oauth_callback",
+        "operationId": "GET_api_mail_oauth_callback",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentHttpResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6255,6 +6599,13 @@
           "dryRun": {
             "type": "boolean",
             "default": false
+          },
+          "answers": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": { }
           }
         }
       },
@@ -6453,6 +6804,30 @@
           }
         }
       },
+      "ContentHttpResult": {
+        "type": "object",
+        "properties": {
+          "responseContent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "statusCode": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "CreatePbiRequest": {
         "required": [
           "vault",
@@ -6536,7 +6911,6 @@
           "type",
           "title",
           "description",
-          "acceptanceCriteria",
           "pbi",
           "repos",
           "actor"
@@ -6553,9 +6927,6 @@
             "type": "string"
           },
           "description": {
-            "type": "string"
-          },
-          "acceptanceCriteria": {
             "type": "string"
           },
           "pbi": {
@@ -6977,8 +7348,7 @@
         "required": [
           "adoId",
           "title",
-          "description",
-          "acceptanceCriteria"
+          "description"
         ],
         "type": "object",
         "properties": {
@@ -6993,9 +7363,6 @@
             "type": "string"
           },
           "description": {
-            "type": "string"
-          },
-          "acceptanceCriteria": {
             "type": "string"
           }
         }
@@ -7113,6 +7480,15 @@
               "null",
               "string"
             ]
+          },
+          "loops": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FlowLoopInput"
+            }
           }
         }
       },
@@ -7153,7 +7529,8 @@
           "startedAt",
           "finishedAt",
           "definition",
-          "steps"
+          "steps",
+          "loops"
         ],
         "type": "object",
         "properties": {
@@ -7215,6 +7592,12 @@
               "$ref": "#/components/schemas/FlowStepView"
             }
           },
+          "loops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowLoopView"
+            }
+          },
           "startedOverFrom": {
             "type": [
               "null",
@@ -7263,6 +7646,88 @@
             ]
           },
           "approval": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "triggerFilter": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MailTriggerFilter"
+              }
+            ]
+          }
+        }
+      },
+      "FlowLoopInput": {
+        "required": [
+          "closingEdge"
+        ],
+        "type": "object",
+        "properties": {
+          "closingEdge": {
+            "type": "string"
+          },
+          "max": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "nodes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "entry": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FlowLoopView": {
+        "required": [
+          "entry",
+          "nodes",
+          "closingEdge",
+          "round",
+          "max",
+          "stopReason"
+        ],
+        "type": "object",
+        "properties": {
+          "entry": {
+            "type": "string"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "closingEdge": {
+            "type": "string"
+          },
+          "round": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "stopReason": {
             "type": [
               "null",
               "string"
@@ -7373,6 +7838,13 @@
           },
           "kind": {
             "type": "string"
+          },
+          "round": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -7407,12 +7879,6 @@
             ]
           },
           "description": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "acceptanceCriteria": {
             "type": [
               "null",
               "string"
@@ -7580,6 +8046,211 @@
         "properties": {
           "url": {
             "type": "string"
+          }
+        }
+      },
+      "MailAuthorizeUrl": {
+        "required": [
+          "url",
+          "redirectUri"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "redirectUri": {
+            "type": "string"
+          }
+        }
+      },
+      "MailOAuthSummary": {
+        "required": [
+          "googleClientId",
+          "hasGoogleSecret",
+          "microsoftClientId",
+          "hasMicrosoftSecret",
+          "microsoftTenant"
+        ],
+        "type": "object",
+        "properties": {
+          "googleClientId": {
+            "type": "string"
+          },
+          "hasGoogleSecret": {
+            "type": "boolean"
+          },
+          "microsoftClientId": {
+            "type": "string"
+          },
+          "hasMicrosoftSecret": {
+            "type": "boolean"
+          },
+          "microsoftTenant": {
+            "type": "string"
+          }
+        }
+      },
+      "MailSummary": {
+        "required": [
+          "oAuth",
+          "mailboxes",
+          "redirectUri"
+        ],
+        "type": "object",
+        "properties": {
+          "oAuth": {
+            "$ref": "#/components/schemas/MailOAuthSummary"
+          },
+          "mailboxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailboxSummary"
+            }
+          },
+          "redirectUri": {
+            "type": "string"
+          }
+        }
+      },
+      "MailTriggerFilter": {
+        "type": "object",
+        "properties": {
+          "sender": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requireDmarcPass": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "mailbox": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MailboxCheck": {
+        "required": [
+          "ok",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "MailboxSummary": {
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "enabled",
+          "folder",
+          "account",
+          "isConnected",
+          "imapHost",
+          "imapPort",
+          "imapSsl",
+          "imapUser",
+          "hasImapPassword",
+          "linkJobSubjects",
+          "dmarcAuthservId",
+          "lastRunAt",
+          "lastError",
+          "lastHandled",
+          "lastFailed",
+          "parked"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "account": {
+            "type": "string"
+          },
+          "isConnected": {
+            "type": "boolean"
+          },
+          "imapHost": {
+            "type": "string"
+          },
+          "imapPort": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "imapSsl": {
+            "type": "boolean"
+          },
+          "imapUser": {
+            "type": "string"
+          },
+          "hasImapPassword": {
+            "type": "boolean"
+          },
+          "linkJobSubjects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dmarcAuthservId": {
+            "type": "string"
+          },
+          "lastRunAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastHandled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastFailed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "parked": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -8319,6 +8990,37 @@
             "items": {
               "type": "string"
             }
+          },
+          "loop": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RunConfigLoop"
+              }
+            ]
+          }
+        }
+      },
+      "RunConfigLoop": {
+        "required": [
+          "round",
+          "max",
+          "decider"
+        ],
+        "type": "object",
+        "properties": {
+          "round": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "decider": {
+            "type": "boolean"
           }
         }
       },
@@ -8659,6 +9361,132 @@
           }
         }
       },
+      "SaveMailOAuthRequest": {
+        "required": [
+          "googleClientId",
+          "googleClientSecret",
+          "microsoftClientId",
+          "microsoftClientSecret",
+          "microsoftTenant"
+        ],
+        "type": "object",
+        "properties": {
+          "googleClientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "googleClientSecret": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "microsoftClientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "microsoftClientSecret": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "microsoftTenant": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SaveMailboxRequest": {
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "enabled",
+          "folder",
+          "imapHost",
+          "imapPort",
+          "imapSsl",
+          "imapUser",
+          "imapPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "folder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "imapHost": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "imapPort": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "imapSsl": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "imapUser": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "imapPassword": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "linkJobSubjects": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "dmarcAuthservId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SaveReposRequest": {
         "required": [
           "repos"
@@ -8866,6 +9694,16 @@
           "approval": {
             "type": "string",
             "default": "ask"
+          },
+          "triggerFilter": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MailTriggerFilter"
+              }
+            ]
           }
         }
       },
@@ -8993,7 +9831,6 @@
           "enabled",
           "taskType",
           "description",
-          "acceptanceCriteria",
           "pbi",
           "repos"
         ],
@@ -9022,12 +9859,6 @@
             "type": "string"
           },
           "description": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "acceptanceCriteria": {
             "type": [
               "null",
               "string"
@@ -10164,6 +10995,12 @@
     },
     {
       "name": "PowerLoom.GoogleDriveIntegration.Features.Connection.GoogleDriveEndpoints"
+    },
+    {
+      "name": "PowerLoom.MailIntegration.Features.Connection.MailEndpoints"
+    },
+    {
+      "name": "PowerLoom.MailIntegration.Features.Connection.MailOAuthCallbackEndpoint"
     }
   ]
 }

@@ -37,7 +37,7 @@ import { ReadLog } from "../evidence/ReadLog";
 import { recordReads } from "../evidence/recordReads";
 import type { CaptureDraft } from "../models/CaptureDraft";
 import type { TaskContext } from "../models/TaskContext";
-import { createReadPbiTool } from "../pbiContext/readPbiTool";
+import { createReadRefTools } from "../pbiContext/readRefTool";
 import { commitResult } from "../result/commitResult";
 import { createResultTool, RESULT_TOOL } from "../result/resultTool";
 import { RunResult } from "../result/RunResult";
@@ -56,6 +56,8 @@ import { commitStep } from "../tasks/commitStep";
 import { commitCreatedTasks, resolveTask } from "../taskCreation/commitCreatedTasks";
 import { createTaskTool } from "../taskCreation/createTaskTool";
 import { createHandOffTool } from "../handoff/handOffTool";
+import { loopRefusalOf } from "../taskCreation/flowCalls";
+import type { LoopGuard } from "../taskCreation/loopProblems";
 import { joinAskedToReceivers } from "../handoff/askedDependencies";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { TaskCreationLimits } from "../taskCreation/models/TaskCreationLimits";
@@ -290,7 +292,7 @@ export class AgentToolset {
     return [
       { source: EVERY_AGENT, tools: createAgentDocTools(deps, agent.id, runRef(this.session.runId), this.input.docsRoot) },
       { source: grantSource(agent, READ_REPOS_INTEGRATION), tools: this.input.repos.tools },
-      { source: EVERY_AGENT, tools: [...this.catalogTools(), ...this.pbiTools(), createReadPbiTool(deps.db, deps.vaultRoot)] },
+      { source: EVERY_AGENT, tools: [...this.catalogTools(), ...this.pbiTools(), ...createReadRefTools(deps.db, deps.vaultRoot)] },
       { source: grantSource(agent, CONFLUENCE_INTEGRATION), tools: createConfluenceTools(deps, agent, access) },
       ...sqlGroups(deps, agent, access),
       { source: grantSource(agent, GOOGLE_DRIVE_INTEGRATION), tools: createGoogleDriveTools(deps, agent, access) },
@@ -319,10 +321,12 @@ export class AgentToolset {
     const { deps, agent } = this.context;
     const assignable = assignableTypes(runConfigOf(this.task.data), agent.canAssign);
     const hasCreateTask = assignable.length > 0;
+    const flow = flowMarkersOf(this.task.data);
+    const loopGuard: LoopGuard = (kind, earlierKinds) => loopRefusalOf(deps.db, flow, kind, earlierKinds);
 
     const shared = [
-      { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits)] },
-      { source: HAND_ON_SOURCE, tools: hasCreateTask ? [createTaskTool(assignable, this.tasks, this.guard, log, this.limits)] : [] },
+      { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard)] },
+      { source: HAND_ON_SOURCE, tools: hasCreateTask ? [createTaskTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard)] : [] },
       { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, this.webDocuments) },
       { source: EVERY_AGENT, tools: [createReportFailureTool(new DbFailureReportStore(deps.db), outsideAccessContext(agent.id, this.session.runId, this.task), this.failureReports)] },
       { source: EVERY_AGENT, tools: deps.captureRules && this.task.pbiId !== null ? [createVaultCaptureTool(this.captures, deps.captureRules)] : [] },

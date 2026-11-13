@@ -60,7 +60,7 @@ async function runChecked(deps: AgentDeps, agentId: string, task: ItemRow): Prom
 async function runReserved(deps: AgentDeps, context: TaskContext, agentId: string, task: ItemRow): Promise<AgentRunResult | null> {
   // Input the agent's work can't do without (a demonstration's environment): no run would get its tools, so the task is
   // blocked with what is missing instead of running and ending as if it had worked.
-  const inputProblem = taskInputProblem(context, task);
+  const inputProblem = await taskInputProblem(context, task);
 
   if (inputProblem) {
     console.log(`${agentId} ${task.id}: ${inputProblem}`);

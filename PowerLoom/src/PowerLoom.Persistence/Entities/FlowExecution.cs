@@ -21,6 +21,13 @@ public partial class FlowExecution
 
     public string? ItemId { get; set; }
 
+    // What it holds while active (user rule 2026-11-12, FlowTargetGuard): the PBI of its target (an old PBI execution's own, else
+    // the target task's) and its target task. Null on an execution that was already active beside an older one on the same
+    // PBI or task when the rule came in.
+    public int? TargetPbiId { get; set; }
+
+    public string? TargetItemId { get; set; }
+
     // The sync event that started it; null for a run started by hand.
     public long? TriggerEventId { get; set; }
 

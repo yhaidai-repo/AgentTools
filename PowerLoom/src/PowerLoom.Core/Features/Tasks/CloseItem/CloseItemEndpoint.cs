@@ -24,7 +24,7 @@ public static class CloseItemEndpoint
     [WolverinePost("/api/items/{id}/close")]
     public static async Task<Results<Ok<ClosedItem>, ProblemHttpResult>> Post(string id, CloseRequest request, PowerLoomDbContext db, IMessageBus bus, FlowAdvancer flows, CancellationToken cancellation)
     {
-        var closeRequest = new CloseItemRequest(id, request.AdoId, request.Decision, string.IsNullOrWhiteSpace(request.Resolution) ? null : request.Resolution.Trim(), request.HasAttachment);
+        var closeRequest = new CloseItemRequest(id, request.AdoId, request.Decision, string.IsNullOrWhiteSpace(request.Resolution) ? null : request.Resolution.Trim(), request.HasAttachment, request.Answers);
         var found = await ItemClosing.FindClosableAsync(db, closeRequest, cancellation);
 
         if (!found.Ok)
@@ -36,7 +36,7 @@ public static class CloseItemEndpoint
         var status = await ItemClosing.CloseAsync(db, found.Value!, closeRequest, cancellation);
 
         await AccessAnchors.AfterCloseAsync(db, found.Value!, status, cancellation);
-        await PbiChanges.PublishAsync(db, bus, request.AdoId, Actor, cancellation);
+        await PbiChanges.PublishItemAsync(db, bus, request.AdoId, id, Actor, cancellation);
         await flows.AdvanceForTaskAsync(found.Value!, cancellation);
 
         return TypedResults.Ok(new ClosedItem(id, new KebabCaseNameTranslator().TranslateMemberName(status.ToString())));

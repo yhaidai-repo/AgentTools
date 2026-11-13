@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { loadAgentColors } from "@/lib/loadAgentColors";
 import { LinkPicker } from "@/components/LinkPicker";
 import { PeriodPicker } from "@/components/PeriodPicker";
 import { SegLinks } from "@/components/SegLinks";
@@ -28,7 +29,7 @@ export async function ToolsTab({ vault, params, tabs }: { vault: string; params:
   const agent = agents.find((choice) => choice === params.agent) ?? ALL_AGENTS;
   const since = await periodStart(range, vault);
   const view = params.view === CALLS_VIEW ? CALLS_VIEW : VIEWS[0].key;
-  const palette = agents.filter((choice) => choice !== ALL_AGENTS);
+  const palette = await loadAgentColors();
   const keep = keptChoices({ range, agent, view, sort: params.sort, group: params.group });
 
   return (

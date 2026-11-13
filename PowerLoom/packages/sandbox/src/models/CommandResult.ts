@@ -8,4 +8,6 @@ export interface CommandResult {
   durationMs: number;
   /** The whole output in the sandbox, for grep. */
   outputFile: string;
+  /** The folder the command ended in (`pwd -P`), when it could tell; the next call of a shell starts there. */
+  folder?: string;
 }

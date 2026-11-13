@@ -1,4 +1,5 @@
 import { isFinishable, readAdoSettings, workItemUrl } from "@powerloom/core";
+import { InFlowTags, PbiFact } from "@powerloom/ui";
 import Link from "next/link";
 import { AdoTag } from "@/components/AdoTag";
 import { ContinueChat } from "@/components/ContinueChat";
@@ -9,6 +10,7 @@ import { RunningStrip } from "@/components/RunningStrip";
 import { TimeAgo } from "@/components/TimeAgo";
 import { TypeTag } from "@/components/TypeTag";
 import { getDb } from "@/lib/db";
+import { flowExecutionUrl } from "@/lib/flowUrl";
 import { formatDuration, formatTokens, formatUsd } from "@/lib/format";
 import { isOpen } from "@/lib/items";
 import type { PbiDetail } from "@/lib/pbiDetail";
@@ -33,7 +35,7 @@ export async function PbiHeader({ detail, stations, changedAt }: { detail: PbiDe
       <RunWatch />
       <div className="hero-top">
         <div className="hero-title">
-          <div className="hero-id"><span className="id">{pbi.adoId}</span><AdoTag url={adoUrl} /><TypeTag type={pbi.type} bugSource={detail.bug?.source ?? null} /><PipelinePill status={pbi.pipelineStatus} /></div>
+          <div className="hero-id"><span className="id">{pbi.adoId}</span><AdoTag url={adoUrl} /><TypeTag type={pbi.type} bugSource={detail.bug?.source ?? null} /><PipelinePill status={pbi.pipelineStatus} /><InFlowTags executionIds={pbi.flowExecutions} executionHref={flowExecutionUrl} /></div>
           <h1>{pbi.title}</h1>
         </div>
         <div className="hero-actions">
@@ -65,21 +67,17 @@ function Facts({ detail, changedAt }: { detail: PbiDetail; changedAt: Date }) {
 
   return (
     <div className="hero-facts">
-      {pbi.source === "ado" && <Fact label="ADO">{pbi.adoState}</Fact>}
-      {pbi.iterationPath && <Fact label="Sprint"><span className="mono">{sprintName(pbi.iterationPath)}</span></Fact>}
-      {pbi.priority !== null && <Fact label="Priority"><span className="mono">P{pbi.priority}</span></Fact>}
-      {pbi.assignedTo && <Fact label="Assigned"><span title={pbi.assignedTo}>{personName(pbi.assignedTo)}</span></Fact>}
-      {detail.repos.length > 0 && <Fact label="Repo">{detail.repos.map((repo) => repo.name).join(", ")}</Fact>}
-      {detail.parent && <Fact label="Child of"><Link href={`/pbis/${detail.parent.adoId}`}>PBI-{detail.parent.adoId}</Link></Fact>}
-      <Fact label="Updated"><span className="mono"><TimeAgo date={changedAt} /></span></Fact>
+      {pbi.source === "ado" && <PbiFact label="ADO">{pbi.adoState}</PbiFact>}
+      {pbi.iterationPath && <PbiFact label="Sprint"><span className="mono">{sprintName(pbi.iterationPath)}</span></PbiFact>}
+      {pbi.priority !== null && <PbiFact label="Priority"><span className="mono">P{pbi.priority}</span></PbiFact>}
+      {pbi.assignedTo && <PbiFact label="Assigned"><span title={pbi.assignedTo}>{personName(pbi.assignedTo)}</span></PbiFact>}
+      {detail.repos.length > 0 && <PbiFact label="Repo">{detail.repos.map((repo) => repo.name).join(", ")}</PbiFact>}
+      {detail.parent && <PbiFact label="Child of"><Link href={`/pbis/${detail.parent.adoId}`}>PBI-{detail.parent.adoId}</Link></PbiFact>}
+      <PbiFact label="Updated"><span className="mono"><TimeAgo date={changedAt} /></span></PbiFact>
       {pbi.vaultPath ? <span className="fact-link"><NoteLink vault={pbi.vault} path={pbi.vaultPath} label="Vault note" /></span> : <span className="text-faint">no note yet: Start writes it</span>}
       <ContextSize pbi={pbi} />
     </div>
   );
-}
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return <span className="fact"><b>{label}</b>{children}</span>;
 }
 
 // Waiting on you breathes amber; blockers are the open items and unmerged drafts that hold the agents.

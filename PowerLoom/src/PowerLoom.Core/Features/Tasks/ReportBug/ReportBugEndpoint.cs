@@ -57,7 +57,7 @@ public static class ReportBugEndpoint
         if (parentId is null)
             return Outcome<ParentPbi>.Failure(Problem.Invalid($"Not a PBI link or id: {request.Parent}"));
 
-        var parent = await PbiChildren.TopLevelAsync(db, parentId.Value, cancellation);
+        var parent = await PbiChildren.FindAsync(db, parentId.Value, cancellation);
 
         return parent is null ? Outcome<ParentPbi>.Failure(Problem.NotFound($"PBI-{parentId} isn't in PowerLoom.")) : Outcome<ParentPbi>.Success(parent);
     }

@@ -114,10 +114,10 @@ public static class ChatNote
     // fallback when the chat has no powerloom MCP server.
     private static string PbiContextStep(IReadOnlyList<int> pbis)
     {
-        var calls = pbis.Select(adoId => $"`{Tool("pbi.read")}` with `{{\"ref\":\"PBI-{adoId}\"}}`");
+        var calls = pbis.Select(adoId => $"`{Tool("ref.read")}` with `{{\"ref\":\"PBI-{adoId}\"}}`");
 
         return $"Load the PBI's prepared context, the same the agents get (with the user's own notes): {string.Join(", ", calls)}. "
-            + $"Read any reference it lists the same way (`{Tool("pbi.read")}` with that ref; see POWERLOOM.md). If the powerloom tools aren't there, say so and go on with the notes.";
+            + $"Read any reference it lists the same way (`{Tool("ref.read")}` with that ref; see POWERLOOM.md). If the powerloom tools aren't there, say so and go on with the notes.";
     }
 
     private static string Context(ChatBrief brief)

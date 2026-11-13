@@ -1,21 +1,20 @@
 "use client";
 
+import { agentColorOf } from "@powerloom/ui";
 import { useId } from "react";
-import { gatedByLine, gatesOnLines } from "@/lib/executionMarkers";
+import { gatesOnLines } from "@/lib/executionMarkers";
 import type { ExecutionView } from "@/lib/views";
 import type { DiagramLayout } from "@/models/DiagramLayout";
 import type { StepAgents } from "@/models/StepAgents";
 import { GateMarker } from "./GateMarker";
-import { agentColorIn } from "./PipelineContext";
 import { StepCard } from "./StepCard";
 
 // An execution's steps on its card, left to right in the order the flow runs them (its layout from lib/executionDiagram), the
 // connectors drawn behind the cards in one inline SVG of the same size: solid when required, dashed when optional, as on
-// the canvas. While it runs, a required connection into a step that waits for a person's review carries the gate marker.
+// the canvas. While it runs, the gates a step waits behind sit on its connections (lib/executionMarkers gatesOnLines).
 export function ExecutionDiagram({ view, layout, agents }: { view: ExecutionView; layout: DiagramLayout; agents: StepAgents }) {
   const steps = new Map(view.steps.map((step) => [step.nodeId, step]));
   const gates = view.status === "running" ? gatesOnLines(layout.connectors, steps) : [];
-  const onLine = gatedByLine(gates);
 
   return (
     <div className="execution-diagram">
@@ -30,8 +29,7 @@ export function ExecutionDiagram({ view, layout, agents }: { view: ExecutionView
             runs={view.runs.filter((run) => run.nodeId === card.nodeId)}
             executionStatus={view.status}
             label={agents.labels.get(card.agentId) ?? card.agentId}
-            color={agentColorIn(agents.order, card.agentId)}
-            gateOnLine={onLine.has(card.nodeId)}
+            color={agentColorOf(agents.colors, card.agentId)}
           />
         ))}
       </div>

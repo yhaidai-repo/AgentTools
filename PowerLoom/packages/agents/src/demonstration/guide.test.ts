@@ -41,7 +41,7 @@ describe("workflow media references", () => {
 describe("guide readiness and handoff", () => {
   it("rejects S0, non-browser input text and restored browser evidence", () => {
     const log = new ReadLog("- Page URL: https://app.example.test");
-    const fake = log.add(metadata.resultText, { tool: "read_pbi", fresh: true, resultText: metadata.resultText });
+    const fake = log.add(metadata.resultText, { tool: "read_ref", fresh: true, resultText: metadata.resultText });
     const old = log.add(metadata.resultText, { ...metadata, fresh: false });
     for (const source of ["S0", fake, old]) assert.ok(guideProblems(report(source), request, [image], log, image.sourceOwner).length);
   });
@@ -87,7 +87,7 @@ describe("tool provenance and remote boundaries", () => {
     assert.match(result.text, /No new sign-in origin is needed/);
   });
   it("records tool output separately from caller input, and restored sources are not fresh", async () => {
-    const log = new ReadLog("Task"), tool = recordReads([{ name: "read_pbi", input: {}, description: "", handler: async () => ({ text: "Not a page" }) }], log)[0];
+    const log = new ReadLog("Task"), tool = recordReads([{ name: "read_ref", input: {}, description: "", handler: async () => ({ text: "Not a page" }) }], log)[0];
     const result = await tool.handler({ inject: "- Page URL: https://app.example.test" });
     assert.equal(log.find("S1")!.resultText, "Not a page");
     const restored = new ReadLog("Task"), replay = recordReads([tool], restored)[0];

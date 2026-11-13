@@ -1,3 +1,4 @@
+import type { AgentColorSource } from "@powerloom/ui";
 import type { CapabilityKey } from "@powerloom/core";
 import { Panel } from "@/components/Panel";
 import { BarLegend } from "@/components/StackedBar";
@@ -16,7 +17,7 @@ interface CapabilitiesViewProps {
   vault: string;
   since: Date;
   agent: string;
-  palette: string[];
+  palette: AgentColorSource[];
   sort: ToolSort;
   /** The group the URL names; the first in the chosen order when none. */
   group: string | undefined;

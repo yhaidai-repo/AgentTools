@@ -22,7 +22,6 @@ agents, a TypeScript agent runner and a Next.js web UI. Design and status: the `
 | `packages/*` | the TypeScript libraries the apps share (`db`, `core`, `agents`, `notes`, `ado`, `confluence`, `attachments`, `vault`, `ui`) |
 | `skills/` | PowerLoom's own skills for agents (`powerloom-*`) |
 | `templates/vault` | root files of a new vault (Settings → Add vault) |
-| `tools/outlook-export` | the Outlook mail export for the `outlook` import source |
 | `scripts/` | backup and restore, schema tooling |
 
 The npm workspace root is the repository root (`AgentTools`) (with `AgentConfig`, `AgentRuntime`, `AgentUsage`); `Dockerfile.apps`
@@ -131,7 +130,7 @@ Management and Flow stay apart (user decision 2026-11-11). A sync makes work ite
 task. There is no per-vault "Handled by" setting (the `vault:<name>:syncHandler:*` keys were deleted by migration): the events are
 always published, and an event no flow listens to is only recorded.
 - **Syncs.** The ADO sync mirrors PBIs and bugs (QA's `[BUG]` Tasks are bug work items) and publishes `ado.newBug` and `ado.newPbi`; the
-  mail import raises `ado.newPbi` for the PBIs it brings; the pull request sync publishes `pr.assigned` and `pr.newComment`; the draft
+  mail sync raises `ado.newPbi` for the PBIs its mails link and `mail.new` for the mails a flow's filter matches; the pull request sync publishes `pr.assigned` and `pr.newComment`; the draft
   scan (every 10 minutes) lists drafts and closes merge tasks whose draft is gone, but creates no tech-writer task. No Management
   refinement task, bug batch task or follow-up review comes out of a sync. Because nothing makes merge tasks, the `drafts` wait of
   `TaskValidation` holds an agent only for a draft that has an open or running merge task; unmerged drafts show in the PBI note's "Vault drafts" table.
@@ -151,9 +150,12 @@ always published, and an event no flow listens to is only recorded.
     text edit never fires again. Each bug gets its note, and no task or stage. Nothing waits for an earlier event: a bug that comes later
     is in a later sync's group.
   - `ado.newPbi` (the one trigger for new work; `ado.newTask` was folded into it and a migration moved flows saved with it): fires once
-    per PBI (key `adoId`) as it comes into PowerLoom's scope, through a new ADO Task assigned in the sprint, a mail import or a new PBI. A
+    per PBI (key `adoId`) as it comes into PowerLoom's scope, through a new ADO Task assigned in the sprint, a mail's work item link or a new PBI. A
     PBI that fired does not fire again for its next Task. The first run of a vault seeds the PBIs it already has as seen. A PBI or bug
     PowerLoom created itself (`Source = Local`) never raises it.
+  - `mail.new` (a mail in a connected mailbox, key `mailboxId:messageId:flowId`): one event per mail and flow whose filter (the flow's
+    `trigger_filter`: mailbox, sender address or domain, subject contains) matches; the flow runs on a new task (the mail's subject as title and
+    first line, the mail as `.eml` plus its attachments as files, no PBI). See `docs/mail-sync.md`.
   - `pr.assigned` (a PR newly listed for the user, key `prId`) and `pr.newComment` (other reviewers' new comments on a reviewed PR,
     key `prId:threads:comments`) run on a review task made for the run and claimed by the flow's first agent. A comment that
     references a Bug work item (`#id`, `_workitems/edit/id`; not `PR #n`) is the bug's: no `pr.newComment`; the bug (fetched when
@@ -266,13 +268,13 @@ a vault's next run builds without fetching again, and restores into it take turn
 start the cache over. A package a repo doesn't reference yet is fetched with `sandbox_restore`'s `packages` (the restore
 runs `dotnet add package`); `run_command` refuses `dotnet add package`, having no network.
 
-## PBI import
-The PBI sync (Settings import schedule, default every 5 min, or **Import now** on the Backlog) reads every import source
-(`src/PowerLoom.Core/Features/ImportSources`), syncs the PBIs each item links and prepares the new ones. Both sources read
-folders under `IMPORT_INBOX_PATH` (default `./import-inbox`); read files are deleted, unusable ones move to `failed/` with a
-`.reason.txt`. Write `<name>.json.tmp`, then rename to `.json`.
-- `outlook`: `import-inbox/outlook/*.json`, mails written by `tools/outlook-export` (classic Outlook, Inbox by subject).
-- `inbox`: `import-inbox/*.json`, a ready request from any tool: `source`, `sourceRef`, optional `title`, `from`, `occurredAt`, and `adoIds` and/or `html` / `text` with ADO work item links; `prepare` defaults to true.
+## Mail sync
+Connected mailboxes (Gmail, Microsoft 365 / Outlook, IMAP; read only; per vault) are read on the vault's import schedule (Settings,
+default every 5 min, or **Import now** on the Backlog; `src/PowerLoom.MailIntegration`). Each mail is handled once: ADO work item
+links in it sync those PBIs and raise New PBI, and each New mail flow whose sender/subject filter matches gets an event and runs on a
+new task with the mail attached (the link job only for the mailbox's link job subjects). Each mailbox keeps the provider's own cursor; its first run marks the mail already there as seen. Setting up the Google and Entra
+OAuth apps, the redirect URI (`Mail__PublicBaseUrl`) and the filter: `docs/mail-sync.md`. The import inbox folder
+(`IMPORT_INBOX_PATH`, default `./import-inbox`) is only the meetings import's now (`tools/audio-capture`).
 
 ## Local development
 ```bash
@@ -285,7 +287,8 @@ npm run powerloom:dev:web          # needs DATABASE_URL, POWERLOOM_URL in env
 - Only `agent-runner` builds the `powerloom-app` image; `web` reuses it.
 - Upgrades: system agents run on what the code ships. At start, a stored system agent keeps its switch, schedule, model and effort, limits, budgets, options and integrations; its name, description, prompt, skills and pipeline take the shipped values whenever the code changed them since the last start (`AgentConfig/src/shippedFields.ts`, record `definition.shipped`), keeping skills the user added. The shared framework works the same (`shippedFramework`), and so do PowerLoom's own skills: the API image carries them in `/shipped-skills` and `ShippedSkillsRefresher` writes a changed one into the skills folder, keeping an edited text as a revision (config `skills:shipped`). Agents made in the UI keep everything.
 - The PBI notes' region markers (`<!-- adoa:begin … -->`) keep their name: they are the file format of every rendered note.
-- `apps/agent-runner/src/GsdWorktreePreparer.ts` prepares a per-PBI git worktree before the first GSD command (not wired into a run yet): creates `.planning/` (without it `gsd-tools.cjs` remaps to the main checkout), sets `commit_docs: false` in `.planning/config.json` (existing keys kept), appends `.planning/` and `.claude/` to the git exclude file, installs `@opengsd/gsd-core` 1.19.0 locally, and sets the run's commit identity with `git config --worktree`. The exclude file is `git rev-parse --git-path info/exclude`, which in a linked worktree is the main repo's `info/exclude`, shared by all its worktrees; `.gitignore` is never edited. The installer writes hooks and permissions to `.claude/settings.local.json`, so the run must use `settingSources: ["project", "local"]`.
+- `apps/agent-runner/src/GsdWorktreePreparer.ts` prepares a per-PBI git worktree before the first GSD command (not wired into a run yet): creates `.planning/` (without it `gsd-tools.cjs` remaps to the main checkout), sets `commit_docs: false` in `.planning/config.json` (existing keys kept), appends `.planning/` and `.claude/` to the git exclude file, installs `@opengsd/gsd-core` 1.19.0 locally, and sets the run's commit identity with `git config --worktree`. The exclude file is `git rev-parse --git-path info/exclude`, which in a linked worktree is the main repo's `info/exclude`, shared by all its worktrees; `.gitignore` is never edited. The installer writes hooks and permissions to `.claude/settings.local.json`. The run loads no setting source of the worktree (the CLI would discover skills and agents in folders the agent can write): the runner gives GSD's commands (a local plugin), sub-agents and allowed hooks as `AgentRequest.extensions` (design `docs/design/sandbox-shell.md` §8.10).
+- GSD on Codex (AE stage 3, 2026-11-13): a planning or implementation agent whose model is `openai-codex` works in the same worktree as a Claude one. The preparer installs GSD for both runtimes (`--claude --codex`, with the installer's temp home, so it never writes `~/.gsd`), and for a Codex run writes `runtime: codex` and `resolve_model_ids: omit` into `.planning/config.json` and drops Claude's `model_overrides` (a Claude run takes those two keys out again). The Codex CLI is started in an empty folder of the runner's own, never in the worktree, with `shell_tool` off, a read-only sandbox, no network, `project_doc_max_bytes: 0` and its HOME set to a folder of the runner's own that holds a copy of GSD's skills (`.agents/skills`, taken from the install before the agent can write): it finds no skill, `AGENTS.md`, config, hook or MCP server below the worktree. Its tools are the MCP server's `Read`, `Edit`, `Write` and `Bash`, with Claude's names and fields, and every call passes the run's guards first (secrets, folder, the request's own policy). `Bash` goes to the same sandbox shell host as a Claude run's (fail closed without one, background supported, the folder kept from call to call, builds through the shell route); `Read`, `Edit` and `Write` go to the sandbox's file editor, extended to the worktree root (`POST /sandboxes/{id}/read` is new), so no runner file or process serves a Codex tool. Each exec in a sandbox with a worktree links `$HOME/.codex/gsd-core` and `$HOME/.claude/gsd-core` to the worktree's read-only copy. Prompts name GSD's commands `$gsd-...`; sub-agents (`spawn_agent`) are on only with the `subAgents` grant, and their tokens count in the run's budget; Codex runs count the model's messages, not its tool calls, as turns, with a separate cap on tool calls (the agent option "Tool calls per run", `maxToolCalls`, default 1500). Design `docs/design/sandbox-shell.md` §9.
 - Hand-off (v1, 2026-10-28): every agent hands work on with `hand_off` (`packages/agents/src/handoff`): it creates the target item (agent task, human task, question), a `handoff` row (intent `continue` | `ask` | `review` | `return`, gate `approve` | `answer` | `none`, package body and refs) and the dependency. `create_task` only creates agent work nothing waits for. `packages/core/src/handoffs/renderHandoff.ts` renders the receiving agent's first block, the human task body and the Continue note's "Hand-off" section; `settleTask` ends a run by its hand-offs' intents; the dispatcher blocks a task whose gated dependency closed without `approve` (or without an answer) (`src/PowerLoom.Domain/Tasks/HandoffGates.cs`).
 - Implementation (wave 3, 2026-10-29): the `implementation` agent takes `implement` tasks (`packages/agents/src/implementation`). It reads the plan review first: approve → GSD executes the plan on `powerloom/pbi-<id>` in the PBI's worktree (local commits only, no ship step); changes, corrected facts or a PBI changed since its plan (`planning_snapshot.pbi_content_hash`) → a `design` task with the changes; a cancelled review → blocked. The planning agent marks its implement task `data.readsReview`, so `HandoffGates` lets a review that asked for changes through to it. `write_implementation` stores `implementation_snapshot`; the hand-over human task gets the branch, the worktree and the pull request description, and the worktree is held with `git worktree lock` (reason names the task) until someone unlocks it. A task without a PBI is planned and built the same way on `powerloom/task-<root>`, the root task being the flow execution's target or the top of its parents; its plans and builds are stored under `task_id` (exactly one of `pbi_id` and `task_id` is set), its repo is the first of its `data.repos` in the vault's catalogue, and `pbi_content_hash` then holds a hash of its title, body and `doneWhen`. A task's `data.gsdModels` (`{"executor": "<model id>", "verifier": "<model id>"}`) sets its execution models; the default is Opus 5.5 for both.
 
