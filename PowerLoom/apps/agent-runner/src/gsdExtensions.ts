@@ -2,6 +2,7 @@ import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readWorktreeText, type AgentExtensions, type SubagentDefinition } from "@agenttools/runtime";
+import { CODEX_HOME_PREFIX } from "./codexGsdExtensions";
 import { parseSubagent } from "./subagentFile";
 
 const PLUGIN_NAME = "gsd";
@@ -25,9 +26,9 @@ export async function gsdExtensions(worktree: string, pluginRoot: string = tmpdi
   return { plugins: [plugin], skills: await commandsOf(plugin), agents, settings: await settingsOf(worktree) };
 }
 
-/** Removes the plugin folders that runners left in `pluginRoot` and older than `maxAgeMs` (a run that was cut off never removed its own). */
+/** Removes the plugin folders (and the Codex runs' home folders) that runners left in `pluginRoot` and older than `maxAgeMs` (a run that was cut off never removed its own). */
 export async function sweepGsdExtensions(pluginRoot: string = tmpdir(), maxAgeMs: number = SWEEP_AGE_MS): Promise<number> {
-  const names = (await readdir(pluginRoot).catch(() => [])).filter((name) => name.startsWith(PLUGIN_PREFIX));
+  const names = (await readdir(pluginRoot).catch(() => [])).filter((name) => name.startsWith(PLUGIN_PREFIX) || name.startsWith(CODEX_HOME_PREFIX));
   const old = await Promise.all(names.map(async (name) => ((await stat(join(pluginRoot, name)).catch(() => null))?.mtimeMs ?? Date.now()) < Date.now() - maxAgeMs));
   const stale = names.filter((_, index) => old[index]);
 
@@ -36,9 +37,11 @@ export async function sweepGsdExtensions(pluginRoot: string = tmpdir(), maxAgeMs
   return stale.length;
 }
 
-/** Removes the plugin folders of a run that has ended. */
+/** Removes the plugin folders and the Codex home folder of a run that has ended. */
 export async function removeGsdExtensions(extensions: AgentExtensions | null): Promise<void> {
-  await Promise.all((extensions?.plugins ?? []).map((folder) => rm(folder, { recursive: true, force: true })));
+  const folders = [...(extensions?.plugins ?? []), ...(extensions?.cliHome ? [extensions.cliHome] : [])];
+
+  await Promise.all(folders.map((folder) => rm(folder, { recursive: true, force: true })));
 }
 
 async function makePlugin(commands: string, pluginRoot: string): Promise<string> {

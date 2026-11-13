@@ -9,6 +9,8 @@ import { objectOf } from "./codexWindows";
 
 export class CodexEventMapper {
   turns = 0;
+  /** Tool calls the model has had answered (MCP, shell, web search, file changes). */
+  toolCalls = 0;
   reason: RunEndReason = "failed";
   message: string | null = null;
   resetsAt: Date | null = null;
@@ -94,7 +96,7 @@ export class CodexEventMapper {
       return [];
     }
 
-    this.turns += item.type === "mcp_tool_call" ? 1 : 0;
+    this.toolCalls++;
 
     return [...start, result];
   }

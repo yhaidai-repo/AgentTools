@@ -12,4 +12,6 @@ export interface AgentExtensions {
   agents: Record<string, SubagentDefinition>;
   /** Settings of the run (hooks, permissions), added under the runtime's own protections. */
   settings: Record<string, unknown>;
+  /** A home folder of the runner's own that a CLI which reads user-level files from its home (Codex: `.agents/skills`) is started with, instead of the runner's home: the skills it holds are the run's, and nothing else is read from the home. */
+  cliHome?: string;
 }

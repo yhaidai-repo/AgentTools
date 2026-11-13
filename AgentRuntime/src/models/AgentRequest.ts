@@ -2,6 +2,7 @@ import type { AgentCapabilities } from "./AgentCapabilities";
 import type { AgentExtensions } from "./AgentExtensions";
 import type { AgentWorkspace } from "./AgentWorkspace";
 import type { Conversation } from "./Conversation";
+import type { FileHost } from "./FileHost";
 import type { ModelRef } from "./ModelRef";
 import type { ProjectSettingSource } from "./ProjectSettingSource";
 import type { RunLimits } from "./RunLimits";
@@ -40,6 +41,8 @@ export interface AgentRequest {
   shellRoute?: ShellRoute;
   /** Where every shell command of a run with the shell grant runs (see ShellHost). Without it such a run has no shell, unless the runtime is set to the runner's own shell (AGENT_SHELL_LOCAL=1, for development and tests). */
   shellHost?: ShellHost;
+  /** Where the file tools of a run with its own folder read and change files (see FileHost). Without it a runtime that offers file tools of its own (Codex) has none. */
+  fileHost?: FileHost;
   /** The worktree the host prepares for the run; see AgentWorkspace. */
   workspace?: AgentWorkspace;
 }

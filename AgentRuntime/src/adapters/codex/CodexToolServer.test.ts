@@ -46,3 +46,27 @@ test("returns handler failures as MCP tool errors", async () => {
     await server.close();
   }
 });
+
+test("puts the run's vocabulary into tool descriptions and results, but never into a verbatim tool's result", async () => {
+  const rewrite = (text: string) => text.replace("/gsd-plan-phase", "$gsd-plan-phase");
+  const server = await CodexToolServer.start([
+    { name: "plan_note", description: "Run /gsd-plan-phase first", input: {}, handler: async () => ({ text: "next: /gsd-plan-phase" }) },
+    { name: "Read", description: "Reads", input: {}, verbatim: true, handler: async () => ({ text: "next: /gsd-plan-phase" }) },
+  ], new AbortController().signal, rewrite);
+  const client = new Client({ name: "test", version: "1" });
+
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers: { Authorization: "Bearer " + server.token } } }));
+
+    const tools = await client.listTools();
+    const reworded = await client.callTool({ name: "plan_note", arguments: {} });
+    const verbatim = await client.callTool({ name: "Read", arguments: {} });
+
+    assert.equal(tools.tools.find((tool) => tool.name === "plan_note")?.description, "Run $gsd-plan-phase first");
+    assert.deepEqual(reworded.content, [{ type: "text", text: "next: $gsd-plan-phase" }]);
+    assert.deepEqual(verbatim.content, [{ type: "text", text: "next: /gsd-plan-phase" }]);
+  } finally {
+    await client.close();
+    await server.close();
+  }
+});

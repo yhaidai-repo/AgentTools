@@ -66,7 +66,7 @@ describe("a sandbox with a worktree mounted (real Docker)", { skip: !enabled }, 
 
   it("refuses to change Claude's and Codex's folders, the git pointer file, and the run's config and hooks (write, delete, rename), even where the sandbox user owns them", async () => {
     const attempts = [
-      "echo x >> .claude/settings.json", "touch .claude/new", "rm -rf .claude", "mv .claude .claude-old", "rm -rf .codex", "touch .codex/new",
+      "echo x >> .claude/settings.json", "touch .claude/new", "rm -rf .claude", "mv .claude .claude-old", "rm -rf .codex", "touch .codex/new", "touch .agents/new", "rm -rf .agents", "mv .agents .agents-old", "touch .agents/new", "rm -rf .agents", "mv .agents .agents-old",
       "echo x > .git", "rm -f .git", `echo x >> ${RUN_REPO}/config`, "git config user.name evil", `touch ${RUN_REPO}/hooks/pre-commit`, `rm -rf ${RUN_REPO}/hooks`, `rm -f ${RUN_REPO}/config`,
       `touch ${OBJECTS_DIR}/new`, `rm -rf ${OBJECTS_DIR}/pack`, `mkdir ${OBJECTS_DIR}/zz`,
     ];

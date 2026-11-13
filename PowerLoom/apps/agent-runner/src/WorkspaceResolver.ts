@@ -1,5 +1,6 @@
 import { MissingGitIdentityError, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
 import { removeGsdExtensions } from "./gsdExtensions";
+import { gsdRuntimeOf } from "./gsdRuntimeConfig";
 import { projectInstructionsSection } from "./projectInstructions";
 import { gitShellConfig, lockControlFiles, unlockControlFiles, worktreeFolderName, type AgentExtensions, type AgentRequest, type AgentWorkspace, type OpenedRunRepo, type WorktreeGitDirs } from "@agenttools/runtime";
 import { dirname, join } from "node:path";
@@ -7,6 +8,7 @@ import { identityEnv } from "./GsdWorktreePreparer";
 import type { GitIdentity } from "./models/GitIdentity";
 import type { GitIdentityEnv } from "./models/GitIdentityEnv";
 import type { GsdPreparer } from "./models/GsdPreparer";
+import type { GsdRuntime } from "./models/GsdRuntime";
 import type { ResolvedWorkspace } from "./models/ResolvedWorkspace";
 import type { WorkspaceLeasing } from "./models/WorkspaceLeasing";
 import type { WorkspaceOptions } from "./models/WorkspaceOptions";
@@ -22,23 +24,33 @@ export class WorkspaceResolver {
   constructor(private readonly repos: WorkspaceRepos, private readonly gsd: GsdPreparer, private readonly options: WorkspaceOptions, private readonly runWorktree: RunWorktreeSlot, private readonly shellRoute: RunShellRouteSlot, private readonly leasing: WorkspaceLeasing | null = null) {}
 
   async resolve(request: AgentRequest): Promise<ResolvedWorkspace> {
-    return this.withShellHost(await this.resolveWorkspace(request, this.isSandboxed(request)));
+    return this.withHosts(await this.resolveWorkspace(request, this.isSandboxed(request)));
   }
 
-  // The run's shell commands run in its sandbox, which gets a git dir of its own: nothing in the shared clone is the sandbox's to write.
+  // The run's shell commands run in its sandbox, which gets a git dir of its own: nothing in the shared clone is the sandbox's to write. So do the file
+  // tools of a Codex run (it has no file tools of its own: Read, Edit and Write are the MCP server's, and they work in the sandbox too).
   private isSandboxed(request: AgentRequest): boolean {
-    return request.capabilities?.shell === true && this.options.sandboxAvailable?.() === true;
+    return this.needsSandbox(request) && this.options.sandboxAvailable?.() === true;
   }
 
-  // A run with the shell grant gets the host that runs all of its commands; its processes end before the run's files are read.
-  private withShellHost(resolved: ResolvedWorkspace): ResolvedWorkspace {
-    const host = resolved.request.capabilities?.shell ? this.options.shellHost?.(resolved.request) ?? null : null;
+  private needsSandbox(request: AgentRequest): boolean {
+    const grants = request.capabilities;
 
-    if (!host) {
+    return grants?.shell === true || (isCodex(request) && (grants?.readCode === true || grants?.editCode === true));
+  }
+
+  // A run with the shell grant gets the host that runs all of its commands; a Codex run, whose file tools are the MCP server's, the host that does its file
+  // calls. The shell's processes end before the run's files are read.
+  private withHosts(resolved: ResolvedWorkspace): ResolvedWorkspace {
+    const request = resolved.request;
+    const shell = request.capabilities?.shell ? this.options.shellHost?.(request) ?? null : null;
+    const files = isCodex(request) && request.cwd && this.needsSandbox(request) ? this.options.fileHost?.(request) ?? null : null;
+
+    if (!shell && !files) {
       return resolved;
     }
 
-    return { request: { ...resolved.request, shellHost: host }, release: async () => { await quiesced(host); await resolved.release(); } };
+    return { request: { ...request, ...(shell ? { shellHost: shell } : {}), ...(files ? { fileHost: files } : {}) }, release: async () => { await quiesced(shell); await resolved.release(); } };
   }
 
   private async resolveWorkspace(request: AgentRequest, isSandboxed: boolean): Promise<ResolvedWorkspace> {
@@ -59,7 +71,7 @@ export class WorkspaceResolver {
     let prepared: PreparedWorktree | null = null;
 
     try {
-      prepared = await this.openWorktree(workspace, worktree, identity, isSandboxed ? request.runId : null);
+      prepared = await this.openWorktree(workspace, worktree, identity, isSandboxed ? request.runId : null, gsdRuntimeOf(request.model.provider));
 
       this.runWorktree.current = { repo: workspace.repo.name, path: worktree, ...(prepared.run ? { runRepo: prepared.run.runRepo, objectsDir: prepared.run.objectsDir } : {}) };
       this.runWorktree.last = this.runWorktree.current;
@@ -139,7 +151,7 @@ export class WorkspaceResolver {
   // The previous run left the worktree's control files read-only (lockControlFiles); the runner writes around them while it
   // opens and prepares the worktree, and locks them again before the agent's shell starts. The sandbox mounts the worktree
   // afterwards, so what the run left that must not be mounted is repaired first and the sandbox user's ownership is set last.
-  private async openWorktree(workspace: AgentWorkspace, worktree: string, identity: GitIdentity, sandboxedRunId: string | null): Promise<PreparedWorktree> {
+  private async openWorktree(workspace: AgentWorkspace, worktree: string, identity: GitIdentity, sandboxedRunId: string | null, runtime: GsdRuntime): Promise<PreparedWorktree> {
     await unlockControlFiles(worktree);
     await this.options.sandboxPrep.repair(worktree);
     await this.repos.openBranchWorktree(workspace.repo, workspace.baseBranch, workspace.branch, worktree);
@@ -148,7 +160,7 @@ export class WorkspaceResolver {
       await this.requireBaseControlFiles(workspace, worktree);
     }
 
-    const env = workspace.gsd ? await this.prepareGsd(worktree, workspace, identity) : identityEnv(identity);
+    const env = workspace.gsd ? await this.prepareGsd(worktree, workspace, identity, runtime) : identityEnv(identity);
     const dirs = await this.gitDirsOf(worktree);
 
     await this.options.sandboxPrep.prepare(worktree);
@@ -156,7 +168,7 @@ export class WorkspaceResolver {
     const run = sandboxedRunId === null ? null : await this.repos.openRunRepo(workspace.repo, sandboxedRunId, workspace.branch, worktree, dirs.adminDir);
 
     // Right before the lock: nothing the agent writes can have changed the install by now.
-    const extensions = workspace.gsd ? await this.gsd.extensionsOf(worktree) : null;
+    const extensions = workspace.gsd ? await this.gsd.extensionsOf(worktree, runtime) : null;
 
     try {
       await lockControlFiles(worktree);
@@ -190,12 +202,12 @@ export class WorkspaceResolver {
     return dirs;
   }
 
-  private prepareGsd(worktree: string, workspace: AgentWorkspace, identity: GitIdentity): Promise<GitIdentityEnv> {
+  private prepareGsd(worktree: string, workspace: AgentWorkspace, identity: GitIdentity, runtime: GsdRuntime): Promise<GitIdentityEnv> {
     if (!this.options.gsdCore) {
       throw new Error("The run asks for a GSD workspace, but the runner has no GSD (GSD_CORE_DIR is not set).");
     }
 
-    return this.gsd.prepare({ worktree, gsdCore: this.options.gsdCore, identity, seed: workspace.gsdSeed });
+    return this.gsd.prepare({ worktree, gsdCore: this.options.gsdCore, identity, seed: workspace.gsdSeed, runtime });
   }
 
   // One worktree per repo and branch, so a PBI's planning run and implementation run share it.
@@ -204,10 +216,14 @@ export class WorkspaceResolver {
   }
 }
 
+function isCodex(request: AgentRequest): boolean {
+  return gsdRuntimeOf(request.model.provider) === "codex";
+}
+
 // A host that cannot end its processes does not stop the run from ending.
-async function quiesced(host: RunShellHost): Promise<void> {
+async function quiesced(host: RunShellHost | null): Promise<void> {
   try {
-    await host.quiesce?.();
+    await host?.quiesce?.();
   } catch (error) {
     console.error("ending the processes of the run's shell failed:", error);
   }
@@ -225,6 +241,8 @@ function inWorktree(request: AgentRequest, worktree: string, env: GitIdentityEnv
   const settingSources = request.workspace?.gsd || isSandboxed ? [] : request.settingSources;
   const route = shellRoute.current ? { shellRoute: shellRoute.current } : {};
   const given = extensions ? { extensions } : {};
+  // GSD's tools pick their install by runtime (its Codex install is `.codex/gsd-core`); the run's shell passes GSD_* on.
+  const runtime: Record<string, string> = request.workspace?.gsd && isCodex(request) ? { GSD_RUNTIME: "codex" } : {};
 
-  return { ...request, systemPrompt: `${request.systemPrompt}${instructions}`, cwd: worktree, settingSources, env: { ...request.env, ...env }, ...route, ...given };
+  return { ...request, systemPrompt: `${request.systemPrompt}${instructions}`, cwd: worktree, settingSources, env: { ...request.env, ...env, ...runtime }, ...route, ...given };
 }

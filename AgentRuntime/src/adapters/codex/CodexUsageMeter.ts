@@ -1,7 +1,7 @@
 import type { EventBody } from "../../EventSequence";
 import type { CodexRollouts } from "./CodexRollouts";
 import type { CodexTokenTotals } from "./models/CodexTokenTotals";
-import { equalTotals, validTotals } from "./settledUsage";
+import { addTotals, equalTotals, validTotals } from "./settledUsage";
 
 const NONE: CodexTokenTotals = { input: 0, cachedInput: 0, output: 0 };
 
@@ -68,9 +68,19 @@ export class CodexUsageMeter {
     return totals !== null && equalTotals(totals, this.reported);
   }
 
+  // The thread's own totals plus those of the sub-agents it spawned: each sub-agent is a thread of its own, and a run's
+  // budget has to see what they spend too.
   private async totals(threadId: string): Promise<CodexTokenTotals | null> {
     this.path = this.path ?? (await this.rollouts.findThread(threadId));
 
-    return this.path ? this.rollouts.latestTotals(this.path) : null;
+    const own = this.path ? await this.rollouts.latestTotals(this.path) : null;
+
+    return own && this.path ? addTotals(own, await this.spawnedTotals(threadId, this.path)) : null;
+  }
+
+  private async spawnedTotals(threadId: string, rollout: string): Promise<CodexTokenTotals[]> {
+    const totals = await Promise.all((await this.rollouts.findSpawned(threadId, rollout)).map((path) => this.rollouts.latestTotals(path)));
+
+    return totals.filter((entry): entry is CodexTokenTotals => entry !== null);
   }
 }

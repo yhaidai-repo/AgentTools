@@ -5,6 +5,9 @@ import type { ExecResult } from "../models/ExecResult";
 import type { TtyProcess } from "../models/TtyProcess";
 import { SANDBOX_USER } from "./sandboxContainerOptions";
 
+const EXIT_POLL_MS = 25;
+const EXIT_WAIT_MS = 5_000;
+
 // Runs processes in one sandbox container as its user (never root), through the Docker API's exec.
 export class ContainerExec {
   constructor(
@@ -23,9 +26,7 @@ export class ContainerExec {
     sendStdin(stream, options.stdin);
     await ended(stream, options.deadlineMs);
 
-    const inspected = await exec.inspect();
-
-    return { exitCode: inspected.ExitCode ?? -1, stdout: Buffer.concat(stdout), stderr: Buffer.concat(stderr).toString("utf8") };
+    return { exitCode: await exitCodeOf(exec), stdout: Buffer.concat(stdout), stderr: Buffer.concat(stderr).toString("utf8") };
   }
 
   /** Runs `argv` and writes its stdout into `sink` as it comes (the caller ends the sink); its stderr is dropped. */
@@ -49,6 +50,18 @@ export class ContainerExec {
   private container(): Docker.Container {
     return this.docker.getContainer(this.containerId);
   }
+}
+
+// The stream of a process that prints nothing can end before the process has (Docker Desktop on Windows): the exit code is read once Docker says it stopped.
+async function exitCodeOf(exec: Docker.Exec): Promise<number> {
+  let inspected = await exec.inspect();
+
+  for (let waited = 0; inspected.Running && waited < EXIT_WAIT_MS; waited += EXIT_POLL_MS) {
+    await new Promise((resolve) => setTimeout(resolve, EXIT_POLL_MS));
+    inspected = await exec.inspect();
+  }
+
+  return inspected.ExitCode ?? -1;
 }
 
 function collector(chunks: Buffer[], onChunk?: (chunk: Buffer) => void): PassThrough {

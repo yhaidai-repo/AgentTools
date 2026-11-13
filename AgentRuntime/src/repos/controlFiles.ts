@@ -23,6 +23,7 @@ async function worktreePaths(worktree: string): Promise<string[]> {
     join(claude, "hooks"),
     join(claude, "gsd-core"),
     join(worktree, ".codex"),
+    join(worktree, ".agents"),
     ...((await isFile(pointer)) ? [pointer] : []),
   ];
 }

@@ -157,3 +157,19 @@ test("a refusal of the service comes back as its message and writes no file", as
   assert.match(answer.ok ? "" : answer.message, /not a file under \/workspace\/\.out/);
   assert.equal(existsSync(destination), false);
 });
+
+test("a file read is a POST of the path and the window to the sandbox's read route, and answers the numbered text", async () => {
+  const sent: { url: string; method: string | undefined; body: unknown }[] = [];
+  const fetcher = (async (input: unknown, init?: RequestInit) => {
+    sent.push({ url: String(input), method: init?.method, body: JSON.parse(String(init?.body)) });
+
+    return new Response(JSON.stringify({ path: "/repo-cache/w/a.txt", text: "2\ttwo", totalLines: 3 }), { status: 200 });
+  }) as typeof fetch;
+  const { client, recorded } = recordingClient(fetcher);
+
+  const answer = await client.readFile("sb 1", { path: "/repo-cache/w/a.txt", offset: 2, limit: 1 });
+
+  assert.deepEqual(answer, { ok: true, value: { path: "/repo-cache/w/a.txt", text: "2\ttwo", totalLines: 3 } });
+  assert.deepEqual(sent, [{ url: `${SERVICE_URL}/sandboxes/sb%201/read`, method: "POST", body: { path: "/repo-cache/w/a.txt", offset: 2, limit: 1 } }]);
+  assert.equal(recorded.destroyed, 1);
+});

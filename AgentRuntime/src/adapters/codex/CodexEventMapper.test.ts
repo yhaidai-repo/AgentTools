@@ -14,6 +14,15 @@ test("maps MCP calls once and keeps neutral tool names", () => {
   assert.deepEqual(mapper.map({ type: "item.completed", item: { ...call, status: "completed", result: { content: [{ type: "text", text: "result" }], structured_content: null } } }),
     [{ type: "tool_result", callId: "c1", isError: false, output: "result" }]);
   assert.deepEqual(mapper.map({ type: "item.completed", item: call }), []);
+  assert.equal(mapper.turns, 0);
+});
+
+test("counts the model's messages as turns, not its tool calls", () => {
+  const mapper = new CodexEventMapper("test");
+
+  mapper.map({ type: "item.completed", item: { ...call, status: "completed", result: { content: [{ type: "text", text: "result" }], structured_content: null } } });
+  mapper.map({ type: "item.completed", item: { id: "m1", type: "agent_message", text: "done" } });
+
   assert.equal(mapper.turns, 1);
 });
 
@@ -52,4 +61,17 @@ test("keeps previously unknown provider built-in items visible in the trace", ()
   assert.equal(events.length, 2);
   assert.deepEqual(events[0], { type: "tool_call", callId: "provider", name: "codex_provider_tool", input: item });
   assert.deepEqual(events[1], { type: "tool_result", callId: "provider", isError: true, output: JSON.stringify(item) });
+});
+
+test("counts answered tool calls of every kind once, and not messages", () => {
+  const mapper = new CodexEventMapper("test");
+  const done = { ...call, status: "completed" as const, result: { content: [{ type: "text" as const, text: "result" }], structured_content: null } };
+
+  mapper.map({ type: "item.completed", item: done });
+  mapper.map({ type: "item.completed", item: done });
+  mapper.map({ type: "item.completed", item: { id: "c2", type: "command_execution", command: "ls", aggregated_output: "", status: "completed", exit_code: 0 } });
+  mapper.map({ type: "item.completed", item: { id: "m", type: "agent_message", text: "hi" } });
+
+  assert.equal(mapper.toolCalls, 2);
+  assert.equal(mapper.turns, 1);
 });

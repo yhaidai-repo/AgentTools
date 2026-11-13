@@ -13,12 +13,13 @@ export class CodexToolServer {
   private address = "";
   private closed = false;
 
-  private constructor(private readonly tools: ToolDefinition<any>[], private readonly signal: AbortSignal) {
+  private constructor(private readonly tools: ToolDefinition<any>[], private readonly signal: AbortSignal, private readonly rewrite: (text: string) => string) {
     this.listener = createServer((request, response) => { void this.handle(request, response); });
   }
 
-  static async start(tools: ToolDefinition<any>[], signal: AbortSignal): Promise<CodexToolServer> {
-    const server = new CodexToolServer(tools, signal);
+  /** `rewrite` puts the run's vocabulary into the words the model reads from the tools: their descriptions and results. */
+  static async start(tools: ToolDefinition<any>[], signal: AbortSignal, rewrite: (text: string) => string = codexToolNamer(tools)): Promise<CodexToolServer> {
+    const server = new CodexToolServer(tools, signal, rewrite);
 
     await server.listen();
 
@@ -123,7 +124,7 @@ export class CodexToolServer {
   private register(server: McpServer, definition: ToolDefinition<any>): void {
     const annotations = { readOnlyHint: definition.annotations?.readOnly ?? false, destructiveHint: definition.annotations?.destructive ?? false };
 
-    server.registerTool(definition.name, { description: definition.description, inputSchema: definition.input, annotations },
+    server.registerTool(definition.name, { description: this.rewrite(definition.description), inputSchema: definition.input, annotations },
       async (input: unknown) => this.call(definition, input));
   }
 
@@ -131,14 +132,14 @@ export class CodexToolServer {
     try {
       this.signal.throwIfAborted();
 
-      return this.content(await definition.handler(input as never));
+      return this.content(await definition.handler(input as never), definition);
     } catch (error) {
       return this.content({ text: "Error: " + (error instanceof Error ? error.message : String(error)), isError: true });
     }
   }
 
-  private content(result: ToolResult) {
-    const text = codexToolNamer(this.tools)(result.text);
+  private content(result: ToolResult, definition?: ToolDefinition<any>) {
+    const text = definition?.verbatim ? result.text : this.rewrite(result.text);
     const images = (result.images ?? []).map((image) => ({ type: "image" as const, data: image.data, mimeType: image.mimeType }));
 
     return { content: [{ type: "text" as const, text }, ...images], isError: result.isError ?? false };

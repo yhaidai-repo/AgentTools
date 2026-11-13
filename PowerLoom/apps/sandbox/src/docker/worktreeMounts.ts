@@ -4,7 +4,7 @@ import type { SandboxWorktree } from "@powerloom/sandbox";
 import type { Outcome } from "../models/Outcome";
 import type { SandboxConfig } from "../models/SandboxConfig";
 
-const CONTROL_FOLDERS = [".claude", ".codex"];
+const CONTROL_FOLDERS = [".claude", ".codex", ".agents"];
 const POINTER_FILE = ".git";
 const READ_ONLY_IN_RUN_REPO = ["config", "hooks"];
 const RUNS_FOLDER = ".runs";

@@ -24,9 +24,9 @@ git add -A
 git commit -q -m base
 git worktree add -q -b feature-1 ${WORKTREE}
 git worktree add -q -b other ${CACHE_ROOT}/.worktrees/team/app/other
-mkdir -p ${WORKTREE}/.claude ${WORKTREE}/.codex
+mkdir -p ${WORKTREE}/.claude ${WORKTREE}/.codex ${WORKTREE}/.agents
 echo '{}' > ${WORKTREE}/.claude/settings.json
-echo '*' | tee ${WORKTREE}/.claude/.gitignore ${WORKTREE}/.codex/.gitignore > /dev/null
+echo '*' | tee ${WORKTREE}/.claude/.gitignore ${WORKTREE}/.codex/.gitignore ${WORKTREE}/.agents/.gitignore > /dev/null
 chown -R 1000:1000 ${WORKTREE}
 `;
 
@@ -48,7 +48,7 @@ chown 0:0 ${RUN_REPO}/config ${RUN_REPO}/hooks
 
 // What the runner's prepare step does on top: the control paths are root's again (the mounts make them read-only either way).
 const ROOT_OWNS_CONTROL_PATHS = `
-chown -R 0:0 ${WORKTREE}/.claude ${WORKTREE}/.codex ${WORKTREE}/.git
+chown -R 0:0 ${WORKTREE}/.claude ${WORKTREE}/.codex ${WORKTREE}/.agents ${WORKTREE}/.git
 `;
 
 // A throwaway volume that stands for the repo-cache volume; `run` fills and inspects it as root, with the volume at /repo-cache.

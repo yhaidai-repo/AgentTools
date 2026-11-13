@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { RunShellRouteSlot, RunWorktreeSlot } from "@powerloom/agents";
-import type { AgentEvent, AgentExtensions, BaseFileRead, AgentRequest, AgentRuntime, OpenedRunRepo, RepoRef, WorktreeGitDirs } from "@agenttools/runtime";
+import type { AgentEvent, AgentExtensions, BaseFileRead, AgentRequest, AgentRuntime, FileHost, OpenedRunRepo, RepoRef, WorktreeGitDirs } from "@agenttools/runtime";
 import type { WorktreeSandboxPrep } from "./models/WorktreeSandboxPrep";
 import type { GitIdentityEnv } from "./models/GitIdentityEnv";
 import type { GsdWorktreeOptions } from "./models/GsdWorktreeOptions";
@@ -126,8 +126,12 @@ class FakeGsd {
 
   readonly extended: string[] = [];
 
-  async extensionsOf(worktree: string): Promise<AgentExtensions> {
-    this.extended.push(worktree);
+  async extensionsOf(worktree: string, runtime = "claude"): Promise<AgentExtensions> {
+    this.extended.push(`${runtime} ${worktree}`);
+
+    if (runtime === "codex") {
+      return { plugins: [], skills: [], agents: {}, settings: {}, cliHome: "/tmp/gsd-home" };
+    }
 
     return { plugins: [], skills: [], agents: { "gsd-x": { description: "d", prompt: "p" } }, settings: { permissions: { allow: ["Read(.planning/*)"] } } };
   }
@@ -174,11 +178,55 @@ describe("WorkspaceResolver", () => {
     const resolved = await resolver(repos, gsd).resolve(workspaceRequest(true));
 
     assert.deepEqual(repos.calls, ["acquire app", `open app develop feature/123-totals ${worktree}`, `control-files ${worktree} develop`, `dirs ${worktree}`, `record app run-1 feature/123-totals`]);
-    assert.deepEqual(gsd.prepared, [{ worktree, gsdCore: "D:/gsd-core", identity, seed }]);
+    assert.deepEqual(gsd.prepared, [{ worktree, gsdCore: "D:/gsd-core", identity, seed, runtime: "claude" }]);
     assert.equal(resolved.request.cwd, worktree);
     assert.deepEqual(resolved.request.settingSources, []);
     assert.deepEqual(Object.keys(resolved.request.extensions?.agents ?? {}), ["gsd-x"]);
     assert.deepEqual(resolved.request.env, { KEEP: "1", ...gsdEnv });
+  });
+
+  describe("a run on Codex", () => {
+    const codexRun = (fields: Partial<AgentRequest> = {}, gsd = true): AgentRequest => ({ ...workspaceRequest(gsd), model: { provider: "openai-codex", model: "gpt-6.1-sol", effort: "high" }, ...fields });
+    const hosts = { shellHost: () => ({ run: async () => ({ exitCode: 0, output: "" }) }), fileHost: () => FILES, sandboxAvailable: () => true };
+    const FILES: FileHost = { read: async () => ({ ok: true, text: "" }), edit: async () => ({ ok: true, text: "" }), write: async () => ({ ok: true, text: "" }) };
+    const codexResolver = (repos: FakeRepos, gsd: FakeGsd, slot: RunWorktreeSlot = { current: null }): WorkspaceResolver =>
+      new WorkspaceResolver(repos, gsd, { worktreeRoot: ROOT, gsdCore: "D:/gsd-core", identities, sandboxPrep: new FakePrep(), ...hosts }, slot, { current: null });
+
+    it("prepares GSD for Codex, gives it GSD's skills in a home of the runner's own and GSD's runtime in the shell's variables", async () => {
+      const gsd = new FakeGsd();
+      const resolved = await codexResolver(new FakeRepos(), gsd).resolve(codexRun({ capabilities: { readCode: true, editCode: true, shell: true } }));
+
+      assert.equal(gsd.prepared[0].runtime, "codex");
+      assert.deepEqual(gsd.extended, [`codex ${worktree}`]);
+      assert.equal(resolved.request.extensions?.cliHome, "/tmp/gsd-home");
+      assert.equal(resolved.request.env?.GSD_RUNTIME, "codex");
+      assert.equal(resolved.request.cwd, worktree);
+    });
+
+    it("works in the run's sandbox, with its own git dir, for its file tools as for its shell, and gets the file host", async () => {
+      const repos = new FakeRepos();
+      const slot: RunWorktreeSlot = { current: null };
+      const reading = await codexResolver(repos, new FakeGsd(), slot).resolve(codexRun({ capabilities: { readCode: true } }, false));
+
+      assert.deepEqual(repos.calls.filter((call) => call.startsWith("run-repo")), [`run-repo app run-1 feature/123-totals ${worktree} ${DIRS.adminDir}`]);
+      assert.equal(slot.current?.runRepo, repos.runRepo.runRepo);
+      assert.equal(reading.request.fileHost, FILES);
+      assert.equal("shellHost" in reading.request, false);
+    });
+
+    it("gives a Claude run no file host: its CLI has file tools of its own", async () => {
+      const claude = await codexResolver(new FakeRepos(), new FakeGsd()).resolve({ ...workspaceRequest(false), capabilities: { readCode: true, shell: true } });
+
+      assert.equal("fileHost" in claude.request, false);
+      assert.ok(claude.request.shellHost);
+    });
+
+    it("gives a Codex run in no sandbox neither host, so its tools are refused rather than run in the runner", async () => {
+      const resolved = await new WorkspaceResolver(new FakeRepos(), new FakeGsd(), { worktreeRoot: ROOT, gsdCore: "D:/gsd-core", identities, sandboxPrep: new FakePrep(), sandboxAvailable: () => false }, { current: null }, { current: null }).resolve(codexRun({ capabilities: { readCode: true, shell: true } }, false));
+
+      assert.equal("fileHost" in resolved.request, false);
+      assert.equal("shellHost" in resolved.request, false);
+    });
   });
 
   it("gives a workspace without GSD the user's identity and the request's own settings", async () => {

@@ -1,4 +1,4 @@
-import type { BackgroundRequest, CommandRequest, EditRequest, OpenSandboxRequest, SandboxWorktree, SessionStartRequest, StdinRequest, WriteFileRequest } from "@powerloom/sandbox";
+import type { BackgroundRequest, CommandRequest, EditRequest, OpenSandboxRequest, ReadFileRequest, SandboxWorktree, SessionStartRequest, StdinRequest, WriteFileRequest } from "@powerloom/sandbox";
 import { BadRequest } from "./BadRequest";
 
 // The bodies the routes take, checked field by field: a wrong one is a 400 naming the field.
@@ -80,6 +80,10 @@ export function editRequest(body: Record<string, unknown>): EditRequest {
   return { path: text(body, "path"), oldString: text(body, "oldString", true), newString: text(body, "newString", true), replaceAll: body.replaceAll === true };
 }
 
+export function readFileRequest(body: Record<string, unknown>): ReadFileRequest {
+  return { path: text(body, "path"), ...optionalPositiveInteger(body, "offset"), ...optionalPositiveInteger(body, "limit") };
+}
+
 export function writeFileRequest(body: Record<string, unknown>): WriteFileRequest {
   return { path: text(body, "path"), content: text(body, "content", true) };
 }
@@ -92,6 +96,20 @@ function text(body: Record<string, unknown>, field: string, mayBeEmpty = false):
   }
 
   return value;
+}
+
+function optionalPositiveInteger<Field extends "offset" | "limit">(body: Record<string, unknown>, field: Field): { [Key in Field]?: number } {
+  const value = body[field];
+
+  if (value === undefined || value === null) {
+    return {};
+  }
+
+  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+    throw new BadRequest(`${field} must be a positive integer`);
+  }
+
+  return { [field]: value } as { [Key in Field]?: number };
 }
 
 function optionalText(body: Record<string, unknown>, field: string): string | undefined {

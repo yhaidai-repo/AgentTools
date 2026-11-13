@@ -3,23 +3,27 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { networkEnv, withShellEnvironment, type AgentExtensions } from "@agenttools/runtime";
+import { codexGsdExtensions } from "./codexGsdExtensions";
 import { gsdExtensions } from "./gsdExtensions";
 import { restrictGsdHooks } from "./gsdHookAllowlist";
+import { runtimeConfig } from "./gsdRuntimeConfig";
 import { PLANNING_FOLDER, createPlanningFolder, ignoreFolderContents, writePlanningConfig, writeSeedFiles } from "./gsdWorktreeFiles";
 import type { GitIdentity } from "./models/GitIdentity";
 import type { GitIdentityEnv } from "./models/GitIdentityEnv";
+import type { GsdRuntime } from "./models/GsdRuntime";
 import type { GsdWorktreeOptions } from "./models/GsdWorktreeOptions";
 
 const run = promisify(execFile);
 
 export const GSD_CORE_VERSION = "1.19.0";
 
-const INSTALL_ARGS = ["--local", "--claude", "--relative-includes", "--no-legacy-cleanup"];
+// Both runtimes: a PBI's planning and implementation runs share one worktree and may run on different providers.
+const INSTALL_ARGS = ["--local", "--claude", "--codex", "--relative-includes", "--no-legacy-cleanup"];
 
 // Prepares a per-PBI git worktree for GSD before the first GSD command. Every step is local to the worktree (nothing is
 // written to the main repository's .git) and safe to repeat.
-// The run does not load the worktree's `.claude` (no project setting source: a folder the agent can write could name a hook the CLI runs): it is given
-// the installer's commands, agents, hooks and permissions explicitly (extensionsOf).
+// The run does not load the worktree's `.claude` or `.codex` (no project setting source for Claude, a working folder of the runner's own for Codex: a folder
+// the agent can write could name a hook the CLI runs): it is given the installer's commands, agents, hooks and permissions, or its skills, explicitly (extensionsOf).
 export class GsdWorktreePreparer {
   /** Returns the environment the run's processes need so GSD's commits carry the run's identity. */
   async prepare(options: GsdWorktreeOptions): Promise<GitIdentityEnv> {
@@ -33,22 +37,25 @@ export class GsdWorktreePreparer {
 
     // The run's settings (model profiles) with commit_docs off, which keeps GSD from committing planning docs into the
     // PBI branch; then the files the run starts from.
-    await writePlanningConfig(worktree, options.seed?.config ?? {});
+    const config = runtimeConfig(options.seed?.config ?? {}, options.runtime ?? "claude");
+
+    await writePlanningConfig(worktree, config.seed, config.removed);
     await writeSeedFiles(worktree, options.seed?.files ?? []);
 
     // info/exclude is read from the shared git dir only, so a nested .gitignore is the per-worktree way. It does not
     // cover tracked files: a tracked .claude/CLAUDE.md is still committed when changed.
     await ignoreFolderContents(worktree, PLANNING_FOLDER);
     await ignoreFolderContents(worktree, ".claude");
+    await ignoreFolderContents(worktree, ".codex");
     await this.installGsd(worktree, options.gsdCore);
     await restrictGsdHooks(worktree);
 
     return identityEnv(options.identity);
   }
 
-  /** The commands, sub-agents and settings a GSD run is given in place of the worktree's own (see gsdExtensions); read right after prepare. */
-  extensionsOf(worktree: string): Promise<AgentExtensions> {
-    return gsdExtensions(resolve(worktree));
+  /** What a GSD run is given in place of the worktree's own commands, agents, skills and settings (see gsdExtensions and codexGsdExtensions); read right after prepare. */
+  extensionsOf(worktree: string, runtime: GsdRuntime = "claude"): Promise<AgentExtensions> {
+    return runtime === "codex" ? codexGsdExtensions(resolve(worktree)) : gsdExtensions(resolve(worktree));
   }
 
   private async installGsd(worktree: string, gsdCore: string): Promise<void> {
