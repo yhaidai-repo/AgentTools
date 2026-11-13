@@ -36,10 +36,10 @@ describe("toolCatalog", () => {
     assert.deepEqual(rows.map((row) => [row.name, row.source, row.summary, row.holders.join(",")]), [["browser_open", "Browser", "Open a page (new).", "implementation,planning"]]);
   });
 
-  it("keeps the newest recorded parameters when a newer offer was recorded without them, and null when none has them", () => {
+  it("keeps the newest recorded parameters and annotations when a newer offer was recorded without them, and null when none has them", () => {
     const parameters = [{ name: "url", type: "string", required: true, description: "The page." }];
     const offers = [
-      { holder: "implementation", offeredAt: "2026-11-01T08:00:00Z", tools: [{ name: "browser_open", summary: "Open a page.", source: "Browser", parameters }] },
+      { holder: "implementation", offeredAt: "2026-11-01T08:00:00Z", tools: [{ name: "browser_open", summary: "Open a page.", source: "Browser", parameters, annotations: { readOnly: false } }] },
       { holder: "planning", offeredAt: "2026-11-05T08:00:00Z", tools: [{ name: "browser_open", summary: "Open a page.", source: "Browser" }, { name: "hand_off", summary: "Hand on.", source: EVERY_AGENT }] },
     ];
 
@@ -47,5 +47,7 @@ describe("toolCatalog", () => {
 
     assert.deepEqual(rows.find((row) => row.name === "browser_open")?.parameters, parameters);
     assert.equal(rows.find((row) => row.name === "hand_off")?.parameters, null);
+    assert.deepEqual(rows.find((row) => row.name === "browser_open")?.annotations, { readOnly: false });
+    assert.equal(rows.find((row) => row.name === "hand_off")?.annotations, null);
   });
 });

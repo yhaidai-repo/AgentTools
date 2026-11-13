@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { ALL_AGENTS, toolsOfAgent, type ToolCatalogRow } from "./toolUsage";
 
 function row(name: string, holders: string[], calls: number): ToolCatalogRow {
-  return { name, summary: "", source: "Every agent", holders, parameters: null, calls, ok: calls, refused: 0, denied: 0, failed: 0, callers: [] };
+  return { name, summary: "", source: "Every agent", holders, parameters: null, annotations: null, calls, ok: calls, refused: 0, denied: 0, failed: 0, callers: [] };
 }
 
 describe("toolsOfAgent", () => {

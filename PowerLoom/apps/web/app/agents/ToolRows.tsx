@@ -2,6 +2,7 @@ import type { ToolConnectionCount } from "@powerloom/core";
 import { AgentDots } from "@/components/AgentDots";
 import { StackedBar } from "@/components/StackedBar";
 import { outcomeParts } from "@/lib/callOutcomes";
+import { toolBadgeOf } from "@/lib/toolBadge";
 import { isOfferedToChats, type ToolCatalogRow } from "@/lib/toolUsage";
 import { ToolDetail } from "./ToolDetail";
 
@@ -38,7 +39,7 @@ function ToolRow({ tool, owner, connections, palette }: { tool: ToolCatalogRow; 
   return (
     <details className="tool-row">
       <summary>
-        <span className="tool-name" title={owner ? `${tool.name} · ${owner}` : tool.name}>{tool.name}{owner && <span className="tool-owner"> · {owner}</span>}</span>
+        <span className="tool-name" title={owner ? `${tool.name} · ${owner}` : tool.name}>{tool.name}<EffectTag tool={tool} />{owner && <span className="tool-owner"> · {owner}</span>}</span>
         <span className="tool-summary" title={tool.summary}>{tool.summary}</span>
         <span>{isOfferedToChats(tool) && <span className="mcp-tag">MCP</span>}</span>
         <span className="tool-calls">{tool.calls > 0 ? <StackedBar parts={outcomeParts(tool)} /> : <span className="num muted">0</span>}</span>
@@ -47,4 +48,10 @@ function ToolRow({ tool, owner, connections, palette }: { tool: ToolCatalogRow; 
       <ToolDetail parameters={tool.parameters} connections={connections} />
     </details>
   );
+}
+
+function EffectTag({ tool }: { tool: ToolCatalogRow }) {
+  const badge = toolBadgeOf(tool.annotations);
+
+  return badge && <span className={`effect-tag ${badge}`}>{badge}</span>;
 }

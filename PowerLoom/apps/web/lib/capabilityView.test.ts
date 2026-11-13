@@ -4,7 +4,7 @@ import { capabilityTools, connectionsByTool, selectedGroup, toolOwners, toolSort
 import type { ToolCatalogRow } from "./toolUsage";
 
 function row(name: string, source: string, calls: number): ToolCatalogRow {
-  return { name, summary: "", source, holders: [], parameters: null, calls, ok: calls, refused: 0, denied: 0, failed: 0, callers: [] };
+  return { name, summary: "", source, holders: [], parameters: null, annotations: null, calls, ok: calls, refused: 0, denied: 0, failed: 0, callers: [] };
 }
 
 const ROWS = [

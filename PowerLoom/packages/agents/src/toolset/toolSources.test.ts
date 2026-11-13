@@ -23,6 +23,18 @@ describe("offeredTools", () => {
   });
 });
 
+describe("offeredTools' annotations", () => {
+  it("records what the definition says, and nothing when it says nothing", () => {
+    const deletes = { ...tool("item_delete", "Delete an item."), annotations: { destructive: true } } as ToolDefinition<any>;
+    const reads = { ...tool("read_doc", "Read a note."), annotations: { readOnly: true } } as ToolDefinition<any>;
+
+    const offered = offeredTools([{ source: "Every agent", tools: [deletes, reads, tool("hand_off", "Hand on.")] }]);
+
+    assert.deepEqual(offered.map((entry) => [entry.name, entry.annotations]), [["item_delete", { destructive: true }], ["read_doc", { readOnly: true }], ["hand_off", undefined]]);
+    assert.equal("annotations" in offered[2]!, false);
+  });
+});
+
 describe("grantSource", () => {
   it("names a grant as the Config page does, or by its key when the agent doesn't list it", () => {
     const agent = { integrationSpecs: [{ key: "readSql", label: "Read SQL (SQL Server)", description: "" }] } as unknown as AgentDefinition;
