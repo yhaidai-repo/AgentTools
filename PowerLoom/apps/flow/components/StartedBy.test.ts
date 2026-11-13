@@ -11,9 +11,9 @@ import { StartedBy } from "./StartedBy";
 Object.assign(globalThis, { React });
 
 describe("what an execution shows about its start", () => {
-  it("says what started it, or by hand", () => {
+  it("says what started it, or Manual", () => {
     assert.equal(renderToStaticMarkup(createElement(StartedBy, { view: { startedBy: "New bug 12345" } })), "<span>Started by: New bug 12345</span>");
-    assert.equal(renderToStaticMarkup(createElement(StartedBy, { view: { startedBy: null } })), "<span>Started by: by hand</span>");
+    assert.equal(renderToStaticMarkup(createElement(StartedBy, { view: { startedBy: null } })), "<span>Started by: Manual</span>");
   });
 
   it("links the execution a start over began from, and on that one the execution that replaced it", () => {

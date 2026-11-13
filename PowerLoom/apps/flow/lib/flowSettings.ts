@@ -21,9 +21,9 @@ export const APPROVAL_LABELS: Record<ApprovalMode, string> = { ask: "Ask", auto:
 
 export { APPROVAL_MODES, FLOW_TRIGGERS };
 
-/** A trigger's name in the header's menu and tooltip: "None" while the flow runs by hand only. */
+/** A trigger's name in the header's menu and tooltip: "Manual" while the flow runs by hand only (the stored value stays null). */
 export function triggerName(trigger: FlowTrigger | null): string {
-  return trigger === null ? "None" : TRIGGER_LABELS[trigger];
+  return trigger === null ? "Manual" : TRIGGER_LABELS[trigger];
 }
 
 /** The trigger's pill: its name, and for New mail the sender (else the subject text) it waits for, so the pill says what starts the flow; "mailbox removed" when the filter names a mailbox that is gone. */

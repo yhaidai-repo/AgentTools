@@ -8,8 +8,8 @@ describe("a flow's trigger and approval", () => {
     assert.deepEqual(FLOW_TRIGGERS.map((trigger) => TRIGGER_LABELS[trigger]), ["New bug", "New PBI", "PR assigned", "New PR comment", "New mail"]);
   });
 
-  it("names no trigger None and a trigger by its label", () => {
-    assert.equal(triggerName(null), "None");
+  it("names no trigger Manual and a trigger by its label", () => {
+    assert.equal(triggerName(null), "Manual");
     assert.equal(triggerName("pr.assigned"), "PR assigned");
   });
 
@@ -35,14 +35,14 @@ describe("a flow's trigger and approval", () => {
   it("sums a New mail trigger up by the sender it waits for, else the subject, and shortens a long one", () => {
     const mail = (triggerFilter: FlowSettings["triggerFilter"]): FlowSettings => ({ ...NO_SETTINGS, trigger: "mail.new", triggerFilter });
 
-    assert.equal(triggerSummary(NO_SETTINGS), "None");
+    assert.equal(triggerSummary(NO_SETTINGS), "Manual");
     assert.equal(triggerSummary(mail(null)), "New mail");
     assert.equal(triggerSummary(mail({ sender: " vendor.test ", subject: "invoice" })), "New mail · vendor.test");
     assert.equal(triggerSummary(mail({ sender: "", subject: "invoice" })), 'New mail · "invoice"');
     assert.equal(triggerSummary(mail({ sender: "a-very-long-sender-name@a-very-long-domain.example.com" })), "New mail · a-very-long-sender-name@a-v…");
     assert.equal(triggerSummary(mail({ sender: "vendor.test" }), true), "New mail · vendor.test · mailbox removed");
     assert.equal(triggerSummary(mail(null), true), "New mail · mailbox removed");
-    assert.equal(triggerSummary(NO_SETTINGS, true), "None");
+    assert.equal(triggerSummary(NO_SETTINGS, true), "Manual");
   });
 
   it("keys the filter by what a save sends: blank texts are none, and only New mail has one", () => {
