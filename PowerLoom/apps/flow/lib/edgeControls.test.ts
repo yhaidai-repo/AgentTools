@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Point } from "@/models/Point";
-import { EDGE_CONTROLS_SIZE, edgeControlsPlace } from "./edgeControls";
+import { EDGE_CONTROLS_GAP, EDGE_CONTROLS_SIZE, edgeControlsPlace } from "./edgeControls";
 import { NODE_HEIGHT, NODE_WIDTH } from "./workspace";
 
 interface Box {
@@ -24,20 +24,20 @@ function assertClearsBothCards(source: Point, target: Point) {
 }
 
 describe("edgeControlsPlace", () => {
-  it("puts the controls above both cards on a 60 px edge, centred on its midpoint", () => {
+  it("puts the controls above both cards on a 30 px edge, centred on its midpoint", () => {
     const source = { x: 260, y: 64 };
-    const target = { x: 320, y: 64 };
+    const target = { x: 290, y: 64 };
     const place = edgeControlsPlace(source, target);
 
-    assert.equal(place.x, 290);
-    assert.equal(place.y, 64 - NODE_HEIGHT / 2 - EDGE_CONTROLS_SIZE.height - 6);
+    assert.equal(place.x, 275);
+    assert.equal(place.y, 64 - NODE_HEIGHT / 2 - EDGE_CONTROLS_SIZE.height - EDGE_CONTROLS_GAP);
     assertClearsBothCards(source, target);
   });
 
-  it("puts the controls above the higher card when the 60 px edge climbs or falls", () => {
-    assertClearsBothCards({ x: 260, y: 64 }, { x: 320, y: 144 });
-    assertClearsBothCards({ x: 260, y: 144 }, { x: 320, y: 64 });
-    assert.equal(edgeControlsPlace({ x: 260, y: 144 }, { x: 320, y: 64 }).y, 64 - NODE_HEIGHT / 2 - EDGE_CONTROLS_SIZE.height - 6);
+  it("puts the controls above the higher card when the 30 px edge climbs or falls", () => {
+    assertClearsBothCards({ x: 260, y: 64 }, { x: 290, y: 144 });
+    assertClearsBothCards({ x: 260, y: 144 }, { x: 290, y: 64 });
+    assert.equal(edgeControlsPlace({ x: 260, y: 144 }, { x: 290, y: 64 }).y, 64 - NODE_HEIGHT / 2 - EDGE_CONTROLS_SIZE.height - EDGE_CONTROLS_GAP);
   });
 
   it("keeps the controls just above the midpoint on a 300 px edge, between the cards", () => {
@@ -46,7 +46,7 @@ describe("edgeControlsPlace", () => {
     const place = edgeControlsPlace(source, target);
 
     assert.equal(place.x, 410);
-    assert.equal(place.y, 64 - 6 - EDGE_CONTROLS_SIZE.height);
+    assert.equal(place.y, 64 - EDGE_CONTROLS_GAP - EDGE_CONTROLS_SIZE.height);
     assertClearsBothCards(source, target);
   });
 
