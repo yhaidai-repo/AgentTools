@@ -30,14 +30,14 @@ function view(status: ExecutionView["status"], steps: StepView[], extra: Partial
 }
 
 describe("which actions an execution is offered", () => {
-  it("is Re-run and Start over unless it runs, and only Start over while it runs", () => {
-    assert.deepEqual((["failed", "cancelled", "done"] as const).map((status) => actionsOffered({ status, startedOverAs: null })), Array(3).fill({ rerun: true, startOver: true }));
-    assert.deepEqual(actionsOffered({ status: "running", startedOverAs: null }), { rerun: false, startOver: true });
+  it("is Re-run and Start over unless it runs, and Start over and Cancel while it runs", () => {
+    assert.deepEqual((["failed", "cancelled", "done"] as const).map((status) => actionsOffered({ status, startedOverAs: null })), Array(3).fill({ rerun: true, startOver: true, cancel: false }));
+    assert.deepEqual(actionsOffered({ status: "running", startedOverAs: null }), { rerun: false, startOver: true, cancel: true });
   });
 
-  it("is neither once the execution was started over, whatever its state", () => {
+  it("is neither Re-run nor Start over once the execution was started over, and still Cancel while it runs", () => {
     for (const status of ["failed", "cancelled", "done", "running"] as const) {
-      assert.deepEqual(actionsOffered({ status, startedOverAs: "FX-9" }), { rerun: false, startOver: false }, status);
+      assert.deepEqual(actionsOffered({ status, startedOverAs: "FX-9" }), { rerun: false, startOver: false, cancel: status === "running" }, status);
     }
   });
 });
