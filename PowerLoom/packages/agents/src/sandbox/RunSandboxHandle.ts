@@ -1,4 +1,4 @@
-import type { BackgroundRequest, BackgroundStarted, CommandRequest, CommandResult, SandboxAnswer, SandboxInfo, SandboxWorktree } from "@powerloom/sandbox";
+import type { BackgroundRequest, BackgroundStarted, CommandRequest, CommandResult, EditApplied, EditRequest, FileRead, FileWritten, ReadFileRequest, SandboxAnswer, SandboxClient, SandboxInfo, SandboxWorktree, WriteFileRequest } from "@powerloom/sandbox";
 import type { RunSandbox } from "./models/RunSandbox";
 import type { RunSandboxIdentity } from "./models/RunSandboxIdentity";
 import type { RunWorktree } from "./models/RunWorktree";
@@ -50,16 +50,21 @@ export class RunSandboxHandle {
 
   /** One command in the sandbox (opened first). A service that restarted has lost the sandbox: it is opened again, and the command
    *  runs once more in the fresh one (its processes and files outside the worktree are gone). */
-  async run(request: CommandRequest, signal?: AbortSignal): Promise<SandboxAnswer<CommandResult>> {
-    const first = await this.runOnce(request, signal);
+  run(request: CommandRequest, signal?: AbortSignal): Promise<SandboxAnswer<CommandResult>> {
+    return this.inSandbox((client, id) => client.run(id, request, signal));
+  }
 
-    if (first.ok || !SERVICE_LOST_SANDBOX.test(first.message)) {
-      return first;
-    }
+  /** A file of the sandbox, as the sandbox user reads it, numbered by line (opened first; reopened once like a command). */
+  readFile(request: ReadFileRequest): Promise<SandboxAnswer<FileRead>> {
+    return this.inSandbox((client, id) => client.readFile(id, request));
+  }
 
-    this.forget();
+  editFile(request: EditRequest): Promise<SandboxAnswer<EditApplied>> {
+    return this.inSandbox((client, id) => client.edit(id, request));
+  }
 
-    return this.runOnce(request, signal);
+  writeFile(request: WriteFileRequest): Promise<SandboxAnswer<FileWritten>> {
+    return this.inSandbox((client, id) => client.writeFile(id, request));
   }
 
   /** Starts a process that keeps running after the call, until it is stopped or the run's sandbox is removed. */
@@ -115,14 +120,27 @@ export class RunSandboxHandle {
     this.mountedWorktree = null;
   }
 
-  private async runOnce(request: CommandRequest, signal?: AbortSignal): Promise<SandboxAnswer<CommandResult>> {
+  // One call to the service for the run's sandbox. A service that restarted has lost the sandbox: it is opened again and the call is made once more.
+  private async inSandbox<T>(call: (client: SandboxClient, id: string) => Promise<SandboxAnswer<T>>): Promise<SandboxAnswer<T>> {
+    const first = await this.callOnce(call);
+
+    if (first.ok || !SERVICE_LOST_SANDBOX.test(first.message)) {
+      return first;
+    }
+
+    this.forget();
+
+    return this.callOnce(call);
+  }
+
+  private async callOnce<T>(call: (client: SandboxClient, id: string) => Promise<SandboxAnswer<T>>): Promise<SandboxAnswer<T>> {
     const opened = await this.ensureOpen();
 
     if (!opened.ok || !this.access) {
       return opened.ok ? noSandboxAnswer() : opened;
     }
 
-    return this.access.client.run(opened.value.id, request, signal);
+    return call(this.access.client, opened.value.id);
   }
 
   private async open(): Promise<SandboxAnswer<SandboxInfo>> {

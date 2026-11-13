@@ -11,10 +11,12 @@ import type { DispatcherFor } from "./models/DispatcherFor";
 import type { EditApplied } from "./models/EditApplied";
 import type { EditRequest } from "./models/EditRequest";
 import type { FeedCredential } from "./models/FeedCredential";
+import type { FileRead } from "./models/FileRead";
 import type { FileWritten } from "./models/FileWritten";
 import type { OpenSandboxRequest } from "./models/OpenSandboxRequest";
 import type { PackageAddition } from "./models/PackageAddition";
 import type { PatchApplied } from "./models/PatchApplied";
+import type { ReadFileRequest } from "./models/ReadFileRequest";
 import type { RepoUploaded } from "./models/RepoUploaded";
 import type { RestoreProgress } from "./models/RestoreProgress";
 import type { RestoreResult } from "./models/RestoreResult";
@@ -135,6 +137,11 @@ export class SandboxClient {
 
   edit(id: string, request: EditRequest): Promise<SandboxAnswer<EditApplied>> {
     return this.call("POST", `/sandboxes/${encodeURIComponent(id)}/edit`, request);
+  }
+
+  /** A file of the sandbox as the sandbox user reads it, numbered by line. */
+  readFile(id: string, request: ReadFileRequest): Promise<SandboxAnswer<FileRead>> {
+    return this.call("POST", `/sandboxes/${encodeURIComponent(id)}/read`, request);
   }
 
   writeFile(id: string, request: WriteFileRequest): Promise<SandboxAnswer<FileWritten>> {

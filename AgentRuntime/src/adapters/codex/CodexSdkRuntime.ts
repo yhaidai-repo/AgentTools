@@ -1,11 +1,12 @@
 import { Codex, type ThreadEvent } from "@openai/codex-sdk";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { mkdir, rm } from "node:fs/promises";
+import { resolve } from "node:path";
 import { EventSequence, type EventBody } from "../../EventSequence";
 import type { AgentEvent } from "../../models/AgentEvent";
 import type { AgentRequest } from "../../models/AgentRequest";
 import type { AgentRuntime } from "../../models/AgentRuntime";
+import { DEFAULT_MAX_TOOL_CALLS } from "../../models/RunLimits";
+import type { ToolDefinition } from "../../models/ToolDefinition";
 import type { SubscriptionQuery } from "../../models/SubscriptionQuery";
 import type { SubscriptionReport } from "../../models/SubscriptionReport";
 import { RunAbort } from "../../RunAbort";
@@ -16,9 +17,11 @@ import { usageLimitResetsAt } from "../../limits/usageLimitResetsAt";
 import { CodexEventMapper } from "./CodexEventMapper";
 import { CodexRollouts } from "./CodexRollouts";
 import { CodexUsageMeter } from "./CodexUsageMeter";
+import { threadFolder } from "./threadFolder";
 import { codexOptions, codexThreadOptions } from "./codexOptions";
 import { CodexSubscription } from "./CodexSubscription";
-import { codexToolNamer } from "./codexToolNames";
+import { codexTextRewriter } from "./codexToolNames";
+import { codexTools } from "./codexTools";
 import { CodexToolServer } from "./CodexToolServer";
 import type { CodexClientFactory } from "./models/CodexClientFactory";
 import type { CodexRuntimeOptions } from "./models/CodexRuntimeOptions";
@@ -52,10 +55,12 @@ export class CodexSdkRuntime implements AgentRuntime {
     try {
       abort.controller.signal.throwIfAborted();
       await mkdir(this.codexHome, { recursive: true });
-      directory = await mkdtemp(join(tmpdir(), "powerloom-codex-"));
-      server = await CodexToolServer.start(request.tools, abort.controller.signal);
+      directory = await threadFolder(this.codexHome);
+      const tools = codexTools(request, abort.controller.signal);
 
-      for await (const event of this.stream(request, directory, server, abort.controller.signal, meter, () => { requested = true; })) {
+      server = await CodexToolServer.start(tools, abort.controller.signal, codexTextRewriter(tools, request.workspace?.gsd === true));
+
+      for await (const event of this.stream(request, tools, directory, server, abort.controller.signal, meter, () => { requested = true; })) {
         yield* (await this.metered(event, mapper.map(event), mapper, meter)).map((body) => sequence.next(body));
         await this.remember(request, event);
 
@@ -101,8 +106,8 @@ export class CodexSdkRuntime implements AgentRuntime {
     return this.subscription.usage();
   }
 
-  private async *stream(request: AgentRequest, directory: string, server: CodexToolServer, signal: AbortSignal, meter: CodexUsageMeter, onRequest: () => void): AsyncIterable<ThreadEvent> {
-    const client = this.createClient(codexOptions(request, this.codexHome, server));
+  private async *stream(request: AgentRequest, tools: ToolDefinition<any>[], directory: string, server: CodexToolServer, signal: AbortSignal, meter: CodexUsageMeter, onRequest: () => void): AsyncIterable<ThreadEvent> {
+    const client = this.createClient(codexOptions(request, this.codexHome, server, tools));
     const options = codexThreadOptions(request, directory);
     const resume = await this.resumedThread(request);
 
@@ -112,7 +117,7 @@ export class CodexSdkRuntime implements AgentRuntime {
     signal.throwIfAborted();
 
     onRequest();
-    const stream = await thread.runStreamed(codexToolNamer(request.tools)(request.firstMessage), { signal });
+    const stream = await thread.runStreamed(codexTextRewriter(tools, request.workspace?.gsd === true)(request.firstMessage), { signal });
 
     for await (const event of stream.events) {
       if (event.type !== "turn.completed") signal.throwIfAborted();
@@ -135,17 +140,31 @@ export class CodexSdkRuntime implements AgentRuntime {
     return bodies;
   }
 
+  // A run ends as at its turn limit when it passes either cap. Codex has no model-turn budget: a turn is a completed agent
+  // message. Tool calls are capped on their own: a GSD run makes hundreds of them for a few messages, and a run that only
+  // calls tools would never reach the turn limit.
   private exceeded(request: AgentRequest, mapper: CodexEventMapper, abort: RunAbort): boolean {
-    if (mapper.turns <= request.limits.maxTurns) {
+    const reason = this.limitReached(request, mapper);
+
+    if (!reason) {
       return false;
     }
 
-    // Codex has no model-turn budget: each completed MCP call or agent message counts once.
     mapper.reason = "max-turns";
-    mapper.message = "Completed tool calls and agent messages exceeded maxTurns.";
+    mapper.message = reason;
     abort.controller.abort("max-turns");
 
     return true;
+  }
+
+  private limitReached(request: AgentRequest, mapper: CodexEventMapper): string | null {
+    const maxToolCalls = request.limits.maxToolCalls ?? DEFAULT_MAX_TOOL_CALLS;
+
+    if (mapper.turns > request.limits.maxTurns) {
+      return "Completed agent messages exceeded maxTurns.";
+    }
+
+    return mapper.toolCalls > maxToolCalls ? `The run made more than ${maxToolCalls} tool calls, the cap of its "Tool calls per run" option (maxToolCalls); it stopped as at its turn limit.` : null;
   }
 
   private async subscriptionEvents(event: ThreadEvent, mapper: CodexEventMapper) {

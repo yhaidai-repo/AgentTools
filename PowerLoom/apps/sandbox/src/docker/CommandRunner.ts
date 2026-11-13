@@ -30,6 +30,7 @@ export class CommandRunner {
     private readonly sessions: SessionRegistry,
     private readonly maxCommandMs: number,
     private readonly roots: readonly string[] = [WORKSPACE],
+    private readonly worktreeRoot: string | null = null,
   ) {}
 
   async run(request: CommandRequest): Promise<Outcome<CommandResult>> {
@@ -89,7 +90,7 @@ export class CommandRunner {
     const number = ++this.count;
     const outputFile = posix.join(OUTPUT_DIR, `bg-${number}.log`);
     const pgidFile = posix.join(OUTPUT_DIR, `bg-${number}.pgid`);
-    const process = await this.exec.startTty(["bash", "-c", BACKGROUND_SCRIPT, "bash", request.command, outputFile, pgidFile], cwd.value, request.env);
+    const process = await this.exec.startTty(["bash", "-c", BACKGROUND_SCRIPT, "bash", request.command, outputFile, pgidFile, this.worktreeRoot ?? ""], cwd.value, request.env);
     const session = this.sessions.add(request.command, process);
 
     this.background.set(session.id, pgidFile);
@@ -149,7 +150,7 @@ export class CommandRunner {
     const outputFile = posix.join(OUTPUT_DIR, `${number}.log`);
     const pgidFile = posix.join(OUTPUT_DIR, `${number}.pgid`);
     const folderFile = posix.join(OUTPUT_DIR, `${number}.folder`);
-    const script = ["bash", "-c", CALL_SCRIPT, "bash", withFolderReport(request.command, folderFile), outputFile, pgidFile, folderFile];
+    const script = ["bash", "-c", CALL_SCRIPT, "bash", withFolderReport(request.command, folderFile), outputFile, pgidFile, folderFile, this.worktreeRoot ?? ""];
     const started = Date.now();
 
     this.track(request.callId, pgidFile);

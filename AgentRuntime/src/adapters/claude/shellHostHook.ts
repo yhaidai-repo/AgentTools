@@ -1,11 +1,12 @@
 import type { PreToolUseHookInput, SyncHookJSONOutput } from "@anthropic-ai/claude-agent-sdk";
 import type { ShellHost } from "../../models/ShellHost";
+import { NO_HOST_REASON } from "../../shell/noHostReason";
 import { replayCommand } from "./shellRouteReplay";
 
 // The only shell tool a Claude run is granted (builtInTools).
 const SHELL_TOOL = "Bash";
 
-export const NO_HOST_REASON = "Bash was blocked: this run's shell runs in its sandbox, and no sandbox is reachable (the sandbox service is off or does not answer). The runner's own shell is not used.";
+export { NO_HOST_REASON };
 
 /** True for a shell call. */
 export function isShellCall(input: PreToolUseHookInput): boolean {

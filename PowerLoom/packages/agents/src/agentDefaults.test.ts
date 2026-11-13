@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { refreshSystemAgent, validateAgent } from "@agenttools/config";
 import { AGENT_DESCRIPTION_MAX } from "@powerloom/core";
+import { DEFAULT_MAX_TOOL_CALLS } from "@agenttools/runtime";
 import { AGENT_DEFAULTS } from "./agentDefaults";
+import { numberOption } from "./stage";
 
 describe("the shipped agents", () => {
   // The Config page sends every field on Save: a shipped description agent.update refuses would fail every save.
@@ -43,5 +45,29 @@ describe("the shipped agents", () => {
     assert.equal("powerloomLiveTest" in refreshed.capabilities.integrations, false);
     assert.deepEqual(refreshed.integrationSpecs.filter((spec) => spec.key === "powerloomLiveTest"), []);
     assert.deepEqual(checked.ok ? [] : checked.errors, []);
+  });
+});
+
+describe("the tool call cap of a Codex run", () => {
+  it("is an option of every agent that runs on the shared toolset, with a range, and defaults to the runtime's cap when unset", () => {
+    const toolsetAgents = AGENT_DEFAULTS.filter((entry) => entry.optionSpecs?.some((spec) => spec.key === "maxOpenedRepos"));
+
+    assert.ok(toolsetAgents.length > 0);
+
+    for (const agent of toolsetAgents) {
+      const spec = agent.optionSpecs?.find((entry) => entry.key === "maxToolCalls");
+
+      assert.ok(spec, `${agent.id} offers maxToolCalls`);
+      assert.ok(spec.min <= DEFAULT_MAX_TOOL_CALLS && DEFAULT_MAX_TOOL_CALLS <= spec.max);
+      assert.equal(numberOption(agent, "maxToolCalls", DEFAULT_MAX_TOOL_CALLS), DEFAULT_MAX_TOOL_CALLS);
+    }
+
+    assert.equal(DEFAULT_MAX_TOOL_CALLS, 1500);
+  });
+
+  it("takes the agent's own value", () => {
+    const planning = AGENT_DEFAULTS.find((agent) => agent.id === "planning")!;
+
+    assert.equal(numberOption({ ...planning, options: { ...planning.options, maxToolCalls: 400 } }, "maxToolCalls", DEFAULT_MAX_TOOL_CALLS), 400);
   });
 });

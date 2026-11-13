@@ -1,3 +1,4 @@
+import { DEFAULT_MAX_TOOL_CALLS } from "@agenttools/runtime";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { AgentRunSession } from "../AgentRunSession";
 import type { AgentRunInfo } from "../models/AgentRunInfo";
@@ -22,6 +23,7 @@ import type { GenericRun } from "./models/GenericRun";
 import { runContextBlock } from "./previousResult";
 import { runCapabilities, workspaceInput, writerWorkspace } from "./runWorkspace";
 import { settleTask } from "./settleTask";
+import { numberOption } from "../stage";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -133,7 +135,7 @@ async function prepare(context: TaskContext, session: AgentRunSession, task: Ite
     systemPrompt: [prompt.text, await environmentPromptSection(deps.docsRoot, deps.docsVaultName, agent.id), ...(await toolset.promptSections()), skills.promptSection, toolsPromptSection(tools)].filter(Boolean).join("\n\n"),
     firstMessage,
     tools,
-    limits: { maxTurns: agent.limits.maxTurns, timeoutMs: agent.limits.timeoutMinutes * 60_000 },
+    limits: { maxTurns: agent.limits.maxTurns, timeoutMs: agent.limits.timeoutMinutes * 60_000, maxToolCalls: numberOption(agent, "maxToolCalls", DEFAULT_MAX_TOOL_CALLS) },
     perRunBudgetUsd: agent.budgets.perRunUsd,
     observe: (event) => toolset.observe(event),
     hasRequiredOutput: () => toolset.result.isWritten,

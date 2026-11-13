@@ -9,13 +9,13 @@ export async function createPlanningFolder(worktree: string): Promise<void> {
   await ensureWorktreeFolder(worktree, PLANNING_FOLDER);
 }
 
-/** Keeps every key already in config.json and merges the seed's over it, one level deep (a seeded `workflow` switch keeps
- *  the other `workflow` keys); `commit_docs` is always false. Unchanged settings leave the file as it was. */
-export async function writePlanningConfig(worktree: string, seed: Record<string, unknown>): Promise<void> {
+/** Keeps every key already in config.json except `removed` and merges the seed's over it, one level deep (a seeded `workflow`
+ *  switch keeps the other `workflow` keys); `commit_docs` is always false. Unchanged settings leave the file as it was. */
+export async function writePlanningConfig(worktree: string, seed: Record<string, unknown>, removed: string[] = []): Promise<void> {
   const file = join(PLANNING_FOLDER, "config.json");
   const text = (await readWorktreeText(worktree, file)) ?? "";
   const config = parseJsonObject(file, text);
-  const merged = { ...mergeOneLevel(config, seed), commit_docs: false };
+  const merged = { ...withoutKeys(mergeOneLevel(config, seed), removed), commit_docs: false };
   const isUnchanged = text.trim() !== "" && JSON.stringify(merged) === JSON.stringify(config);
 
   if (isUnchanged) {
@@ -38,6 +38,10 @@ export async function writeSeedFiles(worktree: string, files: GsdSeedFile[]): Pr
 export async function ignoreFolderContents(worktree: string, folder: string): Promise<void> {
   await ensureWorktreeFolder(worktree, folder);
   await writeWorktreeText(worktree, join(folder, ".gitignore"), "*\n");
+}
+
+function withoutKeys(config: Record<string, unknown>, keys: string[]): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(config).filter(([key]) => !keys.includes(key)));
 }
 
 function parseJsonObject(file: string, text: string): Record<string, unknown> {

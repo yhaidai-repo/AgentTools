@@ -72,6 +72,13 @@ const TASK_CREATION_OPTIONS: AgentOptionSpec[] = [
 const TOOLSET_OPTIONS: AgentOptionSpec[] = [
   ...TASK_CREATION_OPTIONS,
   {
+    key: "maxToolCalls",
+    label: "Tool calls per run (Codex)",
+    description: "Most tool calls (shell, file and PowerLoom tools) a Codex run may make before it stops as at its turn limit; Codex counts its turns in messages, so this is what stops a run that only calls tools. Claude runs ignore it. Default 1500.",
+    min: 50,
+    max: 20000,
+  },
+  {
     key: "maxOpenedRepos",
     label: "Repos opened per run",
     description: "Most repos of the catalog one run may add with open_repo beyond the ones attached to its task; a clone of a big repo takes minutes.",

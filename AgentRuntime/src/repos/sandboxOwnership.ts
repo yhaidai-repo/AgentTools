@@ -12,7 +12,7 @@ export const SANDBOX_GID = 1000;
 
 // What decides what the run's processes execute stays root-owned and is mounted read-only into the sandbox: the folders of
 // Claude's and Codex's settings and tools, and the worktree's pointer to its git dir.
-const CONTROL_FOLDERS = [".claude", ".codex"];
+const CONTROL_FOLDERS = [".claude", ".codex", ".agents"];
 const POINTER_FILE = ".git";
 const READ_ONLY_IN_RUN_REPO = ["config", "hooks"];
 const IGNORE_ALL = "*\n";

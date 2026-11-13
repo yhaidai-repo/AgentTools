@@ -106,3 +106,130 @@ test("refuses cache reclassification that would double-count previously emitted 
     assert.equal(await meter.settledAtTurnLimit("thread-cache"), false);
   } finally { await rm(home, { recursive: true, force: true }); }
 });
+
+function spawnedRollout(home: string, thread: string, parent: string, lines: string[]): Promise<string> {
+  const meta = JSON.stringify({ type: "session_meta", payload: { id: thread, source: { subagent: { thread_spawn: { parent_thread_id: parent, depth: 1 } } } } });
+
+  return rollout(home, thread, [meta, ...lines]);
+}
+
+test("counts the tokens of the sub-agents a thread spawned, at any depth, and not those of other threads", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-meter-"));
+
+  try {
+    await rollout(home, "main", [JSON.stringify({ type: "session_meta", payload: { id: "main", source: "exec" } }), tokenCount(1_000, 0, 100)]);
+    const child = await spawnedRollout(home, "child", "main", [tokenCount(200, 0, 20)]);
+    await spawnedRollout(home, "grandchild", "child", [tokenCount(30, 0, 3)]);
+    await spawnedRollout(home, "stranger", "elsewhere", [tokenCount(9_000, 0, 900)]);
+    const meter = new CodexUsageMeter(new CodexRollouts(home), "model-test");
+
+    await meter.begin(null);
+
+    const first = await meter.usage("main");
+
+    await appendFile(child, tokenCount(250, 0, 25) + "\n");
+
+    const second = await meter.usage("main");
+
+    assert.deepEqual(first, [{ type: "usage", model: "model-test", inputTokens: 1_230, outputTokens: 123, cacheReadTokens: 0, cacheWriteTokens: 0 }]);
+    assert.deepEqual(second, [{ type: "usage", model: "model-test", inputTokens: 50, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 }]);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+// A rollout as Codex 0.164 writes it, in sessions/YYYY/MM/DD: a sub-agent's first line names its parent twice (read from a
+// real sub-agent's rollout, 2026-11-11).
+async function dated(home: string, day: string, thread: string, parent: string | null, lines: string[]): Promise<string> {
+  const folder = join(home, "sessions", ...day.split("-"));
+  const payload = parent
+    ? { id: thread, parent_thread_id: parent, source: { subagent: { thread_spawn: { parent_thread_id: parent, depth: 1, agent_path: "/root/child1", agent_role: null } } } }
+    : { id: thread, source: "exec" };
+
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, `rollout-${day}T19-00-00-${thread}.jsonl`), [JSON.stringify({ type: "session_meta", payload }), ...lines].join("\n") + "\n");
+
+  return folder;
+}
+
+const usageOf = (input: number, output: number) => ({ input_tokens: input, cached_input_tokens: 0, output_tokens: output });
+const settled = (input: number, output: number) => [
+  JSON.stringify({ type: "response_item", payload: { type: "custom_tool_call_output" } }),
+  JSON.stringify({ type: "token_usage_record", payload: { thread_token_usage: usageOf(input, output) } }),
+  JSON.stringify({ type: "event_msg", payload: { type: "token_count", info: { total_token_usage: usageOf(input, output) } } }),
+];
+
+test("finds sub-agents beside the thread's rollout and in the next day's folder, and reads no others", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-meter-"));
+
+  try {
+    await dated(home, "2026-11-11", "main", null, [tokenCount(1_000, 0, 100)]);
+    await dated(home, "2026-11-11", "child", "main", [tokenCount(200, 0, 20)]);
+    await dated(home, "2026-11-12", "late-child", "child", [tokenCount(30, 0, 3)]);
+    await dated(home, "2026-11-13", "too-late", "main", [tokenCount(9_000, 0, 900)]);
+    await dated(home, "2026-11-11", "stranger", "elsewhere", [tokenCount(7_000, 0, 700)]);
+    const meter = new CodexUsageMeter(new CodexRollouts(home, () => new Date(2026, 10, 11, 20)), "model-test");
+
+    await meter.begin(null);
+
+    assert.deepEqual(await meter.usage("main"), [{ type: "usage", model: "model-test", inputTokens: 1_230, outputTokens: 123, cacheReadTokens: 0, cacheWriteTokens: 0 }]);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("a turn limit is settled when the thread and its sub-agents are, compared like with like", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-meter-"));
+
+  try {
+    await dated(home, "2026-11-11", "main", null, settled(1_000, 100));
+    await dated(home, "2026-11-11", "child", "main", settled(200, 20));
+    const meter = new CodexUsageMeter(new CodexRollouts(home, () => new Date(2026, 10, 11, 20)), "model-test");
+
+    await meter.begin(null);
+    await meter.usage("main");
+
+    assert.equal(await meter.settledAtTurnLimit("main"), true);
+
+    await dated(home, "2026-11-11", "child", "main", [tokenCount(300, 0, 30)]);
+
+    assert.equal(await meter.settledAtTurnLimit("main"), false);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("finds the sub-agents of a thread resumed days later, in the folders from its first day through today", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-meter-"));
+
+  try {
+    await dated(home, "2026-11-01", "main", null, [tokenCount(1_000, 0, 100)]);
+    await dated(home, "2026-11-01", "early-child", "main", [tokenCount(200, 0, 20)]);
+    await dated(home, "2026-11-09", "resumed-child", "main", [tokenCount(30, 0, 3)]);
+    await dated(home, "2026-11-13", "after-today", "main", [tokenCount(9_000, 0, 900)]);
+    const meter = new CodexUsageMeter(new CodexRollouts(home, () => new Date(2026, 10, 10, 12)), "model-test");
+
+    await meter.begin(null);
+
+    assert.deepEqual(await meter.usage("main"), [{ type: "usage", model: "model-test", inputTokens: 1_230, outputTokens: 123, cacheReadTokens: 0, cacheWriteTokens: 0 }]);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("reads at most the last 60 days of folders when the thread is older", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-meter-"));
+
+  try {
+    await dated(home, "2026-01-01", "main", null, [tokenCount(1_000, 0, 100)]);
+    await dated(home, "2026-01-02", "old-child", "main", [tokenCount(200, 0, 20)]);
+    await dated(home, "2026-11-09", "new-child", "main", [tokenCount(30, 0, 3)]);
+    const meter = new CodexUsageMeter(new CodexRollouts(home, () => new Date(2026, 10, 10, 12)), "model-test");
+
+    await meter.begin(null);
+
+    assert.deepEqual(await meter.usage("main"), [{ type: "usage", model: "model-test", inputTokens: 1_030, outputTokens: 103, cacheReadTokens: 0, cacheWriteTokens: 0 }]);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});

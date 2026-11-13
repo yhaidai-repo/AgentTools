@@ -7,7 +7,7 @@ import type { Outcome } from "../models/Outcome";
 import type { RestoreOptions } from "../models/RestoreOptions";
 import type { SqlLocalRoutes } from "../sqllocal/SqlLocalRoutes";
 import { readJson, sendJson, sendProblem } from "./httpIo";
-import { backgroundRequest, commandRequest, editRequest, openRequest, patchText, sessionStartRequest, stdinRequest, writeFileRequest } from "./requestBodies";
+import { backgroundRequest, commandRequest, editRequest, openRequest, patchText, readFileRequest, sessionStartRequest, stdinRequest, writeFileRequest } from "./requestBodies";
 
 const DEFAULT_EXPORT_BYTES = 256 * 1024 * 1024;
 
@@ -35,6 +35,7 @@ const SANDBOX_ACTIONS: Record<string, Record<string, SandboxAction>> = {
     sessions: async (sandbox, request, parts) => parts.length > 3 ? sandbox.commands.writeStdin(parts[3], stdinRequest(await readJson(request))) : sandbox.commands.startSession(sessionStartRequest(await readJson(request))),
     patch: async (sandbox, request) => sandbox.files.applyPatch(patchText(await readJson(request))),
     edit: async (sandbox, request) => sandbox.files.edit(editRequest(await readJson(request))),
+    read: async (sandbox, request) => sandbox.files.read(readFileRequest(await readJson(request))),
   },
 };
 

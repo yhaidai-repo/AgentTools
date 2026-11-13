@@ -34,6 +34,7 @@ describe("worktreeMounts", () => {
       { type: "volume", target: worktree.path, readOnly: false, subpath: ".worktrees/team/app/feature-1" },
       { type: "volume", target: `${worktree.path}/.claude`, readOnly: true, subpath: ".worktrees/team/app/feature-1/.claude" },
       { type: "volume", target: `${worktree.path}/.codex`, readOnly: true, subpath: ".worktrees/team/app/feature-1/.codex" },
+      { type: "volume", target: `${worktree.path}/.agents`, readOnly: true, subpath: ".worktrees/team/app/feature-1/.agents" },
       { type: "volume", target: `${worktree.path}/.git`, readOnly: true, subpath: ".worktrees/team/app/feature-1/.git" },
       { type: "volume", target: worktree.runRepo, readOnly: false, subpath: ".runs/team/app/run-7" },
       { type: "volume", target: `${worktree.runRepo}/config`, readOnly: true, subpath: ".runs/team/app/run-7/config" },

@@ -4,7 +4,7 @@ import { isControlPath } from "../adapters/claude/controlPaths";
 // install (hooks, settings, skills), Codex's folder and the run's own scratch. They stay on disk, where the run's tools need
 // them, and never reach git history: the repo cache excludes them (excludeAgentFiles) and every commit is checked (this file's
 // rule, used by RepoCache.commitAll and the worktree shell's commit check).
-export const AGENT_WORKING_FOLDERS = [".planning", ".claude", ".codex", ".powerloom"];
+export const AGENT_WORKING_FOLDERS = [".planning", ".claude", ".codex", ".agents", ".powerloom"];
 
 const SHOWN = 8;
 
