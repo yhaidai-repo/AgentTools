@@ -223,7 +223,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, vault, focusFlowId }: Work
             defaultViewport={prefs.viewport ?? undefined}
             fitView={startsFitted}
             fitViewOptions={initialFit}
-            proOptions={{ hideAttribution: false }}
+            proOptions={{ hideAttribution: true }}
           >
             <Background gap={24} />
             <Controls orientation="horizontal" />
