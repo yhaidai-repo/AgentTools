@@ -18,7 +18,7 @@ interface CallsViewProps {
   keep: Record<string, string>;
 }
 
-// The Tools tab's Calls view: what agents reported, then every call of the period, a line opening its request.
+// The Tools tab's Calls view: every call of the period, a line opening its request, then the failures agents reported.
 export async function CallsView({ vault, since, agent, palette, page, size, keep }: CallsViewProps) {
   const db = getDb();
   const calls = await loadDataAccess(db, vault, since, agent);
@@ -28,11 +28,11 @@ export async function CallsView({ vault, since, agent, palette, page, size, keep
 
   return (
     <>
-      <ReportedProblems groups={await loadFailureReportGroups(db, vault, since, agent)} palette={palette} />
       <Panel title={<span>Calls <small>newest first · a line opens the request as sent</small></span>} aside={<small>{calls.length}</small>}>
         <CallRows rows={calls.slice((current - 1) * pageSize, current * pageSize)} palette={palette} />
         {calls.length > pageSize && <Pager page={current} size={pageSize} sizes={CALL_PAGE_SIZES} pages={pages} total={calls.length} noun="calls" hrefOf={(change) => agentsUrl({ ...keep, page: change.page, size: change.size ?? pageSize })} />}
       </Panel>
+      <ReportedProblems groups={await loadFailureReportGroups(db, vault, since, agent)} palette={palette} />
     </>
   );
 }
