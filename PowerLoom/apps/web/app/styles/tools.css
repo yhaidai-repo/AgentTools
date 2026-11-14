@@ -104,14 +104,15 @@
   color: var(--accent);
 }
 
-:where(.ui-views) .tool-name,
 :where(.ui-views) .tool-summary {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* The whole name, wrapped after an underscore when it is long (ToolRows NameWithBreaks). */
 :where(.ui-views) .tool-name {
+  min-width: 0;
   font: 12.5px var(--font-mono);
   color: var(--text);
   transition: color var(--motion-fast);

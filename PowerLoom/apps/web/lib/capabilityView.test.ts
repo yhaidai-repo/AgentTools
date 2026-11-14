@@ -19,13 +19,13 @@ describe("capabilityTools", () => {
     const groups = capabilityTools(ROWS, "most", []);
 
     assert.deepEqual(groups.slice(0, 4).map((group) => [group.key, group.calls]), [["browser", 5], ["data", 2], ["tasks", 1], ["code", 0]]);
-    assert.equal(groups.length, 8);
+    assert.equal(groups.length, 10);
     assert.deepEqual(groups[1].tools.map((tool) => tool.name), ["sql_query", "sql_describe"]);
   });
 
   it("brings unused tools first when least used, and orders by name when asked", () => {
     assert.deepEqual(capabilityTools(ROWS, "least", []).find((group) => group.key === "data")?.tools.map((tool) => tool.name), ["sql_describe", "sql_query"]);
-    assert.deepEqual(capabilityTools(ROWS, "name", []).slice(0, 3).map((group) => group.name), ["Browser", "Code and repos", "Data"]);
+    assert.deepEqual(capabilityTools(ROWS, "name", []).slice(0, 4).map((group) => group.name), ["Azure", "Browser", "Code and repos", "Data"]);
   });
 
   it("puts the owned tools in Actions, after the sorted groups and before Other, with their owning agent", () => {

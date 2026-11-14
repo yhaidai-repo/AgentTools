@@ -1,4 +1,5 @@
 import type { AgentColorSource } from "@powerloom/ui";
+import { Fragment } from "react";
 import type { ToolConnectionCount } from "@powerloom/core";
 import { AgentDots } from "@/components/AgentDots";
 import { StackedBar } from "@/components/StackedBar";
@@ -40,7 +41,7 @@ function ToolRow({ tool, owner, connections, palette }: { tool: ToolCatalogRow; 
   return (
     <details className="tool-row">
       <summary>
-        <span className="tool-name" title={owner ? `${tool.name} · ${owner}` : tool.name}>{tool.name}<EffectTag tool={tool} />{owner && <span className="tool-owner"> · {owner}</span>}</span>
+        <span className="tool-name" title={owner ? `${tool.name} · ${owner}` : tool.name}><NameWithBreaks name={tool.name} /><EffectTag tool={tool} />{owner && <span className="tool-owner"> · {owner}</span>}</span>
         <span className="tool-summary" title={tool.summary}>{tool.summary}</span>
         <span>{isOfferedToChats(tool) && <span className="mcp-tag">MCP</span>}</span>
         <span className="tool-calls">{tool.calls > 0 ? <StackedBar parts={outcomeParts(tool)} /> : <span className="num muted">0</span>}</span>
@@ -49,6 +50,14 @@ function ToolRow({ tool, owner, connections, palette }: { tool: ToolCatalogRow; 
       <ToolDetail parameters={tool.parameters} connections={connections} />
     </details>
   );
+}
+
+// A long name (the Azure MCP server's) wraps after an underscore instead of being cut, so two names that start the same
+// stay apart.
+function NameWithBreaks({ name }: { name: string }) {
+  const parts = name.split("_");
+
+  return parts.map((part, index) => <Fragment key={index}>{part}{index < parts.length - 1 && <>_<wbr /></>}</Fragment>);
 }
 
 function EffectTag({ tool }: { tool: ToolCatalogRow }) {
