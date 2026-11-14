@@ -13,4 +13,5 @@ export const TASK_ACTIONS: readonly TaskAction[] = [
   { kind: "review", label: "Review" },
   { kind: "demonstration", label: "Demonstrate" },
   { kind: "docs", label: "Document" },
+  { kind: "fix", label: "Fix" },
 ];

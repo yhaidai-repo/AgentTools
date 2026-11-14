@@ -17,7 +17,7 @@ public static class TaskEdit
     public static async Task<Outcome<EditedTask>> SaveAsync(PowerLoomDbContext db, string id, EditTaskRequest request, CancellationToken cancellation)
     {
         var task = await ItemScope.FindAsync(db, request.AdoId, id, cancellation);
-        var problem = task is null || !TaskRerun.IsAgentTask(task) ? Problem.NotFound($"{id} isn't an agent task of {ItemScope.PbiLabel(request.AdoId)}.") : StateProblem(task) ?? FieldsProblem(request);
+        var problem = task is null || !TaskRerun.IsAgentTask(task) ? Problem.NotFound($"{id} isn't an agent task of {ItemScope.PbiLabel(request.AdoId)}.") : StateProblem(task) ?? FieldsProblem(task, request);
 
         if (problem is not null)
             return Outcome<EditedTask>.Failure(problem);
@@ -37,9 +37,9 @@ public static class TaskEdit
         return Editable.Contains(task.Status) ? null : Problem.Conflict($"{task.Id} is {task.Status.ToString().ToLowerInvariant()}: only open, blocked or done tasks can be edited.");
     }
 
-    private static Problem? FieldsProblem(EditTaskRequest request)
+    private static Problem? FieldsProblem(LocalItem task, EditTaskRequest request)
     {
         return TaskCreation.LengthProblem("Title", request.Title, TaskCreation.TitleMax)
-            ?? TaskCreation.LengthProblem("Description", request.Description, TaskCreation.TextMax);
+            ?? TaskCreation.LengthProblem("Description", request.Description, TaskCreation.TextMaxOf(task.Kind));
     }
 }

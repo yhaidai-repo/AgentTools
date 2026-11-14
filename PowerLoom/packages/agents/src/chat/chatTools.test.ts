@@ -171,6 +171,13 @@ describe("a chat session's tools", () => {
     assert.deepEqual(inputs.filter((keys) => keys.includes("vault")), []);
   });
 
+  it("read the code rules of the session's vault only, whatever vault the call names", async () => {
+    const tools = sessionTools();
+    const inputs = ["codeRules_read", "codeRules_check"].map((name) => Object.keys(tools.find((candidate) => candidate.name === name)!.input));
+
+    assert.deepEqual(inputs.filter((keys) => keys.includes("vault")), []);
+  });
+
   it("captures the MCP session automatically and keeps a supplied actual chat id for record writes", async () => {
     const writes: any[] = [];
     const powerloom = { addRegisterRecord: async (vault: string, record: unknown) => (writes.push({ vault, record }), { ok: true, value: "KI-001" }), createWwwRecord: async (record: unknown) => (writes.push(record), { ok: true, value: 1 }) };

@@ -39,9 +39,9 @@ export function chatSessionTools(deps: AgentDeps, agent: AgentDefinition, princi
   return { tools: withChatLogging(toolsOf(groups), deps.accessLog, access), offered: offeredTools(groups) };
 }
 
-// The capture tools (stage 5) write the notes of the chat's own vault: the session's vault, never one the chat names, so
-// a chat in one vault can't write into another.
-const WRITES_INTO_SESSION_VAULT = new Set(["vault.capture", "register.add", "register.close", "fact.propose", "fact.saveSettings", "www.create", "failure.report"]);
+// The capture tools (stage 5) write the notes of the chat's own vault, and the code rules tools read them: the session's vault,
+// never one the chat names, so a chat in one vault can't write into or read the notes of another.
+const WRITES_INTO_SESSION_VAULT = new Set(["vault.capture", "register.add", "register.close", "fact.propose", "fact.saveSettings", "www.create", "failure.report", "codeRules.read", "codeRules.check"]);
 
 // Generic SQL commands accept a caller-selected vault and have no session grant. Never offer them in a chat,
 // including when the grant-checked readers are absent. Other callers retain the generic command contracts.

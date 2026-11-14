@@ -4,6 +4,7 @@ using PowerLoom.Features.Tasks.TaskNotes.Models;
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Features.Tasks.CreateTask;
 using PowerLoom.Features.Tasks.CreateTask.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
@@ -21,6 +22,7 @@ public sealed class CreateTaskTests(PowerLoomHost host)
     private const int NotesAdoId = 64771;
     private const int PlanningAdoId = 64719;
     private const int ImplementAdoId = 64723;
+    private const int FixNoteAdoId = 64725;
 
     [Fact]
     public async Task Research_without_a_PBI_is_a_goal_for_any_research_agent_on_the_chosen_repos()
@@ -128,6 +130,23 @@ public sealed class CreateTaskTests(PowerLoomHost host)
         Assert.Equal((ItemKinds.Review, ItemKinds.Demonstration), ((await LoadAsync(review.Id)).Kind, (await LoadAsync(demonstration!.Id)).Kind));
     }
 
+    // The fix task of a review lists every open comment with its answer: an implementation task may carry a long note.
+    [Fact]
+    public async Task An_implement_task_takes_a_long_note_and_other_types_stop_at_the_usual_limit()
+    {
+        await SeedPbiAsync(FixNoteAdoId);
+
+        var longNote = new string('x', 15_000);
+        var tooLong = new string('x', TaskCreation.ImplementTextMax + 1);
+        var research = await PostAsync(new CreateTaskRequest(PowerLoomHost.Vault, "research", "Why it fails", longNote, null, [], null), 400);
+        var refused = await PostAsync(new CreateTaskRequest(PowerLoomHost.Vault, "implement", "Fix the comments", tooLong, FixNoteAdoId.ToString(), null, null), 400);
+        var created = await host.Host.PostJson(new CreateTaskRequest(PowerLoomHost.Vault, "implement", "Fix the comments", longNote, FixNoteAdoId.ToString(), null, null), "/api/tasks").Receive<CreatedTask>();
+
+        Assert.Contains("Description: 1 to 4000 characters required.", research);
+        Assert.Contains("Description: 1 to 20000 characters required.", refused);
+        Assert.Equal(longNote, (await LoadAsync(created!.Id)).Body);
+    }
+
     [Fact]
     public async Task A_docs_task_names_no_note_and_takes_no_PBI()
     {
@@ -189,6 +208,14 @@ public sealed class CreateTaskTests(PowerLoomHost host)
         Assert.Contains("A vault-review task takes no PBI.", withPbi);
         Assert.StartsWith("VR-", task.Id);
         Assert.Equal((ItemKinds.VaultReview, "agent:*", PowerLoomHost.Vault, (int?)null), (task.Kind, task.Assignee, task.Vault, task.PbiId));
+    }
+
+    [Fact]
+    public async Task A_fix_task_is_not_made_from_the_task_form()
+    {
+        var refused = await PostAsync(Request("fix"), 400);
+
+        Assert.Contains("A fix task is made from a review's open comments (review_createFixTask), not from the task form or a schedule.", refused);
     }
 
     [Fact]

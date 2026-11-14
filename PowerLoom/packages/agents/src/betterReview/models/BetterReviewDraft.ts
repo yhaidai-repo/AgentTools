@@ -1,12 +1,12 @@
 import type { ReviewDraft } from "../../review/models/ReviewDraft";
 import type { BetterReviewSummary } from "./BetterReviewSummary";
 import type { ReviewerNote } from "./ReviewerNote";
-import type { ReviewRuleDraft } from "./ReviewRuleDraft";
+import type { CodeRuleDraft } from "./CodeRuleDraft";
 
 // Filled by Better Review's tools during the run; written only when the run succeeds. `summary` is the rendered
 // markdown of `result`, so the review's commit and the review page keep working on it.
 export interface BetterReviewDraft extends ReviewDraft {
   result: BetterReviewSummary | null;
   reviewerNotes: ReviewerNote[];
-  rules: ReviewRuleDraft[];
+  rules: CodeRuleDraft[];
 }

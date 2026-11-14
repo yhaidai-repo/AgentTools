@@ -25,6 +25,59 @@ public sealed class VaultFiles(VaultRoots roots)
         File.Move(temp, file, overwrite: true);
     }
 
+    // The folder a note will sit in, made before its lock is taken; a vault that is not mounted is not filled.
+    public void EnsureFolderOf(string vault, string relativePath)
+    {
+        RequireVaultFolder(vault);
+        Directory.CreateDirectory(Path.GetDirectoryName(FileOf(vault, relativePath))!);
+    }
+
+    // The files of a folder of the vault (names only), none when the folder isn't there.
+    public IReadOnlyList<string> FilesIn(string vault, string relativeFolder)
+    {
+        var folder = FileOf(vault, relativeFolder);
+
+        return Directory.Exists(folder) ? Directory.EnumerateFiles(folder).Select(file => Path.GetFileName(file)).Order(StringComparer.Ordinal).ToList() : [];
+    }
+
+    // Writes the note only when there is none (a second process, or an earlier run, may have made it): false when it exists, nothing changed.
+    // The text goes to a temp file first and is moved without overwriting, so a reader never sees half a note and a crash leaves no partial one.
+    public async Task<bool> TryCreateTextAsync(string vault, string relativePath, string text, CancellationToken cancellation)
+    {
+        var file = FileOf(vault, relativePath);
+        var temp = $"{file}.{Guid.NewGuid():N}.tmp";
+
+        RequireVaultFolder(vault);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+
+        try
+        {
+            await File.WriteAllTextAsync(temp, text, new System.Text.UTF8Encoding(false), cancellation);
+            File.Move(temp, file, overwrite: false);
+
+            return true;
+        }
+        catch (IOException) when (File.Exists(file))
+        {
+            return false;
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
+    }
+
+    public void Delete(string vault, string relativePath) => File.Delete(FileOf(vault, relativePath));
+
+    // An emptied folder goes; one that still holds files stays.
+    public void DeleteFolderIfEmpty(string vault, string relativeFolder)
+    {
+        var folder = FileOf(vault, relativeFolder);
+
+        if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
+            Directory.Delete(folder);
+    }
+
     // The vault's own folder (VaultInitializer makes it); a write never creates it, so a vault that is not mounted is not filled.
     public bool FolderExists(string vault) => Directory.Exists(roots.RootOf(vault));
 

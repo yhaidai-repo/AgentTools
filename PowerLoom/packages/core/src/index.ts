@@ -16,7 +16,7 @@ export { commandToolName } from "./commandToolName";
 export { textLines } from "./textLines";
 export * from "./results";
 export * from "./reviews";
-export * from "./reviewRules";
+export * from "./codeRules";
 export * from "./vaultPage";
 export * from "./skills";
 export type { Period } from "./models/Period";

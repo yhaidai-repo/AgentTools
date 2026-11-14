@@ -29,10 +29,21 @@ export function reviewWorkPort(powerloom: PowerLoomClient): ReviewWorkPort {
     async syncPullRequests(vault) {
       return accepted(await powerloom.POST("/api/ado/pull-requests/sync", { body: { vault } }));
     },
+    async createReviewFixTask(vault, prId) {
+      const { data, error, response } = await powerloom.POST("/api/reviews/{prId}/fix-task", { params: { path: { prId } }, body: { vault } });
+
+      return data ? { ok: true, value: { taskId: data.taskId, pbiId: data.pbiId, branch: data.branch, comments: data.comments, skipped: data.skipped.map((entry) => ({ commentId: entry.commentId, taskId: entry.taskId })), message: fixTaskMessage(data) } } : powerloomFailure(error, response);
+    },
     async syncGitHubPullRequests(vault) {
       return accepted(await powerloom.POST("/api/vaults/{vault}/github/pull-requests/sync", { params: { path: { vault } } }));
     },
   };
+}
+
+function fixTaskMessage(task: components["schemas"]["ReviewFixResult"]): string {
+  const left = task.skipped.length > 0 ? `; ${task.skipped.length} left out (already in an open fix task)` : "";
+
+  return `${task.taskId} created on PBI-${task.pbiId} with ${task.comments.length} comment(s), branch ${task.branch}${left}.`;
 }
 
 // The review endpoints answer per PR; for one PR, its line is the outcome.

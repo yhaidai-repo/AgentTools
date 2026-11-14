@@ -102,7 +102,7 @@ public sealed class AdoClient(HttpClient http, AdoConnection connection) : IAdoC
 
         return threads.Value.Where(thread => thread.IsDeleted != true)
             .SelectMany(thread => (thread.Comments ?? []).Where(comment => comment.IsDeleted != true && comment.CommentType != SystemComment)
-                .Select(comment => new AdoThreadComment(thread.Id, comment.Id, comment.Author?.UniqueName ?? comment.Author?.DisplayName, ParseDate(comment.PublishedDate), comment.Content ?? "")))
+                .Select(comment => new AdoThreadComment(thread.Id, comment.Id, comment.Author?.UniqueName ?? comment.Author?.DisplayName, ParseDate(comment.PublishedDate), comment.Content ?? "", thread.ThreadContext?.FilePath, (thread.ThreadContext?.RightFileStart ?? thread.ThreadContext?.LeftFileStart)?.Line)))
             .ToList();
     }
 
@@ -234,7 +234,7 @@ public sealed class AdoClient(HttpClient http, AdoConnection connection) : IAdoC
 
     private sealed record CommitDto(string CommitId);
 
-    private sealed record ThreadDto(int Id, bool? IsDeleted, List<ThreadCommentDto>? Comments);
+    private sealed record ThreadDto(int Id, bool? IsDeleted, List<ThreadCommentDto>? Comments, ThreadContextDto? ThreadContext = null);
 
     private sealed record ThreadCommentDto(int Id, string? CommentType, bool? IsDeleted, string? PublishedDate, IdentityDto? Author, string? Content);
 

@@ -1348,6 +1348,49 @@
         }
       }
     },
+    "/api/reviews/{prId}/fix-task": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Reviews.FixTask.ReviewFixTaskEndpoint"
+        ],
+        "summary": "POST_api_reviews_prId_fix_task",
+        "description": "POST_api_reviews_prId_fix_task",
+        "operationId": "POST_api_reviews_prId_fix_task",
+        "parameters": [
+          {
+            "name": "prId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewFixTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewFixResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/reviews/local": {
       "post": {
         "tags": [
@@ -2903,6 +2946,58 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FactSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/code-rules/append": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Docs.CodeRules.CodeRulesEndpoint"
+        ],
+        "summary": "POST_api_vaults_vault_code_rules_append",
+        "description": "POST_api_vaults_vault_code_rules_append",
+        "operationId": "POST_api_vaults_vault_code_rules_append",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppendCodeRulesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppendedCodeRules"
                 }
               }
             }
@@ -6309,6 +6404,49 @@
           }
         }
       },
+      "AppendCodeRulesRequest": {
+        "required": [
+          "scope",
+          "repo",
+          "rules"
+        ],
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "repo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodeRuleDraftRequest"
+            }
+          }
+        }
+      },
+      "AppendedCodeRules": {
+        "required": [
+          "path",
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "Attention": {
         "required": [
           "component",
@@ -6974,6 +7112,88 @@
           },
           "status": {
             "type": "string"
+          }
+        }
+      },
+      "CodeRuleDraftRequest": {
+        "required": [
+          "kind",
+          "rule",
+          "appliesTo",
+          "reason",
+          "category",
+          "categoryReason",
+          "example",
+          "source",
+          "sourceText",
+          "identity"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "appliesTo": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "categoryReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "example": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CodeRuleExampleRequest"
+              }
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "sourceText": {
+            "type": "string"
+          },
+          "identity": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CodeRuleExampleRequest": {
+        "required": [
+          "language",
+          "do",
+          "dont"
+        ],
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "do": {
+            "type": "string"
+          },
+          "dont": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9313,6 +9533,66 @@
           }
         }
       },
+      "ReviewFixResult": {
+        "required": [
+          "taskId",
+          "pbiId",
+          "branch",
+          "comments",
+          "skipped"
+        ],
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string"
+          },
+          "pbiId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "comments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewFixSkipped"
+            }
+          }
+        }
+      },
+      "ReviewFixSkipped": {
+        "required": [
+          "commentId",
+          "taskId"
+        ],
+        "type": "object",
+        "properties": {
+          "commentId": {
+            "type": "string"
+          },
+          "taskId": {
+            "type": "string"
+          }
+        }
+      },
+      "ReviewFixTaskRequest": {
+        "required": [
+          "vault"
+        ],
+        "type": "object",
+        "properties": {
+          "vault": {
+            "type": "string"
+          }
+        }
+      },
       "ReviewIds": {
         "required": [
           "prIds"
@@ -11289,6 +11569,9 @@
       "name": "PowerLoom.AdoIntegration.Features.AddReview.AddReviewEndpoint"
     },
     {
+      "name": "PowerLoom.Features.Reviews.FixTask.ReviewFixTaskEndpoint"
+    },
+    {
       "name": "PowerLoom.Features.Reviews.AddLocal.AddLocalReviewEndpoint"
     },
     {
@@ -11344,6 +11627,9 @@
     },
     {
       "name": "PowerLoom.Features.Docs.Facts.FactsEndpoints"
+    },
+    {
+      "name": "PowerLoom.Features.Docs.CodeRules.CodeRulesEndpoint"
     },
     {
       "name": "PowerLoom.Features.DeadLetters.DeadLettersEndpoints"

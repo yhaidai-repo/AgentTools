@@ -1,0 +1,256 @@
+using Alba;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Features.Reviews.FixTask;
+using PowerLoom.Features.Reviews.FixTask.Models;
+using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
+using PowerLoom.Persistence.Enums;
+using PowerLoom.Persistence.Items;
+
+namespace PowerLoom.Api.Tests.Reviews;
+
+// The review's one fix task (user decision 2026-11-14), made by the user only: a `fix` task on the PR's PBI whose note names the PR's source
+// branch and lists the open comments; comments an open fix task has are left out, and calls at the same time make one task.
+[Collection(PowerLoomCollection.Name)]
+public sealed class ReviewFixTaskTests(PowerLoomHost host)
+{
+    private const int Pbi = 73001;
+    private const int Pr = 73002;
+
+    [Fact]
+    public async Task The_fix_task_lists_the_open_and_answered_comments_on_the_PRs_source_branch_and_leaves_withdrawn_fixed_and_outdated_ones_out()
+    {
+        await SeedReviewAsync(Pr, [Pbi]);
+
+        var made = await CreateAsync(Pr);
+        var task = await LoadAsync(made.TaskId);
+        var body = task.Body!.Replace("\r\n", "\n");
+
+        Assert.Equal((Pbi, "feature/archive", 0), (made.PbiId, made.Branch, made.Skipped.Count));
+        Assert.Equal([$"RC-{Pr}-001", $"RC-{Pr}-002"], made.Comments);
+        Assert.Equal((ItemKinds.Fix, Pbi, ItemStatus.Open, "agent:*"), (task.Kind, task.PbiId, task.Status, task.Assignee));
+        Assert.Equal("Fix 2 review comments of PR 73002: Archive expired orders", task.Title);
+        Assert.Contains("Branch: feature/archive (the PR's source branch; its target is main).", body);
+        Assert.Contains($"RC-{Pr}-001 · src/Archive.cs:12 · major\nIssue: The query loads every order.\nAnswer: Fix it, filter in SQL.", body);
+        Assert.Contains($"RC-{Pr}-002 · src/Archive.cs:30-34 · nit\nIssue: Rename Run.\nAnswer: (none yet)", body);
+        Assert.DoesNotContain($"RC-{Pr}-003 ·", body);
+        Assert.DoesNotContain($"RC-{Pr}-004 ·", body);
+        Assert.DoesNotContain($"RC-{Pr}-005 ·", body);
+        Assert.Equal([$"RC-{Pr}-001", $"RC-{Pr}-002"], ReviewFixNote.CommentIdsIn(task.Body));
+    }
+
+    [Fact]
+    public async Task Comments_an_open_fix_task_has_are_left_out_nothing_is_made_when_none_is_left_and_a_finished_task_holds_nothing()
+    {
+        await SeedReviewAsync(Pr + 10, [Pbi]);
+
+        var first = await CreateAsync(Pr + 10);
+
+        await AddCommentAsync(Pr + 10, 6, ReviewCommentStatus.Open, "A new point.");
+
+        var second = await CreateAsync(Pr + 10);
+
+        Assert.Equal([$"RC-{Pr + 10}-006"], second.Comments);
+        Assert.Equal([$"RC-{Pr + 10}-001", $"RC-{Pr + 10}-002"], second.Skipped.Select(skipped => skipped.CommentId));
+        Assert.All(second.Skipped, skipped => Assert.Equal(first.TaskId, skipped.TaskId));
+
+        var refused = await TryCreateAsync(Pr + 10);
+
+        Assert.Contains($"Every open comment of pull request {Pr + 10} is in an open fix task already ({first.TaskId}, {second.TaskId}).", refused.Problem!.Detail);
+
+        await SetStatusAsync(first.TaskId, ItemStatus.Done);
+
+        var again = await CreateAsync(Pr + 10);
+
+        Assert.Equal([$"RC-{Pr + 10}-001", $"RC-{Pr + 10}-002"], again.Comments);
+    }
+
+    [Fact]
+    public async Task Calls_at_the_same_time_make_one_task_and_the_others_find_it()
+    {
+        await SeedReviewAsync(Pr + 20, [Pbi]);
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => TryCreateAsync(Pr + 20)));
+        var tasks = await FixTasksOfAsync(Pr + 20);
+
+        Assert.Single(tasks);
+        Assert.Equal(1, results.Count(result => result.Ok));
+        Assert.All(results.Where(result => !result.Ok), result => Assert.Contains("is in an open fix task already", result.Problem!.Detail));
+    }
+
+    [Fact]
+    public async Task The_PBI_is_the_one_among_the_linked_items_and_a_bug_only_when_no_PBI_is_linked()
+    {
+        await SeedWorkItemAsync(Pbi + 1, "Task");
+        await SeedWorkItemAsync(Pbi + 2, "Bug");
+        await SeedReviewAsync(Pr + 30, [Pbi + 1, Pbi + 2, Pbi]);
+
+        Assert.Equal(Pbi, (await CreateAsync(Pr + 30)).PbiId);
+
+        await SeedReviewAsync(Pr + 31, [Pbi + 1, Pbi + 2]);
+
+        Assert.Equal(Pbi + 2, (await CreateAsync(Pr + 31)).PbiId);
+    }
+
+    [Fact]
+    public async Task The_note_always_fits_the_description_however_long_the_review_is()
+    {
+        await SeedReviewAsync(Pr + 40, [Pbi], comments: false);
+        await AddManyCommentsAsync(Pr + 40, 120, 4_000);
+
+        var made = await CreateAsync(Pr + 40);
+        var task = await LoadAsync(made.TaskId);
+
+        Assert.Equal(120, made.Comments.Count);
+        Assert.InRange(task.Body!.Length, 1, ReviewFixNote.Max);
+        Assert.Equal(120, ReviewFixNote.CommentIdsIn(task.Body).Count);
+        Assert.Matches(@"\d+ more comment\(s\), too long to list here", task.Body);
+        Assert.Matches(@"review page of PR \d+: (\S+, ){19}\S+ and \d+ more\.", task.Body);
+    }
+
+    // The marker carries every id of the task, so a task takes a bounded number of comments and the next call takes the others.
+    [Fact]
+    public async Task A_task_takes_at_most_MaxComments_and_the_next_call_takes_the_rest()
+    {
+        await SeedReviewAsync(Pr + 45, [Pbi], comments: false);
+        await AddManyCommentsAsync(Pr + 45, ReviewFixNote.MaxComments + 20, 10);
+
+        var first = await CreateAsync(Pr + 45);
+        var second = await CreateAsync(Pr + 45);
+        var task = await LoadAsync(first.TaskId);
+
+        Assert.Equal(ReviewFixNote.MaxComments, first.Comments.Count);
+        Assert.Equal(20, second.Comments.Count);
+        Assert.Empty(first.Comments.Intersect(second.Comments));
+        Assert.InRange(task.Body!.Length, 1, ReviewFixNote.Max);
+        Assert.Equal(ReviewFixNote.MaxComments, ReviewFixNote.CommentIdsIn(task.Body).Count);
+    }
+
+    [Fact]
+    public async Task A_review_of_another_vault_a_PR_without_a_PBI_and_one_without_open_comments_are_refused_with_the_reason_and_make_no_task()
+    {
+        await SeedReviewAsync(Pr + 50, []);
+        await SeedReviewAsync(Pr + 51, [Pbi], comments: false);
+
+        var noPbi = await TryCreateAsync(Pr + 50);
+        var nothing = await TryCreateAsync(Pr + 51);
+        var elsewhere = await TryCreateAsync(Pr + 51, "another-vault");
+
+        Assert.Contains("links no PBI that PowerLoom has", noPbi.Problem!.Detail);
+        Assert.Contains("has no open comments to fix", nothing.Problem!.Detail);
+        Assert.Contains("isn't a pull request of vault another-vault", elsewhere.Problem!.Detail);
+        Assert.Empty(await FixTasksOfAsync(Pr + 50));
+        Assert.Empty(await FixTasksOfAsync(Pr + 51));
+    }
+
+    [Fact]
+    public async Task The_endpoint_makes_the_task_and_refuses_with_the_reason()
+    {
+        await SeedReviewAsync(Pr + 60, [Pbi]);
+
+        var made = await host.Host.PostJson(new ReviewFixTaskRequest(PowerLoomHost.Vault), $"/api/reviews/{Pr + 60}/fix-task").Receive<ReviewFixResult>();
+        var refused = await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(new ReviewFixTaskRequest("another-vault")).ToUrl($"/api/reviews/{Pr + 60}/fix-task");
+            scenario.StatusCodeShouldBe(404);
+        });
+
+        Assert.Equal((Pbi, 2), (made!.PbiId, made.Comments.Count));
+        Assert.Contains("isn't a pull request of vault another-vault", await refused.ReadAsTextAsync());
+    }
+
+    private async Task<ReviewFixResult> CreateAsync(int prId)
+    {
+        var made = await TryCreateAsync(prId);
+
+        Assert.True(made.Ok, made.Problem?.Detail);
+
+        return made.Value;
+    }
+
+    private async Task<PowerLoom.Contracts.Outcome<ReviewFixResult>> TryCreateAsync(int prId, string vault = PowerLoomHost.Vault)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<ReviewFixTasks>().CreateAsync(vault, prId, CancellationToken.None);
+    }
+
+    private async Task<LocalItem> LoadAsync(string id)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.AsNoTracking().SingleAsync(item => item.Id == id);
+    }
+
+    private async Task<List<LocalItem>> FixTasksOfAsync(int prId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.AsNoTracking().Where(item => item.Kind == ItemKinds.Fix && item.Body!.Contains($"review-fix pr={prId} ")).ToListAsync();
+    }
+
+    private async Task SetStatusAsync(string taskId, ItemStatus status)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.Where(item => item.Id == taskId).ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, status));
+    }
+
+    private async Task AddCommentAsync(int prId, int number, ReviewCommentStatus status, string body)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        db.ReviewComments.Add(Comment(prId, number, status, body));
+        await db.SaveChangesAsync();
+    }
+
+    private async Task AddManyCommentsAsync(int prId, int count, int size)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        db.ReviewComments.AddRange(Enumerable.Range(1, count).Select(number => Comment(prId, number, ReviewCommentStatus.Open, new string('x', size), new string('y', size))));
+        await db.SaveChangesAsync();
+    }
+
+    private async Task SeedWorkItemAsync(int adoId, string type)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        if (!await db.WorkItems.AnyAsync(item => item.AdoId == adoId))
+            db.WorkItems.Add(new WorkItem { AdoId = adoId, Vault = PowerLoomHost.Vault, Type = type, Title = $"Linked {type} {adoId}", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.New, SyncedAt = DateTime.UtcNow });
+
+        await db.SaveChangesAsync();
+    }
+
+    private async Task SeedReviewAsync(int prId, int[] linked, bool comments = true)
+    {
+        await SeedWorkItemAsync(Pbi, "Product Backlog Item");
+
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        db.PullRequests.Add(new PullRequest { Id = prId, Vault = PowerLoomHost.Vault, RepoId = "fix-repo", RepoName = "Orders", Title = "Archive expired orders", SourceRef = "refs/heads/feature/archive", TargetRef = "refs/heads/main", SourceCommit = "c1", WorkItemIds = System.Text.Json.JsonSerializer.Serialize(linked), Url = "https://example.invalid", IsListed = true, Iteration = 1 });
+        db.CodeReviews.Add(new CodeReview { PrId = prId, Status = ReviewStatus.Active });
+        await db.SaveChangesAsync();
+
+        if (!comments)
+            return;
+
+        db.ReviewComments.AddRange(
+            Comment(prId, 1, ReviewCommentStatus.Answered, "The query loads every order.", "Fix it, filter in SQL.", "src/Archive.cs", 12, 12, ReviewSeverity.Major),
+            Comment(prId, 2, ReviewCommentStatus.Open, "Rename Run.", null, "src/Archive.cs", 30, 34, ReviewSeverity.Nit),
+            Comment(prId, 3, ReviewCommentStatus.Withdrawn, "Withdrawn point."),
+            Comment(prId, 4, ReviewCommentStatus.Fixed, "Fixed point."),
+            Comment(prId, 5, ReviewCommentStatus.Outdated, "Outdated point."));
+        await db.SaveChangesAsync();
+    }
+
+    private static ReviewComment Comment(int prId, int number, ReviewCommentStatus status, string body, string? answer = null, string file = "src/Other.cs", int start = 1, int end = 1, ReviewSeverity severity = ReviewSeverity.Minor)
+    {
+        return new ReviewComment { Id = $"RC-{prId}-{number:000}", PrId = prId, Commit = "c1", FilePath = file, StartLine = start, EndLine = end, BodyMd = body, CodeSnippet = "", SnippetStartLine = start, Severity = severity, Status = status, AnswerMd = answer };
+    }
+}

@@ -2,13 +2,13 @@ import type { ReviewContext } from "../../review/models/ReviewContext";
 import type { OtherReviews } from "./OtherReviews";
 import type { ResearchFollowUp } from "./ResearchFollowUp";
 import type { ReviewerNote } from "./ReviewerNote";
-import type { ReviewRules } from "./ReviewRules";
+import type { CodeRules } from "./CodeRules";
 
 // The review context plus what Better Review reads before it starts: each linked PBI in full, the repo's review
 // rules, the other reviewers' threads, the research earlier runs asked for, and the last review.
 export interface BetterReviewContext extends ReviewContext {
   pbiTexts: { adoId: number; text: string }[];
-  rules: ReviewRules;
+  rules: CodeRules;
   otherReviews: OtherReviews;
   research: ResearchFollowUp[];
   /** The last review: its commit (a follow-up's anchor) and summary; a Better Review's verdicts on the threads and the
