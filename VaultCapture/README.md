@@ -58,7 +58,7 @@ pwsh -NoProfile -File vault-capture.ps1 drafts -Vault work-projects -PreferSourc
 pwsh -NoProfile -File vault-capture.ps1 is-draft -Vault work-projects -Name pos-topic -Name pos-other
 ```
 
-- `drafts`: every note in the vault's `draft/` folder (name, title, project, captured, source, target, path, preferred), for a writer to verify and merge. Drafts whose `source` starts with `-PreferSource` come first, then the oldest `captured` first.
+- `drafts`: every note in the vault's `draft/` folder (name, title, project, captured, captureId, source, target, path, preferred; `captureId` is the GUID a capture writes into the front matter of a new draft and an append keeps, empty for a draft written without one), for a writer to verify and merge. Drafts whose `source` starts with `-PreferSource` come first, then the oldest `captured` first. A vault whose folder is missing (not mounted) is an error (`ok` false), not a vault with no drafts; `is-draft` reports it the same way.
 - `is-draft`: `{"ok":true,"drafts":{"pos-topic":true,"pos-other":false}}`. `false` = no longer in `draft/` (merged or deleted). A caller waiting for drafts polls this.
 - Both return `{"ok":false,"errors":[…]}` with exit code 1 for an unknown vault or a name that isn't a note name.
 

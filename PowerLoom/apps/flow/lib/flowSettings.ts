@@ -13,6 +13,7 @@ export const TRIGGER_LABELS: Record<RecordedFlowTrigger, string> = {
   "pr.assigned": "PR assigned",
   "pr.newComment": "New PR comment",
   "mail.new": "New mail",
+  "vault.newDraft": "New draft",
 };
 
 const SUMMARY_MAX_LENGTH = 28;

@@ -19,15 +19,20 @@ public static class FlowTriggers
     // A mail in a connected mailbox that matches the flow's own filter (sender, subject); one event per mail and flow (plan AD).
     public const string NewMail = "mail.new";
 
+    // A draft in a vault's draft/ folder the draft scan has not seen before; one event per vault, draft name and capture id (plan AI).
+    public const string NewDraft = "vault.newDraft";
+
     public const string PrAssigned = "pr.assigned";
 
     public const string PrNewComment = "pr.newComment";
 
-    public static readonly IReadOnlyList<string> All = [NewBug, NewPbi, NewMail, PrAssigned, PrNewComment];
+    public static readonly IReadOnlyList<string> All = [NewBug, NewPbi, NewMail, NewDraft, PrAssigned, PrNewComment];
 
     public static bool IsKnown(string? trigger) => trigger is not null && All.Contains(trigger);
 
     public static bool IsPullRequest(string trigger) => trigger is PrAssigned or PrNewComment;
 
     public static bool IsMail(string trigger) => trigger == NewMail;
+
+    public static bool IsDraft(string trigger) => trigger == NewDraft;
 }

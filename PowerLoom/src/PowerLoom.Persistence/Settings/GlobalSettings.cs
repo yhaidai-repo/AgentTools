@@ -36,6 +36,14 @@ public static class GlobalSettings
         await db.SaveChangesAsync(cancellation);
     }
 
+    // A marker one writer wins: a second writer at the same time leaves it as it is instead of failing on the key.
+    public static Task SaveIfAbsentAsync<T>(PowerLoomDbContext db, string key, T value, CancellationToken cancellation)
+    {
+        var json = JsonSerializer.Serialize(value, Json);
+
+        return db.Database.ExecuteSqlAsync($"insert into config (key, value, updated_at) values ({key}, {json}::jsonb, now()) on conflict (key) do nothing", cancellation);
+    }
+
     public static async Task DeleteAsync(PowerLoomDbContext db, string key, CancellationToken cancellation)
     {
         await db.Configs.Where(row => row.Key == key).ExecuteDeleteAsync(cancellation);

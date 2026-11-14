@@ -74,6 +74,30 @@ Describe 'Save-VaultCapture' {
         $content | Should -Contain '- Second fact'
     }
 
+    It 'writes a new captureId (a GUID) into a new draft and keeps it when the draft is appended to' {
+        Save-VaultCapture -InputObject (New-TestInput) -Config $config | Out-Null
+        $first = (Get-VaultDraft -Vault $script:VaultName -Config $config).drafts[0].captureId
+
+        Save-VaultCapture -InputObject (New-TestInput -Override @{ captured = @('Second fact') }) -Config $config | Out-Null
+        $afterAppend = (Get-VaultDraft -Vault $script:VaultName -Config $config).drafts[0].captureId
+
+        { [guid]$first } | Should -Not -Throw
+        $afterAppend | Should -Be $first
+        @(Get-Content -LiteralPath $draftPath | Where-Object { $_ -like 'captureId:*' }).Count | Should -Be 1
+    }
+
+    It 'gives a draft captured again after it was deleted another captureId' {
+        Save-VaultCapture -InputObject (New-TestInput) -Config $config | Out-Null
+        $first = (Get-VaultDraft -Vault $script:VaultName -Config $config).drafts[0].captureId
+
+        Remove-Item -LiteralPath $draftPath
+        Save-VaultCapture -InputObject (New-TestInput) -Config $config | Out-Null
+        $second = (Get-VaultDraft -Vault $script:VaultName -Config $config).drafts[0].captureId
+
+        $second | Should -Not -BeNullOrEmpty
+        $second | Should -Not -Be $first
+    }
+
     It 'adds a new section before To fill' {
         Save-VaultCapture -InputObject (New-TestInput) -Config $config | Out-Null
 

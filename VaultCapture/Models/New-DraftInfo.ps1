@@ -4,6 +4,7 @@ function New-DraftInfo {
         [string]$Title,
         [string]$Project,
         [string]$Captured,
+        [string]$CaptureId,
         [string]$Source,
         [string]$Target,
         [Parameter(Mandatory)][string]$Path,
@@ -15,6 +16,7 @@ function New-DraftInfo {
         title     = $Title
         project   = $Project
         captured  = $Captured
+        captureId = $CaptureId
         source    = $Source
         target    = $Target
         path      = $Path

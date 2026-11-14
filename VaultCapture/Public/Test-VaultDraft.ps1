@@ -39,5 +39,10 @@ function Get-DraftQueryError {
         return "vault '$Vault' is unknown."
     }
 
+    # A vault that is not mounted (its folder is missing) is no vault with no drafts: a caller that took it for empty would treat every draft as gone.
+    if (-not (Test-Path -LiteralPath $VaultInfo.Root -PathType Container)) {
+        return "vault '$Vault' has no folder at '$($VaultInfo.Root)' (is it mounted?)."
+    }
+
     return @($InvalidNames | ForEach-Object { "name '$_' is not a note name (kebab-case)." })
 }

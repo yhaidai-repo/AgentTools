@@ -7,6 +7,7 @@ public static class DraftsFeature
     public static IServiceCollection AddDraftsFeature(this IServiceCollection services)
     {
         services.AddSingleton<ICronSource, DraftsCronSource>();
+        services.AddScoped<NewDraftTriggers>();
 
         return services;
     }

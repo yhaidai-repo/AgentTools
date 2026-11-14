@@ -56,6 +56,30 @@ Describe 'Get-VaultDraft' {
         $result.ok | Should -BeFalse
         $result.errors | Should -Contain "vault 'nope' is unknown."
     }
+
+    It 'gives each draft the captureId of its front matter, and an empty one to a draft written without it' {
+        $lines = @('---', 'title: "With id"', 'type: draft', 'project: pos', 'captured: 2026-11-01', 'captureId: 0b6f7f0c-3c1e-4a44-9d0b-7c1f6a2f9e11', 'source: "session finding"', 'target: "[[pos-index]]"', '---', '# With id')
+        $lines | Set-Content (Join-Path $vaultRoot 'draft' 'pos-with-id.md')
+        Add-TestDraft -VaultRoot $vaultRoot -Name 'pos-by-hand' -Captured '2026-11-01' -Source 'session finding'
+
+        $result = Get-VaultDraft -Vault $vaultName -Config $config
+
+        ($result.drafts | Where-Object name -eq 'pos-with-id').captureId | Should -Be '0b6f7f0c-3c1e-4a44-9d0b-7c1f6a2f9e11'
+        ($result.drafts | Where-Object name -eq 'pos-by-hand').captureId | Should -BeNullOrEmpty
+    }
+
+    It 'reports a vault whose folder is missing as an error, not as a vault with no drafts' {
+        $missing = Join-Path $TestDrive ([guid]::NewGuid().Guid)
+        $missingConfig = [pscustomobject]@{ vaults = @([IO.Path]::GetFullPath($missing)) }
+
+        $drafts = Get-VaultDraft -Vault (Split-Path -Leaf $missing) -Config $missingConfig
+        $state = Test-VaultDraft -Vault (Split-Path -Leaf $missing) -Name 'pos-open' -Config $missingConfig
+
+        $drafts.ok | Should -BeFalse
+        $drafts.errors | Should -Match 'has no folder'
+        $state.ok | Should -BeFalse
+        $state.errors | Should -Match 'has no folder'
+    }
 }
 
 Describe 'Test-VaultDraft' {

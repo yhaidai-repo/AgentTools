@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.SyncTriggers;
+using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
@@ -119,7 +120,7 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
     private static string OutcomeOf(int startedCount, List<FlowTriggerRunResult> failures)
     {
         if (startedCount == 0)
-            return FlowTriggerOutcomes.Failed;
+            return failures.All(failure => failure.Skipped) ? FlowTriggerOutcomes.Skipped : FlowTriggerOutcomes.Failed;
 
         return failures.Any(failure => failure.Error is not null) ? FlowTriggerOutcomes.Partial : FlowTriggerOutcomes.Started;
     }
@@ -129,14 +130,36 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
     {
         try
         {
-            var started = await executions.StartRunAsync(flowId, new RunFlowInput(raised.Vault, TargetOf(raised)), triggered, cancellation);
-
-            return started.Outcome.Ok ? new FlowTriggerRunResult(flowId, null, null) : Failed(Refused(raised, flowId, started));
+            return await SkippedAsync(raised, flowId, cancellation) ?? await StartAsync(raised, triggered, flowId, cancellation);
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
             return Failed(new FlowTriggerRunResult(flowId, null, error));
         }
+    }
+
+    private async Task<FlowTriggerRunResult> StartAsync(SyncTriggerRaised raised, TriggeredRun triggered, string flowId, CancellationToken cancellation)
+    {
+        var started = await executions.StartRunAsync(flowId, new RunFlowInput(raised.Vault, TargetOf(raised)), triggered, cancellation);
+
+        return started.Outcome.Ok ? new FlowTriggerRunResult(flowId, null, null) : Failed(Refused(raised, flowId, started));
+    }
+
+    // Two flows on one New draft, or a hand-off that made the docs task first: the draft has one task (one draft per task), so the flow
+    // that finds an unfinished task for it is left out, and the event says why.
+    private async Task<FlowTriggerRunResult?> SkippedAsync(SyncTriggerRaised raised, string flowId, CancellationToken cancellation)
+    {
+        if (raised.Payload.Draft is not { } draft)
+            return null;
+
+        var taken = await DraftTasks.NamesWithUnfinishedTaskAsync(db, raised.Vault, [draft.Name], cancellation);
+
+        if (!taken.Contains(draft.Name))
+            return null;
+
+        logger.LogInformation("flow trigger {Trigger} {Subject} in {Vault}: flow {Flow} skipped, draft {Draft} has an unfinished docs task", raised.Trigger, raised.SubjectKey, raised.Vault, flowId, draft.Name);
+
+        return new FlowTriggerRunResult(flowId, $"Skipped, draft {draft.Name} already has an unfinished docs task.", null, Skipped: true);
     }
 
     // Only the guard's busy refusal waits; any other refusal is dropped.
@@ -167,9 +190,11 @@ public sealed class FlowTriggerRuns(PowerLoomDbContext db, FlowExecutions execut
     }
 
     // The run makes its first task (FlowRunTargets): for a bug batch on its parent PBI, for a new PBI on itself, for a pull request
-    // its review task, for a mail its own task (no PBI).
+    // its review task, for a mail or a draft its own task (no PBI).
     private static FlowTargetInput TargetOf(SyncTriggerRaised raised)
     {
-        return new FlowTargetInput(FlowTargetKinds.NewTask, FlowTriggers.IsPullRequest(raised.Trigger) || FlowTriggers.IsMail(raised.Trigger) ? null : raised.Payload.PbiId, null);
+        return new FlowTargetInput(FlowTargetKinds.NewTask, HasNoPbi(raised.Trigger) ? null : raised.Payload.PbiId, null);
     }
+
+    private static bool HasNoPbi(string trigger) => FlowTriggers.IsPullRequest(trigger) || FlowTriggers.IsMail(trigger) || FlowTriggers.IsDraft(trigger);
 }

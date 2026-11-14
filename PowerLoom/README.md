@@ -179,7 +179,8 @@ task. There is no per-vault "Handled by" setting (the `vault:<name>:syncHandler:
 always published, and an event no flow listens to is only recorded.
 - **Syncs.** The ADO sync mirrors PBIs and bugs (QA's `[BUG]` Tasks are bug work items) and publishes `ado.newBug` and `ado.newPbi`; the
   mail sync raises `ado.newPbi` for the PBIs its mails link and `mail.new` for the mails a flow's filter matches; the pull request sync publishes `pr.assigned` and `pr.newComment`; the draft
-  scan (every 10 minutes) lists drafts and closes merge tasks whose draft is gone, but creates no tech-writer task. No Management
+  scan (every 10 minutes) lists drafts, closes merge tasks whose draft is gone and raises `vault.newDraft` for each draft it has not seen, but creates
+  no tech-writer task itself (a flow with that trigger does). No Management
   refinement task, bug batch task or follow-up review comes out of a sync. Because nothing makes merge tasks, the `drafts` wait of
   `TaskValidation` holds an agent only for a draft that has an open or running merge task; unmerged drafts show in the PBI note's "Vault drafts" table.
   Bug batch tasks made before this (`data.bugs`) are left to close and never stand in for the PBI's own refinement.
@@ -204,6 +205,17 @@ always published, and an event no flow listens to is only recorded.
   - `mail.new` (a mail in a connected mailbox, key `mailboxId:messageId:flowId`): one event per mail and flow whose filter (the flow's
     `trigger_filter`: mailbox, sender address or domain, subject contains) matches; the flow runs on a new task (the mail's subject as title and
     first line, the mail as `.eml` plus its attachments as files, no PBI). See `docs/mail-sync.md`.
+  - `vault.newDraft` (a draft in a vault's `draft/` folder, key `name:captureId`, the GUID VaultCapture writes into a new draft's front matter and keeps on append, so a draft captured again under a name, even on the same day, gets a new event and an append gets none; `name:captured` for a draft without one):
+    the draft scan raises one event per draft it has not seen (20 per scan at most); every flow with the trigger runs on it, each on a new
+    docs task for the draft (`data.draft`, `path`, `project`, `target`, `source`, `captured`, `createdBy` flow, body = the name, no PBI: the
+    shape the tech-writer handles, one draft per task), shown as "New draft <name>". The first scan of a vault records the drafts already
+    there as seen and raises nothing for them. A draft that has an unfinished docs task (a hand-off made it) is recorded as seen when the
+    scan finds it; a flow run that finds one is left out and the event says why (a second flow on the same draft, or a task made after the
+    event: outcome `skipped` when every flow was left out), so a draft has one docs task at a time. The scan makes no task. PowerLoom ships
+    the system flow **Docs from drafts** (one Tech-writer node on a `docs` task, New draft trigger, approval Auto): made when a vault is
+    added and by the first draft scan of a vault that has none (`vault:<name>:docsFromDraftsFlowSeeded`; none when the vault already has a
+    New draft flow; not made again after the user edits or deletes it; tried again at each scan while the Tech-writer is not configured).
+    See `docs/new-draft-trigger.md`.
   - `pr.assigned` (a PR newly listed for the user, key `prId`) and `pr.newComment` (other reviewers' new comments on a reviewed PR,
     key `prId:threads:comments`) run on a review task made for the run and claimed by the flow's first agent. `pr.newComment` is one batch
     per PR and sync (user decision 2026-11-14): every comment that check found new is in the one event, and its payload lists them
@@ -220,7 +232,7 @@ always published, and an event no flow listens to is only recorded.
   rule stay as they are (`[BUG]` Tasks). The same report (vault, PBI, title, repro, priority, plus an agent's own request identity) within 24 hours returns the bug already made (`BugIdentity`, `bug_report_receipt.created_at`); a changed field is a new report. `flow_save` leaves a flow's trigger and approval as they are when they are left out (`none`
   clears the trigger).
 - `flow_trigger_event` records each event once per vault, trigger and key with its outcome (`started`, `no-flow`, `failed`;
-  `seeded` for what existed before detection began), and `flow_execution.trigger_event_id` says which event started an execution.
+  `seeded` for what existed before detection began, `skipped` when every flow was left out because the draft has its docs task), and `flow_execution.trigger_event_id` says which event started an execution.
   Every flow on the trigger runs, one paid execution each; with none, the event is only recorded. An event is recorded before its message
   is published: a pending one is published again by a minute sweep after three minutes, and an exception in a flow's start leaves the event
   `partial`/`failed` for the retry (5 s, 30 s, 2 min, then the dead letters), which runs only the flows without an execution. A message

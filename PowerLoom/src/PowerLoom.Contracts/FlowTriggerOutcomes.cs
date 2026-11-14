@@ -28,4 +28,7 @@ public static class FlowTriggerOutcomes
 
     // Counted as seen without firing: an ADO Task or a PBI that was there before the vault's detection began.
     public const string Seeded = "seeded";
+
+    // Flows listen, but each was left out on purpose (the detail says why): a draft that already has an unfinished docs task.
+    public const string Skipped = "skipped";
 }
