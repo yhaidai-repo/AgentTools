@@ -9,7 +9,7 @@ describe("capabilityOf", () => {
   it("groups a grant's tools by the grant's label", () => {
     assert.equal(capabilityOf({ name: "sql_query", source: "Read SQL (SQL Server)" }), "data");
     assert.equal(capabilityOf({ name: "sql_local_backup", source: "Local SQL (provision and back up)" }), "data");
-    assert.equal(capabilityOf({ name: "servicebus_peek", source: "Read Azure" }), "data");
+    assert.equal(capabilityOf({ name: "servicebus_peek", source: "Read Azure" }), "azure");
     assert.equal(capabilityOf({ name: "read_work_item", source: "Azure DevOps (read)" }), "workItems");
     assert.equal(capabilityOf({ name: "github_push", source: "GitHub (write)" }), "workItems");
     assert.equal(capabilityOf({ name: "read_file", source: "Read repositories" }), "code");
@@ -42,7 +42,32 @@ describe("capabilityOf", () => {
     assert.equal(capabilityOf({ name: "report_failure", source: EVERY_AGENT }), "findings");
     assert.equal(capabilityOf({ name: "list_repos", source: EVERY_AGENT }), "code");
     assert.equal(capabilityOf({ name: "request_document", source: EVERY_AGENT }), "docs");
-    assert.equal(capabilityOf({ name: "azure_storage_list", source: SEEN_IN_CALLS_ONLY }), "data");
+    assert.equal(capabilityOf({ name: "azure_storage_list", source: SEEN_IN_CALLS_ONLY }), "azure");
+  });
+
+  it("puts every tool of the Azure integration in azure by its source, but the Mongo tools in data", () => {
+    assert.equal(capabilityOf({ name: "applicationinsights_recommendation_list", source: "Read Azure" }), "azure");
+    assert.equal(capabilityOf({ name: "monitor_workspace_log_query", source: "Read Azure" }), "azure");
+    assert.equal(capabilityOf({ name: "group_list", source: "Read Azure" }), "azure");
+    assert.equal(capabilityOf({ name: "cosmos_database_container_item_query", source: "Read Azure" }), "azure");
+    assert.equal(capabilityOf({ name: "mongo_find", source: "Read Azure" }), "data");
+    assert.equal(capabilityOf({ name: "query_work_items", source: "Azure DevOps (read)" }), "workItems");
+  });
+
+  it("puts an Azure MCP tool seen in calls only in azure by its name", () => {
+    assert.equal(capabilityOf({ name: "monitor_workspace_list", source: SEEN_IN_CALLS_ONLY }), "azure");
+    assert.equal(capabilityOf({ name: "applicationinsights_recommendation_list", source: SEEN_IN_CALLS_ONLY }), "azure");
+    assert.equal(capabilityOf({ name: "group_list", source: SEEN_IN_CALLS_ONLY }), "azure");
+    assert.equal(capabilityOf({ name: "subscription_list", source: SEEN_IN_CALLS_ONLY }), "azure");
+  });
+
+  it("puts PowerLoom's own logs, traces and performance in diagnostics, not data", () => {
+    assert.equal(capabilityOf({ name: "performance_read", source: COMMANDS }), "diagnostics");
+    assert.equal(capabilityOf({ name: "telemetry_logs", source: COMMANDS }), "diagnostics");
+    assert.equal(capabilityOf({ name: "traces_list", source: COMMANDS }), "diagnostics");
+    assert.equal(capabilityOf({ name: "trace_get", source: COMMANDS }), "diagnostics");
+    assert.equal(capabilityOf({ name: "logs_read", source: SEEN_IN_CALLS_ONLY }), "diagnostics");
+    assert.equal(capabilityOf({ name: "run_events", source: COMMANDS }), "tasks");
   });
 
   it("puts every tool of an owned grant in actions, whatever its name says", () => {
