@@ -8,6 +8,15 @@ function count(tool: string, ok: number, failed: number, callers: string[]): Too
 }
 
 describe("toolCatalog", () => {
+  it("takes whether a tool reads, writes or deletes from its definition, else from its offer", () => {
+    const offers = [{ holder: "planning", offeredAt: "", tools: [{ name: "write_note", summary: "Write a note.", source: EVERY_AGENT }, { name: "custom_mcp_tool", summary: "A tool from elsewhere.", source: "Skills", annotations: { readOnly: true } }] }];
+
+    const rows = new Map(toolCatalog(offers, []).map((row) => [row.name, row.annotations]));
+
+    assert.deepEqual(rows.get("write_note"), { readOnly: false });
+    assert.deepEqual(rows.get("custom_mcp_tool"), { readOnly: true });
+  });
+
   it("gives a tool only seen in calls its description and parameters from when it was last offered", () => {
     const parameters = [{ name: "url", type: "string", required: true, description: "The page" }];
     const known = [{ name: "save_document_notes", summary: "Save what a web page says.", source: EVERY_AGENT, parameters, annotations: { readOnly: false } }];
@@ -45,18 +54,18 @@ describe("toolCatalog", () => {
     assert.deepEqual(rows.map((row) => [row.name, row.source, row.summary, row.holders.join(",")]), [["browser_open", "Browser", "Open a page (new).", "implementation,planning"]]);
   });
 
-  it("keeps the newest recorded parameters and annotations when a newer offer was recorded without them, and null when none has them", () => {
+  it("keeps the newest recorded parameters and annotations of a tool the catalog doesn't know when a newer offer was recorded without them, and null when none has them", () => {
     const parameters = [{ name: "url", type: "string", required: true, description: "The page." }];
     const offers = [
-      { holder: "implementation", offeredAt: "2026-11-01T08:00:00Z", tools: [{ name: "browser_open", summary: "Open a page.", source: "Browser", parameters, annotations: { readOnly: false } }] },
-      { holder: "planning", offeredAt: "2026-11-05T08:00:00Z", tools: [{ name: "browser_open", summary: "Open a page.", source: "Browser" }, { name: "hand_off", summary: "Hand on.", source: EVERY_AGENT }] },
+      { holder: "implementation", offeredAt: "2026-11-01T08:00:00Z", tools: [{ name: "skill_open_page", summary: "Open a page.", source: "Browser", parameters, annotations: { readOnly: false } }] },
+      { holder: "planning", offeredAt: "2026-11-05T08:00:00Z", tools: [{ name: "skill_open_page", summary: "Open a page.", source: "Browser" }, { name: "skill_hand_on", summary: "Hand on.", source: EVERY_AGENT }] },
     ];
 
     const rows = toolCatalog(offers, []);
 
-    assert.deepEqual(rows.find((row) => row.name === "browser_open")?.parameters, parameters);
-    assert.equal(rows.find((row) => row.name === "hand_off")?.parameters, null);
-    assert.deepEqual(rows.find((row) => row.name === "browser_open")?.annotations, { readOnly: false });
-    assert.equal(rows.find((row) => row.name === "hand_off")?.annotations, null);
+    assert.deepEqual(rows.find((row) => row.name === "skill_open_page")?.parameters, parameters);
+    assert.equal(rows.find((row) => row.name === "skill_hand_on")?.parameters, null);
+    assert.deepEqual(rows.find((row) => row.name === "skill_open_page")?.annotations, { readOnly: false });
+    assert.equal(rows.find((row) => row.name === "skill_hand_on")?.annotations, null);
   });
 });

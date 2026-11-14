@@ -1,0 +1,116 @@
+import type { AgentDefinition } from "@agenttools/config";
+import type { ToolDefinition } from "@agenttools/runtime";
+import type { CommandContext } from "@powerloom/core";
+import type { localItem } from "@powerloom/db";
+import { AGENT_DEFAULTS } from "../../agentDefaults";
+import type { AgentRunSession } from "../../AgentRunSession";
+import { RefinementWriter } from "../../betterRefinement/RefinementWriter";
+import { BROWSER_INTEGRATION } from "../../browser/browserToolset";
+import { chatSessionTools } from "../../chat/chatTools";
+import { CHAT_AGENT_ID } from "../../chat/models/ChatPrincipal";
+import { DEMONSTRATION_INTEGRATION } from "../../demonstration/DemonstrationWriter";
+import { DEVHUB_INTEGRATION } from "../../devHubTools";
+import { DuplicateGuard } from "../../DuplicateGuard";
+import { FIX_TASK_TYPE } from "../../fix/fixTaskType";
+import type { RepoAccess } from "../../models/RepoAccess";
+import type { TaskContext } from "../../models/TaskContext";
+import { openRepos } from "../../repos/openRepos";
+import { loadStageSkills } from "../../stage";
+import { VaultReviewWriter } from "../../vaultReview/VaultReviewWriter";
+import { createFetchDocumentTools } from "../../webDocuments/fetchDocumentTool";
+import { createWebDocumentTools } from "../../webDocuments/webDocumentTools";
+import { WebPageTexts } from "../../webDocuments/WebPageTexts";
+import { AgentToolset, grantedWriters } from "../AgentToolset";
+import type { RunWriter } from "../models/RunWriter";
+import { anything, dbAnswering, depsOf, integrationKeys, repoDepsOf, STAND_IN_AZURE_TOOLS } from "./standIns";
+
+type ItemRow = typeof localItem.$inferSelect;
+
+// Every tool an agent run or a chat session can be given, built from the real definitions with stand-in services: a run
+// with every integration and writer, a fix run (it has the fix writer and the DevHub and browser tools a demonstration run
+// narrows), a chat session with every integration, and the web document tools a run gets only while its PBI has unread pages.
+
+/** Every tool once, by name; the Azure stand-in's made-up server tools left out. */
+export async function everyTool(): Promise<ToolDefinition<any>[]> {
+  const tools = [...(await planningRunTools()), ...(await fixRunTools()), ...chatTools(), ...webDocumentTools()];
+  const byName = new Map(tools.filter((tool) => !STAND_IN_AZURE_TOOLS.includes(tool.name)).map((tool) => [tool.name, tool]));
+
+  return [...byName.values()];
+}
+
+export function planningRunTools(): Promise<ToolDefinition<any>[]> {
+  return runToolsOf(everyIntegrationOn(defaultAgent("planning")), "planning");
+}
+
+export function fixRunTools(): Promise<ToolDefinition<any>[]> {
+  return runToolsOf(withoutIntegration(everyIntegrationOn(defaultAgent("planning")), DEMONSTRATION_INTEGRATION), FIX_TASK_TYPE);
+}
+
+export function chatTools(): ToolDefinition<any>[] {
+  const agent = everyIntegrationOn(defaultAgent(CHAT_AGENT_ID));
+
+  return chatSessionTools(depsOf(), agent, { vault: "work", client: "catalog", sessionId: "s1" }, {} as CommandContext).tools;
+}
+
+export function webDocumentTools(): ToolDefinition<any>[] {
+  const run = { adoId: 7, agentId: "planning", taskId: "T-7-001", runId: 1, urls: ["https://example.com/spec"] };
+
+  return [...createFetchDocumentTools(run, new WebPageTexts()), ...createWebDocumentTools(dbAnswering([]), run)];
+}
+
+function defaultAgent(id: string): AgentDefinition {
+  return AGENT_DEFAULTS.find((agent) => agent.id === id)!;
+}
+
+function everyIntegrationOn(agent: AgentDefinition): AgentDefinition {
+  const integrations = Object.fromEntries([BROWSER_INTEGRATION, DEVHUB_INTEGRATION, ...integrationKeys()].map((key) => [key, true]));
+
+  return { ...agent, capabilities: { ...agent.capabilities, integrations } };
+}
+
+function withoutIntegration(agent: AgentDefinition, key: string): AgentDefinition {
+  return { ...agent, capabilities: { ...agent.capabilities, integrations: { ...agent.capabilities.integrations, [key]: false } } };
+}
+
+async function runToolsOf(agent: AgentDefinition, kind: string): Promise<ToolDefinition<any>[]> {
+  const deps = depsOf();
+  const context = { agent, deps, skills: await loadStageSkills(deps, { ...agent, skills: [] }, null) } as unknown as TaskContext;
+  const task = { id: "T-7-001", kind, pbiId: 7, vault: "demo", title: "Task", body: "", data: {} } as unknown as ItemRow;
+  const toolset = await AgentToolset.open(context, { runId: 1 } as unknown as AgentRunSession, task, { repos: await openedRepos(agent), guard: DuplicateGuard.none(), depth: 1, writers: preparedWriters(context, task) });
+
+  return toolset.tools("first message");
+}
+
+function openedRepos(agent: AgentDefinition): Promise<RepoAccess> {
+  const session = { runId: 1, phase: async () => {} } as unknown as AgentRunSession;
+
+  return openRepos({ agent, deps: repoDepsOf() } as unknown as TaskContext, session, [{ vault: "demo", names: ["Repo"] }]);
+}
+
+// The writers that only know their tools after the runner built their first-message blocks (a vault's scope, the skills
+// to recommend) get that state here, as that step needs the vault, the database and the repos.
+function preparedWriters(context: TaskContext, task: ItemRow): RunWriter[] {
+  const writers = grantedWriters(context, task);
+
+  writers.forEach(prepareWriter);
+
+  return writers;
+}
+
+function prepareWriter(writer: RunWriter): void {
+  if (writer instanceof VaultReviewWriter) {
+    withVaultScope(writer);
+  }
+
+  if (writer instanceof RefinementWriter) {
+    withNoRecommendableSkills(writer);
+  }
+}
+
+function withVaultScope(writer: VaultReviewWriter): void {
+  Object.assign(writer, { scope: anything() });
+}
+
+function withNoRecommendableSkills(writer: RefinementWriter): void {
+  Object.assign(writer, { recommendable: [] });
+}

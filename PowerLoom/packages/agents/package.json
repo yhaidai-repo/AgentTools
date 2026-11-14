@@ -5,7 +5,8 @@
   "main": "src/index.ts",
   "scripts": {
     "typecheck": "tsc -p .",
-    "test": "tsx --test \"src/**/*.test.ts\""
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "tool-effects": "tsx scripts/writeToolEffects.ts"
   },
   "dependencies": {
     "@agenttools/config": "*",
