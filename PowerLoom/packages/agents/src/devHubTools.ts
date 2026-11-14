@@ -106,27 +106,36 @@ const CONFIG_INPUT = z.record(z.string().min(1), z.object({
   workers: z.record(z.string().min(1), WORKER_INPUT).optional().describe("Background workers to run, by name as the host's workerConfigs.json names them; the host runs no other worker"),
 })).optional().describe("Per configurable service (the Config column of list_services): what to set for this stack. A background host without workers runs none of them, so name the worker a case waits on, with RunAtStart and a short Cron");
 
+const PROFILE_INPUT = z.string().trim().min(1).optional().describe("The values profile the stack's other dependencies come from: one DevHub reports, e.g. dev or local-db. Leave it out for dev (the shared Azure dev environment, with its dev SQL). Use local-db when the demo or test must run on the local copy of the SQL database, the one the vault's Local SQL (sql_execute) changes, e.g. to see data you seeded there; the services of the stack then read and write that copy, not dev SQL. The profile is checked against the ones DevHub reports before anything starts");
+
 function startStackTool(deps: AgentDeps, context: OutsideAccessContext, access: DevHubAccess, owner: string, ttlMinutes: number) {
   return defineOutsideTool(deps.outside, context, {
     name: "start_stack",
     annotations: { readOnly: false },
-    description: "Start a chain of local services pointed at each other (every other dependency stays on the shared environment) and wait until they are ready, up to 6 minutes. Only one stack runs at a time; it stops when the run or chat session that started it ends. Pick names with list_services.",
+    description: "Start a chain of local services pointed at each other (every other dependency stays on the shared environment, or on the values `profile` you name) and wait until they are ready, up to 6 minutes. Only one stack runs at a time; it stops when the run or chat session that started it ends. Pick names with list_services. Name `profile` local-db to run the stack on the local SQL database copy instead of dev SQL; leave it out otherwise.",
     input: {
       services: z.array(z.string().min(1)).min(1).describe("Service names from list_services, e.g. [\"web\", \"orders-consumer\"]"),
       branch: z.string().optional().describe("Run this branch's code (its worktree per repo); leave out for the main checkouts"),
       strictBranch: z.boolean().optional().describe("Refuse fallback to a different branch; required by demonstration guides"),
       config: CONFIG_INPUT,
+      profile: PROFILE_INPUT,
     },
     resource: (input) => resourceOf(access, input.services.join(",")),
-    request: (input) => `start ${input.services.join(", ")}${input.branch ? ` on ${input.branch}` : ""}${workersRequested(input.config)}`,
+    request: (input) => `start ${input.services.join(", ")}${input.branch ? ` on ${input.branch}` : ""}${input.profile ? ` on profile ${input.profile}` : ""}${workersRequested(input.config)}`,
     handler: async (input) => {
+      const unknown = await unknownProfile(access, input.profile);
+
+      if (unknown) {
+        return unknown;
+      }
+
       const lease = await acquireDevHub(deps, access, owner);
 
       if (!lease.ok) {
         return { text: lease.reason, isError: true };
       }
 
-      const started = await access.client.start({ services: input.services, branch: input.branch, ttlMinutes, owner, config: input.config, ...(input.strictBranch ? { strictBranch: true } : {}) });
+      const started = await access.client.start({ services: input.services, branch: input.branch, ttlMinutes, owner, config: input.config, ...(input.profile ? { environment: input.profile } : {}), ...(input.strictBranch ? { strictBranch: true } : {}) });
 
       if (!started.ok) {
         return failure(started);
@@ -135,6 +144,21 @@ function startStackTool(deps: AgentDeps, context: OutsideAccessContext, access: 
       return waitResult(await waitForStack(() => access.client.status(), { timeoutMs: START_WAIT_MS, pollMs: POLL_MS }));
     },
   });
+}
+
+// A profile DevHub doesn't report is refused here, before the lease is taken or anything starts, with the ones it does report.
+async function unknownProfile(access: DevHubAccess, profile: string | undefined): Promise<OutsideToolResult | null> {
+  if (!profile) {
+    return null;
+  }
+
+  const reported = await access.client.profiles();
+
+  if (!reported.ok) {
+    return failure(reported);
+  }
+
+  return reported.value.includes(profile) ? null : { text: `DevHub has no profile ${profile}: one of ${reported.value.join(", ")}. Nothing was started.`, isError: true, refusal: `Unknown profile ${profile}.` };
 }
 
 // The workers a start names, for the access log: "with workers A, B".

@@ -31,8 +31,16 @@ restricted socket proxy); the app services never get Docker.
   returns it only to the provision and connection calls; the agent tool registers the connection with PowerLoom's API and
   never shows it. A new token no longer opens instances an old one started.
 - **Backend host check:** a Local SQL connection may point at `localhost`, `127.0.0.1`, `::1` or a **name the sandbox service
-  lists** (`GET /sql-local`, cached about 10 seconds). An IP, an unlisted name, a service that is down or not configured
+  vouches for** (`GET /sql-local/hosts`, cached about 10 seconds): only a **running** container whose real name
+  (`container.Names`) is the name its label derives, never a stopped one or a label alone, whose name Docker's DNS answers.
+  The instance list (`GET /sql-local`) still shows stopped instances. An IP, an unlisted name, a service that is down or not configured
   (`Sandbox__Url`, `Sandbox__Token`) all mean refused. `sql_execute` checks the host again on every call.
+- **Runtime host check (`sql_execute`, dry run included):** `SqlWriter` (`@powerloom/sql`) asks the same record
+  (`sandboxSqlHosts`, cached about 10 seconds), now with each container's address on `SQL_LOCAL_NETWORK`, and accepts the host
+  of a listed container besides the loopback addresses only while `lookup(host)` returns exactly that address (a name nothing
+  on the container network answers is refused, so LLMNR or NetBIOS on the LAN can't send the login to a spoofer). The record is never a connection row or typed text, so a connection string that
+  names a container the service does not list is refused, whatever the connection is called. An IP in the record is ignored,
+  and a service that is down or not set means none (the loopback addresses still work).
 - **Only labelled containers** (`powerloom.sql-local`) are listed or touched; volumes are removed only when they carry the
   instance's label.
 

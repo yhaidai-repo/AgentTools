@@ -8,7 +8,7 @@ namespace PowerLoom.Api.Tests.LocalSql;
 
 public sealed class SandboxProvisionedSqlHostsTests
 {
-    private const string Listing = """[{"vault":"v","name":"one","host":"powerloom-sql-v-one","state":"running"},{"vault":"v","name":"two","host":"powerloom-sql-v-two","state":"exited"}]""";
+    private const string Listing = """[{"host":"powerloom-sql-v-one","address":"172.18.0.2"},{"host":"powerloom-sql-v-two","address":"172.18.0.3"}]""";
 
     [Theory]
     [InlineData("powerloom-sql-v-one")]
@@ -173,7 +173,7 @@ public sealed class SandboxProvisionedSqlHostsTests
         var request = Assert.Single(service.Requests);
 
         Assert.Equal(HttpMethod.Get, request.Method);
-        Assert.Equal("http://sandbox:3000/sql-local", request.Uri);
+        Assert.Equal("http://sandbox:3000/sql-local/hosts", request.Uri);
         Assert.Equal("Bearer secret-token", request.Authorization);
     }
 

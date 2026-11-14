@@ -26,6 +26,7 @@ type RouteHandler = (call: RouteCall) => Promise<Reply>;
 // The routes under /sql-local, in the contract's shapes: JSON in and out, errors as {error}.
 //   POST   /sql-local                                provision
 //   GET    /sql-local?vault=                         list
+//   GET    /sql-local/hosts                          the running containers' names and addresses that may be trusted as hosts
 //   GET    /sql-local/{vault}/{name}                 connection
 //   DELETE /sql-local/{vault}/{name}?volumes=        remove
 //   PUT    /sql-local/{vault}/{name}/load?database=  load a snapshot folder (the body is its tar)
@@ -42,6 +43,7 @@ export class SqlLocalRoutes {
     this.table = {
       "POST /": (call) => this.provision(call),
       "GET /": (call) => this.list(call),
+      "GET /hosts": async () => reply(200, succeed(await this.service.provisionedHosts())),
       "GET /{instance}": (call) => this.onInstance(call, async (instance) => reply(200, await this.service.connection(instance))),
       "DELETE /{instance}": (call) => this.onInstance(call, async (instance) => reply(204, await this.service.remove(instance, call.url.searchParams.get("volumes") === "true"))),
       "POST /{instance}/port": (call) => this.publishPort(call),
@@ -124,7 +126,7 @@ export class SqlLocalRoutes {
 
 // The path's shape: the instance's vault and name are the 2nd and 3rd parts; a backup's id the 5th.
 function shapeOf(parts: string[]): string {
-  const shapes: Record<number, string> = { 1: "/", 3: "/{instance}", 4: `/{instance}/${parts[3]}`, 5: `/{instance}/${parts[3]}/{id}` };
+  const shapes: Record<number, string> = { 1: "/", 2: parts[1] === "hosts" ? "/hosts" : "", 3: "/{instance}", 4: `/{instance}/${parts[3]}`, 5: `/{instance}/${parts[3]}/{id}` };
 
   return shapes[parts.length] ?? "";
 }

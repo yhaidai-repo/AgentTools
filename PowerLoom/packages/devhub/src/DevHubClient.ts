@@ -27,6 +27,14 @@ export class DevHubClient {
     return this.call("GET", "/services");
   }
 
+  // The values profiles a stack may run on ("dev", "local-db", …): the values files DevHub reports. Only the profile names are
+  // kept: the answer lists the named values too (without their values), which nobody here needs.
+  async profiles(): Promise<DevHubAnswer<string[]>> {
+    const files = await this.call<{ file: string }[]>("GET", "/config/secrets");
+
+    return files.ok ? { ok: true, value: [...new Set(files.value.map((entry) => entry.file))] } : files;
+  }
+
   start(request: StartStackRequest): Promise<DevHubAnswer<unknown>> {
     return this.call("POST", "/stack", request);
   }

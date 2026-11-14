@@ -1,7 +1,8 @@
 import { lookup } from "node:dns/promises";
 import sql from "mssql";
-import { provisionedSqlHosts } from "./provisionedSqlHosts";
+import { isIP } from "node:net";
 import type { LocalServerTarget } from "./models/LocalServerTarget";
+import type { ProvisionedHost } from "./models/ProvisionedHost";
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 const LOOPBACK_ADDRESS = /^(127\.\d+\.\d+\.\d+|::1)$/;
@@ -13,7 +14,7 @@ export const NOT_A_CONNECTION_STRING = "Not a SQL Server connection string: it n
 // localhost), and the config that comes back is the one to connect with: what is checked is what is used, so no
 // spelling of the string can point the driver somewhere else (the host is passed on without brackets, as checked). It runs
 // on every call, not only when a connection is saved.
-export function localTargetOf(connectionString: string, provisioned: readonly string[] = provisionedSqlHosts()): LocalServerTarget {
+export function localTargetOf(connectionString: string, provisioned: readonly ProvisionedHost[] = []): LocalServerTarget {
   const parsed = parse(connectionString);
 
   if (!parsed) {
@@ -22,20 +23,28 @@ export function localTargetOf(connectionString: string, provisioned: readonly st
 
   const host = hostOf(parsed.server);
 
-  return isAllowedHost(host, provisioned) ? { ok: true, config: { ...parsed, server: host }, host } : { ok: false, message: notLocalMessage(host) };
+  return isAllowedHost(host, namesOf(provisioned)) ? { ok: true, config: { ...parsed, server: host }, host } : { ok: false, message: notLocalMessage(host) };
 }
 
-// `localhost` is a name: refuse it if this PC resolves it to anything but a loopback address. An address literal and a
-// provisioned container's host need no lookup.
-export async function resolvesToLoopback(host: string, provisioned: readonly string[] = provisionedSqlHosts(), resolve: HostResolver = defaultResolver): Promise<boolean> {
-  if (host !== "localhost" || provisioned.includes(host)) {
-    return true;
+// `localhost` is a name: refuse it if this PC resolves it to anything but a loopback address. A provisioned container's name
+// is held to its record: it must resolve to exactly the address the record gives it, so a name that Docker's DNS doesn't
+// answer (and that LLMNR, NetBIOS or a search domain might) never reaches a spoofer. An address literal needs no lookup.
+export async function resolvesToLoopback(host: string, provisioned: readonly ProvisionedHost[] = [], resolve: HostResolver = defaultResolver): Promise<boolean> {
+  const own = provisioned.find((entry) => entry.name.trim().toLowerCase() === host);
+
+  if (own) {
+    return resolvesTo(host, [own.address.trim()], resolve);
   }
 
+  return host !== "localhost" || resolvesTo(host, undefined, resolve);
+}
+
+// Every address the name resolves to must be one of `expected`, or loopback when none is given, and there must be one.
+async function resolvesTo(host: string, expected: string[] | undefined, resolve: HostResolver): Promise<boolean> {
   try {
     const addresses = await resolve(host);
 
-    return addresses.length > 0 && addresses.every((address) => LOOPBACK_ADDRESS.test(address));
+    return addresses.length > 0 && addresses.every((address) => (expected ? expected.includes(address) : LOOPBACK_ADDRESS.test(address)));
   } catch {
     return false;
   }
@@ -61,8 +70,13 @@ function hostOf(server: string): string {
   return server.trim().toLowerCase().replace(/^\[(.*)\]$/, "$1");
 }
 
+// Names only: the record never vouches for an address, so an IP in it is ignored (a loopback address needs no record).
+function namesOf(provisioned: readonly ProvisionedHost[]): string[] {
+  return provisioned.map((entry) => entry.name.trim().toLowerCase()).filter((entry) => entry !== "" && isIP(entry.replace(/^\[(.*)\]$/, "$1")) === 0);
+}
+
 function isAllowedHost(host: string, provisioned: readonly string[]): boolean {
-  return LOOPBACK_HOSTS.has(host) || provisioned.map((entry) => entry.toLowerCase()).includes(host);
+  return LOOPBACK_HOSTS.has(host) || provisioned.includes(host);
 }
 
 function notLocalMessage(host: string): string {

@@ -178,6 +178,18 @@ test("provisionSql carries the host port, when given", async () => {
   assert.deepEqual(JSON.parse(calls[0].body as string), { vault: "work", name: "dev", memoryMb: 6144, hostPort: 15000, preferredHostPort: 14330 });
 });
 
+test("sqlHosts reads the trusted hosts from /sql-local/hosts with the bearer token", async () => {
+  const hosts = [{ host: "powerloom-sql-work-dev", address: "172.18.0.5" }];
+  const { client, calls } = fixture(200, hosts);
+
+  const answer = await client.sqlHosts();
+
+  assert.deepEqual(answer, { ok: true, value: hosts });
+  assert.equal(calls[0].method, "GET");
+  assert.equal(calls[0].url, "http://sandbox:3300/sql-local/hosts");
+  assert.equal(calls[0].authorization, "Bearer secret-token");
+});
+
 test("publishSqlPort posts the port to the instance's /port route and waits as long as a restore", async () => {
   const published = { vault: "work", name: "dev", host: "powerloom-sql-work-dev", state: "running", hostPort: 15000, recreated: true, previousHostPort: null };
   const { client, calls, timeouts } = fixture(200, published);

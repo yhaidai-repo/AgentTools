@@ -33,10 +33,14 @@ export function chatSessionTools(deps: AgentDeps, agent: AgentDefinition, princi
   const access: OutsideAccessContext = { vault: principal.vault, agentId: agent.id, runId: null, owner: chatOwner(principal.sessionId), taskId: null, pbiId: null };
   const readers = readingGroups(deps, agent, access, `CHAT-${principal.sessionId}`);
   const sessionVault = (command: { name: string }) => (WRITES_INTO_SESSION_VAULT.has(command.name) ? { vault: principal.vault } : {});
-  const context = { ...commands, sessionVault: principal.vault, recordContext: { ...commands.recordContext, sessionId: principal.sessionId } };
+  const servedTools = new Set<string>();
+  const context = { ...commands, sessionVault: principal.vault, servedTools, recordContext: { ...commands.recordContext, sessionId: principal.sessionId } };
   const groups = [...readers, { source: COMMANDS_SOURCE, tools: withoutTaken(commandTools(context, sessionVault), toolsOf(readers)) }];
+  const tools = withChatLogging(toolsOf(groups), deps.accessLog, access);
 
-  return { tools: withChatLogging(toolsOf(groups), deps.accessLog, access), offered: offeredTools(groups) };
+  tools.forEach((tool) => servedTools.add(tool.name));
+
+  return { tools, offered: offeredTools(groups) };
 }
 
 // The capture tools (stage 5) write the notes of the chat's own vault, and the code rules tools read them: the session's vault,

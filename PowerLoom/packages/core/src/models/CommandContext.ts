@@ -24,4 +24,6 @@ export interface CommandContext {
   usage?: UsageStore;
   /** The PC folders this caller can read files from (the MCP's vaults and repos mounts), for a file named by its PC path. */
   hostFolders?: HostFolder[];
+  /** The names of every tool the host serves this caller besides the commands (the agents' readers: sql_*, logs_read, start_stack, …); failure.report accepts them as PowerLoom's tools. Filled once the session's tools are built. */
+  servedTools?: ReadonlySet<string>;
 }

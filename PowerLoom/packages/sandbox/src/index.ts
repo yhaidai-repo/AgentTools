@@ -35,6 +35,7 @@ export type { SessionStartRequest } from "./models/SessionStartRequest";
 export type { SqlBackup } from "./models/SqlBackup";
 export type { SqlBackupRequest } from "./models/SqlBackupRequest";
 export type { SqlDiscardedTable } from "./models/SqlDiscardedTable";
+export type { SqlHostAddress } from "./models/SqlHostAddress";
 export type { SqlInstanceConnection } from "./models/SqlInstanceConnection";
 export type { SqlInstanceSummary } from "./models/SqlInstanceSummary";
 export type { SqlLoadResult } from "./models/SqlLoadResult";

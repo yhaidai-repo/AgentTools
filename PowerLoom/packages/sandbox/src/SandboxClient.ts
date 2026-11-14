@@ -29,6 +29,7 @@ import type { SessionOutput } from "./models/SessionOutput";
 import type { SessionStartRequest } from "./models/SessionStartRequest";
 import type { SqlBackup } from "./models/SqlBackup";
 import type { SqlBackupRequest } from "./models/SqlBackupRequest";
+import type { SqlHostAddress } from "./models/SqlHostAddress";
 import type { SqlInstanceConnection } from "./models/SqlInstanceConnection";
 import type { SqlInstanceSummary } from "./models/SqlInstanceSummary";
 import type { SqlLoadResult } from "./models/SqlLoadResult";
@@ -176,6 +177,11 @@ export class SandboxClient {
 
   listSql(vault: string): Promise<SandboxAnswer<SqlInstanceSummary[]>> {
     return this.call("GET", `/sql-local?vault=${encodeURIComponent(vault)}`);
+  }
+
+  /** The hosts that may be trusted as SQL Servers PowerLoom started, every vault's: running containers under their derived names, with their addresses. Not the list of instances: a stopped one is not here. */
+  sqlHosts(): Promise<SandboxAnswer<SqlHostAddress[]>> {
+    return this.call("GET", "/sql-local/hosts");
   }
 
   sqlConnection(vault: string, name: string): Promise<SandboxAnswer<SqlInstanceConnection>> {

@@ -172,6 +172,27 @@ describe("a chat session's tools", () => {
     assert.deepEqual(inputs.filter((keys) => keys.includes("vault")), []);
   });
 
+  it("take a failure report of every tool the session is served, the agents' readers and sql_execute included, and refuse any other", async () => {
+    const inserted: { tool: string }[] = [];
+    const db = {
+      select: () => ({ from: () => ({ where: () => ({ limit: async () => [] }) }) }),
+      insert: () => ({ values: (report: { tool: string }) => ({ returning: async () => (inserted.push(report), [{ id: inserted.length }]) }) }),
+    };
+    const report = sessionTools({ db, actor: "claude-code" } as unknown as CommandContext).find((candidate) => candidate.name === "failure_report")!;
+    const failure = { kind: "tool_error", saw: "the call was refused", workaround: "continued_without", impact: "weaker_evidence" };
+
+    const executed = await report.handler({ ...failure, tool: "sql_execute" });
+    const queried = await report.handler({ ...failure, tool: "sql_query", target: "pos" });
+    const other = await report.handler({ ...failure, tool: "WebSearch" });
+    const notServed = await report.handler({ ...failure, tool: "start_stack" });
+
+    assert.equal(executed.isError, undefined);
+    assert.equal(queried.isError, undefined);
+    assert.equal(other.isError, true);
+    assert.equal(notServed.isError, true);
+    assert.deepEqual(inserted.map((row) => row.tool), ["sql_execute", "sql_query"]);
+  });
+
   it("read the code rules of the session's vault only, whatever vault the call names", async () => {
     const tools = sessionTools();
     const inputs = ["codeRules_read", "codeRules_check"].map((name) => Object.keys(tools.find((candidate) => candidate.name === name)!.input));

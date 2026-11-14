@@ -251,3 +251,109 @@ describe("SqlWriter.execute", () => {
     assert.equal(answer.execution.omittedResultSets, 8);
   });
 });
+
+describe("SqlWriter with PowerLoom's record of the SQL containers it started", () => {
+  const CONTAINER = "powerloom-sql-work-projects-pvs";
+  const containerString = `Server=${CONTAINER},1433;Database=Pvs_Development;User ID=sa;Password=secret;TrustServerCertificate=True`;
+
+  const ADDRESS = "172.18.0.5";
+  const record = (name: string = CONTAINER) => ({ name, address: ADDRESS });
+  // Docker's DNS answers the container's own name with its address; anything else resolves to loopback.
+  const dockerDns = async (host: string) => (host === CONTAINER ? [ADDRESS] : ["127.0.0.1", "::1"]);
+
+  function writerWith(provisioned: () => Promise<readonly { name: string; address: string }[]>, resolve: (host: string) => Promise<string[]> = dockerDns) {
+    const calls: string[] = [];
+    const session = { begin: async () => { calls.push("begin"); }, runBatch: async () => empty, openTransactions: async () => 1, commit: async () => { calls.push("commit"); }, rollback: async () => { calls.push("rollback"); }, close: async () => { calls.push("close"); } } as unknown as WriteSession;
+    const writer = new SqlWriter(async () => (calls.push("open"), session), resolve, provisioned);
+
+    return { writer, calls };
+  }
+
+  it("accepts the host of a container the record lists, for a dry run and a commit", async () => {
+    const { writer, calls } = writerWith(async () => [record()]);
+
+    const dry = await writer.execute(containerString, "UPDATE dbo.Account SET Active = 0", { dryRun: true });
+    const committed = await writer.execute(containerString, "UPDATE dbo.Account SET Active = 0");
+
+    assert.equal(dry.ok, true);
+    assert.equal(committed.ok, true);
+    assert.deepEqual(calls.filter((call) => call === "open" || call === "commit" || call === "rollback"), ["open", "rollback", "open", "commit"]);
+  });
+
+  it("refuses a host the record does not list, without connecting", async () => {
+    const { writer, calls } = writerWith(async () => [record()]);
+
+    const answer = await writer.execute("Server=powerloom-sql-other-dev,1433;Database=Pos;User ID=sa;Password=secret", "DELETE dbo.Account");
+
+    assert.equal(!answer.ok && answer.refused, true);
+    assert.match(!answer.ok ? answer.message : "", /"powerloom-sql-other-dev" isn't one/);
+    assert.deepEqual(calls, []);
+  });
+
+  it("refuses a typed connection string that names a container the record does not list, whatever the connection is called", async () => {
+    const { writer, calls } = writerWith(async () => []);
+
+    const answer = await writer.execute(containerString, "DELETE dbo.Account");
+
+    assert.equal(!answer.ok && answer.refused, true);
+    assert.deepEqual(calls, []);
+  });
+
+  it("refuses a listed container whose name resolves to another address than its record's, as a spoofed answer would", async () => {
+    const { writer, calls } = writerWith(async () => [record()], async () => ["10.0.0.66"]);
+
+    const answer = await writer.execute(containerString, "DELETE dbo.Account");
+
+    assert.equal(!answer.ok && answer.refused, true);
+    assert.match(!answer.ok ? answer.message : "", /doesn't resolve to this PC's loopback address/);
+    assert.deepEqual(calls, []);
+  });
+
+  it("refuses a listed container whose name does not resolve at all", async () => {
+    const { writer, calls } = writerWith(async () => [record()], async () => { throw new Error("ENOTFOUND"); });
+
+    const answer = await writer.execute(containerString, "DELETE dbo.Account");
+
+    assert.equal(!answer.ok && answer.refused, true);
+    assert.deepEqual(calls, []);
+  });
+
+  it("refuses an address even when the record lists it", async () => {
+    const { writer, calls } = writerWith(async () => [record("10.0.0.5")]);
+
+    const answer = await writer.execute(REMOTE, "DELETE dbo.Account");
+
+    assert.equal(!answer.ok && answer.refused, true);
+    assert.deepEqual(calls, []);
+  });
+
+  it("refuses everything non-local when the record can't be read", async () => {
+    const { writer, calls } = writerWith(async () => { throw new Error("the sandbox service is down"); });
+
+    const answer = await writer.execute(containerString, "DELETE dbo.Account");
+
+    assert.equal(!answer.ok && answer.refused, true);
+    assert.deepEqual(calls, []);
+  });
+
+  it("still accepts the loopback hosts when the record is empty or can't be read", async () => {
+    const { writer } = writerWith(async () => { throw new Error("down"); });
+
+    assert.equal((await writer.execute(LOCAL, "INSERT dbo.Account (Name) VALUES ('Acme')")).ok, true);
+  });
+
+  it("asks the record on every call, so a container started meanwhile counts at once", async () => {
+    let hosts: { name: string; address: string }[] = [];
+    const { writer } = writerWith(async () => hosts);
+
+    const before = await writer.execute(containerString, "DELETE dbo.Account");
+
+    hosts = [record()];
+
+    const after = await writer.execute(containerString, "DELETE dbo.Account");
+
+    assert.equal(before.ok, false);
+    assert.equal(after.ok, true);
+  });
+});
+
