@@ -1,6 +1,7 @@
 import { attachment, testCase, vaultCapture, type PowerLoomDb } from "@powerloom/db";
 import { desc, eq } from "drizzle-orm";
 import { attachmentRef } from "../attachmentIds";
+import { noTextAnswer } from "../attachmentKind";
 import type { ParsedRef } from "../models/ParsedRef";
 import { refJson } from "./refJson";
 
@@ -14,13 +15,13 @@ export async function readDraftRef(db: PowerLoomDb, _backlogMount: string, ref: 
 // ATT-<n>: the whole text; a chat reads it at once (agents page through long ones with read_attachment).
 export async function readAttachmentRef(db: PowerLoomDb, _backlogMount: string, ref: ParsedRef): Promise<string | null> {
   const id = Number(ref.id);
-  const [file] = await db.select({ fileName: attachment.fileName, text: attachment.text }).from(attachment).where(eq(attachment.id, id));
+  const [file] = await db.select({ fileName: attachment.fileName, text: attachment.text, sizeBytes: attachment.sizeBytes }).from(attachment).where(eq(attachment.id, id));
 
   if (!file) {
     return null;
   }
 
-  return file.text ?? `${attachmentRef(id)} (${file.fileName}) has no text: images can't be read yet.`;
+  return file.text ?? noTextAnswer(attachmentRef(id), file.fileName, file.sizeBytes);
 }
 
 // TC-<id>: a case that tests several PBIs has a row per PBI; the latest read is shown, with every PBI it tests.

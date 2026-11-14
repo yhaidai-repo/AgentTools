@@ -1,5 +1,5 @@
 import { NEW_TASK_VALUES, enabledRepos } from "@powerloom/core";
-import { ACCEPTED_EXTENSIONS } from "@powerloom/attachments";
+import { ACCEPT_ANY_FILE } from "@powerloom/attachments";
 import { TaskForm } from "@powerloom/ui";
 import { loadCustomTaskTypes, userTaskTypes } from "@/lib/taskTypes";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
@@ -24,7 +24,7 @@ export default async function NewTaskPage() {
     <>
       <Breadcrumbs crumbs={[{ label: "Tasks", href: "/tasks" }, { label: "New task" }]} />
       <h1>New task</h1>
-      <TaskForm action={saveTaskAction} values={NEW_TASK_VALUES} types={await userTaskTypes()} customTypes={await loadCustomTaskTypes()} repos={repos} accept={ACCEPTED_EXTENSIONS.join(",")} cancelHref="/tasks" showSchedule />
+      <TaskForm action={saveTaskAction} values={NEW_TASK_VALUES} types={await userTaskTypes()} customTypes={await loadCustomTaskTypes()} repos={repos} accept={ACCEPT_ANY_FILE} cancelHref="/tasks" showSchedule />
     </>
   );
 }

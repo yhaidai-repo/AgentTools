@@ -5,9 +5,10 @@ using PowerLoom.Infrastructure.Text;
 
 namespace PowerLoom.Infrastructure.Attachments;
 
-// Converts an upload into the text agents read (null for an image). Every reason a file can't be used is returned,
-// never swallowed. A file of another type is read when it is plain text (e.g. an EDI response, JSON, a log),
-// user decision 2026-10-15.
+// Converts an upload into the text agents read (null for an image, and for any file that is not text). Every reason a file can't be used is
+// returned, never swallowed. A file of a type with no reader is read when it is plain text (e.g. an EDI response, JSON, a log), user decision
+// 2026-10-15; any other (an archive, a program, a document of another type) is not refused: it is stored as bytes with no text, to be copied into
+// the sandbox and inspected there (user decision 2026-11-15). Only an empty file and one over the size limit are refused.
 public static class AttachmentText
 {
     private static readonly Dictionary<string, Func<byte[], string>> Readers = new()
@@ -27,7 +28,7 @@ public static class AttachmentText
     public static Outcome<ExtractedText> Extract(UploadedFile file)
     {
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        var problem = Check(file, extension);
+        var problem = Check(file);
 
         if (problem is not null)
             return Outcome<ExtractedText>.Failure(Problem.Invalid(problem));
@@ -35,10 +36,10 @@ public static class AttachmentText
         if (AttachmentLimits.ImageExtensions.Contains(extension))
             return Outcome<ExtractedText>.Success(new ExtractedText(null));
 
-        return Read(file, Readers.GetValueOrDefault(extension, PlainText));
+        return Readers.TryGetValue(extension, out var reader) ? Read(file, reader) : Outcome<ExtractedText>.Success(new ExtractedText(PlainTextOrNull(file.Bytes)));
     }
 
-    private static string? Check(UploadedFile file, string extension)
+    private static string? Check(UploadedFile file)
     {
         if (file.Bytes.Length == 0)
             return $"{file.FileName} is empty.";
@@ -46,21 +47,22 @@ public static class AttachmentText
         if (file.Bytes.Length > AttachmentLimits.MaxBytes)
             return $"{file.FileName} is larger than {AttachmentLimits.MaxBytes / 1024 / 1024} MB.";
 
-        var isAccepted = AttachmentLimits.AcceptedExtensions.Contains(extension) || IsPlainText(file.Bytes);
-
-        return isAccepted ? null : $"{file.FileName}: unsupported file type. Use {string.Join(", ", AttachmentLimits.AcceptedExtensions)}, or a plain-text file.";
+        return null;
     }
 
-    // Valid UTF-8 without control characters other than tabs and line breaks: binary formats have both.
-    private static bool IsPlainText(byte[] bytes)
+    // The text of a file of a type with no reader, or null when it is not text: valid UTF-8 without control characters other than tabs and line
+    // breaks (binary formats have both), and not just white space.
+    private static string? PlainTextOrNull(byte[] bytes)
     {
         try
         {
-            return !PlainText(bytes).Any(IsBinaryControl);
+            var text = PlainText(bytes);
+
+            return text.Any(IsBinaryControl) || text.Trim().Length == 0 ? null : text.Trim();
         }
         catch (DecoderFallbackException)
         {
-            return false;
+            return null;
         }
     }
 

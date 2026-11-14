@@ -130,7 +130,7 @@ public sealed class PbiNotesRenderer(PowerLoomDbContext db, BacklogFiles files, 
     private async Task WriteItemsAsync(string vault, NoteTemplateSet noteTemplates, PbiPlaces places, IReadOnlyList<LocalItem> items, int adoId, IReadOnlyList<VaultAttachment> attachments, CancellationToken cancellation)
     {
         foreach (var item in items)
-            await PublishItemAsync(vault, noteTemplates, places, item, attachments.Where(entry => entry.ItemId == item.Id).Select(entry => entry.VaultName).ToList(), adoId, cancellation);
+            await PublishItemAsync(vault, noteTemplates, places, item, attachments.Where(entry => entry.ItemId == item.Id).Select(entry => entry.Link).ToList(), adoId, cancellation);
 
         await db.SaveChangesAsync(cancellation);
     }

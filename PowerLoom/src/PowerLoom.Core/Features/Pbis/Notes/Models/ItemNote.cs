@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace PowerLoom.Features.Pbis.Notes.Models;
 
 // An item as its note shows it. `Resolution`: the person's answer (question) or outcome note (human task).
-// `Attachments`: vault file names of the uploads that came with the answer.
+// `Attachments`: how the note refers to the uploads that came with the answer (a vault link, or a line for a file not copied there).
 public sealed record ItemNote(
     string Id,
     string Kind,

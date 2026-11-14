@@ -70,8 +70,8 @@ public sealed class TaskNotesRenderer(PowerLoomDbContext db, BacklogFiles files,
 
     private async Task WriteNoteAsync(LocalItem item, NoteTemplateSet noteTemplates, string path, CancellationToken cancellation)
     {
-        var names = await VaultAttachments.NamesOfItemAsync(db, item.Id, cancellation);
-        var note = new ItemNote(item.Id, item.Kind, 0, item.ParentId, item.Title, Labels.TranslateMemberName(item.Status.ToString()), item.Assignee, item.Body, NoteJson.Element(item.Data), item.Resolution, names, item.CreatedByRun, item.CreatedAt, item.UpdatedAt);
+        var links = await VaultAttachments.LinksOfItemAsync(db, item.Id, cancellation);
+        var note = new ItemNote(item.Id, item.Kind, 0, item.ParentId, item.Title, Labels.TranslateMemberName(item.Status.ToString()), item.Assignee, item.Body, NoteJson.Element(item.Data), item.Resolution, links, item.CreatedByRun, item.CreatedAt, item.UpdatedAt);
 
         await files.WriteNoteAsync(item.Vault, path, notesSection => ItemNoteRenderer.Render(noteTemplates, note, notesSection), cancellation);
         item.VaultPath = path;
@@ -103,7 +103,7 @@ public sealed class TaskNotesRenderer(PowerLoomDbContext db, BacklogFiles files,
 
     private async Task WriteFilesAsync(LocalItem item, string taskFolder, CancellationToken cancellation)
     {
-        var pending = await db.Attachments.Where(row => row.ItemId == item.Id && row.VaultPath == null).ToListAsync(cancellation);
+        var pending = await VaultAttachments.PendingAsync(db, row => row.ItemId == item.Id, cancellation);
 
         foreach (var row in pending)
             await VaultAttachments.WriteFileAsync(files, item.Vault, row, taskFolder, logger, cancellation);

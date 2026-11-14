@@ -114,7 +114,7 @@ function describe(entry: AttachmentSummary): string {
   const parts = [
     entry.sourceUrl ? `content of ${entry.sourceUrl}` : null,
     entry.itemId ? `for ${entry.itemId}` : null,
-    entry.textChars === null ? "no text (image)" : `${entry.textChars} chars`,
+    entry.textChars === null ? "no text" : `${entry.textChars} chars`,
   ];
 
   return ` (${parts.filter(Boolean).join("; ")})`;

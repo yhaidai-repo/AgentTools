@@ -25,6 +25,7 @@ const SANDBOX_ACTIONS: Record<string, Record<string, SandboxAction>> = {
     restore: async (sandbox, _request, parts) => sandbox.packages.progress(parts[3] ?? ""),
   },
   PUT: {
+    copies: async (sandbox, request, parts) => sandbox.copies.copy(parts[3] ?? "", request),
     repos: async (sandbox, request, parts, url) => sandbox.repos.import(parts[3] ?? "", request, url.searchParams.get("message") || "base"),
     files: async (sandbox, request) => sandbox.files.writeFile(writeFileRequest(await readJson(request))),
     restore: async (sandbox, request, parts, url) => sandbox.packages.restore(sandbox.info, { repo: parts[3] ?? "", target: url.searchParams.get("target") ?? "" }, request, restoreOptions(request)),

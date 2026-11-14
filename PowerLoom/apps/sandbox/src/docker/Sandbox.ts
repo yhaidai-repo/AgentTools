@@ -7,6 +7,7 @@ import type { SandboxConfig } from "../models/SandboxConfig";
 import { SessionRegistry } from "../sessions/SessionRegistry";
 import { CommandRunner } from "./CommandRunner";
 import { ContainerExec } from "./ContainerExec";
+import { CopiedFiles } from "../files/CopiedFiles";
 import { DiskWatch } from "./DiskWatch";
 import { FileExport } from "./FileExport";
 import { PackageRestore } from "./PackageRestore";
@@ -20,6 +21,7 @@ export class Sandbox {
   readonly repos: RepoImporter;
   readonly packages: PackageRestore;
   readonly exports: FileExport;
+  readonly copies: CopiedFiles;
 
   constructor(
     readonly info: SandboxInfo,
@@ -37,6 +39,7 @@ export class Sandbox {
     this.files = new FileEditor(new ContainerFileStore(exec), folders);
     this.repos = new RepoImporter(exec);
     this.exports = new FileExport(exec);
+    this.copies = new CopiedFiles(exec);
     this.packages = new PackageRestore(docker, config, restores, packagesVolume.name);
   }
 

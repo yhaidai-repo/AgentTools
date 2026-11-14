@@ -1,6 +1,7 @@
 import type { CustomizationLook, ShellHost, ShellHostCall, ShellRouted } from "@agenttools/runtime";
 import { WORKSPACE, type BackgroundStarted, type CommandResult } from "@powerloom/sandbox";
 import { exitCodeOf } from "./buildRunLog";
+import { withUntrustedNote } from "./untrustedNote";
 import { customizationLookCommand, parseCustomizationLook } from "./customizationLook";
 import { folderInMount } from "./mountedFolder";
 import type { RunSandboxHandle } from "./RunSandboxHandle";
@@ -72,7 +73,7 @@ export class SandboxShell implements ShellHost {
         throw new Error(answer.message);
       }
 
-      return { exitCode: exitCodeOf(answer.value), output: outputOf(answer.value), ...this.folderAfter(answer.value) };
+      return { exitCode: exitCodeOf(answer.value), output: withUntrustedNote(this.handle.state, outputOf(answer.value)), ...this.folderAfter(answer.value) };
     } finally {
       stop();
     }
@@ -85,7 +86,7 @@ export class SandboxShell implements ShellHost {
       throw new Error(answer.message);
     }
 
-    return { exitCode: answer.value.running ? 0 : answer.value.exitCode ?? NOT_RUN_EXIT_CODE, output: backgroundText(answer.value) };
+    return { exitCode: answer.value.running ? 0 : answer.value.exitCode ?? NOT_RUN_EXIT_CODE, output: withUntrustedNote(this.handle.state, backgroundText(answer.value)) };
   }
 
   // The run's abort stops the call in the sandbox, not only the wait for it.

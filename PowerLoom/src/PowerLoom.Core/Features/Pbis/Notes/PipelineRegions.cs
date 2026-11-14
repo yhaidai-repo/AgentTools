@@ -88,7 +88,7 @@ public static class PipelineRegions
         if (attachments.Count == 0)
             return null;
 
-        var lines = attachments.Select(entry => $"| [[{entry.VaultName}]] | {(entry.ItemId is null ? NoteText.Empty : $"[[{entry.ItemId}]]")} | {entry.SourceUrl ?? NoteText.Empty} |");
+        var lines = attachments.Select(entry => $"| {NoteText.EscapeCell(entry.Link)} | {(entry.ItemId is null ? NoteText.Empty : $"[[{entry.ItemId}]]")} | {entry.SourceUrl ?? NoteText.Empty} |");
 
         return string.Join("\n", new[] { "**Attachments**", "", "| File | For | Content of |", "|---|---|---|" }.Concat(lines));
     }

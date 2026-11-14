@@ -3,7 +3,7 @@
     {
       "name": "general",
       "image": "${COMPOSE_PROJECT_NAME}-sandbox:${IMAGE_TAG:-dev}",
-      "description": ".NET SDKs 10 and 9 (runtime 8 too), Node 24, Deno, Python 3, PowerShell 7, git, ripgrep, jq"
+      "description": ".NET SDKs 10 and 9 (runtime 8 too), Node 24, Deno, Python 3, PowerShell 7, git, ripgrep, jq, file, unzip, 7z, tar, strings, xxd, hexdump, exiftool"
     }
   ]
 }

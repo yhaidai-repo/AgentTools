@@ -55,7 +55,7 @@ export class SandboxRegistry {
 
     await this.createPackagesVolume(packages, id, request);
 
-    const containerId = await this.startContainer(sandboxContainerOptions(this.config, image.image, packages.name, id, request.owner, expiresAt, worktree), packages);
+    const containerId = await this.startContainer(sandboxContainerOptions(this.config, image.image, packages.name, id, request.owner, expiresAt, worktree, request.scratch === true), packages);
     const info = { id, owner: request.owner, expiresAt: expiresAt.toISOString(), workspace: WORKSPACE, image: image.image, toolchains: await this.toolchainsOf(image) };
     const sandbox = new Sandbox(info, containerId, packages, this.docker, this.config, this.restores, request.worktree ?? null);
 

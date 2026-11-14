@@ -1,4 +1,4 @@
-import { ACCEPTED_EXTENSIONS } from "@powerloom/attachments";
+import { ACCEPT_ANY_FILE } from "@powerloom/attachments";
 import type { ItemPage } from "@powerloom/core";
 import { ItemView, type ItemActions, type ItemParts } from "@powerloom/ui";
 import { RunWatch } from "@/components/RunWatch";
@@ -20,7 +20,7 @@ export async function WebItemView({ page, chosen }: { page: ItemPage; chosen: st
     RerunButton: RerunTaskButton,
     CancelButton: CancelTaskButton,
     DeleteButton: DeleteItemButton,
-    accept: ACCEPTED_EXTENSIONS.join(","),
+    accept: ACCEPT_ANY_FILE,
     continueAction: <ContinueItem item={page.detail.item} />,
     watch: <RunWatch />,
   };

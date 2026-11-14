@@ -1,4 +1,4 @@
-import { ACCEPTED_EXTENSIONS } from "@powerloom/attachments";
+import { ACCEPT_ANY_FILE } from "@powerloom/attachments";
 import { enabledRepos } from "@powerloom/core";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { NoVault } from "@/components/NoVault";
@@ -21,7 +21,7 @@ export default async function NewPbiPage() {
     <>
       <Breadcrumbs crumbs={[{ label: "Backlog", href: "/pbis" }, { label: "New PBI" }]} />
       <h1>New PBI</h1>
-      <NewPbiForm vault={vault} repos={(await enabledRepos(getDb(), vault)).map((row) => row.name)} accept={ACCEPTED_EXTENSIONS.join(",")} />
+      <NewPbiForm vault={vault} repos={(await enabledRepos(getDb(), vault)).map((row) => row.name)} accept={ACCEPT_ANY_FILE} />
     </>
   );
 }

@@ -9,6 +9,7 @@ import { refusalOf } from "./commandRefusals";
 import type { RunSandbox } from "./models/RunSandbox";
 import type { SandboxAccess } from "./models/SandboxAccess";
 import { failure, noSandbox, resourceOf } from "./sandboxResults";
+import { withUntrustedNote } from "./untrustedNote";
 
 const DEFAULT_YIELD_MS = 10_000;
 const MAX_YIELD_MS = 30_000;
@@ -52,7 +53,7 @@ function execCommandTool(deps: AgentDeps, context: OutsideAccessContext, access:
 
       const answer = await access.client.startSession(sandbox.info.id, { command: input.cmd, cwd: input.workdir, yieldMs: input.yield_time_ms ?? DEFAULT_YIELD_MS, maxChars: maxChars(input.max_output_tokens) });
 
-      return answer.ok ? sessionText(answer.value) : failure(answer);
+      return answer.ok ? sessionText(answer.value, sandbox) : failure(answer);
     },
   });
 }
@@ -77,7 +78,7 @@ function writeStdinTool(deps: AgentDeps, context: OutsideAccessContext, access: 
 
       const answer = await access.client.writeStdin(sandbox.info.id, input.session_id, { chars: input.chars, yieldMs: input.yield_time_ms ?? DEFAULT_YIELD_MS, maxChars: maxChars(input.max_output_tokens) });
 
-      return answer.ok ? sessionText(answer.value) : failure(answer);
+      return answer.ok ? sessionText(answer.value, sandbox) : failure(answer);
     },
   });
 }
@@ -86,8 +87,8 @@ function maxChars(tokens: number | undefined): number {
   return (tokens ?? DEFAULT_OUTPUT_TOKENS) * CHARS_PER_TOKEN;
 }
 
-function sessionText(output: SessionOutput): OutsideToolResult {
+function sessionText(output: SessionOutput, sandbox: RunSandbox): OutsideToolResult {
   const status = output.running ? `Process running with session ID ${output.sessionId}` : `Process exited with code ${output.exitCode ?? "unknown"}`;
 
-  return { text: `${status}\nOutput:\n${output.output}`, truncated: output.truncated };
+  return { text: withUntrustedNote(sandbox, `${status}\nOutput:\n${output.output}`), truncated: output.truncated };
 }
