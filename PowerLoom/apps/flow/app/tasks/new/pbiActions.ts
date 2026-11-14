@@ -1,6 +1,6 @@
 "use server";
 
-import { createPbiCommand, formText, parsePbiReference, readUploads } from "@powerloom/core";
+import { createPbiCommand, formText, parsePbiReference, readUploads, uploadsProblem } from "@powerloom/core";
 import type { ActionResult } from "@powerloom/ui";
 import { redirect } from "next/navigation";
 import { flowCommandContext, runFlowCommand } from "@/lib/commandContext";
@@ -8,12 +8,19 @@ import { requireVault } from "@/lib/currentVault";
 import { pbiUrl } from "@/lib/webUrl";
 
 // Flow's New item for a PBI (plan AB): PowerLoom's own work item, filed under a parent of any depth when one is given, with its
-// files; its Flow page opens. A refused file does not undo the PBI: the page opens and says what was refused.
+// files; its Flow page opens. A file the backend would refuse creates nothing (checked first); one it refuses anyway does not undo
+// the PBI: the page opens and says what was refused.
 export async function createPbiAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const parent = parentOf(form);
 
   if (!parent.ok) {
     return { ok: false, message: parent.error };
+  }
+
+  const refused = await uploadsProblem(flowCommandContext(), await readUploads(form, "files"));
+
+  if (refused !== null) {
+    return { ok: false, message: refused };
   }
 
   const created = await runFlowCommand(createPbiCommand, {

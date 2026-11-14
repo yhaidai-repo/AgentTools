@@ -18,7 +18,8 @@ public static class TaskRerun
     private const string Actor = "human";
     private const string EmptyHeldBy = "[]";
 
-    public static bool IsRerunnable(LocalItem item) => IsAgentTask(item) && (item.Status is ItemStatus.Done or ItemStatus.Blocked || HasFailed(item));
+    // A task waiting for its flow stays held: reopening it would hand it to the dispatcher outside the flow.
+    public static bool IsRerunnable(LocalItem item) => IsAgentTask(item) && !FlowTasks.IsWaitingForFlow(item) && (item.Status is ItemStatus.Done or ItemStatus.Blocked || HasFailed(item));
 
     public static bool IsAgentTask(LocalItem item) => AgentStages.AgentIdOf(item.Assignee) is not null && item.Kind != ItemKinds.ResearchResult;
 
@@ -30,11 +31,19 @@ public static class TaskRerun
         var task = await ItemScope.FindAsync(db, adoId, itemId, cancellation);
 
         if (task is null || !IsRerunnable(task))
-            return Outcome<string>.Failure(Problem.Conflict($"{itemId} isn't a finished or failed agent task of {ItemScope.PbiLabel(adoId)}."));
+            return Outcome<string>.Failure(RefusalOf(task, adoId, itemId));
 
         await ReopenAsync(db, task, startOver, cancellation);
 
         return Outcome<string>.Success(task.Id);
+    }
+
+    private static Problem RefusalOf(LocalItem? task, int? adoId, string itemId)
+    {
+        if (task is not null && FlowTasks.IsWaitingForFlow(task))
+            return Problem.Conflict($"{itemId} waits for flow {FlowTasks.HeldForOf(task.Data)}; run it from that flow's Run popover.");
+
+        return Problem.Conflict($"{itemId} isn't a finished or failed agent task of {ItemScope.PbiLabel(adoId)}.");
     }
 
     // The reopening itself, for a task the caller has found and checked (a flow execution's re-run reopens a cancelled one too).

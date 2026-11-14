@@ -10,6 +10,7 @@ using PowerLoom.Features.Agents.Dispatch;
 using PowerLoom.Features.Flows.Engine;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Features.Tasks.CloseItem.Models;
+using PowerLoom.Features.Tasks.CreateTask.Models;
 using PowerLoom.Infrastructure.Scheduling;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
@@ -360,6 +361,53 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(1, await ExecutionCountAsync(flow.Id));
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{taken.Id}/cancel").Receive<FlowExecutionView>();
+    }
+
+    // New task → Create and run: the task is created for the flow's first agent and blocked, so no dispatch runs it; the flow's
+    // start claims it (open, hold cleared, markers set). The hold only keeps the dispatcher off, so another flow's start takes it too.
+    [Fact]
+    public async Task A_task_created_for_a_flow_waits_blocked_for_its_first_agent_until_a_flow_claims_it()
+    {
+        var flow = await SaveFlowAsync("Held for it", Linear(Builder));
+        var other = await SaveFlowAsync("Held for another", Linear(Planner));
+        var held = await CreateForFlowAsync(flow.Id);
+        var heldForOther = await CreateForFlowAsync(other.Id);
+        var waiting = await LoadTaskAsync(held);
+
+        Assert.Equal(($"agent:{Builder}", ItemStatus.Blocked, flow.Id, "user"), (waiting.Assignee, waiting.Status, FlowTasks.HeldForOf(waiting.Data), Text(JsonDocument.Parse(waiting.Data!).RootElement, "createdBy")));
+        Assert.Equal(["Waits for its flow Held for it to start."], JsonSerializer.Deserialize<string[]>(waiting.HeldBy)!);
+        Assert.Equal(($"agent:{Planner}", ItemStatus.Blocked), ((await LoadTaskAsync(heldForOther)).Assignee, (await LoadTaskAsync(heldForOther)).Status));
+        Assert.DoesNotContain(held, await OpenTaskIdsAsync(Builder));
+
+        var (execution, _) = await RunAsync(flow.Id, TaskTarget(held));
+        var claimed = await LoadTaskAsync(held);
+        var data = JsonDocument.Parse(claimed.Data!).RootElement;
+
+        Assert.Equal(("running", held), (execution.Status, execution.ItemId));
+        Assert.Equal(($"agent:{Builder}", Planning, ItemStatus.Open, "[]"), (claimed.Assignee, claimed.Kind, claimed.Status, claimed.HeldBy));
+        Assert.Equal((execution.Id, "plan", $"{execution.Id}:plan", flow.Id), (Text(data, "flowExecutionId"), Text(data, "flowNodeId"), Text(data, "key"), Text(data, "forFlow")));
+        Assert.Equal(ItemStatus.Blocked, (await LoadTaskAsync(heldForOther)).Status);
+
+        var (otherStart, _) = await RunAsync(flow.Id, TaskTarget(heldForOther));
+        var taken = await LoadTaskAsync(heldForOther);
+
+        Assert.Equal(("running", heldForOther), (otherStart.Status, otherStart.ItemId));
+        Assert.Equal(($"agent:{Builder}", ItemStatus.Open, "[]", otherStart.Id), (taken.Assignee, taken.Status, taken.HeldBy, FlowTasks.ExecutionIdOf(taken.Data)));
+
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{otherStart.Id}/cancel").Receive<FlowExecutionView>();
+    }
+
+    [Fact]
+    public async Task A_task_for_a_flow_that_is_not_in_the_vault_is_refused()
+    {
+        var result = await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(new CreateTaskRequest(PowerLoomHost.Vault, "research", "Write the report", "Describe the report", null, null, null, FlowId: "no-such-flow")).ToUrl("/api/tasks");
+            scenario.StatusCodeShouldBe(404);
+        });
+
+        Assert.Contains($"Flow no-such-flow isn't in vault {PowerLoomHost.Vault}.", await result.ReadAsTextAsync());
     }
 
     [Fact]
@@ -915,6 +963,23 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
 
         return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.AsNoTracking().SingleAsync(item => item.Id == id);
+    }
+
+    private async Task<string> CreateForFlowAsync(string flowId)
+    {
+        var request = new CreateTaskRequest(PowerLoomHost.Vault, "research", "Write the report", "Describe the report", null, null, null, FlowId: flowId);
+        var created = await host.Host.PostJson(request, "/api/tasks").Receive<CreatedTask>();
+
+        return created!.Id;
+    }
+
+    // Every open task a person's run of the agent could start.
+    private async Task<List<string>> OpenTaskIdsAsync(string agentId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        return await OpenAgentTasks.IdsAsync(db, agentId, [ItemKinds.Research], explicitRun: true, CancellationToken.None);
     }
 
     private async Task<List<CronEntry>> CronEntriesAsync()

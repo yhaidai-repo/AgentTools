@@ -2160,6 +2160,52 @@
         }
       }
     },
+    "/api/attachments/check": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Pbis.Attachments.CheckAttachmentsEndpoint"
+        ],
+        "summary": "POST_api_attachments_check",
+        "description": "POST_api_attachments_check",
+        "operationId": "POST_api_attachments_check",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "required": [
+                  "files"
+                ],
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "$ref": "#/components/schemas/IFormFileCollection"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "files"
+                ],
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "$ref": "#/components/schemas/IFormFileCollection"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/import-sources": {
       "put": {
         "tags": [
@@ -7529,6 +7575,12 @@
                 "$ref": "#/components/schemas/RunConfig"
               }
             ]
+          },
+          "flowId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -11767,6 +11819,9 @@
     },
     {
       "name": "PowerLoom.Features.Pbis.Attachments.AttachmentsEndpoint"
+    },
+    {
+      "name": "PowerLoom.Features.Pbis.Attachments.CheckAttachmentsEndpoint"
     },
     {
       "name": "PowerLoom.Features.ImportSources.SourceSettings.SourceSettingsEndpoint"

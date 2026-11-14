@@ -17,6 +17,11 @@ describe("isRerunnableTask", () => {
     assert.equal(isRerunnableTask(task({ heldBy: ["rate limited; agents are paused until the limit resets"] })), true);
   });
 
+  it("not on a task that waits, blocked, for a flow to take it; once in an execution its re-run is the flow's as before", () => {
+    assert.equal(isRerunnableTask(task({ status: "blocked", data: { forFlow: "FL-003" } })), false);
+    assert.equal(isRerunnableTask(task({ status: "blocked", data: { forFlow: "FL-003", flowExecutionId: "FX-001" } })), true);
+  });
+
   it("not on a fresh open task, a running one, a human task or a research result", () => {
     assert.equal(isRerunnableTask(task({})), false);
     assert.equal(isRerunnableTask(task({ status: "in-progress", attempts: 1 })), false);

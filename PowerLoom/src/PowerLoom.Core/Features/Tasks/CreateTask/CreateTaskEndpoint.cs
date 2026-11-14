@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using PowerLoom.Contracts;
+using PowerLoom.Features.Flows;
 using PowerLoom.Features.Tasks.CreateTask.Models;
 using PowerLoom.Infrastructure.Http;
 using PowerLoom.Persistence;
@@ -21,7 +22,7 @@ public static class CreateTaskEndpoint
         if (!await db.VaultExistsAsync(request.Vault, cancellation))
             return Problem.NotFound($"{request.Vault} isn't a vault.").ToProblemResult();
 
-        var task = NewTaskOf(request);
+        var task = await NewTaskOfAsync(request, db, cancellation);
 
         if (!task.Ok)
             return task.Problem.ToProblemResult();
@@ -39,6 +40,23 @@ public static class CreateTaskEndpoint
         await PbiChanges.PublishItemAsync(db, bus, created.Value.PbiId, created.Value.Id, ActorOf(request), cancellation);
 
         return TypedResults.Ok(created.Value);
+    }
+
+    private static async Task<Outcome<NewTask>> NewTaskOfAsync(CreateTaskRequest request, PowerLoomDbContext db, CancellationToken cancellation)
+    {
+        var task = NewTaskOf(request);
+
+        return task.Ok ? await HeldForFlowAsync(request, task.Value, db, cancellation) : task;
+    }
+
+    private static async Task<Outcome<NewTask>> HeldForFlowAsync(CreateTaskRequest request, NewTask task, PowerLoomDbContext db, CancellationToken cancellation)
+    {
+        if (string.IsNullOrWhiteSpace(request.FlowId))
+            return Outcome<NewTask>.Success(task);
+
+        var hold = await FlowHolds.OfAsync(db, request.Vault, request.FlowId.Trim(), cancellation);
+
+        return hold.Ok ? Outcome<NewTask>.Success(task with { HeldFor = hold.Value }) : Outcome<NewTask>.Failure(hold.Problem);
     }
 
     private static Outcome<NewTask> NewTaskOf(CreateTaskRequest request)

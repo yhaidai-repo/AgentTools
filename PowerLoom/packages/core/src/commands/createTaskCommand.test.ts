@@ -43,6 +43,15 @@ describe("task_create with a run config", () => {
     assert.deepEqual(sent.map((task) => task.runConfig), [{ approval: "auto", createTasks: ["planning"], mustHandOff: ["planning"] }, null]);
   });
 
+  it("names the flow a task waits for only when the caller says a flow starts for it next", async () => {
+    const sent: { runConfig?: unknown; flowId?: unknown }[] = [];
+
+    await runCommand(createTaskCommand, recording(sent), { ...plain, flowId: "FL-003" });
+    await runCommand(createTaskCommand, recording(sent), plain);
+
+    assert.deepEqual(sent.map((task) => task.flowId), ["FL-003", null]);
+  });
+
   it("refuses an unknown approval mode and a run config on a schedule, creating nothing", async () => {
     const sent: { runConfig?: unknown }[] = [];
 

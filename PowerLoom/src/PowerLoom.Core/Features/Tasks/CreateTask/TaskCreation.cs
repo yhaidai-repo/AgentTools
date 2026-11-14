@@ -64,18 +64,28 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         if (type is null)
             return Outcome<CreatedTask>.Failure(UnknownType(task, types));
 
-        var problem = await TypeProblemAsync(task, type, cancellation) ?? (task.ForFlow ? null : await OpenTaskProblemAsync(task, type, cancellation));
+        var problem = await TypeProblemAsync(task, type, cancellation) ?? (IsFlowTask(task) ? null : await OpenTaskProblemAsync(task, type, cancellation));
 
         if (problem is not null)
             return Outcome<CreatedTask>.Failure(problem);
 
         var id = await NextIdAsync(task, type, cancellation);
 
-        db.LocalItems.Add(new LocalItem { Id = id, Kind = type.Kind, PbiId = task.PbiId, Vault = task.Vault, Title = task.Title.Trim(), Status = ItemStatus.Open, Assignee = AgentStages.AnyAgent, Body = task.Description.Trim(), Data = DataOf(task, type), HeldBy = "[]" });
+        db.LocalItems.Add(new LocalItem { Id = id, Kind = type.Kind, PbiId = task.PbiId, Vault = task.Vault, Title = task.Title.Trim(), Status = StatusOf(task), Assignee = AssigneeOf(task), Body = task.Description.Trim(), Data = DataOf(task, type), HeldBy = HeldByOf(task) });
         await db.SaveChangesAsync(cancellation);
 
         return Outcome<CreatedTask>.Success(new CreatedTask(id, task.PbiId));
     }
+
+    private static bool IsFlowTask(NewTask task) => task.ForFlow || task.HeldFor is not null;
+
+    // A task held for a flow is pinned to the flow's first agent, as the flow's claim would pin it, and blocked: the dispatcher
+    // starts pinned tasks too, but only open ones.
+    private static ItemStatus StatusOf(NewTask task) => task.HeldFor is null ? ItemStatus.Open : ItemStatus.Blocked;
+
+    private static string AssigneeOf(NewTask task) => task.HeldFor is null ? AgentStages.AnyAgent : AgentStages.AssigneeOf(task.HeldFor.AgentId);
+
+    private static string HeldByOf(NewTask task) => task.HeldFor is null ? "[]" : JsonSerializer.Serialize(new[] { task.HeldFor.Reason }, Json);
 
     // A fix task is made from a review's open comments (review_createFixTask, the review page): a task form or a schedule would make one without them.
     public static Problem? FromFormProblem(NewTask task) => TaskActions.StartedByHand.Contains(task.Type) ? Problem.Invalid($"A {task.Type} task is made from a review's open comments (review_createFixTask), not from the task form or a schedule.") : null;
@@ -207,6 +217,9 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
 
         if (task.RunConfig is not null)
             data[RunConfigs.Key] = RunConfigs.ToElement(task.RunConfig);
+
+        if (task.HeldFor is not null)
+            data[FlowTasks.HeldFor] = task.HeldFor.FlowId;
 
         if (task.ScheduleId is not null)
         {
