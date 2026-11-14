@@ -22,8 +22,20 @@ function Invoke-WithComposeEnvironment([string[]]$arguments, [string]$imageTag, 
 # compose command, the exec into the database included, targets the project and files of this folder.
 function Clear-ComposeOptions {
     foreach ($name in 'COMPOSE_PROJECT_NAME', 'COMPOSE_FILE', 'COMPOSE_ENV_FILES') {
-        [Environment]::SetEnvironmentVariable($name, $null)
+        Set-ProcessVariable $name $null
     }
+}
+
+# PowerShell passes $null to a [string] parameter as "", so SetEnvironmentVariable would leave an empty variable, and compose
+# reads an empty COMPOSE_FILE or COMPOSE_ENV_FILES as this folder. A variable without a value is removed instead.
+function Set-ProcessVariable([string]$name, $value) {
+    if ([string]::IsNullOrEmpty($value)) {
+        Remove-Item "Env:$name" -ErrorAction SilentlyContinue
+
+        return
+    }
+
+    Set-Item "Env:$name" $value
 }
 
 # Compose resolves the project the deployment will act on: -p (as COMPOSE_PROJECT_NAME) when given, else the live `powerloom`.
@@ -49,7 +61,7 @@ function Get-ComposeEnvironment {
 
 function Restore-ComposeEnvironment([hashtable]$saved) {
     foreach ($name in $saved.Keys) {
-        [Environment]::SetEnvironmentVariable($name, $saved[$name])
+        Set-ProcessVariable $name $saved[$name]
     }
 }
 
