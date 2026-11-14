@@ -13,6 +13,7 @@ import { worktreeMounts } from "./worktreeMounts";
 
 const TOOLCHAINS_LABEL = "powerloom.toolchains";
 const MAX_TTL_MINUTES = 24 * 60;
+const NOT_FOUND = 404;
 
 // The open sandboxes, in memory: the service removes every sandbox container of its stack at its start (removeLeftovers), so a
 // container always has its entry here, and a sandbox never outlives its expiry (reap).
@@ -99,15 +100,24 @@ export class SandboxRegistry {
     return [...this.sandboxes.values()].filter((sandbox) => sandbox.info.owner.startsWith(ownerPrefix)).map(({ info }) => ({ id: info.id, owner: info.owner, expiresAt: info.expiresAt }));
   }
 
-  /** Removes the sandboxes `isGone` picks; returns their owners. */
+  /** Removes the sandboxes `isGone` picks; returns the owners of those that are gone. One whose container could not be removed stays in the registry (the reaper
+   *  and the next call try again) and is not in the answer. */
   async removeWhere(isGone: (sandbox: Sandbox) => boolean): Promise<string[]> {
-    const gone = [...this.sandboxes.values()].filter(isGone);
+    const picked = [...this.sandboxes.values()].filter(isGone);
+    const owners: string[] = [];
 
-    for (const sandbox of gone) {
-      await this.remove(sandbox);
+    for (const sandbox of picked) {
+      if ((await this.remove(sandbox)).ok) {
+        owners.push(sandbox.info.owner);
+      }
     }
 
-    return gone.map((sandbox) => sandbox.info.owner);
+    return owners;
+  }
+
+  /** Removes one sandbox. It fails, and the sandbox stays registered, when Docker could not remove its container: its processes may still be running. */
+  removeSandbox(sandbox: Sandbox): Promise<Outcome<string>> {
+    return this.remove(sandbox);
   }
 
   reap(): Promise<string[]> {
@@ -141,16 +151,25 @@ export class SandboxRegistry {
     return (labels?.[SANDBOX_STACK_LABEL] ?? "") === this.config.ownerPrefix;
   }
 
-  private async remove(sandbox: Sandbox): Promise<void> {
-    this.sandboxes.delete(sandbox.info.id);
+  // The entry goes only once the container is gone (one that is already gone counts): a container that could not be removed keeps running, and an entry that
+  // was deleted anyway would hide it from the reaper and from every later call.
+  private async remove(sandbox: Sandbox): Promise<Outcome<string>> {
     sandbox.commands.closeSessions();
 
     try {
       await this.docker.getContainer(sandbox.containerId).remove({ force: true, v: true });
-      await this.removeOwnPackages(sandbox.packagesVolume);
     } catch (error) {
-      console.error(`removing the sandbox of ${sandbox.info.owner} failed:`, error);
+      if ((error as { statusCode?: number }).statusCode !== NOT_FOUND) {
+        console.error(`removing the sandbox of ${sandbox.info.owner} failed:`, error);
+
+        return { ok: false, reason: `The sandbox's container could not be removed (${error instanceof Error ? error.message : String(error)}); its processes may still be running.` };
+      }
     }
+
+    this.sandboxes.delete(sandbox.info.id);
+    await this.removeOwnPackages(sandbox.packagesVolume).catch((error) => console.error(`removing the packages of the sandbox of ${sandbox.info.owner} failed:`, error));
+
+    return { ok: true, value: sandbox.info.owner };
   }
 
   // A shared cache stays for the vault's next sandbox; it is in use while another of its sandboxes is open.

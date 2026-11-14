@@ -1,4 +1,5 @@
 import type { BackgroundRequest, BackgroundStarted, CommandRequest, CommandResult, EditApplied, EditRequest, FileRead, FileWritten, ReadFileRequest, SandboxAnswer, SandboxClient, SandboxInfo, SandboxWorktree, WriteFileRequest } from "@powerloom/sandbox";
+import { CallsInFlight } from "./CallsInFlight";
 import type { RunSandbox } from "./models/RunSandbox";
 import type { RunSandboxIdentity } from "./models/RunSandboxIdentity";
 import type { RunWorktree } from "./models/RunWorktree";
@@ -6,9 +7,6 @@ import type { RunWorktreeSlot } from "./models/RunWorktreeSlot";
 import type { SandboxAccess } from "./models/SandboxAccess";
 
 const SERVICE_LOST_SANDBOX = /^No sandbox /;
-const QUIESCE_TIMEOUT_MS = 30_000;
-// All the user's processes but the caller's: what an escaped background process of the run is, when the run is over.
-const KILL_ALL_PROCESSES = "kill -KILL -1";
 
 /** The run's one sandbox, shared by its shell and its sandbox_* tools: opened on the first use of either (a run with a worktree gets
  *  it mounted; a run without one gets an empty /workspace), reopened once when the service lost it, removed by the runner when
@@ -19,6 +17,9 @@ export class RunSandboxHandle {
   private identity: RunSandboxIdentity | null = null;
   private opening: Promise<SandboxAnswer<SandboxInfo>> | null = null;
   private mountedWorktree: RunWorktree | null = null;
+  private isQuiesced = false;
+  /** The shell calls of the run that are running (the agent's commands, the build route's, run_command). */
+  readonly calls = new CallsInFlight();
 
   /** `access`: null where the host has no sandbox service (SANDBOX_URL, SANDBOX_TOKEN): then nothing opens. */
   constructor(readonly access: SandboxAccess | null, private readonly worktree: RunWorktreeSlot) {}
@@ -89,13 +90,24 @@ export class RunSandboxHandle {
     return this.access.client.downloadFile(opened.value.id, path, destination, maxBytes);
   }
 
-  /** Removes the sandbox now (the run's, or a throwaway one). */
-  async remove(): Promise<void> {
-    if (this.access && this.state.info) {
-      await this.access.client.remove(this.state.info.id);
-    }
+  /** Removes the sandbox now (the run's, or a throwaway one). False, and logged, when it could not be removed: the service keeps it registered, so the sandbox's expiry
+   *  and the runner's cleanup try again. */
+  async remove(): Promise<boolean> {
+    const id = this.state.info?.id;
 
     this.forget();
+
+    if (!this.access || id === undefined) {
+      return true;
+    }
+
+    const removed = await this.access.client.remove(id);
+
+    if (!removed.ok && !isGone(removed.message)) {
+      console.error(`removing sandbox ${id} failed: ${removed.message}`);
+    }
+
+    return removed.ok || isGone(removed.message);
   }
 
   /** Stops the call named `callId` (the signal of a run that ended). */
@@ -105,11 +117,35 @@ export class RunSandboxHandle {
     }
   }
 
-  /** Kills every process the run's commands left in the sandbox, so what the runner reads next from the worktree is not being changed. */
+  /** Ends every process the run's commands left, so what the runner reads next from the worktree is not being changed: the sandbox is removed, and Docker ends
+   *  everything in its container at once (a kill script inside it can be skipped by the agent's own login profile, and does not catch a process that forks
+   *  while it runs). A sandbox that is still being opened is waited for first, so the removal does not miss it. Nothing of the run is lost with it: the worktree and
+   *  the run's git dir are volumes. The run is over: a later use (the writers' `planning inspect`, or a late call of the agent's) opens a fresh sandbox whose
+   *  mounts are all read-only, so nothing can write the worktree or the git dir again (a late call is answered by a worktree it cannot write, not refused: a refusal
+   *  would stop the writers' `planning inspect` too), and the bundle of the run's branch is made in a throwaway one (handOverRunBranch). A sandbox that cannot be removed throws, and the service keeps it registered. */
   async quiesce(): Promise<void> {
-    if (this.access && this.state.info) {
-      await this.access.client.run(this.state.info.id, { command: KILL_ALL_PROCESSES, timeoutMs: QUIESCE_TIMEOUT_MS });
+    this.isQuiesced = true;
+
+    await this.opening?.catch(() => undefined);
+
+    if (!this.access || !this.state.info) {
+      return;
     }
+
+    const id = this.state.info.id;
+
+    this.forget();
+
+    const removed = await this.access.client.remove(id);
+
+    if (!removed.ok && !isGone(removed.message)) {
+      throw new Error(`the run's sandbox could not be removed, so its processes may still be running: ${removed.message}`);
+    }
+  }
+
+  /** The handle is for a run that starts again (a test; the runner makes a handle for every run): its sandboxes open writable again after a quiesce. */
+  rearm(): void {
+    this.isQuiesced = false;
   }
 
   /** The sandbox is gone (closed by the agent, or lost by the service): the next use opens a new one. */
@@ -149,7 +185,7 @@ export class RunSandboxHandle {
     }
 
     const worktree = this.worktreeToMount();
-    const mount: { worktree?: SandboxWorktree } = worktree ? { worktree: { path: worktree.path, runRepo: worktree.runRepo!, objectsDir: worktree.objectsDir!, ...(worktree.readOnly ? { readOnly: true } : {}) } } : {};
+    const mount: { worktree?: SandboxWorktree } = worktree ? { worktree: { path: worktree.path, runRepo: worktree.runRepo!, objectsDir: worktree.objectsDir!, ...(worktree.readOnly || this.isQuiesced ? { readOnly: true } : {}) } } : {};
     const answer = await this.access.client.open({ owner: this.identity.owner, ttlMinutes: this.identity.ttlMinutes, image: this.access.image, packageCache: this.access.packageCache, ...mount });
 
     if (answer.ok) {
@@ -167,6 +203,11 @@ export class RunSandboxHandle {
 
     return candidate?.runRepo && candidate.objectsDir ? candidate : null;
   }
+}
+
+// The service answers "No sandbox ..." for one it does not have: it was removed already, which is what was asked.
+function isGone(message: string): boolean {
+  return SERVICE_LOST_SANDBOX.test(message);
 }
 
 function noSandboxAnswer(): { ok: false; message: string; failure: "failed" } {

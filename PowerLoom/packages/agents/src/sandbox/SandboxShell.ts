@@ -1,6 +1,7 @@
-import { shellQuote, type ShellHost, type ShellHostCall, type ShellRouted } from "@agenttools/runtime";
+import type { CustomizationLook, ShellHost, ShellHostCall, ShellRouted } from "@agenttools/runtime";
 import { WORKSPACE, type BackgroundStarted, type CommandResult } from "@powerloom/sandbox";
 import { exitCodeOf } from "./buildRunLog";
+import { customizationLookCommand, parseCustomizationLook } from "./customizationLook";
 import { folderInMount } from "./mountedFolder";
 import type { RunSandboxHandle } from "./RunSandboxHandle";
 
@@ -10,23 +11,48 @@ const BACKGROUND_YIELD_MS = 1_500;
 const BACKGROUND_MAX_CHARS = 4_000;
 const NOT_RUN_EXIT_CODE = 1;
 const NESTED_LOOK_TIMEOUT_MS = 60_000;
-const NESTED_LISTED = 20;
 
 /** Every shell command of a run, in the run's sandbox container (a user without rights, no secrets, no network), with the run's worktree
  *  mounted at the runner's own paths, so a path an agent prints is the path it can use. This is the run's ShellHost: the runner's
  *  own shell is never used. A sandbox that cannot be reached throws, and the hook denies the call. `env`: the run's commit identity and
  *  GSD settings, the only variables a call gets besides the sandbox's own. */
 export class SandboxShell implements ShellHost {
-  // The commands the run has made so far, and the answer of the last look for nested .claude folders with the count it was made at.
-  private commands = 0;
-  private found: { at: number; folders: string[] } | null = null;
-
   constructor(private readonly handle: RunSandboxHandle, private readonly env: Record<string, string> = {}) {}
 
   // The sandbox opens first: where the worktree is mounted decides the folder the call starts in.
-  async run(call: ShellHostCall): Promise<ShellRouted> {
-    this.commands += 1;
+  run(call: ShellHostCall): Promise<ShellRouted> {
+    return this.handle.calls.track(timeoutOf(call), () => this.runOpened(call));
+  }
 
+  /** One look at what could start a skill or sub-agent from files the agent wrote: the processes an earlier call left, the `.claude`, `.codex` and `.agents` entries
+   *  below the worktree's root and in the run's git dir, and the processes again, in one command of the runner's own shell (customizationLookCommand). Made at every
+   *  call, never remembered. The processes are left out while a call is in flight, before or after the look (its own cannot be told from what an earlier call left; a call
+   *  counts only until its timeout and a grace have passed). A sandbox without a mounted worktree has nothing to look at. A failed look throws, and the call waits. */
+  async customizationLook(): Promise<CustomizationLook> {
+    const mounted = this.handle.mounted;
+
+    if (mounted === null) {
+      return { folders: [], processes: [] };
+    }
+
+    const wasBusy = this.handle.calls.isBusy();
+    const answer = await this.handle.run({ command: customizationLookCommand(mounted.path, mounted.runRepo ?? null), cwd: mounted.path, timeoutMs: NESTED_LOOK_TIMEOUT_MS, plain: true });
+
+    if (!answer.ok || answer.value.exitCode !== 0) {
+      throw new Error(answer.ok ? `the look for skill and agent folders and left-over processes failed (exit ${answer.value.exitCode ?? "timeout"})` : answer.message);
+    }
+
+    const look = parseCustomizationLook(answer.value.output);
+
+    return { folders: look.folders, processes: wasBusy || this.handle.calls.isBusy() ? [] : look.processes };
+  }
+
+  /** Ends whatever the run's commands left running, before the runner reads the worktree's files. */
+  quiesce(): Promise<void> {
+    return this.handle.quiesce();
+  }
+
+  private async runOpened(call: ShellHostCall): Promise<ShellRouted> {
     const opened = await this.handle.ensureOpen();
 
     if (!opened.ok) {
@@ -34,27 +60,6 @@ export class SandboxShell implements ShellHost {
     }
 
     return call.background ? this.startBackground(call) : this.runToEnd(call);
-  }
-
-  /** The `.claude` and `.codex` entries (folders, files, links, inside a nested `.git` too) the run's commands left below the worktree's root (the top-level ones are the runner's). Looked for again only after a
-   *  command has run since the last look; a sandbox without a mounted worktree has none. A failed look throws, and the skill or sub-agent waits. */
-  async nestedCustomizations(): Promise<string[]> {
-    const root = this.handle.mounted?.path;
-
-    if (root === undefined) {
-      return [];
-    }
-
-    if (this.found?.at !== this.commands) {
-      this.found = { at: this.commands, folders: await this.lookFor(root) };
-    }
-
-    return this.found.folders;
-  }
-
-  /** Ends whatever the run's commands left running, before the runner reads the worktree's files. */
-  quiesce(): Promise<void> {
-    return this.handle.quiesce();
   }
 
   private async runToEnd(call: ShellHostCall): Promise<ShellRouted> {
@@ -71,18 +76,6 @@ export class SandboxShell implements ShellHost {
     } finally {
       stop();
     }
-  }
-
-  private async lookFor(root: string): Promise<string[]> {
-    const quoted = shellQuote(root);
-    const find = `find ${quoted} \\( -path ${quoted}/.git -o -path ${quoted}/.claude -o -path ${quoted}/.codex \\) -prune -o \\( -iname .claude -o -iname .codex \\) -print 2>/dev/null | head -n ${NESTED_LISTED}`;
-    const answer = await this.handle.run({ command: find, cwd: root, timeoutMs: NESTED_LOOK_TIMEOUT_MS });
-
-    if (!answer.ok) {
-      throw new Error(answer.message);
-    }
-
-    return answer.value.output.split("\n").map((line) => line.trim()).filter((line) => line !== "");
   }
 
   private async startBackground(call: ShellHostCall): Promise<ShellRouted> {
@@ -144,6 +137,7 @@ function backgroundText(started: BackgroundStarted): string {
     `Started in your sandbox as background process ${started.sessionId}; it ${state}. It keeps running after this call until you stop it or your run ends.`,
     `Its output is kept in ${started.outputFile}: read the latest with \`tail -n 50 ${started.outputFile}\`.`,
     `Stop it, and everything it started, with \`kill -- -$(cat ${started.pgidFile})\`.`,
+    "While it runs, skills and sub-agents are refused (a process left running could write a skill folder as they start): stop it with that command first.",
   ];
 
   return started.output ? `${lines.join("\n")}\nFirst output:\n${started.output}` : lines.join("\n");

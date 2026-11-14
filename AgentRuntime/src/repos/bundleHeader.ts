@@ -1,4 +1,5 @@
 import { open } from "node:fs/promises";
+import { RunImportRefusedError } from "../models/RunImportRefusedError";
 
 const READ_BYTES = 64 * 1024;
 const MAX_CAPABILITY_LINES = 64;
@@ -11,17 +12,17 @@ export async function requirePlainBundle(bundleFile: string): Promise<void> {
   const [version, ...rest] = (await headOf(bundleFile)).split("\n");
 
   if (!VERSIONS.includes(version)) {
-    throw new Error("The run's bundle is not a git bundle.");
+    throw new RunImportRefusedError("The run's bundle is not a git bundle.");
   }
 
   const firstOther = rest.findIndex((line) => !line.startsWith("@"));
 
   if (firstOther < 0 || firstOther > MAX_CAPABILITY_LINES) {
-    throw new Error("The run's bundle header has too many capability lines: it is not taken.");
+    throw new RunImportRefusedError("The run's bundle header has too many capability lines: it is not taken.");
   }
 
   if (rest.slice(0, firstOther).some((line) => line.startsWith("@filter"))) {
-    throw new Error("The run's bundle is a filtered (partial) bundle: it is not taken.");
+    throw new RunImportRefusedError("The run's bundle is a filtered (partial) bundle: it is not taken.");
   }
 }
 

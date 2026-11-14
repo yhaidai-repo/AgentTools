@@ -115,10 +115,10 @@ export class SandboxShellRoute implements ShellRoute {
   }
 
   // Every sandbox call goes to the data access log, as run_command's do.
-  private async loggedRun(command: string, cwd: string, timeoutMs: number): Promise<SandboxAnswer<CommandResult>> {
+  private async loggedRun(command: string, cwd: string, timeoutMs: number, isRunners = false): Promise<SandboxAnswer<CommandResult>> {
     const { access, sandbox, outside, context } = this.parts;
     const startedAt = new Date();
-    const answer = await access.client.run(sandbox.info!.id, { command, cwd, timeoutMs });
+    const answer = await this.parts.handle.calls.track(timeoutMs, () => access.client.run(sandbox.info!.id, { command, cwd, timeoutMs, ...(isRunners ? { plain: true } : {}) }));
     const result: OutsideToolResult = answer.ok ? { text: answer.value.output, truncated: answer.value.truncated } : { text: answer.message, isError: true };
 
     await recordOutsideCall(outside, context, { tool: "run_command", resource: resourceOf(access, sandbox, cwd), request: command.slice(0, REQUEST_CHARS), result, startedAt });
@@ -132,7 +132,7 @@ export class SandboxShellRoute implements ShellRoute {
       return null;
     }
 
-    const digest = await this.loggedRun(failureDigestCommand(result.outputFile), this.parts.sandbox.info!.workspace, DIGEST_TIMEOUT_MS);
+    const digest = await this.loggedRun(failureDigestCommand(result.outputFile), this.parts.sandbox.info!.workspace, DIGEST_TIMEOUT_MS, true);
 
     return digest.ok && digest.value.output.trim().length > 0 ? digest.value.output : null;
   }

@@ -2,7 +2,7 @@ import { MissingGitIdentityError, type RunShellRouteSlot, type RunWorktreeSlot }
 import { removeGsdExtensions } from "./gsdExtensions";
 import { gsdRuntimeOf } from "./gsdRuntimeConfig";
 import { projectInstructionsSection } from "./projectInstructions";
-import { gitShellConfig, lockControlFiles, unlockControlFiles, worktreeFolderName, type AgentExtensions, type AgentRequest, type AgentWorkspace, type OpenedRunRepo, type WorktreeGitDirs } from "@agenttools/runtime";
+import { RunImportRefusedError, gitShellConfig, lockControlFiles, unlockControlFiles, worktreeFolderName, type AgentExtensions, type AgentRequest, type AgentWorkspace, type OpenedRunRepo, type WorktreeGitDirs } from "@agenttools/runtime";
 import { dirname, join } from "node:path";
 import { identityEnv } from "./GsdWorktreePreparer";
 import type { GitIdentity } from "./models/GitIdentity";
@@ -15,6 +15,9 @@ import type { WorkspaceOptions } from "./models/WorkspaceOptions";
 import type { WorkspaceRepos } from "./models/WorkspaceRepos";
 import type { PreparedWorktree } from "./models/PreparedWorktree";
 import type { RunShellHost } from "./models/RunShellHost";
+
+// How long ending the processes of a run's shell may take before the run is taken as not quiet.
+const QUIESCE_LIMIT_MS = 60_000;
 
 // Turns a request's workspace into the folder, settings and environment the runtime runs it with, and tells the run's
 // sandbox tools (`runWorktree`) which worktree is the run's until the run ends. The route the sandbox tools leave
@@ -50,7 +53,7 @@ export class WorkspaceResolver {
       return resolved;
     }
 
-    return { request: { ...request, ...(shell ? { shellHost: shell } : {}), ...(files ? { fileHost: files } : {}) }, release: async () => { await quiesced(shell); await resolved.release(); } };
+    return { request: { ...request, ...(shell ? { shellHost: shell } : {}), ...(files ? { fileHost: files } : {}) }, release: async () => { await resolved.release(await quiesced(shell)); } };
   }
 
   private async resolveWorkspace(request: AgentRequest, isSandboxed: boolean): Promise<ResolvedWorkspace> {
@@ -83,7 +86,7 @@ export class WorkspaceResolver {
       const instructions = workspace.gsd ? await projectInstructionsSection(this.repos, workspace) : "";
       const opened = prepared;
 
-      return { request: inWorktree(request, worktree, { ...prepared.env, ...(prepared.run ? gitEnvOf(prepared.dirs, worktree) : {}) }, this.shellRoute, prepared.extensions, instructions, prepared.run !== null), release: () => this.finish(request.runId, workspace, opened.run, opened.extensions) };
+      return { request: inWorktree(request, worktree, { ...prepared.env, ...(prepared.run ? gitEnvOf(prepared.dirs, worktree) : {}) }, this.shellRoute, prepared.extensions, instructions, prepared.run !== null), release: (isQuiet = true) => this.finish(request.runId, workspace, opened.run, opened.extensions, isQuiet) };
     } catch (error) {
       await removeGsdExtensions(prepared?.extensions ?? null);
       this.repos.release([workspace.repo]);
@@ -105,11 +108,11 @@ export class WorkspaceResolver {
 
   // The run's agent has ended. A sandboxed run's branch is taken from its git dir into the shared clone (nothing else of it is); a run that shared the
   // clone has the refs it moved in other branches put back. A failure of either is logged, never the run's; then the repo is given back.
-  private async finish(runId: string, workspace: AgentWorkspace, run: OpenedRunRepo | null, extensions: AgentExtensions | null): Promise<void> {
+  private async finish(runId: string, workspace: AgentWorkspace, run: OpenedRunRepo | null, extensions: AgentExtensions | null, isQuiet: boolean): Promise<void> {
     await removeGsdExtensions(extensions).catch((error) => console.error(`removing the commands given to run ${runId} failed:`, error));
 
     try {
-      await (run ? this.handBackBranch(runId, workspace, run) : this.repos.restoreForeignRefs(workspace.repo, runId, (branch) => this.isHeldByOthers(runId, workspace, branch)));
+      await (run ? this.handBackWhenQuiet(runId, workspace, run, isQuiet) : this.repos.restoreForeignRefs(workspace.repo, runId, (branch) => this.isHeldByOthers(runId, workspace, branch)));
     } catch (error) {
       console.error(`taking back ${workspace.repo.name} after run ${runId} failed:`, error);
     }
@@ -117,11 +120,33 @@ export class WorkspaceResolver {
     this.release(workspace);
   }
 
-  private async handBackBranch(runId: string, workspace: AgentWorkspace, run: OpenedRunRepo): Promise<void> {
-    const outcome = await this.options.handOver?.({ repo: workspace.repo, runId, branch: workspace.branch, base: run.base, worktree: this.worktreePath(workspace) });
+  // A run whose processes could not be ended is not handed over: whatever still runs may be writing its git dir, and a bundle made now could be of a moving target.
+  // Its git dir and record stay, and the next run of the branch or the next start takes the branch (the sandbox is still registered, so it is removed then).
+  private async handBackWhenQuiet(runId: string, workspace: AgentWorkspace, run: OpenedRunRepo, isQuiet: boolean): Promise<void> {
+    if (isQuiet) {
+      await this.handBackBranch(runId, workspace, run);
 
-    if (outcome === null) {
-      await this.repos.markRunRepoDone(workspace.repo, runId);
+      return;
+    }
+
+    console.error(`the branch of run ${runId} (${workspace.branch}) was not taken: the processes of its sandbox could not be ended. Its git dir is kept; the next run of the branch or the next start takes it.`);
+  }
+
+  // A bundle the runner refused is parked at once (the same bundle gets the same answer); any other failure (no sandbox, no service) is retried by the next run of
+  // the branch and by the next start.
+  private async handBackBranch(runId: string, workspace: AgentWorkspace, run: OpenedRunRepo): Promise<void> {
+    try {
+      const outcome = await this.options.handOver?.({ repo: workspace.repo, runId, branch: workspace.branch, base: run.base, worktree: this.worktreePath(workspace), runRepo: run.runRepo, objectsDir: run.objectsDir });
+
+      if (outcome === null) {
+        await this.repos.markRunRepoDone(workspace.repo, runId);
+      }
+    } catch (error) {
+      if (error instanceof RunImportRefusedError) {
+        await this.repos.parkRunImport(workspace.repo, runId, error.message);
+      }
+
+      throw error;
     }
   }
 
@@ -165,6 +190,8 @@ export class WorkspaceResolver {
 
     await this.options.sandboxPrep.prepare(worktree);
 
+    await this.settleEarlierRuns(workspace, sandboxedRunId);
+
     const run = sandboxedRunId === null ? null : await this.repos.openRunRepo(workspace.repo, sandboxedRunId, workspace.branch, worktree, dirs.adminDir);
 
     // Right before the lock: nothing the agent writes can have changed the install by now.
@@ -178,6 +205,20 @@ export class WorkspaceResolver {
     }
 
     return { env, dirs, run, extensions };
+  }
+
+  // An earlier run of this branch whose commits were never taken would be left behind the tip this run starts from: it is settled first, and a failure of that
+  // is logged and does not stop the run (what stays is kept in its git dir for a person, as a crash leaves it).
+  private async settleEarlierRuns(workspace: AgentWorkspace, runId: string | null): Promise<void> {
+    if (runId === null || !this.options.settleEarlierRuns) {
+      return;
+    }
+
+    try {
+      (await this.options.settleEarlierRuns(workspace.repo, workspace.branch, runId)).forEach((line) => console.log(line));
+    } catch (error) {
+      console.error(`settling the earlier runs of ${workspace.branch} failed:`, error);
+    }
   }
 
   // The CLI loads the project's `.claude` (settings, hooks, skills) and `.codex` from the worktree and runs them with its own rights: a branch that carries
@@ -220,12 +261,20 @@ function isCodex(request: AgentRequest): boolean {
   return gsdRuntimeOf(request.model.provider) === "codex";
 }
 
-// A host that cannot end its processes does not stop the run from ending.
-async function quiesced(host: RunShellHost | null): Promise<void> {
+// A host that cannot end its processes (or does not answer within QUIESCE_LIMIT_MS) does not stop the run from ending, but the run's branch is not taken then.
+async function quiesced(host: RunShellHost | null): Promise<boolean> {
+  if (!host?.quiesce) {
+    return true;
+  }
+
   try {
-    await host?.quiesce?.();
+    await Promise.race([host.quiesce(), new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error(`no answer within ${QUIESCE_LIMIT_MS / 1000} s`)), QUIESCE_LIMIT_MS).unref())]);
+
+    return true;
   } catch (error) {
     console.error("ending the processes of the run's shell failed:", error);
+
+    return false;
   }
 }
 

@@ -1,13 +1,17 @@
-import { GSD_TOOLS } from "../planning/localPlanningInspector";
+import { join } from "node:path";
 import type { PlanningInspector } from "../planning/PlanningInspector";
 import type { RunSandboxHandle } from "./RunSandboxHandle";
 
+// GSD's local install puts its tools here (GsdWorktreePreparer installs with --local --claude).
+const GSD_TOOLS = join(".claude", "gsd-core", "bin", "gsd-tools.cjs");
 const INSPECT_TIMEOUT_MS = 60_000;
 const READ_TIMEOUT_MS = 30_000;
 const RESULT_FILE = "/workspace/.out/planning-inspect.b64";
 // The sandbox cuts a command's output at 30,000 characters: the result is read in slices of base64 (a multiple of 4 characters),
 // so no multi-byte character is split.
 const SLICE_CHARS = 24_000;
+// What `planning inspect` may print, as base64: the size comes from the sandbox, which the agent writes into, so it is not trusted to be small.
+const MAX_RESULT_CHARS = 4_000_000;
 
 /** `planning inspect` in the run's sandbox, in the worktree: GSD's tool is a file of the worktree, which the run can write, so it
  *  runs where the runner's secrets are not. The runner reads only what the tool printed. */
@@ -19,6 +23,10 @@ export function sandboxPlanningInspector(handle: RunSandboxHandle): PlanningInsp
 
     if (!Number.isFinite(size) || size <= 0) {
       throw new Error("planning inspect printed nothing in the sandbox: GSD's tool is missing or failed.");
+    }
+
+    if (size > MAX_RESULT_CHARS) {
+      throw new Error(`planning inspect printed ${size} characters in the sandbox, over the ${MAX_RESULT_CHARS} that are read.`);
     }
 
     return JSON.parse(Buffer.from(await readSlices(handle, folder, size), "base64").toString("utf8"));
@@ -36,7 +44,7 @@ async function readSlices(handle: RunSandboxHandle, folder: string, size: number
 }
 
 async function runIn(handle: RunSandboxHandle, cwd: string, command: string, timeoutMs: number): Promise<string> {
-  const answer = await handle.run({ command, cwd, timeoutMs });
+  const answer = await handle.run({ command, cwd, timeoutMs, plain: true });
 
   if (!answer.ok) {
     throw new Error(answer.message);

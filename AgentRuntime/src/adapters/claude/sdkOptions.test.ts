@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 import type { HookCallback, PreToolUseHookInput } from "@anthropic-ai/claude-agent-sdk";
 import type { AgentRequest } from "../../models/AgentRequest";
 import { RunAbort } from "../../RunAbort";
-import { AgentShellEnv } from "../../shell/AgentShellEnv";
 import { childEnv } from "./childEnv";
 import { buildSdkOptions } from "./sdkOptions";
 import { toolPolicyHook } from "./toolPolicyHook";
@@ -18,7 +17,7 @@ function optionsFor(fields: Partial<AgentRequest> = {}) {
   const abort = new RunAbort(2000);
 
   try {
-    return buildSdkOptions(request(fields), abort, { projectDir: PROJECT_DIR, conversation: undefined, apiProxied: false, shellEnv: new AgentShellEnv() });
+    return buildSdkOptions(request(fields), abort, { projectDir: PROJECT_DIR, conversation: undefined, apiProxied: false });
   } finally {
     abort.dispose();
   }

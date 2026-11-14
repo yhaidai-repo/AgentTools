@@ -2,6 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createInterface } from "node:readline";
 import { RUNNER_GIT_CONFIG } from "../shell/runnerGitConfig";
 import type { ImportLimits } from "../models/ImportLimits";
+import { RunImportRefusedError } from "../models/RunImportRefusedError";
 
 /** Counts the new objects of `base..tip` and adds up their unpacked sizes while they stream by (`rev-list --objects` into `cat-file --batch-check`), and stops
  *  at the first limit passed. `done` ends when both git processes have. */
@@ -36,7 +37,7 @@ export class ObjectTally {
     this.objects++;
 
     if (this.objects > this.limits.objects) {
-      this.stop(new Error(`The run's branch brings more than ${this.limits.objects} new objects: it is not taken.`));
+      this.stop(new RunImportRefusedError(`The run's branch brings more than ${this.limits.objects} new objects: it is not taken.`));
 
       return;
     }
@@ -48,7 +49,7 @@ export class ObjectTally {
     const size = Number(line);
 
     if (!Number.isFinite(size)) {
-      this.stop(new Error("An object of the run's branch is missing: it is not taken."));
+      this.stop(new RunImportRefusedError("An object of the run's branch is missing: it is not taken."));
 
       return;
     }
@@ -56,7 +57,7 @@ export class ObjectTally {
     this.bytes += size;
 
     if (this.bytes > this.limits.bytes) {
-      this.stop(new Error(`The run's branch brings more than ${this.limits.bytes} bytes of new objects once unpacked: it is not taken.`));
+      this.stop(new RunImportRefusedError(`The run's branch brings more than ${this.limits.bytes} bytes of new objects once unpacked: it is not taken.`));
     }
   }
 

@@ -54,7 +54,7 @@ test("a GSD run on Codex works in its worktree through the guarded tools over MC
       ["plan", "Write", { file_path: ".planning/PLAN.md", content: "plan" }],
       ["code", "Write", { file_path: "src/code.ts", content: "x" }],
       ["push", "Bash", { command: "git push origin main" }],
-      ["outside", "Bash", { command: "ls ../.." }],
+      ["outside", "Write", { file_path: "../../x.txt", content: "x" }],
       ["secret", "Read", { file_path: ".env" }],
       ["read", "Read", { file_path: ".planning/PLAN.md" }],
       ["tool", "Bash", { command: "node .codex/gsd-core/bin/gsd-tools.cjs planning inspect" }],

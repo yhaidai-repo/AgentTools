@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BadRequest } from "./BadRequest";
-import { openRequest, readFileRequest } from "./requestBodies";
+import { commandRequest, openRequest, readFileRequest } from "./requestBodies";
 
 test("an open takes the vault's image name and package cache, and none when they aren't sent", () => {
   const sent = openRequest({ owner: "powerloom-run-7", ttlMinutes: 30, image: "java", packageCache: "vault-a" });
@@ -31,4 +31,13 @@ test("a read takes a path and, when sent, a positive whole offset and limit", ()
   assert.throws(() => readFileRequest({ path: "a.txt", offset: 0 }), BadRequest);
   assert.throws(() => readFileRequest({ path: "a.txt", limit: 1.5 }), /limit must be a positive integer/);
   assert.throws(() => readFileRequest({ path: "" }), BadRequest);
+});
+
+test("a command is plain (no login profile) only when the request says so with true", () => {
+  const base = { command: "git status", timeoutMs: 1000 };
+
+  assert.equal(commandRequest({ ...base, plain: true }).plain, true);
+  assert.equal("plain" in commandRequest(base), false);
+  assert.equal("plain" in commandRequest({ ...base, plain: "true" }), false);
+  assert.equal("plain" in commandRequest({ ...base, plain: 1 }), false);
 });

@@ -90,7 +90,9 @@ export class SandboxRoutes {
     }
 
     if (request.method === "DELETE" && parts.length === 2) {
-      return sendJson(response, 200, { owners: await this.registry.removeWhere((candidate) => candidate === sandbox.value) });
+      const removed = await this.registry.removeSandbox(sandbox.value);
+
+      return removed.ok ? sendJson(response, 200, { owners: [removed.value] }) : sendProblem(response, 500, removed.reason);
     }
 
     if (request.method === "GET" && parts[2] === "export") {

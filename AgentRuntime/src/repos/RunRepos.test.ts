@@ -5,6 +5,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
+import { RunImportRefusedError } from "../models/RunImportRefusedError";
 import { BRANCH, RUN_ID, runRepoScenario, type RunRepoScenario } from "../testSupport/runRepoScenario";
 import { ensureControlFolders, prepareSandboxOwnership } from "./sandboxOwnership";
 
@@ -215,5 +216,121 @@ describe("a run's own git dir", { skip: isRoot ? false : "Linux and root only: t
 
     assert.equal(existsSync(made.runRepo), false);
     assert.deepEqual(await made.cache.runRepoRecords(), []);
+  });
+});
+
+describe("a run whose branch was not taken (its hand-over failed)", { skip: isRoot ? false : "Linux and root only: the sandbox user is a real user" }, () => {
+  const sharedAdminOf = async (made: RunRepoScenario) => (await made.cache.worktreeGitDirs(made.worktree))!.adminDir;
+  const pointerOf = (made: RunRepoScenario) => readFileSync(join(made.worktree, ".git"), "utf8").trim();
+
+  it("names the shared clone's admin dir in the worktree's .git file again, and keeps the run's git dir and record for a later bundle", async () => {
+    const made = await scene();
+
+    made.sandbox("echo s > s.txt && git add s.txt && git commit -qm kept");
+    assert.equal(pointerOf(made), `gitdir: ${made.runRepo}`);
+
+    await made.cache.pointRunWorktreeBack(made.repo, RUN_ID);
+
+    assert.equal(pointerOf(made), `gitdir: ${await sharedAdminOf(made)}`);
+    assert.equal(existsSync(made.runRepo), true);
+    assert.deepEqual((await made.cache.runRepoRecords()).map((record) => [record.runId, record.isImported ?? false]), [[RUN_ID, false]]);
+    assert.equal(made.sandbox(`git --git-dir=${made.runRepo} log --format=%s refs/heads/${BRANCH}`).output.split("\n")[0], "kept");
+  });
+
+  it("still gives up its commits to a bundle made with the git dir named, after the pointer is back, and then goes away cleanly", async () => {
+    const made = await scene();
+    const out = join(bundleFolder(), "run.bundle");
+
+    made.sandbox("echo s > s.txt && git add s.txt && git commit -qm kept");
+    await made.cache.pointRunWorktreeBack(made.repo, RUN_ID);
+
+    assert.equal(made.sandbox(`git --git-dir=${made.runRepo} bundle create ${out} refs/heads/${BRANCH} ^${made.base} 2>&1`).status, 0);
+
+    const imported = await made.cache.importRunBranch(made.repo, RUN_ID, out);
+
+    assert.equal(imported.commits, 1);
+    assert.equal(made.git(["log", "--format=%s", `refs/heads/${BRANCH}`]).split("\n")[0], "kept");
+
+    await made.cache.removeRunRepo(made.repo, RUN_ID);
+
+    assert.equal(pointerOf(made), `gitdir: ${await sharedAdminOf(made)}`);
+    assert.deepEqual(await made.cache.runRepoRecords(), []);
+  });
+
+  it("with no commits, is settled by an import that finds nothing: the branch stays at its base and the record can go", async () => {
+    const made = await scene();
+    const out = join(bundleFolder(), "run.bundle");
+
+    await made.cache.pointRunWorktreeBack(made.repo, RUN_ID);
+    made.sandbox(`git --git-dir=${made.runRepo} bundle create ${out} refs/heads/${BRANCH} 2>&1`);
+
+    const imported = await made.cache.importRunBranch(made.repo, RUN_ID, out);
+
+    assert.equal(imported.tip, null);
+    assert.equal(made.git(["rev-parse", `refs/heads/${BRANCH}`]).trim(), made.base);
+  });
+
+  it("is settled before the next run of the branch opens: that run then starts from the tip that holds the earlier commits", async () => {
+    const made = await scene();
+    const out = join(bundleFolder(), "run.bundle");
+
+    made.sandbox("echo s > s.txt && git add s.txt && git commit -qm earlier");
+    await made.cache.pointRunWorktreeBack(made.repo, RUN_ID);
+    made.sandbox(`git --git-dir=${made.runRepo} bundle create ${out} refs/heads/${BRANCH} ^${made.base} 2>&1`);
+
+    const imported = await made.cache.importRunBranch(made.repo, RUN_ID, out);
+
+    await made.cache.removeRunRepo(made.repo, RUN_ID);
+
+    const next = await made.cache.openRunRepo(made.repo, "run-8", BRANCH, made.worktree, await sharedAdminOf(made));
+
+    assert.equal(next.base, imported.tip);
+    assert.equal(pointerOf(made), `gitdir: ${next.runRepo}`);
+  });
+
+  it("is left behind when the next run opens first and moves the branch: its bundle is then refused (the branch is no longer at its base), which is what settling first prevents", async () => {
+    const made = await scene();
+    const early = join(bundleFolder(), "early.bundle");
+    const later = join(bundleFolder(), "later.bundle");
+
+    made.sandbox("echo s > s.txt && git add s.txt && git commit -qm earlier");
+    await made.cache.pointRunWorktreeBack(made.repo, RUN_ID);
+    made.sandbox(`git --git-dir=${made.runRepo} bundle create ${early} refs/heads/${BRANCH} ^${made.base} 2>&1`);
+
+    const next = await made.cache.openRunRepo(made.repo, "run-8", BRANCH, made.worktree, await sharedAdminOf(made));
+
+    assert.equal(next.base, made.base, "the next run starts from the old tip, without the earlier commits");
+    made.sandbox("echo t > t.txt && git add t.txt && git commit -qm later");
+    made.sandbox(`git bundle create ${later} refs/heads/${BRANCH} ^${next.base} 2>&1`);
+    await made.cache.importRunBranch(made.repo, "run-8", later);
+
+    await assert.rejects(made.cache.importRunBranch(made.repo, RUN_ID, early));
+    assert.equal(existsSync(made.runRepo), true, "the earlier run's git dir is kept for a person");
+  });
+
+  it("answers a bundle it will not take with a refusal that can be parked: the record keeps the reason, and the git dir stays", async () => {
+    const made = await scene();
+    const garbage = join(bundleFolder(), "garbage.bundle");
+
+    writeFileSync(garbage, "not a bundle");
+    made.sandbox("echo s > s.txt && git add s.txt && git commit -qm kept");
+
+    await assert.rejects(made.cache.importRunBranch(made.repo, RUN_ID, garbage), RunImportRefusedError);
+
+    await made.cache.parkRunImport(made.repo, RUN_ID, "not a plain bundle");
+
+    const record = (await made.cache.runRepoRecords()).find((entry) => entry.runId === RUN_ID);
+
+    assert.equal(record?.refusal, "not a plain bundle");
+    assert.equal(record?.isImported, undefined);
+    assert.equal(existsSync(made.runRepo), true);
+  });
+
+  it("does not call a failure that may pass a refusal: a bundle that cannot be read is retried, not parked", async () => {
+    const made = await scene();
+    const failure = await made.cache.importRunBranch(made.repo, RUN_ID, join(bundleFolder(), "missing.bundle")).then(() => null, (error: unknown) => error);
+
+    assert.ok(failure instanceof Error);
+    assert.equal(failure instanceof RunImportRefusedError, false);
   });
 });
