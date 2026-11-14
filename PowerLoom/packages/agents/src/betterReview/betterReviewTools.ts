@@ -213,7 +213,7 @@ async function assessThread(run: BetterReviewRun, input: AssessInput, requiresRe
   }
 
   const ruleNote = rule ? ruleNoteOf(run, rule) : "";
-  const note: ReviewerNote = { threadId: input.thread_id, verdict: input.verdict, coveredBy: input.covered_by ?? null, note: input.note, suggestedReply: input.suggested_reply ?? null };
+  const note: ReviewerNote = { threadId: input.thread_id, verdict: input.verdict, coveredBy: input.covered_by ?? null, note: input.note, suggestedReply: input.suggested_reply ?? null, author: first?.author ?? null, filePath: thread!.filePath, line: thread!.startLine };
 
   run.draft.reviewerNotes = [...run.draft.reviewerNotes.filter((entry) => entry.threadId !== input.thread_id), note];
   run.draft.rules = [...run.draft.rules.filter((draft) => draft.source !== source), ...(rule ? [rule] : [])];

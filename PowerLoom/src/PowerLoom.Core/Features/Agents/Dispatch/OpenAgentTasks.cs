@@ -34,6 +34,12 @@ public static class OpenAgentTasks
             .ToListAsync(cancellation);
     }
 
+    // The one task a person starts by name: it, when it is open and one this agent takes (a fix task included); null otherwise.
+    public static Task<LocalItem?> FindAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, string taskId, CancellationToken cancellation)
+    {
+        return OpenTasks(db, agentId, handles, explicitRun: true).AsNoTracking().Where(task => task.Id == taskId).SingleOrDefaultAsync(cancellation);
+    }
+
     public static Task<int> CountAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, bool explicitRun, CancellationToken cancellation)
     {
         return OpenTasks(db, agentId, handles, explicitRun).CountAsync(cancellation);

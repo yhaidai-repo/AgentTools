@@ -16,7 +16,7 @@ namespace PowerLoom.Features.Agents.Dispatch;
 public static class RunAgentEndpoint
 {
     [WolverinePost("/api/agents/{agentId}/run")]
-    public static async Task<Results<Accepted<DispatchedAgent>, ProblemHttpResult>> Post(string agentId, [FromServices] AgentConfigReader agents, [FromServices] PowerLoomDbContext db, [FromServices] IMessageBus bus, CancellationToken cancellation)
+    public static async Task<Results<Accepted<DispatchedAgent>, ProblemHttpResult>> Post(string agentId, [FromQuery] string? taskId, [FromServices] AgentConfigReader agents, [FromServices] PowerLoomDbContext db, [FromServices] IMessageBus bus, CancellationToken cancellation)
     {
         var agent = await agents.ReadAsync(agentId, cancellation);
 
@@ -28,12 +28,21 @@ public static class RunAgentEndpoint
         if (refusal is not null)
             return Problem.Conflict(refusal).ToProblemResult();
 
-        var open = await OpenAgentTasks.CountAsync(db, agent.Id, agent.Handles, explicitRun: true, cancellation);
+        var open = await OpenCountAsync(db, agent, taskId, cancellation);
 
         if (open > 0)
-            await bus.PublishAsync(new DispatchAgent(agentId, Explicit: true));
+            await bus.PublishAsync(new DispatchAgent(agentId, Explicit: true, TaskId: taskId));
 
-        return TypedResults.Accepted((string?)null, new DispatchedAgent(agentId, open, MessageOf(agent, open)));
+        return TypedResults.Accepted((string?)null, new DispatchedAgent(agentId, open, taskId is null ? MessageOf(agent, open) : MessageOfTask(agent, taskId, open)));
+    }
+
+    // Run now checks every open task the agent takes; Start on one task checks only that one.
+    private static async Task<int> OpenCountAsync(PowerLoomDbContext db, AgentSummary agent, string? taskId, CancellationToken cancellation)
+    {
+        if (taskId is null)
+            return await OpenAgentTasks.CountAsync(db, agent.Id, agent.Handles, explicitRun: true, cancellation);
+
+        return await OpenAgentTasks.FindAsync(db, agent.Id, agent.Handles, taskId, cancellation) is null ? 0 : 1;
     }
 
     private static async Task<string?> RefusalAsync(AgentConfigReader agents, AgentSummary agent, CancellationToken cancellation)
@@ -52,6 +61,14 @@ public static class RunAgentEndpoint
         return global.PausedUntil is { } until && !global.Paused
             ? $"Agents are paused until {until:yyyy-MM-dd HH:mm} UTC: Run now works again then, or resume agents on the Agents page."
             : "Agents are paused: resume them on the Agents page, then Run now.";
+    }
+
+    // Start on one task: only it is checked and started, the agent's other open tasks stay as they are.
+    private static string MessageOfTask(AgentSummary agent, string taskId, int openTasks)
+    {
+        return openTasks == 0
+            ? $"Nothing to run: {taskId} is not an open task {agent.Label} takes."
+            : $"{agent.Label}: starting {taskId} now if it is valid; otherwise it keeps its reasons on its page.";
     }
 
     private static string MessageOf(AgentSummary agent, int openTasks)

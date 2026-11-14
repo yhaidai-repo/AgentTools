@@ -38,6 +38,13 @@ public static class DispatchAgentHandler
             return;
         }
 
+        if (message.TaskId is not null)
+        {
+            await StartOneAsync(db, bus, runner, global, agent, message.TaskId, logger, cancellation);
+
+            return;
+        }
+
         var open = await OpenAgentTasks.CountAsync(db, agent.Id, agent.Handles, message.Explicit, cancellation);
         var limit = global.LimitOf(agent.Provider, DateTimeOffset.UtcNow);
 
@@ -63,6 +70,41 @@ public static class DispatchAgentHandler
         var started = await StartTasksAsync(db, bus, agent, batch, message.Explicit, cancellation);
 
         logger.LogInformation("dispatch {Agent}: started {Started} of {Open} open task(s)", agent.Id, started, open);
+    }
+
+    // A person's start of one named task: only it goes through the validator and to the runner, whatever else the agent has open. It
+    // waits like any task when the provider's limit is reached or no runner slot is free.
+    private static async Task StartOneAsync(PowerLoomDbContext db, IMessageBus bus, IRunnerClient runner, AgentsGlobal global, AgentSummary agent, string taskId, ILogger<DispatchAgent> logger, CancellationToken cancellation)
+    {
+        var task = await OpenAgentTasks.FindAsync(db, agent.Id, agent.Handles, taskId, cancellation);
+
+        if (task is null)
+        {
+            logger.LogInformation("dispatch {Agent}: {Task} is not an open task it takes", agent.Id, taskId);
+
+            return;
+        }
+
+        var limit = global.LimitOf(agent.Provider, DateTimeOffset.UtcNow);
+
+        if (limit is not null)
+        {
+            await TaskClaims.HoldAllAsync(db, [task.Id], limit.Reason, cancellation);
+            logger.LogInformation("dispatch {Agent}: {Reason}; {Task} waits", agent.Id, limit.Reason, task.Id);
+
+            return;
+        }
+
+        if (await FreeSlotsAsync(runner, cancellation) == 0)
+        {
+            logger.LogInformation("dispatch {Agent}: every slot of the runner is busy; {Task} waits for the next start", agent.Id, task.Id);
+
+            return;
+        }
+
+        var isStarted = await TryStartAsync(db, bus, agent, task, cancellation);
+
+        logger.LogInformation("dispatch {Agent}: {Task} {Result}", agent.Id, task.Id, isStarted ? "started" : "not started");
     }
 
     // Walks the open tasks in dispatch order, a page at a time, until the batch is started. A held task stays open and is

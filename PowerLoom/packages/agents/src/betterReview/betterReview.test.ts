@@ -375,10 +375,21 @@ describe("code rules: categories, scope, examples and replies", () => {
     assert.match((await assess.handler({ thread_id: 31, verdict: "disagree", note: "per request" })).text, /disagree needs suggested_reply/);
     assert.ok(!(await assess.handler({ thread_id: 31, verdict: "disagree", note: "per request", suggested_reply: reply })).isError);
     assert.equal(run.draft.reviewerNotes[0].suggestedReply, reply);
+    assert.deepEqual([run.draft.reviewerNotes[0].author, run.draft.reviewerNotes[0].filePath, run.draft.reviewerNotes[0].line], ["Dana", "/src/a.ts", 4]);
 
     const carried = reviewerNotesWithCarried({ ...run.context!, previous: { commit: BASE, summaryMd: null, reviewerNotes: run.draft.reviewerNotes, threadsSeen: { "31": 1 } } }, []);
 
     assert.equal(carried[0].suggestedReply, reply);
+    assert.equal(carried[0].author, "Dana");
+  });
+
+  it("keeps one verdict per thread when a thread is weighed again over a carried one", async () => {
+    const weighedBefore = { threadId: 31, verdict: "disagree" as const, coveredBy: null, note: "first", suggestedReply: "Reply one." };
+    const run = await runWith({ threads: [thread(31, "Use a cache here")] });
+    const context = { ...run.context!, previous: { commit: BASE, summaryMd: null, reviewerNotes: [weighedBefore], threadsSeen: { "31": 1 } } };
+
+    assert.deepEqual(reviewerNotesWithCarried(context, []).map((note) => note.threadId), [31]);
+    assert.deepEqual(reviewerNotesWithCarried(context, [{ ...weighedBefore, note: "again" }]).map((note) => [note.threadId, note.note]), [[31, "again"]]);
   });
 
   it("takes a suggested reply on other verdicts when a thread settles a decision, and none otherwise", async () => {

@@ -92,6 +92,40 @@ public sealed class OpenAgentTasksPagingTests(PowerLoomHost host) : IAsyncLifeti
         Assert.Equal(ItemStatus.InProgress, (await LoadAsync($"{Prefix}1")).Status);
     }
 
+    // Start on a fix task (a person's start of one named task) runs it and nothing else of the agent: the research tasks stay open though
+    // they are older and valid. A task the agent doesn't take (done, or someone else's) starts nothing.
+    [Fact]
+    public async Task Starting_one_task_runs_only_that_task_and_none_the_agent_does_not_take()
+    {
+        await SeedAgentAsync();
+        await SeedTasksAsync([Task($"{Prefix}fix", minutesOld: 5, kind: ItemKinds.Fix), Task($"{Prefix}1", minutesOld: 500), Task($"{Prefix}2", minutesOld: 400), Task($"{Prefix}done", minutesOld: 1, status: ItemStatus.Done)]);
+
+        await host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(Agent, Explicit: true, TaskId: $"{Prefix}done"));
+        await host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(Agent, Explicit: true, TaskId: $"{Prefix}missing"));
+
+        Assert.Equal(3, await CountOpenAsync());
+
+        await host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(Agent, TaskId: $"{Prefix}fix"));
+
+        Assert.Equal(ItemStatus.InProgress, (await LoadAsync($"{Prefix}fix")).Status);
+        Assert.Equal(ItemStatus.Open, (await LoadAsync($"{Prefix}1")).Status);
+        Assert.Equal(ItemStatus.Open, (await LoadAsync($"{Prefix}2")).Status);
+    }
+
+    [Fact]
+    public async Task The_one_task_a_person_starts_is_found_only_while_it_is_open_and_the_agents_to_take()
+    {
+        await SeedAgentAsync();
+        await SeedTasksAsync([Task($"{Prefix}fix", minutesOld: 5, kind: ItemKinds.Fix), Task($"{Prefix}done", minutesOld: 1, status: ItemStatus.Done)]);
+
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        Assert.Equal($"{Prefix}fix", (await OpenAgentTasks.FindAsync(db, Agent, [], $"{Prefix}fix", CancellationToken.None))?.Id);
+        Assert.Null(await OpenAgentTasks.FindAsync(db, Agent, [], $"{Prefix}done", CancellationToken.None));
+        Assert.Null(await OpenAgentTasks.FindAsync(db, "another-agent", [], $"{Prefix}fix", CancellationToken.None));
+    }
+
     private async Task<List<string>> ListAsync(IReadOnlyCollection<string> except, int take, bool explicitRun = false)
     {
         using var scope = host.Host.Services.CreateScope();
