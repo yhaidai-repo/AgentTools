@@ -75,7 +75,9 @@ services:
       SQL_LOCAL_MEMORY_MB: ${SQL_LOCAL_MEMORY_MB:-}  # the default of Configuration → Data → Local SQL servers
       MCP_IDLE_MINUTES: ${MCP_IDLE_MINUTES:-}
       POWERLOOM_URL: http://powerloom:8080  # … and takes the one callback per run
-      # The agents' sandboxes (the `sandbox` profile): both set, or agents get no sandbox tools. URL: http://sandbox:3300
+      # The agents' sandboxes (the `sandbox` profile). Every shell command of an agent (Claude and Codex Bash, GSD's) runs in its run's
+      # sandbox, never in this container: both set, or a run with the shell grant has no shell (it fails closed) and no sandbox tools.
+      # URL: http://sandbox:3300
       SANDBOX_URL: ${SANDBOX_URL:-}
       SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}
       # The agents' browser (the `browser` profile, docs/browser-service.md): both set, or agents get no browser tools.
@@ -273,9 +275,10 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # The agents' sandboxes (design agent-sandbox, user decisions 2026-10-28): one isolated container per run (no network,
-  # no mounts but its own workspace, user 1000, read-only root, no capabilities, CPU/memory/pids limits) where an agent
-  # builds, tests and runs scripts on a copy of its repos. The only PowerLoom service with Docker access, and only
+  # The agents' sandboxes (design agent-sandbox, user decisions 2026-10-28; docs/design/sandbox-shell.md): one isolated container per run
+  # (no network, user 1000, read-only root, no capabilities, CPU/memory/pids limits, none of the runner's secrets) where every shell
+  # command of the run's agent runs: builds, tests, git and any program, on the run's worktree mounted at its own path (its control
+  # folders read-only) beside a git dir of the run's own. The only PowerLoom service with Docker access, and only
   # through the socket proxy; the agent-runner calls it with SANDBOX_TOKEN and never gets Docker itself. Off unless
   # COMPOSE_PROFILES has `sandbox`; build its image first: docker build -t powerloom-sandbox - < Dockerfile.sandbox
   sandbox:
@@ -291,7 +294,8 @@ services:
       SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json
       SANDBOX_RUNTIME: ${SANDBOX_RUNTIME:-}  # e.g. runsc where gVisor is installed; empty = Docker's default
       # A run's git worktree is mounted into its sandbox from the agent-runner's repo-cache volume (volume subpaths, at the same
-      # paths as on the runner). The name must match the repo-cache volume at the bottom of this file.
+      # paths as on the runner), so the shell sees the files the file tools write. The name must match the repo-cache volume at the
+      # bottom of this file; without it a run's shell has no worktree and every command fails closed.
       SANDBOX_WORKTREE_VOLUME: adoa_repo-cache
       SANDBOX_WORKTREE_ROOT: /repo-cache
       SANDBOX_CPUS: ${SANDBOX_CPUS:-4}

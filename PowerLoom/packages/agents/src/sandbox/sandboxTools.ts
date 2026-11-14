@@ -7,6 +7,7 @@ import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 import type { RepoAccess } from "../models/RepoAccess";
 import type { OutsideToolResult } from "../models/OutsideToolResult";
 import { defineOutsideTool } from "../outsideAccess";
+import type { CallsInFlight } from "./CallsInFlight";
 import { isSandboxBuildCommand, withOwnExitCode } from "./buildRouting";
 import { exitCodeOf, recordBuildRun } from "./buildRunLog";
 import { buildNotes, errorCountText } from "./routedOutput";
@@ -66,7 +67,7 @@ export function createSandboxTools(deps: AgentDeps, agent: AgentDefinition, cont
     open,
     ...sync,
     restore,
-    runCommandTool(deps, context, access, sandbox),
+    runCommandTool(deps, context, access, sandbox, handle.calls),
     ...createSessionTools(deps, context, access, sandbox),
     ...createEditTools(deps, context, access, sandbox),
     closeTool(deps, context, access, handle),
@@ -104,7 +105,7 @@ function openTool(deps: AgentDeps, context: OutsideAccessContext, access: Sandbo
   });
 }
 
-function runCommandTool(deps: AgentDeps, context: OutsideAccessContext, access: SandboxAccess, sandbox: RunSandbox) {
+function runCommandTool(deps: AgentDeps, context: OutsideAccessContext, access: SandboxAccess, sandbox: RunSandbox, calls: CallsInFlight) {
   return defineOutsideTool(deps.outside, context, {
     name: "run_command",
     description: "Run a bash command in your sandbox and wait for it to end: builds, tests, grep/rg, git status/diff, scripts. Each call is a fresh shell (cd and variables don't carry over: use `cd repo && …`); use exec_command for a shell that keeps its state or a process that keeps running. Stdout and stderr come back together; long output is cut in the middle and kept whole in the file the answer names.",
@@ -129,7 +130,8 @@ function runCommandTool(deps: AgentDeps, context: OutsideAccessContext, access: 
 
       const isBuild = isSandboxBuildCommand(input.command, access.buildCommands ?? []);
       const command = isBuild ? withOwnExitCode(input.command) : input.command;
-      const answer = await access.client.run(sandbox.info.id, { command, cwd: input.cwd, timeoutMs: input.timeout ?? DEFAULT_TIMEOUT_MS });
+      const timeoutMs = input.timeout ?? DEFAULT_TIMEOUT_MS;
+      const answer = await calls.track(timeoutMs, () => access.client.run(sandbox.info!.id, { command, cwd: input.cwd, timeoutMs }));
 
       if (isBuild) {
         recordBuildRun(deps.runBuildLog, input.command, answer.ok ? exitCodeOf(answer.value) : null, answer.ok ? null : answer.message);
@@ -156,9 +158,13 @@ function closeTool(deps: AgentDeps, context: OutsideAccessContext, access: Sandb
 
       const answer = await access.client.remove(sandbox.info.id);
 
-      handle.forget();
+      if (answer.ok || /^No sandbox /.test(answer.message)) {
+        handle.forget();
 
-      return answer.ok ? { text: "The sandbox is removed." } : failure(answer);
+        return { text: "The sandbox is removed." };
+      }
+
+      return failure(answer);
     },
   });
 }

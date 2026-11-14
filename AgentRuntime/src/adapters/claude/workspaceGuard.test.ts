@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ToolPolicyDecision } from "../../models/ToolPolicyDecision";
-import { WORKTREE_SHELL_RULE, shellRefusal } from "./shellAllowlist";
+import { WORKTREE_SHELL_RULE } from "./worktreeShellRule";
 import { isOutside, workspaceGuard } from "./workspaceGuard";
 
 const WINDOWS_FOLDER = "D:\\cache\\vault\\.worktrees\\app\\feature-123";
@@ -30,6 +30,14 @@ describe("workspaceGuard on a Windows folder", () => {
     ["Bash", { command: "git log --format=\"%h // %s\" -5" }],
     ["Bash", { command: "git commit -m \"Totals in D:\\cache\\vault\\.worktrees\\app\\feature-123\\src stay\"" }],
     ["Bash", { command: "grep -rn \"a / b\" src" }],
+    ["Bash", { command: "ls /d/cache/vault/app/" }],
+    ["Bash", { command: "git add ../feature-124" }],
+    ["Bash", { command: "cat /tmp/out.txt" }],
+    ["Bash", { command: "git -C D:/cache/vault/app status" }],
+    ["PowerShell", { command: "type 'C:\\Windows\\x.txt'" }],
+    ["Bash", { command: "cat \"/etc/passwd\"" }],
+    ["Bash", { command: "grep -rn total \"~/notes\"" }],
+    ["Bash", { command: "git commit -m \"Read $HOME/.npmrc first\"" }],
   ] as const) {
     it(`allows ${name} ${JSON.stringify(input)}`, async () => {
       assert.deepEqual(await decide(WINDOWS_FOLDER, name, input), { allow: true });
@@ -43,17 +51,6 @@ describe("workspaceGuard on a Windows folder", () => {
     ["Write", { file_path: "src/../../feature-124/a.ts" }, "src/../../feature-124/a.ts"],
     ["Write", { file_path: "\\\\server\\share\\a.ts" }, "\\\\server\\share\\a.ts"],
     ["Write", { file_path: "~/notes.md" }, "~/notes.md"],
-    ["Bash", { command: "ls /d/cache/vault/app/" }, "/d/cache/vault/app/"],
-    ["Bash", { command: "git add ../feature-124" }, "../feature-124"],
-    ["Bash", { command: "cat /tmp/out.txt" }, "/tmp/out.txt"],
-    ["Bash", { command: "git -C D:/cache/vault/app status" }, "D:/cache/vault/app"],
-    ["PowerShell", { command: "type 'C:\\Windows\\x.txt'" }, "C:\\Windows\\x.txt"],
-    ["Bash", { command: "cat \"/etc/passwd\"" }, "/etc/passwd"],
-    ["Bash", { command: "cat \"/c/Program Files/x.txt\"" }, "/c/Program"],
-    ["Bash", { command: "cat '/etc/my notes.txt'" }, "/etc/my"],
-    ["Bash", { command: "grep -rn total \"~/notes\"" }, "~/notes"],
-    ["Bash", { command: "git commit -m \"Copy from ../feature-124/a.ts\"" }, "../feature-124/a.ts"],
-    ["Bash", { command: "git commit -m \"Read $HOME/.npmrc first\"" }, "$HOME/.npmrc"],
   ] as const) {
     it(`denies ${name} ${JSON.stringify(input)}`, async () => {
       const decision = await decide(WINDOWS_FOLDER, name, input);
@@ -66,8 +63,12 @@ describe("workspaceGuard on a Windows folder", () => {
 describe("workspaceGuard on a Linux folder", () => {
   it("allows a write inside and denies one outside", async () => {
     assert.deepEqual(await decide(LINUX_FOLDER, "Write", { file_path: `${LINUX_FOLDER}/src/a.ts` }), { allow: true });
-    assert.equal((await decide(LINUX_FOLDER, "Write", { file_path: "/etc/hosts" })).allow, false);
-    assert.equal((await decide(LINUX_FOLDER, "Bash", { command: "cat ../other/x" })).allow, false);
+    assert.equal((await decide(LINUX_FOLDER, "Write", { file_path: "/repo-cache/vault/.worktrees/app/feature-124/a.ts" })).allow, false);
+    assert.equal((await decide(LINUX_FOLDER, "Write", { file_path: "../other/x" })).allow, false);
+  });
+
+  it("leaves the paths of a shell command to its sandbox", async () => {
+    assert.deepEqual(await decide(LINUX_FOLDER, "Bash", { command: "cat ../other/x /etc/hostname" }), { allow: true });
   });
 });
 
@@ -81,6 +82,13 @@ describe("workspaceGuard publishing", () => {
     ["gh pr create --fill", "gh pr"],
     ["gh pr merge 12", "gh pr"],
     ["az repos pr create --title x", "az repos pr"],
+    ["git fetch origin", "git fetch"],
+    ["git pull", "git pull"],
+    ["git clone https://dev.azure.com/org/app", "git clone"],
+    ["git remote add other https://x", "git remote"],
+    ["git -C . -c http.extraHeader=x fetch --all", "git fetch"],
+    ["git status && git remote -v", "git remote"],
+    ["echo $(git push origin HEAD)", "git push"],
   ] as const) {
     it(`denies ${command}`, async () => {
       const decision = await decide(WINDOWS_FOLDER, "Bash", { command });
@@ -89,7 +97,7 @@ describe("workspaceGuard publishing", () => {
     });
   }
 
-  for (const command of ["git commit -m \"push the button\"", "git status"]) {
+  for (const command of ["git commit -m \"push the button\"", "git status", "git commit -m \"git fetch is slow\"", "git -C remote status", "git log --grep=remote", "git config --get remote.origin.url"]) {
     it(`allows ${command}`, async () => {
       assert.deepEqual(await decide(WINDOWS_FOLDER, "Bash", { command }), { allow: true });
     });
@@ -103,121 +111,73 @@ describe("workspaceGuard publishing", () => {
 });
 
 describe("workspaceGuard shell", () => {
-  const sandboxReason = `is not allowed in the worktree's shell. ${WORKTREE_SHELL_RULE}`;
+  it("tells the agent what the shell is, in the words of the contract", () => {
+    assert.match(WORKTREE_SHELL_RULE, /runs in your own sandbox: any program, with no network and no runner secrets/);
+    assert.match(WORKTREE_SHELL_RULE, /publishing is a person's step/);
+  });
 
   for (const command of [
     "git commit -m \"Add totals; fix rounding | tests\"",
     "git -C . commit -m x",
-    "git config --get user.name",
-    "git config user.name",
-    "git config --get-regexp ^user",
-    "git config --list --show-origin",
-    "git log 2>&1 | head -5",
-    "git status > /dev/null",
-    "git status &>/dev/null",
-    "git log >&2",
-    "git config -lz",
-    "git config --null --list",
-    "git config get user.name",
-    "git config list",
+    "git -C . -c core.autocrlf=false commit -m x",
+    "git -c core.hooksPath=/tmp/evil commit -m x",
+    "git '-c' core.hooksPath=/tmp/evil commit -m x",
+    "git --config-env=core.hooksPath=EVIL commit -m x",
+    "git --exec-path=/tmp/evil status",
+    "git config user.name x",
+    "git config --add core.fsmonitor /tmp/evil",
+    "git init -q",
+    "git init-db --template=tpl",
+    "git apply p.diff",
+    "git checkout-index -a",
+    "git update-index --chmod=+x a.sh",
+    "git hash-object -w f",
+    "git update-ref refs/heads/x HEAD",
+    "git bisect run ./evil.sh",
+    "git rebase --exec ./evil.sh HEAD~2",
+    "git difftool -x ./evil.sh",
+    "git submodule foreach ./evil.sh",
+    "git filter-branch --tree-filter ./evil.sh",
+    "git bundle create out.bundle HEAD",
+    "git archive -o out.tar HEAD",
+    "git format-patch -1 -o out",
+    "git log --output=out.txt",
     "git worktree add -q w2 -b w2",
-    "git worktree list",
-    "git commit -m \"Add totals -> rounding\"",
-    "git log --format=\"%h %s\" -5",
-    "git commit -m \"$(cat <<'EOF'\nAdd totals\n\nSecond line\nEOF\n)\"",
-    "git add -A && git commit -m x && git log -1",
+    "git worktree remove --force .",
+    "git worktree prune",
+    "git checkout -- .claude/settings.json",
+    "git mv a.txt .git",
+    "git rm .claude/hooks/x.js",
+    "git status \"$(dotnet test)\"",
+    "git status \\\" ; rm -f x ; \\\"",
+    "cat $(echo /proc/1/environ)",
+    "cat `echo x`",
+    "x=1; echo $x",
+    "cat a.txt > b.txt",
+    "env > out.txt",
+    "cat mine.json >&out.txt",
+    "node -e \"console.log(process.env.HOME)\"",
+    "node scripts/build.js",
     "node D:/cache/vault/.worktrees/app/feature-123/.claude/gsd-core/bin/gsd-tools.cjs init plan-phase 1",
-    "node \".claude/gsd-core/bin/gsd-tools.cjs\" state load",
+    "node \"$HOME/.codex/gsd-core/bin/gsd-tools.cjs\" state load",
     "npx gsd-core --version",
-    "rg -n total src | head -20",
-    "find src -name \"*.ts\" | wc -l",
+    "npx --yes prettier --check src",
+    "python3 x.py",
+    "find . -name x -delete",
+    "find . -name '*.log' -exec rm {} +",
+    "find . -fls out.txt",
+    "rg --pre ./evil.sh x",
+    "grep -r x /",
+    "ls /",
+    "cd src && dotnet test",
+    "cat $HOME/.npmrc",
+    "cat ~/x ../y",
+    "git log | xargs echo",
+    "git status & sh x.sh",
     "pwd",
   ]) {
-    it(`allows ${JSON.stringify(command)}`, async () => {
+    it(`allows ${JSON.stringify(command)}: it runs in the sandbox`, async () => {
       assert.deepEqual(await decide(WINDOWS_FOLDER, "Bash", { command }), { allow: true });
-    });
-  }
-
-  for (const [command, word] of [
-    ["dotnet test", "dotnet"],
-    ["git status && dotnet build", "dotnet"],
-    ["git log | xargs rm", "xargs"],
-    ["npm test", "npm"],
-    ["git fetch origin", "git"],
-    ["git pull", "git"],
-    ["git clone https://dev.azure.com/org/app", "git"],
-    ["git remote add other https://x", "git"],
-    ["git -C . -c core.autocrlf=false commit -m x", "git"],
-    ["git -c core.hooksPath=/tmp/evil commit -m x", "git"],
-    ["git '-c' core.hooksPath=/tmp/evil commit -m x", "git"],
-    ["git --config-env=core.hooksPath=EVIL commit -m x", "git"],
-    ["git --exec-path=/tmp/evil status", "git"],
-    ["git 'commit' -m x", "git"],
-    ["git config user.name x", "git"],
-    ["git config --add core.fsmonitor /tmp/evil", "git"],
-    ["git config --get-all x --unset y", "git"],
-    ["git 'config' --get x", "git"],
-    ["git config --file .git/config --get x", "git"],
-    ["git update-index --chmod=+x a.sh", "git"],
-    ["git config --comment --list log.showSignature true", "git"],
-    ["git config set --comment --get gpg.format ssh", "git"],
-    ["git config set --value --list alias.st ./x", "git"],
-    ["git config --default --get x y", "git"],
-    ["git config --type --get bool x", "git"],
-    ["git config set gpg.format ssh", "git"],
-    ["git config unset gpg.format", "git"],
-    ["git config edit", "git"],
-    ["git config --get x y", "git"],
-    ["git config --list x", "git"],
-    ["git config --get-regexp ^user --unset-all", "git"],
-    ["git status & sh x.sh", "sh"],
-    ["git show HEAD:x > .git", "git"],
-    ["git show HEAD:x >> .claude/settings.json", "git"],
-    ["cat a.txt 1> b.txt", "cat"],
-    ["git log --output=.git", "git"],
-    ["git log --output .git", "git"],
-    ["git log '--output=.git'", "git"],
-    ["git diff \"--output=.git\"", "git"],
-    ["git bundle create out.bundle HEAD", "git"],
-    ["git archive -o out.tar HEAD", "git"],
-    ["git format-patch -1 -o out", "git"],
-    ["find . -fls out.txt", "find"],
-    ["rg --pre ./evil.sh x", "rg"],
-    ["cat $HOME/.npmrc", "cat"],
-    ["git config user.name$IFS.evil", "git"],
-    ["git config core.hooksPath$IFS$PWD", "git"],
-    ["find .$IFS-fls$IFS.x", "find"],
-    ["find a$IFS-exec$IFS/bin/sh$IFS{}$IFS+", "find"],
-    ["grep -r x$IFS/", "grep"],
-    ["cat a.txt$IFS/proc/1/environ", "cat"],
-    ["cat a.txt${IFS}/proc/1/environ", "cat"],
-    ["cat $'a'", "cat"],
-    ["cat mine.json >&.claude/settings.json", "cat"],
-    ["cat mine.json &>.claude/settings.json", "cat"],
-    ["cat mine.json >&out.txt", "cat"],
-    ["cat mine.json &>>out.txt", "cat"],
-    ["git config get user.name x", "git"],
-    ["git config list x", "git"],
-    ["git config get set", "git"],
-    ["git worktree remove --force .", "git"],
-    ["git worktree prune", "git"],
-    ["git worktree lock .", "git"],
-    ["git worktree move a b", "git"],
-    ["git init -q", "git"],
-    ["git -C . init", "git"],
-    ["git init-db --template=tpl", "git"],
-    ["grep -ra DATABASE_URL /", "grep"],
-    ["ls /", "ls"],
-    ["cat a.txt > b.txt", "cat"],
-    ["find . -name x -delete", "find"],
-    ["git status \"$(dotnet test)\"", "git"],
-    ["cd src", "cd"],
-    ["node scripts/build.js", "node"],
-  ] as const) {
-    it(`denies ${JSON.stringify(command)} and points to the sandbox`, async () => {
-      const decision = await decide(WINDOWS_FOLDER, "Bash", { command });
-
-      assert.deepEqual(decision, { allow: false, reason: `Bash was blocked: ${word} ${sandboxReason}` });
     });
   }
 });
@@ -258,75 +218,6 @@ describe("workspaceGuard control files", () => {
   for (const target of ["src/a.ts", ".gitignore", ".github/workflows/ci.yml", ".claude/CLAUDE.md", ".claude/commands/gsd-plan.md", ".planning/config.json", "docs/.gitkeep", "src/legit.git.md", ".claude/commands/x.md"]) {
     it(`allows Write on ${target}`, async () => {
       assert.deepEqual(await decide(folder, "Write", { file_path: target }), { allow: true });
-    });
-  }
-});
-
-describe("shell parser bypasses", () => {
-  const NL = "\n";
-  const commit = (body: string, tail = "") => `git commit -m "$(cat <<'EOF'${NL}${body}${NL}EOF${NL})"${tail}`;
-
-  for (const command of [
-    'git status \\"; rm -f .git; #"',
-    "git log \\'; id #'",
-    "git log 'x'\\''; id #'",
-    'ls \\" ; node -e 1 ; \\"',
-    "git status \\\\",
-    commit("msg", " ; id"),
-    commit("msg", "$(id)"),
-    `git commit -m "$(cat <<'EOF'${NL}msg${NL}EOF${NL}id > /tmp/pwn${NL})"`,
-    `git commit -m "$(cat <<'EOF'${NL}msg${NL}EOF${NL}cp evil.json .mcp.json${NL})"`,
-    `git commit -m "$(cat <<X${NL}X${NL}cat /proc/1/environ)"`,
-    `git commit -m "$(cat <<'EOF'${NL}msg${NL}EOF)"`,
-    `git commit -m "$(cat <<'EOF'${NL}msg${NL}EOFX${NL}id${NL})"`,
-    "git checkout HEAD~1 -- .mcp.json",
-    "git checkout -- .claude/settings.json",
-    "git restore --source=HEAD~1 .mcp.json",
-    "git restore -s HEAD~1 -- .claude/skills/x/SKILL.md",
-    "git mv docs/x.json .mcp.json",
-    "git mv -f x.json .claude/settings.json",
-    "git mv x.json sub/.claude/agents/x.md",
-    "git rm .claude/hooks/x.js",
-    "git reset HEAD~1 -- .codex/config.toml",
-    "git apply p.diff",
-    "git checkout-index -f -a --prefix=.claude/skills/",
-    "git checkout-index -a",
-    "git log --outpu=x",
-    "git log --out=x",
-    "git log --ou=x",
-    "git diff --output x",
-    "git mv a.txt .git",
-    "git checkout -- .config-snapshots/x.json",
-  ]) {
-    it(`refuses ${JSON.stringify(command)}`, () => {
-      assert.notEqual(shellRefusal(command), null);
-    });
-  }
-
-  for (const command of [
-    commit("feat: add `foo` helper"),
-    commit("feat: support $(x) syntax"),
-    commit('fix: 12" monitor and "quoted" words'),
-    commit("fix: a -> b"),
-    commit("fix: costs $5 and C:\\temp\\x"),
-    commit("fix: it's done"),
-    `${commit("feat: x")} && git log --oneline -1`,
-    "git commit -m 'fix: costs $5'",
-    'git commit -m "fix: costs \\$5"',
-    'git log --format="%h %s"',
-    "git checkout -b feature/x",
-    "git checkout main -- src/a.ts",
-    "git restore --staged src/a.ts",
-    "git mv src/a.ts src/b.ts",
-    "git stash",
-    "git reset --soft HEAD~1",
-    "git rm src/old.ts",
-    "git switch -c x",
-    "git log --oneline --format=%H",
-    "git diff --stat --no-color",
-  ]) {
-    it(`allows ${JSON.stringify(command)}`, () => {
-      assert.equal(shellRefusal(command), null);
     });
   }
 });

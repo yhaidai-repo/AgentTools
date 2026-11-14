@@ -5,7 +5,6 @@ import type { HookCallback, PreToolUseHookInput, PreToolUseHookSpecificOutput, S
 import type { AgentRequest } from "../../models/AgentRequest";
 import type { ShellRoute } from "../../models/ShellRoute";
 import { RunAbort } from "../../RunAbort";
-import { AgentShellEnv } from "../../shell/AgentShellEnv";
 import { buildSdkOptions } from "./sdkOptions";
 import { toolPolicyHook } from "./toolPolicyHook";
 
@@ -31,8 +30,8 @@ function replayFile(command: string): string {
 }
 
 describe("a shell route in the tool policy hook", () => {
-  it("answers a routed command with a replay of its output and exit code, before the policy refuses it", async () => {
-    const hook = toolPolicyHook(() => ({ allow: false, reason: "dotnet is not allowed in the worktree's shell" }), routeBuilds);
+  it("answers a routed command with a replay of its output and exit code, once the policy allowed it", async () => {
+    const hook = toolPolicyHook(() => ({ allow: true }), routeBuilds);
     const specific = await decide(hook, preToolUse());
     const file = replayFile(commandOf(specific));
 
@@ -40,6 +39,15 @@ describe("a shell route in the tool policy hook", () => {
     assert.match(commandOf(specific), /; exit 1$/);
     assert.equal(specific.updatedInput?.timeout, 300_000);
     assert.equal(readFileSync(file, "utf8"), "Failed App.Tests.Adds [3 ms]\nFailed!  - Failed: 1");
+  });
+
+  it("never asks the route about a command the policy refused", async () => {
+    const asked: string[] = [];
+    const hook = toolPolicyHook(() => ({ allow: false, reason: "git push is not allowed" }), { run: async (command) => { asked.push(command); return null; } });
+    const specific = await decide(hook, preToolUse({ tool_input: { command: "dotnet test && git push" } }));
+
+    assert.equal(specific.permissionDecision, "deny");
+    assert.deepEqual(asked, []);
   });
 
   it("passes the shell's folder and the call's timeout to the route", async () => {
@@ -73,7 +81,7 @@ describe("a shell route in the tool policy hook", () => {
     const request: AgentRequest = { runId: "run-1", model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" }, systemPrompt: "system", firstMessage: "hello", tools: [], limits: { maxTurns: 10, timeoutMs: 2000 }, shellRoute: routeBuilds };
 
     try {
-      const options = buildSdkOptions(request, abort, { projectDir: WORKTREE, conversation: undefined, apiProxied: false, shellEnv: new AgentShellEnv() });
+      const options = buildSdkOptions(request, abort, { projectDir: WORKTREE, conversation: undefined, apiProxied: false });
 
       assert.equal(options.hooks?.PreToolUse?.length, 1);
       assert.ok((options.hooks?.PreToolUse?.[0].timeout ?? 0) >= 30 * 60);

@@ -39,7 +39,7 @@ export interface AgentRequest {
   toolPolicy?: ToolPolicy;
   /** Shell commands the host runs elsewhere instead of the run's shell (see ShellRoute); adapters without a shell ignore it. */
   shellRoute?: ShellRoute;
-  /** Where every shell command of a run with the shell grant runs (see ShellHost). Without it such a run has no shell, unless the runtime is set to the runner's own shell (AGENT_SHELL_LOCAL=1, for development and tests). */
+  /** Where every shell command of a run with the shell grant runs (see ShellHost). Without it such a run has no shell: the runner never runs an agent's command. */
   shellHost?: ShellHost;
   /** Where the file tools of a run with its own folder read and change files (see FileHost). Without it a runtime that offers file tools of its own (Codex) has none. */
   fileHost?: FileHost;

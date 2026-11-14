@@ -4,7 +4,7 @@ import { workspacePath } from "../files/workspacePath";
 import type { Outcome } from "../models/Outcome";
 import type { SessionRegistry } from "../sessions/SessionRegistry";
 import { cutOutput } from "../sessions/cutOutput";
-import { BACKGROUND_SCRIPT, CALL_SCRIPT, KILL_GROUP_SCRIPT, MAX_COMMAND_CHARS, OUTPUT_DIR, withFolderReport } from "./commandScripts";
+import { BACKGROUND_SCRIPT, CALL_SCRIPT, KILL_GROUP_SCRIPT, LOGIN_SHELL_FLAGS, MAX_COMMAND_CHARS, OUTPUT_DIR, PLAIN_SHELL_FLAGS, withFolderReport } from "./commandScripts";
 import type { ContainerExec } from "./ContainerExec";
 import type { DiskWatch } from "./DiskWatch";
 import { deadlineAfter, underTimeout } from "./execDeadlines";
@@ -150,7 +150,7 @@ export class CommandRunner {
     const outputFile = posix.join(OUTPUT_DIR, `${number}.log`);
     const pgidFile = posix.join(OUTPUT_DIR, `${number}.pgid`);
     const folderFile = posix.join(OUTPUT_DIR, `${number}.folder`);
-    const script = ["bash", "-c", CALL_SCRIPT, "bash", withFolderReport(request.command, folderFile), outputFile, pgidFile, folderFile, this.worktreeRoot ?? ""];
+    const script = ["bash", "-c", CALL_SCRIPT, "bash", withFolderReport(request.command, folderFile), outputFile, pgidFile, folderFile, this.worktreeRoot ?? "", request.plain === true ? PLAIN_SHELL_FLAGS : LOGIN_SHELL_FLAGS];
     const started = Date.now();
 
     this.track(request.callId, pgidFile);

@@ -16,8 +16,16 @@ function linkGsdHome(root: string): string {
   return String.raw`if [ -n "${root}" ]; then for tool in .claude .codex; do [ -L "$HOME/$tool" ] || { mkdir -p "$HOME/$tool" && rm -rf -- "$HOME/$tool/gsd-core" && ln -s "${root}/$tool/gsd-core" "$HOME/$tool/gsd-core"; }; done 2>/dev/null; fi`;
 }
 
+// The flags of the shell that runs a call's command: the agent's commands run in a login shell (its profile is its own to write); the runner's own commands
+// (`plain`) read no profile.
+export const LOGIN_SHELL_FLAGS = "-lc";
+export const PLAIN_SHELL_FLAGS = "--noprofile --norc -c";
+
 // One shell call. Arguments: $1 the command (never pasted into the script, so no quoting of it can break out), $2 the output file,
-// $3 the file that holds the process group's id, $4 the file the command's last folder is written to, $5 the worktree's path (or empty).
+// $3 the file that holds the process group's id, $4 the file the command's last folder is written to, $5 the worktree's path (or empty),
+// $6 the flags of the shell that runs the command (LOGIN_SHELL_FLAGS or PLAIN_SHELL_FLAGS, fixed by the service, never by the caller). The shell is started
+// without BASH_ENV and ENV (a non-interactive bash sources the file BASH_ENV names, before the command, whatever its flags), so that does not rest on the
+// variables the container is given alone.
 // - The command runs in a session and process group of its own (setsid), its output in a file: a process it leaves running in the
 //   background holds the file, not the call's stream, so the call ends with the command. The group is killed when the call ends
 //   (or, with the trap, when `timeout` or a cancel ends it), so `cmd &` does not linger.
@@ -29,7 +37,7 @@ ${linkGsdHome("$5")}
 pgidfile=$3
 stop_group() { kill -KILL -- "-$(cat "$pgidfile" 2>/dev/null)" 2>/dev/null; }
 trap stop_group TERM INT
-setsid bash -c 'echo $$ > "$2"; exec bash -lc "$1"' bash "$1" "$3" < /dev/null > "$2" 2>&1 &
+setsid bash -c 'echo $$ > "$2"; exec env -u BASH_ENV -u ENV bash $3 "$1"' bash "$1" "$3" "$6" < /dev/null > "$2" 2>&1 &
 wait $!
 code=$?
 stop_group

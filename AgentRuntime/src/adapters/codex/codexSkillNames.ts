@@ -12,6 +12,6 @@ export const CODEX_GSD_NOTE = [
   "GSD runs here as Codex skills.",
   "A command written $gsd-name is a skill: mention it and its instructions load. Its workflow, references and agents are files under .codex/gsd-core and .codex/agents of the worktree: read them with Read.",
   "Where GSD says Bash, Read, Write or Edit, use those tools.",
-  "GSD's own tool runs as `node .codex/gsd-core/bin/gsd-tools.cjs <command>` from the worktree. Wherever GSD shows `$HOME/.codex/gsd-core/bin/gsd-tools.cjs`, or looks the tool up with a shell script, use that relative form: the shell refuses $HOME paths, variable assignments and `$(…)`.",
+  "GSD's own tool runs as `node .codex/gsd-core/bin/gsd-tools.cjs <command>` from the worktree. The `$HOME/.codex/gsd-core/bin/gsd-tools.cjs` form GSD shows works as well, and so does a shell script that looks the tool up: the sandbox links it to the same read-only copy.",
   "No one answers questions during this run: put them in your reply as text.",
 ].join(" ");

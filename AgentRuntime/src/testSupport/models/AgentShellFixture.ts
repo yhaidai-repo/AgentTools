@@ -1,17 +1,13 @@
 import type { ShellTestScratch } from "../shellTestScratch";
 import type { ShellResult } from "./ShellResult";
 
-/** A scratch repo and worktree with the agent's shell wrapped by the hotfix, and the same shell as Claude Code starts it today. */
+/** A scratch repo and worktree for the runner's own git, and a plain shell with the run's commit identity to compare it with. */
 export interface AgentShellFixture {
   scratch: ShellTestScratch;
   cache: string;
   worktree: string;
   /** A file a planted hook appends to when it fires. */
   marker: string;
-  /** A git template folder holding a `pre-commit` hook that fires the marker. */
-  template: string;
-  /** A command of the agent's shell: wrapped by the hotfix. */
-  agent: (command: string) => ShellResult;
-  /** The same command in a shell as Claude Code starts it today. */
+  /** A command in a plain shell, as Claude Code started it before the sandbox, in the worktree. */
   plain: (command: string) => ShellResult;
 }

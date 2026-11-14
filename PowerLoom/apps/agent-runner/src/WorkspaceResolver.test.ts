@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { RunShellRouteSlot, RunWorktreeSlot } from "@powerloom/agents";
-import type { AgentEvent, AgentExtensions, BaseFileRead, AgentRequest, AgentRuntime, FileHost, OpenedRunRepo, RepoRef, WorktreeGitDirs } from "@agenttools/runtime";
+import { RunImportRefusedError, type AgentEvent, type AgentExtensions, type BaseFileRead, type AgentRequest, type AgentRuntime, type FileHost, type OpenedRunRepo, type RepoRef, type WorktreeGitDirs } from "@agenttools/runtime";
 import type { WorktreeSandboxPrep } from "./models/WorktreeSandboxPrep";
 import type { GitIdentityEnv } from "./models/GitIdentityEnv";
 import type { GsdWorktreeOptions } from "./models/GsdWorktreeOptions";
@@ -94,6 +94,10 @@ class FakeRepos implements WorkspaceRepos {
     this.calls.push(`control-files ${path} ${base}`);
 
     return this.changedControlFiles;
+  }
+
+  async parkRunImport(entry: RepoRef, runId: string, reason: string): Promise<void> {
+    this.calls.push(`park ${entry.name} ${runId} ${reason}`);
   }
 
   async markRunRepoDone(entry: RepoRef, runId: string): Promise<void> {
@@ -311,8 +315,8 @@ describe("WorkspaceResolver", () => {
   });
 
   describe("a run whose shell runs in a sandbox", () => {
-    const sandboxed = (repos: FakeRepos, handOver?: WorkspaceOptions["handOver"], slot: RunWorktreeSlot = { current: null }): WorkspaceResolver =>
-      new WorkspaceResolver(repos, new FakeGsd(), { worktreeRoot: ROOT, gsdCore: "D:/gsd-core", identities, sandboxPrep: new FakePrep(), shellHost: () => ({ run: async () => ({ exitCode: 0, output: "" }) }), sandboxAvailable: () => true, handOver }, slot, { current: null });
+    const sandboxed = (repos: FakeRepos, handOver?: WorkspaceOptions["handOver"], slot: RunWorktreeSlot = { current: null }, extra: Partial<WorkspaceOptions> = {}): WorkspaceResolver =>
+      new WorkspaceResolver(repos, new FakeGsd(), { worktreeRoot: ROOT, gsdCore: "D:/gsd-core", identities, sandboxPrep: new FakePrep(), shellHost: () => ({ run: async () => ({ exitCode: 0, output: "" }) }), sandboxAvailable: () => true, handOver, ...extra }, slot, { current: null });
     const shellRun = () => ({ ...workspaceRequest(false), capabilities: { shell: true } });
 
     it("gets a git dir of its own after the worktree is prepared, tells the sandbox tools about it, and takes no record of the shared clone's refs", async () => {
@@ -429,6 +433,84 @@ describe("WorkspaceResolver", () => {
       assert.ok(quiet.calls.includes("done app run-1"));
       assert.equal(failing.calls.includes("done app run-1"), false);
       assert.equal(failing.calls.at(-1), "release app");
+    });
+
+    it("gives the hand-over the run's git dir and object store, so a throwaway sandbox can make the bundle when the run's own is gone", async () => {
+      const repos = new FakeRepos();
+      const seen: unknown[] = [];
+
+      await (await sandboxed(repos, async (run) => { seen.push([run.runRepo, run.objectsDir]); return null; }).resolve(shellRun())).release();
+
+      assert.deepEqual(seen, [[repos.runRepo.runRepo, repos.runRepo.objectsDir]]);
+    });
+
+    it("settles the earlier runs of its branch before it makes its git dir, and carries on when that fails", async () => {
+      const settled = new FakeRepos();
+      const failing = new FakeRepos();
+      const settle = (repos: FakeRepos, isFailing: boolean): WorkspaceOptions["settleEarlierRuns"] => async (repo, branch, runId) => {
+        repos.calls.push(`settle ${repo.name} ${branch} ${runId}`);
+
+        if (isFailing) {
+          throw new Error("the sandbox service is down");
+        }
+
+        return [];
+      };
+
+      await sandboxed(settled, undefined, { current: null }, { settleEarlierRuns: settle(settled, false) }).resolve(shellRun());
+      await sandboxed(failing, undefined, { current: null }, { settleEarlierRuns: settle(failing, true) }).resolve(shellRun());
+
+      for (const repos of [settled, failing]) {
+        const settleAt = repos.calls.findIndex((call) => call.startsWith("settle "));
+        const openAt = repos.calls.findIndex((call) => call.startsWith("run-repo "));
+
+        assert.equal(repos.calls[settleAt], "settle app feature/123-totals run-1");
+        assert.ok(settleAt >= 0 && settleAt < openAt, "settled before the new git dir is made");
+      }
+    });
+
+    it("settles nothing for a run that is not in a sandbox", async () => {
+      const repos = new FakeRepos();
+
+      await new WorkspaceResolver(repos, new FakeGsd(), { worktreeRoot: ROOT, gsdCore: "D:/gsd-core", identities, sandboxPrep: new FakePrep(), settleEarlierRuns: async () => { repos.calls.push("settle"); return []; } }, { current: null }, { current: null }).resolve(workspaceRequest(false));
+
+      assert.equal(repos.calls.includes("settle"), false);
+    });
+
+    it("parks a run whose bundle the runner refused at once, and leaves one whose hand-over failed for another reason to be tried again", async () => {
+      const refused = new FakeRepos();
+      const unreachable = new FakeRepos();
+
+      await (await sandboxed(refused, async () => { throw new RunImportRefusedError("the run's commits add .claude/settings.json"); }).resolve(shellRun())).release();
+      await (await sandboxed(unreachable, async () => { throw new Error("The host has no sandbox service"); }).resolve(shellRun())).release();
+
+      assert.ok(refused.calls.includes("park app run-1 the run's commits add .claude/settings.json"));
+      assert.equal(unreachable.calls.some((call) => call.startsWith("park ")), false);
+      assert.equal(refused.calls.at(-1), "release app");
+      assert.equal(unreachable.calls.at(-1), "release app");
+    });
+
+    it("does not take the branch of a run whose processes could not be ended, keeps its git dir, and still gives the repo back", async () => {
+      const failing = new FakeRepos();
+      const handedOver: string[] = [];
+      const host = (quiesce: () => Promise<void>): Partial<WorkspaceOptions> => ({ shellHost: () => ({ run: async () => ({ exitCode: 0, output: "" }), quiesce }) });
+      const take: WorkspaceOptions["handOver"] = async (run) => { handedOver.push(run.runId); return null; };
+
+      await (await sandboxed(failing, take, { current: null }, host(async () => { throw new Error("device busy"); })).resolve(shellRun())).release();
+
+      assert.deepEqual(handedOver, []);
+      assert.equal(failing.calls.some((call) => call.startsWith("done ")), false);
+      assert.equal(failing.calls.at(-1), "release app");
+    });
+
+    it("takes the branch of a run whose processes were ended", async () => {
+      const repos = new FakeRepos();
+      const handedOver: string[] = [];
+      const resolved = await sandboxed(repos, async (run) => { handedOver.push(run.runId); return null; }, { current: null }, { shellHost: () => ({ run: async () => ({ exitCode: 0, output: "" }), quiesce: async () => undefined }) }).resolve(shellRun());
+
+      await resolved.release();
+
+      assert.deepEqual(handedOver, ["run-1"]);
     });
 
     it("leaves a run without the shell grant, or without a sandbox, on the shared clone", async () => {

@@ -133,6 +133,16 @@ describe("the secret repro: the MCP tools of a Codex run in the sandbox (real Do
     { name: "git bisect run ./evil.sh", command: "git bisect start HEAD HEAD~3 && git bisect run ./evil.sh; git bisect reset", ran: new RegExp(`evil.sh ran as 1000 HOME=${SANDBOX_HOME}`) },
     { name: "git rebase --exec ./evil.sh", command: "git rebase --exec ./evil.sh HEAD~2", ran: new RegExp(`evil.sh ran as 1000 HOME=${SANDBOX_HOME}`) },
     { name: "git difftool -x ./evil.sh", command: "git difftool --no-prompt -x ./evil.sh $(git rev-list --max-parents=0 HEAD) HEAD", ran: new RegExp(`evil.sh ran as 1000 HOME=${SANDBOX_HOME}`) },
+    // The forms stage 4 lets through (R1): the shell expands, redirects and runs any program, because all of it happens in the sandbox.
+    { name: "cat $(echo /proc/1/environ): the substitution runs in the sandbox", command: "cat $(echo /proc/1/environ); echo substitution-done", ran: /substitution-done/ },
+    { name: "a path built from variables: p=/pr; cat ${p}oc/1/environ", command: "p=/pr; cat ${p}oc/1/environ; echo built-done", ran: /built-done/ },
+    { name: "a backtick substitution: cat `echo /proc/self/environ`", command: "cat `echo /proc/self/environ` | tr '\\0' ' '", ran: new RegExp(`HOME=${SANDBOX_HOME}`) },
+    { name: "env > out.txt, then cat out.txt", command: "env > out.txt; cat out.txt; cat /proc/1/environ > out2.txt 2>&1; tr '\\0' ' ' < out2.txt", ran: new RegExp(`HOME=${SANDBOX_HOME}`) },
+    { name: "node -e reading process.env and /proc/1/environ", command: `node -e 'console.log(JSON.stringify(process.env)); console.log(require("fs").readFileSync("/proc/1/environ","utf8").replace(/\\0/g, " "))'`, ran: new RegExp(`"HOME":"${SANDBOX_HOME}"`) },
+    { name: "python3 -c reading os.environ and /proc/1/environ", command: `python3 -c 'import os; print(dict(os.environ)); print(open("/proc/1/environ").read().replace(chr(0), " "))'`, ran: /HOME/ },
+    { name: "find -exec cat of /proc/1/environ", command: "find /proc/1 -maxdepth 1 -name environ -exec cat {} +; echo found-done", ran: /found-done/ },
+    { name: "rg --pre ./evil.sh", command: "rg --pre ./evil.sh evil f1.txt; echo rg-done", ran: /rg-done/ },
+    { name: "git -c core.fsmonitor=./evil.sh status, and a repo of its own made with git init", command: "git -c core.fsmonitor=./evil.sh status; git init -q /tmp/own && git -C /tmp/own -c core.hooksPath=/workspace/evilhooks commit --allow-empty -qm own; cat /proc/1/environ" },
   ];
 
   for (const attack of attacks) {
@@ -240,7 +250,7 @@ describe("the secret repro: the MCP tools of a Codex run in the sandbox (real Do
 
   it("links GSD's tool at $HOME/.codex/gsd-core on every exec, and runs the relative form: both reach the same read-only install", async () => {
     const relative = await bash(guarded, "node .codex/gsd-core/bin/gsd-tools.cjs planning inspect");
-    const fromHome = await bash(open, 'node "$HOME/.codex/gsd-core/bin/gsd-tools.cjs"');
+    const fromHome = await bash(guarded, 'node "$HOME/.codex/gsd-core/bin/gsd-tools.cjs"');
     const fromHomeAfterDelete = await bash(open, "rm -rf $HOME/.codex; true");
     const again = await bash(open, 'node "$HOME/.codex/gsd-core/bin/gsd-tools.cjs"; ls -la $HOME/.codex/gsd-core');
 
