@@ -19,6 +19,16 @@ export function captureWorkPort(powerloom: PowerLoomClient): CaptureWorkPort {
 
       return data ? { ok: true, value: data.id } : powerloomFailure(error, response);
     },
+    async saveFactSettings(vault, settings) {
+      const { data, error, response } = await powerloom.PUT("/api/vaults/{vault}/fact-settings", { params: { path: { vault } }, body: settings });
+
+      return data ? { ok: true, value: { recheckDays: data.recheckDays ?? settings.recheckDays } } : powerloomFailure(error, response);
+    },
+    async proposeFact(vault, proposal) {
+      const { data, error, response } = await powerloom.POST("/api/vaults/{vault}/fact-proposals", { params: { path: { vault } }, body: proposal });
+
+      return data ? { ok: true, value: data } : powerloomFailure(error, response);
+    },
     async closeRegisterRecord(vault, closing) {
       const { data, error, response } = await powerloom.POST("/api/vaults/{vault}/register-records/close", { params: { path: { vault } }, body: closing });
 

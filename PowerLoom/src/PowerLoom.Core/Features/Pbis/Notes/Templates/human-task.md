@@ -8,5 +8,13 @@
 
 {{answer}}
 
+{{?context}}<details>
+<summary>Context</summary>
+
+{{context}}
+
+</details>
+
+{{/context}}
 ## Notes
 

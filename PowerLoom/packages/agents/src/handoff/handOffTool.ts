@@ -1,4 +1,4 @@
-import { approvalSteps, optionalAnswerForm, type AnswerForm } from "@powerloom/core";
+import { ITEM_TEXT_LIMITS, approvalSteps, optionalAnswerForm, type AnswerForm } from "@powerloom/core";
 import { HANDOFF_GATES, HANDOFF_INTENTS } from "@powerloom/db";
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { z } from "zod";
@@ -76,7 +76,9 @@ function inputShape(targets: TaskTarget[]) {
       notes: z.array(z.string()).default([]).describe("Docs vault notes it should read, e.g. shop/orders/note.md"),
     }),
     ...taskFieldsInput,
-    options: z.array(z.string()).default([]).describe("Questions: the choices you see"),
+    goal: z.string().min(1).describe(`The problem and the facts known so far; mark guesses (inferred). For item question: the question itself, 1-2 sentences, at most ${ITEM_TEXT_LIMITS.question} characters; the facts go in the package`),
+    options: z.array(z.string()).default([]).describe(`Questions: the choices you see, each at most ${ITEM_TEXT_LIMITS.option} characters`),
+    recommended: z.string().nullable().default(null).describe("Questions: the option you recommend, copied exactly from options; null for none"),
     steps: z.array(stepInput).default([]).describe("Tasks for a person: what to do, step by step; none with gate approve, whose answers are fixed"),
     form: optionalAnswerForm,
     doc_path: z.string().nullable().default(null).describe("Docs tasks: the note's path in the docs vault"),
@@ -91,6 +93,7 @@ function describeTool(targets: TaskTarget[]): string {
     "Receivers:",
     "- person: decisions (item question, with options), access or actions no tool can do (item task, with steps), or a review of your output (intent review, gate approve: the person answers approve or changes).",
     ...agents,
+    `A question to a person is short and templated: goal is the question (1-2 sentences, at most ${ITEM_TEXT_LIMITS.question} characters), reason is why it matters (at most ${ITEM_TEXT_LIMITS.why}), options are short (at most ${ITEM_TEXT_LIMITS.option} each) with recommended naming one. Put the background in the package: the person sees it collapsed as Context under the question. A longer question is refused with the field to shorten.`,
     "Chain: hand a review to a person, then the next agent with depends_on: [\"new:<n>\"] of that review; it starts only as the gate allows.",
     `Example: ${EXAMPLE}`,
   ].join("\n");
@@ -117,6 +120,7 @@ function toCreatedTask(input: Input, form: AnswerForm | null): CreatedTask {
     blocking: input.blocking,
     dependsOn: input.depends_on,
     options: input.options,
+    recommended: input.recommended,
     steps: stepsOf(input),
     form,
     docPath: input.doc_path === null ? null : normalizeNotePath(input.doc_path),

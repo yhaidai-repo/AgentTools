@@ -45,7 +45,7 @@ public sealed class FindingRecordWriter(PowerLoomDbContext db, IVaultCapture cap
     private static NewRegisterRecord RecordOf(RecordKind kind, LocalItem finding, FindingData data)
     {
         var context = new RecordWorkContext(finding.PbiId ?? data.Context?.PbiId, finding.ParentId ?? data.Context?.TaskId, data.Context?.ChatId, data.Context?.SessionId);
-        return new NewRegisterRecord(data.Project, kind == RecordKind.OpenQuestion ? "questions" : "issues", finding.Title, finding.Body ?? "", data.Default ?? [], data.Options ?? [], context);
+        return new NewRegisterRecord(data.Project, kind == RecordKind.OpenQuestion ? "questions" : "issues", finding.Title, FindingRecordText.Of(finding.Body ?? "", data), data.Default ?? [], data.Options ?? [], context);
     }
 
     private static string RegisterOf(RecordKind kind) => kind == RecordKind.OpenQuestion ? "open-questions" : "known-issues";

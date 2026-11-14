@@ -168,9 +168,10 @@ describe("hand_off", () => {
 
     assert.deepEqual(ids, ["ID-1", "ID-2"]);
     assert.equal(items[0].kind, "human");
-    assert.match(items[0].body, /^\*\*Handed off by\*\* PT-1 \(planning, RUN-812\): review the sender's output/);
     assert.match(items[0].body, /### Step 1: Review "Review the plan for expired orders" and decide/);
-    assert.match(items[0].body, /Read with read_ref: Results RUN-812\n\nDocs notes: shop\/orders\/expiry\.md/);
+    assert.doesNotMatch(items[0].body, /Handed off by|Read with read_ref/);
+    assert.match(items[0].data.handoffContext, /^\*\*Handed off by\*\* PT-1 \(planning, RUN-812\): review the sender's output/);
+    assert.match(items[0].data.handoffContext, /Read with read_ref: Results RUN-812\n\nDocs notes: shop\/orders\/expiry\.md/);
     assert.deepEqual(items[1].data.dependsOn, ["ID-1"]);
     assert.deepEqual(handoffs.map((row) => [row.fromTaskId, row.fromAgent, row.fromRunId, row.toKind, row.toItemId, row.intent, row.gate]), [
       ["PT-1", "planning", 812, "human", "ID-1", "review", "approve"],
@@ -179,15 +180,54 @@ describe("hand_off", () => {
     assert.deepEqual(handoffs[1].refs.items, ["ID-1"]);
   });
 
-  it("gives a question for a person the package with the question, as a human task gets it", async () => {
+  it("keeps a question for a person short and the package apart, in the item's handoffContext and the hand-off row", async () => {
     const { tasks, tool } = setup();
-    const { db, items } = recordingDb();
+    const { db, items, handoffs } = recordingDb();
 
-    await tool.handler(handOff({ item: "question", intent: "ask", gate: "answer", goal: "Archive after 7 or 30 days?", options: ["7 days", "30 days"] }));
+    await tool.handler(handOff({ item: "question", intent: "ask", gate: "answer", goal: "Archive after 7 or 30 days?", options: ["7 days", "30 days"], recommended: "30 days" }));
     await commitCreatedTasks(db, CONTEXT, tasks);
 
     assert.equal(items[0].kind, "question");
-    assert.match(items[0].body, /^\*\*Handed off by\*\* PT-1 \(planning, RUN-812\): answer this; the sender waits for it and runs again\.\n\nThe plan archives orders past their expiry \(step 2\)\.[\s\S]*\n\n\*\*Question:\*\* Archive after 7 or 30 days\?$/);
+    assert.equal(items[0].body, "Archive after 7 or 30 days?");
+    assert.equal(items[0].data.recommended, "30 days");
+    assert.match(items[0].data.handoffContext, /^\*\*Handed off by\*\* PT-1 \(planning, RUN-812\): answer this; the sender waits for it and runs again\.\n\nThe plan archives orders past their expiry \(step 2\)\./);
+    assert.equal(handoffs[0].body, "The plan archives orders past their expiry (step 2).");
+  });
+
+  it("refuses a question for a person over the limits, naming the field and how long it may be", async () => {
+    const { tasks, tool } = setup();
+
+    const long = await tool.handler(handOff({ item: "question", intent: "ask", gate: "answer", goal: "q".repeat(301), reason: "r".repeat(400), options: ["short", "o".repeat(120)] }));
+    const unknown = await tool.handler(handOff({ item: "question", intent: "ask", gate: "answer", options: ["A", "B"], recommended: "C" }));
+
+    assert.equal(long.isError, true);
+    assert.match(long.text, /goal \(the question\) is 301 characters; it may be at most 300/);
+    assert.match(long.text, /reason \(why it matters\) is 400 characters; it may be at most 300/);
+    assert.match(long.text, /option 2 is 120 characters; it may be at most 100/);
+    assert.match(unknown.text, /recommended "C" is not one of the options/);
+    assert.equal(tasks.length, 0);
+  });
+
+  it("gives the question limits to the goal and the reason in the schema, from the one place that sets them", () => {
+    const { tool } = setup();
+    const input = z.object(tool.input);
+    const schema = z.toJSONSchema(input) as { properties: Record<string, { description?: string }> };
+    const tooLong = input.safeParse(handOff({ item: "question", intent: "ask", gate: "answer", reason: "r".repeat(301) }));
+
+    assert.match(schema.properties.goal.description ?? "", /For item question: the question itself, 1-2 sentences, at most 300 characters/);
+    assert.equal(tooLong.success, false);
+    assert.match(JSON.stringify(tooLong.error?.issues), /reason is longer than 300 characters: shorten it to 1-2 sentences/);
+  });
+
+  it("leaves the length of an agent's task and a person's task to the agent's own judgment", async () => {
+    const { tasks, tool } = setup();
+
+    const toAgent = await tool.handler(handOff({ to: "research", intent: "ask", gate: "none", goal: "g".repeat(2000) }));
+    const task = await tool.handler(handOff({ intent: "ask", gate: "none", goal: "g".repeat(2000), steps: [userStep] }));
+
+    assert.equal(toAgent.isError, undefined, toAgent.text);
+    assert.equal(task.isError, undefined, task.text);
+    assert.equal(tasks.length, 2);
   });
 });
 

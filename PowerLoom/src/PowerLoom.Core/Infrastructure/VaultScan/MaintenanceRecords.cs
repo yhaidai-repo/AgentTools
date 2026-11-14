@@ -4,21 +4,24 @@ using PowerLoom.Infrastructure.VaultScan.Models;
 namespace PowerLoom.Infrastructure.VaultScan;
 
 // The registers the vault review checks (user decision 2026-10-06): the vault's www-log.md and each project's
-// `<key>/<key>-known-issues.md` and `<key>/<key>-open-questions.md`. Feature-local question files aren't registers.
+// `<key>/<key>-known-issues.md` and `<key>/<key>-open-questions.md`, and the project's `<key>/<key>-facts.md` (facts are open
+// until retired; the review checks only the due ones). Feature-local question files aren't registers.
 public static partial class MaintenanceRecords
 {
     public const string Www = "www";
     public const string Issues = "issues";
     public const string Questions = "questions";
+    public const string Facts = "facts";
 
     private const string WwwLogPath = "www-log.md";
     private const string OpenWwwStatus = "open";
 
-    private static readonly (string Suffix, string Kind)[] ProjectRegisters = [("known-issues", Issues), ("open-questions", Questions)];
+    private static readonly (string Suffix, string Kind)[] ProjectRegisters = [("known-issues", Issues), ("open-questions", Questions), ("facts", Facts)];
 
+    // Compared without regard to case: a vault on a case-insensitive disk opens `Shop/Shop-Facts.md` as the register.
     public static string? RegisterKindOf(string path)
     {
-        if (path == WwwLogPath)
+        if (path.Equals(WwwLogPath, StringComparison.OrdinalIgnoreCase))
             return Www;
 
         var parts = path.Split('/');
@@ -26,7 +29,7 @@ public static partial class MaintenanceRecords
         if (parts.Length != 2)
             return null;
 
-        return ProjectRegisters.Where(register => parts[1] == $"{parts[0]}-{register.Suffix}.md").Select(register => register.Kind).FirstOrDefault();
+        return ProjectRegisters.Where(register => parts[1].Equals($"{parts[0]}-{register.Suffix}.md", StringComparison.OrdinalIgnoreCase)).Select(register => register.Kind).FirstOrDefault();
     }
 
     // Every record of a register note, in the note's order; no records for any other note.

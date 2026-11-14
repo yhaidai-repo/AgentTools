@@ -10,6 +10,8 @@ import type { SkillCatalog } from "./SkillCatalog";
 export interface CommandContext {
   /** Trusted caller context; MCP supplies its actual session id. */
   recordContext?: RecordWorkContext;
+  /** The vault a chat session or an agent run works in; a reader that looks into the docs vaults (read_ref on a fact) stays inside it. */
+  sessionVault?: string;
   db: PowerLoomDb;
   actor: string; // who acts, for status_history: "human" from the web
   powerloom: PowerLoomPort;

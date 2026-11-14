@@ -1,4 +1,4 @@
-// One record of a project's open-questions or known-issues register.
+// One record of a project's open-questions, known-issues or facts register.
 export interface RegisterEntry {
   id: string;
   title: string;

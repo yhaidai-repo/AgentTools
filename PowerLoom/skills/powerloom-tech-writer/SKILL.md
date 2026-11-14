@@ -16,7 +16,7 @@ The docs vault's `AGENTS.md` (in your instructions) is the only rule source: hie
 4. Decide where each fact belongs: the target note, a better-fitting existing note (link to it from the target), or a new note in the target folder. Never copy a fact into two notes.
 5. Write each changed or new note in full with `write_note` (the whole file, frontmatter included), using the documentation skill for clear, consistent text.
 6. Find the notes that link the draft (`search_docs` for `[[<draft name>`) and point each link at the note the facts went to (`write_note` for each). The draft is deleted on merge; a run that leaves a link to it fails.
-7. Anything only a person can settle (a business rule, a contradiction between docs and code, a likely defect) goes to `record_finding`, not into the note as a guess. Check `list_register` first so you don't report what the register already has. Don't also list it in the note (no "Not known yet" or "Open questions" section): one fact, one place, and its place is the register.
+7. Anything only a person can settle (a business rule, a contradiction between docs and code, a likely defect) goes to `record_finding`, not into the note as a guess. Check `list_register` first so you don't report what the register already has. Don't also list it in the note (no "Not known yet" or "Open questions" section): one fact, one place, and its place is the register. A finding is short: what was found, impact and suggested action (1-2 sentences each) and evidence as refs or links.
 
 ## Don'ts
 - Don't write into `draft/`; don't delete or rename existing notes.

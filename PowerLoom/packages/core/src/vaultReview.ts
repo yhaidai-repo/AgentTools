@@ -36,8 +36,10 @@ export function candidateCount(candidates: VaultReviewCandidates): number {
   return notes.size + candidates.deadLinks.length + candidates.records.length;
 }
 
+// Facts are open until retired, but the review checks only the ones past their re-check date (readDueFacts), so they are not
+// in this list: it would re-read every fact at every review.
 function openRecords(index: VaultIndex): MaintenanceRecord[] {
-  return index.notes.flatMap((note) => maintenanceRecords(note.path, note.content)).filter((record) => record.isOpen);
+  return index.notes.flatMap((note) => maintenanceRecords(note.path, note.content)).filter((record) => record.isOpen && record.kind !== "facts");
 }
 
 // "Never used" means something only once the log is older than staleDays (logs began 2026-09-30).

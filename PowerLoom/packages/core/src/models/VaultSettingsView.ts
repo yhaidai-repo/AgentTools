@@ -1,6 +1,7 @@
 import type { BrowserSettings } from "./BrowserSettings";
 import type { CleanupSettings } from "./CleanupSettings";
 import type { ConfluenceView } from "./ConfluenceView";
+import type { FactSettings } from "./FactSettings";
 import type { ImportSettings } from "./ImportSettings";
 import type { ImportSourceActivity } from "./ImportSourceActivity";
 import type { OperationsView } from "./OperationsView";
@@ -21,6 +22,8 @@ export interface VaultSettingsView {
   repos: { id: string; name: string; kind: string; enabled: boolean; defaultBranch: string | null; build: string | null; test: string | null }[];
   sandbox: SandboxSettingsView;
   browser: BrowserSettings;
+  /** The default days until a fact is re-checked (fact_saveSettings); null while none is saved. */
+  facts: FactSettings;
   sensitive: { globalTypes: SensitiveType[]; additionalTypes: SensitiveType[] };
   readSql: { enabled: boolean; connections: { name: string; server: string; database: string; enabled: boolean }[] };
   localSql: { enabled: boolean; connections: { name: string; server: string; database: string; enabled: boolean; hostPort?: number | null }[] };

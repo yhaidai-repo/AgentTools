@@ -17,6 +17,8 @@ public sealed class NoteTemplates(BacklogFiles files)
             bug ?? pbi ?? DefaultNoteTemplates.Of(NoteTemplateNames.Bug),
             await OwnAsync(vault, NoteTemplateNames.Task, cancellation) ?? DefaultNoteTemplates.Of(NoteTemplateNames.Task),
             await OwnAsync(vault, NoteTemplateNames.HumanTask, cancellation) ?? DefaultNoteTemplates.Of(NoteTemplateNames.HumanTask),
+            await OwnAsync(vault, NoteTemplateNames.Question, cancellation) ?? DefaultNoteTemplates.Of(NoteTemplateNames.Question),
+            await OwnAsync(vault, NoteTemplateNames.Finding, cancellation) ?? DefaultNoteTemplates.Of(NoteTemplateNames.Finding),
             await OwnAsync(vault, NoteTemplateNames.Result, cancellation) ?? DefaultNoteTemplates.Of(NoteTemplateNames.Result));
     }
 

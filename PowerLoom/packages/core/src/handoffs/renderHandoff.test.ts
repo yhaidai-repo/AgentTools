@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { HandoffView } from "../models/HandoffView";
 import type { NewHandoff } from "../models/NewHandoff";
-import { approvalSteps } from "./approvalSteps";
-import { handoffChatSection, handoffContextBlock, handoffHumanTaskBody } from "./renderHandoff";
+import { handoffChatSection, handoffContextBlock, handoffContextMarkdown } from "./renderHandoff";
 
 const REVIEW: NewHandoff = {
   from: { taskId: "PT-1-001", agent: "planning", runId: 812 },
@@ -42,15 +41,19 @@ describe("handoffContextBlock", () => {
   });
 });
 
-describe("handoffHumanTaskBody", () => {
-  it("puts the package before the review's fixed steps and what closes it", () => {
-    const body = handoffHumanTaskBody(REVIEW, { why: "Implementation waits for it.", solves: "Approve the plan.", steps: approvalSteps("the plan") }, "## Done when\n\napprove");
+describe("handoffContextMarkdown", () => {
+  it("renders the package alone, the way the receiving agent reads it, for the item's Context part", () => {
+    const context = handoffContextMarkdown(REVIEW);
 
-    assert.match(body, /^\*\*Handed off by\*\* PT-1-001 \(planning, RUN-812\): review the sender's output; the tasks after it wait for your decision\./);
-    assert.match(body, /The plan archives expired orders in OrderArchiver\.\n\nRead with read_ref: Results RUN-812\n\nDocs notes: shop\/orders\/expiry\.md/);
-    assert.match(body, /### Step 1: Review the plan and decide[\s\S]*\*\*Report back:\*\* `approve`, or `changes: <what to change>`/);
-    assert.match(body, /### Step 2: Check the facts and assumptions it rests on[\s\S]*`ok`, or your corrections/);
-    assert.match(body, /## Done when\n\napprove$/);
+    assert.match(context, /^\*\*Handed off by\*\* PT-1-001 \(planning, RUN-812\): review the sender's output; the tasks after it wait for your decision\./);
+    assert.match(context, /The plan archives expired orders in OrderArchiver\.\n\nRead with read_ref: Results RUN-812\n\nDocs notes: shop\/orders\/expiry\.md$/);
+    assert.doesNotMatch(context, /Step 1|Done when/);
+  });
+
+  it("is the text of the Continue chat's hand-off section, so a person and an agent read one package", () => {
+    const section = handoffChatSection({ incoming: [view()], dependencies: [], previous: null });
+
+    assert.equal(section, handoffContextMarkdown(REVIEW));
   });
 });
 

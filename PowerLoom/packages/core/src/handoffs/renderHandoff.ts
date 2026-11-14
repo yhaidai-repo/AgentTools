@@ -1,8 +1,6 @@
 import type { HandoffRefs } from "@powerloom/db";
-import { renderHumanTaskBody } from "../humanTasks";
 import type { HandoffContext } from "../models/HandoffContext";
 import type { HandoffView } from "../models/HandoffView";
-import type { HumanTaskData } from "../models/HumanTaskData";
 import type { NewHandoff } from "../models/NewHandoff";
 import type { PreviousResult } from "../models/PreviousResult";
 
@@ -24,14 +22,10 @@ export function handoffContextBlock(context: HandoffContext): string {
   return parts.length > 0 ? [...parts, readingOrder(context)].join("\n") : "";
 }
 
-/** (b) A human task's body: the package, then the steps and what closes it. */
-export function handoffHumanTaskBody(handoff: NewHandoff, task: HumanTaskData, criteria: string): string {
-  return [packageMarkdown(handoff), renderHumanTaskBody(task), criteria].filter(Boolean).join("\n\n");
-}
-
-/** (b) A question's body: the package, then the question itself, so the person sees what it rests on. */
-export function handoffQuestionBody(handoff: NewHandoff, question: string): string {
-  return [packageMarkdown(handoff), `**Question:** ${question}`].join("\n\n");
+/** (b) The package a question or human task made by a hand-off keeps apart from its body (`data.handoffContext`): the UI
+ *  shows it collapsed under the item's own text, so a person finds the one-line question first. */
+export function handoffContextMarkdown(handoff: NewHandoff): string {
+  return packageMarkdown(handoff);
 }
 
 /** (c) The Continue chat note's section on an item: where it came from and how what it waits for closed; null when no
