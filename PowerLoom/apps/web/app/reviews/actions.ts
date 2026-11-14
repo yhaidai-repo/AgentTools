@@ -1,8 +1,11 @@
 "use server";
 
-import { addLocalReviewCommand, addReviewCommand, answerReviewCommentCommand, closeReviewCommand, deleteReviewCommand, queueReviewCommand, syncPullRequestsCommand } from "@powerloom/core";
+import { addLocalReviewCommand, addReviewCommand, answerReviewCommentCommand, closeReviewCommand, createReviewFixTaskCommand, deleteReviewCommand, loadOpenFixTask, queueReviewCommand, runAgentCommand, syncPullRequestsCommand } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
+import { getAgentConfig } from "@/lib/agentConfig";
 import { requireVault } from "@/lib/currentVault";
+import { getDb } from "@/lib/db";
+import { fixAgentOf } from "@/lib/fixAgent";
 import { runWebCommand } from "@/lib/commandContext";
 import { formText } from "@/lib/formFields";
 import type { ActionResult } from "@/models/ActionResult";
@@ -108,4 +111,36 @@ export async function queueReview(prId: number): Promise<ActionResult> {
   revalidatePath("/reviews");
 
   return messageResult(queued);
+}
+
+// One task for all of the review's open comments (user decision 2026-11-14): made by the user's click and started by the
+// user too; PowerLoom's API picks the PR's source branch, there is no choice.
+export async function createFixTask(prId: number): Promise<ActionResult> {
+  const created = await runWebCommand(createReviewFixTaskCommand, { vault: await requireVault(), prId });
+
+  revalidatePath(`/reviews/${prId}`);
+
+  return messageResult(created);
+}
+
+// Start on the review's fix task (user decision 2026-11-14): the agent that takes fix tasks runs this one task, never the rest of
+// its open tasks, and never because a schedule fired. Only the review's own open fix task can be started from its page.
+export async function startFixTask(prId: number, taskId: string): Promise<ActionResult> {
+  const task = await loadOpenFixTask(getDb(), await requireVault(), prId);
+
+  if (task?.id !== taskId) {
+    return { ok: false, message: `${taskId} is not an open fix task of this review.` };
+  }
+
+  const agent = fixAgentOf(await getAgentConfig().list());
+
+  if (!agent) {
+    return { ok: false, message: "No agent takes fix tasks." };
+  }
+
+  const started = await runWebCommand(runAgentCommand, { id: agent.id, taskId });
+
+  revalidatePath(`/reviews/${prId}`);
+
+  return messageResult(started);
 }

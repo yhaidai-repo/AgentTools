@@ -6586,7 +6586,9 @@ export interface operations {
     };
     POST_api_agents_agentId_run: {
         parameters: {
-            query?: never;
+            query?: {
+                taskId?: string;
+            };
             header?: never;
             path: {
                 agentId: string;

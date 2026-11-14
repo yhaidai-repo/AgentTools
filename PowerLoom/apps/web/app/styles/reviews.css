@@ -319,6 +319,35 @@
   justify-content: flex-end;
 }
 
+/* A reply to copy under the summary, and the batch fix task above the comments. */
+.suggested-reply small {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--faint);
+}
+
+.suggested-reply .reply-text {
+  white-space: pre-wrap;
+}
+
+.suggested-reply + .suggested-reply {
+  margin-top: 8px;
+}
+
+.suggested-reply .actions {
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.fix-task {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
 /* Runs and Better Review's rules in the side column. */
 .review-run {
   display: grid;

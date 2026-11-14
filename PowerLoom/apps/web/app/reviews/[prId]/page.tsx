@@ -10,14 +10,17 @@ import { getDb } from "@/lib/db";
 import { versionKey } from "@/lib/resultLinks";
 import { loadResult } from "@/lib/resultContent";
 import { loadReviewResultSet } from "@/lib/resultVersions";
+import { loadCitedRuleRefs } from "@/lib/reviewRuleRefs";
 import { loadReviewDetail } from "@/lib/reviews";
 import { taskHrefs } from "@/lib/taskHrefs";
 import type { ResultVersion } from "@/models/ResultVersion";
 import type { ReviewDetail } from "@/models/ReviewDetail";
-import { BetterReviewInfo } from "./BetterReviewInfo";
+import { BetterReviewInfo, betterReviewOf } from "./BetterReviewInfo";
 import { CommentCard } from "./CommentCard";
+import { FixTask } from "./FixTask";
 import { ReviewHeader } from "./ReviewHeader";
 import { ReviewRuns } from "./ReviewRuns";
+import { SuggestedReplies } from "./SuggestedReplies";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +45,8 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   const isBusy = detail.state === "queued" || detail.state === "reviewing";
   const reviews = await loadReviewResultSet(detail.pr.id);
   const hrefOf = (version: ResultVersion) => `/reviews/${detail.pr.id}?v=${encodeURIComponent(versionKey(version))}`;
+  const better = betterReviewOf(detail.review.details ?? null);
+  const citedRules = better ? await loadCitedRuleRefs(vault, detail.pr.repoName, better) : [];
 
   return (
     <>
@@ -53,22 +58,24 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
             {unresolvedReviewComments(detail) > 0 && <p role="status">Merge approval is blocked by {unresolvedReviewComments(detail)} unresolved comments, including nits. Closing the review archives these comments; it does not approve the pull request.</p>}
             <ResultBlock set={reviews} chosen={(await searchParams).v} hrefOf={hrefOf} hrefs={taskHrefs} loadResult={loadResult} />
           </Panel>
-          <Comments detail={detail} />
+          {better && <SuggestedReplies notes={better.reviewerNotes ?? []} prUrl={detail.pr.url} />}
+          <Comments detail={detail} vault={vault} />
         </div>
         <div>
           <ReviewRuns detail={detail} />
-          <BetterReviewInfo details={detail.review.details ?? null} />
+          <BetterReviewInfo details={detail.review.details ?? null} vault={vault} citedRules={citedRules} />
         </div>
       </div>
     </>
   );
 }
 
-function Comments({ detail }: { detail: ReviewDetail }) {
+function Comments({ detail, vault }: { detail: ReviewDetail; vault: string }) {
   const { open, total } = detail.comments;
 
   return (
     <Panel title="Comments" aside={<small>{open} open · {total} in all</small>}>
+      <FixTask detail={detail} vault={vault} />
       {detail.allComments.length === 0 && <p className="hint">No comments.</p>}
       {groupByFile(detail.allComments).map(([file, comments]) => <FileComments key={file} file={file} comments={comments} />)}
     </Panel>

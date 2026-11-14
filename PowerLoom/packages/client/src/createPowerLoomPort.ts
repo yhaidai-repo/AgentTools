@@ -135,8 +135,8 @@ export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
 
       return data ? { ok: true, value: data } : powerloomFailure(error, response);
     },
-    async runAgent(agentId) {
-      const { data, error, response } = await powerloom.POST("/api/agents/{agentId}/run", { params: { path: { agentId } } });
+    async runAgent(agentId, taskId) {
+      const { data, error, response } = await powerloom.POST("/api/agents/{agentId}/run", { params: { path: { agentId }, query: { taskId } } });
 
       return data ? { ok: true, value: { agentId: data.agentId, openTasks: data.openTasks, message: data.message } } : powerloomFailure(error, response);
     },
