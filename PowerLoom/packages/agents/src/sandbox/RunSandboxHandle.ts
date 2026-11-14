@@ -13,7 +13,7 @@ const SERVICE_LOST_SANDBOX = /^No sandbox /;
  *  the run ends. Any run with the shell grant gets one: the vault's `sandbox` integration flag gates only the tools. */
 export class RunSandboxHandle {
   /** What the run's sandbox tools share: the open sandbox, the repos in it, the repos restored. */
-  readonly state: RunSandbox = { info: null, repos: [], restored: [] };
+  readonly state: RunSandbox = { info: null, repos: [], restored: [], hasCopies: false };
   private identity: RunSandboxIdentity | null = null;
   private opening: Promise<SandboxAnswer<SandboxInfo>> | null = null;
   private mountedWorktree: RunWorktree | null = null;
@@ -32,6 +32,10 @@ export class RunSandboxHandle {
   get mounted(): RunWorktree | null {
     return this.state.info ? this.mountedWorktree : null;
   }
+
+  /** A run with no repo and no worktree has nothing to build in its sandbox: all of its /workspace is then a memory-backed filesystem of a fixed size (the service's `scratch`),
+   *  so what a command writes there cannot fill the host's disk. Asked when the sandbox opens, not before: the run's worktree is told to its slot after the tools are made. The default is the ordinary workspace volume. */
+  hasNoRepo: () => boolean = () => false;
 
   /** Who the sandbox belongs to; every user of the handle names it, the first one counts. */
   identify(identity: RunSandboxIdentity): void {
@@ -153,6 +157,7 @@ export class RunSandboxHandle {
     this.state.info = null;
     this.state.repos = [];
     this.state.restored = [];
+    this.state.hasCopies = false;
     this.mountedWorktree = null;
   }
 
@@ -186,7 +191,7 @@ export class RunSandboxHandle {
 
     const worktree = this.worktreeToMount();
     const mount: { worktree?: SandboxWorktree } = worktree ? { worktree: { path: worktree.path, runRepo: worktree.runRepo!, objectsDir: worktree.objectsDir!, ...(worktree.readOnly || this.isQuiesced ? { readOnly: true } : {}) } } : {};
-    const answer = await this.access.client.open({ owner: this.identity.owner, ttlMinutes: this.identity.ttlMinutes, image: this.access.image, packageCache: this.access.packageCache, ...mount });
+    const answer = await this.access.client.open({ owner: this.identity.owner, ttlMinutes: this.identity.ttlMinutes, image: this.access.image, packageCache: this.access.packageCache, ...mount, ...(!worktree && this.hasNoRepo() ? { scratch: true } : {}) });
 
     if (answer.ok) {
       this.state.info = answer.value;

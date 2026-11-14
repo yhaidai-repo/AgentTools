@@ -1,4 +1,4 @@
-import { parseAttachmentRef } from "@powerloom/core";
+import { noTextAnswer, parseAttachmentRef } from "@powerloom/core";
 import { attachment, type PowerLoomDb } from "@powerloom/db";
 import { defineTool, type ToolDefinition, type ToolResult } from "@agenttools/runtime";
 import { and, eq } from "drizzle-orm";
@@ -50,14 +50,14 @@ function pbiOwner(adoId: number): AttachmentOwner {
 
 async function readAttachment(db: PowerLoomDb, owner: AttachmentOwner, ref: string, offset: number): Promise<ToolResult> {
   const id = parseAttachmentRef(ref);
-  const [row] = id === null ? [] : await db.select({ text: attachment.text, fileName: attachment.fileName }).from(attachment).where(and(eq(attachment.id, id), owner.condition));
+  const [row] = id === null ? [] : await db.select({ text: attachment.text, fileName: attachment.fileName, sizeBytes: attachment.sizeBytes }).from(attachment).where(and(eq(attachment.id, id), owner.condition));
 
   if (!row) {
     return { text: `No attachment ${ref} on ${owner.name}.`, isError: true };
   }
 
   if (row.text === null) {
-    return { text: `${ref} (${row.fileName}) has no text: images can't be read yet.` };
+    return { text: noTextAnswer(ref, row.fileName, row.sizeBytes) };
   }
 
   return { text: textPage(row.text, offset) };

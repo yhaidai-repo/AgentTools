@@ -5,6 +5,7 @@ import { localItem } from "@powerloom/db";
 import { ADO_INTEGRATION, createAdoTools } from "../ado/adoTools";
 import type { AgentRunSession } from "../AgentRunSession";
 import { createAttachmentTool } from "../attachmentTools";
+import { createAttachmentSource } from "../sandbox/attachmentSource";
 import { createAzureTools } from "../azure/azureTools";
 import { RESEARCH_RESULT_INTEGRATION, ResearchResultWriter } from "../betterResearch/ResearchResultWriter";
 import { TechWriterWriter, WRITE_NOTES_INTEGRATION } from "../techWriter/TechWriterWriter";
@@ -306,7 +307,7 @@ export class AgentToolset {
       { source: READ_AZURE_SOURCE, tools: createAzureTools(deps, agent, access) },
       { source: grantSource(agent, DEVHUB_INTEGRATION), tools: this.demonstrationScoped(createDevHubTools(deps, agent, access), access) },
       { source: grantSource(agent, BROWSER_INTEGRATION), tools: this.demonstrationScoped(createBrowserToolset(deps, agent, access), access) },
-      { source: grantSource(agent, SANDBOX_INTEGRATION), tools: createSandboxTools(deps, agent, access, this.input.repos) },
+      { source: grantSource(agent, SANDBOX_INTEGRATION), tools: createSandboxTools(deps, agent, access, this.input.repos, createAttachmentSource(deps.db, { pbiId: this.task.pbiId, itemId: this.task.id })) },
       { source: grantSource(agent, ADO_INTEGRATION), tools: createAdoTools(deps, agent, access) },
       { source: EVERY_AGENT, tools: createFetchDocumentTools(this.webDocuments, this.webPages) },
       { source: grantSource(agent, POWERLOOM_WEB_INTEGRATION), tools: [...createReadWebPageTools(agent, this.webPages), ...createWebSearchTools(deps, agent, access)] },

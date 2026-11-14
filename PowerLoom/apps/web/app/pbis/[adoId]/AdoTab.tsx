@@ -1,4 +1,4 @@
-import { ACCEPTED_EXTENSIONS } from "@powerloom/attachments";
+import { ACCEPT_ANY_FILE } from "@powerloom/attachments";
 import { attachmentRef, documentUrl, linkedDocumentKind, pbiLinkedUrls, readAdoSettings } from "@powerloom/core";
 import { AttachmentRow, ExternalLink } from "@powerloom/ui";
 import Link from "next/link";
@@ -14,7 +14,7 @@ import { ConfluenceLinkForm } from "./ConfluenceLinkForm";
 import { LoadFromConfluenceButton } from "./LoadFromConfluenceButton";
 import { RemoveLinkButton } from "./RemoveLinkButton";
 
-const ACCEPT = ACCEPTED_EXTENSIONS.join(",");
+const ACCEPT = ACCEPT_ANY_FILE;
 
 const LINK_ADDED_BY: Record<string, string> = { user: "you", refinement: "refinement", research: "research", design: "design" };
 

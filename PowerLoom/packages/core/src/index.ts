@@ -27,6 +27,7 @@ export * from "./adoLinks";
 export * from "./localItemIds";
 export * from "./urls";
 export * from "./attachmentIds";
+export * from "./attachmentKind";
 export * from "./humanItems";
 export type { AdoSettings } from "./models/AdoSettings";
 export type { ReadSqlSettings } from "./models/ReadSqlSettings";

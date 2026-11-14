@@ -7,7 +7,7 @@ namespace PowerLoom.Api.Tests.Attachments;
 public sealed class AttachmentTextTests
 {
     [Fact]
-    public void Text_html_images_and_plain_text_of_any_type_are_accepted_and_the_rest_refused_with_the_reason()
+    public void Text_html_images_plain_text_and_every_other_type_are_accepted_and_only_an_empty_or_a_broken_file_refused_with_the_reason()
     {
         var markdown = AttachmentText.Extract(new UploadedFile("notes.md", "text/markdown", Encoding.UTF8.GetBytes("# Hi\n")));
         var html = AttachmentText.Extract(new UploadedFile("page.html", "text/html", Encoding.UTF8.GetBytes("<h1>Hi</h1><p>There <b>you</b></p>")));
@@ -22,9 +22,11 @@ public sealed class AttachmentTextTests
         Assert.Equal("# Hi\n\nThere **you**", html.Value!.Text!.Replace("\r\n", "\n"));
         Assert.Null(image.Value!.Text);
         Assert.Equal("empty.txt is empty.", empty.Problem!.Detail);
-        Assert.StartsWith("tool.exe: unsupported file type.", unknown.Problem!.Detail);
+        Assert.True(unknown.Ok);
+        Assert.Null(unknown.Value!.Text);
         Assert.StartsWith("fake.txt could not be read:", binary.Problem!.Detail);
         Assert.Equal("ISA*00*~\r\nLS*2120~NM1*TTP*2*ACMEDISTRIBUTION~", x12.Value!.Text);
-        Assert.StartsWith("data.bin: unsupported file type.", binaryOfOtherType.Problem!.Detail);
+        Assert.True(binaryOfOtherType.Ok);
+        Assert.Null(binaryOfOtherType.Value!.Text);
     }
 }

@@ -1,4 +1,4 @@
-import { ACCEPTED_EXTENSIONS } from "@powerloom/attachments/src/limits";
+import { ACCEPT_ANY_FILE } from "@powerloom/attachments/src/limits";
 import type { ItemPage } from "@powerloom/core";
 import { ItemView, type ItemActions, type ItemParts } from "@powerloom/ui";
 import { notFound } from "next/navigation";
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 const ACTIONS: ItemActions = { close: closeItem, edit: editTaskAction, saveNotes: saveTaskNotes, attach: attachTaskFiles, submitFinding: submitFindingAction };
 
-const PARTS: ItemParts = { RerunButton: RerunTaskButton, CancelButton: CancelTaskButton, DeleteButton: DeleteItemButton, accept: ACCEPTED_EXTENSIONS.join(",") };
+const PARTS: ItemParts = { RerunButton: RerunTaskButton, CancelButton: CancelTaskButton, DeleteButton: DeleteItemButton, accept: ACCEPT_ANY_FILE };
 
 // One task (ItemView), the same page as in the web app, whether or not it belongs to a PBI. A task of another vault is not
 // found: every page shows only the vault picked in the web app.

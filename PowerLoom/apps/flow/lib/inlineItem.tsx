@@ -1,4 +1,4 @@
-import { ACCEPTED_EXTENSIONS } from "@powerloom/attachments/src/limits";
+import { ACCEPT_ANY_FILE } from "@powerloom/attachments/src/limits";
 import { isOpen } from "@powerloom/core/src/tasks/items";
 import { InlineItem } from "@powerloom/ui";
 import type { ReactNode } from "react";
@@ -18,5 +18,5 @@ export async function inlineItemOf(itemId: string): Promise<ReactNode> {
     return null;
   }
 
-  return <InlineItem item={item} hrefs={taskHrefs} close={closeItem} accept={ACCEPTED_EXTENSIONS.join(",")} />;
+  return <InlineItem item={item} hrefs={taskHrefs} close={closeItem} accept={ACCEPT_ANY_FILE} />;
 }

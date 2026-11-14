@@ -64,7 +64,7 @@ describe("createSandboxTools", () => {
   it("gives the same tools to every provider, in the models' own shapes", () => {
     const names = createSandboxTools(depsWith({}).deps, agentWith(true), context, repos).map((tool) => tool.name);
 
-    assert.deepEqual(names, ["sandbox_open", "sandbox_restore", "run_command", "exec_command", "write_stdin", "apply_patch", "edit_file", "write_file", "sandbox_close"]);
+    assert.deepEqual(names, ["sandbox_open", "sandbox_restore", "sandbox_copy_attachment", "run_command", "exec_command", "write_stdin", "apply_patch", "edit_file", "write_file", "sandbox_close"]);
   });
 
   it("opens the run's sandbox, copies the repos in at their commit, runs a command and removes it", async () => {

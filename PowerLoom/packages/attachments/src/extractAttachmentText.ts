@@ -2,7 +2,7 @@ import { htmlToMarkdown } from "@powerloom/vault";
 import mammoth from "mammoth";
 import { extname } from "node:path";
 import { extractText, getDocumentProxy } from "unpdf";
-import { ACCEPTED_EXTENSIONS, IMAGE_EXTENSIONS, MAX_ATTACHMENT_BYTES } from "./limits";
+import { IMAGE_EXTENSIONS, MAX_ATTACHMENT_BYTES } from "./limits";
 import type { ExtractedText } from "./models/ExtractedText";
 import type { UploadedFile } from "./models/UploadedFile";
 import { readXlsx } from "./spreadsheetText";
@@ -22,33 +22,28 @@ const READERS: Record<string, Reader> = {
   ".txt": readPlainText,
 };
 
-// Converts an upload into the text agents read. Every reason a file can't be used is returned, never swallowed.
+// Converts an upload into the text agents read. Every reason a file can't be used is returned, never swallowed. A file of a type with no reader
+// (an image, an archive, a binary) is not refused: it is stored as bytes with no text, and an agent looks at it in the sandbox.
 export async function extractAttachmentText(file: UploadedFile): Promise<ExtractedText> {
   const extension = extname(file.fileName).toLowerCase();
-  const problem = checkFile(file, extension);
+  const problem = checkFile(file);
 
   if (problem) {
     return { ok: false, error: problem };
   }
 
-  if (IMAGE_EXTENSIONS.includes(extension)) {
-    return { ok: true, text: null };
-  }
+  const reader = READERS[extension];
 
-  return readText(file, READERS[extension]);
+  return reader === undefined || IMAGE_EXTENSIONS.includes(extension) ? { ok: true, text: null } : readText(file, reader);
 }
 
-function checkFile(file: UploadedFile, extension: string): string | null {
+function checkFile(file: UploadedFile): string | null {
   if (file.bytes.length === 0) {
     return `${file.fileName} is empty.`;
   }
 
   if (file.bytes.length > MAX_ATTACHMENT_BYTES) {
     return `${file.fileName} is larger than ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB.`;
-  }
-
-  if (!ACCEPTED_EXTENSIONS.includes(extension)) {
-    return `${file.fileName}: unsupported file type. Use ${ACCEPTED_EXTENSIONS.join(", ")}.`;
   }
 
   return null;

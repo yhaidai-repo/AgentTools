@@ -32,7 +32,7 @@ export function AttachmentRow({ entry, href, itemHref, sourceNote }: AttachmentR
           {sourceNote}
         </span>
       </span>
-      <span className="item-state">{formatBytes(entry.sizeBytes)} · {entry.textChars === null ? "no text (image)" : `${entry.textChars} chars`} · <TimeAgo date={entry.createdAt} /></span>
+      <span className="item-state">{formatBytes(entry.sizeBytes)} · {entry.textChars === null ? "no text" : `${entry.textChars} chars`} · <TimeAgo date={entry.createdAt} /></span>
     </div>
   );
 }

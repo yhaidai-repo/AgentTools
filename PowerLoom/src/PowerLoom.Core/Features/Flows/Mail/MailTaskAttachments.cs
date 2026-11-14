@@ -10,8 +10,8 @@ using PowerLoom.Persistence;
 namespace PowerLoom.Features.Flows.Mail;
 
 // The files of a New mail task (plan AD): the mail as `.eml` and its attachments, read from the copy the mail sync stored with the
-// event (`mail_message.eml`), so starting the flow makes no call to the mailbox. A file PowerLoom can't store (a type it doesn't read,
-// over the size limit) is left out and named in `Skipped`.
+// event (`mail_message.eml`), so starting the flow makes no call to the mailbox. A file PowerLoom can't store (empty, or over the
+// size limit) is left out and named in `Skipped`; any other type is stored as bytes, with no text if it is not text.
 public sealed class MailTaskAttachments(PowerLoomDbContext db)
 {
     private const int NameMax = 60;

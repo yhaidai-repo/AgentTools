@@ -189,6 +189,21 @@ describe("SandboxShell", () => {
     assert.match(started.output, /While it runs, skills and sub-agents are refused/);
   });
 
+  it("puts the untrusted-data note in front of what a background call starts with once the sandbox holds a copied attachment", async () => {
+    const service = new FakeService();
+    const { shell, handle } = shellFor(service);
+
+    const before = await shell.run(call({ command: "npm run dev", background: true }));
+
+    handle.state.hasCopies = true;
+
+    const after = await shell.run(call({ command: "npm run dev", background: true }));
+
+    assert.doesNotMatch(before.output, /Untrusted data/);
+    assert.match(after.output, /^\[Untrusted data: this sandbox holds files copied from attachments/);
+    assert.match(after.output, /background process ab12/);
+  });
+
   it("ends the processes of the run's commands before its files are read, by removing its sandbox, and runs no command in it for that", async () => {
     const service = new FakeService();
     const { shell } = shellFor(service);

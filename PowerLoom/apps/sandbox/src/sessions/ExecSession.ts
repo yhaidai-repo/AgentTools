@@ -10,6 +10,7 @@ const POLL_MS = 100;
 // yield for more, or less when the process exits.
 export class ExecSession {
   private readonly output = new OutputBuffer(BUFFER_CHARS);
+  readonly startedAt = Date.now();
   private ended = false;
   private exit: number | null = null;
 

@@ -7,6 +7,7 @@ import type { BackgroundRequest } from "./models/BackgroundRequest";
 import type { BackgroundStarted } from "./models/BackgroundStarted";
 import type { CommandRequest } from "./models/CommandRequest";
 import type { CommandResult } from "./models/CommandResult";
+import type { CopiedFile } from "./models/CopiedFile";
 import type { DispatcherFor } from "./models/DispatcherFor";
 import type { EditApplied } from "./models/EditApplied";
 import type { EditRequest } from "./models/EditRequest";
@@ -74,6 +75,12 @@ export class SandboxClient {
     const path = `/sandboxes/${encodeURIComponent(id)}/repos/${encodeURIComponent(name)}?message=${encodeURIComponent(message)}`;
 
     return this.send("PUT", path, { body: tar, contentType: "application/x-tar", timeoutMs: UPLOAD_TIMEOUT_MS });
+  }
+
+  /** Copies one file into the sandbox as bytes, into its own copied-files folder (never a repo or the run's worktree), under `name` (one plain name: the service refuses
+   *  any other, and a file over the cap). The answer holds where it is, its size and its SHA-256, read back inside the sandbox from what was written. */
+  copyFile(id: string, name: string, bytes: Uint8Array, signal?: AbortSignal): Promise<SandboxAnswer<CopiedFile>> {
+    return this.send("PUT", `/sandboxes/${encodeURIComponent(id)}/copies/${encodeURIComponent(name)}`, { body: Buffer.from(bytes), contentType: "application/octet-stream", timeoutMs: UPLOAD_TIMEOUT_MS, signal });
   }
 
   /** Restores a repo's packages from its unchanged files (the tar), in a container of its own with the feeds' sign-ins;

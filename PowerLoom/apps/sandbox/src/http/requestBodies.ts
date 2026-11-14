@@ -3,7 +3,7 @@ import { BadRequest } from "./BadRequest";
 
 // The bodies the routes take, checked field by field: a wrong one is a 400 naming the field.
 export function openRequest(body: Record<string, unknown>): OpenSandboxRequest {
-  return { owner: text(body, "owner"), ttlMinutes: positive(body, "ttlMinutes"), image: optionalText(body, "image"), packageCache: optionalText(body, "packageCache"), ...worktreeOf(body.worktree) };
+  return { owner: text(body, "owner"), ttlMinutes: positive(body, "ttlMinutes"), image: optionalText(body, "image"), packageCache: optionalText(body, "packageCache"), ...worktreeOf(body.worktree), ...(body.scratch === true ? { scratch: true } : {}) };
 }
 
 function worktreeOf(value: unknown): { worktree?: SandboxWorktree } {

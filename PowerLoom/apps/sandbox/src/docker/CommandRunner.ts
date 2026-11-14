@@ -4,8 +4,9 @@ import { workspacePath } from "../files/workspacePath";
 import type { Outcome } from "../models/Outcome";
 import type { SessionRegistry } from "../sessions/SessionRegistry";
 import { cutOutput } from "../sessions/cutOutput";
-import { BACKGROUND_SCRIPT, CALL_SCRIPT, KILL_GROUP_SCRIPT, LOGIN_SHELL_FLAGS, MAX_COMMAND_CHARS, OUTPUT_DIR, PLAIN_SHELL_FLAGS, withFolderReport } from "./commandScripts";
+import { BACKGROUND_SCRIPT, CALL_SCRIPT, KILL_GROUP_SCRIPT, KILL_TERMINALS_SCRIPT, LOGIN_SHELL_FLAGS, MAX_COMMAND_CHARS, OUTPUT_DIR, PLAIN_SHELL_FLAGS, withFolderReport } from "./commandScripts";
 import type { ContainerExec } from "./ContainerExec";
+import { DiskGuard } from "./DiskGuard";
 import type { DiskWatch } from "./DiskWatch";
 import { deadlineAfter, underTimeout } from "./execDeadlines";
 
@@ -14,15 +15,18 @@ const TIMED_OUT_CODES = new Set([124, 137]);
 const KILL_DEADLINE_MS = 15_000;
 // A background process gets this long between the polite signal and the sure one.
 const STOP_GRACE_SECONDS = 2;
+// What may still be written to a session over the cap: a control character (the end of the process), never new work.
+const CONTROL_ONLY = /^[\x00-\x1f]+$/;
 
 // The sandbox's commands: one-shot ones that run to their end (run_command, the agents' shell), background ones that keep
 // running after the call, and sessions in a terminal that keep running between calls (exec_command, write_stdin).
 export class CommandRunner {
   private count = 0;
-  // The process-group file of each call that is running, by the caller's name for it: what cancel kills.
+  // The process-group file of each call that is running, by the caller's name for it (the file's own name for a call with none): what cancel and the disk guard kill.
   private readonly running = new Map<string, string>();
   // … and of each background process, by its session.
   private readonly background = new Map<string, string>();
+  private readonly guard: DiskGuard;
 
   constructor(
     private readonly exec: ContainerExec,
@@ -31,7 +35,10 @@ export class CommandRunner {
     private readonly maxCommandMs: number,
     private readonly roots: readonly string[] = [WORKSPACE],
     private readonly worktreeRoot: string | null = null,
-  ) {}
+    guardEveryMs?: number,
+  ) {
+    this.guard = new DiskGuard(disk, () => this.stopEverything(), () => this.running.size > 0 || sessions.hasRunning, guardEveryMs);
+  }
 
   async run(request: CommandRequest): Promise<Outcome<CommandResult>> {
     const cwd = await this.workingFolder(request.cwd);
@@ -57,7 +64,7 @@ export class CommandRunner {
   }
 
   async startSession(request: SessionStartRequest): Promise<Outcome<SessionOutput>> {
-    const cwd = await this.workingFolder(request.cwd);
+    const cwd = await this.workingFolder(request.cwd, true);
     const slot = this.sessions.canStart();
 
     if (!cwd.ok) {
@@ -71,12 +78,14 @@ export class CommandRunner {
     const process = await this.exec.startTty(["bash", "-lc", request.command], cwd.value);
     const session = this.sessions.add(request.command, process);
 
+    this.guard.watch();
+
     return this.readSession(session.id, request.yieldMs, request.maxChars);
   }
 
   /** A process that outlives the call, in a terminal of its own; read it with writeStdin (empty chars), stop it with stopBackground. */
   async startBackground(request: BackgroundRequest): Promise<Outcome<BackgroundStarted>> {
-    const cwd = await this.workingFolder(request.cwd);
+    const cwd = await this.workingFolder(request.cwd, true);
     const slot = this.sessions.canStart();
 
     if (!cwd.ok) {
@@ -93,6 +102,7 @@ export class CommandRunner {
     const process = await this.exec.startTty(["bash", "-c", BACKGROUND_SCRIPT, "bash", request.command, outputFile, pgidFile, this.worktreeRoot ?? ""], cwd.value, request.env);
     const session = this.sessions.add(request.command, process);
 
+    this.guard.watch();
     this.background.set(session.id, pgidFile);
 
     const output = await this.readSession(session.id, request.yieldMs, request.maxChars);
@@ -121,6 +131,12 @@ export class CommandRunner {
       return session;
     }
 
+    const room = request.chars.length > 0 && !CONTROL_ONLY.test(request.chars) ? await this.disk.recheck() : { ok: true as const, value: null };
+
+    if (!room.ok) {
+      return room;
+    }
+
     session.value.write(request.chars);
 
     return this.readSession(sessionId, request.yieldMs, request.maxChars);
@@ -131,15 +147,15 @@ export class CommandRunner {
     this.background.clear();
   }
 
-  // Where a command runs, as long as the workspace is under its disk cap.
-  private async workingFolder(cwd: string | undefined): Promise<Outcome<string>> {
+  // Where a command runs, as long as the workspace is under its disk cap: measured now for a process that keeps running (a session, a background one), when due for a one-shot call.
+  private async workingFolder(cwd: string | undefined, measureNow = false): Promise<Outcome<string>> {
     const folder = workspacePath(cwd ?? WORKSPACE, this.roots);
 
     if (!folder.ok) {
       return folder;
     }
 
-    const room = await this.disk.check();
+    const room = measureNow ? await this.disk.recheck() : await this.disk.check();
 
     return room.ok ? folder : room;
   }
@@ -153,27 +169,27 @@ export class CommandRunner {
     const script = ["bash", "-c", CALL_SCRIPT, "bash", withFolderReport(request.command, folderFile), outputFile, pgidFile, folderFile, this.worktreeRoot ?? "", request.plain === true ? PLAIN_SHELL_FLAGS : LOGIN_SHELL_FLAGS];
     const started = Date.now();
 
-    this.track(request.callId, pgidFile);
+    const key = request.callId ?? pgidFile;
+
+    this.running.set(key, pgidFile);
 
     try {
+      this.guard.watch();
+
       const result = await this.exec.run(underTimeout(script, timeoutMs), { cwd, env: envOf(request.env), deadlineMs: deadlineAfter(timeoutMs) });
+      const answer = resultOf(result, started, timeoutMs, outputFile);
 
-      return resultOf(result, started, timeoutMs, outputFile);
+      return this.guard.stoppedSince(started) ? { ...answer, output: `${answer.output}\n[Stopped: ${this.disk.overCapReason}]` } : answer;
     } finally {
-      this.forget(request.callId);
+      this.running.delete(key);
     }
   }
 
-  private track(callId: string | undefined, pgidFile: string): void {
-    if (callId !== undefined) {
-      this.running.set(callId, pgidFile);
-    }
-  }
-
-  private forget(callId: string | undefined): void {
-    if (callId !== undefined) {
-      this.running.delete(callId);
-    }
+  // The disk passed its cap while something ran: every one-shot command, terminal session and background process is killed. A session stays, to be read once more (its exit and
+  // the reason).
+  private async stopEverything(): Promise<void> {
+    await Promise.all([...this.running.values()].map((pgidFile) => this.killGroup(pgidFile, "KILL")));
+    await this.exec.run(["bash", "-c", KILL_TERMINALS_SCRIPT], { deadlineMs: KILL_DEADLINE_MS });
   }
 
   // The polite signal first when asked, then the sure one: a process that ignores it is gone after the grace.
@@ -183,6 +199,11 @@ export class CommandRunner {
     if (graceSeconds > 0) {
       await this.exec.run(["bash", "-c", `sleep ${graceSeconds}; ${KILL_GROUP_SCRIPT}`, "bash", pgidFile, "KILL"], { deadlineMs: KILL_DEADLINE_MS });
     }
+  }
+
+  // A session the disk guard ended says so: its output stops where the kill came.
+  private withStopNote(startedAt: number, output: SessionOutput): SessionOutput {
+    return !output.running && this.guard.stoppedSince(startedAt) ? { ...output, output: `${output.output}\n[Stopped: ${this.disk.overCapReason}]` } : output;
   }
 
   private async readSession(sessionId: string, yieldMs: number, maxChars: number): Promise<Outcome<SessionOutput>> {
@@ -196,7 +217,7 @@ export class CommandRunner {
 
     this.sessions.forgetIfEnded(session.value);
 
-    return { ok: true, value: output };
+    return { ok: true, value: this.withStopNote(session.value.startedAt, output) };
   }
 }
 

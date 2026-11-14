@@ -1,8 +1,9 @@
 import type Docker from "dockerode";
 import type { ContainerCreateOptions, HostConfig } from "dockerode";
-import { PACKAGES, SANDBOX_EXPIRES_LABEL, SANDBOX_LABEL, SANDBOX_OWNER_LABEL, SANDBOX_STACK_LABEL, WORKSPACE } from "@powerloom/sandbox";
+import { COPIED_FILES_DIR, EXTRACTED_DIR, PACKAGES, SANDBOX_EXPIRES_LABEL, SANDBOX_LABEL, SANDBOX_OWNER_LABEL, SANDBOX_STACK_LABEL, WORKSPACE } from "@powerloom/sandbox";
 import type { SandboxConfig } from "../models/SandboxConfig";
 import type { SandboxContainerRole } from "../models/SandboxContainerRole";
+import { OUTPUT_DIR } from "./commandScripts";
 import { composeGroupLabels } from "./composeGroupLabels";
 
 const MB = 1024 * 1024;
@@ -23,6 +24,20 @@ const OFFLINE_ENV = [`RestoreSources=${PACKAGES}/nuget`, "NuGetAudit=false", "np
 export const NUGET_TMP = "/tmp/nuget";
 const NUGET_SCRATCH_ENV = [`NUGET_HTTP_CACHE_PATH=${NUGET_TMP}/http-cache`, `NUGET_PLUGINS_CACHE_PATH=${NUGET_TMP}/plugins-cache`, `NUGET_SCRATCH=${NUGET_TMP}/scratch`];
 
+// Hard size limits, which the workspace volume has none of (a few hundred bytes of bzip2 expand to gigabytes, and the volume shares the Docker host's disk): the
+// folder a copied attachment lands in and the one it is extracted into are memory-backed filesystems of a fixed size (charged to the container's memory, gone with it),
+// and no one file a command writes is larger than FILE_LIMIT_MB (RLIMIT_FSIZE, which the command's processes inherit). Both folders are noexec: nothing in them runs.
+// A sandbox opened with no repo (`scratch`) holds nothing else, so all of its /workspace is such a filesystem too.
+export const COPIED_FILES_MB = 160;
+export const SCRATCH_MB = 512;
+export const OUTPUT_MB = 128;
+export const FILE_LIMIT_MB = 1024;
+const DATA_TMPFS = (megabytes: number) => `rw,nosuid,nodev,noexec,size=${megabytes}m,uid=1000,gid=1000,mode=700`;
+// `exec`: a memory filesystem is noexec unless told otherwise, and a workspace is where an agent writes a script and runs it. The calls' output files get a filesystem of their
+// own, so a workspace that is full (that is what the size is for) still lets the next command start, and be removed from.
+const SCRATCH_WORKSPACE_TMPFS = `rw,exec,nosuid,nodev,size=${SCRATCH_MB}m,uid=1000,gid=1000,mode=755`;
+const OUTPUT_TMPFS = `rw,noexec,nosuid,nodev,size=${OUTPUT_MB}m,uid=1000,gid=1000,mode=755`;
+
 const TRUST_ALL_FOLDERS = ["GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=safe.directory", "GIT_CONFIG_VALUE_0=*"];
 
 // The isolation is the enforcement (user decision 2026-10-28): no network, nothing of the host or the runner (no env,
@@ -32,7 +47,9 @@ const TRUST_ALL_FOLDERS = ["GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=safe.director
 // `packages`: the packages volume (PackagesVolume), written by restores, read-only here.
 // `worktree`: the mounts of the run's worktree (worktreeMounts), when it has one; git then trusts every folder (the volume's
 // files belong to the runner's uid and to this one, and the root filesystem is read-only, so the setting comes by environment).
-export function sandboxContainerOptions(config: SandboxConfig, image: string, packages: string, id: string, owner: string, expiresAt: Date, worktree: Docker.MountSettings[] = []): ContainerCreateOptions {
+export function sandboxContainerOptions(config: SandboxConfig, image: string, packages: string, id: string, owner: string, expiresAt: Date, worktree: Docker.MountSettings[] = [], scratch = false): ContainerCreateOptions {
+  const base = isolation(config);
+
   return {
     name: `powerloom-sandbox-${id}`,
     Image: image,
@@ -43,11 +60,13 @@ export function sandboxContainerOptions(config: SandboxConfig, image: string, pa
     Labels: labels(config, "sandbox-run", id, owner, expiresAt),
     NetworkDisabled: true,
     HostConfig: {
-      ...isolation(config),
+      ...base,
       NetworkMode: "none",
+      Ulimits: [...(base.Ulimits ?? []), { Name: "fsize", Soft: FILE_LIMIT_MB * MB, Hard: FILE_LIMIT_MB * MB }],
+      Tmpfs: { ...base.Tmpfs, ...dataFilesystems(scratch) },
       // An anonymous workspace volume, removed with the container and filled from the image's /workspace (owned by the
-      // user); the packages volume read-only.
-      Mounts: [{ Type: "volume", Source: "", Target: WORKSPACE }, { Type: "volume", Source: packages, Target: PACKAGES, ReadOnly: true }, ...worktree],
+      // user), unless the sandbox has no repo and all of /workspace is memory; the packages volume read-only.
+      Mounts: [...(scratch ? [] : [{ Type: "volume" as const, Source: "", Target: WORKSPACE }]), { Type: "volume", Source: packages, Target: PACKAGES, ReadOnly: true }, ...worktree],
     },
   };
 }
@@ -72,6 +91,10 @@ export function restoreContainerOptions(config: SandboxConfig, image: string, pr
       Mounts: [{ Type: "volume", Source: "", Target: RESTORE_WORK }, { Type: "volume", Source: packages, Target: PACKAGES }],
     },
   };
+}
+
+function dataFilesystems(scratch: boolean): Record<string, string> {
+  return { ...(scratch ? { [WORKSPACE]: SCRATCH_WORKSPACE_TMPFS, [OUTPUT_DIR]: OUTPUT_TMPFS } : {}), [COPIED_FILES_DIR]: DATA_TMPFS(COPIED_FILES_MB), [EXTRACTED_DIR]: DATA_TMPFS(SCRATCH_MB) };
 }
 
 function isolation(config: SandboxConfig): HostConfig {

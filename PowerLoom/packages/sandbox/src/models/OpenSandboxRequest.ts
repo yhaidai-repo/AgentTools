@@ -12,4 +12,6 @@ export interface OpenSandboxRequest {
   packageCache?: string;
   /** The run's git worktree, mounted at the same paths as on the runner (the runner sends it, never the agent). Without it the sandbox holds an empty /workspace only. */
   worktree?: SandboxWorktree;
+  /** The run has no repo to copy in (nothing is mounted or uploaded): all of /workspace is a memory-backed filesystem of a fixed size, so what a command writes there cannot fill the host's disk. */
+  scratch?: boolean;
 }

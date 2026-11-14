@@ -40,5 +40,5 @@ async function readPage(url: string): Promise<Outcome<string>> {
     return { ok: false, error: extracted.error };
   }
 
-  return extracted.text === null ? { ok: false, error: "it is an image" } : { ok: true, value: extracted.text };
+  return extracted.text === null ? { ok: false, error: "it has no text to read (an image or another binary file)" } : { ok: true, value: extracted.text };
 }

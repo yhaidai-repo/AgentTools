@@ -34,6 +34,12 @@ export const PLAIN_SHELL_FLAGS = "--noprofile --norc -c";
 export const CALL_SCRIPT = String.raw`
 mkdir -p "$(dirname "$2")"
 ${linkGsdHome("$5")}
+# Output files past 64 MB between them: the big ones go, and all but the newest ten, so the next call can write its own (a bomb's output is not worth keeping).
+out=$(dirname "$2")
+if [ "$(du -sm "$out" | cut -f1)" -ge 64 ]; then
+  find "$out" -type f -size +16M -delete
+  ls -1t "$out" | tail -n +11 | while read -r old; do rm -f -- "$out/$old"; done
+fi
 pgidfile=$3
 stop_group() { kill -KILL -- "-$(cat "$pgidfile" 2>/dev/null)" 2>/dev/null; }
 trap stop_group TERM INT
@@ -63,6 +69,10 @@ export const BACKGROUND_SCRIPT = String.raw`mkdir -p "$(dirname "$2")"; echo $$ 
 export function withFolderReport(command: string, folderFile: string): string {
   return `trap 'pwd -P > ${folderFile}' EXIT\n${command}`;
 }
+
+/** Kills every process that has a terminal: the terminal sessions (exec_command) and the background processes, and nothing else (a one-shot command has none, and neither has the
+ *  sandbox's own main process, which must not die). */
+export const KILL_TERMINALS_SCRIPT = "ps -eo pid=,tty= | awk '$2 ~ /^pts/ {print $1}' | xargs -r kill -KILL 2>/dev/null; true";
 
 /** Kills a process group by the id in its file; an unreadable file kills nothing. */
 export const KILL_GROUP_SCRIPT = 'kill -"${2:-KILL}" -- "-$(cat "$1" 2>/dev/null)" 2>/dev/null; true';

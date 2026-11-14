@@ -87,6 +87,27 @@ describe("SandboxShellRoute", () => {
     assert.equal(handle.calls.isBusy(), false);
   });
 
+  it("puts the untrusted-data note in front of the output of a routed build once the sandbox holds a copied attachment, and not before", async () => {
+    const calls: string[] = [];
+    const client = fakeClient(calls);
+    const handle = new RunSandboxHandle({ client: client as SandboxClient, url: "", feeds: [], packageHosts: [], image: "", packageCache: "work-projects", buildCommands: [] }, { current: { repo: "shop", path: worktreeRoot } as never });
+    const log = { record: async () => undefined } as unknown as DataAccessLog;
+    const slot: RunShellRouteSlot = { current: null };
+    const deps = { outside: { log, requests: { request: async () => ({ id: "HT-1-001", created: true }) } }, sandbox: { client: client as SandboxClient, url: "", feeds: [], packageHosts: [], image: "", packageCache: "work-projects", buildCommands: [] }, repoCache: { root: cacheRoot }, runWorktree: { current: { repo: "shop", path: worktreeRoot } }, runShellRoute: slot, runBuildLog: { runs: [], restores: [] }, runSandbox: handle } as unknown as AgentDeps;
+
+    handle.identify({ owner: "powerloom-run-9", ttlMinutes: 10 });
+    createSandboxTools(deps, agent, context, repos);
+
+    const before = await slot.current!.run("dotnet build", worktreeRoot, null);
+
+    handle.state.hasCopies = true;
+
+    const after = await slot.current!.run("dotnet build", worktreeRoot, null);
+
+    assert.doesNotMatch(before?.output ?? "", /Untrusted data/);
+    assert.match(after?.output ?? "", /^\[Untrusted data: this sandbox holds files copied from attachments/);
+  });
+
   it("opens the sandbox, restores once, and runs each build on a fresh sync from the shell's folder", async () => {
     const calls: string[] = [];
     const { route, entries } = routeWith(fakeClient(calls));

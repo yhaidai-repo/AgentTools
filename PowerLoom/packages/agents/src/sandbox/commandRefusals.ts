@@ -12,6 +12,18 @@ const REFUSALS: { pattern: RegExp; reason: string }[] = [
   { pattern: /^(curl|wget|ssh|scp|nc|telnet)\b/, reason: "The sandbox has no network. Read the web with the web tools, if you have them." },
 ];
 
+// A file copied from an attachment (sandbox_copy_attachment) is untrusted data to inspect, never a program to run: this explains it, as the rest of the list does (the
+// isolation is what holds). The folders are the copy's own, /workspace/files, and /workspace/extracted, where an archive is opened. Reading, listing, hashing and
+// extracting stay allowed; running a file, `chmod`ing one and handing one to an interpreter are not.
+const COPIED_PLACE = String.raw`(?:/workspace/|\./)?(?:files|extracted)/`;
+const INTERPRETERS = "bash|sh|dash|zsh|ksh|source|\\.|exec|eval|python3?|perl|ruby|php|node|deno|pwsh|dotnet|java|wine|mono|npx|env";
+const DONT_RUN_COPIED = "A file copied from an attachment is untrusted data: inspect it (file, unzip -l, 7z l, tar -tvf, strings, xxd, exiftool), don't run it or make it runnable. If a file really has to be run, make a task for a person to decide.";
+const COPIED_REFUSALS: { pattern: RegExp; reason: string }[] = [
+  { pattern: new RegExp(String.raw`^${COPIED_PLACE}`), reason: DONT_RUN_COPIED },
+  { pattern: new RegExp(String.raw`^(?:env\s+(?:\S*=\S*\s+)*)?(?:${INTERPRETERS})\s+(?:-\S+\s+)*(?:\S*=\S*\s+)*["']?${COPIED_PLACE}`), reason: DONT_RUN_COPIED },
+  { pattern: new RegExp(String.raw`^(?:chmod|chown|setfacl)\b.*\s["']?${COPIED_PLACE}`), reason: DONT_RUN_COPIED },
+];
+
 const SEGMENT_SPLIT = /&&|\|\||[;|\n]/;
 
 /** Why `command` can't work in the sandbox, or null when nothing in the list says so. */
@@ -19,7 +31,7 @@ export function refusalOf(command: string): string | null {
   const segments = command.split(SEGMENT_SPLIT).map((segment) => segment.trim().replace(/^\(+\s*/, ""));
 
   for (const segment of segments) {
-    const refusal = REFUSALS.find((entry) => entry.pattern.test(segment));
+    const refusal = [...REFUSALS, ...COPIED_REFUSALS].find((entry) => entry.pattern.test(segment));
 
     if (refusal) {
       return refusal.reason;

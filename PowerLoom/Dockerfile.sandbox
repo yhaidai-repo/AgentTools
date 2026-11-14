@@ -38,7 +38,7 @@ COPY --from=deno /deno /usr/local/bin/deno
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
  && apt-get update \
- && apt-get install -y --no-install-recommends git ripgrep jq python3 procps ca-certificates \
+ && apt-get install -y --no-install-recommends git ripgrep jq python3 procps ca-certificates file unzip p7zip-full bzip2 xz-utils zstd binutils xxd bsdextrautils libimage-exiftool-perl \
  && rm -rf /var/lib/apt/lists/* \
  && (userdel -r ubuntu 2>/dev/null || true) \
  && useradd --uid 1000 --create-home --home-dir /home/sandbox --shell /bin/bash sandbox \
@@ -46,7 +46,7 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && chown 1000:1000 /workspace /packages /work
 
 # Shown to the agent when it opens its sandbox.
-LABEL powerloom.toolchains=".NET SDKs ${DOTNET_SDK} and ${DOTNET_PREVIOUS_1} (runtime ${DOTNET_PREVIOUS_2} too), Node ${NODE}, Deno ${DENO}, Python 3, PowerShell 7, git, ripgrep, jq"
+LABEL powerloom.toolchains=".NET SDKs ${DOTNET_SDK} and ${DOTNET_PREVIOUS_1} (runtime ${DOTNET_PREVIOUS_2} too), Node ${NODE}, Deno ${DENO}, Python 3, PowerShell 7, git, ripgrep, jq, and for inspecting a file copied from an attachment: file, unzip, 7z, tar, strings, xxd, hexdump, exiftool"
 
 USER 1000:1000
 WORKDIR /workspace

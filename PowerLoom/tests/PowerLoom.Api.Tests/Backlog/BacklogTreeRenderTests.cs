@@ -287,6 +287,47 @@ public sealed class BacklogTreeRenderTests(PowerLoomHost host)
         return row;
     }
 
+    [Fact]
+    public async Task A_file_that_is_not_a_readable_document_or_an_image_is_never_written_to_the_vault_and_its_note_says_where_to_download_it()
+    {
+        var seed = new BacklogSeed(host);
+        var task = $"RT-{seed.Parent}-001";
+        Attachment program;
+        Attachment archive;
+        Attachment shortcut;
+        Attachment picture;
+
+        using (var scope = await seed.OpenAsync())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+            db.WorkItems.Add(seed.Pbi(seed.Parent, "Parent"));
+            await db.SaveChangesAsync();
+            db.LocalItems.Add(seed.Item(task, seed.Parent, ItemKinds.Test));
+            await db.SaveChangesAsync();
+            program = seed.Upload(seed.Parent, null, "invoice.exe");
+            archive = seed.Upload(seed.Parent, task, "bundle.zip");
+            shortcut = seed.Upload(seed.Parent, null, "report.pdf.lnk");
+            picture = seed.Upload(seed.Parent, null, "shot.PNG");
+            db.Attachments.AddRange(program, archive, shortcut, picture);
+            await db.SaveChangesAsync();
+        }
+
+        await RenderAsync(seed.Parent);
+        await RenderTaskAsync(task);
+
+        var note = seed.ReadText($"{seed.ParentFolder}/PBI-{seed.Parent}.md");
+
+        Assert.False(seed.Exists($"{seed.ParentFolder}/attachments/ATT-{program.Id}-invoice.exe"));
+        Assert.False(seed.Exists($"{seed.ParentFolder}/attachments/ATT-{shortcut.Id}-report.pdf.lnk"));
+        Assert.False(seed.Exists($"{seed.ParentFolder}/management/{task}/attachments/ATT-{archive.Id}-bundle.zip"));
+        Assert.True(seed.Exists($"{seed.ParentFolder}/attachments/ATT-{picture.Id}-shot.PNG"));
+        Assert.Equal([null, null, null], new[] { program.Id, archive.Id, shortcut.Id }.Select(id => StoredAttachmentPathAsync(id).Result));
+        Assert.Contains($"ATT-{program.Id}-invoice.exe (3 bytes): not copied to the vault, download it in the web app: /pbis/{seed.Parent}/attachments/{program.Id}", note);
+        Assert.DoesNotContain($"[[ATT-{program.Id}-invoice.exe]]", note);
+        Assert.Contains($"[[ATT-{picture.Id}-shot.PNG]]", note);
+    }
+
     private async Task RenderAsync(int adoId)
     {
         using var scope = host.Host.Services.CreateScope();

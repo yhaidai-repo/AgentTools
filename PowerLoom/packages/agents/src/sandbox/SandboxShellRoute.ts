@@ -11,6 +11,7 @@ import { failureDigestCommand, routedText } from "./routedOutput";
 import { sandboxFolderOf, withSandboxPaths } from "./routedPaths";
 import { folderInMount } from "./mountedFolder";
 import { resourceOf } from "./sandboxResults";
+import { withUntrustedNote } from "./untrustedNote";
 
 // A build may run as long as the sandbox lets a command run; a shorter timeout from the call is raised to this.
 const ROUTED_TIMEOUT_MS = 600_000;
@@ -71,7 +72,7 @@ export class SandboxShellRoute implements ShellRoute {
       return notRun(answer.message);
     }
 
-    const output = routedText(place.folder, answer.value, ready.notes, await this.failureDigest(answer.value), place.isLive);
+    const output = withUntrustedNote(this.parts.sandbox, routedText(place.folder, answer.value, ready.notes, await this.failureDigest(answer.value), place.isLive));
 
     return { ran: true, exitCode: exitCodeOf(answer.value), output, problem: ready.notes.join(" ") || null };
   }

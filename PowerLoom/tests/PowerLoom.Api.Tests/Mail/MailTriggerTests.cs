@@ -69,7 +69,7 @@ public sealed class MailTriggerTests(PowerLoomHost host) : IAsyncLifetime
 
         await _kit.SyncAsync();
 
-        var mail = mailbox.Add("Quarterly invoice", "billing@vendor.test", "Please pay 120 EUR.", DateTimeOffset.UtcNow, null, ("notes.txt", "text/plain", Encoding.UTF8.GetBytes("remember the PO number")), ("scan.zip", "application/zip", [0x50, 0x4B, 0x03, 0x04, 0x00, 0x01]));
+        var mail = mailbox.Add("Quarterly invoice", "billing@vendor.test", "Please pay 120 EUR.", DateTimeOffset.UtcNow, null, ("notes.txt", "text/plain", Encoding.UTF8.GetBytes("remember the PO number")), ("scan.zip", "application/zip", [0x50, 0x4B, 0x03, 0x04, 0x00, 0x01]), ("empty.log", "text/plain", []));
 
         await _kit.SyncAsync();
 
@@ -81,14 +81,16 @@ public sealed class MailTriggerTests(PowerLoomHost host) : IAsyncLifetime
         Assert.StartsWith(MailTaskText.ExternalContent, task.Body);
         Assert.Contains("\n\nQuarterly invoice\n\n", task.Body);
         Assert.Contains("billing@vendor.test", task.Body);
-        Assert.Contains("Quarterly-invoice.eml, with its attachments: notes.txt", task.Body);
+        Assert.Contains("Quarterly-invoice.eml, with its attachments: notes.txt, scan.zip", task.Body);
         Assert.Contains("Not attached", task.Body);
-        Assert.Contains("scan.zip", task.Body);
-        Assert.Equal(["Quarterly-invoice.eml", "notes.txt"], files.Select(file => file.FileName));
+        Assert.Contains("empty.log", task.Body);
+        Assert.Equal(["Quarterly-invoice.eml", "notes.txt", "scan.zip"], files.Select(file => file.FileName));
         Assert.Equal(mailbox.EmlOf(mail), files[0].Content);
         Assert.Contains("Please pay 120 EUR.", files[0].Text);
         Assert.Contains("billing@vendor.test", files[0].Text);
         Assert.Equal("remember the PO number", files[1].Text);
+        Assert.Null(files[2].Text);
+        Assert.Equal(new byte[] { 0x50, 0x4B, 0x03, 0x04, 0x00, 0x01 }, files[2].Content);
         Assert.All(files, file => Assert.Equal((task.Id, (int?)null), (file.ItemId, file.PbiId)));
     }
 

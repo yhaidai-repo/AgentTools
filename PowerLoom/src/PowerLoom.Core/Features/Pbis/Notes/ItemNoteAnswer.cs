@@ -30,7 +30,7 @@ public static class ItemNoteAnswer
         var lines = form is null || answer is null ? [] : FormAnswerText.Lines(form, answer);
         var parts = new List<string> { Closing(item, answer), lines.Count > 0 ? string.Join("\n", lines) : Fallback(item) };
 
-        parts.AddRange(item.Attachments.Select(name => $"- [[{name}]]"));
+        parts.AddRange(item.Attachments.Select(link => $"- {link}"));
 
         return string.Join("\n\n", parts.Where(part => part.Length > 0));
     }

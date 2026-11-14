@@ -1,4 +1,4 @@
-import { ACCEPTED_EXTENSIONS } from "@powerloom/attachments/src/limits";
+import { ACCEPT_ANY_FILE } from "@powerloom/attachments/src/limits";
 import { NEW_TASK_VALUES, USER_TASK_TYPES, customTaskTypes, enabledRepos } from "@powerloom/core";
 import { NewPbiForm, TaskForm } from "@powerloom/ui";
 import { notFound } from "next/navigation";
@@ -43,7 +43,7 @@ export default async function NewItemPage({ searchParams }: { searchParams: Prom
 }
 
 function NewPbi({ vault }: { vault: string }) {
-  return <NewPbiForm action={createPbiAction} accept={ACCEPTED_EXTENSIONS.join(",")} cancelHref="/tasks" withParent note={<>Creates a PowerLoom PBI in <b>{vault}</b></>} />;
+  return <NewPbiForm action={createPbiAction} accept={ACCEPT_ANY_FILE} cancelHref="/tasks" withParent note={<>Creates a PowerLoom PBI in <b>{vault}</b></>} />;
 }
 
 async function NewTask({ vault, flowId }: { vault: string; flowId: string }) {
@@ -69,7 +69,7 @@ async function NewTask({ vault, flowId }: { vault: string; flowId: string }) {
         fixedType={flowType}
         customTypes={custom}
         repos={repos.map((row) => row.name)}
-        accept={ACCEPTED_EXTENSIONS.join(",")}
+        accept={ACCEPT_ANY_FILE}
         cancelHref={choice.kind === "flow" ? `/?flow=${encodeURIComponent(choice.flowId)}` : "/tasks"}
         showSchedule={false}
         showApproval={false}

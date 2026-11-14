@@ -50,5 +50,5 @@ async function readUpload(reader: GoogleDriveReader, file: DriveFile): Promise<D
     return extracted;
   }
 
-  return extracted.text === null ? { ok: false, error: `${file.name} is an image: there is no text to read.` } : { ok: true, text: extracted.text };
+  return extracted.text === null ? { ok: false, error: `${file.name} has no text to read (an image or another binary file).` } : { ok: true, text: extracted.text };
 }
