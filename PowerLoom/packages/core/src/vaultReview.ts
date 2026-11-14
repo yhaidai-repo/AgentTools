@@ -1,6 +1,9 @@
 import { localItem, vaultReviewDecision, type PowerLoomDb } from "@powerloom/db";
 import { isLinkEditable, isProtectedNote, maintenanceRecords, type MaintenanceRecord, type ScannedNote, type VaultIndex } from "@powerloom/vault";
 import { and, eq, gte, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { readDueFacts } from "./vaultPage/dueFacts";
+import type { DueFacts } from "./models/DueFacts";
+import type { SettleableRecord } from "./models/SettleableRecord";
 import type { VaultReviewCandidates } from "./models/VaultReviewCandidates";
 import type { VaultReviewOptions } from "./models/VaultReviewOptions";
 
@@ -36,7 +39,15 @@ export function candidateCount(candidates: VaultReviewCandidates): number {
   return notes.size + candidates.deadLinks.length + candidates.records.length;
 }
 
-// Facts are open until retired, but the review checks only the ones past their re-check date (readDueFacts), so they are not
+// The facts the review re-checks in one run: past their re-check date, most overdue first, at most `limit`. A fact the
+// review could not check (kept) stays out for staleDays unless it changes, so the same facts never fill the cap again.
+export async function reviewDueFacts(db: PowerLoomDb, vault: string, vaultRoot: string, options: VaultReviewOptions, limit: number): Promise<DueFacts> {
+  const settled = await settledRecords(db, vault, options);
+
+  return readDueFacts(vaultRoot, isoDay(options.now), limit, settled);
+}
+
+// Facts are open until retired, but the review checks only the ones past their re-check date (reviewDueFacts), so they are not
 // in this list: it would re-read every fact at every review.
 function openRecords(index: VaultIndex): MaintenanceRecord[] {
   return index.notes.flatMap((note) => maintenanceRecords(note.path, note.content)).filter((record) => record.isOpen && record.kind !== "facts");
@@ -71,7 +82,7 @@ async function settledNotes(db: PowerLoomDb, vault: string, options: VaultReview
 
 // A record kept within staleDays stays settled until its own `Updated` date moves past the decision's day (the
 // register's mtime changes with every other record, so it can't tell).
-async function settledRecords(db: PowerLoomDb, vault: string, options: VaultReviewOptions): Promise<(record: MaintenanceRecord) => boolean> {
+async function settledRecords(db: PowerLoomDb, vault: string, options: VaultReviewOptions): Promise<(record: SettleableRecord) => boolean> {
   const recheckFrom = daysBefore(options.now, options.staleDays);
   const rows = await db
     .select({ path: vaultReviewDecision.path, recordId: vaultReviewDecision.recordId, decidedAt: vaultReviewDecision.decidedAt })

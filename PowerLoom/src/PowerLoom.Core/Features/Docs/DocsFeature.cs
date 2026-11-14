@@ -17,7 +17,9 @@ public static class DocsFeature
         services.AddScoped<FactRecheckDates>();
         services.AddScoped<FactProposals>();
         services.AddScoped<FactProposalAnswers>();
+        services.AddScoped<StaleFactFindings>();
         services.AddScoped<FactRegister>();
+        services.AddScoped<FactReviewDecisions>();
         services.AddScoped<IRecordWriter, WwwRecordWriter>();
         services.AddScoped<IRecordWriter, FindingRecordWriter>();
 

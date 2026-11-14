@@ -1272,6 +1272,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vaults/{vault}/facts/unchecked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_facts_unchecked
+         * @description POST_api_vaults_vault_facts_unchecked
+         */
+        post: operations["POST_api_vaults_vault_facts_unchecked"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/fact-settings": {
         parameters: {
             query?: never;
@@ -3316,6 +3336,11 @@ export interface components {
             path: string;
             id: string;
             reason: string;
+            finding: components["schemas"]["StaleFactFinding"];
+            expectedStatus?: null | string;
+            /** Format: int64 */
+            runId?: null | number;
+            taskId?: null | string;
         };
         MessagingStatus: {
             /** Format: int32 */
@@ -3455,6 +3480,7 @@ export interface components {
             id: string;
             /** Format: int32 */
             recheckDays?: null | number;
+            expectedStatus?: null | string;
         };
         RemoveLinkRequest: {
             url: string;
@@ -3780,6 +3806,11 @@ export interface components {
             /** Format: int32 */
             hostPort?: null | number;
         };
+        StaleFactFinding: {
+            impact: string;
+            suggestedAction: string;
+            evidence?: null | string[];
+        };
         StartOverFlowInput: {
             vault: string;
             /** @default false */
@@ -3962,6 +3993,17 @@ export interface components {
         };
         TrashPathRequest: {
             path: string;
+        };
+        UncheckFactRequest: {
+            path: string;
+            id: string;
+            reasons: string;
+            /** Format: int64 */
+            runId: number;
+        };
+        UncheckedFact: {
+            path: string;
+            id: string;
         };
         VaultStatus: {
             name: string;
@@ -5897,6 +5939,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChangedFact"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_facts_unchecked: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UncheckFactRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UncheckedFact"];
                 };
             };
             /** @description Bad Request */
