@@ -7,7 +7,7 @@ import { CALL_OUTCOMES } from "@/lib/callOutcomes";
 import { getAgentConfig } from "@/lib/agentConfig";
 import { capabilityTools, connectionsByTool, selectedGroup, toolOwners } from "@/lib/capabilityView";
 import { getDb } from "@/lib/db";
-import { loadToolCallCounts, loadToolConnectionCounts, ownedActions, readToolOffers, toolCatalog, toolsOfAgent } from "@/lib/toolUsage";
+import { loadToolCallCounts, loadToolConnectionCounts, ownedActions, readKnownTools, readToolOffers, toolCatalog, toolsOfAgent } from "@/lib/toolUsage";
 import type { ToolSort } from "@/models/ToolSort";
 import { CapabilityList } from "./CapabilityList";
 import { ToolRows } from "./ToolRows";
@@ -30,7 +30,7 @@ export async function CapabilitiesView({ vault, since, agent, palette, sort, gro
   const db = getDb();
   const counts = await loadToolCallCounts(db, vault, since, agent);
   const actions = ownedActions(await getAgentConfig().list());
-  const groups = capabilityTools(toolsOfAgent(toolCatalog(await readToolOffers(db, vault), counts), agent), sort, actions);
+  const groups = capabilityTools(toolsOfAgent(toolCatalog(await readToolOffers(db, vault), counts, await readKnownTools(db, vault)), agent), sort, actions);
   const selected = selectedGroup(groups, group);
   const connections = connectionsByTool(await loadToolConnectionCounts(db, vault, since, agent));
   const groupHref = (key: CapabilityKey) => agentsUrl({ ...keep, sort, group: key });

@@ -17,11 +17,11 @@ export const openChatCommand: Command<{ target: ChatTarget; destination?: ChatDe
       z.object({ kind: z.literal("item"), itemId: z.string().min(1) }),
       z.object({ kind: z.literal("review"), prId: z.number().int().positive() }),
       z.object({ kind: z.literal("vault"), vault: z.string().min(1) }),
-    ]),
+    ]).describe("What to continue: a PBI (adoId), an item (itemId), a PR review (prId) or a vault to configure (vault), each with its kind"),
     destination: z.object({
       launcher: z.enum(["claude-desktop", "codex-desktop"]),
       conversationId: z.string().min(1).max(100),
-    }).optional(),
+    }).optional().describe("An existing desktop conversation to continue in; left out, a new chat starts"),
   }),
   async run(context, input) {
     return context.powerloom.openChat(input.target, input.destination, await handoffSectionOf(context.db, input.target));

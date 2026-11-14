@@ -25,7 +25,7 @@ export const readTelemetryLogsCommand: Command<TelemetryLogsInput, TelemetryPage
 export const listTelemetryTracesCommand: Command<TelemetryTracesInput, TelemetryPage<TelemetryTrace>> = {
   name: "traces.list", effect: "read",
   description: "Find slow or failed distributed application requests in Aspire, with trace IDs, duration, errors, span count and services. This is different from an agent's run_events. Read-only; never starts Aspire. Filters apply to up to 100 recent traces after service/error filtering; truncated means incomplete coverage. Use trace_get to inspect operations in one trace.",
-  input: z.object({ hours, service, errorsOnly: z.boolean().default(false), minDurationMs: z.number().min(0).max(3600000).default(0), search, limit: limitInput(50, 20) }),
+  input: z.object({ hours, service, errorsOnly: z.boolean().default(false).describe("True to list only traces with errors"), minDurationMs: z.number().min(0).max(3600000).default(0).describe("Only traces at least this long, in milliseconds (0 takes all)"), search, limit: limitInput(50, 20) }),
   run: (context, input) => context.powerloom.telemetryTraces(input),
 };
 

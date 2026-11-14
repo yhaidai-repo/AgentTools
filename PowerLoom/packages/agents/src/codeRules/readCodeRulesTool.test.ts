@@ -134,7 +134,7 @@ describe("the read code rules grant", () => {
     assert.equal(classifyToolCall("read_code_rules", { category: "Naming" }).kind, "docs");
     assert.equal(classifyToolCall("codeRules_read", { vault: "v" }).kind, "docs");
     assert.equal(classifyToolCall("codeRules_check", { vault: "v" }).kind, "docs");
-    assert.equal(capabilityOf({ name: "read_code_rules", source: grantSource(agent, READ_CODE_RULES_INTEGRATION) }, ownedActions(AGENT_DEFAULTS)), "docs");
+    assert.equal(capabilityOf({ name: "read_code_rules", source: grantSource(agent, READ_CODE_RULES_INTEGRATION) }, ownedActions(AGENT_DEFAULTS)), "vault");
   });
 });
 

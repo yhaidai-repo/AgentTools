@@ -3,19 +3,23 @@ import type { CapabilityKey } from "../models/CapabilityKey";
 import type { OwnedAction } from "../models/OwnedAction";
 import { actionOf } from "./ownedActions";
 
-// The Tools tab's capability groups in their own order (user decision 2026-11-11; "Diagnostics" 2026-11-14); "Actions"
-// (2026-11-12) holds the tools of owned grants, and like "Other" shows only when it has tools.
+// The Tools tab's capability groups in their own order (user decision 2026-11-11; "Diagnostics", "Azure" and the vault,
+// work item and environment splits 2026-11-14); "Actions" (2026-11-12) holds the tools of owned grants, and like "Other" shows only when it has tools.
 export const CAPABILITY_GROUPS: CapabilityGroup[] = [
   { key: "code", name: "Code and repos", purpose: "Read repositories and review pull requests." },
-  { key: "docs", name: "Docs and vault", purpose: "Read and write vault notes, registers, Confluence and Google Drive." },
+  { key: "vault", name: "Vault", purpose: "PowerLoom's vault notes, registers, facts, findings, WWW records and code rules." },
+  { key: "confluence", name: "Confluence", purpose: "Read and search Confluence." },
+  { key: "drive", name: "Google Drive", purpose: "Read and search Google Drive." },
   { key: "data", name: "Data", purpose: "SQL and Mongo." },
   { key: "azure", name: "Azure", purpose: "Read Azure as you: App Insights, Log Analytics, metrics, Cosmos DB, Service Bus." },
   { key: "browser", name: "Browser", purpose: "Open pages, search the web and read what they show." },
-  { key: "workItems", name: "Work items", purpose: "Azure DevOps, GitHub." },
-  { key: "environments", name: "Environments", purpose: "DevHub, sandbox." },
+  { key: "workItems", name: "Work items", purpose: "PowerLoom's PBIs and items: estimates, attachments, linked web documents and bugs." },
+  { key: "azureDevOps", name: "Azure DevOps", purpose: "Read work items, pull requests, threads and test cases in Azure DevOps." },
+  { key: "github", name: "GitHub", purpose: "Read GitHub issues, pull requests and checks." },
+  { key: "sandbox", name: "Sandbox", purpose: "Run commands and edit files in the run's isolated sandbox." },
+  { key: "devhub", name: "DevHub", purpose: "Start, check and stop local service stacks through DevHub, and its secret names." },
   { key: "tasks", name: "Tasks and flows", purpose: "Create, hand off and follow tasks and flows." },
-  { key: "findings", name: "Findings", purpose: "Record findings, what went wrong and failures." },
-  { key: "diagnostics", name: "Diagnostics", purpose: "Read PowerLoom's own logs, traces and performance." },
+  { key: "diagnostics", name: "Diagnostics", purpose: "Read PowerLoom's own logs, traces and performance, and report its failures." },
   { key: "actions", name: "Actions", purpose: "Tools that belong to one agent's work; always on for that agent" },
   { key: "other", name: "Other", purpose: "Tools that fit no group." },
 ];
@@ -23,39 +27,46 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
 // A grant names what it reaches (its label on the Config page), so its tools go by the label. Azure DevOps before
 // Azure, and Report bugs before the repos ("report" holds "repo").
 const SOURCE_RULES: [RegExp, CapabilityKey][] = [
-  [/azure devops|github|estimate/i, "workItems"],
-  [/report bugs/i, "findings"],
+  [/azure devops/i, "azureDevOps"],
+  [/github/i, "github"],
+  [/estimate|report bugs/i, "workItems"],
   [/\bsql\b|mongo/i, "data"],
   [/azure|cosmos|service bus/i, "azure"],
   [/repositor|\brepos?\b|pull request/i, "code"],
-  [/confluence|google drive|vault/i, "docs"],
+  [/confluence/i, "confluence"],
+  [/google drive/i, "drive"],
+  [/vault|code rules/i, "vault"],
   [/browser|powerloom web/i, "browser"],
-  [/devhub|sandbox/i, "environments"],
+  [/devhub/i, "devhub"],
+  [/sandbox/i, "sandbox"],
 ];
 
-// The Read Azure source gives the Mongo tools too; they go with the other databases, whatever their source.
-const NAMES_BEFORE_SOURCE: [string, CapabilityKey][] = words("data", "mongo");
+// Tools whose service differs from the grant that gives them go by name, whatever their source: the Read Azure source
+// gives the Mongo tools, which go with the other databases, and the browser grant lists DevHub's secret names.
+const NAMES_BEFORE_SOURCE: [string, CapabilityKey][] = [...words("data", "mongo"), ...words("devhub", "list_secret_names")];
 
 // The sources that give many kinds of tools (every agent, the PowerLoom commands, a writer grant): their tools go by
 // name, the first group whose word starts the name. A command's tool is its name with "_" for "." (task.create →
 // task_create). run_command and request_document come before the tasks' "run" and "request".
 const NAME_WORDS: [string, CapabilityKey][] = [
-  ...words("environments", "run_command"),
-  ...words("docs", "request_document"),
+  ...words("sandbox", "run_command"),
+  ...words("workItems", "request_document"),
   ...words("tasks", "task", "flow", "hand_off", "create_task", "create_research_task", "create_question", "request", "run", "schedule", "result", "write_result", "write_plan", "write_implementation", "write_refinement"),
-  ...words("docs", "fetch_document", "save_document_notes", "powerloom_vault", "vault", "register", "fact", "doc", "read_doc", "read_code_rules", "search_vault", "read_note", "write_note", "list_notes", "list_links", "list_backlinks", "list_invalid_links", "list_stale_notes", "list_unlinked_notes", "fix_link", "keep_record", "close_record", "list_register", "list_open_records", "write_demonstration", "write_support_guide", "add_guide_image", "approve_guide_image", "render_demonstration_gif"),
-  ...words("findings", "record_finding", "report_failure", "finding", "www", "failure", "bug"),
-  ...words("workItems", "read_attachment", "query_work_items", "read_work_item", "pbi", "get_pbi", "read_pbi", "item", "testcase", "github", "ado"),
-  ...words("code", "list_repos", "read_file", "list_pull_requests", "read_pull_request", "read_pr_threads", "get_pr_diff", "add_review_comment", "write_review_summary", "assess_reviewer_comment", "repo", "review"),
+  ...words("vault", "powerloom_vault", "vault", "register", "fact", "doc", "read_doc", "read_code_rules", "search_vault", "read_note", "write_note", "list_notes", "list_links", "list_backlinks", "list_invalid_links", "list_stale_notes", "list_unlinked_notes", "fix_link", "keep_record", "close_record", "list_register", "list_open_records", "write_demonstration", "write_support_guide", "add_guide_image", "approve_guide_image", "render_demonstration_gif", "record_finding", "finding", "www"),
+  ...words("workItems", "read_attachment", "pbi", "get_pbi", "read_pbi", "item", "testcase", "record_estimate", "fetch_document", "save_document_notes", "bug"),
+  ...words("azureDevOps", "query_work_items", "read_work_item", "list_pull_requests", "read_pull_request", "read_pr_threads", "read_test_cases", "ado"),
+  ...words("github", "github"),
+  ...words("code", "list_repos", "read_file", "get_pr_diff", "add_review_comment", "write_review_summary", "assess_reviewer_comment", "repo", "review"),
   ...words("data", "sql", "mongo"),
   ...words("azure", "azure", "cosmos", "servicebus", "monitor", "applicationinsights", "group", "subscription"),
-  ...words("diagnostics", "logs", "telemetry", "trace", "traces", "performance"),
+  ...words("diagnostics", "logs", "telemetry", "trace", "traces", "performance", "report_failure", "failure"),
   ...words("browser", "search_web", "read_web_page", "http_request", "browser"),
-  ...words("environments", "list_services", "list_secret_names", "exec_command", "write_stdin", "stack", "start_stack", "stop_stack", "sandbox"),
+  ...words("sandbox", "exec_command", "write_stdin", "apply_patch", "edit_file", "write_file", "sandbox"),
+  ...words("devhub", "list_services", "list_secret_names", "stack", "start_stack", "stop_stack"),
 ];
 
 /** The capability group of a tool: "actions" when an owned grant gives it, else by the grant that gives it, else by its
- *  name (the Mongo tools by name first); "other" when none says. */
+ *  name (NAMES_BEFORE_SOURCE first); "other" when none says. */
 export function capabilityOf(tool: { name: string; source: string }, actions: OwnedAction[] = []): CapabilityKey {
   if (actionOf(tool, actions)) {
     return "actions";

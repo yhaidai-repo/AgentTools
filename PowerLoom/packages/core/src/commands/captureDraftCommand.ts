@@ -13,10 +13,10 @@ export const captureDraftCommand: Command<{ vault: string; project: string; name
     vault: vaultInput,
     project: z.string().trim().min(1).describe("The docs vault's project key (a top-level folder with a <key>-index note), e.g. shop"),
     name: z.string().trim().min(1).describe("The note name: kebab-case, starting with the project key, e.g. shop-order-returns-delta"),
-    title: z.string().trim().min(1),
+    title: z.string().trim().min(1).describe("The draft's title"),
     target: z.string().trim().min(1).describe("Where the facts belong once verified: '[[note]]' or a folder like 'shop/orders'"),
     captured: factsInput.min(1).describe("One fact per bullet; cite symbols, not line numbers; [[note]] links, never .md paths"),
-    assumptions: factsInput.default([]),
+    assumptions: factsInput.default([]).describe("What the draft assumes without having verified it"),
     toFill: factsInput.default([]).describe("What still needs checking"),
   }),
   async run(context, input) {

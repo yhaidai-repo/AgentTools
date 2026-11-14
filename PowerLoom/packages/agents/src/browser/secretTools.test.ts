@@ -46,6 +46,14 @@ describe("createSecretTools", () => {
     assert.match(withoutDevHub.text, /^Secrets need DevHub/);
   });
 
+  it("logs listing the names as a DevHub call, not a browser one", async () => {
+    const { tool, entries } = harness({ status: 200, body: "" });
+
+    await tool("list_secret_names").handler({});
+
+    assert.deepEqual([entries[0].kind, entries[0].resource, entries[0].target], ["localStack", "secret-names", "http://devhub"]);
+  });
+
   it("fills a Basic placeholder from DevHub, sends it with the vault's origins and redaction values, and logs only the method and URL", async () => {
     const { tool, entries, sent } = harness({ status: 200, body: '{"id":1190908}' });
 

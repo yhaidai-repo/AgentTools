@@ -10,10 +10,10 @@ export const createSkillCommand: Command<CreateSkillInput, { name: string }> = {
   name: "skill.create",
   description: "Create a PowerLoom skill (a SKILL.md agents may load): its folder name, the one-line description agents choose it by, and its Markdown body (checklists, rules, examples). Refused when a skill of that name exists in any folder. Ask first what the skill is for, when an agent should load it, and what it must contain.",
   input: z.object({
-    name: z.string().trim().regex(SKILL_NAME, "lower-case letters, digits and dashes").max(80),
-    description: z.string().trim().min(10).max(400),
-    body: z.string().trim().min(20),
-    reuseIfUnchanged: z.boolean().optional(),
+    name: z.string().trim().regex(SKILL_NAME, "lower-case letters, digits and dashes").max(80).describe("The skill's folder name: lower-case letters, digits and dashes"),
+    description: z.string().trim().min(10).max(400).describe("The one line agents choose the skill by: what it is for and when to load it"),
+    body: z.string().trim().min(20).describe("The skill's Markdown body: checklists, rules, examples"),
+    reuseIfUnchanged: z.boolean().optional().describe("True to answer ok, not an error, when the skill exists with exactly this content"),
   }),
   async run(context, input) {
     const names = await context.skills.names();
