@@ -4,6 +4,7 @@ using PowerLoom.Api.Tests.Backlog;
 using PowerLoom.Features.Pbis.Notes;
 using PowerLoom.Features.Pbis.Notes.Templating;
 using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Items;
 
 namespace PowerLoom.Api.Tests.Pbis;
@@ -29,7 +30,7 @@ public sealed class NoteTemplateFillTests
 
             Assert.EndsWith("## Notes\n\n", template);
             Assert.StartsWith("# {{id}} {{title}}\n", template);
-            Assert.True(template.Split('\n').Length < 30, $"{name} is longer than it needs to be");
+            Assert.True(template.Split('\n').Length < 50, $"{name} is longer than it needs to be");
         }
     }
 }
@@ -159,6 +160,117 @@ public sealed class NoteTemplateTests(PowerLoomHost host)
         var note = seed.ReadText(path);
 
         Assert.EndsWith("<!-- powerloom:user-notes -->\n## Notes\n\nwritten before the marker\n", note);
+    }
+
+    [Fact]
+    public async Task A_question_note_is_the_short_template_with_the_package_collapsed_as_context()
+    {
+        var seed = new BacklogSeed(host);
+        var (question, _, _) = await SeedPersonItemsAsync(seed);
+
+        await RenderAsync(seed);
+
+        var note = seed.ReadText(await ItemPathAsync(question));
+
+        Assert.Contains($"# {question} title of {question}\n\nQuestion · PBI: [[PBI-{seed.Parent}]] · Status: open · Assignee: human\n\n## Question\n\nArchive after 7 or 30 days?\n\n## Why it matters\n\nThe job needs a cut-off.\n\n## Options\n\n- 7 days\n- 30 days (recommended)\n\n## Answer\n\n_Answer in PowerLoom._\n\n<details>\n<summary>Context</summary>\n\n**Handed off by** PT-1 (planning): answer this.\n\nResearch status: done.\n\n</details>\n\n<!-- powerloom:user-notes -->\n## Notes", note);
+    }
+
+    [Fact]
+    public async Task A_question_from_before_the_template_renders_its_body_as_it_was_without_the_new_sections()
+    {
+        var seed = new BacklogSeed(host);
+        var (_, oldQuestion, _) = await SeedPersonItemsAsync(seed);
+
+        await RenderAsync(seed);
+
+        var note = seed.ReadText(await ItemPathAsync(oldQuestion));
+
+        Assert.Contains("## Question\n\n**Handed off by** PT-1: answer this.\n\n**Question:** Which way?\n\n## Answer", note);
+        Assert.DoesNotContain("Why it matters", note);
+        Assert.DoesNotContain("<details>", note);
+        Assert.Contains("## Answer\n\n_Answer in PowerLoom._\n\n<!-- powerloom:user-notes -->\n## Notes", note);
+    }
+
+    [Fact]
+    public async Task A_finding_note_is_finding_impact_suggested_action_and_evidence()
+    {
+        var seed = new BacklogSeed(host);
+        var (_, _, finding) = await SeedPersonItemsAsync(seed);
+
+        await RenderAsync(seed);
+
+        var note = seed.ReadText(await ItemPathAsync(finding));
+
+        Assert.Contains("Finding · PBI: [[PBI-", note);
+        Assert.Contains("## Finding\n\nOrderArchiver skips orders without an expiry.\n\n## Impact\n\nThose orders stay open.\n\n## Suggested action\n\nArchive them after 30 days.\n\n## Evidence\n\n- RUN-812\n- shop/orders/expiry.md\n\n## Answer\n\n_Answer in PowerLoom._", note);
+    }
+
+    [Fact]
+    public async Task A_question_and_a_finding_follow_their_own_vault_templates_not_the_human_task_one()
+    {
+        var seed = new BacklogSeed(host);
+        var (question, _, finding) = await SeedPersonItemsAsync(seed);
+
+        seed.Write("_templates/human-task.md", "HUMAN TEMPLATE {{id}}\n\n## Notes\n");
+        seed.Write("_templates/question.md", "QUESTION TEMPLATE {{id}} {{question}}\n\n## Notes\n");
+        seed.Write("_templates/finding.md", "FINDING TEMPLATE {{id}} {{impact}}\n\n## Notes\n");
+        await RenderAsync(seed);
+
+        Assert.Contains($"QUESTION TEMPLATE {question} Archive after 7 or 30 days?", seed.ReadText(await ItemPathAsync(question)));
+        Assert.Contains($"FINDING TEMPLATE {finding} Those orders stay open.", seed.ReadText(await ItemPathAsync(finding)));
+    }
+
+    [Fact]
+    public async Task A_human_task_made_by_a_hand_off_keeps_the_package_collapsed_as_context_and_one_without_it_has_none()
+    {
+        var seed = new BacklogSeed(host);
+        var (_, plain) = await SeedAsync(seed);
+        var handedOff = $"HT-{seed.Parent}-002";
+
+        using (var scope = host.Host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+            db.LocalItems.Add(Person(seed, handedOff, ItemKinds.Human, "Check the log", """{"handoffContext":"**Handed off by** PT-1 (planning): review this.\n\nResearch status: done."}"""));
+            await db.SaveChangesAsync();
+        }
+
+        await RenderAsync(seed);
+
+        var note = seed.ReadText(await ItemPathAsync(handedOff));
+
+        Assert.Contains("## Task\n\nCheck the log\n\n## Answer\n\n_Answer in PowerLoom._\n\n<details>\n<summary>Context</summary>\n\n**Handed off by** PT-1 (planning): review this.\n\nResearch status: done.\n\n</details>\n\n<!-- powerloom:user-notes -->\n## Notes", note);
+        Assert.DoesNotContain("<details>", seed.ReadText(await ItemPathAsync(plain)));
+    }
+
+    private async Task<(string Question, string OldQuestion, string Finding)> SeedPersonItemsAsync(BacklogSeed seed)
+    {
+        await SeedAsync(seed);
+
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var (question, oldQuestion, finding) = ($"Q-{seed.Parent}-001", $"Q-{seed.Parent}-002", $"F-{seed.Parent}-001");
+        var rows = new[]
+        {
+            Person(seed, question, ItemKinds.Question, "Archive after 7 or 30 days?", """{"why":"The job needs a cut-off.","options":["7 days","30 days"],"recommended":"30 days","handoffContext":"**Handed off by** PT-1 (planning): answer this.\n\nResearch status: done."}"""),
+            Person(seed, oldQuestion, ItemKinds.Question, "**Handed off by** PT-1: answer this.\n\n**Question:** Which way?", """{"options":[]}"""),
+            Person(seed, finding, ItemKinds.Finding, "OrderArchiver skips orders without an expiry.", """{"type":"issue","impact":"Those orders stay open.","action":"Archive them after 30 days.","evidence":["RUN-812","shop/orders/expiry.md"]}"""),
+        };
+
+        db.LocalItems.AddRange(rows);
+        await db.SaveChangesAsync();
+
+        return (question, oldQuestion, finding);
+    }
+
+    private static LocalItem Person(BacklogSeed seed, string id, string kind, string body, string data)
+    {
+        var item = seed.Item(id, seed.Parent, kind, data: data);
+
+        item.Assignee = "human";
+        item.Body = body;
+
+        return item;
     }
 
     private async Task<(string Task, string Human)> SeedAsync(BacklogSeed seed)

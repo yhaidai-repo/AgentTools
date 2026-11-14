@@ -8,7 +8,7 @@ import { recordContextFields, recordContextInput } from "./recordContext";
 // register and closes the finding with the record's id.
 export const submitFindingCommand: Command<SubmitFindingRequest, { itemId: string; register: string }> = {
   name: "finding.submit",
-  description: "Submit a finding to the vault as an open question or a known issue of a project (its vault folder name), with the final title and text, the default (bullets) and, for a question, the options. PowerLoom writes the register record and closes the finding with its id. Show the user the final title, text, default and options first, as the finding form does, and call after their yes.",
+  description: "Submit a finding to the vault as an open question or a known issue of a project (its vault folder name), with the final title and text, its impact, suggested action and evidence (references or links), the default (bullets) and, for a question, the options. PowerLoom writes the register record and closes the finding with its id. Show the user the final title, text, impact, suggested action, evidence, default and options first, as the finding form does, and call after their yes.",
   input: z.object({
     context: recordContextInput,
     itemId: z.string().min(1),
@@ -17,6 +17,9 @@ export const submitFindingCommand: Command<SubmitFindingRequest, { itemId: strin
     project: z.string().trim().min(1),
     title: z.string().trim().transform((text) => text || null).nullable().default(null),
     text: z.string().trim().transform((text) => text || null).nullable().default(null),
+    impact: z.string().trim().transform((text) => text || null).nullable().default(null),
+    action: z.string().trim().transform((text) => text || null).nullable().default(null),
+    evidence: z.array(z.string()).default([]),
     default: z.array(z.string()).default([]),
     options: z.array(z.string()).default([]),
   }),

@@ -54,8 +54,11 @@ public static class ItemChatEndings
     {
         var data = FindingData.Parse(item.Data);
         var project = string.IsNullOrWhiteSpace(data?.Project) ? "<project folder name>" : data.Project;
-        var question = new { itemId = item.Id, adoId = item.PbiId, type = "question", project, title = "<final title>", text = "<final text>", @default = new[] { "<default, one per entry>" }, options = new[] { "<option 1>", "<option 2>" } };
-        var issue = new { itemId = item.Id, adoId = item.PbiId, type = "issue", project, title = "<final title>", text = "<final text>", @default = new[] { "<workaround or default, one per entry>" } };
+        var impact = string.IsNullOrWhiteSpace(data?.Impact) ? "<impact, or empty>" : data.Impact;
+        var action = string.IsNullOrWhiteSpace(data?.Action) ? "<suggested action, or empty>" : data.Action;
+        var evidence = data?.Evidence is { Length: > 0 } ? data.Evidence : ["<reference or link, one per entry>"];
+        var question = new { itemId = item.Id, adoId = item.PbiId, type = "question", project, title = "<final title>", text = "<final text>", impact, action, evidence, @default = new[] { "<default, one per entry>" }, options = new[] { "<option 1>", "<option 2>" } };
+        var issue = new { itemId = item.Id, adoId = item.PbiId, type = "issue", project, title = "<final title>", text = "<final text>", impact, action, evidence, @default = new[] { "<workaround or default, one per entry>" } };
 
         yield return $"Submit to the vault as an open question: `{Tool("finding.submit")}` with {Serialize(question)}.";
         yield return $"Submit as a known issue: `{Tool("finding.submit")}` with {Serialize(issue)}.";

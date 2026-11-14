@@ -1,4 +1,4 @@
-import { MAX_PBI_SKILLS, enabledRepos, optionalAnswerForm, pbiSkillProblems } from "@powerloom/core";
+import { ITEM_TEXT_LIMITS, MAX_PBI_SKILLS, enabledRepos, optionalAnswerForm, pbiSkillProblems, questionTextProblems } from "@powerloom/core";
 import { relevantPageProblems, relevantPagesInput } from "../relevantPages";
 import type { PowerLoomDb } from "@powerloom/db";
 import { checkedForm } from "../forms/checkedForm";
@@ -114,16 +114,22 @@ function createResearchTaskTool(draft: RefinementDraft, guard: DuplicateGuard) {
 function createQuestionTool(draft: RefinementDraft, guard: DuplicateGuard) {
   return defineTool({
     name: "create_question",
-    description: "Ask a person something only a person can answer: a business rule, a trade-off, a missing spec.",
+    description: `Ask a person something only a person can answer: a business rule, a trade-off, a missing spec. A question is short and has a fixed shape: the question (1-2 sentences, at most ${ITEM_TEXT_LIMITS.question} characters), why it matters (1-2 sentences, at most ${ITEM_TEXT_LIMITS.why}) and short options (at most ${ITEM_TEXT_LIMITS.option} characters each) with the recommended one named. Over a limit it is refused with the field to shorten.`,
     input: {
-      question: z.string().min(1),
-      why: z.string().min(1).describe("Why the answer matters"),
-      options: z.array(z.string()).describe("Possible answers, if you can name them"),
+      question: z.string().min(1).describe(`The question, 1-2 sentences, at most ${ITEM_TEXT_LIMITS.question} characters`),
+      why: z.string().min(1).describe(`Why the answer matters, 1-2 sentences, at most ${ITEM_TEXT_LIMITS.why} characters`),
+      options: z.array(z.string()).describe(`Possible answers, if you can name them, each at most ${ITEM_TEXT_LIMITS.option} characters`),
+      recommended: z.string().nullable().default(null).describe("The option you recommend, copied exactly from options; null when you have no preference"),
       form: optionalAnswerForm,
     },
     handler: async (input) => {
       const form = checkedForm(input.form);
       const duplicate = guard.check("question", input.question);
+      const tooLong = questionTextProblems(input);
+
+      if (tooLong.length > 0) {
+        return { text: `Not noted, shorten and call create_question again:\n- ${tooLong.join("\n- ")}`, isError: true };
+      }
 
       if (!form.ok) {
         return { text: `Not noted: ${form.error}`, isError: true };
@@ -133,7 +139,7 @@ function createQuestionTool(draft: RefinementDraft, guard: DuplicateGuard) {
         return { text: duplicate, isError: true };
       }
 
-      draft.questions.push({ question: input.question, why: input.why, options: input.options, form: form.value });
+      draft.questions.push({ question: input.question, why: input.why, options: input.options, recommended: input.recommended, form: form.value });
       guard.remember("question", `question ${draft.questions.length}`, input.question);
 
       return { text: `Question ${draft.questions.length} noted.` };
