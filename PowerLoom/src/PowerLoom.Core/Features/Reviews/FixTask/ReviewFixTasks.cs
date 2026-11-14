@@ -9,10 +9,10 @@ using PowerLoom.Persistence.Items;
 namespace PowerLoom.Features.Reviews.FixTask;
 
 // One task for all of a review's open comments (user decision 2026-11-14), made by the user and never by itself: a `fix` task on the PR's
-// PBI whose note names the PR's source branch and lists every open comment with its answer. Comments an open fix task of the review lists
-// already are left out; with none left nothing is made. The check and the creation are one step under an advisory lock on the review
+// PBI whose note names the PR's source branch and the comment ids (the run's <fix-task> block lists each comment in full). Comments an open fix task
+// of the review has already are left out; with none left nothing is made. The check and the creation are one step under an advisory lock on the review
 // (the transaction's), so two calls at once make one task and the second finds the first one's. The task goes through TaskCreation like
-// any new task. A task takes at most ReviewFixNote.MaxComments comments (in file and line order); a call after it takes the next ones.
+// any new task. A task takes the comments that fit ReviewFixBudget (in file and line order); the others stay open and a call after it takes the next ones.
 public sealed class ReviewFixTasks(PowerLoomDbContext db, TaskCreation creation, ReviewFixPlans plans)
 {
     private const int TitleMax = TaskCreation.TitleMax;
@@ -54,17 +54,20 @@ public sealed class ReviewFixTasks(PowerLoomDbContext db, TaskCreation creation,
         if (!created.Ok)
             return Outcome<ReviewFixResult>.Failure(created.Problem!);
 
-        return Outcome<ReviewFixResult>.Success(new ReviewFixResult(created.Value.Id, pbi.Value, ReviewFixNote.BranchName(pr.SourceRef), selection.Comments.Select(comment => comment.Id).ToList(), selection.Skipped));
+        return Outcome<ReviewFixResult>.Success(new ReviewFixResult(created.Value.Id, pbi.Value, ReviewFixNote.BranchName(pr.SourceRef), selection.Comments, selection.Skipped, selection.LeftOut));
     }
 
     private async Task<ReviewFixSelection> SelectAsync(ReviewFixPullRequest pr, CancellationToken cancellation)
     {
-        var open = await plans.CommentsAsync(pr.Id, cancellation);
+        var open = await plans.CandidatesAsync(pr.Id, cancellation);
         var held = (await plans.OpenTasksAsync(pr.Vault, pr.Id, cancellation)).SelectMany(task => task.CommentIds.Select(id => (Id: id, Task: task.Id))).GroupBy(entry => entry.Id).ToDictionary(group => group.Key, group => group.First().Task);
 
+        var taken = ReviewFixBudget.Take(open.Where(comment => !held.ContainsKey(comment.Id)).ToList());
+
         return new ReviewFixSelection(
-            open.Where(comment => !held.ContainsKey(comment.Id)).Take(ReviewFixNote.MaxComments).ToList(),
-            open.Where(comment => held.ContainsKey(comment.Id)).Select(comment => new ReviewFixSkipped(comment.Id, held[comment.Id])).ToList());
+            taken.Taken.Select(candidate => candidate.Id).ToList(),
+            open.Where(comment => held.ContainsKey(comment.Id)).Select(comment => new ReviewFixSkipped(comment.Id, held[comment.Id])).ToList(),
+            taken.LeftOut.Select(candidate => candidate.Id).ToList());
     }
 
     private static string NothingToTake(ReviewFixPullRequest pr, ReviewFixSelection selection)

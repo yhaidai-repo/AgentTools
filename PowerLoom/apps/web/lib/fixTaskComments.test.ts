@@ -16,6 +16,7 @@ describe("fix task comments", () => {
 
     assert.match(message, /^2 comments go into one fix task on feature\/x/);
     assert.match(message, /never pushes/);
+    assert.match(message, /the comments that don't fit its size stay open for the next fix task/);
     assert.match(message, /RC-1-001 · src\/A\.cs L12 · Blocker: rename x\nRC-1-002 · src\/A\.cs L12 · Rename this$/);
   });
 

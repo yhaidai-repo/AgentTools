@@ -122,8 +122,8 @@ function otherReviewsBlock(context: BetterReviewContext): string {
 
   const weighed = weighedThreads(context);
   const intro = weighed.size > 0
-    ? "The PR's comment threads in Azure DevOps (people only). Weigh each new or changed one with assess_reviewer_comment: a point your review missed is a lesson for the repo's rules. The last review weighed the threads marked \"weighed\" and nobody commented on them since: their verdict stands; weigh one again only when this run's changes affect it."
-    : "The PR's comment threads in Azure DevOps (people only). Weigh each with assess_reviewer_comment: a point your review missed is a lesson for the repo's rules.";
+    ? "The PR's comment threads in Azure DevOps (people only). Weigh each new or changed one with assess_reviewer_comment: a point your review missed is a lesson for the code rules. When the decision is not to fix it, give suggested_reply (stored for the person to copy, never posted). The last review weighed the threads marked \"weighed\" and nobody commented on them since: their verdict stands; weigh one again only when this run's changes affect it."
+    : "The PR's comment threads in Azure DevOps (people only). Weigh each with assess_reviewer_comment: a point your review missed is a lesson for the code rules. When the decision is not to fix it, give suggested_reply (stored for the person to copy, never posted).";
 
   return `<other-reviewers>\n${intro}\n\n${threads.map((thread) => threadBlock(thread, weighed.get(thread.id) ?? null)).join("\n\n")}\n</other-reviewers>`;
 }

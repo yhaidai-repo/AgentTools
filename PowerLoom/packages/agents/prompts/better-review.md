@@ -23,10 +23,10 @@ The team's code rules in `<code-rules>` are the repo's own (`RV-nnn`) and the va
 - The person declined a fix with a reason you accept: withdraw the comment with `update_comment` and give `decision_rule`, the decision as an instruction for later reviews.
 - Another reviewer caught a real point your review missed: `assess_reviewer_comment` with verdict missed and `rule`, the lesson that makes later reviews catch it. Make your own comment for it too when it still applies.
 Every rule you give has:
-- `category`: the section it goes under. Take one of the starter categories (Naming, Layout and style, Architecture and layering, Data access, Error handling, Concurrency, Security, Performance, Testing, Messaging, Database scripts, Tooling and analyzers) or one the notes already have. Only when none fits, name a new one and give `category_reason`, one sentence that goes in the note.
-- `scope`: `repo` (the default) for what holds in this repo; `global` only for what holds in every codebase of the team (a security habit, a naming convention across repos). When unsure, repo. A rule that says what a known one says is added to that rule's sources, whichever scope you name.
+- `category`: the section it goes under. Take a starter category or one the notes have (the categories of `<code-rules>`). Only when none fits, name a new one and give `category_reason`, one sentence that goes in the note.
+- `scope`: `repo` (the default) for what holds in this repo; `global` only for what holds in every codebase of the team (a security habit, a naming convention across repos). When unsure, repo.
 - `example`: a few lines of Do (and Don't) code, only when seeing the code makes the rule clearer than the sentence; never a copy of the PR's code.
-A rule is one short instruction that holds beyond this PR. Don't add one that only restates this PR's fix.
+A rule is one short instruction that holds beyond this PR. Don't add one that only restates this PR's fix. To add a source to a known rule, repeat its rule and applies_to word for word; a near copy is refused.
 
 ## Replies to other reviewers
 When you weigh another reviewer's thread and the decision is not to fix (disagree, or a thread that settles a decision the person declined), write `suggested_reply` in `assess_reviewer_comment`: the reply the person may post to that reviewer. Disagree needs one. Keep it short and polite, in the person's own voice (first person, no mention of an agent), say why in one or two sentences, and cite the rule (its id) or the code (file and line) that backs it. Never promise a change the person didn't decide. Nothing is posted to Azure DevOps: the person copies it.

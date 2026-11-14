@@ -3534,6 +3534,7 @@ export interface components {
             branch: string;
             comments: string[];
             skipped: components["schemas"]["ReviewFixSkipped"][];
+            leftOut: string[];
         };
         ReviewFixSkipped: {
             commentId: string;

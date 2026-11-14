@@ -4,13 +4,13 @@ import { it } from "node:test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import type { PowerLoomDb } from "@powerloom/db";
-import { loadOpenFixTask } from "./openFixTask";
+import { loadOpenFixTasks } from "./openFixTask";
 
 const databaseUrl = process.env.POWERLOOM_ACCESS_TEST_DATABASE_URL;
 
 const note = (prId: number, comments: string) => `Fix the open review comments of PR ${prId}.\n\n<!-- review-fix pr=${prId} comments=${comments} -->`;
 
-it("finds the review's open fix task by the PR in its note, and no other task", { skip: !databaseUrl }, async () => {
+it("finds the review's open fix tasks, oldest first, by the PR in their note, and no other task", { skip: !databaseUrl }, async () => {
   const target = new URL(databaseUrl!);
   assert.equal(target.hostname, "127.0.0.1");
   assert.equal(target.pathname, "/synthetic_access");
@@ -39,13 +39,16 @@ it("finds the review's open fix task by the PR in its note, and no other task", 
 
     const db = drizzle(pool) as unknown as PowerLoomDb;
 
-    assert.deepEqual(await loadOpenFixTask(db, "v", 42), { id: "XT-7-001", pbiId: 7, title: "older fix of PR 42, running", status: "in-progress" });
-    assert.equal(await loadOpenFixTask(db, "v", 420).then((task) => task?.id), "XT-7-003");
-    assert.equal(await loadOpenFixTask(db, "v", 43), null);
-    assert.equal(await loadOpenFixTask(db, "v", 44), null);
-    assert.equal(await loadOpenFixTask(db, "v", 45), null);
-    assert.equal(await loadOpenFixTask(db, "v", 4), null);
-    assert.equal((await loadOpenFixTask(db, "v", 46))?.status, "blocked");
+    assert.deepEqual(await loadOpenFixTasks(db, "v", 42), [
+      { id: "XT-7-001", pbiId: 7, title: "older fix of PR 42, running", status: "in-progress", commentIds: ["RC-2"] },
+      { id: "XT-7-002", pbiId: 7, title: "newer open fix of PR 42", status: "open", commentIds: ["RC-1"] },
+    ]);
+    assert.deepEqual((await loadOpenFixTasks(db, "v", 420)).map((task) => task.id), ["XT-7-003"]);
+    assert.deepEqual(await loadOpenFixTasks(db, "v", 43), []);
+    assert.deepEqual(await loadOpenFixTasks(db, "v", 44), []);
+    assert.deepEqual(await loadOpenFixTasks(db, "v", 45), []);
+    assert.deepEqual(await loadOpenFixTasks(db, "v", 4), []);
+    assert.deepEqual((await loadOpenFixTasks(db, "v", 46)).map((task) => task.status), ["blocked"]);
   } finally {
     await pool.end();
     await admin.query(`drop schema if exists ${namespace} cascade`).finally(() => admin.end());

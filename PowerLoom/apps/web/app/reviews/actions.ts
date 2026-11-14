@@ -1,6 +1,6 @@
 "use server";
 
-import { addLocalReviewCommand, addReviewCommand, answerReviewCommentCommand, closeReviewCommand, createReviewFixTaskCommand, deleteReviewCommand, loadOpenFixTask, queueReviewCommand, runAgentCommand, syncPullRequestsCommand } from "@powerloom/core";
+import { addLocalReviewCommand, addReviewCommand, answerReviewCommentCommand, closeReviewCommand, createReviewFixTaskCommand, deleteReviewCommand, loadOpenFixTasks, queueReviewCommand, runAgentCommand, syncPullRequestsCommand } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { getAgentConfig } from "@/lib/agentConfig";
 import { requireVault } from "@/lib/currentVault";
@@ -124,11 +124,11 @@ export async function createFixTask(prId: number): Promise<ActionResult> {
 }
 
 // Start on the review's fix task (user decision 2026-11-14): the agent that takes fix tasks runs this one task, never the rest of
-// its open tasks, and never because a schedule fired. Only the review's own open fix task can be started from its page.
+// its open tasks, and never because a schedule fired. Only the review's own open fix tasks can be started from its page.
 export async function startFixTask(prId: number, taskId: string): Promise<ActionResult> {
-  const task = await loadOpenFixTask(getDb(), await requireVault(), prId);
+  const tasks = await loadOpenFixTasks(getDb(), await requireVault(), prId);
 
-  if (task?.id !== taskId) {
+  if (!tasks.some((task) => task.id === taskId)) {
     return { ok: false, message: `${taskId} is not an open fix task of this review.` };
   }
 

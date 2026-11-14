@@ -32,7 +32,7 @@ export function reviewWorkPort(powerloom: PowerLoomClient): ReviewWorkPort {
     async createReviewFixTask(vault, prId) {
       const { data, error, response } = await powerloom.POST("/api/reviews/{prId}/fix-task", { params: { path: { prId } }, body: { vault } });
 
-      return data ? { ok: true, value: { taskId: data.taskId, pbiId: data.pbiId, branch: data.branch, comments: data.comments, skipped: data.skipped.map((entry) => ({ commentId: entry.commentId, taskId: entry.taskId })), message: fixTaskMessage(data) } } : powerloomFailure(error, response);
+      return data ? { ok: true, value: { taskId: data.taskId, pbiId: data.pbiId, branch: data.branch, comments: data.comments, skipped: data.skipped.map((entry) => ({ commentId: entry.commentId, taskId: entry.taskId })), leftOut: data.leftOut, message: fixTaskMessage(data) } } : powerloomFailure(error, response);
     },
     async syncGitHubPullRequests(vault) {
       return accepted(await powerloom.POST("/api/vaults/{vault}/github/pull-requests/sync", { params: { path: { vault } } }));
@@ -41,9 +41,10 @@ export function reviewWorkPort(powerloom: PowerLoomClient): ReviewWorkPort {
 }
 
 function fixTaskMessage(task: components["schemas"]["ReviewFixResult"]): string {
-  const left = task.skipped.length > 0 ? `; ${task.skipped.length} left out (already in an open fix task)` : "";
+  const skipped = task.skipped.length > 0 ? `; ${task.skipped.length} left out (already in an open fix task)` : "";
+  const full = task.leftOut.length > 0 ? `; ${task.leftOut.length} more didn't fit the task's size, so they stay open and the next fix task takes them` : "";
 
-  return `${task.taskId} created on PBI-${task.pbiId} with ${task.comments.length} comment(s), branch ${task.branch}${left}.`;
+  return `${task.taskId} created on PBI-${task.pbiId} with ${task.comments.length} comment(s), branch ${task.branch}${skipped}${full}.`;
 }
 
 // The review endpoints answer per PR; for one PR, its line is the outcome.

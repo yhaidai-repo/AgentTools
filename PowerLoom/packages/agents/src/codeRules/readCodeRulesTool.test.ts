@@ -151,7 +151,13 @@ describe("the prompts that use code rules", () => {
     assert.match(review.text, /Nothing is posted to Azure DevOps/);
     assert.match(planning.text, /then call `read_code_rules`/);
     assert.match(implementation.text, /then call `read_code_rules` before GSD writes any code/);
-    assert.match(implementation.text, /A task of type `fix` is a review's fix task: `<fix-task>` is in the first message/);
+    assert.match(implementation.text, /A task of type `fix` is a review's fix task: follow `<fix-task>` in the first message/);
+    assert.match(implementation.text, /call `read_code_rules` with its `path` and follow the rules/);
+    assert.match(implementation.text, /Don't `hand_off` and don't create tasks: `write_fix_result` is the hand-over/);
+    assert.match(review.text, /repeat its rule and applies_to word for word; a near copy is refused/);
+    assert.doesNotMatch(review.text, /`scope`:.*repeat its rule/);
+    assert.match(implementation.text, /Without `read_code_rules`, say so in `write_fix_result`'s summary/);
+    assert.match(review.text, /Take a starter category or one the notes have \(the categories of `<code-rules>`\)/);
     assert.match(implementation.text, /Never push, never open a pull request/);
   });
 });

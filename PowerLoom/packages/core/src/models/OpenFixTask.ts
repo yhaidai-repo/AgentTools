@@ -4,4 +4,6 @@ export interface OpenFixTask {
   pbiId: number | null;
   title: string;
   status: "open" | "in-progress" | "blocked";
+  /** The comments the task carries, from the marker on its note's last line. */
+  commentIds: string[];
 }

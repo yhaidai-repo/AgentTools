@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { pullRequest, type localItem } from "@powerloom/db";
+import { PgDialect } from "drizzle-orm/pg-core";
+import { pullRequest, reviewComment, type localItem } from "@powerloom/db";
 import { AGENT_DEFAULTS } from "../agentDefaults";
 import type { TaskContext } from "../models/TaskContext";
 import { grantedWriters } from "../toolset/AgentToolset";
 import { FixWriter } from "./FixWriter";
 import { fixNoteOf } from "./fixNote";
-import { fixBlock } from "./fixBlock";
+import { FIX_TEXT_CAP, fixBlock } from "./fixBlock";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -17,11 +18,21 @@ const REPO = { id: "r1", name: "Orders", remoteUrl: "https://example.com/orders.
 
 type RepoCalls = { acquired: string[][]; resolved: string[][]; released: string[][] };
 
-function contextOf(options: { pr?: typeof PR | null; repos?: unknown[]; fetchError?: string; acquireError?: string } = {}): { context: TaskContext; calls: RepoCalls } {
+const COMMENTS = [
+  { id: "RC-6322-001", status: "answered", filePath: "src/Archive.cs", startLine: 12, endLine: 14, severity: "major", bodyMd: "Filter in SQL.\nNot in memory.", answerMd: "Agreed, fix it." },
+  { id: "RC-6322-002", status: "open", filePath: "src/Archive.cs", startLine: 30, endLine: 30, severity: "nit", bodyMd: "Rename `x`.", answerMd: null },
+];
+
+// The where conditions of the comment reads, to check what the run asks the database for.
+const CONDITIONS: unknown[] = [];
+
+const PLACE = { prId: 6322, prTitle: "Archive", commentIds: ["RC-6322-001"], workspace: { repo: { name: "Orders", remoteUrl: "x", defaultBranch: "main" }, branch: "feature/archive", baseBranch: "feature/archive", gsd: false } };
+
+function contextOf(options: { pr?: typeof PR | null; repos?: unknown[]; fetchError?: string; acquireError?: string; comments?: unknown[] } = {}): { context: TaskContext; calls: RepoCalls } {
   const calls: RepoCalls = { acquired: [], resolved: [], released: [] };
   const pr = options.pr === undefined ? PR : options.pr;
-  const rowsOf = (table: unknown) => (table === pullRequest ? (pr ? [pr] : []) : (options.repos ?? [REPO]));
-  const db = { select: () => ({ from: (table: unknown) => ({ where: () => Object.assign(Promise.resolve(rowsOf(table)), { orderBy: async () => rowsOf(table) }) }) }) };
+  const rowsOf = (table: unknown) => (table === pullRequest ? (pr ? [pr] : []) : table === reviewComment ? (options.comments ?? COMMENTS) : (options.repos ?? [REPO]));
+  const db = { select: () => ({ from: (table: unknown) => ({ where: (condition?: unknown) => { if (table === reviewComment) CONDITIONS.push(condition); return Object.assign(Promise.resolve(rowsOf(table)), { orderBy: async () => rowsOf(table) }); } }) }) };
   const repoCache = {
     acquire: async (repos: { name: string }[]) => { calls.acquired.push(repos.map((repo) => repo.name)); if (options.acquireError) throw new Error(options.acquireError); return {}; },
     release: (repos: { name: string }[]) => { calls.released.push(repos.map((repo) => repo.name)); },
@@ -48,7 +59,9 @@ describe("a fix task's place", () => {
     const [block] = await writer.contextBlocks(TASK);
 
     assert.match(block, /Branch: feature\/archive \(the PR's source branch, as it is on the remote\); commit locally only, never push\./);
-    assert.match(block, /Comments \(2\): RC-6322-001, RC-6322-002/);
+    assert.match(block, /Comments \(2\), each with its place, the issue and the person's answer:/);
+    assert.match(block, /RC-6322-001 · major · src\/Archive\.cs L12-14\nIssue: Filter in SQL\.\nNot in memory\.\nAnswer: Agreed, fix it\./);
+    assert.match(block, /RC-6322-002 · nit · src\/Archive\.cs L30-30\nIssue: Rename `x`\.\nAnswer: none/);
     assert.match(block, /no plan and no GSD/);
   });
 
@@ -92,7 +105,53 @@ describe("a fix task's note", () => {
   });
 
   it("is told to the agent with the place", () => {
-    assert.match(fixBlock({ prId: 6322, prTitle: "Archive", commentIds: ["RC-6322-001"], workspace: { repo: { name: "Orders", remoteUrl: "x", defaultBranch: "main" }, branch: "feature/archive", baseBranch: "feature/archive", gsd: false } }), /^<fix-task>\nPull request 6322 "Archive"/);
+    assert.match(fixBlock(PLACE, [COMMENTS[0]]), /^<fix-task>\nPull request 6322 "Archive"/);
+  });
+
+  it("gives the run every comment in full, however many, so the result can answer each id; one the review lost is named", () => {
+    const ids = Array.from({ length: 60 }, (_, index) => `RC-6322-${String(index + 1).padStart(3, "0")}`);
+    const many = ids.map((id) => ({ id, status: "open", filePath: "src/A.cs", startLine: 1, endLine: 1, severity: "minor", bodyMd: `Issue of ${id} ${"long ".repeat(200)}`, answerMd: `Answer to ${id}` }));
+    const block = fixBlock({ ...PLACE, commentIds: [...ids, "RC-6322-999"] }, many);
+
+    ids.forEach((id) => assert.ok(block.includes(`${id} · minor · src/A.cs L1-1\nIssue: Issue of ${id} ${"long ".repeat(200)}\nAnswer: Answer to ${id}`)));
+    assert.match(block, /RC-6322-999 · no longer in the review: report it not fixed, saying so/);
+    assert.match(block, /Comments \(61\)/);
+  });
+
+  it("labels a comment the review settled since the task was made, and cuts a text past the cap so the block stays bounded", () => {
+    const settled = { ...COMMENTS[0], status: "withdrawn", bodyMd: "z".repeat(FIX_TEXT_CAP + 500), answerMd: "a".repeat(FIX_TEXT_CAP) };
+    const block = fixBlock({ ...PLACE, commentIds: ["RC-6322-001", "RC-6322-002"] }, [settled, COMMENTS[1]]);
+
+    assert.match(block, /RC-6322-001 · major · src\/Archive\.cs L12-14 · withdrawn since the task was made: report it not fixed, saying so\n/);
+    assert.ok(block.includes(`Issue: ${"z".repeat(FIX_TEXT_CAP)}…\n`));
+    assert.ok(block.includes(`Answer: ${"a".repeat(FIX_TEXT_CAP)}\n`));
+    assert.doesNotMatch(block, /RC-6322-002 · nit · src\/Archive\.cs L30-30 · /);
+  });
+
+  it("asks the database only for this review's comments by the task's ids, and is refused when none of them is left", async () => {
+    CONDITIONS.length = 0;
+
+    const writer = new FixWriter(contextOf().context);
+
+    assert.equal(await writer.inputProblem(TASK), null);
+
+    const { sql, params } = new PgDialect().sqlToQuery(CONDITIONS[0] as never);
+
+    assert.match(sql, /"review_comment"\."pr_id" = \$1 and "review_comment"\."id" in \(\$2, \$3\)/);
+    assert.deepEqual(params, [6322, "RC-6322-001", "RC-6322-002"]);
+
+    const gone = new FixWriter(contextOf({ comments: [] }).context);
+
+    assert.match((await gone.inputProblem(TASK)) ?? "", /^None of the task's comments is in the review any more, so there is nothing to fix\.$/);
+    assert.equal(await gone.workspace(TASK), null);
+  });
+
+  it("reads the comments from the database in the task's order", async () => {
+    const writer = new FixWriter(contextOf({ comments: [COMMENTS[1], COMMENTS[0]] }).context);
+
+    await writer.inputProblem(TASK);
+
+    assert.match((await writer.contextBlocks(TASK))[0], /RC-6322-001 · major[^]*RC-6322-002 · nit/);
   });
 });
 
