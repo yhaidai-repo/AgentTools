@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 
-// Several files at once, from the picker, the clipboard (Ctrl+V anywhere in the form: a screenshot, or files copied in
-// the file explorer) or dropped on the box (user decision 2026-10-09). Everything lands in one file input, so the form
-// posts the files like any picked ones.
+const ATTACH_TITLE = "Attach files (or paste Ctrl+V / drop them on the form)";
+
+// Several files at once, from the paperclip's picker, the clipboard (Ctrl+V anywhere in the form: a screenshot, or files
+// copied in the file explorer) or dropped anywhere on the form (user decisions 2026-10-09 and 2026-11-14). Everything lands
+// in one file input, so the form posts the files like any picked ones.
 export function FileInput({ name, accept, required }: { name: string; accept: string; required?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [names, setNames] = useState<string[]>([]);
@@ -34,11 +36,6 @@ export function FileInput({ name, accept, required }: { name: string; accept: st
     setNames([]);
   }
 
-  function onDrop(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault();
-    addFiles([...event.dataTransfer.files]);
-  }
-
   useEffect(() => {
     const form = input.current?.form;
 
@@ -46,33 +43,52 @@ export function FileInput({ name, accept, required }: { name: string; accept: st
       return;
     }
 
-    // Only a paste that carries files is taken; pasting text into a field works as usual.
-    const onPaste = (event: ClipboardEvent) => {
-      const files = [...(event.clipboardData?.files ?? [])];
-
-      if (files.length > 0) {
-        event.preventDefault();
-        addFiles(files);
-      }
-    };
-
-    form.addEventListener("paste", onPaste);
-
-    return () => form.removeEventListener("paste", onPaste);
+    return takeFilesOn(form, addFiles);
   }, []);
 
   return (
-    <div className="file-input" tabIndex={0} onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
+    <span className="file-input">
       <input ref={input} type="file" name={name} accept={accept} required={required} multiple className="file-native" tabIndex={-1} onChange={(event) => setNames(fileNames(event.currentTarget))} />
-      <button type="button" className="secondary" onClick={() => input.current?.click()}>Choose files</button>
-      <span className="muted">or paste (Ctrl+V) / drop files here</span>
+      <button type="button" className="secondary attach-button" title={ATTACH_TITLE} aria-label={ATTACH_TITLE} onClick={() => input.current?.click()} />
       {names.length > 0 && (
-        <span>
+        <span className="file-names">
           {names.join(", ")} <button type="button" className="link-button" onClick={clear}>clear</button>
         </span>
       )}
-    </div>
+    </span>
   );
+}
+
+// Only a paste or a drop that carries files is taken; text pasted or dropped into a field works as usual.
+function takeFilesOn(form: HTMLFormElement, addFiles: (files: File[]) => void): () => void {
+  const onPaste = (event: ClipboardEvent) => takeFiles(event, [...(event.clipboardData?.files ?? [])], addFiles);
+  const onDrop = (event: DragEvent) => takeFiles(event, [...(event.dataTransfer?.files ?? [])], addFiles);
+
+  form.addEventListener("paste", onPaste);
+  form.addEventListener("dragover", allowFileDrop);
+  form.addEventListener("drop", onDrop);
+
+  return () => {
+    form.removeEventListener("paste", onPaste);
+    form.removeEventListener("dragover", allowFileDrop);
+    form.removeEventListener("drop", onDrop);
+  };
+}
+
+function takeFiles(event: Event, files: File[], addFiles: (files: File[]) => void) {
+  if (files.length === 0) {
+    return;
+  }
+
+  event.preventDefault();
+  addFiles(files);
+}
+
+// Without this the browser refuses the drop, or opens the dropped file in place of the page.
+function allowFileDrop(event: DragEvent) {
+  if (event.dataTransfer?.types.includes("Files")) {
+    event.preventDefault();
+  }
 }
 
 function fileNames(input: HTMLInputElement): string[] {
