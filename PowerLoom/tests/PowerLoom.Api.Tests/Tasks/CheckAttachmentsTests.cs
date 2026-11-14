@@ -12,22 +12,20 @@ namespace PowerLoom.Api.Tests.Tasks;
 public sealed class CheckAttachmentsTests(PowerLoomHost host)
 {
     private const string Taken = "check-attachments-notes.md";
-    private const string Refused = "check-attachments-bundle.zip";
-
-    private static readonly byte[] ZipBytes = [0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0xFF, 0xFE];
+    private const string Refused = "check-attachments-empty.zip";
 
     [Fact]
-    public async Task A_binary_file_is_refused_with_the_stores_reason_a_markdown_one_is_taken_and_nothing_is_stored()
+    public async Task An_empty_file_is_refused_with_the_stores_reason_a_markdown_one_is_taken_and_nothing_is_stored()
     {
         using var client = host.Host.Server.CreateClient();
         using var markdown = Files((Taken, "# Notes"u8.ToArray()));
-        using var withZip = Files((Taken, "# Notes"u8.ToArray()), (Refused, ZipBytes));
+        using var withEmpty = Files((Taken, "# Notes"u8.ToArray()), (Refused, []));
         using var taken = await client.PostAsync("/api/attachments/check", markdown);
-        using var refused = await client.PostAsync("/api/attachments/check", withZip);
+        using var refused = await client.PostAsync("/api/attachments/check", withEmpty);
         var problem = await refused.Content.ReadFromJsonAsync<ProblemDetails>();
 
         Assert.Equal((HttpStatusCode.NoContent, HttpStatusCode.BadRequest), (taken.StatusCode, refused.StatusCode));
-        Assert.StartsWith($"{Refused}: unsupported file type. Use .pdf", problem!.Detail);
+        Assert.Equal($"{Refused} is empty.", problem!.Detail);
         Assert.Equal(0, await StoredCountAsync());
     }
 
