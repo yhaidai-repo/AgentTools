@@ -45,7 +45,7 @@ public sealed class FlowStartOverTargets(PowerLoomDbContext db)
         if (original is null)
             return Outcome<StartOverRun>.Failure(Problem.Conflict($"Task {execution.ItemId}, the target of {execution.Id}, is deleted, so there is nothing to copy; run the flow for a new task instead."));
 
-        var copy = new TaskCopy(original.Title, WithoutBugs(original.Body ?? ""), original.PbiId, ItemData.StringsOf(original.Data, FlowTaskData.Repos), ItemData.StringOf(original.Data, ItemData.CreatedBy) ?? "user");
+        var copy = new TaskCopy(original.Title, WithoutBugs(original.Body ?? ""), original.PbiId, ItemData.StringsOf(original.Data, FlowTaskData.Repos), ItemData.StringOf(original.Data, ItemData.CreatedBy) ?? "user", DraftTasks.DataCarriedOver(original.Data));
 
         return Outcome<StartOverRun>.Success(new StartOverRun(new FlowTargetInput(FlowTargetKinds.Task, null, null), null, new StartedOver(execution.Id, copy)));
     }

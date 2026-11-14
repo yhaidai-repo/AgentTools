@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using PowerLoom.Contracts;
+using PowerLoom.Features.Flows;
 using PowerLoom.Features.Vaults.Add.Models;
 using PowerLoom.Infrastructure.Http;
 using PowerLoom.Infrastructure.Vaults;
@@ -13,13 +14,13 @@ namespace PowerLoom.Features.Vaults.Add;
 
 // Settings → Add vault: a folder of the vaults root becomes a vault with every feature off; one removed earlier comes
 // back as it was. The folder needn't exist: it is prepared from PowerLoom's templates. Each vault gets the vault review
-// schedule.
+// schedule and the "Docs from drafts" system flow.
 public static class AddVaultEndpoint
 {
     private const string NoFeatures = """{"adoSync":false,"mailSync":false,"pullRequests":false}""";
 
     [WolverinePost("/api/vaults")]
-    public static async Task<Results<Ok<AddedVault>, ProblemHttpResult>> Post(AddVaultRequest request, PowerLoomDbContext db, VaultInitializer initializer, VaultReviewSchedule reviewSchedule, IOptions<VaultOptions> options, CancellationToken cancellation)
+    public static async Task<Results<Ok<AddedVault>, ProblemHttpResult>> Post(AddVaultRequest request, PowerLoomDbContext db, VaultInitializer initializer, VaultReviewSchedule reviewSchedule, DocsFromDraftsFlow docsFlow, IOptions<VaultOptions> options, CancellationToken cancellation)
     {
         var name = VaultFolderName.Parse(request.Folder, options.Value.HostRoot);
 
@@ -36,6 +37,7 @@ public static class AddVaultEndpoint
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
         await AddOrRestoreAsync(db, name.Value, cancellation);
         await reviewSchedule.EnsureAsync(name.Value, cancellation);
+        await docsFlow.EnsureAsync(name.Value, cancellation);
 
         var created = await initializer.PrepareAsync(name.Value, cancellation);
         await transaction.CommitAsync(cancellation);

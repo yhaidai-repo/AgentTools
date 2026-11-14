@@ -5,6 +5,7 @@ using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Reviews;
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Domain.Tasks.Models;
+using PowerLoom.Features.Drafts;
 using PowerLoom.Features.Flows.Engine;
 using PowerLoom.Features.Flows.Mail;
 using PowerLoom.Features.Flows.Models;
@@ -21,7 +22,7 @@ namespace PowerLoom.Features.Flows;
 // What a flow is run for: a task, never a PBI (plan AB). A task goes directly to the flow's first agent and becomes that
 // node's task, so it must be open, assigned to an agent and in no execution yet; a new task is made for the run and goes the
 // same way (user, 2026-11-06). A sync event on a PBI (New PBI, New bug) makes that first task itself, on the PBI: the PBI is
-// PowerLoom's own work item, so nothing here asks for Azure DevOps.
+// PowerLoom's own work item, so nothing here asks for Azure DevOps. A new draft makes a docs task for that draft (no PBI), a mail its own task.
 public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreation, MailTaskAttachments mailFiles)
 {
     private static readonly KebabCaseNameTranslator Labels = new();
@@ -29,7 +30,7 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
 
     public async Task<Problem?> ProblemAsync(string vault, FlowTargetInput target, FlowGraph graph, TriggeredRun? triggered, CancellationToken cancellation)
     {
-        if (triggered is { IsPullRequest: true } or { IsMail: true })
+        if (triggered is { IsPullRequest: true } or { IsMail: true } or { IsDraft: true })
             return FirstAgentProblem(graph) ?? await MissingPbiProblemAsync(null, graph, cancellation);
 
         if (triggered is not null)
@@ -55,6 +56,9 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
 
         if (triggered is { IsMail: true, Payload.Mail: { } mail })
             return Outcome<string>.Success(await CreateMailTaskAsync(flow, node, mail, cancellation));
+
+        if (triggered is { IsDraft: true, Payload.Draft: { } draft })
+            return Outcome<string>.Success(await CreateFirstTaskAsync(flow, DraftTaskCopy.Of(draft), node, null, cancellation));
 
         if (triggered is { IsPullRequest: false })
             return Outcome<string>.Success(await CreateFirstTaskAsync(flow, SyncTask(target, triggered), node, null, cancellation));
@@ -148,7 +152,7 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
 
     private static string FirstTaskData(TaskCopy first, string? startedOverFrom)
     {
-        var data = new Dictionary<string, object?> { [ItemData.CreatedBy] = first.CreatedBy, [FlowTaskData.Repos] = first.Repos };
+        var data = new Dictionary<string, object?>(first.Data ?? new Dictionary<string, object?>()) { [ItemData.CreatedBy] = first.CreatedBy, [FlowTaskData.Repos] = first.Repos };
 
         if (startedOverFrom is not null)
             data[FlowTaskData.StartedOverFrom] = startedOverFrom;

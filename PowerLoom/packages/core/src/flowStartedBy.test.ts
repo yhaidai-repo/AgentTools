@@ -23,4 +23,11 @@ describe("what started an execution", () => {
     assert.deepEqual(startedByOf(mail), { trigger: "mail.new", subject: "Invoice 7" });
     assert.deepEqual(startedByOf({ ...mail, payload: {} }), { trigger: "mail.new", subject: "mbx-1:m1:FL-001" });
   });
+
+  it("names a draft by its name, else by its key", () => {
+    const draft = { trigger: "vault.newDraft" as const, subjectKey: "pos-topic", payload: { draft: { name: " pos-topic-note " } } };
+
+    assert.deepEqual(startedByOf(draft), { trigger: "vault.newDraft", subject: "pos-topic-note" });
+    assert.deepEqual(startedByOf({ ...draft, payload: {} }), { trigger: "vault.newDraft", subject: "pos-topic" });
+  });
 });

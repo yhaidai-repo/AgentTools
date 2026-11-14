@@ -10,8 +10,9 @@ function Get-VaultDraft {
 
     $rules = Get-CaptureRules
     $vaultInfo = Resolve-CaptureVault -Name $Vault -Vaults (Get-CaptureVault -Config $Config)
-    if (-not $vaultInfo) {
-        return New-DraftQueryResult -Errors "vault '$Vault' is unknown."
+    $errors = @(Get-DraftQueryError -Vault $Vault -VaultInfo $vaultInfo)
+    if ($errors) {
+        return New-DraftQueryResult -Errors $errors
     }
 
     try {
@@ -56,6 +57,7 @@ function ConvertTo-DraftInfo {
         -Title (Get-FrontmatterValue -Lines $lines -Key 'title') `
         -Project (Get-FrontmatterValue -Lines $lines -Key 'project') `
         -Captured (Get-FrontmatterValue -Lines $lines -Key 'captured') `
+        -CaptureId (Get-FrontmatterValue -Lines $lines -Key 'captureId') `
         -Source $source `
         -Target (Get-FrontmatterValue -Lines $lines -Key 'target') `
         -Path $File.FullName `

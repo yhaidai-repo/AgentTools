@@ -16,6 +16,9 @@ public sealed class FakeVaultCapture : IVaultCapture
     // The draft folder of each vault as the tests set it; a name not listed is no draft any more.
     public Dictionary<string, List<VaultDraft>> Drafts { get; } = [];
 
+    // Vaults whose folder is missing (not mounted): the queries fail, as VaultCapture reports an error for them.
+    public HashSet<string> Unmounted { get; } = [];
+
     public Task<Outcome<string>> AddRegisterRecordAsync(string vault, NewRegisterRecord record, CancellationToken cancellation)
     {
         Added.Add((vault, record));
@@ -41,6 +44,8 @@ public sealed class FakeVaultCapture : IVaultCapture
 
     public Task<IReadOnlyList<VaultDraft>> ListDraftsAsync(string vault, string preferSource, CancellationToken cancellation)
     {
+        ThrowWhenUnmounted(vault);
+
         var drafts = (Drafts.GetValueOrDefault(vault) ?? []).OrderByDescending(draft => draft.Source.StartsWith(preferSource)).ThenBy(draft => draft.Captured).ToList();
 
         return Task.FromResult<IReadOnlyList<VaultDraft>>(drafts);
@@ -48,8 +53,16 @@ public sealed class FakeVaultCapture : IVaultCapture
 
     public Task<IReadOnlyDictionary<string, bool>> IsDraftAsync(string vault, IReadOnlyCollection<string> names, CancellationToken cancellation)
     {
+        ThrowWhenUnmounted(vault);
+
         var listed = (Drafts.GetValueOrDefault(vault) ?? []).Select(draft => draft.Name).ToHashSet();
 
         return Task.FromResult<IReadOnlyDictionary<string, bool>>(names.Distinct().ToDictionary(name => name, listed.Contains));
+    }
+
+    private void ThrowWhenUnmounted(string vault)
+    {
+        if (Unmounted.Contains(vault))
+            throw new InvalidOperationException($"VaultCapture drafts failed: vault '{vault}' has no folder (is it mounted?).");
     }
 }

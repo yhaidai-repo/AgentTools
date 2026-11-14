@@ -47,6 +47,11 @@ function Get-VaultProject {
         [Parameter(Mandatory)][string]$VaultName
     )
 
+    # A vault folder that is not there (not mounted) has no projects: the queries report it, and a capture is refused for want of a project.
+    if (-not (Test-Path -LiteralPath $VaultRoot -PathType Container)) {
+        return @()
+    }
+
     return @(Get-ChildItem -LiteralPath $VaultRoot -Directory |
         ForEach-Object {
             try {

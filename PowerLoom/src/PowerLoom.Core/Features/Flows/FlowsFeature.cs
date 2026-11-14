@@ -11,6 +11,7 @@ public static class FlowsFeature
     public static IServiceCollection AddFlowsFeature(this IServiceCollection services)
     {
         services.AddScoped<FlowCatalogue>();
+        services.AddScoped<DocsFromDraftsFlow>();
         services.AddScoped<FlowExecutions>();
         services.AddScoped<FlowTriggerRuns>();
         services.AddScoped<SyncTriggerPublisher>();

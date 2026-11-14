@@ -37,6 +37,23 @@ public static class FlowTriggerEvents
         return inserted.Count == 0 ? null : inserted[0];
     }
 
+    // The events (all of one vault and trigger) not recorded yet, in one statement; those recorded before are left as they are.
+    public static Task RecordManyAsync(PowerLoomDbContext db, IReadOnlyList<SyncTriggerRaised> events, string outcome, CancellationToken cancellation)
+    {
+        if (events.Count == 0)
+            return Task.CompletedTask;
+
+        var keys = events.Select(raised => raised.SubjectKey).ToArray();
+        var payloads = events.Select(raised => JsonSerializer.Serialize(raised.Payload, Json)).ToArray();
+
+        return db.Database.ExecuteSqlAsync($"""
+            insert into flow_trigger_event (vault, "trigger", subject_key, payload, outcome)
+            select {events[0].Vault}, {events[0].Trigger}, key, payload::jsonb, {outcome}
+            from unnest({keys}, {payloads}) as recorded(key, payload)
+            on conflict (vault, "trigger", subject_key) do nothing
+            """, cancellation);
+    }
+
     public static Task FinishAsync(PowerLoomDbContext db, long id, string outcome, string? detail, CancellationToken cancellation)
     {
         return db.FlowTriggerEvents.Where(row => row.Id == id).ExecuteUpdateAsync(set => set

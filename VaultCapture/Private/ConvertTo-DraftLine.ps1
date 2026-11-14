@@ -12,6 +12,7 @@ function ConvertTo-DraftLine {
         'status: draft'
         "project: $($Request.Project)"
         "captured: $($CapturedAt.ToString('yyyy-MM-dd'))"
+        "captureId: $([guid]::NewGuid().ToString())"
         "source: $(ConvertTo-YamlString -Value $Request.Source)"
         "target: $(ConvertTo-YamlString -Value $Request.Target)"
         '---'

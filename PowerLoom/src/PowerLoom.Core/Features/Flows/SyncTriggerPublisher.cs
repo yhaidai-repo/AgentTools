@@ -18,10 +18,16 @@ public sealed class SyncTriggerPublisher(PowerLoomDbContext db, IMessageBus bus)
         foreach (var group in events.GroupBy(raised => (raised.Vault, raised.Trigger)))
             unrecorded.AddRange(await UnrecordedAsync(group.Key.Vault, group.Key.Trigger, group.ToList(), cancellation));
 
-        foreach (var raised in unrecorded)
-            await bus.PublishAsync(raised);
+        await PublishAsync(unrecorded);
 
         return unrecorded;
+    }
+
+    // For a caller that has left out the events recorded before itself.
+    public async Task PublishAsync(IEnumerable<SyncTriggerRaised> events)
+    {
+        foreach (var raised in events)
+            await bus.PublishAsync(raised);
     }
 
     private async Task<IEnumerable<SyncTriggerRaised>> UnrecordedAsync(string vault, string trigger, List<SyncTriggerRaised> events, CancellationToken cancellation)

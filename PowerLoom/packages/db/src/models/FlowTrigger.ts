@@ -2,7 +2,8 @@
 // PBI as it comes into scope: a new assigned ADO Task, a mail import or a new PBI; `ado.newTask` was folded into it on 2026-11-11), a
 // pull request newly listed for the user, new comments of other reviewers on a reviewed PR, a mail in a connected mailbox that matches the
 // flow's own filter (one event per mail and flow; plan AD). The backend's FlowTriggers spells the same words.
-export const FLOW_TRIGGERS = ["ado.newBug", "ado.newPbi", "pr.assigned", "pr.newComment", "mail.new"] as const;
+// A draft the draft scan has not seen before is `vault.newDraft` (one event per vault, draft name and capture id; plan AI).
+export const FLOW_TRIGGERS = ["ado.newBug", "ado.newPbi", "pr.assigned", "pr.newComment", "mail.new", "vault.newDraft"] as const;
 
 export type FlowTrigger = typeof FLOW_TRIGGERS[number];
 

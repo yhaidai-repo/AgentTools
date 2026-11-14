@@ -62,6 +62,7 @@ type: draft
 status: draft
 project: <key>
 captured: YYYY-MM-DD
+captureId: <guid>   # written by VaultCapture when it creates the draft; leave it when you edit
 source: "user message" | "spec <id>" | "session finding"
 target: "[[note]] or folder where it should end up"
 ```

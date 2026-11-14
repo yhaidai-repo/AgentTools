@@ -22,6 +22,11 @@ public static class VaultSettings
         return GlobalSettings.SaveAsync(db, KeyOf(vault, setting), value, cancellation);
     }
 
+    public static Task SaveIfAbsentAsync<T>(PowerLoomDbContext db, string vault, string setting, T value, CancellationToken cancellation)
+    {
+        return GlobalSettings.SaveIfAbsentAsync(db, KeyOf(vault, setting), value, cancellation);
+    }
+
     public static Task DeleteAsync(PowerLoomDbContext db, string vault, string setting, CancellationToken cancellation)
     {
         return GlobalSettings.DeleteAsync(db, KeyOf(vault, setting), cancellation);
