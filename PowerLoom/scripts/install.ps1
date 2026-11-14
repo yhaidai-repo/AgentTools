@@ -41,7 +41,7 @@ $ErrorActionPreference = "Stop"
 $PowerLoomRoot = Split-Path -Parent $PSScriptRoot
 $AgentToolsRoot = Split-Path -Parent $PowerLoomRoot
 $EnvFile = Join-Path $PowerLoomRoot ".env"
-$DatabaseVolume = "adoa_pgdata"
+$ExternalVolumes = @("adoa_pgdata", "adoa_repo-cache")
 $BacklogVault = "powerloom-backlog"
 $HealthAttempts = 60
 $ClaudeSkills = Join-Path $HOME ".claude/skills"
@@ -296,23 +296,30 @@ function New-HostFolders {
     }
 }
 
-function New-DatabaseVolume {
-    docker volume inspect $DatabaseVolume 2>$null | Out-Null
+# The database and the repository cache are external volumes: compose never creates them and `down -v` cannot delete them.
+function New-ExternalVolumes {
+    foreach ($volume in $ExternalVolumes) {
+        New-ExternalVolume $volume
+    }
+}
+
+function New-ExternalVolume([string]$volume) {
+    docker volume inspect $volume 2>$null | Out-Null
 
     if ($LASTEXITCODE -eq 0) {
-        Write-Host "Database volume $DatabaseVolume exists: kept."
+        Write-Host "Volume $volume exists: kept."
 
         return
     }
 
-    docker volume create $DatabaseVolume | Out-Null
+    docker volume create $volume | Out-Null
 }
 
 function Start-Stack {
     Push-Location $PowerLoomRoot
 
     try {
-        docker compose up -d --build
+        Invoke-WithComposeEnvironment @() 'live' { docker compose up -d --build }
 
         if ($LASTEXITCODE -ne 0) {
             throw "docker compose up failed."
@@ -435,7 +442,7 @@ function Get-AppAddress($Choice) {
 
 function Show-OptionSteps([string[]]$installed) {
     if ("sandbox" -in $installed) {
-        Write-Host "  Sandbox: build its image once: docker build -t powerloom-sandbox - < Dockerfile.sandbox (README: Sandbox for coding runs)."
+        Write-Host "  Sandbox: build its image once: docker build -t powerloom-sandbox:live - < Dockerfile.sandbox (README: Sandbox for coding runs)."
     }
 
     if ("browser" -in $installed) {
@@ -474,7 +481,7 @@ New-EnvFile
 Assert-VaultsRoot
 Select-Apps
 New-HostFolders
-New-DatabaseVolume
+New-ExternalVolumes
 Stop-UninstalledApps
 Start-Stack
 

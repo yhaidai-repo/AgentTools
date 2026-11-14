@@ -1,13 +1,13 @@
 // First import: @powerloom/agents patches dns.lookup, and imports run in order, so no client is created before it.
 import { AGENT_DEFAULTS, AgentDepsFactory, CodexDeviceLogin, CodexHome, DevHubLeases, GLOBAL_DEFAULTS, clearReviewCheckouts, closeOrphanedBrowser, closeRunBrowser, createAzureUserLogin, depsEnvFromProcess, devHubsOfVaults, liveRunsOf, recoverInterruptedRuns, removeOrphanedSandboxes, removeRunSandbox, requireEnv, runAgentTask, spawnCodexLogin, stackOwner, stopOrphanedStack, stopRunStack, WorktreeLeases, RunSandboxHandle, createSandboxFiles, createSandboxShell, handOverRunBranch, settleEarlierRuns, settleRunRepos, type AgentDeps, type LiveRuns, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
 import { captureConsoleErrors, saveClaudeEnvTokenReport, type AgentRunJob } from "@powerloom/core";
-import { OUTSIDE_KINDS, createDb, dataAccess, localItem, runFailureReport } from "@powerloom/db";
+import { createDb, localItem } from "@powerloom/db";
 import { BrowserClient } from "@powerloom/browser";
 import { DevHubClient, checkDevHub } from "@powerloom/devhub";
 import { SandboxClient } from "@powerloom/sandbox";
 import { SqlReader } from "@powerloom/sql";
 import { ClaudeAgentSdkRuntime, CodexSdkRuntime, RuntimeRegistry, prepareCliAccount } from "@agenttools/runtime";
-import { and, eq, lt, notInArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { sweepGsdExtensions } from "./gsdExtensions";
 import { PowerLoomCallback, type CompletedRun } from "./powerloomCallback";
 import { RunnerServer } from "./runnerServer";
@@ -21,7 +21,6 @@ import { SandboxWorktreePrep } from "./SandboxWorktreePrep";
 import { WorkspaceResolver } from "./WorkspaceResolver";
 import { workspaceRuntimes } from "./workspaceRuntimes";
 
-const TRACE_RETENTION_DAYS = 30;
 const INTERRUPTED: CompletedRun = { runId: null, outcome: "aborted", error: "the agent-runner stopped during the run" };
 // Coding agents' worktrees (one per repo and branch) are kept beside the repo caches, where the repo tools don't list them.
 const WORKTREES = ".worktrees";
@@ -104,7 +103,6 @@ async function runAndReport(job: AgentRunJob, stop: AbortSignal): Promise<void> 
   let repoCache: AgentDeps["repoCache"] | null = null;
 
   await runAcceptedJob(job, {
-    maintain: purgeOldTraces,
     execute: async () => {
       const runDeps = await deps.forVault(await vaultOfJob(job));
       devHub = runDeps.devHub;
@@ -209,21 +207,6 @@ async function vaultOfJob(job: AgentRunJob): Promise<string> {
   }
 
   return task.vault;
-}
-
-// The data access log outlives the traces (user decision 2026-10-13: every outside read traceable); counts only, no data.
-// Every other tool call (repos, docs, web, PowerLoom's own tools) is the bulk of the log and matters for less long.
-async function purgeOldTraces(): Promise<void> {
-  const { dataAccessRetentionDays, toolCallRetentionDays } = await operations.current();
-
-  await deps.usageStore.purgeTraceBefore(daysAgo(TRACE_RETENTION_DAYS));
-  await db.delete(dataAccess).where(lt(dataAccess.startedAt, daysAgo(dataAccessRetentionDays)));
-  await db.delete(runFailureReport).where(lt(runFailureReport.createdAt, daysAgo(dataAccessRetentionDays)));
-  await db.delete(dataAccess).where(and(notInArray(dataAccess.kind, OUTSIDE_KINDS), lt(dataAccess.startedAt, daysAgo(toolCallRetentionDays))));
-}
-
-function daysAgo(days: number): Date {
-  return new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 }
 
 async function stop(): Promise<void> {

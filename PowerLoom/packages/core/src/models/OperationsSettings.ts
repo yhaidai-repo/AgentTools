@@ -10,6 +10,8 @@ export interface OperationsSettings {
   toolCallRetentionDays: number | null;
   /** Days the log of agents' reads outside PowerLoom is kept (DATA_ACCESS_RETENTION_DAYS). */
   dataAccessRetentionDays: number | null;
+  /** Days the per-tool trace of a run no vault owns (a vault job, a chat, a deleted task or vault) is kept; no env default. */
+  unattributedRunEventDays: number | null;
   /** Memory limit of a Local SQL Server container, in MB (SQL_LOCAL_MEMORY_MB). */
   sqlLocalMemoryMb: number | null;
   /** Minutes without a call after which a chat's MCP session is closed (MCP_IDLE_MINUTES). */

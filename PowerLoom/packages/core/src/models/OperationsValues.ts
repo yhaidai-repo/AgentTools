@@ -5,6 +5,7 @@ export interface OperationsValues {
   maxParallelRuns: number;
   toolCallRetentionDays: number;
   dataAccessRetentionDays: number;
+  unattributedRunEventDays: number;
   sqlLocalMemoryMb: number;
   mcpIdleMinutes: number;
   providerLimitFallbackMinutes: number;

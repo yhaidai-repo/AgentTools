@@ -2796,6 +2796,8 @@ export interface components {
             /** Format: int32 */
             runEventDays?: number;
             /** Format: int32 */
+            failedRunEventDays?: number;
+            /** Format: int32 */
             browserArtefactDays?: number;
             /** Format: int32 */
             failedRunBrowserArtefactDays?: number;
@@ -3508,6 +3510,8 @@ export interface components {
             sqlSnapshotDays: number;
             /** Format: int32 */
             sqlAutoBackupDays: number;
+            /** Format: int32 */
+            failedRunEventDays: number;
         };
         SaveCodexLoginFileRequest: {
             authJson: null | string;

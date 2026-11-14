@@ -28,12 +28,12 @@ public static class RunAgentEndpoint
         if (refusal is not null)
             return Problem.Conflict(refusal).ToProblemResult();
 
-        var open = await OpenAgentTasks.ListAsync(db, agent.Id, agent.Handles, cancellation);
+        var open = await OpenAgentTasks.CountAsync(db, agent.Id, agent.Handles, cancellation);
 
-        if (open.Count > 0)
+        if (open > 0)
             await bus.PublishAsync(new DispatchAgent(agentId));
 
-        return TypedResults.Accepted((string?)null, new DispatchedAgent(agentId, open.Count, MessageOf(agent, open.Count)));
+        return TypedResults.Accepted((string?)null, new DispatchedAgent(agentId, open, MessageOf(agent, open)));
     }
 
     private static async Task<string?> RefusalAsync(AgentConfigReader agents, AgentSummary agent, CancellationToken cancellation)

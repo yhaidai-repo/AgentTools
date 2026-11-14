@@ -6689,6 +6689,10 @@
             "type": "integer",
             "format": "int32"
           },
+          "failedRunEventDays": {
+            "type": "integer",
+            "format": "int32"
+          },
           "browserArtefactDays": {
             "type": "integer",
             "format": "int32"
@@ -9568,7 +9572,8 @@
           "browserArtefactDays",
           "failedRunBrowserArtefactDays",
           "sqlSnapshotDays",
-          "sqlAutoBackupDays"
+          "sqlAutoBackupDays",
+          "failedRunEventDays"
         ],
         "type": "object",
         "properties": {
@@ -9604,6 +9609,10 @@
             "format": "int32"
           },
           "sqlAutoBackupDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failedRunEventDays": {
             "type": "integer",
             "format": "int32"
           }

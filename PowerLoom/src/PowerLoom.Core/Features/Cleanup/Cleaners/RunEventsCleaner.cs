@@ -5,38 +5,22 @@ using PowerLoom.Persistence;
 namespace PowerLoom.Features.Cleanup.Cleaners;
 
 // The per-tool trace of the vault's successful runs (`agent_usage.run_event`) past the buffer; `usage_record` (tokens,
-// cost) and `agent_run` stay, so the statistics do. A run belongs to the vault through its PBI or its task.
-public sealed class RunEventsCleaner(PowerLoomDbContext db) : IArtefactCleaner
+// cost) and `agent_run` stay, so the statistics do. A run belongs to the vault through its PBI or its task. This is the
+// only thing that deletes a vault's successful runs' events: the agent-runner no longer purges them on its own clock.
+// FailedRunEventsCleaner has the other runs' events and UnattributedRunEventsCleaner those no vault owns.
+public sealed class RunEventsCleaner(PowerLoomDbContext db) : DueRowsCleaner
 {
     public const string StoreName = "run-events";
 
-    public string Store => StoreName;
+    public override string Store => StoreName;
 
-    public async Task<CleanerResult> CleanAsync(CleanupContext context, CancellationToken cancellation)
+    protected override Task<int> RetentionDaysAsync(CleanupContext context, CancellationToken cancellation) => Task.FromResult(context.Settings.RunEventDays);
+
+    protected override string TargetOf(DateTimeOffset cutoff) => $"run_event rows of success runs ended before {cutoff:yyyy-MM-dd}";
+
+    protected override async Task<RowsDue> MeasureAsync(string vault, DateTimeOffset cutoff, CancellationToken cancellation)
     {
-        var cutoff = context.CutoffOf(context.Settings.RunEventDays);
-
-        if (cutoff is null)
-            return CleanerResult.Off;
-
-        var due = await MeasureAsync(context.Vault, cutoff.Value, cancellation);
-
-        if (due.Rows == 0)
-            return new CleanerResult([]);
-
-        var target = $"run_event rows of success runs ended before {cutoff.Value:yyyy-MM-dd}";
-
-        if (context.DryRun)
-            return new CleanerResult([CleanupAction.Planned(StoreName, target, due.Bytes)], $"{due.Rows} rows");
-
-        var deleted = await DeleteAsync(context.Vault, cutoff.Value, cancellation);
-
-        return new CleanerResult([CleanupAction.Removed(StoreName, target, due.Bytes)], $"{deleted} rows");
-    }
-
-    private async Task<RunEventsDue> MeasureAsync(string vault, DateTimeOffset cutoff, CancellationToken cancellation)
-    {
-        var rows = await db.Database.SqlQuery<RunEventsDue>($"""
+        var rows = await db.Database.SqlQuery<RowsDue>($"""
             select count(*)::int as "Rows", coalesce(sum(pg_column_size(e.*)), 0)::bigint as "Bytes"
             from agent_usage.run_event e
             join agent_usage.usage_record r on r.run_id = e.run_id
@@ -48,7 +32,7 @@ public sealed class RunEventsCleaner(PowerLoomDbContext db) : IArtefactCleaner
         return rows.Single();
     }
 
-    private Task<int> DeleteAsync(string vault, DateTimeOffset cutoff, CancellationToken cancellation) =>
+    protected override Task<int> DeleteAsync(string vault, DateTimeOffset cutoff, CancellationToken cancellation) =>
         db.Database.ExecuteSqlAsync($"""
             delete from agent_usage.run_event e
             using agent_usage.usage_record r

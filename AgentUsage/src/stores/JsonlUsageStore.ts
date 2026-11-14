@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { StoredTraceEvent } from "../models/StoredTraceEvent";
 import type { UsageLabels } from "../models/UsageLabels";
@@ -66,17 +66,6 @@ export class JsonlUsageStore implements UsageStore {
     const matching = events.filter((event) => event.runId === runId && (sessionId === undefined || event.payload.sessionId === sessionId));
 
     return matching.map((event) => ({ ...event, at: new Date(event.at) }));
-  }
-
-  async purgeTraceBefore(date: Date): Promise<number> {
-    const events = await this.readLines<StoredTraceEvent>(TRACE_FILE);
-    const kept = events.filter((event) => new Date(event.at) >= date);
-
-    if (events.length !== kept.length) {
-      await writeFile(join(this.folder, TRACE_FILE), kept.map((event) => JSON.stringify(event) + "\n").join(""), "utf8");
-    }
-
-    return events.length - kept.length;
   }
 
   private async readRecords(): Promise<UsageRecord[]> {

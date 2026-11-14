@@ -9,12 +9,18 @@ public static class CleanupFeature
     {
         services.AddSingleton<ICronSource, CleanupCronSource>();
         services.AddScoped<CleanupSettingsStore>();
+        services.AddScoped<LogRetentionStore>();
         services.AddScoped<CleanupLog>();
         services.AddScoped<CleanupJob>();
         services.AddScoped<IArtefactCleaner, ClosedPbiFoldersCleaner>();
         services.AddScoped<IArtefactCleaner, FailedImportsCleaner>();
         services.AddScoped<IArtefactCleaner, TrashCleaner>();
         services.AddScoped<IArtefactCleaner, RunEventsCleaner>();
+        services.AddScoped<IArtefactCleaner, FailedRunEventsCleaner>();
+        services.AddScoped<IArtefactCleaner, UnattributedRunEventsCleaner>();
+        services.AddScoped<IArtefactCleaner, ToolCallLogCleaner>();
+        services.AddScoped<IArtefactCleaner, OutsideReadsLogCleaner>();
+        services.AddScoped<IArtefactCleaner, FailureReportsCleaner>();
 
         return services;
     }

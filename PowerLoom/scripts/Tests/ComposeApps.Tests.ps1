@@ -6,11 +6,11 @@ BeforeAll {
     $script:PowerLoomRoot = Resolve-Path (Join-Path $PSScriptRoot '..' '..')
 
     # `docker compose config` only reads the files and the env file: no container, network or volume is touched.
-    function Get-ComposeConfig([string[]]$EnvLines, [string[]]$Files = @('docker-compose.yml')) {
+    function Get-ComposeConfig([string[]]$EnvLines, [string[]]$Files = @('docker-compose.yml'), [string]$Project = 'powerloom-compose-test') {
         $envFile = Join-Path $TestDrive "$([guid]::NewGuid()).env"
         $base = @('POSTGRES_USER=u', 'POSTGRES_PASSWORD=p', 'POSTGRES_DB=d', 'VAULT_PATH=C:/scratch/vaults/backlog', 'VAULTS_ROOT=C:/scratch/vaults', 'SKILLS_PATH=C:/scratch/skills', 'REPOS_ROOT=C:/scratch/repos', 'MCP_TOKEN=t')
         Set-Content -Path $envFile -Value ($base + $EnvLines)
-        $arguments = @('compose', '-p', 'powerloom-compose-test') + @($Files | ForEach-Object { @('-f', $_) }) + @('--env-file', $envFile, 'config', '--format', 'json')
+        $arguments = @('compose', '-p', $Project) + @($Files | ForEach-Object { @('-f', $_) }) + @('--env-file', $envFile, 'config', '--format', 'json')
 
         Push-Location $PowerLoomRoot
 
@@ -71,10 +71,92 @@ Describe 'The apps in the compose file' -Skip:(-not $DockerCompose) {
 
     It 'starts every app and the sandbox in the dev stack''s example' {
         $example = Get-Content (Join-Path $PowerLoomRoot '.env.flowdev.example') | Where-Object { $_ -like 'COMPOSE_PROFILES=*' }
-        $config = Get-ComposeConfig @($example) @('docker-compose.yml', 'docker-compose.flowdev.yml')
+        $config = Get-ComposeConfig @($example) @('docker-compose.yml', 'docker-compose.flowdev.yml') 'powerloom-flowdev'
 
         Get-AppServiceNames $config | Should -Be @('web', 'flow', 'config', 'mcp')
         $config.services.Keys | Should -Contain 'sandbox'
-        $config.services['flow'].image | Should -Be 'powerloom-flowdev-app'
+        $config.services['flow'].image | Should -Be 'powerloom-flowdev-app:dev'
+    }
+}
+
+Describe 'The image names and the repository cache volume of a stack' -Skip:(-not $DockerCompose) {
+    BeforeAll {
+        $script:AllProfiles = 'COMPOSE_PROFILES=management,flow,config,mcp,sandbox,browser'
+        $script:AppImageServices = @('agent-runner', 'web', 'flow', 'config', 'mcp', 'sandbox', 'sandbox-egress', 'browser-egress')
+    }
+
+    It 'names every image of the app image after the compose project and the dev tag, never the live one' {
+        $config = Get-ComposeConfig @($AllProfiles)
+
+        foreach ($name in $AppImageServices) {
+            $config.services[$name].image | Should -Be 'powerloom-compose-test-app:dev' -Because $name
+        }
+
+        $config.services['browser'].image | Should -Be 'powerloom-compose-test-browser:dev'
+        $config.services['powerloom'].image | Should -Be 'powerloom-compose-test-powerloom:dev'
+    }
+
+    It 'gives a build in another worktree, even with the live project and env, a name that is not the live one' {
+        $config = Get-ComposeConfig @($AllProfiles) @('docker-compose.yml') 'powerloom'
+
+        $config.services['agent-runner'].image | Should -Be 'powerloom-app:dev'
+        $config.services['browser'].image | Should -Be 'powerloom-browser:dev'
+        $config.services['powerloom'].image | Should -Be 'powerloom-powerloom:dev'
+    }
+
+    It 'gives the live stack the names it is deployed under, once the deploy sets the tag' {
+        $config = Get-ComposeConfig @($AllProfiles, 'IMAGE_TAG=live') @('docker-compose.yml') 'powerloom'
+
+        $config.services['web'].image | Should -Be 'powerloom-app:live'
+        $config.services['browser'].image | Should -Be 'powerloom-browser:live'
+        $config.services['sandbox'].environment['IMAGE_TAG'] | Should -Be 'live'
+    }
+
+    It 'lets IMAGE_TAG name any other build' {
+        $config = Get-ComposeConfig @($AllProfiles, 'IMAGE_TAG=try')
+
+        $config.services['agent-runner'].image | Should -Be 'powerloom-compose-test-app:try'
+        $config.services['browser'].image | Should -Be 'powerloom-compose-test-browser:try'
+        $config.services['powerloom'].image | Should -Be 'powerloom-compose-test-powerloom:try'
+        $config.services['sandbox'].environment['IMAGE_TAG'] | Should -Be 'try'
+    }
+
+    It 'gives two stacks no image name in common, with no image line in the dev stack''s override' {
+        $live = Get-ComposeConfig @($AllProfiles) @('docker-compose.yml') 'powerloom'
+        $dev = Get-ComposeConfig @($AllProfiles) @('docker-compose.yml', 'docker-compose.flowdev.yml') 'powerloom-flowdev'
+        $images = { param($config) @($config.services.Values | ForEach-Object { $_.image } | Where-Object { $_ -like 'powerloom*' }) }
+
+        @(& $images $live | Where-Object { $_ -in (& $images $dev) }) | Should -BeNullOrEmpty
+        (Get-Content -Raw (Join-Path $PowerLoomRoot 'docker-compose.flowdev.yml')) | Should -Not -Match '(?m)^\s+image:'
+    }
+
+    It 'declares the repository cache external, so compose neither creates it nor warns, and the sandbox mounts that one' {
+        $config = Get-ComposeConfig @($AllProfiles)
+
+        $config.volumes['repo-cache'].external | Should -BeTrue
+        $config.volumes['repo-cache'].name | Should -Be 'adoa_repo-cache'
+        $config.services['sandbox'].environment['SANDBOX_WORKTREE_VOLUME'] | Should -Be 'adoa_repo-cache'
+    }
+
+    It 'uses one variable for the repository cache of the runner and of the sandbox' {
+        $config = Get-ComposeConfig @($AllProfiles, 'REPO_CACHE_VOLUME=custom_repo-cache')
+
+        $config.volumes['repo-cache'].name | Should -Be 'custom_repo-cache'
+        $config.services['sandbox'].environment['SANDBOX_WORKTREE_VOLUME'] | Should -Be 'custom_repo-cache'
+    }
+
+    It 'keeps the dev stack''s repository cache its own, never the live one' {
+        $config = Get-ComposeConfig @($AllProfiles) @('docker-compose.yml', 'docker-compose.flowdev.yml') 'powerloom-flowdev'
+
+        $config.volumes['repo-cache'].name | Should -Be 'powerloom-flowdev_repo-cache'
+        $config.volumes['repo-cache'].external | Should -BeFalse
+        $config.services['sandbox'].environment['SANDBOX_WORKTREE_VOLUME'] | Should -Be 'powerloom-flowdev_repo-cache'
+    }
+
+    It 'gives the API the daily cleanup''s log retention defaults' {
+        $config = Get-ComposeConfig @($AllProfiles, 'TOOL_CALL_RETENTION_DAYS=45', 'DATA_ACCESS_RETENTION_DAYS=200')
+
+        $config.services['powerloom'].environment['TOOL_CALL_RETENTION_DAYS'] | Should -Be '45'
+        $config.services['powerloom'].environment['DATA_ACCESS_RETENTION_DAYS'] | Should -Be '200'
     }
 }
