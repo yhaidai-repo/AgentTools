@@ -8,6 +8,7 @@ import type { OpenedPipeline } from "@/models/OpenedPipeline";
 import type { PipelineFrame } from "@/models/PipelineFrame";
 import type { PipelineNode } from "@/models/PipelineNode";
 import type { PipelineSource } from "@/models/PipelineSource";
+import { CHIP_CARD_MARGIN, LOOP_CHIP_SIZE } from "./loopChipRoom";
 import type { Point } from "@/models/Point";
 import type { FlowSettings } from "@/models/FlowSettings";
 import type { SavedSnapshot } from "@/models/SavedSnapshot";
@@ -23,7 +24,9 @@ export const PIPELINE_TYPE = "pipeline";
 
 export const HEADER_HEIGHT = 40;
 export const PIPELINE_GAP = 24;
-export const FRAME_PADDING = 24;
+// Room outside the cards for a loop arc and the chip on it (lib/loopArc): the arc runs half a chip and its margin out, the chip
+// reaches another half chip further, and 2 to spare.
+export const FRAME_PADDING = LOOP_CHIP_SIZE.height + CHIP_CARD_MARGIN + 2;
 export const NODE_WIDTH = 200;
 export const NODE_HEIGHT = 40;
 // An empty or one-card frame still needs room for its header's name above it and a target to drop agents into.

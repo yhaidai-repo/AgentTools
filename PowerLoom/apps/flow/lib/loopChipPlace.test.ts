@@ -5,9 +5,9 @@ import type { Point } from "@/models/Point";
 import { Position } from "@xyflow/react";
 import { LOOP_CHIP_SIZE, loopChipPlace } from "./loopChipPlace";
 import { rectanglesOverlap } from "./rectangles";
-import { NODE_HEIGHT, NODE_WIDTH } from "./workspace";
+import { frameOrigin, frameSize, NODE_HEIGHT, NODE_WIDTH } from "./workspace";
 import { EDGE_CONTROLS_SIZE, routeControlsPlace } from "./edgeControls";
-import { edgeRoute } from "./loopArc";
+import { arcLineOf, edgeRoute } from "./loopArc";
 
 const ROW_STEP = NODE_WIDTH + 60;
 
@@ -39,6 +39,14 @@ function closingCall(cards: readonly Area[]): { source: Point; target: Point } {
 // The closing call as the canvas draws it: a curve, or an arc around the cards when it runs backwards.
 function drawnCall(source: Point, target: Point) {
   return edgeRoute({ source, target, sourcePosition: Position.Right, targetPosition: Position.Left });
+}
+
+// The pipeline frame around the cards, as the canvas draws it (lib/workspace frameOrigin and frameSize).
+function frameOf(cards: readonly Area[]): Area {
+  const origin = frameOrigin(cards.map((each) => ({ position: { x: each.x, y: each.y } })));
+  const size = frameSize(cards.map((each) => ({ position: { x: each.x - origin.x, y: each.y - origin.y } })));
+
+  return { x: origin.x, y: origin.y, width: size.width, height: size.height };
 }
 
 function chipArea(centre: Point): Area {
@@ -88,6 +96,47 @@ describe("loopChipPlace", () => {
 
     assert.notDeepEqual(spot, { x: cards[1].x + NODE_WIDTH / 2, y: cards[1].y + NODE_HEIGHT / 2 });
     assert.equal(cards.some((each) => rectanglesOverlap(chipArea(spot), each)), false);
+  });
+
+  it("slides the chip along the arc past a card in the row above, still on the arc's line", () => {
+    const cards = [card({ x: 100, y: 156 }), card({ x: 360, y: 156 }), card({ x: 230, y: 100 })];
+    const { source, target } = closingCall(cards.slice(0, 2));
+    const spot = loopChipPlace(source, target, cards);
+
+    assert.equal(spot.y, arcLineOf(source, target).farY);
+    assert.equal(cards.some((each) => rectanglesOverlap(chipArea(spot), each)), false);
+  });
+
+  it("keeps the chips of two loops in one pipeline off every card", () => {
+    const upper = [card({ x: 100, y: 100 }), card({ x: 360, y: 100 })];
+    const lower = [card({ x: 100, y: 172 }), card({ x: 360, y: 172 })];
+    const cards = [...upper, ...lower];
+    const spots = [upper, lower].map((loop) => closingCall(loop)).map(({ source, target }) => loopChipPlace(source, target, cards));
+
+    assert.equal(spots.some((spot) => cards.some((each) => rectanglesOverlap(chipArea(spot), each))), false);
+  });
+
+  it("puts the chip of an arc below the cards on its line, off the cards", () => {
+    const cards = [card({ x: 100, y: 172 }), card({ x: 360, y: 100 })];
+    const { source, target } = closingCall(cards);
+    const line = arcLineOf(source, target);
+    const spot = loopChipPlace(source, target, cards);
+
+    assert.equal(line.side, "below");
+    assert.equal(spot.y, line.farY);
+    assert.equal(cards.some((each) => rectanglesOverlap(chipArea(spot), each)), false);
+  });
+
+  it("keeps the arc and its chip inside the pipeline's frame", () => {
+    for (const cards of [row(2), [card({ x: 100, y: 172 }), card({ x: 360, y: 100 })]]) {
+      const { source, target } = closingCall(cards);
+      const line = arcLineOf(source, target);
+      const chip = chipArea(loopChipPlace(source, target, cards));
+      const frame = frameOf(cards);
+
+      assert.ok(line.leftX > frame.x && line.rightX < frame.x + frame.width, "legs inside");
+      assert.ok(chip.y > frame.y && chip.y + chip.height < frame.y + frame.height, "chip inside");
+    }
   });
 
   it("follows the cards when they move", () => {

@@ -46,6 +46,7 @@ function readTestCasesTool(deps: AgentDeps, context: OutsideAccessContext, acces
     input: {},
     resource: () => adoResource(access, TEST_CASES),
     request: () => `Tested By of PBI-${pbiId}`,
+    annotations: { readOnly: false },
     handler: async () => readAndSave(deps, access, pbiId),
   });
 }

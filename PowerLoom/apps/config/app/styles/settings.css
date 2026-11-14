@@ -433,7 +433,7 @@ label.inline {
   gap: 8px;
 }
 
-/* Who is signed in for Azure. */
+/* Who is signed in: Azure, and Google Drive. */
 .who-line {
   display: flex;
   align-items: center;

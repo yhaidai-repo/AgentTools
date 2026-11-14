@@ -1,9 +1,9 @@
-import { Position } from "@xyflow/react";
+import type { ArcLine } from "@/models/ArcLine";
 import type { Area } from "@/models/Area";
 import type { Point } from "@/models/Point";
-import type { Size } from "@/models/Size";
 import { EDGE_CONTROLS_SIZE, edgeControlsPlace } from "./edgeControls";
-import { edgeRoute, isBackwards } from "./loopArc";
+import { ARC_CORNER_RADIUS, arcLineOf, isBackwards } from "./loopArc";
+import { CHIP_CARD_MARGIN, LOOP_CHIP_SIZE } from "./loopChipRoom";
 import { rectanglesOverlap } from "./rectangles";
 import { NODE_HEIGHT } from "./workspace";
 
@@ -11,31 +11,55 @@ import { NODE_HEIGHT } from "./workspace";
 // when it is selected) don't use. A closing call that runs backwards is drawn as an arc around the cards (lib/loopArc), so its chip
 // sits on the arc's outer line, whose controls are outside it. Pure, so the placement is tested without the canvas.
 
-/** The room the chip takes (its box, a little over what it measures). */
-export const LOOP_CHIP_SIZE: Size = { width: 64, height: 22 };
+export { LOOP_CHIP_SIZE };
 
-const CARD_MARGIN = 4;
+// How far apart the spots tried along an arc's line are.
+const SLIDE_STEP = 8;
 const SAMPLES = 50;
 const CURVATURE = 0.25;
 
 /**
  * The centre of the chip for the call from `source` (the handle on the deciding card's right side) back to `target` (the handle on
- * the first card's left side): the point of the call's curve nearest its midpoint that is clear of every card and of the call's
- * controls. In a row of cards the curve runs through them, so the free points are the ones past the ends and in the gaps; where none
- * is wide enough the chip goes just above the row (else below it), at the curve's midpoint, which is still on the call's line.
+ * the first card's left side). A backwards call, as in a row of cards, is an arc: the chip sits on its far line, at the middle or
+ * the free spot nearest it. A forward call is a curve: the chip takes the point of it nearest its midpoint that is clear of every
+ * card and of the call's controls, else just above (or below) the midpoint.
  */
 export function loopChipPlace(source: Point, target: Point, cards: readonly Area[]): Point {
   if (isBackwards(source, target)) {
-    return edgeRoute({ source, target, sourcePosition: Position.Right, targetPosition: Position.Left }).midpoint;
+    return arcChipPlace(arcLineOf(source, target), cards);
   }
 
-  const obstacles = [...cards.map((card) => grown(card, CARD_MARGIN)), edgeControlsArea(source, target)];
+  const obstacles = [...cards.map((card) => grown(card, CHIP_CARD_MARGIN)), edgeControlsArea(source, target)];
   const along = Array.from({ length: SAMPLES + 1 }, (_, step) => step / SAMPLES).sort((a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5)).map((t) => pointOnCall(source, target, t));
   const middle = pointOnCall(source, target, 0.5);
-  const lift = NODE_HEIGHT / 2 + LOOP_CHIP_SIZE.height / 2 + CARD_MARGIN;
+  const lift = NODE_HEIGHT / 2 + LOOP_CHIP_SIZE.height / 2 + CHIP_CARD_MARGIN;
   const candidates = [...along, { x: middle.x, y: middle.y - lift }, { x: middle.x, y: middle.y + lift }];
 
-  return candidates.find((spot) => obstacles.every((obstacle) => !rectanglesOverlap(chipAt(spot), obstacle))) ?? middle;
+  return candidates.find((spot) => isClear(spot, obstacles)) ?? middle;
+}
+
+// Another card (a row above, a second loop) may lie on the arc's line, so the chip slides along it, between the corners, to the
+// free spot nearest the middle; the arc's controls sit outside the line.
+function arcChipPlace(line: ArcLine, cards: readonly Area[]): Point {
+  const obstacles = cards.map((card) => grown(card, CHIP_CARD_MARGIN));
+  const spots = spotsAlong(line);
+
+  return spots.find((spot) => isClear(spot, obstacles)) ?? spots[0];
+}
+
+/** The spots along the line the chip fits on, the middle first, then outwards. */
+function spotsAlong(line: ArcLine): Point[] {
+  const middle = (line.leftX + line.rightX) / 2;
+  const first = line.leftX + ARC_CORNER_RADIUS + LOOP_CHIP_SIZE.width / 2;
+  const last = line.rightX - ARC_CORNER_RADIUS - LOOP_CHIP_SIZE.width / 2;
+  const count = Math.max(0, Math.floor((last - first) / SLIDE_STEP));
+  const xs = Array.from({ length: count + 1 }, (_, step) => first + step * SLIDE_STEP).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+
+  return [middle, ...xs].map((x) => ({ x, y: line.farY }));
+}
+
+function isClear(spot: Point, obstacles: readonly Area[]): boolean {
+  return obstacles.every((obstacle) => !rectanglesOverlap(chipAt(spot), obstacle));
 }
 
 /** The point at `t` (0 at the source, 1 at the target) of the curve React Flow draws for a call from a right-side handle to a left-side one. */

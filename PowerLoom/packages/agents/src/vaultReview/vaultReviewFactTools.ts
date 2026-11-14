@@ -36,6 +36,7 @@ function listDueFactsTool(scope: ReviewScope) {
     name: "list_due_facts",
     description: "The facts whose re-check date has passed, most overdue first, at most this run's cap: id, claim, where it was checked, the date it was due. Facts not yet due are never listed or checked.",
     input: { vault: factInput.vault },
+    annotations: { readOnly: true },
     handler: async (input) => {
       if (!scope.hasVault(input.vault)) {
         return unknownVault(scope, input.vault);
@@ -58,6 +59,7 @@ function factHoldsTool(scope: ReviewScope, draft: VaultReviewDraft, limits: Revi
     name: "fact_holds",
     description: "A due fact still holds: you checked its claim against where it says it was checked (or, without that line, the vault's notes and the code). PowerLoom gives it a new re-check date from the vault's period.",
     input: { ...factInput, checked: z.string().min(1).refine(oneLine, "one line").describe("What you checked and where, in one line") },
+    annotations: { readOnly: false },
     handler: async (input) => stage(scope, draft, limits, input, (fact) => holdsDecision(input, fact)),
     replayOnResume: true,
   });
@@ -74,6 +76,7 @@ function factStaleTool(scope: ReviewScope, draft: VaultReviewDraft, limits: Revi
       suggested_action: z.string().min(1).describe(`Suggested action: what the user should do (correct the claim, retire the fact), 1-2 sentences, at most ${ITEM_TEXT_LIMITS.action} characters`),
       evidence: z.array(z.string().min(1)).max(EVIDENCE_MAX).default([]).describe(`References that back it (a code path with symbol, a docs note path, RUN-<id>), at most ${EVIDENCE_MAX}, ${ITEM_TEXT_LIMITS.evidenceEntry} characters each; the fact's own reference is added`),
     },
+    annotations: { readOnly: false },
     handler: async (input) => stage(scope, draft, limits, input, (fact) => staleDecision(input, fact), staleProblem),
     replayOnResume: true,
   });
@@ -84,6 +87,7 @@ function factUncheckedTool(scope: ReviewScope, draft: VaultReviewDraft, limits: 
     name: "fact_unchecked",
     description: "You could not check a due fact (its source is not readable to you, the code is not available): nothing changes and it is not offered again for a while. Never re-date a fact you did not check.",
     input: { ...factInput, reasons: z.string().min(1).refine(oneLine, "one line").describe("What stopped the check, in one line") },
+    annotations: { readOnly: false },
     handler: async (input) => stage(scope, draft, limits, input, (fact) => uncheckedDecision(input, fact)),
     replayOnResume: true,
   });

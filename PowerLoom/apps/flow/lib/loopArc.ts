@@ -1,9 +1,11 @@
 import { getBezierPath } from "@xyflow/react";
+import type { ArcLine } from "@/models/ArcLine";
 import type { ArcSide } from "@/models/ArcSide";
 import type { EdgeEnds } from "@/models/EdgeEnds";
 import type { EdgeRoute } from "@/models/EdgeRoute";
 import type { Point } from "@/models/Point";
-import { FRAME_PADDING, NODE_HEIGHT, NODE_WIDTH } from "./workspace";
+import { CHIP_CARD_MARGIN, LOOP_CHIP_SIZE } from "./loopChipRoom";
+import { NODE_HEIGHT, NODE_WIDTH } from "./workspace";
 
 // How a connection is drawn. A forward one is React Flow's bezier. A backwards one (its target's handle at or behind its source's)
 // would be an S-curve through the middle, and the two connections of a loop between stacked cards would cross into an X, so it
@@ -12,12 +14,12 @@ import { FRAME_PADDING, NODE_HEIGHT, NODE_WIDTH } from "./workspace";
 /** How far the target's handle may lie ahead of the source's before the connection still counts as backwards. */
 export const BACKWARDS_MARGIN = 8;
 
-/** The space an arc keeps between its line and the cards it passes: less than the frame's padding, so the arc stays inside its
- *  pipeline's frame. */
-export const ARC_CLEARANCE = FRAME_PADDING - 8;
+/** The space an arc keeps between its line and the cards it passes: half the loop's chip and its margin, so the chip on the line
+ *  stays clear of the cards (and, with FRAME_PADDING, inside the frame). */
+export const ARC_CLEARANCE = LOOP_CHIP_SIZE.height / 2 + CHIP_CARD_MARGIN;
 
-// At most half the clearance, so a corner fits between a card and the arc's leg.
-const CORNER_RADIUS = 8;
+/** Half the clearance, so a corner fits between a card and the arc's leg. */
+export const ARC_CORNER_RADIUS = ARC_CLEARANCE / 2;
 
 /** The path of the connection from the source's handle to the target's, and its middle; `side` is set when the path is an arc. */
 export function edgeRoute(ends: EdgeEnds): EdgeRoute {
@@ -44,15 +46,21 @@ function bezierRoute({ source, target, sourcePosition, targetPosition }: EdgeEnd
 }
 
 function arcRoute(source: Point, target: Point): EdgeRoute {
+  const line = arcLineOf(source, target);
+
+  return { path: arcPath(source, target, line), midpoint: { x: (line.leftX + line.rightX) / 2, y: line.farY }, side: line.side };
+}
+
+/** Where the arc of a backwards connection from `source` to `target` runs: its legs, clear of both cards, and its far line. */
+export function arcLineOf(source: Point, target: Point): ArcLine {
   const side = arcSide(source, target);
-  const frame: ArcFrame = {
+
+  return {
     side,
     rightX: Math.max(source.x, target.x + NODE_WIDTH) + ARC_CLEARANCE,
     leftX: Math.min(source.x - NODE_WIDTH, target.x) - ARC_CLEARANCE,
     farY: outerY(source, target, side)
   };
-
-  return { path: arcPath(source, target, frame), midpoint: { x: (frame.leftX + frame.rightX) / 2, y: frame.farY }, side };
 }
 
 /** The line the arc runs along past the cards: clear of the top of the higher card, or of the bottom of the lower one. */
@@ -64,21 +72,14 @@ function outerY(source: Point, target: Point, side: ArcSide): number {
   return Math.max(source.y, target.y) + NODE_HEIGHT / 2 + ARC_CLEARANCE;
 }
 
-interface ArcFrame {
-  side: ArcSide;
-  rightX: number;
-  leftX: number;
-  farY: number;
-}
-
 // Leaves the source going right, runs out to the right leg, up (above) or down (below) it, back along the far line, then down or up
 // the left leg and into the target going right. Every corner is a quarter circle, and all turn the same way: left (counter-clockwise
 // on screen) for an arc above the cards, right (clockwise) for one below.
-function arcPath(source: Point, target: Point, frame: ArcFrame): string {
-  const { rightX, leftX, farY } = frame;
-  const r = CORNER_RADIUS;
-  const outward = frame.side === "above" ? -1 : 1;
-  const sweep = frame.side === "above" ? 0 : 1;
+function arcPath(source: Point, target: Point, line: ArcLine): string {
+  const { rightX, leftX, farY } = line;
+  const r = ARC_CORNER_RADIUS;
+  const outward = line.side === "above" ? -1 : 1;
+  const sweep = line.side === "above" ? 0 : 1;
   const corner = (x: number, y: number) => `A ${r},${r} 0 0 ${sweep} ${x},${y}`;
 
   return [

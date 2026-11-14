@@ -7,6 +7,7 @@ import type { AgentDeps } from "./models/AgentDeps";
 import type { StageSkills } from "./models/StageSkills";
 import type { OutsideAccessContext } from "./models/OutsideAccessContext";
 import { stackOwner } from "./devHubTools";
+import { readOnlyTools } from "./toolset/readOnlyTools";
 import { conversationTrace } from "./resume/conversationTrace";
 
 // Pieces every agent shares: daily budgets, skills, docs read.
@@ -31,7 +32,7 @@ export async function loadStageSkills(deps: AgentDeps, agent: AgentDefinition, p
 
   return {
     skills,
-    tools: createSkillTools(skills),
+    tools: readOnlyTools(createSkillTools(skills)),
     promptSection: skillsPromptSection(skills),
     configured: agent.skills,
     fromPbi,
@@ -52,7 +53,7 @@ export function createAgentDocTools(deps: AgentDeps, agentId: string, session: s
   const usageLog = isDocsVault ? deps.docUsageLog : null;
   const onUse = usageLog ? (paths: string[], kind: "read" | "search") => usageLog.record(paths, kind, agentId, session) : undefined;
 
-  return createDocTools({ root, exclude: isDocsVault ? deps.docsExclude : [], onUse });
+  return readOnlyTools(createDocTools({ root, exclude: isDocsVault ? deps.docsExclude : [], onUse }));
 }
 
 // Every doc a run opened with read_doc, from its trace: the automatic part of the handoff to the next stage.

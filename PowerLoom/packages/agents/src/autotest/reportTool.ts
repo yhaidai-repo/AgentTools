@@ -52,6 +52,7 @@ export function createReportTool(draft: AutotestDraft, readLog: ReadLog) {
     name: REPORT_TOOL,
     description: "Save your test report: the analysis of the acceptance criteria against the test cases, and the plan. Write it as soon as the analysis stands (status partial is fine) and call again to replace it. Every finding cites its sources; a blocked case names the task that unblocks it.",
     input: INPUT,
+    annotations: { readOnly: false },
     handler: async (input: Input) => {
       const problems = reportProblems(input, readLog);
 

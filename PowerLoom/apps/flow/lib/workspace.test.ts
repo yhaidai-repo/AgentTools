@@ -10,6 +10,7 @@ import {
   childrenOf,
   connectEdge,
   FIRST_NODE_SPOT,
+  FRAME_PADDING,
   flattenPipelines,
   flowPositionOf,
   frameAfterSave,
@@ -158,8 +159,8 @@ describe("a flow with negative coordinates", () => {
     const { nodes } = workspaceOf({ id: "FL-001", position: { x: 0, y: 0 }, definition: negative });
     const local = childrenOf(nodes, "FL-001").map((child) => child.position);
 
-    assert.deepEqual(frameOrigin(negative.nodes), { x: -144.7, y: -54.3 });
-    assert.ok(local.every((point) => point.x >= 23.999 && point.y >= 23.999));
+    assert.deepEqual(frameOrigin(negative.nodes), { x: -120.7 - FRAME_PADDING, y: -30.3 - FRAME_PADDING });
+    assert.ok(local.every((point) => point.x >= FRAME_PADDING - 0.001 && point.y >= FRAME_PADDING - 0.001));
   });
 
   it("saves the same definition byte for byte when nothing moved", () => {
@@ -360,8 +361,8 @@ describe("the layout", () => {
     const second = { x: FIRST_NODE_SPOT.x + 260, y: FIRST_NODE_SPOT.y };
 
     assert.deepEqual(frameSize([]), { width: 260, height: 80 });
-    assert.deepEqual(frameSize([{ position: FIRST_NODE_SPOT }]), { width: 260, height: FIRST_NODE_SPOT.y + 40 + 24 });
-    assert.deepEqual(frameSize([{ position: FIRST_NODE_SPOT }, { position: second }]), { width: second.x + 200 + 24, height: FIRST_NODE_SPOT.y + 40 + 24 });
+    assert.deepEqual(frameSize([{ position: FIRST_NODE_SPOT }]), { width: 260, height: FIRST_NODE_SPOT.y + 40 + FRAME_PADDING });
+    assert.deepEqual(frameSize([{ position: FIRST_NODE_SPOT }, { position: second }]), { width: second.x + 200 + FRAME_PADDING, height: FIRST_NODE_SPOT.y + 40 + FRAME_PADDING });
   });
 
   it("sizes each group, hides the nodes of a collapsed one and dims the search's non-matches", () => {

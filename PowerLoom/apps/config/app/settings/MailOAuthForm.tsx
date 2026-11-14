@@ -18,24 +18,24 @@ export function MailOAuthForm({ provider, values }: { provider: "gmail" | "micro
     <KeptForm action={action} clearOn={result}>
       <div className="settings-body oauth-body">
         <OAuthClientSection isSet={isClientSet(provider, values)} isSaving={isSaving} result={result}>
-        {provider === "gmail" ? <GoogleGuide redirectUri={values.redirectUri} /> : <MicrosoftGuide redirectUri={values.redirectUri} />}
-        <div className="field-grid">
-          {provider === "gmail" ? (
-            <>
-              <input type="hidden" name="microsoftClientId" value={oauth.microsoftClientId} />
-              <input type="hidden" name="microsoftTenant" value={oauth.microsoftTenant} />
-              <label className="field"><span>Google client ID<small>…apps.googleusercontent.com</small></span><input name="googleClientId" defaultValue={oauth.googleClientId} autoComplete="off" /></label>
-              <label className="field"><span>Google client secret<small>{oauth.hasGoogleSecret ? "set; type a new one to replace it" : "GOCSPX-…"}</small></span><input name="googleClientSecret" type="password" autoComplete="off" placeholder={oauth.hasGoogleSecret ? "•••••••• unchanged" : ""} /></label>
-            </>
-          ) : (
-            <>
-              <input type="hidden" name="googleClientId" value={oauth.googleClientId} />
-              <label className="field"><span>Microsoft application (client) ID</span><input name="microsoftClientId" defaultValue={oauth.microsoftClientId} autoComplete="off" /></label>
-              <label className="field"><span>Microsoft client secret<small>{oauth.hasMicrosoftSecret ? "set; type a new one to replace it" : "the secret's value"}</small></span><input name="microsoftClientSecret" type="password" autoComplete="off" placeholder={oauth.hasMicrosoftSecret ? "•••••••• unchanged" : ""} /></label>
-              <label className="field"><span>Microsoft tenant<small>a directory id or domain, or common for any account</small></span><input name="microsoftTenant" defaultValue={oauth.microsoftTenant} placeholder="common" autoComplete="off" /></label>
-            </>
-          )}
-        </div>
+          {provider === "gmail" ? <GoogleGuide redirectUri={values.redirectUri} /> : <MicrosoftGuide redirectUri={values.redirectUri} />}
+          <div className="field-grid">
+            {provider === "gmail" ? (
+              <>
+                <input type="hidden" name="microsoftClientId" value={oauth.microsoftClientId} />
+                <input type="hidden" name="microsoftTenant" value={oauth.microsoftTenant} />
+                <label className="field"><span>Google client ID<small>…apps.googleusercontent.com</small></span><input name="googleClientId" defaultValue={oauth.googleClientId} autoComplete="off" /></label>
+                <label className="field"><span>Google client secret<small>{oauth.hasGoogleSecret ? "set; type a new one to replace it" : "GOCSPX-…"}</small></span><input name="googleClientSecret" type="password" autoComplete="new-password" placeholder={oauth.hasGoogleSecret ? "•••••••• unchanged" : ""} /></label>
+              </>
+            ) : (
+              <>
+                <input type="hidden" name="googleClientId" value={oauth.googleClientId} />
+                <label className="field"><span>Microsoft application (client) ID</span><input name="microsoftClientId" defaultValue={oauth.microsoftClientId} autoComplete="off" /></label>
+                <label className="field"><span>Microsoft client secret<small>{oauth.hasMicrosoftSecret ? "set; type a new one to replace it" : "the secret's value"}</small></span><input name="microsoftClientSecret" type="password" autoComplete="new-password" placeholder={oauth.hasMicrosoftSecret ? "•••••••• unchanged" : ""} /></label>
+                <label className="field"><span>Microsoft tenant<small>a directory id or domain, or common for any account</small></span><input name="microsoftTenant" defaultValue={oauth.microsoftTenant} placeholder="common" autoComplete="off" /></label>
+              </>
+            )}
+          </div>
         </OAuthClientSection>
       </div>
     </KeptForm>

@@ -7,6 +7,7 @@ import type { RepoAccess } from "../models/RepoAccess";
 import type { RepoSource } from "../models/RepoSource";
 import type { TaskContext } from "../models/TaskContext";
 import { numberOption } from "../stage";
+import { readOnlyTools } from "../toolset/readOnlyTools";
 import { agentRepos } from "./agentRepos";
 import { createOpenRepoTool } from "./openRepoTool";
 
@@ -36,7 +37,7 @@ export async function openRepos(context: TaskContext, session: AgentRunSession, 
   const openRepo = await openRepoTool(context, session, access, names, sources[0]?.vault ?? options.vault, options.toolsRoot);
 
   if (names.length > 0 || openRepo) {
-    access.tools = [...createRepoTools({ root: options.toolsRoot ?? deps.repoCache.root, repos: names, refs: deps.repoCache.refs }), ...(openRepo ? [openRepo] : [])];
+    access.tools = [...readOnlyTools(createRepoTools({ root: options.toolsRoot ?? deps.repoCache.root, repos: names, refs: deps.repoCache.refs })), ...(openRepo ? [openRepo] : [])];
   }
 
   return access;

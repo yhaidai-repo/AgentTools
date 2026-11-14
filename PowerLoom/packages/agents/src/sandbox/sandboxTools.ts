@@ -149,7 +149,7 @@ function closeTool(deps: AgentDeps, context: OutsideAccessContext, access: Sandb
 
   return defineOutsideTool(deps.outside, context, {
     name: "sandbox_close",
-    annotations: { readOnly: false },
+    annotations: { destructive: true },
     description: "Remove your sandbox and everything in it now. Optional: it is removed when your run ends anyway.",
     input: {},
     resource: () => resourceOf(access, sandbox),
