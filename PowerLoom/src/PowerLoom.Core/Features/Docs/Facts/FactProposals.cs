@@ -22,7 +22,7 @@ public sealed partial class FactProposals(PowerLoomDbContext db, VaultRoots root
 
     public async Task<Outcome<ProposedFact>> ProposeAsync(string vault, ProposeFactRequest request, CancellationToken cancellation)
     {
-        var problem = ShapeProblem(request) ?? ProjectProblem(vault, request) ?? await ContextProblemAsync(vault, request, cancellation) ?? await RunProblemAsync(vault, request.RunId, cancellation);
+        var problem = ShapeProblem(request) ?? ProjectProblem(vault, request) ?? await ContextProblemAsync(vault, request, cancellation) ?? await FactRuns.ProblemAsync(db, vault, request.RunId, cancellation);
 
         if (problem is not null)
             return Outcome<ProposedFact>.Failure(Problem.Invalid(problem));
@@ -39,22 +39,6 @@ public sealed partial class FactProposals(PowerLoomDbContext db, VaultRoots root
     }
 
     private Task<string?> ContextProblemAsync(string vault, ProposeFactRequest request, CancellationToken cancellation) => RecordContextValidation.ProblemAsync(request.Context, vault, db, cancellation);
-
-    // The run that proposes exists and works in this vault; an unknown run would fail the question's link to it.
-    private async Task<string?> RunProblemAsync(string vault, long? runId, CancellationToken cancellation)
-    {
-        if (runId is null)
-            return null;
-
-        var run = await db.AgentRuns.AsNoTracking().Where(row => row.Id == runId).Select(row => new { row.ItemId }).SingleOrDefaultAsync(cancellation);
-
-        if (run is null)
-            return "runId is not an agent run.";
-
-        var itemVault = run.ItemId is null ? vault : await db.LocalItems.AsNoTracking().Where(item => item.Id == run.ItemId).Select(item => item.Vault).SingleOrDefaultAsync(cancellation);
-
-        return itemVault == vault ? null : "The run is not in this vault.";
-    }
 
     // The check for a proposal still waiting and the new question are one step per claim: two calls at once (a double call, a
     // chat and an agent) take turns on the claim's lock, so the second finds the first's question.

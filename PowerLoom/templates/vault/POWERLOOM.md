@@ -73,10 +73,13 @@ carries it in full. Notes use the vault's `_templates/question.md` and `_templat
 ## Facts
 A fact is a short claim proven right, kept per project in `<key>/<key>-facts.md` as `FACT-nnn` (Current, Stale or Retired, with a
 `Re-check after` date: the vault review re-checks a fact only after that date). Treat a Current fact as trusted knowledge and a
-Stale one as in doubt. List them with `vault_registers` (`kind: "facts"`) and read one with `ref_read` (`<project>/FACT-<n>`).
-When you prove something worth keeping, propose it with `fact_propose` (project, claim, optionally `checkedIn` and `recheckDays`):
-only the user confirms a fact, by accepting the question. With the user's yes already in this chat, `register_add` (`kind: "facts"`)
-writes it at once, and `register_close` (status `retired`) retires one.
+Stale one as in doubt. The daily vault review checks each due fact against its `Checked in` source or the code: one that holds gets
+a new date from the vault's period; one that no longer holds becomes Stale with the reason, and a finding asks you to fix or retire
+it. The Vault page's Maintenance tab lists the facts (Facts), with the finding of a Stale one. List them with
+`vault_registers` (`kind: "facts"`) and read one with `ref_read` (`<project>/FACT-<n>`).
+When you prove something worth keeping, propose it with `fact_propose` (project, claim, optionally `checkedIn` and
+`recheckDays`): only the user confirms a fact, by accepting the question. With the user's yes already in this chat,
+`register_add` (`kind: "facts"`) writes it at once, and `register_close` (status `retired`) retires one.
 
 ## After investigating an implementation bug
 When you finish investigating a bug in an implementation produced using PowerLoom, record what went wrong through

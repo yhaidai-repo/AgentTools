@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { LinkFix } from "./models/LinkFix";
 import type { ReviewDecision } from "./models/ReviewDecision";
 import type { ReviewLimits } from "./models/ReviewLimits";
+import type { ToolText } from "./models/ToolText";
 import type { VaultReviewDraft } from "./models/VaultReviewDraft";
 import { linksLeftToRemoved, plannedChanges } from "./reviewChanges";
 import type { ReviewScope } from "./ReviewScope";
@@ -11,8 +12,6 @@ import type { ReviewScope } from "./ReviewScope";
 const vaultInput = z.string().min(1).describe("Vault folder name, one of the run's vaults");
 const pathInput = z.string().min(1).describe("Note path relative to the vault root");
 const reasonsInput = z.string().min(1).describe("Why, in 1-3 lines, with the evidence (what you checked)");
-
-type ToolText = { text: string; isError?: boolean };
 
 // The vault review's actions (user decision 2026-10-03). They only fill the draft; nothing is written until the run
 // succeeds. A second call for the same note (or link) replaces the first.

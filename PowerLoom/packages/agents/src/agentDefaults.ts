@@ -250,6 +250,13 @@ const VAULT_REVIEW_OPTIONS: AgentOptionSpec[] = [
     max: 100,
   },
   {
+    key: "maxFactsPerRun",
+    label: "Facts re-checked per run",
+    description: "Most facts one run re-checks (re-dates, marks Stale or leaves unchecked); only facts past their re-check date are offered, the rest of them wait for the next review task.",
+    min: 1,
+    max: 100,
+  },
+  {
     key: "repoRefreshMinutes",
     label: "Repo refresh (minutes)",
     description: "A cached repo is fetched again only when its last fetch is older than this.",
@@ -392,7 +399,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     budgets: { perRunUsd: 1, dailyUsd: 3 },
     capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: false, [ESTIMATE_INTEGRATION]: false, [VAULT_REVIEW_INTEGRATION]: true } },
     skills: ["powerloom-vault-review", "powerloom-documentation"],
-    options: { batchSize: 1, maxFailures: 3, staleDays: 15, maxNotesPerRun: 10, maxLinkFixesPerRun: 30, maxRecordsPerRun: 15, repoRefreshMinutes: 30 },
+    options: { batchSize: 1, maxFailures: 3, staleDays: 15, maxNotesPerRun: 10, maxLinkFixesPerRun: 30, maxRecordsPerRun: 15, maxFactsPerRun: 10, repoRefreshMinutes: 30 },
     optionSpecs: withToolsetOptions(VAULT_REVIEW_OPTIONS),
     integrationSpecs: INTEGRATIONS,
     canAssign: [],

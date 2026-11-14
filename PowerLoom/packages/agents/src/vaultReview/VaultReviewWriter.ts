@@ -18,6 +18,7 @@ import type { ReviewLimits } from "./models/ReviewLimits";
 import type { VaultReviewDraft } from "./models/VaultReviewDraft";
 import { ReviewScope } from "./ReviewScope";
 import { createVaultReviewActionTools } from "./vaultReviewActionTools";
+import { createVaultReviewFactTools } from "./vaultReviewFactTools";
 import { createVaultReviewReadTools } from "./vaultReviewReadTools";
 import { createVaultReviewRecordTools } from "./vaultReviewRecordTools";
 
@@ -31,7 +32,7 @@ export class VaultReviewWriter implements RunWriter {
   readonly integration = VAULT_REVIEW_INTEGRATION;
   commitDraft(): unknown { return this.draft; }
 
-  private readonly draft: VaultReviewDraft = { decisions: [], linkFixes: [], records: [], findings: [], summary: null };
+  private readonly draft: VaultReviewDraft = { decisions: [], linkFixes: [], records: [], facts: [], findings: [], summary: null };
   private readonly limits: ReviewLimits;
   private scope: ReviewScope | null = null;
 
@@ -40,6 +41,7 @@ export class VaultReviewWriter implements RunWriter {
       maxNotesPerRun: numberOption(context.agent, "maxNotesPerRun", 10),
       maxLinkFixesPerRun: numberOption(context.agent, "maxLinkFixesPerRun", 30),
       maxRecordsPerRun: numberOption(context.agent, "maxRecordsPerRun", 15),
+      maxFactsPerRun: numberOption(context.agent, "maxFactsPerRun", 10),
     };
   }
 
@@ -58,6 +60,7 @@ export class VaultReviewWriter implements RunWriter {
       ...createVaultReviewReadTools(scope),
       ...createVaultReviewActionTools(scope, this.draft, this.limits),
       ...createVaultReviewRecordTools(scope, this.draft, this.limits),
+      ...createVaultReviewFactTools(scope, this.draft, this.limits),
       ...createFindingTools(this.context.deps, this.draft.findings),
     ];
   }
@@ -66,18 +69,20 @@ export class VaultReviewWriter implements RunWriter {
     const scope = await this.scopeOf(task);
     const counts = await Promise.all(scope.vaults.map(async (vault) => {
       const candidates = await scope.candidates(vault);
+      const { facts, totalDue } = await scope.dueFacts(vault);
 
-      return `- ${vault}: ${candidates.stale.length} stale, ${candidates.unlinked.length} unlinked, ${candidates.deadLinks.length} dead link(s), ${candidates.records.length} open record(s) (${candidateCount(candidates)} in all)`;
+      return `- ${vault}: ${candidates.stale.length} stale, ${candidates.unlinked.length} unlinked, ${candidates.deadLinks.length} dead link(s), ${candidates.records.length} open record(s) (${candidateCount(candidates)} in all); ${totalDue} fact(s) due for a re-check, ${facts.length} offered this run`;
     }));
     const docsVault = this.context.deps.docsVaultName;
     const caps = [
       `Decisions this run: at most ${this.limits.maxNotesPerRun}`,
       `Link fixes this run: at most ${this.limits.maxLinkFixesPerRun}`,
       `Records this run: at most ${this.limits.maxRecordsPerRun}`,
+      `Facts re-checked this run: at most ${this.limits.maxFactsPerRun}`,
     ];
 
     return [
-      "Review the vault: decide each stale or unlinked note (keep, remove, actualize), fix invalid links, and close or keep each open WWW/KI/OQ record. Pull the candidates with the list tools.",
+      "Review the vault: decide each stale or unlinked note (keep, remove, actualize), fix invalid links, and close or keep each open WWW/KI/OQ record, and re-check each due fact. Pull the candidates with the list tools.",
       `<review>\nVaults: ${scope.vaults.join(", ")}\nReview period: ${scope.options.staleDays} days (unused this long = stale)\n${caps.join("\n")}\n</review>`,
       `<candidates>\n${counts.join("\n")}\n</candidates>`,
       `<findings>\n${docsVault ? `Findings go to the registers of the ${docsVault} vault only; for notes of other vaults, put open points in the summary.` : "No register is available: put open points in the summary."}\n</findings>`,
@@ -99,7 +104,7 @@ export class VaultReviewWriter implements RunWriter {
     const scope = await this.scopeOf(target.task);
 
     this.draft.summary ??= target.result?.body ?? null;
-    await commitVaultReview(target.deps.db, this.vaults(), scope, target.task, target.runId, this.draft);
+    await commitVaultReview(target.deps.db, this.vaults(), target.deps.powerloomUrl, scope, target.task, target.runId, this.draft);
 
     return [];
   }
@@ -117,7 +122,7 @@ export class VaultReviewWriter implements RunWriter {
       throw new Error(`the task's vault ${task.vault} isn't under the vaults root`);
     }
 
-    this.scope = new ReviewScope(this.context.deps.db, vaults.root, [task.vault], vaultReviewOptions(this.context.agent.options));
+    this.scope = new ReviewScope(this.context.deps.db, vaults.root, [task.vault], vaultReviewOptions(this.context.agent.options), this.limits.maxFactsPerRun);
 
     return this.scope;
   }

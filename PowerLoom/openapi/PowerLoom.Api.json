@@ -2868,6 +2868,58 @@
         }
       }
     },
+    "/api/vaults/{vault}/facts/unchecked": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Docs.Facts.FactsEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_facts_unchecked",
+        "description": "POST_api_vaults_vault_facts_unchecked",
+        "operationId": "POST_api_vaults_vault_facts_unchecked",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UncheckFactRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UncheckedFact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/fact-settings": {
       "get": {
         "tags": [
@@ -8778,7 +8830,8 @@
         "required": [
           "path",
           "id",
-          "reason"
+          "reason",
+          "finding"
         ],
         "type": "object",
         "properties": {
@@ -8790,6 +8843,28 @@
           },
           "reason": {
             "type": "string"
+          },
+          "finding": {
+            "$ref": "#/components/schemas/StaleFactFinding"
+          },
+          "expectedStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "runId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "taskId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9346,6 +9421,12 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "expectedStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -10696,6 +10777,30 @@
           }
         }
       },
+      "StaleFactFinding": {
+        "required": [
+          "impact",
+          "suggestedAction"
+        ],
+        "type": "object",
+        "properties": {
+          "impact": {
+            "type": "string"
+          },
+          "suggestedAction": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "StartOverFlowInput": {
         "required": [
           "vault"
@@ -11426,6 +11531,45 @@
         "type": "object",
         "properties": {
           "path": {
+            "type": "string"
+          }
+        }
+      },
+      "UncheckFactRequest": {
+        "required": [
+          "path",
+          "id",
+          "reasons",
+          "runId"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "reasons": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "UncheckedFact": {
+        "required": [
+          "path",
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "id": {
             "type": "string"
           }
         }

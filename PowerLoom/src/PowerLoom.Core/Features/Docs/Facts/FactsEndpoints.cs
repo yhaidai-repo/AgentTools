@@ -19,14 +19,20 @@ public static class FactsEndpoints
     public static async Task<Results<Ok<ProposedFact>, ProblemHttpResult>> Propose(string vault, ProposeFactRequest request, FactProposals proposals, CancellationToken cancellation) =>
         (await proposals.ProposeAsync(vault, request, cancellation)).ToResult();
 
-    // The vault review's own changes (stage 2): the only writer of a fact's Stale status and re-check date, so every edit is made here, under the register's lock.
+    // The vault review's own changes (stage 2): the only writer of a fact's Stale status and re-check date, so every edit is made here, under the register's
+    // lock. Stale also raises the fact's finding in the same call; a fact that is not in the status the review expected is a 409.
     [WolverinePost("/api/vaults/{vault}/facts/stale")]
     public static async Task<Results<Ok<ChangedFact>, ProblemHttpResult>> MarkStale(string vault, MarkFactStaleRequest request, FactRegister facts, CancellationToken cancellation) =>
-        (await facts.MarkStaleAsync(vault, request.Path, request.Id, request.Reason, cancellation)).ToResult();
+        (await facts.MarkStaleAsync(vault, request, cancellation)).ToResult();
 
     [WolverinePost("/api/vaults/{vault}/facts/redate")]
     public static async Task<Results<Ok<ChangedFact>, ProblemHttpResult>> Redate(string vault, RedateFactRequest request, FactRegister facts, CancellationToken cancellation) =>
-        (await facts.RedateAsync(vault, request.Path, request.Id, request.RecheckDays, cancellation)).ToResult();
+        (await facts.RedateAsync(vault, request, cancellation)).ToResult();
+
+    // A due fact the review could not check: nothing in the register changes; the decision keeps it out of the review's list for a while.
+    [WolverinePost("/api/vaults/{vault}/facts/unchecked")]
+    public static async Task<Results<Ok<UncheckedFact>, ProblemHttpResult>> Unchecked(string vault, UncheckFactRequest request, FactReviewDecisions decisions, CancellationToken cancellation) =>
+        (await decisions.UncheckedAsync(vault, request, cancellation)).ToResult();
 
     [WolverineGet("/api/vaults/{vault}/fact-settings")]
     public static Task<FactSettings> GetSettings(string vault, FactSettingsStore store, CancellationToken cancellation) => store.ReadAsync(vault, cancellation);

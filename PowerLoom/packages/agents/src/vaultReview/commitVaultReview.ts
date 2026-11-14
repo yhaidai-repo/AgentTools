@@ -11,6 +11,7 @@ import type { ReviewDecision } from "./models/ReviewDecision";
 import type { RecordDecision } from "./models/RecordDecision";
 import type { VaultChanges } from "./models/VaultChanges";
 import type { VaultReviewDraft } from "./models/VaultReviewDraft";
+import { applyFactDecisions } from "./commitVaultFacts";
 import { linksLeftToRemoved, plannedChanges } from "./reviewChanges";
 import type { ReviewScope } from "./ReviewScope";
 import { withRecordWorkReferences } from "@powerloom/vault";
@@ -24,8 +25,8 @@ const TECH_WRITER = "tech-writer";
 // A successful review run (user decision 2026-10-03): every vault is checked before anything is written, then link fixes
 // and status changes are written, closed register records are written (user decision 2026-10-06), removed notes move to
 // the vault's .trash/, actualize decisions become tech-writer tasks, and each decision is recorded so the note or record
-// drops out of the lists for a while.
-export async function commitVaultReview(db: PowerLoomDb, vaults: VaultsAccess, scope: ReviewScope, task: ItemRow, runId: number, draft: VaultReviewDraft): Promise<string[]> {
+// drops out of the lists for a while. Due facts are re-dated or marked Stale through PowerLoom's API (AF stage 2).
+export async function commitVaultReview(db: PowerLoomDb, vaults: VaultsAccess, powerloomUrl: string, scope: ReviewScope, task: ItemRow, runId: number, draft: VaultReviewDraft): Promise<string[]> {
   const changes = await changesPerVault(scope, draft);
 
   for (const [vault, vaultChanges] of changes) {
@@ -37,8 +38,9 @@ export async function commitVaultReview(db: PowerLoomDb, vaults: VaultsAccess, s
 
   await recordRecordDecisions(db, runId, draft.records, decidedAt);
 
+  const factOutputs = await applyFactDecisions(powerloomUrl, task.id, runId, draft.facts);
   const findingIds = await insertFindings(db, task, runId, draft.findings);
-  const outputs = [...summaryLines(draft), ...taskIds, ...findingIds];
+  const outputs = [...summaryLines(draft), ...taskIds, ...factOutputs, ...findingIds];
 
   await addRunOutputs(db, runId, outputs);
   await db.update(localItem).set({ resolution: draft.summary }).where(eq(localItem.id, task.id));

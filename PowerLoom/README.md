@@ -151,10 +151,22 @@ for a Stale fact, `**Stale because**`. Ids are never renumbered or deleted. Agen
   `register_close` with status `retired` retires one (heading `[RESOLVED]`, status Retired).
 - **Re-check period.** A fact carries `Re-check after` = the day it is confirmed + the period: the proposal's `recheckDays`, else the vault's setting
   (config key `vault:<name>:facts`, `recheckDays`; the default, 90, is PowerLoom's `FactPeriod.DefaultDays` and the only one: PowerLoom sends VaultCapture both dates, from one clock reading; `fact_saveSettings` over MCP calls `PUT /api/vaults/{vault}/fact-settings`, the one writer, and `settings_get` shows the saved value, null while none; no Configuration page for it yet). The vault
-  review does not check facts in `reviewCandidates`; stage 2's fact check takes only the due ones from `readDueFacts(root, today, limit)` (Current facts
+  review does not check facts in `reviewCandidates`; its fact check (stage 2) takes only the due ones from `reviewDueFacts` (`readDueFacts(root, today, limit)`: Current facts
   past their date, most overdue first, capped, with `totalDue`). Facts are written only through PowerLoom's API, so the Stale and re-date edits for it are `POST /api/vaults/{vault}/facts/stale`
-  (`path`, `id`, `reason`) and `POST /api/vaults/{vault}/facts/redate` (`path`, `id`, `recheckDays`) (`FactRegister`, under the register's lock); a fact that
-  still holds becomes Current with a new date. Agents cannot write a register note: the tech-writer's `write_note` refuses `<key>-facts.md`, `-known-issues.md` and `-open-questions.md`.
+  (`path`, `id`, `reason`, the `finding` parts, `expectedStatus`, `runId`, `taskId`; it raises the fact's finding in the same call) and `POST /api/vaults/{vault}/facts/redate`
+  (`path`, `id`, `recheckDays`, `expectedStatus`) (`FactRegister`, under the register's lock); a fact not in the expected status (the review sends `Current`) answers 409; a fact that
+  still holds becomes Current with a new date (the vault's period when `recheckDays` is left out). Agents cannot write a register note: the tech-writer's `write_note` refuses `<key>-facts.md`, `-known-issues.md` and `-open-questions.md`.
+- **Vault review (stage 2).** The daily review lists the vault's due facts (`list_due_facts`; the Config option `maxFactsPerRun`, default 10, caps the facts per run, the rest
+  continue in the next run) and decides each: `fact_holds` (re-dated with the vault's period), `fact_stale` (Stale with the reason, plus the finding's parts: Impact, Suggested action, Evidence;
+  the finding's text is made by PowerLoom) or `fact_unchecked` (nothing changes). The tools only stage. When the run succeeds `commitVaultReview` only calls PowerLoom's API (`applyFactDecisions`;
+  the types come from `@powerloom/client`'s generated schema, the posts are the agents' plain `postPowerLoom`, which never throws): the TS side writes no register note, finding or decision row.
+  `POST /facts/stale` marks the fact Stale **and raises its finding in the same call**: one transaction holds the finding insert (`local_item`, `kind finding`, `data.fact = { path, id }`, one open
+  finding per fact under an advisory lock) and commits only after the register note is written, so a fact is never Stale without a finding. `POST /facts/redate` re-dates (the vault's period when
+  `recheckDays` is left out). Both take `expectedStatus` (the review sends `Current`): a fact another run already changed answers 409, which the commit skips, logs and reports in the run's
+  outputs, and the next run offers the fact again; another refusal, or no answer at all, is a line in the outputs and never fails the run. `POST /facts/unchecked` records a `keep` decision
+  (`vault_review_decision`, `record_id` = the fact id) that keeps a fact the review could not check out of its list for the review period (or until the fact's own Updated date moves), so it
+  does not fill the cap every run. Facts not yet due are never offered or checked.
+  The Vault page's Maintenance tab lists the facts as a fourth register (Facts): id and project, claim, status (Stale ones amber), re-check date and `Checked in` line, and the open finding of a Stale fact as a link (read only while Facts is shown).
 - **Readers.** `readVaultRegisters` returns `facts` as a fourth register, `vault_registers` takes `kind: facts`, `read_ref` reads `FACT-<n>` or
   `<project>/FACT-<n>` (ids are per project; a chat or run reads its own vault), and a PBI's context has a short `<project-facts>` pointer (project, register
   path, counts; never the facts).
