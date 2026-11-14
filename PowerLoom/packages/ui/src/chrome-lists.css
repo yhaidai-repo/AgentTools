@@ -289,11 +289,19 @@
   gap: 8px;
 }
 
-/* An action's answer ("1 PBI queued…") goes on its own line under the buttons. */
+/* A button's group joins the header's row, so its answer can't widen the group and split the buttons onto lines of their own. */
+:where(.ui-views) .hero-actions > .actions {
+  display: contents;
+}
+
+/* An action's answer ("1 PBI queued…", "Prompt copied…") goes on its own line under all the buttons. */
 :where(.ui-views) .hero-actions .actions > .muted,
 :where(.ui-views) .hero-actions .actions > .result-ok,
 :where(.ui-views) .hero-actions .actions > .result-error,
+:where(.ui-views) .hero-actions .actions > [role="status"],
+:where(.ui-views) .hero-actions .actions > .clipboard-fallback,
 :where(.ui-views) .hero-actions > .result-error {
+  order: 1;
   flex-basis: 100%;
   font-size: 12.5px;
   text-align: right;

@@ -67,8 +67,10 @@ export function frameSize(children: readonly { position: Point }[]): Size {
   return { width: Math.max(MIN_FRAME.width, right + FRAME_PADDING), height: Math.max(MIN_FRAME.height, bottom + FRAME_PADDING) };
 }
 
+// No drag handle: React Flow draws the grab cursor over the whole frame, so the whole frame (and the header on it) moves the pipeline.
+// The cards are nodes of their own, drawn over the frame, so a drag that starts on one moves the card.
 function groupNode(pipelineId: string, position: Point): PipelineNode {
-  return { id: pipelineId, type: PIPELINE_TYPE, position, data: { pipelineId }, dragHandle: ".pipeline-header", deletable: false, selectable: false, draggable: true, zIndex: 0 };
+  return { id: pipelineId, type: PIPELINE_TYPE, position, data: { pipelineId }, deletable: false, selectable: false, draggable: true, zIndex: 0 };
 }
 
 function asChild(node: FlowNode, pipelineId: string): FlowNode {

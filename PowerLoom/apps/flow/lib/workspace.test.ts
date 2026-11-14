@@ -136,6 +136,13 @@ describe("the workspace's id mapping", () => {
     assert.equal(pipelineAt(draft.nodes, { x: 100, y: 150 }, none), "draft-1");
   });
 
+  it("lets a drag that starts anywhere on the frame move the pipeline, as the grab cursor says", () => {
+    const [group] = flattenPipelines([newPipeline("draft-1", { x: 0, y: 100 })]).nodes;
+
+    assert.equal(group.draggable, true);
+    assert.equal(group.dragHandle, undefined);
+  });
+
   it("removes a pipeline with its nodes and edges and nothing else", () => {
     const { nodes, edges } = workspaceOf({ id: "FL-001", position: null }, { id: "FL-002", position: null });
     const rest = withoutPipeline(nodes, edges, "FL-001");

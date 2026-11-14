@@ -10,8 +10,9 @@ import { topologicalOrder } from "./stations";
 
 export const CARD_WIDTH = 156;
 export const CARD_HEIGHT = 66;
-const COLUMN_GAP = 32;
-const ROW_GAP = 12;
+// Wide enough for a connection to read as a line between steps and to carry its gate marker clear of both cards.
+const COLUMN_GAP = 80;
+const ROW_GAP = 20;
 
 export function diagramLayoutOf(definition: SavedDefinition): DiagramLayout {
   const columns = diagramColumnsOf(definition);
