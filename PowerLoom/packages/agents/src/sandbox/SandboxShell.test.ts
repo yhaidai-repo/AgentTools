@@ -6,6 +6,7 @@ import type { RunWorktree } from "./models/RunWorktree";
 import type { SandboxAccess } from "./models/SandboxAccess";
 import { createSandboxShell } from "./createSandboxShell";
 import { SandboxShell } from "./SandboxShell";
+import { customizationLookCommand } from "./customizationLook";
 
 const WORKTREE = "/repo-cache/.worktrees/team/app/feature-1";
 const worktree: RunWorktree = { repo: "app", path: WORKTREE, runRepo: "/repo-cache/.runs/team/app/run-9", objectsDir: "/repo-cache/team/app/.git/objects" };
@@ -18,6 +19,7 @@ class FakeService {
   readonly commands: CommandRequest[] = [];
   readonly background: BackgroundRequest[] = [];
   readonly cancelled: string[] = [];
+  readonly removed: string[] = [];
   answers: (() => SandboxAnswer<CommandResult>)[] = [];
   /** A command waits for this before it answers. */
   gate: Promise<void> = Promise.resolve();
@@ -26,6 +28,7 @@ class FakeService {
     return {
       open: async (request) => { this.opened.push(request); return { ok: true, value: info }; },
       run: async (_id, request) => { this.commands.push(request); await this.gate; return this.answers.shift()?.() ?? { ok: true, value: finished }; },
+      remove: async (id) => { this.removed.push(id); return { ok: true, value: { owners: [info.owner] } }; },
       cancelCommand: async (_id, callId) => { this.cancelled.push(callId); return { ok: true, value: { stopped: true } }; },
       startBackground: async (_id, request) => { this.background.push(request); return { ok: true, value: { sessionId: "ab12", output: "listening on 5173", truncated: false, running: true, exitCode: null, outputFile: "/workspace/.out/bg-1.log", pgidFile: "/workspace/.out/bg-1.pgid" } }; },
     };
@@ -183,64 +186,122 @@ describe("SandboxShell", () => {
     assert.match(started.output, /tail -n 50 \/workspace\/\.out\/bg-1\.log/);
     assert.match(started.output, /kill -- -\$\(cat \/workspace\/\.out\/bg-1\.pgid\)/);
     assert.match(started.output, /First output:\nlistening on 5173/);
+    assert.match(started.output, /While it runs, skills and sub-agents are refused/);
   });
 
-  it("ends the processes of the run's commands before its files are read", async () => {
+  it("ends the processes of the run's commands before its files are read, by removing its sandbox, and runs no command in it for that", async () => {
     const service = new FakeService();
     const { shell } = shellFor(service);
 
     await shell.quiesce();
-    assert.equal(service.commands.length, 0);
+    assert.deepEqual(service.removed, []);
 
     await shell.run(call());
     await shell.quiesce();
 
-    assert.equal(service.commands.at(-1)?.command, "kill -KILL -1");
+    assert.deepEqual(service.removed, ["box1"]);
+    assert.equal(service.commands.length, 1, "a script inside the sandbox could be skipped by the agent's own profile");
   });
 });
 
-describe("SandboxShell.nestedCustomizations", () => {
-  it("lists the .claude folders the sandbox finds below the worktree's root, the top-level one left out, and looks again only after a command ran", async () => {
+describe("SandboxShell.customizationLook", () => {
+  const lookOf = (...parts: string[]) => ({ ok: true as const, value: { ...finished, output: parts.join("\n") + "\n" } });
+
+  it("is one command of the runner's own shell: the processes, the folders below the worktree and in the run's git dir, the processes again", async () => {
     const service = new FakeService();
     const { shell } = shellFor(service);
 
     await shell.run(call());
-    service.answers.push(() => ({ ok: true, value: { ...finished, output: `${WORKTREE}/web/.claude\n${WORKTREE}/api/.claude\n` } }));
+    service.answers.push(() => lookOf("#PROCESSES", "#FOLDERS", `${WORKTREE}/web/.claude`, `${WORKTREE}/api/.agents`, "#PROCESSES"));
 
-    const first = await shell.nestedCustomizations();
-    const again = await shell.nestedCustomizations();
+    const look = await shell.customizationLook();
+    const sent = service.commands.at(-1);
 
-    assert.deepEqual(first, [`${WORKTREE}/web/.claude`, `${WORKTREE}/api/.claude`]);
-    assert.deepEqual(again, first);
-    assert.equal(service.commands.filter((entry) => entry.command.startsWith("find ")).length, 1);
-    assert.match(service.commands.at(-1)?.command ?? "", /-path '\/repo-cache\/.*\/feature-1'\/\.git -o -path '\/repo-cache\/.*\/feature-1'\/\.claude -o -path '\/repo-cache\/.*\/feature-1'\/\.codex \\\) -prune -o \\\( -iname \.claude -o -iname \.codex \\\) -print/);
-    assert.doesNotMatch(service.commands.at(-1)?.command ?? "", /-type d/);
-
-    await shell.run(call({ callId: "toolu_02" }));
-    service.answers.push(() => ({ ok: true, value: { ...finished, output: "" } }));
-
-    assert.deepEqual(await shell.nestedCustomizations(), []);
-    assert.equal(service.commands.filter((entry) => entry.command.startsWith("find ")).length, 2);
+    assert.deepEqual(look, { folders: [`${WORKTREE}/web/.claude`, `${WORKTREE}/api/.agents`], processes: [] });
+    assert.equal(sent?.command, customizationLookCommand(WORKTREE, worktree.runRepo ?? null));
+    assert.equal(sent?.plain, true, "the runner's own look reads no profile of the agent's");
+    assert.equal(service.commands.filter((entry) => entry.command.includes("find ")).length, 1, "one command, not one for the processes and one for the folders");
   });
 
-  it("has none to look for in a sandbox without the worktree, and throws when the look fails", async () => {
+  it("looks again at every call and remembers nothing: a folder a delayed process wrote after an empty look shows at the next", async () => {
     const service = new FakeService();
-    const { shell } = shellFor(service, { current: null });
-    const mounted = shellFor(new FakeService());
+    const { shell } = shellFor(service);
 
     await shell.run(call());
+    service.answers.push(() => lookOf("#PROCESSES", "#FOLDERS", "#PROCESSES"));
 
-    assert.deepEqual(await shell.nestedCustomizations(), []);
+    assert.deepEqual((await shell.customizationLook()).folders, []);
 
-    await mounted.shell.run(call());
+    service.answers.push(() => lookOf("#PROCESSES", "#FOLDERS", `${WORKTREE}/late/.claude`, "#PROCESSES"));
 
-    const failing = new FakeService();
-    const { shell: other } = shellFor(failing);
+    assert.deepEqual((await shell.customizationLook()).folders, [`${WORKTREE}/late/.claude`]);
+    assert.equal(service.commands.filter((entry) => entry.command.includes("find ")).length, 2);
+  });
+
+  it("reports a process either listing saw, so a writer that was alive during the folder search and gone by the end is still seen", async () => {
+    const service = new FakeService();
+    const { shell } = shellFor(service);
+
+    await shell.run(call());
+    service.answers.push(() => lookOf("#PROCESSES", "412 sh -c sleep 3; mkdir -p late/.claude", "#FOLDERS", "#PROCESSES"));
+
+    assert.deepEqual((await shell.customizationLook()).processes, ["412 sh -c sleep 3; mkdir -p late/.claude"]);
+
+    service.answers.push(() => lookOf("#PROCESSES", "#FOLDERS", "#PROCESSES", "413 sh hop.sh"));
+
+    assert.deepEqual((await shell.customizationLook()).processes, ["413 sh hop.sh"]);
+  });
+
+  it("leaves the processes out while a shell call is in flight, the folders never", async () => {
+    const service = new FakeService();
+    const { shell, handle } = shellFor(service);
+    let during: Awaited<ReturnType<SandboxShell["customizationLook"]>> | null = null;
+
+    await shell.run(call());
+    service.answers.push(() => lookOf("#PROCESSES", "412 sh -c sleep 3", "#FOLDERS", `${WORKTREE}/web/.claude`, "#PROCESSES"));
+    await handle.calls.track(60_000, async () => { during = await shell.customizationLook(); });
+
+    assert.deepEqual(during, { folders: [`${WORKTREE}/web/.claude`], processes: [] });
+
+    service.answers.push(() => lookOf("#PROCESSES", "412 sh -c sleep 3", "#FOLDERS", "#PROCESSES"));
+
+    assert.deepEqual((await shell.customizationLook()).processes, ["412 sh -c sleep 3"]);
+  });
+
+  it("counts the commands of the run as in flight while they run: the shell's, and no longer once they end", async () => {
+    const service = new FakeService();
+    const { shell, handle } = shellFor(service);
+    let release: () => void = () => undefined;
+
+    service.gate = new Promise<void>((resolve) => { release = resolve; });
+
+    const running = shell.run(call({ callId: "toolu_02" }));
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(handle.calls.isBusy(), true);
+
+    release();
+    await running;
+
+    assert.equal(handle.calls.isBusy(), false);
+  });
+
+  it("has nothing to look at in a sandbox without the worktree, and throws when the look fails or answers badly", async () => {
+    const bare = shellFor(new FakeService(), { current: null });
+
+    await bare.shell.run(call());
+
+    assert.deepEqual(await bare.shell.customizationLook(), { folders: [], processes: [] });
+
+    const silent = new FakeService();
+    const { shell: other } = shellFor(silent);
 
     await other.run(call());
-    failing.answers.push(() => ({ ok: false, message: "the sandbox does not answer", failure: "failed" }));
+    silent.answers.push(() => ({ ok: false, message: "the sandbox does not answer", failure: "failed" }));
+    await assert.rejects(other.customizationLook(), /does not answer/);
 
-    await assert.rejects(other.nestedCustomizations(), /does not answer/);
+    silent.answers.push(() => ({ ok: true, value: { ...finished, exitCode: 3, output: "" } }));
+    await assert.rejects(other.customizationLook(), /failed \(exit 3\)/);
   });
 });
 

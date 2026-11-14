@@ -1,7 +1,7 @@
 import { gitShellConfig } from "./gitShellConfig";
 
 // What a shell command needs from the runner's own environment, and nothing else: no connection string, token, API key or
-// other secret of the runner can be in this list. PATH is not here: it is the shell's own (AgentShellEnv).
+// other secret of the runner can be in this list. PATH is not here: the caller passes the runner's own (withShellEnvironment).
 const RUNNER_VARIABLES = /^(?:NODE_OPTIONS|LANG|LC_[A-Z]+|TERM|TZ|SystemRoot|windir|ComSpec|PATHEXT)$/;
 // The run's own variables (WorkspaceResolver): the commit identity, and GSD's.
 const RUN_VARIABLES = /^(?:GIT_(?:AUTHOR|COMMITTER)_(?:NAME|EMAIL|DATE)|GSD_[A-Z_]+)$/;

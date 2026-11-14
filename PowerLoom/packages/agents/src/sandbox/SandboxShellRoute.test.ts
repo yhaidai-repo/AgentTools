@@ -11,6 +11,7 @@ import type { DataAccessEntry } from "../models/DataAccessEntry";
 import type { RepoAccess } from "../models/RepoAccess";
 import type { RunBuildLog } from "./models/RunBuildLog";
 import type { RunShellRouteSlot } from "./models/RunShellRouteSlot";
+import { RunSandboxHandle } from "./RunSandboxHandle";
 import { SANDBOX_INTEGRATION, createSandboxTools } from "./sandboxTools";
 
 const context = { vault: "work-projects", agentId: "implementation", runId: 9, owner: "powerloom-run-9", taskId: "AT-1-002", pbiId: 1 };
@@ -61,6 +62,29 @@ describe("SandboxShellRoute", () => {
 
     assert.equal(slot.current, null);
     assert.ok(routeWith(fakeClient([])).route);
+  });
+
+  it("counts a build, and a run_command, as a call in flight while it runs, so the look before a skill leaves a parallel build's processes out", async () => {
+    const calls: string[] = [];
+    const busy: boolean[] = [];
+    const client = fakeClient(calls);
+    const handle = new RunSandboxHandle({ client: client as SandboxClient, url: "", feeds: [], packageHosts: [], image: "", packageCache: "work-projects", buildCommands: [] }, { current: { repo: "shop", path: worktreeRoot } });
+
+    handle.identify({ owner: "powerloom-run-9", ttlMinutes: 10 });
+    client.run = async (_id, request) => { busy.push(handle.calls.isBusy()); calls.push(`run ${request.command}`); return { ok: true, value: passed }; };
+
+    const entries: DataAccessEntry[] = [];
+    const log = { record: async (entry: DataAccessEntry) => { entries.push(entry); } } as unknown as DataAccessLog;
+    const slot: RunShellRouteSlot = { current: null };
+    const deps = { outside: { log, requests: { request: async () => ({ id: "HT-1-001", created: true }) } }, sandbox: { client: client as SandboxClient, url: "", feeds: [], packageHosts: [], image: "", packageCache: "work-projects", buildCommands: [] }, repoCache: { root: cacheRoot }, runWorktree: { current: { repo: "shop", path: worktreeRoot } }, runShellRoute: slot, runBuildLog: { runs: [], restores: [] }, runSandbox: handle } as unknown as AgentDeps;
+    const tools = createSandboxTools(deps, agent, context, repos);
+    const runCommand = tools.find((tool) => tool.name === "run_command")!;
+
+    await slot.current!.run("dotnet build", worktreeRoot, null);
+    await runCommand.handler({ command: "ls shop" });
+
+    assert.deepEqual(busy, [true, true]);
+    assert.equal(handle.calls.isBusy(), false);
   });
 
   it("opens the sandbox, restores once, and runs each build on a fresh sync from the shell's folder", async () => {

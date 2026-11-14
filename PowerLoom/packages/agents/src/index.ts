@@ -20,6 +20,8 @@ export { SandboxFiles } from "./sandbox/SandboxFiles";
 export { createSandboxFiles, createSandboxShell } from "./sandbox/createSandboxShell";
 export { handOverRunBranch } from "./sandbox/handOverRunBranch";
 export { handOverLeftoverRun } from "./sandbox/handOverLeftoverRun";
+export { settleEarlierRuns } from "./deps/settleEarlierRuns";
+export { settleRunRepos } from "./deps/settleRunRepos";
 export { removeOrphanedSandboxes, removeRunSandbox } from "./sandbox/sandboxCleanup";
 export { stopOrphanedChatStack, stopOrphanedStack, stopOwnedStack, stopRunStack } from "./devHubCleanup";
 export { closeOrphanedBrowser, closeOrphanedChatBrowser, closeOwnedBrowser, closeRunBrowser } from "./browser/browserCleanup";

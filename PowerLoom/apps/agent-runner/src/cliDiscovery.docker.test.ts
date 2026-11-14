@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, before, describe, it } from "node:test";
 import { query } from "@anthropic-ai/claude-agent-sdk";
-import { AgentShellEnv, RunAbort, buildSdkOptions, type AgentExtensions, type AgentRequest } from "@agenttools/runtime";
+import { RunAbort, buildSdkOptions, type AgentExtensions, type AgentRequest } from "@agenttools/runtime";
 import { SandboxShell } from "@powerloom/agents";
 import { GsdWorktreePreparer } from "./GsdWorktreePreparer";
 import { FakeMessagesApi, type CallResult, type ScriptedCall } from "./testing/FakeMessagesApi";
@@ -86,7 +86,7 @@ async function play(script: ScriptedCall[], options: PlayOptions = {}): Promise<
   const shell = new SandboxShell(sandboxHandle() as never);
 
   if (!options.keepGate) {
-    shell.nestedCustomizations = async () => [];
+    shell.customizationLook = async () => ({ folders: [], processes: [] });
   }
 
   const request: AgentRequest = {
@@ -106,7 +106,7 @@ async function play(script: ScriptedCall[], options: PlayOptions = {}): Promise<
   };
 
   try {
-    const options = buildSdkOptions(request, abort, { projectDir: worktree, conversation: undefined, apiProxied: false, shellEnv: new AgentShellEnv() });
+    const options = buildSdkOptions(request, abort, { projectDir: worktree, conversation: undefined, apiProxied: false });
 
     for await (const message of query({ prompt: "go", options })) {
       if (message.type === "result") {

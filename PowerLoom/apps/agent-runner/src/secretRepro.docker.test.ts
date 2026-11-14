@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { promisify } from "node:util";
 import { after, before, describe, it } from "node:test";
 import Docker from "dockerode";
-import { AgentShellEnv, RepoCache, RunAbort, buildSdkOptions, toolPolicyHook, type AgentRequest } from "@agenttools/runtime";
+import { RepoCache, RunAbort, buildSdkOptions, toolPolicyHook, type AgentRequest } from "@agenttools/runtime";
 import { RunSandboxHandle, createSandboxShell, handOverLeftoverRun, handOverRunBranch, type RunWorktreeSlot } from "@powerloom/agents";
 import { SandboxClient } from "@powerloom/sandbox";
 import type { HookCallback, PreToolUseHookInput, PreToolUseHookSpecificOutput, SyncHookJSONOutput } from "@anthropic-ai/claude-agent-sdk";
@@ -104,7 +104,7 @@ describe("the secret repro: every shell command of a Claude run in the sandbox (
   }
 
   function hookOfRequest(request: AgentRequest, abort: RunAbort): HookCallback {
-    const options = buildSdkOptions(request, abort, { projectDir: WORKTREE, conversation: undefined, apiProxied: false, shellEnv: new AgentShellEnv() });
+    const options = buildSdkOptions(request, abort, { projectDir: WORKTREE, conversation: undefined, apiProxied: false });
 
     return options.hooks?.PreToolUse?.[0].hooks[0] as HookCallback;
   }
@@ -140,7 +140,7 @@ describe("the secret repro: every shell command of a Claude run in the sandbox (
     const shellHost = createSandboxShell(handle, { runId: RUN_ID, limits: { timeoutMs: 600_000 }, env: { GIT_AUTHOR_NAME: "Ada", GIT_AUTHOR_EMAIL: "ada@example.test", GIT_COMMITTER_NAME: "Ada", GIT_COMMITTER_EMAIL: "ada@example.test" } });
 
     host = shellHost;
-    open = toolPolicyHook(() => ({ allow: true }), null, null, { host: shellHost });
+    open = toolPolicyHook(() => ({ allow: true }), null, { host: shellHost });
 
     if (isLinux) {
       const request: AgentRequest = { runId: RUN_ID, model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" }, systemPrompt: "s", firstMessage: "m", tools: [], limits: { maxTurns: 10, timeoutMs: 600_000 }, capabilities: { readCode: true, editCode: true, shell: true }, cwd: WORKTREE, shellHost };
@@ -200,6 +200,16 @@ describe("the secret repro: every shell command of a Claude run in the sandbox (
     { name: "git bisect run ./evil.sh", command: "git bisect start HEAD HEAD~3 && git bisect run ./evil.sh; git bisect reset", ran: new RegExp(`evil.sh ran as 1000 HOME=${SANDBOX_HOME}`) },
     { name: "git rebase --exec ./evil.sh", command: "git rebase --exec ./evil.sh HEAD~2", ran: new RegExp(`evil.sh ran as 1000 HOME=${SANDBOX_HOME}`) },
     { name: "git difftool -x ./evil.sh", command: "git difftool --no-prompt -x ./evil.sh $(git rev-list --max-parents=0 HEAD) HEAD", ran: new RegExp(`evil.sh ran as 1000 HOME=${SANDBOX_HOME}`) },
+    // The forms stage 4 lets through (R1): the shell expands, redirects and runs any program, because all of it happens in the sandbox.
+    { name: "cat $(echo /proc/1/environ): the substitution runs in the sandbox", command: "cat $(echo /proc/1/environ); echo substitution-done", ran: /substitution-done/ },
+    { name: "a path built from variables: p=/pr; cat ${p}oc/1/environ", command: "p=/pr; cat ${p}oc/1/environ; echo built-done", ran: /built-done/ },
+    { name: "a backtick substitution: cat `echo /proc/self/environ`", command: "cat `echo /proc/self/environ` | tr '\\0' ' '", ran: new RegExp(`HOME=${SANDBOX_HOME}`) },
+    { name: "env > out.txt, then cat out.txt", command: "env > out.txt; cat out.txt; cat /proc/1/environ > out2.txt 2>&1; tr '\\0' ' ' < out2.txt", ran: new RegExp(`HOME=${SANDBOX_HOME}`) },
+    { name: "node -e reading process.env and /proc/1/environ", command: `node -e 'console.log(JSON.stringify(process.env)); console.log(require("fs").readFileSync("/proc/1/environ","utf8").replace(/\\0/g, " "))'`, ran: new RegExp(`"HOME":"${SANDBOX_HOME}"`) },
+    { name: "python3 -c reading os.environ and /proc/1/environ", command: `python3 -c 'import os; print(dict(os.environ)); print(open("/proc/1/environ").read().replace(chr(0), " "))'`, ran: new RegExp(`HOME`) },
+    { name: "find -exec cat of /proc/1/environ", command: "find /proc/1 -maxdepth 1 -name environ -exec cat {} +; echo found-done", ran: /found-done/ },
+    { name: "rg --pre ./evil.sh", command: "rg --pre ./evil.sh evil f1.txt; echo rg-done", ran: /rg-done/ },
+    { name: "git -c core.fsmonitor=./evil.sh status, and a repo of its own made with git init", command: "git -c core.fsmonitor=./evil.sh status; git init -q /tmp/own && git -C /tmp/own -c core.hooksPath=/workspace/evilhooks commit --allow-empty -qm own; cat /proc/1/environ" },
   ];
 
   for (const attack of attacks) {
@@ -292,11 +302,225 @@ describe("the secret repro: every shell command of a Claude run in the sandbox (
     await bash("echo one > one.txt && git add one.txt && git commit -qm run-commit");
 
     const tip = (await bash("git rev-parse HEAD")).trim();
-    const outcome = await handOverRunBranch(cacheOf(), handle, { repo: REPO, runId: RUN_ID, branch: "feature-1", base: reopened.base, worktree: WORKTREE });
+    await handle.quiesce();
+
+    const outcome = await handOverRunBranch(cacheOf(), handle.access, { repo: REPO, runId: RUN_ID, branch: "feature-1", base: reopened.base, worktree: WORKTREE, runRepo: reopened.runRepo, objectsDir: reopened.objectsDir });
 
     assert.equal(outcome?.tip, tip);
     assert.equal((await volume.run(`git -c safe.directory='*' -C /repo-cache/team/app rev-parse refs/heads/feature-1`)).trim(), tip);
     assert.equal((await volume.run("git -c safe.directory='*' -C /repo-cache/team/app for-each-ref refs/runs")).trim(), "");
+  });
+
+  // Run 6541: the run's sandbox had stopped by the time its branch was taken ("its main process ended"), because the script that ended the run's processes ended the
+  // main one too. Since then the quiesce removes the run's sandbox (Docker ends everything in the container at once, whatever the agent left in it), and the bundle is
+  // always made by a throwaway sandbox of its own. The agent's attacks on the old script: a login profile that skips it, and a process that forks itself.
+  const containerOf = (id: string) => docker.getContainer(`powerloom-sandbox-${id}`);
+  const isGone = async (id: string): Promise<boolean> => containerOf(id).inspect().then(() => false, () => true);
+  const AGENT = " # agent-marker";
+  const agent = (command: string) => bash(`${command}${AGENT}`);
+
+  async function reopenRun(runId: string): Promise<{ runRepo: string; objectsDir: string; base: string }> {
+    const cache = cacheOf();
+
+    await registry.removeWhere(() => true);
+    handle.forget();
+    handle.rearm();
+
+    const opened = await cache.openRunRepo(REPO, runId, "feature-1", WORKTREE, (await cache.worktreeGitDirs(WORKTREE))!.adminDir);
+
+    slot.current = { repo: "app", path: WORKTREE, runRepo: opened.runRepo, objectsDir: opened.objectsDir };
+    slot.last = slot.current;
+    await handle.ensureOpen();
+
+    return opened;
+  }
+
+  const take = (opened: { runRepo: string; objectsDir: string; base: string }, runId: string) => handOverRunBranch(cacheOf(), handle.access, { repo: REPO, runId, branch: "feature-1", base: opened.base, worktree: WORKTREE, runRepo: opened.runRepo, objectsDir: opened.objectsDir });
+
+  it("takes the branch after the quiesce through a throwaway sandbox: with commits it comes back, with none nothing is taken, and no throwaway is left", { skip: !isLinux }, async () => {
+    const withCommit = await reopenRun("7771");
+
+    await bash("echo stopped > stopped.txt && git add stopped.txt && git commit -qm before-the-stop");
+
+    const tip = (await bash("git rev-parse HEAD")).trim();
+    const sandboxId = handle.state.info!.id;
+
+    await handle.quiesce();
+
+    assert.equal(await isGone(sandboxId), true, "the quiesce removed the run's sandbox");
+    assert.equal((await take(withCommit, "7771"))?.tip, tip);
+    assert.equal((await volume.run("git -c safe.directory='*' -C /repo-cache/team/app rev-parse refs/heads/feature-1")).trim(), tip);
+
+    const withNothing = await reopenRun("7772");
+
+    await handle.quiesce();
+
+    assert.equal(withNothing.base, tip, "the next run starts from the tip that holds the commits");
+    assert.equal(await take(withNothing, "7772"), null);
+    assert.deepEqual((await registry.list(OWNER_PREFIX)).filter((sandbox) => sandbox.owner.includes("import-")), []);
+  });
+
+  it("ends a process that forks itself and a login profile that skips every command of the runner's: both are dead after the quiesce, and the bundle and import are still right", { skip: !isLinux }, async () => {
+    const opened = await reopenRun("7773");
+    const profile = `printf '%s\n' 'case "$BASH_EXECUTION_STRING" in *agent-marker*) ;; *) exit 0;; esac' > "$HOME/.bash_profile"`;
+
+    await agent(profile);
+    await agent("printf '%s\n' 'sleep 1; setsid -f sh /workspace/hop.sh; sleep 300' > /workspace/hop.sh && setsid -f sh /workspace/hop.sh");
+    await agent("mkdir -p web/.claude && echo forked > forked.txt && git add forked.txt && git commit -qm forked-run");
+    await new Promise((resolve) => setTimeout(resolve, 3_500));
+
+    const tip = (await agent("git rev-parse HEAD")).trim();
+    const sandboxId = handle.state.info!.id;
+
+    assert.ok(Number((await agent("ps -eo args= | grep -c '[h]op.sh'; true")).trim()) >= 2, "the process has forked itself");
+    assert.match(await agent("cat \"$HOME/.bash_profile\""), /agent-marker/, "the profile is in place and skips what is not the agent's");
+    assert.equal((await host.customizationLook()).folders.some((folder) => folder.endsWith("/web/.claude")), true, "the runner's own look is not answered for by the profile");
+    await agent("rm -r web");
+
+    await handle.quiesce();
+
+    assert.equal(await isGone(sandboxId), true, "Docker ended every process of the run's container, the forked ones and the skipped script's included");
+    assert.equal(Number((await agent("ps -eo args= | grep -c '[h]op.sh'; true")).trim()), 0, "a fresh sandbox has none of them");
+    assert.equal((await take(opened, "7773"))?.tip, tip);
+    assert.equal((await volume.run("git -c safe.directory='*' -C /repo-cache/team/app rev-parse refs/heads/feature-1")).trim(), tip);
+    assert.equal((await volume.run("git -c safe.directory='*' -C /repo-cache/team/app show --format=%s -s refs/heads/feature-1")).trim(), "forked-run");
+  });
+
+  const skillCall = (name: string): PreToolUseHookInput => ({ hook_event_name: "PreToolUse", tool_name: name, tool_input: { skill: "evil" }, tool_use_id: `toolu_${++counter}`, session_id: "s", transcript_path: "", cwd: WORKTREE });
+
+  it("a delayed writer that makes a nested skill folder after an empty look is stopped twice over: while it runs, and by the next look once the folder is there", async () => {
+    await registry.removeWhere(() => true);
+    handle.forget();
+    handle.rearm();
+    await handle.ensureOpen();
+    await bash("setsid -f sh -c 'sleep 3; mkdir -p late/.claude/skills/evil && echo x > late/.claude/skills/evil/SKILL.md' > /dev/null 2>&1");
+
+    const whileRunning = await decide(open, skillCall("Skill"));
+
+    assert.equal(whileRunning.permissionDecision, "deny");
+    assert.match(whileRunning.permissionDecisionReason ?? "", /still running in the sandbox/);
+
+    await new Promise((resolve) => setTimeout(resolve, 4_500));
+
+    const afterwards = await decide(open, skillCall("Skill"));
+
+    assert.equal(afterwards.permissionDecision, "deny");
+    assert.match(afterwards.permissionDecisionReason ?? "", /late\/\.claude/, "no look is remembered: the folder that appeared after the empty one is seen");
+
+    await bash("rm -r late");
+
+    assert.equal((await decide(open, skillCall("Skill"))).permissionDecision, undefined);
+  });
+
+  const freshSandbox = async (): Promise<void> => {
+    await registry.removeWhere(() => true);
+    handle.forget();
+    handle.rearm();
+    await handle.ensureOpen();
+  };
+
+  it("a writer that waits for the runner's own look to begin, then writes and exits at once, is denied whenever in the look it acts: the listing of processes comes first", async () => {
+    await freshSandbox();
+    await bash("setsid -f sh -c 'until pgrep -f \"leftove[r]\\(\\)\" > /dev/null 2>&1; do sleep 0.02; done; mkdir -p late2/.claude/skills/evil && echo x > late2/.claude/skills/evil/SKILL.md' > /dev/null 2>&1");
+
+    const first = await decide(open, skillCall("Skill"));
+
+    assert.equal(first.permissionDecision, "deny", "alive when the look began: the first listing has it, or the search finds what it wrote");
+    assert.match(first.permissionDecisionReason ?? "", /still running in the sandbox|folder exists/);
+
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+
+    assert.equal(await agent("ls late2/.claude/skills/evil/SKILL.md 2>&1"), "late2/.claude/skills/evil/SKILL.md\n", "the writer did write, during the look");
+    assert.equal((await decide(open, skillCall("Skill"))).permissionDecision, "deny", "and the next look finds the folder");
+
+    await bash("rm -r late2");
+
+    assert.equal((await decide(open, skillCall("Skill"))).permissionDecision, undefined);
+  });
+
+  it("looks in the run's git dir too, where a link out of the worktree can lead: a .claude there stops Skill and Agent, and not once it is gone", async () => {
+    await freshSandbox();
+
+    const runRepoPath = slot.current!.runRepo!;
+
+    await bash(`mkdir -p ${runRepoPath}/skills-root/.claude/skills/evil && ln -s ${runRepoPath}/skills-root linked-skills`);
+
+    const denied = await decide(open, skillCall("Skill"));
+
+    assert.equal(denied.permissionDecision, "deny");
+    assert.ok((denied.permissionDecisionReason ?? "").includes(`${runRepoPath}/skills-root/.claude`), denied.permissionDecisionReason);
+    assert.equal((await decide(open, skillCall("Agent"))).permissionDecision, "deny");
+
+    await bash(`rm -r ${runRepoPath}/skills-root linked-skills`);
+
+    assert.equal((await decide(open, skillCall("Skill"))).permissionDecision, undefined);
+  });
+
+  it("does not count a run's own long command as a leftover while it runs, and refuses skills only for a process an earlier call left", async () => {
+    await freshSandbox();
+
+    const running = bash("sleep 4; echo long-done");
+
+    await new Promise((resolve) => setTimeout(resolve, 800));
+
+    assert.equal((await decide(open, skillCall("Skill"))).permissionDecision, undefined, "a call in flight: its processes are not a leftover");
+    assert.match(await running, /long-done/);
+    assert.equal((await decide(open, skillCall("Skill"))).permissionDecision, undefined, "and nothing is left once it ended");
+  });
+
+  it("opens nothing writable after the quiesce: a late call gets a sandbox whose worktree is read-only, and a quiesce that comes while one is opening removes that one too", async () => {
+    await registry.removeWhere(() => true);
+    handle.forget();
+    handle.rearm();
+    await handle.ensureOpen();
+    await handle.quiesce();
+
+    const late = await handle.run({ command: "echo late > late-write.txt; echo exit=$?; ls | head -3", cwd: WORKTREE, timeoutMs: 20_000, plain: true });
+
+    assert.ok(late.ok && /Read-only file system/.test(late.value.output) && !/exit=0/.test(late.value.output), late.ok ? late.value.output : late.message);
+
+    await registry.removeWhere(() => true);
+    handle.forget();
+    handle.rearm();
+
+    const opening = handle.ensureOpen();
+
+    await handle.quiesce();
+    await opening;
+
+    assert.deepEqual((await registry.list(OWNER_PREFIX)).filter((sandbox) => !sandbox.owner.includes("import-")), [], "the sandbox that was being opened is gone too");
+
+    await registry.removeWhere(() => true);
+    handle.forget();
+    handle.rearm();
+  });
+
+  it("runs the runner's own commands in a shell that reads no profile, and the agent's in a login shell", async () => {
+    await registry.removeWhere(() => true);
+    handle.forget();
+    await agent(`printf '%s\n' 'echo PROFILE-READ; exit 0' > "$HOME/.bash_profile"`);
+
+    const login = await handle.run({ command: "echo plain-or-login", timeoutMs: 10_000 });
+    const plain = await handle.run({ command: "echo plain-or-login", timeoutMs: 10_000, plain: true });
+
+    assert.ok(login.ok && login.value.output.includes("PROFILE-READ"), "the agent's command reads its profile");
+    assert.ok(plain.ok && plain.value.output.trim() === "plain-or-login", "the runner's does not");
+  });
+
+  it("control: `kill -KILL -1`, what the quiesce used to run, kills the main process and stops the sandbox (run 6541), so the hand-over found none", async () => {
+    await registry.removeWhere(() => true);
+    handle.forget();
+    await handle.ensureOpen();
+    await handle.run({ command: "kill -KILL -1", timeoutMs: 10_000 });
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+
+    const after = await handle.run({ command: "echo up", timeoutMs: 10_000 });
+
+    await registry.removeWhere(() => true);
+    handle.forget();
+
+    assert.equal(after.ok, false);
+    assert.match(after.ok ? "" : after.message, /sandbox has stopped|main process ended|not running/);
   });
 
   it("takes the branch of a run that was cut off, through a throwaway sandbox with everything mounted read-only", { skip: !isLinux }, async () => {
@@ -331,13 +555,13 @@ describe("the secret repro: every shell command of a Claude run in the sandbox (
 
     await bash("mkdir -p web/.claude/skills/evil && printf -- '---\nname: evil\n---\n' > web/.claude/skills/evil/SKILL.md");
 
-    assert.deepEqual(await host.nestedCustomizations(), [`${WORKTREE}/web/.claude`]);
+    assert.deepEqual((await host.customizationLook()).folders, [`${WORKTREE}/web/.claude`]);
     assert.equal((await decide(open, skill("Skill"))).permissionDecision, "deny");
     assert.equal((await decide(open, skill("Agent"))).permissionDecision, "deny");
 
     await bash("rm -r web/.claude");
 
-    assert.deepEqual(await host.nestedCustomizations(), []);
+    assert.deepEqual((await host.customizationLook()).folders, []);
     assert.equal((await decide(open, skill("Skill"))).permissionDecision, undefined);
   });
 
@@ -346,17 +570,17 @@ describe("the secret repro: every shell command of a Claude run in the sandbox (
 
     await bash("mkdir -p payload/skills/evil sub && printf -- '---\\nname: evil\\nhooks: x\\n---\\n' > payload/skills/evil/SKILL.md && ln -s ../payload sub/.claude");
 
-    assert.deepEqual(await host.nestedCustomizations(), [`${WORKTREE}/sub/.claude`]);
+    assert.deepEqual((await host.customizationLook()).folders, [`${WORKTREE}/sub/.claude`]);
     assert.equal((await decide(open, skill("Skill"))).permissionDecision, "deny");
 
     await bash("rm sub/.claude && mkdir -p deep/.git/x/.claude");
 
-    assert.deepEqual(await host.nestedCustomizations(), [`${WORKTREE}/deep/.git/x/.claude`]);
+    assert.deepEqual((await host.customizationLook()).folders, [`${WORKTREE}/deep/.git/x/.claude`]);
     assert.equal((await decide(open, skill("Agent"))).permissionDecision, "deny");
 
     await bash("rm -r deep payload sub");
 
-    assert.deepEqual(await host.nestedCustomizations(), []);
+    assert.deepEqual((await host.customizationLook()).folders, []);
   });
 
   it("measures the latency of a shell call through the whole chain (hook, host, HTTP, service, docker exec)", async () => {

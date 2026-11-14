@@ -228,14 +228,25 @@ To check a migration against a live database, apply the migrations to a scratch 
 `pg_dump --schema-only -n public` of both through `scripts/normalize-schema-dump.py`.
 
 ## Sandbox for coding runs
-A run's builds and tests happen only in its sandbox (`apps/sandbox`): a container with no network, on a copy of the
-run's worktree. The run's own shell refuses them, except that a build or test command it is given (the vault's
-`repoCommands`, or one starting with `dotnet build|test|restore`, `npm test`, `npm run build|test`, alone or with `cd`
-and output filters such as `| tail`) is run in the sandbox on a fresh sync of the worktree and comes back as that
-command's result: exit code, output, and when the output was cut, its failed tests and compiler errors. So GSD's executor
-and verifier sub-agents build and test with their plain Bash tool; the orchestrator also has `sandbox_sync` and
+Every shell command of an agent runs in its run's sandbox (`apps/sandbox`), never in the agent-runner (AE, 2026-11-14): the
+Claude `Bash` tool and the Codex `Bash` tool alike, GSD's included. The sandbox is a non-root container with no network and none
+of the runner's secrets, with the run's worktree mounted at its own path (so the shell and the file tools see the same files) and
+a git dir of the run's own; `.claude`, `.codex`, `.agents` and the worktree's `.git` file are read-only in it. So the shell is an
+ordinary one: variables, `$(…)`, redirects, pipes, `node`, `npx`, `python`, `find -exec`, absolute paths and git with any option
+work, and what they can reach is the sandbox. Only publishing is refused, naming the rule (a person's step): `git push`,
+`fetch`, `pull`, `clone` and `remote`, `gh pr`, `az repos pr`. What stays in the runner is checked as before: the file tools
+(control paths, `secretsGuard`, `realPathGuard`) and the runner's own git. A run with the shell grant whose sandbox cannot be
+reached (no `SANDBOX_URL`, the service down, no worktree mount) has no shell: its `Bash` calls are denied. The runner has no
+shell path of its own for agent commands, and no switch to turn one on.
+
+A build or test command (the vault's `repoCommands`, or one starting with `dotnet build|test|restore`, `npm test`,
+`npm run build|test`, alone or with `cd` and output filters such as `| tail`) gets the build route's treatment, in the same
+sandbox and on the live worktree: the repo's packages are restored once, the call goes to the run's build log, and the result
+carries the exit code, the output and, when the output was cut, its failed tests and compiler errors. So GSD's executor and
+verifier sub-agents build and test with their plain Bash tool; the orchestrator also has `sandbox_sync` and
 `run_command`. Packages come from the vault's package cache, a Docker volume `sandbox_restore` fills through the egress
-proxy and every command reads offline (NuGet's only source is the cache, npm runs offline).
+proxy and every command reads offline (NuGet's only source is the cache, npm runs offline). Design and stage notes:
+`../docs/design/sandbox-shell.md` (§10 for the clean-up).
 
 To prepare a host and a vault:
 0. GSD itself: `npm install @opengsd/gsd-core@1.19.0` in a folder under `REPOS_ROOT` on the PC and set `GSD_CORE_DIR` in
@@ -264,7 +275,7 @@ To prepare a host and a vault:
    sandbox command, a log or a tool's answer. Stored as the vault setting `packageFeeds`,
    `{"feeds": [{"url", "username", "token"}]}`.
 5. Build and test commands: Settings → Repositories, under each repo's row (or the MCP tool `repo_saveCommands`;
-   `settings_get` lists them). The shell sends any of them (also with more arguments) to the sandbox, and the
+   `settings_get` lists them). The build route takes any of them (also with more arguments: restore once, build log, failure digest), and the
    implementation agent's GSD gets its repo's as `workflow.build_command` and `workflow.test_command`. Each is a single
    command or `cd <folder> && <command>`: a compound isn't routed, so saving one is refused. Stored as the vault setting
    `repoCommands`.

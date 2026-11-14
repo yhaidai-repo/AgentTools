@@ -1,8 +1,9 @@
 import { commandSegments } from "@agenttools/runtime";
 
-// The builds and tests the run's sandbox takes from the worktree's shell (user decision 2026-10-29: GSD's executors
-// and verifier build and test there too, with no tools of their own): the vault's configured commands, and the usual
-// .NET and npm ones. The rest of the shell's refusals stay.
+// The builds and tests that get the build route's treatment (user decision 2026-10-29: GSD's executors and verifier build
+// and test through the shell with no tools of their own): a package restore the first time, the run's build log and a digest of
+// the failures. The vault's configured commands, and the usual .NET and npm ones. Every command of the shell runs in the run's
+// sandbox; this only says which ones are builds.
 const BUILD_COMMANDS = [/^dotnet\s+(build|test|restore)(\s|$)/i, /^npm\s+(test|t|run\s+(build|test))(\s|$)/i];
 // Next to a build in the same command: a change of folder, filters of its output, and an echo of its exit code.
 const FOLDER_CHANGE = /^(cd|pushd|popd)(\s|$)/i;

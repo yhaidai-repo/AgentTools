@@ -1,15 +1,15 @@
 import { WORKTREE_SHELL_RULE, type GsdSeedFile } from "@agenttools/runtime";
 
-// What a planning or implementation run's worktree shell runs, told up front so the agent and GSD's sub-agents don't
-// learn it from refusals (run 4414, 2026-10-29). The rule itself is the runtime's, the words every refusal repeats.
+// What a planning or implementation run's worktree shell is, told up front so the agent and GSD's sub-agents don't learn it
+// from refusals (run 4414, 2026-10-29). The rule itself is the runtime's, the words every refusal repeats.
 export const WORKTREE_SHELL_CONTRACT = [
   "## The worktree shell",
   WORKTREE_SHELL_RULE,
-  "- Give a listing command its folder as an argument (`grep -rn Total src`, `ls src/app`); `cd` goes only in front of a build or test.",
-  "- Every part of a `&&`, `;` or `|` chain must be allowed on its own: no variable assignments, no `$(…)` (a commit message as `\"$(cat <<'EOF' … EOF)\"` is the one exception), no output written to a file.",
-  "- Keep paths relative and inside the worktree: no absolute paths outside it, no `..` out of it, no `~`.",
+  "- It is your own sandbox for this run: a non-root user, no network and none of the runner's secrets or credentials. Variables, `$(…)`, redirects, pipes, scripts and any program in the image work as in a normal shell.",
+  "- It starts in the worktree. Absolute paths work, but only the worktree, its git dir and a temp folder are there; the folders `.claude`, `.codex`, `.agents` and the `.git` file are read-only.",
+  "- Files you change in the shell are the files Read, Edit and Write see, and the other way round.",
+  "- Packages cannot be downloaded: the first build or test restores the repo's packages through the sandbox's restore step, and later ones use them. `npm install` and `dotnet add package` cannot work.",
   "- Commit locally with git; pushing and pull requests are a person's step.",
-  "Why: the shell runs on the runner, which holds the run's credentials and has no build toolchains.",
 ].join("\n");
 
 // GSD 1.19.0 hands a skill to a sub-agent through .planning/config.json's agent_skills: the orchestrator injects an
@@ -25,7 +25,7 @@ const GSD_AGENTS = [
 
 export const WORKTREE_SHELL_SKILL_FILE: GsdSeedFile = {
   path: `${SKILL_FOLDER}/SKILL.md`,
-  content: `---\nname: powerloom-worktree-shell\ndescription: What the worktree's shell runs, what goes to the sandbox and what is refused.\n---\n\n${WORKTREE_SHELL_CONTRACT}\n`,
+  content: `---\nname: powerloom-worktree-shell\ndescription: What the worktree's shell is (your sandbox) and what is refused.\n---\n\n${WORKTREE_SHELL_CONTRACT}\n`,
 };
 
 /** The agent_skills entry of .planning/config.json that gives every GSD sub-agent the worktree shell contract. */
