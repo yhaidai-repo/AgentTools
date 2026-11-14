@@ -63,6 +63,8 @@ class FakeRepos implements WorkspaceRepos {
     }
   }
 
+  async followRemoteBranch(): Promise<void> {}
+
   async openBranchWorktree(_repo: RepoRef, _base: string, _branch: string, path: string): Promise<void> {
     const gitDir = join(this.cacheGit, "worktrees", "wt");
 

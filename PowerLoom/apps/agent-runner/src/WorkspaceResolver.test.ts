@@ -106,6 +106,16 @@ class FakeRepos implements WorkspaceRepos {
     return DIRS;
   }
 
+  followFails: string | null = null;
+
+  async followRemoteBranch(entry: RepoRef, branch: string, path: string): Promise<void> {
+    this.calls.push(`follow ${entry.name} ${branch} ${path}`);
+
+    if (this.followFails) {
+      throw new Error(this.followFails);
+    }
+  }
+
   async openBranchWorktree(entry: RepoRef, base: string, branch: string, path: string): Promise<void> {
     this.calls.push(`open ${entry.name} ${base} ${branch} ${path}`);
 
@@ -521,6 +531,30 @@ describe("WorkspaceResolver", () => {
     await assert.rejects(resolver(new FakeRepos(true), new FakeGsd(), "D:/gsd-core", slot).resolve(workspaceRequest(true)));
 
     assert.equal(slot.current, null);
+  });
+
+  it("brings a workspace that follows its remote branch up to the remote's tip after opening it, and leaves another as it is", async () => {
+    const following = new FakeRepos();
+    const alone = new FakeRepos();
+    const onRemote = request({ workspace: { repo, branch: "feature/123-totals", baseBranch: "feature/123-totals", gsd: false, followsRemote: true } });
+
+    await resolver(following, new FakeGsd()).resolve(onRemote);
+    await resolver(alone, new FakeGsd()).resolve(workspaceRequest(false));
+
+    assert.deepEqual(following.calls.slice(0, 3), ["acquire app", `open app feature/123-totals feature/123-totals ${worktree}`, `follow app feature/123-totals ${worktree}`]);
+    assert.equal(alone.calls.some((call) => call.startsWith("follow")), false);
+  });
+
+  it("starts nothing and gives the repo back when the branch can't follow its remote (it diverged)", async () => {
+    const repos = new FakeRepos();
+    const onRemote = request({ workspace: { repo, branch: "feature/123-totals", baseBranch: "feature/123-totals", gsd: false, followsRemote: true } });
+
+    repos.followFails = "Branch feature/123-totals has commits that origin/feature/123-totals doesn't have";
+
+    await assert.rejects(resolver(repos, new FakeGsd()).resolve(onRemote), /has commits that origin\/feature\/123-totals doesn't have/);
+
+    assert.equal(repos.calls.at(-1), "release app");
+    assert.equal(repos.calls.some((call) => call.startsWith("dirs") || call.startsWith("run-repo")), false);
   });
 
   it("releases the repo when the worktree can't be opened", async () => {

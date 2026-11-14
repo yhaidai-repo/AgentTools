@@ -72,7 +72,7 @@ async function replayCall(call: ReplayCall, report: ReplayReport): Promise<void>
 
 async function callFailure(call: ReplayCall): Promise<string | null> {
   try {
-    const result = await call.tool.handler(call.input as never);
+    const result = await (call.tool.replayHandler ?? call.tool.handler)(call.input as never);
 
     return result.isError ? result.text : null;
   } catch (error) {

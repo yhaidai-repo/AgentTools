@@ -620,6 +620,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reviews/{prId}/fix-task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_reviews_prId_fix_task
+         * @description POST_api_reviews_prId_fix_task
+         */
+        post: operations["POST_api_reviews_prId_fix_task"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reviews/local": {
         parameters: {
             query?: never;
@@ -1186,6 +1206,26 @@ export interface paths {
          * @description POST_api_vaults_vault_www_records
          */
         post: operations["POST_api_vaults_vault_www_records"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/code-rules/append": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_code_rules_append
+         * @description POST_api_vaults_vault_code_rules_append
+         */
+        post: operations["POST_api_vaults_vault_code_rules_append"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2610,6 +2650,15 @@ export interface components {
             prId: number;
             answered: boolean;
         };
+        AppendCodeRulesRequest: {
+            scope: string;
+            repo: null | string;
+            rules: components["schemas"]["CodeRuleDraftRequest"][];
+        };
+        AppendedCodeRules: {
+            path: string;
+            ids: string[];
+        };
         Attention: {
             component: string;
             severity: components["schemas"]["StateLevel"];
@@ -2776,6 +2825,23 @@ export interface components {
             path: string;
             id: string;
             status: string;
+        };
+        CodeRuleDraftRequest: {
+            kind: string;
+            rule: string;
+            appliesTo: string;
+            reason: string;
+            category: string;
+            categoryReason: null | string;
+            example: null | components["schemas"]["CodeRuleExampleRequest"];
+            source: string;
+            sourceText: string;
+            identity: null | string;
+        };
+        CodeRuleExampleRequest: {
+            language: string;
+            do: string;
+            dont: null | string;
         };
         CodexLoginStart: {
             verificationUri: null | string;
@@ -3310,6 +3376,21 @@ export interface components {
         };
         RestoreRequest: {
             hash: string;
+        };
+        ReviewFixResult: {
+            taskId: string;
+            /** Format: int32 */
+            pbiId: number;
+            branch: string;
+            comments: string[];
+            skipped: components["schemas"]["ReviewFixSkipped"][];
+        };
+        ReviewFixSkipped: {
+            commentId: string;
+            taskId: string;
+        };
+        ReviewFixTaskRequest: {
+            vault: string;
         };
         ReviewIds: {
             prIds: number[];
@@ -4712,6 +4793,32 @@ export interface operations {
             };
         };
     };
+    POST_api_reviews_prId_fix_task: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewFixTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewFixResult"];
+                };
+            };
+        };
+    };
     POST_api_reviews_local: {
         parameters: {
             query?: never;
@@ -5559,6 +5666,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreatedWwwRecord"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_code_rules_append: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppendCodeRulesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppendedCodeRules"];
                 };
             };
             /** @description Bad Request */

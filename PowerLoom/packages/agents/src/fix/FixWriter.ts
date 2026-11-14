@@ -1,0 +1,77 @@
+import type { ToolDefinition } from "@agenttools/runtime";
+import type { localItem } from "@powerloom/db";
+import type { ReadLog } from "../evidence/ReadLog";
+import { WRITE_IMPLEMENTATION_INTEGRATION } from "../implementation/ImplementationWriter";
+import { implementationPolicy } from "../implementation/implementationPolicy";
+import type { TaskContext } from "../models/TaskContext";
+import type { RunWriter } from "../toolset/models/RunWriter";
+import type { WriterSettlement } from "../toolset/models/WriterSettlement";
+import type { WriterTarget } from "../toolset/models/WriterTarget";
+import type { WriterWorkspace } from "../toolset/models/WriterWorkspace";
+import { fixBlock } from "./fixBlock";
+import { fixPlaceOf } from "./fixPlace";
+import { createFixTools } from "./fixTools";
+import type { FixDraft } from "./models/FixDraft";
+import type { FixPlace } from "./models/FixPlace";
+
+type ItemRow = typeof localItem.$inferSelect;
+
+// The fix action of the implementation agent (user decision 2026-11-14): a task of type fix works through a review's open comments on the
+// PR's source branch, in a worktree of that branch (through the normal workspace lease and the sandbox), with no plan and no GSD. It
+// commits locally and never pushes (the implementation policy refuses it); write_fix_result says for each comment whether it was fixed
+// and why. It has the implementation's grant (Write implementations); the task's type picks this writer.
+export class FixWriter implements RunWriter {
+  readonly integration = WRITE_IMPLEMENTATION_INTEGRATION;
+  commitDraft(): unknown { return this.draft; }
+
+  private readonly draft: FixDraft = { result: null };
+  private place: FixPlace | null = null;
+
+  constructor(private readonly context: TaskContext) {}
+
+  // The branch has to be there before a run starts: a task whose place can't be found is blocked with the reason.
+  async inputProblem(task: ItemRow): Promise<string | null> {
+    const found = await fixPlaceOf(this.context.deps.db, this.context.deps.repoCache, task);
+
+    this.place = found.place;
+
+    return found.problem;
+  }
+
+  tools(_log: ReadLog): ToolDefinition<any>[] {
+    return createFixTools(this.draft, () => this.place?.commentIds ?? []);
+  }
+
+  async contextBlocks(task: ItemRow): Promise<string[]> {
+    const place = await this.placeOf(task);
+
+    return place ? [fixBlock(place)] : [];
+  }
+
+  async workspace(task: ItemRow): Promise<WriterWorkspace | null> {
+    const place = await this.placeOf(task);
+
+    return place ? { workspace: place.workspace, toolPolicy: implementationPolicy } : null;
+  }
+
+  completionProblem(): string | null {
+    return this.draft.result ? null : "report the fix first with write_fix_result: every comment of the task, fixed or not fixed with why";
+  }
+
+  // The answers are the run's outputs, one line per comment.
+  async commit(_target: WriterTarget): Promise<string[]> {
+    return this.draft.result?.comments.map((entry) => `${entry.commentId} ${entry.status === "fixed" ? "fixed" : "not fixed"}: ${entry.reason}`) ?? [];
+  }
+
+  settlement(): WriterSettlement | null {
+    return this.draft.result ? null : { kind: "missing", output: "the fix result (write_fix_result)" };
+  }
+
+  private async placeOf(task: ItemRow): Promise<FixPlace | null> {
+    if (!this.place) {
+      await this.inputProblem(task);
+    }
+
+    return this.place;
+  }
+}

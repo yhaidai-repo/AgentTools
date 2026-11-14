@@ -11,6 +11,9 @@ public static class ItemKinds
 
     public const string Demonstration = "demonstration";
 
+    // A review's fix task (user decision 2026-11-14): works through the open comments of a pull request on its source branch, no plan to build.
+    public const string Fix = "fix";
+
     // The planning agent's task. Design tasks from before planning replaced the design agent keep this kind.
     public const string Planning = "planning";
 

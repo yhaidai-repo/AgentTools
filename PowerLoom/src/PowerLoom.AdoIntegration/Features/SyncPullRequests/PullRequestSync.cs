@@ -28,6 +28,8 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
     private const string PcBranchGoneReason = "The branch is gone from this PC and isn't in Azure DevOps.";
     private const string RepoNotSelectedReason = "Its repo isn't selected for code review in Settings, or is disabled there.";
     private const int CommentsKeyLength = 12;
+    private const int RememberAttempts = 3;
+    private static readonly TimeSpan RememberRetryDelay = TimeSpan.FromMilliseconds(200);
 
     // Per vault: set once the comments that were there before the events existed were counted as seen.
     public const string CommentsSeededSetting = "prCommentsSeeded";
@@ -236,7 +238,8 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
     }
 
     // Other reviewers' new comments on a reviewed PR are raised as `pr.newComment`, never queued as a review task (user decision
-    // 2026-11-11). No new comment, no event: a push alone or an edited comment raises nothing. Each comment counts once: the review
+    // 2026-11-11), as one batch per PR and sync that lists the comments (user decision 2026-11-14): every comment the check found new
+    // is in that one event, and a comment is never in two (the review remembers what the sync saw). No new comment, no event: a push alone or an edited comment raises nothing. Each comment counts once: the review
     // remembers what the sync saw, so a run that fails doesn't raise again. The first check of a review counts only comments posted
     // after it was reviewed. Your comments and the PR author's raise nothing; a PR with a review task open waits for it to finish.
     // The first check of a vault only counts the comments that are there as seen (SeedCommentsAsync), so history raises nothing.
@@ -287,12 +290,35 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
         var seen = SeenComments(review.SeenComments);
         var fresh = comments.Where(comment => IsOtherReviewer(comment, pr, ado.User) && (seen is null ? comment.PublishedAt > review.ReviewedAt : !seen.Contains(comment.Key))).ToList();
 
-        await RememberCommentsAsync(review, seen, comments, cancellation);
-
+        // The comments are remembered as seen only once the event is published (or was before): a failure in the bug lookups or the
+        // publish leaves them new, so the next check raises them. The event's key is a hash of the comments it holds, so raising
+        // them again after a failed remember publishes nothing twice while the same comments are new; the remember is retried, because
+        // a save that still fails after the publish, with more comments arriving before the next check, would raise the earlier ones again.
         var forReview = await WithoutBugCommentsAsync(vault, fresh, client, runId, cancellation);
 
         if (forReview.Count > 0 && await RaiseCommentsAsync(vault, pr.Id, forReview, cancellation))
             events.Raised++;
+
+        await RememberWithRetriesAsync(review, seen, comments, cancellation);
+    }
+
+    private async Task RememberWithRetriesAsync(CodeReview review, List<string>? seen, IReadOnlyList<AdoThreadComment> comments, CancellationToken cancellation)
+    {
+        for (var attempt = 1; attempt < RememberAttempts; attempt++)
+        {
+            try
+            {
+                await RememberCommentsAsync(review, seen, comments, cancellation);
+
+                return;
+            }
+            catch (DbUpdateException)
+            {
+                await Task.Delay(RememberRetryDelay, cancellation);
+            }
+        }
+
+        await RememberCommentsAsync(review, seen, comments, cancellation);
     }
 
     private static async Task<IReadOnlyList<AdoThreadComment>?> ReadCommentsAsync(AdoPullRequest pr, IAdoClient client, CommentEvents events, CancellationToken cancellation)
@@ -335,10 +361,12 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
     private async Task<bool> RaiseCommentsAsync(string vault, int prId, List<AdoThreadComment> fresh, CancellationToken cancellation)
     {
         var threads = fresh.Select(comment => comment.ThreadId).Distinct().Order().ToList();
-        var raised = new SyncTriggerRaised(vault, FlowTriggers.PrNewComment, CommentsKey(prId, threads, fresh), new SyncTriggerPayload($"New comments on PR {prId}", "", PrId: prId, Threads: threads));
+        var raised = new SyncTriggerRaised(vault, FlowTriggers.PrNewComment, CommentsKey(prId, threads, fresh), new SyncTriggerPayload($"New comments on PR {prId}", "", PrId: prId, Threads: threads, Comments: fresh.Select(CommentOf).ToList()));
 
         return (await triggers.PublishUnrecordedAsync([raised], cancellation)).Count > 0;
     }
+
+    private static SyncTriggerComment CommentOf(AdoThreadComment comment) => new(comment.ThreadId, comment.CommentId, comment.Author, comment.FilePath, comment.Line, comment.Content);
 
     // `prId:threads`, and which comments they are: the same thread gets new comments again later, and that is a new event.
     private static string CommentsKey(int prId, List<int> threads, List<AdoThreadComment> fresh)

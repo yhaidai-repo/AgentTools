@@ -1,4 +1,5 @@
 import type { AdoPrThread } from "@powerloom/ado";
+import { renderCodeRules } from "@powerloom/core";
 import type { reviewComment } from "@powerloom/db";
 import type { PullRequestCheckout } from "@agenttools/runtime";
 import type { DiffScope } from "../review/models/DiffScope";
@@ -79,14 +80,20 @@ function summaryBlock(pbi: LinkedPbi): string {
 }
 
 function rulesBlock(context: BetterReviewContext): string {
-  const active = context.rules.rules.filter((rule) => rule.active);
-  const where = `the vault's ${context.rules.path}`;
+  const { rules } = context;
+  const where = `the vault's ${rules.path} and ${rules.globalPath}`;
 
-  if (active.length === 0) {
-    return `<review-rules>\nNone yet for ${context.repo.name} (${where}).\n</review-rules>`;
+  if (!rules.rules.some((rule) => rule.active)) {
+    return ["<code-rules>", `None yet for ${context.repo.name} (${where}).`, "</code-rules>"].join("\n");
   }
 
-  return `<review-rules>\nThe team's rules for reviews of ${context.repo.name} (${where}): follow them; never raise what a decision settled.\n\n${active.map((rule) => rule.text).join("\n\n")}\n</review-rules>`;
+  const files = [
+    { path: rules.path, repo: context.repo.name, rules: rules.rules.filter((rule) => rule.scope === "repo") },
+    { path: rules.globalPath, repo: null, rules: rules.rules.filter((rule) => rule.scope === "global") },
+  ];
+  const intro = `The team's code rules for reviews of ${context.repo.name}: its own and the vault's global ones (${where}), by category. Follow them; never raise what a decision settled.`;
+
+  return ["<code-rules>", intro, "", renderCodeRules(files), "</code-rules>"].join("\n");
 }
 
 function commentBlock(comment: CommentRow, outdatedIds: string[], mode: ReviewMode): string {

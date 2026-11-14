@@ -102,7 +102,7 @@ public sealed class CustomTaskTypeTests(PowerLoomHost host)
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var tasks = await OpenAgentTasks.ListAsync(db, Agent, handles, CancellationToken.None);
+        var tasks = await OpenAgentTasks.ListAsync(db, Agent, handles, explicitRun: false, CancellationToken.None);
 
         return tasks.Where(task => task.PbiId == AdoId).Select(task => task.Id).ToList();
     }

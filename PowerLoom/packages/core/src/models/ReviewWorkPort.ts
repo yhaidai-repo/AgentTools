@@ -2,6 +2,7 @@ import type { AddedLocalReview } from "./AddedLocalReview";
 import type { AddedReview } from "./AddedReview";
 import type { NewLocalReview } from "./NewLocalReview";
 import type { NewReview } from "./NewReview";
+import type { ReviewFixTask } from "./ReviewFixTask";
 import type { Outcome } from "./Outcome";
 
 // The review changes the web made through the API directly before stage 3 of the powerloom-mcp design.
@@ -16,4 +17,6 @@ export interface ReviewWorkPort {
   syncPullRequests(vault: string): Promise<Outcome<void>>;
   // Queues the vault's GitHub pull request check.
   syncGitHubPullRequests(vault: string): Promise<Outcome<void>>;
+  // One fix task for the review's open comments, made by the API (one per review at a time); the task, or why none was made.
+  createReviewFixTask(vault: string, prId: number): Promise<Outcome<ReviewFixTask>>;
 }

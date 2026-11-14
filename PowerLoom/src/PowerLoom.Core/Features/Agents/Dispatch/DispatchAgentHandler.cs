@@ -35,7 +35,7 @@ public static class DispatchAgentHandler
             return;
         }
 
-        var tasks = await OpenAgentTasks.ListAsync(db, agent.Id, agent.Handles, cancellation);
+        var tasks = await OpenAgentTasks.ListAsync(db, agent.Id, agent.Handles, message.Explicit, cancellation);
         var limit = global.LimitOf(agent.Provider, DateTimeOffset.UtcNow);
 
         if (limit is not null)

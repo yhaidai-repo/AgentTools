@@ -49,7 +49,7 @@ it("retains actual plan/review writer outputs together with tasks, captures, res
     } },
     { integration: "reviewPullRequests", tools: () => [], commit: async target => {
       const result = { verdict: "ready", assessment: "Synthetic", goals: [], criteria: [], businessLogic: "Synthetic", risks: [], notReviewed: [] };
-      const run = { checkout: { sourceCommit: "head" }, context: { pr: { id: 7, sourceCommit: "head", iteration: 1, origin: "github" }, otherReviews: {}, previous: null, rules: { path: "review-rules/Synthetic.md" }, repo: { name: "synthetic" } }, outdatedIds: [], mode: { kind: "full", reason: "Synthetic" }, draft: { summary: null, result, updates: [], reviewerNotes: [], rules: [], comments: [{ path: "demo.ts", startLine: 1, endLine: 1, severity: "minor", body: "Synthetic" }] } };
+      const run = { checkout: { sourceCommit: "head" }, context: { pr: { id: 7, sourceCommit: "head", iteration: 1, origin: "github" }, otherReviews: {}, previous: null, rules: { path: "code-rules/Synthetic.md" }, repo: { name: "synthetic" } }, outdatedIds: [], mode: { kind: "full", reason: "Synthetic" }, draft: { summary: null, result, updates: [], reviewerNotes: [], rules: [], comments: [{ path: "demo.ts", startLine: 1, endLine: 1, severity: "minor", body: "Synthetic" }] } };
       await commitBetterReview(context.deps, task, run as any, target.runId, []);
       return [];
     } },

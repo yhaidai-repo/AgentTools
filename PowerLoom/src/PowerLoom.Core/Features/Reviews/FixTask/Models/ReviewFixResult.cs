@@ -1,0 +1,5 @@
+namespace PowerLoom.Features.Reviews.FixTask.Models;
+
+// What `review.createFixTask` made: the fix task, the PBI it belongs to, the PR's branch, the comments it lists and the open ones left out
+// because an open fix task has them already (each with that task).
+public sealed record ReviewFixResult(string TaskId, int PbiId, string Branch, IReadOnlyList<string> Comments, IReadOnlyList<ReviewFixSkipped> Skipped);

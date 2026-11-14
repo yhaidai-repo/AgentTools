@@ -44,13 +44,13 @@ describe("restoreReleasedAgents", () => {
     assert.equal(agents.planning.limits.maxTurns, 7);
   });
 
-  it("gives the planning agent its tasks and the design tasks from before, and the implementation agent the implement tasks", async () => {
+  it("gives the planning agent its tasks and the design tasks from before, and the implementation agent the implement and fix tasks", async () => {
     const { agents, store } = storeWith({ planning: switchedOff("planning"), implementation: switchedOff("implementation") });
 
     await restoreReleasedAgents(store, AGENT_DEFAULTS);
 
     assert.deepEqual(agents.planning.handles, ["planning", "design"]);
-    assert.deepEqual(agents.implementation.handles, ["implement"]);
+    assert.deepEqual(agents.implementation.handles, ["implement", "fix"]);
   });
 
   it("ends on and with its task types after the shipped defaults are merged, also when the pilot stored an older task type", async () => {
@@ -61,7 +61,7 @@ describe("restoreReleasedAgents", () => {
     const merged = (id: string) => mergeWithDefaults(agents[id], shippedDefaults.find((agent) => agent.id === id)!);
 
     assert.deepEqual([merged("planning").enabled, merged("planning").handles], [true, ["planning", "design"]]);
-    assert.deepEqual([merged("implementation").enabled, merged("implementation").handles], [true, ["implement"]]);
+    assert.deepEqual([merged("implementation").enabled, merged("implementation").handles], [true, ["implement", "fix"]]);
   });
 
   it("leaves an agent the user switched off later, which still has its task types", async () => {

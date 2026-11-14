@@ -11,11 +11,14 @@ import { TechWriterWriter, WRITE_NOTES_INTEGRATION } from "../techWriter/TechWri
 import { VAULT_REVIEW_INTEGRATION, VaultReviewWriter } from "../vaultReview/VaultReviewWriter";
 import { PlanWriter, WRITE_PLAN_INTEGRATION } from "../planning/PlanWriter";
 import { ImplementationWriter, WRITE_IMPLEMENTATION_INTEGRATION } from "../implementation/ImplementationWriter";
+import { FIX_TASK_TYPE } from "../fix/fixTaskType";
+import { FixWriter } from "../fix/FixWriter";
 import { RefinementWriter, WRITE_REFINEMENT_INTEGRATION } from "../betterRefinement/RefinementWriter";
 import { BETTER_REVIEW_INTEGRATION, BetterReviewWriter } from "../betterReview/BetterReviewWriter";
 import { DEMONSTRATION_INTEGRATION, DemonstrationWriter } from "../demonstration/DemonstrationWriter";
 import { demonstrationTools } from "../demonstration/toolPolicy";
 import { AUTOTEST_INTEGRATION, AutotestWriter } from "../autotest/AutotestWriter";
+import { READ_CODE_RULES_INTEGRATION, createReadCodeRulesTools } from "../codeRules/readCodeRulesTool";
 import { ownTools } from "./ownTools";
 import { CONFLUENCE_INTEGRATION, createConfluenceTools } from "../confluenceTools";
 import { DEVHUB_INTEGRATION, createDevHubTools } from "../devHubTools";
@@ -294,6 +297,7 @@ export class AgentToolset {
       { source: grantSource(agent, READ_REPOS_INTEGRATION), tools: this.input.repos.tools },
       { source: EVERY_AGENT, tools: [...this.catalogTools(), ...this.pbiTools(), ...createReadRefTools(deps.db, deps.vaultRoot)] },
       { source: grantSource(agent, CONFLUENCE_INTEGRATION), tools: createConfluenceTools(deps, agent, access) },
+      { source: grantSource(agent, READ_CODE_RULES_INTEGRATION), tools: createReadCodeRulesTools(agent, this.input.docsRoot ?? deps.docsRoot, repoCatalogNames(this.input.repos.repos)) },
       ...sqlGroups(deps, agent, access),
       { source: grantSource(agent, GOOGLE_DRIVE_INTEGRATION), tools: createGoogleDriveTools(deps, agent, access) },
       { source: grantSource(agent, GITHUB_READ_INTEGRATION), tools: createGitHubReadTools(deps, agent, access) },
@@ -360,6 +364,11 @@ function handoffsOf(tasks: CreatedTask[], taskIds: string[]): RunHandoff[] {
   return tasks.flatMap((task, index) => (task.handoff && taskIds[index] ? [{ intent: task.handoff.intent, toItemId: taskIds[index] }] : []));
 }
 
+// The implementation agent's one grant gives two writers, by the task's type: a plan's build (GSD), or a review's fix task (no plan).
+function implementationWriterOf(context: TaskContext, task: ItemRow): RunWriter {
+  return task.kind === FIX_TASK_TYPE ? new FixWriter(context) : new ImplementationWriter(context);
+}
+
 // The output tools the agent's Config grants, by integration key. A refinement of a task without a PBI has no PBI
 // refinement to write: write_result is its output, and the next node reads it by hand-off.
 export function grantedWriters(context: TaskContext, task: ItemRow): RunWriter[] {
@@ -370,7 +379,7 @@ export function grantedWriters(context: TaskContext, task: ItemRow): RunWriter[]
     ...(integrations[WRITE_NOTES_INTEGRATION] === true ? [new TechWriterWriter(context.deps)] : []),
     ...(integrations[VAULT_REVIEW_INTEGRATION] === true ? [new VaultReviewWriter(context)] : []),
     ...(integrations[WRITE_PLAN_INTEGRATION] === true ? [new PlanWriter(context)] : []),
-    ...(integrations[WRITE_IMPLEMENTATION_INTEGRATION] === true ? [new ImplementationWriter(context)] : []),
+    ...(integrations[WRITE_IMPLEMENTATION_INTEGRATION] === true ? [implementationWriterOf(context, task)] : []),
     ...(integrations[WRITE_REFINEMENT_INTEGRATION] === true && task.pbiId !== null ? [new RefinementWriter(context)] : []),
     ...(integrations[BETTER_REVIEW_INTEGRATION] === true ? [new BetterReviewWriter(context)] : []),
     ...(integrations[AUTOTEST_INTEGRATION] === true ? [new AutotestWriter(context)] : []),

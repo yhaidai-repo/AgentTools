@@ -18,10 +18,14 @@ public static class TaskActions
         new(ItemKinds.Review, "Review"),
         new(ItemKinds.Demonstration, "Demonstrate"),
         new(ItemKinds.Docs, "Document"),
+        new(ItemKinds.Fix, "Fix"),
     ];
 
     /// <summary>The system tasks a person doesn't pick: the system makes them (the vault review on its schedule).</summary>
     public static readonly IReadOnlyList<string> SystemKinds = [ItemKinds.VaultReview, ItemKinds.Meeting];
+
+    /// <summary>The tasks only a person starts (Run now, agent_run, the review page): the agent's schedule never picks them. A fix task changes a pull request's branch, so the user decides when it runs.</summary>
+    public static readonly IReadOnlyList<string> StartedByHand = [ItemKinds.Fix];
 
     private static readonly HashSet<string> NotTasks = [ItemKinds.Question, ItemKinds.Human, ItemKinds.Finding, ItemKinds.ResearchResult, ItemKinds.TestReport, ItemKinds.DemonstrationResult];
 
