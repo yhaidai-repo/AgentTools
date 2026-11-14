@@ -138,6 +138,28 @@ export class RepoCache {
     await this.checkoutNewBranch(repo, base, branch, path);
   }
 
+  /** A branch that lives on the remote too (a pull request's source branch) brought up to the remote's tip in its worktree before a run: fetched, then
+   *  fast-forwarded when the worktree is behind it. Commits the worktree has that the remote doesn't (an earlier run's) are kept; a branch with commits on
+   *  both sides is refused, never reset or merged for the person. Acquire the repo and open the worktree first. */
+  async followRemoteBranch(repo: RepoRef, branch: string, path: string): Promise<void> {
+    const remoteRef = `refs/remotes/origin/${branch}`;
+
+    await this.git(["fetch", "origin", `+refs/heads/${branch}:${remoteRef}`], this.path(repo), true);
+
+    const local = (await this.git(["rev-parse", "HEAD"], path)).trim();
+    const remote = (await this.git(["rev-parse", remoteRef], path)).trim();
+
+    if (local === remote || (await this.isAncestor(remote, local, path))) {
+      return;
+    }
+
+    if (!(await this.isAncestor(local, remote, path))) {
+      throw new Error(`Branch ${branch} has commits that origin/${branch} doesn't have, and origin/${branch} has commits it doesn't (it was pushed to after an earlier run): it can't be fast-forwarded, and local commits are never reset away. Merge or rebase it by hand, then run again. Nothing was changed.`);
+    }
+
+    await this.git(["merge", "--ff-only", "--quiet", remoteRef], path);
+  }
+
   /** Holds a branch's worktree for a person until they are done with it (user decision 2026-10-29: an implementation's
    *  worktree outlives its run until the hand-over task closes): git's lock keeps `worktree prune` and `worktree remove`
    *  off it, and openBranchWorktree never replaces it. Holding it again replaces the reason. */
@@ -365,6 +387,10 @@ export class RepoCache {
     if (held !== null) {
       throw new Error(`The worktree ${path} is held (${held || "locked"}); it is left as it is.`);
     }
+  }
+
+  private isAncestor(ancestor: string, descendant: string, path: string): Promise<boolean> {
+    return this.git(["merge-base", "--is-ancestor", ancestor, descendant], path).then(() => true, () => false);
   }
 
   private hasLocalBranch(repo: RepoRef, branch: string): Promise<boolean> {

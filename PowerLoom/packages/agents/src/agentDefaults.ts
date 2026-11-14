@@ -1,17 +1,15 @@
 import { DEMONSTRATION_LABEL } from "@powerloom/core";
-import type { AgentDefinition, AgentIntegrationSpec, AgentOptionSpec, AgentsGlobal } from "@agenttools/config";
+import type { AgentDefinition, AgentOptionSpec, AgentsGlobal } from "@agenttools/config";
 import { CONFLUENCE_INTEGRATION } from "./confluenceTools";
-import { AZURE_ACCESS_INTEGRATION, AZURE_INTEGRATIONS, AZURE_INTEGRATION_SPECS, READ_COSMOS_INTEGRATION, READ_MONGO_INTEGRATION, READ_SERVICE_BUS_INTEGRATION } from "./azure/azureIntegrations";
+import { AZURE_ACCESS_INTEGRATION, AZURE_INTEGRATIONS, READ_COSMOS_INTEGRATION, READ_MONGO_INTEGRATION, READ_SERVICE_BUS_INTEGRATION } from "./azure/azureIntegrations";
 import { CHAT_AGENT_ID } from "./chat/models/ChatPrincipal";
 import { READ_REPOS_INTEGRATION } from "./repos/openRepos";
 import { DEVHUB_INTEGRATION } from "./devHubTools";
 import { BROWSER_INTEGRATION } from "./browser/browserToolset";
 import { SANDBOX_INTEGRATION } from "./sandbox/sandboxTools";
 import { ADO_INTEGRATION } from "./ado/adoTools";
-import { SQL_LOCAL_ADMIN_INTEGRATION } from "./sqlLocal/sqlLocalIntegration";
 import { LOCAL_SQL_INTEGRATION, READ_SQL_INTEGRATION } from "./sqlTools";
 import { GITHUB_READ_INTEGRATION } from "./github/githubReadTools";
-import { GITHUB_WRITE_INTEGRATION } from "./github/githubWriteTools";
 import { GOOGLE_DRIVE_INTEGRATION } from "./googleDrive/googleDriveTools";
 import { POWERLOOM_WEB_INTEGRATION } from "./webSearch/powerloomWebIntegration";
 import { ESTIMATE_INTEGRATION } from "./estimate/estimateTool";
@@ -25,6 +23,8 @@ import { WRITE_REFINEMENT_INTEGRATION } from "./betterRefinement/RefinementWrite
 import { BETTER_REVIEW_INTEGRATION } from "./betterReview/BetterReviewWriter";
 import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
+import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesTool";
+import { INTEGRATIONS } from "./agentIntegrationSpecs";
 
 // PowerLoom's agents with the values the user approved; AgentConfig keeps what clients saved and only fills gaps.
 export const GLOBAL_DEFAULTS: AgentsGlobal = { paused: false, pausedUntil: null, dailyBudgetUsd: 10 };
@@ -258,145 +258,6 @@ const VAULT_REVIEW_OPTIONS: AgentOptionSpec[] = [
   },
 ];
 
-// Outside systems PowerLoom can give an agent tools for, and PowerLoom's own grants; each one is switched on per agent in
-// its Config (user decision 2026-10-02). An agent-specific output tool carries its owner: always on there, offered to no other
-// agent (user decision 2026-10-28).
-const INTEGRATIONS: AgentIntegrationSpec[] = [
-  {
-    key: READ_REPOS_INTEGRATION,
-    label: "Read repositories",
-    description: "The agent may read the code of the repositories attached to its task (the PBI's, the schedule's, the PR's, the docs project's), as far as they are enabled in Settings. Better Review needs it.",
-  },
-  {
-    key: CONFLUENCE_INTEGRATION,
-    label: "Confluence (read)",
-    description: "The agent may read and search Confluence pages during its runs.",
-  },
-  {
-    key: READ_SQL_INTEGRATION,
-    label: "Read SQL (SQL Server)",
-    description: "The agent may run read-only queries on the vault's Read SQL connections (Settings) during its runs. Whatever a query returns goes to the model provider.",
-  },
-  {
-    key: LOCAL_SQL_INTEGRATION,
-    label: "Local SQL (change a local SQL Server)",
-    description: "The agent may change the vault's Local SQL databases (Settings): scripts of INSERT, UPDATE, DELETE, DDL and EXEC in one transaction, with a dry run, on a SQL Server on this PC only; it reads them with sql_query, sql_describe and sql_databases too. Off for every agent until you grant it: grant it only to an agent that is meant to write.",
-  },
-  {
-    key: SQL_LOCAL_ADMIN_INTEGRATION,
-    label: "Local SQL (provision and back up)",
-    description: "The agent may start local SQL Server containers for the vault, register them as Local SQL connections, publish a loopback port of this PC on one (localhost,port) for programs running on the PC, load a SQL snapshot into one, back databases up, restore, reset to the template and remove servers (sql_local_* tools; they need the sandbox service), claim a server and see who works on it so that several agents share one without replacing each other's data, and read the journal of what agents did to them. It also plans and exports snapshots (sql_snapshot_plan, sql_snapshot_export) of a database on the vault's Read SQL connections (the full schema, and the rows a manifest in the vault keeps, with secret columns scrubbed on the server) into the vault's .sql-snapshots folder, reading with Read SQL's guards and writing only that folder; that part needs a Read SQL connection. The provisioning tools need Local SQL switched on in Settings. Off for every agent until you grant it: grant it only to an agent that is meant to manage local databases.",
-  },
-  {
-    key: GITHUB_READ_INTEGRATION,
-    label: "GitHub (read)",
-    description: "The agent may read the vault's GitHub repos' pull requests (with their reviews and comments), issues and CI checks during its runs (Settings → Repositories → GitHub). The code itself is Read repositories.",
-  },
-  {
-    key: GITHUB_WRITE_INTEGRATION,
-    label: "GitHub (write)",
-    description: "The agent may change a GitHub repo on a branch of its own (powerloom/<task>-r<run>, from the default branch): write and commit files, push that branch and open a draft pull request. It never pushes another branch, never forces a push and never merges. The GitHub token needs Contents and Pull requests: Read and write.",
-  },
-  {
-    key: GOOGLE_DRIVE_INTEGRATION,
-    label: "Google Drive (read)",
-    description: "The agent may search and read files in the Google Drive folders the vault shares with agents (Configuration → Data → Google Drive) during its runs. Whatever it reads goes to the model provider.",
-  },
-  {
-    key: POWERLOOM_WEB_INTEGRATION,
-    label: "PowerLoom web (search and read pages)",
-    description: "The agent may search the web with search_web (PowerLoom's SearXNG, while Configuration → Agents → Web search is on) and read public pages with read_web_page, PDFs and Office files too. Separate from Web access, the model provider's own search and fetch. Queries and pages go to the model provider.",
-  },
-  ...AZURE_INTEGRATION_SPECS,
-  {
-    key: DEVHUB_INTEGRATION,
-    label: "DevHub (run services)",
-    description: "The agent may start, inspect and stop a chain of the vault's services on the Windows host (Settings → DevHub) during its runs, e.g. a web app with the services it calls, for a test. One stack at a time; it stops when the run or chat session that started it ends.",
-  },
-  {
-    key: BROWSER_INTEGRATION,
-    label: "Browser (recorded)",
-    description: "The agent may drive PowerLoom's headless browser (video, trace and screenshots per case) and send API calls with http_request, only to the vault's browser origins (Configuration → Agents → Browser). Secrets are typed or filled in from DevHub without the agent seeing them. Pages go to the model provider. Agents saved with DevHub on keep the browser too.",
-  },
-  {
-    key: SANDBOX_INTEGRATION,
-    label: "Sandbox (run commands)",
-    description: "The agent may run commands in an isolated Linux container of its own during its runs: its repos copied in, builds, tests, grep, scripts and git on that copy, with file edits. The container has no network and none of PowerLoom's sign-ins; nothing in it leaves it, and it is removed when the run ends. Needs Read repositories, and the sandbox service (SANDBOX_URL).",
-  },
-  {
-    key: ADO_INTEGRATION,
-    label: "Azure DevOps (read)",
-    description: "The agent may read Azure DevOps with the vault's PAT (Settings → Azure DevOps): any work item with its links and comments, WIQL queries, pull requests with their reviewers, changed files and comment threads, and its PBI's Test Cases (Tested By), which are saved to the PBI as TC-<id> for later agents and chats. Pull requests need the PAT's Code (Read) scope.",
-  },
-  // Refinement must estimate, planning may (user decision 2026-10-18, design's grant moved to planning 2026-10-29).
-  {
-    key: ESTIMATE_INTEGRATION,
-    label: "Give estimates",
-    description: "The agent may record an estimate of its PBI with record_estimate: hours for a developer without an agent and hours for an agent implementing it. The PBI shows the latest estimate from any agent. Refinement agents must give one when this is on.",
-  },
-  {
-    key: REPORT_BUGS_INTEGRATION,
-    label: "Report bugs",
-    description: "The agent may report a bug it proved with report_bug: a PowerLoom bug under its PBI, linked to its task and run, that publishes the New bug event for the flows (the same path as the bug_report tool of chats). No Management task is made; a bug found by a task of a flow execution is that execution's and publishes no event. On a task without a PBI the bug is a task for you.",
-  },
-  // An agent-specific output tool belongs to the system agent that owns it (user decisions 2026-10-28 and 2026-10-29,
-  // replacing 2026-10-22: granted like readers): always on there, offered to no other agent.
-  {
-    key: RESEARCH_RESULT_INTEGRATION,
-    owner: "better-research",
-    label: "Write research results",
-    description: "The agent may answer its task with write_research_result: a research result item (RR) on the PBI or task, with findings, evidence and the next steps; earlier results of the task are superseded and the task is closed.",
-  },
-  {
-    key: WRITE_NOTES_INTEGRATION,
-    owner: "tech-writer",
-    label: "Write vault notes",
-    description: "The agent may write notes in its task's vault with write_note and record findings for the vault registers: a draft merged into the docs vault, a note actualized in place, or a docs request. The vault's AGENTS.md joins its instructions.",
-  },
-  {
-    key: VAULT_REVIEW_INTEGRATION,
-    owner: "vault-review",
-    label: "Review a vault",
-    description: "The agent may review its task's vault: list its stale and unlinked notes, dead links and open records, decide each (keep, remove, actualize; fix; close), and write the review summary. The decisions are applied when the run succeeds.",
-  },
-  {
-    key: WRITE_PLAN_INTEGRATION,
-    owner: "planning",
-    label: "Write plans",
-    description: "The agent plans its PBI, or its task when it has no PBI, with GSD in the work's worktree and stores the plan with write_plan (decisions, requirements coverage, plans by wave with tasks, the plan checker's verdict, risks and tests), or names the questions that stop it. A plan goes to a person for review; the implementation task waits behind that review.",
-  },
-  {
-    key: WRITE_IMPLEMENTATION_INTEGRATION,
-    owner: "implementation",
-    label: "Write implementations",
-    description: "The agent builds the approved plan of its PBI, or of its task when it has no PBI, with GSD on the work's branch in its worktree, one local commit per task, never pushed, and stores what it built with write_implementation (plans done, commits, deviations, checkpoints, the verification matrix, open UAT items). A person gets the branch to review, push and open the pull request; review changes go back to planning.",
-  },
-  {
-    key: WRITE_REFINEMENT_INTEGRATION,
-    owner: "better-refinement",
-    label: "Write refinements",
-    description: "The agent may refine its PBI with write_refinement (summary, scope, gaps, dependencies, repos, blockers, skills) after record_estimate when estimates are granted; the first message carries the PBI as refinement reads it. The readiness gates read the latest refinement.",
-  },
-  {
-    key: BETTER_REVIEW_INTEGRATION,
-    owner: "better-review",
-    label: "Review pull requests (Better Review)",
-    description: "The agent reviews its task's pull request against its PBIs, the repo's review rules and the other reviewers' threads, with follow-ups anchored to the last reviewed commit; the PR is checked out for the repo tools. Needs Read repositories.",
-  },
-  {
-    key: DEMONSTRATION_INTEGRATION,
-    owner: "demonstration",
-    label: "Write demonstration guides",
-    description: "Observes local or remote workflows, saves inspected screenshots and versioned guide packages, and prepares a Confluence publication handoff. Does not publish pages.",
-  },
-  {
-    key: AUTOTEST_INTEGRATION,
-    owner: "autotest",
-    label: "Write test reports",
-    description: "The agent proves its PBI's acceptance criteria: the test cases, plan and previous report are in the first message; write_test_report and report_bug record what it found. A report that waits for an answer sends the task back to open.",
-  },
-];
-
 export const AGENT_DEFAULTS: AgentDefinition[] = [
   {
     id: "better-refinement",
@@ -449,7 +310,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" },
     limits: { maxTurns: 300, timeoutMinutes: 120 },
     budgets: { perRunUsd: 30, dailyUsd: 60 },
-    capabilities: { webAccess: false, readCode: true, shell: true, subAgents: true, editCode: true, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: true, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: false, [ESTIMATE_INTEGRATION]: true, [SANDBOX_INTEGRATION]: true, [WRITE_PLAN_INTEGRATION]: true } },
+    capabilities: { webAccess: false, readCode: true, shell: true, subAgents: true, editCode: true, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: true, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: false, [ESTIMATE_INTEGRATION]: true, [SANDBOX_INTEGRATION]: true, [WRITE_PLAN_INTEGRATION]: true, [READ_CODE_RULES_INTEGRATION]: true } },
     skills: ["powerloom-planning-checklist"],
     options: { batchSize: 1, maxFailures: 3, maxDepth: 3, maxTasksPerRun: 5, maxTasksPerPbi: 15, repoRefreshMinutes: 30 },
     optionSpecs: withToolsetOptions(PLANNING_OPTIONS),
@@ -472,13 +333,13 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" },
     limits: { maxTurns: 400, timeoutMinutes: 180 },
     budgets: { perRunUsd: 40, dailyUsd: 80 },
-    capabilities: { webAccess: false, readCode: true, shell: true, subAgents: true, editCode: true, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: false, [ESTIMATE_INTEGRATION]: false, [SANDBOX_INTEGRATION]: true, [WRITE_IMPLEMENTATION_INTEGRATION]: true } },
+    capabilities: { webAccess: false, readCode: true, shell: true, subAgents: true, editCode: true, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: false, [ESTIMATE_INTEGRATION]: false, [SANDBOX_INTEGRATION]: true, [WRITE_IMPLEMENTATION_INTEGRATION]: true, [READ_CODE_RULES_INTEGRATION]: true } },
     skills: ["powerloom-implementation-checklist"],
     options: { batchSize: 1, maxFailures: 3, maxDepth: 3, maxTasksPerRun: 5, maxTasksPerPbi: 15, repoRefreshMinutes: 30 },
     optionSpecs: withToolsetOptions(IMPLEMENTATION_OPTIONS),
     integrationSpecs: INTEGRATIONS,
     canAssign: ["planning"],
-    handles: ["implement"],
+    handles: ["implement", "fix"],
     waitFor: ["humanItems", "linkedDocuments", "otherAgentTasks"],
   },
   {
@@ -510,7 +371,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     model: { provider: "anthropic", model: "claude-opus-5-5" },
     limits: { maxTurns: 80, timeoutMinutes: 30 },
     budgets: { perRunUsd: 4, dailyUsd: 20 },
-    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [BETTER_REVIEW_INTEGRATION]: true } },
+    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [BETTER_REVIEW_INTEGRATION]: true, [READ_CODE_RULES_INTEGRATION]: true } },
     skills: ["powerloom-code-review"],
     options: { batchSize: 3, maxFailures: 2, maxDiffLines: 3000, maxDepth: 2, maxTasksPerRun: 3, maxTasksPerPbi: 15, repoRefreshMinutes: 30 },
     optionSpecs: withToolsetOptions(BETTER_REVIEW_OPTIONS),

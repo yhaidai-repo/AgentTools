@@ -7,8 +7,8 @@ public sealed class TaskActionsTests
     [Fact]
     public void The_actions_are_the_eight_task_types_under_the_labels_people_use()
     {
-        Assert.Equal(["Refine", "Research", "Plan", "Implement", "Test", "Review", "Demonstrate", "Document"], TaskActions.All.Select(action => action.Label));
-        Assert.Equal(["refinement", "research", "planning", "implement", "test", "review", "demonstration", "docs"], TaskActions.All.Select(action => action.Kind));
+        Assert.Equal(["Refine", "Research", "Plan", "Implement", "Test", "Review", "Demonstrate", "Document", "Fix"], TaskActions.All.Select(action => action.Label));
+        Assert.Equal(["refinement", "research", "planning", "implement", "test", "review", "demonstration", "docs", "fix"], TaskActions.All.Select(action => action.Kind));
     }
 
     [Theory]

@@ -26,6 +26,11 @@ public static class CreateTaskEndpoint
         if (!task.Ok)
             return task.Problem.ToProblemResult();
 
+        var fromForm = TaskCreation.FromFormProblem(task.Value);
+
+        if (fromForm is not null)
+            return fromForm.ToProblemResult();
+
         var created = await creation.CreateAsync(task.Value, cancellation);
 
         if (!created.Ok)

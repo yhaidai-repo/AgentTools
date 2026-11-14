@@ -6,4 +6,7 @@ export interface ReviewerNote {
   verdict: "covered" | "missed" | "disagree" | "not_applicable";
   coveredBy: string | null;
   note: string;
+  /** A short, polite reply the person may post to the other reviewer, in their voice, citing the rule or the code:
+   *  always for disagree, and when the thread settles a decision not to fix. Shown for copying; PowerLoom posts nothing. */
+  suggestedReply: string | null;
 }

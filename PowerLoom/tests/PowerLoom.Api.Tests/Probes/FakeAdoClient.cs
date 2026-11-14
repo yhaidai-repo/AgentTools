@@ -14,6 +14,9 @@ public sealed class FakeAdoClient : IAdoClient
 
     public List<AdoWorkItem> WorkItems { get; set; } = [];
 
+    // A work item read for its full content (no field list) fails as an unexpected error would.
+    public bool FailFullWorkItemReads { get; set; }
+
     public List<AdoRepository> Repositories { get; set; } = [];
 
     public List<AdoPullRequest> PullRequests { get; set; } = [];
@@ -44,6 +47,9 @@ public sealed class FakeAdoClient : IAdoClient
 
     public Task<IReadOnlyList<AdoWorkItem>> GetWorkItemsAsync(IReadOnlyList<int> ids, IReadOnlyList<string>? fields, CancellationToken cancellation)
     {
+        if (FailFullWorkItemReads && fields is null)
+            throw new InvalidOperationException("synthetic work item failure");
+
         return Task.FromResult<IReadOnlyList<AdoWorkItem>>(WorkItems.Where(item => ids.Contains(item.Id)).ToList());
     }
 

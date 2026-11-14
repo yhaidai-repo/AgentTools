@@ -38,12 +38,12 @@ public static class DispatchAgentHandler
             return;
         }
 
-        var open = await OpenAgentTasks.CountAsync(db, agent.Id, agent.Handles, cancellation);
+        var open = await OpenAgentTasks.CountAsync(db, agent.Id, agent.Handles, message.Explicit, cancellation);
         var limit = global.LimitOf(agent.Provider, DateTimeOffset.UtcNow);
 
         if (limit is not null)
         {
-            var held = await TaskClaims.HoldAllAsync(db, await OpenAgentTasks.IdsAsync(db, agent.Id, agent.Handles, cancellation), limit.Reason, cancellation);
+            var held = await TaskClaims.HoldAllAsync(db, await OpenAgentTasks.IdsAsync(db, agent.Id, agent.Handles, message.Explicit, cancellation), limit.Reason, cancellation);
 
             logger.LogInformation("dispatch {Agent}: {Reason}; {Open} open task(s) wait, {Held} newly held", agent.Id, limit.Reason, open, held);
 
@@ -60,14 +60,14 @@ public static class DispatchAgentHandler
             return;
         }
 
-        var started = await StartTasksAsync(db, bus, agent, batch, cancellation);
+        var started = await StartTasksAsync(db, bus, agent, batch, message.Explicit, cancellation);
 
         logger.LogInformation("dispatch {Agent}: started {Started} of {Open} open task(s)", agent.Id, started, open);
     }
 
     // Walks the open tasks in dispatch order, a page at a time, until the batch is started. A held task stays open and is
     // skipped, so a page may start nothing; the next one leaves out the tasks already seen.
-    private static async Task<int> StartTasksAsync(PowerLoomDbContext db, IMessageBus bus, AgentSummary agent, int batch, CancellationToken cancellation)
+    private static async Task<int> StartTasksAsync(PowerLoomDbContext db, IMessageBus bus, AgentSummary agent, int batch, bool explicitRun, CancellationToken cancellation)
     {
         var seen = new List<string>();
         var started = 0;
@@ -75,7 +75,7 @@ public static class DispatchAgentHandler
 
         while (started < batch && !isLastPage)
         {
-            var page = await OpenAgentTasks.ListAsync(db, agent.Id, agent.Handles, seen, PageSize, cancellation);
+            var page = await OpenAgentTasks.ListAsync(db, agent.Id, agent.Handles, explicitRun, seen, PageSize, cancellation);
 
             started += await StartPageAsync(db, bus, agent, page, batch - started, cancellation);
             seen.AddRange(page.Select(task => task.Id));

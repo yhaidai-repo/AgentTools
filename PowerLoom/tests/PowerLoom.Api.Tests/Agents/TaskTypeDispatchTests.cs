@@ -20,6 +20,7 @@ public sealed class TaskTypeDispatchTests(PowerLoomHost host)
     private const string PinnedResearch = "AT-63005-002";
     private const string PinnedBetter = "AT-63005-003";
     private const string AnyDesign = "DT-63005-001";
+    private const string PinnedFix = "XT-63005-001";
     private const string Classic = "type-test-research";
     private const string Better = "type-test-better-research";
 
@@ -37,11 +38,26 @@ public sealed class TaskTypeDispatchTests(PowerLoomHost host)
         Assert.Equal([PinnedBetter], none);
     }
 
-    private async Task<List<string>> OpenTaskIdsAsync(string agentId, IReadOnlyList<string> handles)
+    // The schedule and the flow engine dispatch without Explicit: a fix task changes a pull request's branch, so only a person's run
+    // (Run now, agent_run) starts it.
+    [Fact]
+    public async Task A_fix_task_is_left_open_by_the_schedule_and_listed_for_a_persons_run()
+    {
+        await SeedAsync();
+
+        var scheduled = await OpenTaskIdsAsync(Classic, ["research", "fix"]);
+        var byHand = await OpenTaskIdsAsync(Classic, ["research", "fix"], explicitRun: true);
+
+        Assert.Equal([AnyResearch, PinnedResearch], scheduled);
+        Assert.Equal([AnyResearch, PinnedResearch, PinnedFix], byHand);
+        Assert.False(new DispatchAgent(Classic).Explicit);
+    }
+
+    private async Task<List<string>> OpenTaskIdsAsync(string agentId, IReadOnlyList<string> handles, bool explicitRun = false)
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var tasks = await OpenAgentTasks.ListAsync(db, agentId, handles, [], int.MaxValue, CancellationToken.None);
+        var tasks = await OpenAgentTasks.ListAsync(db, agentId, handles, explicitRun, [], int.MaxValue, CancellationToken.None);
 
         return tasks.Where(task => task.PbiId == AdoId).Select(task => task.Id).Order().ToList();
     }
@@ -51,11 +67,15 @@ public sealed class TaskTypeDispatchTests(PowerLoomHost host)
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
+        if (await db.WorkItems.AnyAsync(item => item.AdoId == AdoId && item.Vault == PowerLoomHost.Vault))
+            return;
+
         db.WorkItems.Add(new WorkItem { AdoId = AdoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "Task types PBI", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.InProgress, SyncedAt = DateTime.UtcNow });
         db.LocalItems.Add(Task(AnyResearch, ItemKinds.Research, AgentStages.AnyAgent));
         db.LocalItems.Add(Task(PinnedResearch, ItemKinds.Research, AgentStages.AssigneeOf(Classic)));
         db.LocalItems.Add(Task(PinnedBetter, ItemKinds.Research, AgentStages.AssigneeOf(Better)));
         db.LocalItems.Add(Task(AnyDesign, ItemKinds.Design, AgentStages.AnyAgent));
+        db.LocalItems.Add(Task(PinnedFix, ItemKinds.Fix, AgentStages.AssigneeOf(Classic)));
 
         await db.SaveChangesAsync();
     }

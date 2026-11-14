@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { backlogMountOf, buildPbiContext, parseReviewRules, reviewRulesPath } from "@powerloom/core";
+import { GLOBAL_CODE_RULES_PATH, backlogMountOf, buildPbiContext, codeRulesPath, readCodeRuleFiles } from "@powerloom/core";
 import { codeReview, localItem, workItem, type PowerLoomDb, type pullRequest } from "@powerloom/db";
 import type { RepoRef } from "@agenttools/runtime";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -16,7 +16,7 @@ import type { BetterReviewContext } from "./models/BetterReviewContext";
 import type { OtherReviews } from "./models/OtherReviews";
 import type { ResearchFollowUp } from "./models/ResearchFollowUp";
 import type { ReviewerNote } from "./models/ReviewerNote";
-import type { ReviewRules } from "./models/ReviewRules";
+import type { CodeRules } from "./models/CodeRules";
 
 type PullRequestRow = typeof pullRequest.$inferSelect;
 
@@ -35,7 +35,7 @@ export async function loadBetterReviewContext(context: TaskContext, pr: PullRequ
   return {
     ...base,
     pbiTexts: await loadPbiTexts(deps, base.linkedPbis.filter((pbi) => pbi.title !== null).map((pbi) => pbi.adoId)),
-    rules: await loadReviewRules(deps, repo.name),
+    rules: await loadCodeRules(deps, repo.name),
     otherReviews: await loadOtherReviews(context, pr, access),
     research: await loadResearchFollowUps(deps.db, pr.id),
     previous: await loadPrevious(deps.db, pr.id),
@@ -49,11 +49,11 @@ async function loadPbiTexts(deps: AgentDeps, adoIds: number[]): Promise<{ adoId:
   return Promise.all(rows.map(async (row) => ({ adoId: row.adoId, text: clip(await buildPbiContext(deps.db, backlogMountOf(deps.vaultRoot), row)) })));
 }
 
-export async function loadReviewRules(deps: AgentDeps, repoName: string): Promise<ReviewRules> {
-  const path = reviewRulesPath(repoName);
-  const text = deps.docsVault ? await deps.docsVault.readNote(path) : await readFile(join(deps.docsRoot, path), "utf8").catch(() => null);
+export async function loadCodeRules(deps: AgentDeps, repoName: string): Promise<CodeRules> {
+  const read = (path: string) => deps.docsVault ? deps.docsVault.readNote(path) : readFile(join(deps.docsRoot, path), "utf8").catch(() => null);
+  const files = await readCodeRuleFiles(read, [repoName]);
 
-  return { path, rules: text ? parseReviewRules(text) : [], writable: deps.docsVault !== null };
+  return { path: codeRulesPath(repoName), globalPath: GLOBAL_CODE_RULES_PATH, rules: files.flatMap((file) => file.rules) };
 }
 
 // The PR's threads as the ADO tools read them (people's comments only), logged like a tool call to the same API.

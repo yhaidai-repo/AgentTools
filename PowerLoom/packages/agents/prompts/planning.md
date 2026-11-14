@@ -12,10 +12,11 @@ Done when the plan is stored and handed on as `<run-config>` says (the review, a
 - Your working folder is the worktree of the work's branch (`powerloom/pbi-<id>` for a PBI, `powerloom/task-<id>` for a task), with GSD installed and `.planning/config.json` set for this run (models, plan checker on, no commits of planning docs). Don't change the config.
 - Built-in tools in that folder: Read, Grep and Glob for the code; Bash for local git, GSD's `gsd-tools` and read-only listing only (builds and tests are not run here); Agent for GSD's sub-agents; Skill to run GSD's commands; Edit and Write under `.planning/` only.
 - PowerLoom's tools as your Config grants them (the repos, docs, Confluence, `record_estimate`), and `hand_off`.
+- `read_code_rules`: the team's code rules for the repos you work on and the vault's global ones, by category, with Do / Don't examples.
 - No one answers AskUserQuestion: you are the one who answers GSD.
 
 ## How to plan
-1. Load `powerloom-planning-checklist` first.
+1. Load `powerloom-planning-checklist` first, then call `read_code_rules` (with a `path` or `category` for the areas the plan touches, when the list is long). The plan follows these rules, so GSD's plans must not ask for what a rule forbids. A rule the PBI or task contradicts is a fact to settle with a person (see Questions), not a choice to make quietly; name the rules the plan relies on in `write_plan.assumptions`. Without the tool in your Config, say in the assumptions that the code rules were not read.
 2. No `.planning/ROADMAP.md` yet: run the Skill `gsd-new-project` with `--auto @.planning/PBI.md`. One already there (a run after answered questions): read `.planning/STATE.md` and continue where it stopped; PBI.md has the new answers.
 3. For each roadmap phase without a plan, in order:
    a. Skill `gsd-discuss-phase` with `<phase> --assumptions`: GSD lists what it would assume. Check each assumption against the PBI or task, the answers in `<existing-items>`, the docs and the code, and note the evidence.

@@ -1,7 +1,6 @@
-import { conflictsWith, findSameReviewRule, findSimilarReviewRule, ruleStatement, type ReviewRuleWording } from "@powerloom/core";
 import type { AdoPrThread } from "@powerloom/ado";
 import { reviewSeverity, type reviewComment } from "@powerloom/db";
-import { defineTool, type ToolDefinition } from "@agenttools/runtime";
+import { defineTool, type ToolDefinition, type ToolResult } from "@agenttools/runtime";
 import { z } from "zod";
 import { changedFile, commentProblem, describe, readLines, readSnippet } from "../review/commentChecks";
 import type { CommentAnchor } from "../review/models/CommentAnchor";
@@ -11,9 +10,8 @@ import { recordReads } from "../evidence/recordReads";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { BetterReviewRun } from "./models/BetterReviewRun";
 import type { BetterReviewSummary } from "./models/BetterReviewSummary";
-import type { KnownRule } from "./models/KnownRule";
 import type { ReviewerNote } from "./models/ReviewerNote";
-import type { ReviewRuleDraft } from "./models/ReviewRuleDraft";
+import { checkedDraft, ruleInput, ruleNoteOf, type RuleInput } from "./ruleDrafts";
 import { renderSummary } from "./renderSummary";
 import { reviewerNotesWithCarried, weighedThreads } from "./threadsSeen";
 
@@ -25,14 +23,6 @@ const MAX_QUOTE = 400;
 export const SUMMARY_TOOL = "write_review_summary";
 
 export const COMMENT_CATEGORIES = ["business-logic", "correctness", "style", "data", "performance", "security", "tests", "design"] as const;
-
-const ruleInput = z.object({
-  rule: z.string().min(1).describe("One line, as an instruction to every later review of this repo, e.g. \"Don't ask for paging on admin-only lists: they hold < 100 rows\". A rule the repo or this run has already: give its rule and applies_to word for word, and this source is added to it instead of a new rule"),
-  applies_to: z.string().min(1).describe("Where it applies: paths, a layer, a kind of change; 'all' when everywhere"),
-  reason: z.string().min(1).describe("Why, in one or two sentences"),
-});
-
-type RuleInput = z.infer<typeof ruleInput>;
 
 // Better Review's own tools. They fill the run's draft only; nothing is written until the run succeeds. get_pr_diff is a
 // reading tool, so the summary's evidence can cite what it showed.
@@ -108,7 +98,7 @@ function updateCommentTool(run: BetterReviewRun) {
       body: z.string().optional().describe("The new comment text (refine only)"),
       start_line: z.number().int().min(1).optional().describe("keep / refine: where the comment's code is now, in the PR's commit"),
       end_line: z.number().int().min(1).optional(),
-      decision_rule: ruleInput.optional().describe("Only when the user answered: the decision their answer makes, for the repo's review rules"),
+      decision_rule: ruleInput.optional().describe("Only when the user answered: the decision their answer makes, for the code rules (category, repo or global scope, an example when it helps)"),
     },
     handler: async (input) => {
       const earlier = run.context?.earlierComments.find((comment) => comment.id === input.id);
@@ -120,8 +110,7 @@ function updateCommentTool(run: BetterReviewRun) {
 
       const anchor = input.start_line ? await anchorOf(run, earlier!, input.start_line, input.end_line ?? input.start_line) : null;
       const source = `PR ${run.context!.pr.id}, ${earlier!.id}`;
-      const rule = input.decision_rule ? decisionRule(source, earlier!, input.decision_rule) : null;
-      const ruleProblem = rule ? similarRuleProblem(run, rule) : null;
+      const { draft: rule, problem: ruleProblem } = checkedDraft(run, input.decision_rule, { kind: "decision", source, sourceText: clip(earlier!.answerMd ?? "") });
 
       if (ruleProblem) {
         return { text: ruleProblem, isError: true };
@@ -184,55 +173,61 @@ async function anchorOf(run: BetterReviewRun, earlier: CommentRow, startLine: nu
   return { commit: run.checkout!.sourceCommit, startLine, endLine, ...(await readSnippet(run, earlier.filePath, startLine, endLine)) };
 }
 
-function decisionRule(source: string, earlier: CommentRow, input: RuleInput): ReviewRuleDraft {
-  return { kind: "decision", rule: input.rule, appliesTo: input.applies_to, reason: input.reason, source, sourceText: clip(earlier.answerMd ?? "") };
-}
+const assessInput = {
+  thread_id: z.number().int().describe("The thread's id, as listed in <other-reviewers>"),
+  verdict: z.enum(["covered", "missed", "disagree", "not_applicable"]),
+  suggested_reply: z.string().trim().min(1).optional().describe("A short, polite reply for the person to copy to that reviewer, in their voice, citing the rule or the code. Required for disagree; also give one when the thread settles a decision not to fix. Nothing is posted to Azure DevOps"),
+  covered_by: z.string().optional().describe("covered: your comment that makes the point, an earlier id (RC-6322-003) or new:<n> of this run"),
+  note: z.string().min(1).describe("One or two sentences: what the point is and why your verdict"),
+  rule: ruleInput.optional().describe("missed: required, the lesson for later reviews (what to check, where), as a code rule with its category, repo or global scope and an example when it helps. Otherwise only when the thread settles a team decision (e.g. a wontFix the author explained)"),
+};
+
+type AssessInput = z.infer<z.ZodObject<typeof assessInput>>;
 
 function assessTool(run: BetterReviewRun) {
   return defineTool({
     name: "assess_reviewer_comment",
-    description: "Weigh one Azure DevOps thread another reviewer (or the author) left: covered (a comment of yours makes the point), missed (a real point your review didn't make: give the lesson as rule), disagree (the point is wrong: say why), not_applicable (a question answered, praise, a copy of your comment). Call once per new or changed thread (a thread marked weighed keeps the last review's verdict unless you weigh it again); a second call replaces the first.",
-    input: {
-      thread_id: z.number().int().describe("The thread's id, as listed in <other-reviewers>"),
-      verdict: z.enum(["covered", "missed", "disagree", "not_applicable"]),
-      covered_by: z.string().optional().describe("covered: your comment that makes the point, an earlier id (RC-6322-003) or new:<n> of this run"),
-      note: z.string().min(1).describe("One or two sentences: what the point is and why your verdict"),
-      rule: ruleInput.optional().describe("missed: required, the lesson for later reviews (what to check, where). Otherwise only when the thread settles a team decision (e.g. a wontFix the author explained)"),
-    },
-    handler: async (input) => {
-      const thread = threadsOf(run).find((entry) => entry.id === input.thread_id);
-      const problem = thread ? assessProblem(run, input) : `Thread ${input.thread_id} isn't one of the PR's threads in <other-reviewers>.`;
-
-      if (problem) {
-        return { text: problem, isError: true };
-      }
-
-      const first = thread!.comments[0];
-      const source = `PR ${run.context!.pr.id}, ADO thread ${input.thread_id} by ${first?.author ?? "unknown"}`;
-      const rule: ReviewRuleDraft | null = input.rule
-        ? { kind: input.verdict === "missed" ? "lesson" : "decision", rule: input.rule.rule, appliesTo: input.rule.applies_to, reason: input.rule.reason, source, sourceText: clip(first?.content ?? "") }
-        : null;
-      const ruleProblem = rule ? similarRuleProblem(run, rule) : null;
-
-      if (ruleProblem) {
-        return { text: ruleProblem, isError: true };
-      }
-
-      const ruleNote = rule ? ruleNoteOf(run, rule) : "";
-      const note: ReviewerNote = { threadId: input.thread_id, verdict: input.verdict, coveredBy: input.covered_by ?? null, note: input.note };
-
-      run.draft.reviewerNotes = [...run.draft.reviewerNotes.filter((entry) => entry.threadId !== input.thread_id), note];
-      run.draft.rules = [...run.draft.rules.filter((draft) => draft.source !== source), ...(rule ? [rule] : [])];
-
-      return { text: `Thread ${input.thread_id}: ${input.verdict} noted${ruleNote}.` };
-    },
+    description: "Weigh one Azure DevOps thread another reviewer (or the author) left: covered (a comment of yours makes the point), missed (a real point your review didn't make: give the lesson as rule), disagree (the point is wrong: say why, and give suggested_reply), not_applicable (a question answered, praise, a copy of your comment). Call once per new or changed thread (a thread marked weighed keeps the last review's verdict unless you weigh it again); a second call replaces the first.",
+    input: assessInput,
+    handler: (input) => assessThread(run, input, true),
+    // A disagree call from before suggested_reply was required is taken again as it was when a continued conversation rebuilds the draft.
+    replayHandler: (input) => assessThread(run, input, false),
     replayOnResume: true,
   });
 }
 
-function assessProblem(run: BetterReviewRun, input: { verdict: string; covered_by?: string; rule?: RuleInput }): string | null {
+async function assessThread(run: BetterReviewRun, input: AssessInput, requiresReply: boolean): Promise<ToolResult> {
+  const thread = threadsOf(run).find((entry) => entry.id === input.thread_id);
+  const problem = thread ? assessProblem(run, input, requiresReply) : `Thread ${input.thread_id} isn't one of the PR's threads in <other-reviewers>.`;
+
+  if (problem) {
+    return { text: problem, isError: true };
+  }
+
+  const first = thread!.comments[0];
+  const source = `PR ${run.context!.pr.id}, ADO thread ${input.thread_id} by ${first?.author ?? "unknown"}`;
+  const { draft: rule, problem: ruleProblem } = checkedDraft(run, input.rule, { kind: input.verdict === "missed" ? "lesson" : "decision", source, sourceText: clip(first?.content ?? "") });
+
+  if (ruleProblem) {
+    return { text: ruleProblem, isError: true };
+  }
+
+  const ruleNote = rule ? ruleNoteOf(run, rule) : "";
+  const note: ReviewerNote = { threadId: input.thread_id, verdict: input.verdict, coveredBy: input.covered_by ?? null, note: input.note, suggestedReply: input.suggested_reply ?? null };
+
+  run.draft.reviewerNotes = [...run.draft.reviewerNotes.filter((entry) => entry.threadId !== input.thread_id), note];
+  run.draft.rules = [...run.draft.rules.filter((draft) => draft.source !== source), ...(rule ? [rule] : [])];
+
+  return { text: `Thread ${input.thread_id}: ${input.verdict} noted${ruleNote}.` };
+}
+
+function assessProblem(run: BetterReviewRun, input: AssessInput, requiresReply: boolean): string | null {
   if (input.verdict === "missed" && !input.rule) {
     return "missed needs rule: the lesson that makes later reviews catch it.";
+  }
+
+  if (requiresReply && input.verdict === "disagree" && !input.suggested_reply) {
+    return "disagree needs suggested_reply: a short, polite answer the person can copy to that reviewer.";
   }
 
   if (input.verdict !== "covered") {
@@ -247,46 +242,6 @@ function assessProblem(run: BetterReviewRun, input: { verdict: string; covered_b
   const known = isNew ? Number(isNew[1]) >= 1 && Number(isNew[1]) <= run.draft.comments.length : run.context!.earlierComments.some((comment) => comment.id === input.covered_by);
 
   return known ? null : `${input.covered_by} isn't an earlier comment of this review or a new:<n> of this run.`;
-}
-
-// A rule worded almost like a known one, but not word for word: the agent either drops it or repeats the known wording,
-// so the commit's same-rule match (code, not judgment) adds this source to that rule.
-function similarRuleProblem(run: BetterReviewRun, rule: ReviewRuleDraft): string | null {
-  const known = knownRules(run, rule.source);
-  const wording = wordingOf(rule);
-  const similar = findSameReviewRule(known, wording) ? null : findSimilarReviewRule(known, wording);
-
-  return similar
-    ? `${similar.ref} already says this ("${similar.title}", applies to: ${similar.appliesTo || "not given"}): leave the rule out, or give its rule and applies_to word for word to add this source to it.`
-    : null;
-}
-
-// What the tool answers about the rule: the known rule it is (whose Source gets this one), or the known rules it may
-// contradict, for the agent to confirm.
-function ruleNoteOf(run: BetterReviewRun, rule: ReviewRuleDraft): string {
-  const known = knownRules(run, rule.source);
-  const same = findSameReviewRule(known, wordingOf(rule));
-
-  if (same) {
-    return `; the rule is ${same.ref}, so this source is added to it instead of a new rule`;
-  }
-
-  const conflicts = conflictsWith(ruleStatement({ id: "new", title: rule.rule }), known.map((entry) => ruleStatement({ id: entry.ref, title: entry.title })));
-  const listed = conflicts.map((conflict) => `${conflict.second} ("${conflict.secondText}")`).join("; ");
-
-  return `, with a ${rule.kind} rule${listed ? `. It may contradict ${listed}: if it does, say which in your note, for a person to settle` : ""}`;
-}
-
-// The repo's active rules first, then the ones this run drafted from other sources.
-function knownRules(run: BetterReviewRun, source: string): KnownRule[] {
-  const repo = run.context!.rules.rules.filter((entry) => entry.active).map((entry) => ({ ref: entry.id, title: entry.title, appliesTo: entry.appliesTo }));
-  const drafted = run.draft.rules.filter((draft) => draft.source !== source).map((draft) => ({ ref: `the rule from ${draft.source}`, ...wordingOf(draft) }));
-
-  return [...repo, ...drafted];
-}
-
-function wordingOf(rule: ReviewRuleDraft): ReviewRuleWording {
-  return { title: rule.rule, appliesTo: rule.appliesTo };
 }
 
 const criterionInput = z.object({

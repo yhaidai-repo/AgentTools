@@ -35,6 +35,22 @@ public sealed class EditTaskTests(PowerLoomHost host)
     }
 
     [Fact]
+    public async Task An_implement_task_takes_a_long_note_and_a_research_task_does_not()
+    {
+        await SeedAsync();
+
+        var longNote = new string('x', 15_000);
+
+        await RefusedAsync("GT-EDIT-1", new EditTaskRequest(null, "Title", longNote), HttpStatusCode.BadRequest);
+        await host.Host.Scenario(scenario => scenario.Put.Json(new EditTaskRequest(null, "Fix the comments", longNote)).ToUrl("/api/tasks/XT-EDIT-5"));
+
+        using var scope = host.Host.Services.CreateScope();
+        var task = await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.AsNoTracking().SingleAsync(item => item.Id == "XT-EDIT-5");
+
+        Assert.Equal(longNote, task.Body);
+    }
+
+    [Fact]
     public async Task A_demonstration_task_keeps_its_input_block_when_the_new_text_leaves_it_out()
     {
         const string block = "```demonstration\n{ \"mode\": \"remote-url\" }\n```";
@@ -73,10 +89,15 @@ public sealed class EditTaskTests(PowerLoomHost host)
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        if (await db.LocalItems.AnyAsync(item => item.Id == "GT-EDIT-1"))
+            return;
+
         const string data = """{"goal":"Old criteria","doneWhen":"Old criteria","createdBy":"user","repos":[]}""";
 
         db.LocalItems.Add(new LocalItem { Id = "GT-EDIT-1", Kind = ItemKinds.Research, Vault = PowerLoomHost.Vault, Title = "Old title", Body = "Old", Status = ItemStatus.Done, Assignee = "agent:*", HeldBy = "[]", Data = data });
         db.LocalItems.Add(new LocalItem { Id = "GT-EDIT-2", Kind = ItemKinds.Research, Vault = PowerLoomHost.Vault, Title = "Running", Body = "Old", Status = ItemStatus.InProgress, Assignee = "agent:*", HeldBy = "[]", Data = data });
+        db.LocalItems.Add(new LocalItem { Id = "XT-EDIT-5", Kind = ItemKinds.Implement, Vault = PowerLoomHost.Vault, Title = "Fix", Body = "Old", Status = ItemStatus.Open, Assignee = "agent:*", HeldBy = "[]", Data = data });
         db.LocalItems.Add(new LocalItem { Id = "HT-EDIT-3", Kind = ItemKinds.Human, Vault = PowerLoomHost.Vault, Title = "Human", Body = "Old", Status = ItemStatus.Open, Assignee = "human", HeldBy = "[]" });
         await db.SaveChangesAsync();
     }

@@ -21,6 +21,9 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
 {
     public const int TitleMax = 120;
     public const int TextMax = 4_000;
+
+    // An implementation or a fix task may carry a long note: the fix task of a review lists every open comment with its answer.
+    public const int ImplementTextMax = 20_000;
     private const string CreatedBy = "user";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -47,6 +50,7 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         [ItemKinds.Review] = new("review", ItemKinds.Review, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "XT"),
         [ItemKinds.Demonstration] = new("demonstration", ItemKinds.Demonstration, PbiUse.Optional, OnePerPbi: false, NoPbiPrefix: "XT"),
         [ItemKinds.Docs] = new("docs", ItemKinds.Docs, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "WT"),
+        [ItemKinds.Fix] = new("fix", ItemKinds.Fix, PbiUse.Required, OnePerPbi: false, NoPbiPrefix: "XT"),
         [ItemKinds.VaultReview] = new("vault-review", ItemKinds.VaultReview, PbiUse.None, OnePerPbi: false, NoPbiPrefix: "VR"),
     };
 
@@ -73,16 +77,24 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         return Outcome<CreatedTask>.Success(new CreatedTask(id, task.PbiId));
     }
 
+    // A fix task is made from a review's open comments (review_createFixTask, the review page): a task form or a schedule would make one without them.
+    public static Problem? FromFormProblem(NewTask task) => TaskActions.StartedByHand.Contains(task.Type) ? Problem.Invalid($"A {task.Type} task is made from a review's open comments (review_createFixTask), not from the task form or a schedule.") : null;
+
     // Everything but a waiting task of the same type on the PBI: a schedule is saved before its ticks meet one.
     public async Task<Problem?> ProblemAsync(NewTask task, CancellationToken cancellation)
     {
+        var fromForm = FromFormProblem(task);
+
+        if (fromForm is not null)
+            return fromForm;
+
         var types = await TypesAsync(cancellation);
         var type = TypeOf(types, task);
 
         return type is null ? UnknownType(task, types) : await TypeProblemAsync(task, type, cancellation);
     }
 
-    private static Problem UnknownType(NewTask task, IReadOnlyList<UserTaskType> types) => Problem.Invalid($"Unknown task type {task.Type}; one of: {string.Join(", ", types.Select(known => known.Name))}.");
+    private static Problem UnknownType(NewTask task, IReadOnlyList<UserTaskType> types) => Problem.Invalid($"Unknown task type {task.Type}; one of: {string.Join(", ", types.Where(known => !TaskActions.StartedByHand.Contains(known.Kind)).Select(known => known.Name))}.");
 
     private async Task<Problem?> TypeProblemAsync(NewTask task, UserTaskType type, CancellationToken cancellation) => FieldsProblem(task, type) ?? await ContextProblemAsync(task, type, cancellation);
 
@@ -99,7 +111,7 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
     private static Problem? FieldsProblem(NewTask task, UserTaskType type)
     {
         return LengthProblem("Title", task.Title, TitleMax)
-            ?? LengthProblem("Description", task.Description, TextMax)
+            ?? LengthProblem("Description", task.Description, TextMaxOf(type.Kind))
             ?? RunConfigProblem(task)
             ?? PbiProblem(task, type);
     }
@@ -110,6 +122,8 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
 
         return problem is null ? null : Problem.Invalid(problem);
     }
+
+    public static int TextMaxOf(string kind) => kind is ItemKinds.Implement or ItemKinds.Fix ? ImplementTextMax : TextMax;
 
     internal static Problem? LengthProblem(string field, string text, int max)
     {

@@ -75,6 +75,43 @@ describe("RepoCache writes", () => {
     assert.match(readFileSync(join(work, "b.txt"), "utf8"), /^planned\r?\n$/);
   });
 
+  it("brings a branch that lives on the remote up to its tip by a fast-forward, keeps its own commits and refuses a branch that diverged", async () => {
+    const { remote, root } = remoteWithMain();
+    const cache = new RepoCache({ root: join(root, "cache"), refreshMinutes: 30 });
+    const repo = { name: "app", remoteUrl: remote, defaultBranch: "main" };
+    const seed = join(root, "seed");
+    const work = join(root, "work", "app");
+    const git = (args: string[], cwd: string) => execFileSync("git", args, { cwd, stdio: "pipe" }).toString().trim();
+    const pushFromSeed = (file: string) => {
+      writeFileSync(join(seed, file), "x\n");
+      git(["add", "."], seed);
+      git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", file], seed);
+      git(["push", "--quiet", "origin", "HEAD:feature/pr"], seed);
+    };
+
+    git(["checkout", "--quiet", "-b", "feature/pr"], seed);
+    pushFromSeed("first.txt");
+    await cache.acquire([repo]);
+    await cache.openBranchWorktree(repo, "feature/pr", "feature/pr", work);
+    pushFromSeed("second.txt");
+    await cache.followRemoteBranch(repo, "feature/pr", work);
+
+    const caughtUp = existsSync(join(work, "second.txt"));
+    const ownCommit = (writeFileSync(join(work, "own.txt"), "fix\n"), await cache.commitAll(work, "Fix", author));
+    await cache.followRemoteBranch(repo, "feature/pr", work);
+    const keptOwn = git(["rev-parse", "HEAD"], work) === ownCommit;
+
+    pushFromSeed("third.txt");
+
+    const refused = await cache.followRemoteBranch(repo, "feature/pr", work).then(() => null, (error: Error) => error.message);
+
+    assert.equal(caughtUp, true);
+    assert.equal(keptOwn, true);
+    assert.match(refused ?? "", /^Branch feature\/pr has commits that origin\/feature\/pr doesn't have, and origin\/feature\/pr has commits it doesn't .* Nothing was changed\.$/);
+    assert.equal(git(["rev-parse", "HEAD"], work), ownCommit);
+    assert.equal(existsSync(join(work, "third.txt")), false);
+  });
+
   it("holds a worktree for a person: git keeps it, and a switched branch isn't replaced until it is released", async () => {
     const { remote, root } = remoteWithMain();
     const cache = new RepoCache({ root: join(root, "cache"), refreshMinutes: 30 });

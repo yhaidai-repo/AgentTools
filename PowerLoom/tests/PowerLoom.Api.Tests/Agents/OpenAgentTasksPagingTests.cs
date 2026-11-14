@@ -50,8 +50,8 @@ public sealed class OpenAgentTasksPagingTests(PowerLoomHost host) : IAsyncLifeti
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        Assert.Equal(3, await OpenAgentTasks.CountAsync(db, Agent, [], CancellationToken.None));
-        Assert.Equal([$"{Prefix}1", $"{Prefix}2", $"{Prefix}3"], (await OpenAgentTasks.IdsAsync(db, Agent, [], CancellationToken.None)).Order().ToList());
+        Assert.Equal(3, await OpenAgentTasks.CountAsync(db, Agent, [], explicitRun: false, CancellationToken.None));
+        Assert.Equal([$"{Prefix}1", $"{Prefix}2", $"{Prefix}3"], (await OpenAgentTasks.IdsAsync(db, Agent, [], explicitRun: false, CancellationToken.None)).Order().ToList());
     }
 
     [Fact]
@@ -71,19 +71,40 @@ public sealed class OpenAgentTasksPagingTests(PowerLoomHost host) : IAsyncLifeti
         Assert.Equal(HeldTasks, await CountOpenAsync());
     }
 
-    private async Task<List<string>> ListAsync(IReadOnlyCollection<string> except, int take)
+    // A task a person starts by hand is part of the paged query's filter: it takes no place in a page of the schedule's dispatch (it
+    // would be the oldest one here), is never dispatched or held by it, and is listed for a person's run.
+    [Fact]
+    public async Task A_fix_task_takes_no_place_in_a_scheduled_page_and_is_never_dispatched_by_it()
+    {
+        await SeedAgentAsync();
+        await SeedTasksAsync([Task($"{Prefix}fix", minutesOld: 500, kind: ItemKinds.Fix), Task($"{Prefix}1", minutesOld: 20), Task($"{Prefix}2", minutesOld: 10)]);
+
+        var scheduledPage = await ListAsync([], take: 1);
+        var personsPage = await ListAsync([], take: 1, explicitRun: true);
+
+        await host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(Agent));
+
+        var fix = await LoadAsync($"{Prefix}fix");
+
+        Assert.Equal([$"{Prefix}1"], scheduledPage);
+        Assert.Equal([$"{Prefix}fix"], personsPage);
+        Assert.Equal((ItemStatus.Open, "[]"), (fix.Status, fix.HeldBy));
+        Assert.Equal(ItemStatus.InProgress, (await LoadAsync($"{Prefix}1")).Status);
+    }
+
+    private async Task<List<string>> ListAsync(IReadOnlyCollection<string> except, int take, bool explicitRun = false)
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var tasks = await OpenAgentTasks.ListAsync(db, Agent, [], except, take, CancellationToken.None);
+        var tasks = await OpenAgentTasks.ListAsync(db, Agent, [], explicitRun, except, take, CancellationToken.None);
 
         return tasks.Select(task => task.Id).ToList();
     }
 
-    private static LocalItem Task(string id, int minutesOld, bool needsWeb = false, ItemStatus status = ItemStatus.Open) => new()
+    private static LocalItem Task(string id, int minutesOld, bool needsWeb = false, ItemStatus status = ItemStatus.Open, string kind = ItemKinds.Research) => new()
     {
         Id = id,
-        Kind = ItemKinds.Research,
+        Kind = kind,
         Vault = PowerLoomHost.Vault,
         Title = id,
         Status = status,

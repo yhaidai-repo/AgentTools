@@ -230,6 +230,107 @@ public sealed class SyncPullRequestsTests(PowerLoomHost host)
         }
     }
 
+    // One event per PR and check, whatever the number of comments (user decision 2026-11-14): a flow gets one task per PR per sync.
+    [Fact]
+    public async Task All_the_reviewers_new_comments_of_a_PR_in_one_sync_are_one_event_that_lists_them_and_none_comes_twice()
+    {
+        await ConfigureAsync();
+
+        try
+        {
+            var ado = host.Host.Services.GetRequiredService<FakeAdoClientFactory>().Client;
+            var reviewedAt = DateTime.UtcNow.AddHours(-1);
+
+            ado.PullRequests = [PullRequest(7711, "POS", "sam@x.io", "c1")];
+            ado.Threads[7711] = [];
+
+            await Sync();
+            await MarkReviewedAsync(7711, reviewedAt);
+
+            ado.Threads[7711] =
+            [
+                new AdoThreadComment(1, 1, "lee@x.io", DateTime.UtcNow, "Missing a null check", "/src/Orders.cs", 12),
+                new AdoThreadComment(2, 1, "kim@x.io", DateTime.UtcNow, "Name this better", "/src/Names.cs", 3),
+                new AdoThreadComment(2, 2, "lee@x.io", DateTime.UtcNow, "Agreed, rename it"),
+                new AdoThreadComment(3, 1, "kim@x.io", DateTime.UtcNow, "Is the PR description up to date?"),
+            ];
+
+            var first = await Sync();
+            var again = await Sync();
+
+            var batch = Assert.Single(first.Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.PrNewComment && message.Payload.PrId == 7711);
+
+            Assert.Equal([1, 2, 3], batch.Payload.Threads);
+            Assert.Equal(
+                [(1, 1, "lee@x.io", "/src/Orders.cs", (int?)12, "Missing a null check"), (2, 1, "kim@x.io", "/src/Names.cs", 3, "Name this better"), (2, 2, "lee@x.io", null, null, "Agreed, rename it"), (3, 1, "kim@x.io", null, null, "Is the PR description up to date?")],
+                batch.Payload.Comments!.Select(comment => (comment.ThreadId, comment.CommentId, comment.Author, comment.File, comment.Line, comment.Text)));
+            Assert.DoesNotContain(again.Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.PrNewComment && message.Payload.PrId == 7711);
+
+            // A later comment is a batch of its own that never repeats the earlier ones.
+            ado.Threads[7711] = [.. ado.Threads[7711], new AdoThreadComment(1, 2, "lee@x.io", DateTime.UtcNow, "One more")];
+
+            var next = await Sync();
+            var later = Assert.Single(next.Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.PrNewComment && message.Payload.PrId == 7711);
+
+            Assert.Equal(["One more"], later.Payload.Comments!.Select(comment => comment.Text));
+            Assert.NotEqual(batch.SubjectKey, later.SubjectKey);
+            Assert.Empty(await ReviewTasksAsync(7711));
+        }
+        finally
+        {
+            await SyncTestState.ResetAsync(host);
+        }
+    }
+
+    // A comment is remembered as seen only after its event went out: a failed bug lookup leaves it new for the next check.
+    [Fact]
+    public async Task A_failure_while_raising_a_reviewers_comment_leaves_it_new_for_the_next_check()
+    {
+        await ConfigureAsync();
+        await SeedParentAsync(7720);
+
+        var ado = host.Host.Services.GetRequiredService<FakeAdoClientFactory>().Client;
+
+        try
+        {
+            ado.WorkItems = [WorkItemMapperTests.Item(7722, 1, """{"System.WorkItemType":"Task","System.Title":"[BUG] Found in review","System.Parent":7720,"System.State":"New","System.Description":"<p>steps</p>"}""")];
+            ado.PullRequests = [PullRequest(7721, "POS", "sam@x.io", "c1")];
+            ado.Threads[7721] = [];
+
+            await Sync();
+            await MarkReviewedAsync(7721, DateTime.UtcNow.AddHours(-1));
+
+            ado.Threads[7721] = [new AdoThreadComment(1, 1, "lee@x.io", DateTime.UtcNow, "Same finding as #7722"), new AdoThreadComment(2, 1, "lee@x.io", DateTime.UtcNow, "Rename this variable")];
+            ado.FailFullWorkItemReads = true;
+
+            await Assert.ThrowsAnyAsync<Exception>(Sync);
+
+            Assert.DoesNotContain("2:1", await SeenCommentsAsync(7721));
+
+            ado.FailFullWorkItemReads = false;
+
+            var again = await Sync();
+            var raised = Assert.Single(again.Sent.MessagesOf<SyncTriggerRaised>(), message => message.Trigger == FlowTriggers.PrNewComment && message.Payload.PrId == 7721);
+
+            Assert.Contains("2:1", await SeenCommentsAsync(7721));
+            Assert.Equal([2], raised.Payload.Threads);
+        }
+        finally
+        {
+            ado.FailFullWorkItemReads = false;
+            await SyncTestState.ResetAsync(host);
+            await SyncTestState.ForgetPbisAsync(host, 7720, 7722);
+        }
+    }
+
+    private async Task<List<string>> SeenCommentsAsync(int prId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var seen = await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().CodeReviews.AsNoTracking().Where(review => review.PrId == prId).Select(review => review.SeenComments).SingleAsync();
+
+        return seen is null ? [] : JsonSerializer.Deserialize<List<string>>(seen)!;
+    }
+
     // QA writes a comment and a Bug for one finding (user decision 2026-11-09): the comment is the bug's.
     [Fact]
     public async Task A_reviewers_comment_that_references_a_bug_raises_no_event_while_the_other_comments_do()

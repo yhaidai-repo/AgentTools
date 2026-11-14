@@ -1,3 +1,4 @@
+using PowerLoom.Features.Docs.CodeRules;
 using PowerLoom.Features.Docs.Facts;
 using PowerLoom.Features.Docs.Records;
 
@@ -9,6 +10,9 @@ public static class DocsFeature
     {
         services.AddScoped<RecordSources>();
         services.AddScoped<ChatRecords>();
+        services.AddScoped<CodeRules.CodeRules>();
+        services.AddSingleton<ReviewRulesMigration>();
+        services.AddHostedService<ReviewRulesMigrator>();
         services.AddScoped<FactSettingsStore>();
         services.AddScoped<FactRecheckDates>();
         services.AddScoped<FactProposals>();

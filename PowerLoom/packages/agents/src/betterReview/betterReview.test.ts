@@ -16,12 +16,20 @@ import type { BetterReviewContext } from "./models/BetterReviewContext";
 import type { BetterReviewRun } from "./models/BetterReviewRun";
 import type { ReviewMode } from "./models/ReviewMode";
 import { renderSummary } from "./renderSummary";
-import { parseReviewRules, reviewRulesPath } from "@powerloom/core";
-import { appendReviewRules } from "./reviewRules";
+import { GLOBAL_CODE_RULES_PATH, parseCodeRules, codeRulesPath } from "@powerloom/core";
 import { followUpScope } from "./reviewScope";
 import { commentKeys, lastCommentIds, reviewerNotesWithCarried } from "./threadsSeen";
 
 type CommentRow = typeof reviewComment.$inferSelect;
+
+type NoteRule = { id: string; title: string; appliesTo: string; category?: string };
+
+// A code rules note as the API writes it, for the rules a run reads (the writing is the API's, tested in PowerLoom.Api.Tests).
+function noteOf(...rules: NoteRule[]): string {
+  return rules.map((rule) => `## ${rule.category ?? "Data access"}\n### ${rule.id} ${rule.title}\n> **Active** · lesson · Created: 2026-10-16\n- Applies to: ${rule.appliesTo}`).join("\n\n");
+}
+
+const RULE = { category: "Data access", scope: "repo" as const };
 
 const HEAD = "bbbbbbbbbbbbbbbb";
 const BASE = "aaaaaaaaaaaaaaaa";
@@ -57,7 +65,7 @@ async function runWith(options: { comments?: CommentRow[]; threads?: AdoPrThread
       earlierComments: options.comments ?? [],
       linkedPbis: [],
       pbiTexts: [],
-      rules: { path: reviewRulesPath("Repo"), rules: options.rules ? parseReviewRules(options.rules) : [], writable: true },
+      rules: { path: codeRulesPath("Repo"), globalPath: GLOBAL_CODE_RULES_PATH, rules: options.rules ? parseCodeRules(options.rules) : [] },
       otherReviews: { threads: options.threads ?? [] },
       research: [],
       previous: options.previous ?? null,
@@ -150,47 +158,6 @@ describe("answered outdated comments", () => {
   });
 });
 
-describe("review rules note", () => {
-  it("appends rules with the next free id and reads which are active", () => {
-    const first = appendReviewRules(null, "Repo", [{ kind: "decision", rule: "Don't ask for paging on admin lists", appliesTo: "Api/Admin", reason: "under 100 rows", source: "PR 7, RC-7-001", sourceText: "they stay small" }], "2026-10-16");
-    const retired = first.text.replace("## RV-001", "## [RESOLVED] RV-001");
-    const second = appendReviewRules(retired, "Repo", [{ kind: "lesson", rule: "Check AdminOnly on new admin endpoints", appliesTo: "Api/Admin", reason: "missed once", source: "PR 8, ADO thread 3 by Dana", sourceText: "no policy?" }], "2026-10-17");
-    const rules = parseReviewRules(second.text);
-
-    assert.deepEqual(first.ids, ["RV-001"]);
-    assert.deepEqual(second.ids, ["RV-002"]);
-    assert.deepEqual(rules.map((rule) => [rule.id, rule.active]), [["RV-001", false], ["RV-002", true]]);
-    assert.match(second.text, /^title: Review rules – Repo$/m);
-  });
-
-  it("keeps one lesson taken from five threads as one rule with five sources", () => {
-    const lesson = { kind: "lesson" as const, rule: "Flag value tuples in added code; ask for a small record", appliesTo: "C# code added by a PR", reason: "the team's style", sourceText: "use a record" };
-    const drafts = [41, 42, 43, 44, 45].map((thread) => ({ ...lesson, source: `PR 9, ADO thread ${thread} by Dana (RUN-5)` }));
-    const appended = appendReviewRules(null, "Repo", drafts, "2026-10-29");
-    const rules = parseReviewRules(appended.text);
-
-    assert.deepEqual(appended.ids, ["RV-001", "RV-001", "RV-001", "RV-001", "RV-001"]);
-    assert.equal(rules.length, 1);
-    assert.equal(appended.rewrite, false);
-    assert.match(rules[0].text, /^- Source: PR 9, ADO thread 41 by Dana \(RUN-5\); .*ADO thread 45 by Dana \(RUN-5\)$/m);
-  });
-
-  it("adds a source to the active rule the note has, never to a retired one", () => {
-    const decision = { kind: "decision" as const, rule: "Don't ask for paging on admin lists", appliesTo: "Api/Admin", reason: "small", source: "PR 1, RC-1-001", sourceText: "small" };
-    const retired = appendReviewRules(null, "Repo", [decision], "2026-10-16").text.replace("> **Active**", "> **Retired**");
-    const first = appendReviewRules(retired, "Repo", [{ ...decision, source: "PR 2, RC-2-001" }], "2026-10-17");
-    const second = appendReviewRules(first.text, "Repo", [{ ...decision, rule: "don't ask for paging on admin lists.", source: "PR 3, RC-3-001" }], "2026-10-18");
-
-    assert.deepEqual([first.ids, first.rewrite], [["RV-002"], false]);
-    assert.deepEqual([second.ids, second.rewrite, second.suffix], [["RV-002"], true, ""]);
-    assert.match(second.text, /^- Source: PR 2, RC-2-001; PR 3, RC-3-001$/m);
-  });
-
-  it("keeps a repo name safe as a file name", () => {
-    assert.equal(reviewRulesPath("POS Internal/x"), "review-rules/POS-Internal-x.md");
-  });
-});
-
 describe("follow-up scope", () => {
   it("reviews only the PR's files changed since the anchor and lists the rest as unchanged", () => {
     const scope = followUpScope([file("a.ts"), file("b.ts")], [file("a.ts", 2), file("from-main.ts")], BASE, 3000);
@@ -222,10 +189,10 @@ describe("Better Review tools", () => {
   });
 
   it("takes a decision rule only from the user's answer, and not twice", async () => {
-    const rules = appendReviewRules(null, "Repo", [{ kind: "decision", rule: "Don't ask for paging on admin lists", appliesTo: "all", reason: "small", source: "PR 1, RC-1-001", sourceText: "small" }], "2026-10-16").text;
+    const rules = noteOf({ id: "RV-001", title: "Don't ask for paging on admin lists", appliesTo: "all" });
     const run = await runWith({ comments: [comment(), comment({ id: "RC-7-002", status: "answered", answerMd: "Admin lists stay small, no paging." })], rules });
     const update = tool(run, "update_comment");
-    const rule = { rule: "Don't ask for paging on admin lists", applies_to: "Api/Admin", reason: "they stay small" };
+    const rule = { rule: "Don't ask for paging on admin lists", applies_to: "Api/Admin", reason: "they stay small", ...RULE };
 
     assert.ok((await update.handler({ id: "RC-7-001", action: "withdraw", reply: "ok", decision_rule: rule })).isError);
     assert.match((await update.handler({ id: "RC-7-002", action: "withdraw", reply: "ok", decision_rule: rule })).text, /RV-001 already says this/);
@@ -240,18 +207,18 @@ describe("Better Review tools", () => {
 
     assert.ok((await assess.handler({ thread_id: 31, verdict: "missed", note: "real" })).isError);
     assert.ok((await assess.handler({ thread_id: 99, verdict: "not_applicable", note: "-" })).isError);
-    assert.ok(!(await assess.handler({ thread_id: 31, verdict: "missed", note: "real", rule: { rule: "Check AdminOnly on new admin endpoints", applies_to: "Api/Admin", reason: "missed in PR 7" } })).isError);
+    assert.ok(!(await assess.handler({ thread_id: 31, verdict: "missed", note: "real", rule: { rule: "Check AdminOnly on new admin endpoints", applies_to: "Api/Admin", reason: "missed in PR 7", ...RULE } })).isError);
     assert.equal(run.draft.rules[0].kind, "lesson");
     assert.match(run.draft.rules[0].source, /ADO thread 31 by Dana/);
   });
 
   it("takes the same lesson from a second thread as a source of the first, and names the rule the repo has", async () => {
-    const rules = appendReviewRules(null, "Repo", [{ kind: "lesson", rule: "Check AdminOnly on new admin endpoints", appliesTo: "Api/Admin", reason: "missed", source: "PR 1, ADO thread 1 by Dana", sourceText: "policy?" }], "2026-10-16").text;
+    const rules = noteOf({ id: "RV-001", title: "Check AdminOnly on new admin endpoints", appliesTo: "Api/Admin" });
     const run = await runWith({ threads: [thread(31, "No policy?"), thread(32, "Still no policy?"), thread(33, "Tuples again")], rules });
     const assess = tool(run, "assess_reviewer_comment");
-    const tuples = { rule: "Flag value tuples in added code", applies_to: "Api", reason: "style" };
+    const tuples = { rule: "Flag value tuples in added code", applies_to: "Api", reason: "style", ...RULE };
 
-    assert.match((await assess.handler({ thread_id: 31, verdict: "missed", note: "real", rule: { rule: "Check AdminOnly on new admin endpoints", applies_to: "Api/Admin", reason: "again" } })).text, /the rule is RV-001/);
+    assert.match((await assess.handler({ thread_id: 31, verdict: "missed", note: "real", rule: { rule: "Check AdminOnly on new admin endpoints", applies_to: "Api/Admin", reason: "again", ...RULE } })).text, /the rule is RV-001/);
     assert.ok(!(await assess.handler({ thread_id: 33, verdict: "missed", note: "real", rule: tuples })).isError);
     assert.match((await assess.handler({ thread_id: 32, verdict: "missed", note: "real", rule: tuples })).text, /the rule is the rule from PR 7, ADO thread 33/);
     assert.match((await assess.handler({ thread_id: 32, verdict: "missed", note: "real", rule: { ...tuples, rule: "Flag value tuples in all added code" } })).text, /already says this.*word for word/);
@@ -259,9 +226,9 @@ describe("Better Review tools", () => {
   });
 
   it("names the rules a new one may contradict", async () => {
-    const rules = appendReviewRules(null, "Repo", [{ kind: "lesson", rule: "Return service errors without HTTP status codes", appliesTo: "Services", reason: "layering", source: "PR 1, ADO thread 1 by Dana", sourceText: "no codes" }], "2026-10-16").text;
+    const rules = noteOf({ id: "RV-001", title: "Return service errors without HTTP status codes", appliesTo: "Services" });
     const run = await runWith({ threads: [thread(31, "Use a 409 here")], rules });
-    const result = await tool(run, "assess_reviewer_comment").handler({ thread_id: 31, verdict: "missed", note: "real", rule: { rule: "Build service errors with HTTP status codes 400/409", applies_to: "Services", reason: "clients" } });
+    const result = await tool(run, "assess_reviewer_comment").handler({ thread_id: 31, verdict: "missed", note: "real", rule: { rule: "Build service errors with HTTP status codes 400/409", applies_to: "Services", reason: "clients", ...RULE } });
 
     assert.match(result.text, /may contradict RV-001/);
   });
@@ -293,7 +260,7 @@ describe("Better Review tools", () => {
 });
 
 describe("reviewer threads in a follow-up", () => {
-  const weighed = { commit: BASE, summaryMd: null, reviewerNotes: [{ threadId: 1, verdict: "covered" as const, coveredBy: "RC-7-001", note: "same as ours" }, { threadId: 2, verdict: "disagree" as const, coveredBy: null, note: "the cache is per request" }], threadsSeen: { "1": 1, "2": 1 } };
+  const weighed = { commit: BASE, summaryMd: null, reviewerNotes: [{ threadId: 1, verdict: "covered" as const, coveredBy: "RC-7-001", note: "same as ours", suggestedReply: null }, { threadId: 2, verdict: "disagree" as const, coveredBy: null, note: "the cache is per request", suggestedReply: null }], threadsSeen: { "1": 1, "2": 1 } };
 
   function answered(id: number): AdoPrThread {
     const base = thread(id, "why a cache here?");
@@ -309,7 +276,7 @@ describe("reviewer threads in a follow-up", () => {
     assert.ok(refused.isError);
     assert.match(refused.text, /assess_reviewer_comment: 2, 3/);
 
-    await tool(run, "assess_reviewer_comment").handler({ thread_id: 2, verdict: "disagree", note: "still per request" });
+    await tool(run, "assess_reviewer_comment").handler({ thread_id: 2, verdict: "disagree", note: "still per request", suggested_reply: "The cache lives for one request only." });
     await tool(run, "assess_reviewer_comment").handler({ thread_id: 3, verdict: "not_applicable", note: "naming is fine" });
 
     assert.ok(!(await summary.handler(SUMMARY)).isError);
@@ -334,7 +301,7 @@ describe("reviewer threads in a follow-up", () => {
 
 describe("Better Review summary and prompt", () => {
   it("renders the reviewer notes", () => {
-    const text = renderSummary({ verdict: "not_ready", assessment: "a", status: "complete", goals: [], criteria: [], businessLogic: "b", risks: [], notReviewed: [], nextReason: "c" }, [{ threadId: 3, verdict: "covered", coveredBy: "RC-7-004", note: "same point" }]);
+    const text = renderSummary({ verdict: "not_ready", assessment: "a", status: "complete", goals: [], criteria: [], businessLogic: "b", risks: [], notReviewed: [], nextReason: "c" }, [{ threadId: 3, verdict: "covered", coveredBy: "RC-7-004", note: "same point", suggestedReply: null }]);
 
     assert.match(text, /Thread 3: covered by RC-7-004/);
   });
@@ -342,7 +309,7 @@ describe("Better Review summary and prompt", () => {
   it("starts from the shared framework", async () => {
     const prompt = await loadPrompt("better-review", { team: "Core" });
 
-    assert.match(prompt.version, /^v5\+framework\./);
+    assert.match(prompt.version, /^v6\+framework\./);
     assert.match(prompt.text, /## How you work/);
     assert.match(prompt.text, /Better Review of the Core team/);
   });
@@ -359,4 +326,121 @@ describe("BetterReviewWriter inputProblem", () => {
   it("lets a queued review start", () => {
     assert.equal(writer.inputProblem({ id: "XT-003", data: { prId: 12, commit: "abc" } } as never), null);
   });
+});
+
+describe("code rules: categories, scope, examples and replies", () => {
+  it("refuses a category that is neither listed nor in the notes unless the input says why, and keeps the spelling of a known one", async () => {
+    const run = await runWith({ threads: [thread(31, "Use a transaction here")] });
+    const assess = tool(run, "assess_reviewer_comment");
+    const input = { thread_id: 31, verdict: "missed", note: "real", rule: { rule: "Wrap multi-table writes in one transaction", applies_to: "Services", reason: "partial writes", scope: "repo" } };
+
+    assert.match((await assess.handler({ ...input, rule: { ...input.rule, category: "Transactions" } })).text, /isn't a category yet.*Data access.*category_reason/s);
+    assert.ok(!(await assess.handler({ ...input, rule: { ...input.rule, category: "Transactions", category_reason: "none of the starter ones is about transactions" } })).isError);
+    assert.deepEqual([run.draft.rules[0].category, run.draft.rules[0].categoryReason], ["Transactions", "none of the starter ones is about transactions"]);
+    assert.ok(!(await assess.handler({ ...input, rule: { ...input.rule, category: "data ACCESS" } })).isError);
+    assert.deepEqual([run.draft.rules[0].category, run.draft.rules[0].categoryReason], ["Data access", null]);
+  });
+
+  it("knows the categories the notes already have, global ones included", async () => {
+    const note = ["## Domain rules", "### GR-001 Money is decimal", "> **Active** · lesson · Created: 2026-11-14", "- Applies to: all"].join("\n");
+    const run = await runWith({ threads: [thread(31, "use decimal")], rules: note });
+    const result = await tool(run, "assess_reviewer_comment").handler({ thread_id: 31, verdict: "missed", note: "real", rule: { rule: "Round money to 2 places", applies_to: "Billing", reason: "cents", category: "domain RULES", scope: "global" } });
+
+    assert.ok(!result.isError, result.text);
+    assert.deepEqual([run.draft.rules[0].category, run.draft.rules[0].scope], ["Domain rules", "global"]);
+  });
+
+  it("files a rule under the scope of the known rule it repeats, so its source joins that rule", async () => {
+    const note = ["## Security", "### GR-001 Never log a token", "> **Active** · lesson · Created: 2026-11-14", "- Applies to: all"].join("\n");
+    const run = await runWith({ threads: [thread(31, "no tokens in logs")], rules: note });
+    const result = await tool(run, "assess_reviewer_comment").handler({ thread_id: 31, verdict: "missed", note: "real", rule: { rule: "Never log a token", applies_to: "all", reason: "secrets", category: "Security", scope: "repo" } });
+
+    assert.match(result.text, /the rule is GR-001/);
+    assert.equal(run.draft.rules[0].scope, "global");
+  });
+
+  it("checks a new rule against the global rules too", async () => {
+    const note = ["## Naming", "### GR-001 Name queues after their consumer", "> **Active** · lesson · Created: 2026-11-14", "- Applies to: Messaging"].join("\n");
+    const run = await runWith({ threads: [thread(31, "queue name")], rules: note });
+    const result = await tool(run, "assess_reviewer_comment").handler({ thread_id: 31, verdict: "missed", note: "real", rule: { rule: "Name the queues after their consumers", applies_to: "Messaging", reason: "clarity", category: "Naming", scope: "repo" } });
+
+    assert.match(result.text, /GR-001 already says this/);
+  });
+
+  it("requires a suggested reply for disagree, stores it with the note and keeps it when the verdict carries over", async () => {
+    const reply = "Thanks! The cache lives for one request only (Repo/src/a.ts:4), so it can't go stale.";
+    const run = await runWith({ threads: [thread(31, "Use a cache here")] });
+    const assess = tool(run, "assess_reviewer_comment");
+
+    assert.match((await assess.handler({ thread_id: 31, verdict: "disagree", note: "per request" })).text, /disagree needs suggested_reply/);
+    assert.ok(!(await assess.handler({ thread_id: 31, verdict: "disagree", note: "per request", suggested_reply: reply })).isError);
+    assert.equal(run.draft.reviewerNotes[0].suggestedReply, reply);
+
+    const carried = reviewerNotesWithCarried({ ...run.context!, previous: { commit: BASE, summaryMd: null, reviewerNotes: run.draft.reviewerNotes, threadsSeen: { "31": 1 } } }, []);
+
+    assert.equal(carried[0].suggestedReply, reply);
+  });
+
+  it("takes a suggested reply on other verdicts when a thread settles a decision, and none otherwise", async () => {
+    const run = await runWith({ threads: [thread(31, "why no paging?"), thread(32, "nit")] });
+    const assess = tool(run, "assess_reviewer_comment");
+
+    await assess.handler({ thread_id: 31, verdict: "not_applicable", note: "admin lists are small", suggested_reply: "Admin lists hold under 100 rows, so we skip paging.", rule: { rule: "Don't ask for paging on admin lists", applies_to: "Api/Admin", reason: "small", category: "Performance", scope: "repo" } });
+    await assess.handler({ thread_id: 32, verdict: "not_applicable", note: "a nit" });
+
+    assert.deepEqual(run.draft.reviewerNotes.map((note) => note.suggestedReply), ["Admin lists hold under 100 rows, so we skip paging.", null]);
+    assert.equal(run.draft.rules[0].kind, "decision");
+  });
+
+  it("shows the repo's and the global rules by category in the first message", async () => {
+    const note = ["## Naming", "### RV-001 Name queues after their consumer", "> **Active** · lesson · Created: 2026-11-14", "- Applies to: Messaging", "", "### GR-001 Name things well", "> **Active** · decision · Created: 2026-11-14", "- Applies to: all"].join("\n");
+    const run = await runWith({ rules: note });
+    const message = buildBetterReviewMessage(run.context!, run.checkout!, { reviewed: [], skipped: [] }, run.mode, []);
+
+    assert.match(message, /<code-rules>/);
+    assert.match(message, /# Rules of Repo \(code-rules\/Repo\.md\)\n\n## Naming\n\n### RV-001/);
+    assert.match(message, /# Global rules, every repo of the vault \(code-rules\/global\.md\)\n\n## Naming\n\n### GR-001/);
+  });
+});
+
+describe("code rules: later review findings", () => {
+  const known = ["## Security", "### RV-001 Never log a token", "> **Active** · lesson · Created: 2026-11-14", "- Applies to: all"].join("\n");
+
+  it("checks the same rule before the category: a rule the note has needs no category of its own and keeps the known one", async () => {
+    const run = await runWith({ threads: [thread(31, "no tokens in logs")], rules: known });
+    const result = await tool(run, "assess_reviewer_comment").handler({ thread_id: 31, verdict: "missed", note: "real", rule: { rule: "Never log a token", applies_to: "all", reason: "secrets", category: "Brand new", scope: "repo" } });
+
+    assert.ok(!result.isError, result.text);
+    assert.deepEqual([run.draft.rules[0].category, run.draft.rules[0].categoryReason, run.draft.rules[0].scope], ["Security", null, "repo"]);
+  });
+
+  it("needs a new category's reason for each note: another scope's draft doesn't carry it over", async () => {
+    const run = await runWith({ threads: [thread(31, "one"), thread(32, "two"), thread(33, "three")] });
+    const assess = tool(run, "assess_reviewer_comment");
+    const rule = { applies_to: "Api", reason: "why", category: "Transactions" };
+
+    assert.ok(!(await assess.handler({ thread_id: 31, verdict: "missed", note: "real", rule: { ...rule, rule: "Wrap writes in a transaction", category_reason: "none covers transactions", scope: "global" } })).isError);
+    assert.match((await assess.handler({ thread_id: 32, verdict: "missed", note: "real", rule: { ...rule, rule: "Roll back on a failed write", scope: "repo" } })).text, /isn't a category yet/);
+    assert.ok(!(await assess.handler({ thread_id: 33, verdict: "missed", note: "real", rule: { ...rule, rule: "Keep transactions short", scope: "global" } })).isError);
+    assert.deepEqual(run.draft.rules.map((draft) => [draft.scope, draft.categoryReason]), [["global", "none covers transactions"], ["global", null]]);
+  });
+
+  it("takes a rule recorded before categories and scopes when the draft is rebuilt, as a General rule of the repo", async () => {
+    const run = await runWith({ threads: [thread(31, "No AdminOnly policy on this endpoint?")] });
+    const assess = tool(run, "assess_reviewer_comment");
+    const old = { rule: "Wrap writes in a transaction", applies_to: "Api", reason: "why" } as never;
+
+    assert.ok(!(await assess.replayHandler!({ thread_id: 31, verdict: "missed", note: "real", rule: old })).isError);
+    assert.deepEqual(run.draft.rules.map((draft) => [draft.scope, draft.category, draft.categoryReason]), [["repo", "General", null]]);
+  });
+
+  it("takes an old disagree call without a suggested reply when the draft is rebuilt, and holds a live one to it", async () => {
+    const run = await runWith({ threads: [thread(31, "Use a cache here")] });
+    const assess = tool(run, "assess_reviewer_comment");
+
+    assert.match((await assess.handler({ thread_id: 31, verdict: "disagree", note: "per request" })).text, /disagree needs suggested_reply/);
+    assert.ok(!(await assess.replayHandler!({ thread_id: 31, verdict: "disagree", note: "per request" })).isError);
+    assert.equal(run.draft.reviewerNotes[0].suggestedReply, null);
+  });
+
 });

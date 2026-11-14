@@ -181,6 +181,10 @@ export class WorkspaceResolver {
     await this.options.sandboxPrep.repair(worktree);
     await this.repos.openBranchWorktree(workspace.repo, workspace.baseBranch, workspace.branch, worktree);
 
+    if (workspace.followsRemote) {
+      await this.repos.followRemoteBranch(workspace.repo, workspace.branch, worktree);
+    }
+
     if (workspace.gsd || sandboxedRunId !== null) {
       await this.requireBaseControlFiles(workspace, worktree);
     }

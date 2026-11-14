@@ -1,0 +1,67 @@
+# Code rules
+
+The team's code rules live in the vault, next to its notes, in `code-rules/`. Better Review writes them from what a review learns, you edit them, and Better Review, planning and implementation read them before they review, plan or code. Stage 1 (backend, MCP, prompts, the fix action) is built; the review page's reply copy button, the "Fix all in a task" button and the rule links are stage 2.
+
+## Files and format
+- `code-rules/<repo>.md` holds one repo's rules, ids `RV-nnn`. `code-rules/global.md` holds the rules for every repo of the vault, ids `GR-nnn` (global means global per vault). A repo named `global` keeps its rules in `code-rules/repo-global.md`.
+- Each note has `## <Category>` sections with `### <ID> <instruction>` records under them. Starter categories: Naming, Layout and style, Architecture and layering, Data access, Error handling, Concurrency, Security, Performance, Testing, Messaging, Database scripts, Tooling and analyzers. An agent may add a category when none fits; the reason is written under its heading (`New category: …`). A record before any section reads as `General`.
+- A record:
+
+  ````markdown
+  ### RV-007 Filter in the query, not in memory
+  > **Active** · lesson · Created: 2026-11-14
+  - Applies to: Repositories
+  - Why: loads whole tables
+  - Source: PR 6322, ADO thread 41 by Dana (RUN-12)
+  - Quote: "filter in sql"
+
+  **Example**
+
+  Do:
+
+  ```csharp
+  db.Orders.Where(order => order.Open)
+  ```
+
+  Don't:
+
+  ```csharp
+  db.Orders.ToList().Where(order => order.Open)
+  ```
+  ````
+
+  The status line is `Active`, then `decision` (a fix the person declined and the agent accepted) or `lesson` (a point another reviewer caught that the review missed). The **Example** with its Do (and optional Don't) block is optional; a longer fence is used when the code holds backticks.
+- Retire a rule with `[RESOLVED]` in its heading (`### [RESOLVED] RV-007 …`) or a status other than Active (`> **Retired**`). Retired rules stay in the note and are never read as active; ids are never reused. Headings inside a fenced code block are not headings.
+- A person edits a note freely. Better Review appends at the end of a category's section (a new section at the end of the note for a new category), adds a source to a rule it learns again, and rewrites a note only when it must (re-reading right before the write and retrying when the note changed).
+
+## Migration
+At every start PowerLoom's API moves each vault's `review-rules/<repo>.md` to `code-rules/<repo>.md` (`ReviewRulesMigrator`, a hosted service, C#): the records go under `## General` as `###` records with their ids, the title and tag say code rules. A note whose target exists is left alone (the start logs that it was left for you to merge), the target is created only when there is none, so a second run, or two PowerLoom processes starting at once, change nothing. An emptied `review-rules` folder is removed. Re-sort the migrated rules into categories in the note, or in a vault review.
+
+## Writing (Better Review) and the single write API
+`update_comment` (`decision_rule`) and `assess_reviewer_comment` (`rule`) take, besides the rule, its applies-to and reason:
+- `category`: a starter category, one the note the rule goes to already has (any casing), or a new one with `category_reason`. Anything else is refused.
+- `scope`: `repo` (default) or `global`. A global rule goes to `code-rules/global.md` with the next `GR` id. A rule that repeats a known rule (same instruction and applies-to) takes that rule's scope and category and adds its source to it.
+- `example`: `{ language, do, dont? }`.
+- The similar-rule check and the conflict check run in the agent over the repo's and the global rules and over the rules the run drafted already.
+
+The notes are written by PowerLoom's API only (the single write API): Better Review's commit posts the run's rules to `POST /api/vaults/{vault}/code-rules/append` (`Features/Docs/CodeRules`, C#), once per scope, and the agent runner writes no note. The API reads the note, adds each rule under its category (a new section for a new category, with its reason), numbers it (`RV-nnn` or `GR-nnn`, never reused), merges a repeated rule's source (once per thread), and writes the note back under the note's lock file (`.<note>.lock`, the one every writer of a note takes), so appends at the same time get distinct ids and a person's edit is never overwritten. A draft carries an identity (a hash of the task and the rule): a retried commit adds nothing twice. The note's own line endings are kept. When the API writes nothing (a vault that isn't mounted, a note that stays busy) the answer is a refusal: the rules stay in the review's details (`rulesSaved` false, `rulesProblem` says why).
+
+## Suggested replies
+`assess_reviewer_comment` takes `suggested_reply`: required for the verdict `disagree`, optional for the others when the thread settles a decision not to fix. It is short, polite, in the person's voice and cites the rule or the code. It is stored on the reviewer note in the review's `details.reviewerNotes` (`suggestedReply`), carried with the verdict while the thread doesn't change. Nothing is posted to Azure DevOps; the review page shows it with a copy button in stage 2.
+
+## Reading
+- `read_code_rules` (agent tool): the active rules of the repos the run opened plus the global ones, grouped by category, optionally narrowed by `category` or by the `path` of a file (rules whose "Applies to" names its folders, file or language, and the general ones). It is the shared grant **Read code rules** (key `readCodeRules`), on by default for Better Review, planning and implementation, and switchable for any other agent in Config → Tools. It is not an owned action: an owner is one agent and always on, so it could not be given to others.
+- `codeRules_read` (MCP, read-only): the same for a chat: `repos`, `category`, `path`. Like `codeRules_check` it reads the chat's own vault, whatever vault the call names (the tools take no `vault`).
+- `codeRules_check` (MCP, read-only, formerly `reviewRules_check`): duplicates, conflict candidates (the global rules included) and a coding skill's coverage.
+
+## One fix task for all open comments
+`review_createFixTask` (command `review.createFixTask`, `vault` and `prId`) asks PowerLoom's API (`POST /api/reviews/{prId}/fix-task`, `Features/Reviews/FixTask`) to make one task of the new action **Fix** (`fix`). It is made by the user only: nothing creates it by itself, and stage 2 adds the button on the review page.
+- **The task:** it belongs to the PBI among the work items the PR links (a PBI first, else a bug, else any other); its note names the PR and **its source branch** and lists every open comment (open or answered): id, file and line, the issue and the person's answer. Withdrawn, fixed and outdated comments are left out, and so are comments an open fix task (open, in progress or blocked) already lists (the note's last line, `<!-- review-fix pr=<id> comments=<ids> -->`, says which). With nothing left, no PBI, or an unknown PR it is refused with the reason. A fix task takes a note of up to 20,000 characters (other types 4,000), at most 500 comments (the next call takes the others), and the note always fits: each issue and answer is cut, tighter as the review grows, and comments that still don't fit are named by id (the first 20, then "and N more") while the marker carries them all. It is not a task type of the Tasks page or of a schedule (they refuse it): it needs a review's comments.
+- **One at a time:** the API holds an advisory lock on the review while it checks and creates, so calls at the same time make one task and the others find it.
+- **The action:** `fix` is a task action (label Fix) of the AB work model: action + PBI + note. The implementation agent takes it (`handles: ["implement", "fix"]`) with the same grant, **Write implementations**, whose writer is picked by the task's type: `FixWriter` for a fix task, `ImplementationWriter` for an implement task. It reuses the implementation agent rather than adding one: the run machinery (workspace lease, sandbox, tool policy) is the same, and only the plan and GSD are left out.
+- **The run:** no plan gate. The workspace is a worktree of the PR's source branch (`branch` = `baseBranch` = the branch, no GSD), through the normal workspace lease and the sandbox. The branch is fetched and the worktree **fast-forwarded to the remote's tip** before the run (`followsRemote`): commits an earlier run made stay, and a branch with commits on both sides (it diverged) is refused with a clear message, never reset or merged; the implementation tool policy refuses the ship step and the shell refuses a push, so it commits locally and never pushes. `write_fix_result` takes every comment of the task once, fixed (what changed, where) or not fixed (why); the answers are the run's outputs, and the task can't complete without it.
+- **Fails closed:** before a run starts the task is blocked, with the reason, when it names no review, the pull request or its repo is gone or disabled, or the source branch can't be fetched from the remote (it is fetched into the repo's cache first); nothing is changed then.
+- **Start:** a person starts it (the review page in stage 2, or `agent_run`); nothing starts it by itself. The agent's schedule (its cron) and the flow engine dispatch without `Explicit`, and the dispatcher leaves the tasks of `TaskActions.StartedByHand` (the fix task) open; Run now and `agent_run` dispatch with `Explicit` and start it.
+
+## Other reviewers' comments (`pr.newComment`)
+The PR sync raises `pr.newComment` as one batch per PR and sync (user decision 2026-11-14): the event carries every comment that check found new, in `threads` (the thread ids) and `comments` (thread id, author, file, line, text), so a flow on New PR comment gets one review task per PR per sync. A comment is never in two events: the review remembers what the sync saw, and the event's key is a hash of the comments it holds. A comment is remembered only after its event went out, so a failure in the bug lookups or the publish leaves it new for the next check. Each listed comment carries its ADO comment id. Your own comments, the PR author's and comments about a bug raise nothing.
