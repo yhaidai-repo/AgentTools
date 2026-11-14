@@ -31,6 +31,7 @@ export function pullRequestTools(deps: AgentDeps, context: OutsideAccessContext,
 function listPullRequestsTool(deps: AgentDeps, context: OutsideAccessContext, access: AdoAccess) {
   return defineOutsideTool(deps.outside, context, {
     name: "list_pull_requests",
+    annotations: { readOnly: true },
     description: "List Azure DevOps pull requests of the project, newest first: id, status, repository, title, branches, author and dates. Filter by repository, status and branches, e.g. to find the PR of a branch.",
     input: listInput,
     resource: () => adoResource(access, PULL_REQUESTS),
@@ -42,6 +43,7 @@ function listPullRequestsTool(deps: AgentDeps, context: OutsideAccessContext, ac
 function readPullRequestTool(deps: AgentDeps, context: OutsideAccessContext, access: AdoAccess) {
   return defineOutsideTool(deps.outside, context, {
     name: "read_pull_request",
+    annotations: { readOnly: true },
     description: "Read an Azure DevOps pull request by id: repository, status, source and target branch, author, reviewers and their votes, merge commit, linked work items, description and changed files. Its comments: read_pr_threads.",
     input: {
       id: idInput,
@@ -56,6 +58,7 @@ function readPullRequestTool(deps: AgentDeps, context: OutsideAccessContext, acc
 function readThreadsTool(deps: AgentDeps, context: OutsideAccessContext, access: AdoAccess) {
   return defineOutsideTool(deps.outside, context, {
     name: "read_pr_threads",
+    annotations: { readOnly: true },
     description: "Read the review comment threads of an Azure DevOps pull request by id: each thread's status (active, fixed, wontFix, closed, ...), its file and lines, and its comments with replies. ADO's own comments (votes, pushes) are left out unless asked for.",
     input: {
       id: idInput,

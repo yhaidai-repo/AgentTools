@@ -41,6 +41,7 @@ export function createReportBugTools(context: TaskContext, task: ItemRow, runId:
 
   return [defineTool({
     name: REPORT_BUG_TOOL,
+    annotations: { readOnly: false },
     description: "Report a bug you found: a failure you proved (steps as run, expected vs actual, with evidence from what this run read), not a problem of the plan, the data or the environment (that is a finding or a question). It becomes a PowerLoom bug under the PBI, linked to your task and run, and publishes the New bug event for the flows; no Management task is made. One call per distinct failure. Answers with the bug's id to cite in your result or report.",
     input: INPUT,
     handler: async (input: Input) => {

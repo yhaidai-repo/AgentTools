@@ -40,6 +40,7 @@ export function createVaultReviewReadTools(scope: ReviewScope): ToolDefinition<a
 function listStaleNotesTool(scope: ReviewScope) {
   return defineTool({
     name: "list_stale_notes",
+    annotations: { readOnly: true },
     description: `Notes nobody read or searched for ${scope.options.staleDays} days (Claude Code and PowerLoom's agents): last use, inbound links, last change.`,
     input: { vault: vaultInput, ...pageInput },
     handler: async (input) => inVault(scope, input.vault, async (index) => {
@@ -53,6 +54,7 @@ function listStaleNotesTool(scope: ReviewScope) {
 function listUnlinkedNotesTool(scope: ReviewScope) {
   return defineTool({
     name: "list_unlinked_notes",
+    annotations: { readOnly: true },
     description: "Notes no other note links to (body or `related` frontmatter): last use, last change.",
     input: { vault: vaultInput, ...pageInput },
     handler: async (input) => inVault(scope, input.vault, async (index) => {
@@ -66,6 +68,7 @@ function listUnlinkedNotesTool(scope: ReviewScope) {
 function listInvalidLinksTool(scope: ReviewScope) {
   return defineTool({
     name: "list_invalid_links",
+    annotations: { readOnly: true },
     description: "Dead links: links whose target is no file of the vault, with the line around each and notes with a similar name. Fix each with fix_link.",
     input: { vault: vaultInput, ...pageInput },
     handler: async (input) => inVault(scope, input.vault, async (index) => {
@@ -79,6 +82,7 @@ function listInvalidLinksTool(scope: ReviewScope) {
 function listOpenRecordsTool(scope: ReviewScope) {
   return defineTool({
     name: "list_open_records",
+    annotations: { readOnly: true },
     description: "Open records of the vault's registers (www-log.md, <key>-known-issues, <key>-open-questions): register, id, status, last update, title. Records kept recently are left out. Check each with close_record or keep_record.",
     input: { vault: vaultInput, ...pageInput },
     handler: async (input) => inVault(scope, input.vault, async () => {
@@ -92,6 +96,7 @@ function listOpenRecordsTool(scope: ReviewScope) {
 function listLinksTool(scope: ReviewScope) {
   return defineTool({
     name: "list_links",
+    annotations: { readOnly: true },
     description: "A note's outgoing links: the line around each, and the target's title and first lines, to check that each link still means what its line says.",
     input: { vault: vaultInput, path: pathInput },
     handler: async (input) => inNote(scope, input.vault, input.path, async (index) => {
@@ -105,6 +110,7 @@ function listLinksTool(scope: ReviewScope) {
 function listBacklinksTool(scope: ReviewScope) {
   return defineTool({
     name: "list_backlinks",
+    annotations: { readOnly: true },
     description: "The notes that link to a note, with the line around each link. A note you remove must have no links left: repoint or drop each with fix_link.",
     input: { vault: vaultInput, path: pathInput },
     handler: async (input) => inNote(scope, input.vault, input.path, async (index) => {
@@ -118,6 +124,7 @@ function listBacklinksTool(scope: ReviewScope) {
 function listNotesTool(scope: ReviewScope) {
   return defineTool({
     name: "list_notes",
+    annotations: { readOnly: true },
     description: "The vault's notes (path and title) under a folder, e.g. to find the right target for a link. Protected notes are marked; they are never removed.",
     input: { vault: vaultInput, folder: z.string().default("").describe("Folder relative to the vault root; '' for all") },
     handler: async (input) => inVault(scope, input.vault, async (index) => {
@@ -132,6 +139,7 @@ function listNotesTool(scope: ReviewScope) {
 function readNoteTool(scope: ReviewScope) {
   return defineTool({
     name: "read_note",
+    annotations: { readOnly: true },
     description: `Read a note of a vault. Returns up to ${READ_LINES} lines from 'offset' (0-based line number).`,
     input: { vault: vaultInput, path: pathInput, offset: z.number().int().min(0).default(0) },
     handler: async (input) => inNote(scope, input.vault, input.path, async (index) => {
@@ -147,6 +155,7 @@ function readNoteTool(scope: ReviewScope) {
 function searchVaultTool(scope: ReviewScope) {
   return defineTool({
     name: "search_vault",
+    annotations: { readOnly: true },
     description: `Case-insensitive text search in a vault's notes. Returns up to ${SEARCH_RESULTS} 'path:line: text' matches.`,
     input: { vault: vaultInput, query: z.string().min(2) },
     handler: async (input) => inVault(scope, input.vault, async (index) => {

@@ -34,6 +34,7 @@ export function createVaultReviewRecordTools(scope: ReviewScope, draft: VaultRev
 function keepRecordTool(scope: ReviewScope, draft: VaultReviewDraft, limits: ReviewLimits) {
   return defineTool({
     name: "keep_record",
+    annotations: { readOnly: false },
     description: "Keep an open record open: no note of the vault records its fix, answer or decision, and no other record repeats it. It isn't offered again for a while unless its Updated date moves.",
     input: { ...recordInput, reasons: z.string().min(1).describe("What you searched the vault for, in 1-2 lines") },
     handler: async (input) => stage(scope, draft, limits, { vault: input.vault, path: input.path, recordId: input.id, action: "keep", reasons: input.reasons, closing: null }),
@@ -44,6 +45,7 @@ function keepRecordTool(scope: ReviewScope, draft: VaultReviewDraft, limits: Rev
 function closeRecordTool(scope: ReviewScope, draft: VaultReviewDraft, limits: ReviewLimits) {
   return defineTool({
     name: "close_record",
+    annotations: { readOnly: false },
     description: [
       "Close an open record the vault already settles: fixed (known issues: a note records the fix), resolved (a note records the answer, decision or fix; WWW: its resolution is recorded), or duplicate (another record holds the same issue or question).",
       "Evidence is vault content only: quote the notes' exact words; code, PBIs you can't see in the vault and your own reasoning don't count.",

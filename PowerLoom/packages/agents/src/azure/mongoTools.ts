@@ -42,6 +42,7 @@ export function createMongoTools(deps: AgentDeps, agent: AgentDefinition, contex
 function describeTool(deps: AgentDeps, context: OutsideAccessContext, mongo: MongoAccess, account: z.ZodEnum<Record<string, string>>, connect: Connect): ToolDefinition<any> {
   return defineOutsideTool(deps.outside, context, {
     name: "mongo_describe",
+    annotations: { readOnly: true },
     description: "List a Mongo account's or server's databases, or, with a database, its collections with the top-level fields of one sample document each. Then read with mongo_find or mongo_aggregate.",
     input: { account, database: z.string().optional().describe("A database name; leave out to list the databases") },
     resource: (input) => resourceOf(input.account),
@@ -53,6 +54,7 @@ function describeTool(deps: AgentDeps, context: OutsideAccessContext, mongo: Mon
 function findTool(deps: AgentDeps, context: OutsideAccessContext, mongo: MongoAccess, account: z.ZodEnum<Record<string, string>>, connect: Connect): ToolDefinition<any> {
   return defineOutsideTool(deps.outside, context, {
     name: "mongo_find",
+    annotations: { readOnly: true },
     description: "Find documents in a collection (read-only): a MongoDB filter, an optional projection and sort, at most 200 documents (20 by default). $where is refused.",
     input: {
       account,
@@ -72,6 +74,7 @@ function findTool(deps: AgentDeps, context: OutsideAccessContext, mongo: MongoAc
 function aggregateTool(deps: AgentDeps, context: OutsideAccessContext, mongo: MongoAccess, account: z.ZodEnum<Record<string, string>>, connect: Connect): ToolDefinition<any> {
   return defineOutsideTool(deps.outside, context, {
     name: "mongo_aggregate",
+    annotations: { readOnly: true },
     description: "Run an aggregation pipeline on a collection (read-only), at most 200 documents out. $out, $merge, $where, $function and $accumulator are refused.",
     input: {
       account,

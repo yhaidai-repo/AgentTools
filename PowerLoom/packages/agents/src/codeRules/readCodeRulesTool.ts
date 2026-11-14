@@ -17,6 +17,7 @@ export function createReadCodeRulesTools(agent: AgentDefinition, docsRoot: strin
 function readCodeRulesTool(docsRoot: string, repoNames: string[]) {
   return defineTool({
     name: "read_code_rules",
+    annotations: { readOnly: true },
     description: `Read the team's active code rules for this run's repos (${repoNames.join(", ") || "none opened"}) and the vault's global ones, grouped by category, each with what it applies to and its Do / Don't example. Read them before you plan, code or review, and follow them. Narrow by category (${STARTER_CODE_RULE_CATEGORIES.slice(0, 3).join(", ")}, …) or by the path of a file you are about to change.`,
     input: {
       category: z.string().trim().min(1).optional().describe("Only this category, e.g. Data access"),

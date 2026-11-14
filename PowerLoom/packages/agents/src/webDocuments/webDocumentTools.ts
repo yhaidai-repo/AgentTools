@@ -24,6 +24,7 @@ function saveNotesTool(db: PowerLoomDb, run: WebDocumentRun): ToolDefinition<any
 
   return defineTool({
     name: "save_document_notes",
+    annotations: { readOnly: false },
     description: "Save what a web page from <web-documents> says that matters for this PBI, in Markdown, as the page's content for every agent. Once per page.",
     input: {
       url: z.string().describe("The page, as listed in <web-documents>"),
@@ -53,6 +54,7 @@ function saveNotesTool(db: PowerLoomDb, run: WebDocumentRun): ToolDefinition<any
 function requestDocumentTool(db: PowerLoomDb, run: WebDocumentRun): ToolDefinition<any> {
   return defineTool({
     name: "request_document",
+    annotations: { readOnly: false },
     description: "Ask the user to attach a web page from <web-documents> you couldn't open. Only after fetch_document and your web tools both failed.",
     input: {
       url: z.string().describe("The page, as listed in <web-documents>"),

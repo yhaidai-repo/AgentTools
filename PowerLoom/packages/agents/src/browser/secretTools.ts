@@ -48,6 +48,7 @@ function listSecretNamesTool(deps: AgentDeps, context: OutsideAccessContext, bro
 function httpRequestTool(deps: AgentDeps, context: OutsideAccessContext, browser: BrowserAccess, devHub: DevHubAccess | null) {
   return defineOutsideTool(deps.outside, context, {
     name: "http_request",
+    annotations: { readOnly: false },
     description: `Send an HTTP request through PowerLoom's browser egress (only the vault's browser origins: ${browser.allowedOrigins.join(", ") || "none yet"}; localhost is the host PC) with secrets filled in: write {{secret:<name>}} where a value goes, or {{secret:<name>|basic}} for a Basic authorization header whose password is the secret. Send a secret only to the service it belongs to. The answer's body is cut at 60k characters and has the raw secret values replaced; its headers and encoded forms of a secret (Basic, base64) are not filtered, so never copy them into your output.`,
     input: {
       method: z.enum(METHODS),

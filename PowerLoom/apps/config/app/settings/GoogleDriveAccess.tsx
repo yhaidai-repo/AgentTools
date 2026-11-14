@@ -16,7 +16,7 @@ export function GoogleDriveAccess({ values, message }: { values: GoogleDriveValu
   return (
     <div className="settings-body">
       {message && <p className="hint">{message}</p>}
-      <div className="actions">
+      <div className="who-line">
         {values.account ? <span>Signed in as <b>{values.account}</b></span> : <span className="muted">Nobody signed in.</span>}
         {hasClient && <a className="button secondary" href="/settings/google-drive/start">{values.account ? "Sign in again" : "Sign in with Google"}</a>}
         {values.account && <button type="button" className="link-button" disabled={isPending} onClick={() => startTransition(async () => void (await signOutGoogleDriveAction()))}>Sign out</button>}

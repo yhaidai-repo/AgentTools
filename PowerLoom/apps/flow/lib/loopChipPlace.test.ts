@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Area } from "@/models/Area";
 import type { Point } from "@/models/Point";
-import { getBezierPath, Position } from "@xyflow/react";
+import { Position } from "@xyflow/react";
 import { LOOP_CHIP_SIZE, loopChipPlace } from "./loopChipPlace";
 import { rectanglesOverlap } from "./rectangles";
 import { NODE_HEIGHT, NODE_WIDTH } from "./workspace";
-import { edgeControlsPlace, EDGE_CONTROLS_SIZE } from "./edgeControls";
+import { EDGE_CONTROLS_SIZE, routeControlsPlace } from "./edgeControls";
+import { edgeRoute } from "./loopArc";
 
 const ROW_STEP = NODE_WIDTH + 60;
 
@@ -35,6 +36,11 @@ function closingCall(cards: readonly Area[]): { source: Point; target: Point } {
   return { source: { x: decider.x + NODE_WIDTH, y: decider.y + NODE_HEIGHT / 2 }, target: { x: entry.x, y: entry.y + NODE_HEIGHT / 2 } };
 }
 
+// The closing call as the canvas draws it: a curve, or an arc around the cards when it runs backwards.
+function drawnCall(source: Point, target: Point) {
+  return edgeRoute({ source, target, sourcePosition: Position.Right, targetPosition: Position.Left });
+}
+
 function chipArea(centre: Point): Area {
   return { x: centre.x - LOOP_CHIP_SIZE.width / 2, y: centre.y - LOOP_CHIP_SIZE.height / 2, width: LOOP_CHIP_SIZE.width, height: LOOP_CHIP_SIZE.height };
 }
@@ -46,7 +52,7 @@ describe("loopChipPlace", () => {
         const cards = make(count);
         const { source, target } = closingCall(cards);
         const spot = loopChipPlace(source, target, cards);
-        const controls = edgeControlsPlace(source, target);
+        const controls = routeControlsPlace(drawnCall(source, target), source, target);
 
         assert.equal(cards.some((each) => rectanglesOverlap(chipArea(spot), each)), false, "covers a card");
         assert.equal(rectanglesOverlap(chipArea(spot), { x: controls.x - EDGE_CONTROLS_SIZE.width / 2, y: controls.y, width: EDGE_CONTROLS_SIZE.width, height: EDGE_CONTROLS_SIZE.height }), false, "covers the controls");
@@ -54,15 +60,25 @@ describe("loopChipPlace", () => {
     }
   }
 
-  it("puts the chip at the middle of the call as React Flow draws it when nothing is in the way, as in a ring", () => {
+  it("puts the chip at the middle of the call as it is drawn when nothing is in the way, as in a ring", () => {
     for (const count of [2, 3, 4]) {
       const cards = ring(count);
       const { source, target } = closingCall(cards);
-      const [, middleX, middleY] = getBezierPath({ sourceX: source.x, sourceY: source.y, sourcePosition: Position.Right, targetX: target.x, targetY: target.y, targetPosition: Position.Left });
+      const middle = drawnCall(source, target).midpoint;
       const spot = loopChipPlace(source, target, cards);
 
-      assert.ok(Math.hypot(spot.x - middleX, spot.y - middleY) < 0.001, `${count} cards`);
+      assert.ok(Math.hypot(spot.x - middle.x, spot.y - middle.y) < 0.001, `${count} cards`);
     }
+  });
+
+  it("puts the chip of a row's loop on the arc the call runs along, outside the cards", () => {
+    const cards = row(2);
+    const { source, target } = closingCall(cards);
+    const arc = drawnCall(source, target);
+    const spot = loopChipPlace(source, target, cards);
+
+    assert.deepEqual(spot, arc.midpoint);
+    assert.ok(spot.y < cards[0].y, "above the row");
   });
 
   it("never sits at the middle of the cards: in an odd row that is a card's centre", () => {

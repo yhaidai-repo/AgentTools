@@ -28,6 +28,7 @@ export function createConfluenceTools(deps: AgentDeps, agent: AgentDefinition, c
 function readPageTool(deps: AgentDeps, context: OutsideAccessContext) {
   return defineOutsideTool(deps.outside, context, {
     name: "read_confluence_page",
+    annotations: { readOnly: true },
     description: "Read a Confluence page as Markdown: a spec, design or how-to the PBI, a doc or a search result points to. Takes the page's link.",
     input: { url: z.string().url().describe("The page link, e.g. https://<site>.atlassian.net/wiki/spaces/ZZ/pages/123/Title") },
     resource: (input) => resourceOf(siteOf(input.url)),
@@ -55,6 +56,7 @@ function readPageTool(deps: AgentDeps, context: OutsideAccessContext) {
 function searchTool(deps: AgentDeps, context: OutsideAccessContext) {
   return defineOutsideTool(deps.outside, context, {
     name: "search_confluence",
+    annotations: { readOnly: true },
     description: "Find Confluence pages whose text matches, best match first. Returns titles, links and excerpts; read a page with read_confluence_page.",
     input: {
       text: z.string().min(2).describe("Words to find, e.g. a term or a feature"),

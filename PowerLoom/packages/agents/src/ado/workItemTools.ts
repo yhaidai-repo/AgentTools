@@ -22,6 +22,7 @@ export function workItemTools(deps: AgentDeps, context: OutsideAccessContext, ac
 function readWorkItemTool(deps: AgentDeps, context: OutsideAccessContext, access: AdoAccess) {
   return defineOutsideTool(deps.outside, context, {
     name: "read_work_item",
+    annotations: { readOnly: true },
     description: "Read any Azure DevOps work item live from ADO by its id (bug, task, PBI, feature, test case): its fields, description, links (parent, children, related items, pull requests, commits) and the newest discussion comments. For a PBI of PowerLoom's backlog, read_ref has its prepared context.",
     input: {
       id: z.number().int().positive().describe("The work item id, e.g. 36973"),
@@ -36,6 +37,7 @@ function readWorkItemTool(deps: AgentDeps, context: OutsideAccessContext, access
 function queryWorkItemsTool(deps: AgentDeps, context: OutsideAccessContext, access: AdoAccess) {
   return defineOutsideTool(deps.outside, context, {
     name: "query_work_items",
+    annotations: { readOnly: true },
     description: "Find Azure DevOps work items with a flat WIQL query (SELECT [System.Id] FROM WorkItems WHERE ...); lists id, type, state, title, assignee and iteration. Read one in full with read_work_item.",
     input: {
       wiql: z.string().min(10).describe("A flat WIQL query, e.g. SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Title] CONTAINS 'HCPCS' ORDER BY [System.ChangedDate] DESC"),

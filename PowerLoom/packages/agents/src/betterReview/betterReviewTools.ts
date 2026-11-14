@@ -35,6 +35,7 @@ function diffTool(run: BetterReviewRun) {
 
   return defineTool({
     name: "get_pr_diff",
+    annotations: { readOnly: true },
     description: followUp
       ? "Without a path: the files changed since the last review (+added −removed) and the PR's other files. With a path: what changed in that file since the last review (hunks, new-side line numbers after '+'); full: true gives the file's whole PR diff instead."
       : "Without a path: the PR's changed files (+added −removed) and which of them this review covers. With a path: that file's diff (hunks, 3 lines of context, new-side line numbers after '+').",
@@ -61,6 +62,7 @@ function diffTool(run: BetterReviewRun) {
 function addCommentTool(run: BetterReviewRun) {
   return defineTool({
     name: "add_review_comment",
+    annotations: { readOnly: false },
     description: `Add one review comment on lines of a changed file in the PR's commit (new-side line numbers, at most ${MAX_COMMENT_LINES} lines). One issue per comment; never a point a review rule's decision settled.`,
     input: {
       path: z.string().describe("The changed file, as get_pr_diff lists it"),
@@ -90,6 +92,7 @@ function addCommentTool(run: BetterReviewRun) {
 function updateCommentTool(run: BetterReviewRun) {
   return defineTool({
     name: "update_comment",
+    annotations: { readOnly: false },
     description: "Decide about an earlier comment: fixed (the code now resolves it), keep (still true; give start_line/end_line when its code moved), refine (reword it), or withdraw (the user's answer or the code shows it's not a problem). When the user declined the fix with a reason you accept, add decision_rule so later reviews don't raise it again.",
     input: {
       id: z.string().describe("The earlier comment's id, e.g. RC-6322-003"),
@@ -187,6 +190,7 @@ type AssessInput = z.infer<z.ZodObject<typeof assessInput>>;
 function assessTool(run: BetterReviewRun) {
   return defineTool({
     name: "assess_reviewer_comment",
+    annotations: { readOnly: false },
     description: "Weigh one Azure DevOps thread another reviewer (or the author) left: covered (a comment of yours makes the point), missed (a real point your review didn't make: give the lesson as rule), disagree (the point is wrong: say why, and give suggested_reply), not_applicable (a question answered, praise, a copy of your comment). Call once per new or changed thread (a thread marked weighed keeps the last review's verdict unless you weigh it again); a second call replaces the first.",
     input: assessInput,
     handler: (input) => assessThread(run, input, true),
@@ -255,6 +259,7 @@ const criterionInput = z.object({
 function summaryTool(run: BetterReviewRun, readLog: ReadLog) {
   return defineTool({
     name: SUMMARY_TOOL,
+    annotations: { readOnly: false },
     description: "Save or replace the review's result: call it once you have checked the earlier comments and weighed every other reviewer's thread; another call replaces the earlier one, and write_result follows the last.",
     input: {
       verdict: z.enum(["ready", "ready_with_fixes", "not_ready"]),

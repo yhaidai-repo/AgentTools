@@ -33,6 +33,7 @@ export function createEditTools(deps: AgentDeps, context: OutsideAccessContext, 
 function applyPatchTool(deps: AgentDeps, context: OutsideAccessContext, access: SandboxAccess, sandbox: RunSandbox) {
   return defineOutsideTool(deps.outside, context, {
     name: "apply_patch",
+    annotations: { readOnly: false },
     description: `Edit files in your sandbox with a patch: add, update (with @@ hunks of context " ", removed "-" and added "+" lines; "*** Move to: path" renames), or delete files. All or nothing: if one hunk doesn't match, nothing is written and the answer names it. Paths are relative to /workspace. Format:\n${PATCH_FORMAT}`,
     input: { input: z.string().min(1).describe("The whole patch, from *** Begin Patch to *** End Patch") },
     resource: () => resourceOf(access, sandbox),
@@ -52,6 +53,7 @@ function applyPatchTool(deps: AgentDeps, context: OutsideAccessContext, access: 
 function editFileTool(deps: AgentDeps, context: OutsideAccessContext, access: SandboxAccess, sandbox: RunSandbox) {
   return defineOutsideTool(deps.outside, context, {
     name: "edit_file",
+    annotations: { readOnly: false },
     description: "Replace text in a file in your sandbox. old_string must be the file's text exactly as it is now (indentation included) and match once, unless replace_all is set. The file keeps its line endings.",
     input: {
       file_path: z.string().min(1).describe("The file, under /workspace"),
@@ -82,6 +84,7 @@ function editFileTool(deps: AgentDeps, context: OutsideAccessContext, access: Sa
 function writeFileTool(deps: AgentDeps, context: OutsideAccessContext, access: SandboxAccess, sandbox: RunSandbox) {
   return defineOutsideTool(deps.outside, context, {
     name: "write_file",
+    annotations: { readOnly: false },
     description: "Write a whole file in your sandbox (a script, a fixture, a new file); it replaces the file if it exists. Use apply_patch or edit_file to change part of a file.",
     input: {
       path: z.string().min(1).describe("The file, under /workspace; missing folders are made"),

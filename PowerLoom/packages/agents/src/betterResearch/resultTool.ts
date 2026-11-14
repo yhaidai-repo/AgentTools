@@ -45,6 +45,7 @@ const INPUT = {
 export function createResultTool(draft: BetterResearchDraft, readLog: ReadLog) {
   return defineTool({
     name: RESULT_TOOL,
+    annotations: { readOnly: false },
     description: "Save your answer. Write it as soon as you have one (status partial is fine) and call again to replace it as you learn more. Every finding and option cites the sources it rests on.",
     input: INPUT,
     handler: async (input: Input) => {

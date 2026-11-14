@@ -109,6 +109,7 @@ const CONFIG_INPUT = z.record(z.string().min(1), z.object({
 function startStackTool(deps: AgentDeps, context: OutsideAccessContext, access: DevHubAccess, owner: string, ttlMinutes: number) {
   return defineOutsideTool(deps.outside, context, {
     name: "start_stack",
+    annotations: { readOnly: false },
     description: "Start a chain of local services pointed at each other (every other dependency stays on the shared environment) and wait until they are ready, up to 6 minutes. Only one stack runs at a time; it stops when the run or chat session that started it ends. Pick names with list_services.",
     input: {
       services: z.array(z.string().min(1)).min(1).describe("Service names from list_services, e.g. [\"web\", \"orders-consumer\"]"),
@@ -190,6 +191,7 @@ function stackLogsTool(deps: AgentDeps, context: OutsideAccessContext, access: D
 function stopStackTool(deps: AgentDeps, context: OutsideAccessContext, access: DevHubAccess, owner: string) {
   return defineOutsideTool(deps.outside, context, {
     name: "stop_stack",
+    annotations: { readOnly: false },
     description: "Stop the local stack this run or chat session started (every service and the local RabbitMQ). Stop it as soon as your checks are done.",
     input: {},
     resource: () => resourceOf(access, "stack"),

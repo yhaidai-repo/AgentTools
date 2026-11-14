@@ -79,6 +79,7 @@ function openTool(deps: AgentDeps, context: OutsideAccessContext, access: Sandbo
 
   return defineOutsideTool(deps.outside, context, {
     name: "sandbox_open",
+    annotations: { readOnly: false },
     description: `Open your sandbox before any other sandbox tool: a Linux container with your repos copied in at /workspace/<repo> (each a git repo of its own at the run's commit), where you can build, run tests, grep and run scripts. It has no network: fetch the packages a build needs with sandbox_restore. Call it again to copy in more repos (open_repo first). Nothing you change leaves the sandbox: put what you found in your result.${worktreeNote(worktree)}`,
     input: { repos: z.array(z.string().min(1)).optional().describe("Repos to copy in, by name as the repo tools name them; leave out for every repo of your run") },
     resource: (input) => resourceOf(access, sandbox, (input.repos ?? []).join(",")),
@@ -108,6 +109,7 @@ function openTool(deps: AgentDeps, context: OutsideAccessContext, access: Sandbo
 function runCommandTool(deps: AgentDeps, context: OutsideAccessContext, access: SandboxAccess, sandbox: RunSandbox, calls: CallsInFlight) {
   return defineOutsideTool(deps.outside, context, {
     name: "run_command",
+    annotations: { readOnly: false },
     description: "Run a bash command in your sandbox and wait for it to end: builds, tests, grep/rg, git status/diff, scripts. Each call is a fresh shell (cd and variables don't carry over: use `cd repo && …`); use exec_command for a shell that keeps its state or a process that keeps running. Stdout and stderr come back together; long output is cut in the middle and kept whole in the file the answer names.",
     input: {
       command: z.string().min(1).describe("The bash command"),
@@ -147,6 +149,7 @@ function closeTool(deps: AgentDeps, context: OutsideAccessContext, access: Sandb
 
   return defineOutsideTool(deps.outside, context, {
     name: "sandbox_close",
+    annotations: { readOnly: false },
     description: "Remove your sandbox and everything in it now. Optional: it is removed when your run ends anyway.",
     input: {},
     resource: () => resourceOf(access, sandbox),

@@ -30,6 +30,7 @@ function peekTool(deps: AgentDeps, context: OutsideAccessContext, serviceBus: Se
 
   return defineOutsideTool(deps.outside, context, {
     name: "servicebus_peek",
+    annotations: { readOnly: true },
     description: "Peek the next messages of a queue or a topic subscription without receiving them (they stay in place): headers, application properties and the body (JSON when it is JSON), at most 20. Set deadLetter to look at the dead-letter sub-queue.",
     input: {
       namespace: z.enum(hosts).describe(`The namespace: ${namespaces.map(namespaceLabel).join("; ")}`),

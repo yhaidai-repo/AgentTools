@@ -23,7 +23,7 @@ export const PIPELINE_TYPE = "pipeline";
 
 export const HEADER_HEIGHT = 40;
 export const PIPELINE_GAP = 24;
-const FRAME_PADDING = 24;
+export const FRAME_PADDING = 24;
 export const NODE_WIDTH = 200;
 export const NODE_HEIGHT = 40;
 // An empty or one-card frame still needs room for its header's name above it and a target to drop agents into.

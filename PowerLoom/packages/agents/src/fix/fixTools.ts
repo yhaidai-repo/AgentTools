@@ -12,6 +12,7 @@ export function createFixTools(draft: FixDraft, commentIds: () => string[]): Too
 function writeFixResultTool(draft: FixDraft, commentIds: () => string[]) {
   return defineTool({
     name: "write_fix_result",
+    annotations: { readOnly: false },
     description: "Report what you did about each comment of this fix task, once the fixes are committed on the branch (locally; never push): every comment id the task lists exactly once, as fixed (say what you changed and where, with the commit) or not_fixed (say why: the person's answer, a conflict, something you can't do). Another call replaces the earlier one. Then write_result.",
     input: {
       summary: z.string().min(1).describe("What the branch changes now, in 2-5 sentences, for the person who reviews it and pushes it"),

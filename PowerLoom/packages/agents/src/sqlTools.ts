@@ -55,6 +55,7 @@ export const databaseInput = z.string().trim().min(1).optional().describe("Anoth
 function databasesTool(deps: AgentDeps, context: OutsideAccessContext, access: SqlAccess, connection: z.ZodEnum<Record<string, string>>) {
   return defineOutsideTool(deps.outside, context, {
     name: "sql_databases",
+    annotations: { readOnly: true },
     description: "List the databases a connection's login can open on its server (system databases left out), with their state. Pass one as `database` to sql_describe and sql_query, e.g. to read stage instead of dev.",
     input: { connection },
     resource: (input) => resourceOf(access, input.connection),
@@ -66,6 +67,7 @@ function databasesTool(deps: AgentDeps, context: OutsideAccessContext, access: S
 function queryTool(deps: AgentDeps, context: OutsideAccessContext, access: SqlAccess, connection: z.ZodEnum<Record<string, string>>) {
   return defineOutsideTool(deps.outside, context, {
     name: "sql_query",
+    annotations: { readOnly: true },
     description: "Run one read-only SQL Server query (SELECT or WITH … SELECT; T-SQL) and get the rows as a table, at most 200. Writes, EXEC, SET and several statements are refused (changes to a Local SQL connection go through sql_execute). Find tables and columns with sql_describe first; a wrong table or column name answers with what the database has instead, so fix every name it lists before the next try.",
     input: {
       connection,
@@ -81,6 +83,7 @@ function queryTool(deps: AgentDeps, context: OutsideAccessContext, access: SqlAc
 function describeTool(deps: AgentDeps, context: OutsideAccessContext, access: SqlAccess, connection: z.ZodEnum<Record<string, string>>) {
   return defineOutsideTool(deps.outside, context, {
     name: "sql_describe",
+    annotations: { readOnly: true },
     description: "List a database's tables and views, or, with a table, its columns: type, max length, nullable, primary key and the column a foreign key references.",
     input: {
       connection,

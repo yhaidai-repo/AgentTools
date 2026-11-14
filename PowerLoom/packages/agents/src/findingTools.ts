@@ -13,6 +13,7 @@ export function createFindingTools(deps: AgentDeps, findings: FindingDraft[]): T
 function recordFindingTool(findings: FindingDraft[]) {
   return defineTool({
     name: "record_finding",
+    annotations: { readOnly: false },
     description: `Report something only a person can settle: an open question (business rule, missing spec, docs vs code) or a known issue (a likely defect). The user reviews it and may submit it to the project's register. Don't put it into a note as a guess. A finding is short and has a fixed shape: text (what was found), impact, suggested_action, each 1-2 sentences of at most ${ITEM_TEXT_LIMITS.finding} characters, and evidence as references or links (at most ${ITEM_TEXT_LIMITS.evidenceEntries}, ${ITEM_TEXT_LIMITS.evidenceEntry} characters each). A finding over a limit is refused with the field to shorten.`,
     input: {
       type: z.enum(["question", "issue"]),
@@ -79,6 +80,7 @@ function findingDraftOf(input: FindingInput): FindingDraft {
 function listRegisterTool(listRegister: NonNullable<AgentDeps["listRegister"]>) {
   return defineTool({
     name: "list_register",
+    annotations: { readOnly: true },
     description: "List a project's open questions, known issues or facts (id, title, status), so you don't report or propose what is already recorded.",
     input: {
       project: z.string().min(1),

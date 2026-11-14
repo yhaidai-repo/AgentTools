@@ -10,6 +10,7 @@ const input = { name: instanceInput.optional().describe("A server whose backups 
 export function listTool(env: SqlLocalEnvironment) {
   return defineSqlLocalTool(env, {
     name: "sql_local_list",
+    readOnly: true,
     description: "List this vault's local SQL Servers (name, state, host, created); with `name`, also that server's backups (id, kind template, manual or auto, database, label, size).",
     input,
     instance: (value) => value.name ?? "",

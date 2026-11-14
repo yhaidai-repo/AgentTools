@@ -15,6 +15,7 @@ const attachmentInput = {
 export function createAttachmentTool(db: PowerLoomDb, adoId: number): ToolDefinition<any> {
   return defineTool({
     name: "read_attachment",
+    annotations: { readOnly: true },
     description: `Read a file the user uploaded for this PBI (listed in <attachments>), as text, ${PAGE_CHARS} characters per call.`,
     input: attachmentInput,
     handler: (input) => readAttachment(db, pbiOwner(adoId), input.id, input.offset),
@@ -25,6 +26,7 @@ export function createAttachmentTool(db: PowerLoomDb, adoId: number): ToolDefini
 export function createTaskAttachmentTool(db: PowerLoomDb, itemId: string): ToolDefinition<any> {
   return defineTool({
     name: "read_attachment",
+    annotations: { readOnly: true },
     description: `Read a file the user attached to this task (listed in <attachments>), as text, ${PAGE_CHARS} characters per call.`,
     input: attachmentInput,
     handler: (input) => readAttachment(db, { condition: eq(attachment.itemId, itemId), name: itemId }, input.id, input.offset),

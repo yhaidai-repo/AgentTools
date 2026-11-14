@@ -1,12 +1,15 @@
+import { Position } from "@xyflow/react";
 import type { Area } from "@/models/Area";
 import type { Point } from "@/models/Point";
 import type { Size } from "@/models/Size";
 import { EDGE_CONTROLS_SIZE, edgeControlsPlace } from "./edgeControls";
+import { edgeRoute, isBackwards } from "./loopArc";
 import { rectanglesOverlap } from "./rectangles";
 import { NODE_HEIGHT } from "./workspace";
 
 // Where a loop's chip sits: on the path of the call that closes the loop, on a spot no card covers and the call's controls (shown
-// when it is selected) don't use. Pure, so the placement is tested without the canvas.
+// when it is selected) don't use. A closing call that runs backwards is drawn as an arc around the cards (lib/loopArc), so its chip
+// sits on the arc's outer line, whose controls are outside it. Pure, so the placement is tested without the canvas.
 
 /** The room the chip takes (its box, a little over what it measures). */
 export const LOOP_CHIP_SIZE: Size = { width: 64, height: 22 };
@@ -22,6 +25,10 @@ const CURVATURE = 0.25;
  * is wide enough the chip goes just above the row (else below it), at the curve's midpoint, which is still on the call's line.
  */
 export function loopChipPlace(source: Point, target: Point, cards: readonly Area[]): Point {
+  if (isBackwards(source, target)) {
+    return edgeRoute({ source, target, sourcePosition: Position.Right, targetPosition: Position.Left }).midpoint;
+  }
+
   const obstacles = [...cards.map((card) => grown(card, CARD_MARGIN)), edgeControlsArea(source, target)];
   const along = Array.from({ length: SAMPLES + 1 }, (_, step) => step / SAMPLES).sort((a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5)).map((t) => pointOnCall(source, target, t));
   const middle = pointOnCall(source, target, 0.5);

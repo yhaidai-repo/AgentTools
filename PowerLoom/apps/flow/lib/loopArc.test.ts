@@ -99,7 +99,7 @@ describe("edgeRoute for a backwards connection", () => {
     const target = { x: 100, y: 144 };
     const tokens = edgeRoute(endsOf(source, target)).path.split(" ");
 
-    assert.deepEqual(tokens.slice(0, 4), ["M", "300,64", "H", String(300 + ARC_CLEARANCE - 16)]);
+    assert.deepEqual(tokens.slice(0, 4), ["M", "300,64", "H", String(300 + ARC_CLEARANCE - 8)]);
     assert.ok(pointOf(tokens[tokens.length - 3]).x < target.x);
     assert.deepEqual(tokens.slice(-2), ["H", "100"]);
   });

@@ -23,12 +23,12 @@ export function defineSqlLocalTool<TInput extends z.ZodRawShape>(env: SqlLocalEn
   });
 }
 
-function annotationsOf(spec: { destructive?: boolean; readOnly?: boolean }): { annotations?: ToolAnnotations } {
+function annotationsOf(spec: { destructive?: boolean; readOnly?: boolean }): { annotations: ToolAnnotations } {
   if (spec.destructive) {
     return { annotations: { destructive: true } };
   }
 
-  return spec.readOnly ? { annotations: { readOnly: true } } : {};
+  return { annotations: { readOnly: spec.readOnly ?? false } };
 }
 
 function resourceOf(env: SqlLocalEnvironment, instance?: string): OutsideResource {

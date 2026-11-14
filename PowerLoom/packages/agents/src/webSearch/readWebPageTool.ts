@@ -16,6 +16,7 @@ export function createReadWebPageTools(agent: AgentDefinition, pages: WebPageTex
 
   return [defineTool({
     name: "read_web_page",
+    annotations: { readOnly: true },
     description: `Read a public web page as text (HTML, PDF, Word, Excel), ${PAGE_CHARS} characters per call: a page a search found or a link you were given. Pages behind a sign-in can't be read.`,
     input: {
       url: z.string().url().describe("The page's full link, http or https"),

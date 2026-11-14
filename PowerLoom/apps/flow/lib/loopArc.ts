@@ -3,7 +3,7 @@ import type { ArcSide } from "@/models/ArcSide";
 import type { EdgeEnds } from "@/models/EdgeEnds";
 import type { EdgeRoute } from "@/models/EdgeRoute";
 import type { Point } from "@/models/Point";
-import { NODE_HEIGHT, NODE_WIDTH } from "./workspace";
+import { FRAME_PADDING, NODE_HEIGHT, NODE_WIDTH } from "./workspace";
 
 // How a connection is drawn. A forward one is React Flow's bezier. A backwards one (its target's handle at or behind its source's)
 // would be an S-curve through the middle, and the two connections of a loop between stacked cards would cross into an X, so it
@@ -12,10 +12,12 @@ import { NODE_HEIGHT, NODE_WIDTH } from "./workspace";
 /** How far the target's handle may lie ahead of the source's before the connection still counts as backwards. */
 export const BACKWARDS_MARGIN = 8;
 
-/** The space an arc keeps between its line and the cards it passes. */
-export const ARC_CLEARANCE = 32;
+/** The space an arc keeps between its line and the cards it passes: less than the frame's padding, so the arc stays inside its
+ *  pipeline's frame. */
+export const ARC_CLEARANCE = FRAME_PADDING - 8;
 
-const CORNER_RADIUS = 16;
+// At most half the clearance, so a corner fits between a card and the arc's leg.
+const CORNER_RADIUS = 8;
 
 /** The path of the connection from the source's handle to the target's, and its middle; `side` is set when the path is an arc. */
 export function edgeRoute(ends: EdgeEnds): EdgeRoute {

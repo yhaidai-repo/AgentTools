@@ -41,8 +41,8 @@ describe("createSqlLocalTools", () => {
 
     assert.equal(toolNamed(tools, "sql_local_journal").annotations?.readOnly, true);
     assert.equal(toolNamed(tools, "sql_local_status").annotations?.readOnly, true);
-    assert.equal(toolNamed(tools, "sql_local_claim").annotations, undefined);
-    assert.equal(toolNamed(tools, "sql_local_release").annotations, undefined);
+    assert.equal(toolNamed(tools, "sql_local_claim").annotations?.readOnly, false);
+    assert.equal(toolNamed(tools, "sql_local_release").annotations?.readOnly, false);
   });
 
   it("is wired into the toolset's SQL groups under the grant's own source", () => {

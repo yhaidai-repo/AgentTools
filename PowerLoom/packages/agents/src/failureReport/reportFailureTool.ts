@@ -26,6 +26,7 @@ const input = {
 export function createReportFailureTool(store: FailureReportStore, context: OutsideAccessContext, run: FailureReportRun): ToolDefinition<any> {
   return defineTool({
     name: "report_failure",
+    annotations: { readOnly: false },
     description: `Report a failure that changed what you did, once per cause: a search with no results or engines that didn't respond, a page you couldn't read, a tool error a retry didn't fix, missing access, or a fallback you used. Not for a retry that worked or an expected "not found". Up to ${MAX_REPORTS_PER_RUN} per run.`,
     input,
     handler: async (fields) => {

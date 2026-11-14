@@ -61,6 +61,7 @@ const INPUT = {
 export function createRefinementTool(draft: BetterRefinementDraft, readLog: ReadLog, availableSkills: string[], createdTasks: readonly CreatedTask[]) {
   return defineTool({
     name: REFINEMENT_TOOL,
+    annotations: { readOnly: false },
     description: "Save the refinement. Write it once you know enough (status partial is fine) and call again to replace it. Every statement cites its sources; create the tasks your blockers point at before you name them here. The estimate goes to record_estimate: the run isn't complete without it.",
     input: INPUT,
     handler: async (input: Input) => {

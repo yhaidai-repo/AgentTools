@@ -29,6 +29,7 @@ export function createSessionTools(deps: AgentDeps, context: OutsideAccessContex
 function execCommandTool(deps: AgentDeps, context: OutsideAccessContext, access: SandboxAccess, sandbox: RunSandbox) {
   return defineOutsideTool(deps.outside, context, {
     name: "exec_command",
+    annotations: { readOnly: false },
     description: "Start a command in a terminal session in your sandbox. It answers with what the command printed within yield_time_ms, and either its exit code or the session id while it still runs; go on with write_stdin. Use it for a shell that keeps its state (cmd \"bash\"), a server, a watcher or anything interactive; run_command is simpler for a command that just runs to its end.",
     input: {
       cmd: z.string().min(1).describe("The command, run with bash -lc"),
@@ -59,6 +60,7 @@ function execCommandTool(deps: AgentDeps, context: OutsideAccessContext, access:
 function writeStdinTool(deps: AgentDeps, context: OutsideAccessContext, access: SandboxAccess, sandbox: RunSandbox) {
   return defineOutsideTool(deps.outside, context, {
     name: "write_stdin",
+    annotations: { readOnly: false },
     description: "Write to a running session's terminal and read what it printed since the last read. Empty chars only reads (poll a build or a server). \"\\u0003\" is Ctrl-C; end a line with \"\\n\". Never type a password or key here: what you write is logged.",
     input: {
       session_id: z.string().min(1).describe("The session id exec_command gave"),

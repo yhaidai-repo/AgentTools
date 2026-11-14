@@ -17,6 +17,7 @@ export function createRefinementTools(draft: RefinementDraft, pbiMessage: string
 function getPbiTool(pbiMessage: string) {
   return defineTool({
     name: "get_pbi",
+    annotations: { readOnly: true },
     description: "Re-read the PBI note and its Azure DevOps fields (the same content as the first message).",
     input: {},
     handler: async () => ({ text: pbiMessage }),
@@ -33,6 +34,7 @@ const REPO_ORIGINS: Record<"ado" | "local" | "github", (project: string) => stri
 export function listReposTool(db: PowerLoomDb, vault: string) {
   return defineTool({
     name: "list_repos",
+    annotations: { readOnly: true },
     description: "List the code repositories configured for this vault: name, where it lives (Azure DevOps project, GitHub owner, or local), summary.",
     input: {},
     handler: async () => {
@@ -47,6 +49,7 @@ export function listReposTool(db: PowerLoomDb, vault: string) {
 function writeRefinementTool(draft: RefinementDraft, availableSkills: string[]) {
   return defineTool({
     name: "write_refinement",
+    annotations: { readOnly: false },
     description: "Save or replace the refinement of the PBI: another call replaces the earlier one. The estimate goes to record_estimate: the run isn't complete without it.",
     input: {
       summary: z.string().min(1).describe("2-4 plain sentences: what the PBI asks for and why"),
@@ -89,6 +92,7 @@ function writeRefinementTool(draft: RefinementDraft, availableSkills: string[]) 
 function createResearchTaskTool(draft: RefinementDraft, guard: DuplicateGuard) {
   return defineTool({
     name: "create_research_task",
+    annotations: { readOnly: false },
     description: "Create a research task for an unknown that reading code or docs can answer. One question per task.",
     input: {
       title: z.string().min(1),
@@ -114,6 +118,7 @@ function createResearchTaskTool(draft: RefinementDraft, guard: DuplicateGuard) {
 function createQuestionTool(draft: RefinementDraft, guard: DuplicateGuard) {
   return defineTool({
     name: "create_question",
+    annotations: { readOnly: false },
     description: `Ask a person something only a person can answer: a business rule, a trade-off, a missing spec. A question is short and has a fixed shape: the question (1-2 sentences, at most ${ITEM_TEXT_LIMITS.question} characters), why it matters (1-2 sentences, at most ${ITEM_TEXT_LIMITS.why}) and short options (at most ${ITEM_TEXT_LIMITS.option} characters each) with the recommended one named. Over a limit it is refused with the field to shorten.`,
     input: {
       question: z.string().min(1).describe(`The question, 1-2 sentences, at most ${ITEM_TEXT_LIMITS.question} characters`),

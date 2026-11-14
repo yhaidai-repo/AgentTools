@@ -10,6 +10,7 @@ import type { WebResearchDraft } from "./models/WebResearchDraft";
 export function createWebResearchTool(requests: WebResearchDraft[], guard: DuplicateGuard): ToolDefinition<any> {
   return defineTool({
     name: "request_web_research",
+    annotations: { readOnly: false },
     description: "You have no web access. When you need facts from the web, call this with the topic instead of guessing; a research task with web access will look it up. Then go on and name the gap in your output.",
     input: {
       topic: z.string().min(1).describe("What to find out, as one question"),

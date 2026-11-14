@@ -1,10 +1,11 @@
 "use client";
 
 import { useActionState, type ReactNode } from "react";
-import { ExternalLink, KeptForm, ResultLine } from "@powerloom/ui";
+import { ExternalLink, KeptForm } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
 import type { MailValues } from "@/lib/mailSettings";
 import { saveMailOAuthAction } from "./mailActions";
+import { OAuthClientSection } from "./OAuthClientSection";
 
 // The OAuth app this install registered for one provider (plan AD, user decision 2026-11-12): a Google Cloud OAuth client for Gmail, a
 // Microsoft Entra app for Microsoft 365. The secret is written, never shown again; an empty field keeps the saved one. PowerLoom's save
@@ -15,7 +16,8 @@ export function MailOAuthForm({ provider, values }: { provider: "gmail" | "micro
 
   return (
     <KeptForm action={action} clearOn={result}>
-      <div className="settings-body">
+      <div className="settings-body oauth-body">
+        <OAuthClientSection isSet={isClientSet(provider, values)} isSaving={isSaving} result={result}>
         {provider === "gmail" ? <GoogleGuide redirectUri={values.redirectUri} /> : <MicrosoftGuide redirectUri={values.redirectUri} />}
         <div className="field-grid">
           {provider === "gmail" ? (
@@ -34,13 +36,16 @@ export function MailOAuthForm({ provider, values }: { provider: "gmail" | "micro
             </>
           )}
         </div>
-      </div>
-      <div className="settings-foot">
-        <ResultLine result={result} />
-        <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : "Save"}</button>
+        </OAuthClientSection>
       </div>
     </KeptForm>
   );
+}
+
+function isClientSet(provider: "gmail" | "microsoft365", values: MailValues): boolean {
+  const oauth = values.oAuth;
+
+  return provider === "gmail" ? oauth.googleClientId.length > 0 && oauth.hasGoogleSecret : oauth.microsoftClientId.length > 0 && oauth.hasMicrosoftSecret;
 }
 
 function GoogleGuide({ redirectUri }: { redirectUri: string }) {

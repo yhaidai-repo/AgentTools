@@ -77,9 +77,9 @@ describe("workspaceLoops", () => {
 
   it("moves with the cards", () => {
     const { nodes, edges } = canvasOf(looping);
-    const moved = nodes.map((node) => (node.id === "FL-1/review" ? { ...node, position: { x: node.position.x, y: node.position.y + 300 } } : node));
+    const moved = nodes.map((node) => (node.id === "FL-1/review" ? { ...node, position: { x: node.position.x + 300, y: node.position.y } } : node));
 
-    assert.notDeepEqual(workspaceLoops(moved, edges, new Set()).chips[0].y, workspaceLoops(nodes, edges, new Set()).chips[0].y);
+    assert.notDeepEqual(workspaceLoops(moved, edges, new Set()).chips[0].x, workspaceLoops(nodes, edges, new Set()).chips[0].x);
   });
 });
 

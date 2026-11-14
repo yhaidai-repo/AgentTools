@@ -39,6 +39,7 @@ export function createTaskTool(canAssign: string[], tasks: CreatedTask[], guard:
 
   return defineTool({
     name: "create_task",
+    annotations: { readOnly: false },
     description: describeTool(targets, limits),
     input: inputShape(targets),
     handler: async (input: Input) => {

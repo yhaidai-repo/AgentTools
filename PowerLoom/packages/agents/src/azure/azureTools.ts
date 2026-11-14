@@ -70,6 +70,7 @@ function offered(tool: AzureMcpTool, accessOn: boolean, cosmosOn: boolean): bool
 function accessTool(deps: AgentDeps, context: OutsideAccessContext, server: AzureMcpServer, tool: AzureMcpTool): ToolDefinition<any> {
   return defineOutsideTool(deps.outside, context, {
     name: tool.name,
+    annotations: { readOnly: true },
     description: tool.description,
     input: jsonSchemaShape(tool.inputSchema, INJECTED),
     resource: (input: ToolInput) => ({ kind: "azure", resource: mainTarget(tool, input), target: mainTarget(tool, input) }),
@@ -86,6 +87,7 @@ function cosmosTool(deps: AgentDeps, context: OutsideAccessContext, server: Azur
 
   return defineOutsideTool(deps.outside, context, {
     name: tool.name,
+    annotations: { readOnly: true },
     description: tool.description,
     input,
     resource: (call: ToolInput) => ({ kind: "cosmos", resource: String(call.account), target: String(call.account) }),
