@@ -1,19 +1,20 @@
 import type { WwwRecord } from "@powerloom/vault";
+import type { FactFindingLink } from "../models/FactFindingLink";
 import type { ProjectRegisterRecord } from "../models/ProjectRegisterRecord";
 import type { RegisterRow } from "../models/RegisterRow";
+import { factFindingKey } from "./factFindings";
 import { WWW_LOG_PATH, isOpenWww } from "./vaultRegisters";
 
 export const REGISTERS = [
   { key: "www", label: "What went wrong" },
   { key: "issues", label: "Known issues" },
   { key: "questions", label: "Open questions" },
+  { key: "facts", label: "Facts" },
 ] as const;
 
 export type RegisterKey = (typeof REGISTERS)[number]["key"];
 
-// Facts are a register of their own for the readers (the registers command and read_ref); the Maintenance tab lists the three above.
-export const FACTS_REGISTER = { key: "facts", label: "Facts" } as const;
-export const READABLE_REGISTER_KEYS = ["www", "issues", "questions", FACTS_REGISTER.key] as const;
+export const READABLE_REGISTER_KEYS = ["www", "issues", "questions", "facts"] as const;
 export type ReadableRegisterKey = (typeof READABLE_REGISTER_KEYS)[number];
 
 export function wwwRows(records: WwwRecord[]): RegisterRow[] {
@@ -32,9 +33,15 @@ export function wwwRows(records: WwwRecord[]): RegisterRow[] {
   }));
 }
 
-// A fact: Current or Stale while it is live, Retired once closed; its re-check date and where it was checked come with it.
-export function factRows(records: ProjectRegisterRecord[]): RegisterRow[] {
-  return registerRows(records).map((row, index) => ({ ...row, facts: factLines(records[index]), needsAttention: records[index].status.toLowerCase() === "stale" }));
+// A fact: Current or Stale while it is live, Retired once closed; its re-check date and where it was checked come with it,
+// and the open finding the review raised for a Stale one (`findings`, by factFindingKey): a fact that is not Stale shows none.
+export function factRows(records: ProjectRegisterRecord[], findings: ReadonlyMap<string, FactFindingLink> = new Map()): RegisterRow[] {
+  return registerRows(records).map((row, index) => {
+    const isStale = records[index].status.toLowerCase() === "stale";
+    const finding = isStale ? findings.get(factFindingKey(records[index].path, records[index].id)) : undefined;
+
+    return { ...row, facts: factLines(records[index]), needsAttention: isStale, ...(finding ? { finding } : {}) };
+  });
 }
 
 function factLines(fact: ProjectRegisterRecord): string[] {

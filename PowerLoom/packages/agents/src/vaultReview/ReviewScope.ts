@@ -1,4 +1,4 @@
-import { reviewCandidates, type VaultReviewCandidates, type VaultReviewOptions } from "@powerloom/core";
+import { reviewCandidates, reviewDueFacts, type DueFacts, type VaultReviewCandidates, type VaultReviewOptions } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import { scanVault, type VaultIndex } from "@powerloom/vault";
 import { join } from "node:path";
@@ -8,12 +8,14 @@ import { join } from "node:path";
 export class ReviewScope {
   private readonly indexes = new Map<string, Promise<VaultIndex>>();
   private readonly candidateLists = new Map<string, Promise<VaultReviewCandidates>>();
+  private readonly dueFactLists = new Map<string, Promise<DueFacts>>();
 
   constructor(
     private readonly db: PowerLoomDb,
     readonly root: string,
     readonly vaults: string[],
     readonly options: VaultReviewOptions,
+    private readonly maxFacts: number,
   ) {}
 
   hasVault(vault: string): boolean {
@@ -38,5 +40,14 @@ export class ReviewScope {
     }
 
     return this.candidateLists.get(vault)!;
+  }
+
+  // The facts past their re-check date that this run re-checks, capped; the rest wait for the next run.
+  dueFacts(vault: string): Promise<DueFacts> {
+    if (!this.dueFactLists.has(vault)) {
+      this.dueFactLists.set(vault, reviewDueFacts(this.db, vault, this.vaultRoot(vault), this.options, this.maxFacts));
+    }
+
+    return this.dueFactLists.get(vault)!;
   }
 }

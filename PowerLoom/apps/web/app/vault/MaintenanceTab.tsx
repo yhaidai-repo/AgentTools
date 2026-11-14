@@ -1,9 +1,9 @@
-import { listVaultTaskSchedules } from "@powerloom/core";
+import { listVaultTaskSchedules, readFactFindings } from "@powerloom/core";
 import { listTrash } from "@powerloom/vault";
 import type { ReactNode } from "react";
 import { Pager } from "@/components/Pager";
 import { getDb } from "@/lib/db";
-import { REGISTERS, registerRows, wwwRows, type RegisterKey } from "@/lib/registerRows";
+import { REGISTERS, factRows, registerRows, wwwRows, type RegisterKey } from "@/lib/registerRows";
 import { readVaultRegisters } from "@/lib/vaultRegisters";
 import { vaultUrl } from "@/lib/vaultUrl";
 import type { RegisterRow } from "@/models/RegisterRow";
@@ -18,14 +18,15 @@ const PAGE_SIZES = [25, 50, 100];
 type MaintenanceParams = { register?: string; show?: string; page?: string; size?: string };
 
 // The vault's maintenance (user decision 2026-10-05): the jobs that keep it current, importing a folder of the PC, then
-// one register at a time (user decision 2026-10-18: a switch instead of three long tables), open records first, and the
-// trash.
+// one register at a time (user decision 2026-10-18: a switch instead of three long tables; facts are the fourth, 2026-11-14),
+// open records first, and the trash.
 export async function MaintenanceTab({ root, vault, params, tabs }: { root: string; vault: string; params: MaintenanceParams; tabs: ReactNode }) {
   const registers = await readVaultRegisters(root);
   const trash = await listTrash(root);
   const schedules = await listVaultTaskSchedules(getDb(), vault);
-  const rowsByRegister: Record<RegisterKey, RegisterRow[]> = { www: wwwRows(registers.www), issues: registerRows(registers.issues), questions: registerRows(registers.questions) };
   const register = REGISTERS.find((choice) => choice.key === params.register)?.key ?? "www";
+  const factFindings = register === "facts" ? await readFactFindings(getDb(), vault) : undefined;
+  const rowsByRegister: Record<RegisterKey, RegisterRow[]> = { www: wwwRows(registers.www), issues: registerRows(registers.issues), questions: registerRows(registers.questions), facts: factRows(registers.facts, factFindings) };
   const onlyOpen = params.show !== "all";
   const rows = rowsByRegister[register].filter((row) => !onlyOpen || row.isOpen);
   const size = PAGE_SIZES.includes(Number(params.size)) ? Number(params.size) : PAGE_SIZES[0];

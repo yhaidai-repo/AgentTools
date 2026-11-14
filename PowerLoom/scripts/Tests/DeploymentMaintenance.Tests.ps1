@@ -421,6 +421,15 @@ Describe 'Always targeting the project of this folder' {
         $env:COMPOSE_FILE | Should -Be 'other.yml'
         $env:COMPOSE_ENV_FILES | Should -Be 'other.env'
     }
+    It 'removes the cleared variables rather than leaving them empty, which compose reads as this folder' {
+        $env:COMPOSE_FILE = 'other.yml'
+        $env:COMPOSE_ENV_FILES = 'other.env'
+        $seen = @{}
+
+        Invoke-WithComposeEnvironment @() 'live' { $seen.value = @('COMPOSE_PROJECT_NAME', 'COMPOSE_FILE', 'COMPOSE_ENV_FILES') | Where-Object { Test-Path "Env:$_" } }
+
+        $seen.value | Should -BeNullOrEmpty
+    }
     It 'lets the passed options replace what the shell holds, not mix with it' {
         $env:COMPOSE_FILE = 'other.yml'
         $seen = @{}

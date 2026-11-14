@@ -6,6 +6,7 @@ import type { RecordDecision } from "./models/RecordDecision";
 import type { RecordEvidence } from "./models/RecordEvidence";
 import type { RecordRef } from "./models/RecordRef";
 import type { ReviewLimits } from "./models/ReviewLimits";
+import type { ToolText } from "./models/ToolText";
 import type { VaultReviewDraft } from "./models/VaultReviewDraft";
 import type { ReviewScope } from "./ReviewScope";
 
@@ -22,8 +23,6 @@ const evidenceInput = z.object({
   path: z.string().min(1).describe("A note of the same vault, relative to its root"),
   quote: z.string().min(MIN_QUOTE_LENGTH).describe("The note's exact words that show the record is settled"),
 });
-
-type ToolText = { text: string; isError?: boolean };
 
 // The vault review's register actions (user decision 2026-10-06): an open WWW/KI/OQ record is closed only on evidence the
 // vault itself holds, else kept. They only fill the draft; a second call for the same record replaces the first.

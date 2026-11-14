@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { TimeAgo } from "@/components/TimeAgo";
+import { itemPath } from "@/lib/items";
 import type { RegisterRow } from "@/models/RegisterRow";
 import { DocLink } from "./DocLink";
 import { RecordWorkItems } from "./RecordWorkItems";
@@ -24,7 +26,12 @@ export function RegisterTable({ vault, rows, onlyOpen }: { vault: string; rows: 
               <td className="title">
                 <span className="register-title">{row.title}</span>
                 <RecordWorkItems references={row.workItems} />
-                {row.facts.length > 0 && <div className="row-facts">{row.facts.map((fact) => <span key={fact} className={faultClass(fact)}>{fact}</span>)}</div>}
+                {(row.facts.length > 0 || row.finding) && (
+                  <div className="row-facts">
+                    {row.facts.map((fact) => <span key={fact} className={faultClass(fact)}>{fact}</span>)}
+                    {row.finding && <span>finding: <Link href={itemPath(row.finding)}>{row.finding.id}</Link></span>}
+                  </div>
+                )}
               </td>
               <td className="col-status"><span className={`register-status ${statusClass(row)}`}>{row.status}</span></td>
               <td className="col-when num"><TimeAgo date={row.date} /></td>

@@ -18,5 +18,5 @@ public static class FactShape
         return FactPeriod.ProblemOf(recheckDays);
     }
 
-    private static bool IsOneLine(string text, int max) => text.Length <= max && text.IndexOfAny(['\r', '\n']) < 0 && !text.TrimStart().StartsWith('#');
+    public static bool IsOneLine(string text, int max) => text.Length <= max && text.IndexOfAny(['\r', '\n']) < 0 && !text.TrimStart().StartsWith('#');
 }

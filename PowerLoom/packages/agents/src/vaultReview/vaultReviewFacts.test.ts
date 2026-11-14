@@ -11,12 +11,12 @@ const FACTS = "# Facts\n\n## FACT-001 Orders follow [[old-orders]]\n> **Current*
 const ISSUES = "# Known issues\n\n## KI-001 Wrong total, see [[old-orders]]\n> **Open** · Created 2026-10-01 · Updated 2026-10-01\n";
 
 const note = (path: string, content: string) => ({ path, name: path.split("/").pop()!.replace(/\.md$/, ""), title: path, mtime: new Date("2026-11-01"), content });
-const LIMITS = { maxNotesPerRun: 5, maxLinkFixesPerRun: 5, maxRecordsPerRun: 5 };
+const LIMITS = { maxNotesPerRun: 5, maxLinkFixesPerRun: 5, maxRecordsPerRun: 5, maxFactsPerRun: 5 };
 
 function reviewOf(): { tool: (name: string) => ToolDefinition<any>; draft: VaultReviewDraft; index: VaultIndex } {
   const index = new VaultIndex("work", [note("shop/shop-facts.md", FACTS), note("shop/shop-known-issues.md", ISSUES), note("shop/feature/old-orders.md", "# Old"), note("shop/feature/orders.md", "# Orders")], [], []);
   const scope = { vaults: ["work"], hasVault: () => true, index: async () => index } as unknown as ReviewScope;
-  const draft: VaultReviewDraft = { decisions: [], linkFixes: [], records: [], findings: [], summary: null };
+  const draft: VaultReviewDraft = { decisions: [], linkFixes: [], records: [], facts: [], findings: [], summary: null };
   const tools = createVaultReviewActionTools(scope, draft, LIMITS);
 
   return { tool: (name) => tools.find((candidate) => candidate.name === name)!, draft, index };
