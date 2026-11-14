@@ -1,4 +1,3 @@
-using PowerLoom.Domain.Tasks.Forms;
 using PowerLoom.Domain.Tasks.Forms.Models;
 using PowerLoom.Features.Pbis.Notes.Models;
 using PowerLoom.Persistence.Items;
@@ -19,15 +18,7 @@ public static class ItemNoteDetails
         };
     }
 
-    public static string ForPerson(ItemNote item)
-    {
-        return item.Kind switch
-        {
-            ItemKinds.Question => Join(Section("Question", item.Body), Section("Why it matters", Present(item, "why")), Section("Options", Bullets(ItemNoteData.Strings(item, "options")))),
-            ItemKinds.Finding => Join(Section("Finding", item.Body), Section("Default", Bullets(ItemNoteData.Strings(item, "default"))), Section("Options", Bullets(ItemNoteData.Strings(item, "options")))),
-            _ => Section("Task", item.Body),
-        };
-    }
+    public static string ForPerson(ItemNote item) => Section("Task", item.Body);
 
     public static string ResearchResult(ItemNote item)
     {
@@ -57,13 +48,6 @@ public static class ItemNoteDetails
         var options = field.Options.Count > 0 ? $": {string.Join(" / ", field.Options)}" : "";
 
         return $"- {field.Label} ({field.Kind}{options}){(field.Required ? ", required" : "")}";
-    }
-
-    private static string? Present(ItemNote item, string field)
-    {
-        var text = ItemNoteData.Text(item, field);
-
-        return text == NoteText.Empty ? null : text;
     }
 
     private static string? Bullets(IEnumerable<string> lines)

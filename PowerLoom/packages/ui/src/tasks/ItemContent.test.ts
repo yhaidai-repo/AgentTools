@@ -43,3 +43,57 @@ describe("ItemContent of a task the user created", () => {
     assert.doesNotMatch(plain, /Done when/);
   });
 });
+
+describe("ItemContent of a question or a finding of the template", () => {
+  function question(data: Record<string, unknown>, body = "Archive after 7 or 30 days?"): ItemDetail["item"] {
+    return { id: "Q-1", kind: "question", body, status: "open", data } as unknown as ItemDetail["item"];
+  }
+
+  function finding(data: Record<string, unknown>): ItemDetail["item"] {
+    return { id: "F-1", kind: "finding", body: "OrderArchiver skips orders without an expiry.", status: "open", data } as unknown as ItemDetail["item"];
+  }
+
+  it("shows the question, why it matters and the options with the recommended one marked", () => {
+    const html = renderToStaticMarkup(createElement(ItemContent, { item: question({ why: "The job needs a cut-off.", options: ["7 days", "30 days"], recommended: "30 days" }), hrefs }));
+
+    assert.match(html, /<h2>Question<\/h2>[\s\S]*Archive after 7 or 30 days\?/);
+    assert.match(html, /<h2>Why it matters<\/h2>[\s\S]*The job needs a cut-off\./);
+    assert.match(html, /<li>7 days<\/li>/);
+    assert.match(html, /<li>30 days <strong>\(recommended\)<\/strong><\/li>/);
+    assert.doesNotMatch(html, /Context/);
+  });
+
+  it("shows the hand-off package collapsed under the question, as Context", () => {
+    const item = question({ why: "x", options: [], handoffContext: "**Handed off by** PT-1 (planning): answer this.\n\nResearch status: done." });
+    const html = renderToStaticMarkup(createElement(ItemContent, { item, hrefs }));
+
+    assert.match(html, /<details class="item-context"><summary>Context<\/summary>/);
+    assert.match(html, /<strong>Handed off by<\/strong> PT-1 \(planning\): answer this\./);
+    assert.doesNotMatch(html, /<details[^>]* open/);
+    assert.ok(html.indexOf("Why it matters") < html.indexOf("Context"));
+  });
+
+  it("shows an old question whose body holds the package as it was, without a Context part", () => {
+    const html = renderToStaticMarkup(createElement(ItemContent, { item: question({ why: "x", options: ["A"] }, "**Handed off by** PT-1: answer this.\n\n**Question:** Which?"), hrefs }));
+
+    assert.match(html, /Handed off by[\s\S]*Which\?/);
+    assert.doesNotMatch(html, /item-context/);
+  });
+
+  it("shows a finding as finding, impact, suggested action and evidence", () => {
+    const item = finding({ type: "issue", project: "shop", impact: "Those orders stay open.", action: "Archive them after 30 days.", evidence: ["RUN-812", "shop/orders/expiry.md"], default: [], options: [] });
+    const html = renderToStaticMarkup(createElement(ItemContent, { item, hrefs }));
+
+    assert.match(html, /<h2>Finding<\/h2>[\s\S]*OrderArchiver skips orders/);
+    assert.match(html, /<h2>Impact<\/h2>[\s\S]*Those orders stay open\./);
+    assert.match(html, /<h2>Suggested action<\/h2>[\s\S]*Archive them after 30 days\./);
+    assert.match(html, /<h2>Evidence<\/h2>[\s\S]*<li>RUN-812<\/li>[\s\S]*<li>shop\/orders\/expiry\.md<\/li>/);
+  });
+
+  it("shows an old finding with its one text and none of the new sections", () => {
+    const html = renderToStaticMarkup(createElement(ItemContent, { item: finding({ type: "question", project: "shop", default: ["7 days"], options: [] }), hrefs }));
+
+    assert.match(html, /<h2>Question<\/h2>[\s\S]*OrderArchiver skips orders/);
+    assert.doesNotMatch(html, /Impact|Suggested action|Evidence/);
+  });
+});

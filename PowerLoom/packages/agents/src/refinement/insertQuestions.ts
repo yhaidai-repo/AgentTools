@@ -11,7 +11,7 @@ export async function insertQuestions(db: PowerLoomDb, adoId: number, runId: num
 
     await db.insert(localItem).values({
       id, kind: "question", pbiId: adoId, vault: vaultOfPbiSql(adoId), title: question.question.slice(0, 120), status: "open", assignee: "human",
-      body: question.question, data: { why: question.why, options: question.options, ...(question.form ? { form: question.form } : {}), ...(key ? { key } : {}) }, createdByRun: runId,
+      body: question.question, data: { why: question.why, options: question.options, ...(question.recommended ? { recommended: question.recommended } : {}), ...(question.form ? { form: question.form } : {}), ...(key ? { key } : {}) }, createdByRun: runId,
     });
     ids.push(id);
   }

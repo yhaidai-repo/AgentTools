@@ -63,6 +63,13 @@ text, number) instead of free text, plus an optional comment. An open item lists
 that create such items add a form when the answer is a decision or a few short facts; close one with `item_close` and
 `answers` as `{fieldId: value}` plus `comment`.
 
+A question is short and templated: the question (1-2 sentences, at most 300 characters), why it matters (at most 300), and
+short options (at most 100 characters each) with the recommended one marked. A finding has what was found, its impact and a
+suggested action (each at most 300 characters) and its evidence as references or links (at most 8 entries of 200 characters each). The create tools refuse longer text
+and name the field. A question made by a hand-off keeps the agent-to-agent package apart, in the item's `data.handoffContext`
+(`ref_read` returns it in `data`); the item page shows it collapsed as Context and the Continue chat's hand-off section
+carries it in full. Notes use the vault's `_templates/question.md` and `_templates/finding.md` when present.
+
 ## After investigating an implementation bug
 When you finish investigating a bug in an implementation produced using PowerLoom, record what went wrong through
 `www_create`. This applies to whichever chat or agent performs the investigation.

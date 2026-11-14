@@ -28,11 +28,27 @@ export async function startFindingSubmit(db: PowerLoomDb, request: SubmitFinding
   await db.update(localItem).set({
     title: job.title.slice(0, 120),
     body: job.text,
-    data: { ...(finding.data as object), type: request.type, project: job.project, default: job.default, options: job.options, ...(request.context ? { context: request.context } : {}) },
+    data: { ...withoutParts(finding.data), type: request.type, project: job.project, default: job.default, options: job.options, ...partsOf(request), ...(request.context ? { context: request.context } : {}) },
   }).where(eq(localItem.id, finding.id));
   await setItemStatus(db, finding.id, "open", "in-progress", "human");
 
   return { ok: true, value: job };
+}
+
+// The finding template's parts the user submits (impact, suggested action, evidence), kept on the finding for the register record.
+function partsOf(request: SubmitFindingRequest): { impact?: string; action?: string; evidence?: string[] } {
+  return {
+    ...(request.impact ? { impact: request.impact } : {}),
+    ...(request.action ? { action: request.action } : {}),
+    ...(request.evidence.length > 0 ? { evidence: request.evidence } : {}),
+  };
+}
+
+// What the finding had before the submit, without the parts: a part the user cleared is gone.
+function withoutParts(data: unknown): object {
+  const { impact: _impact, action: _action, evidence: _evidence, ...rest } = (data ?? {}) as Record<string, unknown>;
+
+  return rest;
 }
 
 function submitProblem(request: SubmitFindingRequest): string | null {

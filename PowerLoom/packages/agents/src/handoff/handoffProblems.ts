@@ -1,14 +1,28 @@
+import { questionTextProblems } from "@powerloom/core";
 import { PERSON } from "../taskCreation/taskTargets";
 import type { HandoffRequest } from "./models/HandoffRequest";
 
 const RUN_REF = /^RUN-\d+$/;
 const ITEM_ID = /^(TASK-)?[A-Z]{1,3}-\d+(-\d+)?$/;
 const NEW_TASK = /^new:(\d+)$/;
+const HAND_OFF_ADVICE = "Shorten it: keep the point and move the background into the package.";
 
 // What only a hand-off can get wrong; the task fields are checked as create_task checks them. A gate is a person's
 // decision, so only a person's item carries one, and approve has fixed answers the backend reads.
 export function handoffProblems(request: HandoffRequest, createdInRun: number): string[] {
-  return [...gateProblems(request), reviewProblem(request), formProblem(request), ...refProblems(request, createdInRun)].filter((problem): problem is string => problem !== null);
+  return [...gateProblems(request), reviewProblem(request), formProblem(request), ...questionProblems(request), ...refProblems(request, createdInRun)].filter((problem): problem is string => problem !== null);
+}
+
+// A question for a person is short and templated like create_question's: the goal is the question and the reason is why it
+// matters; the background goes in the package, which the person sees apart from them.
+function questionProblems(request: HandoffRequest): string[] {
+  const isPersonQuestion = request.to === PERSON && request.item === "question";
+
+  return isPersonQuestion ? questionTextProblems({ question: request.goal, why: request.reason, options: request.options, recommended: request.recommended }, HAND_OFF_ADVICE).map(inHandOff) : [];
+}
+
+function inHandOff(problem: string): string {
+  return problem.replace(/^question /, "goal (the question) ").replace(/^why /, "reason (why it matters) ");
 }
 
 function gateProblems(request: HandoffRequest): (string | null)[] {

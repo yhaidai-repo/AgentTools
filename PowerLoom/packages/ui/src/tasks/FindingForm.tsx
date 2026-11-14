@@ -44,6 +44,18 @@ export function FindingForm({ action: submitFindingAction, adoId, itemId, title,
         <textarea name="text" rows={4} defaultValue={text} />
       </label>
       <label>
+        Impact (optional)
+        <textarea name="impact" rows={2} defaultValue={data.impact ?? ""} />
+      </label>
+      <label>
+        Suggested action (optional)
+        <textarea name="action" rows={2} defaultValue={data.action ?? ""} />
+      </label>
+      <label>
+        Evidence (references or links, one line each, optional)
+        <textarea name="evidence" rows={2} defaultValue={(data.evidence ?? []).join("\n")} />
+      </label>
+      <label>
         Default (one line each, optional)
         <textarea name="default" rows={2} defaultValue={(data.default ?? []).join("\n")} />
       </label>

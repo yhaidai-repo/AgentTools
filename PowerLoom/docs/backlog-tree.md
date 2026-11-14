@@ -85,7 +85,9 @@ embedded), and a vault overrides one by putting the file in the backlog vault's 
 |---|---|---|
 | `pbi.md`, `bug.md` | a work item (a `Bug` type takes the vault's `bug.md`, else its `pbi.md`, else the shipped `bug.md`) | `id title facts description acceptance_criteria` and `ado_id ado_url ado_type ado_state status iteration area assigned_to priority tags created updated`; regions `refinement`, `items` |
 | `task.md` | an action task (and an old research result) | `id title action pbi parent status assignee body goal details` |
-| `human-task.md` | a human task, question or finding | `id title kind pbi parent status assignee details answer` |
+| `human-task.md` | a human task | `id title kind pbi parent status assignee details answer` |
+| `question.md` | a question: the question, why it matters, options with the recommended one marked, the answer, and the hand-off package collapsed as Context | `id title kind pbi parent status assignee question why options answer context` |
+| `finding.md` | a finding: what was found, impact, suggested action, evidence, the answer | `id title kind pbi parent status assignee finding impact suggested_action evidence default options answer` |
 | `result.md` | a run's result | `id title pbi task agent status body evidence` |
 
 - `{{name}}` is replaced by its value; `{{?name}}…{{/name}}` stays only when the value is not empty; an unknown name stays as

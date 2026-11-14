@@ -1,3 +1,4 @@
+import { handoffContextOf } from "@powerloom/core/src/handoffs/handoffContextOf";
 import { isHumanTaskData } from "@powerloom/core/src/humanTasks";
 import type { ItemDetail } from "@powerloom/core/src/models/ItemDetail";
 import { isOpen } from "@powerloom/core/src/tasks/items";
@@ -6,6 +7,7 @@ import { MarkdownInline } from "../components/MarkdownInline";
 import { MarkdownText } from "../components/MarkdownText";
 import { PbiLinkedText } from "../components/PbiLinkedText";
 import type { TaskHrefs } from "../models/TaskHrefs";
+import { ContextSection } from "./ContextSection";
 import { DemonstrationContent } from "./DemonstrationContent";
 import { HumanTaskContent } from "./HumanTaskContent";
 import { ExternalLink } from "../components/ExternalLink";
@@ -15,6 +17,9 @@ type ItemRow = ItemDetail["item"];
 type ItemData = {
   why?: string;
   options?: string[];
+  recommended?: string;
+  impact?: string;
+  action?: string;
   url?: string;
   goal?: string;
   depth?: number;
@@ -22,7 +27,7 @@ type ItemData = {
   sources?: string[];
   confidence?: string;
   findings?: string[];
-  evidence?: { location: string; note: string }[];
+  evidence?: (string | { location: string; note: string })[];
   relevantDocs?: { path: string; why: string }[];
   codeRefs?: { location: string; why: string }[];
   type?: string;
@@ -57,7 +62,7 @@ export function ItemContent({ item, hrefs, editable = false }: { item: ItemRow; 
   const data = (item.data ?? {}) as ItemData;
   const render: Render = data.createdBy === "user" ? UserTaskContent : (CONTENT[item.kind] ?? DetailsContent);
 
-  return <>{render(item, data, editable, hrefs)}</>;
+  return <>{render(item, data, editable, hrefs)}<ContextSection text={handoffContextOf(item.data)} hrefs={hrefs} /></>;
 }
 
 function DetailsContent(item: ItemRow, _data: ItemData, editable: boolean, hrefs: TaskHrefs) {
@@ -84,7 +89,7 @@ function QuestionContent(item: ItemRow, data: ItemData, _editable: boolean, href
     <>
       <Section title="Question" text={item.body} hrefs={hrefs} />
       <Section title="Why it matters" text={data.why} hrefs={hrefs} />
-      <Bullets title="Options" items={data.options} />
+      <Bullets title="Options" items={data.options?.map((option) => withRecommended(option, data.recommended))} />
       {data.url && <p>Linked document: <ExternalLink href={data.url}>{data.url}</ExternalLink>. Upload its content below to answer.</p>}
     </>
   );
@@ -127,22 +132,38 @@ function ResearchResultContent(item: ItemRow, data: ItemData, _editable: boolean
       <Section title="Conclusion" text={item.body} hrefs={hrefs} />
       <p>Confidence: <strong>{data.confidence ?? "–"}</strong></p>
       <Bullets title="Findings" items={data.findings} />
-      <Bullets title="Evidence" items={data.evidence?.map((entry) => `${entry.location}: ${entry.note}`)} />
+      <Bullets title="Evidence" items={data.evidence?.map(evidenceLine)} />
       <Bullets title="For design: docs" items={data.relevantDocs?.map((doc) => `${doc.path}: ${doc.why}`)} />
       <Bullets title="For design: code" items={data.codeRefs?.map((ref) => `${ref.location}: ${ref.why}`)} />
     </>
   );
 }
 
+// A finding of the template (finding, impact, suggested action, evidence) or, from before it, the one text.
 function FindingContent(item: ItemRow, data: ItemData, _editable: boolean, hrefs: TaskHrefs) {
+  const hasTemplate = Boolean(data.impact || data.action);
+  const evidence = (data.evidence ?? []).map(evidenceLine);
+
   return (
     <>
       <p>{data.type === "issue" ? "Known issue" : "Open question"} for <strong>{data.project ?? "–"}</strong></p>
-      <Section title={data.type === "issue" ? "Issue" : "Question"} text={item.body} hrefs={hrefs} />
+      <Section title={hasTemplate ? "Finding" : data.type === "issue" ? "Issue" : "Question"} text={item.body} hrefs={hrefs} />
+      {data.impact && <Section title="Impact" text={data.impact} hrefs={hrefs} />}
+      {data.action && <Section title="Suggested action" text={data.action} hrefs={hrefs} />}
+      {evidence.length > 0 && <Bullets title="Evidence" items={evidence} />}
       <Bullets title="Default" items={data.default} />
       <Bullets title="Options" items={data.options} />
     </>
   );
+}
+
+// A research result's evidence is `location: note` entries; a finding's is references or links as plain text.
+function evidenceLine(entry: string | { location: string; note: string }): string {
+  return typeof entry === "string" ? entry : `${entry.location}: ${entry.note}`;
+}
+
+function withRecommended(option: string, recommended: string | undefined): string {
+  return option === recommended ? `${option} **(recommended)**` : option;
 }
 
 function DocsTaskContent(_item: ItemRow, data: ItemData) {

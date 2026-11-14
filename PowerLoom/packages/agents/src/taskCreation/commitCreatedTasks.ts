@@ -1,4 +1,4 @@
-import { ANY_AGENT, handoffHumanTaskBody, handoffQuestionBody, insertHandoff, nextGlobalItemId, nextItemId, nextScopedItemId, renderHumanTaskBody, vaultOfPbiSql, type FlowMarkers, type AnswerForm, type HumanTaskData, type ItemPrefix, type NewHandoff } from "@powerloom/core";
+import { ANY_AGENT, HANDOFF_CONTEXT_KEY, handoffContextMarkdown, insertHandoff, nextGlobalItemId, nextItemId, nextScopedItemId, renderHumanTaskBody, vaultOfPbiSql, type FlowMarkers, type AnswerForm, type HumanTaskData, type ItemPrefix, type NewHandoff } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { and, count, eq, isNotNull, like } from "drizzle-orm";
 import type { ActualizeTaskData } from "../techWriter/models/ActualizeTaskData";
@@ -159,7 +159,7 @@ async function insertDocsTask(db: PowerLoomDb, context: TaskCommitContext, task:
 function insertUserTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask): Promise<string> {
   const human = { why: task.reason, solves: task.goal, steps: task.steps };
 
-  return insertHumanTask(db, context, { title: task.title, body: humanTaskBodyOf(context, task, human), data: { ...human, ...formData(task), ...decisionData(task) } });
+  return insertHumanTask(db, context, { title: task.title, body: humanTaskBodyOf(task, human), data: { ...human, ...formData(task), ...handoffContextData(context, task), ...decisionData(task) } });
 }
 
 // A task for a person, under the creating task and inside its flow execution, if it has one.
@@ -173,9 +173,9 @@ export async function insertHumanTask(db: PowerLoomDb, context: TaskCommitContex
 
 async function insertQuestion(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask): Promise<string> {
   const id = await nextId(db, "Q", context.pbiId);
-  const data = { why: task.reason, options: task.options, ...formData(task), ...decisionData(task), ...flowData(context), ...inheritedRound(context) };
+  const data = { why: task.reason, options: task.options, ...recommendedData(task), ...formData(task), ...handoffContextData(context, task), ...decisionData(task), ...flowData(context), ...inheritedRound(context) };
 
-  await db.insert(localItem).values({ ...pbiItem(context, id), kind: "question", title: task.title, status: "open", assignee: USER_ASSIGNEE, body: questionBodyOf(context, task), data });
+  await db.insert(localItem).values({ ...pbiItem(context, id), kind: "question", title: task.title, status: "open", assignee: USER_ASSIGNEE, body: task.goal, data });
 
   return id;
 }
@@ -185,15 +185,20 @@ function formData(task: CreatedTask): { form?: AnswerForm } {
   return task.form ? { form: task.form } : {};
 }
 
-// A person's item shows the hand-off's package with it, rendered as the agents read it.
-function humanTaskBodyOf(context: TaskCommitContext, task: CreatedTask, human: HumanTaskData): string {
+function humanTaskBodyOf(task: CreatedTask, human: HumanTaskData): string {
   const criteria = [`## Done when\n\n${task.doneWhen}`, ...(task.outOfScope ? [`## Out of scope\n\n${task.outOfScope}`] : [])].join("\n\n");
 
-  return task.handoff ? handoffHumanTaskBody(newHandoffOf(context, task), human, criteria) : `${renderHumanTaskBody(human)}\n\n${criteria}`;
+  return `${renderHumanTaskBody(human)}\n\n${criteria}`;
 }
 
-function questionBodyOf(context: TaskCommitContext, task: CreatedTask): string {
-  return task.handoff ? handoffQuestionBody(newHandoffOf(context, task), task.goal) : task.goal;
+// The hand-off's package, rendered as the agents read it, is kept apart from the person's item: its body stays the short
+// template text and the UI shows the package collapsed as Context. The next run reads the package from the hand-off row.
+function handoffContextData(context: TaskCommitContext, task: CreatedTask): { handoffContext?: string } {
+  return task.handoff ? { [HANDOFF_CONTEXT_KEY]: handoffContextMarkdown(newHandoffOf(context, task)) } : {};
+}
+
+function recommendedData(task: CreatedTask): { recommended?: string } {
+  return task.recommended ? { recommended: task.recommended } : {};
 }
 
 // The hand-off a task carries, sent by the creating task's run.

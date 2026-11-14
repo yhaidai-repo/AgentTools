@@ -6,8 +6,8 @@ using PowerLoom.Persistence.Items;
 
 namespace PowerLoom.Features.Pbis.Notes;
 
-// An item's note: the frontmatter, then the body from the vault's `task` template (an action task, an old research result)
-// or `human-task` template (a human task, question or finding, which carry an answer form).
+// An item's note: the frontmatter, then the body from the vault's `task` template (an action task, an old research result),
+// `human-task`, `question` or `finding` template (the items for a person, which carry an answer form).
 public static class ItemNoteRenderer
 {
     private static readonly Dictionary<string, string> NoteTypes = new()
@@ -22,11 +22,21 @@ public static class ItemNoteRenderer
 
     public static string Render(NoteTemplateSet templates, ItemNote item, string notesSection)
     {
-        var template = IsForPerson(item) ? templates.HumanTask : templates.Task;
-        var body = NoteTemplate.Fill(NotesSection.Before(template.ReplaceLineEndings("\n")), Placeholders(item));
+        var body = NoteTemplate.Fill(NotesSection.Before(TemplateOf(templates, item).ReplaceLineEndings("\n")), Placeholders(item));
         var generated = $"{Frontmatter(item)}\n\n{body.TrimEnd()}";
 
         return NotesSection.Append(generated, notesSection);
+    }
+
+    private static string TemplateOf(NoteTemplateSet templates, ItemNote item)
+    {
+        return item.Kind switch
+        {
+            ItemKinds.Question => templates.Question,
+            ItemKinds.Finding => templates.Finding,
+            ItemKinds.Human => templates.HumanTask,
+            _ => templates.Task,
+        };
     }
 
     private static bool IsForPerson(ItemNote item) => item.Kind is ItemKinds.Human or ItemKinds.Question or ItemKinds.Finding;
@@ -35,7 +45,7 @@ public static class ItemNoteRenderer
     {
         var isResult = item.Kind == ItemKinds.ResearchResult;
 
-        return new Dictionary<string, string>
+        var placeholders = new Dictionary<string, string>
         {
             ["id"] = item.Id,
             ["title"] = item.Title,
@@ -50,6 +60,8 @@ public static class ItemNoteRenderer
             ["details"] = Details(item),
             ["answer"] = IsForPerson(item) ? ItemNoteAnswer.Of(item) : "",
         };
+
+        return placeholders.Concat(ItemNoteSections.Of(item)).ToDictionary(entry => entry.Key, entry => entry.Value);
     }
 
     private static string Details(ItemNote item)
