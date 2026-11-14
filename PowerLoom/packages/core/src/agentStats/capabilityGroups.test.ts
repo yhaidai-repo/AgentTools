@@ -50,6 +50,9 @@ describe("capabilityOf", () => {
     assert.equal(capabilityOf({ name: "pbi_get", source: COMMANDS }), "workItems");
     assert.equal(capabilityOf({ name: "item_close", source: COMMANDS }), "workItems");
     assert.equal(capabilityOf({ name: "testcase_list", source: COMMANDS }), "workItems");
+    assert.equal(capabilityOf({ name: "ref_read", source: COMMANDS }), "workItems");
+    assert.equal(capabilityOf({ name: "codeRules_read", source: COMMANDS }), "vault");
+    assert.equal(capabilityOf({ name: "pullRequests_sync", source: COMMANDS }), "code");
   });
 
   it("groups the tools every agent has by name", () => {
@@ -58,6 +61,8 @@ describe("capabilityOf", () => {
     assert.equal(capabilityOf({ name: "read_doc", source: EVERY_AGENT }), "vault");
     assert.equal(capabilityOf({ name: "read_pbi", source: EVERY_AGENT }), "workItems");
     assert.equal(capabilityOf({ name: "read_attachment", source: EVERY_AGENT }), "workItems");
+    assert.equal(capabilityOf({ name: "read_ref", source: EVERY_AGENT }), "workItems");
+    assert.equal(capabilityOf({ name: "write_fix_result", source: EVERY_AGENT }), "tasks");
     assert.equal(capabilityOf({ name: "record_finding", source: EVERY_AGENT }), "vault");
     assert.equal(capabilityOf({ name: "report_failure", source: EVERY_AGENT }), "diagnostics");
     assert.equal(capabilityOf({ name: "list_repos", source: EVERY_AGENT }), "code");
@@ -79,6 +84,12 @@ describe("capabilityOf", () => {
   it("puts DevHub's secret names in devhub, though the browser grant gives them", () => {
     assert.equal(capabilityOf({ name: "list_secret_names", source: "Browser (recorded)" }), "devhub");
     assert.equal(capabilityOf({ name: "http_request", source: "Browser (recorded)" }), "browser");
+  });
+
+  it("puts a grant's tool seen in calls only in its group by its name", () => {
+    assert.equal(capabilityOf({ name: "search_confluence", source: SEEN_IN_CALLS_ONLY }), "confluence");
+    assert.equal(capabilityOf({ name: "drive_read", source: SEEN_IN_CALLS_ONLY }), "drive");
+    assert.equal(capabilityOf({ name: "update_comment", source: SEEN_IN_CALLS_ONLY }), "code");
   });
 
   it("puts an Azure MCP tool seen in calls only in azure by its name", () => {
