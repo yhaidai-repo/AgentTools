@@ -60,7 +60,7 @@ tag on a task of an execution (`data.flowExecutionId`).
   sits in the frame at its definition position minus that origin, and a node not moved keeps its exact saved position (no
   float arithmetic edits a definition). Canvas ids are `<flowId>/<nodeId>`; `toSavedDefinition(nodes, edges, prefix)` strips the
   prefix, so a saved definition holds none. Edges can't cross pipelines.
-- **Header** (drag it to move the pipeline): name, version, unsaved mark, Save, Run, collapse, delete and a chip
+- **Header** (drag it, or the frame's empty area, to move the pipeline): name, version, unsaved mark, Save, Run, collapse, delete and a chip
   linking to the execution that runs now. Each pipeline keeps its own dirty state, and Save runs `flow.save` for that flow only.
 - **Trigger and approval** sit in the header beside the name, saved with the pipeline (`flow.save`): the sync event that starts the flow (None, New bug, New PBI, PR assigned, New PR comment, New mail, which opens its small filter in the same menu: mailbox, sender, subject contains, require DMARC pass; the pill then names the sender; the syncs always publish them, and an event no flow listens to is only recorded) and the flow's approval, Ask or Auto, for every execution. A note says when other flows share the trigger: each event starts a paid run per flow. Executions say "Started by: New bug 12345" (or "by hand"), and the execution page lists the bugs its tasks found.
 - **Position** is `flow.position`: where the definition's (0, 0) sits on the canvas, saved by `flow.move` when a pipeline is

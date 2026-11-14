@@ -1,3 +1,4 @@
+import type { EdgeRoute } from "@/models/EdgeRoute";
 import type { Point } from "@/models/Point";
 import type { Size } from "@/models/Size";
 import { NODE_HEIGHT } from "./workspace";
@@ -26,6 +27,22 @@ export function edgeControlsPlace(source: Point, target: Point): Point {
   }
 
   return { x, y: Math.min(source.y, target.y) - NODE_HEIGHT / 2 - EDGE_CONTROLS_SIZE.height - EDGE_CONTROLS_GAP };
+}
+
+/**
+ * Where the controls sit for a drawn `route`: for an arc, just outside its outermost point (above an arc over the cards, below one
+ * under them), so they never sit on the line; for a forward connection, where `edgeControlsPlace` puts them.
+ */
+export function routeControlsPlace(route: EdgeRoute, source: Point, target: Point): Point {
+  if (route.side === "above") {
+    return { x: route.midpoint.x, y: route.midpoint.y - EDGE_CONTROLS_GAP - EDGE_CONTROLS_SIZE.height };
+  }
+
+  if (route.side === "below") {
+    return { x: route.midpoint.x, y: route.midpoint.y + EDGE_CONTROLS_GAP };
+  }
+
+  return edgeControlsPlace(source, target);
 }
 
 function hasRoomBetweenCards(source: Point, target: Point): boolean {

@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, type CSSProperties, type MouseEvent } from "react";
-import { BaseEdge, EdgeLabelRenderer, getBezierPath, useReactFlow, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
+import { BaseEdge, EdgeLabelRenderer, useReactFlow, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
 import type { EdgeKind, FlowEdge } from "@/models/FlowDefinition";
-import { edgeControlsPlace } from "@/lib/edgeControls";
+import { routeControlsPlace } from "@/lib/edgeControls";
+import { edgeRoute } from "@/lib/loopArc";
 import { CrossIcon } from "./CrossIcon";
 
 // The invisible band around the line that takes the click, so a thin line is easy to select.
@@ -21,19 +22,22 @@ const KIND_TIPS: Record<EdgeKind, string> = {
 // An edge with its kind drawn by the line alone: solid for required (the source's agent must hand off to the target), dashed
 // for optional (it may create the target). Hovering the line tells the kind; a click on it switches the kind and selects it
 // (the workspace's onEdgeClick, and Enter or Space on the focused line). A selected edge shows its × at the midpoint, above
-// the line so it never sits on it or on a card (on an edge too short to hold it between its cards, above both cards;
-// lib/edgeControls): it removes the edge (Delete works too).
+// the line so it never sits on it or on a card (on an edge too short to hold it between its cards, above both cards; on a
+// backwards edge, which lib/loopArc draws as an arc around both cards, outside the arc's outermost point; lib/edgeControls):
+// it removes the edge (Delete works too).
 export function FlowEdgeView({ id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd, selected }: EdgeProps<FlowEdge>) {
   const kind = data?.kind ?? "required";
   const layer = useStore(useCallback((state: ReactFlowState) => edgeLayer(state, source, target), [source, target]));
-  const [path] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
-  const spot = edgeControlsPlace({ x: sourceX, y: sourceY }, { x: targetX, y: targetY });
+  const from = { x: sourceX, y: sourceY };
+  const to = { x: targetX, y: targetY };
+  const route = edgeRoute({ source: from, target: to, sourcePosition, targetPosition });
+  const spot = routeControlsPlace(route, from, to);
   const place: CSSProperties = { transform: `translate(-50%, 0) translate(${spot.x}px, ${spot.y}px)`, zIndex: layer + EDGE_CONTROLS_RAISE };
 
   return (
     <>
       <title>{KIND_TIPS[kind]}</title>
-      <BaseEdge id={id} path={path} markerEnd={markerEnd} className={kind} interactionWidth={EDGE_HIT_WIDTH} style={selected ? { stroke: "var(--xy-edge-stroke-selected)" } : undefined} />
+      <BaseEdge id={id} path={route.path} markerEnd={markerEnd} className={kind} interactionWidth={EDGE_HIT_WIDTH} style={selected ? { stroke: "var(--xy-edge-stroke-selected)" } : undefined} />
       {selected && (
         <EdgeLabelRenderer>
           <EdgeControls id={id} style={place} />
