@@ -9627,7 +9627,8 @@
           "pbiId",
           "branch",
           "comments",
-          "skipped"
+          "skipped",
+          "leftOut"
         ],
         "type": "object",
         "properties": {
@@ -9651,6 +9652,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ReviewFixSkipped"
+            }
+          },
+          "leftOut": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         }

@@ -372,7 +372,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
   {
     id: "better-review",
     label: "Better Review",
-    description: "Reviews one pull request against its PBIs' goals and acceptance criteria, the business logic and the repo's own style; follows the repo's review rules, weighs the other reviewers' comments, learns decisions and lessons into the rules, asks research when unsure, and after fixes reviews only what changed since its last review. Never writes to ADO.",
+    description: "Reviews one pull request against its PBIs' goals and acceptance criteria, the business logic and the repo's own style; follows the repo's and the vault's global code rules, weighs the other reviewers' comments, learns decisions and lessons into them, asks research when unsure, and after fixes reviews only what changed since its last review. Never writes to ADO.",
     enabled: false,
     schedule: "*/15 * * * *",
     model: { provider: "anthropic", model: "claude-opus-5-5" },

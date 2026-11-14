@@ -20,7 +20,7 @@ export function fixableComments<T extends { status: string }>(comments: T[]): T[
 export function fixConfirmMessage(comments: FixableComment[], branch: string): string {
   const listed = comments.slice(0, LISTED_MAX).map(commentLine);
   const rest = comments.length - listed.length;
-  const intro = `${countText(comments.length)} into one fix task on ${branch}, the branch of the pull request. It commits locally and never pushes; you start it yourself.`;
+  const intro = `${countText(comments.length)} into one fix task on ${branch}, the branch of the pull request. A very long set is split: the comments that don't fit its size stay open for the next fix task. It commits locally and never pushes; you start it yourself.`;
   const lines = [...listed, ...(rest > 0 ? [`…and ${rest} more`] : [])];
 
   return `${intro}\n\n${lines.join("\n")}`;

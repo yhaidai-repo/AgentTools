@@ -32,11 +32,12 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host)
         Assert.Equal((ItemKinds.Fix, Pbi, ItemStatus.Open, "agent:*"), (task.Kind, task.PbiId, task.Status, task.Assignee));
         Assert.Equal("Fix 2 review comments of PR 73002: Archive expired orders", task.Title);
         Assert.Contains("Branch: feature/archive (the PR's source branch; its target is main).", body);
-        Assert.Contains($"RC-{Pr}-001 · src/Archive.cs:12 · major\nIssue: The query loads every order.\nAnswer: Fix it, filter in SQL.", body);
-        Assert.Contains($"RC-{Pr}-002 · src/Archive.cs:30-34 · nit\nIssue: Rename Run.\nAnswer: (none yet)", body);
-        Assert.DoesNotContain($"RC-{Pr}-003 ·", body);
-        Assert.DoesNotContain($"RC-{Pr}-004 ·", body);
-        Assert.DoesNotContain($"RC-{Pr}-005 ·", body);
+        Assert.Contains($"Comments (2): RC-{Pr}-001, RC-{Pr}-002", body);
+        Assert.DoesNotContain("Issue:", body);
+        Assert.DoesNotContain("filter in SQL", body);
+        Assert.DoesNotContain($"RC-{Pr}-003", body);
+        Assert.DoesNotContain($"RC-{Pr}-004", body);
+        Assert.DoesNotContain($"RC-{Pr}-005", body);
         Assert.Equal([$"RC-{Pr}-001", $"RC-{Pr}-002"], ReviewFixNote.CommentIdsIn(task.Body));
     }
 
@@ -93,38 +94,42 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host)
         Assert.Equal(Pbi + 2, (await CreateAsync(Pr + 31)).PbiId);
     }
 
+    // A task takes the comments that fit its budget (each issue and answer counted up to TextCap characters, 3,000 + 3,000 + 200 here, so nine fit
+    // in 60,000); the rest stay open with no task, the result names them, and the next call takes them.
     [Fact]
-    public async Task The_note_always_fits_the_description_however_long_the_review_is()
+    public async Task A_task_takes_the_comments_that_fit_its_budget_and_the_rest_stay_open_for_the_next_task()
     {
         await SeedReviewAsync(Pr + 40, [Pbi], comments: false);
-        await AddManyCommentsAsync(Pr + 40, 120, 4_000);
+        await AddManyCommentsAsync(Pr + 40, 30, 4_000);
 
-        var made = await CreateAsync(Pr + 40);
-        var task = await LoadAsync(made.TaskId);
+        var first = await CreateAsync(Pr + 40);
+        var second = await CreateAsync(Pr + 40);
+        var note = (await LoadAsync(first.TaskId)).Body!;
 
-        Assert.Equal(120, made.Comments.Count);
-        Assert.InRange(task.Body!.Length, 1, ReviewFixNote.Max);
-        Assert.Equal(120, ReviewFixNote.CommentIdsIn(task.Body).Count);
-        Assert.Matches(@"\d+ more comment\(s\), too long to list here", task.Body);
-        Assert.Matches(@"review page of PR \d+: (\S+, ){19}\S+ and \d+ more\.", task.Body);
+        Assert.Equal(Enumerable.Range(1, 9).Select(number => $"RC-{Pr + 40}-{number:000}"), first.Comments);
+        Assert.Equal(Enumerable.Range(10, 21).Select(number => $"RC-{Pr + 40}-{number:000}"), first.LeftOut);
+        Assert.Equal(Enumerable.Range(10, 9).Select(number => $"RC-{Pr + 40}-{number:000}"), second.Comments);
+        Assert.Equal(12, second.LeftOut.Count);
+        Assert.Empty(first.Skipped);
+        Assert.Equal(first.Comments, ReviewFixNote.CommentIdsIn(note));
+        Assert.DoesNotContain($"RC-{Pr + 40}-010", note);
+        Assert.InRange(note.Length, 1, 3_000);
     }
 
-    // The marker carries every id of the task, so a task takes a bounded number of comments and the next call takes the others.
+    // The comments are listed once, in the run's block: the note carries their ids, never their text, so it is short however long they are.
     [Fact]
-    public async Task A_task_takes_at_most_MaxComments_and_the_next_call_takes_the_rest()
+    public async Task The_note_carries_the_ids_and_not_the_text_of_the_comments_even_for_the_most_a_task_takes()
     {
         await SeedReviewAsync(Pr + 45, [Pbi], comments: false);
-        await AddManyCommentsAsync(Pr + 45, ReviewFixNote.MaxComments + 20, 10);
+        await AddManyCommentsAsync(Pr + 45, 400, 10);
 
-        var first = await CreateAsync(Pr + 45);
-        var second = await CreateAsync(Pr + 45);
-        var task = await LoadAsync(first.TaskId);
+        var made = await CreateAsync(Pr + 45);
+        var note = (await LoadAsync(made.TaskId)).Body!;
 
-        Assert.Equal(ReviewFixNote.MaxComments, first.Comments.Count);
-        Assert.Equal(20, second.Comments.Count);
-        Assert.Empty(first.Comments.Intersect(second.Comments));
-        Assert.InRange(task.Body!.Length, 1, ReviewFixNote.Max);
-        Assert.Equal(ReviewFixNote.MaxComments, ReviewFixNote.CommentIdsIn(task.Body).Count);
+        Assert.Equal((272, 128), (made.Comments.Count, made.LeftOut.Count));
+        Assert.Equal(made.Comments, ReviewFixNote.CommentIdsIn(note));
+        Assert.DoesNotContain("xxxxxxxxxx", note);
+        Assert.InRange(note.Length, 1, 10_000);
     }
 
     [Fact]

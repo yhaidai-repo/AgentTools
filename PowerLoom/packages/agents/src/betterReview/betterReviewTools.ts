@@ -61,7 +61,7 @@ function diffTool(run: BetterReviewRun) {
 function addCommentTool(run: BetterReviewRun) {
   return defineTool({
     name: "add_review_comment",
-    description: `Add one review comment on lines of a changed file in the PR's commit (new-side line numbers, at most ${MAX_COMMENT_LINES} lines). One issue per comment; never a point a review rule's decision settled.`,
+    description: `Add one review comment on lines of a changed file in the PR's commit (new-side line numbers, at most ${MAX_COMMENT_LINES} lines). One issue per comment; never a point a decision rule settled.`,
     input: {
       path: z.string().describe("The changed file, as get_pr_diff lists it"),
       start_line: z.number().int().min(1),
@@ -179,7 +179,7 @@ const assessInput = {
   suggested_reply: z.string().trim().min(1).optional().describe("A short, polite reply for the person to copy to that reviewer, in their voice, citing the rule or the code. Required for disagree; also give one when the thread settles a decision not to fix. Nothing is posted to Azure DevOps"),
   covered_by: z.string().optional().describe("covered: your comment that makes the point, an earlier id (RC-6322-003) or new:<n> of this run"),
   note: z.string().min(1).describe("One or two sentences: what the point is and why your verdict"),
-  rule: ruleInput.optional().describe("missed: required, the lesson for later reviews (what to check, where), as a code rule with its category, repo or global scope and an example when it helps. Otherwise only when the thread settles a team decision (e.g. a wontFix the author explained)"),
+  rule: ruleInput.optional().describe("Only for missed, where it is required: the lesson for later reviews (what to check, where), as a code rule with its category, repo or global scope and an example when it helps"),
 };
 
 type AssessInput = z.infer<z.ZodObject<typeof assessInput>>;
@@ -206,7 +206,7 @@ async function assessThread(run: BetterReviewRun, input: AssessInput, requiresRe
 
   const first = thread!.comments[0];
   const source = `PR ${run.context!.pr.id}, ADO thread ${input.thread_id} by ${first?.author ?? "unknown"}`;
-  const { draft: rule, problem: ruleProblem } = checkedDraft(run, input.rule, { kind: input.verdict === "missed" ? "lesson" : "decision", source, sourceText: clip(first?.content ?? "") });
+  const { draft: rule, problem: ruleProblem } = checkedDraft(run, input.verdict === "missed" ? input.rule : undefined, { kind: "lesson", source, sourceText: clip(first?.content ?? "") });
 
   if (ruleProblem) {
     return { text: ruleProblem, isError: true };
@@ -224,6 +224,10 @@ async function assessThread(run: BetterReviewRun, input: AssessInput, requiresRe
 function assessProblem(run: BetterReviewRun, input: AssessInput, requiresReply: boolean): string | null {
   if (input.verdict === "missed" && !input.rule) {
     return "missed needs rule: the lesson that makes later reviews catch it.";
+  }
+
+  if (requiresReply && input.verdict !== "missed" && input.rule) {
+    return "rule is only for missed: a decision rule comes from the person's own answer (update_comment decision_rule).";
   }
 
   if (requiresReply && input.verdict === "disagree" && !input.suggested_reply) {

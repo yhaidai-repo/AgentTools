@@ -24,16 +24,15 @@ public sealed class ReviewFixPlans(PowerLoomDbContext db)
             .SingleOrDefaultAsync(cancellation);
     }
 
-    // The comments still to fix: open or answered. Withdrawn, fixed and outdated ones are left out.
-    public async Task<IReadOnlyList<ReviewFixComment>> CommentsAsync(int prId, CancellationToken cancellation)
+    // The comments still to fix (open or answered; withdrawn, fixed and outdated ones are left out), in file and line order, each with only what the
+    // budget needs: its id and its cost, the capped lengths of its issue and answer counted by the database, so no text is loaded here.
+    public Task<List<ReviewFixCandidate>> CandidatesAsync(int prId, CancellationToken cancellation)
     {
-        var rows = await db.ReviewComments.AsNoTracking()
+        return db.ReviewComments.AsNoTracking()
             .Where(comment => comment.PrId == prId && ToFix.Contains(comment.Status))
             .OrderBy(comment => comment.FilePath).ThenBy(comment => comment.StartLine).ThenBy(comment => comment.Id)
-            .Select(comment => new { comment.Id, comment.FilePath, comment.StartLine, comment.EndLine, comment.Severity, comment.BodyMd, comment.AnswerMd })
+            .Select(comment => new ReviewFixCandidate(comment.Id, Math.Min(comment.BodyMd.Length, ReviewFixBudget.TextCap) + Math.Min(comment.AnswerMd == null ? 0 : comment.AnswerMd.Length, ReviewFixBudget.TextCap) + ReviewFixBudget.PerComment))
             .ToListAsync(cancellation);
-
-        return rows.Select(row => new ReviewFixComment(row.Id, row.FilePath, row.StartLine, row.EndLine, row.Severity.ToString().ToLowerInvariant(), row.BodyMd, row.AnswerMd)).ToList();
     }
 
     // The open fix tasks of this PR, with the comments their notes carry (read from the notes' marker).

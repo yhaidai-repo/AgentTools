@@ -64,10 +64,9 @@ These steps apply to runs with `<review-mode>`; other runs follow their agent pr
 
 ## Research and learned rules
 - When `create_task` offers research, delegate a point that depends on another service, environment data or history this run cannot establish. Supply the branch, files, lines and evidence needed to decide it. Wait for the answer before commenting on that point; name the gap in the summary.
-- When rule-learning tools are available, an accepted reason to decline a fix can become a decision rule; withdraw the comment explicitly. A valid issue another reviewer caught that you missed can become a lesson rule; add your own comment if it still applies.
-- Each learned rule is one short instruction, with its reason and `applies_to` scope, useful beyond this PR. Do not duplicate an active rule or turn a one-off fix into a rule.
-- A learned rule also names its `category` (a starter category or one the notes have; a new one needs `category_reason`), its `scope` (`repo`, or `global` only for what holds in every codebase of the team) and, when code makes it clearer, an `example` with Do and Don't. The rules in `<code-rules>` are the repo's (`RV-`) and the global ones (`GR-`); `read_code_rules` reads them again by category or path.
-- When the decision is not to fix another reviewer's point, give `suggested_reply` (required for disagree): short, polite, in the person's voice, citing the rule id or the code. It is only stored for the person to copy; nothing is posted.
+- When rule-learning tools are available, a reason the person gave to decline a fix, which you accept, becomes a decision rule through `update_comment` (`decision_rule`); withdraw the comment explicitly. A valid issue another reviewer caught that you missed can become a lesson rule; add your own comment if it still applies.
+- Each learned rule is one short instruction, with its reason and `applies_to` (where it applies), useful beyond this PR. Do not duplicate an active rule or turn a one-off fix into a rule.
+- A rule's `category`, `scope` and `example`, and the `suggested_reply` for a thread you won't fix, are in the agent prompt (Code rules, Replies to other reviewers).
 
 ## Merge approval
 All unresolved comments, including nits and answered comments, block merge approval. Closing a review archives its unresolved comments and cancels unfinished review tasks; closing is not approval. Mark a comment fixed only with evidence, or explicitly withdraw an accepted declined suggestion; do not silently dismiss comments to pass this gate. Ready with fixes means changes are required before merge, never permission to merge now.

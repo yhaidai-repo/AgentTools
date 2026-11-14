@@ -4,7 +4,7 @@ import type { CommandContext } from "../models/CommandContext";
 import type { ReviewFixTask } from "../models/ReviewFixTask";
 import { createReviewFixTaskCommand } from "./createReviewFixTaskCommand";
 
-const MADE: ReviewFixTask = { taskId: "XT-7-001", pbiId: 7, branch: "feature/archive", comments: ["RC-6322-001"], skipped: [], message: "XT-7-001 created on PBI-7." };
+const MADE: ReviewFixTask = { taskId: "XT-7-001", pbiId: 7, branch: "feature/archive", comments: ["RC-6322-001"], skipped: [], leftOut: [], message: "XT-7-001 created on PBI-7." };
 
 // The fix task is made by PowerLoom's API (the note, the branch, one task per review at a time): the command only asks and passes the answer on.
 it("review.createFixTask asks PowerLoom's API and passes its answer and its refusal on, touching no database itself", async () => {

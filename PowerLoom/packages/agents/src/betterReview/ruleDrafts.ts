@@ -14,7 +14,7 @@ const exampleInput = z.object({
 });
 
 export const ruleInput = z.object({
-  rule: z.string().min(1).describe("One line, as an instruction to every later review of this repo, e.g. \"Don't ask for paging on admin-only lists: they hold < 100 rows\". A rule the repo or this run has already: give its rule and applies_to word for word, and this source is added to it instead of a new rule"),
+  rule: z.string().min(1).describe("One line, as an instruction for later reviews, plans and code (of this repo, or of every repo of the vault for global), e.g. \"Don't ask for paging on admin-only lists: they hold < 100 rows\". A rule the repo or this run has already: give its rule and applies_to word for word, and this source is added to it instead of a new rule"),
   applies_to: z.string().min(1).describe("Where it applies: paths, a layer, a kind of change; 'all' when everywhere"),
   reason: z.string().min(1).describe("Why, in one or two sentences"),
   category: z.string().trim().min(1).describe(`The section the rule goes under: one of ${STARTER_CODE_RULE_CATEGORIES.join(", ")}, a category the repo's notes already have, or a new one (then give category_reason)`),
@@ -85,7 +85,7 @@ export function ruleNoteOf(run: BetterReviewRun, rule: CodeRuleDraft): string {
   const listed = conflicts.map((conflict) => `${conflict.second} ("${conflict.secondText}")`).join("; ");
   const where = rule.scope === "global" ? "global " : "";
 
-  return `, with a ${where}${rule.kind} rule under ${rule.category}${listed ? `. It may contradict ${listed}: if it does, say which in your note, for a person to settle` : ""}`;
+  return `, with a ${where}${rule.kind} rule under ${rule.category}${listed ? `. It may contradict ${listed}: if it does, say which in your reply; a person settles it` : ""}`;
 }
 
 // The repo's and the vault's global active rules first, then the ones this run drafted from other sources: a new rule is

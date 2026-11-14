@@ -289,6 +289,7 @@ describe("reviewer threads in a follow-up", () => {
 
     assert.match(message, /Thread 1 \[active, weighed: covered by RC-7-001: same as ours\]/);
     assert.match(message, /Thread 2 \[active\] on/);
+    assert.match(message, /a lesson for the code rules\. When the decision is not to fix it, give suggested_reply \(stored for the person to copy, never posted\)\./);
     assert.match(message, /other reviewers commented on thread\(s\) 2 since the last review/);
     assert.match(message, /No code changed since then/);
   });
@@ -396,18 +397,39 @@ describe("code rules: categories, scope, examples and replies", () => {
     const run = await runWith({ threads: [thread(31, "why no paging?"), thread(32, "nit")] });
     const assess = tool(run, "assess_reviewer_comment");
 
-    await assess.handler({ thread_id: 31, verdict: "not_applicable", note: "admin lists are small", suggested_reply: "Admin lists hold under 100 rows, so we skip paging.", rule: { rule: "Don't ask for paging on admin lists", applies_to: "Api/Admin", reason: "small", category: "Performance", scope: "repo" } });
+    await assess.handler({ thread_id: 31, verdict: "not_applicable", note: "admin lists are small", suggested_reply: "Admin lists hold under 100 rows, so we skip paging." });
     await assess.handler({ thread_id: 32, verdict: "not_applicable", note: "a nit" });
 
     assert.deepEqual(run.draft.reviewerNotes.map((note) => note.suggestedReply), ["Admin lists hold under 100 rows, so we skip paging.", null]);
-    assert.equal(run.draft.rules[0].kind, "decision");
+    assert.deepEqual(run.draft.rules, []);
+  });
+
+  it("refuses a rule on any verdict but missed: a decision rule comes from the person's own answer, and a replay drops it", async () => {
+    const rule = { rule: "Don't ask for paging on admin lists", applies_to: "Api/Admin", reason: "small", category: "Performance", scope: "repo" as const };
+    const run = await runWith({ threads: [thread(31, "why no paging?")] });
+    const assess = tool(run, "assess_reviewer_comment");
+
+    for (const verdict of ["not_applicable", "disagree", "covered"] as const) {
+      const refused = await assess.handler({ thread_id: 31, verdict, note: "n", suggested_reply: "Reply.", covered_by: "RC-7-001", rule });
+
+      assert.equal(refused.isError, true);
+      assert.match(refused.text, /rule is only for missed: a decision rule comes from the person's own answer \(update_comment decision_rule\)/);
+    }
+
+    assert.deepEqual([run.draft.reviewerNotes, run.draft.rules], [[], []]);
+
+    const replayed = await assess.replayHandler!({ thread_id: 31, verdict: "not_applicable", note: "n", suggested_reply: "Reply.", rule });
+
+    assert.equal(replayed.isError, undefined);
+    assert.deepEqual([run.draft.reviewerNotes.map((note) => note.threadId), run.draft.rules], [[31], []]);
   });
 
   it("shows the repo's and the global rules by category in the first message", async () => {
     const note = ["## Naming", "### RV-001 Name queues after their consumer", "> **Active** · lesson · Created: 2026-11-14", "- Applies to: Messaging", "", "### GR-001 Name things well", "> **Active** · decision · Created: 2026-11-14", "- Applies to: all"].join("\n");
-    const run = await runWith({ rules: note });
+    const run = await runWith({ rules: note, threads: [thread(31, "Use a cache here")] });
     const message = buildBetterReviewMessage(run.context!, run.checkout!, { reviewed: [], skipped: [] }, run.mode, []);
 
+    assert.match(message, /Weigh each with assess_reviewer_comment: a point your review missed is a lesson for the code rules\. When the decision is not to fix it, give suggested_reply/);
     assert.match(message, /<code-rules>/);
     assert.match(message, /# Rules of Repo \(code-rules\/Repo\.md\)\n\n## Naming\n\n### RV-001/);
     assert.match(message, /# Global rules, every repo of the vault \(code-rules\/global\.md\)\n\n## Naming\n\n### GR-001/);

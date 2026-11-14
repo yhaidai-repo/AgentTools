@@ -9,6 +9,7 @@ import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
 import type { WriterWorkspace } from "../toolset/models/WriterWorkspace";
 import { fixBlock } from "./fixBlock";
+import { loadFixComments } from "./fixComments";
 import { fixPlaceOf } from "./fixPlace";
 import { createFixTools } from "./fixTools";
 import type { FixDraft } from "./models/FixDraft";
@@ -35,7 +36,7 @@ export class FixWriter implements RunWriter {
 
     this.place = found.place;
 
-    return found.problem;
+    return found.problem ?? (await this.commentsProblem());
   }
 
   tools(_log: ReadLog): ToolDefinition<any>[] {
@@ -45,7 +46,7 @@ export class FixWriter implements RunWriter {
   async contextBlocks(task: ItemRow): Promise<string[]> {
     const place = await this.placeOf(task);
 
-    return place ? [fixBlock(place)] : [];
+    return place ? [fixBlock(place, await loadFixComments(this.context.deps.db, place.prId, place.commentIds))] : [];
   }
 
   async workspace(task: ItemRow): Promise<WriterWorkspace | null> {
@@ -65,6 +66,20 @@ export class FixWriter implements RunWriter {
 
   settlement(): WriterSettlement | null {
     return this.draft.result ? null : { kind: "missing", output: "the fix result (write_fix_result)" };
+  }
+
+  // A task whose comments are all gone from the review has nothing to fix.
+  private async commentsProblem(): Promise<string | null> {
+    const place = this.place!;
+    const comments = await loadFixComments(this.context.deps.db, place.prId, place.commentIds);
+
+    if (comments.length > 0) {
+      return null;
+    }
+
+    this.place = null;
+
+    return "None of the task's comments is in the review any more, so there is nothing to fix.";
   }
 
   private async placeOf(task: ItemRow): Promise<FixPlace | null> {

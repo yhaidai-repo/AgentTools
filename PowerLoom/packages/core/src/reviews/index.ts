@@ -2,7 +2,7 @@
 export { loadReviewDetail, loadReviewRows, reviewTaskPrId, reviewTasksOf } from "./reviews";
 export { branchName, countReviewStatuses, isReviewClosed, matchesReviewSearch, matchesReviewStatus, reviewNeedsYou, unresolvedReviewComments } from "./reviewLooks";
 export { toReviewRead, toReviewSummary } from "./reviewReads";
-export { loadOpenFixTask } from "./openFixTask";
+export { loadOpenFixTasks } from "./openFixTask";
 export type { OpenFixTask } from "../models/OpenFixTask";
 export { REVIEW_LIST_STATUSES } from "../models/ReviewListStatus";
 export type { ReviewListStatus } from "../models/ReviewListStatus";

@@ -1,5 +1,5 @@
 import { isPaused } from "@agenttools/config";
-import { loadOpenFixTask, type OpenFixTask } from "@powerloom/core";
+import { loadOpenFixTasks, type OpenFixTask } from "@powerloom/core";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { getAgentConfig } from "@/lib/agentConfig";
@@ -16,10 +16,10 @@ import { StartFixTaskButton } from "./StartFixTaskButton";
 // The batch fix (user decision 2026-11-14): one button while the review has comments to fix, and once its task exists the
 // task in its place, with a Start button. Fix tasks are never started by a schedule; Start runs this task only.
 export async function FixTask({ detail, vault }: { detail: ReviewDetail; vault: string }) {
-  const task = await loadOpenFixTask(getDb(), vault, detail.pr.id);
+  const tasks = await loadOpenFixTasks(getDb(), vault, detail.pr.id);
 
-  if (task) {
-    return <OpenTask task={task} prId={detail.pr.id} />;
+  if (tasks.length > 0) {
+    return <OpenTasks tasks={tasks} detail={detail} />;
   }
 
   const comments = fixableComments(detail.allComments);
@@ -31,17 +31,28 @@ export async function FixTask({ detail, vault }: { detail: ReviewDetail; vault: 
   return <div className="fix-task"><FixAllButton prId={detail.pr.id} count={comments.length} message={fixConfirmMessage(comments, branchName(detail.pr.sourceRef))} /></div>;
 }
 
-async function OpenTask({ task, prId }: { task: OpenFixTask; prId: number }) {
+async function OpenTasks({ tasks, detail }: { tasks: OpenFixTask[]; detail: ReviewDetail }) {
   const config = getAgentConfig();
   const agent = fixAgentOf(await config.list());
   const isHeld = isPaused(await config.getGlobal()) || !agent?.enabled;
+  const inTasks = new Set(tasks.flatMap((task) => task.commentIds));
+  const waiting = fixableComments(detail.allComments).filter((comment) => !inTasks.has(comment.id)).length;
 
   return (
     <div className="fix-task">
-      <AutoRefresh active={task.status === "in-progress"} intervalMs={GRID_REFRESH_MS} />
+      <AutoRefresh active={tasks.some((task) => task.status === "in-progress")} intervalMs={GRID_REFRESH_MS} />
+      {tasks.map((task) => <TaskLine key={task.id} task={task} prId={detail.pr.id} agent={agent} isHeld={isHeld} />)}
+      {waiting > 0 && <small className="hint">{waiting} open comment{waiting === 1 ? " is" : "s are"} in no fix task; the next Fix all / review_createFixTask call takes {waiting === 1 ? "it" : "them"}.</small>}
+    </div>
+  );
+}
+
+function TaskLine({ task, prId, agent, isHeld }: { task: OpenFixTask; prId: number; agent: { id: string } | null; isHeld: boolean }) {
+  return (
+    <>
       <span>Fix task <Link href={itemPath(task)}>{task.id}</Link> <span className={`comment-status status-${task.status}`}>{task.status}</span></span>
       {task.status === "open" && agent && <StartFixTaskButton prId={prId} taskId={task.id} disabled={isHeld} />}
       {task.status === "open" && !agent && <small className="hint">No agent takes fix tasks; give the Fix type to one in its Config.</small>}
-    </div>
+    </>
   );
 }
