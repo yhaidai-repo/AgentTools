@@ -23,5 +23,4 @@ export interface UsageStore {
   latestSubscription(provider: string, from: Date): Promise<SubscriptionUsage[]>;
   /** With a sessionId, only the events of that sub-session (the run page loads a large trace session by session). */
   trace(runId: string, sessionId?: string): Promise<StoredTraceEvent[]>;
-  purgeTraceBefore(date: Date): Promise<number>;
 }

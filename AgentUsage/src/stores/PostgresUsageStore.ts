@@ -111,12 +111,6 @@ export class PostgresUsageStore implements UsageStore {
     return result.rows.map((row: Row) => ({ runId: row.run_id, seq: row.seq, at: row.at, type: row.type, payload: row.payload }));
   }
 
-  async purgeTraceBefore(date: Date): Promise<number> {
-    const result = await this.pool.query("DELETE FROM agent_usage.run_event WHERE at < $1", [date]);
-
-    return result.rowCount ?? 0;
-  }
-
 }
 
 function toTotals(row: Row): UsageTotals {

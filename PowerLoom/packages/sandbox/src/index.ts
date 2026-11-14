@@ -1,5 +1,5 @@
 export { SandboxClient } from "./SandboxClient";
-export { GENERAL_IMAGE, imageNamed, readImageCatalog } from "./imageCatalog";
+export { expandImageName, generalImage, imageNamed, readImageCatalog } from "./imageCatalog";
 export { OWNER_PREFIX_ENV, ownerPrefix } from "./ownerPrefix";
 export { SANDBOX_OWNER_LABEL, SANDBOX_LABEL, SANDBOX_STACK_LABEL, SANDBOX_EXPIRES_LABEL, WORKSPACE, PACKAGES, FEED_CREDENTIALS_HEADER, PACKAGE_HOSTS_HEADER, PACKAGE_ADDITIONS_HEADER, RESTORE_CALL_TIMEOUT_MS } from "./sandboxConstants";
 export type { BackgroundRequest } from "./models/BackgroundRequest";

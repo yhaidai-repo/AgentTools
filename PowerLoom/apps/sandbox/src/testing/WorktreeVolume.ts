@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type Docker from "dockerode";
-import { GENERAL_IMAGE } from "@powerloom/sandbox";
+import { generalImage } from "@powerloom/sandbox";
 
 export const CACHE_ROOT = "/repo-cache";
 export const WORKTREE = `${CACHE_ROOT}/.worktrees/team/app/feature-1`;
@@ -56,7 +56,7 @@ export class WorktreeVolume {
   // SANDBOX_IT_VOLUME: a volume the test's own container has mounted at /repo-cache (a test that runs in the runner's image); its owner removes it.
   readonly name = process.env.SANDBOX_IT_VOLUME || `powerloom-it-cache-${randomBytes(4).toString("hex")}`;
 
-  constructor(private readonly docker: Docker, private readonly image: string = GENERAL_IMAGE.image) {}
+  constructor(private readonly docker: Docker, private readonly image: string = generalImage().image) {}
 
   /** `controlPathsOfRoot`: as the runner leaves them (root's); else the sandbox user owns them too, the worst case for the read-only mounts. `withRunRepo`: false
    *  leaves the run's git dir to the test (a test that runs the runner's own code makes it). */

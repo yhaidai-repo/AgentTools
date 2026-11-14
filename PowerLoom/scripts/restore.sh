@@ -1,8 +1,10 @@
 #!/bin/sh
-# Offline restore from a trusted pg_dump archive. Stop every current writer first:
-#   docker compose stop powerloom agent-runner mcp web
+# Offline restore from a trusted pg_dump archive. Stop every current writer first (the profiles name every app, so none is
+# missed), then start only the database:
+#   docker compose --profile '*' stop
+#   docker compose up -d --wait db
 #   docker compose run --rm --entrypoint sh backup /scripts/restore.sh /backups/<file>.dump
-# On success: start API with --wait (migrations), then agent-runner, mcp and web.
+# On success: start the API with --wait (migrations), then everything else: docker compose up -d --wait powerloom && docker compose up -d
 # No success is reported after an SQL or connection-recovery failure. SQL changes are one transaction.
 set -eu
 

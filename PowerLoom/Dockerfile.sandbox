@@ -3,7 +3,8 @@
 # root. A vault that needs other toolchains builds its own image FROM this one and lists it in sandbox-images.json.
 # Two .NET SDKs side by side, the newest and the one before: a repo whose global.json pins the earlier SDK builds too,
 # and a project targeting the earlier framework finds its targeting pack in the image instead of a restore.
-# Build (no context needed): docker build -t powerloom-sandbox - < Dockerfile.sandbox
+# Build (no context needed): docker build -t powerloom-sandbox:live - < Dockerfile.sandbox (<project>-sandbox:<IMAGE_TAG>; the
+# live stack's tag is live, scripts/deploy-web.ps1 builds it when missing; a dev stack's is dev)
 ARG DOTNET_SDK=10.0
 ARG DOTNET_PREVIOUS_1=9.0
 ARG DOTNET_PREVIOUS_2=8.0

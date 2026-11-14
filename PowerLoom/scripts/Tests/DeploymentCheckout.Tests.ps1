@@ -6,7 +6,7 @@ Describe 'Deployment checkout and bind identity' {
         $script:deploymentRoot = 'D:/synthetic/AgentTools/PowerLoom'
         $script:containers = @{}
         $script:config = @{ services = @{} }
-        foreach ($name in @('powerloom', 'agent-runner', 'web', 'mcp')) {
+        foreach ($name in @('powerloom', 'agent-runner', 'web', 'flow', 'config', 'mcp')) {
             $volumes = @(@{ type = 'bind'; source = "$deploymentRoot/skills"; target = '/app/PowerLoom/skills' })
             if ($name -eq 'agent-runner') { $volumes += @{ type = 'bind'; source = "$deploymentRoot/agent-homes/codex"; target = '/codex-home' } }
             $config.services[$name] = @{ volumes = $volumes }
@@ -28,6 +28,10 @@ Describe 'Deployment checkout and bind identity' {
     It 'refuses a changed skills or persistent-home bind' -ForEach @(@{ Target = '/app/PowerLoom/skills' }, @{ Target = '/codex-home' }) {
         ($containers['agent-runner'].Mounts | Where-Object Destination -eq $Target).Source = 'D:/other-location'
         { Assert-DeploymentCheckout $deploymentRoot } | Should -Throw '*bind differs*'
+    }
+    It 'checks Flow and Configuration too' -ForEach @(@{ Service = 'flow' }, @{ Service = 'config' }) {
+        $containers[$Service].Config.Labels['com.docker.compose.project.working_dir'] = 'D:/other/PowerLoom'
+        { Assert-DeploymentCheckout $deploymentRoot } | Should -Throw "*$Service*"
     }
     It 'recognizes the Docker Desktop Windows host path mapping' {
         $containers.web.Mounts[0].Source = '/run/desktop/mnt/host/d/synthetic/AgentTools/PowerLoom/skills'

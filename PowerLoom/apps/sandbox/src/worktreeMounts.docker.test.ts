@@ -6,7 +6,7 @@ import type { Sandbox } from "./docker/Sandbox";
 import type { SandboxConfig } from "./models/SandboxConfig";
 import { CHECKOUT, COMMON_DIR, OBJECTS_DIR, RUN_REPO, WORKTREE, WorktreeVolume } from "./testing/WorktreeVolume";
 
-// Against real Docker (opt-in: SANDBOX_DOCKER_IT=1, the powerloom-sandbox image built): a throwaway volume stands for the repo cache, the sandbox
+// Against real Docker (opt-in: SANDBOX_DOCKER_IT=1, the powerloom-sandbox:dev image built: docker build -t powerloom-sandbox:dev - < Dockerfile.sandbox): a throwaway volume stands for the repo cache, the sandbox
 // mounts a worktree of it, the run's own git dir and the shared objects, and the mount matrix of the design (docs/design/sandbox-shell.md §2.1, §8) is
 // proved by what a command can and cannot do. Everything it makes is removed afterwards; the owner prefix keeps it apart from any stack.
 const enabled = process.env.SANDBOX_DOCKER_IT === "1";

@@ -1,0 +1,41 @@
+using PowerLoom.Features.Cleanup.Models;
+
+namespace PowerLoom.Features.Cleanup.Cleaners;
+
+// A store of database rows past a retention buffer: a dry run reports what is due, a real run deletes it. The
+// vault's dry-run setting decides (the context), never the cleaner.
+public abstract class DueRowsCleaner : IArtefactCleaner
+{
+    public abstract string Store { get; }
+
+    public async Task<CleanerResult> CleanAsync(CleanupContext context, CancellationToken cancellation)
+    {
+        var cutoff = context.CutoffOf(await RetentionDaysAsync(context, cancellation));
+
+        if (cutoff is null)
+            return CleanerResult.Off;
+
+        var due = await MeasureAsync(context.Vault, cutoff.Value, cancellation);
+
+        if (due.Rows == 0)
+            return new CleanerResult([]);
+
+        var target = TargetOf(cutoff.Value);
+
+        if (context.DryRun)
+            return new CleanerResult([CleanupAction.Planned(Store, target, due.Bytes)], $"{due.Rows} rows");
+
+        var deleted = await DeleteAsync(context.Vault, cutoff.Value, cancellation);
+
+        return new CleanerResult([CleanupAction.Removed(Store, target, due.Bytes)], $"{deleted} rows");
+    }
+
+    // 0 switches the store off.
+    protected abstract Task<int> RetentionDaysAsync(CleanupContext context, CancellationToken cancellation);
+
+    protected abstract string TargetOf(DateTimeOffset cutoff);
+
+    protected abstract Task<RowsDue> MeasureAsync(string vault, DateTimeOffset cutoff, CancellationToken cancellation);
+
+    protected abstract Task<int> DeleteAsync(string vault, DateTimeOffset cutoff, CancellationToken cancellation);
+}

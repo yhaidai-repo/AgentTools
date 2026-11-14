@@ -2,6 +2,8 @@ BeforeAll {
     . (Join-Path $PSScriptRoot '..' 'Deployment.Apps.ps1')
     . (Join-Path $PSScriptRoot '..' 'Deployment.AppContainers.ps1')
     . (Join-Path $PSScriptRoot '..' 'Deployment.Maintenance.ps1')
+    . (Join-Path $PSScriptRoot '..' 'Deployment.OptionServices.ps1')
+    . (Join-Path $PSScriptRoot '..' 'Deployment.Checkout.ps1')
     # Load only the actual Docker/query wrappers for mocking; do not execute deployment.
     $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..' 'deploy-web.ps1'), [ref]$null, [ref]$null)
     foreach ($definition in $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
@@ -19,6 +21,12 @@ Describe 'The disruptive deployment interval' {
         Mock Get-ServicesWithoutContainer { @() }
         Mock Get-InstalledAppServices { @('web', 'flow', 'config', 'mcp') }
         Mock Remove-UninstalledAppContainers {}
+        Mock Write-Host {}
+        $script:sessions = @()
+        Mock Get-OpenOptionSessions { $script:sessions }
+        Mock Show-OpenOptionSessions {}
+        Mock Build-OptionImages { $script:events.Add('build options') }
+        Mock Restart-OptionServices { $script:events.Add('restart options') }
         Mock Invoke-RunnerMaintenance {
             param($Method, $Owner)
             $script:events.Add($Method)
@@ -61,6 +69,72 @@ Describe 'The disruptive deployment interval' {
         { Invoke-Deployment } | Should -Throw '*build failed*'
         Should -Invoke Invoke-RunnerMaintenance -Times 0
     }
+    It 'builds the option images with the runner build and recreates the option services after the idle check, before the runner' {
+        Mock Invoke-Compose { param($arguments) if ($arguments[0] -eq 'up') { $script:held | Should -BeTrue }; $script:events.Add(($arguments -join ' ')) }
+
+        Invoke-Deployment
+
+        $events | Should -Be @('build powerloom', 'build agent-runner', 'build options', 'PUT', 'query', 'up -d --no-deps --wait powerloom', 'up -d --no-deps web flow config mcp', 'query', 'restart options', 'up -d --no-deps --wait agent-runner', 'DELETE')
+    }
+    It 'never recreates an option service while work remains' -ForEach @(@{ Runs = @('99 active') }, @{ Runs = @() }) {
+        $script:dbRuns = $Runs
+        $script:runningTask = if ($Runs.Count -eq 0) { 'AT-pending-row' } else { $null }
+
+        { Invoke-Deployment } | Should -Throw '*work remains after builds*'
+
+        $events | Should -Not -Contain 'restart options'
+    }
+    It 'refuses while a chat sandbox or a browser session is open, recreating nothing, and says which' {
+        $script:sessions = @('sandbox powerloom-chat-7, until 2099-01-01T00:00:00Z')
+
+        { Invoke-Deployment } | Should -Throw '*work remains after builds*'
+
+        $events | Should -Not -Contain 'restart options'
+        @($events | Where-Object { $_ -like 'up *' }).Count | Should -Be 0
+        Should -Invoke Show-OpenOptionSessions -ParameterFilter { $sessions -contains 'sandbox powerloom-chat-7, until 2099-01-01T00:00:00Z' }
+    }
+    It 'does not look at chat sessions without -WithRunner, which recreates neither service' {
+        $script:WithRunner = $false; $script:WithApi = $false
+        $script:sessions = @('sandbox powerloom-chat-7, until 2099-01-01T00:00:00Z')
+        Mock Get-RunningRuns { @() }
+
+        Invoke-Deployment
+
+        Should -Invoke Get-OpenOptionSessions -Times 0
+    }
+    It 'does not read the chat sessions at all under Force, so a service that cannot answer does not stop a forced deployment' {
+        $script:Force = $true
+        Mock Get-OpenOptionSessions { throw 'the sandbox service cannot answer' }
+        Mock Write-Host {}
+
+        { Invoke-Deployment } | Should -Not -Throw
+
+        Should -Invoke Get-OpenOptionSessions -Times 0
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -like '*not checked*-Force*' }
+        $events | Should -Contain 'restart options'
+    }
+    It 'stops without Force when the services cannot say which sessions are open' {
+        Mock Get-OpenOptionSessions { throw 'the sandbox service cannot answer' }
+
+        { Invoke-Deployment } | Should -Throw '*cannot answer*'
+
+        $events | Should -Not -Contain 'restart options'
+        @($events | Where-Object { $_ -like 'up *' }).Count | Should -Be 0
+    }
+    It 'recreates the option services over an open chat session when Force is explicit' {
+        $script:Force = $true; $script:sessions = @('browser case powerloom-chat-8, until 2099-01-01T00:00:00Z')
+
+        Invoke-Deployment
+
+        $events | Should -Contain 'restart options'
+    }
+    It 'recreates an option service even with work remaining when Force is explicit' {
+        $script:Force = $true; $script:dbRuns = @('99 active')
+
+        Invoke-Deployment
+
+        $events | Should -Contain 'restart options'
+    }
     It 'requires explicit Force before interrupting work' {
         $script:Force = $true; $script:runningTask = 'AT-active'; $script:dbRuns = @('99 active')
         Invoke-Deployment
@@ -96,6 +170,10 @@ Describe 'Starting services without a container' {
         Mock Invoke-Compose { param($arguments) $script:events.Add(($arguments -join ' ')) }
         Mock Get-InstalledAppServices { @('web', 'flow', 'config', 'mcp') }
         Mock Remove-UninstalledAppContainers {}
+        Mock Build-OptionImages {}
+        Mock Restart-OptionServices {}
+        Mock Get-OpenOptionSessions { @() }
+        Mock Show-OpenOptionSessions {}
         Mock Write-Host {}
     }
     It 'names only the missing services, after the web recreation, without dependencies or recreation' {
@@ -140,6 +218,10 @@ Describe 'Recreating only the installed apps' {
         Mock Invoke-Compose { param($arguments) $script:events.Add(($arguments -join ' ')) }
         Mock Get-ServicesWithoutContainer { @() }
         Mock Remove-UninstalledAppContainers {}
+        Mock Build-OptionImages {}
+        Mock Restart-OptionServices {}
+        Mock Get-OpenOptionSessions { @() }
+        Mock Show-OpenOptionSessions {}
         Mock Write-Host {}
     }
     It 'recreates the web, Flow, Configuration and MCP containers when all are installed' {
@@ -229,5 +311,142 @@ Describe 'Finding the installed apps in the compose configuration' {
         Remove-UninstalledAppContainers
 
         $calls.Count | Should -Be 0
+    }
+}
+Describe 'Reading the runs in progress' {
+    BeforeEach {
+        $script:dockerCalls = [Collections.Generic.List[string]]::new()
+        $script:dockerRows = @('7 research AT-1 since 10:00', '')
+        $script:dockerExit = 0
+        Mock docker { $script:dockerCalls.Add(($args -join ' ')); $global:LASTEXITCODE = $script:dockerExit; return $script:dockerRows }
+    }
+    It 'asks the database service through compose, not a container name, and returns the rows' {
+        $runs = Get-RunningRuns
+
+        $dockerCalls.Count | Should -Be 1
+        $dockerCalls[0] | Should -BeLike 'compose exec -T db sh -c *psql*'
+        $dockerCalls[0] | Should -Not -BeLike '*powerloom-db-1*'
+        $runs | Should -Be @('7 research AT-1 since 10:00')
+    }
+    It 'fails closed when the query fails, so no deployment goes on without knowing the runs' {
+        $script:dockerExit = 1
+
+        { Get-RunningRuns } | Should -Throw '*Could not read the runs*'
+    }
+}
+Describe 'Passing the compose options of another stack to every compose command' {
+    BeforeEach {
+        $script:saved = @{}
+        foreach ($name in 'COMPOSE_PROJECT_NAME', 'COMPOSE_FILE', 'COMPOSE_ENV_FILES') {
+            $script:saved[$name] = [Environment]::GetEnvironmentVariable($name)
+            [Environment]::SetEnvironmentVariable($name, $null)
+        }
+    }
+    AfterEach {
+        foreach ($name in $script:saved.Keys) { [Environment]::SetEnvironmentVariable($name, $script:saved[$name]) }
+    }
+    It 'turns the project, the files and the env file into the variables compose reads' {
+        Set-ComposeEnvironment @('-p', 'powerloom-flowdev', '-f', 'a.yml', '-f', 'b.yml', '--env-file', '.env.flowdev')
+
+        $env:COMPOSE_PROJECT_NAME | Should -Be 'powerloom-flowdev'
+        $env:COMPOSE_FILE | Should -Be ('a.yml', 'b.yml' -join [IO.Path]::PathSeparator)
+        $env:COMPOSE_ENV_FILES | Should -Be '.env.flowdev'
+    }
+    It 'changes nothing when there are no options' {
+        Set-ComposeEnvironment @()
+
+        $env:COMPOSE_PROJECT_NAME | Should -BeNullOrEmpty
+        $env:COMPOSE_FILE | Should -BeNullOrEmpty
+    }
+    It 'refuses an option it does not pass on, and an option without its value' {
+        { Set-ComposeEnvironment @('--profile', 'x') } | Should -Throw '*Unsupported compose option*'
+        { Set-ComposeEnvironment @('-p') } | Should -Throw '*in pairs*'
+    }
+}
+Describe 'Running the deployment with the compose options and the image tag of its stack' {
+    BeforeEach {
+        $script:saved = @{}
+        foreach ($name in 'COMPOSE_PROJECT_NAME', 'COMPOSE_FILE', 'COMPOSE_ENV_FILES', 'IMAGE_TAG') {
+            $script:saved[$name] = [Environment]::GetEnvironmentVariable($name)
+            [Environment]::SetEnvironmentVariable($name, 'caller-value')
+        }
+    }
+    AfterEach {
+        foreach ($name in $script:saved.Keys) { [Environment]::SetEnvironmentVariable($name, $script:saved[$name]) }
+    }
+    It 'sets the options and the tag for the action and puts the caller''s values back' {
+        $seen = @{}
+
+        Invoke-WithComposeEnvironment @('-p', 'other-stack', '-f', 'a.yml') 'live' { $seen.value = "$env:COMPOSE_PROJECT_NAME $env:COMPOSE_FILE $env:IMAGE_TAG" }
+
+        $seen.value | Should -Be 'other-stack a.yml live'
+        $env:COMPOSE_PROJECT_NAME | Should -Be 'caller-value'
+        $env:COMPOSE_FILE | Should -Be 'caller-value'
+        $env:COMPOSE_ENV_FILES | Should -Be 'caller-value'
+        $env:IMAGE_TAG | Should -Be 'caller-value'
+    }
+    It 'puts them back when the action fails, and lets the failure through' {
+        { Invoke-WithComposeEnvironment @('-p', 'other-stack') 'live' { throw 'deployment failed' } } | Should -Throw '*deployment failed*'
+
+        $env:COMPOSE_PROJECT_NAME | Should -Be 'caller-value'
+        $env:IMAGE_TAG | Should -Be 'caller-value'
+    }
+    It 'removes a variable the caller never had' {
+        [Environment]::SetEnvironmentVariable('COMPOSE_ENV_FILES', $null)
+
+        Invoke-WithComposeEnvironment @('--env-file', 'x.env') 'live' { }
+
+        $env:COMPOSE_ENV_FILES | Should -BeNullOrEmpty
+    }
+}
+Describe 'Always targeting the project of this folder' {
+    BeforeEach {
+        $script:saved = @{}
+        foreach ($name in 'COMPOSE_PROJECT_NAME', 'COMPOSE_FILE', 'COMPOSE_ENV_FILES', 'IMAGE_TAG') {
+            $script:saved[$name] = [Environment]::GetEnvironmentVariable($name)
+            [Environment]::SetEnvironmentVariable($name, $null)
+        }
+    }
+    AfterEach {
+        foreach ($name in $script:saved.Keys) { [Environment]::SetEnvironmentVariable($name, $script:saved[$name]) }
+    }
+    It 'clears the project, files and env file the caller''s shell holds when no options are passed, and puts them back' {
+        $env:COMPOSE_PROJECT_NAME = 'other-stack'; $env:COMPOSE_FILE = 'other.yml'; $env:COMPOSE_ENV_FILES = 'other.env'
+        $seen = @{}
+
+        Invoke-WithComposeEnvironment @() 'live' { $seen.value = "[$env:COMPOSE_PROJECT_NAME][$env:COMPOSE_FILE][$env:COMPOSE_ENV_FILES]" }
+
+        $seen.value | Should -Be '[][][]'
+        $env:COMPOSE_PROJECT_NAME | Should -Be 'other-stack'
+        $env:COMPOSE_FILE | Should -Be 'other.yml'
+        $env:COMPOSE_ENV_FILES | Should -Be 'other.env'
+    }
+    It 'lets the passed options replace what the shell holds, not mix with it' {
+        $env:COMPOSE_FILE = 'other.yml'
+        $seen = @{}
+
+        Invoke-WithComposeEnvironment @('-p', 'powerloom-flowdev') 'dev' { $seen.value = "[$env:COMPOSE_PROJECT_NAME][$env:COMPOSE_FILE]" }
+
+        $seen.value | Should -Be '[powerloom-flowdev][]'
+    }
+    It 'accepts the live project, the one compose resolves for this folder without options' {
+        Mock Read-DeploymentJson { @{ name = 'powerloom' } }
+
+        { Assert-ComposeProject } | Should -Not -Throw
+    }
+    It 'refuses another project before anything is built or recreated' {
+        Mock Read-DeploymentJson { @{ name = 'powerloom-flowdev' } }
+
+        { Assert-ComposeProject } | Should -Throw '*project is powerloom-flowdev, expected powerloom*'
+    }
+    It 'expects the project the options name, and refuses the live one then' {
+        $env:COMPOSE_PROJECT_NAME = 'powerloom-flowdev'
+        Mock Read-DeploymentJson { @{ name = 'powerloom-flowdev' } }
+
+        { Assert-ComposeProject } | Should -Not -Throw
+
+        Mock Read-DeploymentJson { @{ name = 'powerloom' } }
+
+        { Assert-ComposeProject } | Should -Throw '*expected powerloom-flowdev*'
     }
 }

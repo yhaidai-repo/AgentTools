@@ -19,13 +19,13 @@ describe("effectiveOperations", () => {
   it("is the built-in defaults when nothing is saved and .env sets nothing", () => {
     const values = effectiveOperations(NO_OPERATIONS_SAVED, {});
 
-    assert.deepEqual(values, { maxParallelRuns: 1, toolCallRetentionDays: 90, dataAccessRetentionDays: 365, sqlLocalMemoryMb: 4096, mcpIdleMinutes: 30, providerLimitFallbackMinutes: 60, alwaysHiddenTypes: ["server-names", "hostnames", "real-names", "secrets", "addresses"] });
+    assert.deepEqual(values, { maxParallelRuns: 1, toolCallRetentionDays: 90, dataAccessRetentionDays: 365, unattributedRunEventDays: 90, sqlLocalMemoryMb: 4096, mcpIdleMinutes: 30, providerLimitFallbackMinutes: 60, alwaysHiddenTypes: ["server-names", "hostnames", "real-names", "secrets", "addresses"] });
   });
 
   it("takes the .env values as the defaults, an empty or invalid one as unset", () => {
     const values = effectiveOperations(NO_OPERATIONS_SAVED, { RUNNER_MAX_PARALLEL_RUNS: "6", TOOL_CALL_RETENTION_DAYS: "", DATA_ACCESS_RETENTION_DAYS: "soon", MCP_IDLE_MINUTES: "5", SQL_LOCAL_MEMORY_MB: "8192" });
 
-    assert.deepEqual(values, { maxParallelRuns: 6, toolCallRetentionDays: 90, dataAccessRetentionDays: 365, sqlLocalMemoryMb: 8192, mcpIdleMinutes: 5, providerLimitFallbackMinutes: 60, alwaysHiddenTypes: ["server-names", "hostnames", "real-names", "secrets", "addresses"] });
+    assert.deepEqual(values, { maxParallelRuns: 6, toolCallRetentionDays: 90, dataAccessRetentionDays: 365, unattributedRunEventDays: 90, sqlLocalMemoryMb: 8192, mcpIdleMinutes: 5, providerLimitFallbackMinutes: 60, alwaysHiddenTypes: ["server-names", "hostnames", "real-names", "secrets", "addresses"] });
   });
 
   it("lets a saved value win over .env", () => {
