@@ -204,6 +204,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolHints>> = {
   "run_get": { readOnly: true },
   "run_list": { readOnly: true },
   "sandbox_close": { destructive: true },
+  "sandbox_copy_attachment": { readOnly: false },
   "sandbox_open": { readOnly: false },
   "sandbox_removePackageFeed": { destructive: true },
   "sandbox_restore": { readOnly: false },
