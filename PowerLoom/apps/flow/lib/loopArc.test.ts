@@ -4,7 +4,7 @@ import { Position, getBezierPath } from "@xyflow/react";
 import type { EdgeEnds } from "@/models/EdgeEnds";
 import type { Point } from "@/models/Point";
 import { EDGE_CONTROLS_GAP, EDGE_CONTROLS_SIZE, routeControlsPlace } from "./edgeControls";
-import { ARC_CLEARANCE, arcSide, edgeRoute, isBackwards } from "./loopArc";
+import { ARC_CLEARANCE, ARC_CORNER_RADIUS, arcSide, edgeRoute, isBackwards } from "./loopArc";
 import { NODE_HEIGHT, NODE_WIDTH } from "./workspace";
 
 interface Box {
@@ -99,7 +99,7 @@ describe("edgeRoute for a backwards connection", () => {
     const target = { x: 100, y: 144 };
     const tokens = edgeRoute(endsOf(source, target)).path.split(" ");
 
-    assert.deepEqual(tokens.slice(0, 4), ["M", "300,64", "H", String(300 + ARC_CLEARANCE - 16)]);
+    assert.deepEqual(tokens.slice(0, 4), ["M", "300,64", "H", String(300 + ARC_CLEARANCE - ARC_CORNER_RADIUS)]);
     assert.ok(pointOf(tokens[tokens.length - 3]).x < target.x);
     assert.deepEqual(tokens.slice(-2), ["H", "100"]);
   });

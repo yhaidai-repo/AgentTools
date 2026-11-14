@@ -197,6 +197,7 @@ export class DemonstrationWriter implements RunWriter, ScenarioHost {
   private writeGuideTool(log: ReadLog) {
     return defineTool({
       name: "write_demonstration",
+      annotations: { readOnly: false },
       description: "Save a structured demonstration guide checkpoint. Ready requires observed workflows, approved media for this build and no unresolved behavior. Checkpoints survive timeouts; publication is a separate handoff.",
       input: guideReportSchema.shape,
       handler: async (input) => {

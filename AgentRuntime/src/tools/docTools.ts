@@ -20,6 +20,7 @@ export function createDocTools(options: DocToolOptions): ToolDefinition<any>[] {
 function listDocsTool(scope: DocScope) {
   return defineTool({
     name: "list_docs",
+    annotations: { readOnly: true },
     description: "List files and folders of the docs vault. Folders end with '/'. Use '' for the top level.",
     input: { dir: z.string().default("").describe("Folder path relative to the docs root") },
     handler: async ({ dir }) => {
@@ -39,6 +40,7 @@ function readDocTool(scope: DocScope, options: DocToolOptions) {
 
   return defineTool({
     name: "read_doc",
+    annotations: { readOnly: true },
     description: `Read a docs file. Returns up to ${maxLines} lines starting at 'offset' (0-based line number).`,
     input: {
       path: z.string().describe("File path relative to the docs root"),
@@ -64,6 +66,7 @@ function searchDocsTool(scope: DocScope, options: DocToolOptions) {
 
   return defineTool({
     name: "search_docs",
+    annotations: { readOnly: true },
     description: `Case-insensitive text search in docs files. Returns up to ${maxResults} 'path:line: text' matches.`,
     input: {
       query: z.string().min(2).describe("Text to find"),

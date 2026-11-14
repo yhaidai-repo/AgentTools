@@ -28,6 +28,7 @@ export function createRepoTools(options: RepoToolOptions): ToolDefinition<any>[]
 function listFilesTool(options: RepoToolOptions) {
   return defineTool({
     name: "list_files",
+    annotations: { readOnly: true },
     description: `List a folder in the repos. '' lists the repos: ${options.repos.join(", ")}. Folders end with '/'.`,
     input: { path: z.string().default("").describe("'<repo>/<folder>' or ''"), ref: refInput },
     handler: async ({ path, ref }) => {
@@ -57,6 +58,7 @@ function readFileTool(options: RepoToolOptions) {
 
   return defineTool({
     name: "read_file",
+    annotations: { readOnly: true },
     description: `Read a source file. Returns up to ${maxLines} lines from 'offset' (0-based), with line numbers.`,
     input: {
       path: z.string().describe("'<repo>/<path to file>'"),
@@ -78,6 +80,7 @@ function searchCodeTool(options: RepoToolOptions) {
 
   return defineTool({
     name: "search_code",
+    annotations: { readOnly: true },
     description: `Case-insensitive text search in tracked files (git grep). Returns up to ${maxResults} '<repo>/<path>:<line>: text' matches.`,
     input: {
       query: z.string().min(2).describe("Text to find (plain text, not a regex)"),
@@ -97,6 +100,7 @@ function searchCodeTool(options: RepoToolOptions) {
 function gitLogTool(options: RepoToolOptions) {
   return defineTool({
     name: "git_log",
+    annotations: { readOnly: true },
     description: `Recent commits touching a file or folder (newest first, up to ${MAX_LOG}).`,
     input: {
       path: z.string().describe("'<repo>' or '<repo>/<path>'"),
@@ -120,6 +124,7 @@ function gitLogTool(options: RepoToolOptions) {
 function listBranchesTool(options: RepoToolOptions, reader: RepoRefReader) {
   return defineTool({
     name: "list_branches",
+    annotations: { readOnly: true },
     description: `Branches of a repo on its remote whose name contains 'filter' (up to ${MAX_BRANCHES}), e.g. a PBI id to find its feature branch.`,
     input: {
       repo: z.string().describe("The repo"),
@@ -137,6 +142,7 @@ function listBranchesTool(options: RepoToolOptions, reader: RepoRefReader) {
 function gitDiffTool(options: RepoToolOptions, reader: RepoRefReader) {
   return defineTool({
     name: "git_diff",
+    annotations: { readOnly: true },
     description: "The changes between two branches or commits of a repo (unified diff), optionally for one file or folder, e.g. what a feature branch changed against the default branch.",
     input: {
       repo: z.string().describe("The repo"),

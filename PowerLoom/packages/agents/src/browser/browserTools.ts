@@ -44,6 +44,7 @@ export function createBrowserTools(deps: AgentDeps, context: OutsideAccessContex
 function browserOpenTool(deps: AgentDeps, context: OutsideAccessContext, access: BrowserAccess, devHub: DevHubAccess | null, owner: string, open: BrowserCase, connect: McpConnect) {
   return defineOutsideTool(deps.outside, context, {
     name: "browser_open",
+    annotations: { readOnly: false },
     description: `Open a recorded browser case (headless; video + trace saved under the case's name) before any other browser_* tool. One case at a time: browser_close it before the next. The browser reaches only the vault's browser origins: ${originsText(access)}. localhost is the host PC: local services are at their URLs from list_services.`,
     input: { case: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/).describe("A short name for the recording, e.g. TC-1234 or login-happy-path") },
     resource: (input) => resourceOf(access, `browser:${input.case}`),
@@ -68,6 +69,7 @@ function browserOpenTool(deps: AgentDeps, context: OutsideAccessContext, access:
 function browserCloseTool(deps: AgentDeps, context: OutsideAccessContext, access: BrowserAccess, owner: string, open: BrowserCase) {
   return defineOutsideTool(deps.outside, context, {
     name: "browser_close",
+    annotations: { readOnly: false },
     description: "Close the open browser case: the video and trace are written and listed with your run's outputs. Close every case you open, before the next one and before your report.",
     input: {},
     resource: () => resourceOf(access, `browser:${open.name ?? "none"}`),
@@ -96,6 +98,7 @@ function browserCloseTool(deps: AgentDeps, context: OutsideAccessContext, access
 function typeSecretTool(deps: AgentDeps, context: OutsideAccessContext, access: BrowserAccess, devHub: DevHubAccess | null, owner: string, open: BrowserCase) {
   return defineOutsideTool(deps.outside, context, {
     name: "browser_type_secret",
+    annotations: { readOnly: false },
     description: "Type a dev-secrets value (a username, a password, a key) into a field without seeing it: the value comes from DevHub and is typed by the browser service. Use it instead of browser_type or browser_fill_form for any value you have by a dev-secrets name: those tools would type the name itself. The field is the snapshot's ref, e.g. e12.",
     input: {
       element: z.string().min(1).describe("Human-readable description of the field, e.g. 'Password box of the sign-in form'"),

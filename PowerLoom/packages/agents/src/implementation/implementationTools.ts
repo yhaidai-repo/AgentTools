@@ -19,6 +19,7 @@ export function createImplementationTools(draft: BuildDraft, target: () => Promi
 function writeImplementationTool(draft: BuildDraft, target: () => Promise<BuildTarget | null>) {
   return defineTool({
     name: "write_implementation",
+    annotations: { readOnly: false },
     description: "Save the implementation of the PBI or task you work on once execute-phase and verify-work ran for every phase: each plan's progress, the commits, deviations, the verification matrix and the open UAT items are read from .planning/ and git; you add the summary, the pull request's title, the verdict and the checkpoints you settled. PowerLoom records the last build and test this run's sandbox ran and saves nothing while the repo's build command has not passed, its test command has not run, or no plan is done. Another call replaces the earlier one. Then hand it over to a person.",
     input: {
       summary: z.string().min(1).describe("What the branch changes and why, in 3-6 sentences, for the person who reviews and pushes it"),

@@ -53,32 +53,18 @@ function withoutTaken(commands: ToolDefinition<any>[], readers: ToolDefinition<a
   return commands.filter((tool) => !taken.has(tool.name));
 }
 
-// The readers that change something outside: a stack on DevHub, a request through the browser egress. The browser's
-// other tools act on what runs there, so they count as changing unless a tool says otherwise (its annotations).
-const WRITING_READERS = new Set(["start_stack", "stop_stack", "http_request"]);
-
 // read_ref is left out: the chat has the same command as ref_read. The tools a run binds to its task's PBI
 // (read_attachment, read_test_cases) take the PBI as an argument here.
 function readingGroups(deps: AgentDeps, agent: AgentDefinition, access: OutsideAccessContext, session: string): ToolGroup[] {
-  const groups: ToolGroup[] = [
+  return [
     { source: EVERY_AGENT, tools: [...createAgentDocTools(deps, agent.id, session), listReposTool(deps.db, access.vault), createChatAttachmentTool(deps.db)] },
     { source: grantSource(agent, CONFLUENCE_INTEGRATION), tools: createConfluenceTools(deps, agent, access) },
     ...sqlGroups(deps, agent, access),
     { source: grantSource(agent, GOOGLE_DRIVE_INTEGRATION), tools: createGoogleDriveTools(deps, agent, access) },
     { source: grantSource(agent, GITHUB_READ_INTEGRATION), tools: createGitHubReadTools(deps, agent, access) },
     { source: READ_AZURE_SOURCE, tools: createAzureTools(deps, agent, access) },
-    { source: grantSource(agent, DEVHUB_INTEGRATION), tools: createDevHubTools(deps, agent, access).map(actingUnlessSaid) },
-    { source: grantSource(agent, BROWSER_INTEGRATION), tools: createBrowserToolset(deps, agent, access).map(actingUnlessSaid) },
+    { source: grantSource(agent, DEVHUB_INTEGRATION), tools: createDevHubTools(deps, agent, access) },
+    { source: grantSource(agent, BROWSER_INTEGRATION), tools: createBrowserToolset(deps, agent, access) },
     { source: grantSource(agent, ADO_INTEGRATION), tools: createAdoTools(deps, agent, access, chatTestCaseTools) },
   ];
-
-  return groups.map((group) => ({ ...group, tools: group.tools.map(withReadOnlyHint) }));
-}
-
-function withReadOnlyHint(tool: ToolDefinition<any>): ToolDefinition<any> {
-  return { ...tool, annotations: tool.annotations ?? { readOnly: !WRITING_READERS.has(tool.name) } };
-}
-
-function actingUnlessSaid(tool: ToolDefinition<any>): ToolDefinition<any> {
-  return { ...tool, annotations: tool.annotations ?? { readOnly: false } };
 }

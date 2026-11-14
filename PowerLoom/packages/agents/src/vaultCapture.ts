@@ -23,6 +23,7 @@ export async function loadCaptureRules(moduleHome: string | undefined): Promise<
 export function createVaultCaptureTool(captures: CaptureDraft[], rules: CaptureRules): ToolDefinition<any> {
   return defineTool({
     name: "vault_capture",
+    annotations: { readOnly: false },
     description: [
       "Save durable facts about the system that you verified in this run and the docs vault lacks. They become an unverified draft note in the docs vault's draft/ folder, for a person to verify and merge.",
       "Rules of the docs vault (enforced):",

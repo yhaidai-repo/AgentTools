@@ -31,6 +31,7 @@ export function createGitHubReadTools(deps: AgentDeps, agent: AgentDefinition, c
   return [
     defineOutsideTool(deps.outside, context, {
       name: "github_pull_requests",
+      annotations: { readOnly: true },
       description: "List a GitHub repo's pull requests, latest updated first (30): number, title, state, author, branches.",
       input: { repo: repoInput, state: stateInput },
       resource: (input) => resourceOf(input.repo, `pulls ${input.state}`),
@@ -39,6 +40,7 @@ export function createGitHubReadTools(deps: AgentDeps, agent: AgentDefinition, c
     }),
     defineOutsideTool(deps.outside, context, {
       name: "github_pull_request",
+      annotations: { readOnly: true },
       description: "Read one GitHub pull request: description, changed files, reviews, line comments and comments. For its code, read its branch with the repo tools.",
       input: { repo: repoInput, number: numberInput },
       resource: (input) => resourceOf(input.repo, `#${input.number}`),
@@ -47,6 +49,7 @@ export function createGitHubReadTools(deps: AgentDeps, agent: AgentDefinition, c
     }),
     defineOutsideTool(deps.outside, context, {
       name: "github_issues",
+      annotations: { readOnly: true },
       description: "List a GitHub repo's issues (30), or search them by words.",
       input: { repo: repoInput, state: stateInput, text: z.string().trim().min(1).optional().describe("Words the issue has; leave out to list the latest") },
       resource: (input) => resourceOf(input.repo, `issues ${input.state}`),
@@ -55,6 +58,7 @@ export function createGitHubReadTools(deps: AgentDeps, agent: AgentDefinition, c
     }),
     defineOutsideTool(deps.outside, context, {
       name: "github_issue",
+      annotations: { readOnly: true },
       description: "Read one GitHub issue with its comments.",
       input: { repo: repoInput, number: numberInput },
       resource: (input) => resourceOf(input.repo, `#${input.number}`),
@@ -63,6 +67,7 @@ export function createGitHubReadTools(deps: AgentDeps, agent: AgentDefinition, c
     }),
     defineOutsideTool(deps.outside, context, {
       name: "github_checks",
+      annotations: { readOnly: true },
       description: "Read the CI checks of a branch or commit on GitHub (check runs and statuses with their conclusions), e.g. a pull request's head branch.",
       input: { repo: repoInput, ref: z.string().trim().min(1).describe("A branch, tag or commit") },
       resource: (input) => resourceOf(input.repo, input.ref),

@@ -21,6 +21,7 @@ export async function createOpenRepoTool(context: TaskContext, session: AgentRun
 
   return defineTool({
     name: OPEN_REPO_TOOL,
+    annotations: { readOnly: false },
     description: `Add a repo of the catalog to your code tools when the answer is in code your task's repos don't hold (at most ${maxOpened} per run). Catalog: ${catalog.join(", ") || "none"}.`,
     input: { name: z.string().min(1).describe("The repo's name as the catalog lists it") },
     handler: async ({ name }) => {

@@ -30,6 +30,7 @@ export function createEstimateTools(estimate: RunEstimate): ToolDefinition<any>[
 function estimateTool(estimate: RunEstimate) {
   return defineTool({
     name: ESTIMATE_TOOL,
+    annotations: { readOnly: false },
     description: "Record your estimate of implementing the PBI or task, always both values: a developer without an agent, and an agent. Call again to replace it. The PBI or task shows the latest estimate any agent recorded; it stays in PowerLoom, never in Azure DevOps.",
     input: INPUT,
     handler: async (input: Input) => {

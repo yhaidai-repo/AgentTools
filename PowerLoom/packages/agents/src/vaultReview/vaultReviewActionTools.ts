@@ -28,6 +28,7 @@ export function createVaultReviewActionTools(scope: ReviewScope, draft: VaultRev
 function decisionTool(scope: ReviewScope, draft: VaultReviewDraft, limits: ReviewLimits, action: "keep" | "remove", name: string, description: string) {
   return defineTool({
     name,
+    annotations: { readOnly: false },
     description,
     input: { vault: vaultInput, path: pathInput, reasons: reasonsInput },
     handler: async (input) => decide(scope, draft, limits, { ...input, action, suspectFacts: [] }),
@@ -38,6 +39,7 @@ function decisionTool(scope: ReviewScope, draft: VaultReviewDraft, limits: Revie
 function actualizeTool(scope: ReviewScope, draft: VaultReviewDraft, limits: ReviewLimits) {
   return defineTool({
     name: "request_actualization",
+    annotations: { readOnly: false },
     description: "The note's subject still exists but its facts drifted (a symbol is gone, the code changed since verified_against). The tech-writer gets a task to re-verify and rewrite it; the note is marked status: needs-review.",
     input: {
       vault: vaultInput,
@@ -53,6 +55,7 @@ function actualizeTool(scope: ReviewScope, draft: VaultReviewDraft, limits: Revi
 function fixLinkTool(scope: ReviewScope, draft: VaultReviewDraft, limits: ReviewLimits) {
   return defineTool({
     name: "fix_link",
+    annotations: { readOnly: false },
     description: "Repoint a link to the right note, or drop it (to = null: the link becomes plain text, its label or target). For dead links, and links whose target no longer means what the link's line says.",
     input: {
       vault: vaultInput,
@@ -69,6 +72,7 @@ function fixLinkTool(scope: ReviewScope, draft: VaultReviewDraft, limits: Review
 function summaryTool(scope: ReviewScope, draft: VaultReviewDraft) {
   return defineTool({
     name: "write_review_summary",
+    annotations: { readOnly: false },
     description: "Required, the last of the review tools (write_result follows it): one line per decision and link fix, plus what is left for the next run. Refused while a removed note still has links.",
     input: { summary: z.string().min(1) },
     handler: async (input) => {

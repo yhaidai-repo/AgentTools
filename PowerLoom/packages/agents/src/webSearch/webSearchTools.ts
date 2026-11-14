@@ -32,6 +32,7 @@ function searchTool(services: OutsideAccessServices, context: OutsideAccessConte
 
   return defineOutsideTool(services, context, {
     name: "search_web",
+    annotations: { readOnly: true },
     description: `Search the public web with PowerLoom's own search; prefer it to your own web search, and use yours when this fails or finds nothing. Returns titles, links and snippets, at most ${MAX_COUNT}; read a page with read_web_page. A query holds only public terms (a product, standard, API, error text, rule name): never a customer, patient, member, PBI id or title, an internal name or host, or code from the repos.`,
     input: {
       query: z.string().trim().min(2).max(400).describe("Public search words, e.g. HETS 270 companion guide AAA03; site:cms.gov limits it to one site"),

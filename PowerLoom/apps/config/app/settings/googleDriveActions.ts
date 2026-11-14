@@ -2,21 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { requireVault } from "@/lib/currentVault";
+import { googleDriveSaveBody } from "@/lib/googleDriveSave";
 import { powerloom, powerloomResult } from "@/lib/powerloom";
 import type { ActionResult } from "@powerloom/ui";
 
 // Google Drive (user decision 2026-10-25), kept by PowerLoom: the vault's switch and OAuth client (an empty secret keeps
 // the saved one), sign out, and the folders agents may read. The sign-in itself is the google-drive routes'.
 export async function saveGoogleDriveAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const enabled = form.get("enabled") === "on";
-  const saved = await powerloom.PUT("/api/vaults/{vault}/google-drive", {
-    params: { path: { vault: await requireVault() } },
-    body: { enabled, clientId: text(form, "clientId") || null, clientSecret: text(form, "clientSecret") || null },
-  });
+  const body = googleDriveSaveBody(form);
+  const saved = await powerloom.PUT("/api/vaults/{vault}/google-drive", { params: { path: { vault: await requireVault() } }, body });
 
   revalidatePath("/", "layout");
 
-  return powerloomResult(saved, enabled ? "Saved. Sign in with Google, then add the folders agents may read." : "Saved. Google Drive is off: no agent reads it.");
+  return powerloomResult(saved, body.enabled ? "Saved. Sign in with Google, then add the folders agents may read." : "Saved. Google Drive is off: no agent reads it.");
 }
 
 export async function signOutGoogleDriveAction(): Promise<ActionResult> {

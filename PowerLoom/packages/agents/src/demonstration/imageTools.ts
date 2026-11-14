@@ -14,6 +14,7 @@ export function imageTools(host: GuideMediaHost, log: ReadLog) {
   return [
     defineTool({
       name: "add_guide_image",
+      annotations: { readOnly: false },
       description: "Import a screenshot this run took with browser_take_screenshot, as the masked image you saw. Optional regions (solid or blur, in the screenshot's own CSS pixels, top-left origin) and crop are applied in that order to a new flattened PNG; the raw capture stays on the DevHub host. Without regions or crop the image is approved at once; otherwise view the returned preview and call approve_guide_image.",
       input: {
         case: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/), file: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]*\.png$/),
@@ -68,6 +69,7 @@ export function imageTools(host: GuideMediaHost, log: ReadLog) {
     }),
     defineTool({
       name: "approve_guide_image",
+      annotations: { readOnly: false },
       description: "Approve a saved image after viewing its preview. Approval belongs to these exact bytes: any new add_guide_image under the name needs a new approval, and a ready guide must be written again. Rendered GIFs are approved by their quality gate.",
       input: { name: z.string().regex(/^[a-z0-9][a-z0-9-]*\.(?:png|gif)$/), sha256: z.string().regex(/^[a-f0-9]{64}$/) },
       handler: async (input) => {

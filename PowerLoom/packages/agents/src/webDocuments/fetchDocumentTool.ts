@@ -14,6 +14,7 @@ export function createFetchDocumentTools(run: WebDocumentRun | null, pages: WebP
 
   return [defineTool({
     name: "fetch_document",
+    annotations: { readOnly: true },
     description: `Read a page from <web-documents> as text (PDF, Word, Excel, HTML), ${PAGE_CHARS} characters per call. Try it first for every page.`,
     input: {
       url: z.string().describe("The page, as listed in <web-documents>"),

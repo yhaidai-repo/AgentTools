@@ -30,11 +30,14 @@ function MailBlock({ kind, title, values }: { kind: MailKind; title: string; val
       <SettingsHead title={title} />
       {isOAuthKind(kind) && <MailOAuthForm provider={kind as "gmail" | "microsoft365"} values={values} />}
       <div className="settings-body">
-        {mailboxes.length === 0 ? <p className="hint">No mailboxes yet.</p> : mailboxes.map((mailbox) => <MailboxRow key={mailbox.id} mailbox={mailbox} />)}
-        <details className="add-form">
-          <summary>+ Add mailbox</summary>
-          <MailboxForm kind={kind} />
-        </details>
+        {mailboxes.map((mailbox) => <MailboxRow key={mailbox.id} mailbox={mailbox} />)}
+        <div className="mailbox-start">
+          {mailboxes.length === 0 && <p className="hint">No mailboxes yet.</p>}
+          <details className="add-form">
+            <summary>+ Add mailbox</summary>
+            <MailboxForm kind={kind} />
+          </details>
+        </div>
       </div>
     </section>
   );

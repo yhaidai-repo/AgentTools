@@ -35,6 +35,7 @@ export function createSqlSnapshotTools(deps: AgentDeps, agent: AgentDefinition, 
 function planTool(deps: AgentDeps, context: OutsideAccessContext, connection: z.ZodEnum<Record<string, string>>) {
   return snapshotTool(deps, context, {
     name: "sql_snapshot_plan",
+    annotations: { readOnly: true },
     description: "Dry run of a SQL snapshot: reads the source's catalogue and counts, per table, the rows the manifest would copy (foreign keys, filters, exclusions and scrub rules applied). Writes nothing. Reports tables, rows, columns that look like secrets and have no scrub rule (these block an export) and personal data that would be copied as it is. Run it before sql_snapshot_export and after every manifest edit.",
     connection,
     run: (input, manifest) => withSource(deps, input, (source) => planResult(deps, manifest, source)),
@@ -44,6 +45,7 @@ function planTool(deps: AgentDeps, context: OutsideAccessContext, connection: z.
 function exportTool(deps: AgentDeps, context: OutsideAccessContext, connection: z.ZodEnum<Record<string, string>>) {
   return snapshotTool(deps, context, {
     name: "sql_snapshot_export",
+    annotations: { readOnly: false },
     description: "Export a SQL snapshot of the manifest into the vault's .sql-snapshots folder: the full schema of every table, procedure, function and trigger, and the rows the manifest keeps (scrub rules applied on the source, so a scrubbed value never leaves it). Refuses while the plan has errors. Writes a new folder per export (01-schema-pre.sql, 02-data/, 03-schema-post.sql, snapshot.json with row counts and checksums); an earlier export is never changed.",
     connection,
     run: (input, manifest) => withSource(deps, input, (source) => exportResult(deps, manifest, source)),
@@ -55,6 +57,7 @@ function snapshotTool(deps: AgentDeps, context: OutsideAccessContext, spec: Snap
 
   return defineOutsideTool(deps.outside, context, {
     name: spec.name,
+    annotations: spec.annotations,
     description: spec.description,
     input: { connection: spec.connection, database: databaseInput, manifest: manifestInput },
     resource: (input) => resourceOf(access, input.connection, input.database),

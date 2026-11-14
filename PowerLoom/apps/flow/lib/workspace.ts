@@ -14,6 +14,7 @@ import type { SavedSnapshot } from "@/models/SavedSnapshot";
 import type { Size } from "@/models/Size";
 import type { WorkspaceView } from "@/models/WorkspaceView";
 import { triggerFilterKey } from "./flowSettings";
+import { CHIP_CARD_MARGIN, LOOP_CHIP_SIZE } from "./loopChipRoom";
 
 // The workspace is one React Flow canvas holding every pipeline of the vault. A pipeline is a group node (a frame with
 // its header above it); its agents are children with `extent: "parent"`. Everything here is pure: the
@@ -23,7 +24,9 @@ export const PIPELINE_TYPE = "pipeline";
 
 export const HEADER_HEIGHT = 40;
 export const PIPELINE_GAP = 24;
-const FRAME_PADDING = 24;
+// Room outside the cards for a loop arc and the chip on it (lib/loopArc): the arc runs half a chip and its margin out, the chip
+// reaches another half chip further, and 2 to spare.
+export const FRAME_PADDING = LOOP_CHIP_SIZE.height + CHIP_CARD_MARGIN + 2;
 export const NODE_WIDTH = 200;
 export const NODE_HEIGHT = 40;
 // An empty or one-card frame still needs room for its header's name above it and a target to drop agents into.
@@ -79,6 +82,12 @@ function asChild(node: FlowNode, pipelineId: string): FlowNode {
 
 function shifted(point: Point, by: Point, direction: 1 | -1): Point {
   return { x: point.x + direction * by.x, y: point.y + direction * by.y };
+}
+
+/** A card's spot in its frame kept FRAME_PADDING from the frame's top and left edges: the frame's corner moves with the cards only
+ *  on reload, so a card nearer the edge would put a loop's arc and chip outside the frame. */
+export function insideFrame(spot: Point): Point {
+  return { x: Math.max(FRAME_PADDING, spot.x), y: Math.max(FRAME_PADDING, spot.y) };
 }
 
 /** The frame's corner in definition coordinates: the smallest node position minus the padding, so every node sits inside it. */
@@ -346,7 +355,7 @@ export function agentNode(pipelineId: string, agent: FlowAgent, position: Point)
 
 /** Where a new agent lands in its pipeline: the pointer's place, else the next spot in a row to the right of the first card. */
 export function localPosition(group: PipelineNode, point: Point | null, count: number): Point {
-  return point ? { x: point.x - group.position.x, y: point.y - group.position.y } : { x: FIRST_NODE_SPOT.x + count * ROW_STEP, y: FIRST_NODE_SPOT.y };
+  return point ? insideFrame({ x: point.x - group.position.x, y: point.y - group.position.y }) : { x: FIRST_NODE_SPOT.x + count * ROW_STEP, y: FIRST_NODE_SPOT.y };
 }
 
 /** The pipeline a click on the palette adds to: the one last worked in; null when there is none, and the click starts a new pipeline. */

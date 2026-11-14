@@ -20,6 +20,7 @@ const ADDED_REFERENCE = /package '[^']+' version '[^']+'/g;
 export function restoreTool(deps: AgentDeps, context: OutsideAccessContext, access: SandboxAccess, sandbox: RunSandbox) {
   return defineOutsideTool(deps.outside, context, {
     name: "sandbox_restore",
+    annotations: { readOnly: false },
     description: "Fetch the packages a repo declares (NuGet, npm from package-lock.json, Deno) so builds and tests can run in your offline sandbox. It restores the repo's unchanged files at the run's commit, not your edits. To use a NuGet package the repo doesn't reference yet, name it in `packages`: the restore adds it with `dotnet add package` and fetches it; then add the same PackageReference (with the version the answer shows) in your own copy, and the build finds it offline. Name a solution or project to restore only that; leave it out for the repo's root. Afterwards build as usual (packages are found offline under /packages; the vault's next runs find them there too); for npm run `npm ci --offline`.",
     input: {
       repo: z.string().min(1).describe("A repo copied in by sandbox_open"),

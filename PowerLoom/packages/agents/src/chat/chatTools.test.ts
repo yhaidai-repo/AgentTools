@@ -135,7 +135,8 @@ describe("a chat session's tools", () => {
     const deps = { ...fakeDeps(), devHub: { client: {} }, browser: { client: {}, url: "http://browser:3400", allowedOrigins: [] }, ado: { client: {} } } as unknown as AgentDeps;
     const readOnly = new Map(chatTools(deps, chat, { vault: "work", client: "test", sessionId: "s1" }, {} as CommandContext).map((tool) => [tool.name, tool.annotations?.readOnly]));
 
-    assert.deepEqual(["browser_click", "browser_type", "browser_fill_form", "browser_open", "browser_type_secret", "http_request", "start_stack", "read_test_cases"].map((name) => [name, readOnly.get(name)]).filter(([, value]) => value !== false), []);
+    assert.deepEqual(["browser_click", "browser_type", "browser_fill_form", "browser_open", "browser_type_secret", "start_stack", "read_test_cases"].map((name) => [name, readOnly.get(name)]).filter(([, value]) => value !== false), []);
+    assert.equal(chatTools(deps, chat, { vault: "work", client: "test", sessionId: "s1" }, {} as CommandContext).find((tool) => tool.name === "http_request")?.annotations?.destructive, true);
     assert.deepEqual(["browser_snapshot", "list_services", "stack_logs", "list_secret_names", "sql_query", "list_repos"].map((name) => [name, readOnly.get(name)]).filter(([, value]) => value !== true), []);
   });
 

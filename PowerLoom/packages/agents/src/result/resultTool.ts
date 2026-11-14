@@ -27,6 +27,7 @@ const INPUT = {
 export function createResultTool(result: RunResult, readLog: ReadLog, created: readonly CreatedTask[] = [], completionProblem: () => string | null = () => null): ToolDefinition<any> {
   return defineTool({
     name: RESULT_TOOL,
+    annotations: { readOnly: false },
     description: "Record this run's result: its status, the result in Markdown and the evidence behind it. Before long work, record it with status partial, so a run cut short keeps what it has; each call replaces the earlier one, and the last one, after your role's own output, is the run's. A question or task you created for what blocks you is reported here with status blocked.",
     input: INPUT,
     handler: async (input: Input) => {

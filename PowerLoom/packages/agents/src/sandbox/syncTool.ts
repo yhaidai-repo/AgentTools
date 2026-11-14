@@ -16,6 +16,7 @@ export const SYNC_MESSAGE = "synced from your worktree";
 export function syncTool(deps: AgentDeps, context: OutsideAccessContext, access: SandboxAccess, sandbox: RunSandbox, slot: RunWorktreeSlot, handle: RunSandboxHandle) {
   return defineOutsideTool(deps.outside, context, {
     name: "sandbox_sync",
+    annotations: { destructive: true },
     description: `When your worktree is mounted in your sandbox (it is, on the host's usual setup) there is nothing to do: the sandbox sees your files and commits as they are. Otherwise copy your worktree's current files over its repo's folder /workspace/<repo> in your sandbox, so it builds what you committed. Call it after each wave of commits, before building or testing. Files you deleted disappear from the sandbox; anything made inside /workspace/<repo> (build output, node_modules, sandbox-only edits) is reset, while restored packages under /packages stay: build again, and for npm run \`npm ci --offline\` again. Afterwards git status / git diff in the sandbox show changes since this sync.`,
     input: {},
     resource: () => resourceOf(access, sandbox, `sync ${slot.current?.repo ?? ""}`.trim()),

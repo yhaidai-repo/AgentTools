@@ -38,6 +38,7 @@ function searchTool(deps: AgentDeps, drive: GoogleDriveAccess, context: OutsideA
 
   return defineOutsideTool(deps.outside, context, {
     name: "drive_search",
+    annotations: { readOnly: true },
     description: `Search Google Drive for files whose name or text has the words, in the folders this vault shares with agents (${names.join(", ")}) and below them. Newest first, at most ${MAX_RESULTS}; read one with drive_read.`,
     input: {
       text: z.string().trim().min(2).describe("Words the file's name or text has, e.g. payer mapping"),
@@ -52,6 +53,7 @@ function searchTool(deps: AgentDeps, drive: GoogleDriveAccess, context: OutsideA
 function readTool(deps: AgentDeps, drive: GoogleDriveAccess, context: OutsideAccessContext, scope: DriveScope) {
   return defineOutsideTool(deps.outside, context, {
     name: "drive_read",
+    annotations: { readOnly: true },
     description: `Read a Google Drive file's text by its id (from drive_search) or link: Docs and Slides as text, Sheets as CSV, PDFs and Office files as text. Only files in the folders this vault shares with agents; at most ${MAX_CHARS} characters.`,
     input: { file: z.string().trim().min(1).describe("The file's id or its Drive link") },
     resource: (input) => ({ kind: "googleDrive", resource: "Google Drive", target: fileIdOf(input.file) }),

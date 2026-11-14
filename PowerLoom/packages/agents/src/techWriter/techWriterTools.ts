@@ -14,6 +14,7 @@ export function createTechWriterTools(deps: AgentDeps, draft: TechWriterDraft): 
 function writeNoteTool(draft: TechWriterDraft) {
   return defineTool({
     name: "write_note",
+    annotations: { readOnly: false },
     description: "Write one whole note of the docs vault (frontmatter included): a changed target note or a new note in the target folder. A second call for the same path replaces the first. Applied when the run succeeds.",
     input: {
       path: z.string().min(1).describe("Relative to the vault root, e.g. shop/orders/order-returns.md"),

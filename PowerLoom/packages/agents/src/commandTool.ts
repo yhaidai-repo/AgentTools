@@ -36,13 +36,13 @@ export function agentCommandContext(db: PowerLoomDb, backlogMount: string, sessi
   return { db, actor: "agent", powerloom: NO_POWERLOOM, skills: { names: async () => [] }, backlogMount, ...(sessionVault ? { sessionVault } : {}) };
 }
 
-// The command's effect as the hints a client gates on; a plain write has none.
-function annotationsOf(command: Command<unknown, unknown>): ToolAnnotations | undefined {
+// The command's effect as the hints a client gates on; a plain write says so too, so the Tools tab can mark it as writing.
+function annotationsOf(command: Command<unknown, unknown>): ToolAnnotations {
   if (command.effect === "read") {
     return { readOnly: true };
   }
 
-  return command.effect === "destructive" ? { destructive: true } : undefined;
+  return command.effect === "destructive" ? { destructive: true } : { readOnly: false };
 }
 
 // A command that answers with text (e.g. ref.read) gives the agent just the text, led by the file it is when it names one

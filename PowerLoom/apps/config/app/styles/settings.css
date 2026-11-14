@@ -346,9 +346,66 @@ label.inline {
   border-color: color-mix(in srgb, var(--warn) 40%, transparent);
 }
 
-/* A Drive folder: its name, its id and Remove. */
+/* A Drive folder: its name with its id right after it, and Remove at the end. */
 .resource-row.folder-row {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+/* An OAuth client (OAuthClientSection): folded on one line with its Save at the end; open, the guide and fields show below. The
+   form's body sits close to what follows it in the card. */
+.oauth-body {
+  padding-bottom: 4px;
+}
+
+.oauth-client {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.oauth-client > details {
+  flex: 1;
+  min-width: 0;
+}
+
+.oauth-client > details > summary {
+  font-size: 13px;
+  line-height: 34px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.oauth-client summary small {
+  margin-left: 6px;
+  color: var(--faint);
+}
+
+.oauth-client-fields {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.oauth-client-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* No mailboxes yet and + Add mailbox on one line; the opened form takes a line of its own. */
+.mailbox-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.mailbox-start .hint {
+  margin: 0;
+}
+
+.mailbox-start .add-form[open] {
+  flex-basis: 100%;
 }
 
 .add-folder input {
@@ -376,7 +433,7 @@ label.inline {
   gap: 8px;
 }
 
-/* Who is signed in for Azure. */
+/* Who is signed in: Azure, and Google Drive. */
 .who-line {
   display: flex;
   align-items: center;

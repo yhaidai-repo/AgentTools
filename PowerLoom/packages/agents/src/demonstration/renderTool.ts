@@ -18,6 +18,7 @@ import { validateScenario } from "./scenario/validateScenario";
 export function renderTool(host: ScenarioHost) {
   return defineTool({
     name: "render_demonstration_gif",
+    annotations: { readOnly: false },
     description: "Render a demonstration GIF from a scenario: start page, an optional signIn (dev-secrets names, done off camera), up to 12 steps (navigate, click, type, select, press, wait, highlight, caption) with targets by role/name, label or visible text, and the end state the last frame must show. PowerLoom opens its own browser case (close yours first), uses a fixed viewport, theme, cursor motion, click pulse, typing rate and captions, then runs the quality gate. Passing saves images/<name>.gif and images/<name>-result.png; failing saves nothing and returns the reasons: fix the scenario, not the frames.",
     input: { scenario: scenarioSchema, caption: z.string().min(1), alt: z.string().min(1), buildIdentity: z.string().min(1) },
     handler: async (input) => {

@@ -22,7 +22,7 @@ export function GitHubForm({ values }: { values: GitHubValues }) {
         <p className="hint">A fine-grained personal access token with Contents and Pull requests: Read-only on the repos agents should read; Read and write if an agent has GitHub (write) on its Config page (it pushes only its own powerloom/… branches and opens draft pull requests).</p>
         <div className="field-grid">
           <label className="field"><span>Owner<small>a user or organization; empty: every repo the token reads</small></span><input name="owner" defaultValue={values.owner} placeholder="acme" /></label>
-          <label className="field"><span>Token<small>{values.hasToken ? `set${signedIn}; type a new one to replace it` : "github_pat_…"}</small></span><input name="token" type="password" autoComplete="off" placeholder={values.hasToken ? "•••••••• unchanged" : ""} /></label>
+          <label className="field"><span>Token<small>{values.hasToken ? `set${signedIn}; type a new one to replace it` : "github_pat_…"}</small></span><input name="token" type="password" autoComplete="new-password" placeholder={values.hasToken ? "•••••••• unchanged" : ""} /></label>
         </div>
       </div>
       <div className="settings-foot">

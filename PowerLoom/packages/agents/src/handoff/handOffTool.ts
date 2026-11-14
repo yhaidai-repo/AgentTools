@@ -42,6 +42,7 @@ export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], gua
 
   return defineTool({
     name: "hand_off",
+    annotations: { readOnly: false },
     description: describeTool(targets),
     input: inputShape(targets),
     handler: async (input: Input) => {
