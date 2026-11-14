@@ -308,3 +308,18 @@
   display: grid;
   white-space: normal;
 }
+
+/* The hand-off package under a question or human task: collapsed, opened only for what the question rests on. */
+.item-context {
+  margin-top: 16px;
+}
+
+.item-context > summary {
+  cursor: pointer;
+  color: var(--muted, inherit);
+  font-weight: 600;
+}
+
+.item-context[open] > summary {
+  margin-bottom: 8px;
+}

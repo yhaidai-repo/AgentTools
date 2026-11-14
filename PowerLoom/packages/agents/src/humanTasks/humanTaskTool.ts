@@ -3,7 +3,7 @@ import { z } from "zod";
 
 const SOURCES = ["app-insights", "log-analytics", "cosmos", "sql", "portal", "ado", "other"] as const;
 
-export const reasonInput = (what: string) => z.string().min(1).max(MAX_REASON_CHARS).describe(`${what}; at most 2 short sentences`);
+export const reasonInput = (what: string) => z.string().min(1).max(MAX_REASON_CHARS, `reason is longer than ${MAX_REASON_CHARS} characters: shorten it to 1-2 sentences (what its answer changes); background goes in the hand-off package`).describe(`${what}; at most 2 short sentences`);
 
 export const stepInput = z.object({
   action: z.string().min(1).describe("What to do, as an instruction"),

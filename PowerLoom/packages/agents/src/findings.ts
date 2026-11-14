@@ -14,7 +14,7 @@ export async function insertFindings(db: PowerLoomDb, task: ItemRow, runId: numb
 
     await db.insert(localItem).values({
       id, kind: "finding", pbiId: task.pbiId, vault: task.vault, parentId: task.id, title: finding.title.slice(0, 120), status: "open", assignee: "human",
-      body: finding.text, data: { type: finding.type, project: finding.project, default: finding.default, options: finding.options, ...(finding.form ? { form: finding.form } : {}) }, createdByRun: runId,
+      body: finding.text, data: { type: finding.type, project: finding.project, impact: finding.impact, action: finding.action, evidence: finding.evidence, default: finding.default, options: finding.options, ...(finding.form ? { form: finding.form } : {}) }, createdByRun: runId,
     });
     ids.push(id);
   }

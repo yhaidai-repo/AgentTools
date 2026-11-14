@@ -80,6 +80,9 @@ function readSubmitRequest(form: FormData): SubmitFindingRequest {
     project: formText(form, "project") ?? "",
     title: formText(form, "title"),
     text: formText(form, "text"),
+    impact: formText(form, "impact"),
+    action: formText(form, "action"),
+    evidence: formLines(form, "evidence"),
     default: formLines(form, "default"),
     options: formLines(form, "options"),
   };

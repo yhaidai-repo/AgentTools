@@ -3,7 +3,8 @@ export { dependsOnOf, loadHandoffContext, loadHandoffsInto } from "./handoffCont
 export { insertHandoff } from "./insertHandoff";
 export { confirmsFacts, isApproval, reviewAnswers } from "./reviewAnswers";
 export { handoffsOfRun } from "./runHandoffs";
-export { handoffChatSection, handoffContextBlock, handoffHumanTaskBody, handoffQuestionBody } from "./renderHandoff";
+export { HANDOFF_CONTEXT_KEY, handoffContextOf } from "./handoffContextOf";
+export { handoffChatSection, handoffContextBlock, handoffContextMarkdown } from "./renderHandoff";
 export type { HandoffContext } from "../models/HandoffContext";
 export type { HandoffPackage } from "../models/HandoffPackage";
 export type { HandoffSender } from "../models/HandoffSender";

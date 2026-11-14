@@ -1,9 +1,11 @@
+import { ITEM_TEXT_LIMITS } from "./itemText/itemTextLimits";
 import type { HumanTaskData } from "./models/HumanTaskData";
 import type { HumanTaskStep } from "./models/HumanTaskStep";
 
 // Steps that read logs or data must come with the query to run (user decision 2026-10-05).
 export const QUERY_SOURCES: HumanTaskStep["source"][] = ["app-insights", "log-analytics", "cosmos", "sql"];
-export const MAX_REASON_CHARS = 300;
+// The reason of a created task is the same short "why" a question carries: one limit, in ITEM_TEXT_LIMITS.
+export const MAX_REASON_CHARS = ITEM_TEXT_LIMITS.why;
 
 const SOURCE_LABELS: Record<HumanTaskStep["source"], string> = {
   "app-insights": "App Insights",

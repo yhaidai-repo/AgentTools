@@ -4,6 +4,9 @@ export interface FindingData {
   context?: RecordWorkContext;
   type: "question" | "issue";
   project: string;
+  impact?: string;
+  action?: string;
+  evidence?: string[];
   default?: string[];
   options?: string[];
 }
