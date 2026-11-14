@@ -1,3 +1,5 @@
+import { registerKindOf } from "../registers/maintenanceRecords";
+
 // The tech-writer owns draft/: drafts are merged and deleted there.
 const DRAFT_FOLDER = "draft";
 
@@ -9,8 +11,9 @@ export function isHiddenPath(path: string): boolean {
 // Notes the vault review never offers or removes: root files (AGENTS.md, CLAUDE.md, index.md, www-log.md), drafts, and a
 // project's own `<key>/<key>-*.md` (index, registers, glossary, repos). Agents load them without a tool call, so the usage
 // log never counts them (VaultUsage limits).
+// Case does not count: on a case-insensitive disk `Shop/Shop-Facts.md` is the register.
 export function isProtectedNote(path: string): boolean {
-  const parts = path.split("/");
+  const parts = path.toLowerCase().split("/");
 
   if (parts.length === 1 || parts[0] === DRAFT_FOLDER) {
     return true;
@@ -19,9 +22,10 @@ export function isProtectedNote(path: string): boolean {
   return parts.length === 2 && parts[1].startsWith(`${parts[0]}-`);
 }
 
-// Notes whose links the vault review may fix: all but root files (the vault's rules) and drafts (the tech-writer's).
+// Notes whose links the vault review may fix: all but root files (the vault's rules), drafts (the tech-writer's) and a project's facts
+// register, whose claims are the user's confirmed text: no link fix, link repoint or record-link rewrite may change a fact's line.
 export function isLinkEditable(path: string): boolean {
-  const parts = path.split("/");
+  const parts = path.toLowerCase().split("/");
 
-  return parts.length > 1 && parts[0] !== DRAFT_FOLDER;
+  return parts.length > 1 && parts[0] !== DRAFT_FOLDER && registerKindOf(path) !== "facts";
 }

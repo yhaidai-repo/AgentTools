@@ -13,26 +13,43 @@ export function heldReasonsOf(step: Pick<StepView, "heldBy"> | undefined): strin
   return (step?.heldBy ?? []).filter((reason) => !reason.startsWith(WAITS_ON_A_PERSON) && !WAITS_ON_TASKS.test(reason));
 }
 
+type GateFacts = Pick<StepView, "awaitsApproval" | "heldBy">;
+
 /**
- * The gates to draw, always on a connection (user decision 2026-11-11): a step whose task waits for a person's task gets
+ * The person's task a step waits for: the review its task depends on, else the first task the dispatcher names in its
+ * "Waiting for you: Q-1, HT-2" hold (a question or a human task its run asked, which is no dependency); undefined while
+ * it waits for no one.
+ */
+export function personTaskOf(step: GateFacts | undefined): string | undefined {
+  return step?.awaitsApproval ?? waitingForYouIds(step?.heldBy)[0];
+}
+
+function waitingForYouIds(heldBy: readonly string[] | undefined): string[] {
+  const reason = (heldBy ?? []).find((held) => held.startsWith(`${WAITS_ON_A_PERSON}:`));
+
+  return reason ? reason.slice(WAITS_ON_A_PERSON.length + 1).split(",").map((id) => id.trim()).filter(Boolean) : [];
+}
+
+/**
+ * The gates to draw, always on a connection (user decision 2026-11-11): a step whose task waits for a person's task (personTaskOf) gets
  * the marker on each required connection into it, or, when nothing feeds it (the first step), on each required connection
  * out of it, since what comes after it waits too. Each sits at its line's middle and opens that person's task.
  */
-export function gatesOnLines(connectors: readonly DiagramConnector[], steps: ReadonlyMap<string, Pick<StepView, "awaitsApproval">>): GateOnLine[] {
+export function gatesOnLines(connectors: readonly DiagramConnector[], steps: ReadonlyMap<string, GateFacts>): GateOnLine[] {
   const required = connectors.filter((connector) => connector.kind === "required");
   const fed = new Set(required.map((connector) => connector.to));
 
   return required.flatMap((connector) => [...gateInto(connector, steps), ...gateOutOf(connector, steps, fed)]);
 }
 
-function gateInto(connector: DiagramConnector, steps: ReadonlyMap<string, Pick<StepView, "awaitsApproval">>): GateOnLine[] {
-  const reviewId = steps.get(connector.to)?.awaitsApproval;
+function gateInto(connector: DiagramConnector, steps: ReadonlyMap<string, GateFacts>): GateOnLine[] {
+  const reviewId = personTaskOf(steps.get(connector.to));
 
   return reviewId === undefined ? [] : [gateAt(connector, connector.to, reviewId)];
 }
 
-function gateOutOf(connector: DiagramConnector, steps: ReadonlyMap<string, Pick<StepView, "awaitsApproval">>, fed: ReadonlySet<string>): GateOnLine[] {
-  const reviewId = steps.get(connector.from)?.awaitsApproval;
+function gateOutOf(connector: DiagramConnector, steps: ReadonlyMap<string, GateFacts>, fed: ReadonlySet<string>): GateOnLine[] {
+  const reviewId = personTaskOf(steps.get(connector.from));
 
   return reviewId === undefined || fed.has(connector.from) ? [] : [gateAt(connector, connector.from, reviewId)];
 }

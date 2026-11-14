@@ -3,7 +3,6 @@ import type { AgentRequest } from "../../models/AgentRequest";
 import type { Conversation } from "../../models/Conversation";
 import type { ShellRoute } from "../../models/ShellRoute";
 import type { ToolPolicy } from "../../models/ToolPolicy";
-import type { AgentShellEnv } from "../../shell/AgentShellEnv";
 import type { RunAbort } from "../../RunAbort";
 import { allPolicies } from "./allPolicies";
 import { autoAllowedBuiltInTools, builtInTools, permissionMode, projectSkillTools, writesUnattended } from "./builtInTools";
@@ -50,7 +49,7 @@ export function buildSdkOptions(request: AgentRequest, abort: RunAbort, host: Sd
     canUseTool: unattendedPermission,
     strictMcpConfig: true,
     ...cliProcessOptions(),
-    ...policyOptions(toolPolicies(request, cwd), request.shellRoute ?? null, shellEnvOf(request, host), hostingOf(request, host)),
+    ...policyOptions(toolPolicies(request, cwd), request.shellRoute ?? null, hostingOf(request)),
     ...conversationOptions(host.conversation),
   };
 }
@@ -99,21 +98,14 @@ function cliProcessOptions(): Partial<Options> {
 }
 
 // A shell route or host needs the hook even for a run with no policy: it hands the commands over there.
-function policyOptions(policies: ToolPolicy[], route: ShellRoute | null, shell: AgentShellEnv | null, hosting: ShellHosting): Partial<Options> {
-  return policies.length > 0 || route || hosting.host || hosting.required ? { hooks: toolPolicyHooks(allPolicies(policies), route, shell, hosting) } : {};
+function policyOptions(policies: ToolPolicy[], route: ShellRoute | null, hosting: ShellHosting): Partial<Options> {
+  return policies.length > 0 || route || hosting.host || hosting.required ? { hooks: toolPolicyHooks(allPolicies(policies), route, hosting) } : {};
 }
 
-// Every shell command of a run goes to its host (the sandbox). A run with the shell grant and no host gets no shell, unless the
-// runner's own may be used.
-function hostingOf(request: AgentRequest, host: SdkOptionsHost): ShellHosting {
-  const required = request.capabilities?.shell === true && !host.shellLocal;
-
-  return { host: request.shellHost ?? null, required: required && !request.shellHost };
-}
-
-// A run with a shell runs every command of it under the clean environment of shellEnvironment.
-function shellEnvOf(request: AgentRequest, host: SdkOptionsHost): AgentShellEnv | null {
-  return request.capabilities?.shell ? host.shellEnv : null;
+// Every shell command of a run goes to its host (the sandbox). A run with the shell grant and no host gets no shell: the runner
+// never runs an agent's command.
+function hostingOf(request: AgentRequest): ShellHosting {
+  return { host: request.shellHost ?? null, required: request.capabilities?.shell === true && !request.shellHost };
 }
 
 // A continued conversation is forked into the run's own id, so the earlier run's transcript stays as it was.

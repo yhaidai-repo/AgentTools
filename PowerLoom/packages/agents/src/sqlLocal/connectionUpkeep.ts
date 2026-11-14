@@ -17,7 +17,7 @@ export async function keepConnection(env: SqlLocalEnvironment, registered: SqlCo
 async function switchedOn(env: SqlLocalEnvironment, name: string): Promise<UpkeepResult> {
   const answer = await setConnectionEnabled(env, name, true);
 
-  return answer.ok ? { text: `The Local SQL connection ${name} was switched off and is on again.`, failed: false } : { text: `Switching the Local SQL connection ${name} on failed: ${answer.message} Switch it on in Settings → Data access → Local SQL.`, failed: true };
+  return answer.ok ? { text: `The Local SQL connection ${name} was switched off and is on again.`, failed: false } : { text: `Switching the Local SQL connection ${name} on failed: ${answer.message} Switch it on in Configuration → Data → Local SQL.`, failed: true };
 }
 
 async function portKept(env: SqlLocalEnvironment, registered: SqlConnectionSettings, hostPort: number | null | undefined): Promise<UpkeepResult> {

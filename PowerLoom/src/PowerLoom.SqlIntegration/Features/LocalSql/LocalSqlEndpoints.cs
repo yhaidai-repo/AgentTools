@@ -13,7 +13,7 @@ using Wolverine.Http;
 
 namespace PowerLoom.SqlIntegration.Features.LocalSql;
 
-// Settings → Local SQL (user decision 2026-11-06): the vault's switch, its connections and the connection test, apart
+// Configuration → Data → Local SQL (user decision 2026-11-06): the vault's switch, its connections and the connection test, apart
 // from Read SQL. Which agents may write is each agent's own switch (the `localSql` integration in its Config).
 public static class LocalSqlEndpoints
 {

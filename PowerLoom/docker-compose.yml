@@ -4,8 +4,14 @@ name: PowerLoom
 # The agent-runner has the ADO token only to clone repos (user decision 2026-10-01).
 x-db-url: &db-url postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
 
+# The image names carry the compose project (-p) and a tag. The tag defaults to dev, never to the live one: only
+# scripts/deploy-web.ps1 (and install.ps1) set IMAGE_TAG=live, so a build in another worktree, even with the live .env and
+# project, makes powerloom-app:dev and cannot retag the images the live stack runs. The flow dev stack's are
+# powerloom-flowdev-app:dev and so on. The browser and the sandbox images follow the same pattern (sandbox-images.json too);
+# the API image is the one compose names after its service. A manual compose command against the live stack that
+# recreates containers needs IMAGE_TAG=live too (reading commands such as ps, logs and exec don't).
 x-app: &app
-  image: powerloom-app
+  image: ${COMPOSE_PROJECT_NAME}-app:${IMAGE_TAG:-dev}
   pull_policy: never
 
 # The apps are chosen at installation (scripts/install.ps1, saved as COMPOSE_PROFILES in .env): the profiles management
@@ -35,7 +41,7 @@ services:
   # VaultCapture, draft/ only). Docs, skills and the rest of the docs vault are read-only.
   agent-runner:
     <<: *app
-    build:  # builds powerloom-app once; the web reuses it
+    build:  # builds the app image once; the web reuses it
       context: ..
       dockerfile: PowerLoom/Dockerfile.apps
     command: ["npm", "run", "start", "-w", "@powerloom/agent-runner"]
@@ -67,15 +73,15 @@ services:
       # (each run reserves its per-run budget at start) and a vault's DevHub (one run at a time, the next waits).
       RUNNER_MAX_PARALLEL_RUNS: ${RUNNER_MAX_PARALLEL_RUNS:-}  # only the default now: Settings → Agents → Parallel runs is read at every start
       PROVIDER_LIMIT_FALLBACK_MINUTES: ${PROVIDER_LIMIT_FALLBACK_MINUTES:-}  # only the default: Settings → Agents → Usage limit wait minutes is read at each limit
-      TOOL_CALL_RETENTION_DAYS: ${TOOL_CALL_RETENTION_DAYS:-}  # defaults of Configuration → Sync → Log retention, read at each cleanup
-      DATA_ACCESS_RETENTION_DAYS: ${DATA_ACCESS_RETENTION_DAYS:-}
       # The user's git identity for the commits of coding runs: the source repo's, else this file (their global git config,
       # read-only; only user.name and user.email are read). With neither, the run blocks and asks for one. Never an agent identity.
       GIT_IDENTITY_CONFIG: /user-gitconfig
       SQL_LOCAL_MEMORY_MB: ${SQL_LOCAL_MEMORY_MB:-}  # the default of Configuration → Data → Local SQL servers
       MCP_IDLE_MINUTES: ${MCP_IDLE_MINUTES:-}
       POWERLOOM_URL: http://powerloom:8080  # … and takes the one callback per run
-      # The agents' sandboxes (the `sandbox` profile): both set, or agents get no sandbox tools. URL: http://sandbox:3300
+      # The agents' sandboxes (the `sandbox` profile). Every shell command of an agent (Claude and Codex Bash, GSD's) runs in its run's
+      # sandbox, never in this container: both set, or a run with the shell grant has no shell (it fails closed) and no sandbox tools.
+      # URL: http://sandbox:3300
       SANDBOX_URL: ${SANDBOX_URL:-}
       SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}
       # The agents' browser (the `browser` profile, docs/browser-service.md): both set, or agents get no browser tools.
@@ -139,7 +145,7 @@ services:
       TELEMETRY_INTERNAL_URL: ${OTEL_EXPORTER_OTLP_ENDPOINT:+http://telemetry:18888}
       # Legacy Grafana URL/port values keep existing installations on the same local address.
       TELEMETRY_URL: ${TELEMETRY_URL:-${GRAFANA_URL:-http://127.0.0.1:${TELEMETRY_PORT:-${GRAFANA_PORT:-3200}}}}
-      SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json  # Settings → Data access → Sandbox lists its images
+      SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json  # Configuration → Agents → Sandbox lists its images
     ports:
       - "127.0.0.1:${WEB_PORT:-3100}:3000"
     volumes:
@@ -193,7 +199,7 @@ services:
       VAULTS_DIR: /vaults  # Settings adds vaults from here
       CONTINUE_FOLDER: ${VAULTS_ROOT:?set in .env}  # the vaults root as the PC sees it, shown in the Vaults dialog
       REPOS_ROOT: ${REPOS_ROOT:-}
-      SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json  # Settings → Data access → Sandbox lists its images
+      SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json  # Configuration → Agents → Sandbox lists its images
       WEB_URL: ${WEB_URL-http://127.0.0.1:${WEB_PORT:-3100}}  # the Management app (web) as the browser sees it: the header link
       FLOW_URL: ${FLOW_URL-http://127.0.0.1:${FLOW_PORT:-3120}}  # the Flow app as the browser sees it: the header link
       # The defaults of the Configuration app's Agents, Sync and Data pages (parallel runs, log retention, Local SQL memory, MCP idle minutes)
@@ -273,11 +279,13 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # The agents' sandboxes (design agent-sandbox, user decisions 2026-10-28): one isolated container per run (no network,
-  # no mounts but its own workspace, user 1000, read-only root, no capabilities, CPU/memory/pids limits) where an agent
-  # builds, tests and runs scripts on a copy of its repos. The only PowerLoom service with Docker access, and only
+  # The agents' sandboxes (design agent-sandbox, user decisions 2026-10-28; docs/design/sandbox-shell.md): one isolated container per run
+  # (no network, user 1000, read-only root, no capabilities, CPU/memory/pids limits, none of the runner's secrets) where every shell
+  # command of the run's agent runs: builds, tests, git and any program, on the run's worktree mounted at its own path (its control
+  # folders read-only) beside a git dir of the run's own. The only PowerLoom service with Docker access, and only
   # through the socket proxy; the agent-runner calls it with SANDBOX_TOKEN and never gets Docker itself. Off unless
-  # COMPOSE_PROFILES has `sandbox`; build its image first: docker build -t powerloom-sandbox - < Dockerfile.sandbox
+  # COMPOSE_PROFILES has `sandbox`; its image is <project>-sandbox:<IMAGE_TAG>, as sandbox-images.json names it, and
+  # scripts/deploy-web.ps1 builds it when it is missing (by hand: docker build -t powerloom-sandbox:live - < Dockerfile.sandbox).
   sandbox:
     <<: *app
     profiles: ["sandbox"]
@@ -286,13 +294,16 @@ services:
       SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}  # required: the service refuses to start without it
       SANDBOX_PORT: "3300"
       DOCKER_HOST: tcp://docker-proxy:2375
-      # The images a vault may pick (Settings → Data access → Sandbox), from the app image; a vault's own image is added
+      # The images a vault may pick (Configuration → Agents → Sandbox), from the app image; a vault's own image is added
       # to PowerLoom/sandbox-images.json and the image rebuilt.
       SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json
       SANDBOX_RUNTIME: ${SANDBOX_RUNTIME:-}  # e.g. runsc where gVisor is installed; empty = Docker's default
       # A run's git worktree is mounted into its sandbox from the agent-runner's repo-cache volume (volume subpaths, at the same
-      # paths as on the runner). The name must match the repo-cache volume at the bottom of this file.
-      SANDBOX_WORKTREE_VOLUME: adoa_repo-cache
+      # paths as on the runner), so the shell sees the files the file tools write. The name is the repo-cache volume at the bottom
+      # of this file, one variable for both; without it a run's shell has no worktree and every command fails closed.
+      SANDBOX_WORKTREE_VOLUME: ${REPO_CACHE_VOLUME:-adoa_repo-cache}
+      # The tag of the sandbox images in sandbox-images.json (with the project name above, the image a run starts).
+      IMAGE_TAG: ${IMAGE_TAG:-dev}
       SANDBOX_WORKTREE_ROOT: /repo-cache
       SANDBOX_CPUS: ${SANDBOX_CPUS:-4}
       SANDBOX_MEMORY_MB: ${SANDBOX_MEMORY_MB:-8192}
@@ -328,7 +339,7 @@ services:
     restart: unless-stopped
 
   # The restore containers' only way out: HTTPS tunnels to the hosts a restore's signed pass names (its vault's
-  # package hosts, Settings → Data access → Sandbox), every tunnel logged. It sees host names only, never the traffic or
+  # package hosts, Configuration → Agents → Sandbox), every tunnel logged. It sees host names only, never the traffic or
   # a feed's token. Without SANDBOX_PROXY_SECRET every restore gets the fixed list SANDBOX_PACKAGE_HOSTS instead.
   sandbox-egress:
     <<: *app
@@ -344,10 +355,10 @@ services:
   # The agents' browser (docs/browser-service.md, user decision 2026-10-30): one headless Chromium driven by its own
   # Playwright MCP per run or chat session, recorded (video, trace, screenshots) into the browser-recordings volume. The
   # agent-runner and the MCP server reach it with BROWSER_TOKEN; it sits on an internal network whose only way out is
-  # browser-egress, which lets each case reach its vault's origins only (Settings → Data access → Browser). Off unless
+  # browser-egress, which lets each case reach its vault's origins only (Configuration → Agents → Browser). Off unless
   # COMPOSE_PROFILES has `browser`.
   browser:
-    image: powerloom-browser
+    image: ${COMPOSE_PROJECT_NAME}-browser:${IMAGE_TAG:-dev}
     pull_policy: never
     build:
       context: ..
@@ -410,6 +421,7 @@ services:
   # Daily pg_dump into BACKUP_PATH on the PC; keeps BACKUP_KEEP_DAYS days.
   # PowerLoom: the .NET backend taking over the worker's jobs feature by feature (the vault's adoa-backend-delivery note).
   powerloom:
+    image: ${COMPOSE_PROJECT_NAME}-powerloom:${IMAGE_TAG:-dev}  # the name compose gives it anyway, now with the tag
     build:
       context: .
     environment:
@@ -450,6 +462,9 @@ services:
       # The sandbox service lists the SQL containers it started: a Local SQL connection may point at those by name.
       Sandbox__Url: ${SANDBOX_URL:-}
       Sandbox__Token: ${SANDBOX_TOKEN:-}
+      # The daily cleanup's log retention while nothing is saved in Configuration → Sync (the same defaults the apps show).
+      TOOL_CALL_RETENTION_DAYS: ${TOOL_CALL_RETENTION_DAYS:-}
+      DATA_ACCESS_RETENTION_DAYS: ${DATA_ACCESS_RETENTION_DAYS:-}
     ports:
       - "127.0.0.1:${POWERLOOM_PORT:-5180}:8080"
     volumes:
@@ -505,7 +520,7 @@ services:
     restart: unless-stopped
 
   # search_web's SearXNG (user decision 2026-10-28): general engines, searching from this PC's address. Reached only by
-  # the agent-runner on Docker's network (no published port); Settings → Data access → Web search switches it on for
+  # the agent-runner on Docker's network (no published port); Configuration → Agents → Web search switches it on for
   # agents. Pinned, so engines change only when the tag is updated here.
   searxng:
     image: searxng/searxng:2026.10.24-ef0ec03da
@@ -547,8 +562,11 @@ networks:
 volumes:
   # Named after the old compose project (adoa): the volumes keep their data across the rename to powerloom.
   # One read-only checkout per repo, shared by research and design; refreshed at most every 30 min.
+  # external, like pgdata: compose never creates it (so no "volume already exists" warning) and `down -v` cannot delete it.
+  # First run: docker volume create adoa_repo-cache. REPO_CACHE_VOLUME names another one (the sandbox mounts the same).
   repo-cache:
-    name: adoa_repo-cache
+    external: true
+    name: ${REPO_CACHE_VOLUME:-adoa_repo-cache}
   telemetry-data:
     name: powerloom_telemetry-data
   # Agent run transcripts (CLAUDE_CONFIG_DIR of the agent-runner); a task's are deleted when it succeeds.

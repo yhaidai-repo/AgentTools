@@ -21,7 +21,7 @@ model's choices and the person.
   "title": "Save the sandbox package hosts",
   "startUrl": "http://localhost:3100/settings",
   "steps": [
-    { "action": "click", "target": { "role": "tab", "name": "Data access" }, "caption": "Open Data access" },
+    { "action": "click", "target": { "role": "tab", "name": "Data" }, "caption": "Open Data" },
     { "action": "type", "target": { "label": "Package hosts" }, "text": "api.nuget.org", "caption": "List the hosts" },
     { "action": "click", "target": { "role": "button", "name": "Save" }, "caption": "Save" },
     { "action": "wait", "text": "Saved." }
@@ -121,9 +121,9 @@ lists, and names split across elements, are found only by their labels.
 PowerLoom hides sensitive data in screenshots and GIFs by type.
 - Known types: `server-names`, `hostnames`, `real-names`, `secrets`, `addresses`, `phi`. Any other value is refused.
 - PowerLoom-wide types: `server-names`, `hostnames`, `real-names`, `secrets`, `addresses`, all hidden by default. One setting for
-  every vault (Configuration → Data → Sensitive data, `operations_saveSettings`, setting `alwaysHiddenTypes` in the
+  every vault (Configuration → Agents → Sensitive data, `operations_saveSettings`, setting `alwaysHiddenTypes` in the
   `operations` record) can untick any of them except `secrets`, which is always hidden and cannot be turned off.
-- A vault adds types in Settings → Data access → Sensitive data (`sensitive_saveSettings`, setting `sensitive`); a task adds
+- A vault adds types in Configuration → Agents → Sensitive data (`sensitive_saveSettings`, setting `sensitive`); a task adds
   types with `sensitiveTypes` in its demonstration input.
 - Effective list = PowerLoom-wide setting (secrets always) + vault + task, in that order, without repeats
   (`effectiveSensitiveTypes`). A vault or a task cannot remove a type; the vault form offers only types outside the five. The writer

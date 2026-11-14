@@ -4,15 +4,16 @@
 
 # Kind app: a profile and the service it starts (UrlVariable: the .env variable holding its address for the other apps' links;
 # set but empty = not installed, unset = the local address). Kind option: a profile that also needs .env values (Address is
-# what AddressVariable holds when it is on, Secrets are generated).
+# what AddressVariable holds when it is on, Secrets are generated; Services are the ones it starts that the deploy recreates with the
+# runner, in that order, and Build the one built from its own Dockerfile: Deployment.OptionServices.ps1).
 function Get-InstallChoices {
     return @(
         [pscustomobject]@{ Name = 'management'; Kind = 'app'; Path = ''; Service = 'web'; UrlVariable = 'WEB_URL'; PortVariable = 'WEB_PORT'; DefaultPort = 3100; Title = 'Management: dashboard, backlog, tasks, reviews, agents' }
         [pscustomobject]@{ Name = 'flow'; Kind = 'app'; Path = ''; Service = 'flow'; UrlVariable = 'FLOW_URL'; PortVariable = 'FLOW_PORT'; DefaultPort = 3120; Title = 'Flow: agent workflows on a canvas' }
         [pscustomobject]@{ Name = 'config'; Kind = 'app'; Path = '/settings'; Service = 'config'; UrlVariable = 'CONFIG_URL'; PortVariable = 'CONFIG_PORT'; DefaultPort = 3130; Title = 'Configuration: integrations, data access, agent settings, vaults, AI providers' }
         [pscustomobject]@{ Name = 'mcp'; Kind = 'app'; Path = '/mcp'; Service = 'mcp'; UrlVariable = 'MCP_URL'; PortVariable = 'MCP_PORT'; DefaultPort = 3110; Title = 'MCP server: the way in for Claude chats' }
-        [pscustomobject]@{ Name = 'sandbox'; Kind = 'option'; AddressVariable = 'SANDBOX_URL'; Address = 'http://sandbox:3300'; Secrets = @('SANDBOX_TOKEN', 'SANDBOX_PROXY_SECRET'); Title = 'Sandbox: coding runs build and test in isolated containers' }
-        [pscustomobject]@{ Name = 'browser'; Kind = 'option'; AddressVariable = 'BROWSER_URL'; Address = 'http://browser:3400'; Secrets = @('BROWSER_TOKEN', 'BROWSER_PROXY_SECRET'); Title = 'Browser: a recorded headless browser for agents' }
+        [pscustomobject]@{ Name = 'sandbox'; Kind = 'option'; Services = @('sandbox-egress', 'sandbox'); AddressVariable = 'SANDBOX_URL'; Address = 'http://sandbox:3300'; Secrets = @('SANDBOX_TOKEN', 'SANDBOX_PROXY_SECRET'); Title = 'Sandbox: coding runs build and test in isolated containers' }
+        [pscustomobject]@{ Name = 'browser'; Kind = 'option'; Services = @('browser-egress', 'browser'); Build = 'browser'; AddressVariable = 'BROWSER_URL'; Address = 'http://browser:3400'; Secrets = @('BROWSER_TOKEN', 'BROWSER_PROXY_SECRET'); Title = 'Browser: a recorded headless browser for agents' }
         [pscustomobject]@{ Name = 'observability'; Kind = 'option'; AddressVariable = 'OTEL_EXPORTER_OTLP_ENDPOINT'; Address = 'http://telemetry:4317'; Secrets = @(); Title = 'Observability: logs, metrics and traces in the Aspire Dashboard' }
     )
 }

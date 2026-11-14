@@ -3,7 +3,7 @@ import type { SensitiveType } from "./models/SensitiveType";
 
 // Apart from sensitiveData.ts (which reads the database) so the task input, which the browser bundle imports, stays free of it.
 export const SENSITIVE_TYPES = ["server-names", "hostnames", "real-names", "secrets", "addresses", "phi"] as const;
-// The PowerLoom-wide types, all hidden until the Operations setting `alwaysHiddenTypes` unticks some (Configuration → Data).
+// The PowerLoom-wide types, all hidden until the Operations setting `alwaysHiddenTypes` unticks some (Configuration → Agents → Sensitive data).
 export const DEFAULT_GLOBAL_SENSITIVE_TYPES = ["server-names", "hostnames", "real-names", "secrets", "addresses"] as const;
 // Hidden whatever the setting says: no setting, vault, task input or agent can turn it off.
 export const LOCKED_SENSITIVE_TYPE: SensitiveType = "secrets";

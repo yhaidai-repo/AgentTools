@@ -11,6 +11,11 @@ export const REGISTERS = [
 
 export type RegisterKey = (typeof REGISTERS)[number]["key"];
 
+// Facts are a register of their own for the readers (the registers command and read_ref); the Maintenance tab lists the three above.
+export const FACTS_REGISTER = { key: "facts", label: "Facts" } as const;
+export const READABLE_REGISTER_KEYS = ["www", "issues", "questions", FACTS_REGISTER.key] as const;
+export type ReadableRegisterKey = (typeof READABLE_REGISTER_KEYS)[number];
+
 export function wwwRows(records: WwwRecord[]): RegisterRow[] {
   return records.map((record) => ({
     ...(record.workItems?.length ? { workItems: record.workItems } : {}),
@@ -25,6 +30,21 @@ export function wwwRows(records: WwwRecord[]): RegisterRow[] {
     needsAttention: isOpenWww(record),
     date: record.created,
   }));
+}
+
+// A fact: Current or Stale while it is live, Retired once closed; its re-check date and where it was checked come with it.
+export function factRows(records: ProjectRegisterRecord[]): RegisterRow[] {
+  return registerRows(records).map((row, index) => ({ ...row, facts: factLines(records[index]), needsAttention: records[index].status.toLowerCase() === "stale" }));
+}
+
+function factLines(fact: ProjectRegisterRecord): string[] {
+  const lines = [
+    fact.recheckAfter ? `re-check after ${fact.recheckAfter}` : "",
+    fact.checkedIn ? `checked in: ${fact.checkedIn}` : "",
+    fact.staleBecause ? `stale because: ${fact.staleBecause}` : "",
+  ];
+
+  return lines.filter(Boolean);
 }
 
 export function registerRows(records: ProjectRegisterRecord[]): RegisterRow[] {

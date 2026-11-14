@@ -5,6 +5,7 @@ export interface CleanupSettings {
   trashDays: number;
   failedImportDays: number;
   runEventDays: number;
+  failedRunEventDays: number;
   browserArtefactDays: number;
   failedRunBrowserArtefactDays: number;
   sqlSnapshotDays: number;

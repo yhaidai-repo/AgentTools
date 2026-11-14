@@ -26,9 +26,14 @@ function Add-RegisterLine {
         [Parameter(Mandatory)][object]$Register
     )
 
+    $date = if ($Register.Kind -eq 'facts') { Get-FactDate -InputObject $InputObject } else { Get-Date -Format 'yyyy-MM-dd' }
     $file = Read-DraftFile -Path $Register.Path -Root $Register.Root -ScopeRoot (Split-Path -Parent $Register.Path)
+    if (-not $file) {
+        $file = New-FactRegisterFile -Project $Register.Project -Date $date
+    }
+
     $id = Get-NextRegisterId -Records @(Get-RegisterRecordList -Lines $file.Lines -Prefix $Register.Prefix) -Prefix $Register.Prefix
-    $record = ConvertTo-RegisterLine -InputObject $InputObject -Id $id -Label $Register.Label -Date (Get-Date -Format 'yyyy-MM-dd')
+    $record = if ($Register.Kind -eq 'facts') { ConvertTo-FactLine -InputObject $InputObject -Id $id -Date $date } else { ConvertTo-RegisterLine -InputObject $InputObject -Id $id -Label $Register.Label -Date $date }
 
     Write-DraftFile -Path $Register.Path -Root $Register.Root -ScopeRoot (Split-Path -Parent $Register.Path) -Lines (@($file.Lines) + '' + $record) -NewLine $file.NewLine
 
@@ -50,9 +55,11 @@ function Get-RegisterInputError {
         return $Register.Error
     }
 
-    $missing = @(@('title', 'text') | Where-Object { [string]::IsNullOrWhiteSpace($InputObject.$_) } | ForEach-Object { "$_ is required." })
+    $required = if ($Register.Kind -eq 'facts') { @('title') } else { @('title', 'text') }
+    $missing = @($required | Where-Object { [string]::IsNullOrWhiteSpace($InputObject.$_) } | ForEach-Object { "$_ is required." })
+    $factErrors = if ($Register.Kind -eq 'facts') { @(Get-FactShapeError -InputObject $InputObject) } else { @() }
 
-    return $missing + @(Get-RegisterShapeError -InputObject $InputObject)
+    return $missing + @(Get-RegisterShapeError -InputObject $InputObject) + $factErrors
 }
 
 # A record is one heading and its lines: a line break in the title or a list entry, or a heading line in the text,

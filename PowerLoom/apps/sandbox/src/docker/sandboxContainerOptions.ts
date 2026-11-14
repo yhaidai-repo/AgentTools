@@ -13,7 +13,9 @@ export const RESTORE_WORK = "/work";
 // A command builds from the packages restores put in the cache, never from a feed: NuGet takes the cache as its only
 // source (MSBuild reads the variable as the RestoreSources property, over the repo's nuget.config), its audit, which
 // needs a feed, stays off, and npm reads its cache only.
-const OFFLINE_ENV = [`RestoreSources=${PACKAGES}/nuget`, "NuGetAudit=false", "npm_config_offline=true"];
+// No build server or compiler node stays behind a build: a process that outlives its call is what the runner's check before a skill or sub-agent (a process of an earlier
+// command still running) denies on, and a server that keeps the memory of a build is not wanted in a sandbox that ends with its run.
+const OFFLINE_ENV = [`RestoreSources=${PACKAGES}/nuget`, "NuGetAudit=false", "npm_config_offline=true", "MSBUILDDISABLENODEREUSE=1", "UseSharedCompilation=false", "DOTNET_CLI_USE_MSBUILD_SERVER=0"];
 
 // NuGet keeps every downloaded .nupkg in an HTTP cache under $HOME, whose tmpfs is 256 MB: a cold restore of 311 MB
 // ran out of space there (run 4414). The HTTP cache only repeats the extracted packages folder, so it, the plugins cache

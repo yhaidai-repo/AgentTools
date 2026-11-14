@@ -221,6 +221,11 @@ export class RepoCache {
     return this.runRepos.markNothingToImport(repo.name, runId);
   }
 
+  /** The worktree's `.git` file names the shared clone's admin dir again; the run's git dir and record stay (its branch was not taken yet). */
+  pointRunWorktreeBack(repo: RepoRef, runId: string): Promise<void> {
+    return this.runRepos.pointBack(repo.name, runId);
+  }
+
   /** Removes the run's git dir and record; the worktree's `.git` file names the shared clone's admin dir again. */
   removeRunRepo(repo: RepoRef, runId: string): Promise<void> {
     return this.runRepos.remove(repo.name, runId);
@@ -241,6 +246,11 @@ export class RepoCache {
     }
 
     return { found: true, text: await this.git(["show", spec], this.path(repo), true) };
+  }
+
+  /** Parks a run whose bundle the runner refused: not tried again, its git dir and record stay for a person. */
+  parkRunImport(repo: RepoRef, runId: string, reason: string): Promise<void> {
+    return this.runRepos.park(repo.name, runId, reason);
   }
 
   /** Counts a failed try to take a cut-off run's branch; returns how many there have been. */

@@ -31,6 +31,10 @@ export function retentionFields({ saved, defaults }: OperationsView): OperationF
       name: "dataAccessRetentionDays", label: "Outside reads log", kind: "number", min: 1, max: MAX_RETENTION_DAYS, value: saved.dataAccessRetentionDays, fallback: defaults.dataAccessRetentionDays,
       hint: "days; every read outside PowerLoom stays traceable (counts only, no data), and the failure reports",
     },
+    {
+      name: "unattributedRunEventDays", label: "Run events of no vault", kind: "number", min: 1, max: MAX_RETENTION_DAYS, value: saved.unattributedRunEventDays, fallback: defaults.unattributedRunEventDays,
+      hint: "days; the per-tool trace of a run no vault owns: a vault job or chat, a deleted task or vault",
+    },
   ];
 }
 

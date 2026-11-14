@@ -7,9 +7,11 @@ import { promisify } from "node:util";
 import type { GitRunner } from "../models/GitRunner";
 import type { OpenedRunRepo } from "../models/OpenedRunRepo";
 import type { RunImportOutcome } from "../models/RunImportOutcome";
+import { RunImportRefusedError } from "../models/RunImportRefusedError";
 import type { RunRepoRecord } from "../models/RunRepoRecord";
 import { agentControlChanges } from "./agentControlChanges";
 import { requirePlainBundle } from "./bundleHeader";
+import { refusedWhenGitSaidNo } from "./refusedWhenGitSaidNo";
 import { requireWithinLimits } from "./importLimits";
 import { giveRunRepoToSandbox } from "./sandboxOwnership";
 import { objectFormatOf, refuseReftable } from "./sharedRepoFormat";
@@ -24,7 +26,9 @@ const SHOWN_PATHS = 8;
 // holds (a few objects are not unpacked one by one, so what lands on disk is never more than the bundle's own size).
 const IMPORT_CONFIG = ["transfer.fsckObjects=true", "fetch.fsckObjects=true", "protocol.file.allow=always", "fetch.unpackLimit=1", "transfer.unpackLimit=1"];
 const IMPORT_ENV = { GIT_NO_REPLACE_OBJECTS: "1" };
-// The run repo's own settings: nothing that runs a program, no automatic gc (its files are the sandbox's).
+// The run repo's own settings: nothing that runs a program, no automatic gc. They are defaults, not a protection: the sandbox writes this folder (a `commondir`
+// file in it makes git read another config, so a planted `core.fsmonitor` can run there), and only the sandbox contains what it runs. The runner never runs git
+// with this folder as its git dir (guardedRepoEnv names the shared clone's) and never reads it; it only creates it, takes a verified bundle, and removes it.
 const RUN_REPO_CONFIG: [string, string][] = [["core.bare", "false"], ["core.logAllRefUpdates", "false"], ["core.hooksPath", "/dev/null"], ["core.fsmonitor", "false"], ["gc.auto", "0"], ["maintenance.auto", "false"]];
 
 // Each run whose sandbox mounts its worktree gets a git dir of its own (design docs/design/sandbox-shell.md §8): the sandbox writes that, never the
@@ -73,7 +77,9 @@ export class RunRepos {
     try {
       await requirePlainBundle(bundleFile);
       await this.requireOneRef(record, bundleFile);
-      await this.git(["bundle", "verify", bundleFile], record.checkout);
+      await this.git(["bundle", "verify", bundleFile], record.checkout).catch((error) => {
+        throw refusedWhenGitSaidNo(error, "The run's bundle does not verify");
+      });
       await this.git(["fetch", "--no-tags", "--no-write-fetch-head", "--quiet", bundleFile, `+refs/heads/${record.branch}:${holder}`], record.checkout, IMPORT_CONFIG, IMPORT_ENV);
 
       const outcome = await this.moveBranch(record, holder);
@@ -104,6 +110,11 @@ export class RunRepos {
     await this.remember({ ...(await this.recordOf(repo, runId)), isImported: true });
   }
 
+  /** Parks a run whose bundle the runner refused: it is not tried again, and its git dir and record stay for a person. */
+  async park(repo: string, runId: string, reason: string): Promise<void> {
+    await this.remember({ ...(await this.recordOf(repo, runId)), refusal: reason });
+  }
+
   /** Counts one more failed try to take the run's branch; returns how many there have been. */
   async noteFailedImport(repo: string, runId: string): Promise<number> {
     const record = await this.recordOf(repo, runId);
@@ -112,6 +123,13 @@ export class RunRepos {
     await this.remember({ ...record, attempts });
 
     return attempts;
+  }
+
+  /** Names the shared clone's admin dir in the worktree's `.git` file again, and keeps the run's git dir and record: for a run whose branch was not taken (its
+   *  commits wait in that git dir for a sandbox to bundle them), so a person's git or a later run in the worktree never meets a pointer to a git dir the run
+   *  is done with. The bundle is made with the git dir named explicitly, so it does not need the pointer. */
+  async pointBack(repo: string, runId: string): Promise<void> {
+    await this.pointWorktreeBack(await this.recordOf(repo, runId));
   }
 
   /** Removes the run's git dir and its record. The worktree's `.git` file names the shared clone's admin dir again first, so a person's git in that worktree
@@ -149,7 +167,7 @@ export class RunRepos {
     const expected = new RegExp(`^[0-9a-f]{40,64} ${escapeRegExp(`refs/heads/${record.branch}`)}$`);
 
     if (heads.length !== 1 || !expected.test(heads[0])) {
-      throw new Error(`The run's bundle must hold exactly refs/heads/${record.branch}; it holds ${heads.length === 0 ? "no ref" : `${heads.length} ref(s)`}.`);
+      throw new RunImportRefusedError(`The run's bundle must hold exactly refs/heads/${record.branch}; it holds ${heads.length === 0 ? "no ref" : `${heads.length} ref(s)`}.`);
     }
   }
 
@@ -174,14 +192,14 @@ export class RunRepos {
   }
 
   private async requireDescendant(record: RunRepoRecord, tip: string): Promise<number> {
-    await this.git(["merge-base", "--is-ancestor", record.base, tip], record.checkout).catch(() => {
-      throw new Error(`The run's branch does not descend from the commit it started at (${record.base.slice(0, 12)}): it is not taken.`);
+    await this.git(["merge-base", "--is-ancestor", record.base, tip], record.checkout).catch((error) => {
+      throw refusedWhenGitSaidNo(error, `The run's branch does not descend from the commit it started at (${record.base.slice(0, 12)}): it is not taken`);
     });
 
     const commits = Number((await this.git(["rev-list", "--count", `${record.base}..${tip}`], record.checkout)).trim());
 
     if (!(commits <= MAX_IMPORTED_COMMITS)) {
-      throw new Error(`The run's branch has ${commits} new commits, over the ${MAX_IMPORTED_COMMITS} that are taken.`);
+      throw new RunImportRefusedError(`The run's branch has ${commits} new commits, over the ${MAX_IMPORTED_COMMITS} that are taken.`);
     }
 
     return commits;
@@ -194,7 +212,7 @@ export class RunRepos {
     if (found.length > 0) {
       const shown = found.slice(0, SHOWN_PATHS).join(", ");
 
-      throw new Error(`The run's commits add or change ${shown}${found.length > SHOWN_PATHS ? ` and ${found.length - SHOWN_PATHS} more` : ""}: agent control files or submodules its base does not have. The branch is not taken.`);
+      throw new RunImportRefusedError(`The run's commits add or change ${shown}${found.length > SHOWN_PATHS ? ` and ${found.length - SHOWN_PATHS} more` : ""}: agent control files or submodules its base does not have. The branch is not taken.`);
     }
   }
 

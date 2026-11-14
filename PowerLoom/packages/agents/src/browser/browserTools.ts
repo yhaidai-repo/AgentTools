@@ -165,7 +165,7 @@ function requestOf(tool: PlaywrightMcpTool, input: Record<string, unknown>): str
 }
 
 function originsText(access: BrowserAccess): string {
-  return access.allowedOrigins.length > 0 ? access.allowedOrigins.join(", ") : "none yet (Settings → Data access → Browser)";
+  return access.allowedOrigins.length > 0 ? access.allowedOrigins.join(", ") : "none yet (Configuration → Agents → Browser)";
 }
 
 function noCase(): OutsideToolResult {

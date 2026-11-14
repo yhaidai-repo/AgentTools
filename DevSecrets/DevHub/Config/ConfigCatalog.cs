@@ -16,8 +16,8 @@ public sealed class ConfigCatalog(DevSecretsFiles files)
     private static readonly (string Value, string Reader)[] ScriptReads =
     [
         ("dev-hub-token", "Start-DevHub.ps1: DevHub token"),
-        ("signals-servicebus", "LocalStack.RabbitMq.ps1: the shovel's Service Bus"),
-        ("local-instance", "LocalStack.RabbitMq.ps1: the shovel's topic prefix"),
+        ("signals-servicebus", "hooks/Set-RabbitShovel.ps1: the shovel's Service Bus"),
+        ("local-instance", "hooks/Set-RabbitShovel.ps1: the shovel's topic prefix"),
     ];
 
     public IReadOnlyList<AppView> GetApps()
@@ -52,7 +52,7 @@ public sealed class ConfigCatalog(DevSecretsFiles files)
     }
 
     // Value name → who reads it: "project: key" settings (a plain value, or a call's "<app>-<part>" link) and the scripts;
-    // every app's local URL is read by Start-LocalStack.ps1 to see when the app is ready.
+    // every app's local URL is read to see when the app is ready.
     public Dictionary<string, List<string>> ValueUsage()
     {
         var usage = new Dictionary<string, List<string>>(StringComparer.Ordinal);
@@ -64,7 +64,7 @@ public sealed class ConfigCatalog(DevSecretsFiles files)
             AddUsage(usage, read.Value, read.Reader);
 
         foreach (var app in Apps())
-            AddUsage(usage, $"{app.Name}-{UrlPart}", $"Start-LocalStack.ps1: where {app.Name} answers locally");
+            AddUsage(usage, $"{app.Name}-{UrlPart}", $"the manifest: where {app.Name} answers locally");
 
         return usage;
     }
@@ -118,20 +118,9 @@ public sealed class ConfigCatalog(DevSecretsFiles files)
             Text(service, "note"),
             null,
             service["consumesBus"]?.GetValue<bool>() ?? false,
-            service["projects"]?.AsArray().Select(project => project!.ToString()).ToArray() ?? [],
-            service["run"] is JsonObject run ? ToRun(run) : null,
+            ManifestResources.Projects(service),
+            ManifestResources.ToRun(service),
             []
-        );
-
-    private static AppRun ToRun(JsonObject run) =>
-        new(
-            Text(run, "kind"),
-            Text(run, "project"),
-            Text(run, "launchProfile"),
-            Text(run, "readyLog"),
-            Text(run, "readyProcess"),
-            Text(run, "managementUrl"),
-            run["requiresEnv"]?.AsObject().ToDictionary(variable => variable.Key, variable => variable.Value!.ToString()) ?? []
         );
 
     private static ProjectSetting[] ToSettings(JsonObject mapping) =>

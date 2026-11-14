@@ -35,6 +35,7 @@ class FakeRepos implements WorkspaceRepos {
   }
 
   async markRunRepoDone(): Promise<void> {}
+  async parkRunImport(): Promise<void> {}
 
   async controlFilesChangedSince(): Promise<string[]> {
     return [];

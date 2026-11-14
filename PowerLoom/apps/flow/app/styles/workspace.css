@@ -297,9 +297,12 @@
   border-radius: 50%;
 }
 
-/* Run: a round icon button, tinted with the accent on hover. */
+/* Run: a pill the size of the header's other pills (the trigger, the Ask | Auto switch), framed like them and tinted with
+   the accent on hover. */
 .pipeline-header .run {
-  border-radius: 50%;
+  width: 34px;
+  border-color: var(--border-hi);
+  border-radius: 999px;
 }
 
 .pipeline-header .run:hover:not(:disabled),

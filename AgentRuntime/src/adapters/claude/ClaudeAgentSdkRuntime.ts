@@ -6,7 +6,6 @@ import type { AgentRuntime } from "../../models/AgentRuntime";
 import type { SubscriptionQuery } from "../../models/SubscriptionQuery";
 import type { SubscriptionReport } from "../../models/SubscriptionReport";
 import { RunAbort } from "../../RunAbort";
-import { AgentShellEnv } from "../../shell/AgentShellEnv";
 import { ClaudeConversations } from "./ClaudeConversations";
 import { probeWindows, readUsageCall, report } from "./claudeSubscription";
 import { MessageMapper } from "./MessageMapper";
@@ -34,10 +33,9 @@ export class ClaudeAgentSdkRuntime implements AgentRuntime {
     const abort = new RunAbort(request.limits.timeoutMs, request.signal);
     const mapper = new MessageMapper();
     const reports = new ToolReports();
-    const shell = new AgentShellEnv(request.env);
 
     try {
-      for await (const event of streamEvents(this.buildOptions(request, abort, { reports, shell }), request, { mapper, reports, events })) {
+      for await (const event of streamEvents(this.buildOptions(request, abort, reports), request, { mapper, reports, events })) {
         this.remember(event);
         yield event;
       }
@@ -45,7 +43,6 @@ export class ClaudeAgentSdkRuntime implements AgentRuntime {
       yield events.next({ type: "error", message: error instanceof Error ? error.message : String(error) });
     } finally {
       abort.dispose(request.signal);
-      shell.dispose();
     }
 
     // The run ends with the stream, not with a result message; an aborted or crashed run still ends with one result.
@@ -79,10 +76,10 @@ export class ClaudeAgentSdkRuntime implements AgentRuntime {
     }
   }
 
-  private buildOptions(request: AgentRequest, abort: RunAbort, run: { reports: ToolReports; shell: AgentShellEnv }): Options {
+  private buildOptions(request: AgentRequest, abort: RunAbort, reports: ToolReports): Options {
     const conversation = this.conversations ? request.conversation : undefined;
 
-    return buildSdkOptions(request, abort, { projectDir: this.projectDir, conversation, apiProxied: this.options.apiProxied ?? false, toolReports: run.reports, shellEnv: run.shell, shellLocal: this.options.shellLocal ?? process.env.AGENT_SHELL_LOCAL === "1" });
+    return buildSdkOptions(request, abort, { projectDir: this.projectDir, conversation, apiProxied: this.options.apiProxied ?? false, toolReports: reports });
   }
 
   private remember(event: AgentEvent): void {

@@ -39,7 +39,7 @@ export function ExecutionCard({ frame, agents, focused, onShow, onChanged, onSta
   const ref = useRef<HTMLElement>(null);
   const { list, view, busy } = frame;
   const layout = useMemo(() => diagramLayoutOf(view.definition), [view.definition]);
-  const actions = useExecutionActions(view, agents.labels, { onRerun: () => onChanged(view.id), onStartedOver: async () => onStartedOver() });
+  const actions = useExecutionActions(view, agents.labels, { onRerun: () => onChanged(view.id), onStartedOver: async () => onStartedOver(), onCancelled: () => onChanged(view.id) });
 
   useScrolledTo(ref, focused);
 

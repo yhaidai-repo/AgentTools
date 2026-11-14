@@ -2712,6 +2712,257 @@
         }
       }
     },
+    "/api/vaults/{vault}/fact-proposals": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Docs.Facts.FactsEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_fact_proposals",
+        "description": "POST_api_vaults_vault_fact_proposals",
+        "operationId": "POST_api_vaults_vault_fact_proposals",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeFactRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposedFact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/facts/stale": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Docs.Facts.FactsEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_facts_stale",
+        "description": "POST_api_vaults_vault_facts_stale",
+        "operationId": "POST_api_vaults_vault_facts_stale",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkFactStaleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedFact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/facts/redate": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Docs.Facts.FactsEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_facts_redate",
+        "description": "POST_api_vaults_vault_facts_redate",
+        "operationId": "POST_api_vaults_vault_facts_redate",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedateFactRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedFact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/fact-settings": {
+      "get": {
+        "tags": [
+          "PowerLoom.Features.Docs.Facts.FactsEndpoints"
+        ],
+        "summary": "GET_api_vaults_vault_fact_settings",
+        "description": "GET_api_vaults_vault_fact_settings",
+        "operationId": "GET_api_vaults_vault_fact_settings",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactSettings"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "PowerLoom.Features.Docs.Facts.FactsEndpoints"
+        ],
+        "summary": "PUT_api_vaults_vault_fact_settings",
+        "description": "PUT_api_vaults_vault_fact_settings",
+        "operationId": "PUT_api_vaults_vault_fact_settings",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/code-rules/append": {
       "post": {
         "tags": [
@@ -5955,6 +6206,19 @@
                 "$ref": "#/components/schemas/RecordWorkContext"
               }
             ]
+          },
+          "checkedIn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recheckDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -6370,6 +6634,29 @@
           }
         }
       },
+      "ChangedFact": {
+        "required": [
+          "path",
+          "id",
+          "status",
+          "recheckAfter"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "recheckAfter": {
+            "type": "string"
+          }
+        }
+      },
       "ChatApp": {
         "required": [
           "id",
@@ -6537,6 +6824,10 @@
             "format": "int32"
           },
           "runEventDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failedRunEventDays": {
             "type": "integer",
             "format": "int32"
           },
@@ -7609,6 +7900,15 @@
           }
         }
       },
+      "FactSettings": {
+        "type": "object",
+        "properties": {
+          "recheckDays": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "FinishRequest": {
         "required": [
           "rating",
@@ -8474,6 +8774,25 @@
           }
         }
       },
+      "MarkFactStaleRequest": {
+        "required": [
+          "path",
+          "id",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
       "MessagingStatus": {
         "required": [
           "incoming",
@@ -8829,6 +9148,66 @@
           }
         }
       },
+      "ProposeFactRequest": {
+        "required": [
+          "project",
+          "claim"
+        ],
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "claim": {
+            "type": "string"
+          },
+          "checkedIn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recheckDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "context": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecordWorkContext"
+              }
+            ]
+          },
+          "runId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "ProposedFact": {
+        "required": [
+          "itemId",
+          "existing"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "existing": {
+            "type": "boolean"
+          }
+        }
+      },
       "ProviderSource": {
         "enum": [
           "settings",
@@ -8945,6 +9324,28 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RedateFactRequest": {
+        "required": [
+          "path",
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "recheckDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -9451,7 +9852,8 @@
           "browserArtefactDays",
           "failedRunBrowserArtefactDays",
           "sqlSnapshotDays",
-          "sqlAutoBackupDays"
+          "sqlAutoBackupDays",
+          "failedRunEventDays"
         ],
         "type": "object",
         "properties": {
@@ -9487,6 +9889,10 @@
             "format": "int32"
           },
           "sqlAutoBackupDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failedRunEventDays": {
             "type": "integer",
             "format": "int32"
           }
@@ -11218,6 +11624,9 @@
     },
     {
       "name": "PowerLoom.Features.Docs.Records.WwwRecordsEndpoints"
+    },
+    {
+      "name": "PowerLoom.Features.Docs.Facts.FactsEndpoints"
     },
     {
       "name": "PowerLoom.Features.Docs.CodeRules.CodeRulesEndpoint"

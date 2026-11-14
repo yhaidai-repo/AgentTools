@@ -57,10 +57,20 @@ describe("codexTools", () => {
 
     assert.match(await text(list, "Write", { file_path: "../escape.txt", content: "x" }), /outside the run's folder/);
     assert.match(await text(list, "Bash", { command: "git push origin main" }), /git push is not allowed/);
-    assert.match(await text(list, "Bash", { command: "cat /etc/passwd" }), /outside the run's folder/);
-    assert.match(await text(list, "Bash", { command: "curl https://example.com" }), /not allowed in the worktree's shell/);
+    assert.match(await text(list, "Bash", { command: "git fetch origin" }), /git fetch is not allowed/);
     assert.deepEqual(host.calls, []);
     assert.deepEqual(files.calls, []);
+  });
+
+  it("leaves what a command does to its sandbox: any program, variable, redirect or path goes to the host", async () => {
+    const list = tools();
+    const commands = ["cat /etc/passwd", "cat $(echo /var/log/x)", "env > out.txt", "node -e \"console.log(process.env.HOME)\"", "git -c core.hooksPath=x commit -m y", "curl https://example.com"];
+
+    for (const command of commands) {
+      await text(list, "Bash", { command });
+    }
+
+    assert.deepEqual(host.calls.map((call) => call.command), commands);
   });
 
   it("keeps secret files away from the file tools and the shell", async () => {
@@ -94,7 +104,7 @@ describe("codexTools", () => {
     assert.match(await text(list, "Edit", { file_path: ".codex/config.toml", old_string: "a", new_string: "b" }), /control file/);
   });
 
-  it("runs a command that the shell allowlist allows in the shell host", async () => {
+  it("runs an allowed command in the shell host", async () => {
     host = new FakeShellHost(() => ({ exitCode: 0, output: "On branch x" }));
 
     assert.equal(await text(tools({ shellHost: host }), "Bash", { command: "git status" }), "On branch x");

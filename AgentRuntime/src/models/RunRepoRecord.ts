@@ -14,6 +14,8 @@ export interface RunRepoRecord {
   sharedAdmin?: string;
   /** How many times taking the run's branch after a crash has failed. */
   attempts?: number;
+  /** Why the runner refused the run's bundle: set once, it is not tried again (the same bundle gives the same answer) and its git dir is kept for a person. */
+  refusal?: string;
   /** The run's branch was taken into the shared clone (or the run made no commit): the run's git dir may go. */
   isImported?: boolean;
 }

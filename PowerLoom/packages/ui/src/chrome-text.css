@@ -137,21 +137,40 @@
   margin-top: 6px;
 }
 
-/* File picker that also takes pasted and dropped files (user decision 2026-10-09). */
+/* File picker: a classic paperclip button and the chosen files beside it (user decision 2026-11-14); paste and drop are
+   taken anywhere on the form (FileInput). The glyph is a mask, so it takes the button's text colour. */
+:root {
+  --paperclip-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48'/%3E%3C/svg%3E");
+}
+
 :where(.ui-views) .file-input {
-  display: flex;
+  position: relative;
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 6px 8px;
-  border: 1px dashed var(--border);
-  border-radius: 6px;
 }
 
-:where(.ui-views) .file-input:focus-within,
-:where(.ui-views) .file-input:focus {
-  border-color: var(--accent);
-  outline: none;
+:where(.ui-views) .attach-button {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+:where(.ui-views) .attach-button::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  mask: var(--paperclip-glyph) center / contain no-repeat;
+}
+
+:where(.ui-views) .file-names {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 :where(.ui-views) .empty-note {
@@ -302,20 +321,7 @@
   border-color: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
-:where(.ui-views) .file-input {
-  justify-content: center;
-  padding: 18px;
-  border-color: var(--border-hi);
-  border-radius: 12px;
-}
-
-/* The native file box is hidden (kept for the form and its validation); the button beside it opens it. */
-:where(.ui-views) .file-input {
-  position: relative;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
+/* The native file box is hidden (kept for the form and its validation); the paperclip beside it opens it. */
 
 :where(.ui-views) .file-native {
   position: absolute;

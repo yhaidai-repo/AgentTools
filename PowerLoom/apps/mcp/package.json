@@ -11,7 +11,7 @@
     "@agenttools/config": "*",
     "@agenttools/runtime": "*",
     "@agenttools/usage": "*",
-    "@modelcontextprotocol/sdk": "^1.31.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@powerloom/agents": "*",
     "@powerloom/azure": "*",
     "@powerloom/browser": "*",
@@ -19,7 +19,7 @@
     "@powerloom/core": "*",
     "@powerloom/db": "*",
     "tsx": "^4.23.15",
-    "zod": "^4.0.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.19.0",

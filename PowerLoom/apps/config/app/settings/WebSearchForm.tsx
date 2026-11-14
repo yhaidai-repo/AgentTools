@@ -9,7 +9,7 @@ import { saveWebSearchAction } from "./actions";
 // SearXNG's own default: it picks the language from the query.
 const UNSET_LANGUAGE = "auto";
 
-// Settings → Data access → Web search (user decision 2026-10-28): agents with PowerLoom web on search through the
+// Configuration → Agents → Web search (user decision 2026-10-28): agents with PowerLoom web on search through the
 // SearXNG next to PowerLoom, from this PC's address, at the pace set here. Until the search is set up, the language is
 // this PC's.
 export function WebSearchForm({ setting }: { setting: WebSearchSetting | null }) {

@@ -32,8 +32,8 @@ export function commandTools(context: CommandContext, fixedOf: (command: Command
 
 export { commandToolName };
 
-export function agentCommandContext(db: PowerLoomDb, backlogMount: string): CommandContext {
-  return { db, actor: "agent", powerloom: NO_POWERLOOM, skills: { names: async () => [] }, backlogMount };
+export function agentCommandContext(db: PowerLoomDb, backlogMount: string, sessionVault?: string): CommandContext {
+  return { db, actor: "agent", powerloom: NO_POWERLOOM, skills: { names: async () => [] }, backlogMount, ...(sessionVault ? { sessionVault } : {}) };
 }
 
 // The command's effect as the hints a client gates on; a plain write has none.

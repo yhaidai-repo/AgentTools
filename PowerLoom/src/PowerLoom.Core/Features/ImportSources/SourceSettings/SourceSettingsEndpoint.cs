@@ -45,7 +45,7 @@ public static class SourceSettingsEndpoint
         return folder is not null && (folder.Contains('/') || folder.StartsWith('.')) ? Problem.Invalid("The import folder is one folder name inside the import inbox.") : null;
     }
 
-    // The mail import folder: a folder inside the import inbox; null = the inbox root.
+    // The meetings folder: a folder inside the import inbox; null = the inbox root.
     private static string? FolderName(string? importFolder)
     {
         var name = (importFolder ?? "").Replace('\\', '/').Trim('/').Trim();

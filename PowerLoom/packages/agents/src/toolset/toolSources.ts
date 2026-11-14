@@ -19,10 +19,16 @@ export function toolsOf(groups: ToolGroup[]): ToolDefinition<any>[] {
   return groups.flatMap((group) => group.tools);
 }
 
-/** The tools as the Tools tab lists them: each once, with its description's first sentence, what gave it and its parameters. */
+/** The tools as the Tools tab lists them: each once, with its description's first sentence, what gave it, its parameters
+ *  and its annotations (a chat's after its read-only hints). */
 export function offeredTools(groups: ToolGroup[]): OfferedTool[] {
   const tools = groups.flatMap((group) => group.tools.map((tool) => ({ tool, source: group.source })));
   const firsts = tools.filter((entry, index) => tools.findIndex((other) => other.tool.name === entry.tool.name) === index);
 
-  return firsts.map(({ tool, source }) => ({ name: tool.name, summary: summaryOf(tool.description), source, parameters: parametersOf(tool.input) }));
+  return firsts.map(({ tool, source }) => ({ name: tool.name, summary: summaryOf(tool.description), source, parameters: parametersOf(tool.input), ...annotationsOf(tool) }));
+}
+
+// Left out when the definition has none, so the Tools tab reads them as unknown rather than as writing.
+function annotationsOf(tool: ToolDefinition<any>): Pick<OfferedTool, "annotations"> {
+  return tool.annotations ? { annotations: { ...tool.annotations } } : {};
 }

@@ -10,8 +10,8 @@ import { PipelineSettings } from "./PipelineSettings";
 // The header of a pipeline's group: its name, while folded how many agents it holds, an unsaved dot and a chip linking to
 // the execution that runs now. Collapse (a chevron: down when open, right when folded), Save (only when changed), Run (a
 // play icon opening the Run popover under it) and delete show on hover, on focus or while
-// one of its nodes is selected; the chevron of a folded pipeline always shows, as the way to unfold it. The bar is the
-// group's drag handle; its controls are `nodrag`.
+// one of its nodes is selected; the chevron of a folded pipeline always shows, as the way to unfold it. The bar moves the
+// group like the rest of the frame; its controls are `nodrag`.
 export function PipelineHeader({ view, actions }: HeaderPartProps) {
   return (
     <div className="pipeline-header" onPointerDown={() => actions.focus(view.id)}>
@@ -123,7 +123,7 @@ function anchorUnder(element: HTMLElement): PopoverAnchor {
 
 function PlayIcon() {
   return (
-    <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
       <path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5Z" />
     </svg>
   );

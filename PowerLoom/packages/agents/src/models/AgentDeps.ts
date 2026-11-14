@@ -54,7 +54,7 @@ export interface AgentDeps {
   /** Every vault under the vaults root, writable; null where it isn't mounted. */
   vaults: VaultsAccess | null;
   /** A project's register records (VaultCapture `register`); null where the module isn't available. */
-  listRegister: ((project: string, kind: "questions" | "issues") => Promise<RegisterEntry[]>) | null;
+  listRegister: ((project: string, kind: "questions" | "issues" | "facts") => Promise<RegisterEntry[]>) | null;
   /** The run's vault's Confluence account for agents with the integration on; no client while the vault's Confluence is off or incomplete. */
   confluence: ConfluenceAccess;
   /** Every tool call goes here (user decision 2026-10-13: traceable). */
@@ -89,7 +89,7 @@ export interface AgentDeps {
   runSandbox?: RunSandboxHandle;
   /** The builds and tests the run's sandbox ran, which write_implementation records with the build. */
   runBuildLog?: RunBuildLog;
-  /** PowerLoom's own web search (search_web) while Settings → Data access → Web search is on; null otherwise. */
+  /** PowerLoom's own web search (search_web) while Configuration → Agents → Web search is on; null otherwise. */
   webSearch: WebSearchAccess | null;
   /** The vault's Azure DevOps while its integration is on (the ADO tools). */
   ado: AdoAccess | null;

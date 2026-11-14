@@ -1,20 +1,30 @@
-import { FRAMEWORK_ID } from "@powerloom/core";
+import { DEFAULT_GLOBAL_SENSITIVE_TYPES, FRAMEWORK_ID, LOCKED_SENSITIVE_TYPE, SENSITIVE_TYPES, readBrowserSettings, readGlobalSensitiveTypes, readSensitiveSettings, type SensitiveType } from "@powerloom/core";
+import { BrowserForm } from "@/app/settings/BrowserForm";
 import { FrameworkForm } from "@/app/settings/FrameworkForm";
 import { GlobalAgentForm } from "@/app/settings/GlobalAgentForm";
 import { CapacityCard } from "@/app/settings/OperationsCards";
+import { SandboxForm } from "@/app/settings/SandboxForm";
+import { SensitiveDataForm } from "@/app/settings/SensitiveDataForm";
+import { WebSearchForm } from "@/app/settings/WebSearchForm";
 import { getAgentConfig } from "@/lib/agentConfig";
 import { managementUrl } from "@/lib/appUrls";
 import { spendToday } from "@/lib/budgetUsage";
+import { currentVault } from "@/lib/currentVault";
+import { getDb } from "@/lib/db";
 import { readPromptFile } from "@/lib/promptFiles";
 import { loadPromptVersions } from "@/lib/promptVersions";
+import { loadImageOptions, loadSandbox } from "@/lib/sandboxSettings";
+import { loadWebSearch } from "@/lib/webSearch";
 
 export const dynamic = "force-dynamic";
 
-// The agents' shared settings: the daily budget and the shared framework their prompts pull in.
+// The agents' shared settings: the daily budget and the shared framework their prompts pull in, then the tools they run with (moved here
+// from Data): web search for the whole PowerLoom, and the selected vault's sandbox, browser and sensitive data.
 export default async function AgentsPage() {
   const global = await getAgentConfig().getGlobal();
   const versions = await loadPromptVersions(FRAMEWORK_ID);
   const spend = await spendToday();
+  const current = await currentVault();
 
   return (
     <>
@@ -27,6 +37,26 @@ export default async function AgentsPage() {
         versions={versions.map((row) => ({ version: row.version, text: row.text, createdAt: row.createdAt }))}
         replacedAt={global.frameworkReplacedAt}
       />
+      <WebSearchForm setting={await loadWebSearch()} />
+      {current && <VaultToolCards current={current} />}
     </>
   );
+}
+
+// The selected vault's tool settings: the sandbox and the browser agents run in, and the data types hidden from the model.
+async function VaultToolCards({ current }: { current: string }) {
+  const db = getDb();
+
+  return (
+    <>
+      <SandboxForm key={`sandbox-${current}`} setting={await loadSandbox(current)} images={loadImageOptions()} />
+      <BrowserForm key={`browser-${current}`} settings={await readBrowserSettings(db, current)} />
+      <SensitiveDataForm key={`sensitive-${current}`} settings={await readSensitiveSettings(db, current)} globalChoices={[...DEFAULT_GLOBAL_SENSITIVE_TYPES]} globalHidden={await readGlobalSensitiveTypes(db)} lockedType={LOCKED_SENSITIVE_TYPE} optionalTypes={vaultSensitiveTypes()} />
+    </>
+  );
+}
+
+// What a vault adds on top of the PowerLoom-wide types (today phi).
+function vaultSensitiveTypes(): SensitiveType[] {
+  return SENSITIVE_TYPES.filter((type) => !(DEFAULT_GLOBAL_SENSITIVE_TYPES as readonly SensitiveType[]).includes(type));
 }

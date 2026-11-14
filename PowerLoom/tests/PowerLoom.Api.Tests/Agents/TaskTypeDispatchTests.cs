@@ -57,7 +57,7 @@ public sealed class TaskTypeDispatchTests(PowerLoomHost host)
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var tasks = await OpenAgentTasks.ListAsync(db, agentId, handles, explicitRun, CancellationToken.None);
+        var tasks = await OpenAgentTasks.ListAsync(db, agentId, handles, explicitRun, [], int.MaxValue, CancellationToken.None);
 
         return tasks.Where(task => task.PbiId == AdoId).Select(task => task.Id).Order().ToList();
     }

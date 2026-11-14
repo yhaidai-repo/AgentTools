@@ -15,17 +15,17 @@ interface ImportSettingsFormProps {
   status: ReactNode;
 }
 
-// Mail import: the schedule and cap of the mail sync (connected mailboxes) and the meetings import; PBIs linked in a mail are synced and New mail flows start.
+// Mail sync: the schedule and cap of the mail sync (connected mailboxes) and the meetings import; PBIs linked in a mail are synced and New mail flows start.
 export function ImportSettingsForm({ enabled, importFolder, inboxPath, settings, status }: ImportSettingsFormProps) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveImportSettingsAction, null);
 
   return (
     <KeptForm action={action} className="panel settings-card">
-      <SettingsHead title="Mail import" description="Reads the connected mailboxes: PBIs linked in a mail are synced, and New mail flows start. Also reads the meetings inbox." enabled={enabled} />
+      <SettingsHead title="Mail sync" description="Reads the connected mailboxes: PBIs linked in a mail are synced, and New mail flows start. Also reads the meetings inbox." enabled={enabled} />
       <div className="settings-body">
         {status}
         <div className="field-grid">
-          <label className="field"><span>Import folder<small>inside {inboxPath}; empty = its root</small></span><input name="importFolder" defaultValue={importFolder ?? ""} /></label>
+          <label className="field"><span>Meetings folder<small>inside {inboxPath}; empty = its root</small></span><input name="importFolder" defaultValue={importFolder ?? ""} /></label>
           <CronField label="Schedule" value={settings.cron} />
           <label className="field"><span>Max mails per run</span><input name="maxItemsPerRun" type="number" min={1} defaultValue={settings.maxItemsPerRun} required /></label>
         </div>

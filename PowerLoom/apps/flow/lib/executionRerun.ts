@@ -23,7 +23,7 @@ const COST = "These are paid agent runs, and they start at once.";
 export function actionsOffered(view: Pick<ExecutionView, "status" | "startedOverAs">): ActionsOffered {
   const isReplaced = view.startedOverAs !== null;
 
-  return { rerun: !isReplaced && view.status !== "running", startOver: !isReplaced };
+  return { rerun: !isReplaced && view.status !== "running", startOver: !isReplaced, cancel: view.status === "running" };
 }
 
 /** The flow's steps in the order it runs them, named as the page's stations are (the agent's label; a name two steps share gets the step's kind). */

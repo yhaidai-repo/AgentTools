@@ -19,10 +19,10 @@ function view(changes: Partial<PipelineView>): PipelineView {
 const render = (changes: Partial<PipelineView>) => renderToStaticMarkup(createElement(PipelineSettings, { view: view(changes), actions }));
 
 describe("a pipeline header's trigger and approval", () => {
-  it("shows a muted trigger icon named None while the flow runs by hand only, and the Ask | Auto switch on Ask", () => {
+  it("shows a muted trigger icon named Manual while the flow runs by hand only, and the Ask | Auto switch on Ask", () => {
     const html = render({});
 
-    assert.match(html, /title="Trigger: None"/);
+    assert.match(html, /title="Trigger: Manual"/);
     assert.match(html, /class="trigger-icon"/);
     assert.match(html, /aria-label="Approval"/);
     assert.match(html, /class="approval-option active" aria-pressed="true">Ask</);

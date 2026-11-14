@@ -13,11 +13,29 @@ console.log(JSON.stringify({status:response.status,body}));
     return ($result -join "`n") | ConvertFrom-Json -AsHashtable
 }
 
+# The chat sandboxes and browser sessions the guard counts: only when the option services are recreated (-WithRunner), and not
+# read at all under -Force, which recreates them over any session (a service that can't answer must not stop a forced deploy).
+function Get-SessionsToGuard {
+    if (-not $WithRunner) {
+        return @()
+    }
+
+    if ($Force) {
+        Write-Host "Open chat sandboxes and browser sessions not checked: -Force recreates the sandbox and browser services anyway."
+
+        return @()
+    }
+
+    return @(Get-OpenOptionSessions)
+}
+
 function Assert-DeploymentIdle([object]$RunningTask) {
     $runs = Get-RunningRuns
     Show-RunningRuns $runs
-    if (-not $Force -and ($RunningTask -or $runs.Count -gt 0)) {
-        throw 'API/runner NOT recreated: work remains after builds. Wait for it to finish, or explicitly pass -Force.'
+    $sessions = Get-SessionsToGuard
+    Show-OpenOptionSessions $sessions
+    if (-not $Force -and ($RunningTask -or $runs.Count -gt 0 -or $sessions.Count -gt 0)) {
+        throw 'API/runner NOT recreated: work remains after builds (an agent run, or a chat sandbox or browser session that recreating the sandbox or browser service would close). Wait for it to finish, or explicitly pass -Force.'
     }
 }
 
@@ -48,6 +66,7 @@ function Update-AppContainers {
     # Builds are nondisruptive and may take minutes. Never rely on a pre-build run snapshot.
     if ($WithApi) { Invoke-Compose @('build', 'powerloom') }
     Invoke-Compose @('build', 'agent-runner')
+    if ($WithRunner) { Build-OptionImages }
     if (-not $WithApi -and -not $WithRunner) {
         Start-InstalledApps
         return
@@ -73,6 +92,7 @@ function Update-AppContainers {
         Start-InstalledApps
         if ($WithRunner) {
             Assert-DeploymentIdle $null
+            Restart-OptionServices
             Invoke-Compose @('up', '-d', '--no-deps', '--wait', 'agent-runner')
         }
     }

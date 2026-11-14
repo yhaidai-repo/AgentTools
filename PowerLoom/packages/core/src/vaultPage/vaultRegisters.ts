@@ -8,29 +8,32 @@ export const WWW_LOG_PATH = "www-log.md";
 
 const ISSUES_SUFFIX = "known-issues";
 const QUESTIONS_SUFFIX = "open-questions";
+const FACTS_SUFFIX = "facts";
 const OPEN_WWW_STATUS = "open";
 
-// The vault's WWW log and each project's registers (`<key>/<key>-known-issues.md`, `<key>/<key>-open-questions.md`),
-// open records first, then the latest change first. Feature-local question files aren't registers and are left out.
+// The vault's WWW log and each project's registers (`<key>/<key>-known-issues.md`, `<key>/<key>-open-questions.md`,
+// `<key>/<key>-facts.md`), open records first (a fact is open until retired), then the latest change first. Feature-local
+// question files aren't registers and are left out.
 export async function readVaultRegisters(root: string): Promise<VaultRegisters> {
   const projects = await projectFolders(root);
   const issues = await Promise.all(projects.map((project) => readRegister(root, project, ISSUES_SUFFIX)));
   const questions = await Promise.all(projects.map((project) => readRegister(root, project, QUESTIONS_SUFFIX)));
+  const facts = await Promise.all(projects.map((project) => readRegister(root, project, FACTS_SUFFIX)));
 
-  return { www: await readWwwLog(root), issues: openFirst(issues.flat()), questions: openFirst(questions.flat()) };
+  return { www: await readWwwLog(root), issues: openFirst(issues.flat()), questions: openFirst(questions.flat()), facts: openFirst(facts.flat()) };
 }
 
 export function isOpenWww(record: WwwRecord): boolean {
   return record.status.toLowerCase() === OPEN_WWW_STATUS;
 }
 
-async function projectFolders(root: string): Promise<string[]> {
+export async function projectFolders(root: string): Promise<string[]> {
   const entries = await readdir(root, { withFileTypes: true });
 
   return entries.filter((entry) => entry.isDirectory() && !entry.name.startsWith(".")).map((entry) => entry.name).sort();
 }
 
-async function readRegister(root: string, project: string, suffix: string): Promise<ProjectRegisterRecord[]> {
+export async function readRegister(root: string, project: string, suffix: string): Promise<ProjectRegisterRecord[]> {
   const path = `${project}/${project}-${suffix}.md`;
   const text = await readNoteOrEmpty(root, path);
 

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { confirmDialog, noticeDialog } from "@powerloom/ui";
 import { deleteFlowAction, moveFlowAction, saveFlowAction } from "@/app/actions";
 import { NO_SETTINGS, sharedTriggerCount } from "@/lib/flowSettings";
+import { withEdgeKindToggled } from "@/lib/edgeKind";
 import { freeSpot } from "@/lib/nodePlacement";
 import { grownFrames, resolveOverlaps } from "@/lib/overlaps";
 import { newPipelinePosition } from "@/lib/pipelinePlacement";
@@ -279,6 +280,8 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     return source !== undefined && target !== undefined && source.id !== target.id && pipelineOf(source) === pipelineOf(target);
   };
 
+  const toggleEdgeKind = (id: string) => setEdges((current) => withEdgeKindToggled(current, id));
+
   const moved = async (node: CanvasNode) => {
     const state = pipelines[node.id];
 
@@ -289,7 +292,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     await persistPosition(node.id, flowPositionOf(node.position, state.frame));
   };
 
-  const actions = { rename: (id: string, name: string) => patch(id, { name }), setSettings: (id: string, changes: Partial<FlowSettings>) => setPipelines((current) => (current[id] ? { ...current, [id]: { ...current[id], settings: { ...current[id].settings, ...changes } } } : current)), save, revert, remove, addPipeline, addAgent, connect, isValidConnection, moved };
+  const actions = { rename: (id: string, name: string) => patch(id, { name }), setSettings: (id: string, changes: Partial<FlowSettings>) => setPipelines((current) => (current[id] ? { ...current, [id]: { ...current[id], settings: { ...current[id].settings, ...changes } } } : current)), save, revert, remove, addPipeline, addAgent, connect, isValidConnection, toggleEdgeKind, moved };
 
   return { nodes, edges, setNodes, setEdges, onNodesChange, onEdgesChange, views, actions };
 }

@@ -598,7 +598,7 @@ export const logEntry = pgTable("log_entry", {
 
 // Data access log (user decision 2026-10-13): one row per outside read an agent made through a tool (Read SQL, Read
 // Azure, Confluence): who, where, the request, the outcome and counts; never the returned data. Written by the
-// agent-runner; purged after DATA_ACCESS_RETENTION_DAYS.
+// agent-runner; purged by PowerLoom's daily cleanup after Configuration's log retention.
 export const dataAccess = pgTable("data_access", {
   id: serial("id").primaryKey(),
   vault: vaultName(),

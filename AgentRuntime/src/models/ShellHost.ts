@@ -1,3 +1,4 @@
+import type { CustomizationLook } from "./CustomizationLook";
 import type { ShellHostCall } from "./ShellHostCall";
 import type { ShellRouted } from "./ShellRouted";
 
@@ -8,6 +9,8 @@ export interface ShellHost {
   /** The result as the shell tool shows it. For a background call the process is started, and the result says how to read and stop it. */
   run(call: ShellHostCall): Promise<ShellRouted>;
 
-  /** The `.claude` folders below the worktree's root (the top-level one excluded), as paths; empty when there is none. Asked before a skill or sub-agent starts. */
-  nestedCustomizations?(): Promise<string[]>;
+  /** One look, made when a skill or sub-agent is about to start: the processes an earlier shell call left running, then the `.claude`, `.codex` and `.agents` entries
+   *  below the worktree's root and in the run's git dir, then the processes again, in one command, so a writer that is alive during the look cannot write and
+   *  exit between its parts unseen. Never remembered: made at every call. A failed look throws, and the call is denied. */
+  customizationLook?(): Promise<CustomizationLook>;
 }

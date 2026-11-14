@@ -20,6 +20,8 @@ export interface CreatedTask {
   /** Item ids, or `new:<n>` for the n-th task created earlier in the same run. */
   dependsOn: string[];
   options: string[];
+  /** A question's recommended option: one of `options`; null for none. */
+  recommended?: string | null;
   steps: HumanTaskStep[];
   /** The preset controls a person answers with, instead of free text; null for none. */
   form: AnswerForm | null;

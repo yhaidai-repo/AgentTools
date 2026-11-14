@@ -7,7 +7,7 @@ import { defineOutsideTool } from "../outsideAccess";
 import type { SqlLocalEnvironment } from "./models/SqlLocalEnvironment";
 import type { SqlLocalToolSpec } from "./models/SqlLocalToolSpec";
 
-const LOCAL_SQL_OFF = "Local SQL is off for this vault: switch it on in Settings → Data access → Local SQL first.";
+const LOCAL_SQL_OFF = "Local SQL is off for this vault: switch it on in Configuration → Data → Local SQL first.";
 
 // A sql_local_* tool: every call is a data access log row (resource = the instance, the same name its Local SQL connection
 // has, so the journal can filter by it), and none runs while the vault's Local SQL is off.

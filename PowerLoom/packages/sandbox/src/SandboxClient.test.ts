@@ -45,7 +45,7 @@ function emptyTar(): ReadableStream<Uint8Array> {
 
 function slowServer(delayMs: number): Promise<Server> {
   const server = createServer((_request, response) => {
-    setTimeout(() => response.end("{}"), delayMs);
+    setTimeout(() => response.end("{}"), delayMs).unref();
   });
 
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
@@ -100,7 +100,7 @@ test("a fetch rejection is the service not answering, and the dispatcher is stil
 });
 
 test("Node's fetch honours the waiting dispatcher's headers timeout", async () => {
-  const server = await slowServer(1_000);
+  const server = await slowServer(10_000);
   const { port } = server.address() as AddressInfo;
   const dispatcher = waitingDispatcher(200);
 

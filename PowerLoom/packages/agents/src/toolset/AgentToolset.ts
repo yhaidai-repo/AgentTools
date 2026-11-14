@@ -41,6 +41,7 @@ import { recordReads } from "../evidence/recordReads";
 import type { CaptureDraft } from "../models/CaptureDraft";
 import type { TaskContext } from "../models/TaskContext";
 import { createReadRefTools } from "../pbiContext/readRefTool";
+import { createProposeFactTool } from "../facts/proposeFactTool";
 import { commitResult } from "../result/commitResult";
 import { createResultTool, RESULT_TOOL } from "../result/resultTool";
 import { RunResult } from "../result/RunResult";
@@ -332,6 +333,7 @@ export class AgentToolset {
       { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard)] },
       { source: HAND_ON_SOURCE, tools: hasCreateTask ? [createTaskTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard)] : [] },
       { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, this.webDocuments) },
+      { source: EVERY_AGENT, tools: [createProposeFactTool(deps.powerloomUrl, this.task, this.session.runId)] },
       { source: EVERY_AGENT, tools: [createReportFailureTool(new DbFailureReportStore(deps.db), outsideAccessContext(agent.id, this.session.runId, this.task), this.failureReports)] },
       { source: EVERY_AGENT, tools: deps.captureRules && this.task.pbiId !== null ? [createVaultCaptureTool(this.captures, deps.captureRules)] : [] },
       { source: grantSource(agent, ESTIMATE_INTEGRATION), tools: createEstimateTools(this.estimate) },

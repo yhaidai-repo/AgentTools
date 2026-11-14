@@ -1,6 +1,6 @@
 import { api, byId, escapeHtml, openSecret, shortProject, showMessage, submitChange } from "./core.js";
 
-// The apps of services.json: what each is, what it starts and when it is ready; add, change, delete. A save is checked by
+// The apps of manifest.json: what each is, what it starts and when it is ready; add, change, delete. A save is checked by
 // the scripts first and refused when it would break a start.
 
 let state = { apps: [], projects: [] };
@@ -12,7 +12,7 @@ export async function renderApps(section) {
   section.innerHTML = `
     <div class="card">
       <div class="toolbar">
-        <p class="muted">${apps.length} apps from <code>services.json</code>. A stack starts each app's run project; its projects get their settings from <code>map.json</code>.</p>
+        <p class="muted">${apps.length} apps from <code>manifest.json</code>. A stack starts each app's run project; its projects get their settings from <code>map.json</code>.</p>
         <button id="add-app" class="small">Add app</button>
       </div>
       <table>
@@ -184,7 +184,7 @@ async function saveApp(event, app) {
 async function deleteApp(button) {
   const name = button.dataset.deleteApp;
 
-  if (!confirm(`Delete the app ${name} from services.json? Its projects stay in map.json.`)) {
+  if (!confirm(`Delete the app ${name} from manifest.json? Its projects stay in map.json.`)) {
     return;
   }
 

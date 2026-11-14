@@ -19,6 +19,7 @@ const DAY_FIELDS: { name: keyof CleanupSettings; label: string; hint: string }[]
   { name: "trashDays", label: "Trash", hint: "vault and backlog .trash/" },
   { name: "failedImportDays", label: "Failed imports", hint: "import inbox failed/ files" },
   { name: "runEventDays", label: "Run events", hint: "per-tool trace of successful runs" },
+  { name: "failedRunEventDays", label: "Events of failed runs", hint: "failed, blocked or unfinished runs; at least the days above, 0 keeps them" },
   { name: "browserArtefactDays", label: "Browser recordings", hint: "a run's video and trace (DevHub)" },
   { name: "failedRunBrowserArtefactDays", label: "Recordings of failed runs", hint: "a failed case or a reported bug" },
   { name: "sqlSnapshotDays", label: "SQL snapshot exports", hint: ".sql-snapshots/ folders; the newest of each name stays" },
@@ -35,7 +36,7 @@ export function CleanupSettingsForm({ settings }: CleanupSettingsFormProps) {
 
   return (
     <KeptForm action={action} actions={{ run, preview: previewRun }} className="panel settings-card">
-      <SettingsHead title="Artefact cleanup" description="Daily at 03:00 UTC: closed PBI folders, trash, failed imports, run events, browser recordings, SQL snapshot exports and automatic local SQL backups past their buffer. Statistics (runs, tokens, cost, reports) stay in the database." />
+      <SettingsHead title="Artefact cleanup" description="Daily at 03:00 UTC: closed PBI folders, trash, failed imports, run events, the tool call and outside reads logs and failure reports (their days are the Log retention below), browser recordings, SQL snapshot exports and automatic local SQL backups past their buffer. Statistics (runs, tokens, cost, reports) stay in the database." />
       <div className="settings-body">
         <SwitchField name="dryRun" label="Dry run" hint="only report what would go" defaultChecked={settings.dryRun} />
         <div className="field-grid">

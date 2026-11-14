@@ -111,7 +111,7 @@ public sealed class SqlCleanupJobTests(PowerLoomHost host) : IAsyncLifetime
 
         await host.Host.Scenario(scenario =>
         {
-            scenario.Put.Json(new SaveCleanupSettingsRequest(true, 30, 90, 30, 90, 14, 60, 12, 0)).ToUrl($"/api/vaults/{PowerLoomHost.Vault}/cleanup");
+            scenario.Put.Json(new SaveCleanupSettingsRequest(true, 30, 90, 30, 90, 14, 60, 12, 0, 180)).ToUrl($"/api/vaults/{PowerLoomHost.Vault}/cleanup");
             scenario.StatusCodeShouldBe(System.Net.HttpStatusCode.OK);
         });
 
@@ -123,12 +123,12 @@ public sealed class SqlCleanupJobTests(PowerLoomHost host) : IAsyncLifetime
 
         await host.Host.Scenario(scenario =>
         {
-            scenario.Put.Json(new SaveCleanupSettingsRequest(true, 30, 90, 30, 90, 14, 60, -1, 30)).ToUrl($"/api/vaults/{PowerLoomHost.Vault}/cleanup");
+            scenario.Put.Json(new SaveCleanupSettingsRequest(true, 30, 90, 30, 90, 14, 60, -1, 30, 180)).ToUrl($"/api/vaults/{PowerLoomHost.Vault}/cleanup");
             scenario.StatusCodeShouldBe(System.Net.HttpStatusCode.BadRequest);
         });
         await host.Host.Scenario(scenario =>
         {
-            scenario.Put.Json(new SaveCleanupSettingsRequest(true, 30, 90, 30, 90, 14, 60, 30, -1)).ToUrl($"/api/vaults/{PowerLoomHost.Vault}/cleanup");
+            scenario.Put.Json(new SaveCleanupSettingsRequest(true, 30, 90, 30, 90, 14, 60, 30, -1, 180)).ToUrl($"/api/vaults/{PowerLoomHost.Vault}/cleanup");
             scenario.StatusCodeShouldBe(System.Net.HttpStatusCode.BadRequest);
         });
     }

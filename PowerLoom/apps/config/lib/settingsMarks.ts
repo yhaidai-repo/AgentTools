@@ -1,9 +1,11 @@
-import { isAdoActive, isGitHubActive, listVaultRepos, readAdoSettings, readDevHubSettings, readGitHubSettings, readImportSourceActivity, readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings, type LocalSqlSettings, type ReadAzureSettings, type ReadSqlSettings, type RepoRow } from "@powerloom/core";
+import { isAdoActive, isGitHubActive, listVaultRepos, readAdoSettings, readDevHubSettings, readGitHubSettings, readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings, type LocalSqlSettings, type ReadAzureSettings, type ReadSqlSettings, type RepoRow } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import type { SettingsMarks } from "@/lib/settingsPages";
 import { loadAiProviders, type ProviderStatus } from "./aiProviders";
+import { mailboxHasProblem } from "./mailboxStatus";
+import { loadMail } from "./mailSettings";
 
-interface MarkInputs {
+export interface MarkInputs {
   adoActive: boolean;
   gitHubActive: boolean;
   repos: RepoRow[];
@@ -14,10 +16,10 @@ interface MarkInputs {
   providers: ProviderStatus[] | null;
 }
 
-// Each header link's dot and count, read once in the layout; Sync pulses amber while a mail source has been quiet for over a day.
+// Each header link's dot and count, read once in the layout; Sync pulses amber while a connected mailbox can't be read or gave up on mails.
 export async function settingsMarks(db: PowerLoomDb, current: string): Promise<SettingsMarks> {
   const inputs = await readMarkInputs(db, current);
-  const isQuiet = inputs.adoActive && (await readImportSourceActivity(db, current)).some((activity) => activity.isQuiet);
+  const isQuiet = inputs.adoActive && ((await loadMail(current))?.mailboxes.some(mailboxHasProblem) ?? false);
 
   return marksOf(inputs, isQuiet);
 }
@@ -38,11 +40,12 @@ async function readMarkInputs(db: PowerLoomDb, current: string): Promise<MarkInp
   };
 }
 
-function marksOf(inputs: MarkInputs, isQuiet: boolean): SettingsMarks {
-  const dataOn = inputs.readSql.enabled || inputs.localSql.enabled || Object.values(inputs.readAzure.enabledKinds).some(Boolean);
+export function marksOf(inputs: MarkInputs, isQuiet: boolean): SettingsMarks {
+  const azureOn = Object.values(inputs.readAzure.enabledKinds).some(Boolean);
+  const dataOn = inputs.readSql.enabled || inputs.localSql.enabled;
 
   return {
-    integrations: { dot: inputs.adoActive || inputs.gitHubActive ? "ok" : "off" },
+    integrations: { dot: inputs.adoActive || inputs.gitHubActive || azureOn ? "ok" : "off" },
     sync: { dot: !inputs.adoActive && !inputs.gitHubActive ? "off" : isQuiet ? "warn" : "ok" },
     repos: { count: `${inputs.repos.filter((row) => !row.excluded).length}/${inputs.repos.length}` },
     data: { dot: dataOn ? "ok" : "off" },

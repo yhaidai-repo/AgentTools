@@ -8,6 +8,10 @@ export interface SubmitFindingRequest {
   project: string;
   title: string | null;
   text: string | null;
+  /** The finding template's other parts, carried into the register record with the text. */
+  impact: string | null;
+  action: string | null;
+  evidence: string[];
   default: string[];
   options: string[];
 }

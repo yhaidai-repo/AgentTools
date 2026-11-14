@@ -17,20 +17,40 @@ public static class OpenAgentTasks
 {
     private const string CurrentSprintKey = "currentSprint";
 
-    public static async Task<List<LocalItem>> ListAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, bool explicitRun, CancellationToken cancellation)
+    // One page of them, the next `take` after the ones already seen (`except`): a held task stays open and is skipped, so the
+    // dispatch walks on page by page instead of loading every open task. Only a person's run (`explicitRun`) lists the tasks a
+    // person starts by hand; the filter is part of the query, so such a task never takes a place in a page.
+    public static async Task<List<LocalItem>> ListAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, bool explicitRun, IReadOnlyCollection<string> except, int take, CancellationToken cancellation)
     {
-        string[] byHand = explicitRun ? [] : [.. TaskActions.StartedByHand];
-        var pinned = AgentStages.AssigneeOf(agentId);
-        var kinds = TaskKinds.Parse(handles);
         var sprints = await CurrentSprintsAsync(db, cancellation);
 
-        return await db.LocalItems.AsNoTracking()
-            .Where(task => task.Status == ItemStatus.Open && !byHand.Contains(task.Kind) && (task.Assignee == pinned || (task.Assignee == AgentStages.AnyAgent && kinds.Contains(task.Kind))))
+        return await OpenTasks(db, agentId, handles, explicitRun).AsNoTracking()
+            .Where(task => !except.Contains(task.Id))
             .OrderByDescending(task => task.Pbi != null && task.Pbi.IterationPath != null && sprints.Contains(task.Pbi.IterationPath))
             .ThenBy(task => task.Pbi == null || task.Pbi.BacklogPriority == null)
             .ThenBy(task => task.Pbi!.BacklogPriority)
             .ThenBy(task => task.CreatedAt)
+            .Take(take)
             .ToListAsync(cancellation);
+    }
+
+    public static Task<int> CountAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, bool explicitRun, CancellationToken cancellation)
+    {
+        return OpenTasks(db, agentId, handles, explicitRun).CountAsync(cancellation);
+    }
+
+    public static Task<List<string>> IdsAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, bool explicitRun, CancellationToken cancellation)
+    {
+        return OpenTasks(db, agentId, handles, explicitRun).Select(task => task.Id).ToListAsync(cancellation);
+    }
+
+    private static IQueryable<LocalItem> OpenTasks(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, bool explicitRun)
+    {
+        string[] byHand = explicitRun ? [] : [.. TaskActions.StartedByHand];
+        var pinned = AgentStages.AssigneeOf(agentId);
+        var kinds = TaskKinds.Parse(handles);
+
+        return db.LocalItems.Where(task => task.Status == ItemStatus.Open && !byHand.Contains(task.Kind) && (task.Assignee == pinned || (task.Assignee == AgentStages.AnyAgent && kinds.Contains(task.Kind))));
     }
 
     // The sync stores each vault's current sprint as a JSON string under vault:<vault>:currentSprint.

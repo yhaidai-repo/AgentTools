@@ -12,15 +12,23 @@ import type { TaskBlockRow } from "@/models/TaskBlockRow";
 import type { TaskBlockTask } from "@/models/TaskBlockTask";
 import { topologicalOrder } from "./stations";
 
-/** The agent steps of an execution in the order the flow runs them (as the stations line), each followed by the human tasks of its node; human tasks of no step come last. */
+/** The agent steps of an execution in the order the flow runs them (as the stations line), each followed by the human tasks of its node; human tasks of no step come last. A step only optional connections reach shows once it has a task. */
 export function blockStepsOf(row: Pick<TaskBlockRow, "id" | "status" | "tasks">, definition: FlowDefinition, agents: StepAgents): BlockStep[] {
-  const steps = orderedSteps(flowStepsOf(row.id, row.status, definition, row.tasks.map(flowTaskRowOf)), definition);
+  const steps = orderedSteps(flowStepsOf(row.id, row.status, definition, row.tasks.map(flowTaskRowOf)), definition).filter((step) => !isUnreachedOptional(step, definition));
   const tasks = new Map(row.tasks.map((task) => [task.id, task]));
   const humans = humanTasksOf(row.tasks, steps);
   const nodeIds = new Set(steps.map((step) => step.nodeId));
   const placed = steps.flatMap((step, index) => [agentStepOf(step, index + 1, tasks.get(step.itemId ?? ""), agents), ...humansAfter(step.nodeId, humans)]);
 
   return [...placed, ...humans.filter((task) => !nodeIds.has(task.nodeId ?? "")).map(humanStepOf)];
+}
+
+// A step only optional connections lead to may never run (user decision 2026-11-12): while it has no task it is left out,
+// so the block shows what the execution does, not every agent it might call.
+function isUnreachedOptional(step: FlowExecutionStep, definition: FlowDefinition): boolean {
+  const incoming = definition.edges.filter((edge) => edge.to === step.nodeId);
+
+  return step.status === "pending" && incoming.length > 0 && incoming.every((edge) => edge.kind === "optional");
 }
 
 /** Core's steps (one per agent node) in the definition's run order. */

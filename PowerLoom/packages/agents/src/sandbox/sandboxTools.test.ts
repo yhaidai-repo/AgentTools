@@ -85,6 +85,32 @@ describe("createSandboxTools", () => {
     assert.equal(entries[1].request, "dotnet test");
   });
 
+  it("keeps its sandbox as it is when the service could not remove it: forgetting a sandbox that still runs would hide it, and the next call would open a second", async () => {
+    const calls: string[] = [];
+    const client = { ...fakeClient(calls), remove: async () => ({ ok: false as const, message: "The sandbox's container could not be removed (device busy); its processes may still be running.", failure: "failed" as const }) };
+    const tool = toolsOf(depsWith(client).deps);
+
+    await tool("sandbox_open").handler({});
+
+    const closed = await tool("sandbox_close").handler({});
+    const again = await tool("sandbox_close").handler({});
+
+    assert.equal(closed.isError, true);
+    assert.match(closed.text, /could not be removed/);
+    assert.match(again.text, /could not be removed/, "the sandbox is still the run's: a second close tries again");
+  });
+
+  it("counts a sandbox the service no longer has as removed by a close", async () => {
+    const calls: string[] = [];
+    const client = { ...fakeClient(calls), remove: async () => ({ ok: false as const, message: "No sandbox abc123: it was closed, it expired, or the sandbox service restarted.", failure: "failed" as const }) };
+    const tool = toolsOf(depsWith(client).deps);
+
+    await tool("sandbox_open").handler({});
+
+    assert.match((await tool("sandbox_close").handler({})).text, /removed/);
+    assert.match((await tool("sandbox_close").handler({})).text, /no sandbox/i);
+  });
+
   it("refuses a repo the run doesn't have", async () => {
     const calls: string[] = [];
     const result = await toolsOf(depsWith(fakeClient(calls)).deps)("sandbox_open").handler({ repos: ["billing"] });

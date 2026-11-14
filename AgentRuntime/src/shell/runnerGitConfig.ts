@@ -1,7 +1,7 @@
 // git runs a program for a hook, a file-system monitor, a credential or signing helper, an ssh command or an askpass, each
 // named in a config file the agent's own git can write (the repo's shared config is one). Git settings given on the
 // command line or in GIT_CONFIG_* beat every config file, so these settings keep such a program from being run, whatever
-// the files say. A command line `-c` beats GIT_CONFIG_* again: that is the shell allowlist's to refuse.
+// the files say. A command line `-c` beats GIT_CONFIG_* again; the runner's own git never takes one from an agent, whose commands run in its sandbox.
 
 /** `/dev/null` is not a folder: git finds no hook in it, and nobody can create, change or move it (an empty folder in the
  *  temp folder could be changed by the agent's own shell, and a hook slipped in before git looked). */

@@ -4,7 +4,7 @@ import { agentFilesStaged } from "../../repos/agentFilesAdded";
 import { agentFilesRefusal, agentWorkingPathsIn } from "../../repos/agentWorkingFiles";
 import { git } from "../../repos/git";
 import { gitCommand } from "./gitSegment";
-import { commandSegments } from "./shellAllowlist";
+import { commandSegments } from "./shellSegments";
 
 // The worktree shell's commit check: an early, best-effort message. Before a shell command that has a `git commit` (or GSD's
 // `commit`) runs, what it would commit is worked out from the index, the new files a `-a` or a broad `git add` in the command

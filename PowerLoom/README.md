@@ -36,6 +36,7 @@ left as it is). By hand:
 ```bash
 cp .env.example .env               # passwords, paths, the apps in COMPOSE_PROFILES (the Claude token goes in Settings → AI providers)
 docker volume create adoa_pgdata   # first time only; external, so `compose down -v` can't delete it (the name predates the rename)
+docker volume create adoa_repo-cache   # first time only; the agents' repository cache, external too
 docker compose up -d --build
 ```
 - Management UI (web): http://localhost:3100 (`WEB_PORT`); Flow: http://127.0.0.1:3120 (`FLOW_PORT`); Configuration (Settings, vaults): http://127.0.0.1:3130/settings (`CONFIG_PORT`); backend: http://127.0.0.1:5180 (`POWERLOOM_PORT`, `/health`, `/openapi/v1.json`). Those are the apps installed by default; the next section says how to choose.
@@ -65,7 +66,20 @@ docker compose up -d --build
   (and Management's old `/settings` address then shows a short note instead of redirecting). The flow dev stack
   (`docker-compose.flowdev.yml`, `.env.flowdev.example`) keeps every app.
 - `scripts/deploy-web.ps1` rebuilds the shared app image and recreates only the installed apps' containers (`-WithApi` and
-  `-WithRunner` as before), and removes the containers of apps that are no longer installed.
+  `-WithRunner` as before), and removes the containers of apps that are no longer installed. `-WithRunner` also rebuilds and
+  recreates the sandbox, its egress proxy, the browser and its egress proxy (they run the app image, or the browser's own),
+  under the same guard (no agent run in progress; recreating the sandbox removes the runs' sandboxes), and builds the sandbox image
+  when it is missing. Before recreating anything the guard also counts the open chat sandboxes and browser sessions (read from
+  those two services), which the run guard skips because a chat reports its end later: with any open it refuses and lists them,
+  unless `-Force`. `-ComposeArgs -p,<project>,-f,<file>,--env-file,<file>` passes the options another stack needs to every
+  compose command the script runs, the one that reads the runs in progress (`docker compose exec db`) included.
+- Image names carry the compose project and a tag: `${COMPOSE_PROJECT_NAME}-app:${IMAGE_TAG:-dev}`. The tag defaults to `dev`; only
+  `scripts/deploy-web.ps1` (`-ImageTag`, default `live`) and `install.ps1` set `IMAGE_TAG=live`, so the live stack runs
+  `powerloom-app:live`, `powerloom-browser:live`, `powerloom-sandbox:live` and `powerloom-powerloom:live`, and a `docker compose build`
+  in any other worktree, even with the live `.env` and project, makes `powerloom-app:dev` and never retags those. The dev stack
+  (project `powerloom-flowdev`) has `powerloom-flowdev-app:dev` and so on. A manual compose command against the live stack that
+  recreates containers needs `IMAGE_TAG=live` too; `ps`, `logs` and `exec` don't. The repository cache is the external volume `${REPO_CACHE_VOLUME:-adoa_repo-cache}` (create it once, like
+  the database volume), the one variable the runner's mount and the sandbox's worktree mounts share.
 - Local diagnostics: standalone Aspire Dashboard receives logs, metrics and traces through the existing OpenTelemetry
   exporter. Enable the `observability` profile and exporter in `.env` (see `.env.example`); UI: `TELEMETRY_PORT` (3200).
   The next `scripts/deploy-web.ps1` starts it (a deploy starts every enabled service that has no container).
@@ -125,6 +139,28 @@ docker compose up -d --build
   `session_index.jsonl`. Archived and delegated conversations are excluded; user-created forks stay selectable.
   An app update that changes its metadata/link formats may need a reader update.
 
+## Facts (docs vaults)
+A fact is a short claim proven right (user decision 2026-11-13), kept per project in `<key>/<key>-facts.md` (created with the first fact) as
+`## FACT-nnn <claim>`, `> **Current|Stale|Retired** · Created … · Updated … · Re-check after YYYY-MM-DD`, an optional `**Checked in**` line and,
+for a Stale fact, `**Stale because**`. Ids are never renumbered or deleted. Agents and chats treat Current facts as trusted knowledge.
+- **Propose, confirm, write.** An agent (`fact_propose`, every agent) or a chat (`fact_propose` over MCP) only proposes: `POST /api/vaults/{vault}/fact-proposals`
+  makes a question with Accept and Reject buttons (a form with one `buttons` field; the same proposal still waiting is not asked twice). Accept, on the item
+  page or with `item_close` (`answers: {decision: "Accept"}`), writes the fact through VaultCapture `register-add` before the item closes, once: the accept holds
+  the question's row lock, keeps the written id in `data.fact.writtenId` and refuses a second answer (409), so a double click or a retry after a failed close
+  writes nothing twice; a write that fails leaves the question open; Reject and a dismissal write nothing. A chat that already has the user's yes uses `register_add` with `kind: "facts"`;
+  `register_close` with status `retired` retires one (heading `[RESOLVED]`, status Retired).
+- **Re-check period.** A fact carries `Re-check after` = the day it is confirmed + the period: the proposal's `recheckDays`, else the vault's setting
+  (config key `vault:<name>:facts`, `recheckDays`; the default, 90, is PowerLoom's `FactPeriod.DefaultDays` and the only one: PowerLoom sends VaultCapture both dates, from one clock reading; `fact_saveSettings` over MCP calls `PUT /api/vaults/{vault}/fact-settings`, the one writer, and `settings_get` shows the saved value, null while none; no Configuration page for it yet). The vault
+  review does not check facts in `reviewCandidates`; stage 2's fact check takes only the due ones from `readDueFacts(root, today, limit)` (Current facts
+  past their date, most overdue first, capped, with `totalDue`). Facts are written only through PowerLoom's API, so the Stale and re-date edits for it are `POST /api/vaults/{vault}/facts/stale`
+  (`path`, `id`, `reason`) and `POST /api/vaults/{vault}/facts/redate` (`path`, `id`, `recheckDays`) (`FactRegister`, under the register's lock); a fact that
+  still holds becomes Current with a new date. Agents cannot write a register note: the tech-writer's `write_note` refuses `<key>-facts.md`, `-known-issues.md` and `-open-questions.md`.
+- **Readers.** `readVaultRegisters` returns `facts` as a fourth register, `vault_registers` takes `kind: facts`, `read_ref` reads `FACT-<n>` or
+  `<project>/FACT-<n>` (ids are per project; a chat or run reads its own vault), and a PBI's context has a short `<project-facts>` pointer (project, register
+  path, counts; never the facts).
+- Instructions: the framework (`_framework.md`, v11), the vault's `POWERLOOM.md` and the `AGENTS.md` template each have a short paragraph. An existing
+  vault's `AGENTS.md` is the user's and is not rewritten.
+
 ## Sync triggers (Flow)
 Management and Flow stay apart (user decision 2026-11-11). A sync makes work items and publishes events; it never creates an agent
 task. There is no per-vault "Handled by" setting (the `vault:<name>:syncHandler:*` keys were deleted by migration): the events are
@@ -183,8 +219,32 @@ always published, and an event no flow listens to is only recorded.
   there as seen (`vault:<name>:prCommentsSeeded`), so only later ones raise `pr.newComment`; the migration marked the vaults that ran on Flow as seeded.
 
 ## Backups
-- `backup` service: one `pg_dump` at start, then daily at `BACKUP_CRON` (UTC) into `BACKUP_PATH` (default `./backups`); keeps `BACKUP_KEEP_DAYS` (14).
-- Restore: `docker compose stop powerloom agent-runner web`, then `docker compose run --rm backup sh /scripts/restore.sh /backups/<file>.dump`, then `docker compose start powerloom agent-runner web`.
+- `backup` service: one `pg_dump` at start, then daily at `BACKUP_CRON` (UTC) into `BACKUP_PATH` (default `./backups`, the same disk as
+  Docker's volumes: copy the dumps elsewhere). It names its dumps `powerloom-YYYYMMDD-HHMM.dump` and deletes only those older than
+  `BACKUP_KEEP_DAYS` (14); a dump you take by hand (for example `pre-release-<date>.dump`) is never deleted, so name it anything
+  that doesn't match that pattern.
+- Restore (offline; the profiles name every app, so none is left running against the database):
+  ```
+  docker compose --profile '*' stop
+  docker compose up -d --wait db
+  docker compose run --rm --entrypoint sh backup /scripts/restore.sh /backups/<file>.dump
+  docker compose up -d --wait powerloom
+  docker compose up -d
+  ```
+  `--entrypoint sh` is needed: the service's own entrypoint is the backup cron. The API starts first because it migrates the schema.
+  The restore refuses to run while a client is connected and reopens connections only after the transaction commits.
+- Not backed up (each is a volume or folder of its own): the agents' sessions (`powerloom_agent-sessions`: transcripts a task's next run
+  continues from), the Codex login and home (`PowerLoom/agent-homes/codex`), the browser recordings (`powerloom_browser-recordings`),
+  the repository cache (`adoa_repo-cache`, cloned again on demand) and its run worktrees, the Local SQL servers' data and backup
+  volumes (the SQL Server containers the sandbox service starts), the telemetry history (`powerloom_telemetry-data`), the vaults,
+  skills and repositories on the PC (those are your own folders), and `.env`. Only the Postgres database is dumped: all flows, tasks, runs, settings
+  and the usage records (`agent_usage`) are in it.
+- Log and trace retention is the daily artefact cleanup's, per vault, and nothing else deletes it (the agent-runner no longer purges
+  anything): run events by the Artefact cleanup's Run events days (a vault's successful runs, 90), Events of failed runs days (its
+  failed, blocked, aborted or unfinished runs, 180, 0 keeps them) and Configuration → Sync → Log retention's Run events of no vault
+  (a vault job or chat, a deleted task or vault; 90); the runs' tool call log, the outside reads log and
+  the failure reports by Configuration → Sync → Log retention (`TOOL_CALL_RETENTION_DAYS`, `DATA_ACCESS_RETENTION_DAYS` are the defaults
+  the API reads while nothing is saved there; the tool calls never outlive the outside reads). The cleanup is a dry run until its switch is turned off.
 
 ## Backend commands (`dotnet run --project src/PowerLoom.Api -- <command>`)
 | Command | Does |
@@ -208,21 +268,33 @@ To check a migration against a live database, apply the migrations to a scratch 
 `pg_dump --schema-only -n public` of both through `scripts/normalize-schema-dump.py`.
 
 ## Sandbox for coding runs
-A run's builds and tests happen only in its sandbox (`apps/sandbox`): a container with no network, on a copy of the
-run's worktree. The run's own shell refuses them, except that a build or test command it is given (the vault's
-`repoCommands`, or one starting with `dotnet build|test|restore`, `npm test`, `npm run build|test`, alone or with `cd`
-and output filters such as `| tail`) is run in the sandbox on a fresh sync of the worktree and comes back as that
-command's result: exit code, output, and when the output was cut, its failed tests and compiler errors. So GSD's executor
-and verifier sub-agents build and test with their plain Bash tool; the orchestrator also has `sandbox_sync` and
+Every shell command of an agent runs in its run's sandbox (`apps/sandbox`), never in the agent-runner (AE, 2026-11-14): the
+Claude `Bash` tool and the Codex `Bash` tool alike, GSD's included. The sandbox is a non-root container with no network and none
+of the runner's secrets, with the run's worktree mounted at its own path (so the shell and the file tools see the same files) and
+a git dir of the run's own; `.claude`, `.codex`, `.agents` and the worktree's `.git` file are read-only in it. So the shell is an
+ordinary one: variables, `$(…)`, redirects, pipes, `node`, `npx`, `python`, `find -exec`, absolute paths and git with any option
+work, and what they can reach is the sandbox. Only publishing is refused, naming the rule (a person's step): `git push`,
+`fetch`, `pull`, `clone` and `remote`, `gh pr`, `az repos pr`. What stays in the runner is checked as before: the file tools
+(control paths, `secretsGuard`, `realPathGuard`) and the runner's own git. A run with the shell grant whose sandbox cannot be
+reached (no `SANDBOX_URL`, the service down, no worktree mount) has no shell: its `Bash` calls are denied. The runner has no
+shell path of its own for agent commands, and no switch to turn one on.
+
+A build or test command (the vault's `repoCommands`, or one starting with `dotnet build|test|restore`, `npm test`,
+`npm run build|test`, alone or with `cd` and output filters such as `| tail`) gets the build route's treatment, in the same
+sandbox and on the live worktree: the repo's packages are restored once, the call goes to the run's build log, and the result
+carries the exit code, the output and, when the output was cut, its failed tests and compiler errors. So GSD's executor and
+verifier sub-agents build and test with their plain Bash tool; the orchestrator also has `sandbox_sync` and
 `run_command`. Packages come from the vault's package cache, a Docker volume `sandbox_restore` fills through the egress
-proxy and every command reads offline (NuGet's only source is the cache, npm runs offline).
+proxy and every command reads offline (NuGet's only source is the cache, npm runs offline). Design and stage notes:
+`../docs/design/sandbox-shell.md` (§10 for the clean-up).
 
 To prepare a host and a vault:
 0. GSD itself: `npm install @opengsd/gsd-core@1.19.0` in a folder under `REPOS_ROOT` on the PC and set `GSD_CORE_DIR` in
    `.env` to that package's path as the agent-runner sees it (`/repos/...`); the runner refuses any other version.
-1. Build the image: `docker build -t powerloom-sandbox - < Dockerfile.sandbox` (.NET SDKs 10 and 9 with runtime 8,
-   Node 24, Deno, Python 3, PowerShell 7). It is the catalogue's `general` image (`sandbox-images.json`); a vault that
-   needs other toolchains builds an image `FROM` it and adds an entry there.
+1. Build the image: `docker build -t powerloom-sandbox:live - < Dockerfile.sandbox` (.NET SDKs 10 and 9 with runtime 8,
+   Node 24, Deno, Python 3, PowerShell 7; `scripts/deploy-web.ps1` builds it when it is missing). It is the catalogue's `general`
+   image (`sandbox-images.json`, written `${COMPOSE_PROJECT_NAME}-sandbox:${IMAGE_TAG:-dev}` and filled in by the sandbox
+   service, so a stack runs its own image); a vault that needs other toolchains builds an image `FROM` it and adds an entry there.
 2. `.env`: `sandbox` in `COMPOSE_PROFILES`, `SANDBOX_URL=http://sandbox:3300`, `SANDBOX_TOKEN` and `SANDBOX_PROXY_SECRET`
    (long random values), then `docker compose up -d`. Without the proxy secret every restore gets the fixed host list
    `SANDBOX_PACKAGE_HOSTS` instead of its vault's.
@@ -230,8 +302,9 @@ To prepare a host and a vault:
    (letters, digits, `.`, `_`, `-`; empty = none, as on the live stack) in front of every run and chat owner name
    (`flowdev-powerloom-run-<id>`), so its sweeps never reach the other stack's sandboxes, browser cases or DevHub stacks;
    the sandbox service also marks its containers with the prefix (label `powerloom.stack`) and removes only its own
-   stack's leftovers at its start. It needs its own image tag, token, proxy secret and networks.
-3. Settings → Data access → Sandbox (or the MCP tool `sandbox_saveSettings`; `settings_get` lists them): the image
+   stack's leftovers at its start. It needs its own token, proxy secret and networks; its images are named after its compose
+   project (`powerloom-flowdev-app:dev`, `powerloom-flowdev-sandbox:dev`), so it needs no image setting.
+3. Configuration → Agents → Sandbox (or the MCP tool `sandbox_saveSettings`; `settings_get` lists them): the image
    (empty = `general`) and the package hosts (default `api.nuget.org`, `registry.npmjs.org`): names, `*.example.com` for
    every host under it, or `*` inside a label; a host a feed redirects downloads to (a CDN, a blob storage) needs its own
    entry. The vault's own Azure DevOps feeds are signed in with its Azure DevOps token and need no entry. Stored as the
@@ -244,7 +317,7 @@ To prepare a host and a vault:
    sandbox command, a log or a tool's answer. Stored as the vault setting `packageFeeds`,
    `{"feeds": [{"url", "username", "token"}]}`.
 5. Build and test commands: Settings → Repositories, under each repo's row (or the MCP tool `repo_saveCommands`;
-   `settings_get` lists them). The shell sends any of them (also with more arguments) to the sandbox, and the
+   `settings_get` lists them). The build route takes any of them (also with more arguments: restore once, build log, failure digest), and the
    implementation agent's GSD gets its repo's as `workflow.build_command` and `workflow.test_command`. Each is a single
    command or `cd <folder> && <command>`: a compound isn't routed, so saving one is refused. Stored as the vault setting
    `repoCommands`.
@@ -261,7 +334,7 @@ through the same proxy. Secrets stay in DevHub: with the vault's DevHub on, `bro
 To prepare a host and a vault:
 1. `.env`: `browser` in `COMPOSE_PROFILES`, `BROWSER_URL=http://browser:3400`, `BROWSER_TOKEN` and
    `BROWSER_PROXY_SECRET` (long random values), then `docker compose up -d` (builds `powerloom-browser`).
-2. Settings → Data access → Browser (or the MCP tool `browser_saveSettings`; `settings_get` shows it): switch it on and
+2. Configuration → Agents → Browser (or the MCP tool `browser_saveSettings`; `settings_get` shows it): switch it on and
    list the origins, e.g. `http://localhost:5000`, `https://localhost:5001`. Stored as the vault setting `browser`.
 3. Agents page: switch on the agent's Browser integration (agents saved with DevHub on keep the browser).
 

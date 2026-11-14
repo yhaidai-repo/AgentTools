@@ -22,6 +22,9 @@ public static class DispatchAgentHandler
 {
     public const string Actor = "dispatch";
 
+    // How many open tasks one query hands out; a batch is usually a few.
+    private const int PageSize = 50;
+
     public static async Task Handle(DispatchAgent message, PowerLoomDbContext db, AgentConfigReader agents, IRunnerClient runner, IMessageBus bus, ILogger<DispatchAgent> logger, CancellationToken cancellation)
     {
         var agent = await agents.ReadAsync(message.AgentId, cancellation);
@@ -35,33 +38,61 @@ public static class DispatchAgentHandler
             return;
         }
 
-        var tasks = await OpenAgentTasks.ListAsync(db, agent.Id, agent.Handles, message.Explicit, cancellation);
+        var open = await OpenAgentTasks.CountAsync(db, agent.Id, agent.Handles, message.Explicit, cancellation);
         var limit = global.LimitOf(agent.Provider, DateTimeOffset.UtcNow);
 
         if (limit is not null)
         {
-            var held = await TaskClaims.HoldAllAsync(db, tasks.Select(task => task.Id).ToList(), limit.Reason, cancellation);
+            var held = await TaskClaims.HoldAllAsync(db, await OpenAgentTasks.IdsAsync(db, agent.Id, agent.Handles, message.Explicit, cancellation), limit.Reason, cancellation);
 
-            logger.LogInformation("dispatch {Agent}: {Reason}; {Open} open task(s) wait, {Held} newly held", agent.Id, limit.Reason, tasks.Count, held);
+            logger.LogInformation("dispatch {Agent}: {Reason}; {Open} open task(s) wait, {Held} newly held", agent.Id, limit.Reason, open, held);
 
             return;
         }
 
         var slots = await FreeSlotsAsync(runner, cancellation);
         var batch = Math.Min(agent.BatchSize, slots ?? int.MaxValue);
-        var started = 0;
 
-        if (batch == 0 && tasks.Count > 0)
+        if (batch == 0 && open > 0)
         {
-            logger.LogInformation("dispatch {Agent}: every slot of the runner is busy; {Open} open task(s) wait for the next dispatch", agent.Id, tasks.Count);
+            logger.LogInformation("dispatch {Agent}: every slot of the runner is busy; {Open} open task(s) wait for the next dispatch", agent.Id, open);
 
             return;
         }
 
-        foreach (var task in tasks.TakeWhile(_ => started < batch))
+        var started = await StartTasksAsync(db, bus, agent, batch, message.Explicit, cancellation);
+
+        logger.LogInformation("dispatch {Agent}: started {Started} of {Open} open task(s)", agent.Id, started, open);
+    }
+
+    // Walks the open tasks in dispatch order, a page at a time, until the batch is started. A held task stays open and is
+    // skipped, so a page may start nothing; the next one leaves out the tasks already seen.
+    private static async Task<int> StartTasksAsync(PowerLoomDbContext db, IMessageBus bus, AgentSummary agent, int batch, bool explicitRun, CancellationToken cancellation)
+    {
+        var seen = new List<string>();
+        var started = 0;
+        var isLastPage = false;
+
+        while (started < batch && !isLastPage)
+        {
+            var page = await OpenAgentTasks.ListAsync(db, agent.Id, agent.Handles, explicitRun, seen, PageSize, cancellation);
+
+            started += await StartPageAsync(db, bus, agent, page, batch - started, cancellation);
+            seen.AddRange(page.Select(task => task.Id));
+            isLastPage = page.Count < PageSize;
+        }
+
+        return started;
+    }
+
+    private static async Task<int> StartPageAsync(PowerLoomDbContext db, IMessageBus bus, AgentSummary agent, List<LocalItem> page, int room, CancellationToken cancellation)
+    {
+        var started = 0;
+
+        foreach (var task in page.TakeWhile(_ => started < room))
             started += await TryStartAsync(db, bus, agent, task, cancellation) ? 1 : 0;
 
-        logger.LogInformation("dispatch {Agent}: started {Started} of {Open} open task(s)", agent.Id, started, tasks.Count);
+        return started;
     }
 
     // The runner's free slots now; null (the runner is down, or an older runner without slots) caps nothing: a claimed

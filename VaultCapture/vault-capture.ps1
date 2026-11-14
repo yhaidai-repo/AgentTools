@@ -106,7 +106,7 @@ function Invoke-RegisterCommand {
     Write-QueryResult -Result (Get-VaultRegister -Vault $Vault -Project $Project -Kind $Kind)
 }
 
-# A new record, JSON on stdin (or -InputFile): {"vault","project","kind":"questions|issues","title","text","default":[],"options":[]}
+# A new record, JSON on stdin (or -InputFile): {"vault","project","kind":"questions|issues|facts","title","text","default":[],"options":[]}; a fact: title = the claim, "recheckAfter" (YYYY-MM-DD, required), optional "checkedIn" and "date" (YYYY-MM-DD, the day it is recorded; default today), no text
 function Invoke-RegisterAddCommand {
     param([string]$InputFile,
         [string]$VaultRoot

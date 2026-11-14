@@ -1,0 +1,158 @@
+using Alba;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Features.Agents.Dispatch;
+using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
+using PowerLoom.Persistence.Enums;
+using PowerLoom.Persistence.Items;
+using Wolverine.Tracking;
+
+namespace PowerLoom.Api.Tests.Agents;
+
+// The dispatch asks the database for a page of the agent's open tasks, in the order they are started, instead of
+// loading every one; a held task stays open, so it must not stand between a valid task and its start. The agent ids are
+// this test's own: the tasks stay open in the shared database.
+[Collection(PowerLoomCollection.Name)]
+public sealed class OpenAgentTasksPagingTests(PowerLoomHost host) : IAsyncLifetime
+{
+    private const string Agent = "paging-test-agent";
+    private const string Prefix = "paging-test-";
+    private const int HeldTasks = 120;
+
+    public async Task InitializeAsync() => await RemoveSeededRowsAsync();
+
+    public async Task DisposeAsync() => await RemoveSeededRowsAsync();
+
+    [Fact]
+    public async Task A_page_has_at_most_take_tasks_and_the_next_page_continues_in_the_same_order_without_repeats()
+    {
+        await SeedAgentAsync();
+        await SeedTasksAsync(Enumerable.Range(1, 5).Select(number => Task($"{Prefix}{number}", minutesOld: 60 - number)));
+
+        var firstPage = await ListAsync([], take: 2);
+        var secondPage = await ListAsync(firstPage, take: 2);
+        var lastPage = await ListAsync([.. firstPage, .. secondPage], take: 2);
+        var everything = await ListAsync([], take: 100);
+
+        Assert.Equal([$"{Prefix}1", $"{Prefix}2"], firstPage);
+        Assert.Equal([$"{Prefix}3", $"{Prefix}4"], secondPage);
+        Assert.Equal([$"{Prefix}5"], lastPage);
+        Assert.Equal([.. firstPage, .. secondPage, .. lastPage], everything);
+    }
+
+    [Fact]
+    public async Task The_open_tasks_are_counted_and_listed_by_id_without_loading_them()
+    {
+        await SeedAgentAsync();
+        await SeedTasksAsync(Enumerable.Range(1, 3).Select(number => Task($"{Prefix}{number}", minutesOld: number)).Append(Task($"{Prefix}done", minutesOld: 1, status: ItemStatus.Done)));
+
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        Assert.Equal(3, await OpenAgentTasks.CountAsync(db, Agent, [], explicitRun: false, CancellationToken.None));
+        Assert.Equal([$"{Prefix}1", $"{Prefix}2", $"{Prefix}3"], (await OpenAgentTasks.IdsAsync(db, Agent, [], explicitRun: false, CancellationToken.None)).Order().ToList());
+    }
+
+    [Fact]
+    public async Task Dispatch_starts_a_valid_task_that_waits_behind_more_held_tasks_than_a_page_holds()
+    {
+        await SeedAgentAsync();
+        await SeedTasksAsync(Enumerable.Range(1, HeldTasks).Select(number => Task($"{Prefix}held-{number}", minutesOld: 1000 - number, needsWeb: true)).Append(Task($"{Prefix}valid", minutesOld: 1)));
+
+        await host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(Agent));
+
+        var valid = await LoadAsync($"{Prefix}valid");
+        var held = await LoadAsync($"{Prefix}held-1");
+
+        Assert.Equal(ItemStatus.InProgress, valid.Status);
+        Assert.Equal(ItemStatus.Open, held.Status);
+        Assert.Contains("Needs web access", held.HeldBy);
+        Assert.Equal(HeldTasks, await CountOpenAsync());
+    }
+
+    // A task a person starts by hand is part of the paged query's filter: it takes no place in a page of the schedule's dispatch (it
+    // would be the oldest one here), is never dispatched or held by it, and is listed for a person's run.
+    [Fact]
+    public async Task A_fix_task_takes_no_place_in_a_scheduled_page_and_is_never_dispatched_by_it()
+    {
+        await SeedAgentAsync();
+        await SeedTasksAsync([Task($"{Prefix}fix", minutesOld: 500, kind: ItemKinds.Fix), Task($"{Prefix}1", minutesOld: 20), Task($"{Prefix}2", minutesOld: 10)]);
+
+        var scheduledPage = await ListAsync([], take: 1);
+        var personsPage = await ListAsync([], take: 1, explicitRun: true);
+
+        await host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(Agent));
+
+        var fix = await LoadAsync($"{Prefix}fix");
+
+        Assert.Equal([$"{Prefix}1"], scheduledPage);
+        Assert.Equal([$"{Prefix}fix"], personsPage);
+        Assert.Equal((ItemStatus.Open, "[]"), (fix.Status, fix.HeldBy));
+        Assert.Equal(ItemStatus.InProgress, (await LoadAsync($"{Prefix}1")).Status);
+    }
+
+    private async Task<List<string>> ListAsync(IReadOnlyCollection<string> except, int take, bool explicitRun = false)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var tasks = await OpenAgentTasks.ListAsync(db, Agent, [], explicitRun, except, take, CancellationToken.None);
+
+        return tasks.Select(task => task.Id).ToList();
+    }
+
+    private static LocalItem Task(string id, int minutesOld, bool needsWeb = false, ItemStatus status = ItemStatus.Open, string kind = ItemKinds.Research) => new()
+    {
+        Id = id,
+        Kind = kind,
+        Vault = PowerLoomHost.Vault,
+        Title = id,
+        Status = status,
+        Assignee = $"agent:{Agent}",
+        HeldBy = "[]",
+        Data = needsWeb ? """{"needsWeb":true}""" : null,
+        CreatedAt = DateTime.UtcNow.AddMinutes(-minutesOld),
+        UpdatedAt = DateTime.UtcNow.AddMinutes(-minutesOld),
+    };
+
+    private async Task SeedAgentAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var definition = $$$"""{"id":"{{{Agent}}}","label":"{{{Agent}}}","enabled":true,"waitFor":[],"model":{"provider":"anthropic","model":"m"}}""";
+
+        await db.Database.ExecuteSqlAsync($"INSERT INTO agent_config.agent (id, definition) VALUES ({Agent}, {definition}::jsonb) ON CONFLICT (id) DO UPDATE SET definition = excluded.definition");
+    }
+
+    private async Task SeedTasksAsync(IEnumerable<LocalItem> tasks)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        db.LocalItems.AddRange(tasks);
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<LocalItem> LoadAsync(string id)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.AsNoTracking().SingleAsync(item => item.Id == id);
+    }
+
+    private async Task<int> CountOpenAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.CountAsync(item => item.Assignee == $"agent:{Agent}" && item.Status == ItemStatus.Open);
+    }
+
+    private async Task RemoveSeededRowsAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await db.LocalItems.Where(item => item.Id.StartsWith(Prefix)).ExecuteDeleteAsync();
+        await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id = {Agent}");
+    }
+}

@@ -109,6 +109,8 @@ import { getSettingsCommand } from "./getSettingsCommand";
 import { captureDraftCommand } from "./captureDraftCommand";
 import { addRegisterRecordCommand } from "./addRegisterRecordCommand";
 import { closeRegisterRecordCommand } from "./closeRegisterRecordCommand";
+import { proposeFactCommand } from "./proposeFactCommand";
+import { saveFactSettingsCommand } from "./saveFactSettingsCommand";
 import { saveFlowCommand } from "./saveFlowCommand";
 import { deleteFlowCommand } from "./deleteFlowCommand";
 import { moveFlowCommand } from "./moveFlowCommand";
@@ -202,6 +204,8 @@ export const COMMANDS: readonly Command<any, any>[] = [
   reportFailureCommand,
   addRegisterRecordCommand,
   closeRegisterRecordCommand,
+  proposeFactCommand,
+  saveFactSettingsCommand,
   // PowerLoom Flow (phase 1, 2026-11-03): the Flow app's writes.
   saveFlowCommand,
   deleteFlowCommand,

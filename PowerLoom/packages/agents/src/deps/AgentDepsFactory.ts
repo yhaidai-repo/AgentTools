@@ -12,7 +12,7 @@ import { SqlReader, SqlWriter } from "@powerloom/sql";
 import { VaultWriter } from "@powerloom/vault";
 import { PostgresAgentConfigStore, type AgentDefinition, type AgentsGlobal } from "@agenttools/config";
 import { RepoCache, worktreeFolderName, type RuntimeRegistry } from "@agenttools/runtime";
-import { MAX_IMPORT_ATTEMPTS, importLeftoverRun } from "./importLeftoverRun";
+import { canStillBeTried, importLeftoverRun } from "./importLeftoverRun";
 import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -352,7 +352,7 @@ export class AgentDepsFactory {
   private async importLeftoversOf(vault: string, liveRunIds: ReadonlySet<string>): Promise<string[]> {
     const cache = await this.repoCacheOf(vault);
     const access = await this.sandboxAccessOf(vault);
-    const records = (await cache.runRepoRecords()).filter((record) => !liveRunIds.has(record.runId) && (record.attempts ?? 0) < MAX_IMPORT_ATTEMPTS);
+    const records = (await cache.runRepoRecords()).filter((record) => !liveRunIds.has(record.runId) && canStillBeTried(record));
     const done: string[] = [];
 
     for (const record of records) {

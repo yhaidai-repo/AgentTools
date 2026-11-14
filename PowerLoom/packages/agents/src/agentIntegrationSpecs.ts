@@ -68,12 +68,12 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
   {
     key: GOOGLE_DRIVE_INTEGRATION,
     label: "Google Drive (read)",
-    description: "The agent may search and read files in the Google Drive folders the vault shares with agents (Settings → Data access) during its runs. Whatever it reads goes to the model provider.",
+    description: "The agent may search and read files in the Google Drive folders the vault shares with agents (Configuration → Data → Google Drive) during its runs. Whatever it reads goes to the model provider.",
   },
   {
     key: POWERLOOM_WEB_INTEGRATION,
     label: "PowerLoom web (search and read pages)",
-    description: "The agent may search the web with search_web (PowerLoom's SearXNG, while Settings → Data access → Web search is on) and read public pages with read_web_page, PDFs and Office files too. Separate from Web access, the model provider's own search and fetch. Queries and pages go to the model provider.",
+    description: "The agent may search the web with search_web (PowerLoom's SearXNG, while Configuration → Agents → Web search is on) and read public pages with read_web_page, PDFs and Office files too. Separate from Web access, the model provider's own search and fetch. Queries and pages go to the model provider.",
   },
   ...AZURE_INTEGRATION_SPECS,
   {
@@ -84,7 +84,7 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
   {
     key: BROWSER_INTEGRATION,
     label: "Browser (recorded)",
-    description: "The agent may drive PowerLoom's headless browser (video, trace and screenshots per case) and send API calls with http_request, only to the vault's browser origins (Settings → Data access → Browser). Secrets are typed or filled in from DevHub without the agent seeing them. Pages go to the model provider. Agents saved with DevHub on keep the browser too.",
+    description: "The agent may drive PowerLoom's headless browser (video, trace and screenshots per case) and send API calls with http_request, only to the vault's browser origins (Configuration → Agents → Browser). Secrets are typed or filled in from DevHub without the agent seeing them. Pages go to the model provider. Agents saved with DevHub on keep the browser too.",
   },
   {
     key: SANDBOX_INTEGRATION,

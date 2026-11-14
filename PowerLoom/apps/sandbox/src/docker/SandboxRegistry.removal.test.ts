@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type Docker from "dockerode";
+import type { SandboxConfig } from "../models/SandboxConfig";
+import { RestoreQueue } from "./RestoreQueue";
+import { Sandbox } from "./Sandbox";
+import { SandboxRegistry } from "./SandboxRegistry";
+
+const info = { id: "box1", owner: "powerloom-run-6541", expiresAt: "2099-01-01T00:00:00.000Z", workspace: "/workspace", image: "powerloom-sandbox", toolchains: "" };
+const config = { cpus: 1, memoryMb: 512, pidsLimit: 64, diskMb: 512, tmpMb: 64, maxCommandMs: 1000, maxSessions: 2, runtime: null, egressNetwork: null, ownerPrefix: "", composeProject: null, imageCatalogPath: null } as SandboxConfig;
+
+// A Docker whose container removal answers `answer`; records what it was asked to remove.
+function registryWith(answer: () => Promise<void>): { registry: SandboxRegistry; removed: string[]; sandbox: Sandbox } {
+  const removed: string[] = [];
+  const docker = {
+    getContainer: (id: string) => ({ remove: async () => { removed.push(id); await answer(); } }),
+    getVolume: () => ({ remove: async () => undefined }),
+  } as unknown as Docker;
+  const sandbox = new Sandbox(info, "container-1", { name: "packages", shared: true }, docker, config, {} as RestoreQueue);
+  const registry = new SandboxRegistry(docker, config);
+
+  (registry as unknown as { sandboxes: Map<string, Sandbox> }).sandboxes.set(info.id, sandbox);
+
+  return { registry, removed, sandbox };
+}
+
+describe("removing a sandbox", () => {
+  it("forgets it once Docker has removed its container", async () => {
+    const { registry, removed, sandbox } = registryWith(async () => undefined);
+    const result = await registry.removeSandbox(sandbox);
+
+    assert.deepEqual(result, { ok: true, value: info.owner });
+    assert.deepEqual(removed, ["container-1"]);
+    assert.equal(registry.find(info.id).ok, false);
+  });
+
+  it("counts a container that is already gone as removed", async () => {
+    const { registry, sandbox } = registryWith(async () => { throw Object.assign(new Error("no such container"), { statusCode: 404 }); });
+
+    assert.equal((await registry.removeSandbox(sandbox)).ok, true);
+    assert.equal(registry.find(info.id).ok, false);
+  });
+
+  it("fails, and keeps the sandbox registered for the reaper and the next try, when Docker could not remove the container", async () => {
+    const { registry, sandbox } = registryWith(async () => { throw Object.assign(new Error("device busy"), { statusCode: 500 }); });
+    const result = await registry.removeSandbox(sandbox);
+
+    assert.equal(result.ok, false);
+    assert.match(result.ok ? "" : result.reason, /could not be removed.*device busy.*may still be running/);
+    assert.equal(registry.find(info.id).ok, true);
+  });
+
+  it("leaves a sandbox it could not remove out of the owners removeWhere answers with", async () => {
+    const { registry } = registryWith(async () => { throw Object.assign(new Error("device busy"), { statusCode: 500 }); });
+
+    assert.deepEqual(await registry.removeWhere(() => true), []);
+    assert.equal(registry.find(info.id).ok, true);
+  });
+});

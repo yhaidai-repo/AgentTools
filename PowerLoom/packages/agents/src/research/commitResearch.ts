@@ -68,7 +68,7 @@ async function insertQuestions(db: PowerLoomDb, context: ResearchContext, runId:
   const ids: string[] = [];
 
   for (const question of questions) {
-    ids.push(await insertItem(db, "Q", "question", context, runId, question.question.slice(0, 120), "open", question.question, { why: question.why, options: question.options, ...(question.form ? { form: question.form } : {}) }, "human"));
+    ids.push(await insertItem(db, "Q", "question", context, runId, question.question.slice(0, 120), "open", question.question, { why: question.why, options: question.options, ...(question.recommended ? { recommended: question.recommended } : {}), ...(question.form ? { form: question.form } : {}) }, "human"));
   }
 
   return ids;

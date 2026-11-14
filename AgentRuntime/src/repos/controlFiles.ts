@@ -7,7 +7,7 @@ const SETTINGS_FILE = /^settings.*\.json$/i;
 // A read-only mode is a speed bump, not a protection: it keeps out a process that writes the file in place (`git merge-file`,
 // `git log --output`, a redirect) but not one that replaces it (git's lock-file-and-rename writers such as `git bundle create`
 // or `git config`, a checkout of a committed file), and it never stops the root user, which the agent-runner container is.
-// What keeps a run's git from running anything is elsewhere: the shell's own environment and git settings (AgentShellEnv),
+// What keeps a run's git from running anything is elsewhere: the agent's sandbox (its shell runs there, not in the runner),
 // the runner's git settings (RUNNER_GIT_CONFIG) and the shared config's snapshot (CommonConfigGuard). The lock stays because
 // it still stops an in-place write by a process that is not root.
 

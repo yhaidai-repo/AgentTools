@@ -59,7 +59,7 @@ export function showMessage(target, message, isError) {
   target.className = isError ? "error" : "ok";
 }
 
-// Saving a change to services.json or map.json runs the scripts' check first; that takes a few seconds.
+// Saving a change to manifest.json or map.json runs the scripts' check first; that takes a few seconds.
 export async function submitChange(button, messageTarget, call, success) {
   const label = button.textContent;
 

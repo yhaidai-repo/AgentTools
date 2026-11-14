@@ -8,7 +8,7 @@ export interface RegisterRow {
   title: string;
   /** The register note it lives in, opened in Obsidian. */
   path: string;
-  /** Kind and fault of a What-went-wrong record; empty for issues and questions. */
+  /** Kind and fault of a What-went-wrong record, a fact's re-check date and where it was checked; empty for issues and questions. */
   facts: string[];
   status: string;
   isOpen: boolean;

@@ -1,0 +1,2 @@
+/** The worktree shell's rule in the words the agents are told up front (their worktree shell contract). */
+export const WORKTREE_SHELL_RULE = "Every shell command runs in your own sandbox: any program, with no network and no runner secrets. It sees the worktree, its own git dir and a temp folder, and writes only there. Builds and tests run there too, after a package restore. Commit locally with git. git push, fetch, pull, clone and remote, gh pr and az repos pr are refused: publishing is a person's step.";

@@ -1,0 +1,50 @@
+{
+  "project": "sample-shop",
+  "repos": {
+    "shop": "."
+  },
+  "external": [
+    { "name": "dev-catalog", "url": "http://localhost:6190", "health": "/health" }
+  ],
+  "resources": {
+    "catalog-api": {
+      "type": "dotnet",
+      "repo": "shop",
+      "path": "catalog-api/CatalogApi.csproj",
+      "launchProfile": "devhub",
+      "health": { "url": "/health" }
+    },
+    "orders-api": {
+      "type": "dotnet",
+      "repo": "shop",
+      "path": "orders-api/OrdersApi.csproj",
+      "port": 6102,
+      "health": { "url": "/health" },
+      "targets": {
+        "catalog": {
+          "default": "local",
+          "common": { "Catalog__ApiKey": "@values:catalog-api-key" },
+          "options": {
+            "local": { "Catalog__BaseUrl": "http://localhost:6101" },
+            "dev": { "Catalog__BaseUrl": "http://localhost:6190" }
+          }
+        }
+      }
+    },
+    "web": {
+      "type": "node",
+      "repo": "shop",
+      "path": "web",
+      "args": ["start"],
+      "port": 6103,
+      "health": { "url": "/health" },
+      "env": { "UPSTREAM_URL": "http://localhost:6102/orders" }
+    },
+    "redis": {
+      "type": "container",
+      "path": "redis:7-alpine",
+      "args": ["--port", "6104"],
+      "port": 6104
+    }
+  }
+}

@@ -9,7 +9,7 @@ what it was built for: starting the vault's apps and holding the dev secrets.
 | Piece | Before (DevHub, host) | After |
 |---|---|---|
 | Case lifecycle (open, MCP proxy, close, idle timeout) | `DevHub/Browser/BrowserService.cs`, one case for the whole PC | `apps/browser` (`browser` compose service), one case per owner (run or chat session) |
-| Playwright MCP 0.0.83 + Chromium | installed by `Start-DevHub.ps1`, host Chrome, headless or a window | in the `powerloom-browser` image, Chromium headless only |
+| Playwright MCP 0.0.83 + Chromium | installed by `Start-DevHub.ps1`, host Chrome, headless or a window | in the `powerloom-browser:live` image, Chromium headless only |
 | Recordings (video, trace, screenshots) | a folder on the PC | the `browser-recordings` volume, `/recordings/<owner>/<case>/` |
 | Screenshot image for the Demonstration guide | `GET /browser/image` | `GET /image` of the browser service |
 | Recording cleanup (PowerLoom API, daily) | `/browser/artifacts/owners`, `DELETE /browser/artifacts/{owner}` | the same two calls on the browser service |
@@ -64,12 +64,12 @@ is the same, the instances and their passes are not interchangeable.
 HTTPS errors are ignored in the browser (`--ignore-https-errors`) and in `http_request`: local apps use dev
 certificates the container doesn't trust; the allowlist, not the certificate, decides where traffic goes.
 
-## The vault's Browser integration (Settings → Data access → Browser)
+## The vault's Browser integration (Configuration → Agents → Browser)
 
 Stored per vault under the setting key `browser`: `{ enabled, allowedOrigins }` (`packages/core/src/browserSettings.ts`).
 An origin is `http(s)://host[:port]`, no path; `*.` before a domain allows its subdomains. At most 50.
 
-- Web: the Browser form in Settings → Data access.
+- Web: the Browser form in Configuration → Agents → Browser.
 - MCP: `settings_get` shows `browser: { enabled, allowedOrigins }`; `browser_saveSettings` (the `browser.saveSettings`
   command) changes it, ask-first (`templates/vault/POWERLOOM.md`).
 - An agent gets the browser tools when the vault's Browser integration is on, the runner has `BROWSER_URL` and
@@ -101,7 +101,7 @@ and secrets calls only.
 
 ## Compose wiring
 
-- `browser` (profile `browser`, image `powerloom-browser` from `Dockerfile.browser`: Debian Node 24, the pinned MCP, its
+- `browser` (profile `browser`, image `<project>-browser:<IMAGE_TAG>`, live: `powerloom-browser:live`, from `Dockerfile.browser`: Debian Node 24, the pinned MCP, its
   Chromium; Playwright does not run on Alpine, so the app image can't host it). Networks: `browser-egress` only.
   Volume `browser-recordings:/recordings`.
 - `browser-egress` (profile `browser`, the app image, `npm run proxy:browser -w @powerloom/sandbox-service`). Networks:
@@ -113,8 +113,8 @@ and secrets calls only.
 
 1. `.env`: `COMPOSE_PROFILES` gains `browser`; set `BROWSER_URL=http://browser:3400`, `BROWSER_TOKEN` and
    `BROWSER_PROXY_SECRET` (long random values).
-2. Build `powerloom-browser` (compose builds it) and start the two services; recreate agent-runner, mcp and powerloom.
-3. Settings → Data access → Browser of each vault: switch it on, list the origins (e.g. `http://localhost:5000`,
+2. Build `powerloom-browser:live` (compose builds it; `deploy-web.ps1 -WithRunner` does) and start the two services; recreate agent-runner, mcp and powerloom.
+3. Configuration → Agents → Browser of each vault: switch it on, list the origins (e.g. `http://localhost:5000`,
    `https://localhost:5001`, `http://web:3000`).
 4. Restart DevHub from the PC so it serves `/secrets/*`; it no longer has `/browser/*`.
 5. Recordings already on the PC (DevHub's folder) stay there; nothing reads them any more, delete them by hand.

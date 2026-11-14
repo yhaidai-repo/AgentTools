@@ -1,0 +1,36 @@
+{
+  "project": "other-notes",
+  "repos": {
+    "src": ".."
+  },
+  "external": [
+    { "name": "staging-notes", "url": "http://localhost:6191", "health": "/health" }
+  ],
+  "resources": {
+    "notes-api": {
+      "type": "dotnet",
+      "repo": "src",
+      "path": "catalog-api/CatalogApi.csproj",
+      "port": 6151,
+      "health": { "url": "/health" },
+      "env": { "CATALOG_INSTANCE": "notes" }
+    },
+    "ui": {
+      "type": "node",
+      "repo": "src",
+      "path": "web",
+      "port": 6152,
+      "health": { "url": "/health" },
+      "env": { "UPSTREAM_URL": "http://localhost:6151/items" }
+    },
+    "ticker": {
+      "type": "exe",
+      "repo": "src",
+      "path": "node",
+      "args": ["web/server.js"],
+      "port": 6153,
+      "health": { "url": "/health" },
+      "env": { "UPSTREAM_URL": "http://localhost:6151/items" }
+    }
+  }
+}

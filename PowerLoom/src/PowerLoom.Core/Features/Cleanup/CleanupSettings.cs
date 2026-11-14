@@ -18,6 +18,10 @@ public sealed class CleanupSettings
     // The per-tool trace of a successful run (`agent_usage.run_event`); tokens and cost stay.
     public int RunEventDays { get; set; } = 90;
 
+    // The same trace of a failed, blocked or aborted run, and of one that never recorded its end: kept longer, it is what
+    // you read to see why a run failed. 0 keeps it for good; a run event no vault owns is the global log retention's.
+    public int FailedRunEventDays { get; set; } = 180;
+
     // A run's browser recordings on the PC (DevHub); a run with a failed case or a reported bug keeps them longer.
     public int BrowserArtefactDays { get; set; } = 14;
 

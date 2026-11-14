@@ -5,7 +5,7 @@ using PowerLoom.Contracts;
 
 namespace PowerLoom.AzureIntegration.Features.Resources;
 
-// Settings → Read Azure: each kind's switch, the default subscription, the Cosmos / Mongo accounts and the Service Bus
+// Configuration → Integrations → Azure: each kind's switch, the default subscription, the Cosmos / Mongo accounts and the Service Bus
 // namespaces. A resource is added once and then only switched or removed; a Service Bus secret is never read back by the page.
 public sealed partial class ReadAzureResources(ReadAzureSettingsStore store)
 {

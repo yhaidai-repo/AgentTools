@@ -21,7 +21,7 @@ function worktreeOf(value: unknown): { worktree?: SandboxWorktree } {
 }
 
 export function commandRequest(body: Record<string, unknown>): CommandRequest {
-  return { command: text(body, "command"), cwd: optionalText(body, "cwd"), timeoutMs: positive(body, "timeoutMs"), callId: callIdOf(body.callId), env: envOf(body.env) };
+  return { command: text(body, "command"), cwd: optionalText(body, "cwd"), timeoutMs: positive(body, "timeoutMs"), callId: callIdOf(body.callId), env: envOf(body.env), ...(body.plain === true ? { plain: true } : {}) };
 }
 
 export function backgroundRequest(body: Record<string, unknown>): BackgroundRequest {

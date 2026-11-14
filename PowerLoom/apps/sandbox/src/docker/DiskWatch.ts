@@ -1,7 +1,7 @@
 import type { Outcome } from "../models/Outcome";
 import type { ContainerExec } from "./ContainerExec";
 
-// Docker Desktop's volumes have no size quota, so the workspace (and the run's worktree) is measured instead: at most once a minute (du on a
+// Docker Desktop's volumes have no size quota, so the workspace (and the run's worktree and its git dir) is measured instead: at most once a minute (du on a
 // big tree takes seconds), and once over the cap every new command is refused. The cap is soft: one command can pass it.
 const MEASURE_EVERY_MS = 60_000;
 const MEASURE_DEADLINE_MS = 120_000;

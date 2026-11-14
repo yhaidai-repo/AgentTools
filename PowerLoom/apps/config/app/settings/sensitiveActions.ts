@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { requireVault } from "@/lib/currentVault";
 import { runConfigCommand } from "@/lib/commandContext";
 
-// Settings → Data access → Sensitive data's one Save: the PowerLoom-wide types (the Operations setting alwaysHiddenTypes)
+// Configuration → Agents → Sensitive data's one Save: the PowerLoom-wide types (the Operations setting alwaysHiddenTypes)
 // and the types this vault adds on top (the command the MCP tool sensitive_saveSettings runs, so the types are checked in
 // one place). The PowerLoom-wide ones are saved first; when they are refused, the vault's are left as they were.
 export async function saveSensitiveTypesAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {

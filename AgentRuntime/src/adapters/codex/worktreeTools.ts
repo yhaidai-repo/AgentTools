@@ -81,7 +81,7 @@ function bashTool(options: WorktreeToolOptions): ToolDefinition<any> {
 
   return defineTool({
     name: "Bash",
-    description: "Runs a shell command in the worktree, in your sandbox (no network, no secrets). Only the commands the worktree shell rule allows run; the rule is in your instructions. run_in_background starts a process that keeps running; the answer says how to read its output and stop it.",
+    description: "Runs a shell command in the worktree, in your sandbox (no network, no secrets). Any program runs there; git push, fetch, pull, clone and remote are refused (publishing is a person's step). run_in_background starts a process that keeps running; the answer says how to read its output and stop it.",
     input: { command: z.string(), timeout: z.number().int().positive().optional().describe("Milliseconds, at most 600000"), run_in_background: z.boolean().optional() },
     verbatim: true,
     handler: async (input) => {

@@ -5,12 +5,22 @@
 # (WWW-010, 2026-10-19: a vault review was lost that way). -Force recreates it anyway.
 # -WithApi also rebuilds and recreates PowerLoom's API (it migrates the database at start), under the same guard, since
 # a run in progress reports its end to it; it goes first, so a new web and runner find the migrated schema.
+# With -WithRunner it also rebuilds and recreates the services that run the app image or an image of their own: the sandbox and
+# its egress proxy, the browser and its egress proxy (Deployment.OptionServices.ps1), under the same guard, after the apps
+# and before the runner: recreating the sandbox removes the runs' sandboxes. A sandbox image that does not exist yet is built first.
+# The guard then also counts the open chat sandboxes and browser sessions (read from those services), which the run guard
+# skips: it refuses with their list, unless -Force.
 # Last, it starts every service the current profiles enable that has no container yet (a service added to the compose
 # file, or a profile switched on in .env, such as observability), without recreating any existing container.
 param(
     [switch]$WithApi,
     [switch]$WithRunner,
-    [switch]$Force
+    [switch]$Force,
+    # The global compose options another stack needs, in pairs: -ComposeArgs -p,powerloom-flowdev,-f,docker-compose.yml,--env-file,.env.flowdev
+    [string[]]$ComposeArgs = @(),
+    # The tag of the images this deploy builds and runs. Compose's own default is dev, so only this script (and install.ps1)
+    # ever writes the live tag: a build elsewhere cannot retag the images the live stack runs.
+    [string]$ImageTag = "live"
 )
 
 $ErrorActionPreference = "Stop"
@@ -18,12 +28,13 @@ $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/Deployment.AppContainers.ps1"
 . "$PSScriptRoot/Deployment.Checkout.ps1"
 . "$PSScriptRoot/Deployment.Maintenance.ps1"
+. "$PSScriptRoot/Deployment.OptionServices.ps1"
 . "$PSScriptRoot/Deployment.Observability.ps1"
 # Chat sessions (the MCP server's runs, stage chat) don't hold the guard: they report their end later and survive a restart.
 $RunningRunsSql = "select id || ' ' || stage || ' ' || coalesce(item_id, '-') || ' since ' || to_char(started_at, 'HH24:MI') from agent_run where outcome = 'running' and stage <> 'chat' order by id"
 
 function Get-RunningRuns {
-    $rows = $RunningRunsSql | docker exec -i powerloom-db-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'
+    $rows = $RunningRunsSql | docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'
 
     if ($LASTEXITCODE -ne 0) {
         throw "Could not read the runs in progress from the database."
@@ -58,7 +69,12 @@ function Invoke-PowerLoomDeployment {
 }
 
 Set-Location (Join-Path $PSScriptRoot "..")
-# First: the checkout check and every compose call below read the profiles from .env.
-Update-LegacyAppProfiles (Join-Path (Get-Location) ".env")
-Assert-DeploymentCheckout (Join-Path $PSScriptRoot '..')
-Invoke-PowerLoomDeployment
+# The compose options and the image tag are in the environment only while the deployment runs; without -ComposeArgs the
+# project, files and env file of the caller's shell are cleared, so the live `powerloom` project is always the target.
+Invoke-WithComposeEnvironment $ComposeArgs $ImageTag {
+    Assert-ComposeProject
+    # First: the checkout check and every compose call below read the profiles from .env.
+    Update-LegacyAppProfiles (Join-Path (Get-Location) ".env")
+    Assert-DeploymentCheckout (Join-Path $PSScriptRoot '..')
+    Invoke-PowerLoomDeployment
+}

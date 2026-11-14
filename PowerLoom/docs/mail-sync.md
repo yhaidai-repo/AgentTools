@@ -19,7 +19,7 @@ Each mail is handled once and does two separate things:
    the same guard as every other run, and a mail's task is new and has no PBI, so no other execution holds it.
 
 ## What a run does
-- The schedule, the switch and the cap per mailbox and run are the vault's import settings (Settings → import; the same ones as the
+- The schedule, the switch and the cap per mailbox and run are the vault's import settings (Configuration → Sync → Mail sync; the same ones as the
   meetings import). **Import now** on the Backlog also reads the mailboxes. The mail sync runs on **its own sequential queue** (`mail`),
   not in the shared vault slots, so a slow mailbox holds up only other mail syncs.
 - **Cursors.** Each mailbox keeps the provider's own cursor, so nothing is skipped after downtime:

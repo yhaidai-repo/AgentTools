@@ -1,17 +1,17 @@
 name: powerloom-flowdev
 
-# The dedicated development stack for the Flow branches: its own database, volumes, networks and image tags, so a
+# The dedicated development stack for the Flow branches: its own database, volumes, networks and image names, so a
 # build or `down -v` here never touches the live PowerLoom stack. Always pass all three, on every compose command:
 #   docker compose -p powerloom-flowdev -f docker-compose.yml -f docker-compose.flowdev.yml --env-file .env.flowdev <command>
-# Off here: browser (its powerloom-browser image tag is shared with the live stack), backup, observability.
-# Every app and the sandbox are on (COMPOSE_PROFILES=management,flow,config,mcp,sandbox in .env.flowdev) with its own image tag, token, proxy secret, networks and
+# The image names need no lines here: the base file names them after the project (powerloom-flowdev-app:dev and so on).
+# Off here: browser, backup, observability.
+# Every app and the sandbox are on (COMPOSE_PROFILES=management,flow,config,mcp,sandbox in .env.flowdev) with its own token, proxy secret, networks and
 # docker-proxy, and POWERLOOM_OWNER_PREFIX=flowdev- in front of every run and chat owner name: both sandbox services use the
-# one Docker host, so without the prefix a sweep by one stack could remove the other's sandboxes. Build its image once:
-#   docker build -t powerloom-flowdev-sandbox - < Dockerfile.sandbox
+# one Docker host, so without the prefix a sweep by one stack could remove the other's sandboxes. Build its sandbox image once:
+#   docker build -t powerloom-flowdev-sandbox:dev - < Dockerfile.sandbox
 
 services:
   agent-runner:
-    image: powerloom-flowdev-app
     environment:
       POWERLOOM_OWNER_PREFIX: ${POWERLOOM_OWNER_PREFIX:-flowdev-}
     volumes:
@@ -24,25 +24,7 @@ services:
         bind:
           create_host_path: false
 
-  web:
-    image: powerloom-flowdev-app
-    environment:
-      SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.flowdev.json
-    volumes:
-      - ./sandbox-images.flowdev.json:/app/PowerLoom/sandbox-images.flowdev.json:ro
-
-  flow:
-    image: powerloom-flowdev-app
-
-  config:
-    image: powerloom-flowdev-app
-    environment:
-      SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.flowdev.json
-    volumes:
-      - ./sandbox-images.flowdev.json:/app/PowerLoom/sandbox-images.flowdev.json:ro
-
   mcp:
-    image: powerloom-flowdev-app
     environment:
       POWERLOOM_OWNER_PREFIX: ${POWERLOOM_OWNER_PREFIX:-flowdev-}
 
@@ -51,20 +33,10 @@ services:
       Browser__OwnerPrefix: ${POWERLOOM_OWNER_PREFIX:-flowdev-}
 
   sandbox:
-    image: powerloom-flowdev-app
     environment:
       POWERLOOM_OWNER_PREFIX: ${POWERLOOM_OWNER_PREFIX:-flowdev-}
       SANDBOX_EGRESS_NETWORK: powerloom-flowdev-sandbox-egress
-      SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.flowdev.json
-      SANDBOX_WORKTREE_VOLUME: powerloom-flowdev_repo-cache
-    volumes:
-      - ./sandbox-images.flowdev.json:/app/PowerLoom/sandbox-images.flowdev.json:ro
-
-  sandbox-egress:
-    image: powerloom-flowdev-app
-
-  browser-egress:
-    image: powerloom-flowdev-app
+      SANDBOX_WORKTREE_VOLUME: ${REPO_CACHE_VOLUME:-powerloom-flowdev_repo-cache}
 
   backup:
     profiles: ["flowdev-backup-off"]
@@ -76,8 +48,10 @@ networks:
     name: powerloom-flowdev-browser-egress
 
 volumes:
+  # Not external here (the base file's is): compose creates it and `down -v` removes it. The default must never be the live one.
   repo-cache:
-    name: powerloom-flowdev_repo-cache
+    external: false
+    name: ${REPO_CACHE_VOLUME:-powerloom-flowdev_repo-cache}
   telemetry-data:
     name: powerloom-flowdev_telemetry-data
   agent-sessions:

@@ -5,10 +5,10 @@ import { Panel } from "@/components/Panel";
 import { TimeAgo } from "@/components/TimeAgo";
 
 // What agents and chats reported about failures (report_failure, failure_report): the same cause in many runs is the
-// top row, under labelled columns (cause, tool, target, counts). Their claims; the calls themselves are in the log below.
+// top row, under labelled columns (cause, tool, target, counts). Their claims; the calls themselves are in the list above.
 export function ReportedProblems({ groups, palette }: { groups: FailureReportGroup[]; palette: AgentColorSource[] }) {
   return (
-    <Panel title={<span>Reported by agents <small>the most reported cause first · the failed calls are in the log below</small></span>} aside={<small>{groups.length}</small>} table>
+    <Panel title={<span>Failures agents reported <small>what went wrong in their own words, most reported first · the calls themselves are above</small></span>} aside={<small>{groups.length}</small>} table>
       {groups.length === 0 ? <p className="panel-body hint">No problems reported in the period.</p> : <GroupTable groups={groups} palette={palette} />}
     </Panel>
   );

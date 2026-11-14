@@ -1,3 +1,5 @@
+import type { UsageRecord } from "@agenttools/usage";
+import { loadRunUsage } from "@powerloom/core";
 import { notFound, redirect } from "next/navigation";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { ResultBody, ResultMeta, ResultVersionPicker } from "@powerloom/ui";
@@ -8,6 +10,7 @@ import type { AgentResult } from "@/models/AgentResult";
 import type { Crumb } from "@/models/Crumb";
 import type { ResultVersion } from "@/models/ResultVersion";
 import { taskHrefs } from "@/lib/taskHrefs";
+import { getUsageStore } from "@/lib/usage";
 import { RunResultHeader } from "../../RunResultHeader";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +47,7 @@ export default async function ResultPage({ params }: { params: Promise<{ kind: s
       <div className="page-head"><h1>{title}</h1></div>
       {version && <VersionBar versions={versions} version={version} />}
       <section className="card result-page">
-        {result.kind === "run" && <RunResultHeader row={result.row} />}
+        {result.kind === "run" && <RunResultHeader row={result.row} usage={await runUsageOf(result.row.runId)} />}
         <ResultBody result={result} hrefs={taskHrefs} />
       </section>
     </>
@@ -62,6 +65,10 @@ async function latestVersionPath(kind: string, adoId: number): Promise<string> {
   }
 
   return resultPath(latest);
+}
+
+async function runUsageOf(runId: number | null): Promise<UsageRecord | null> {
+  return runId === null ? null : loadRunUsage(getUsageStore(), runId);
 }
 
 function VersionBar({ versions, version }: { versions: ResultVersion[]; version: ResultVersion }) {

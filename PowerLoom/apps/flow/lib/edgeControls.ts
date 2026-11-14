@@ -1,15 +1,15 @@
+import type { EdgeRoute } from "@/models/EdgeRoute";
 import type { Point } from "@/models/Point";
 import type { Size } from "@/models/Size";
 import { NODE_HEIGHT } from "./workspace";
 
-// Where a selected edge's controls (the remove × and the Required | Optional switch) sit. Pure, so the placement is tested
-// without the canvas.
+// Where a selected edge's controls (the remove ×) sit. Pure, so the placement is tested without the canvas.
 
-/** The size the controls' box is planned with: a little over what the × and the switch measure, so the plan never comes up short. */
-export const EDGE_CONTROLS_SIZE: Size = { width: 150, height: 24 };
+/** The size the controls' box is planned with: a little over what the × measures, so the plan never comes up short. */
+export const EDGE_CONTROLS_SIZE: Size = { width: 24, height: 20 };
 
 /** The space between the controls and the line, or the cards, under them. */
-export const EDGE_CONTROLS_GAP = 6;
+export const EDGE_CONTROLS_GAP = 12;
 
 // The room the controls need beside the cards, over the width of the box, before they may sit on the line.
 const EDGE_CONTROLS_MARGIN = 12;
@@ -27,6 +27,22 @@ export function edgeControlsPlace(source: Point, target: Point): Point {
   }
 
   return { x, y: Math.min(source.y, target.y) - NODE_HEIGHT / 2 - EDGE_CONTROLS_SIZE.height - EDGE_CONTROLS_GAP };
+}
+
+/**
+ * Where the controls sit for a drawn `route`: for an arc, just outside its outermost point (above an arc over the cards, below one
+ * under them), so they never sit on the line; for a forward connection, where `edgeControlsPlace` puts them.
+ */
+export function routeControlsPlace(route: EdgeRoute, source: Point, target: Point): Point {
+  if (route.side === "above") {
+    return { x: route.midpoint.x, y: route.midpoint.y - EDGE_CONTROLS_GAP - EDGE_CONTROLS_SIZE.height };
+  }
+
+  if (route.side === "below") {
+    return { x: route.midpoint.x, y: route.midpoint.y + EDGE_CONTROLS_GAP };
+  }
+
+  return edgeControlsPlace(source, target);
 }
 
 function hasRoomBetweenCards(source: Point, target: Point): boolean {
