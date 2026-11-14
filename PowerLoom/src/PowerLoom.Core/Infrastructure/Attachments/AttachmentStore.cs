@@ -26,6 +26,12 @@ public static class AttachmentStore
         return Outcome<List<int>>.Success(rows.Select(row => row.Id).ToList());
     }
 
+    // The store's conversion without storing: the first file it would refuse, with the reason it would give.
+    public static Problem? FirstRefusal(IEnumerable<UploadedFile> files)
+    {
+        return files.Select(AttachmentText.Extract).FirstOrDefault(text => !text.Ok)?.Problem;
+    }
+
     private static Attachment Row(UploadedFile file, string? text, AttachmentTarget target)
     {
         return new Attachment

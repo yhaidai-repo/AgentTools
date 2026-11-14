@@ -1,9 +1,9 @@
 "use server";
 
-import { adoIntegrationProblem, closePbiCommand, createPbiCommand, planPbisCommand, preparePbisCommand, finishPbiCommand, importNowCommand, reopenPbiCommand, savePbiReposCommand, readSyncSettings, saveSyncSettings, syncPbisCommand, type Outcome, type PbiFeedback } from "@powerloom/core";
+import { adoIntegrationProblem, closePbiCommand, createPbiCommand, planPbisCommand, preparePbisCommand, finishPbiCommand, importNowCommand, reopenPbiCommand, savePbiReposCommand, readSyncSettings, saveSyncSettings, syncPbisCommand, uploadsProblem, type Outcome, type PbiFeedback } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { runWebCommand, uploadAttachments } from "@/lib/commandContext";
+import { runWebCommand, uploadAttachments, webCommandContext } from "@/lib/commandContext";
 import { requireVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { powerloom, powerloomResult } from "@/lib/powerloom";
@@ -145,8 +145,14 @@ export async function deleteSelected(_previous: ActionResult | null, form: FormD
   return { ok: refused.length === 0, message: `${deleted.data.deleted.length} PBI(s) deleted.${refused.length > 0 ? ` ${refused.join(" ")}` : ""}` };
 }
 
-// A PBI created in PowerLoom (user decision 2026-10-06); the page opens on it.
+// A PBI created in PowerLoom (user decision 2026-10-06); the page opens on it. A file the backend would refuse creates nothing.
 export async function createPbiAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const refused = await uploadsProblem(webCommandContext(), await readUploads(form, "files"));
+
+  if (refused !== null) {
+    return { ok: false, message: refused };
+  }
+
   const created = await runWebCommand(createPbiCommand, {
     vault: await requireVault(),
     title: formText(form, "title") ?? "",

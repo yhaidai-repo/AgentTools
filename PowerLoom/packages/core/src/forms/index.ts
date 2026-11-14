@@ -5,4 +5,5 @@ export { NEW_TASK_VALUES, filesNotAttachedMessage, formApproval, newTaskFromForm
 export { attachTaskFilesFromForm, editTaskFromForm, saveTaskNotesFromForm } from "./taskForms";
 export { actOnSelectedTasksFromForm } from "./taskListForm";
 export { uploadTaskFiles } from "./uploadTaskFiles";
+export { uploadsProblem } from "./uploadsProblem";
 export type { ActionMessage } from "../models/ActionMessage";

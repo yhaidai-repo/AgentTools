@@ -952,6 +952,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attachments/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_attachments_check
+         * @description POST_api_attachments_check
+         */
+        post: operations["POST_api_attachments_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/import-sources": {
         parameters: {
             query?: never;
@@ -3017,6 +3037,7 @@ export interface components {
             repos: null | string[];
             actor: null | string;
             runConfig?: null | components["schemas"]["RunConfig"];
+            flowId?: null | string;
         };
         CreateWwwRecordRequest: {
             title: string;
@@ -5469,6 +5490,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StoredAttachments"];
                 };
+            };
+        };
+    };
+    POST_api_attachments_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    files: components["schemas"]["IFormFileCollection"];
+                };
+                "multipart/form-data": {
+                    files: components["schemas"]["IFormFileCollection"];
+                };
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

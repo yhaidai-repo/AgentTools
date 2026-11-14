@@ -83,7 +83,9 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
     }
 
     // One conditional update, as TaskClaims.ClaimAsync hands a task out: only an open agent task that is in no execution
-    // is taken. The flow decides the agent, the kind and the run config; the task keeps the rest of its data.
+    // is taken. The flow decides the agent, the kind and the run config; the task keeps the rest of its data. A task created
+    // blocked for a flow (New task → Create and run) is taken by any flow's start, and opens with its hold cleared: the hold
+    // only keeps the dispatcher off it.
     public async Task<Problem?> ClaimAsync(FlowExecution execution, FlowGraph graph, FlowNodeInput node, string taskId, CancellationToken cancellation)
     {
         var assignee = AgentStages.AssigneeOf(node.Agent!);
@@ -91,8 +93,10 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         var now = DateTime.UtcNow;
         var claimed = await db.Database.ExecuteSqlAsync($"""
             update local_item
-            set assignee = {assignee}, kind = {node.Kind}, data = coalesce(data, jsonb_build_object()) || {markers}::jsonb, updated_at = {now}
-            where id = {taskId} and status = 'open' and assignee like 'agent:%' and coalesce(data->>'flowExecutionId', '') = ''
+            set assignee = {assignee}, kind = {node.Kind}, status = 'open', held_by = case when status = 'blocked' then '[]'::jsonb else held_by end,
+                data = coalesce(data, jsonb_build_object()) || {markers}::jsonb, updated_at = {now}
+            where id = {taskId} and assignee like 'agent:%' and coalesce(data->>'flowExecutionId', '') = ''
+                and (status = 'open' or (status = 'blocked' and coalesce(data->>{FlowTasks.HeldFor}, '') <> ''))
             """, cancellation);
 
         if (claimed != 1)
@@ -237,7 +241,7 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         if (task is null)
             return Problem.NotFound($"Task {taskId} doesn't exist any more.");
 
-        if (task.Status != ItemStatus.Open)
+        if (task.Status != ItemStatus.Open && !FlowTasks.IsWaitingForFlow(task))
             return Problem.Conflict($"Task {taskId} isn't open (it is {Labels.TranslateMemberName(task.Status.ToString())}); only an open task can start a flow.");
 
         if (!AgentStages.IsAgentTask(task.Assignee))

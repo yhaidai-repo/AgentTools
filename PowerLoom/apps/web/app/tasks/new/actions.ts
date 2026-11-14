@@ -1,6 +1,6 @@
 "use server";
 
-import { createTaskCommand, filesNotAttachedMessage, formApproval, newTaskFromForm, saveScheduleCommand, submittedTaskValues, uploadTaskFiles } from "@powerloom/core";
+import { createTaskCommand, filesNotAttachedMessage, formApproval, newTaskFromForm, saveScheduleCommand, submittedTaskValues, uploadsProblem, uploadTaskFiles } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { runWebCommand, webCommandContext } from "@/lib/commandContext";
@@ -27,10 +27,16 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : "The task could not be saved.";
 }
 
-// The new task's page opens, with the chosen files attached. Files the backend refuses leave the task as created: the
-// message says so, so the user attaches them on its page instead of creating it again.
+// The new task's page opens, with the chosen files attached. A file the backend would refuse creates nothing (checked first);
+// one it refuses anyway leaves the task as created: the message says so, so the user attaches it on its page instead.
 async function createTask(form: FormData): Promise<ActionResult> {
   const files = await readUploads(form, "file");
+  const refused = await uploadsProblem(webCommandContext(), files);
+
+  if (refused !== null) {
+    return { ok: false, message: refused };
+  }
+
   const created = await runWebCommand(createTaskCommand, { ...newTaskFromForm(form), vault: await requireVault(), runConfig: { approval: formApproval(form) }, cron: null });
 
   if (!created.ok || created.value.taskId === null) {

@@ -21,8 +21,11 @@ public sealed class TaskTypeDispatchTests(PowerLoomHost host)
     private const string PinnedBetter = "AT-63005-003";
     private const string AnyDesign = "DT-63005-001";
     private const string PinnedFix = "XT-63005-001";
+    private const string PinnedOpen = "XT-63005-002";
+    private const string HeldForFlow = "XT-63005-003";
     private const string Classic = "type-test-research";
     private const string Better = "type-test-better-research";
+    private const string FlowAgent = "type-test-flow-agent";
 
     [Fact]
     public async Task Each_agent_gets_its_pinned_tasks_and_the_open_ones_of_the_types_it_handles()
@@ -53,6 +56,27 @@ public sealed class TaskTypeDispatchTests(PowerLoomHost host)
         Assert.False(new DispatchAgent(Classic).Explicit);
     }
 
+    // A task created for a flow (New task → Create and run) is pinned to the flow's first agent but blocked until the flow claims it:
+    // that agent never lists, counts or finds it, not even on a person's run; its open pinned task is listed.
+    [Fact]
+    public async Task A_task_held_blocked_for_a_flow_is_never_an_open_task_of_the_agent_it_is_pinned_to()
+    {
+        await SeedAsync();
+
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        var listed = await OpenTaskIdsAsync(FlowAgent, [ItemKinds.Research], explicitRun: true);
+        var count = await OpenAgentTasks.CountAsync(db, FlowAgent, [], explicitRun: true, CancellationToken.None);
+        var ids = await OpenAgentTasks.IdsAsync(db, FlowAgent, [], explicitRun: true, CancellationToken.None);
+        var found = await OpenAgentTasks.FindAsync(db, FlowAgent, [], HeldForFlow, CancellationToken.None);
+
+        Assert.Equal([AnyResearch, PinnedOpen], listed);
+        Assert.Equal(1, count);
+        Assert.Equal([PinnedOpen], ids);
+        Assert.Null(found);
+    }
+
     private async Task<List<string>> OpenTaskIdsAsync(string agentId, IReadOnlyList<string> handles, bool explicitRun = false)
     {
         using var scope = host.Host.Services.CreateScope();
@@ -76,9 +100,13 @@ public sealed class TaskTypeDispatchTests(PowerLoomHost host)
         db.LocalItems.Add(Task(PinnedBetter, ItemKinds.Research, AgentStages.AssigneeOf(Better)));
         db.LocalItems.Add(Task(AnyDesign, ItemKinds.Design, AgentStages.AnyAgent));
         db.LocalItems.Add(Task(PinnedFix, ItemKinds.Fix, AgentStages.AssigneeOf(Classic)));
+        db.LocalItems.Add(Task(PinnedOpen, ItemKinds.Research, AgentStages.AssigneeOf(FlowAgent)));
+        db.LocalItems.Add(HeldTask(HeldForFlow, AgentStages.AssigneeOf(FlowAgent)));
 
         await db.SaveChangesAsync();
     }
 
     private static LocalItem Task(string id, string kind, string assignee) => new() { Id = id, Kind = kind, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = id, Status = ItemStatus.Open, Assignee = assignee, HeldBy = "[]" };
+
+    private static LocalItem HeldTask(string id, string assignee) => new() { Id = id, Kind = ItemKinds.Research, PbiId = AdoId, Vault = PowerLoomHost.Vault, Title = id, Status = ItemStatus.Blocked, Assignee = assignee, Data = """{"forFlow":"type-test-flow"}""", HeldBy = """["Waits for its flow Type test to start."]""" };
 }

@@ -1,61 +1,52 @@
 "use server";
 
-import { createTaskCommand, filesNotAttachedMessage, newTaskFromForm, readUploads, submittedTaskValues, uploadTaskFiles, type Outcome } from "@powerloom/core";
+import { createTaskCommand, newTaskFromForm, readUploads, submittedTaskValues, uploadsProblem, uploadTaskFiles, type Outcome } from "@powerloom/core";
 import type { TaskActionResult } from "@powerloom/ui";
 import { redirect } from "next/navigation";
 import { runFlowAction } from "@/app/actions";
 import { flowCommandContext, runFlowCommand } from "@/lib/commandContext";
+import { createAndRun, createTaskWithFiles } from "@/lib/createAndRun";
 import { requireVault } from "@/lib/currentVault";
 import { executionUrl, taskUrl } from "@/lib/webUrl";
-import type { TaskCreation } from "@/models/TaskCreation";
+import type { NewTaskSteps } from "@/models/NewTaskSteps";
+import type { Upload } from "@/models/Upload";
 
-// Flow's New task for a flow (user decision 2026-11-09): the task is created with its files (its approval is the flow's), then the
-// flow runs for it and the execution's page opens. A refusal after the task exists links to it, so it isn't created again.
+// Flow's New task for a flow (user decision 2026-11-09): the files are checked, the task is created for the flow's first agent,
+// blocked until the flow starts, with its files; then the flow runs for it and the execution's page opens (lib/createAndRun). A
+// refusal after the task exists links to it, still blocked for the flow, so it isn't created again and nothing runs it outside the flow.
 export async function createTaskAndRunAction(flowId: string, _previous: TaskActionResult | null, form: FormData): Promise<TaskActionResult> {
-  const created = await createTaskWithFiles(form);
+  const result = await createAndRun(stepsOf(form, flowId), await readUploads(form, "file"));
 
-  if (!created.ok) {
-    return created.result;
+  if (!result.ok) {
+    return refusal(result.message, result.taskId, form);
   }
 
-  const started = await runFlowAction(flowId, { kind: "task", itemId: created.taskId });
-
-  if (!started.ok) {
-    return refusedAfterCreating(created.taskId, started.error, form);
-  }
-
-  redirect(executionUrl(started.value.executionId));
+  redirect(executionUrl(result.executionId));
 }
 
 // Flow's New task without a flow: a plain task, run later from a flow's Run popover; its page opens.
 export async function createTaskAction(_previous: TaskActionResult | null, form: FormData): Promise<TaskActionResult> {
-  const created = await createTaskWithFiles(form);
+  const created = await createTaskWithFiles(stepsOf(form, null), await readUploads(form, "file"));
 
   if (!created.ok) {
-    return created.result;
+    return refusal(created.message, created.taskId, form);
   }
 
   redirect(taskUrl(created.taskId));
 }
 
-async function createTaskWithFiles(form: FormData): Promise<TaskCreation> {
-  const created = await createTask(form);
-
-  if (!created.ok) {
-    return { ok: false, result: { ok: false, message: created.error, values: submittedTaskValues(form) } };
-  }
-
-  const filesError = await attachFiles(created.value, form);
-
-  if (filesError !== null) {
-    return { ok: false, result: refusedAfterCreating(created.value, filesNotAttachedMessage(created.value, filesError), form) };
-  }
-
-  return { ok: true, taskId: created.value };
+// With a flow, the task goes to its first agent, blocked until that flow starts: only the flow's claim opens it.
+function stepsOf(form: FormData, flowId: string | null): NewTaskSteps {
+  return {
+    checkFiles: (files) => uploadsProblem(flowCommandContext(), files),
+    createTask: () => createTask(form, flowId),
+    attachFiles: (taskId, files) => attachFiles(taskId, files),
+    runFlow: (taskId) => runFlowAction(flowId ?? "", { kind: "task", itemId: taskId }),
+  };
 }
 
-async function createTask(form: FormData): Promise<Outcome<string>> {
-  const created = await runFlowCommand(createTaskCommand, { ...newTaskFromForm(form), vault: await requireVault(), runConfig: null, cron: null });
+async function createTask(form: FormData, flowId: string | null): Promise<Outcome<string>> {
+  const created = await runFlowCommand(createTaskCommand, { ...newTaskFromForm(form), vault: await requireVault(), runConfig: null, cron: null, flowId });
 
   if (!created.ok) {
     return created;
@@ -64,12 +55,14 @@ async function createTask(form: FormData): Promise<Outcome<string>> {
   return created.value.taskId === null ? { ok: false, error: created.value.message } : { ok: true, value: created.value.taskId };
 }
 
-async function attachFiles(taskId: string, form: FormData): Promise<string | null> {
-  const attached = await uploadTaskFiles(flowCommandContext(), taskId, await readUploads(form, "file"));
+async function attachFiles(taskId: string, files: Upload[]): Promise<string | null> {
+  const attached = await uploadTaskFiles(flowCommandContext(), taskId, files);
 
   return attached.ok ? null : attached.error;
 }
 
-function refusedAfterCreating(taskId: string, message: string, form: FormData): TaskActionResult {
-  return { ok: false, message, values: submittedTaskValues(form), link: { label: taskId, href: taskUrl(taskId) } };
+function refusal(message: string, taskId: string | null, form: FormData): TaskActionResult {
+  const values = submittedTaskValues(form);
+
+  return taskId === null ? { ok: false, message, values } : { ok: false, message, values, link: { label: taskId, href: taskUrl(taskId) } };
 }

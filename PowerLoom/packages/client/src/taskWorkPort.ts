@@ -39,5 +39,8 @@ export function taskWorkPort(powerloom: PowerLoomClient): TaskWorkPort {
 
       return data ? { ok: true, value: data.refs } : powerloomFailure(error, response);
     },
+    async checkAttachments(files) {
+      return accepted(await powerloom.POST("/api/attachments/check", { body: filesForm(files) as never, bodySerializer: (body) => body as unknown as FormData }));
+    },
   };
 }

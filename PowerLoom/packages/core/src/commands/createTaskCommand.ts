@@ -18,6 +18,7 @@ interface CreateTaskInput {
   runConfig: RunConfigInput | null;
   cron: string | null;
   enabled: boolean;
+  flowId: string | null;
 }
 
 interface CreatedTaskOrSchedule {
@@ -37,6 +38,7 @@ export const createTaskCommand: Command<CreateTaskInput, CreatedTaskOrSchedule> 
     runConfig: runConfigSchema.nullable().default(null).describe("Optional, a task now only: what the run may create and whether it waits for approval. approval ask (default): the planning agent hands a review to a person and implementation waits for it; auto: no review. createTasks: the task types it may create, replacing the agent's own (a person can always be asked). mustHandOff: the task types the run must hand off to itself. Leave it out for a plain task"),
     cron: z.string().trim().min(1).nullable().default(null).describe("Optional cron, e.g. 0 7 * * 1: a schedule instead of one task now"),
     enabled: z.boolean().default(true).describe("A schedule's switch (off: only schedule_tick creates its task)"),
+    flowId: z.string().trim().min(1).nullable().default(null).describe("A task now only: the flow started for it next (flow_run with its id); the task goes to that flow's first agent and waits, blocked, until the flow starts"),
   }),
   async run(context, input) {
     const description = demonstrationTaskDescription(input.type, input.description, input.demonstration);
@@ -56,7 +58,7 @@ export const createTaskCommand: Command<CreateTaskInput, CreatedTaskOrSchedule> 
 };
 
 async function createTask(context: CommandContext, input: CreateTaskInput) {
-  const created = await context.powerloom.createTask({ vault: input.vault, type: input.type, title: input.title, description: input.description, pbi: input.pbi, repos: input.repos, runConfig: input.runConfig }, context.actor);
+  const created = await context.powerloom.createTask({ vault: input.vault, type: input.type, title: input.title, description: input.description, pbi: input.pbi, repos: input.repos, runConfig: input.runConfig, flowId: input.flowId }, context.actor);
 
   return mapOutcome(created, (task): CreatedTaskOrSchedule => ({ taskId: task.id, pbiId: task.pbiId, scheduleId: null, message: `${task.id} created; an agent taking ${input.type} tasks picks it up.` }));
 }

@@ -19,4 +19,6 @@ export interface TaskWorkPort {
   editTask(edit: TaskEdit): Promise<Outcome<string>>;
   // Stores files on a task that is still to do (and on its PBI, when it has one); their refs (ATT-nnn).
   attachToTask(itemId: string, files: AttachmentFile[]): Promise<Outcome<string[]>>;
+  /** Whether PowerLoom would store the files (it judges every upload); stores nothing. */
+  checkAttachments(files: AttachmentFile[]): Promise<Outcome<void>>;
 }
