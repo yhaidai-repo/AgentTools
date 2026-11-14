@@ -1,13 +1,23 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FrameRect } from "@/models/FrameRect";
-import { grownFrames, resolveOverlaps } from "./overlaps";
+import { grownFrames, LOAD_OVERLAP_TOLERANCE, resolveOverlaps } from "./overlaps";
 import { HEADER_HEIGHT, PIPELINE_GAP } from "./workspace";
 
 const frame = (id: string, y: number, height = 300, x = 0, width = 640): FrameRect => ({ id, x, y, width, height });
 const below = (other: FrameRect) => other.y + other.height + PIPELINE_GAP + HEADER_HEIGHT;
 
 describe("resolveOverlaps", () => {
+  it("leaves frames that overlap by the load tolerance or less where they were saved, and resolves them on a later growth", () => {
+    const upper = frame("a", 100);
+    const slightly = frame("b", below(upper) - PIPELINE_GAP - LOAD_OVERLAP_TOLERANCE);
+    const deeper = frame("c", below(upper) - PIPELINE_GAP - LOAD_OVERLAP_TOLERANCE - 1, 300, 1000);
+
+    assert.equal(resolveOverlaps([upper, slightly], [], LOAD_OVERLAP_TOLERANCE).size, 0);
+    assert.equal(resolveOverlaps([upper, slightly], ["a"]).size, 1);
+    assert.equal(resolveOverlaps([upper, { ...deeper, x: 0 }], [], LOAD_OVERLAP_TOLERANCE).size, 1);
+  });
+
   it("moves nothing when the frames clear each other, headers included", () => {
     const frames = [frame("a", 100), frame("b", below(frame("a", 100))), frame("c", 100, 300, 800)];
 

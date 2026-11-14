@@ -21,7 +21,7 @@ export function ConfluenceForm({ values }: { values: ConfluenceValues }) {
         <div className="field-grid">
           <label className="field"><span>Site<small>the one trusted https address pages are fetched from</small></span><input name="site" type="url" defaultValue={values.site} placeholder="https://example.atlassian.net" /></label>
           <label className="field"><span>Account email<small>the Atlassian account the API token belongs to</small></span><input name="email" type="email" defaultValue={values.email} placeholder="name@company.com" /></label>
-          <label className="field"><span>API token<small>{values.hasToken ? `set${values.usesFallback ? " (in .env)" : ""}; type a new one to replace it` : "id.atlassian.com → Security → API tokens"}</small></span><input name="apiToken" type="password" autoComplete="off" placeholder={values.hasToken ? "•••••••• unchanged" : ""} /></label>
+          <label className="field"><span>API token<small>{values.hasToken ? `set${values.usesFallback ? " (in .env)" : ""}; type a new one to replace it` : "id.atlassian.com → Security → API tokens"}</small></span><input name="apiToken" type="password" autoComplete="new-password" placeholder={values.hasToken ? "•••••••• unchanged" : ""} /></label>
         </div>
       </div>
       <div className="settings-foot">

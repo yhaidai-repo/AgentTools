@@ -1,21 +1,20 @@
 "use client";
 
 import { useActionState } from "react";
-import { KeptForm, SettingsHead } from "@powerloom/ui";
+import { KeptForm } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
 import type { GoogleDriveValues } from "@/models/GoogleDriveValues";
 import { saveGoogleDriveAction } from "./googleDriveActions";
 import { OAuthClientSection } from "./OAuthClientSection";
 
-// The switch and the user's own Google OAuth client (user decision 2026-10-25: sign in with Google). The secret is
-// written, never shown again; an empty field keeps the saved one. The switch saves as it flips, as the client's Save sits
-// on the folded client line.
+// The user's own Google OAuth client (user decision 2026-10-25: sign in with Google). The secret is written, never shown
+// again; an empty field keeps the saved one. The switch is its own form (GoogleDriveSwitchForm); this Save sends it as it is.
 export function GoogleDriveForm({ values }: { values: GoogleDriveValues }) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveGoogleDriveAction, null);
 
   return (
     <KeptForm action={action} clearOn={result}>
-      <SettingsHead key={String(values.enabled)} title="Google Drive" description="Agents with Google Drive switched on may search and read files in the folders below, and nothing else of the Drive. Read-only: the sign-in only allows reading." enabled={values.enabled} onToggle={(event) => event.currentTarget.form?.requestSubmit()} />
+      {values.enabled && <input type="hidden" name="enabled" value="on" />}
       <div className="settings-body oauth-body">
         <OAuthClientSection isSet={values.clientId.length > 0 && values.hasClientSecret} isSaving={isSaving} result={result}>
           <details className="hint">

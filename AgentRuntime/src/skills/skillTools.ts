@@ -22,6 +22,7 @@ export function createSkillTools(skills: SkillInfo[]): ToolDefinition<any>[] {
   const byName = new Map(skills.map((skill) => [skill.name, skill]));
   const useSkill = defineTool({
     name: "use_skill",
+    annotations: { readOnly: true },
     description: `Load a skill's instructions, or one of its listed supporting Markdown files with file. Supporting files are relative to that skill, not vault notes. Available: ${[...byName.keys()].join(", ")}.`,
     input: { name: z.string().describe("Skill name"), file: z.string().optional().describe("Exact supporting filename listed by use_skill; omit for SKILL.md") },
     handler: async ({ name, file }) => {

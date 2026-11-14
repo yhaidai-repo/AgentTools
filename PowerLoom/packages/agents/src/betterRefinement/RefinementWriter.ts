@@ -16,7 +16,6 @@ import type { WriterTarget } from "../toolset/models/WriterTarget";
 import { commitBetterRefinement } from "./commitBetterRefinement";
 import type { BetterRefinementDraft } from "./models/BetterRefinementDraft";
 import { createRefinementTool } from "./refinementTool";
-import { readOnlyTools } from "../toolset/readOnlyTools";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -41,7 +40,7 @@ export class RefinementWriter implements RunWriter {
 
     const { deps } = this.context;
 
-    return [...readOnlyTools([createListSkillsTool(deps.skillFolders, isRecommendableSkill)]), withEstimateFirst(createRefinementTool(this.draft, log, this.recommendable, shared.tasks), shared.estimate)];
+    return [createListSkillsTool(deps.skillFolders, isRecommendableSkill), withEstimateFirst(createRefinementTool(this.draft, log, this.recommendable, shared.tasks), shared.estimate)];
   }
 
   async contextBlocks(task: ItemRow): Promise<string[]> {

@@ -7,6 +7,7 @@ import { listSkills } from "./listSkills";
 export function createListSkillsTool(folders: string[], isListed: (name: string) => boolean): ToolDefinition<any> {
   return defineTool({
     name: "list_skills",
+    annotations: { readOnly: true },
     description: "List the skills you may recommend for later runs (name and description). This run loads only the skills use_skill names.",
     input: {},
     handler: async () => {

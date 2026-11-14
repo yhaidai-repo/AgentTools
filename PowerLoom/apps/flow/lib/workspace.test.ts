@@ -405,6 +405,12 @@ describe("dropping an agent", () => {
     assert.deepEqual(localPosition(group, { x: group.position.x + 50, y: group.position.y + 80 }, 3), { x: 50, y: 80 });
   });
 
+  it("keeps a card dropped at the frame's corner FRAME_PADDING inside it, so a loop's arc and chip stay in the frame", () => {
+    const group = newPipeline("draft-1", { x: 500, y: 500 }).group;
+
+    assert.deepEqual(localPosition(group, { x: 500, y: 503 }, 0), { x: FRAME_PADDING, y: FRAME_PADDING });
+  });
+
   it("without a pointer, starts at the first card's spot and lines the next ones up to its right", () => {
     const group = newPipeline("draft-1", { x: 500, y: 500 }).group;
 

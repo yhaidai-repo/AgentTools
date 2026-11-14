@@ -28,7 +28,7 @@ export function AddSqlConnectionForm({ actions, hint, placeholder, namePlacehold
       <KeptForm ref={form} action={addAction} clearOn={addResult}>
         <div className="field-grid">
           <label className="field"><span>Name<small>agents pick the connection by it: letters, digits, _ and -</small></span><input name="name" placeholder={namePlaceholder} maxLength={40} required /></label>
-          <label className="field"><span>Connection string<small>{hint}</small></span><input name="connectionString" type="password" autoComplete="off" placeholder={placeholder} required /></label>
+          <label className="field"><span>Connection string<small>{hint}</small></span><input name="connectionString" type="password" autoComplete="new-password" placeholder={placeholder} required /></label>
         </div>
         <div className="actions">
           <button type="button" disabled={isTesting} className="secondary" onClick={() => startTest(async () => setTestResult(await actions.test(null, new FormData(form.current!))))}>{isTesting ? "Testing…" : "Test"}</button>

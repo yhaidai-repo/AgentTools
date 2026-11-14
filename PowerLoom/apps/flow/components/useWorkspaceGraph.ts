@@ -1,13 +1,14 @@
 "use client";
 
-import { useEdgesState, useNodesState, type Connection } from "@xyflow/react";
+import { useEdgesState, useNodesState, type Connection, type NodeChange } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { confirmDialog, noticeDialog } from "@powerloom/ui";
 import { deleteFlowAction, moveFlowAction, saveFlowAction } from "@/app/actions";
 import { NO_SETTINGS, sharedTriggerCount } from "@/lib/flowSettings";
 import { withEdgeKindToggled } from "@/lib/edgeKind";
 import { freeSpot } from "@/lib/nodePlacement";
-import { grownFrames, resolveOverlaps } from "@/lib/overlaps";
+import { grownFrames, LOAD_OVERLAP_TOLERANCE, resolveOverlaps } from "@/lib/overlaps";
+import { offFrameEdge } from "@/lib/frameEdge";
 import { newPipelinePosition } from "@/lib/pipelinePlacement";
 import { saveRefusalOf } from "@/lib/problemLines";
 import {
@@ -62,7 +63,8 @@ export interface WorkspaceGraphOptions {
 // besides them (its name, what was last saved, the last answer). Save, delete and the group's move go through the actions.
 export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, onRenamed, onRemoved }: WorkspaceGraphOptions) {
   const [initial] = useState(() => openWorkspace(flows, agents));
-  const [nodes, setNodes, onNodesChange] = useNodesState<CanvasNode>(initial.nodes);
+  const [nodes, setNodes, applyNodeChanges] = useNodesState<CanvasNode>(initial.nodes);
+  const onNodesChange = (changes: NodeChange<CanvasNode>[]) => applyNodeChanges(changes.map(offFrameEdge));
   const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>(initial.edges);
   const [pipelines, setPipelines] = useState<Record<string, PipelineState>>(initial.pipelines);
   const drafts = useRef(0);
@@ -117,7 +119,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
 
     lastSizes.current = new Map(rects.map((rect) => [rect.id, { width: rect.width, height: rect.height }]));
 
-    const moves = resolveOverlaps(rects, before ? grownFrames(before, rects) : []);
+    const moves = before ? resolveOverlaps(rects, grownFrames(before, rects)) : resolveOverlaps(rects, [], LOAD_OVERLAP_TOLERANCE);
 
     if (moves.size > 0) {
       placeFrames(moves);

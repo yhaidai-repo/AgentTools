@@ -3,8 +3,9 @@ import { describe, it } from "node:test";
 import type { Area } from "@/models/Area";
 import type { Point } from "@/models/Point";
 import { Position } from "@xyflow/react";
-import { LOOP_CHIP_SIZE, loopChipPlace } from "./loopChipPlace";
-import { rectanglesOverlap } from "./rectangles";
+import { loopChipPlace } from "./loopChipPlace";
+import { LOOP_CHIP_SIZE } from "./loopChipRoom";
+import { overlapArea, rectanglesOverlap } from "./rectangles";
 import { frameOrigin, frameSize, NODE_HEIGHT, NODE_WIDTH } from "./workspace";
 import { EDGE_CONTROLS_SIZE, routeControlsPlace } from "./edgeControls";
 import { arcLineOf, edgeRoute } from "./loopArc";
@@ -125,6 +126,20 @@ describe("loopChipPlace", () => {
     assert.equal(line.side, "below");
     assert.equal(spot.y, line.farY);
     assert.equal(cards.some((each) => rectanglesOverlap(chipArea(spot), each)), false);
+  });
+
+  it("puts the chip where it covers the least of the cards when no spot on the arc is free", () => {
+    const row = [card({ x: 100, y: 200 }), card({ x: 360, y: 200 })];
+    const above = [card({ x: 40, y: 140 }), card({ x: 240, y: 160 }), card({ x: 440, y: 160 })];
+    const cards = [...row, ...above];
+    const { source, target } = closingCall(row);
+    const middle = drawnCall(source, target).midpoint;
+    const covered = (spot: Point) => cards.reduce((sum, each) => sum + overlapArea(chipArea(spot), each), 0);
+    const spot = loopChipPlace(source, target, cards);
+
+    assert.equal(spot.y, middle.y);
+    assert.ok(covered(spot) > 0, "no spot is free");
+    assert.ok(covered(spot) < covered(middle), "covers less than the middle");
   });
 
   it("keeps the arc and its chip inside the pipeline's frame", () => {

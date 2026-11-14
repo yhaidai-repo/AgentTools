@@ -4,14 +4,12 @@ import type { Point } from "@/models/Point";
 import { EDGE_CONTROLS_SIZE, edgeControlsPlace } from "./edgeControls";
 import { ARC_CORNER_RADIUS, arcLineOf, isBackwards } from "./loopArc";
 import { CHIP_CARD_MARGIN, LOOP_CHIP_SIZE } from "./loopChipRoom";
-import { rectanglesOverlap } from "./rectangles";
+import { overlapArea, rectanglesOverlap } from "./rectangles";
 import { NODE_HEIGHT } from "./workspace";
 
 // Where a loop's chip sits: on the path of the call that closes the loop, on a spot no card covers and the call's controls (shown
 // when it is selected) don't use. A closing call that runs backwards is drawn as an arc around the cards (lib/loopArc), so its chip
 // sits on the arc's outer line, whose controls are outside it. Pure, so the placement is tested without the canvas.
-
-export { LOOP_CHIP_SIZE };
 
 // How far apart the spots tried along an arc's line are.
 const SLIDE_STEP = 8;
@@ -35,7 +33,7 @@ export function loopChipPlace(source: Point, target: Point, cards: readonly Area
   const lift = NODE_HEIGHT / 2 + LOOP_CHIP_SIZE.height / 2 + CHIP_CARD_MARGIN;
   const candidates = [...along, { x: middle.x, y: middle.y - lift }, { x: middle.x, y: middle.y + lift }];
 
-  return candidates.find((spot) => isClear(spot, obstacles)) ?? middle;
+  return candidates.find((spot) => isClear(spot, obstacles)) ?? leastCovered(candidates, obstacles);
 }
 
 // Another card (a row above, a second loop) may lie on the arc's line, so the chip slides along it, between the corners, to the
@@ -44,7 +42,7 @@ function arcChipPlace(line: ArcLine, cards: readonly Area[]): Point {
   const obstacles = cards.map((card) => grown(card, CHIP_CARD_MARGIN));
   const spots = spotsAlong(line);
 
-  return spots.find((spot) => isClear(spot, obstacles)) ?? spots[0];
+  return spots.find((spot) => isClear(spot, obstacles)) ?? leastCovered(spots, obstacles);
 }
 
 /** The spots along the line the chip fits on, the middle first, then outwards. */
@@ -56,6 +54,13 @@ function spotsAlong(line: ArcLine): Point[] {
   const xs = Array.from({ length: count + 1 }, (_, step) => first + step * SLIDE_STEP).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
 
   return [middle, ...xs].map((x) => ({ x, y: line.farY }));
+}
+
+// No spot is free: the one whose chip covers the least of the cards, the earlier (nearer the middle) on a tie.
+function leastCovered(spots: readonly Point[], obstacles: readonly Area[]): Point {
+  const covered = (spot: Point) => obstacles.reduce((sum, obstacle) => sum + overlapArea(chipAt(spot), obstacle), 0);
+
+  return spots.reduce((best, spot) => (covered(spot) < covered(best) ? spot : best));
 }
 
 function isClear(spot: Point, obstacles: readonly Area[]): boolean {

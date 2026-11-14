@@ -1,21 +1,22 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { AgentDefinition } from "@agenttools/config";
-import { createRepoTools, type ToolDefinition } from "@agenttools/runtime";
+import type { ToolDefinition } from "@agenttools/runtime";
 import type { CommandContext } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
 import { AGENT_DEFAULTS } from "../agentDefaults";
 import type { AgentRunSession } from "../AgentRunSession";
+import type { RepoAccess } from "../models/RepoAccess";
 import { chatSessionTools } from "../chat/chatTools";
 import { CHAT_AGENT_ID } from "../chat/models/ChatPrincipal";
 import { DuplicateGuard } from "../DuplicateGuard";
+import { openRepos } from "../repos/openRepos";
 import { loadStageSkills } from "../stage";
 import type { TaskContext } from "../models/TaskContext";
 import { FIX_TASK_TYPE } from "../fix/fixTaskType";
 import { RefinementWriter } from "../betterRefinement/RefinementWriter";
 import { VaultReviewWriter } from "../vaultReview/VaultReviewWriter";
 import type { RunWriter } from "./models/RunWriter";
-import { readOnlyTools } from "./readOnlyTools";
 import { BROWSER_INTEGRATION } from "../browser/browserToolset";
 import { DEVHUB_INTEGRATION } from "../devHubTools";
 import { DEMONSTRATION_INTEGRATION } from "../demonstration/DemonstrationWriter";
@@ -40,11 +41,11 @@ function valueOf(key: string | symbol): unknown {
   return typeof key === "symbol" ? undefined : anything();
 }
 
-// A database whose every query answers with no rows.
-function emptyDb(): any {
+// A database whose every query answers with the same rows.
+function dbAnswering(rows: unknown[]): any {
   return new Proxy(function query() {}, {
-    get: (_target, key) => (key === "then" ? (resolve: (rows: unknown[]) => unknown) => resolve([]) : emptyDb()),
-    apply: () => emptyDb(),
+    get: (_target, key) => (key === "then" ? (resolve: (rows: unknown[]) => unknown) => resolve(rows) : dbAnswering(rows)),
+    apply: () => dbAnswering(rows),
   });
 }
 
@@ -60,10 +61,10 @@ function azureOf(): any {
   };
 }
 
-function depsOf(): any {
+function depsOf(overrides: Record<string, unknown> = {}): any {
   const connection = { name: "pos", server: "sql01", database: "Pos", connectionString: "Server=sql01", enabled: true };
   const known = {
-    db: emptyDb(),
+    db: dbAnswering([]),
     docsRoot: "/vaults/work",
     vaultRoot: "/vaults/work-backlog",
     docsVaultName: "work",
@@ -75,6 +76,7 @@ function depsOf(): any {
     azure: azureOf(),
     captureRules: { guidance: ["One fact per bullet"], draft: { namePattern: "^[a-z-]+$", notePathPattern: "^draft/", maxLines: 40 } },
     localSql: { reader: anything(), writer: anything(), connections: [connection] },
+    ...overrides,
   };
 
   return new Proxy(known, { get: (target, key) => (key in target ? (target as any)[key] : valueOf(key)) });
@@ -87,10 +89,17 @@ function everyIntegrationOn(agent: AgentDefinition): AgentDefinition {
   return { ...agent, capabilities: { ...agent.capabilities, integrations } };
 }
 
-function repoAccess() {
-  const tools = readOnlyTools(createRepoTools({ root: "/cache", repos: ["Repo"], refs: anything() }));
+function repoDepsOf(): any {
+  const catalogRow = { id: "repo-1", vault: "demo", name: "Repo", remoteUrl: "https://example.com/Repo.git", defaultBranch: "main", excluded: false };
+  const repoCache = { root: "/cache", refs: anything(), acquire: async () => ({ Repo: "abc1234" }), release: () => {} };
 
-  return { isOn: true, repos: [{ name: "Repo", remoteUrl: "https://example.com/Repo.git", defaultBranch: "main" }], commits: {}, tools };
+  return depsOf({ db: dbAnswering([catalogRow]), repoCache });
+}
+
+function openedRepos(agent: AgentDefinition): Promise<RepoAccess> {
+  const session = { runId: 1, phase: async () => {} } as unknown as AgentRunSession;
+
+  return openRepos({ agent, deps: repoDepsOf() } as unknown as TaskContext, session, [{ vault: "demo", names: ["Repo"] }]);
 }
 
 // The writers that only know their tools after the runner built their first-message blocks (a vault's scope, the skills
@@ -98,11 +107,27 @@ function repoAccess() {
 function preparedWriters(context: TaskContext, task: ItemRow): RunWriter[] {
   const writers = grantedWriters(context, task);
 
-  for (const writer of writers) {
-    Object.assign(writer, writer instanceof VaultReviewWriter ? { scope: anything() } : writer instanceof RefinementWriter ? { recommendable: [] } : {});
-  }
+  writers.forEach(prepareWriter);
 
   return writers;
+}
+
+function prepareWriter(writer: RunWriter): void {
+  if (writer instanceof VaultReviewWriter) {
+    withVaultScope(writer);
+  }
+
+  if (writer instanceof RefinementWriter) {
+    withNoRecommendableSkills(writer);
+  }
+}
+
+function withVaultScope(writer: VaultReviewWriter): void {
+  Object.assign(writer, { scope: anything() });
+}
+
+function withNoRecommendableSkills(writer: RefinementWriter): void {
+  Object.assign(writer, { recommendable: [] });
 }
 
 async function runToolsOf(agent: AgentDefinition, kind: string): Promise<ToolDefinition<any>[]> {
@@ -110,7 +135,7 @@ async function runToolsOf(agent: AgentDefinition, kind: string): Promise<ToolDef
   const context = { agent, deps, skills: await loadStageSkills(deps, { ...agent, skills: [] }, null) } as unknown as TaskContext;
   const task = { id: "T-7-001", kind, pbiId: 7, vault: "demo", title: "Task", body: "", data: {} } as unknown as ItemRow;
 
-  return AgentToolset.open(context, { runId: 1 } as unknown as AgentRunSession, task, { repos: repoAccess() as never, guard: DuplicateGuard.none(), depth: 1, writers: preparedWriters(context, task) }).then((toolset) => toolset.tools("first message"));
+  return AgentToolset.open(context, { runId: 1 } as unknown as AgentRunSession, task, { repos: await openedRepos(agent), guard: DuplicateGuard.none(), depth: 1, writers: preparedWriters(context, task) }).then((toolset) => toolset.tools("first message"));
 }
 
 function chatToolsOf(agent: AgentDefinition): ToolDefinition<any>[] {

@@ -19,7 +19,7 @@ export function ClaudeTokenForm({ status }: { status: ProviderStatus | null }) {
       <SettingsHead title="Claude" badge={<ConnectionBadge connected={status?.connected ?? null} />} description="Agents on Claude models run with this token. Run claude setup-token on this PC and paste the token it prints." />
       <div className="settings-body">
         <p className={status?.connected ? "hint" : "hint text-warn"}>{statusLine(status)}</p>
-        <label className="field"><span>Token<small>{hasSaved ? "set; paste a new one to replace it" : "from claude setup-token"}</small></span><input name="token" type="password" autoComplete="off" placeholder={hasSaved ? "•••••••• unchanged" : "sk-ant-oat01-…"} /></label>
+        <label className="field"><span>Token<small>{hasSaved ? "set; paste a new one to replace it" : "from claude setup-token"}</small></span><input name="token" type="password" autoComplete="new-password" placeholder={hasSaved ? "•••••••• unchanged" : "sk-ant-oat01-…"} /></label>
       </div>
       <div className="settings-foot">
         <ResultLine result={saveResult ?? removeResult} />
