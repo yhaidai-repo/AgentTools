@@ -3,6 +3,7 @@ import type { ToolCallOutcomes } from "../models/ToolCallOutcomes";
 import type { OfferedTool } from "../models/OfferedTool";
 import type { ToolCatalogRow } from "../models/ToolCatalogRow";
 import type { ToolOffer } from "../models/ToolOffer";
+import { TOOL_EFFECTS } from "./toolEffects.generated";
 
 // What gives the tools every agent run has (docs, its PBI, write_result, …); the panel lists them first.
 export const EVERY_AGENT = "Every agent";
@@ -17,7 +18,8 @@ const NO_CALLS: ToolCallOutcomes = { calls: 0, ok: 0, refused: 0, denied: 0, fai
 
 /** Every tool the runs and chats were given, plus any other tool called in the period: who has it, its parameters and
  *  its calls in the period; a tool only called takes its description and parameters from `known` (readKnownTools).
- *  Ordered by what gives it, then by name. */
+ *  Whether it reads, writes or deletes comes from its definition (TOOL_EFFECTS), else from its offer. Ordered by what
+ *  gives it, then by name. */
 export function toolCatalog(offers: ToolOffer[], counts: ToolCallCount[], known: OfferedTool[] = []): ToolCatalogRow[] {
   const rows = new Map<string, ToolCatalogRow>();
   const lastOffered = new Map(known.map((tool) => [tool.name, tool]));
@@ -30,7 +32,7 @@ export function toolCatalog(offers: ToolOffer[], counts: ToolCallCount[], known:
     addCount(rows, count, lastOffered);
   }
 
-  return [...rows.values()].map((row) => ({ ...row, holders: row.holders.sort() })).sort(bySourceThenName);
+  return [...rows.values()].map((row) => ({ ...row, holders: row.holders.sort(), annotations: TOOL_EFFECTS[row.name] ?? row.annotations })).sort(bySourceThenName);
 }
 
 export function isOfferedToChats(row: ToolCatalogRow): boolean {
