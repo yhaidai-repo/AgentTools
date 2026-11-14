@@ -8,7 +8,7 @@ import { DevHubClient } from "@powerloom/devhub";
 import { SandboxClient } from "@powerloom/sandbox";
 import { MongoReader } from "@powerloom/mongo";
 import { VaultCaptureCli } from "@powerloom/notes";
-import { SqlReader, SqlWriter } from "@powerloom/sql";
+import { cachedProvisionedHosts, SqlReader, SqlWriter } from "@powerloom/sql";
 import { VaultWriter } from "@powerloom/vault";
 import { PostgresAgentConfigStore, type AgentDefinition, type AgentsGlobal } from "@agenttools/config";
 import { RepoCache, worktreeFolderName, type RuntimeRegistry } from "@agenttools/runtime";
@@ -30,6 +30,7 @@ import { ProviderConnections } from "../providerConnections";
 import { SharedAzureServers } from "./SharedAzureServers";
 import { loadCaptureRules } from "../vaultCapture";
 import { adoFeedCredential, adoFeedHosts } from "../sandbox/adoFeedCredential";
+import { sandboxSqlHosts } from "../sandbox/sandboxSqlHosts";
 import { readBuildCommands } from "../sandbox/buildCommandSettings";
 import { feedCredentialOf, feedHostsOf, readPackageFeeds } from "../sandbox/packageFeeds";
 import { repoGitAuth } from "./env";
@@ -54,7 +55,7 @@ export class AgentDepsFactory {
   readonly usageStore: PostgresUsageStore;
   private readonly shared: SharedDeps;
   private readonly sqlReader = new SqlReader();
-  private readonly sqlWriter = new SqlWriter();
+  private readonly sqlWriter = new SqlWriter(undefined, undefined, cachedProvisionedHosts(sandboxSqlHosts(() => (this.env.sandbox ? this.sandboxClientFor(this.env.sandbox) : null))));
   private readonly mongoReader = new MongoReader();
   // One cache per vault (it remembers when each repo was fetched).
   private readonly repoCaches = new Map<string, RepoCache>();
@@ -243,6 +244,11 @@ export class AgentDepsFactory {
   // The vault's Azure DevOps, read only.
   // The host's sandbox service with the vault's part: its image, its package hosts, its own Azure DevOps feeds signed in
   // by its token and its private feeds by theirs (restores only), its package cache, and its build and test commands.
+  // The host's sandbox service client: one for the host, shared by the vaults' access and the SQL host check.
+  private sandboxClientFor(sandbox: NonNullable<DepsEnv["sandbox"]>): SandboxClient {
+    return this.sandboxClient ??= new SandboxClient(sandbox.url, sandbox.token);
+  }
+
   private async sandboxAccessOf(vault: string): Promise<AgentDeps["sandbox"]> {
     if (!this.env.sandbox) {
       return null;
@@ -256,7 +262,7 @@ export class AgentDepsFactory {
     // A private feed's own token comes first: it wins over the Azure DevOps token for a feed both cover.
     const feeds = [...privateFeeds.map(feedCredentialOf), ...(feed ? [feed] : [])];
     const packageHosts = [...new Set([...settings.packageHosts, ...adoHosts, ...privateFeeds.flatMap(feedHostsOf)])];
-    const client = this.sandboxClient ??= new SandboxClient(this.env.sandbox.url, this.env.sandbox.token);
+    const client = this.sandboxClientFor(this.env.sandbox);
 
     return { client, url: this.env.sandbox.url, feeds, packageHosts, image: settings.image, packageCache: vault, buildCommands: await readBuildCommands(this.db, vault) };
   }

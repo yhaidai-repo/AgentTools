@@ -11,6 +11,7 @@ import type { RestoreResult } from "./models/RestoreResult";
 import type { SqlBackup } from "./models/SqlBackup";
 import type { SqlConnection } from "./models/SqlConnection";
 import type { SqlInstance } from "./models/SqlInstance";
+import type { SqlHostAddress } from "./models/SqlHostAddress";
 import type { SqlInstanceName } from "./models/SqlInstanceName";
 import type { SqlLocalConfig } from "./models/SqlLocalConfig";
 import type { SqlLocalOutcome } from "./models/SqlLocalOutcome";
@@ -65,6 +66,11 @@ export class SqlLocalService {
   /** The vault's instances, or every vault's when `vault` is empty. */
   list(vault: string): Promise<SqlInstance[]> {
     return this.containers.list(vault || null);
+  }
+
+  /** The hosts that may be trusted as a SQL Server PowerLoom started (see SqlContainers.runningHosts), every vault's. */
+  provisionedHosts(): Promise<SqlHostAddress[]> {
+    return this.containers.runningHosts();
   }
 
   async connection(instance: SqlInstanceName): Promise<SqlLocalOutcome<SqlConnection>> {

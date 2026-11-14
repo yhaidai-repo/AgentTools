@@ -123,10 +123,18 @@ export class FakeDocker {
     return new PassThrough();
   }
 
+  // Its address on the network it was created on (compose_default for one the module did not create), unless it has none.
+  private networksOf(container: FakeContainer): Record<string, { IPAddress: string }> {
+    const ip = container.ip === undefined ? `172.18.0.${this.containers.indexOf(container) + 2}` : container.ip;
+    const network = container.options?.HostConfig?.NetworkMode ?? "compose_default";
+
+    return ip === null ? {} : { [network]: { IPAddress: ip } };
+  }
+
   private summaryOf(container: FakeContainer): unknown {
     const ports = container.state === "running" ? publishedPortsOf(container) : [];
 
-    return { Id: `id-${container.name}`, Names: [`/${container.name}`], Labels: container.labels, State: container.state, Created: CREATED_AT, Ports: ports.map((port) => ({ IP: "127.0.0.1", PrivatePort: 1433, PublicPort: port, Type: "tcp" })) };
+    return { Id: `id-${container.name}`, Names: [`/${container.name}`], Labels: container.labels, State: container.state, Created: CREATED_AT, NetworkSettings: { Networks: this.networksOf(container) }, Ports: ports.map((port) => ({ IP: "127.0.0.1", PrivatePort: 1433, PublicPort: port, Type: "tcp" })) };
   }
 
   // One stranger's container that publishes every foreign port; it carries no label, so a labelled lookup never sees it.

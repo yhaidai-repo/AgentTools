@@ -71,6 +71,80 @@ describe("createDevHubTools", () => {
     assert.match(entries[0].request ?? "", /start pos-background with workers ApiBatchProcessQueueWorker/);
   });
 
+  describe("start_stack's profile", () => {
+    const ready = { phase: "ready", running: true, requestedServices: ["pvs-web"], branch: null, startedAt: null, expiresAt: null, exitCode: null, owner: stackOwner(7), services: [{ name: "pvs-web", running: true, url: "http://localhost:5001", log: null, errorLog: null }], output: [] };
+    const status = async () => ({ ok: true as const, value: ready as never });
+
+    it("passes a profile DevHub reports to DevHub as the environment, and names it in the access log", async () => {
+      let sent: Record<string, unknown> = {};
+      const start = async (request: Record<string, unknown>) => {
+        sent = request;
+
+        return { ok: true as const, value: null };
+      };
+      const profiles = async () => ({ ok: true as const, value: ["dev", "local-db", "onprem"] });
+      const { deps, entries } = depsWith({ start: start as never, status, profiles });
+
+      const result = await toolNamed(deps, "start_stack").handler({ services: ["pvs-web"], profile: "local-db" });
+
+      assert.equal(sent.environment, "local-db");
+      assert.match(result.text, /^Ready\./);
+      assert.match(entries[0].request ?? "", /start pvs-web on profile local-db/);
+    });
+
+    it("sends no environment, and asks DevHub for no profiles, when none is named", async () => {
+      let sent: Record<string, unknown> = {};
+      let asked = 0;
+      const start = async (request: Record<string, unknown>) => {
+        sent = request;
+
+        return { ok: true as const, value: null };
+      };
+      const profiles = async () => (asked++, { ok: true as const, value: ["dev"] });
+      const { deps } = depsWith({ start: start as never, status, profiles });
+
+      await toolNamed(deps, "start_stack").handler({ services: ["pvs-web"] });
+
+      assert.equal("environment" in sent, false);
+      assert.equal(asked, 0);
+    });
+
+    it("refuses a profile DevHub does not report, names the ones it does, and starts nothing", async () => {
+      let started = 0;
+      const start = async () => (started++, { ok: true as const, value: null });
+      const profiles = async () => ({ ok: true as const, value: ["dev", "local-db"] });
+      const { deps } = depsWith({ start, status, profiles });
+
+      const result = await toolNamed(deps, "start_stack").handler({ services: ["pvs-web"], profile: "local-dbb" });
+
+      assert.equal(result.isError, true);
+      assert.match(result.text, /DevHub has no profile local-dbb: one of dev, local-db\. Nothing was started\./);
+      assert.equal(started, 0);
+    });
+
+    it("answers DevHub's failure when the profiles can't be read, and starts nothing", async () => {
+      let started = 0;
+      const start = async () => (started++, { ok: true as const, value: null });
+      const profiles = async () => ({ ok: false as const, message: "DevHub doesn't answer", denied: false });
+      const { deps } = depsWith({ start, status, profiles });
+
+      const result = await toolNamed(deps, "start_stack").handler({ services: ["pvs-web"], profile: "local-db" });
+
+      assert.equal(result.isError, true);
+      assert.match(result.text, /DevHub doesn't answer/);
+      assert.equal(started, 0);
+    });
+
+    it("says when to use local-db in the tool's description and on the profile field", () => {
+      const tool = toolNamed(depsWith({}).deps, "start_stack");
+      const profile = (tool.input as Record<string, { description?: string }>).profile;
+
+      assert.match(tool.description, /local-db/);
+      assert.match(profile.description ?? "", /local-db/);
+      assert.match(profile.description ?? "", /Local SQL/);
+    });
+  });
+
   it("stops only as the run's owner", async () => {
     let owner = "";
     const stop = async (name: string) => {

@@ -26,6 +26,24 @@ describe("DevHubClient", () => {
     assert.equal(seen.init?.body, JSON.stringify({ services: ["catalog"], owner: "powerloom-run-7" }));
   });
 
+  it("lists the profiles DevHub reports once each, from its values files, and nothing else", async () => {
+    const seen: { url?: string; init?: RequestInit } = {};
+    const body = JSON.stringify([{ file: "dev", extends: null, secrets: [{ file: "dev", name: "a", state: "set", length: 3, usedBy: [] }, { file: "dev", name: "b", state: "set", length: 3, usedBy: [] }] }, { file: "local-db", extends: "dev", secrets: [] }]);
+
+    const answer = await clientAnswering(200, body, seen).profiles();
+
+    assert.deepEqual(answer, { ok: true, value: ["dev", "local-db"] });
+    assert.equal(seen.url, "http://devhub:1/config/secrets");
+    assert.equal(seen.init?.method, "GET");
+  });
+
+  it("passes a refused or failed profile list on as it is", async () => {
+    const denied = await clientAnswering(401, "").profiles();
+
+    assert.equal(denied.ok, false);
+    assert.equal(!denied.ok && denied.denied, true);
+  });
+
   it("marks a refused token as denied", async () => {
     const answer = await clientAnswering(401, "").status();
 

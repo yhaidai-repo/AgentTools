@@ -1,5 +1,6 @@
 import type sql from "mssql";
 import { MssqlWriteSession } from "./MssqlWriteSession";
+import { answerOrNone, noProvisionedHosts, type ProvisionedHostsSource } from "./provisionedSqlHosts";
 import { failureOf } from "./SqlReader";
 import { localTargetOf, resolvesToLoopback, type HostResolver } from "./localServer";
 import { splitBatches } from "./splitBatches";
@@ -38,6 +39,8 @@ export class SqlWriter {
   constructor(
     private readonly open: SessionOpener = MssqlWriteSession.open,
     private readonly resolveHost?: HostResolver,
+    // PowerLoom's own record of the SQL containers it started: their names count as local, nothing else does.
+    private readonly provisionedHosts: ProvisionedHostsSource = noProvisionedHosts,
   ) {}
 
   async execute(connectionString: string, script: string, options: ExecuteOptions = {}): Promise<SqlExecuteAnswer> {
@@ -53,13 +56,14 @@ export class SqlWriter {
   // The gate in front of every call: the host the driver would connect to, whether this PC resolves it to loopback,
   // then the script.
   private async planOf(connectionString: string, script: string): Promise<WritePlan> {
-    const target = localTargetOf(connectionString);
+    const provisioned = await answerOrNone(this.provisionedHosts);
+    const target = localTargetOf(connectionString, provisioned);
 
     if (!target.ok) {
       return target;
     }
 
-    if (!(await resolvesToLoopback(target.host, undefined, this.resolveHost))) {
+    if (!(await resolvesToLoopback(target.host, provisioned, this.resolveHost))) {
       return { ok: false, message: `Refused: "${target.host}" doesn't resolve to this PC's loopback address. Nothing was run.` };
     }
 

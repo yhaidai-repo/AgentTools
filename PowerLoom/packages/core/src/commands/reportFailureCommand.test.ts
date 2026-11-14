@@ -45,6 +45,31 @@ describe("failure.report", () => {
     assert.deepEqual(inserted, []);
   });
 
+  it("accepts a tool the MCP serves the session besides the commands, such as sql_execute or logs_read", async () => {
+    const served = new Set(["sql_execute", "logs_read", "start_stack"]);
+
+    for (const tool of ["sql_execute", "logs_read"]) {
+      const { context, inserted } = fakeContext();
+
+      const outcome = await reportFailureCommand.run({ ...context, servedTools: served }, reportFailureCommand.input.parse({ ...failure, tool }));
+
+      assert.equal(outcome.ok, true, tool);
+      assert.deepEqual(inserted.map((report) => report.tool), [tool]);
+    }
+  });
+
+  it("still refuses a tool the session is not served, also when others are", async () => {
+    const { context, inserted } = fakeContext();
+    const served = { ...context, servedTools: new Set(["sql_execute"]) };
+
+    const outcome = await reportFailureCommand.run(served, reportFailureCommand.input.parse({ ...failure, tool: "WebSearch" }));
+    const unserved = await reportFailureCommand.run(served, reportFailureCommand.input.parse({ ...failure, tool: "start_stack" }));
+
+    assert.equal(outcome.ok, false);
+    assert.equal(unserved.ok, false);
+    assert.deepEqual(inserted, []);
+  });
+
   it("names the first report when the same cause is reported again the same day", async () => {
     const { context, inserted } = fakeContext();
     const input = reportFailureCommand.input.parse(failure);

@@ -6,7 +6,8 @@ using PowerLoom.SqlIntegration.Features.LocalSql.Models;
 
 namespace PowerLoom.SqlIntegration.Features.LocalSql;
 
-// The containers PowerLoom started, as the sandbox service lists them (GET /sql-local). A host counts only when the
+// The containers PowerLoom started, as the sandbox service vouches for them (GET /sql-local/hosts): running containers under
+// the name their label derives, never a stopped one or a name Docker's DNS wouldn't answer. A host counts only when the
 // service names it: not configured, down, an error or an unreadable answer all mean none, never a guess. The hook is
 // synchronous (the host check runs inside plain validation), so the call uses HttpClient.Send, which needs no
 // sync-over-async. The answer is kept for a few seconds so a burst of checks makes one call.
@@ -68,7 +69,7 @@ public sealed class SandboxProvisionedSqlHosts(IHttpClientFactory clients, IOpti
         using var http = clients.CreateClient(HttpClientName);
         http.Timeout = CallTimeout;
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"{options.Value.Url.TrimEnd('/')}/sql-local");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{options.Value.Url.TrimEnd('/')}/sql-local/hosts");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Value.Token);
 
         using var response = http.Send(request);

@@ -3,6 +3,7 @@ import type Docker from "dockerode";
 import type { ContainerInfo, ContainerInspectInfo } from "dockerode";
 import { HostPorts } from "./HostPorts";
 import type { SqlContainerSpec } from "./models/SqlContainerSpec";
+import type { SqlHostAddress } from "./models/SqlHostAddress";
 import type { SqlInstance } from "./models/SqlInstance";
 import type { SqlInstanceName } from "./models/SqlInstanceName";
 import type { SqlLocalConfig } from "./models/SqlLocalConfig";
@@ -48,6 +49,24 @@ export class SqlContainers {
     const found = containers.flatMap((container) => instancesOf(this.config.ownerPrefix, container))[0];
 
     return found ? succeed(found) : refuse(404, `No Local SQL instance ${labelValueOf(instance)}: provision it first`);
+  }
+
+  /**
+   * The hosts anything else may trust as a SQL Server PowerLoom started, apart from the list above: only a running
+   * container, only when its real name is the one its label derives (a label alone proves nothing: a stopped container, or a
+   * name Docker's DNS doesn't answer, would fall through to the host's resolver), with its address on the instances' network
+   * so that a lookup can be held to it. A container without an address there is left out.
+   */
+  async runningHosts(): Promise<SqlHostAddress[]> {
+    const network = await this.networkName();
+
+    if (!network.ok) {
+      return [];
+    }
+
+    const containers = await this.docker.listContainers({ filters: { label: [labelKeyOf(this.config.ownerPrefix)], status: ["running"] } });
+
+    return containers.flatMap((container) => trustedHostOf(this.config.ownerPrefix, network.value, container));
   }
 
   /** Creates the volumes and the container and starts it; the volumes of an earlier instance of the name are picked up again. `wish`: the host port to publish (see SqlPortWish). */
@@ -345,6 +364,15 @@ function instancesOf(ownerPrefix: string, container: ContainerInfo): SqlInstance
   const instance = instanceOfLabel(container.Labels?.[labelKeyOf(ownerPrefix)]);
 
   return instance ? [{ ...instance, host: containerNameOf(ownerPrefix, instance), state: container.State, createdAt: new Date(container.Created * 1000).toISOString(), hostPort: hostPortOf(ownerPrefix, container) }] : [];
+}
+
+function trustedHostOf(ownerPrefix: string, network: string, container: ContainerInfo): SqlHostAddress[] {
+  const instance = instanceOfLabel(container.Labels?.[labelKeyOf(ownerPrefix)]);
+  const host = instance ? containerNameOf(ownerPrefix, instance) : "";
+  const address = container.NetworkSettings?.Networks?.[network]?.IPAddress ?? "";
+  const isTrusted = host !== "" && container.State === "running" && (container.Names ?? []).includes(`/${host}`) && address !== "";
+
+  return isTrusted ? [{ host, address }] : [];
 }
 
 // The label, not Docker's port list: that is empty while the container is stopped.

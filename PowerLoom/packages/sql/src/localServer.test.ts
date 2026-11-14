@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { localTargetOf, resolvesToLoopback } from "./localServer";
 
+const ADDRESS = "172.18.0.9";
+const record = (...names: string[]) => names.map((name) => ({ name, address: ADDRESS }));
+
 const hostOf = (connectionString: string, provisioned: string[] = []) => {
-  const target = localTargetOf(connectionString, provisioned);
+  const target = localTargetOf(connectionString, record(...provisioned));
 
   return target.ok ? target.host : null;
 };
@@ -82,6 +85,15 @@ describe("localTargetOf", () => {
     assert.equal(hostOf("Server=powerloom-sql-1,1433"), null);
   });
 
+  it("ignores an address in the record: only a name is vouched for, an address needs no record", () => {
+    const provisioned = ["10.0.0.5", "[10.0.0.6]", "fe80::1", "", "  "];
+
+    assert.equal(hostOf("Server=10.0.0.5,1433", provisioned), null);
+    assert.equal(hostOf("Server=10.0.0.6", provisioned), null);
+    assert.equal(hostOf("Server=[fe80::1]", provisioned), null);
+    assert.equal(hostOf("Server=127.0.0.1", provisioned), "127.0.0.1");
+  });
+
   it("does not echo the password when it refuses", () => {
     const target = localTargetOf("Server=10.0.0.5;User ID=reader;Password=hunter2");
 
@@ -92,12 +104,25 @@ describe("localTargetOf", () => {
 });
 
 describe("resolvesToLoopback", () => {
-  it("needs no lookup for an address or a provisioned host", async () => {
+  it("needs no lookup for an address", async () => {
     const neverCalled = async () => { throw new Error("looked up"); };
 
     assert.equal(await resolvesToLoopback("127.0.0.1", [], neverCalled), true);
     assert.equal(await resolvesToLoopback("::1", [], neverCalled), true);
-    assert.equal(await resolvesToLoopback("powerloom-sql-1", ["powerloom-sql-1"], neverCalled), true);
+  });
+
+  it("accepts a provisioned name only when it resolves to exactly the address its record gives", async () => {
+    assert.equal(await resolvesToLoopback("powerloom-sql-1", record("powerloom-sql-1"), async () => [ADDRESS]), true);
+    assert.equal(await resolvesToLoopback("powerloom-sql-1", record("PowerLoom-Sql-1"), async () => [ADDRESS, ADDRESS]), true);
+  });
+
+  it("refuses a provisioned name that resolves to another address, to an extra one, to none, or that fails to resolve", async () => {
+    const provisioned = record("powerloom-sql-1");
+
+    assert.equal(await resolvesToLoopback("powerloom-sql-1", provisioned, async () => ["10.0.0.66"]), false);
+    assert.equal(await resolvesToLoopback("powerloom-sql-1", provisioned, async () => [ADDRESS, "10.0.0.66"]), false);
+    assert.equal(await resolvesToLoopback("powerloom-sql-1", provisioned, async () => []), false);
+    assert.equal(await resolvesToLoopback("powerloom-sql-1", provisioned, async () => { throw new Error("ENOTFOUND"); }), false);
   });
 
   it("accepts localhost when every address it resolves to is loopback", async () => {
