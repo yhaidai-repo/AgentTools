@@ -8,6 +8,7 @@ import { periodStart } from "@/lib/periodStart";
 import { periodOf } from "@/lib/ranges";
 import { loadRunCounts } from "@/lib/runCounts";
 import { loadSubscriptionStatus } from "@/lib/subscription";
+import { providersInUse, statusesInUse } from "@/lib/subscriptionProviders";
 import { AgentsTable } from "./AgentsTable";
 import { SubscriptionMeters } from "./SubscriptionMeters";
 
@@ -18,6 +19,7 @@ export async function OverviewTab({ vault, params, tabs, paused }: { vault: stri
   const range = periodOf(params.range);
   const since = await periodStart(range, vault);
   const agents = withoutRetiredAgents(await getAgentConfig().list());
+  const statuses = statusesInUse(await loadSubscriptionStatus(), providersInUse(agents));
 
   return (
     <>
@@ -25,7 +27,7 @@ export async function OverviewTab({ vault, params, tabs, paused }: { vault: stri
         {tabs}
         <div className="tab-filters"><PeriodPicker value={range} path="/agents" keep={{ tab: "overview" }} /></div>
       </div>
-      <SubscriptionMeters statuses={await loadSubscriptionStatus()} />
+      <SubscriptionMeters statuses={statuses} />
       <AgentsTable agents={agents} totals={await loadAgentTotals(since, vault)} counts={await loadRunCounts(since, vault)} spentToday={await spentTodayByAgent(agents.map((agent) => agent.id))} range={range} paused={paused} />
     </>
   );
