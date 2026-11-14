@@ -29,7 +29,7 @@ export const saveScheduleCommand: Command<SaveScheduleInput, SavedSchedule> = {
     vault: vaultInput.nullable().default(null).describe("A new schedule's vault; a changed one keeps its own"),
     name: z.string().trim().min(1).max(120).describe("The schedule's name, also its tasks' title"),
     cron: z.string().trim().min(1).describe("When it ticks, e.g. 0 7 * * 1"),
-    enabled: z.boolean().default(true),
+    enabled: z.boolean().default(true).describe("Whether it ticks (default on)"),
     type: taskFields.type,
     description: taskFields.description,
     pbi: taskFields.pbi,

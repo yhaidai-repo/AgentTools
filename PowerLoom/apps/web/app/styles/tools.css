@@ -197,10 +197,11 @@
   gap: 14px;
 }
 
-/* Name, type, text: the items share the list's columns, so the types line up under each other. */
+/* Name, type, text: the items share the list's columns, so the types line up under each other. A long type (an enum of
+   many values) wraps within a third of the width instead of pushing the text out of the panel. */
 :where(.ui-views) .tool-params {
   display: grid;
-  grid-template-columns: max-content max-content minmax(0, 1fr);
+  grid-template-columns: max-content fit-content(33%) minmax(0, 1fr);
   gap: 4px 14px;
   margin: 0;
   padding: 0;
@@ -217,6 +218,8 @@
 }
 
 :where(.ui-views) .param-type {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font: 12px var(--font-mono);
   color: var(--faint);
 }

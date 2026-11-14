@@ -10,7 +10,9 @@ import { limitInput, vaultInput } from "./inputs";
 const MAX_TEXT_CHARS = 2000;
 
 const input = z.object({
-  id: z.number().int().positive().describe("The run's number, e.g. 2716 for RUN-2716"),
+  run: z.number().int().positive().optional().describe("The run's number, e.g. 2716 for RUN-2716"),
+  // The input's first name (user decision 2026-11-14 renamed it): agents, prompts and replays may still send it.
+  id: z.number().int().positive().optional().describe("Deprecated: the old name of run"),
   vault: vaultInput,
   kind: z.enum(TRACE_EVENT_KINDS).optional().describe("Only events of this type: phase, text, tool_call, tool_result, usage, result, error, rate_limit, session_start, session_progress, session_end or tool_progress"),
   limit: limitInput(500, 200),
@@ -39,13 +41,19 @@ export const getRunEventsCommand: Command<RunEventsInput, { total: number; event
       return { ok: false, error: "Run traces aren't available here." };
     }
 
-    const found = await loadRun(context.db, input.id, input.vault);
+    const runId = input.run ?? input.id;
 
-    if (!found) {
-      return { ok: false, error: `${runRef(input.id)} isn't in vault ${input.vault}.` };
+    if (runId === undefined) {
+      return { ok: false, error: "Name the run: run, e.g. 2716 for RUN-2716." };
     }
 
-    const events = (await context.usage.trace(String(input.id))).filter((event) => !input.kind || event.type === input.kind);
+    const found = await loadRun(context.db, runId, input.vault);
+
+    if (!found) {
+      return { ok: false, error: `${runRef(runId)} isn't in vault ${input.vault}.` };
+    }
+
+    const events = (await context.usage.trace(String(runId))).filter((event) => !input.kind || event.type === input.kind);
     const page = events.slice(input.offset, input.offset + input.limit);
 
     return { ok: true, value: { total: events.length, events: page.map(entryOf) } };

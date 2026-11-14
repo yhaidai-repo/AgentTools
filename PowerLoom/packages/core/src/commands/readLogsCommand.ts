@@ -10,7 +10,7 @@ const HOUR_MS = 60 * 60 * 1000;
 const input = z.object({
   hours: z.number().int().min(1).max(336).default(24).describe("How far back, in hours (up to 14 days, the log's retention)"),
   service: z.enum(["backend", "runner", "mcp"]).optional().describe("Only one service's: backend (the .NET API, dispatch, syncs), runner (agent runs), mcp (chats)"),
-  level: z.enum(["warn", "error"]).optional(),
+  level: z.enum(["warn", "error"]).optional().describe("Only this level: warn or error; left out, both"),
   run: z.number().int().positive().optional().describe("Only what was logged about this run, e.g. 2716 for RUN-2716"),
   task: z.string().trim().min(1).optional().describe("Only what was logged about this task, e.g. AT-38519-002"),
   search: z.string().trim().min(1).optional().describe("Only entries whose text contains this"),

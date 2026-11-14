@@ -10,7 +10,7 @@ export const enableRepoCommand: Command<{ vault: string; id: string; enabled: bo
   input: z.object({
     vault: vaultInput,
     id: z.string().trim().min(1).describe("The repo's id, as settings_get lists it"),
-    enabled: z.boolean(),
+    enabled: z.boolean().describe("True to switch the repo on, false to switch it off"),
   }),
   async run(context, input) {
     return mapOutcome(await context.powerloom.setRepoEnabled(input.vault, input.id, input.enabled), () => ({ id: input.id, enabled: input.enabled }));

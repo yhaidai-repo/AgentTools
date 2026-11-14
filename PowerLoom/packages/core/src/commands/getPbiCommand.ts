@@ -8,7 +8,7 @@ export const getPbiCommand: Command<{ link: string }, PbiOverview> = {
   name: "pbi.get",
   effect: "read",
   description: "Read a PBI by its Azure DevOps or PowerLoom link, #id or id: fields, ADO state, pipeline status, parent, child items, bug record, repos, skills and note path. A child item's parent is the PBI whose branch it is worked on.",
-  input: z.object({ link: z.string().trim().min(1) }),
+  input: z.object({ link: z.string().trim().min(1).describe("The PBI's Azure DevOps or PowerLoom link, #id or id, e.g. 38519") }),
   async run(context, input) {
     const adoId = parsePbiReference(input.link);
 

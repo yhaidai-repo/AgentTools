@@ -12,8 +12,8 @@ export const editTaskCommand: Command<TaskEdit, { itemId: string }> = {
   description: "Change an agent task's title and description (both, as the New task form takes them) while it isn't running: open, blocked or done. It doesn't run the task again; task_rerun does. Read it with task_get first, show the user the new text and save after their yes.",
   input: z.object({
     adoId: z.number().int().positive().nullable().describe("The task's PBI, or null for a task without one"),
-    itemId: z.string().trim().min(1),
-    title: z.string().trim().min(1).max(120),
+    itemId: z.string().trim().min(1).describe("The task's id, e.g. RT-38519-003"),
+    title: z.string().trim().min(1).max(120).describe("The task's new title"),
     description: z.string().trim().min(1).max(IMPLEMENT_TEXT_MAX).describe("The task's new text: up to 4,000 characters, up to 20,000 for an implementation or a fix task"),
   }),
   async run(context, input) {

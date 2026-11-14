@@ -8,6 +8,15 @@ function count(tool: string, ok: number, failed: number, callers: string[]): Too
 }
 
 describe("toolCatalog", () => {
+  it("gives a tool only seen in calls its description and parameters from when it was last offered", () => {
+    const parameters = [{ name: "url", type: "string", required: true, description: "The page" }];
+    const known = [{ name: "save_document_notes", summary: "Save what a web page says.", source: EVERY_AGENT, parameters, annotations: { readOnly: false } }];
+
+    const [row] = toolCatalog([], [count("save_document_notes", 1, 0, ["better-research"])], known);
+
+    assert.deepEqual([row.summary, row.source, row.holders, row.parameters, row.annotations], ["Save what a web page says.", SEEN_IN_CALLS_ONLY, [], parameters, { readOnly: false }]);
+  });
+
   it("lists every offered tool once with its holders, unused ones included, and tools only seen in calls last", () => {
     const offers = [
       { holder: "better-research", offeredAt: "", tools: [{ name: "write_result", summary: "Record the result.", source: EVERY_AGENT }, { name: "sql_query", summary: "Run one query.", source: "Read SQL (SQL Server)" }] },

@@ -27,7 +27,7 @@ function listSecretNamesTool(deps: AgentDeps, context: OutsideAccessContext, bro
     annotations: { readOnly: true },
     description: "List the names of the dev-secrets values DevHub holds for you (never their values): users, passwords, API keys, URLs. Use a name in browser_type_secret or as {{secret:<name>}} in http_request.",
     input: {},
-    resource: () => resourceOf(browser, "secret-names"),
+    resource: () => secretNamesResource(browser, devHub),
     request: () => "list secret names",
     handler: async () => {
       if (!devHub) {
@@ -86,6 +86,11 @@ async function sendRequest(browser: BrowserAccess, devHub: DevHubAccess | null, 
 
 function failure(answer: { message: string; denied: boolean }): OutsideToolResult {
   return { text: answer.message, isError: true, denied: answer.denied };
+}
+
+// The names come from DevHub, so the call is DevHub's; without DevHub it fails before reaching anything.
+function secretNamesResource(browser: BrowserAccess, devHub: DevHubAccess | null): OutsideResource {
+  return devHub ? { kind: "localStack", resource: "secret-names", target: devHub.url } : resourceOf(browser, "secret-names");
 }
 
 function resourceOf(browser: BrowserAccess, resource: string): OutsideResource {
