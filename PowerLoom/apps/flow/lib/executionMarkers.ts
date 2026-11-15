@@ -76,5 +76,5 @@ function gateOutOf(connector: DiagramConnector, steps: ReadonlyMap<string, GateF
 }
 
 function gateAt(connector: DiagramConnector, nodeId: string, reviewId: string): GateOnLine {
-  return { id: `${connector.id}:${nodeId}`, nodeId, reviewId, x: (connector.x1 + connector.x2) / 2, y: (connector.y1 + connector.y2) / 2 };
+  return { id: `${connector.id}:${nodeId}`, nodeId, reviewId, x: connector.midpoint.x, y: connector.midpoint.y };
 }

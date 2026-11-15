@@ -1,10 +1,11 @@
 import type { ArcLine } from "@/models/ArcLine";
+import type { ArcShape } from "@/models/ArcShape";
 import type { Area } from "@/models/Area";
 import type { Point } from "@/models/Point";
 import { EDGE_CONTROLS_SIZE, edgeControlsPlace } from "./edgeControls";
-import { ARC_CORNER_RADIUS, arcLineOf, isBackwards } from "./loopArc";
+import { ARC_CORNER_RADIUS, CANVAS_ARC, arcLineOf, isBackwards } from "./loopArc";
 import { CHIP_CARD_MARGIN, LOOP_CHIP_SIZE } from "./loopChipRoom";
-import { overlapArea, rectanglesOverlap } from "./rectangles";
+import { grown, overlapArea, rectanglesOverlap } from "./rectangles";
 import { NODE_HEIGHT } from "./workspace";
 
 // Where a loop's chip sits: on the path of the call that closes the loop, on a spot no card covers and the call's controls (shown
@@ -20,11 +21,11 @@ const CURVATURE = 0.25;
  * The centre of the chip for the call from `source` (the handle on the deciding card's right side) back to `target` (the handle on
  * the first card's left side). A backwards call, as in a row of cards, is an arc: the chip sits on its far line, at the middle or
  * the free spot nearest it. A forward call is a curve: the chip takes the point of it nearest its midpoint that is clear of every
- * card and of the call's controls, else just above (or below) the midpoint.
+ * card and of the call's controls, else just above (or below) the midpoint. The arc is fitted to `shape` (the canvas's by default).
  */
-export function loopChipPlace(source: Point, target: Point, cards: readonly Area[]): Point {
+export function loopChipPlace(source: Point, target: Point, cards: readonly Area[], shape: ArcShape = CANVAS_ARC): Point {
   if (isBackwards(source, target)) {
-    return arcChipPlace(arcLineOf(source, target), cards);
+    return arcChipPlace(arcLineOf(source, target, shape), cards);
   }
 
   const obstacles = [...cards.map((card) => grown(card, CHIP_CARD_MARGIN)), edgeControlsArea(source, target)];
@@ -95,8 +96,4 @@ function edgeControlsArea(source: Point, target: Point): Area {
   const top = edgeControlsPlace(source, target);
 
   return { x: top.x - EDGE_CONTROLS_SIZE.width / 2, y: top.y, width: EDGE_CONTROLS_SIZE.width, height: EDGE_CONTROLS_SIZE.height };
-}
-
-function grown(area: Area, by: number): Area {
-  return { x: area.x - by, y: area.y - by, width: area.width + 2 * by, height: area.height + 2 * by };
 }

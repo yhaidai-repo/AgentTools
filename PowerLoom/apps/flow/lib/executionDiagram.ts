@@ -1,12 +1,19 @@
+import { storedLoopsOf } from "@powerloom/core/src/flowLoops";
+import type { FlowLoop } from "@powerloom/core/src/models/FlowLoop";
+import type { Area } from "@/models/Area";
 import type { DiagramCard } from "@/models/DiagramCard";
 import type { DiagramConnector } from "@/models/DiagramConnector";
 import type { DiagramLayout } from "@/models/DiagramLayout";
+import type { DiagramLoopChip } from "@/models/DiagramLoopChip";
 import type { SavedDefinition, SavedEdge } from "@/models/FlowDefinition";
+import { diagramLoopChipPlace, diagramRouteOf } from "./diagramRoutes";
+import { LOOP_CHIP_SIZE } from "./loopChipRoom";
 import { topologicalOrder } from "./stations";
 
 // The diagram of an execution card on the Executions page: a fixed left-to-right layout in the order the flow runs its
 // steps, independent of the editor's saved positions. A step sits one column after the latest step that feeds it, so
-// steps that run in parallel stack in one column, each column centred on the tallest.
+// steps that run in parallel stack in one column, each column centred on the tallest. The connections run as the canvas's
+// do (lib/diagramRoutes); the diagram grows only by what a loop's arc and chip, or a lane past the cards, reach beyond them.
 
 export const CARD_WIDTH = 156;
 export const CARD_HEIGHT = 66;
@@ -14,13 +21,13 @@ export const CARD_HEIGHT = 66;
 const COLUMN_GAP = 80;
 const ROW_GAP = 20;
 
+// Laid out twice: the first pass finds how far the routes and chips reach beyond the cards, the second moves the cards by that much.
 export function diagramLayoutOf(definition: SavedDefinition): DiagramLayout {
-  const columns = diagramColumnsOf(definition);
-  const height = Math.max(0, ...columns.map((column) => columnHeight(column.length)));
-  const agents = new Map(definition.nodes.map((node) => [node.id, node.agent]));
-  const cards = columns.flatMap((column, index) => columnCards(column, columnX(index), height, agents));
+  const unmoved = cardsOf(definition);
+  const room = roomOf(unmoved, drawingOf(definition, unmoved));
+  const cards = unmoved.map((card) => ({ ...card, x: card.x - room.x, y: card.y - room.y }));
 
-  return { width: diagramWidth(columns.length), height, cards, connectors: connectorsOf(definition.edges, cards) };
+  return { width: room.width, height: room.height, cards, ...drawingOf(definition, cards) };
 }
 
 /** The node ids by column, left to right; within a column in the flow's run order. */
@@ -48,22 +55,68 @@ function columnCards(column: readonly string[], x: number, height: number, agent
   return column.map((nodeId, row) => ({ nodeId, agentId: agents.get(nodeId) ?? nodeId, x, y: rowY(row, column.length, height) }));
 }
 
-function connectorsOf(edges: readonly SavedEdge[], cards: readonly DiagramCard[]): DiagramConnector[] {
-  const spots = new Map(cards.map((card) => [card.nodeId, card]));
+function cardsOf(definition: SavedDefinition): DiagramCard[] {
+  const columns = diagramColumnsOf(definition);
+  const height = Math.max(0, ...columns.map((column) => columnHeight(column.length)));
+  const agents = new Map(definition.nodes.map((node) => [node.id, node.agent]));
 
-  return edges.flatMap((edge) => connectorOf(edge, spots.get(edge.from), spots.get(edge.to)));
+  return columns.flatMap((column, index) => columnCards(column, columnX(index), height, agents));
 }
 
-function connectorOf(edge: SavedEdge, from: DiagramCard | undefined, to: DiagramCard | undefined): DiagramConnector[] {
+/** The connections and the loop chips, routed past the cards where they stand. */
+function drawingOf(definition: SavedDefinition, cards: readonly DiagramCard[]): Pick<DiagramLayout, "connectors" | "loops"> {
+  const areas = new Map(cards.map((card) => [card.nodeId, cardArea(card)]));
+
+  return { connectors: definition.edges.flatMap((edge) => connectorOf(edge, areas)), loops: storedLoopsOf(definition).flatMap((loop) => loopChipOf(loop, definition.edges, areas)) };
+}
+
+function connectorOf(edge: SavedEdge, areas: ReadonlyMap<string, Area>): DiagramConnector[] {
+  const from = areas.get(edge.from);
+  const to = areas.get(edge.to);
+
   if (!from || !to) {
     return [];
   }
 
-  return [{ id: edge.id, kind: edge.kind, from: edge.from, to: edge.to, x1: from.x + CARD_WIDTH, y1: from.y + CARD_HEIGHT / 2, x2: to.x, y2: to.y + CARD_HEIGHT / 2 }];
+  const route = diagramRouteOf(from, to, [...areas.values()]);
+
+  return [{ id: edge.id, kind: edge.kind, from: edge.from, to: edge.to, path: route.path, midpoint: route.midpoint, bounds: route.bounds }];
 }
 
-function diagramWidth(columnCount: number): number {
-  return columnCount * CARD_WIDTH + Math.max(0, columnCount - 1) * COLUMN_GAP;
+function loopChipOf(loop: FlowLoop, edges: readonly SavedEdge[], areas: ReadonlyMap<string, Area>): DiagramLoopChip[] {
+  const closing = edges.find((edge) => edge.id === loop.closingEdge);
+  const from = closing ? areas.get(closing.from) : undefined;
+  const to = closing ? areas.get(closing.to) : undefined;
+
+  if (!from || !to) {
+    return [];
+  }
+
+  const spot = diagramLoopChipPlace(from, to, [...areas.values()]);
+
+  return [{ edgeId: loop.closingEdge, max: loop.max, x: spot.x, y: spot.y }];
+}
+
+// Everything the diagram draws: the cards, the routes (an arc swings past the cards' outer edge) and the chips.
+function roomOf(cards: readonly DiagramCard[], drawing: Pick<DiagramLayout, "connectors" | "loops">): Area {
+  const reached = [...cards.map(cardArea), ...drawing.loops.map(chipArea), ...drawing.connectors.map((connector) => connector.bounds)];
+
+  return reached.length === 0 ? { x: 0, y: 0, width: 0, height: 0 } : enclosing(reached);
+}
+
+function enclosing(areas: readonly Area[]): Area {
+  const x = Math.min(...areas.map((area) => area.x));
+  const y = Math.min(...areas.map((area) => area.y));
+
+  return { x, y, width: Math.max(...areas.map((area) => area.x + area.width)) - x, height: Math.max(...areas.map((area) => area.y + area.height)) - y };
+}
+
+function cardArea(card: DiagramCard): Area {
+  return { x: card.x, y: card.y, width: CARD_WIDTH, height: CARD_HEIGHT };
+}
+
+function chipArea(chip: DiagramLoopChip): Area {
+  return { x: chip.x - LOOP_CHIP_SIZE.width / 2, y: chip.y - LOOP_CHIP_SIZE.height / 2, width: LOOP_CHIP_SIZE.width, height: LOOP_CHIP_SIZE.height };
 }
 
 function columnX(index: number): number {

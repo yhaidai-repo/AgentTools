@@ -107,13 +107,26 @@
   pointer-events: none;
 }
 
-.execution-diagram-lines line {
+.execution-diagram-lines > path {
   stroke: var(--faint);
   stroke-width: 1.5;
 }
 
-.execution-diagram-lines line.optional {
+.execution-diagram-lines > path.optional {
   stroke-dasharray: 7 5;
+}
+
+.exec-loop-chip {
+  position: absolute;
+  z-index: 1;
+  padding: 1px 8px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
 }
 
 .execution-diagram-lines marker path {

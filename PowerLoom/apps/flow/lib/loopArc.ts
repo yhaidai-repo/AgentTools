@@ -1,5 +1,6 @@
 import { getBezierPath } from "@xyflow/react";
 import type { ArcLine } from "@/models/ArcLine";
+import type { ArcShape } from "@/models/ArcShape";
 import type { ArcSide } from "@/models/ArcSide";
 import type { EdgeEnds } from "@/models/EdgeEnds";
 import type { EdgeRoute } from "@/models/EdgeRoute";
@@ -21,10 +22,13 @@ export const ARC_CLEARANCE = LOOP_CHIP_SIZE.height / 2 + CHIP_CARD_MARGIN;
 /** Half the clearance, so a corner fits between a card and the arc's leg. */
 export const ARC_CORNER_RADIUS = ARC_CLEARANCE / 2;
 
-/** The path of the connection from the source's handle to the target's, and its middle; `side` is set when the path is an arc. */
-export function edgeRoute(ends: EdgeEnds): EdgeRoute {
+/** The canvas's arcs: around its cards, on the side arcSide picks. */
+export const CANVAS_ARC: ArcShape = { card: { width: NODE_WIDTH, height: NODE_HEIGHT } };
+
+/** The path of the connection from the source's handle to the target's, and its middle; `side` is set when the path is an arc (fitted to `shape`). */
+export function edgeRoute(ends: EdgeEnds, shape: ArcShape = CANVAS_ARC): EdgeRoute {
   if (isBackwards(ends.source, ends.target)) {
-    return arcRoute(ends.source, ends.target);
+    return arcRoute(ends.source, ends.target, shape);
   }
 
   return bezierRoute(ends);
@@ -45,31 +49,31 @@ function bezierRoute({ source, target, sourcePosition, targetPosition }: EdgeEnd
   return { path, midpoint: { x, y }, side: null };
 }
 
-function arcRoute(source: Point, target: Point): EdgeRoute {
-  const line = arcLineOf(source, target);
+function arcRoute(source: Point, target: Point, shape: ArcShape): EdgeRoute {
+  const line = arcLineOf(source, target, shape);
 
   return { path: arcPath(source, target, line), midpoint: { x: (line.leftX + line.rightX) / 2, y: line.farY }, side: line.side };
 }
 
 /** Where the arc of a backwards connection from `source` to `target` runs: its legs, clear of both cards, and its far line. */
-export function arcLineOf(source: Point, target: Point): ArcLine {
-  const side = arcSide(source, target);
+export function arcLineOf(source: Point, target: Point, shape: ArcShape = CANVAS_ARC): ArcLine {
+  const side = shape.side ?? arcSide(source, target);
 
   return {
     side,
-    rightX: Math.max(source.x, target.x + NODE_WIDTH) + ARC_CLEARANCE,
-    leftX: Math.min(source.x - NODE_WIDTH, target.x) - ARC_CLEARANCE,
-    farY: outerY(source, target, side)
+    rightX: Math.max(source.x, target.x + shape.card.width) + ARC_CLEARANCE,
+    leftX: Math.min(source.x - shape.card.width, target.x) - ARC_CLEARANCE,
+    farY: outerY(source, target, side, shape.card.height)
   };
 }
 
 /** The line the arc runs along past the cards: clear of the top of the higher card, or of the bottom of the lower one. */
-function outerY(source: Point, target: Point, side: ArcSide): number {
+function outerY(source: Point, target: Point, side: ArcSide, cardHeight: number): number {
   if (side === "above") {
-    return Math.min(source.y, target.y) - NODE_HEIGHT / 2 - ARC_CLEARANCE;
+    return Math.min(source.y, target.y) - cardHeight / 2 - ARC_CLEARANCE;
   }
 
-  return Math.max(source.y, target.y) + NODE_HEIGHT / 2 + ARC_CLEARANCE;
+  return Math.max(source.y, target.y) + cardHeight / 2 + ARC_CLEARANCE;
 }
 
 // Leaves the source going right, runs out to the right leg, up (above) or down (below) it, back along the far line, then down or up
