@@ -15,6 +15,11 @@ export function heldReasonsOf(step: Pick<StepView, "heldBy"> | undefined): strin
 
 type GateFacts = Pick<StepView, "awaitsApproval" | "heldBy">;
 
+/** Why a blocked step's task is blocked (every reason it carries); null while it isn't blocked. */
+export function blockedReasonsOf(step: Pick<StepView, "status" | "heldBy"> | undefined): string[] | null {
+  return step?.status === "blocked" ? (step.heldBy ?? []) : null;
+}
+
 /**
  * The person's task a step waits for: the review its task depends on, else the first task the dispatcher names in its
  * "Waiting for you: Q-1, HT-2" hold (a question or a human task its run asked, which is no dependency); undefined while
@@ -40,6 +45,22 @@ export function gatesOnLines(connectors: readonly DiagramConnector[], steps: Rea
   const fed = new Set(required.map((connector) => connector.to));
 
   return required.flatMap((connector) => [...gateInto(connector, steps), ...gateOutOf(connector, steps, fed)]);
+}
+
+/**
+ * The steps that wait for a person's task with no connection to carry the marker (a one-step flow, a step joined only by
+ * optional calls), by node, with that task: their card shows the marker beside its dots instead.
+ */
+export function gatesBesideCards(steps: readonly (GateFacts & { nodeId: string })[], gates: readonly GateOnLine[]): Map<string, string> {
+  const onLines = new Set(gates.map((gate) => gate.nodeId));
+
+  return new Map(steps.filter((step) => !onLines.has(step.nodeId)).flatMap(personTaskEntry));
+}
+
+function personTaskEntry(step: GateFacts & { nodeId: string }): [string, string][] {
+  const personTask = personTaskOf(step);
+
+  return personTask === undefined ? [] : [[step.nodeId, personTask]];
 }
 
 function gateInto(connector: DiagramConnector, steps: ReadonlyMap<string, GateFacts>): GateOnLine[] {

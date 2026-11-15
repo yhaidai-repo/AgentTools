@@ -175,6 +175,42 @@
   border-color: var(--warn);
 }
 
+/* The gate marker beside a step's dots, for a step no connection can carry it on (a one-step flow). */
+.exec-gate.beside {
+  position: relative;
+  z-index: auto;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  transform: none;
+}
+
+.exec-gate.beside::before {
+  inset: 2px;
+}
+
+/* A blocked step's mark beside its dots: an amber "!" in a round tint, the reasons on hover. */
+.exec-blocked {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  font: 700 10px var(--font-mono);
+  line-height: 1;
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, var(--surface-solid));
+  border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent);
+  border-radius: 50%;
+  cursor: help;
+}
+
+.exec-blocked:hover,
+.exec-blocked:focus-visible {
+  border-color: var(--warn);
+  outline: none;
+}
+
 .run-dots-more {
   font: 10px var(--font-mono);
   color: var(--muted);
