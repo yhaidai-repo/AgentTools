@@ -180,6 +180,44 @@ describe("hand_off", () => {
     assert.deepEqual(handoffs[1].refs.items, ["ID-1"]);
   });
 
+  it("adds no dependency for an existing open question it only names, and refuses it in depends_on", async () => {
+    const { tasks, tool } = setup();
+    const { db, items } = recordingDb();
+    const implement = { to: "implement", intent: "continue", gate: "none", title: "Implement the plan" };
+
+    const refused = await tool.handler(handOff({ ...implement, depends_on: ["Q-26885-001"] }));
+    await tool.handler(handOff({ ...implement, package: { body: "The team's question Q-26885-001 is still open.", results: [], items: ["Q-26885-001"], notes: [] } }));
+    await commitCreatedTasks(db, CONTEXT, tasks);
+
+    assert.equal(refused.isError, true);
+    assert.match(refused.text, /depends_on "Q-26885-001" existed before your run: name it in package\.items for the receiver to read, or in blocked_by/);
+    assert.deepEqual(tasks.map((task) => task.dependsOn), [[]]);
+    assert.deepEqual(items[0].data.dependsOn, []);
+  });
+
+  it("keeps a dependency on what the run made and on an earlier item the agent marks as blocking", async () => {
+    const { tasks, tool } = setup();
+    const { db, items } = recordingDb();
+
+    await tool.handler(handOff());
+    await tool.handler(handOff({ to: "implement", intent: "continue", gate: "none", title: "Implement the plan", depends_on: ["new:1"], blocked_by: ["Q-26885-001"] }));
+    const notAnItem = await tool.handler(handOff({ to: "research", intent: "continue", gate: "none", title: "Research", blocked_by: ["new:1"] }));
+    await commitCreatedTasks(db, CONTEXT, tasks);
+
+    assert.match(notAnItem.text, /blocked_by "new:1" is not the id of an existing item: a task or hand-off you made in this run goes in depends_on/);
+    assert.deepEqual(items[1].data.dependsOn, ["ID-1", "Q-26885-001"]);
+  });
+
+  it("drops an earlier item from depends_on when it takes a call from before the rule again on resume", async () => {
+    const { tasks, tool } = setup();
+    const { blocked_by: _none, ...earlier } = z.object(tool.input).parse(handOff({ to: "implement", intent: "continue", gate: "none", depends_on: ["Q-26885-001"] }));
+
+    const replayed = await tool.replayHandler!(earlier);
+
+    assert.equal(replayed.isError, undefined);
+    assert.deepEqual(tasks.map((task) => task.dependsOn), [[]]);
+  });
+
   it("keeps a question for a person short and the package apart, in the item's handoffContext and the hand-off row", async () => {
     const { tasks, tool } = setup();
     const { db, items, handoffs } = recordingDb();

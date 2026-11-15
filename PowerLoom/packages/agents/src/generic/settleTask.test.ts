@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { RunHandoff } from "@powerloom/core";
+import { agentRun, localItem, type PowerLoomDb } from "@powerloom/db";
+import { PgDialect } from "drizzle-orm/pg-core";
 import type { ResultDraft } from "../result/models/ResultDraft";
-import { decideSettlement, type SettlementInput } from "./settleTask";
+import type { WriterSettlement } from "../toolset/models/WriterSettlement";
+import { decideSettlement, settleTask, type SettlementInput } from "./settleTask";
 
 function result(status: ResultDraft["status"], body = "# Summary line", waitingFor: string[] = []): ResultDraft {
   return { status, body, data: null, evidence: [], waitingFor };
@@ -125,9 +128,85 @@ describe("decideSettlement", () => {
     assert.equal((settled.kind === "block" ? settled.reason : "").match(/hand_off to implement/g)?.length, 1);
   });
 
+  it("releases an unfinished run that names only items closed already, instead of blocking it for a person", () => {
+    const settled = decideSettlement(input({ result: result("blocked", "Waiting for HT-26885-003", ["HT-26885-003"]), closedWaitingFor: ["HT-26885-003"] }));
+
+    assert.deepEqual(settled, { kind: "release", closed: ["HT-26885-003"] });
+  });
+
+  it("waits only for the open items when the run names closed ones too, and ends a complete run done", () => {
+    const partial = decideSettlement(input({ result: result("partial", "x", ["HT-1-003", "Q-1-004"]), openWaitingFor: ["Q-1-004"], closedWaitingFor: ["HT-1-003"] }));
+    const complete = decideSettlement(input({ result: result("complete", "x", ["HT-1-003"]), closedWaitingFor: ["HT-1-003"] }));
+
+    assert.deepEqual(partial, { kind: "wait", ids: ["Q-1-004"], reason: null });
+    assert.deepEqual(complete, { kind: "done" });
+  });
+
   it("blocks an unfinished run with nothing to wait for, with its one-line summary", () => {
     const settled = decideSettlement(input({ result: result("blocked", "\n# Waits for the facility list\n\nDetails") }));
 
     assert.deepEqual(settled, { kind: "block", reason: "The run ended blocked with nothing to wait for: Waits for the facility list. Settle what it names, then Re-run." });
+  });
+});
+
+const OPEN = ["open", "in-progress", "blocked", "draft"];
+
+// The items by id with their status, the task's own row, and what the settlement writes: each select answers from the items
+// whose ids its predicate names (the task itself never counts, as the queries leave it out).
+function settlingDb(task: Record<string, unknown>, statuses: Record<string, string>) {
+  const dialect = new PgDialect();
+  const writes: { table: unknown; changes: Record<string, unknown> }[] = [];
+  const named = (predicate: never) => dialect.sqlToQuery(predicate).params.filter((param): param is string => typeof param === "string" && param in statuses);
+  const rowsOf = (shape: Record<string, unknown> | undefined, predicate: never) => {
+    if (!shape) {
+      return [task];
+    }
+
+    const ids = named(predicate);
+
+    return "status" in shape ? ids.filter((id) => !OPEN.includes(statuses[id])).map((id) => ({ id, status: statuses[id] })) : ids.filter((id) => OPEN.includes(statuses[id])).map((id) => ({ id }));
+  };
+  const db = {
+    select: (shape?: Record<string, unknown>) => ({ from: (table: unknown) => ({ where: (predicate: never) => {
+      const rows = table === localItem ? rowsOf(shape, predicate) : [];
+
+      return Object.assign(Promise.resolve(rows), { orderBy: async () => rows });
+    } }) }),
+    update: (table: unknown) => ({ set: (changes: Record<string, unknown>) => ({ where: async () => {
+      writes.push({ table, changes });
+    } }) }),
+    insert: () => ({ values: async () => undefined }),
+    transaction: async (work: (tx: unknown) => Promise<void>) => work(db),
+  } as unknown as PowerLoomDb;
+
+  return { db, writes };
+}
+
+const TASK = { id: "XT-26885-004", status: "in-progress", data: {}, heldBy: [] } as never;
+const testWaits = (ids: string[]): WriterSettlement => ({ kind: "waits", ids, reason: "The test waits for its blocking items" });
+
+describe("settleTask", () => {
+  it("puts a task back to open without a hold when everything its run named is done already", async () => {
+    const { db, writes } = settlingDb(TASK, { "HT-26885-003": "done" });
+
+    const settled = await settleTask(db, TASK, 7, { outcome: "success", result: result("blocked", "Waiting for HT-26885-003", ["HT-26885-003"]), writers: [] });
+
+    const items = writes.filter((write) => write.table === localItem).map((write) => write.changes);
+
+    assert.deepEqual(settled, { kind: "release", closed: ["HT-26885-003"] });
+    assert.deepEqual(items.map((changes) => changes.status ?? changes.heldBy), ["open", []]);
+    assert.equal(writes.some((write) => write.table === agentRun), true);
+  });
+
+  it("waits only for a writer's items that are still open, and for none once all are closed", async () => {
+    const statuses = { "Q-1-001": "answered", "Q-1-002": "open" };
+    const some = settlingDb(TASK, statuses);
+    const none = settlingDb(TASK, statuses);
+
+    const waiting = await settleTask(some.db, TASK, 7, { outcome: "success", result: result("partial"), writers: [testWaits(["Q-1-001", "Q-1-002"])] });
+    const released = await settleTask(none.db, TASK, 7, { outcome: "success", result: result("partial"), writers: [testWaits(["Q-1-001"])] });
+
+    assert.deepEqual(waiting, { kind: "wait", ids: ["Q-1-002"], reason: "The test waits for its blocking items" });
+    assert.deepEqual(released, { kind: "release", closed: ["Q-1-001"] });
   });
 });

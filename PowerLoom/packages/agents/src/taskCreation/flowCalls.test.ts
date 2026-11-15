@@ -4,7 +4,9 @@ import { DEFAULT_RUN_CONFIG, assignableTypes, type FlowDefinition } from "@power
 import type { DuplicateGuard } from "../DuplicateGuard";
 import { ReadLog } from "../evidence/ReadLog";
 import { createHandOffTool } from "../handoff/handOffTool";
+import { decideSettlement } from "../generic/settleTask";
 import { commitCreatedTasks } from "./commitCreatedTasks";
+import { loopRefusalOf } from "./flowCalls";
 import { fakeFlowDb } from "./fakeFlowDb";
 import type { CreatedTask } from "./models/CreatedTask";
 import type { TaskCommitContext } from "./models/TaskCommitContext";
@@ -86,6 +88,25 @@ describe("a hand-off inside a flow execution", () => {
     assert.deepEqual([...saved[0].data.dependsOn].sort(), ["AT-7-001", "AT-7-005"]);
   });
 
+  it("refuses a hand-off to the sender's own step in the tool, and still takes a question that makes the step wait and run again", async () => {
+    const { db } = fakeFlowDb({ definition });
+    const noted: CreatedTask[] = [];
+    const tool = createHandOffTool(["refinement", "research"], noted, noDuplicates, new ReadLog("n"), LIMITS, (kind, earlier, isHandOff) => loopRefusalOf(db, { flowExecutionId: "FX-001", flowNodeId: "right" }, kind, earlier, isHandOff));
+    const input = {
+      to: "refinement", item: "task", intent: "continue", gate: "none", title: "Refine again", package: { body: "Answers", results: [], items: [], notes: [] }, goal: "Refine with the answers.",
+      done_when: "The refinement is updated", out_of_scope: null, effort: "lookup", reason: "The answers came in.", evidence: [{ source: "S0", ref: "PBI", note: "n" }], blocking: false, depends_on: [], options: [], steps: [], doc_path: null,
+    };
+
+    const refused = await tool.handler(input);
+    const other = await tool.handler({ ...input, to: "research" });
+    const question = await tool.handler({ ...input, to: "person", item: "question", intent: "ask", goal: "Which payer?", reason: "It decides the rules.", options: ["A", "B"], recommended: "A" });
+
+    assert.equal(refused.isError, true);
+    assert.match(String(refused.text), /a hand-off to yourself is not allowed/);
+    assert.deepEqual([other.isError, question.isError, noted.map((task) => task.assignee)], [undefined, undefined, ["research", "user"]]);
+    assert.equal(decideSettlement({ outcome: "success", result: null, handoffs: [{ intent: "ask", toItemId: "Q-7-001" }] as never, openWaitingFor: [], writers: [] }).kind, "wait");
+  });
+
   it("joins the node's open task when the other predecessor hands off to it: a second hand-off row and a dependency, no second task", async () => {
     const existing = { id: "XT-7-003", status: "open", data: { key: "FX-001:merge", dependsOn: ["AT-7-001"], goal: "Merge" } };
     const { db, saved, handoffs, updated } = fakeFlowDb({ definition, existing });
@@ -133,7 +154,7 @@ describe("a hand-off inside a flow execution", () => {
   it("leaves a task for a kind the creating node doesn't call to any agent of the kind, as before", async () => {
     const { db, saved } = fakeFlowDb({ definition });
 
-    await commitCreatedTasks(db, contextOf("left", "AT-7-001"), [handOff("research")]);
+    await commitCreatedTasks(db, contextOf("left", "AT-7-001"), [handOff("planning")]);
 
     assert.deepEqual([saved[0].assignee, saved[0].data.flowNodeId, saved[0].data.key], ["agent:*", "left", undefined]);
   });

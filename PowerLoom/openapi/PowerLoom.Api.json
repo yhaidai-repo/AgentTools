@@ -503,6 +503,56 @@
         }
       }
     },
+    "/api/tasks/{id}/dependencies/{dependencyId}": {
+      "delete": {
+        "tags": [
+          "PowerLoom.Features.Tasks.RemoveDependency.RemoveDependencyEndpoint"
+        ],
+        "summary": "DELETE_api_tasks_id_dependencies_dependencyId",
+        "description": "DELETE_api_tasks_id_dependencies_dependencyId",
+        "operationId": "DELETE_api_tasks_id_dependencies_dependencyId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dependencyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveDependencyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovedDependency"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tasks/{id}": {
       "put": {
         "tags": [
@@ -9489,6 +9539,21 @@
           }
         }
       },
+      "RemoveDependencyRequest": {
+        "required": [
+          "adoId"
+        ],
+        "type": "object",
+        "properties": {
+          "adoId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "RemoveLinkRequest": {
         "required": [
           "url"
@@ -9496,6 +9561,28 @@
         "type": "object",
         "properties": {
           "url": {
+            "type": "string"
+          }
+        }
+      },
+      "RemovedDependency": {
+        "required": [
+          "id",
+          "dependsOn",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "dependsOn": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
             "type": "string"
           }
         }
@@ -11741,6 +11828,9 @@
     },
     {
       "name": "PowerLoom.Features.Tasks.ReportBug.ReportBugEndpoint"
+    },
+    {
+      "name": "PowerLoom.Features.Tasks.RemoveDependency.RemoveDependencyEndpoint"
     },
     {
       "name": "PowerLoom.Features.Tasks.EditTask.EditTaskEndpoint"

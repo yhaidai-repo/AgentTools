@@ -19,7 +19,7 @@ function delegationTool(assignee: string, tasks: CreatedTask[]) {
   const tool = assignee === "user" ? createHandOffTool(CAN_ASSIGN, tasks, noDuplicates, new ReadLog("Synthetic input"), LIMITS) : createTaskTool(CAN_ASSIGN, tasks, noDuplicates, new ReadLog("Synthetic input"), LIMITS);
   const handOff = { to: "person", item: "task", intent: "ask", gate: "none", package: { body: "Inspect the synthetic record", results: [], items: [], notes: [] } };
 
-  return { handler: (input: Record<string, unknown>) => tool.handler(assignee === "user" ? { ...input, ...handOff } : input) };
+  return { handler: (input: Record<string, unknown>) => tool.handler(assignee === "user" ? { ...input, ...handOff, depends_on: [], blocked_by: input.depends_on } : input) };
 }
 
 for (const assignee of ["docs", "user", "research", "planning", "test", "custom-task"]) {

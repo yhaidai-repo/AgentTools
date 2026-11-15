@@ -4,6 +4,7 @@ import { optionalEvidenceInput } from "../evidence/evidenceInput";
 import { evidenceProblems } from "../evidence/evidenceProblems";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
+import type { ClosedItem } from "../tasks/models/ClosedItem";
 import type { ResultDraft } from "./models/ResultDraft";
 import type { RunResult } from "./RunResult";
 
@@ -24,25 +25,40 @@ const INPUT = {
 
 // The one way any agent records what its run produced (user decision 2026-10-22): one result per run, kept as the task's
 // history and rendered under the task in the backlog vault. Agents with a result tool of their own call this one too.
-export function createResultTool(result: RunResult, readLog: ReadLog, created: readonly CreatedTask[] = [], completionProblem: () => string | null = () => null): ToolDefinition<any> {
+// `closedOf` names the waiting_for items that are closed already: a task never waits for those, so a live call naming one
+// is refused while the agent can still read it and go on; a call taken again on resume is kept, and the settlement
+// releases the task instead.
+export function createResultTool(result: RunResult, readLog: ReadLog, created: readonly CreatedTask[] = [], completionProblem: () => string | null = () => null, closedOf: (ids: string[]) => Promise<ClosedItem[]> = async () => []): ToolDefinition<any> {
+  const record = async (input: Input, isLive: boolean) => {
+    const closed = isLive ? closedWaitProblems(await closedOf(existingRefs(input.waiting_for ?? []))) : [];
+    const problems = [...evidenceProblems(input.evidence, readLog), ...unknownNewRefs(input.waiting_for ?? [], created.length), ...closed, ...completionProblems(input.status, completionProblem)];
+
+    if (problems.length > 0) {
+      return { text: `Result not recorded, fix and call again:\n- ${problems.join("\n- ")}`, isError: true };
+    }
+
+    result.record(toDraft(input));
+
+    return { text: `Result recorded (${input.status}).` };
+  };
+
   return defineTool({
     name: RESULT_TOOL,
     annotations: { readOnly: false },
     description: "Record this run's result: its status, the result in Markdown and the evidence behind it. Before long work, record it with status partial, so a run cut short keeps what it has; each call replaces the earlier one, and the last one, after your role's own output, is the run's. A question or task you created for what blocks you is reported here with status blocked.",
     input: INPUT,
-    handler: async (input: Input) => {
-      const problems = [...evidenceProblems(input.evidence, readLog), ...unknownNewRefs(input.waiting_for ?? [], created.length), ...completionProblems(input.status, completionProblem)];
-
-      if (problems.length > 0) {
-        return { text: `Result not recorded, fix and call again:\n- ${problems.join("\n- ")}`, isError: true };
-      }
-
-      result.record(toDraft(input));
-
-      return { text: `Result recorded (${input.status}).` };
-    },
+    handler: (input: Input) => record(input, true),
+    replayHandler: (input: Input) => record(input, false),
     replayOnResume: true,
   });
+}
+
+function existingRefs(waitingFor: string[]): string[] {
+  return waitingFor.filter((ref) => !NEW_REF.test(ref));
+}
+
+function closedWaitProblems(closed: ClosedItem[]): string[] {
+  return closed.map((item) => `waiting_for ${item.id} is ${item.status} already, so there is nothing to wait for: read it with read_ref and go on, or leave it out`);
 }
 
 function completionProblems(status: Input["status"], completionProblem: () => string | null): string[] {

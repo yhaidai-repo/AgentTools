@@ -248,7 +248,7 @@ describe("PlanWriter", () => {
 
     it("still owes the implementation task when none exists, and accepts one that waits for the stored review", async () => {
       const stored = { ...EARLIER_PLAN, handoffs: [STORED_REVIEW] };
-      const waiting = { ...IMPLEMENT, depends_on: ["HT-002"] };
+      const waiting = { ...IMPLEMENT, depends_on: [], blocked_by: ["HT-002"] };
 
       assert.deepEqual((await rerun(AGENT_RUN, stored)).settlement, { kind: "missing", output: "the implementation task (hand_off to implement, intent continue, depends_on the review)" });
       assert.equal((await rerun(AGENT_RUN, stored, waiting)).settlement, null);

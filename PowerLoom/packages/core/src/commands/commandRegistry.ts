@@ -27,6 +27,7 @@ import { reportBugCommand } from "./reportBugCommand";
 import { rerunTaskCommand } from "./rerunTaskCommand";
 import { stopTaskCommand } from "./stopTaskCommand";
 import { editTaskCommand } from "./editTaskCommand";
+import { removeTaskDependencyCommand } from "./removeTaskDependencyCommand";
 import { savePbiReposCommand } from "./savePbiReposCommand";
 import { savePbiSkillsCommand } from "./savePbiSkillsCommand";
 import { sqlDatabasesCommand } from "./sqlDatabasesCommand";
@@ -144,6 +145,7 @@ export const COMMANDS: readonly Command<any, any>[] = [
   rerunTaskCommand,
   stopTaskCommand,
   editTaskCommand,
+  removeTaskDependencyCommand,
   answerReviewCommentCommand,
   createWwwRecordCommand,
   openChatCommand,

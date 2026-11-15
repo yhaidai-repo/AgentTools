@@ -4,13 +4,14 @@ import type { HandoffRequest } from "./models/HandoffRequest";
 
 const RUN_REF = /^RUN-\d+$/;
 const ITEM_ID = /^(TASK-)?[A-Z]{1,3}-\d+(-\d+)?$/;
+const EARLIER_ITEM_ID = /^[A-Z]{1,3}-\d+(-\d+)?$/;
 const NEW_TASK = /^new:(\d+)$/;
 const HAND_OFF_ADVICE = "Shorten it: keep the point and move the background into the package.";
 
 // What only a hand-off can get wrong; the task fields are checked as create_task checks them. A gate is a person's
 // decision, so only a person's item carries one, and approve has fixed answers the backend reads.
 export function handoffProblems(request: HandoffRequest, createdInRun: number): string[] {
-  return [...gateProblems(request), reviewProblem(request), formProblem(request), ...questionProblems(request), ...refProblems(request, createdInRun)].filter((problem): problem is string => problem !== null);
+  return [...gateProblems(request), reviewProblem(request), formProblem(request), ...questionProblems(request), ...refProblems(request, createdInRun), ...blockedByProblems(request)].filter((problem): problem is string => problem !== null);
 }
 
 // A question for a person is short and templated like create_question's: the goal is the question and the reason is why it
@@ -67,4 +68,19 @@ function isKnownItem(ref: string, createdInRun: number): boolean {
   const created = NEW_TASK.exec(ref);
 
   return created ? Number(created[1]) >= 1 && Number(created[1]) <= createdInRun : ITEM_ID.test(ref);
+}
+
+// A hand-off waits only for what the run made (depends_on, new:<n>) and for the earlier items the agent names as blockers
+// (blocked_by): an existing item it merely names in depends_on would hold the receiver for something it never needed (a
+// team's open question). Only a live call is refused; an earlier call taken again on resume drops the id instead.
+export function earlierItemProblems(request: HandoffRequest): string[] {
+  return request.depends_on
+    .filter((ref) => !NEW_TASK.test(ref))
+    .map((ref) => `depends_on "${ref}" existed before your run: name it in package.items for the receiver to read, or in blocked_by only if the receiver can't start until it closes`);
+}
+
+function blockedByProblems(request: HandoffRequest): string[] {
+  return request.blocked_by
+    .filter((ref) => !EARLIER_ITEM_ID.test(ref))
+    .map((ref) => `blocked_by "${ref}" is not the id of an existing item: a task or hand-off you made in this run goes in depends_on as new:<n>`);
 }

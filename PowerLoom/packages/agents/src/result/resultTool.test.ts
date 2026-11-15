@@ -83,6 +83,32 @@ describe(RESULT_TOOL, () => {
     assert.equal(result.latest?.status, "partial");
   });
 
+  it("refuses to wait for an item that is done already, and keeps waiting for the open one and what the run made", async () => {
+    const result = new RunResult();
+    const asked: string[][] = [];
+    const closedOf = async (ids: string[]) => (asked.push(ids), ids.includes("HT-26885-003") ? [{ id: "HT-26885-003", status: "done" }] : []);
+    const tool = createResultTool(result, new ReadLog("x"), [{ title: "Ask the team" } as CreatedTask], () => null, closedOf);
+
+    const refused = await tool.handler(RESULT_INPUT.parse({ status: "blocked", body: "Waiting for HT-26885-003", waiting_for: ["HT-26885-003"] }));
+    const kept = await tool.handler(RESULT_INPUT.parse({ status: "blocked", body: "Waiting for Q-26885-001", waiting_for: ["Q-26885-001", "new:1"] }));
+
+    assert.equal(refused.isError, true);
+    assert.match(refused.text, /waiting_for HT-26885-003 is done already, so there is nothing to wait for/);
+    assert.equal(kept.isError, undefined);
+    assert.deepEqual(result.latest?.waitingFor, ["Q-26885-001", "new:1"]);
+    assert.deepEqual(asked, [["HT-26885-003"], ["Q-26885-001"]]);
+  });
+
+  it("takes an earlier call naming a closed item again on resume: the settlement releases the task instead", async () => {
+    const result = new RunResult();
+    const tool = createResultTool(result, new ReadLog("x"), [], () => null, async (ids) => ids.map((id) => ({ id, status: "done" })));
+
+    const replayed = await tool.replayHandler!(RESULT_INPUT.parse({ status: "blocked", body: "Waits", waiting_for: ["HT-26885-003"] }));
+
+    assert.equal(replayed.isError, undefined);
+    assert.deepEqual(result.latest?.waitingFor, ["HT-26885-003"]);
+  });
+
   it("starts without a result", () => {
     const result = new RunResult();
 

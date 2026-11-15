@@ -43,8 +43,13 @@ export async function executionIsCancelled(db: PowerLoomDb, flow: FlowMarkers | 
  * still change its mind (the commit refuses the same hand-back as a backstop): the call that goes another round past the loop's
  * maximum, and a hand-back and a hand-on out of the loop in the same run (`earlierKinds`: what the run noted before). Null when it may be made.
  */
-export async function loopRefusalOf(db: PowerLoomDb, flow: FlowMarkers | null | undefined, kind: string, earlierKinds: readonly string[]): Promise<string | null> {
+export async function loopRefusalOf(db: PowerLoomDb, flow: FlowMarkers | null | undefined, kind: string, earlierKinds: readonly string[], isHandOff = false): Promise<string | null> {
   const snapshot = flow ? await readExecutionSnapshot(db, flow.flowExecutionId) : null;
+
+  if (isHandOff && flow && snapshot && isHandOffToOwnStep(snapshot.definition, flow, kind)) {
+    return SELF_HANDOFF_REFUSAL;
+  }
+
   const node = flow && snapshot ? callNodeFor(snapshot.definition, flow.flowNodeId, kind) : null;
 
   if (!flow || !snapshot || !node) {
@@ -116,6 +121,16 @@ export async function placementOf(db: PowerLoomDb, flow: FlowMarkers | null | un
     ? { kind: "attach", taskId: existing.id, data: existing.data ?? {}, review }
     : { kind: "node", node, snapshot, waitsFor: await predecessorTasks(db, snapshot.definition, flow, node.id, round), review, round };
 }
+
+// A hand-off to the kind of the step it is made from, with no call edge to that kind: it would make a second task for the same
+// agent next to the step, which the dispatcher could start at once.
+function isHandOffToOwnStep(definition: FlowDefinition, flow: FlowMarkers, kind: string): boolean {
+  const ownNode = definition.nodes.find((node) => node.id === flow.flowNodeId);
+
+  return ownNode?.type === "agent" && ownNode.kind === kind && callNodeFor(definition, flow.flowNodeId, kind) === null;
+}
+
+const SELF_HANDOFF_REFUSAL = "To run this step again after answers, ask the question (it waits and re-runs) or use waiting_for; a hand-off to yourself is not allowed.";
 
 // The latest review the sender's task handed to a person with gate approve, when the sender's approval is ask: what must be
 // approved before what follows starts (HandoffGates then lets it through only as the gate allows). None under auto.
