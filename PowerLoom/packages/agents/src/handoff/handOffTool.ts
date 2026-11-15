@@ -58,15 +58,15 @@ export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], gua
     annotations: { readOnly: false },
     description: describeTool(targets),
     input: inputShape(targets),
-    handler: (input: Input) => handOff(withBlockedBy(input), true),
-    replayHandler: (input: Input) => handOff(withBlockedBy(input), false),
+    handler: (input: Input) => handOff(withListDefaults(input), true),
+    replayHandler: (input: Input) => handOff(withListDefaults(input), false),
     replayOnResume: true,
   });
 }
 
-// A call made before blocked_by existed, or by a caller that skips the schema's defaults, has none.
-function withBlockedBy(input: Input): Input {
-  return { ...input, blocked_by: input.blocked_by ?? [] };
+// A call recorded before blocked_by existed, or by a caller that skips the schema's defaults, lacks the lists: empty ones.
+function withListDefaults(input: Input): Input {
+  return { ...input, depends_on: input.depends_on ?? [], blocked_by: input.blocked_by ?? [] };
 }
 
 function inputShape(targets: TaskTarget[]) {

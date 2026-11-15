@@ -218,6 +218,17 @@ describe("hand_off", () => {
     assert.deepEqual(tasks.map((task) => task.dependsOn), [[]]);
   });
 
+  it("takes a call recorded before depends_on and blocked_by existed, on resume and live: the lists are empty", async () => {
+    const { tasks, tool } = setup();
+    const { blocked_by: _blocked, depends_on: _depends, ...old } = z.object(tool.input).parse(handOff({ to: "implement", intent: "continue", gate: "none" }));
+
+    const replayed = await tool.replayHandler!(old);
+    const live = await tool.handler({ ...old, title: "Another implementation" });
+
+    assert.deepEqual([replayed.isError, live.isError], [undefined, undefined]);
+    assert.deepEqual(tasks.map((task) => task.dependsOn), [[], []]);
+  });
+
   it("keeps a question for a person short and the package apart, in the item's handoffContext and the hand-off row", async () => {
     const { tasks, tool } = setup();
     const { db, items, handoffs } = recordingDb();

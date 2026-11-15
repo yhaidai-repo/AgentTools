@@ -12,8 +12,6 @@ import type { SubscriptionReport } from "../../models/SubscriptionReport";
 import { RunAbort } from "../../RunAbort";
 import { CodexConversations } from "./CodexConversations";
 import { isAuthRefusal } from "../../limits/isAuthRefusal";
-import { isUsageLimitMessage } from "../../limits/isUsageLimitMessage";
-import { usageLimitResetsAt } from "../../limits/usageLimitResetsAt";
 import { CodexEventMapper } from "./CodexEventMapper";
 import { CodexRollouts } from "./CodexRollouts";
 import { CodexUsageMeter } from "./CodexUsageMeter";
@@ -182,9 +180,7 @@ export class CodexSdkRuntime implements AgentRuntime {
 
     const message = error instanceof Error ? error.message : String(error);
 
-    mapper.message = mapper.message ?? message;
-    mapper.reason = isUsageLimitMessage(message) ? "rate-limited" : "failed";
-    mapper.resetsAt = mapper.reason === "rate-limited" ? usageLimitResetsAt(message) : null;
+    mapper.noteFailure(message);
 
     return [{ type: "error" as const, message }];
   }

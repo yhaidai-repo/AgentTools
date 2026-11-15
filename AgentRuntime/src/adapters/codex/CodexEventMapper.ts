@@ -86,7 +86,7 @@ export class CodexEventMapper {
     }
 
     if (item.type === "error") {
-      return [{ type: "error", message: item.message }];
+      return isUsageLimitMessage(item.message) ? this.failure(item.message) : [{ type: "error", message: item.message }];
     }
 
     const start = this.start(item);
@@ -112,13 +112,31 @@ export class CodexEventMapper {
     };
   }
 
+  // A usage limit stays the run's reason: the error that follows it (the turn failing, the CLI exiting) says nothing of
+  // why, and would turn the limit into a failure the dispatcher retries at once.
   private failure(message: string): EventBody[] {
-    this.failed = true;
-    this.reason = isUsageLimitMessage(message) ? "rate-limited" : "failed";
-    this.resetsAt = this.reason === "rate-limited" ? usageLimitResetsAt(message) : null;
-    this.message = message;
+    this.noteFailure(message);
 
     return [{ type: "error", message }];
+  }
+
+  /** Records why the run failed: a limit once seen is kept, with the first message and the reset time it named. */
+  noteFailure(message: string): void {
+    const wasLimited = this.reason === "rate-limited" && this.failed;
+
+    this.failed = true;
+
+    if (wasLimited) {
+      this.resetsAt ??= usageLimitResetsAt(message);
+
+      return;
+    }
+
+    const isLimited = isUsageLimitMessage(message);
+
+    this.reason = isLimited ? "rate-limited" : "failed";
+    this.resetsAt = isLimited ? usageLimitResetsAt(message) : null;
+    this.message = message;
   }
 }
 
