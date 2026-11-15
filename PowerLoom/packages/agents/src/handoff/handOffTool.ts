@@ -14,8 +14,9 @@ import type { TaskTarget } from "../taskCreation/models/TaskTarget";
 import { loopProblems, type LoopGuard } from "../taskCreation/loopProblems";
 import { noteCreatedTask } from "../taskCreation/noteCreatedTask";
 import { PERSON, USER, allowedTargets, assigneeProblems } from "../taskCreation/taskTargets";
-import { handoffProblems } from "./handoffProblems";
+import { earlierItemProblems, handoffProblems } from "./handoffProblems";
 
+const NEW_TASK = /^new:\d+$/;
 
 const EXAMPLE = JSON.stringify({
   to: "person",
@@ -39,26 +40,33 @@ type Input = z.infer<z.ZodObject<ReturnType<typeof inputShape>>>;
 // item, records the hand-off and the dependency; the task's settlement follows the intent.
 export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard): ToolDefinition<any> {
   const targets = allowedTargets(canAssign);
+  const handOff = async (input: Input, isLive: boolean) => {
+    const form = checkedForm(input.form);
+
+    if (!form.ok) {
+      return { text: `Not created, fix and retry: ${form.error}`, isError: true };
+    }
+
+    const task = toCreatedTask(input, form.value);
+    const problems = [...(isLive ? earlierItemProblems(input) : []), ...handoffProblems(input, tasks.length), ...assigneeProblems(task.assignee, targets), ...taskProblems(task, tasks, readLog, limits), ...await loopProblems(task, tasks, loopGuard)];
+
+    return noteCreatedTask(task, problems, tasks, guard);
+  };
 
   return defineTool({
     name: "hand_off",
     annotations: { readOnly: false },
     description: describeTool(targets),
     input: inputShape(targets),
-    handler: async (input: Input) => {
-      const form = checkedForm(input.form);
-
-      if (!form.ok) {
-        return { text: `Not created, fix and retry: ${form.error}`, isError: true };
-      }
-
-      const task = toCreatedTask(input, form.value);
-      const problems = [...handoffProblems(input, tasks.length), ...assigneeProblems(task.assignee, targets), ...taskProblems(task, tasks, readLog, limits), ...await loopProblems(task, tasks, loopGuard)];
-
-      return noteCreatedTask(task, problems, tasks, guard);
-    },
+    handler: (input: Input) => handOff(withBlockedBy(input), true),
+    replayHandler: (input: Input) => handOff(withBlockedBy(input), false),
     replayOnResume: true,
   });
+}
+
+// A call made before blocked_by existed, or by a caller that skips the schema's defaults, has none.
+function withBlockedBy(input: Input): Input {
+  return { ...input, blocked_by: input.blocked_by ?? [] };
 }
 
 function inputShape(targets: TaskTarget[]) {
@@ -77,6 +85,8 @@ function inputShape(targets: TaskTarget[]) {
       notes: z.array(z.string()).default([]).describe("Docs vault notes it should read, e.g. shop/orders/note.md"),
     }),
     ...taskFieldsInput,
+    depends_on: z.array(z.string()).default([]).describe("new:<n> of a task or hand-off you made earlier in this run that must close before the receiver starts, e.g. the review it waits for. An item that existed before your run goes in blocked_by, or in package.items when the receiver only reads it"),
+    blocked_by: z.array(z.string()).default([]).describe("Items that existed before your run (ids such as Q-30474-004) the receiver can't start until they close. Only real blockers: an item you mention or the receiver reads goes in package.items, which holds nothing"),
     goal: z.string().min(1).describe(`The problem and the facts known so far; mark guesses (inferred). For item question: the question itself, 1-2 sentences, at most ${ITEM_TEXT_LIMITS.question} characters; the facts go in the package`),
     options: z.array(z.string()).default([]).describe(`Questions: the choices you see, each at most ${ITEM_TEXT_LIMITS.option} characters`),
     recommended: z.string().nullable().default(null).describe("Questions: the option you recommend, copied exactly from options; null for none"),
@@ -96,8 +106,15 @@ function describeTool(targets: TaskTarget[]): string {
     ...agents,
     `A question to a person is short and templated: goal is the question (1-2 sentences, at most ${ITEM_TEXT_LIMITS.question} characters), reason is why it matters (at most ${ITEM_TEXT_LIMITS.why}), options are short (at most ${ITEM_TEXT_LIMITS.option} each) with recommended naming one. Put the background in the package: the person sees it collapsed as Context under the question. A longer question is refused with the field to shorten.`,
     "Chain: hand a review to a person, then the next agent with depends_on: [\"new:<n>\"] of that review; it starts only as the gate allows.",
+    "The receiver waits only for depends_on (what you made in this run) and blocked_by (items from before your run it truly can't start without). Items it should read, such as an open question you mention, go in package.items: they hold nothing.",
     `Example: ${EXAMPLE}`,
   ].join("\n");
+}
+
+// An earlier item named in depends_on is never a dependency: a live call is refused for it (earlierItemProblems), and an
+// earlier call taken again on resume loses it.
+function madeInRun(dependsOn: string[]): string[] {
+  return dependsOn.filter((ref) => NEW_TASK.test(ref));
 }
 
 // A review with gate approve gets the fixed answers the backend's gate reads; any other person's task brings its own.
@@ -119,7 +136,7 @@ function toCreatedTask(input: Input, form: AnswerForm | null): CreatedTask {
     reason: input.reason,
     evidence: input.evidence,
     blocking: input.blocking,
-    dependsOn: input.depends_on,
+    dependsOn: [...madeInRun(input.depends_on), ...input.blocked_by],
     options: input.options,
     recommended: input.recommended,
     steps: stepsOf(input),

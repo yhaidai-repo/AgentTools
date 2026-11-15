@@ -243,6 +243,7 @@ export type { CloseItemInput } from "./models/CloseItemInput";
 export { rerunTaskCommand } from "./commands/rerunTaskCommand";
 export { stopTaskCommand } from "./commands/stopTaskCommand";
 export { editTaskCommand } from "./commands/editTaskCommand";
+export { removeTaskDependencyCommand } from "./commands/removeTaskDependencyCommand";
 export { answerReviewCommentCommand } from "./commands/answerReviewCommentCommand";
 export { createWwwRecordCommand } from "./commands/createWwwRecordCommand";
 export { openChatCommand } from "./commands/openChatCommand";

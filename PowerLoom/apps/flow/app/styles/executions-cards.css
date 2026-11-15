@@ -72,6 +72,23 @@
   white-space: nowrap;
 }
 
+/* The person's item the execution waits on: the marker and "<id> <title>", cut short on a narrow card. */
+.execution-card-waiting {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.execution-card-waiting a:not(.exec-gate) {
+  overflow: hidden;
+  font: 500 12px var(--font-mono);
+  color: var(--accent);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* The diagram sits in the middle of the card, and scrolls sideways from the left when the flow is wider than the card. */
 .execution-diagram {
   margin-top: 12px;

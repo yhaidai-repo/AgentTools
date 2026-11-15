@@ -19,6 +19,7 @@ import { StartedOverAs } from "./StartedOverAs";
 import { StopwatchIcon } from "./StopwatchIcon";
 import { TargetLink } from "./TargetLink";
 import { useExecutionActions } from "./useExecutionActions";
+import { WaitingFor } from "./WaitingFor";
 import { CardMenu } from "./CardMenu";
 
 interface ExecutionCardProps {
@@ -63,6 +64,7 @@ export function CardHeader({ list, view, actions, agents }: { list: FlowExecutio
       <Link href={`/?flow=${encodeURIComponent(list.flowId)}`} className="execution-card-flow">{list.flowName}</Link>
       <Link href={executionUrl(view.id)} className="execution-card-id">{view.id}</Link>
       <span className="execution-card-facts">→ <TargetLink target={view.target} /> · <Timing view={view} />{view.startedBy !== null && <> · <span title={`Started by ${view.startedBy}`}><LinkedExecutions text={view.startedBy} /></span></>}{view.startedOverAs !== null && <> · <StartedOverAs view={view} /></>}{loopFacts.length > 0 && <> · <LoopFacts facts={loopFacts} /></>}</span>
+      <WaitingFor view={view} />
       <CardMenu view={view} actions={actions} />
     </div>
   );

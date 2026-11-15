@@ -252,6 +252,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{id}/dependencies/{dependencyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * DELETE_api_tasks_id_dependencies_dependencyId
+         * @description DELETE_api_tasks_id_dependencies_dependencyId
+         */
+        delete: operations["DELETE_api_tasks_id_dependencies_dependencyId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{id}": {
         parameters: {
             query?: never;
@@ -3503,8 +3523,17 @@ export interface components {
             recheckDays?: null | number;
             expectedStatus?: null | string;
         };
+        RemoveDependencyRequest: {
+            /** Format: int32 */
+            adoId: null | number;
+        };
         RemoveLinkRequest: {
             url: string;
+        };
+        RemovedDependency: {
+            id: string;
+            dependsOn: string[];
+            status: string;
         };
         RemovedVault: {
             vault: string;
@@ -4421,6 +4450,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportedBug"];
+                };
+            };
+        };
+    };
+    DELETE_api_tasks_id_dependencies_dependencyId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                dependencyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveDependencyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemovedDependency"];
                 };
             };
         };

@@ -1,10 +1,10 @@
 import { flowMarkersOf, handoffsOfRun, setItemStatus, type RunHandoff } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { AgentRunResult } from "../models/AgentRunResult";
 import type { ResultDraft } from "../result/models/ResultDraft";
 import { blockTask } from "../tasks/endTask";
-import { dependenciesOf, recordWaiting } from "../tasks/waiting";
+import { closedItemsOf, dependenciesOf, openItemsOf, recordReleased, recordWaiting } from "../tasks/waiting";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import { executionIsCancelled } from "../taskCreation/flowCalls";
 import { askUserAboutMissingHandoffs, owedHandoffOutput, owedHandoffsOf } from "./requiredHandoffs";
@@ -12,7 +12,6 @@ import { askUserAboutMissingHandoffs, owedHandoffOutput, owedHandoffsOf } from "
 type ItemRow = typeof localItem.$inferSelect;
 
 const ACTOR = "agent-runner";
-const OPEN_STATUSES = ["open", "in-progress", "blocked", "draft"] as const;
 
 export interface SettlementInput {
   outcome: AgentRunResult["outcome"];
@@ -21,6 +20,8 @@ export interface SettlementInput {
   handoffs: RunHandoff[];
   /** The result's waiting_for that exist and aren't closed. */
   openWaitingFor: string[];
+  /** What the result's waiting_for and the writers' waits name that is closed already: it holds nothing. */
+  closedWaitingFor?: string[];
   writers: WriterSettlement[];
   /** The task types the task's run config requires it to hand off to that it hasn't (a flow node's required calls). */
   owedHandoffs?: string[];
@@ -31,6 +32,7 @@ export type Settlement =
   | { kind: "done" }
   | { kind: "budget"; dependsOn: string[] }
   | { kind: "wait"; ids: string[]; reason: string | null }
+  | { kind: "release"; closed: string[] }
   | { kind: "block"; reason: string };
 
 // The one decision how a committed run ends its task (user decisions 2026-10-25, 2026-10-28). A budget stop stays
@@ -41,7 +43,8 @@ export type Settlement =
 // receiving agent task waits for that: joinAskedToReceivers); one that only asks makes it wait for the answers, then run
 // again. Complete is done only with every output the task promised. Anything else waits for what it named, or is blocked
 // for a person: nothing would run it again. A required hand-off the run never made (a flow node's required call, user
-// 2026-11-08) is an output the task promised: it is never done without it.
+// 2026-11-08) is an output the task promised: it is never done without it. An item named to wait for that is closed
+// already never holds or blocks the task: with nothing else to wait for, it is released to run again.
 export function decideSettlement(input: SettlementInput): Settlement {
   const waits = input.writers.flatMap((writer) => (writer.kind === "waits" ? [writer] : []));
   const blocked = input.writers.flatMap((writer) => (writer.kind === "blocked" ? [writer.reason] : []));
@@ -50,6 +53,7 @@ export function decideSettlement(input: SettlementInput): Settlement {
   const handedOn = input.handoffs.some((handoff) => handoff.intent !== "ask");
   const ownWaits = waits.flatMap((writer) => writer.ids);
   const waitFor = unique([...(waits.length > 0 ? ownWaits : asked), ...input.openWaitingFor]);
+  const closed = input.closedWaitingFor ?? [];
 
   if (input.outcome === "budget-exceeded") {
     return { kind: "budget", dependsOn: waitFor };
@@ -79,6 +83,10 @@ export function decideSettlement(input: SettlementInput): Settlement {
     return { kind: "wait", ids: waitFor, reason: null };
   }
 
+  if (closed.length > 0) {
+    return { kind: "release", closed };
+  }
+
   return { kind: "block", reason: unfinishedReason(input.result) };
 }
 
@@ -102,11 +110,14 @@ export function unfinishedReason(result: ResultDraft | null): string {
 
 // Applies the decision to a task still in progress (writers never change its status). Done and budget leave it to
 // endTask; a budget stop keeps what it waits for in data.dependsOn, so the Re-run waits for them too.
-export async function settleTask(db: PowerLoomDb, task: ItemRow, runId: number, input: Omit<SettlementInput, "openWaitingFor" | "handoffs" | "owedHandoffs">): Promise<Settlement> {
+export async function settleTask(db: PowerLoomDb, task: ItemRow, runId: number, input: Omit<SettlementInput, "openWaitingFor" | "closedWaitingFor" | "handoffs" | "owedHandoffs">): Promise<Settlement> {
   const [current] = await db.select().from(localItem).where(eq(localItem.id, task.id));
   const handoffs = await handoffsOfRun(db, runId);
   const owedHandoffs = await owedHandoffsOfLiveTask(db, task);
-  const settlement = decideSettlement({ ...input, handoffs, owedHandoffs, openWaitingFor: await openItems(db, input.result?.waitingFor ?? [], task.id) });
+  const named = [...(input.result?.waitingFor ?? []), ...writerWaitsOf(input.writers)];
+  const closedWaitingFor = (await closedItemsOf(db, named)).map((item) => item.id);
+  const writers = await withOpenWaits(db, input.writers, task.id);
+  const settlement = decideSettlement({ ...input, writers, handoffs, owedHandoffs, closedWaitingFor, openWaitingFor: await openItemsOf(db, input.result?.waitingFor ?? [], task.id) });
 
   if (current?.status !== "in-progress") {
     return settlement;
@@ -121,6 +132,11 @@ export async function settleTask(db: PowerLoomDb, task: ItemRow, runId: number, 
   if (settlement.kind === "wait") {
     await setItemStatus(db, task.id, "in-progress", "open", ACTOR);
     await recordWaiting(db, current, runId, settlement.ids, settlement.reason);
+  }
+
+  if (settlement.kind === "release") {
+    await setItemStatus(db, task.id, "in-progress", "open", ACTOR);
+    await recordReleased(db, current, runId, settlement.closed);
   }
 
   if (settlement.kind === "block") {
@@ -151,16 +167,22 @@ async function askUserAboutOwedHandoffs(db: PowerLoomDb, task: ItemRow, runId: n
   }
 }
 
-// The named items that exist and aren't closed; the dispatcher would start the task at once for any other.
-async function openItems(db: PowerLoomDb, ids: string[], taskId: string): Promise<string[]> {
-  if (ids.length === 0) {
-    return [];
-  }
+function writerWaitsOf(writers: WriterSettlement[]): string[] {
+  return writers.flatMap((writer) => (writer.kind === "waits" ? writer.ids : []));
+}
 
-  const rows = await db.select({ id: localItem.id }).from(localItem)
-    .where(and(inArray(localItem.id, ids), ne(localItem.id, taskId), inArray(localItem.status, OPEN_STATUSES)));
+// A writer waits only for its items that are still open (a test's blocking question answered meanwhile holds nothing); one
+// with none left waits for nothing.
+async function withOpenWaits(db: PowerLoomDb, writers: WriterSettlement[], taskId: string): Promise<WriterSettlement[]> {
+  const open = await openItemsOf(db, writerWaitsOf(writers), taskId);
 
-  return rows.map((row) => row.id);
+  return writers.flatMap((writer) => (writer.kind === "waits" ? openWaitsOf(writer, open) : [writer]));
+}
+
+function openWaitsOf(writer: Extract<WriterSettlement, { kind: "waits" }>, open: string[]): WriterSettlement[] {
+  const ids = writer.ids.filter((id) => open.includes(id));
+
+  return ids.length > 0 ? [{ ...writer, ids }] : [];
 }
 
 function unique(ids: string[]): string[] {

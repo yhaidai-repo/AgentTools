@@ -57,6 +57,7 @@ import { createGoogleDriveTools, GOOGLE_DRIVE_INTEGRATION } from "../googleDrive
 import { createAgentDocTools, outsideAccessContext } from "../stage";
 import { EVERY_AGENT, assignableTypes, flowMarkersOf, runConfigOf, runRef, type RunHandoff } from "@powerloom/core";
 import { addRunOutputs } from "../tasks/runOutputs";
+import { closedItemsOf } from "../tasks/waiting";
 import { commitStep } from "../tasks/commitStep";
 import { commitCreatedTasks, resolveTask } from "../taskCreation/commitCreatedTasks";
 import { createTaskTool } from "../taskCreation/createTaskTool";
@@ -328,7 +329,7 @@ export class AgentToolset {
     const assignable = assignableTypes(runConfigOf(this.task.data), agent.canAssign);
     const hasCreateTask = assignable.length > 0;
     const flow = flowMarkersOf(this.task.data);
-    const loopGuard: LoopGuard = (kind, earlierKinds) => loopRefusalOf(deps.db, flow, kind, earlierKinds);
+    const loopGuard: LoopGuard = (kind, earlierKinds, isHandOff) => loopRefusalOf(deps.db, flow, kind, earlierKinds, isHandOff);
 
     const shared = [
       { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard)] },
@@ -348,7 +349,7 @@ export class AgentToolset {
 
   // A refinement of a task without a PBI has no write_refinement to hold it to the estimate, so write_result does.
   private resultTool(log: ReadLog): ToolDefinition<any> {
-    const tool = createResultTool(this.result, log, this.tasks, () => this.completionProblem());
+    const tool = createResultTool(this.result, log, this.tasks, () => this.completionProblem(), (ids) => closedItemsOf(this.context.deps.db, ids));
 
     return this.isTaskRefinement() ? withEstimateFirst(tool, this.estimate) : tool;
   }

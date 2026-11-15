@@ -86,6 +86,53 @@ describe("tool provenance and remote boundaries", () => {
     assert.ok(result.text.includes(request.url));
     assert.match(result.text, /No new sign-in origin is needed/);
   });
+  it("lets a file chooser opened on a verified page be answered, and still refuses an off-origin page (FR-60)", async () => {
+    const page = "- Page URL: https://app.example.test/upload\n- Upload form";
+    const chooser = 'Error: Tool "browser_snapshot" does not handle the modal state.\n### Modal state\n- [File chooser]: can be handled by the "browser_file_upload" tool';
+    let snapshotText = page;
+    const tools: ToolDefinition<any>[] = [
+      { name: "browser_snapshot", input: {}, description: "", handler: async () => ({ text: snapshotText }) },
+      { name: "browser_click", input: {}, description: "", handler: async () => ({ text: "clicked" }) },
+      { name: "browser_file_upload", input: {}, description: "", handler: async () => ({ text: "uploaded" }) },
+    ];
+    const bounded = demonstrationTools(tools, guideRequestBlock(request));
+    const tool = (name: string) => bounded.find(t => t.name === name)!;
+    assert.equal((await tool("browser_click").handler({})).text, "clicked");
+    snapshotText = chooser;
+    assert.equal((await tool("browser_file_upload").handler({ paths: ["/tmp/a.pdf"] })).text, "uploaded");
+    snapshotText = "- Page URL: https://outside.example.test/upload\n- Upload form";
+    assert.equal((await tool("browser_file_upload").handler({ paths: ["/tmp/a.pdf"] })).isError, true);
+  });
+  it("forgets the verified page when a click lands off-origin, so a dialog there is refused (FR-60)", async () => {
+    const chooser = '### Modal state\n- [File chooser]: can be handled by the "browser_file_upload" tool';
+    let snapshotText = "- Page URL: https://app.example.test/upload\n- Upload form";
+    let clickText = "clicked\n- Page URL: https://outside.example.test/login";
+    const tools: ToolDefinition<any>[] = [
+      { name: "browser_snapshot", input: {}, description: "", handler: async () => ({ text: snapshotText }) },
+      { name: "browser_click", input: {}, description: "", handler: async () => ({ text: clickText }) },
+      { name: "browser_press_key", input: {}, description: "", handler: async () => ({ text: "pressed" }) },
+      { name: "browser_file_upload", input: {}, description: "", handler: async () => ({ text: "uploaded" }) },
+    ];
+    const bounded = demonstrationTools(tools, guideRequestBlock(request));
+    const tool = (name: string) => bounded.find(t => t.name === name)!;
+    await tool("browser_click").handler({});
+    snapshotText = chooser;
+    assert.equal((await tool("browser_file_upload").handler({ paths: ["/tmp/a.pdf"] })).isError, true);
+    snapshotText = "- Page URL: https://app.example.test/upload";
+    clickText = "clicked";
+    await tool("browser_click").handler({});
+    snapshotText = chooser;
+    assert.equal((await tool("browser_press_key").handler({})).isError, true);
+    assert.equal((await tool("browser_file_upload").handler({ paths: ["/tmp/a.pdf"] })).text, "uploaded");
+  });
+  it("refuses a modal when no page was verified before it", async () => {
+    const tools: ToolDefinition<any>[] = [
+      { name: "browser_snapshot", input: {}, description: "", handler: async () => ({ text: "### Modal state\n- [File chooser]: can be handled by the \"browser_file_upload\" tool" }) },
+      { name: "browser_file_upload", input: {}, description: "", handler: async () => ({ text: "uploaded" }) },
+    ];
+    const upload = demonstrationTools(tools, guideRequestBlock(request)).find(t => t.name === "browser_file_upload")!;
+    assert.equal((await upload.handler({ paths: ["/tmp/a.pdf"] })).isError, true);
+  });
   it("records tool output separately from caller input, and restored sources are not fresh", async () => {
     const log = new ReadLog("Task"), tool = recordReads([{ name: "read_ref", input: {}, description: "", handler: async () => ({ text: "Not a page" }) }], log)[0];
     const result = await tool.handler({ inject: "- Page URL: https://app.example.test" });

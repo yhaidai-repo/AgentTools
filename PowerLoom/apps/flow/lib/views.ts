@@ -67,6 +67,8 @@ export interface ExecutionView {
   bugs: BugView[];
   /** What its open tasks say about it (core's FlowExecution.attention): the pill's waits for you or blocked. */
   attention: ExecutionAttention;
+  /** The title of the item attention.waitingForItemId names, for the card's header; null or left out without one. */
+  waitingTitle?: string | null;
 }
 
 export function executionViewOf(execution: FlowExecution, flowName: string, runs: readonly FlowExecutionRun[] = [], bugs: readonly FlowExecutionBug[] = []): ExecutionView {

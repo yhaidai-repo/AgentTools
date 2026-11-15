@@ -16,6 +16,9 @@ public sealed class TaskDependenciesTests(PowerLoomHost host)
     private const string Question = "Q-63003-001";
     private const string Cancelled = "AT-63003-001";
     private const string Design = "DT-63003-001";
+    private const string DoneReview = "HT-63004-901";
+    private const string AnsweredQuestion = "Q-63004-902";
+    private const string AfterDone = "DT-63004-903";
 
     [Fact]
     public async Task A_task_waits_for_its_open_dependencies_and_starts_once_they_close()
@@ -30,6 +33,22 @@ public sealed class TaskDependenciesTests(PowerLoomHost host)
 
         Assert.Equal([$"Waiting for {Question}"], held);
         Assert.Empty(released);
+    }
+
+    // Demo run 2026-11-15: a task left held by an item that was done already. A closed dependency never counts, so a task
+    // whose dependencies are all closed has nothing to wait for.
+    [Fact]
+    public async Task A_task_whose_dependencies_are_all_done_has_nothing_to_wait_for()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        db.LocalItems.Add(new LocalItem { Id = DoneReview, Kind = ItemKinds.Human, Vault = PowerLoomHost.Vault, Title = "Done review", Status = ItemStatus.Done, Assignee = "human", HeldBy = "[]" });
+        db.LocalItems.Add(new LocalItem { Id = AnsweredQuestion, Kind = ItemKinds.Question, Vault = PowerLoomHost.Vault, Title = "Answered", Status = ItemStatus.Answered, Assignee = "human", HeldBy = "[]" });
+        db.LocalItems.Add(new LocalItem { Id = AfterDone, Kind = ItemKinds.Design, Vault = PowerLoomHost.Vault, Title = "Design", Status = ItemStatus.Open, Assignee = "agent:design", Data = $$$"""{"dependsOn":["{{{DoneReview}}}","{{{AnsweredQuestion}}}"]}""", HeldBy = "[]" });
+        await db.SaveChangesAsync();
+
+        Assert.Empty(await ReasonsOfAsync(AfterDone));
     }
 
     private async Task<List<string>> ReasonsOfAsync(string taskId)
