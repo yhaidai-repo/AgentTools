@@ -280,6 +280,47 @@ test("a usage limit ends the run as rate-limited with the reset time the error n
   }
 });
 
+test("a usage limit stays the reason when the stream then ends on another error or the process crashes", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-runtime-test-"));
+  const message = "You've hit your usage limit. Upgrade to Pro, or try again at Dec 24th, 2099 3:45 PM (UTC).";
+  const limited = async (events: ThreadEvent[], crash = false) => (await collect(new CodexSdkRuntime({ codexHome: home }, fake(events, false, crash)).run(request()))).at(-1) as { reason: string; resetsAt?: Date; message?: string };
+
+  try {
+    const afterFailedTurn = await limited([{ type: "error", message }, { type: "turn.failed", error: { message: "stream disconnected" } }]);
+    const afterCrash = await limited([{ type: "error", message }], true);
+    const asItem = await limited([{ type: "item.completed", item: { id: "e", type: "error", message } }], true);
+
+    for (const result of [afterFailedTurn, afterCrash, asItem]) {
+      assert.equal(result.reason, "rate-limited");
+      assert.equal(result.resetsAt?.toISOString(), "2099-12-24T15:45:00.000Z");
+      assert.equal(result.message, message);
+    }
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("three error items, one of them the usage limit, end the run as rate-limited, whatever order or what follows", async () => {
+  const home = await mkdtemp(join(tmpdir(), "codex-runtime-test-"));
+  const limit = "You’ve hit your usage limit. Upgrade to Pro, or try again at Dec 24th, 2099 3:45 PM (UTC).";
+  const item = (id: string, message: string): ThreadEvent => ({ type: "item.completed", item: { id, type: "error", message } });
+  const ended = async (events: ThreadEvent[]) => (await collect(new CodexSdkRuntime({ codexHome: home }, fake(events)).run(request()))).at(-1) as { reason: string; resetsAt?: Date };
+
+  try {
+    for (const events of [
+      [item("1", "Reconnecting... 1/5"), item("2", limit), item("3", "stream disconnected")],
+      [item("1", limit), item("2", "Reconnecting... 2/5"), item("3", "stream disconnected"), { type: "turn.completed", usage: { input_tokens: 1, cached_input_tokens: 0, output_tokens: 1 } } as ThreadEvent],
+    ]) {
+      const result = await ended(events);
+
+      assert.equal(result.reason, "rate-limited");
+      assert.equal(result.resetsAt?.toISOString(), "2099-12-24T15:45:00.000Z");
+    }
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
 test("a usage limit without a time has no reset time", async () => {
   const home = await mkdtemp(join(tmpdir(), "codex-runtime-test-"));
 
