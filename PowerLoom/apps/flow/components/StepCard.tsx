@@ -5,8 +5,10 @@ import type { CSSProperties, KeyboardEvent } from "react";
 import { stepCardLook } from "@/lib/executionCards";
 import { CARD_HEIGHT, CARD_WIDTH } from "@/lib/executionDiagram";
 import type { ExecutionView, RunView, StepView } from "@/lib/views";
-import { heldReasonsOf } from "@/lib/executionMarkers";
+import { blockedReasonsOf, heldReasonsOf } from "@/lib/executionMarkers";
 import type { DiagramCard } from "@/models/DiagramCard";
+import { BlockedMark } from "./BlockedMark";
+import { GateMarker } from "./GateMarker";
 import { RunDots } from "./RunDots";
 
 interface StepCardProps {
@@ -19,15 +21,18 @@ interface StepCardProps {
   label: string;
   /** The agent's colour: its slot in the config's order, as on the Flows canvas. */
   color: string;
+  /** The person's task it waits for when no connection carries that marker: shown beside its dots. */
+  gateBeside?: string;
 }
 
 // One step of an execution's diagram, in the agent card look the Flows canvas shares (agent-card.css): the agent's name in
 // its colour and its runs as dots, no status words (user decision 2026-11-11): the status and time are the card's tooltip.
-// A held step adds a hollow dot (the reason on hover); what it waits for from a person is on its connections. A click opens
-// the step's task once it has one.
-export function StepCard({ card, step, runs, executionStatus, label, color }: StepCardProps) {
+// A held step adds a hollow dot (the reason on hover), a blocked one an amber "!" (its reasons on hover); what it waits for from a
+// person is on its connections, or beside its dots when none can carry it. A click opens the step's task once it has one.
+export function StepCard({ card, step, runs, executionStatus, label, color, gateBeside }: StepCardProps) {
   const router = useRouter();
   const look = stepCardLook(step?.status, executionStatus, runs, step?.awaitsApproval !== undefined);
+  const blocked = blockedReasonsOf(step);
   const taskUrl = step?.taskUrl ?? null;
   const style = { left: card.x, top: card.y, width: CARD_WIDTH, height: CARD_HEIGHT, "--agent-color": color } as CSSProperties;
 
@@ -46,11 +51,12 @@ export function StepCard({ card, step, runs, executionStatus, label, color }: St
   };
 
   return (
-    <div className={stepCardClass(look.tone, look.dimmed, taskUrl !== null)} style={style} title={look.line} onClick={openTask} onKeyDown={openTaskOnEnter} role={taskUrl === null ? undefined : "link"} tabIndex={taskUrl === null ? undefined : 0}>
+    <div className={stepCardClass(look.tone, look.dimmed, taskUrl !== null)} style={style} title={cardTitle(look.line, blocked)} onClick={openTask} onKeyDown={openTaskOnEnter} role={taskUrl === null ? undefined : "link"} tabIndex={taskUrl === null ? undefined : 0}>
       <span className="agent-card-name">{label}</span>
       <span className="agent-card-dots">
         <RunDots runs={runs} />
-        <HeldDot reasons={heldReasonsOf(step)} />
+        {blocked === null ? <HeldDot reasons={heldReasonsOf(step)} /> : <BlockedMark reasons={blocked} />}
+        {gateBeside && <GateMarker reviewId={gateBeside} />}
       </span>
     </div>
   );
@@ -64,6 +70,11 @@ function HeldDot({ reasons }: { reasons: string[] }) {
   const label = `Held: ${reasons.join("; ")}`;
 
   return <span className="dot held" title={label} aria-label={label} role="img" tabIndex={0} />;
+}
+
+// A blocked card's tooltip says why.
+function cardTitle(line: string, blocked: string[] | null): string {
+  return blocked === null || blocked.length === 0 ? line : `${line}: ${blocked.join("; ")}`;
 }
 
 function stepCardClass(tone: string, dimmed: boolean, linked: boolean): string {
