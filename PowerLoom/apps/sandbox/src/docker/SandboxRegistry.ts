@@ -14,6 +14,8 @@ import { worktreeMounts } from "./worktreeMounts";
 const TOOLCHAINS_LABEL = "powerloom.toolchains";
 const MAX_TTL_MINUTES = 24 * 60;
 const NOT_FOUND = 404;
+// How many sandboxes that were stopped for their disk are remembered, to answer the agent's next call with the reason.
+const REMEMBERED_STOPS = 50;
 
 // The open sandboxes, in memory: the service removes every sandbox container of its stack at its start (removeLeftovers), so a
 // container always has its entry here, and a sandbox never outlives its expiry (reap).
@@ -23,6 +25,8 @@ export class SandboxRegistry {
   private readonly toolchains = new Map<string, string>();
   private readonly catalog: SandboxImage[];
   private readonly restores = new RestoreQueue();
+  // The sandboxes the disk guard stopped, by id: what the next call on one of them is told.
+  private readonly stopped = new Map<string, string>();
 
   constructor(
     private readonly docker: Docker,
@@ -57,7 +61,7 @@ export class SandboxRegistry {
 
     const containerId = await this.startContainer(sandboxContainerOptions(this.config, image.image, packages.name, id, request.owner, expiresAt, worktree, request.scratch === true), packages);
     const info = { id, owner: request.owner, expiresAt: expiresAt.toISOString(), workspace: WORKSPACE, image: image.image, toolchains: await this.toolchainsOf(image) };
-    const sandbox = new Sandbox(info, containerId, packages, this.docker, this.config, this.restores, request.worktree ?? null);
+    const sandbox: Sandbox = new Sandbox(info, containerId, packages, this.docker, this.config, this.restores, request.worktree ?? null, (reason) => this.stopForDisk(sandbox, reason));
 
     this.sandboxes.set(id, sandbox);
 
@@ -93,7 +97,7 @@ export class SandboxRegistry {
   find(id: string): Outcome<Sandbox> {
     const sandbox = this.sandboxes.get(id);
 
-    return sandbox ? { ok: true, value: sandbox } : { ok: false, reason: `No sandbox ${id}: it was closed, it expired, or the sandbox service restarted. Open a new one with sandbox_open.` };
+    return sandbox ? { ok: true, value: sandbox } : { ok: false, reason: this.stopped.get(id) ?? `No sandbox ${id}: it was closed, it expired, or the sandbox service restarted. Open a new one with sandbox_open.` };
   }
 
   list(ownerPrefix: string): SandboxSummary[] {
@@ -113,6 +117,18 @@ export class SandboxRegistry {
     }
 
     return owners;
+  }
+
+  /** The disk guard's way out: the container is killed through Docker (a process inside it cannot be told apart from the ones the guard must not miss, and may not even be able to
+   *  fork), then the sandbox is removed as any other. The next call on its id is told why. The guard is still watching when the removal fails, and tries again. */
+  async stopForDisk(sandbox: Sandbox, reason: string): Promise<void> {
+    await this.kill(sandbox);
+
+    const removed = await this.remove(sandbox);
+
+    if (removed.ok) {
+      this.rememberStop(sandbox.info.id, `The sandbox ${sandbox.info.id} was stopped and removed because ${reason}; everything in it is gone. Open a new one with sandbox_open, and keep what it holds under the cap.`);
+    }
   }
 
   /** Removes one sandbox. It fails, and the sandbox stays registered, when Docker could not remove its container: its processes may still be running. */
@@ -155,12 +171,14 @@ export class SandboxRegistry {
   // was deleted anyway would hide it from the reaper and from every later call.
   private async remove(sandbox: Sandbox): Promise<Outcome<string>> {
     sandbox.commands.closeSessions();
+    sandbox.commands.suspendWatching();
 
     try {
       await this.docker.getContainer(sandbox.containerId).remove({ force: true, v: true });
     } catch (error) {
       if ((error as { statusCode?: number }).statusCode !== NOT_FOUND) {
         console.error(`removing the sandbox of ${sandbox.info.owner} failed:`, error);
+        sandbox.commands.resumeWatching();
 
         return { ok: false, reason: `The sandbox's container could not be removed (${error instanceof Error ? error.message : String(error)}); its processes may still be running.` };
       }
@@ -170,6 +188,22 @@ export class SandboxRegistry {
     await this.removeOwnPackages(sandbox.packagesVolume).catch((error) => console.error(`removing the packages of the sandbox of ${sandbox.info.owner} failed:`, error));
 
     return { ok: true, value: sandbox.info.owner };
+  }
+
+  private async kill(sandbox: Sandbox): Promise<void> {
+    try {
+      await this.docker.getContainer(sandbox.containerId).kill();
+    } catch (error) {
+      console.error(`killing the sandbox of ${sandbox.info.owner} failed (it is removed next):`, error);
+    }
+  }
+
+  private rememberStop(id: string, reason: string): void {
+    this.stopped.set(id, reason);
+
+    if (this.stopped.size > REMEMBERED_STOPS) {
+      this.stopped.delete(this.stopped.keys().next().value as string);
+    }
   }
 
   // A shared cache stays for the vault's next sandbox; it is in use while another of its sandboxes is open.

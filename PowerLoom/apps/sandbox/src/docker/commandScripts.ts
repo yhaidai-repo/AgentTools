@@ -70,9 +70,5 @@ export function withFolderReport(command: string, folderFile: string): string {
   return `trap 'pwd -P > ${folderFile}' EXIT\n${command}`;
 }
 
-/** Kills every process that has a terminal: the terminal sessions (exec_command) and the background processes, and nothing else (a one-shot command has none, and neither has the
- *  sandbox's own main process, which must not die). */
-export const KILL_TERMINALS_SCRIPT = "ps -eo pid=,tty= | awk '$2 ~ /^pts/ {print $1}' | xargs -r kill -KILL 2>/dev/null; true";
-
 /** Kills a process group by the id in its file; an unreadable file kills nothing. */
 export const KILL_GROUP_SCRIPT = 'kill -"${2:-KILL}" -- "-$(cat "$1" 2>/dev/null)" 2>/dev/null; true';

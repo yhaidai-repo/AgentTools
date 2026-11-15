@@ -10,10 +10,11 @@ const info = { id: "box1", owner: "powerloom-run-6541", expiresAt: "2099-01-01T0
 const config = { cpus: 1, memoryMb: 512, pidsLimit: 64, diskMb: 512, tmpMb: 64, maxCommandMs: 1000, maxSessions: 2, runtime: null, egressNetwork: null, ownerPrefix: "", composeProject: null, imageCatalogPath: null } as SandboxConfig;
 
 // A Docker whose container removal answers `answer`; records what it was asked to remove.
-function registryWith(answer: () => Promise<void>): { registry: SandboxRegistry; removed: string[]; sandbox: Sandbox } {
+function registryWith(answer: () => Promise<void>, kill: () => Promise<void> = async () => undefined): { registry: SandboxRegistry; removed: string[]; killed: string[]; sandbox: Sandbox } {
   const removed: string[] = [];
+  const killed: string[] = [];
   const docker = {
-    getContainer: (id: string) => ({ remove: async () => { removed.push(id); await answer(); } }),
+    getContainer: (id: string) => ({ remove: async () => { removed.push(id); await answer(); }, kill: async () => { killed.push(id); await kill(); } }),
     getVolume: () => ({ remove: async () => undefined }),
   } as unknown as Docker;
   const sandbox = new Sandbox(info, "container-1", { name: "packages", shared: true }, docker, config, {} as RestoreQueue);
@@ -21,7 +22,7 @@ function registryWith(answer: () => Promise<void>): { registry: SandboxRegistry;
 
   (registry as unknown as { sandboxes: Map<string, Sandbox> }).sandboxes.set(info.id, sandbox);
 
-  return { registry, removed, sandbox };
+  return { registry, removed, killed, sandbox };
 }
 
 describe("removing a sandbox", () => {
@@ -55,5 +56,45 @@ describe("removing a sandbox", () => {
 
     assert.deepEqual(await registry.removeWhere(() => true), []);
     assert.equal(registry.find(info.id).ok, true);
+  });
+});
+
+describe("stopping a sandbox for its disk", () => {
+  it("kills the container through Docker, removes the sandbox as any other, and tells the next call why", async () => {
+    const { registry, removed, killed, sandbox } = registryWith(async () => undefined);
+
+    await registry.stopForDisk(sandbox, "the workspace uses 900 MB, over its 400 MB cap");
+
+    const found = registry.find(info.id);
+
+    assert.deepEqual(killed, ["container-1"]);
+    assert.deepEqual(removed, ["container-1"]);
+    assert.equal(found.ok, false);
+    assert.match(found.ok ? "" : found.reason, /^The sandbox box1 was stopped and removed because the workspace uses 900 MB, over its 400 MB cap; everything in it is gone. Open a new one with sandbox_open/);
+    assert.doesNotMatch(found.ok ? "" : found.reason, /^No sandbox /);
+  });
+
+  it("removes the sandbox although killing the container failed", async () => {
+    const { registry, removed, sandbox } = registryWith(async () => undefined, async () => { throw Object.assign(new Error("is not running"), { statusCode: 409 }); });
+
+    await registry.stopForDisk(sandbox, "the workspace could not be measured");
+
+    assert.deepEqual(removed, ["container-1"]);
+    assert.equal(registry.find(info.id).ok, false);
+  });
+
+  it("keeps the sandbox, and says nothing about a stop, when the container could not be removed: the guard tries again", async () => {
+    const { registry, sandbox } = registryWith(async () => { throw Object.assign(new Error("device busy"), { statusCode: 500 }); });
+
+    await registry.stopForDisk(sandbox, "the workspace uses 900 MB, over its 400 MB cap");
+
+    assert.equal(registry.find(info.id).ok, true);
+  });
+
+  it("answers a sandbox that was never there as before", () => {
+    const { registry } = registryWith(async () => undefined);
+    const found = registry.find("other");
+
+    assert.match(found.ok ? "" : found.reason, /^No sandbox other: it was closed, it expired/);
   });
 });

@@ -204,6 +204,21 @@ describe("SandboxShell", () => {
     assert.match(after.output, /background process ab12/);
   });
 
+  it("does not make a call again when the service stopped the sandbox for its disk, tells the agent why, and opens a new sandbox for the next call", async () => {
+    const service = new FakeService();
+    const { shell } = shellFor(service);
+
+    service.answers = [() => ({ ok: false, message: "The sandbox box1 was stopped and removed because the workspace uses 900 MB, over its 400 MB cap; everything in it is gone. Open a new one with sandbox_open." } as SandboxAnswer<CommandResult>)];
+
+    await assert.rejects(shell.run(call({ command: "make big" })), /was stopped and removed because the workspace uses 900 MB/);
+
+    const next = await shell.run(call({ command: "git status" }));
+
+    assert.equal(service.commands.length, 2, "the stopped call was not made again");
+    assert.equal(service.opened.length, 2, "the next call opened a new sandbox");
+    assert.equal(next.exitCode, 0);
+  });
+
   it("ends the processes of the run's commands before its files are read, by removing its sandbox, and runs no command in it for that", async () => {
     const service = new FakeService();
     const { shell } = shellFor(service);

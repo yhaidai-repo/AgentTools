@@ -13,23 +13,24 @@ import type { SqlLocalRoutes } from "./sqllocal/SqlLocalRoutes";
 
 // The hard size limits of a sandbox, against real Docker (opt-in: SANDBOX_DOCKER_IT=1), through the service's own routes: a small compressed file that expands past every cap
 // stops where the cap is and the sandbox lives on; the folders for copied and extracted files are noexec; no one file a command writes passes the file limit; and a command
-// that fills the volume is stopped while it runs. The tests that make the bomb need bzip2 in the image (built into Dockerfile.sandbox's inspection tools); they skip without it.
+// that fills the volume, by whatever it runs (a call, a session, a background process, a process that detached or took another name, a full process limit), gets the whole
+// container stopped and removed by the service, and the agent told why. The tests that make the bomb need bzip2 in the image (built into Dockerfile.sandbox's inspection tools); they skip without it.
 const enabled = process.env.SANDBOX_DOCKER_IT === "1";
 const OWNER_PREFIX = "wtit-";
 const docker = new Docker();
 const MB = 1024 * 1024;
 const BOMB_MB = SCRATCH_MB + 128;
 
-function config(diskMb: number): SandboxConfig {
-  return { cpus: 1, memoryMb: 1536, pidsLimit: 512, diskMb, tmpMb: 128, maxCommandMs: 120_000, maxSessions: 4, runtime: null, egressNetwork: null, ownerPrefix: OWNER_PREFIX, composeProject: null, imageCatalogPath: null } as SandboxConfig;
+function config(diskMb: number, pidsLimit = 512): SandboxConfig {
+  return { cpus: 1, memoryMb: 1536, pidsLimit, diskMb, tmpMb: 128, maxCommandMs: 120_000, maxSessions: 4, runtime: null, egressNetwork: null, ownerPrefix: OWNER_PREFIX, composeProject: null, imageCatalogPath: null } as SandboxConfig;
 }
 
 describe("the size limits of a sandbox (real Docker)", { skip: !enabled }, () => {
   const registries: SandboxRegistry[] = [];
   const servers: Server[] = [];
 
-  async function serve(diskMb: number): Promise<SandboxClient> {
-    const registry = new SandboxRegistry(docker, config(diskMb));
+  async function serve(diskMb: number, pidsLimit = 512): Promise<SandboxClient> {
+    const registry = new SandboxRegistry(docker, config(diskMb, pidsLimit));
     const server = createServer((request, response) => void new SandboxRoutes(registry, {} as SqlLocalRoutes).handle(request, response).catch((error) => sendProblem(response, 500, String(error))));
 
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -164,93 +165,137 @@ describe("the size limits of a sandbox (real Docker)", { skip: !enabled }, () =>
     });
   });
 
-  describe("a sandbox whose workspace passes its cap while a terminal session or a background process runs", () => {
+  describe("a sandbox whose disk passes the cap is stopped as a whole", () => {
     const FILL = "dd if=/dev/zero of=/workspace/fill bs=1M count=200 status=none";
+    const WRITER_LOOP = "while :; do dd if=/dev/zero bs=1M count=20 status=none >> /workspace/fill; sleep 1; done";
+    const DETACHED = `setsid -f bash -c '${WRITER_LOOP}' < /dev/null > /dev/null 2>&1`;
+    // The writer wears the name of the sandbox's own main process: a script called `infinity` run as `sleep`, which ps shows as `sleep infinity`.
+    const DISGUISED = `cd /workspace && printf '%s\\n' '${WRITER_LOOP}' > infinity && setsid -f bash -c 'exec -a sleep bash infinity' < /dev/null > /dev/null 2>&1`;
+    const STOPPED = /was stopped and removed because/;
 
-    // Reads a session with empty writes until its process has ended, within the time the guard needs.
-    async function untilEnded(client: SandboxClient, id: string, sessionId: string, firstOutput: string) {
-      let output = firstOutput;
+    const containerIsGone = async (id: string) => docker.getContainer(`powerloom-sandbox-${id}`).inspect().then(() => false, (error: { statusCode?: number }) => error.statusCode === 404);
 
-      for (let waited = 0; waited < 60_000; waited += 1_000) {
-        const read = await client.writeStdin(id, sessionId, { chars: "", yieldMs: 1_000, maxChars: 20_000 });
-
-        assert.ok(read.ok, read.ok ? "" : read.message);
-        output += read.value.output;
-
-        if (!read.value.running) {
-          return { output, exitCode: read.value.exitCode, waited };
+    // The guard measures every 5 s: the container is gone within this long, or the test fails.
+    async function untilGone(id: string, limitMs = 45_000): Promise<number> {
+      for (let waited = 0; waited < limitMs; waited += 1_000) {
+        if (await containerIsGone(id)) {
+          return waited;
         }
+
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
       }
 
-      return { output, exitCode: null, waited: 60_000 };
+      assert.fail(`the container of ${id} was still there after ${limitMs} ms`);
     }
 
-    it("stops an exec_command session that fills the disk, and says why when it is read", async () => {
+    // What the agent is told by its next call, and that the service itself is well: it lists, and it opens a new sandbox.
+    async function afterwards(client: SandboxClient, id: string) {
+      const told = await client.run(id, { command: "echo hello", timeoutMs: 30_000 });
+      const listed = await client.list(OWNER_PREFIX);
+      const fresh = await open(client, `fresh-${id}`, false);
+
+      assert.equal(told.ok, false);
+      assert.match(told.ok ? "" : told.message, STOPPED);
+      assert.ok(listed.ok && !listed.value.some((entry) => entry.id === id));
+      assert.equal((await run(client, fresh.id, "echo alive")).output.trim(), "alive");
+
+      return told.ok ? "" : told.message;
+    }
+
+    it("stops a call that fills the disk while it runs, and says so in its output", async () => {
+      const client = await serve(40);
+      const sandbox = await open(client, "call", false);
+      const started = Date.now();
+      const ran = await run(client, sandbox.id, `${FILL}; sleep 90; echo finished`);
+
+      assert.ok(Date.now() - started < 60_000, `stopped after ${Date.now() - started} ms, not at the end of the sleep`);
+      assert.match(ran.output, /\[The sandbox was stopped and removed: the workspace uses \d+ MB, over its 40 MB cap/);
+      assert.doesNotMatch(ran.output, /finished/);
+      await untilGone(sandbox.id, 5_000);
+      await afterwards(client, sandbox.id);
+    });
+
+    it("stops an exec_command session that fills the disk, and the next call on the sandbox is told why", async () => {
       const client = await serve(40);
       const sandbox = await open(client, "session", false);
       const started = await client.startSession(sandbox.id, { command: `${FILL}; sleep 120`, yieldMs: 500, maxChars: 20_000 });
 
       assert.ok(started.ok, started.ok ? "" : started.message);
-      assert.equal(started.value.running, true);
+      await untilGone(sandbox.id);
 
-      const ended = await untilEnded(client, sandbox.id, started.value.sessionId, started.value.output);
+      const read = await client.writeStdin(sandbox.id, started.value.sessionId, { chars: "", yieldMs: 500, maxChars: 4_000 });
 
-      assert.ok(ended.waited < 40_000, `stopped after ${ended.waited} ms, not at the end of the sleep`);
-      assert.match(ended.output, /\[Stopped: The workspace uses \d+ MB, over its 40 MB cap/);
+      assert.equal(read.ok, false);
+      assert.match(read.ok ? "" : read.message, STOPPED);
+      await afterwards(client, sandbox.id);
     });
 
-    it("stops a background process that fills the disk, and one that was started before another command filled it", async () => {
+    it("stops a background process that fills the disk", async () => {
       const client = await serve(40);
       const sandbox = await open(client, "background", false);
-      const waiting = await client.startBackground(sandbox.id, { command: "sleep 120", yieldMs: 300, maxChars: 4_000 });
+      const started = await client.startBackground(sandbox.id, { command: `${FILL}; sleep 120`, yieldMs: 300, maxChars: 4_000 });
 
-      assert.ok(waiting.ok, waiting.ok ? "" : waiting.message);
-
-      const filled = await client.run(sandbox.id, { command: `${FILL}; echo filled`, timeoutMs: 60_000 });
-
-      assert.ok(filled.ok && filled.value.output.includes("filled"));
-
-      const ended = await untilEnded(client, sandbox.id, waiting.value.sessionId, waiting.value.output);
-
-      assert.ok(ended.waited < 40_000, `stopped after ${ended.waited} ms, not at the end of the sleep`);
-      assert.match(ended.output, /\[Stopped: The workspace uses \d+ MB, over its 40 MB cap/);
+      assert.ok(started.ok, started.ok ? "" : started.message);
+      await untilGone(sandbox.id);
+      await afterwards(client, sandbox.id);
     });
 
-    it("refuses to start a session or a background process over the cap, measured at once, and still lets a control character end a running one", async () => {
+    it("stops a writer that detached with setsid -f from run_command, which nothing tracks any more", async () => {
+      const client = await serve(40);
+      const sandbox = await open(client, "detached-command", false);
+      const started = await run(client, sandbox.id, `${DETACHED}; echo started`);
+
+      assert.match(started.output, /started/);
+      await untilGone(sandbox.id);
+      await afterwards(client, sandbox.id);
+    });
+
+    it("stops a writer that detached with setsid -f from inside a terminal session", async () => {
+      const client = await serve(40);
+      const sandbox = await open(client, "detached-session", false);
+      const started = await client.startSession(sandbox.id, { command: `${DETACHED}; echo started`, yieldMs: 1_000, maxChars: 4_000 });
+
+      assert.ok(started.ok, started.ok ? "" : started.message);
+      await untilGone(sandbox.id);
+      await afterwards(client, sandbox.id);
+    });
+
+    it("stops a writer that has taken the name of the sandbox's own main process, `sleep infinity`", async () => {
+      const client = await serve(40);
+      const sandbox = await open(client, "disguised", false);
+      const started = await run(client, sandbox.id, `${DISGUISED}; sleep 1; pgrep -fx 'sleep infinity' | wc -l`);
+
+      assert.equal(started.output.trim().split("\n").at(-1), "2", "the writer and the sandbox's main process both show as `sleep infinity`");
+      await untilGone(sandbox.id);
+      await afterwards(client, sandbox.id);
+    });
+
+    it("stops a sandbox whose process limit is full, where nothing can be measured any more", async () => {
+      const client = await serve(40, 48);
+      const sandbox = await open(client, "pids", false);
+      const started = await run(client, sandbox.id, "setsid -f bash -c 'for i in $(seq 1 300); do sleep 600 & done; sleep 600' < /dev/null > /dev/null 2>&1; echo started");
+
+      assert.match(started.output, /started/);
+      // The guard gives a measurement that does not answer a minute before it takes it as failed.
+      await untilGone(sandbox.id, 100_000);
+
+      const told = await afterwards(client, sandbox.id);
+
+      assert.match(told, /could not be measured|over its 40 MB cap/);
+    });
+
+    it("refuses a session or a background process while the disk is over the cap, measured at once", async () => {
       const client = await serve(40);
       const sandbox = await open(client, "refused", false);
-      const running = await client.startSession(sandbox.id, { command: "cat", yieldMs: 300, maxChars: 4_000 });
 
-      assert.ok(running.ok, running.ok ? "" : running.message);
-      await client.run(sandbox.id, { command: FILL, timeoutMs: 60_000 });
+      await run(client, sandbox.id, FILL);
 
       const session = await client.startSession(sandbox.id, { command: "echo hi", yieldMs: 300, maxChars: 4_000 });
       const background = await client.startBackground(sandbox.id, { command: "echo hi", yieldMs: 300, maxChars: 4_000 });
-      const work = await client.writeStdin(sandbox.id, running.value.sessionId, { chars: "more work\n", yieldMs: 300, maxChars: 4_000 });
 
       assert.equal(session.ok, false);
-      assert.match(session.ok ? "" : session.message, /over its 40 MB cap/);
+      assert.match(session.ok ? "" : session.message, /Not run: the workspace uses \d+ MB, over its 40 MB cap|was stopped and removed/);
       assert.equal(background.ok, false);
-      assert.equal(work.ok === false || work.value.running === false, true, "new input is refused, or the guard had already ended the process");
-
-      const end = await client.writeStdin(sandbox.id, running.value.sessionId, { chars: String.fromCharCode(4), yieldMs: 1_000, maxChars: 4_000 });
-
-      assert.ok(end.ok, end.ok ? "" : end.message);
-    });
-  });
-
-  describe("a sandbox whose workspace passes its cap while a command runs", () => {
-    it("stops the command, says why, and keeps the sandbox", async () => {
-      const client = await serve(40);
-      const sandbox = await open(client, "capped", false);
-      const started = Date.now();
-      const ran = await run(client, sandbox.id, "dd if=/dev/zero of=/workspace/fill bs=1M count=200 status=none; sleep 90; echo finished");
-
-      assert.ok(Date.now() - started < 60_000, `stopped after ${Date.now() - started} ms, not at the end of the sleep`);
-      assert.match(ran.output, /\[Stopped: The workspace uses \d+ MB, over its 40 MB cap/);
-      assert.doesNotMatch(ran.output, /finished/);
-      assert.equal(ran.timedOut, false);
-      assert.ok((await client.list("wtit-")).ok);
     });
   });
 });

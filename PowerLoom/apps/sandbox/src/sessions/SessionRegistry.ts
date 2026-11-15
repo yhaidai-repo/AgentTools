@@ -22,11 +22,6 @@ export class SessionRegistry {
     return { ok: false, reason: `${this.maxSessions} sessions are open (${open}): end one (write "\\u0003" to it, or exit) before starting another` };
   }
 
-  /** Whether a process still runs in any of them. */
-  get hasRunning(): boolean {
-    return [...this.sessions.values()].some((session) => session.isRunning);
-  }
-
   add(command: string, process: TtyProcess): ExecSession {
     const session = new ExecSession(randomBytes(4).toString("hex"), command, process);
 
