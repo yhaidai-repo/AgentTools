@@ -67,17 +67,21 @@ describe("diagramLayoutOf", () => {
     assert.equal(spot("review")?.agentId, "review-agent");
   });
 
-  it("draws each edge from the middle of its source's right edge to the middle of its target's left edge, keeping its kind and the node it feeds", () => {
+  it("routes each edge with the canvas's curve from its source's right side to its target's left side, keeping its kind and the node it feeds", () => {
     const layout = diagramLayoutOf(fanOutIn);
     const plan = layout.cards.find((card) => card.nodeId === "plan");
     const test = layout.cards.find((card) => card.nodeId === "test");
     const e2 = layout.connectors.find((connector) => connector.id === "e2");
 
     assert.equal(layout.connectors.length, 4);
-    assert.deepEqual(e2, { id: "e2", kind: "optional", from: "plan", to: "test", x1: (plan?.x ?? 0) + CARD_WIDTH, y1: (plan?.y ?? 0) + CARD_HEIGHT / 2, x2: test?.x, y2: (test?.y ?? 0) + CARD_HEIGHT / 2 });
+    assert.equal(e2?.kind, "optional");
+    assert.equal(e2?.from, "plan");
+    assert.equal(e2?.to, "test");
+    assert.ok(e2?.path.startsWith(`M${(plan?.x ?? 0) + CARD_WIDTH},${(plan?.y ?? 0) + CARD_HEIGHT / 2} C`));
+    assert.ok(e2?.path.endsWith(`${test?.x},${(test?.y ?? 0) + CARD_HEIGHT / 2}`));
   });
 
   it("is empty for a flow without steps", () => {
-    assert.deepEqual(diagramLayoutOf({ nodes: [], edges: [] }), { width: 0, height: 0, cards: [], connectors: [] });
+    assert.deepEqual(diagramLayoutOf({ nodes: [], edges: [] }), { width: 0, height: 0, cards: [], connectors: [], loops: [] });
   });
 });

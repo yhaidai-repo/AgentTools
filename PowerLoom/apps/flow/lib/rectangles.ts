@@ -13,6 +13,11 @@ export function overlapDepth(a: Area, b: Area): number {
   return Math.min(width, height);
 }
 
+/** The rectangle grown by `by` on every side. */
+export function grown(area: Area, by: number): Area {
+  return { x: area.x - by, y: area.y - by, width: area.width + 2 * by, height: area.height + 2 * by };
+}
+
 /** The area two rectangles share; 0 when they don't overlap. */
 export function overlapArea(a: Area, b: Area): number {
   const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);

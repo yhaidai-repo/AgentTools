@@ -10,8 +10,8 @@ import { GateMarker } from "./GateMarker";
 import { StepCard } from "./StepCard";
 
 // An execution's steps on its card, left to right in the order the flow runs them (its layout from lib/executionDiagram), the
-// connectors drawn behind the cards in one inline SVG of the same size: solid when required, dashed when optional, as on
-// the canvas. While it runs, the gates a step waits behind sit on its connections (lib/executionMarkers gatesOnLines), or beside
+// connectors drawn behind the cards in one inline SVG of the same size: routed as on the canvas (lib/diagramRoutes): solid
+// when required, dashed when optional, a loop's closing call as its arc with the loop's chip. While it runs, the gates a step waits behind sit on its connections (lib/executionMarkers gatesOnLines), or beside
 // its dots when no connection can carry them.
 export function ExecutionDiagram({ view, layout, agents }: { view: ExecutionView; layout: DiagramLayout; agents: StepAgents }) {
   const steps = new Map(view.steps.map((step) => [step.nodeId, step]));
@@ -22,6 +22,7 @@ export function ExecutionDiagram({ view, layout, agents }: { view: ExecutionView
     <div className="execution-diagram">
       <div className="execution-diagram-area" style={{ width: layout.width, height: layout.height }}>
         <Connectors layout={layout} />
+        {layout.loops.map((chip) => <span key={chip.edgeId} className="exec-loop-chip" style={{ left: chip.x, top: chip.y }} title={`Loop: at most ${chip.max} passes`}>↻ {chip.max}</span>)}
         {gates.map((gate) => <GateMarker key={gate.id} reviewId={gate.reviewId} style={{ left: gate.x, top: gate.y }} />)}
         {layout.cards.map((card) => (
           <StepCard
@@ -50,7 +51,7 @@ function Connectors({ layout }: { layout: DiagramLayout }) {
           <path d="M0,0 L10,5 L0,10 z" />
         </marker>
       </defs>
-      {layout.connectors.map((connector) => <line key={connector.id} className={connector.kind} x1={connector.x1} y1={connector.y1} x2={connector.x2} y2={connector.y2} markerEnd={`url(#${markerId})`} />)}
+      {layout.connectors.map((connector) => <path key={connector.id} className={connector.kind} d={connector.path} fill="none" markerEnd={`url(#${markerId})`} />)}
     </svg>
   );
 }

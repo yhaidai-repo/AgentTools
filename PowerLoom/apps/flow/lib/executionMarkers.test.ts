@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import type { DiagramConnector } from "@/models/DiagramConnector";
 import { blockedReasonsOf, gatesBesideCards, gatesOnLines, heldReasonsOf, personTaskOf } from "./executionMarkers";
 
-const line = (id: string, from: string, to: string, kind: DiagramConnector["kind"] = "required"): DiagramConnector => ({ id, kind, from, to, x1: 100, y1: 40, x2: 200, y2: 80 });
+const line = (id: string, from: string, to: string, kind: DiagramConnector["kind"] = "required"): DiagramConnector => ({ id, kind, from, to, path: "", midpoint: { x: 150, y: 60 }, bounds: { x: 100, y: 40, width: 100, height: 40 } });
 
 describe("heldReasonsOf", () => {
   it("keeps the dispatcher's other reasons, not the waits the connections show", () => {
