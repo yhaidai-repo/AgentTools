@@ -4,7 +4,7 @@ import { workspacePath } from "../files/workspacePath";
 import type { Outcome } from "../models/Outcome";
 import type { SessionRegistry } from "../sessions/SessionRegistry";
 import { cutOutput } from "../sessions/cutOutput";
-import { BACKGROUND_SCRIPT, CALL_SCRIPT, KILL_GROUP_SCRIPT, KILL_TERMINALS_SCRIPT, LOGIN_SHELL_FLAGS, MAX_COMMAND_CHARS, OUTPUT_DIR, PLAIN_SHELL_FLAGS, withFolderReport } from "./commandScripts";
+import { BACKGROUND_SCRIPT, CALL_SCRIPT, KILL_GROUP_SCRIPT, LOGIN_SHELL_FLAGS, MAX_COMMAND_CHARS, OUTPUT_DIR, PLAIN_SHELL_FLAGS, withFolderReport } from "./commandScripts";
 import type { ContainerExec } from "./ContainerExec";
 import { DiskGuard } from "./DiskGuard";
 import type { DiskWatch } from "./DiskWatch";
@@ -35,9 +35,20 @@ export class CommandRunner {
     private readonly maxCommandMs: number,
     private readonly roots: readonly string[] = [WORKSPACE],
     private readonly worktreeRoot: string | null = null,
+    stopSandbox: (reason: string) => Promise<void>,
     guardEveryMs?: number,
   ) {
-    this.guard = new DiskGuard(disk, () => this.stopEverything(), () => this.running.size > 0 || sessions.hasRunning, guardEveryMs);
+    this.guard = new DiskGuard(disk, stopSandbox, guardEveryMs);
+  }
+
+  /** The sandbox is being removed: a container in the middle of its removal cannot be measured, and that is no reason to stop it. */
+  suspendWatching(): void {
+    this.guard.unwatch();
+  }
+
+  /** The removal did not happen: the sandbox is watched again. */
+  resumeWatching(): void {
+    this.guard.resume();
   }
 
   async run(request: CommandRequest): Promise<Outcome<CommandResult>> {
@@ -167,8 +178,6 @@ export class CommandRunner {
     const pgidFile = posix.join(OUTPUT_DIR, `${number}.pgid`);
     const folderFile = posix.join(OUTPUT_DIR, `${number}.folder`);
     const script = ["bash", "-c", CALL_SCRIPT, "bash", withFolderReport(request.command, folderFile), outputFile, pgidFile, folderFile, this.worktreeRoot ?? "", request.plain === true ? PLAIN_SHELL_FLAGS : LOGIN_SHELL_FLAGS];
-    const started = Date.now();
-
     const key = request.callId ?? pgidFile;
 
     this.running.set(key, pgidFile);
@@ -176,20 +185,31 @@ export class CommandRunner {
     try {
       this.guard.watch();
 
-      const result = await this.exec.run(underTimeout(script, timeoutMs), { cwd, env: envOf(request.env), deadlineMs: deadlineAfter(timeoutMs) });
-      const answer = resultOf(result, started, timeoutMs, outputFile);
-
-      return this.guard.stoppedSince(started) ? { ...answer, output: `${answer.output}\n[Stopped: ${this.disk.overCapReason}]` } : answer;
+      return await this.execute(script, cwd, request, timeoutMs, outputFile);
     } finally {
       this.running.delete(key);
     }
   }
 
-  // The disk passed its cap while something ran: every one-shot command, terminal session and background process is killed. A session stays, to be read once more (its exit and
-  // the reason).
-  private async stopEverything(): Promise<void> {
-    await Promise.all([...this.running.values()].map((pgidFile) => this.killGroup(pgidFile, "KILL")));
-    await this.exec.run(["bash", "-c", KILL_TERMINALS_SCRIPT], { deadlineMs: KILL_DEADLINE_MS });
+  // A call that was cut off because the guard stopped the sandbox ends with the reason, not with an error about a container that is gone.
+  private async execute(script: string[], cwd: string, request: CommandRequest, timeoutMs: number, outputFile: string): Promise<CommandResult> {
+    const started = Date.now();
+
+    try {
+      const result = await this.exec.run(underTimeout(script, timeoutMs), { cwd, env: envOf(request.env), deadlineMs: deadlineAfter(timeoutMs) });
+
+      return this.stoppedNote(started, resultOf(result, started, timeoutMs, outputFile));
+    } catch (error) {
+      if (!this.guard.stoppedSince(started)) {
+        throw error;
+      }
+
+      return this.stoppedNote(started, { exitCode: null, output: "", truncated: false, timedOut: false, durationMs: Date.now() - started, outputFile });
+    }
+  }
+
+  private stoppedNote(started: number, answer: CommandResult): CommandResult {
+    return this.guard.stoppedSince(started) ? { ...answer, output: `${answer.output}\n[The sandbox was stopped and removed: ${this.guard.stopReason}; everything in it is gone. Open a new one with sandbox_open.]` } : answer;
   }
 
   // The polite signal first when asked, then the sure one: a process that ignores it is gone after the grace.
@@ -199,11 +219,6 @@ export class CommandRunner {
     if (graceSeconds > 0) {
       await this.exec.run(["bash", "-c", `sleep ${graceSeconds}; ${KILL_GROUP_SCRIPT}`, "bash", pgidFile, "KILL"], { deadlineMs: KILL_DEADLINE_MS });
     }
-  }
-
-  // A session the disk guard ended says so: its output stops where the kill came.
-  private withStopNote(startedAt: number, output: SessionOutput): SessionOutput {
-    return !output.running && this.guard.stoppedSince(startedAt) ? { ...output, output: `${output.output}\n[Stopped: ${this.disk.overCapReason}]` } : output;
   }
 
   private async readSession(sessionId: string, yieldMs: number, maxChars: number): Promise<Outcome<SessionOutput>> {
@@ -217,7 +232,7 @@ export class CommandRunner {
 
     this.sessions.forgetIfEnded(session.value);
 
-    return { ok: true, value: this.withStopNote(session.value.startedAt, output) };
+    return { ok: true, value: output };
   }
 }
 

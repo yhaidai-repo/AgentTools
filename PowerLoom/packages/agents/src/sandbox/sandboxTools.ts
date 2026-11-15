@@ -98,6 +98,8 @@ function openTool(deps: AgentDeps, context: OutsideAccessContext, access: Sandbo
         return { text: `Not repos of this run: ${unknown.join(", ")}. Your repos: ${known.join(", ") || "none"}; add one with open_repo first.`, isError: true };
       }
 
+      await handle.forgetIfGone();
+
       const opened = await handle.ensureOpen();
 
       if (!opened.ok) {

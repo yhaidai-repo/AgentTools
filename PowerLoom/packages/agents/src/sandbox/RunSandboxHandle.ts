@@ -7,6 +7,8 @@ import type { RunWorktreeSlot } from "./models/RunWorktreeSlot";
 import type { SandboxAccess } from "./models/SandboxAccess";
 
 const SERVICE_LOST_SANDBOX = /^No sandbox /;
+// The service stopped the sandbox because its disk passed the cap: the call is not made again in a fresh one (it would fill that too), but the next use opens one.
+const SERVICE_STOPPED_SANDBOX = /^The sandbox \S+ was stopped and removed/;
 
 /** The run's one sandbox, shared by its shell and its sandbox_* tools: opened on the first use of either (a run with a worktree gets
  *  it mounted; a run without one gets an empty /workspace), reopened once when the service lost it, removed by the runner when
@@ -152,6 +154,26 @@ export class RunSandboxHandle {
     this.isQuiesced = false;
   }
 
+  /** Asks the service whether the run's sandbox is still there, and forgets it when it is not (the disk guard stopped it, or it expired): `sandbox_open` then opens a new one. A look that
+   *  fails keeps it. */
+  async forgetIfGone(): Promise<void> {
+    const id = this.state.info?.id;
+
+    if (!this.access || !this.identity || id === undefined) {
+      return;
+    }
+
+    try {
+      const listed = await this.access.client.list(this.identity.owner);
+
+      if (listed.ok && !listed.value.some((entry) => entry.id === id)) {
+        this.forget();
+      }
+    } catch {
+      // The service could not be asked: the sandbox is kept.
+    }
+  }
+
   /** The sandbox is gone (closed by the agent, or lost by the service): the next use opens a new one. */
   forget(): void {
     this.state.info = null;
@@ -164,6 +186,10 @@ export class RunSandboxHandle {
   // One call to the service for the run's sandbox. A service that restarted has lost the sandbox: it is opened again and the call is made once more.
   private async inSandbox<T>(call: (client: SandboxClient, id: string) => Promise<SandboxAnswer<T>>): Promise<SandboxAnswer<T>> {
     const first = await this.callOnce(call);
+
+    if (!first.ok && SERVICE_STOPPED_SANDBOX.test(first.message)) {
+      this.forget();
+    }
 
     if (first.ok || !SERVICE_LOST_SANDBOX.test(first.message)) {
       return first;

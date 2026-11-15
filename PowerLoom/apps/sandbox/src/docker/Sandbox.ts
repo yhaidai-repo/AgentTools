@@ -31,11 +31,12 @@ export class Sandbox {
     config: SandboxConfig,
     restores: RestoreQueue,
     readonly worktree: SandboxWorktree | null = null,
+    stopForDisk: (reason: string) => Promise<void> = async () => undefined,
   ) {
     const exec = new ContainerExec(docker, containerId);
     const folders = worktree ? [WORKSPACE, worktree.path] : [WORKSPACE];
 
-    this.commands = new CommandRunner(exec, new DiskWatch(exec, config.diskMb, worktree ? [...folders, worktree.runRepo] : folders), new SessionRegistry(config.maxSessions), config.maxCommandMs, folders, worktree?.path ?? null);
+    this.commands = new CommandRunner(exec, new DiskWatch(exec, config.diskMb, worktree ? [...folders, worktree.runRepo] : folders), new SessionRegistry(config.maxSessions), config.maxCommandMs, folders, worktree?.path ?? null, stopForDisk);
     this.files = new FileEditor(new ContainerFileStore(exec), folders);
     this.repos = new RepoImporter(exec);
     this.exports = new FileExport(exec);
