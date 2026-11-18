@@ -1,4 +1,4 @@
-import { isAdoActive, isGitHubActive, listVaultRepos, readAdoSettings, readDevHubSettings, readGitHubSettings, readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings, type LocalSqlSettings, type ReadAzureSettings, type ReadSqlSettings, type RepoRow } from "@powerloom/core";
+import { isAdoActive, isGitHubActive, listVaultRepos, readAdoSettings, readDevHubSettings, readGitHubSettings, readLocalMongoSettings, readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings, type LocalMongoSettings, type LocalSqlSettings, type ReadAzureSettings, type ReadSqlSettings, type RepoRow } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import type { SettingsMarks } from "@/lib/settingsPages";
 import { loadAiProviders, type ProviderStatus } from "./aiProviders";
@@ -11,6 +11,7 @@ export interface MarkInputs {
   repos: RepoRow[];
   readSql: ReadSqlSettings;
   localSql: LocalSqlSettings;
+  localMongo: LocalMongoSettings;
   readAzure: ReadAzureSettings;
   devHubOn: boolean;
   providers: ProviderStatus[] | null;
@@ -34,6 +35,7 @@ async function readMarkInputs(db: PowerLoomDb, current: string): Promise<MarkInp
     repos: await listVaultRepos(db, current),
     readSql: await readReadSqlSettings(db, current),
     localSql: await readLocalSqlSettings(db, current),
+    localMongo: await readLocalMongoSettings(db, current),
     readAzure: await readReadAzureSettings(db, current),
     devHubOn: (await readDevHubSettings(db, current)).enabled,
     providers: await loadAiProviders(),
@@ -42,7 +44,7 @@ async function readMarkInputs(db: PowerLoomDb, current: string): Promise<MarkInp
 
 export function marksOf(inputs: MarkInputs, isQuiet: boolean): SettingsMarks {
   const azureOn = Object.values(inputs.readAzure.enabledKinds).some(Boolean);
-  const dataOn = inputs.readSql.enabled || inputs.localSql.enabled;
+  const dataOn = inputs.readSql.enabled || inputs.localSql.enabled || inputs.localMongo.enabled;
 
   return {
     integrations: { dot: inputs.adoActive || inputs.gitHubActive || azureOn ? "ok" : "off" },

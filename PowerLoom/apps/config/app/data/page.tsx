@@ -1,4 +1,4 @@
-import { readLocalSqlSettings, readReadSqlSettings } from "@powerloom/core";
+import { readLocalMongoSettings, readLocalSqlSettings, readReadSqlSettings } from "@powerloom/core";
 import { DataTab } from "@/app/settings/DataTab";
 import { NoVault } from "@/components/NoVault";
 import { currentVault } from "@/lib/currentVault";
@@ -19,5 +19,5 @@ export default async function DataPage({ searchParams }: { searchParams: SearchP
 
   const { drive } = await searchParams;
 
-  return <DataTab db={db} current={current} readSql={await readReadSqlSettings(db, current)} localSql={await readLocalSqlSettings(db, current)} driveMessage={drive ?? null} />;
+  return <DataTab db={db} current={current} readSql={await readReadSqlSettings(db, current)} localSql={await readLocalSqlSettings(db, current)} localMongo={await readLocalMongoSettings(db, current)} driveMessage={drive ?? null} />;
 }

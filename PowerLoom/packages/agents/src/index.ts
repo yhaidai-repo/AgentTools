@@ -8,6 +8,7 @@ export { runAgentTask } from "./tasks/runAgentTask";
 export { AGENT_DEFAULTS, GLOBAL_DEFAULTS } from "./agentDefaults";
 export { CONFLUENCE_INTEGRATION } from "./confluenceTools";
 export { LOCAL_SQL_INTEGRATION, READ_SQL_INTEGRATION } from "./sqlTools";
+export { LOCAL_MONGO_INTEGRATION } from "./localMongo/localMongoIntegration";
 export { CHAT_OWNER_PREFIX, DEVHUB_INTEGRATION, chatOwner, stackOwner } from "./devHubTools";
 export { ADO_INTEGRATION } from "./ado/adoTools";
 export { SANDBOX_FILES_INTEGRATION, SANDBOX_INTEGRATION, createSandboxTools } from "./sandbox/sandboxTools";

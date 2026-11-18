@@ -5,6 +5,7 @@ import { ESTIMATE_INTEGRATION } from "../estimate/estimateTool";
 import { GITHUB_WRITE_INTEGRATION } from "../github/githubWriteTools";
 import { REPORT_BUGS_INTEGRATION } from "../reportBug/reportBugTool";
 import { SANDBOX_INTEGRATION } from "../sandbox/sandboxTools";
+import { LOCAL_MONGO_INTEGRATION } from "../localMongo/localMongoIntegration";
 import { SQL_LOCAL_ADMIN_INTEGRATION } from "../sqlLocal/sqlLocalIntegration";
 import { LOCAL_SQL_INTEGRATION } from "../sqlTools";
 
@@ -17,6 +18,7 @@ export const BLOCKED_IN_SESSION = [
   SANDBOX_INTEGRATION,
   GITHUB_WRITE_INTEGRATION,
   LOCAL_SQL_INTEGRATION,
+  LOCAL_MONGO_INTEGRATION,
   SQL_LOCAL_ADMIN_INTEGRATION,
   ESTIMATE_INTEGRATION,
   REPORT_BUGS_INTEGRATION,

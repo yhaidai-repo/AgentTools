@@ -95,14 +95,14 @@ function requiredDatabase(body: Body, key: string): SqlLocalOutcome<string> {
   return text.ok ? validateDatabase(text.value, key) : text;
 }
 
-function requiredText(body: Body, key: string): SqlLocalOutcome<string> {
+export function requiredText(body: Body, key: string): SqlLocalOutcome<string> {
   const value = body[key];
 
   return typeof value === "string" && value.length > 0 ? succeed(value) : refuse(400, `"${key}" is required: a non-empty string`);
 }
 
 // The container's memory limit in MB (Configuration → Data → Local SQL); left out, the service's own limit applies.
-function optionalMemory(body: Body): SqlLocalOutcome<number | undefined> {
+export function optionalMemory(body: Body): SqlLocalOutcome<number | undefined> {
   const value = body.memoryMb;
 
   if (value === undefined || value === null) {
@@ -116,7 +116,7 @@ function optionalMemory(body: Body): SqlLocalOutcome<number | undefined> {
 
 // "hostPort": the loopback port to publish, which must be free; "preferredHostPort": the one to try first when none is named.
 // Left out, one of the configured range is chosen.
-function portWish(body: Body): SqlLocalOutcome<SqlPortWish> {
+export function portWish(body: Body): SqlLocalOutcome<SqlPortWish> {
   const hostPort = optionalHostPort(body, "hostPort");
   const preferredHostPort = optionalHostPort(body, "preferredHostPort");
 

@@ -1,12 +1,12 @@
 import { AdoClient } from "@powerloom/ado";
 import { AzureMcpServer, CosmosConnectionStrings, ServiceBusPeeker, type AzureMcpStart, type AzureUserLogin } from "@powerloom/azure";
-import { RETIRED_AGENT_IDS, confluenceProblem, isAdoActive, isGitHubActive, isGoogleDriveReady, isWebSearchReady, readAdoSettings, readBrowserSettings, readAzureUserAccount, readDevHubSettings, readEffectiveConfluence, readGitHubSettings, readGoogleDriveSettings, readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings, readSandboxSettings, readWebSearchSettings, trustedSite, usableLocalConnections, vaultBacklogRoot } from "@powerloom/core";
+import { RETIRED_AGENT_IDS, confluenceProblem, isAdoActive, isGitHubActive, isGoogleDriveReady, isWebSearchReady, readAdoSettings, readBrowserSettings, readAzureUserAccount, readDevHubSettings, readEffectiveConfluence, readGitHubSettings, readGoogleDriveSettings, readLocalMongoSettings, readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings, readSandboxSettings, readWebSearchSettings, trustedSite, usableLocalConnections, usableLocalMongoConnections, vaultBacklogRoot } from "@powerloom/core";
 import { ConfluenceClient } from "@powerloom/confluence";
 import type { PowerLoomDb } from "@powerloom/db";
 import { BrowserClient } from "@powerloom/browser";
 import { DevHubClient } from "@powerloom/devhub";
 import { SandboxClient } from "@powerloom/sandbox";
-import { MongoReader } from "@powerloom/mongo";
+import { LocalMongoHostGate, MongoReader } from "@powerloom/mongo";
 import { VaultCaptureCli } from "@powerloom/notes";
 import { cachedProvisionedHosts, SqlReader, SqlWriter } from "@powerloom/sql";
 import { VaultWriter } from "@powerloom/vault";
@@ -30,6 +30,7 @@ import { ProviderConnections } from "../providerConnections";
 import { SharedAzureServers } from "./SharedAzureServers";
 import { loadCaptureRules } from "../vaultCapture";
 import { adoFeedCredential, adoFeedHosts } from "../sandbox/adoFeedCredential";
+import { sandboxMongoHosts } from "../sandbox/sandboxMongoHosts";
 import { sandboxSqlHosts } from "../sandbox/sandboxSqlHosts";
 import { readBuildCommands, readRepoSetups } from "../sandbox/buildCommandSettings";
 import { feedCredentialOf, feedHostsOf, readPackageFeeds } from "../sandbox/packageFeeds";
@@ -45,7 +46,7 @@ import { withShippedFields, withShippedFramework } from "./shippedDefaults";
 
 const REPO_REFRESH_MINUTES = 30;
 
-type SharedDeps = Omit<AgentDeps, "repoCache" | "docsRoot" | "vaultRoot" | "docsVault" | "docsVaultName" | "listRegister" | "docUsageLog" | "sql" | "localSql" | "github" | "googleDrive" | "azure" | "devHub" | "browser" | "ado" | "sandbox" | "webSearch" | "confluence">;
+type SharedDeps = Omit<AgentDeps, "repoCache" | "docsRoot" | "vaultRoot" | "docsVault" | "docsVaultName" | "listRegister" | "docUsageLog" | "sql" | "localSql" | "localMongo" | "github" | "googleDrive" | "azure" | "devHub" | "browser" | "ado" | "sandbox" | "webSearch" | "confluence">;
 
 // Builds what a run or a chat session needs for one vault (the runner's deps, shared with the MCP server since the
 // powerloom-mcp design, 2026-10-23): the vault's docs and backlog, its repo cache, and every integration the vault has
@@ -57,6 +58,7 @@ export class AgentDepsFactory {
   private readonly sqlReader = new SqlReader();
   private readonly sqlWriter = new SqlWriter(undefined, undefined, cachedProvisionedHosts(sandboxSqlHosts(() => (this.env.sandbox ? this.sandboxClientFor(this.env.sandbox) : null))));
   private readonly mongoReader = new MongoReader();
+  private readonly localMongoGate = new LocalMongoHostGate(cachedProvisionedHosts(sandboxMongoHosts(() => (this.env.sandbox ? this.sandboxClientFor(this.env.sandbox) : null))));
   // One cache per vault (it remembers when each repo was fetched).
   private readonly repoCaches = new Map<string, RepoCache>();
   // Each vault's git sign-in as its last run read it; its cache reads it on every git command.
@@ -137,6 +139,7 @@ export class AgentDepsFactory {
       docUsageLog: new DocUsageLog(`${root}/.usage/usage.jsonl`),
       sql: await this.sqlAccessOf(vault),
       localSql: await this.localSqlAccessOf(vault),
+      localMongo: await this.localMongoAccessOf(vault),
       github: await this.gitHubAccessOf(vault),
       googleDrive: await this.googleDriveAccessOf(vault),
       azure: await this.azureAccessOf(vault),
@@ -306,6 +309,13 @@ export class AgentDepsFactory {
     const connections = usableLocalConnections(await readReadSqlSettings(this.db, vault), await readLocalSqlSettings(this.db, vault));
 
     return connections.length > 0 ? { reader: this.sqlReader, writer: this.sqlWriter, connections } : null;
+  }
+
+  // The vault's Local Mongo connections that count: switch on, connection on, a name no Read Azure Mongo account shares.
+  private async localMongoAccessOf(vault: string): Promise<AgentDeps["localMongo"]> {
+    const connections = usableLocalMongoConnections(await readReadAzureSettings(this.db, vault), await readLocalMongoSettings(this.db, vault));
+
+    return connections.length > 0 ? { reader: this.mongoReader, gate: this.localMongoGate, connections } : null;
   }
 
   // Cloning with the vault's ADO and GitHub tokens, read again for every run so a token saved in Settings counts from

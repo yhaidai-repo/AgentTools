@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using PowerLoom.AzureIntegration.Features.LocalMongo;
 using PowerLoom.AzureIntegration.Features.Resources.Models;
 using PowerLoom.AzureIntegration.Settings;
 using PowerLoom.Contracts;
@@ -7,7 +8,7 @@ namespace PowerLoom.AzureIntegration.Features.Resources;
 
 // Configuration → Integrations → Azure: each kind's switch, the default subscription, the Cosmos / Mongo accounts and the Service Bus
 // namespaces. A resource is added once and then only switched or removed; a Service Bus secret is never read back by the page.
-public sealed partial class ReadAzureResources(ReadAzureSettingsStore store)
+public sealed partial class ReadAzureResources(ReadAzureSettingsStore store, LocalMongoSettingsStore localMongoStore)
 {
     // A subscription id or display name, as the Azure MCP server takes it.
     private const int MaxSubscriptionLength = 120;
@@ -53,6 +54,11 @@ public sealed partial class ReadAzureResources(ReadAzureSettingsStore store)
         if (!resolved.Ok)
             return Outcome<AzureResourceSettings>.Failure(resolved.Problem);
 
+        var clash = await ClashWithLocalMongoAsync(vault, name.Trim(), kind.Trim(), resolved.Value.Target, cancellation);
+
+        if (clash is not null)
+            return Outcome<AzureResourceSettings>.Failure(clash);
+
         var resource = NewResource(name.Trim(), kind.Trim(), resolved.Value);
 
         settings.Resources.Add(resource);
@@ -82,6 +88,18 @@ public sealed partial class ReadAzureResources(ReadAzureSettingsStore store)
 
         if (removed > 0)
             await store.SaveAsync(vault, settings, cancellation);
+    }
+
+    // A Mongo account whose name or target a Local Mongo connection uses is refused, so a tool call can't mean either server (Local Mongo refuses the other way round).
+    private async Task<Problem?> ClashWithLocalMongoAsync(string vault, string name, string kind, string target, CancellationToken cancellation)
+    {
+        if (kind != AzureResourceKinds.Mongo)
+            return null;
+
+        var local = await localMongoStore.ReadAsync(vault, cancellation);
+        var used = local.Find(name)?.Name ?? local.Find(target)?.Name;
+
+        return used is null ? null : Problem.Conflict($"{used} is a Local Mongo connection of this vault: use another name, so a tool call can't mean either server.");
     }
 
     private static Problem? ProblemOf(ReadAzureSettings settings, string name, string kind)

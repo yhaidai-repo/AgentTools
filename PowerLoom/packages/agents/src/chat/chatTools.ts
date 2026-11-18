@@ -4,6 +4,7 @@ import { EVERY_AGENT, type CommandContext, type OfferedTool } from "@powerloom/c
 import { ADO_INTEGRATION, createAdoTools } from "../ado/adoTools";
 import { createChatAttachmentTool } from "../attachmentTools";
 import { createAzureTools } from "../azure/azureTools";
+import { mongoGroups } from "../azure/mongoGroups";
 import { commandTools } from "../commandTool";
 import { chatTestCaseTools } from "../testCases/testCaseTools";
 import { CONFLUENCE_INTEGRATION, createConfluenceTools } from "../confluenceTools";
@@ -67,6 +68,7 @@ function readingGroups(deps: AgentDeps, agent: AgentDefinition, access: OutsideA
     { source: grantSource(agent, GOOGLE_DRIVE_INTEGRATION), tools: createGoogleDriveTools(deps, agent, access) },
     { source: grantSource(agent, GITHUB_READ_INTEGRATION), tools: createGitHubReadTools(deps, agent, access) },
     { source: READ_AZURE_SOURCE, tools: createAzureTools(deps, agent, access) },
+    ...mongoGroups(deps, agent, access),
     { source: grantSource(agent, DEVHUB_INTEGRATION), tools: createDevHubTools(deps, agent, access) },
     { source: grantSource(agent, BROWSER_INTEGRATION), tools: createBrowserToolset(deps, agent, access) },
     { source: grantSource(agent, ADO_INTEGRATION), tools: createAdoTools(deps, agent, access, chatTestCaseTools) },

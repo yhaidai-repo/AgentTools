@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, it } from "node:test";
 import type { SandboxRegistry } from "../docker/SandboxRegistry";
 import { SandboxRoutes } from "../http/SandboxRoutes";
+import type { MongoLocalRoutes } from "../mongolocal/MongoLocalRoutes";
 import { SqlLocalRoutes } from "./SqlLocalRoutes";
 import { SQL_LOCAL_LABEL, SQL_LOCAL_VAULT_LABEL } from "./sqlLocalNames";
 import { CONTAINER, INSTANCE, localSqlFixture, provisionedFixture } from "./testing/localSqlFixture";
@@ -86,7 +87,7 @@ describe("GET /sql-local/hosts", () => {
   it("answers the trusted hosts, without the stopped ones and without a password", async () => {
     const { docker, service } = await provisionedFixture();
     const other = await service.provision({ vault: "shop", name: "other" });
-    const routes = new SandboxRoutes({ list: () => [] } as unknown as SandboxRegistry, new SqlLocalRoutes(service));
+    const routes = new SandboxRoutes({ list: () => [] } as unknown as SandboxRegistry, new SqlLocalRoutes(service), {} as MongoLocalRoutes);
     const server = createServer((request, response) => void routes.handle(request, response));
 
     servers.push(server);

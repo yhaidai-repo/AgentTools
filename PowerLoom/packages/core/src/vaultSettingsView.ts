@@ -14,7 +14,7 @@ import { repoSetupOf } from "./repoSetup";
 import { listVaultRepos } from "./repos";
 import { readSensitiveSettings } from "./sensitiveData";
 import { adoView, azureView, sqlView } from "./settingsViews";
-import { readAdoSettings, readAzureUserAccount, readCleanupSettings, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readImportSettings, readLocalSqlSettings, readPullRequestSettings, readReadAzureSettings, readReadSqlSettings, readRepoCommandSettings, readSandboxSettings, readSyncSettings } from "./settings";
+import { readAdoSettings, readAzureUserAccount, readCleanupSettings, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readImportSettings, readLocalMongoSettings, readLocalSqlSettings, readPullRequestSettings, readReadAzureSettings, readReadSqlSettings, readRepoCommandSettings, readSandboxSettings, readSyncSettings } from "./settings";
 import { readVault } from "./vaults";
 
 // What the Settings page shows for a vault, without its secrets (settings.get).
@@ -37,6 +37,7 @@ export async function readVaultSettingsView(db: PowerLoomDb, vault: string): Pro
     sensitive: { globalTypes: operations.effective.alwaysHiddenTypes, additionalTypes: (await readSensitiveSettings(db, vault)).additionalTypes },
     readSql: sqlView(await readReadSqlSettings(db, vault)),
     localSql: sqlView(await readLocalSqlSettings(db, vault)),
+    localMongo: sqlView(await readLocalMongoSettings(db, vault)),
     readAzure: azureView(await readReadAzureSettings(db, vault), (await readAzureUserAccount(db, vault))?.username ?? null),
     devHub: { enabled: devHub.enabled, url: devHub.url, hasToken: devHub.token.length > 0 },
     github: { enabled: github.enabled, owner: github.owner, login: github.login, hasToken: github.token.length > 0 },

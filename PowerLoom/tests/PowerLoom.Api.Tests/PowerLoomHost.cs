@@ -17,6 +17,7 @@ using PowerLoom.Infrastructure.Runner;
 using PowerLoom.Infrastructure.Scheduling;
 using PowerLoom.Infrastructure.VaultCapture;
 using PowerLoom.Api.Tests.Probes;
+using PowerLoom.AzureIntegration.Features.LocalMongo;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.DevHubIntegration.Features.BrowserArtefacts;
@@ -119,6 +120,8 @@ public sealed class PowerLoomHost : IAsyncLifetime
         services.AddSingleton<IRunnerClient>(provider => provider.GetRequiredService<FakeRunnerClient>());
         services.AddSingleton<FakeSqlConnectionTester>();
         services.AddSingleton<ISqlConnectionTester>(provider => provider.GetRequiredService<FakeSqlConnectionTester>());
+        services.AddSingleton<FakeLocalMongoProvisioner>();
+        services.AddSingleton<ILocalMongoProvisioner>(provider => provider.GetRequiredService<FakeLocalMongoProvisioner>());
         services.AddSingleton<FakeDevHubTester>();
         services.AddSingleton<IDevHubTester>(provider => provider.GetRequiredService<FakeDevHubTester>());
         services.AddSingleton<FakeBrowserArtefacts>();

@@ -7,6 +7,7 @@ import type { AgentRunSession } from "../AgentRunSession";
 import { createAttachmentTool } from "../attachmentTools";
 import { createAttachmentSource } from "../sandbox/attachmentSource";
 import { createAzureTools } from "../azure/azureTools";
+import { mongoGroups } from "../azure/mongoGroups";
 import { RESEARCH_RESULT_INTEGRATION, ResearchResultWriter } from "../betterResearch/ResearchResultWriter";
 import { TechWriterWriter, WRITE_NOTES_INTEGRATION } from "../techWriter/TechWriterWriter";
 import { VAULT_REVIEW_INTEGRATION, VaultReviewWriter } from "../vaultReview/VaultReviewWriter";
@@ -329,6 +330,7 @@ export class AgentToolset {
       { source: grantSource(agent, GITHUB_READ_INTEGRATION), tools: createGitHubReadTools(deps, agent, access) },
       { source: grantSource(agent, GITHUB_WRITE_INTEGRATION), tools: createGitHubWriteTools(deps, agent, access, this.gitHub) },
       { source: READ_AZURE_SOURCE, tools: createAzureTools(deps, agent, access) },
+      ...mongoGroups(deps, agent, access),
       { source: grantSource(agent, DEVHUB_INTEGRATION), tools: this.demonstrationScoped(createDevHubTools(deps, agent, access), access) },
       { source: grantSource(agent, BROWSER_INTEGRATION), tools: this.demonstrationScoped(createBrowserToolset(deps, agent, access), access) },
       { source: grantSource(agent, sandboxGrantOf(agent) ?? "sandbox"), tools: createSandboxTools(deps, agent, access, this.input.repos, createAttachmentSource(deps.db, { pbiId: this.task.pbiId, itemId: this.task.id })) },

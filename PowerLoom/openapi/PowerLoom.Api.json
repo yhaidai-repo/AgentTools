@@ -5703,6 +5703,206 @@
         }
       }
     },
+    "/api/vaults/{vault}/local-mongo": {
+      "put": {
+        "tags": [
+          "PowerLoom.AzureIntegration.Features.LocalMongo.LocalMongoEndpoints"
+        ],
+        "summary": "PUT_api_vaults_vault_local_mongo",
+        "description": "PUT_api_vaults_vault_local_mongo",
+        "operationId": "PUT_api_vaults_vault_local_mongo",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/local-mongo/connections": {
+      "post": {
+        "tags": [
+          "PowerLoom.AzureIntegration.Features.LocalMongo.LocalMongoEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_local_mongo_connections",
+        "description": "POST_api_vaults_vault_local_mongo_connections",
+        "operationId": "POST_api_vaults_vault_local_mongo_connections",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddLocalMongoConnectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalMongoConnectionSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/local-mongo/connections/{name}/enabled": {
+      "put": {
+        "tags": [
+          "PowerLoom.AzureIntegration.Features.LocalMongo.LocalMongoEndpoints"
+        ],
+        "summary": "PUT_api_vaults_vault_local_mongo_connections_name_enabled",
+        "description": "PUT_api_vaults_vault_local_mongo_connections_name_enabled",
+        "operationId": "PUT_api_vaults_vault_local_mongo_connections_name_enabled",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalMongoConnectionSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/local-mongo/connections/{name}": {
+      "delete": {
+        "tags": [
+          "PowerLoom.AzureIntegration.Features.LocalMongo.LocalMongoEndpoints"
+        ],
+        "summary": "DELETE_api_vaults_vault_local_mongo_connections_name",
+        "description": "DELETE_api_vaults_vault_local_mongo_connections_name",
+        "operationId": "DELETE_api_vaults_vault_local_mongo_connections_name",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/devhub": {
       "put": {
         "tags": [
@@ -6678,6 +6878,30 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "AddLocalMongoConnectionRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "connectionString": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hostPort": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -9198,6 +9422,36 @@
         "properties": {
           "url": {
             "type": "string"
+          }
+        }
+      },
+      "LocalMongoConnectionSummary": {
+        "required": [
+          "name",
+          "server",
+          "database",
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "server": {
+            "type": "string"
+          },
+          "database": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "hostPort": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -12881,6 +13135,9 @@
     },
     {
       "name": "PowerLoom.AzureIntegration.Features.Resources.ReadAzureEndpoints"
+    },
+    {
+      "name": "PowerLoom.AzureIntegration.Features.LocalMongo.LocalMongoEndpoints"
     },
     {
       "name": "PowerLoom.DevHubIntegration.Features.DevHub.DevHubEndpoints"

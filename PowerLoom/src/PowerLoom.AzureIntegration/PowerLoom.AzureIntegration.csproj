@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PowerLoom.Core\PowerLoom.Core.csproj" />
+    <ProjectReference Include="..\PowerLoom.SqlIntegration\PowerLoom.SqlIntegration.csproj" />
   </ItemGroup>
 
 </Project>
