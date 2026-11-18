@@ -28,6 +28,9 @@ export { stageClass, stageLabel } from "./pbi/pipelineStages";
 export type { AttachmentEntry } from "./models/AttachmentEntry";
 export type { ItemListHrefs } from "./models/ItemListHrefs";
 export type { ItemListRow } from "./models/ItemListRow";
+export { ActivityBar } from "./components/ActivityBar";
+export { Loom } from "./components/Loom";
+export { PageLoading } from "./components/PageLoading";
 export { KeptForm } from "./components/KeptForm";
 export { LinkPicker } from "./components/LinkPicker";
 export { LocalTime } from "./components/LocalTime";
@@ -77,7 +80,7 @@ export { missingTaskFields } from "./lib/missingTaskFields";
 export { COOKIE_MAX_AGE_SECONDS, VAULT_COOKIE } from "./lib/vaultCookie";
 export { vaultInitials } from "./lib/vaultInitials";
 export { VAULTS_DIALOG_ID, closeVaultsDialog, openVaultsDialog } from "./lib/vaultsDialog";
-export { formatAge, formatBytes, formatDuration, formatEstimatedRuns, formatSharePercent, formatTokens, formatUsd } from "./lib/format";
+export { formatAge, formatBytes, formatDuration, formatEstimatedRuns, formatSharePercent, ESTIMATED_COST_NOTE, formatTokens, formatUsd, formatUsdCell } from "./lib/format";
 export { pagingOf } from "./lib/paging";
 export { toneClass } from "./lib/tone";
 

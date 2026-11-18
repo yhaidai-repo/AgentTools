@@ -440,3 +440,14 @@ div.problems {
 .exec-loop .ended {
   color: var(--faint);
 }
+
+/* An execution's result card takes its agent's colour on its left edge, as the agent's card on the scheme does (--agent-color). The scheme's
+   link scrolls to it, so it clears the header and lights up while it is the target. */
+.run-result {
+  border-left: 3px solid var(--agent-color, var(--border));
+  scroll-margin-top: 90px;
+}
+
+.run-result:target {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--agent-color, var(--accent)) 45%, transparent), 0 0 18px color-mix(in srgb, var(--agent-color, var(--accent)) 18%, transparent);
+}

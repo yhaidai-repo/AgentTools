@@ -65,8 +65,9 @@ export function ItemContent({ item, hrefs, editable = false }: { item: ItemRow; 
   return <>{render(item, data, editable, hrefs)}<ContextSection text={handoffContextOf(item.data)} hrefs={hrefs} /></>;
 }
 
+// A task without text (a review the app queued has only its title and data) has no Details to show.
 function DetailsContent(item: ItemRow, _data: ItemData, editable: boolean, hrefs: TaskHrefs) {
-  return editable ? null : <Section title="Details" text={item.body} hrefs={hrefs} />;
+  return editable || !item.body ? null : <Section title="Details" text={item.body} hrefs={hrefs} />;
 }
 
 // Created on the Tasks page (user decision 2026-10-14): what to do, and the note or repos it works on. Tasks have no

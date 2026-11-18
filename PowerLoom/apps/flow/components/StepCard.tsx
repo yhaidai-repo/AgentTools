@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { CSSProperties, KeyboardEvent } from "react";
 import { stepCardLook } from "@/lib/executionCards";
@@ -23,13 +24,15 @@ interface StepCardProps {
   color: string;
   /** The person's task it waits for when no connection carries that marker: shown beside its dots. */
   gateBeside?: string;
+  /** The step's result on the execution page; left out while it has none. */
+  resultHref?: string;
 }
 
 // One step of an execution's diagram, in the agent card look the Flows canvas shares (agent-card.css): the agent's name in
 // its colour and its runs as dots, no status words (user decision 2026-11-11): the status and time are the card's tooltip.
 // A held step adds a hollow dot (the reason on hover), a blocked one an amber "!" (its reasons on hover); what it waits for from a
 // person is on its connections, or beside its dots when none can carry it. A click opens the step's task once it has one.
-export function StepCard({ card, step, runs, executionStatus, label, color, gateBeside }: StepCardProps) {
+export function StepCard({ card, step, runs, executionStatus, label, color, gateBeside, resultHref }: StepCardProps) {
   const router = useRouter();
   const look = stepCardLook(step?.status, executionStatus, runs, step?.awaitsApproval !== undefined);
   const blocked = blockedReasonsOf(step);
@@ -57,8 +60,19 @@ export function StepCard({ card, step, runs, executionStatus, label, color, gate
         <RunDots runs={runs} />
         {blocked === null ? <HeldDot reasons={heldReasonsOf(step)} /> : <BlockedMark reasons={blocked} />}
         {gateBeside && <GateMarker reviewId={gateBeside} />}
+        {resultHref && <Link href={resultHref} className="step-result" title="Go to this step's result" aria-label="Go to this step's result" onClick={(event) => event.stopPropagation()}><ResultIcon /></Link>}
       </span>
     </div>
+  );
+}
+
+// A page with lines of text: the step's written result.
+function ResultIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 1.75h5.5L13 5.25v9H4z" />
+      <path d="M9.5 1.75v3.5H13M6.25 8.5h4.5M6.25 11h4.5" />
+    </svg>
   );
 }
 

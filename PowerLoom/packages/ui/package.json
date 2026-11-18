@@ -25,7 +25,8 @@
     "./app-shell.css": "./src/app-shell.css",
     "./form-fields.css": "./src/form-fields.css",
     "./page-controls.css": "./src/page-controls.css",
-    "./vault-switch.css": "./src/vault-switch.css"
+    "./vault-switch.css": "./src/vault-switch.css",
+    "./activity.css": "./src/activity.css"
   },
   "dependencies": {
     "@agenttools/usage": "*",

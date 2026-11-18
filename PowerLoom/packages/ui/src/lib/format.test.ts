@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatDuration, formatEstimatedRuns, formatUsd } from "./format";
+import { formatDuration, formatEstimatedRuns, formatUsd, formatUsdCell } from "./format";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -42,5 +42,17 @@ describe("formatUsd", () => {
   it("says how many runs a total estimates", () => {
     assert.equal(formatEstimatedRuns(1), "1 run estimated");
     assert.equal(formatEstimatedRuns(3), "3 runs estimated");
+  });
+});
+
+describe("formatUsdCell", () => {
+  it("marks an estimated cost with only a leading approximately sign, which the tooltip explains", () => {
+    assert.equal(formatUsdCell(16.77, false), "≈ $16.77");
+    assert.equal(formatUsdCell(0.346, false), "≈ $0.35");
+  });
+
+  it("reads like formatUsd when nothing is estimated or unknown", () => {
+    assert.equal(formatUsdCell(16.77), "$16.77");
+    assert.equal(formatUsdCell(null, false), "Unknown");
   });
 });

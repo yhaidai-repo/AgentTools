@@ -5,7 +5,7 @@ import { agentColorOf } from "@/lib/agentColors";
 import { agentsUrl } from "@/lib/agentsUrl";
 import { budgetFill } from "@/lib/budget";
 import { cronText } from "@/lib/cronText";
-import { average, formatDuration, formatTokens, formatUsd } from "@/lib/format";
+import { ESTIMATED_COST_NOTE, average, formatDuration, formatTokens, formatUsd, formatUsdCell } from "@/lib/format";
 import { outcomeDot } from "@/lib/runOutcomes";
 import type { AgentTotals } from "@/models/AgentTotals";
 import type { RunCounts } from "@/models/RunCounts";
@@ -81,7 +81,7 @@ function AgentRow({ agent, color, totals, counts, spentToday, range, paused }: A
         <RunsNote counts={counts} />
       </td>
       <td className="col-cost num">
-        {formatUsd(cost, totals?.accountingComplete)}
+        <span title={totals?.accountingComplete === false ? ESTIMATED_COST_NOTE : undefined}>{formatUsdCell(cost, totals?.accountingComplete)}</span>
         {runs > 0 && <small className="cost-per-run">{formatUsd(average(cost, runs))} a run</small>}
         <div className="cost-bar" title={`Today ${formatUsd(spentToday)} of ${formatUsd(agent.budgets.dailyUsd)}`}><b style={{ width: `${budgetFill(spentToday, agent.budgets.dailyUsd) * 100}%` }} /></div>
       </td>

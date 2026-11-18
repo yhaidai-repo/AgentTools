@@ -1,4 +1,5 @@
-import { ResultBlock, formatDuration, LocalTime } from "@powerloom/ui";
+import { ResultBlock, agentColorOf, formatDuration, LocalTime, type AgentColorSource } from "@powerloom/ui";
+import type { CSSProperties } from "react";
 import type { ResultVersion } from "@powerloom/core";
 import { versionKey } from "@powerloom/core";
 import Link from "next/link";
@@ -7,6 +8,7 @@ import { loadResult } from "@/lib/itemPage";
 import { estimateText, shownResultOf } from "@/lib/runResult";
 import { areAllRunVersions, selectedRun, versionOfRun } from "@/lib/runTabs";
 import { taskHrefs } from "@/lib/taskHrefs";
+import { resultAnchor } from "@/lib/webUrl";
 import type { RunView } from "@/lib/views";
 import { RunTabs } from "./RunTabs";
 
@@ -15,18 +17,18 @@ import { RunTabs } from "./RunTabs";
 // markdown, every result with its versions (the same blocks as the task page; the run tabs replace the version picker when
 // every version is a run's). A task whose runs wrote nothing shows why: its error, the names of its outputs, or that it
 // is still running.
-export async function ExecutionResults({ executionId, runs, chosen }: { executionId: string; runs: RunView[]; chosen: string | undefined }) {
+export async function ExecutionResults({ executionId, runs, chosen, agentColors }: { executionId: string; runs: RunView[]; chosen: string | undefined; agentColors: readonly AgentColorSource[] }) {
   const tasks = await loadExecutionResults(runs);
 
   return (
     <section className="exec-section">
       <h2>Results</h2>
-      {tasks.length === 0 ? <p className="faint">No run yet.</p> : tasks.map((task) => <TaskResultsCard key={task.taskId} task={task} executionId={executionId} chosen={chosen} />)}
+      {tasks.length === 0 ? <p className="faint">No run yet.</p> : tasks.map((task) => <TaskResultsCard key={task.taskId} task={task} executionId={executionId} chosen={chosen} agentColors={agentColors} />)}
     </section>
   );
 }
 
-function TaskResultsCard({ task, executionId, chosen }: { task: TaskResults; executionId: string; chosen: string | undefined }) {
+function TaskResultsCard({ task, executionId, chosen, agentColors }: { task: TaskResults; executionId: string; chosen: string | undefined; agentColors: readonly AgentColorSource[] }) {
   const first = task.runs[0];
   const executionHref = `/executions/${encodeURIComponent(executionId)}`;
   const hrefOf = (version: ResultVersion) => `${executionHref}?v=${encodeURIComponent(versionKey(version))}`;
@@ -37,7 +39,7 @@ function TaskResultsCard({ task, executionId, chosen }: { task: TaskResults; exe
   };
 
   return (
-    <article className="card run-result">
+    <article id={resultAnchor(task.taskId)} className="card run-result" style={{ "--agent-color": agentColorOf(agentColors, first.agent) } as CSSProperties}>
       <header className="run-result-head">
         <code>{[...new Set(task.runs.map((run) => run.agent))].join(", ")}</code>
         <Link href={first.taskUrl}>{first.taskTitle}</Link>

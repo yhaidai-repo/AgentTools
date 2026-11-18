@@ -97,3 +97,15 @@ describe("ItemContent of a question or a finding of the template", () => {
     assert.doesNotMatch(html, /Impact|Suggested action|Evidence/);
   });
 });
+
+describe("ItemContent of a task with no text", () => {
+  const review = (body: string | null) => ({ id: "CR-1", kind: "review", body, status: "open", data: { prId: 7 } }) as unknown as ItemDetail["item"];
+
+  it("leaves out Details instead of showing a dash", () => {
+    assert.doesNotMatch(renderToStaticMarkup(createElement(ItemContent, { item: review(null), hrefs })), /Details/);
+  });
+
+  it("shows Details when the task has text", () => {
+    assert.match(renderToStaticMarkup(createElement(ItemContent, { item: review("Look at the lookup fixes."), hrefs })), /<h2>Details<\/h2>[\s\S]*Look at the lookup fixes\./);
+  });
+});

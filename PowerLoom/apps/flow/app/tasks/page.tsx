@@ -6,6 +6,7 @@ import { ExecutionBlockView } from "@/components/ExecutionBlockView";
 import { FlowTablesMissing } from "@/components/FlowTablesMissing";
 import { FlowTasksFilters } from "@/components/FlowTasksFilters";
 import { NoVault } from "@/components/NoVault";
+import { TaskSearchBox } from "@/components/TaskSearchBox";
 import { OutsideTaskBlock } from "@/components/OutsideTaskBlock";
 import { loadAgentPalette } from "@/lib/agents";
 import { isOpenByDefault } from "@/lib/blockLooks";
@@ -60,6 +61,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       <div className="page-head">
         <h1>Tasks</h1>
         <AutoRefresh active intervalMs={GRID_REFRESH_MS} />
+        <TaskSearchBox search={search} pill={pill} range={range} scope={scope} />
         <Link className="button page-action" href={newTaskUrl(scopedFlowId(scope))}>New item</Link>
       </div>
       <FlowTasksFilters pill={pill} counts={page.counts} search={search} olderYou={page.olderYou} range={range} periods={scope?.kind === "execution" ? [] : PERIOD_OPTIONS} scope={scope} />

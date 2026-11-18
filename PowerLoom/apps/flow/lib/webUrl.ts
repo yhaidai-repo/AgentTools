@@ -14,6 +14,15 @@ export function executionUrl(executionId: string): string {
   return `/executions/${encodeURIComponent(executionId)}`;
 }
 
+// An execution's page at the result its task wrote (the card of that task there carries the anchor).
+export function resultAnchor(taskId: string): string {
+  return `result-${taskId}`;
+}
+
+export function resultUrl(executionId: string, taskId: string): string {
+  return `${executionUrl(executionId)}#${resultAnchor(taskId)}`;
+}
+
 // A run's page in Flow.
 export function runUrl(runId: number): string {
   return `/runs/${runId}`;

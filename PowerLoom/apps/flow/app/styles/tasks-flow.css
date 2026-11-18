@@ -75,8 +75,8 @@
   white-space: nowrap;
 }
 
-/* The New task button sits at the right end of the heading. */
-.flow-tasks .page-head .page-action {
+/* The search and the New task button sit at the right end of the heading. */
+.flow-tasks .page-head .task-search {
   margin-left: auto;
 }
 
@@ -262,8 +262,23 @@
 }
 
 /* The search box, the hint about older items and the All tab's group headings. */
+/* The search is a pill like the period switch beside it: the same glass, border and height, with a magnifier. */
 .flow-tasks .task-search input {
-  min-width: 190px;
+  box-sizing: border-box;
+  width: 220px;
+  height: 32px;
+  padding: 0 14px 0 34px;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238b93a1' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='M10.5 10.5 14 14'/%3E%3C/svg%3E") no-repeat 12px center / 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+.flow-tasks .task-search input:focus {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  outline: none;
 }
 
 .flow-tasks .older-hint {

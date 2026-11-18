@@ -19,7 +19,7 @@ export function ReviewTable({ rows }: { rows: ReviewRow[] }) {
             <th className="col-id">PR</th>
             <th>Pull request</th>
             <th className="col-state">Review</th>
-            <th className="col-comments num" title="Open comments / all comments">Open / all</th>
+            <th className="col-comments num" title="Comments handled / all comments">Resolved</th>
             <th className="col-updated num">Reviewed</th>
           </tr>
         </thead>
@@ -57,13 +57,14 @@ function ReviewRowView({ row }: { row: ReviewRow }) {
   );
 }
 
-// Open comments in amber, the answered ones in the tooltip.
-function CommentCounts({ row }: { row: ReviewRow }) {
-  const { open, answered, total } = row.comments;
+// How many of the PR's comments are handled (not open) out of all of them: 4 / 4 is complete. While some are still open the
+// count is amber and the tooltip says how many.
+export function CommentCounts({ row }: { row: ReviewRow }) {
+  const { open, total } = row.comments;
 
   if (row.review.reviewedAt === null) {
     return <span className="muted">–</span>;
   }
 
-  return <span title={`${answered} answered`}>{open > 0 ? <b className="text-warn">{open}</b> : <span className="muted">0</span>} / {total}</span>;
+  return <span className={open > 0 ? "text-warn" : undefined} title={open > 0 ? `${open} still open` : "None open"}>{total - open} / {total}</span>;
 }
