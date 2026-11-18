@@ -10,7 +10,10 @@ public static class DocsFeature
     {
         services.AddScoped<RecordSources>();
         services.AddScoped<ChatRecords>();
+        services.AddScoped<CodeRuleNoteStore>();
         services.AddScoped<CodeRules.CodeRules>();
+        services.AddScoped<CodeRuleEditor>();
+        services.AddSingleton<CodeRuleHeaderMigration>();
         services.AddSingleton<ReviewRulesMigration>();
         services.AddHostedService<ReviewRulesMigrator>();
         services.AddScoped<FactSettingsStore>();

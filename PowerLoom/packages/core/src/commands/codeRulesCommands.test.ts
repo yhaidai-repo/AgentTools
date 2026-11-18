@@ -9,6 +9,10 @@ import { commandToolName } from "../commandToolName";
 import { COMMANDS } from "./commandRegistry";
 import { checkCodeRulesCommand } from "./checkCodeRulesCommand";
 import { readCodeRulesCommand } from "./readCodeRulesCommand";
+import { addCodeRuleCommand } from "./addCodeRuleCommand";
+import { promoteCodeRulesCommand } from "./promoteCodeRulesCommand";
+import { retireCodeRuleCommand } from "./retireCodeRuleCommand";
+import { updateCodeRuleCommand } from "./updateCodeRuleCommand";
 
 const REPO_NOTE = [
   "# Code rules – Orders",
@@ -133,5 +137,89 @@ describe("codeRules.check", () => {
     await withVault(async (context) => {
       assert.deepEqual(await checkCodeRulesCommand.run(context, { vault: "work", repo: "Nowhere" }), { ok: false, error: "work has no code rules for Nowhere (code-rules/Nowhere.md)." });
     });
+  });
+});
+
+describe("codeRules.check repeats of a global rule", () => {
+  const repeating = [
+    "## Naming",
+    "### RV-001 Name things well",
+    "> **Active** · lesson · Created: 2026-11-14",
+    "- Applies to: all",
+    "",
+    "### RV-002 Name things well everywhere in code",
+    "> **Active** · lesson · Created: 2026-11-14",
+    "- Applies to: all",
+    "",
+    "### RV-003 Name things well",
+    "> **Active** · lesson · Created: 2026-11-14",
+    "- Applies to: Tests",
+    "",
+    "### RV-004 Name things well",
+    "> **Retired** · lesson · Created: 2026-11-14",
+    "- Applies to: all",
+    "",
+    "### RV-005 Keep methods short",
+    "> **Active** · lesson · Created: 2026-11-14",
+    "- Applies to: all",
+  ].join("\n");
+
+  it("reports a repo rule that repeats or overlaps an active global rule with the same applies-to, and none that differ or are retired", async () => {
+    await withVault(async (context) => {
+      await writeFile(join(process.env.VAULTS_DIR!, "work", "code-rules", "Orders.md"), repeating);
+
+      const result = await checkCodeRulesCommand.run(context, { vault: "work", repo: "Orders" });
+
+      assert.ok(result.ok);
+      assert.deepEqual(result.value.repeatsOfGlobal.map((repeat) => [repeat.id, repeat.globalId, repeat.exact]), [["RV-001", "GR-002", true], ["RV-002", "GR-002", false]]);
+      assert.deepEqual(result.value.duplicates, []);
+    });
+  });
+});
+
+describe("the commands that change code rules", () => {
+  function fakePort() {
+    const calls: unknown[][] = [];
+    const answer = async (...args: unknown[]) => (calls.push(args), { ok: true as const, value: { path: "code-rules/Orders.md", id: "RV-001", change: "added" } });
+
+    return { calls, context: { powerloom: { addCodeRule: answer, updateCodeRule: answer, retireCodeRule: answer, promoteCodeRules: answer } } as unknown as CommandContext };
+  }
+
+  it("are MCP tools that write, and say what to ask and to show the final text first", () => {
+    const names = ["codeRules_add", "codeRules_update", "codeRules_retire", "codeRules_promote"];
+    const commands = COMMANDS.filter((command) => names.includes(commandToolName(command.name)));
+
+    assert.equal(commands.length, 4);
+    assert.ok(commands.every((command) => command.effect === undefined && /show (the user|them)/i.test(command.description) && /ask/i.test(command.description)));
+  });
+
+  it("send the rule to PowerLoom's API for the vault, with the example's missing Don't as null", async () => {
+    const { calls, context } = fakePort();
+    const added = await addCodeRuleCommand.run(context, { vault: "work", scope: "repo", repo: "Orders", category: "Naming", rule: "Name things well", appliesTo: "all", why: "reads better", source: "chat", example: { language: "csharp", do: "var total = 1;" } });
+    const updated = await updateCodeRuleCommand.run(context, { vault: "work", repo: "Orders", id: "RV-001", why: "clearer", changeReason: "sharper" });
+    const retired = await retireCodeRuleCommand.run(context, { vault: "work", id: "GR-002", reason: "obsolete", replacedBy: "GR-003" });
+    const promoted = await promoteCodeRulesCommand.run(context, { vault: "work", category: "Naming", rule: "Name things well", appliesTo: "all", why: "reads better", rules: [{ repo: "Orders", id: "RV-001" }, { repo: "Shop", id: "RV-004", repoPart: "Shop names end in Id" }] });
+
+    assert.ok(added.ok && updated.ok && retired.ok && promoted.ok);
+    assert.deepEqual(calls[0], ["work", { scope: "repo", repo: "Orders", category: "Naming", rule: "Name things well", appliesTo: "all", why: "reads better", source: "chat", example: { language: "csharp", do: "var total = 1;", dont: null } }]);
+    assert.deepEqual(calls[1], ["work", { repo: "Orders", id: "RV-001", why: "clearer", changeReason: "sharper" }]);
+    assert.deepEqual(calls[2], ["work", { id: "GR-002", reason: "obsolete", replacedBy: "GR-003" }]);
+    assert.deepEqual(calls[3], ["work", { category: "Naming", rule: "Name things well", appliesTo: "all", why: "reads better", rules: [{ repo: "Orders", id: "RV-001" }, { repo: "Shop", id: "RV-004", repoPart: "Shop names end in Id" }] }]);
+  });
+
+  it("refuse a language or repo name that could break the note's markdown", () => {
+    const rule = { vault: "work", scope: "repo", repo: "Orders", category: "Naming", rule: "r", appliesTo: "all", why: "w", source: "s" };
+    const example = (language: string) => ({ language, do: "x" });
+
+    assert.equal(addCodeRuleCommand.input.safeParse({ ...rule, example: example("csharp") }).success, true);
+    assert.equal(addCodeRuleCommand.input.safeParse({ ...rule, example: example("x\n```\n### RV-099 fake\n```y") }).success, false);
+    assert.equal(addCodeRuleCommand.input.safeParse({ ...rule, repo: "Evil\ntitle: x" }).success, false);
+    assert.equal(retireCodeRuleCommand.input.safeParse({ vault: "work", repo: "a/b", id: "RV-001", reason: "r" }).success, false);
+  });
+
+  it("refuse an id that is not a rule id, a multi-line rule and an empty promotion before calling PowerLoom", () => {
+    assert.equal(retireCodeRuleCommand.input.safeParse({ vault: "work", id: "XX-1", reason: "r" }).success, false);
+    assert.equal(addCodeRuleCommand.input.safeParse({ vault: "work", scope: "global", category: "Naming", rule: "a\nb", appliesTo: "all", why: "w", source: "s" }).success, false);
+    assert.equal(promoteCodeRulesCommand.input.safeParse({ vault: "work", category: "Naming", rule: "r", appliesTo: "all", why: "w", rules: [] }).success, false);
   });
 });

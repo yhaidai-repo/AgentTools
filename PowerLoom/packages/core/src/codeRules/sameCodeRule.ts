@@ -1,4 +1,5 @@
 import type { CodeRuleWording } from "../models/CodeRuleWording";
+import type { GlobalRepeat } from "../models/GlobalRepeat";
 import { textSimilarity } from "../textSimilarity";
 
 // Rules are short instructions; a title this close to another one's says the same thing again, maybe for another scope.
@@ -26,6 +27,18 @@ export function sameRuleGroups<T extends CodeRuleWording>(rules: T[]): T[][] {
   }
 
   return [...groups.values()].filter((group) => group.length > 1);
+}
+
+// Repo rules that repeat or overlap an active global rule: the same instruction and applies-to, or a title this close to it
+// for the same applies-to. A global rule is never repeated in a repo's note, so each one is to be retired or trimmed.
+export function repeatedGlobalRules<T extends CodeRuleWording & { id: string }>(repoRules: T[], globalRules: T[]): GlobalRepeat[] {
+  return repoRules.flatMap((repo) => {
+    const exact = globalRules.find((global) => ruleKey(global) === ruleKey(repo));
+    const overlap = globalRules.find((global) => normalised(global.appliesTo) === normalised(repo.appliesTo) && textSimilarity(global.title, repo.title) >= SIMILAR_TITLE);
+    const global = exact ?? overlap;
+
+    return global ? [{ id: repo.id, title: repo.title, globalId: global.id, globalTitle: global.title, exact: exact !== undefined }] : [];
+  });
 }
 
 function ruleKey(wording: CodeRuleWording): string {

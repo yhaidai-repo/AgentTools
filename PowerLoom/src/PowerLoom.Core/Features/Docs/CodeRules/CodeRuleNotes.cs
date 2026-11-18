@@ -32,6 +32,14 @@ public static partial class CodeRuleNotes
 
     public static string KeyOf(string title, string appliesTo) => $"{Normalised(title)}|{Normalised(appliesTo)}";
 
+    // The active rule that is the same as this instruction and applies-to, if any.
+    public static CodeRuleRecord? ActiveSame(IReadOnlyList<CodeRuleRecord> rules, string title, string appliesTo)
+    {
+        var key = KeyOf(CodeRuleRender.OneLine(title), CodeRuleRender.OneLine(appliesTo));
+
+        return rules.FirstOrDefault(rule => rule.Active && KeyOf(rule.Title, rule.AppliesTo) == key);
+    }
+
     private static AddedCodeRule AddRule(string text, string scope, CodeRuleDraftRequest draft, string today, string eol)
     {
         var marker = string.IsNullOrEmpty(draft.Identity) ? "" : $"<!-- powerloom-rule:{draft.Identity} -->";
@@ -41,8 +49,7 @@ public static partial class CodeRuleNotes
         if (published is not null)
             return new AddedCodeRule(text, published.Id);
 
-        var key = KeyOf(CodeRuleRender.OneLine(draft.Rule), CodeRuleRender.OneLine(draft.AppliesTo));
-        var same = rules.FirstOrDefault(rule => rule.Active && KeyOf(rule.Title, rule.AppliesTo) == key);
+        var same = ActiveSame(rules, draft.Rule, draft.AppliesTo);
 
         return same is not null ? new AddedCodeRule(WithSource(text, same, draft.Source, marker, eol), same.Id) : WithNewRule(text, scope, rules, draft, today, marker, eol);
     }
@@ -76,7 +83,7 @@ public static partial class CodeRuleNotes
         return $"{text[..start]}{updated}{text[(start + rule.Text.Length)..]}";
     }
 
-    // The thread is listed once, whichever run met it.
+    // Each thread is listed once, whichever run met it; a source may itself list several (a promotion's merged ones).
     private static string SourceAdded(string ruleText, string source, string eol)
     {
         var line = SourceLine().Match(ruleText);
@@ -84,10 +91,13 @@ public static partial class CodeRuleNotes
         if (!line.Success)
             return $"{ruleText}{eol}- Source: {source}";
 
-        if (ListedSources(line.Groups[1].Value).Contains(RunSuffix().Replace(source, "")))
+        var listed = ListedSources(line.Groups[1].Value).ToList();
+        var added = source.Split(';').Select(part => part.Trim()).Where(part => part.Length > 0 && !listed.Contains(RunSuffix().Replace(part, ""))).ToList();
+
+        if (added.Count == 0)
             return ruleText;
 
-        return ruleText.Remove(line.Index, line.Length).Insert(line.Index, $"{line.Value.TrimEnd('\r')}; {source}{(line.Value.EndsWith('\r') ? "\r" : "")}");
+        return ruleText.Remove(line.Index, line.Length).Insert(line.Index, $"{line.Value.TrimEnd('\r')}; {string.Join("; ", added)}{(line.Value.EndsWith('\r') ? "\r" : "")}");
     }
 
     private static IEnumerable<string> ListedSources(string sourceLine) => sourceLine.Split(';').Select(source => RunSuffix().Replace(source.Trim(), ""));

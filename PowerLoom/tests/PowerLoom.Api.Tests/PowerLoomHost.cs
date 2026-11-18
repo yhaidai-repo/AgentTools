@@ -156,6 +156,9 @@ public sealed class PowerLoomHost : IAsyncLifetime
 
             """);
 
+        Directory.CreateDirectory(Path.Combine(home, "code-rules"));
+        File.WriteAllText(Path.Combine(home, "code-rules", "_report-template.md"), "# Report template for {{vaultName}}\n");
+
         return home;
     }
 

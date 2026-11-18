@@ -67,6 +67,10 @@ import { getVaultUsageCommand } from "./getVaultUsageCommand";
 import { getVaultRegistersCommand } from "./getVaultRegistersCommand";
 import { checkCodeRulesCommand } from "./checkCodeRulesCommand";
 import { readCodeRulesCommand } from "./readCodeRulesCommand";
+import { addCodeRuleCommand } from "./addCodeRuleCommand";
+import { updateCodeRuleCommand } from "./updateCodeRuleCommand";
+import { retireCodeRuleCommand } from "./retireCodeRuleCommand";
+import { promoteCodeRulesCommand } from "./promoteCodeRulesCommand";
 import { createReviewFixTaskCommand } from "./createReviewFixTaskCommand";
 import { listVaultTrashCommand } from "./listVaultTrashCommand";
 import { listSkillsCommand } from "./listSkillsCommand";
@@ -212,6 +216,10 @@ export const COMMANDS: readonly Command<any, any>[] = [
   closeRegisterRecordCommand,
   proposeFactCommand,
   saveFactSettingsCommand,
+  addCodeRuleCommand,
+  updateCodeRuleCommand,
+  retireCodeRuleCommand,
+  promoteCodeRulesCommand,
   // PowerLoom Flow (phase 1, 2026-11-03): the Flow app's writes.
   saveFlowCommand,
   deleteFlowCommand,
