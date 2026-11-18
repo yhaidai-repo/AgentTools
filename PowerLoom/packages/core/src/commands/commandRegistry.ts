@@ -42,6 +42,7 @@ import { listSchedulesCommand } from "./listSchedulesCommand";
 import { getScheduleCommand } from "./getScheduleCommand";
 import { listRunsCommand } from "./listRunsCommand";
 import { listFailureReportsCommand } from "./listFailureReportsCommand";
+import { listToolCallsCommand } from "./listToolCallsCommand";
 import { reportFailureCommand } from "./reportFailureCommand";
 import { getRunCommand } from "./getRunCommand";
 import { readLogsCommand } from "./readLogsCommand";
@@ -238,6 +239,7 @@ export const COMMANDS: readonly Command<any, any>[] = [
   getUsageSummaryCommand,
   listDataAccessCommand,
   listFailureReportsCommand,
+  listToolCallsCommand,
   listDeadLettersCommand,
   getStatusCommand,
   readPerformanceCommand,

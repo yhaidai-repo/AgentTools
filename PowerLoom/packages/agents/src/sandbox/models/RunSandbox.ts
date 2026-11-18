@@ -10,4 +10,6 @@ export interface RunSandbox {
   copied: string[];
   /** An attachment was copied into the sandbox as bytes: what commands print from now on carries the untrusted-data note. */
   hasCopies: boolean;
+  /** One line per submodule of a copied repo: copied from the repo cache, or left empty. */
+  submoduleNotes: string[];
 }

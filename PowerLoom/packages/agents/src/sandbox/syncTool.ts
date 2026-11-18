@@ -6,6 +6,7 @@ import type { RunSandboxHandle } from "./RunSandboxHandle";
 import type { RunWorktreeSlot } from "./models/RunWorktreeSlot";
 import type { SandboxAccess } from "./models/SandboxAccess";
 import { snapshotOf } from "./repoSnapshot";
+import { recordSubmoduleNotes } from "./submoduleNotes";
 import { siblingFolders } from "./repoSetupLookup";
 import { failure, noSandbox, resourceOf } from "./sandboxResults";
 
@@ -41,8 +42,10 @@ export function syncTool(deps: AgentDeps, context: OutsideAccessContext, access:
         return { text: `${worktree.repo} is not in your sandbox: copy it in with sandbox_open first.`, isError: true };
       }
 
-      const snapshot = snapshotOf(deps.repoCache.root, worktree, worktree.repo);
-      const answer = await access.client.uploadRepo(sandbox.info.id, worktree.repo, snapshot, SYNC_MESSAGE);
+      const snapshot = await snapshotOf(deps.repoCache.root, worktree, worktree.repo);
+      const answer = await access.client.uploadRepo(sandbox.info.id, worktree.repo, snapshot.tar, SYNC_MESSAGE);
+
+      recordSubmoduleNotes(sandbox, worktree.repo, snapshot.submodules);
 
       return answer.ok ? { text: `Synced ${answer.value.files} files into ${answer.value.path}.`, rows: answer.value.files } : failure(answer);
     },

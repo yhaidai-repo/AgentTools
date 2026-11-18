@@ -10,7 +10,7 @@ const IMPORT_DEADLINE_MS = 10 * 60_000;
 // has status and diff of its own changes, and no remote, history or sign-in of the original.
 const IMPORT_SCRIPT = [
   "set -e",
-  `rm -rf -- "$1" && mkdir -p -- "$1" && tar -x -C "$1"`,
+  `rm -rf -- "$1" && mkdir -p -- "$1" && tar -x -i -C "$1"`,
   `cd -- "$1" && git init -q && git add -A && git commit -q --no-verify -m "$2"`,
   "git ls-files | wc -l",
 ].join("\n");

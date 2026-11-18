@@ -21,6 +21,7 @@ public static class CleanupFeature
         services.AddScoped<IArtefactCleaner, ToolCallLogCleaner>();
         services.AddScoped<IArtefactCleaner, OutsideReadsLogCleaner>();
         services.AddScoped<IArtefactCleaner, FailureReportsCleaner>();
+        services.AddScoped<IArtefactCleaner, RunToolCallsCleaner>();
 
         return services;
     }

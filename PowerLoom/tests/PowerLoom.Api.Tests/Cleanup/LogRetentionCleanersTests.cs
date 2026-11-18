@@ -20,10 +20,11 @@ public sealed class LogRetentionCleanersTests(PowerLoomHost host) : IAsyncLifeti
     private string? foundOperations;
 
     // Tool calls 100 and 400 days old go with the 90 days default and 10 days old stays; an outside read 100 days old
-    // stays within the 365 days and 400 days old goes; a failure report follows the outside reads.
+    // stays within the 365 days and 400 days old goes; a failure report follows the outside reads; a tool call record follows the tool calls.
     private static readonly int[] ToolCallAges = [100, 10, 400];
     private static readonly int[] OutsideReadAges = [100, 400];
     private static readonly int[] FailureReportAges = [400, 10];
+    private static readonly int[] RunToolCallAges = [100, 10, 400];
 
     public async Task InitializeAsync()
     {
@@ -60,9 +61,11 @@ public sealed class LogRetentionCleanersTests(PowerLoomHost host) : IAsyncLifeti
         Assert.Equal("2 rows", results[ToolCallLogCleaner.StoreName].Note);
         Assert.Equal("1 rows", results[OutsideReadsLogCleaner.StoreName].Note);
         Assert.Equal("1 rows", results[FailureReportsCleaner.StoreName].Note);
+        Assert.Equal("2 rows", results[RunToolCallsCleaner.StoreName].Note);
         Assert.All(results.Values, result => Assert.All(result.Actions, action => Assert.False(action.Deleted)));
         Assert.Equal(5, await DataAccessRowsAsync());
         Assert.Equal(2, await FailureReportRowsAsync());
+        Assert.Equal(3, await RunToolCallRowsAsync());
     }
 
     [Fact]
@@ -75,6 +78,7 @@ public sealed class LogRetentionCleanersTests(PowerLoomHost host) : IAsyncLifeti
         Assert.All(results.Values, result => Assert.All(result.Actions, action => Assert.True(action.Deleted)));
         Assert.Equal([10, 100], await DataAccessAgesAsync());
         Assert.Equal(1, await FailureReportRowsAsync());
+        Assert.Equal(1, await RunToolCallRowsAsync());
     }
 
     [Fact]
@@ -86,6 +90,7 @@ public sealed class LogRetentionCleanersTests(PowerLoomHost host) : IAsyncLifeti
 
         Assert.Equal(5, await DataAccessRowsAsync());
         Assert.Equal(2, await FailureReportRowsAsync());
+        Assert.Equal(3, await RunToolCallRowsAsync());
     }
 
     [Fact]
@@ -111,6 +116,7 @@ public sealed class LogRetentionCleanersTests(PowerLoomHost host) : IAsyncLifeti
 
         Assert.Equal("2 rows", results[ToolCallLogCleaner.StoreName].Note);
         Assert.Equal("2 rows", results[OutsideReadsLogCleaner.StoreName].Note);
+        Assert.Equal("2 rows", results[RunToolCallsCleaner.StoreName].Note);
     }
 
     private async Task<Dictionary<string, CleanerResult>> CleanAsync(bool dryRun, bool preview = false)
@@ -119,7 +125,7 @@ public sealed class LogRetentionCleanersTests(PowerLoomHost host) : IAsyncLifeti
         var context = new CleanupContext(Vault, new CleanupSettings { DryRun = dryRun }, DateTimeOffset.UtcNow, preview);
         var results = new Dictionary<string, CleanerResult>();
 
-        foreach (var cleaner in scope.ServiceProvider.GetServices<IArtefactCleaner>().Where(cleaner => cleaner is ToolCallLogCleaner or OutsideReadsLogCleaner or FailureReportsCleaner))
+        foreach (var cleaner in scope.ServiceProvider.GetServices<IArtefactCleaner>().Where(cleaner => cleaner is ToolCallLogCleaner or OutsideReadsLogCleaner or FailureReportsCleaner or RunToolCallsCleaner))
             results[cleaner.Store] = await cleaner.CleanAsync(context, CancellationToken.None);
 
         return results;
@@ -136,7 +142,21 @@ public sealed class LogRetentionCleanersTests(PowerLoomHost host) : IAsyncLifeti
 
         foreach (var age in FailureReportAges)
             await InsertFailureReportAsync(db, age);
+
+        db.RunToolCalls.AddRange(RunToolCallAges.Select(RunToolCallOf));
+        await db.SaveChangesAsync();
     }
+
+    private static RunToolCall RunToolCallOf(int ageDays) => new()
+    {
+        Vault = Vault,
+        AgentId = Agent,
+        RunId = 1,
+        Tool = "test",
+        Ok = true,
+        DurationMs = 1,
+        CalledAt = DateTime.UtcNow.AddDays(-ageDays),
+    };
 
     private static DataAccess AccessOf(string kind, int ageDays) => new()
     {
@@ -171,6 +191,8 @@ public sealed class LogRetentionCleanersTests(PowerLoomHost host) : IAsyncLifeti
 
     private Task<int> FailureReportRowsAsync() => ScopedAsync(db => db.Database.SqlQuery<int>($"select count(*)::int as \"Value\" from run_failure_report where agent_id = {Agent}").SingleAsync());
 
+    private Task<int> RunToolCallRowsAsync() => ScopedAsync(db => db.RunToolCalls.CountAsync(row => row.AgentId == Agent));
+
     private async Task<List<int>> DataAccessAgesAsync()
     {
         var starts = await ScopedAsync(db => db.DataAccesses.Where(row => row.AgentId == Agent).Select(row => row.StartedAt).ToListAsync());
@@ -185,6 +207,7 @@ public sealed class LogRetentionCleanersTests(PowerLoomHost host) : IAsyncLifeti
 
         await db.Database.ExecuteSqlAsync($"delete from data_access where agent_id = {Agent}");
         await db.Database.ExecuteSqlAsync($"delete from run_failure_report where agent_id = {Agent}");
+        await db.Database.ExecuteSqlAsync($"delete from run_tool_call where agent_id = {Agent}");
         await GlobalSettings.DeleteAsync(db, LogRetentionStore.SettingsKey, CancellationToken.None);
 
         if (foundOperations is not null)

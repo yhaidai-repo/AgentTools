@@ -4,8 +4,8 @@ namespace PowerLoom.Features.Sandbox.Models;
 // side's (DEFAULT_PACKAGE_HOSTS).
 public sealed class SandboxSetting
 {
-    // The public registries only (user decision 2026-10-29); the vault's own Azure DevOps feeds are added by the runner.
-    public static readonly string[] DefaultPackageHosts = ["api.nuget.org", "registry.npmjs.org"];
+    // The public registries only (user decision 2026-10-29: NuGet and npm); Deno's std and JSR are in the default too, so a repo with a deno.json restores. The vault's own Azure DevOps feeds are added by the runner.
+    public static readonly string[] DefaultPackageHosts = ["api.nuget.org", "registry.npmjs.org", "deno.land", "*.deno.land", "jsr.io", "*.jsr.io"];
 
     // The hosts the vault's package restores may reach: exact names or `*.domain`.
     public List<string> PackageHosts { get; set; } = [.. DefaultPackageHosts];

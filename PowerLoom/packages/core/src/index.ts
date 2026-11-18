@@ -12,6 +12,7 @@ export * from "./forms";
 export * from "./agentRuns";
 export * from "./agentStats";
 export * from "./failureReports";
+export * from "./toolCalls";
 export { commandToolName } from "./commandToolName";
 export { textLines } from "./textLines";
 export * from "./results";

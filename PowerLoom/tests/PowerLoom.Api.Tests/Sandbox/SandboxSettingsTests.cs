@@ -23,7 +23,7 @@ public sealed class SandboxSettingsTests(PowerLoomHost host) : IAsyncLifetime
     {
         var setting = await host.Host.GetAsJson<SandboxSetting>(Path);
 
-        Assert.Equal(["api.nuget.org", "registry.npmjs.org"], setting!.PackageHosts);
+        Assert.Equal(["api.nuget.org", "registry.npmjs.org", "deno.land", "*.deno.land", "jsr.io", "*.jsr.io"], setting!.PackageHosts);
         Assert.Equal("", setting.Image);
     }
 

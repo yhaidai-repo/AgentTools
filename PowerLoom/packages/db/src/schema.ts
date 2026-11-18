@@ -624,6 +624,25 @@ export const dataAccess = pgTable("data_access", {
   index("data_access_run_idx").on(t.runId),
 ]);
 
+// One row per tool call of an agent run: tool, ok or error, duration and a short error text (at most 300 characters); never
+// the call's inputs. Written by PowerLoom's API, once per run in a batch (PUT /api/agent-runs/{runId}/tool-calls); read here.
+// The partial index serves failures per tool over a period; purged by PowerLoom's daily cleanup with the tool call log.
+export const runToolCall = pgTable("run_tool_call", {
+  id: bigint("id", { mode: "number" }).primaryKey(),
+  vault: vaultName(),
+  agentId: text("agent_id").notNull(),
+  runId: bigint("run_id", { mode: "number" }).notNull(), // no foreign key, like data_access
+  tool: text("tool").notNull(),
+  ok: boolean("ok").notNull(),
+  durationMs: integer("duration_ms").notNull(),
+  error: text("error"),
+  calledAt: ts("called_at").notNull(),
+}, (t) => [
+  index("run_tool_call_failed_tool_called_idx").on(t.tool, t.calledAt).where(sql`NOT ok`),
+  index("run_tool_call_vault_called_idx").on(t.vault, t.calledAt),
+  index("run_tool_call_run_idx").on(t.runId),
+]);
+
 // What an agent (or a chat, origin "chat") reported about a failure it met: the agent's view, beside the data access
 // log's facts. Written at once by report_failure; purged with the data access log.
 export const runFailureReport = pgTable("run_failure_report", {

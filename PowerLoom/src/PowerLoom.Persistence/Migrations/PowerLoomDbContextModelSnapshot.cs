@@ -1901,6 +1901,63 @@ namespace PowerLoom.Persistence.Migrations
                     b.ToTable("run_result", (string)null);
                 });
 
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.RunToolCall", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseSerialColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AgentId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("agent_id");
+
+                    b.Property<DateTime>("CalledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("called_at");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("text")
+                        .HasColumnName("error");
+
+                    b.Property<bool>("Ok")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ok");
+
+                    b.Property<long>("RunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("run_id");
+
+                    b.Property<string>("Tool")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("tool");
+
+                    b.Property<string>("Vault")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("vault");
+
+                    b.HasKey("Id")
+                        .HasName("run_tool_call_pkey");
+
+                    b.HasIndex(new[] { "Tool", "CalledAt" }, "run_tool_call_failed_tool_called_idx")
+                        .HasFilter("NOT ok");
+
+                    b.HasIndex(new[] { "RunId" }, "run_tool_call_run_idx");
+
+                    b.HasIndex(new[] { "Vault", "CalledAt" }, "run_tool_call_vault_called_idx");
+
+                    b.ToTable("run_tool_call", (string)null);
+                });
+
             modelBuilder.Entity("PowerLoom.Persistence.Entities.SkillRevision", b =>
                 {
                     b.Property<int>("Id")
@@ -3102,6 +3159,17 @@ namespace PowerLoom.Persistence.Migrations
                     b.Navigation("Run");
 
                     b.Navigation("Task");
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.RunToolCall", b =>
+                {
+                    b.HasOne("PowerLoom.Persistence.Entities.Vault", "VaultNavigation")
+                        .WithMany()
+                        .HasForeignKey("Vault")
+                        .IsRequired()
+                        .HasConstraintName("run_tool_call_vault_vault_name_fk");
+
+                    b.Navigation("VaultNavigation");
                 });
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.StatusHistory", b =>

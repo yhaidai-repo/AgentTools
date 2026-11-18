@@ -263,6 +263,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolHints>> = {
   "task_stop": { readOnly: false },
   "telemetry_logs": { readOnly: true },
   "testcase_list": { readOnly: true },
+  "tool_calls": { readOnly: true },
   "trace_get": { readOnly: true },
   "traces_list": { readOnly: true },
   "update_comment": { readOnly: false },

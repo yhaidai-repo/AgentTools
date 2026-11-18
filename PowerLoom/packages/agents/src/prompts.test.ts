@@ -34,14 +34,14 @@ describe("loadPrompt", () => {
   it("keeps today's prompts unchanged", async () => {
     const prompt = await loadPrompt("tech-writer", { team: "Catalog" });
 
-    assert.equal(prompt.version, "v14");
+    assert.equal(prompt.version, "v15");
     assert.doesNotMatch(prompt.text, /How you work/);
   });
 
   it("gives the planning prompt the framework, GSD's steps and the gated review hand-off", async () => {
     const prompt = await loadPrompt("planning", { team: "Catalog" });
 
-    assert.match(prompt.version, /^v6\+framework\./);
+    assert.match(prompt.version, /^v7\+framework\./);
     assert.match(prompt.text, /How you work/);
     assert.match(prompt.text, /gsd-discuss-phase` with `<phase> --auto`/);
     assert.match(prompt.text, /`intent: "review"`, `gate: "approve"`/);
@@ -57,11 +57,11 @@ describe("loadPrompt", () => {
   it("gives the implementation prompt the outcome first, GSD's execution, the sandbox builds and the hand-over without a push", async () => {
     const prompt = await loadPrompt("implementation", { team: "Catalog" });
 
-    assert.match(prompt.version, /^v8\+framework\./);
+    assert.match(prompt.version, /^v10\+framework\./);
     assert.match(prompt.text, /call `sandbox_open` and `sandbox_restore` once/);
     assert.match(prompt.text, /Never hand over unbuilt code .* a restore or build failure the code can't fix is a blocker/);
     assert.match(prompt.text, /\("unreachable"\) is retried in this run, not assumed/);
-    assert.match(prompt.text, /a new NuGet package goes through `sandbox_restore` with `packages`, then a PackageReference in the worktree/);
+    assert.match(prompt.text, /A new NuGet package goes through `sandbox_restore` with `packages`, then a PackageReference in the worktree/);
     assert.doesNotMatch(prompt.text, /don't run in the worktree's shell/);
     assert.match(prompt.text, /How you work/);
     assert.match(prompt.text, /`outcome="replan"`: build nothing\. `hand_off` to `planning` with `intent: "continue"`/);
@@ -104,7 +104,7 @@ describe("loadAgentPrompt", () => {
   it("falls back to the agent's prompt file while the stored prompt is empty", async () => {
     const prompt = await loadAgentPrompt("tech-writer", { text: "  ", version: 0 }, { team: "Catalog" });
 
-    assert.equal(prompt.version, "v14");
+    assert.equal(prompt.version, "v15");
   });
 
   it("pulls in the framework stored in Settings instead of the file", async () => {
