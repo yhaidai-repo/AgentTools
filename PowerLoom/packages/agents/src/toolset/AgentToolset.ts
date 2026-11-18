@@ -24,7 +24,7 @@ import { ownTools } from "./ownTools";
 import { CONFLUENCE_INTEGRATION, createConfluenceTools } from "../confluenceTools";
 import { DEVHUB_INTEGRATION, createDevHubTools } from "../devHubTools";
 import { BROWSER_INTEGRATION, createBrowserToolset } from "../browser/browserToolset";
-import { SANDBOX_INTEGRATION, createSandboxTools } from "../sandbox/sandboxTools";
+import { createSandboxTools, sandboxGrantOf } from "../sandbox/sandboxTools";
 import { DuplicateGuard } from "../DuplicateGuard";
 import { DbFailureReportStore } from "../failureReport/DbFailureReportStore";
 import { FailureReportRun } from "../failureReport/FailureReportRun";
@@ -79,6 +79,9 @@ import { POWERLOOM_WEB_INTEGRATION } from "../webSearch/powerloomWebIntegration"
 import type { CommittedToolset } from "./models/CommittedToolset";
 import type { ToolGroup } from "./models/ToolGroup";
 import type { RunWriter } from "./models/RunWriter";
+import type { ResultFormat } from "../result/models/ResultFormat";
+import { withOnlyGranted } from "./onlyGranted";
+import { INSPECTION_REPORT_INTEGRATION, InspectionWriter, resultFormatOf } from "../inspection/InspectionWriter";
 import type { WriterSettlement } from "./models/WriterSettlement";
 import type { WriterTarget } from "./models/WriterTarget";
 import type { ToolsetInput } from "./models/ToolsetInput";
@@ -134,6 +137,7 @@ export class AgentToolset {
     this.captures = input.captures ?? [];
     this.estimate = new RunEstimate(offersEstimate(context.agent));
     this.writers = input.writers ?? grantedWriters(context, task);
+    this.result.useFormat(this.resultFormat());
     this.gitHub = context.agent.capabilities.integrations?.[GITHUB_WRITE_INTEGRATION] === true ? new GitHubWorkspace(context.deps.repoCache, session.runId, task.id, `PowerLoom (${context.agent.label})`) : null;
   }
 
@@ -169,8 +173,9 @@ export class AgentToolset {
   tools(firstMessage: string): ToolDefinition<any>[] {
     this.log = new ReadLog(firstMessage);
 
-    const reading = this.readingGroups();
-    const writing = [{ source: SKILLS_SOURCE, tools: this.context.skills.tools }, ...this.writingGroups(this.log)];
+    const { agent } = this.context;
+    const reading = withOnlyGranted(agent, this.readingGroups(), RESULT_TOOL);
+    const writing = withOnlyGranted(agent, [{ source: SKILLS_SOURCE, tools: this.context.skills.tools }, ...this.writingGroups(this.log)], RESULT_TOOL);
 
     this.offer = offeredTools([...reading, ...writing]);
 
@@ -326,7 +331,7 @@ export class AgentToolset {
       { source: READ_AZURE_SOURCE, tools: createAzureTools(deps, agent, access) },
       { source: grantSource(agent, DEVHUB_INTEGRATION), tools: this.demonstrationScoped(createDevHubTools(deps, agent, access), access) },
       { source: grantSource(agent, BROWSER_INTEGRATION), tools: this.demonstrationScoped(createBrowserToolset(deps, agent, access), access) },
-      { source: grantSource(agent, SANDBOX_INTEGRATION), tools: createSandboxTools(deps, agent, access, this.input.repos, createAttachmentSource(deps.db, { pbiId: this.task.pbiId, itemId: this.task.id })) },
+      { source: grantSource(agent, sandboxGrantOf(agent) ?? "sandbox"), tools: createSandboxTools(deps, agent, access, this.input.repos, createAttachmentSource(deps.db, { pbiId: this.task.pbiId, itemId: this.task.id })) },
       { source: grantSource(agent, ADO_INTEGRATION), tools: createAdoTools(deps, agent, access) },
       { source: EVERY_AGENT, tools: createFetchDocumentTools(this.webDocuments, this.webPages) },
       { source: grantSource(agent, POWERLOOM_WEB_INTEGRATION), tools: [...createReadWebPageTools(agent, this.webPages), ...createWebSearchTools(deps, agent, access)] },
@@ -368,13 +373,17 @@ export class AgentToolset {
 
   // A refinement of a task without a PBI has no write_refinement to hold it to the estimate, so write_result does.
   private resultTool(log: ReadLog): ToolDefinition<any> {
-    const tool = createResultTool(this.result, log, this.tasks, () => this.completionProblem(), (ids) => closedItemsOf(this.context.deps.db, ids));
+    const tool = createResultTool(this.result, log, this.tasks, () => this.completionProblem(), (ids) => closedItemsOf(this.context.deps.db, ids), this.resultFormat());
 
     return this.isTaskRefinement() ? withEstimateFirst(tool, this.estimate) : tool;
   }
 
   private isTaskRefinement(): boolean {
     return this.task.kind === "refinement" && this.task.pbiId === null;
+  }
+
+  private resultFormat(): ResultFormat | null {
+    return this.writers.find((writer) => writer.resultFormat)?.resultFormat ?? resultFormatOf(this.context.agent);
   }
 
   private completionProblem(): string | null {
@@ -407,5 +416,6 @@ export function grantedWriters(context: TaskContext, task: ItemRow): RunWriter[]
     ...(integrations[BETTER_REVIEW_INTEGRATION] === true ? [new BetterReviewWriter(context)] : []),
     ...(integrations[AUTOTEST_INTEGRATION] === true ? [new AutotestWriter(context)] : []),
     ...(integrations[DEMONSTRATION_INTEGRATION] === true ? [new DemonstrationWriter(context)] : []),
+    ...(integrations[INSPECTION_REPORT_INTEGRATION] === true ? [new InspectionWriter()] : []),
   ];
 }

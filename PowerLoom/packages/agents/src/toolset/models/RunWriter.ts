@@ -3,6 +3,7 @@ import type { localItem } from "@powerloom/db";
 import type { ReadLog } from "../../evidence/ReadLog";
 import type { RepoSource } from "../../models/RepoSource";
 import type { OpenReposOptions } from "../../models/OpenReposOptions";
+import type { ResultFormat } from "../../result/models/ResultFormat";
 import type { SharedRunState } from "./SharedRunState";
 import type { WriterRunContext } from "./WriterRunContext";
 import type { WriterSettlement } from "./WriterSettlement";
@@ -17,6 +18,8 @@ export interface RunWriter {
   /** The writer's save and the tasks the run created commit as one: a save that fails takes the tasks back (a refinement never ends half done, KI-017). */
   readonly savesWithTasks?: boolean;
   tools(log: ReadLog, shared: SharedRunState): ToolDefinition<any>[];
+  /** A form this grant puts on write_result: its data is checked against it and the stored body is made from it. */
+  readonly resultFormat?: ResultFormat;
   commit(target: WriterTarget): Promise<string[]>;
   /** Why the task can't run at all (input the writer's work needs is missing or invalid): the task is blocked with it
    *  before a run starts. Null when it can run. */

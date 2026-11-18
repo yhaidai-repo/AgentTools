@@ -16,6 +16,7 @@ export * from "./toolCalls";
 export { commandToolName } from "./commandToolName";
 export { textLines } from "./textLines";
 export * from "./results";
+export * from "./inspection";
 export * from "./reviews";
 export * from "./codeRules";
 export * from "./vaultPage";
