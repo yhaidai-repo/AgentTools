@@ -2,4 +2,6 @@
 export interface TaskButtonProps {
   adoId: number | null;
   itemId: string;
+  /** Draws the button as entries of a ⋯ menu (Re-run and Start over). */
+  inMenu?: boolean;
 }

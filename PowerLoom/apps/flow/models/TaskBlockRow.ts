@@ -11,6 +11,8 @@ export interface TaskBlockRow {
   itemId: string | null;
   /** The PBI's or the task's title; null when the target is gone. */
   targetTitle: string | null;
+  /** The target task was deleted: its title is not read, and the row does not link to it. */
+  targetDeleted: boolean;
   startedAt: Date;
   /** The latest of its start, its end and its tasks' changes (a timestamp the driver may hand back as text). */
   lastChangeAt: Date | string;

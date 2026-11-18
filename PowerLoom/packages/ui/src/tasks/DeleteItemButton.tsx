@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { confirmInBrowser, noticeInBrowser } from "../lib/browserDialogs";
+import { confirmDialog, noticeDialog } from "../lib/confirmDialog";
 import type { ActionResult } from "../models/ActionResult";
 import type { ConfirmFn } from "../models/ConfirmFn";
 
@@ -10,16 +10,16 @@ interface DeleteItemButtonProps {
   itemId: string;
   /** The app's server action that deletes the item (and leaves its page). */
   remove: (adoId: number | null, itemId: string) => Promise<ActionResult>;
-  /** The app's own confirm window; the browser's when the app has none. */
+  /** PowerLoom's confirm window by default. */
   confirm?: ConfirmFn;
-  /** Shows a refusal from the menu; the browser's alert when the app has no window of its own. */
+  /** Shows a refusal from the menu in PowerLoom's own notice window by default. */
   notice?: (message: string) => Promise<void>;
   inMenu?: boolean;
 }
 
 // Asks first: a deleted item disappears from the pages and the Vault, and agents won't create it again. In the header's
-// ⋯ menu it is a rose menu entry, and a refusal shows as an alert (the menu closes on the click).
-export function DeleteItemButton({ adoId, itemId, remove, confirm = confirmInBrowser, notice = noticeInBrowser, inMenu = false }: DeleteItemButtonProps) {
+// ⋯ menu it is a rose menu entry, and a refusal shows as a notice (the menu closes on the click).
+export function DeleteItemButton({ adoId, itemId, remove, confirm = confirmDialog, notice = noticeDialog, inMenu = false }: DeleteItemButtonProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 

@@ -33,7 +33,7 @@ export function ConfirmWindow({ request, onAnswer }: { request: DialogRequest; o
       <p>{options.message}</p>
       {groups.map((group) => <ChoiceFieldset key={group.name} group={group} chosen={chosen[group.name] ?? []} onChange={(values) => setChosen({ ...chosen, [group.name]: values })} />)}
       <div className="actions">
-        {!isNotice && <button type="button" className="secondary" autoFocus={options.isDanger} onClick={() => onAnswer(false)}>Cancel</button>}
+        {!isNotice && <button type="button" className="secondary" autoFocus={options.isDanger} onClick={() => onAnswer(false)}>{options.cancelLabel ?? "Cancel"}</button>}
         <button type="button" className={options.isDanger ? "danger" : undefined} autoFocus={!options.isDanger} disabled={!isComplete(groups, chosen)} onClick={() => onAnswer(true, groups.length > 0 ? chosen : undefined)}>{options.confirmLabel ?? "Confirm"}</button>
       </div>
     </dialog>

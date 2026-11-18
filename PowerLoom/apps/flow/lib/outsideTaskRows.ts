@@ -1,24 +1,24 @@
 import { NON_TASK_KINDS } from "@powerloom/core";
 import { localItem } from "@powerloom/db";
-import { and, desc, eq, gte, ne, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, ne, notInArray, sql, type SQL } from "drizzle-orm";
 import type { TaskOutsideFlowRow } from "@/models/TaskOutsideFlowRow";
 import { getDb } from "./db";
-
-// As the executions, the latest 100: older tasks stay on Management's Tasks page.
-const OUTSIDE_LIMIT = 100;
 
 // Inside a subquery drizzle may leave the table off a column, which would read the subquery's own id: the outer column
 // is named.
 const TASK_ID = sql.raw('"local_item"."id"');
 
-// The tasks you created that no flow touched, what waits on you first, then the latest change: only the columns a row shows.
-export function loadTaskOutsideFlowRows(since: Date | null, vault: string): Promise<TaskOutsideFlowRow[]> {
+// The page's tasks you created that no flow touched (taskEntryPage chose them), the latest change first: only the columns a row shows.
+export function loadTaskOutsideFlowRows(taskIds: readonly string[], vault: string): Promise<TaskOutsideFlowRow[]> {
+  if (taskIds.length === 0) {
+    return Promise.resolve([]);
+  }
+
   return getDb()
     .select({ id: localItem.id, kind: localItem.kind, title: localItem.title, status: localItem.status, assignee: localItem.assignee, heldBy: localItem.heldBy, updatedAt: localItem.updatedAt })
     .from(localItem)
-    .where(and(...outsideConditions(since, vault)))
-    .orderBy(desc(waitsOnYou()), desc(localItem.updatedAt), desc(localItem.id))
-    .limit(OUTSIDE_LIMIT);
+    .where(and(eq(localItem.vault, vault), inArray(localItem.id, [...taskIds])))
+    .orderBy(desc(outsideWaitsOnYou()), desc(localItem.updatedAt), desc(localItem.id));
 }
 
 // The tasks of the vault (an action, not a question, finding, human task or result; no deleted one; created in the period)
@@ -43,6 +43,6 @@ function noExecutionTargets(vault: string): SQL {
 }
 
 // The open statuses are core's isOpen; a human task is assigned to "human" (core's isHumanWork).
-function waitsOnYou(): SQL<boolean> {
+export function outsideWaitsOnYou(): SQL<boolean> {
   return sql<boolean>`(${localItem.assignee} = 'human' and ${localItem.status} in ('open', 'in-progress'))`;
 }

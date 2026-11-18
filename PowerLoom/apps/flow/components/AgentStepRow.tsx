@@ -12,9 +12,9 @@ export function AgentStepRow({ step }: { step: AgentBlockStep }) {
   return (
     <div className="task-step" style={{ "--c": step.color } as CSSProperties}>
       <span className="step-mark">{step.number}</span>
-      <StepTaskLink taskId={step.taskId} className="step-agent">{step.agentLabel}</StepTaskLink>
+      <StepTaskLink taskId={step.isTaskDeleted ? null : step.taskId} className="step-agent">{step.agentLabel}</StepTaskLink>
       <span className="step-facts">
-        <StepTaskTitle taskId={step.taskId} title={step.taskTitle} />
+        <StepTaskTitle taskId={step.taskId} title={step.taskTitle} isDeleted={step.isTaskDeleted} />
         <StepRuns runs={step.runs} />
       </span>
       <StatusBadge tone={stepTone(step.status)} label={step.status} />

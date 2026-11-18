@@ -45,28 +45,22 @@
   color: var(--accent);
 }
 
-.flow-tasks .task-block-flow {
-  font-weight: 600;
-  color: var(--text);
-}
-
-.flow-tasks .task-block-target {
-  display: inline-flex;
-  gap: 6px;
+.flow-tasks .task-block-title {
   min-width: 0;
   overflow: hidden;
-  color: var(--faint);
+  font-weight: 600;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.flow-tasks .task-block-target a {
-  color: var(--muted);
+.flow-tasks .task-block-title a {
+  color: var(--text);
 }
 
-.flow-tasks .task-block-target-title {
-  overflow: hidden;
-  color: var(--muted);
-  text-overflow: ellipsis;
+.flow-tasks .task-block-label {
+  font-size: 12px;
+  color: var(--faint);
+  white-space: nowrap;
 }
 
 .flow-tasks .task-block-count {

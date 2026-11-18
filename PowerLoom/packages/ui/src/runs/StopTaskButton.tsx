@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { confirmDialog } from "../lib/confirmDialog";
 import type { ActionResult } from "../models/ActionResult";
 
 interface StopTaskButtonProps {
@@ -8,13 +9,13 @@ interface StopTaskButtonProps {
   itemId: string;
   /** The app's server action that stops the task's run. */
   stop: (adoId: number | null, itemId: string) => Promise<ActionResult>;
-  /** The app's own confirm window; the browser's when the app has none. */
+  /** PowerLoom's confirm window by default. */
   confirmStop?: (itemId: string) => Promise<boolean>;
 }
 
 // Stops a task's run in progress (user decision 2026-10-26): the agent ends at once, the run keeps its result (or its
 // last words as a partial one) and the task is blocked until Re-run, which continues from there.
-export function StopTaskButton({ adoId, itemId, stop, confirmStop = confirmInBrowser }: StopTaskButtonProps) {
+export function StopTaskButton({ adoId, itemId, stop, confirmStop = askToStop }: StopTaskButtonProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -38,6 +39,6 @@ export function StopTaskButton({ adoId, itemId, stop, confirmStop = confirmInBro
   );
 }
 
-async function confirmInBrowser(itemId: string): Promise<boolean> {
-  return window.confirm(`Stop the run of ${itemId}? It keeps what it has; Re-run continues from there.`);
+function askToStop(itemId: string): Promise<boolean> {
+  return confirmDialog({ title: `Stop the run of ${itemId}?`, message: "It keeps what it has; Re-run continues from there.", confirmLabel: "Stop run", cancelLabel: "Keep", isDanger: true });
 }
