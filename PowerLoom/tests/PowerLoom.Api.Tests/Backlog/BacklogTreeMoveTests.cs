@@ -169,7 +169,7 @@ public sealed class BacklogTreeMoveTests(PowerLoomHost host)
 
         db.LocalItems.AddRange(
             seed.Item(task, seed.Parent, ItemKinds.Research, $"{parent}/tasks/{task}.md"),
-            seed.Item($"RT-{seed.Parent}-002", seed.Parent, ItemKinds.Implement, $"{parent}/tasks/RT-{seed.Parent}-002.md", $$"""{"flowExecutionId":"{{seed.ExecutionId}}"}"""),
+            seed.Item($"RT-{seed.Parent}-002", seed.Parent, ItemKinds.Implement, $"{parent}/tasks/RT-{seed.Parent}-002.md", flowExecutionId: seed.ExecutionId),
             seed.Item($"HT-{seed.Parent}-001", seed.Parent, ItemKinds.Human, $"{parent}/tasks/HT-{seed.Parent}-001.md"),
             seed.Item($"Q-{seed.Parent}-001", seed.Parent, ItemKinds.Question, $"{parent}/questions/Q-{seed.Parent}-001.md"),
             seed.Item($"RT-{seed.Child}-001", seed.Child, ItemKinds.Research, $"pbi/PBI-{seed.Child}-child/tasks/RT-{seed.Child}-001.md"));

@@ -20,7 +20,7 @@ export function TaskRowView({ row, hrefs }: { row: TaskRow; hrefs: TaskHrefs }) 
         <Link href={hrefs.task(row)} className="row-title" title={row.title}>{row.title}</Link>
         <div className="row-facts">
           <TaskKindTag kind={row.kind} />
-          <FlowTag data={row.data} executionHref={hrefs.execution} />
+          <FlowTag item={row} executionHref={hrefs.execution} />
           {isHumanWork(row) && <span className="for-who">{bucket === "you" ? "for you" : "yours"}</span>}
           {row.pbiId === null ? <span>no PBI</span> : <HrefLink href={hrefs.pbi(row.pbiId)}>PBI-{row.pbiId}</HrefLink>}
           {row.parentId && <span>from {row.parentId}</span>}

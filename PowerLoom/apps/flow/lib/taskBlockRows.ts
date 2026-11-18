@@ -74,15 +74,14 @@ export function waitsOnYou(): SQL<boolean> {
   return sql<boolean>`exists (select 1 from local_item h where ${belongsToExecution("h")} and h.assignee = 'human' and h.status in ('open', 'in-progress'))`;
 }
 
-// What the execution created (data.flowExecutionId), and the findings its tasks reported: a finding carries no flow
-// markers, only the task it came from (parent_id).
+// What the execution created and the findings its tasks reported: every item of the execution carries its id (flow_execution_id).
 export function belongsToExecution(alias: string): SQL {
-  return sql`(${sql.raw(alias)}.data->>'flowExecutionId' = ${EXECUTION_ID} or (${sql.raw(alias)}.kind = 'finding' and exists (select 1 from local_item p where p.id = ${sql.raw(alias)}.parent_id and p.data->>'flowExecutionId' = ${EXECUTION_ID})))`;
+  return sql`${sql.raw(alias)}.flow_execution_id = ${EXECUTION_ID}`;
 }
 
 // greatest() skips nulls: an execution without tasks or not finished yet still has its start.
 export function lastChange(): SQL<Date> {
-  return sql<Date>`greatest(${flowExecution.startedAt}, ${flowExecution.finishedAt}, (select max(c.updated_at) from local_item c where c.data->>'flowExecutionId' = ${EXECUTION_ID}))`;
+  return sql<Date>`greatest(${flowExecution.startedAt}, ${flowExecution.finishedAt}, (select max(c.updated_at) from local_item c where c.flow_execution_id = ${EXECUTION_ID}))`;
 }
 
 // Every task of the execution, a deleted one too (it still stands for its node, as core's readExecutionTasks reads

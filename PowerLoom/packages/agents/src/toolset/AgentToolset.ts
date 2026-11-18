@@ -217,7 +217,7 @@ export class AgentToolset {
   // takes back the follow-up tasks made before it, so a run never ends half done; the run then fails and is counted.
   private async commitAll(deps: TaskContext["deps"], runId: number, stoppedEarly: boolean): Promise<CommittedToolset> {
     const repos = repoCatalogNames(this.input.repos.repos);
-    const target = { pbiId: this.task.pbiId, vault: this.task.vault, parentTaskId: this.task.id, agent: this.context.agent.id, runId, depth: this.limits.depth, docsVault: deps.docsVaultName, repos, flow: flowMarkersOf(this.task.data), approval: approvalOfTask(this.task.data) };
+    const target = { pbiId: this.task.pbiId, vault: this.task.vault, parentTaskId: this.task.id, agent: this.context.agent.id, runId, depth: this.limits.depth, docsVault: deps.docsVaultName, repos, flow: flowMarkersOf(this.task), approval: approvalOfTask(this.task.data) };
     const root = this.session.commitRootRunId ?? runId;
     const taskIds: string[] = [];
     for (const task of this.input.tasks ? [] : this.tasks) {
@@ -351,7 +351,7 @@ export class AgentToolset {
     const { deps, agent } = this.context;
     const assignable = assignableTypes(runConfigOf(this.task.data), agent.canAssign);
     const hasCreateTask = assignable.length > 0;
-    const flow = flowMarkersOf(this.task.data);
+    const flow = flowMarkersOf(this.task);
     const loopGuard: LoopGuard = (kind, earlierKinds, isHandOff) => loopRefusalOf(deps.db, flow, kind, earlierKinds, isHandOff);
 
     const shared = [

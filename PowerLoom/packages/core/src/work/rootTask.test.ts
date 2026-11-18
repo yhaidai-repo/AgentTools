@@ -6,7 +6,7 @@ import { rootTask } from "./rootTask";
 
 type ItemRow = typeof localItem.$inferSelect;
 
-const item = (id: string, data: unknown = {}) => ({ id, data, vault: "personal" }) as unknown as ItemRow;
+const item = (id: string, data: unknown = {}, flowExecutionId: string | null = null) => ({ id, data, flowExecutionId, vault: "personal" }) as unknown as ItemRow;
 
 // Answers each table's select with its rows and keeps the where of every one, so a test can read the query.
 function dbWith(rows: { executions?: { itemId: string | null }[]; items?: ItemRow[] }) {
@@ -28,7 +28,7 @@ function dbWith(rows: { executions?: { itemId: string | null }[]; items?: ItemRo
 
 describe("rootTask", () => {
   it("is the execution's target for a task in a flow, so every node of the flow shares one root", async () => {
-    const implement = item("XT-004", { flowExecutionId: "FX-001", flowNodeId: "implement" });
+    const implement = item("XT-004", { flowNodeId: "implement" }, "FX-001");
     const target = item("TT-001");
     const { db, queried } = dbWith({ executions: [{ itemId: "TT-001" }], items: [target] });
 
@@ -37,7 +37,7 @@ describe("rootTask", () => {
   });
 
   it("is the task itself when the execution's target is that task, without reading it again", async () => {
-    const target = item("TT-001", { flowExecutionId: "FX-001", flowNodeId: "planning" });
+    const target = item("TT-001", { flowNodeId: "planning" }, "FX-001");
     const { db, queried } = dbWith({ executions: [{ itemId: "TT-001" }] });
 
     assert.equal(await rootTask(db, target), target);
@@ -62,7 +62,7 @@ describe("rootTask", () => {
     const top = item("TT-001");
     const { db } = dbWith({ executions: [{ itemId: null }], items: [top] });
 
-    assert.equal(await rootTask(db, item("XT-004", { flowExecutionId: "FX-001", flowNodeId: "implement" })), top);
+    assert.equal(await rootTask(db, item("XT-004", { flowNodeId: "implement" }, "FX-001")), top);
   });
 
   it("stays the task itself when nothing is above it", async () => {

@@ -9,7 +9,7 @@ import { readRef } from "./readRef";
 const databaseUrl = process.env.POWERLOOM_ACCESS_TEST_DATABASE_URL;
 
 const TABLES = [
-  "create table local_item(id text primary key, kind text not null, pbi_id integer, parent_id text, title text not null, status text not null, assignee text not null default 'human', body text, data jsonb, resolution text, held_by jsonb not null default '[]', handed_on_at timestamptz, attempts integer not null default 0, start_over boolean not null default false, created_by_run bigint, vault_path text, vault text not null default 'work', created_at timestamptz not null default now(), updated_at timestamptz not null default now(), closed_at timestamptz)",
+  "create table local_item(id text primary key, kind text not null, pbi_id integer, parent_id text, title text not null, status text not null, assignee text not null default 'human', body text, data jsonb, resolution text, held_by jsonb not null default '[]', handed_on_at timestamptz, attempts integer not null default 0, start_over boolean not null default false, created_by_run bigint, vault_path text, flow_execution_id text, vault text not null default 'work', created_at timestamptz not null default now(), updated_at timestamptz not null default now(), closed_at timestamptz)",
   "create table attachment(id serial primary key, item_id text, file_name text not null)",
   "create table agent_run(id bigserial primary key, stage text not null, pbi_id integer, item_id text, outcome text not null, error text, started_at timestamptz not null default now(), ended_at timestamptz)",
   "create table run_result(id serial primary key, run_id bigint, task_id text, pbi_id integer, agent text not null, status text not null, body text not null, data jsonb, evidence jsonb, created_at timestamptz not null default now())",
@@ -30,10 +30,10 @@ const DEFINITION = {
 const NOT_FOUND = (ref: string) => ({ ok: false, error: `Nothing found for ${ref}. Use a reference exactly as a PBI context lists it.` });
 
 async function seed(pool: Pool): Promise<void> {
-  await pool.query(`insert into local_item(id, kind, pbi_id, parent_id, title, status, assignee, body, data) values
-    ('TT-001', 'task', null, null, 'Archive orders', 'open', 'human', 'Archive expired orders.', null),
-    ('XT-002', 'planning', null, 'TT-001', 'Plan it', 'done', 'agent:planner', null, '{"flowExecutionId":"FX-001","flowNodeId":"plan","key":"FX-001:plan"}'),
-    ('DT-7-003', 'implementation', 7, null, 'Build it', 'open', 'agent:builder', null, null)`);
+  await pool.query(`insert into local_item(id, kind, pbi_id, parent_id, title, status, assignee, body, flow_execution_id, data) values
+    ('TT-001', 'task', null, null, 'Archive orders', 'open', 'human', 'Archive expired orders.', null, null),
+    ('XT-002', 'planning', null, 'TT-001', 'Plan it', 'done', 'agent:planner', null, 'FX-001', '{"flowNodeId":"plan","key":"FX-001:plan"}'),
+    ('DT-7-003', 'implementation', 7, null, 'Build it', 'open', 'agent:builder', null, null, null)`);
   await pool.query("insert into attachment(id, item_id, file_name) values (9, 'TT-001', 'spec.pdf')");
   await pool.query(`insert into agent_run(id, stage, pbi_id, item_id, outcome, error) values
     (41, 'planner', null, 'XT-002', 'success', null),

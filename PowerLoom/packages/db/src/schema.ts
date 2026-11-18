@@ -222,6 +222,7 @@ export const localItem = pgTable("local_item", {
   kind: text("kind").notNull(),
   pbiId: integer("pbi_id").references(() => workItem.adoId), // null for items no PBI is behind (e.g. a chat draft's tech-writer task)
   parentId: text("parent_id").references((): AnyPgColumn => localItem.id),
+  flowExecutionId: text("flow_execution_id"), // the flow execution the item was created in (a finding: its parent task's); null outside flows
   title: text("title").notNull(),
   status: itemStatus("status").notNull(),
   assignee: text("assignee").notNull(), // agent:<stage> | human
@@ -241,6 +242,7 @@ export const localItem = pgTable("local_item", {
 }, (t) => [
   index("local_item_pbi_status_idx").on(t.pbiId, t.status),
   index("local_item_kind_status_idx").on(t.kind, t.status),
+  index("local_item_flow_execution_idx").on(t.flowExecutionId).where(sql`${t.flowExecutionId} IS NOT NULL`),
   // App-generated items are unique per subject (data.key); see core itemKeys.
   uniqueIndex("local_item_pbi_key_uq").on(t.pbiId, sql`(${t.data}->>'key')`).where(sql`${t.data}->>'key' IS NOT NULL`),
 ]);
@@ -710,7 +712,7 @@ export const flow = pgTable("flow", {
 ]);
 
 // One run of a flow for a PBI or a task, with the definition as it was when the run started. Phase 1 records it; the
-// engine that creates the nodes' tasks (data.flowExecutionId, data.flowNode) is phase 2.
+// engine that creates the nodes' tasks (flow_execution_id, data.flowNode) is phase 2.
 export const flowExecution = pgTable("flow_execution", {
   id: text("id").primaryKey(), // FX-nnn
   flowId: text("flow_id").notNull().references(() => flow.id, { onDelete: "cascade" }),

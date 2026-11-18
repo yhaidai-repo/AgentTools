@@ -22,7 +22,7 @@ creates, one per agent node. Design and plan: the vault notes `powerloom-flow-de
 | `FLOW_AGENTS_STUB` | unset | `1` serves a fixed agent palette instead of `agent_config.agent` (a PC without the stack; reads of flows still need the DB) |
 
 The web app links back with `FLOW_URL` (default `http://127.0.0.1:3120`): the header's "Flow ↗" and the `flow FX-nnn`
-tag on a task of an execution (`data.flowExecutionId`).
+tag on a task of an execution (`local_item.flow_execution_id`).
 
 ## What is real (phase 3)
 - **Reads** go straight to Postgres with `@powerloom/core`'s drizzle reads (`readFlows`, `readFlow`,

@@ -37,11 +37,11 @@ describe("commitCreatedTasks and flow executions", () => {
 
     assert.equal(saved.length, 2);
     assert.equal(saved[0].parentId, "XT-7-001");
-    assert.equal(saved[0].data.flowExecutionId, "FX-001");
+    assert.equal(saved[0].flowExecutionId, "FX-001");
     assert.equal(saved[0].data.flowNodeId, "scout");
     assert.equal(saved[0].data.key, "FX-001:scout");
     assert.equal(saved[1].kind, "question");
-    assert.equal(saved[1].data.flowExecutionId, "FX-001");
+    assert.equal(saved[1].flowExecutionId, "FX-001");
     assert.equal(saved[1].data.flowNodeId, "plan");
   });
 
@@ -69,7 +69,7 @@ describe("commitCreatedTasks and flow executions", () => {
     await commitCreatedTasks(db, context, [task]);
 
     assert.equal(saved.length, 1);
-    assert.equal("flowExecutionId" in saved[0].data, false);
+    assert.equal(saved[0].flowExecutionId, null);
     assert.equal("flowNodeId" in saved[0].data, false);
     assert.equal(saved[0].assignee, "agent:*");
   });

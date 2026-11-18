@@ -9,7 +9,7 @@ import { createReportBugTools, REPORT_BUG_TOOL, REPORT_BUGS_INTEGRATION } from "
 type ItemRow = typeof localItem.$inferSelect;
 
 const pbiTask = { id: "TT-7-001", kind: "test", vault: "personal", pbiId: 7, data: {} } as unknown as ItemRow;
-const plainTask = { id: "TT-001", kind: "test", vault: "personal", pbiId: null, data: { flowExecutionId: "FX-001", flowNodeId: "test" } } as unknown as ItemRow;
+const plainTask = { id: "TT-001", kind: "test", vault: "personal", pbiId: null, flowExecutionId: "FX-001", data: { flowNodeId: "test" } } as unknown as ItemRow;
 const evidence = [{ source: "S0", ref: "the export task", note: "AC 1 expects a header row" }];
 const input = { title: "Header row missing", description_md: "1. Open Orders\n2. Click Export\n**Expected:** a header row\n**Actual:** none", priority: 2, evidence };
 const log = () => new ReadLog("AC 1 expects a header row");
@@ -145,7 +145,7 @@ describe("report_bug", () => {
 
       assert.match(result.text, /^Reported as HT-001\./);
       assert.deepEqual([saved[0].kind, saved[0].assignee, saved[0].title, saved[0].parentId, saved[0].pbiId, saved[0].vault], ["human", "human", "[BUG] Header row missing", "TT-001", null, "personal"]);
-      assert.deepEqual([(saved[0].data as Record<string, unknown>).flowExecutionId, (saved[0].data as Record<string, unknown>).flowNodeId], ["FX-001", "test"]);
+      assert.deepEqual([saved[0].flowExecutionId, (saved[0].data as Record<string, unknown>).flowNodeId], ["FX-001", "test"]);
       assert.match(replay.text, /^Reported as HT-001\./);
     } finally {
       fetcher.mock.restore();

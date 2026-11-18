@@ -7,7 +7,8 @@ using PowerLoom.Persistence.Enums;
 
 namespace PowerLoom.Features.Flows.Engine;
 
-// The tasks of one execution: every item carrying its id (the engine's node tasks and what agents created inside it),
+// The tasks of one execution: every item carrying its id but its findings (a finding belongs to the execution without holding it
+// open or being cancelled with it): the engine's node tasks and what agents created inside it,
 // and the task that stands for each node. A node's task carries the node's key (data.key = "<execution>:<node>"): the
 // engine made it for a start node, an agent's hand-off for a node it calls (packages/agents commitCreatedTasks). A node
 // fed only by optional edges whose task has no key (an older execution's) is stood for by the task an upstream agent
@@ -91,7 +92,7 @@ public sealed class FlowExecutionTasks
 
     private static IOrderedQueryable<LocalItem> ItemsOf(PowerLoomDbContext db, string executionId)
     {
-        return db.LocalItems.FromSql($"select * from local_item where data->>'flowExecutionId' = {executionId}").OrderBy(task => task.CreatedAt).ThenBy(task => task.Id);
+        return db.LocalItems.FromSql($"select * from local_item where flow_execution_id = {executionId} and kind <> 'finding'").OrderBy(task => task.CreatedAt).ThenBy(task => task.Id);
     }
 
     public static async Task<Dictionary<string, int>> RunCountsAsync(PowerLoomDbContext db, IEnumerable<string> taskIds, CancellationToken cancellation)

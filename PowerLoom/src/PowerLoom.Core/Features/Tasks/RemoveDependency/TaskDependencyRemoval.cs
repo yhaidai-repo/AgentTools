@@ -21,7 +21,6 @@ public static class TaskDependencyRemoval
     private const string DependsOn = "dependsOn";
     private const string Actor = "human";
 
-    private const string FlowExecutionId = "flowExecutionId";
     private const string NodeKey = "key";
     private static readonly Regex HoldItems = new(@"^(?<prefix>Waiting for(?: you:)? )(?<ids>.+)$");
 
@@ -78,10 +77,10 @@ public static class TaskDependencyRemoval
     // A flow's own step task carries the node key; the questions and human tasks a step's run made carry the execution only.
     private static async Task<bool> IsFlowPredecessorAsync(PowerLoomDbContext db, LocalItem task, string dependencyId, CancellationToken cancellation)
     {
-        var executionId = ItemData.StringOf(task.Data, FlowExecutionId);
-        var dependencyData = await db.LocalItems.AsNoTracking().Where(item => item.Id == dependencyId).Select(item => item.Data).SingleOrDefaultAsync(cancellation);
+        var executionId = task.FlowExecutionId;
+        var dependency = await db.LocalItems.AsNoTracking().Where(item => item.Id == dependencyId).Select(item => new { item.FlowExecutionId, item.Data }).SingleOrDefaultAsync(cancellation);
 
-        return executionId is not null && ItemData.StringOf(dependencyData, FlowExecutionId) == executionId && ItemData.StringOf(dependencyData, NodeKey) is not null;
+        return executionId is not null && dependency?.FlowExecutionId == executionId && ItemData.StringOf(dependency.Data, NodeKey) is not null;
     }
 
     private static async Task RemoveFromAsync(PowerLoomDbContext db, LocalItem task, string dependencyId, CancellationToken cancellation)

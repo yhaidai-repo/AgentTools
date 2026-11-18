@@ -1,5 +1,5 @@
 // The narrowing every list shares to show only the work of PowerLoom Flow: a flow, an execution, or any execution at all.
-// Filtered in the query on the execution id the flow engine stamps on each task it creates (data.flowExecutionId).
+// Filtered in the query on the execution id the flow engine stamps on each task it creates (flow_execution_id).
 export interface FlowScope {
   /** Only work of this flow's executions. */
   flowId?: string;

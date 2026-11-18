@@ -1,6 +1,6 @@
 import { NON_TASK_KINDS } from "@powerloom/core";
 import { localItem } from "@powerloom/db";
-import { and, desc, eq, gte, inArray, ne, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, ne, notInArray, sql, type SQL } from "drizzle-orm";
 import type { TaskOutsideFlowRow } from "@/models/TaskOutsideFlowRow";
 import { getDb } from "./db";
 
@@ -23,7 +23,7 @@ export function loadTaskOutsideFlowRows(taskIds: readonly string[], vault: strin
 
 // The tasks of the vault (an action, not a question, finding, human task or result; no deleted one; created in the period)
 // that the user created (plan AB: what agents create outside a flow shows in Management only) and that no execution created
-// (data.flowExecutionId) or runs for as its target.
+// (flow_execution_id) or runs for as its target.
 export function outsideConditions(since: Date | null, vault: string): SQL[] {
   const period = since ? [gte(localItem.createdAt, since)] : [];
 
@@ -35,7 +35,7 @@ function createdByUser(): SQL {
 }
 
 function noExecutionCreated(): SQL {
-  return sql`${localItem.data}->>'flowExecutionId' is null`;
+  return isNull(localItem.flowExecutionId);
 }
 
 function noExecutionTargets(vault: string): SQL {

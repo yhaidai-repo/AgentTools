@@ -93,9 +93,9 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         var now = DateTime.UtcNow;
         var claimed = await db.Database.ExecuteSqlAsync($"""
             update local_item
-            set assignee = {assignee}, kind = {node.Kind}, status = 'open', held_by = case when status = 'blocked' then '[]'::jsonb else held_by end,
+            set flow_execution_id = {execution.Id}, assignee = {assignee}, kind = {node.Kind}, status = 'open', held_by = case when status = 'blocked' then '[]'::jsonb else held_by end,
                 data = coalesce(data, jsonb_build_object()) || {markers}::jsonb, updated_at = {now}
-            where id = {taskId} and assignee like 'agent:%' and coalesce(data->>'flowExecutionId', '') = ''
+            where id = {taskId} and assignee like 'agent:%' and flow_execution_id is null
                 and (status = 'open' or (status = 'blocked' and coalesce(data->>{FlowTasks.HeldFor}, '') <> ''))
             """, cancellation);
 
@@ -247,7 +247,7 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         if (!AgentStages.IsAgentTask(task.Assignee))
             return Problem.Conflict($"Task {taskId} is assigned to {task.Assignee}, not to an agent; only an agent's task can start a flow.");
 
-        var execution = FlowTasks.ExecutionIdOf(task.Data);
+        var execution = task.FlowExecutionId;
 
         return execution is null ? Problem.Conflict($"Task {taskId} changed while the flow started.") : Problem.Conflict($"Task {taskId} is already in flow execution {execution}.");
     }

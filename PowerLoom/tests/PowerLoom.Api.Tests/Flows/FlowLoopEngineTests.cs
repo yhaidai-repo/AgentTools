@@ -352,12 +352,12 @@ public sealed class FlowLoopEngineTests(PowerLoomHost host) : IAsyncLifetime
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var data = new Dictionary<string, object?> { ["flowExecutionId"] = executionId, ["flowNodeId"] = nodeId, ["key"] = FlowTaskData.KeyOf(executionId, nodeId, round ?? 1), ["dependsOn"] = new[] { from.Id }, ["goal"] = "Continue" };
+        var data = new Dictionary<string, object?> { ["flowNodeId"] = nodeId, ["key"] = FlowTaskData.KeyOf(executionId, nodeId, round ?? 1), ["dependsOn"] = new[] { from.Id }, ["goal"] = "Continue" };
 
         if (round is not null)
             data["flowRound"] = round;
 
-        var task = new LocalItem { Id = $"XT-{from.Id}-{Guid.NewGuid():N}"[..24], Kind = kind, PbiId = from.PbiId, Vault = PowerLoomHost.Vault, ParentId = from.Id, Title = $"Hand-off to {nodeId}", Status = ItemStatus.Open, Assignee = $"agent:{Builder}", Data = JsonSerializer.Serialize(data), HeldBy = "[]" };
+        var task = new LocalItem { Id = $"XT-{from.Id}-{Guid.NewGuid():N}"[..24], Kind = kind, PbiId = from.PbiId, Vault = PowerLoomHost.Vault, ParentId = from.Id, FlowExecutionId = executionId, Title = $"Hand-off to {nodeId}", Status = ItemStatus.Open, Assignee = $"agent:{Builder}", Data = JsonSerializer.Serialize(data), HeldBy = "[]" };
 
         db.LocalItems.Add(task);
         await db.SaveChangesAsync();
