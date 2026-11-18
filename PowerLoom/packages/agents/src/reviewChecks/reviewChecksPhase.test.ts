@@ -6,7 +6,7 @@ import type { AgentDeps } from "../models/AgentDeps";
 import type { TaskContext } from "../models/TaskContext";
 import type { ReviewChecksPhase } from "./models/ReviewChecksPhase";
 import { checkLimitsOf, REVIEW_CHECKS_INTEGRATION, reviewChecksGranted } from "./reviewChecksGrant";
-import { isCommentsOnly, reviewChecksFor } from "./reviewChecksPhase";
+import { reviewChecksFor } from "./reviewChecksPhase";
 
 function agentWith(integrations: Record<string, boolean>, options: Record<string, number> = {}): AgentDefinition {
   return { capabilities: { integrations }, options } as unknown as AgentDefinition;
@@ -26,8 +26,7 @@ function phaseOf(overrides: Partial<ReviewChecksPhase> = {}): ReviewChecksPhase 
     repo: { name: "orders", remoteUrl: "", defaultBranch: "main" },
     checkout: { path: "/x", sourceCommit: "h", targetCommit: "t", mergeBase: "b" },
     prFiles: [file],
-    mode: { kind: "full", reason: "first review of this PR" },
-    scope: { reviewed: [file], skipped: [] },
+    codeChanged: true,
     ...overrides,
   };
 }
@@ -61,13 +60,11 @@ describe("reviewChecksFor", () => {
     assert.equal(await reviewChecksFor(contextOf(agentWith({})), phaseOf()), null);
   });
 
-  it("runs nothing for a follow-up that has no code changed since the last review, but runs one that has", async () => {
-    const followUp = { kind: "follow-up" as const, baseCommit: "c" };
+  it("runs nothing for a run whose head is the commit the last review saw, but runs one whose head moved", async () => {
     const granted = contextOf(agentWith({ [REVIEW_CHECKS_INTEGRATION]: true }));
 
-    assert.equal(isCommentsOnly(followUp, { reviewed: [], skipped: [] }), true);
-    assert.equal(isCommentsOnly(followUp, { reviewed: [file], skipped: [] }), false);
-    assert.equal(await reviewChecksFor(granted, phaseOf({ mode: followUp, scope: { reviewed: [], skipped: [] } })), null);
+    assert.equal(await reviewChecksFor(granted, phaseOf({ codeChanged: false })), null);
+    assert.notEqual(await reviewChecksFor(granted, phaseOf({ codeChanged: true })), null);
   });
 
   it("is an empty report for a repo with no check and no build command, and a skipped check when the host has no sandbox", async () => {

@@ -43,6 +43,7 @@ export class BetterReviewWriter implements RunWriter {
     mode: { kind: "full", reason: "not prepared" },
     fullPatches: new Map(),
     checks: null,
+    codeChanged: true,
     triggerThreads: null,
     outdatedIds: [],
     repos: { isOn: false, repos: [], commits: {}, tools: [] },
@@ -101,10 +102,11 @@ export class BetterReviewWriter implements RunWriter {
     this.run.mode = choice.mode;
     this.run.scope = choice.scope;
     this.run.fullPatches = choice.fullPatches;
+    this.run.codeChanged = choice.codeChanged;
     this.run.outdatedIds = await findOutdatedComments(deps.repoCache, repo, this.run.context.earlierComments, this.run.checkout.sourceCommit);
     await run.session.phase("diff", { mode: this.run.mode, files: prFiles.length, reviewed: this.run.scope.reviewed.length, skipped: this.run.scope.skipped.length, changedComments: this.run.outdatedIds });
 
-    this.run.checks = await reviewChecksFor(this.context, { runId: run.runId, vault: reviewed.vault, repoName: reviewed.repoName, repo: reviewRepo(run.repos, reviewed.repoName), checkout: this.run.checkout, prFiles, mode: this.run.mode, scope: this.run.scope });
+    this.run.checks = await reviewChecksFor(this.context, { runId: run.runId, vault: reviewed.vault, repoName: reviewed.repoName, repo: reviewRepo(run.repos, reviewed.repoName), checkout: this.run.checkout, prFiles, codeChanged: this.run.codeChanged });
     await run.session.phase("checks", { ran: this.run.checks !== null, checks: this.run.checks?.checks.map((check) => ({ name: check.name, skipped: check.skipped, added: check.added })) ?? [] });
 
     return [buildBetterReviewMessage(this.run.context, this.run.checkout, this.run.scope, this.run.mode, this.run.outdatedIds, this.run.triggerThreads, this.run.checks)];

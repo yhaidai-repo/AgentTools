@@ -1,8 +1,6 @@
 import type { PullRequestCheckout } from "@agenttools/runtime";
 import type { DiffFile } from "../../review/models/DiffFile";
 import type { CatalogRepoRef } from "../../repos/agentRepos";
-import type { DiffScope } from "../../review/models/DiffScope";
-import type { ReviewMode } from "../../betterReview/models/ReviewMode";
 
 /** What a Better Review run knows when it decides whether to run the checks. */
 export interface ReviewChecksPhase {
@@ -14,6 +12,6 @@ export interface ReviewChecksPhase {
   checkout: PullRequestCheckout;
   /** Every file the PR changes: a fix shows as gone, so a follow-up checks the whole PR, not only what changed since. */
   prFiles: DiffFile[];
-  mode: ReviewMode;
-  scope: DiffScope;
+  /** The head differs from the commit the last review saw. A run for other reviewers' comments with no push has nothing new to check. */
+  codeChanged: boolean;
 }

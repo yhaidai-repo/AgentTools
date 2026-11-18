@@ -13,6 +13,8 @@ export interface BetterReviewRun extends ReviewRun {
   fullPatches: Map<string, string>;
   /** What the compiler and analyzer checks found the PR adds; null when this run ran none (not granted, or no code changed). */
   checks: CheckReport | null;
+  /** The head differs from the commit the last review saw (see ScopeChoice). */
+  codeChanged: boolean;
   /** Queued by the PR sync for other reviewers' new comments: the threads that have them. */
   triggerThreads: number[] | null;
 }

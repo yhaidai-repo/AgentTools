@@ -5,6 +5,7 @@ import type { PullRequestCheckout } from "@agenttools/runtime";
 import type { DiffScope } from "../review/models/DiffScope";
 import type { LinkedPbi } from "../review/models/LinkedPbi";
 import { checksMessageBlock } from "../reviewChecks/checksMessageBlock";
+import { withoutChecksSection } from "../reviewChecks/checksReportText";
 import type { CheckReport } from "../reviewChecks/models/CheckReport";
 import type { BetterReviewContext } from "./models/BetterReviewContext";
 import type { ReviewMode } from "./models/ReviewMode";
@@ -55,7 +56,7 @@ function modeBlock(context: BetterReviewContext, scope: DiffScope, mode: ReviewM
     return [`<review-mode>`, `Full review (${mode.reason}). ${counts}`, trigger, "</review-mode>"].filter(Boolean).join("\n");
   }
 
-  const previous = context.previous?.summaryMd ? `\nThe last review's summary:\n${clip(context.previous.summaryMd, MAX_SUMMARY_CHARS)}` : "";
+  const previous = context.previous?.summaryMd ? `\nThe last review's summary:\n${clip(withoutChecksSection(context.previous.summaryMd), MAX_SUMMARY_CHARS)}` : "";
 
   return [
     "<review-mode>",
