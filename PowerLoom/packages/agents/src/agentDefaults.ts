@@ -23,6 +23,7 @@ import { WRITE_PLAN_INTEGRATION } from "./planning/PlanWriter";
 import { WRITE_IMPLEMENTATION_INTEGRATION } from "./implementation/ImplementationWriter";
 import { WRITE_REFINEMENT_INTEGRATION } from "./betterRefinement/RefinementWriter";
 import { BETTER_REVIEW_INTEGRATION } from "./betterReview/BetterReviewWriter";
+import { REVIEW_CHECKS_INTEGRATION } from "./reviewChecks/reviewChecksGrant";
 import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
 import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesTool";
@@ -238,6 +239,34 @@ const BETTER_REVIEW_OPTIONS: AgentOptionSpec[] = [
     max: 20000,
   },
   {
+    key: "checkCommandTimeoutMinutes",
+    label: "Check command time (minutes)",
+    description: "Longest one check command of the repo (its build or analyzer) may run in the review's sandbox before it is skipped. Only with the Run compiler and analyzer checks grant.",
+    min: 1,
+    max: 30,
+  },
+  {
+    key: "checkTotalMinutes",
+    label: "All checks time (minutes)",
+    description: "Longest the review's checks may take together, copying the code, restoring packages and running every command; checks not started by then are skipped. Keep it inside the agent's run time limit.",
+    min: 1,
+    max: 60,
+  },
+  {
+    key: "maxCheckFindings",
+    label: "Check findings reported",
+    description: "Most warnings and errors the PR adds that the review lists (errors first); the rest are counted.",
+    min: 1,
+    max: 200,
+  },
+  {
+    key: "maxCheckFiles",
+    label: "Changed files given to a check",
+    description: "Most changed files passed to a check command that takes the changed files ({files}); the rest are not checked.",
+    min: 1,
+    max: 1000,
+  },
+  {
     key: "repoRefreshMinutes",
     label: "Repo refresh (minutes)",
     description: "The cached repo's default branch is fetched again only when its last fetch is older than this; the PR's own branches are always fetched.",
@@ -413,9 +442,9 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     model: { provider: "anthropic", model: "claude-opus-5-5" },
     limits: { maxTurns: 80, timeoutMinutes: 30 },
     budgets: { perRunUsd: 4, dailyUsd: 20 },
-    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [BETTER_REVIEW_INTEGRATION]: true, [READ_CODE_RULES_INTEGRATION]: true } },
+    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [BETTER_REVIEW_INTEGRATION]: true, [REVIEW_CHECKS_INTEGRATION]: false, [READ_CODE_RULES_INTEGRATION]: true } },
     skills: ["powerloom-code-review"],
-    options: { batchSize: 3, maxFailures: 2, maxDiffLines: 3000, maxDepth: 2, maxTasksPerRun: 3, maxTasksPerPbi: 15, repoRefreshMinutes: 30 },
+    options: { batchSize: 3, maxFailures: 2, maxDiffLines: 3000, checkCommandTimeoutMinutes: 5, checkTotalMinutes: 12, maxCheckFindings: 30, maxCheckFiles: 200, maxDepth: 2, maxTasksPerRun: 3, maxTasksPerPbi: 15, repoRefreshMinutes: 30 },
     optionSpecs: withToolsetOptions(BETTER_REVIEW_OPTIONS),
     integrationSpecs: INTEGRATIONS,
     canAssign: ["research"],

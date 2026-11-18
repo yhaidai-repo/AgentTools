@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { snapshotOf } from "./repoSnapshot";
+import { snapshotOf, workspaceSnapshot } from "./repoSnapshot";
 import { tarMembersOf as filesOf } from "./tarMembersOf";
 
 // A worktree with every folder the snapshot leaves out, at the root and nested.
@@ -45,5 +45,26 @@ describe("snapshotOf", () => {
     const files = await filesOf((await snapshotOf(cacheRoot, { repo: "orders-api", path: folderWith(join(root, "bare"), [".git"]) }, "orders-api")).tar);
 
     assert.deepEqual(files, []);
+  });
+});
+
+describe("workspaceSnapshot", () => {
+  it("takes a repo from the folder it is told, the others from the cache, all side by side", async () => {
+    const mergeBase = join(root, "merge-base");
+
+    folderWith(join(mergeBase, "orders-api"), [".git", "src/Base.cs"]);
+    folderWith(join(cacheRoot, "shared"), [".git/HEAD", "Shared.cs"]);
+
+    const files = await filesOf(await workspaceSnapshot(cacheRoot, ["orders-api", "shared"], { "orders-api": mergeBase }));
+
+    assert.deepEqual(files, ["orders-api/src/Base.cs", "shared/Shared.cs"]);
+  });
+
+  it("is the cache for every repo when none is named", async () => {
+    folderWith(join(cacheRoot, "shared"), [".git/HEAD", "Shared.cs"]);
+
+    const files = await filesOf(await workspaceSnapshot(cacheRoot, ["orders-api", "shared"]));
+
+    assert.deepEqual(files, ["orders-api/.planning/kept.md", "orders-api/src/Cached.cs", "shared/Shared.cs"]);
   });
 });

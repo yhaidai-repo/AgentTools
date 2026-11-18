@@ -51,13 +51,21 @@ function screenedMembers(path: string, excluded: string[], prefix = ""): string[
 
 // The files of several repos of the cache side by side, as a tar with a folder per repo (each without .git, like repoSnapshot): the layout a restore needs when a
 // repo's solutions reference its sibling repos next to it. Members are named one by one (`<repo>/<entry>`), never passed as --exclude patterns.
-export async function workspaceSnapshot(cacheRoot: string, names: string[]): Promise<ReadableStream<Uint8Array>> {
+// `parentOf` names, for a repo whose files are not the cache's (a review's merge-base checkout), the folder that holds its folder `<name>`; its submodules still come from the cache's clone.
+export async function workspaceSnapshot(cacheRoot: string, names: string[], parentOf: Record<string, string> = {}): Promise<ReadableStream<Uint8Array>> {
   const surveys = await Promise.all(names.map((name) => surveyOrNone(join(cacheRoot, name))));
-  const members = names.flatMap((name) => screenedMembers(join(cacheRoot, name), [".git"], `${name}/`));
-  const excluded = surveys.flatMap((survey, index) => submoduleFoldersOf(survey).map((path) => `${names[index]}/${path}`));
+  const parents = [...new Set(names.map((name) => parentOf[name] ?? cacheRoot))];
+  const tars = parents.map((parent) => () => workspaceTar(parent, names.filter((name) => (parentOf[name] ?? cacheRoot) === parent), names, surveys));
   const archives = surveys.flatMap((survey, index) => survey.copies.map((copy) => () => submoduleArchive(copy, `${names[index]}/`)));
 
-  return archivesFollowing(tarOf(cacheRoot, members, excluded), archives);
+  return archivesFollowing(tars[0](), [...tars.slice(1), ...archives]);
+}
+
+function workspaceTar(parent: string, own: string[], names: string[], surveys: SubmoduleSurvey[]): ReadableStream<Uint8Array> {
+  const members = own.flatMap((name) => screenedMembers(join(parent, name), [".git"], `${name}/`));
+  const excluded = own.flatMap((name) => submoduleFoldersOf(surveys[names.indexOf(name)]).map((path) => `${name}/${path}`));
+
+  return tarOf(parent, members, excluded);
 }
 
 /** A repo of the cache as a restore sees it: its files with its initialised submodules', so a project reference into a submodule resolves. */

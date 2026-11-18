@@ -105,6 +105,15 @@ export class RepoCache {
     return { path, sourceCommit, targetCommit, mergeBase };
   }
 
+  /** A commit of the repo checked out as a separate worktree at `path` (a review's merge base, read for its unchanged files): detached, so no branch moves. The commit must be in
+   *  the cached clone already (acquire the repo and check the pull request out first), and the caller must still hold the repo (acquire without release): a refresh of a repo nobody
+   *  holds may rewrite its clone under the worktree. Remove it with removeCheckout. */
+  async checkoutCommit(repo: RepoRef, commit: string, path: string): Promise<void> {
+    await removeFolder(path);
+    // A partial clone downloads the files it checks out, hence the auth.
+    await this.git(["worktree", "add", "--detach", "--force", path, commit], this.path(repo), true);
+  }
+
   /** A branch of its own for a run that writes (user decision 2026-10-25): a worktree at `path` on a new local branch
    *  started from the remote's `base`, so the shared checkout stays as it is. Acquire the repo first. Returns the base
    *  commit. */

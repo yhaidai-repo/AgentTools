@@ -41,4 +41,12 @@ describe("sandbox cleanup", () => {
 
     assert.equal(await removeRunSandbox(client, 7), "removing sandboxes failed: down");
   });
+
+  it("keeps a live run's check sandbox with its run, and removes the check sandbox of a run that is gone", async () => {
+    const calls: string[] = [];
+
+    await removeOrphanedSandboxes(clientRecording(calls, ["powerloom-run-7", "powerloom-run-checks-7", "powerloom-run-checks-8"]), new Set(["powerloom-run-7"]));
+
+    assert.deepEqual(calls, ["list powerloom-run-", "owner powerloom-run-checks-8"]);
+  });
 });

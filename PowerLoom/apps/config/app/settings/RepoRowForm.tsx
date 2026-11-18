@@ -1,6 +1,6 @@
 "use client";
 
-import type { RepoRow } from "@powerloom/core";
+import type { RepoCheck, RepoRow } from "@powerloom/core";
 import type { BuildCommands } from "@powerloom/db";
 import { ExternalLink } from "@powerloom/ui";
 import { useTransition } from "react";
@@ -15,8 +15,8 @@ const TAGS: Record<RepoRow["kind"], { className: string; text: (project: string)
 };
 
 // One catalog repo: its switch saves at once; a local repo can be removed (an ADO or GitHub one comes back with the
-// next sync). Its build and test commands fold out under the row.
-export function RepoRowForm({ repo, commands }: { repo: RepoRow; commands: BuildCommands }) {
+// next sync). Its build, test and review check commands fold out under the row.
+export function RepoRowForm({ repo, commands, checks, checksText }: { repo: RepoRow; commands: BuildCommands; checks: RepoCheck[]; checksText: string }) {
   const [isPending, startTransition] = useTransition();
 
   return (
@@ -29,7 +29,7 @@ export function RepoRowForm({ repo, commands }: { repo: RepoRow; commands: Build
       <SourceTag repo={repo} />
       <span className="resource-target">{repo.defaultBranch?.replace(/^refs\/heads\//, "") ?? "–"}</span>
       <span className="resource-actions">{repo.kind === "local" && <button type="button" className="danger small" disabled={isPending} onClick={() => startTransition(() => removeLocalRepoAction(repo.id))}>Remove</button>}</span>
-      <RepoCommandsForm repo={repo.name} commands={commands} />
+      <RepoCommandsForm repo={repo.name} commands={commands} checks={checks} checksText={checksText} />
     </div>
   );
 }

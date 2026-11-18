@@ -346,7 +346,11 @@ To prepare a host and a vault:
    `settings_get` lists them). The build route takes any of them (also with more arguments: restore once, build log, failure digest), and the
    implementation agent's GSD gets its repo's as `workflow.build_command` and `workflow.test_command`. Each is a single
    command or `cd <folder> && <command>`: a compound isn't routed, so saving one is refused. Stored as the vault setting
-   `repoCommands`. A repo whose solutions need more than its root says so through `repo_saveCommands` too (no row in Settings yet):
+   `repoCommands`. A repo also has optional review checks (Settings → Repositories, or `repo_saveCommands`' `checks`: `name: command`
+   per line, same single-command rule; `{files}` stands for a review's changed files: at most once, unquoted, the only `{…}` token allowed,
+   stored as typed, and the engine passes each changed path as an argument of its own, never pasted into a shell line, because PR file names can hold
+   spaces, `;`, `$(…)` and backticks; a check without it runs on the whole repo): what a review runs in its sandbox to read compiler and
+   analyzer warnings, only when the Better Review agent's Config grants Run compiler and analyzer checks (off by default; a repo with no checks uses its build command). The review's sandbox has the PR's code and its merge base, restores packages from the merge base's files only (never the PR's build files, which would run with the feeds' sign-ins), builds offline, and reports only the warnings the PR adds (head findings the base lacks) in its first message and in a *Compiler and analyzers* summary section: per check passed, N added, skipped with why, or cut. Every failure is a skipped check, never a blocked review; a follow-up checks the whole PR again, a run for other reviewers' comments with no code change checks nothing. Config options: check command time (5 min), all checks time (12 min), findings reported (30), changed files given to a check (200). Compiler text is untrusted data to the review model. A repo whose solutions need more than its root says so through `repo_saveCommands` too (no row in Settings yet):
    `restore` (the solution `sandbox_restore` restores), `areas` (a folder with a solution of its own, such as `Signals` with
    `Signals/PVS.Signals.sln`, with its restore, build and test; `sandbox_restore` without a target restores the root's and each area's)
    and `siblings` (catalogue repos its solutions reference next to it, such as PVS.Shared for `..\PVS.Shared\x.csproj`: they are
