@@ -4,6 +4,7 @@ import { workItemUrl } from "../adoLinks";
 import { handoffChatSection } from "../handoffs/renderHandoff";
 import { loadHandoffContext } from "../handoffs/handoffContext";
 import type { ItemDetail } from "../models/ItemDetail";
+import type { ItemPbi } from "../models/ItemPbi";
 import type { ResultSet } from "../models/ResultSet";
 import { loadTaskResultSets } from "../results/resultVersions";
 import { readAdoSettings } from "../settings";
@@ -33,13 +34,6 @@ export async function loadItemPage(db: PowerLoomDb, itemId: string): Promise<Ite
   const [handoff, resultSets] = await Promise.all([loadHandoff(db, detail.item), loadTaskResultSets(db, detail.item, detail.runs.map((run) => run.id))]);
 
   return { detail, pbi: await loadPbi(db, detail.item), handoff, resultSets };
-}
-
-export interface ItemPbi {
-  adoId: number;
-  title: string;
-  /** The work item's page in Azure DevOps; null for a PBI made in PowerLoom or without the vault's integration. */
-  adoUrl: string | null;
 }
 
 async function loadPbi(db: PowerLoomDb, item: ItemDetail["item"]): Promise<ItemPbi | null> {
