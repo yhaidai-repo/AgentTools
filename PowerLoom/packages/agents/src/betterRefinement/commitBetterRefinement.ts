@@ -1,5 +1,5 @@
-import { recommendPbiSkills } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
+import { recommendPbiSkills } from "../outputs/recommendPbiSkills";
 import { commitRelevantPages } from "../relevantPages";
 import { insertRefinement } from "../refinement/commitRefinement";
 import { confirmRepos } from "../refinement/confirmRepos";
@@ -24,7 +24,7 @@ export async function commitBetterRefinement(
   runId: number,
   draft: { refinement: Refinement; pages: BetterRefinementDraft["pages"] },
   created: { tasks: CreatedTask[]; taskIds: string[] },
-  extra: { agent: string; docsRead: string[]; documented: Map<string, string>; docsVault: string; stoppedEarly: boolean },
+  extra: { agent: string; docsRead: string[]; documented: Map<string, string>; docsVault: string; stoppedEarly: boolean; powerloomUrl: string },
 ): Promise<string[]> {
   const refinement = withTaskIds(draft.refinement, created.taskIds);
   const version = await insertRefinement(db, task.pbiId, runId, refinement, extra.docsRead);
@@ -32,8 +32,8 @@ export async function commitBetterRefinement(
   const followUp = followUpOf(task, runId, created.tasks, created.taskIds);
   const followUpId = extra.stoppedEarly ? null : await handOnRefinement(db, followUp, extra.agent, version);
 
-  await recommendPbiSkills(db, task.pbiId, refinement.skills);
-  await commitRelevantPages(db, task.pbiId, draft.pages, "refinement");
+  await recommendPbiSkills(extra.powerloomUrl, task.pbiId, refinement.skills);
+  await commitRelevantPages(extra.powerloomUrl, task.pbiId, draft.pages, "refinement");
 
   return [`PBI-${task.pbiId}-refinement v${version}`, ...repoQuestionIds, ...(followUpId ? [followUpId] : [])];
 }

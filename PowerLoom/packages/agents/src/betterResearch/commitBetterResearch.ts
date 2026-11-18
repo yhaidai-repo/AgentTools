@@ -21,14 +21,14 @@ export async function commitResearchResult(
   agentId: string,
   draft: { result: BetterResearchResult; pages: RelevantPage[] },
   taskIds: string[],
-  extra: { commits: Record<string, string>; docsRead: string[]; docsVault: string },
+  extra: { commits: Record<string, string>; docsRead: string[]; docsVault: string; powerloomUrl: string },
 ): Promise<string[]> {
   const actor = `agent:${agentId}`;
   const data = { ...readableResult(draft.result), result: draft.result, resultVersion: RESULT_VERSION, next: { taskIds, reason: draft.result.nextReason }, commits: extra.commits, docsRead: extra.docsRead };
   const resultId = await insertResult(db, task, runId, actor, draft.result.conclusion, data);
 
   if (task.pbiId !== null) {
-    await commitRelevantPages(db, task.pbiId, draft.pages, "research");
+    await commitRelevantPages(extra.powerloomUrl, task.pbiId, draft.pages, "research");
   }
 
   await supersedeEarlierResults(db, task.id, resultId, runId);

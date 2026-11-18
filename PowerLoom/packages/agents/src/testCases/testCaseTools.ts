@@ -55,7 +55,7 @@ async function readAndSave(deps: AgentDeps, access: AdoAccess, pbiId: number): P
   try {
     const cases = await fetchTestCases(access.client, pbiId);
 
-    await saveTestCases(deps.db, pbiId, cases);
+    await saveTestCases(deps.powerloomUrl, pbiId, cases);
 
     return { text: listText(pbiId, cases), rows: cases.length };
   } catch (error) {

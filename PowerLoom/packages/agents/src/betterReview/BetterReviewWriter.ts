@@ -111,7 +111,7 @@ export class BetterReviewWriter implements RunWriter {
       return [];
     }
 
-    await commitBetterReview(target.deps, target.task, this.run, target.runId, target.taskIds);
+    await commitBetterReview(target.deps, target.task, this.run, { runId: target.runId, rootRunId: target.rootRunId, stepKey: "review" }, target.taskIds);
 
     return [];
   }

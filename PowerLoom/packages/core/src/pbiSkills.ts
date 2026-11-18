@@ -1,6 +1,3 @@
-import { workItem, type PowerLoomDb, type PbiSkill } from "@powerloom/db";
-import { and, eq, isNull } from "drizzle-orm";
-
 // Each PBI skill adds its description to every later agent's prompt on the PBI (user decision 2026-10-01: at most 5).
 export const MAX_PBI_SKILLS = 5;
 
@@ -22,16 +19,4 @@ export function pbiSkillProblems(names: string[], available: string[]): string[]
   ];
 
   return problems.filter((problem): problem is string => problem !== null);
-}
-
-// Refinement's recommendation replaces the list only until the user saved one.
-export async function recommendPbiSkills(db: PowerLoomDb, adoId: number, skills: { name: string; reason: string }[]): Promise<boolean> {
-  const list: PbiSkill[] = skills.map((skill) => ({ ...skill, by: "agent" }));
-  const updated = await db
-    .update(workItem)
-    .set({ skills: list })
-    .where(and(eq(workItem.adoId, adoId), isNull(workItem.skillsEditedAt)))
-    .returning({ adoId: workItem.adoId });
-
-  return updated.length > 0;
 }

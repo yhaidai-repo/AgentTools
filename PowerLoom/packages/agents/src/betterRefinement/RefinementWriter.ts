@@ -60,7 +60,7 @@ export class RefinementWriter implements RunWriter {
 
     const { deps } = target;
     const pages = withPagesRead(this.draft.pages, await confluencePagesReadInRun(deps, target.runId), "Read by Better Refinement while refining.");
-    const extra = { agent: target.agentId, docsRead: await docsReadInRun(deps, target.runId), documented: await documentedRepos(deps.docsRoot), docsVault: deps.docsVaultName, stoppedEarly: target.stoppedEarly };
+    const extra = { agent: target.agentId, docsRead: await docsReadInRun(deps, target.runId), documented: await documentedRepos(deps.docsRoot), docsVault: deps.docsVaultName, stoppedEarly: target.stoppedEarly, powerloomUrl: deps.powerloomUrl };
     const task = { id: target.task.id, pbiId: requirePbiId(target.task), vault: target.task.vault };
     return commitBetterRefinement(deps.db, task, target.runId, { refinement: this.draft.refinement, pages }, { tasks: target.tasks, taskIds: target.taskIds }, extra);
   }

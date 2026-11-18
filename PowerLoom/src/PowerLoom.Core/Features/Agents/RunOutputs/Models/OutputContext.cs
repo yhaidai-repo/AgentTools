@@ -1,0 +1,10 @@
+using PowerLoom.Persistence;
+
+namespace PowerLoom.Features.Agents.RunOutputs.Models;
+
+// `RunId` is 0 for the outputs that belong to no run (a PBI's work branch, its test cases). `Written` carries what an
+// output of the step answers to the outputs after it (the ids the review's new comments got).
+public sealed record OutputContext(long RunId, PowerLoomDbContext Db)
+{
+    public Dictionary<string, List<string>> Written { get; } = [];
+}

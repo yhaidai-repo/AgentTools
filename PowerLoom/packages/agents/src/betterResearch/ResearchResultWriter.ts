@@ -27,7 +27,7 @@ export class ResearchResultWriter implements RunWriter {
       return [];
     }
 
-    const extra = { commits: target.repos.commits, docsRead: await docsReadInRun(target.deps, target.runId), docsVault: target.deps.docsVaultName };
+    const extra = { commits: target.repos.commits, docsRead: await docsReadInRun(target.deps, target.runId), docsVault: target.deps.docsVaultName, powerloomUrl: target.deps.powerloomUrl };
 
     return commitResearchResult(target.deps.db, target.task, target.runId, target.agentId, { result: this.draft.result, pages: this.draft.pages }, target.taskIds, extra);
   }

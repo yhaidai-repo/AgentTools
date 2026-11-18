@@ -1,53 +1,42 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { PgDialect } from "drizzle-orm/pg-core";
-import { agentRun, pbiEstimate, taskEstimate, type PowerLoomDb } from "@powerloom/db";
+import { fakePowerLoom } from "../outputs/fakePowerLoom";
 import { commitEstimate } from "./commitEstimate";
 import type { EstimateDraft } from "./models/EstimateDraft";
 
 const estimate: EstimateDraft = { humanHours: 6, agentHours: 1.5, complexity: 3, confidence: "medium", basis: "one report column" };
-
-function fixture() {
-  const dialect = new PgDialect();
-  const inserted: { table: unknown; values: any }[] = [];
-  let outputs: string[] = [];
-  const db = {
-    select: () => ({ from: () => ({ where: async () => [{ outputs }] }) }),
-    insert: (table: unknown) => ({ values: async (values: any) => { inserted.push({ table, values }); } }),
-    update: (table: unknown) => ({ set: (changes: any) => ({ where: async () => {
-      if (table === agentRun && changes.outputs) outputs = JSON.parse(dialect.sqlToQuery(changes.outputs).params[0] as string);
-    } }) }),
-  } as unknown as PowerLoomDb;
-
-  return { db, inserted, outputs: () => outputs };
-}
+const step = { rootRunId: 40, stepKey: "estimate" };
+const url = "http://powerloom.test";
 
 describe("commitEstimate", () => {
-  it("writes pbi_estimate for a task with a PBI, as before", async () => {
-    const { db, inserted, outputs } = fixture();
+  it("sends the estimate of a task with a PBI as one journaled step", async () => {
+    const { steps, fetcher } = fakePowerLoom({ lines: ["PBI-7 estimate"] });
 
-    await commitEstimate(db, { pbiId: 7, taskId: "RT-7-001", runId: 41, agent: "better-refinement" }, estimate);
+    await commitEstimate(url, step, { pbiId: 7, taskId: "RT-7-001", runId: 41, agent: "better-refinement" }, estimate, fetcher);
 
-    assert.deepEqual(inserted.map((entry) => entry.table), [pbiEstimate]);
-    assert.deepEqual(inserted[0].values, { pbiId: 7, runId: 41, agent: "better-refinement", humanHours: "6", agentHours: "1.5", complexity: 3, confidence: "medium", basis: "one report column" });
-    assert.deepEqual(outputs(), ["PBI-7 estimate"]);
+    assert.deepEqual(steps, [{ runId: 41, rootRunId: 40, stepKey: "estimate", outputs: [{ kind: "estimate", payload: { pbiId: 7, taskId: "RT-7-001", agent: "better-refinement", humanHours: 6, agentHours: 1.5, complexity: 3, confidence: "medium", basis: "one report column" } }] }]);
   });
 
-  it("writes task_estimate under the task when the task has no PBI", async () => {
-    const { db, inserted, outputs } = fixture();
+  it("names the task when the task has no PBI", async () => {
+    const { steps, fetcher } = fakePowerLoom();
 
-    await commitEstimate(db, { pbiId: null, taskId: "RT-001", runId: 41, agent: "better-refinement" }, estimate);
+    await commitEstimate(url, step, { pbiId: null, taskId: "RT-001", runId: 41, agent: "better-refinement" }, estimate, fetcher);
 
-    assert.deepEqual(inserted.map((entry) => entry.table), [taskEstimate]);
-    assert.deepEqual(inserted[0].values, { taskId: "RT-001", runId: 41, agent: "better-refinement", humanHours: "6", agentHours: "1.5", complexity: 3, confidence: "medium", basis: "one report column" });
-    assert.deepEqual(outputs(), ["RT-001 estimate"]);
+    assert.equal((steps[0].outputs[0].payload as { pbiId: number | null }).pbiId, null);
+    assert.equal((steps[0].outputs[0].payload as { taskId: string }).taskId, "RT-001");
   });
 
-  it("writes nothing when the run recorded no estimate", async () => {
-    const { db, inserted } = fixture();
+  it("sends nothing when the run recorded no estimate", async () => {
+    const { steps, fetcher } = fakePowerLoom();
 
-    await commitEstimate(db, { pbiId: null, taskId: "RT-001", runId: 41, agent: "better-refinement" }, null);
+    await commitEstimate(url, step, { pbiId: null, taskId: "RT-001", runId: 41, agent: "better-refinement" }, null, fetcher);
 
-    assert.equal(inserted.length, 0);
+    assert.equal(steps.length, 0);
+  });
+
+  it("fails the commit when PowerLoom refuses the estimate", async () => {
+    const { fetcher } = fakePowerLoom({ refusal: { status: 404, detail: "RT-001 doesn't exist." } });
+
+    await assert.rejects(commitEstimate(url, step, { pbiId: null, taskId: "RT-001", runId: 41, agent: "better-refinement" }, estimate, fetcher), /RT-001 doesn't exist/);
   });
 });

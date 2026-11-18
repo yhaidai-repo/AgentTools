@@ -14,7 +14,8 @@ import type { WriterWorkspace } from "../toolset/models/WriterWorkspace";
 import { loadWorkTarget, workOwnerOf } from "../work/loadWorkTarget";
 import { workRepo } from "../work/workRepo";
 import { workContentHash, workSubject, workVault } from "../work/workTarget";
-import { IMPLEMENT_TASK_TYPE, commitPlan, markReviewReaders } from "./commitPlan";
+import { commitRunOutputs } from "../outputs/commitRunOutputs";
+import { IMPLEMENT_TASK_TYPE, planOutputs } from "./commitPlan";
 import { loadEarlierPlanning } from "./earlierPlanning";
 import type { EarlierPlanning } from "./models/EarlierPlanning";
 import type { PlanDraft } from "./models/PlanDraft";
@@ -79,11 +80,12 @@ export class PlanWriter implements RunWriter {
     this.hasEarlierPlan = earlier !== null;
     this.outcome = handoffOutcome(target, this.config, earlier);
 
-    if (this.draft.plan) {
-      await commitPlan(target.deps.db, await workOwnerOf(target.deps.db, target.task), target.runId, this.draft.plan, await this.contentHash());
-    }
+    const plan = this.draft.plan ? { owner: await workOwnerOf(target.deps.db, target.task), ...this.draft.plan, contentHash: await this.contentHash() } : null;
+    const outputs = planOutputs(plan, implementationIds);
 
-    await markReviewReaders(target.deps.db, implementationIds);
+    if (outputs.length > 0) {
+      await commitRunOutputs(target.deps.powerloomUrl, target.runId, { rootRunId: target.rootRunId, stepKey: "plan" }, outputs);
+    }
 
     return [];
   }
@@ -133,7 +135,7 @@ export class PlanWriter implements RunWriter {
     this.config = runConfigOf(task.data);
 
     const { deps } = this.context;
-    const target = await loadWorkTarget(deps.db, task);
+    const target = await loadWorkTarget(deps, task);
     const context = await buildPlanContext(deps.db, deps.vaultRoot, task, target);
 
     const workspace = await planningWorkspace(deps.db, target, task, planningSeed(context));

@@ -1,25 +1,23 @@
 import { rootPbiId } from "@powerloom/core";
-import { workItem, type PowerLoomDb } from "@powerloom/db";
-import { and, eq, isNull } from "drizzle-orm";
+import type { workItem, PowerLoomDb } from "@powerloom/db";
+import { commitRunOutputs } from "../outputs/commitRunOutputs";
 import { pbiBranch } from "./workTarget";
 
 type PbiRow = typeof workItem.$inferSelect;
 
 // The branch a PBI is planned and built on: the one stored at its first use, so a parent chain that changes later never
 // moves the work; at first use, the branch of the top of its parents, stored then.
-export async function pbiWorkBranch(db: PowerLoomDb, pbi: PbiRow): Promise<string> {
+export async function pbiWorkBranch(deps: { db: PowerLoomDb; powerloomUrl: string }, pbi: PbiRow, fetcher?: typeof fetch): Promise<string> {
   if (pbi.workBranch) {
     return pbi.workBranch;
   }
 
-  return storeWorkBranch(db, pbi.adoId, pbiBranch(await rootPbiId(db, pbi.adoId)));
+  return storeWorkBranch(deps.powerloomUrl, pbi.adoId, pbiBranch(await rootPbiId(deps.db, pbi.adoId)), fetcher);
 }
 
-// Two first runs may race: only the first update finds the branch unset, and both then read the one that won.
-async function storeWorkBranch(db: PowerLoomDb, adoId: number, derived: string): Promise<string> {
-  await db.update(workItem).set({ workBranch: derived }).where(and(eq(workItem.adoId, adoId), isNull(workItem.workBranch)));
+// Two first runs may race: PowerLoom stores only the first, and answers both with the one that won.
+async function storeWorkBranch(powerloomUrl: string, adoId: number, derived: string, fetcher?: typeof fetch): Promise<string> {
+  const committed = await commitRunOutputs(powerloomUrl, 0, null, [{ kind: "work-branch", payload: { adoId, branch: derived } }], fetcher);
 
-  const [row] = await db.select({ workBranch: workItem.workBranch }).from(workItem).where(eq(workItem.adoId, adoId));
-
-  return row?.workBranch ?? derived;
+  return (committed.results[0] as { branch: string }).branch;
 }

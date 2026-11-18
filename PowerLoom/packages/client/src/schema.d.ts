@@ -1712,6 +1712,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{runId}/outputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_runs_runId_outputs
+         * @description POST_api_runs_runId_outputs
+         */
+        post: operations["POST_api_runs_runId_outputs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agents/{agentId}/prompt-versions": {
         parameters: {
             query?: never;
@@ -3313,6 +3333,7 @@ export interface components {
         /** Format: binary */
         IFormFile: string;
         IFormFileCollection: components["schemas"]["IFormFile"][];
+        JsonElement: unknown;
         LauncherAvailability: {
             label: string;
             problem: null | string;
@@ -3633,6 +3654,21 @@ export interface components {
         };
         /** @enum {unknown} */
         RunOutcome: "running" | "success" | "no-op" | "failed" | "budget-exceeded" | "gate-rejected" | "rate-limited" | "timeout" | "aborted" | "max-turns";
+        RunOutput: {
+            kind: string;
+            payload: components["schemas"]["JsonElement"];
+        };
+        RunOutputsRequest: {
+            /** Format: int64 */
+            rootRunId: null | number;
+            stepKey: null | string;
+            outputs: components["schemas"]["RunOutput"][];
+        };
+        RunOutputsResult: {
+            replayed: boolean;
+            results: unknown[];
+            lines: string[];
+        };
         RunnerStatus: {
             state: components["schemas"]["StateLevel"];
             reachable: boolean;
@@ -5526,12 +5562,16 @@ export interface operations {
                 } & {
                     sourceUrl?: string;
                 } & {
+                    origin?: string;
+                } & {
                     files: components["schemas"]["IFormFileCollection"];
                 };
                 "multipart/form-data": {
                     itemId?: string;
                 } & {
                     sourceUrl?: string;
+                } & {
+                    origin?: string;
                 } & {
                     files: components["schemas"]["IFormFileCollection"];
                 };
@@ -6718,6 +6758,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProviderStatus"];
+                };
+            };
+        };
+    };
+    POST_api_runs_runId_outputs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunOutputsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOutputsResult"];
                 };
             };
         };

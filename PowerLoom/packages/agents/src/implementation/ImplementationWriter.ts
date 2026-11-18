@@ -10,7 +10,8 @@ import type { WriterTarget } from "../toolset/models/WriterTarget";
 import type { WriterWorkspace } from "../toolset/models/WriterWorkspace";
 import { loadWorkTarget, workOwnerOf } from "../work/loadWorkTarget";
 import { settlementBlocker } from "./buildGate";
-import { commitBuild, holdReason, noteHandOver } from "./commitBuild";
+import { commitRunOutputs } from "../outputs/commitRunOutputs";
+import { buildOutputs, holdReason } from "./commitBuild";
 import { PLANNING_TASK_TYPE, implementationBlock } from "./implementationBlock";
 import { createImplementationTools } from "./implementationTools";
 import { implementationPolicy } from "./implementationPolicy";
@@ -85,8 +86,8 @@ export class ImplementationWriter implements RunWriter {
 
     const content = withHandOverItem(this.draft.build.content, this.handoffs.handOverId);
 
-    await commitBuild(target.deps.db, await workOwnerOf(target.deps.db, target.task), target.runId, { content, inspect: this.draft.build.inspect });
-    await this.handOver(target, content);
+    await commitRunOutputs(target.deps.powerloomUrl, target.runId, { rootRunId: target.rootRunId, stepKey: "build" }, buildOutputs(await workOwnerOf(target.deps.db, target.task), { content, inspect: this.draft.build.inspect }, this.handoffs.handOverId));
+    await this.holdHandOverWorktree(target, content);
 
     return [];
   }
@@ -125,14 +126,12 @@ export class ImplementationWriter implements RunWriter {
 
   // The hand-over task gets the branch and the pull request, and the worktree is held until that task closes (user
   // decision 2026-10-29). A hold that fails doesn't undo the stored build: nothing removes a branch's worktree today.
-  private async handOver(target: WriterTarget, content: BuildContent): Promise<void> {
+  private async holdHandOverWorktree(target: WriterTarget, content: BuildContent): Promise<void> {
     const handOverId = this.handoffs.handOverId;
 
     if (!handOverId) {
       return;
     }
-
-    await noteHandOver(target.deps.db, handOverId, content);
 
     try {
       await target.deps.repoCache.holdWorktree(content.worktree, holdReason(handOverId));
@@ -171,7 +170,7 @@ export class ImplementationWriter implements RunWriter {
 }
 
 async function prepareFromDb(context: TaskContext, task: ItemRow): Promise<PreparedImplementation> {
-  return prepareImplementation(context.deps.db, task, await loadWorkTarget(context.deps.db, task));
+  return prepareImplementation(context.deps.db, task, await loadWorkTarget(context.deps, task));
 }
 
 // The run's planning task (the changes handed back) and its person's hand-over task.
