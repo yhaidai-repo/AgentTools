@@ -151,6 +151,7 @@ function updateInputFromForm(form: FormData, current: AgentDefinition): UpdateAg
     prompt: next.prompt ?? "",
     options: numberOptions(next),
     canAssign: next.canAssign,
+    canStartAgents: next.canStartAgents ?? [],
     handles: next.handles,
     waitFor: next.waitFor,
   };
@@ -175,6 +176,7 @@ function readAgentForm(form: FormData, current: AgentDefinition): AgentDefinitio
     prompt: text(form, "prompt"),
     options: readOptions(form, current),
     canAssign: form.getAll("canAssign").map(String),
+    canStartAgents: form.getAll("canStartAgents").map(String),
     handles: handlesOf(form),
     waitFor: form.getAll("waitFor").map(String),
   };

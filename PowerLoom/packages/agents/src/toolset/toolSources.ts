@@ -8,6 +8,7 @@ import { summaryOf } from "./toolsPromptSection";
 // What gives a tool, as the Tools tab's All tools panel names it. A grant is named as the Config page names it.
 export const SKILLS_SOURCE = "Skills";
 export const HAND_ON_SOURCE = "Task types it may hand on";
+export const AGENT_SESSION_SOURCE = "Agents it may start";
 export const READ_AZURE_SOURCE = "Read Azure";
 export const COMMANDS_SOURCE = "PowerLoom commands";
 

@@ -89,7 +89,7 @@ async function runReserved(deps: AgentDeps, context: TaskContext, agentId: strin
   return result;
 }
 
-async function loadTaskContext(deps: AgentDeps, agentId: string, task: ItemRow): Promise<TaskContext> {
+export async function loadTaskContext(deps: AgentDeps, agentId: string, task: ItemRow): Promise<TaskContext> {
   const agent = await deps.config.get(agentId);
 
   if (!agent) {

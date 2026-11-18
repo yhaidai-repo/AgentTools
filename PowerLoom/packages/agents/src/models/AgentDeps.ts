@@ -4,6 +4,7 @@ import type { PowerLoomDb } from "@powerloom/db";
 import type { AgentConfigStore } from "@agenttools/config";
 import type { RepoCache, RuntimeRegistry } from "@agenttools/runtime";
 import type { PriceBook, UsageStore } from "@agenttools/usage";
+import type { SessionSlots } from "../agentSessions/models/SessionSlots";
 import type { DataAccessLog } from "../DataAccessLog";
 import type { OutsideAccessServices } from "./OutsideAccessServices";
 import type { DocUsageLog } from "../DocUsageLog";
@@ -95,6 +96,8 @@ export interface AgentDeps {
   ado: AdoAccess | null;
   /** The docs vault's usage log (VaultUsage) agents' doc reads go to; null where the vault isn't writable. */
   docUsageLog: DocUsageLog | null;
+  /** The runner's parallel run slots, lent to an agent session (a worker's short sub-run) while the caller waits; absent in a chat session: no agent session tools. */
+  agentSessionSlots?: SessionSlots;
   /** The runner's Stop for this run (the run page's Stop); aborted, the agent ends at once and the run keeps what it has. */
   stop?: AbortSignal;
 }

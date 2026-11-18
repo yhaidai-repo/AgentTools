@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { azureTokenAnswer } from "@powerloom/agents";
+import { azureTokenAnswer, type SessionSlot } from "@powerloom/agents";
 import type { AgentRunJob } from "@powerloom/core";
 import type { AzureUserLogin } from "@powerloom/azure";
 import type { DevHubCheck } from "@powerloom/devhub";
@@ -24,6 +24,8 @@ const NO_CODEX = "Codex isn't set up in this agent-runner: CODEX_HOME is not set
 // the first of them for older readers.
 export class RunnerServer {
   private readonly running = new Map<string, RunningJob>();
+  /** Slots lent to agent sessions (a worker's sub-run while its caller waits): they count against the parallel runs like a task. */
+  private sessionRuns = 0;
   private readonly server: Server;
 
   constructor(
@@ -44,6 +46,37 @@ export class RunnerServer {
   /** The tasks running here now, oldest first: the sweeps leave their runs alone. */
   runningTaskIds(): string[] {
     return [...this.running.keys()];
+  }
+
+  /** A parallel run slot for an agent session, or null when every one is taken (the limit is read now, so a change counts at once) or
+   *  deployment maintenance is on. The caller's own task holds a slot already: an agent session needs one more. */
+  async takeSessionSlot(): Promise<SessionSlot | null> {
+    const limit = await this.maxParallelRuns();
+
+    if (this.maintenance?.owner() || this.running.size + this.sessionRuns >= limit) {
+      return null;
+    }
+
+    this.sessionRuns += 1;
+
+    return this.sessionSlot();
+  }
+
+  private sessionSlot(): SessionSlot {
+    let isReleased = false;
+
+    return {
+      release: () => {
+        if (!isReleased) {
+          isReleased = true;
+          this.sessionRuns -= 1;
+        }
+      },
+    };
+  }
+
+  private sessionNote(): string {
+    return this.sessionRuns > 0 ? ` and ${this.sessionRuns} agent session(s)` : "";
   }
 
   listen(port: number): void {
@@ -258,8 +291,8 @@ export class RunnerServer {
       return;
     }
 
-    if (this.running.size >= limit) {
-      answer(response, 409, { error: `all ${limit} slot(s) busy: running ${this.runningTaskIds().join(", ")}`, ...(await this.slots()) });
+    if (this.running.size + this.sessionRuns >= limit) {
+      answer(response, 409, { error: `all ${limit} slot(s) busy: running ${this.runningTaskIds().join(", ")}${this.sessionNote()}`, ...(await this.slots()) });
 
       return;
     }
@@ -337,10 +370,10 @@ export class RunnerServer {
   }
 
   // The slots as every answer reports them; `running` (the first task) stays for readers of the single-task runner.
-  private async slots(): Promise<{ running: string | null; runningTasks: string[]; maxParallelRuns: number }> {
+  private async slots(): Promise<{ running: string | null; runningTasks: string[]; sessionRuns: number; maxParallelRuns: number }> {
     const runningTasks = this.runningTaskIds();
 
-    return { running: runningTasks[0] ?? null, runningTasks, maxParallelRuns: await this.maxParallelRuns() };
+    return { running: runningTasks[0] ?? null, runningTasks, sessionRuns: this.sessionRuns, maxParallelRuns: await this.maxParallelRuns() };
   }
 
   private requestFailed(request: IncomingMessage, response: ServerResponse, error: unknown): void {

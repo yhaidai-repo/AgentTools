@@ -48,6 +48,7 @@ export const agentDefinitionSchema = z.object({
   options: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
   canAssign: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/, "a task type")).default([]),
   handles: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/, "a task type")).default([]),
+  canStartAgents: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/, "an agent id")).default([]),
   waitFor: z.array(z.string().min(1)),
   optionSpecs: z.array(z.object({
     key: z.string().min(1),
@@ -55,6 +56,8 @@ export const agentDefinitionSchema = z.object({
     description: z.string(),
     min: z.number(),
     max: z.number(),
+    default: z.number().optional(),
+    step: z.number().positive().optional(),
   })),
   integrationSpecs: z.array(z.object({
     key: z.string().min(1),

@@ -16,6 +16,19 @@ public sealed class RunnerHealthTests
     }
 
     [Fact]
+    public void Slots_lent_to_agent_sessions_are_not_free_for_a_task()
+    {
+        var health = RunnerClient.HealthOf("""{"ok":true,"running":"AT-1","runningTasks":["AT-1"],"sessionRuns":2,"maxParallelRuns":4}""");
+        var full = RunnerClient.HealthOf("""{"ok":true,"running":"AT-1","runningTasks":["AT-1"],"sessionRuns":3,"maxParallelRuns":3}""");
+        var older = RunnerClient.HealthOf("""{"ok":true,"running":"AT-1","runningTasks":["AT-1"],"maxParallelRuns":3}""");
+
+        Assert.Equal((2, 1), (health.SessionRuns, health.FreeSlots));
+        Assert.Equal(0, full.FreeSlots);
+        Assert.Equal((0, 2), (older.SessionRuns, older.FreeSlots));
+        Assert.Null(RunnerClient.HealthOf("""{"ok":true,"sessionRuns":1}""").FreeSlots);
+    }
+
+    [Fact]
     public void An_older_runner_without_slots_reports_its_one_task_and_no_cap()
     {
         var busy = RunnerClient.HealthOf("""{"ok":true,"running":"AT-1"}""");

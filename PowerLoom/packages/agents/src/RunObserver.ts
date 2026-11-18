@@ -18,6 +18,8 @@ export class RunObserver {
     private readonly guard: BudgetGuard,
     private readonly record: Record,
     private readonly tools: ToolCallLogger,
+    /** What the run's agent sessions cost: counted with its own cost against the per-run budget. */
+    private readonly sessionUsd: () => number = () => 0,
   ) {}
 
   get resultEvent(): ResultEvent | null {
@@ -71,7 +73,7 @@ export class RunObserver {
   private addUsage(event: Extract<AgentEvent, { type: "usage" }>): void {
     this.tracker.add(event);
 
-    if (this.guard.isRunOverBudget(this.tracker.costUsd) && !this.abort.signal.aborted) {
+    if (this.guard.isRunOverBudget(this.tracker.costUsd + this.sessionUsd()) && !this.abort.signal.aborted) {
       this.wasAbortedForBudget = true;
       this.abort.abort("budget-exceeded");
     }

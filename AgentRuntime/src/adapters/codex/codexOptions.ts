@@ -18,9 +18,17 @@ export function codexOptions(request: AgentRequest, codexHome: string, server: C
       features: { shell_tool: false, multi_agent: request.capabilities?.subAgents === true, hooks: false, memories: false, remote_plugin: false, apps: false, plugins: false, goals: false, view_image: false, computer_use: false, browser_use: false, image_generation: false, in_app_browser: false, workspace_dependencies: false, skill_search: false, sleep_tool: false },
       // The run's own tools, chosen by the host for this run: Codex would ask before any tool not marked read-only, and
       // with approval policy never that ask is a refusal ("MCP tool call requires approval"). Nobody answers in a run.
-      mcp_servers: { agent: { url: server.url, http_headers: { Authorization: "Bearer " + server.token }, required: true, default_tools_approval_mode: "approve" } },
+      // A tool call may wait for another agent's answer (start_agent with wait): Codex cuts a call at the server's tool_timeout_sec,
+      // so it is the whole run's time (no call outlives the run) plus a margin, never the CLI's own default.
+      mcp_servers: { agent: { url: server.url, http_headers: { Authorization: "Bearer " + server.token }, required: true, default_tools_approval_mode: "approve", tool_timeout_sec: toolTimeoutSeconds(request) } },
     },
   };
+}
+
+const TOOL_TIMEOUT_MARGIN_SECONDS = 30;
+
+export function toolTimeoutSeconds(request: AgentRequest): number {
+  return Math.ceil(request.limits.timeoutMs / 1000) + TOOL_TIMEOUT_MARGIN_SECONDS;
 }
 
 // The thread works in an empty folder of the runner's own, never in the run's worktree: the CLI reads AGENTS.md, config, hooks and skills from its working

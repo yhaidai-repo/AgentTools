@@ -83,8 +83,11 @@ import type { WriterSettlement } from "./models/WriterSettlement";
 import type { WriterTarget } from "./models/WriterTarget";
 import type { ToolsetInput } from "./models/ToolsetInput";
 import { depthOf, taskLimits } from "./taskLimits";
-import { grantSource, HAND_ON_SOURCE, offeredTools, READ_AZURE_SOURCE, SKILLS_SOURCE, toolsOf } from "./toolSources";
+import { AGENT_SESSION_SOURCE, grantSource, HAND_ON_SOURCE, offeredTools, READ_AZURE_SOURCE, SKILLS_SOURCE, toolsOf } from "./toolSources";
 import { approvalOfTask } from "../questions/autoAnswer";
+import type { SessionAccess } from "../agentSessions/models/SessionAccess";
+import { openAgentSessions } from "../agentSessions/openAgentSessions";
+import { createSessionTools } from "../agentSessions/sessionTools";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -124,6 +127,8 @@ export class AgentToolset {
     private readonly webDocuments: WebDocumentRun | null,
     private readonly guard: DuplicateGuard,
     private readonly limits: TaskCreationLimits,
+    /** The agent sessions the run may start, when its Config names agents and the runner lends slots; null: no session tools. */
+    private readonly sessions: SessionAccess | null,
   ) {
     this.tasks = input.tasks ?? [];
     this.captures = input.captures ?? [];
@@ -132,8 +137,15 @@ export class AgentToolset {
     this.gitHub = context.agent.capabilities.integrations?.[GITHUB_WRITE_INTEGRATION] === true ? new GitHubWorkspace(context.deps.repoCache, session.runId, task.id, `PowerLoom (${context.agent.label})`) : null;
   }
 
+  /** The run is ending: the agent sessions still running are stopped, and their slots and costs settled (within a grace), so
+   *  the run's budget and its trace have what they cost. Safe to call again. */
+  async endSessions(): Promise<void> {
+    await this.sessions?.calls.stopAll();
+  }
+
   /** Removes what the run left on this PC (its GitHub working copies); what it pushed stays on GitHub. */
   async cleanUp(): Promise<void> {
+    await this.endSessions();
     await this.gitHub?.cleanUp();
   }
 
@@ -142,8 +154,9 @@ export class AgentToolset {
     const webDocuments = await webDocumentRun(context, task, session.runId);
     const guard = input.guard ?? (task.pbiId === null ? DuplicateGuard.none() : await DuplicateGuard.load(context.deps.db, task.pbiId));
     const limits = await taskLimits(context, task.pbiId, depth);
+    const sessions = await openAgentSessions(context, session, task, input);
 
-    return new AgentToolset(context, session, task, input, webDocuments, guard, limits);
+    return new AgentToolset(context, session, task, input, webDocuments, guard, limits, sessions);
   }
 
   /** The first message's block of the PBI's web pages still to read; empty when there are none. */
@@ -242,7 +255,9 @@ export class AgentToolset {
   private use(): RunUse {
     const { agent } = this.context;
 
-    return { turns: this.meter.toolCalls, maxTurns: agent.limits.maxTurns, spentUsd: this.session.spentUsd, budgetUsd: agent.budgets.perRunUsd };
+    const limits = this.input.runLimits ?? { maxTurns: agent.limits.maxTurns, budgetUsd: agent.budgets.perRunUsd };
+
+    return { turns: this.meter.toolCalls, maxTurns: limits.maxTurns, spentUsd: this.session.spentUsd, budgetUsd: limits.budgetUsd };
   }
 
   /** A run its turns or time stopped: only its result, as a checkpoint. What it staged (tasks, captures, the writers'
@@ -346,6 +361,7 @@ export class AgentToolset {
     const shared = [
       { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard)] },
       { source: HAND_ON_SOURCE, tools: hasCreateTask ? [createTaskTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard)] : [] },
+      { source: AGENT_SESSION_SOURCE, tools: this.sessions ? createSessionTools(this.sessions.calls, this.sessions.workers) : [] },
       { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, this.webDocuments) },
       { source: EVERY_AGENT, tools: [createProposeFactTool(deps.powerloomUrl, this.task, this.session.runId)] },
       { source: EVERY_AGENT, tools: [createReportFailureTool(new DbFailureReportStore(deps.db), outsideAccessContext(agent.id, this.session.runId, this.task), this.failureReports)] },

@@ -10,6 +10,7 @@ import type { AgentColorSource } from "../models/AgentColorSource";
 import type { Crumb } from "../models/Crumb";
 import type { RunHrefs } from "../models/RunHrefs";
 import { RunCaptures } from "./RunCaptures";
+import { RunAgentSessions } from "./RunAgentSessions";
 import { RunFailureReports } from "./RunFailureReports";
 import { RunHeader } from "./RunHeader";
 import { RunOutputs } from "./RunOutputs";
@@ -54,6 +55,7 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
         <div>
           {endPanel && <section className={`panel run-end-panel${endPanel.tone ? ` tone-${endPanel.tone}` : ""}`}><h3>{endPanel.title} <small>{run.outcome}</small></h3><p className="panel-body">{run.error ?? "no message"}</p></section>}
           <Panel title="Outputs"><RunOutputs outputs={data.outputs} producers={hasSubSessions ? outputProducers(sessions, run.outputs ?? []) : {}} hrefs={hrefs} noteHref={noteHref} /></Panel>
+          <RunAgentSessions agentSessions={data.agentSessions} hrefs={hrefs} />
           <RunCaptures captures={data.captures} />
           <RunFailureReports reports={data.reports} />
           <details className="panel fold-panel">
