@@ -71,6 +71,23 @@ public sealed class FlowTriggerSettingsTests(PowerLoomHost host) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task A_flow_keeps_a_one_line_description_that_a_save_without_one_leaves_alone_and_a_blank_one_clears()
+    {
+        var created = await host.Host.PutJson(Input(null, "Trigger setting description", null) with { Description = "  Plans a task  " }, "/api/flows").Receive<SavedFlow>();
+        var left = await SaveAsync(created!.Id, "Trigger setting description", null);
+        var blanked = await host.Host.PutJson(Input(created.Id, "Trigger setting description", null) with { Description = "  " }, "/api/flows").Receive<SavedFlow>();
+        var refused = await host.Host.Scenario(scenario =>
+        {
+            scenario.Put.Json(Input(null, "Trigger setting description two", null) with { Description = new string('x', 201) }).ToUrl("/api/flows");
+            scenario.StatusCodeShouldBe(400);
+        });
+
+        Assert.Equal(("Plans a task", "Plans a task", (string?)null), (created.Description, left.Description, blanked!.Description));
+        Assert.Null((await LoadFlowAsync(created.Id)).Description);
+        Assert.Contains("at most 200 characters", await DetailOfAsync(refused));
+    }
+
+    [Fact]
     public void A_triggered_flow_passes_the_definition_rules_when_it_has_a_start_node()
     {
         var definition = new FlowDefinitionInput([new FlowNodeInput("start", "agent", Agent, "planning", "{kind}", 1, new FlowPosition(0, 0))], []);

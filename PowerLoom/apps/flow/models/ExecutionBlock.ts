@@ -1,4 +1,5 @@
 import type { FlowExecutionStatus } from "@powerloom/db";
+import type { ExecutionBadge } from "./ExecutionBadge";
 import type { TargetView } from "@/lib/views";
 import type { BlockStep } from "./BlockStep";
 
@@ -8,6 +9,8 @@ export interface ExecutionBlock {
   flowName: string;
   status: FlowExecutionStatus;
   waitsOnYou: boolean;
+  /** The execution's pill, the same on every page (lib/executionBadges). */
+  badge: ExecutionBadge;
   target: TargetView;
   targetTitle: string | null;
   targetDeleted: boolean;

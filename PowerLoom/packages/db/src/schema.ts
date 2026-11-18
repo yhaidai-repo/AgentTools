@@ -700,6 +700,7 @@ export const flow = pgTable("flow", {
   approval: text("approval").$type<"ask" | "auto">().notNull().default("ask"), // whether a person approves before the next step, for every execution of the flow (user decision 2026-11-09)
   trigger: text("trigger").$type<FlowTrigger>(), // the sync event that starts the flow (sync triggers, user decision 2026-11-09); null = by hand only
   triggerFilter: jsonb("trigger_filter").$type<MailTriggerFilter>(), // the trigger's own setting: for mail.new the sender (address or domain) and subject ("contains") filter; null = none
+  description: text("description"), // the flow's one-line purpose (at most 200 characters), shown on the Flows list; null = none
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [

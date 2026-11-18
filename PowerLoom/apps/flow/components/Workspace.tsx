@@ -20,6 +20,7 @@ import type { WorkspaceFlow } from "@/models/WorkspaceFlow";
 import { AgentNode } from "./AgentNode";
 import { FlowEdgeView } from "./FlowEdgeView";
 import { focusPipelineName } from "./focusPipelineName";
+import { FlowViewSwitch } from "./FlowViewSwitch";
 import { LoopChips } from "./LoopChips";
 import { minimapLooks } from "./minimapLooks";
 import { DRAG_TYPE, Palette } from "./Palette";
@@ -273,6 +274,7 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, vault, focusFlo
         {prefs.ready && (
           <div className="workspace-overlay">
             <Palette agents={palette.agents} agentUrls={agentUrls} error={palette.error} folded={prefs.paletteFolded} onToggleFold={prefs.togglePaletteFolded} onAdd={addToActive} />
+            <FlowViewSwitch view="canvas" />
             <PipelineSearch query={query} onQueryChange={setQuery} found={matching?.size ?? null} total={views.length} />
           </div>
         )}

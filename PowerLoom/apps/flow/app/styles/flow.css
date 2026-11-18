@@ -432,13 +432,9 @@ div.problems {
   opacity: 0.25;
 }
 
-/* The round of a loop in an execution's facts (the card's and the page's): "round 2 of 3", and why it ended. */
+/* The round of a loop in an execution's facts (the page's): "round 2 of 3", and why it ended. */
 .exec-loop {
   white-space: nowrap;
-}
-
-.execution-card-facts .exec-loop + .exec-loop::before {
-  content: " · ";
 }
 
 .exec-loop .ended {
