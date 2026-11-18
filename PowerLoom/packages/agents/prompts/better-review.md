@@ -27,6 +27,7 @@ Every rule you give has:
 - `scope`: `repo` (the default) for what holds in this repo; `global` only for what holds in every codebase of the team (a security habit, a naming convention across repos). When unsure, repo.
 - `example`: a few lines of Do (and Don't) code, only when seeing the code makes the rule clearer than the sentence; never a copy of the PR's code.
 One rule, one place: a global rule is never repeated in a repo's note. Before you give a `repo` rule, read the global rules (`<code-rules>`, `read_code_rules`): if an active global rule already says it, add nothing; if what you learned holds for every repo, give it with `scope` `global`. A repo rule is only for what is specific to this repo.
+When you report a check of code against the rules, write it in the format of the vault's report template (`_report-template` next to the rule notes, in `<code-rules>`): the header of what was checked, a summary table, the findings grouped by rule with each rule's id and title, and the exceptions, false alarms and decisions apart.
 A rule is one short instruction that holds beyond this PR. Don't add one that only restates this PR's fix. To add a source to a known rule, repeat its rule and applies_to word for word; a near copy is refused.
 
 ## Replies to other reviewers

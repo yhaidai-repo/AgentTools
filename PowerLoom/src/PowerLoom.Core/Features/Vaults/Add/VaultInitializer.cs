@@ -16,6 +16,10 @@ public sealed class VaultInitializer(VaultRoots roots, IOptions<VaultOptions> op
     // follow PowerLoom's version, so they are rewritten whenever they differ from the template.
     private static readonly string[] OwnedFiles = ["POWERLOOM.md"];
 
+    // PowerLoom's own file inside a folder of the vault: the format of a code rules check report, one source (the template) for every vault.
+    // It is skipped when the template folder has no such file.
+    private static readonly string[] OwnedFolderFiles = ["code-rules/_report-template.md"];
+
     public async Task<IReadOnlyList<string>> PrepareAsync(string vault, CancellationToken cancellation)
     {
         var root = roots.RootOf(vault);
@@ -26,6 +30,9 @@ public sealed class VaultInitializer(VaultRoots roots, IOptions<VaultOptions> op
 
         foreach (var template in Directory.EnumerateFiles(options.Value.TemplateHome).Select(Path.GetFileName))
             created.AddRange(await CreateFromTemplateAsync(root, template!, vault, cancellation));
+
+        foreach (var file in OwnedFolderFiles.Where(file => !File.Exists(Path.Combine(root, file))))
+            created.AddRange(await RefreshFolderFileAsync(root, file, vault, cancellation) ? [file] : []);
 
         if (await mcp.EnsureAsync(root, vault, cancellation))
             created.Add(McpConnectionFile.FileName);
@@ -48,6 +55,9 @@ public sealed class VaultInitializer(VaultRoots roots, IOptions<VaultOptions> op
 
         foreach (var file in OwnedFiles)
             changed |= await RefreshAsync(root, file, vault, cancellation);
+
+        foreach (var file in OwnedFolderFiles)
+            changed |= await RefreshFolderFileAsync(root, file, vault, cancellation);
 
         changed |= await mcp.EnsureAsync(root, vault, cancellation);
         changed |= await codex.EnsureAsync(root, vault, cancellation);
@@ -90,6 +100,16 @@ public sealed class VaultInitializer(VaultRoots roots, IOptions<VaultOptions> op
         await File.WriteAllTextAsync(target, content, cancellation);
 
         return true;
+    }
+
+    private async Task<bool> RefreshFolderFileAsync(string root, string file, string vault, CancellationToken cancellation)
+    {
+        if (!File.Exists(Path.Combine(options.Value.TemplateHome, file)))
+            return false;
+
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, file))!);
+
+        return await RefreshAsync(root, file, vault, cancellation);
     }
 
     // `{{vaultPath}}` is the vault's path on the PC, `{{vaultName}}` its name, `{{date}}` today.

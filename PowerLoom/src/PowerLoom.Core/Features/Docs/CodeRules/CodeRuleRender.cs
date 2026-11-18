@@ -10,6 +10,11 @@ public static partial class CodeRuleRender
     public const string GlobalScope = "global";
 
     public const string OneRuleOnePlaceMarker = "**One rule, one place:**";
+    public const string ReportPointerMarker = "**Check reports:**";
+    public const string ReportTemplateName = "_report-template";
+
+    // Where a report that checks code against these rules finds its format; PowerLoom installs and refreshes that note in every vault.
+    public static readonly string ReportPointer = $"{ReportPointerMarker} write one in the format of [[{ReportTemplateName}]]: what was checked, a summary table, findings by rule with the rule's title, and the exceptions, false alarms and decisions apart.";
 
     private const int MinFence = 3;
 
@@ -31,7 +36,8 @@ public static partial class CodeRuleRender
             "",
             $"What every review, plan and implementation for {reach} follows, by category. Better Review adds a **decision** when you decline a fix and it accepts your reason, and a **lesson** when another reviewer caught something it missed; the same rule learned again gets the new thread in its Source.",
             "Edit a rule here as you like; retire one with `[RESOLVED]` in its heading or `> **Retired**` as its status line.",
-            OneRuleOnePlace(scope));
+            OneRuleOnePlace(scope),
+            ReportPointer);
     }
 
     // A global rule is never repeated in a repo's note; this line tells every writer so, in both kinds of note.

@@ -2,6 +2,7 @@ using Alba;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Features.Docs.CodeRules;
 using PowerLoom.Features.Docs.CodeRules.Models;
+using PowerLoom.Features.Vaults.Add;
 
 namespace PowerLoom.Api.Tests.Docs;
 
@@ -160,12 +161,58 @@ public sealed class CodeRuleChangesTests(PowerLoomHost host)
         Assert.Empty(second);
         Assert.Equal(afterFirst, await NoteAsync("CcOld"));
         Assert.DoesNotMatch("(?<!\r)\n", afterFirst);
-        Assert.Matches("Intro\\.\r\n\r\n\\*\\*One rule, one place:\\*\\* [^\r\n]+\r\n\r\n## Naming\r\n\r\n### RV-001", afterFirst);
-        Assert.EndsWith("# No sections\n\n" + CodeRuleRender.OneRuleOnePlace("repo") + "\n", await NoteAsync("CcOldGlobalLike"));
+        Assert.Matches("Intro\\.\r\n\r\n\\*\\*One rule, one place:\\*\\* [^\r\n]+\r\n\\*\\*Check reports:\\*\\* [^\r\n]+\\[\\[_report-template\\]\\][^\r\n]+\r\n\r\n## Naming\r\n\r\n### RV-001", afterFirst);
+        Assert.EndsWith("# No sections\n\n" + CodeRuleRender.OneRuleOnePlace("repo") + "\n" + CodeRuleRender.ReportPointer + "\n", await NoteAsync("CcOldGlobalLike"));
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(afterFirst, "One rule, one place"));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(afterFirst, "Check reports"));
 
         Cleanup("CcOld");
         Cleanup("CcOldGlobalLike");
+    }
+
+    [Fact]
+    public async Task A_note_with_the_one_place_line_but_no_pointer_gets_only_the_pointer_and_the_report_template_is_not_treated_as_a_note()
+    {
+        var oneLine = CodeRuleRender.OneRuleOnePlace("repo");
+
+        Directory.CreateDirectory(Path.Combine(host.VaultRoot, "code-rules"));
+        await File.WriteAllTextAsync(NotePath("CcHalf"), $"# Half\n\n{oneLine}\n\n## Naming\n");
+        await File.WriteAllTextAsync(NotePath("_report-template"), "# Template\n\n## Layout\n");
+
+        var changed = await host.Host.Services.GetRequiredService<CodeRuleHeaderMigration>().MigrateAsync(PowerLoomHost.Vault, CancellationToken.None);
+        var note = await NoteAsync("CcHalf");
+
+        Assert.Contains("CcHalf.md", changed);
+        Assert.DoesNotContain("_report-template.md", changed);
+        Assert.Equal("# Template\n\n## Layout\n", await NoteAsync("_report-template"));
+        Assert.Equal($"# Half\n\n{oneLine}\n\n{CodeRuleRender.ReportPointer}\n\n## Naming\n", note.Replace("\r\n", "\n"));
+
+        Cleanup("CcHalf");
+        Cleanup("_report-template");
+    }
+
+    [Fact]
+    public async Task The_report_template_is_installed_in_the_vault_s_code_rules_folder_refreshed_when_it_differs_and_left_alone_when_it_is_current()
+    {
+        var initializer = host.Host.Services.GetRequiredService<VaultInitializer>();
+
+        Cleanup("_report-template");
+
+        var installed = await initializer.RefreshOwnedFilesAsync(PowerLoomHost.Vault, CancellationToken.None);
+        var content = await NoteAsync("_report-template");
+
+        await File.WriteAllTextAsync(NotePath("_report-template"), "edited by hand");
+
+        var refreshed = await initializer.RefreshOwnedFilesAsync(PowerLoomHost.Vault, CancellationToken.None);
+        var current = await initializer.RefreshOwnedFilesAsync(PowerLoomHost.Vault, CancellationToken.None);
+
+        Assert.True(installed);
+        Assert.Equal($"# Report template for {PowerLoomHost.Vault}\n", content.Replace("\r\n", "\n"));
+        Assert.True(refreshed);
+        Assert.Equal(content, await NoteAsync("_report-template"));
+        Assert.False(current);
+
+        Cleanup("_report-template");
     }
 
     private async Task<T> PostAsync<T>(string action, object request)

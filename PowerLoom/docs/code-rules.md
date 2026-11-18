@@ -35,6 +35,9 @@ The team's code rules live in the vault, next to its notes, in `code-rules/`. Be
 - **One rule, one place:** a rule that holds for every repo of the vault lives in `code-rules/global.md` and is never repeated in a repo's note. Before a repo rule is added, the global rules are read; a rule that holds for every repo goes to global. Every note's header says so (`CodeRuleRender.OneRuleOnePlace`, a line starting `**One rule, one place:**`).
 - A person edits a note freely. Better Review appends at the end of a category's section (a new section at the end of the note for a new category), adds a source to a rule it learns again, and rewrites a note only when it must (re-reading right before the write and retrying when the note changed).
 
+## Check reports
+A report that checks code against the rules (a person's or an agent's) has one format: `templates/vault/code-rules/_report-template.md`, the single source. PowerLoom installs it as `code-rules/_report-template.md` in every vault (at add, and at every start it is rewritten when it differs: `VaultInitializer`, the owned folder files) and says in the file that PowerLoom owns it. The notes' header points to it (`CodeRuleRender.ReportPointer`, added once to old notes by `CodeRuleHeaderMigration`, which never treats `_`-prefixed files as notes), and so do the Better Review prompt and the `codeRules_check` description. A finished example is `docs/code-rules-report-example.md`.
+
 ## Migration
 The same hosted service also runs `CodeRuleHeaderMigration`: every code rules note that lacks the header line `**One rule, one place:**` gets it once, before its first section or record; a note that has it is left as it is, so a later start changes nothing, and the note's line endings stay. A note another process holds is skipped until the next start.
 
