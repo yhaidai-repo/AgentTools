@@ -3268,6 +3268,7 @@ export interface components {
             trigger?: null | string;
             approval?: null | string;
             triggerFilter?: null | components["schemas"]["MailTriggerFilter"];
+            description?: null | string;
         };
         FlowLoopInput: {
             closingEdge: string;
@@ -3840,6 +3841,7 @@ export interface components {
             /** @default ask */
             approval: string;
             triggerFilter?: null | components["schemas"]["MailTriggerFilter"];
+            description?: null | string;
         };
         SavedRepos: {
             /** Format: int32 */

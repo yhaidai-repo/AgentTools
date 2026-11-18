@@ -45,10 +45,11 @@ describe("blockConditions", () => {
     assert.ok(params.includes("FX-7"));
   });
 
-  it("keeps a running execution in the list whatever the period", () => {
+  it("lets the period decide, a running execution too", () => {
     const { sql: text } = render(and(...blockConditions(null, SINCE)) as SQL);
 
-    assert.match(text, /"flow_execution"\."started_at" >= \$\d+ or "flow_execution"\."status" = \$\d+/);
+    assert.match(text, /"flow_execution"\."started_at" >= \$\d+/);
+    assert.doesNotMatch(text, /status/);
   });
 
   it("narrows to one flow's executions beside the period", () => {

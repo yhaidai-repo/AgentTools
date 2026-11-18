@@ -10,7 +10,7 @@ import { unlessFlowTablesMissing } from "@/lib/flowTables";
 
 export const dynamic = "force-dynamic";
 
-// One execution: its stations line, the run in progress and the results of every run, with their versions (`?v=`), Cancel
+// One execution: its steps drawn left to right, the run in progress and the results of every run, with their versions (`?v=`), Cancel
 // while it runs; polls while running.
 export default async function ExecutionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ v?: string }> }) {
   const vault = await currentVault();
@@ -26,5 +26,5 @@ export default async function ExecutionPage({ params, searchParams }: { params: 
 
   if (!execution) notFound();
 
-  return <ExecutionView initial={execution} agents={palette.agents} results={<ExecutionResults executionId={execution.id} runs={execution.runs} chosen={(await searchParams).v} />} />;
+  return <ExecutionView initial={execution} agents={palette.agents} agentColors={palette.colors} results={<ExecutionResults executionId={execution.id} runs={execution.runs} chosen={(await searchParams).v} />} />;
 }

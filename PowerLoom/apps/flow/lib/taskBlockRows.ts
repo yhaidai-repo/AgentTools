@@ -1,5 +1,5 @@
 import { flow, flowExecution, localItem, workItem } from "@powerloom/db";
-import { and, desc, eq, gte, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { RunScope } from "@/models/RunScope";
 import type { TaskBlockRow } from "@/models/TaskBlockRow";
@@ -10,7 +10,17 @@ import { getDb } from "./db";
 // is named.
 const EXECUTION_ID = sql.raw('"flow_execution"."id"');
 
-const targetTask = alias(localItem, "target_task");
+export const targetTask = alias(localItem, "target_task");
+
+/** The title of what an execution runs for: its PBI's or target task's; null for a deleted task or one that is gone. */
+export function targetTitle(): SQL<string | null> {
+  return sql<string | null>`coalesce(case when ${targetTask.status} = 'deleted' then null else ${targetTask.title} end, ${workItem.title})`;
+}
+
+/** The execution's target task was deleted: its title is not read. */
+export function targetDeleted(): SQL<boolean> {
+  return sql<boolean>`coalesce(${targetTask.status} = 'deleted', false)`;
+}
 
 // The page's executions (taskEntryPage chose them) in one query: each with its flow's name, its target's title and every
 // task it created (with their runs), what waits on you first, then what runs, then the latest change.
@@ -27,8 +37,8 @@ export function loadTaskBlockRows(executionIds: readonly string[], vault: string
       targetKind: flowExecution.targetKind,
       pbiId: flowExecution.pbiId,
       itemId: flowExecution.itemId,
-      targetTitle: sql<string | null>`coalesce(case when ${targetTask.status} = 'deleted' then null else ${targetTask.title} end, ${workItem.title})`,
-      targetDeleted: sql<boolean>`coalesce(${targetTask.status} = 'deleted', false)`,
+      targetTitle: targetTitle(),
+      targetDeleted: targetDeleted(),
       startedAt: flowExecution.startedAt,
       lastChangeAt: lastChange(),
       waitsOnYou: waitsOnYou(),
@@ -43,14 +53,14 @@ export function loadTaskBlockRows(executionIds: readonly string[], vault: string
     .orderBy(...blockOrder());
 }
 
-// An execution scope shows that one execution, whenever it started. Otherwise the period: executions that started in it,
-// and those still running (a run that waits on you never drops out of the list).
+// An execution scope shows that one execution, whenever it started. Otherwise the period decides (user decision 2026-11-18: the time
+// filter always does): the executions that started in it. What waits on you from before it is counted in the page's hint.
 export function blockConditions(scope: RunScope | null, since: Date | null): SQL[] {
   if (scope?.kind === "execution") {
     return [eq(flowExecution.id, scope.id)];
   }
 
-  const period = since ? [or(gte(flowExecution.startedAt, since), eq(flowExecution.status, "running")) as SQL] : [];
+  const period = since ? [gte(flowExecution.startedAt, since)] : [];
 
   return scope?.kind === "flow" ? [eq(flowExecution.flowId, scope.id), ...period] : period;
 }

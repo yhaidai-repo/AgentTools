@@ -1,95 +1,59 @@
-/* The Executions page (components/ExecutionCards): the page frame of the Tasks page (the heading, then the content in
-   the shared main), one full-width card per flow in a single column, its header line, the steps left to right, and a footer
-   to step to the newer or older execution. lib/executionDiagram places the step cards. */
+/* The Executions page: the page frame of the Tasks page (the heading, then the content in the shared main) and a plain line per
+   execution. The execution page draws its steps (components/ExecutionDiagram) in a panel: left to right, placed by
+   lib/executionDiagram. */
 
-.execution-cards {
+.execution-rows {
   display: grid;
+  gap: 6px;
+}
+
+.execution-row {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 120px 90px;
+  align-items: center;
   gap: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
 
-.execution-card {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  scroll-margin: 24px;
+.execution-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
 }
 
-.execution-card.focused {
-  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
-  box-shadow: var(--edge), 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent), 0 0 24px color-mix(in srgb, var(--accent) 22%, transparent);
+.execution-row-flow {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.execution-card-body {
-  flex: 1;
+.execution-row-target {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.execution-row-id {
+  font: 500 11px var(--font-mono);
+  color: var(--faint);
+}
+
+.execution-row-time {
+  font-size: 13px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.execution-steps {
   min-width: 0;
   padding: 12px 16px 16px;
 }
 
-/* The header line: flow, execution, the target link and the time (muted), and the actions menu at the right end; the steps
-   below show the state, so there is no status pill. It stays one line: the facts shorten with an ellipsis first (the shrink
-   factor), then the flow name. */
-.execution-card-head {
-  display: flex;
-  align-items: center;
-  gap: 2px 10px;
-  min-width: 0;
-  font-size: 13px;
-}
-
-/* A finished execution's duration: the stopwatch is muted and sits on the text's baseline. */
-.execution-card-took .stopwatch-icon {
-  color: var(--muted);
-  vertical-align: -1px;
-}
-
-.execution-card-flow {
-  min-width: 0;
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.execution-card-id,
-.execution-card-facts a {
-  font: 500 12px var(--font-mono);
-  color: var(--accent);
-}
-
-.execution-card-id {
-  flex: none;
-}
-
-.execution-card-facts {
-  flex: 0 100 auto;
-  min-width: 0;
-  margin-right: auto;
-  overflow: hidden;
-  color: var(--faint);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The person's item the execution waits on: the marker and "<id> <title>", cut short on a narrow card. */
-.execution-card-waiting {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.execution-card-waiting a:not(.exec-gate) {
-  overflow: hidden;
-  font: 500 12px var(--font-mono);
-  color: var(--accent);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The diagram sits in the middle of the card, and scrolls sideways from the left when the flow is wider than the card. */
+/* The diagram sits in the middle of the panel, and scrolls sideways from the left when the flow is wider than the panel. */
 .execution-diagram {
   margin-top: 12px;
   overflow-x: auto;
@@ -250,39 +214,3 @@
   color: var(--text);
 }
 
-/* The footer: the round ghost icon buttons ‹ (newer) on the left and › (older) on the right; an end with nowhere to go is dimmed. */
-.execution-card-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px;
-  font-size: 12px;
-  border-top: 1px solid var(--border);
-}
-
-.execution-card-footer button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  font: inherit;
-  color: var(--muted);
-  background: none;
-  border: none;
-  border-radius: 999px;
-  box-shadow: none;
-}
-
-.execution-card-footer button:hover:not(:disabled) {
-  color: var(--text);
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-  filter: none;
-  box-shadow: none;
-}
-
-.execution-card-footer button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}

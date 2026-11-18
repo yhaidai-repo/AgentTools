@@ -1,4 +1,4 @@
-// The Tasks page's address: its scope (a flow or an execution), the pills, the period, the order and the pager.
+// The Tasks page's address: its scope (a flow or an execution), the pills, the search, the period, the order and the pager.
 export interface TasksParams {
   flow?: string;
   execution?: string;
@@ -6,6 +6,8 @@ export interface TasksParams {
   status?: string;
   pbi?: string;
   range?: string;
+  /** The text the Tasks list is searched for. */
+  q?: string;
   sort?: string;
   page?: string;
   size?: string;

@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PopoverAnchor } from "@/models/PopoverAnchor";
 import type { PipelineView } from "@/models/PipelineView";
 import type { RunningExecution } from "@/models/RunningExecution";
 import { PipelineSettings } from "./PipelineSettings";
+import { RunningExecutionChip } from "./RunningExecutionChip";
 
 // The header of a pipeline's group: its name, while folded how many agents it holds, an unsaved dot and a chip linking to
 // the execution that runs now. Collapse (a chevron: down when open, right when folded), Save (only when changed), Run (a
@@ -16,10 +16,11 @@ export function PipelineHeader({ view, actions }: HeaderPartProps) {
   return (
     <div className="pipeline-header" onPointerDown={() => actions.focus(view.id)}>
       <input className="name nodrag" size={nameSize(view.name)} value={view.name} onChange={(event) => actions.rename(view.id, event.target.value)} placeholder="Pipeline name" aria-label="Pipeline name" />
+      {!view.collapsed && <input className="description nodrag" value={view.settings.description} maxLength={DESCRIPTION_MAX_LENGTH} onChange={(event) => actions.setSettings(view.id, { description: event.target.value })} placeholder="What is this flow for?" aria-label="What this flow is for" />}
       {view.collapsed && <AgentSummary count={view.agentCount} />}
       {!view.collapsed && <PipelineSettings view={view} actions={actions} />}
       {view.dirty && <UnsavedDot saved={view.saved} />}
-      {view.running && <ExecutionChip running={view.running} />}
+      {view.running && <RunningExecutionChip running={view.running} className="nodrag" />}
       <div className="pipeline-controls reveal">
         <CollapseButton view={view} actions={actions} />
         {view.dirty && <SaveButton view={view} actions={actions} />}
@@ -33,6 +34,7 @@ export function PipelineHeader({ view, actions }: HeaderPartProps) {
 }
 
 const NAME_MIN_SIZE = 12;
+const DESCRIPTION_MAX_LENGTH = 200;
 
 interface HeaderPartProps {
   view: PipelineView;
@@ -153,15 +155,6 @@ function TrashIcon() {
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9.5h6.6L12 4M6.75 7v4M9.25 7v4" />
     </svg>
-  );
-}
-
-// The running execution's id and pill words (waits for you, blocked or running), its reason on hover.
-function ExecutionChip({ running }: { running: RunningExecution }) {
-  return (
-    <Link href={`/executions/${encodeURIComponent(running.id)}`} className={`badge ${running.badge.tone} nodrag`} title={running.badge.title ?? "The execution that runs now"}>
-      {running.id} {running.badge.label}
-    </Link>
   );
 }
 

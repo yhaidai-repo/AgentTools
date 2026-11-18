@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { executionBadge, isOpenByDefault, stepsSummary } from "./blockLooks";
+import { isOpenByDefault, stepsSummary } from "./blockLooks";
 
 describe("isOpenByDefault", () => {
   it("opens a running execution, which includes one that waits on you", () => {
@@ -31,15 +31,5 @@ describe("stepsSummary", () => {
 
   it("says step for one", () => {
     assert.equal(stepsSummary({ done: 1, total: 1 }), "1 step");
-  });
-});
-
-describe("executionBadge", () => {
-  it("says waits for you in amber while a human task is open", () => {
-    assert.deepEqual(executionBadge("running", true), { tone: "waits", label: "waits for you" });
-  });
-
-  it("shows the status otherwise", () => {
-    assert.deepEqual(executionBadge("failed", false), { tone: "failed", label: "failed" });
   });
 });

@@ -260,3 +260,23 @@
     display: none;
   }
 }
+
+/* The search box, the hint about older items and the All tab's group headings. */
+.flow-tasks .task-search input {
+  min-width: 190px;
+}
+
+.flow-tasks .older-hint {
+  margin: -6px 4px 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.flow-tasks .task-group-head {
+  margin: 18px 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
