@@ -6,6 +6,7 @@ import type { RunSandboxHandle } from "./RunSandboxHandle";
 import type { RunWorktreeSlot } from "./models/RunWorktreeSlot";
 import type { SandboxAccess } from "./models/SandboxAccess";
 import { snapshotOf } from "./repoSnapshot";
+import { siblingFolders } from "./repoSetupLookup";
 import { failure, noSandbox, resourceOf } from "./sandboxResults";
 
 export const SYNC_MESSAGE = "synced from your worktree";
@@ -17,7 +18,7 @@ export function syncTool(deps: AgentDeps, context: OutsideAccessContext, access:
   return defineOutsideTool(deps.outside, context, {
     name: "sandbox_sync",
     annotations: { destructive: true },
-    description: `When your worktree is mounted in your sandbox (it is, on the host's usual setup) there is nothing to do: the sandbox sees your files and commits as they are. Otherwise copy your worktree's current files over its repo's folder /workspace/<repo> in your sandbox, so it builds what you committed. Call it after each wave of commits, before building or testing. Files you deleted disappear from the sandbox; anything made inside /workspace/<repo> (build output, node_modules, sandbox-only edits) is reset, while restored packages under /packages stay: build again, and for npm run \`npm ci --offline\` again. Afterwards git status / git diff in the sandbox show changes since this sync.`,
+    description: `When your worktree is mounted in your sandbox (it is, on the host's usual setup) there is nothing to do: the sandbox sees your files and commits as they are (a repo with sibling repos is the exception: it is built from a copy beside them, which this recopies). Otherwise copy your worktree's current files over its repo's folder /workspace/<repo> in your sandbox, so it builds what you committed. Call it after each wave of commits, before building or testing. Files you deleted disappear from the sandbox; anything made inside /workspace/<repo> (build output, node_modules, sandbox-only edits) is reset, while restored packages under /packages stay: build again, and for npm run \`npm ci --offline\` again. Afterwards git status / git diff in the sandbox show changes since this sync.`,
     input: {},
     resource: () => resourceOf(access, sandbox, `sync ${slot.current?.repo ?? ""}`.trim()),
     request: () => `sync ${slot.current?.repo ?? ""}`.trim(),
@@ -32,7 +33,7 @@ export function syncTool(deps: AgentDeps, context: OutsideAccessContext, access:
         return noSandbox();
       }
 
-      if (handle.mounted?.repo === worktree.repo) {
+      if (handle.mounted?.repo === worktree.repo && siblingFolders(access, worktree.repo).length === 0) {
         return { text: `Your worktree ${handle.mounted.path} is mounted in the sandbox as it is, commits and changes included: there is nothing to sync.` };
       }
 

@@ -7,6 +7,7 @@ import type { PreparedRestore } from "../models/PreparedRestore";
 import type { RanStep } from "../models/RanStep";
 import type { RepoProbe } from "../models/RepoProbe";
 import type { RestoreOptions } from "../models/RestoreOptions";
+import type { RestoreRequest } from "../models/RestoreRequest";
 import type { RestoreStep } from "../models/RestoreStep";
 import type { SandboxConfig } from "../models/SandboxConfig";
 import type { SandboxInfo } from "@powerloom/sandbox";
@@ -36,7 +37,7 @@ const PASS_MARGIN_MS = 5 * 60_000;
 // What `timeout` exits with on its signal, reported for a step there was no time left to run.
 const TIMED_OUT_CODE = 124;
 
-// A restore (design agent-sandbox, phase 3): in a container of its own, on the unchanged copy of a repo (the tar the
+// A restore (design agent-sandbox, phase 3; KI-020: the tar may hold the repo with its sibling repos next to it, the layout that a solution's references to a sibling repo expect): in a container of its own, on the unchanged copy of a repo (the tar the
 // runner sends, never the agent's edited workspace), with the network through the egress proxy and the feeds'
 // sign-ins only there. Its packages land in the sandbox's packages volume (the vault's cache), which the agent's
 // container reads; restores of one volume take turns. The container is removed when the restore ends, whatever happened.
@@ -52,7 +53,7 @@ export class PackageRestore {
   ) {}
 
   /** `options.hosts`: the vault's package hosts, the only ones the restore's pass opens at the proxy. */
-  async restore(sandbox: SandboxInfo, what: { repo: string; target: string }, tar: Readable, options: RestoreOptions): Promise<Outcome<RestoreResult>> {
+  async restore(sandbox: SandboxInfo, what: RestoreRequest, tar: Readable, options: RestoreOptions): Promise<Outcome<RestoreResult>> {
     const tracker = new RestoreTracker(new RestoreBudget(this.config.restoreTimeoutMs));
     const prepared = this.prepare(what, options);
 
@@ -90,13 +91,15 @@ export class PackageRestore {
     return this.restoreInContainer(sandbox, prepared, tar, options, tracker);
   }
 
-  private prepare(what: { repo: string; target: string }, options: RestoreOptions): Outcome<PreparedRestore> {
+  private prepare(what: RestoreRequest, options: RestoreOptions): Outcome<PreparedRestore> {
     if (!this.config.egressNetwork) {
       return { ok: false, reason: "Package restore is off on this host (SANDBOX_EGRESS_NETWORK is not set)" };
     }
 
-    if (!REPO_NAME.test(what.repo)) {
-      return { ok: false, reason: `"${what.repo}" is not a repo folder name` };
+    const badName = [what.repo, ...(what.siblings ?? [])].find((name) => !REPO_NAME.test(name));
+
+    if (badName !== undefined) {
+      return { ok: false, reason: `"${badName}" is not a repo folder name` };
     }
 
     const repoRoot = posix.join(RESTORE_WORK, what.repo);
@@ -107,7 +110,9 @@ export class PackageRestore {
       return where;
     }
 
-    return additions.ok ? { ok: true, value: { repoRoot, where: where.value, additions: additions.value } } : additions;
+    const extractTo = (what.siblings ?? []).length > 0 ? RESTORE_WORK : repoRoot;
+
+    return additions.ok ? { ok: true, value: { repoRoot, extractTo, where: where.value, additions: additions.value } } : additions;
   }
 
   private async restoreInContainer(sandbox: SandboxInfo, prepared: PreparedRestore, tar: Readable, options: RestoreOptions, tracker: RestoreTracker): Promise<Outcome<RestoreResult>> {
@@ -142,10 +147,10 @@ export class PackageRestore {
 
   private async restoreIn(exec: ContainerExec, prepared: PreparedRestore, tar: Readable, credentials: FeedCredential[], tracker: RestoreTracker): Promise<Outcome<RestoreResult>> {
     const { repoRoot, where } = prepared;
-    const extracted = await exec.run(["sh", "-c", EXTRACT_SCRIPT, "sh", repoRoot], { stdin: tar, deadlineMs: tracker.budget.deadlineWithin(SETUP_DEADLINE_MS) });
+    const extracted = await exec.run(["sh", "-c", EXTRACT_SCRIPT, "sh", prepared.extractTo], { stdin: tar, deadlineMs: tracker.budget.deadlineWithin(SETUP_DEADLINE_MS) });
 
     if (extracted.exitCode !== 0) {
-      throw new Error(`Copying the repo into the restore container failed: ${extracted.stderr.trim()}`);
+      throw new Error(`Copying the repo into the restore container failed (exit ${extracted.exitCode}): ${extracted.stderr.trim()}`);
     }
 
     const probe = await probeRepo(exec, repoRoot, where.folder, where.file);

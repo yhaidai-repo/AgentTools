@@ -10,6 +10,7 @@ import type { SandboxRouteParts } from "./models/SandboxRouteParts";
 import { failureDigestCommand, routedText } from "./routedOutput";
 import { sandboxFolderOf, withSandboxPaths } from "./routedPaths";
 import { folderInMount } from "./mountedFolder";
+import { siblingFolders } from "./repoSetupLookup";
 import { resourceOf } from "./sandboxResults";
 import { withUntrustedNote } from "./untrustedNote";
 
@@ -80,7 +81,7 @@ export class SandboxShellRoute implements ShellRoute {
   // A mounted worktree is the sandbox's own: the command runs where the shell is, as it is. Without a mount the repo is a copy
   // in /workspace, and the worktree's paths are turned into the copy's.
   private placeOf(worktree: RunWorktree, command: string, cwd: string): { command: string; folder: string; isLive: boolean } {
-    if (this.parts.handle.mounted) {
+    if (this.isLive(worktree)) {
       return { command: withOwnExitCode(command), folder: folderInMount(worktree.path, cwd), isLive: true };
     }
 
@@ -89,12 +90,17 @@ export class SandboxShellRoute implements ShellRoute {
     return { command: withOwnExitCode(withSandboxPaths(command, worktree.path, repoFolder)), folder: sandboxFolderOf(worktree.path, cwd, repoFolder), isLive: false };
   }
 
+  // Builds run in the mounted worktree as it is, unless its repo has sibling repos: those sit beside a copy of it (siblingCopies), where its solutions find them.
+  private isLive(worktree: RunWorktree): boolean {
+    return this.parts.handle.mounted !== null && siblingFolders(this.parts.access, worktree.repo).length === 0;
+  }
+
   // The sandbox with the worktree's current files: opened (which copies them) or synced, and its packages restored once.
   private async freshCopy(worktree: RunWorktree): Promise<{ ok: true; notes: string[] } | { ok: false; reason: string }> {
     const { tools, sandbox } = this.parts;
-    const isCopied = sandbox.info !== null && sandbox.repos.includes(worktree.repo);
-    // A mounted worktree needs no sync: the sandbox sees its files as they are.
-    const copied = isCopied ? (this.parts.handle.mounted ? { isError: false, text: "" } : await tools.sync.handler({})) : await tools.open.handler({ repos: [worktree.repo] });
+    const isOpen = sandbox.info !== null && sandbox.repos.includes(worktree.repo);
+    // A worktree that is mounted and has no sibling repos needs no sync: the sandbox sees its files as they are.
+    const copied = isOpen ? (this.isLive(worktree) ? { isError: false, text: "" } : await tools.sync.handler({})) : await tools.open.handler({ repos: [worktree.repo] });
 
     if (copied.isError) {
       return { ok: false, reason: copied.text };

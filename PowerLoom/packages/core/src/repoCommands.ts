@@ -1,6 +1,9 @@
 import type { BuildCommands, PowerLoomDb } from "@powerloom/db";
 import { z } from "zod";
+import type { RepoCommandEntry } from "./models/RepoCommandEntry";
 import type { RepoCommandSettings } from "./models/RepoCommandSettings";
+import type { RepoSetup } from "./models/RepoSetup";
+import { repoSetupOf } from "./repoSetup";
 import { readRepoCommandSettings, saveRepoCommandSettings } from "./settings";
 
 // What the worktree's shell routes to the run's sandbox as one build or test (README, sandbox setup): a single command,
@@ -53,11 +56,11 @@ export function buildCommandsOf(settings: RepoCommandSettings, repoName: string)
   return { build: entry.build || null, test: entry.test || null };
 }
 
-/** Saves one repo's build and test commands under its catalogue name; a repo left without any is dropped. */
-export async function saveRepoCommands(db: PowerLoomDb, vault: string, repoName: string, commands: BuildCommands): Promise<void> {
+/** Saves one repo's build and test commands under its catalogue name; the sandbox setup it had stays unless `setup` names a part of it, and a repo left with nothing is dropped. */
+export async function saveRepoCommands(db: PowerLoomDb, vault: string, repoName: string, commands: BuildCommands, setup: Partial<RepoSetup> = {}): Promise<void> {
   const settings = await readRepoCommandSettings(db, vault);
   const repos = withoutRepo(settings.repos, repoName);
-  const kept = keptCommands(commands);
+  const kept = keptEntry(commands, { ...repoSetupOf(settings, repoName), ...setup });
 
   if (kept) {
     repos[repoName] = kept;
@@ -73,16 +76,14 @@ function withoutRepo(repos: RepoCommandSettings["repos"], repoName: string): Rep
   return Object.fromEntries(Object.entries(repos).filter(([name]) => name.toLowerCase() !== dropped));
 }
 
-function keptCommands(commands: BuildCommands): Partial<BuildCommands> | null {
-  const kept: Partial<BuildCommands> = {};
-
-  if (commands.build) {
-    kept.build = commands.build;
-  }
-
-  if (commands.test) {
-    kept.test = commands.test;
-  }
+function keptEntry(commands: BuildCommands, setup: RepoSetup): RepoCommandEntry | null {
+  const kept: RepoCommandEntry = {
+    ...(commands.build ? { build: commands.build } : {}),
+    ...(commands.test ? { test: commands.test } : {}),
+    ...(setup.restore ? { restore: setup.restore } : {}),
+    ...(setup.siblings.length > 0 ? { siblings: setup.siblings } : {}),
+    ...(setup.areas.length > 0 ? { areas: setup.areas } : {}),
+  };
 
   return Object.keys(kept).length > 0 ? kept : null;
 }

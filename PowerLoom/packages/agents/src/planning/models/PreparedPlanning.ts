@@ -1,4 +1,5 @@
 import type { AgentWorkspace } from "@agenttools/runtime";
+import type { CatalogRepoRef } from "../../repos/agentRepos";
 import type { WorkSubject } from "../../work/models/WorkSubject";
 
 // What a planning run prepares once: the context of its work (its first message and .planning/PBI.md), the worktree it
@@ -8,4 +9,7 @@ export interface PreparedPlanning {
   workspace: AgentWorkspace | null;
   contentHash: string;
   subject: WorkSubject;
+  /** The repo the work is planned in and its vault (for the check of the repo's configured commands against the plan); null repo when the work has none. */
+  repo: CatalogRepoRef | null;
+  vault: string;
 }

@@ -86,9 +86,11 @@ export class SandboxClient {
 
   /** Restores a repo's packages from its unchanged files (the tar), in a container of its own with the feeds' sign-ins;
    *  `target` is a solution, project or folder of the repo, or the repo's root when empty; `hosts` the vault's package
-   *  hosts, the only ones the restore may reach; `additions` NuGet packages it adds to projects first, into the cache. */
-  restore(id: string, repo: string, target: string, tar: ReadableStream<Uint8Array>, credentials: FeedCredential[], hosts: string[], additions: PackageAddition[] = []): Promise<SandboxAnswer<RestoreResult>> {
-    const path = `/sandboxes/${encodeURIComponent(id)}/restore/${encodeURIComponent(repo)}?target=${encodeURIComponent(target)}`;
+   *  hosts, the only ones the restore may reach; `additions` NuGet packages it adds to projects first, into the cache. With `siblings` (repo folder names) the tar holds the
+   *  repo's folder and each sibling's side by side, so a solution's references to a sibling repo (`..\Shared\x.csproj`) are found. */
+  restore(id: string, repo: string, target: string, tar: ReadableStream<Uint8Array>, credentials: FeedCredential[], hosts: string[], additions: PackageAddition[] = [], siblings: string[] = []): Promise<SandboxAnswer<RestoreResult>> {
+    const siblingsQuery = siblings.length > 0 ? `&siblings=${encodeURIComponent(siblings.join(","))}` : "";
+    const path = `/sandboxes/${encodeURIComponent(id)}/restore/${encodeURIComponent(repo)}?target=${encodeURIComponent(target)}${siblingsQuery}`;
     const headers = { [FEED_CREDENTIALS_HEADER]: base64Json(credentials), [PACKAGE_HOSTS_HEADER]: base64Json(hosts), [PACKAGE_ADDITIONS_HEADER]: base64Json(additions) };
 
     return this.send("PUT", path, { body: tar, contentType: "application/x-tar", timeoutMs: RESTORE_CALL_TIMEOUT_MS, headers });

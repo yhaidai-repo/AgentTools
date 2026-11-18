@@ -346,7 +346,15 @@ To prepare a host and a vault:
    `settings_get` lists them). The build route takes any of them (also with more arguments: restore once, build log, failure digest), and the
    implementation agent's GSD gets its repo's as `workflow.build_command` and `workflow.test_command`. Each is a single
    command or `cd <folder> && <command>`: a compound isn't routed, so saving one is refused. Stored as the vault setting
-   `repoCommands`.
+   `repoCommands`. A repo whose solutions need more than its root says so through `repo_saveCommands` too (no row in Settings yet):
+   `restore` (the solution `sandbox_restore` restores), `areas` (a folder with a solution of its own, such as `Signals` with
+   `Signals/PVS.Signals.sln`, with its restore, build and test; `sandbox_restore` without a target restores the root's and each area's)
+   and `siblings` (catalogue repos its solutions reference next to it, such as PVS.Shared for `..\PVS.Shared\x.csproj`: they are
+   copied into the sandbox beside the repo, which is then built from a copy of its worktree, and restored with them in one tar).
+   A runner does not fetch git submodules, so a submodule's repo is declared as a sibling instead. When a plan is saved, a folder it
+   changes that has a solution of its own, which the repo's restore target, its commands and its root solution don't cover, is
+   listed in the plan's assumptions. A root solution with stale entries (PVS.Internal's lists `Patients\src\Querying.SourceGenerator`, a
+   folder that no longer exists) can't be fixed by copying anything: restore and build the area's own solution instead.
 6. Agents page: switch on the agent's Sandbox integration.
 
 ## Browser for agents

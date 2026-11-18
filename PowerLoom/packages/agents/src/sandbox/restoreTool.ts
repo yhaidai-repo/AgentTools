@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { RestoreResult } from "@powerloom/sandbox";
+import type { PackageAddition, RestoreResult, SandboxAnswer } from "@powerloom/sandbox";
 import { z } from "zod";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { OutsideAccessContext } from "../models/OutsideAccessContext";
@@ -7,7 +7,9 @@ import type { OutsideToolResult } from "../models/OutsideToolResult";
 import { defineOutsideTool } from "../outsideAccess";
 import type { RunSandbox } from "./models/RunSandbox";
 import type { SandboxAccess } from "./models/SandboxAccess";
-import { repoSnapshot } from "./repoSnapshot";
+import { mergedRestore } from "./mergedRestore";
+import { repoSnapshot, workspaceSnapshot } from "./repoSnapshot";
+import { restoreTargetsOf, siblingFolders } from "./repoSetupLookup";
 import { RestoreProgressReporter } from "./RestoreProgressReporter";
 import { failure, noSandbox, resourceOf } from "./sandboxResults";
 
@@ -21,10 +23,10 @@ export function restoreTool(deps: AgentDeps, context: OutsideAccessContext, acce
   return defineOutsideTool(deps.outside, context, {
     name: "sandbox_restore",
     annotations: { readOnly: false },
-    description: "Fetch the packages a repo declares (NuGet, npm from package-lock.json, Deno) so builds and tests can run in your offline sandbox. It restores the repo's unchanged files at the run's commit, not your edits. To use a NuGet package the repo doesn't reference yet, name it in `packages`: the restore adds it with `dotnet add package` and fetches it; then add the same PackageReference (with the version the answer shows) in your own copy, and the build finds it offline. Name a solution or project to restore only that; leave it out for the repo's root. Afterwards build as usual (packages are found offline under /packages; the vault's next runs find them there too); for npm run `npm ci --offline`.",
+    description: "Fetch the packages a repo declares (NuGet, npm from package-lock.json, Deno) so builds and tests can run in your offline sandbox. It restores the repo's unchanged files at the run's commit, not your edits. To use a NuGet package the repo doesn't reference yet, name it in `packages`: the restore adds it with `dotnet add package` and fetches it; then add the same PackageReference (with the version the answer shows) in your own copy, and the build finds it offline. Name a solution or project to restore only that; leave it out for the targets the repo's settings name (a restore solution, and each area's, e.g. Signals/PVS.Signals.sln) or, with none, the repo's root. A repo with sibling repos in its settings is restored with them beside it. Afterwards build as usual (packages are found offline under /packages; the vault's next runs find them there too); for npm run `npm ci --offline`.",
     input: {
       repo: z.string().min(1).describe("A repo copied in by sandbox_open"),
-      target: z.string().optional().describe("A solution, project or folder of the repo, e.g. src/App.sln; leave out for the repo's root"),
+      target: z.string().optional().describe("A solution, project or folder of the repo, e.g. src/App.sln; leave out for the repo's configured targets, else its root"),
       packages: z.array(z.object({
         project: z.string().min(1).describe("The project, relative to the repo's root, e.g. src/Api/Api.csproj"),
         id: z.string().min(1).describe("The NuGet package id"),
@@ -43,9 +45,10 @@ export function restoreTool(deps: AgentDeps, context: OutsideAccessContext, acce
       }
 
       const { id } = sandbox.info;
-      const snapshot = repoSnapshot(join(deps.repoCache.root, input.repo));
+      const snapshot = () => restoreSnapshot(deps.repoCache.root, input.repo, siblingFolders(access, input.repo));
       const reporter = new RestoreProgressReporter(() => access.client.restoreProgress(id, input.repo), call);
-      const answer = await reporter.watch(access.client.restore(id, input.repo, input.target ?? "", snapshot, access.feeds, access.packageHosts, input.packages ?? []));
+      const targets = input.target === undefined ? restoreTargetsOf(access, input.repo) : [input.target];
+      const answer = await reporter.watch(restoreTargets(access, { id, repo: input.repo, targets, packages: input.packages ?? [], snapshot }));
 
       markRestored(sandbox, input.repo);
       deps.runBuildLog?.restores.push({ repo: input.repo, ok: answer.ok && answer.value.ok, at: new Date().toISOString() });
@@ -53,6 +56,29 @@ export function restoreTool(deps: AgentDeps, context: OutsideAccessContext, acce
       return answer.ok ? restoreText(answer.value) : failure(answer);
     },
   });
+}
+
+// One restore per target, in turn (they share the package cache): the first that cannot be asked ends the call. The tar is made again for each, from the cache's unchanged files:
+// the repo's alone, or with its sibling repos beside it, the layout its solutions' references to them expect (KI-020). The packages the agent names are added in the first restore only.
+async function restoreTargets(access: SandboxAccess, what: { id: string; repo: string; targets: string[]; packages: PackageAddition[]; snapshot: () => ReadableStream<Uint8Array> }): Promise<SandboxAnswer<RestoreResult>> {
+  const siblings = siblingFolders(access, what.repo);
+  const results: RestoreResult[] = [];
+
+  for (const [index, target] of what.targets.entries()) {
+    const answer = await access.client.restore(what.id, what.repo, target, what.snapshot(), access.feeds, access.packageHosts, index === 0 ? what.packages : [], siblings);
+
+    if (!answer.ok) {
+      return answer;
+    }
+
+    results.push(answer.value);
+  }
+
+  return { ok: true, value: mergedRestore(results) };
+}
+
+function restoreSnapshot(cacheRoot: string, repo: string, siblings: string[]): ReadableStream<Uint8Array> {
+  return siblings.length > 0 ? workspaceSnapshot(cacheRoot, [repo, ...siblings]) : repoSnapshot(join(cacheRoot, repo));
 }
 
 // Tried once is enough for the worktree shell's route, which otherwise restores before its first build.

@@ -10,6 +10,7 @@ import { readOperationsView } from "./operationsSettings";
 import { packageFeedsView, readPackageFeedSettings } from "./packageFeeds";
 import { readImportSourceActivity } from "./pbiImports";
 import { buildCommandsOf } from "./repoCommands";
+import { repoSetupOf } from "./repoSetup";
 import { listVaultRepos } from "./repos";
 import { readSensitiveSettings } from "./sensitiveData";
 import { adoView, azureView, sqlView } from "./settingsViews";
@@ -56,5 +57,5 @@ async function sandboxView(db: PowerLoomDb, vault: string): Promise<SandboxSetti
 
 // Each catalogue repo with its switch and its build and test commands (repo_saveCommands sets them).
 function reposView(repos: RepoRow[], commands: RepoCommandSettings): VaultSettingsView["repos"] {
-  return repos.map((repo) => ({ id: repo.id, name: repo.name, kind: repo.kind, enabled: !repo.excluded, defaultBranch: repo.defaultBranch, ...buildCommandsOf(commands, repo.name) }));
+  return repos.map((repo) => ({ id: repo.id, name: repo.name, kind: repo.kind, enabled: !repo.excluded, defaultBranch: repo.defaultBranch, ...buildCommandsOf(commands, repo.name), ...repoSetupOf(commands, repo.name) }));
 }
