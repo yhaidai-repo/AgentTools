@@ -274,9 +274,9 @@ public sealed class RunOutputsTests(PowerLoomHost host)
         const int adoId = 770010;
 
         await SeedRunAsync(adoId);
-        await PostAsync(0, new RunOutputsRequest(null, null, [Output("work-branch", new { adoId, branch = "pbi/first" })]));
+        await PostAsync(0, new RunOutputsRequest(null, null, [Output("work-branch", new { adoId })]));
 
-        var second = await PostAsync(0, new RunOutputsRequest(null, null, [Output("work-branch", new { adoId, branch = "pbi/second" })]));
+        var second = await PostAsync(0, new RunOutputsRequest(null, null, [Output("work-branch", new { adoId })]));
 
         await PostAsync(0, new RunOutputsRequest(null, null, [Output("pbi-skills", new { adoId, skills = new[] { new { name = "s1", reason = "r" } } }), Output("pbi-pages", new { adoId, pages = new[] { new { url = "https://x/wiki/spaces/A/pages/1/One", title = "One", why = "w", by = "refinement" } } })]));
         await PostAsync(0, new RunOutputsRequest(null, null, [Output("pbi-pages", new { adoId, pages = new[] { new { url = "https://x/wiki/spaces/A/pages/1/One", title = "Again", why = "w2", by = "research" }, new { url = "https://x/wiki/spaces/A/pages/2/Two", title = "Two", why = "w", by = "research" } } })]));
@@ -286,8 +286,8 @@ public sealed class RunOutputsTests(PowerLoomHost host)
         var pbi = await DbAsync(db => db.WorkItems.AsNoTracking().SingleAsync(row => row.AdoId == adoId));
         var cases = await DbAsync(db => db.TestCases.Where(row => row.PbiId == adoId).ToListAsync());
 
-        Assert.Equal("pbi/first", second.Results[0].GetProperty("branch").GetString());
-        Assert.Equal("pbi/first", pbi.WorkBranch);
+        Assert.Equal("feature/770010-login-page", second.Results[0].GetProperty("branch").GetString());
+        Assert.Equal("feature/770010-login-page", pbi.WorkBranch);
         Assert.Contains("\"s1\"", pbi.Skills);
         Assert.Equal(["One", "Two"], JsonDocument.Parse(pbi.ConfluencePages).RootElement.EnumerateArray().Select(page => page.GetProperty("title").GetString()).ToList());
         Assert.Equal("B2", Assert.Single(cases).Title);

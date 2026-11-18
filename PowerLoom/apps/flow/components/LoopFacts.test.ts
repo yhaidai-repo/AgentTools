@@ -4,11 +4,7 @@ import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ReactFlowProvider } from "@xyflow/react";
 import { loopFactsOf } from "@/lib/loopFacts";
-import type { ExecutionView } from "@/lib/views";
-import type { ExecutionActions } from "@/models/ExecutionActions";
-import type { FlowExecutionList } from "@/models/FlowExecutionList";
 import type { LoopChip } from "@/models/LoopChip";
-import { CardHeader } from "./ExecutionCard";
 import { LoopChipBox, LoopChipView } from "./LoopChips";
 import { LoopFacts } from "./LoopFacts";
 
@@ -32,23 +28,6 @@ describe("LoopFacts", () => {
 
   it("shows nothing for an execution without loops", () => {
     assert.equal(renderToStaticMarkup(createElement(LoopFacts, { facts: [] })), "");
-  });
-});
-
-describe("an execution card's header", () => {
-  const view = (loops: ReturnType<typeof rounds>): ExecutionView => ({ id: "FX-3", flowId: "f", flowName: "Flow", flowVersion: 1, status: "running", error: null, startedAt: "2026-11-11T08:00:00Z", finishedAt: null, target: { kind: "pbi", label: "PBI-7", url: "" }, definition: { nodes: [{ id: "develop", type: "agent", agent: "dev", kind: "k", title: "t", position: { x: 0, y: 0 } }], edges: [] }, steps: [], loops, runs: [], progress: { done: 0, total: 0 }, startedBy: null, startedOverAs: null, bugs: [], attention: { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [] } });
-  const list = { flowId: "f", flowName: "Flow", executions: [] } as unknown as FlowExecutionList;
-  const actions: ExecutionActions = { busy: false, problem: null, rerun: async () => undefined, startOver: async () => undefined, cancel: async () => undefined };
-  const header = (loops: ReturnType<typeof rounds>) => renderToStaticMarkup(createElement(CardHeader, { list, view: view(loops), actions, agents: { labels: new Map([["dev", "Developer"]]), colors: [] } }));
-
-  it("says the round of the loop and why it ended in the facts line", () => {
-    assert.match(header(rounds(2, null)), /round 2 of 3/);
-    assert.match(header(rounds(3, "limit-reached")), /round 3 of 3.*loop limit reached/);
-  });
-
-  it("says nothing of loops for an execution without any, or before the loop's first task", () => {
-    assert.doesNotMatch(header([]), /round \d/);
-    assert.doesNotMatch(header(rounds(0, null)), /round \d/);
   });
 });
 

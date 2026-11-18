@@ -16,7 +16,7 @@ export function isRerunnableTask(item: ItemRow): boolean {
 function waitsForFlow(item: ItemRow): boolean {
   const data = (item.data ?? {}) as Record<string, unknown>;
 
-  return item.status === "blocked" && typeof data.forFlow === "string" && !data.flowExecutionId;
+  return item.status === "blocked" && typeof data.forFlow === "string" && !item.flowExecutionId;
 }
 
 // Open again after a failed run (an attempt counted) or held with a reason (a rate limit, a check that failed).

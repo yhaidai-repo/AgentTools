@@ -26,7 +26,7 @@ describe("repo.saveCommands", () => {
 
     const result = await runCommand(saveRepoCommandsCommand, contextOf([{ name: "Shop-API" }], store), input);
 
-    assert.deepEqual(result, { ok: true, value: { repo: "Shop-API", build: "dotnet build Shop.sln", test: null, restore: null, siblings: [], areas: [] } });
+    assert.deepEqual(result, { ok: true, value: { repo: "Shop-API", build: "dotnet build Shop.sln", test: null, restore: null, siblings: [], areas: [], checks: [] } });
     assert.deepEqual(store.get("vault:docs:repoCommands"), { repos: { "Shop-API": { build: "dotnet build Shop.sln" } } });
   });
 
@@ -35,6 +35,26 @@ describe("repo.saveCommands", () => {
 
     assert.equal(result.ok, false);
     assert.match(result.ok ? "" : result.error, /No repo Nowhere/);
+  });
+
+  it("saves the checks, keeps them when a later save leaves them out, and clears them with []", async () => {
+    const store = new Map<string, unknown>();
+    const context = contextOf([{ name: "Shop" }], store);
+    const checks = [{ name: "types", command: "tsc --noEmit" }];
+    const save = (extra: object) => runCommand(saveRepoCommandsCommand, context, { vault: "docs", repo: "Shop", build: "make", test: "", ...extra });
+
+    await save({ checks });
+
+    assert.deepEqual(await save({}), { ok: true, value: { repo: "Shop", build: "make", test: null, restore: null, siblings: [], areas: [], checks } });
+    assert.deepEqual(await save({ checks: [] }), { ok: true, value: { repo: "Shop", build: "make", test: null, restore: null, siblings: [], areas: [], checks: [] } });
+  });
+
+  it("refuses a compound check command before touching the settings", async () => {
+    const store = new Map<string, unknown>();
+    const result = await runCommand(saveRepoCommandsCommand, contextOf([{ name: "Shop" }], store), { vault: "docs", repo: "Shop", build: "", test: "", checks: [{ name: "a", command: "tsc; eslint" }] });
+
+    assert.equal(result.ok, false);
+    assert.equal(store.size, 0);
   });
 
   it("refuses a compound command before touching the settings", async () => {

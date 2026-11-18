@@ -28,7 +28,7 @@ reference is in; `treeFiles.ts` derives a task's run folder from its note path.
   the id alone); a renamed work item keeps its folder, and so does one whose level's cap changed. A slug is at most 40
   characters at the top, 24 one level down, 12 two levels down and none below.
 - **A re-parented child moves with its notes**, and the stored paths under the moved folder follow.
-- **A task's place follows its flow execution**: `data.flowExecutionId` puts it under `flows/<flow>/<execution>/`, else under
+- **A task's place follows its flow execution**: `flow_execution_id` puts it under `flows/<flow>/<execution>/`, else under
   `management/`. `FX-<n>` is the stable key (unique across the vault); the `FL-<id>` folder is the execution's flow, which
   never changes, or the flow the engine recorded on the task when the execution is gone.
 - **Safe paths.** Names use `A-Za-z0-9._-`, never end in a dot, are no Windows device name, and stay under 210 characters in

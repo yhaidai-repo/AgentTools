@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
-import { ENTRY_ORDER, pillCondition, taskEntries } from "./taskEntries";
+import { ENTRY_ORDER, containing, pillCondition, taskEntries } from "./taskEntries";
 
 const SINCE = new Date("2026-11-01T00:00:00Z");
 
@@ -38,8 +38,8 @@ describe("taskEntries", () => {
     assert.equal(render(pillCondition("cancelled")).sql, "e.is_cancelled");
   });
 
-  it("puts what waits on you first, then what runs, then the latest change", () => {
-    assert.equal(render(ENTRY_ORDER).sql, "e.waits desc, e.running desc, e.last_change desc, e.id desc");
+  it("orders by group, then the latest change", () => {
+    assert.equal(render(ENTRY_ORDER).sql, "e.grp, e.last_change desc, e.id desc");
   });
 });
 
@@ -58,5 +58,46 @@ describe("what the count and the page both read", () => {
     const { sql } = render(taskEntries({ kind: "flow", id: "FL-1", label: "F" }, SINCE, "work"));
 
     assert.equal(sql.match(/and not \(t\.assignee = 'human' and t\.status = 'deleted'\)/g)?.length, 2);
+  });
+});
+
+describe("the search", () => {
+  it("adds nothing without one", () => {
+    assert.doesNotMatch(render(taskEntries(null, SINCE, "work")).sql, /ilike/);
+  });
+
+  it("filters the executions and the tasks no flow touched inside the entries query, so the counts and the rows agree", () => {
+    const { sql, params } = render(taskEntries(null, SINCE, "work", "invoice"));
+
+    assert.equal(sql.match(/ilike/g)?.length, 8);
+    assert.ok(params.includes("%invoice%"));
+  });
+
+  it("searches an execution by id, flow name, target title and its tasks' id and title", () => {
+    const { sql } = render(taskEntries({ kind: "flow", id: "FL-1", label: "F" }, SINCE, "work", "x"));
+
+    assert.match(sql, /"flow_execution"\."id" ilike/);
+    assert.match(sql, /f\.name ilike/);
+    assert.match(sql, /m\.title ilike/);
+    assert.match(sql, /p\.title ilike/);
+    assert.match(sql, /t\.id ilike .* or t\.title ilike/);
+    assert.doesNotMatch(sql, /union all/);
+  });
+
+  it("searches a task no flow touched by title and id", () => {
+    assert.match(render(taskEntries(null, SINCE, "work", "x")).sql, /"local_item"\."id" ilike .* or "local_item"\."title" ilike/);
+  });
+
+  it("finds a % or _ in the text literally", () => {
+    assert.equal(containing("50%_off\\"), "%50\\%\\_off\\\\%");
+  });
+});
+
+describe("the groups", () => {
+  it("gives every entry a group, in the order needs you, working, waiting, done, stopped", () => {
+    const { sql } = render(taskEntries(null, SINCE, "work"));
+
+    assert.equal(sql.match(/ as grp/g)?.length, 2);
+    assert.match(sql, /case when .* then 0 when .* then \(case when .* then 1 else 2 end\) when .* then 3 else 4 end\) as grp/);
   });
 });

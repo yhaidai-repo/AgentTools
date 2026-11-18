@@ -1,7 +1,7 @@
 import type { RepoCommandSettings } from "./models/RepoCommandSettings";
 import type { RepoSetup } from "./models/RepoSetup";
 
-const NO_SETUP: RepoSetup = { restore: null, siblings: [], areas: [] };
+const NO_SETUP: RepoSetup = { restore: null, siblings: [], areas: [], checks: [] };
 
 /** A repo's sandbox setup by its catalogue name, matched case-insensitively like its commands. */
 export function repoSetupOf(settings: RepoCommandSettings, repoName: string): RepoSetup {
@@ -12,7 +12,7 @@ export function repoSetupOf(settings: RepoCommandSettings, repoName: string): Re
     return NO_SETUP;
   }
 
-  return { restore: entry.restore || null, siblings: entry.siblings ?? [], areas: entry.areas ?? [] };
+  return { restore: entry.restore || null, siblings: entry.siblings ?? [], areas: entry.areas ?? [], checks: entry.checks ?? [] };
 }
 
 /** Every build and test command of a repo's entry: its own and each area's. */

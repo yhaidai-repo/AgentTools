@@ -4,6 +4,7 @@ import type { ParsedRef } from "../models/ParsedRef";
 import type { RunRefRow } from "../models/RunRefRow";
 import { pbiRef, runRef, taskRef } from "./refNames";
 import { refJson } from "./refJson";
+import { untrustedNoteOf } from "./untrustedResult";
 
 // A run has at most one result (run_result_run_uq), so the join reads the run and its result in one row.
 const RUN_COLUMNS = {
@@ -45,12 +46,12 @@ export function runView(row: RunRefRow): object {
     return { ...run, result: null, note: `${run.ref} wrote no result (outcome: ${row.outcome}).` };
   }
 
-  return { ...run, result: { status: row.resultStatus, body: row.resultBody, data: row.resultData, evidence: row.resultEvidence, createdAt: row.resultCreatedAt } };
+  return { ...run, ...untrustedNoteOf(row.resultData, row.resultBody ?? ""), result: { status: row.resultStatus, body: row.resultBody, data: row.resultData, evidence: row.resultEvidence, createdAt: row.resultCreatedAt } };
 }
 
 // RESULT-<n>: a result by its own id, for refs stored before RUN-<n> and results whose run was deleted.
 export async function readResultRef(db: PowerLoomDb, _backlogMount: string, ref: ParsedRef): Promise<string | null> {
   const [row] = await db.select().from(runResult).where(eq(runResult.id, Number(ref.id)));
 
-  return row ? refJson({ ...row, run: row.runId === null ? null : runRef(row.runId) }) : null;
+  return row ? refJson({ ...untrustedNoteOf(row.data, row.body), ...row, run: row.runId === null ? null : runRef(row.runId) }) : null;
 }

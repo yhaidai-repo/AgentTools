@@ -276,10 +276,10 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.NotEqual(first.Id, second.Id);
         Assert.Equal(("running", changed.Version, "task", flow.Id, first.Id), (second.Status, second.FlowVersion, second.TargetKind, second.FlowId, second.StartedOverFrom));
-        Assert.Equal(("cancelled", ItemStatus.Cancelled, first.Id), ((await LoadExecutionAsync(first.Id)).Status, target.Status, PowerLoom.Domain.Tasks.FlowTasks.ExecutionIdOf(target.Data)));
+        Assert.Equal(("cancelled", ItemStatus.Cancelled, first.Id), ((await LoadExecutionAsync(first.Id)).Status, target.Status, target.FlowExecutionId));
         Assert.NotEqual(original, copy.Id);
         Assert.Equal(("Write the report", "Describe the report", $"agent:{Planner}", Planning, (int?)AdoId), (copy.Title, copy.Body, copy.Assignee, copy.Kind, copy.PbiId));
-        Assert.Equal((first.Id, second.Id, $"{second.Id}:plan", false), (Text(data, "startedOverFrom"), Text(data, "flowExecutionId"), Text(data, "key"), data.TryGetProperty("doneWhen", out _)));
+        Assert.Equal((first.Id, second.Id, $"{second.Id}:plan", false), (Text(data, "startedOverFrom"), copy.FlowExecutionId, Text(data, "key"), data.TryGetProperty("doneWhen", out _)));
         Assert.Equal([("plan", copy.Id, "open"), ("build", null, "pending"), ("review", null, "pending")], second.Steps.Select(step => (step.NodeId, step.ItemId, step.Status)));
     }
 
@@ -769,8 +769,8 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var data = new Dictionary<string, object?> { ["flowExecutionId"] = executionId, ["flowNodeId"] = nodeId, ["key"] = FlowTaskData.KeyOf(executionId, nodeId), ["dependsOn"] = new[] { from.Id }, ["goal"] = "Continue" };
-        var task = new LocalItem { Id = $"XT-{from.Id}-{Guid.NewGuid():N}"[..24], Kind = kind, PbiId = from.PbiId, Vault = PowerLoomHost.Vault, ParentId = from.Id, Title = $"Hand-off to {nodeId}", Status = ItemStatus.Open, Assignee = $"agent:{Builder}", Data = JsonSerializer.Serialize(data), HeldBy = "[]" };
+        var data = new Dictionary<string, object?> { ["flowNodeId"] = nodeId, ["key"] = FlowTaskData.KeyOf(executionId, nodeId), ["dependsOn"] = new[] { from.Id }, ["goal"] = "Continue" };
+        var task = new LocalItem { Id = $"XT-{from.Id}-{Guid.NewGuid():N}"[..24], Kind = kind, PbiId = from.PbiId, Vault = PowerLoomHost.Vault, ParentId = from.Id, FlowExecutionId = executionId, Title = $"Hand-off to {nodeId}", Status = ItemStatus.Open, Assignee = $"agent:{Builder}", Data = JsonSerializer.Serialize(data), HeldBy = "[]" };
 
         db.LocalItems.Add(task);
         await db.SaveChangesAsync();

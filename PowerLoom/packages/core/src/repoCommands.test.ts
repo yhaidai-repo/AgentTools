@@ -28,6 +28,21 @@ describe("repoCommandProblem", () => {
     }
   });
 
+  it("refuses a lone &, a carriage return and control characters, but keeps redirects and a tab", () => {
+    for (const command of ["tsc & rm -rf x", "cd src && tsc & make", "tsc\rrm x", "tsc\u0000x", "tsc\u001bx", "tsc\u007f"]) {
+      assert.notEqual(repoCommandProblem(command), null, JSON.stringify(command));
+    }
+
+    for (const command of ["dotnet build 2>&1", "dotnet build &>log.txt", "dotnet\tbuild", "cd src && dotnet build"]) {
+      assert.equal(repoCommandProblem(command), null, JSON.stringify(command));
+    }
+  });
+
+  it("refuses process substitution", () => {
+    assert.match(repoCommandProblem("tsc <(echo x)") ?? "", /substitution/);
+    assert.match(repoCommandProblem("tsc >(cat)") ?? "", /substitution/);
+  });
+
   it("refuses command substitution", () => {
     assert.match(repoCommandProblem("dotnet test $(cat targets.txt)") ?? "", /substitution/);
     assert.match(repoCommandProblem("echo `dotnet test`") ?? "", /substitution/);

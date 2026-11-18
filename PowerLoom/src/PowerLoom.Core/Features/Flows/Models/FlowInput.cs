@@ -6,4 +6,5 @@ namespace PowerLoom.Features.Flows.Models;
 // event that starts the flow: null keeps the flow's own, "none" clears it. `Approval` ("ask" or "auto") applies to every
 // execution of the flow: null keeps the flow's own ("ask" for a new one). `TriggerFilter` is the trigger's own setting (New mail: sender,
 // subject): null keeps the flow's own, and it is dropped when the trigger is not New mail.
-public sealed record FlowInput(string? Id, string Vault, string Name, FlowDefinitionInput Definition, string? Trigger = null, string? Approval = null, MailTriggerFilter? TriggerFilter = null);
+// `Description` is the flow's one-line purpose (at most 200 characters): null keeps the flow's own, blank clears it.
+public sealed record FlowInput(string? Id, string Vault, string Name, FlowDefinitionInput Definition, string? Trigger = null, string? Approval = null, MailTriggerFilter? TriggerFilter = null, string? Description = null);

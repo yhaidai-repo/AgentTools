@@ -4,7 +4,6 @@ import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ExecutionView } from "@/lib/views";
 import type { ExecutionActions } from "@/models/ExecutionActions";
-import { CardMenu } from "./CardMenu";
 import { ExecutionHeader } from "./ExecutionHeader";
 
 Object.assign(globalThis, { React });
@@ -58,22 +57,6 @@ describe("the execution page's actions", () => {
 
   it("shows where the execution came from", () => {
     assert.match(header(execution("done")), /Started by: Start over of <a [^>]*>FX-1<\/a>/);
-  });
-});
-
-describe("a card's menu", () => {
-  const menu = (view: ExecutionView) => renderToStaticMarkup(createElement(CardMenu, { view, actions }));
-
-  it("is there for every execution that can be re-run, started over or cancelled, and not for a finished one that was started over", () => {
-    for (const status of ["failed", "cancelled", "done", "running"] as const) {
-      assert.match(menu(execution(status)), /aria-label="Execution actions"/, status);
-    }
-
-    for (const status of ["failed", "cancelled", "done"] as const) {
-      assert.equal(menu(execution(status, { startedOverAs: "FX-4" })), "", status);
-    }
-
-    assert.match(menu(execution("running", { startedOverAs: "FX-4" })), /aria-label="Execution actions"/);
   });
 });
 

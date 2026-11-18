@@ -4,7 +4,9 @@ import { AZURE_INTEGRATION_SPECS } from "./azure/azureIntegrations";
 import { READ_REPOS_INTEGRATION } from "./repos/openRepos";
 import { DEVHUB_INTEGRATION } from "./devHubTools";
 import { BROWSER_INTEGRATION } from "./browser/browserToolset";
-import { SANDBOX_INTEGRATION } from "./sandbox/sandboxTools";
+import { SANDBOX_FILES_INTEGRATION, SANDBOX_INTEGRATION } from "./sandbox/sandboxTools";
+import { INSPECTION_REPORT_INTEGRATION } from "./inspection/InspectionWriter";
+import { ONLY_GRANTED_INTEGRATION } from "./toolset/onlyGranted";
 import { ADO_INTEGRATION } from "./ado/adoTools";
 import { SQL_LOCAL_ADMIN_INTEGRATION } from "./sqlLocal/sqlLocalIntegration";
 import { LOCAL_SQL_INTEGRATION, READ_SQL_INTEGRATION } from "./sqlTools";
@@ -21,6 +23,7 @@ import { WRITE_PLAN_INTEGRATION } from "./planning/PlanWriter";
 import { WRITE_IMPLEMENTATION_INTEGRATION } from "./implementation/ImplementationWriter";
 import { WRITE_REFINEMENT_INTEGRATION } from "./betterRefinement/RefinementWriter";
 import { BETTER_REVIEW_INTEGRATION } from "./betterReview/BetterReviewWriter";
+import { REVIEW_CHECKS_INTEGRATION } from "./reviewChecks/reviewChecksGrant";
 import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
 import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesTool";
@@ -92,6 +95,16 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     description: "The agent may run commands in an isolated Linux container of its own during its runs: its repos copied in, builds, tests, grep, scripts and git on that copy, with file edits. The container has no network and none of PowerLoom's sign-ins; nothing in it leaves it, and it is removed when the run ends. Needs Read repositories, and the sandbox service (SANDBOX_URL).",
   },
   {
+    key: ONLY_GRANTED_INTEGRATION,
+    label: "Only granted tools (quarantine)",
+    description: "The agent gets only the tools its grants give, plus write_result: none of the tools every agent has (reading docs and references, hand-off, facts, vault captures, failure reports, web documents). For an agent that reads hostile files, so that nothing in a file can steer it into a trusted channel. Off for every other agent.",
+  },
+  {
+    key: SANDBOX_FILES_INTEGRATION,
+    label: "Sandbox (files only, no network)",
+    description: "The agent may open an empty sandbox with no repo and no network at all, copy an attachment into it and look inside with run_command (file, unzip -l, 7z l, tar -tvf, strings, xxd, exiftool, sha256sum). It gets no restore, no sync, no shells and no edit tools, so nothing in it can reach a package host or a feed. Unused when Sandbox (run commands) is granted too. Needs the sandbox service (SANDBOX_URL).",
+  },
+  {
     key: ADO_INTEGRATION,
     label: "Azure DevOps (read)",
     description: "The agent may read Azure DevOps with the vault's PAT (Settings → Azure DevOps): any work item with its links and comments, WIQL queries, pull requests with their reviewers, changed files and comment threads, and its PBI's Test Cases (Tested By), which are saved to the PBI as TC-<id> for later agents and chats. Pull requests need the PAT's Code (Read) scope.",
@@ -157,10 +170,21 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     description: "The agent reviews its task's pull request against its PBIs, the repo's and the vault's global code rules (it writes new ones and suggested replies) and the other reviewers' threads, with follow-ups anchored to the last reviewed commit; the PR is checked out for the repo tools. Needs Read repositories.",
   },
   {
+    key: REVIEW_CHECKS_INTEGRATION,
+    label: "Run compiler and analyzer checks (Better Review)",
+    description: "A review runs the repo's check commands (Settings → Repositories: its review checks, else its build command) in a sandbox of its own on the PR's code and on its merge base, and reports only the warnings and errors the PR adds, in the first message and in the summary. The sandbox has no network; its packages are restored from the merge base's files, never the PR's. A check that fails or times out is skipped, never a block. Needs Read repositories and the sandbox service (SANDBOX_URL); not the Sandbox grant. Off until you grant it.",
+  },
+  {
     key: DEMONSTRATION_INTEGRATION,
     owner: "demonstration",
     label: "Write demonstration guides",
     description: "Observes local or remote workflows, saves inspected screenshots and versioned guide packages, and prepares a Confluence publication handoff. Does not publish pages.",
+  },
+  {
+    key: INSPECTION_REPORT_INTEGRATION,
+    owner: "inspector",
+    label: "Write inspection reports",
+    description: "write_result takes a fixed report form (file name and sha256, detected type, a capped contents list, a verdict of Looks safe, Suspicious, Dangerous or Can't tell, counts, at most 5 short evidence lines and a one-line summary) and refuses anything that does not fit. Readers get the report as untrusted data.",
   },
   {
     key: AUTOTEST_INTEGRATION,

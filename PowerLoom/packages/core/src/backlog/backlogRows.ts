@@ -39,7 +39,7 @@ function openForYou(): SQL<number> {
 // them; one that finished doesn't mark the PBI for ever), in the query of the PBI's own row, in the order of their numbers. Deleted
 // tasks don't count.
 export function flowExecutionIds(): SQL<string[]> {
-  return sql<string[]>`(SELECT coalesce(json_agg(e.id ORDER BY nullif(regexp_replace(e.id, '\\D', '', 'g'), '')::bigint, e.id), '[]'::json) FROM (SELECT DISTINCT i.data->>'flowExecutionId' AS id FROM local_item i JOIN flow_execution x ON x.id = i.data->>'flowExecutionId' WHERE i.pbi_id = ${workItem.adoId} AND i.status <> 'deleted' AND x.status = 'running') e)`;
+  return sql<string[]>`(SELECT coalesce(json_agg(e.id ORDER BY nullif(regexp_replace(e.id, '\\D', '', 'g'), '')::bigint, e.id), '[]'::json) FROM (SELECT DISTINCT i.flow_execution_id AS id FROM local_item i JOIN flow_execution x ON x.id = i.flow_execution_id WHERE i.pbi_id = ${workItem.adoId} AND i.status <> 'deleted' AND x.status = 'running') e)`;
 }
 
 function noFlowExecutions(): SQL<string[]> {

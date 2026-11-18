@@ -8,14 +8,13 @@ using PowerLoom.Persistence.Items;
 
 namespace PowerLoom.Features.Flows.Engine;
 
-// What a flow task carries in `local_item.data` (PowerLoom Flow phase 2): the execution and node it belongs to, the flow
+// What a flow task carries in `local_item.data` (PowerLoom Flow phase 2; its execution is the column `flow_execution_id`): the node it belongs to, the flow
 // and version it was cut from, and the key that makes creating it idempotent (the unique index on (pbi_id, data->>'key'),
 // as a schedule's tasks use it). A task an agent creates inside an execution for a node its own node calls is that node's
-// task and carries the key too (packages/agents commitCreatedTasks); any other task it creates inherits flowExecutionId
+// task and carries the key too (packages/agents commitCreatedTasks); any other task it creates inherits the execution
 // and flowNodeId from its parent, without a key.
 public static class FlowTaskData
 {
-    public const string ExecutionId = FlowTasks.ExecutionId;
     public const string NodeId = "flowNodeId";
     public const string FlowId = FlowTasks.FlowId;
     public const string FlowVersion = "flowVersion";
@@ -79,7 +78,6 @@ public static class FlowTaskData
     {
         var markers = new Dictionary<string, object?>
         {
-            [ExecutionId] = execution.Id,
             [NodeId] = node.Id,
             [FlowId] = execution.FlowId,
             [FlowVersion] = execution.FlowVersion,

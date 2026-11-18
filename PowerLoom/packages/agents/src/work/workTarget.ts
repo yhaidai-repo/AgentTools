@@ -22,11 +22,6 @@ export function workBranch(target: WorkTarget): string {
   return target.kind === "pbi" ? target.branch : `powerloom/task-${target.root.id}`;
 }
 
-// A child item (a bug of the PBI, at any depth) is planned and fixed on the branch of the top of its parents.
-export function pbiBranch(rootId: number): string {
-  return `powerloom/pbi-${rootId}`;
-}
-
 // What the plan was made from: the PBI's own hash, or the task's title and body (a task has no acceptance criteria).
 // Implementation compares it with the same now, to tell that the work changed after its plan was reviewed.
 export function workContentHash(target: WorkTarget): string {

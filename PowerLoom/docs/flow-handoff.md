@@ -69,7 +69,7 @@ Nothing is deployed. The compose image was never rebuilt from these branches and
   and dependency, so a node waits for all its predecessors (`packages/agents` `commitCreatedTasks`, `flowCalls`). A run
   that ends without a required hand-off is blocked with a human task naming the missing call (`settleTask`), never done.
   The engine dispatches the agents of the execution's open tasks on every advance. Tasks carry
-  `data.{flowExecutionId, flowNodeId, flowId, flowVersion, key, createdBy: "flow"}` (a hand-off's node task: no
+  `flow_execution_id` and `data.{flowNodeId, flowId, flowVersion, key, createdBy: "flow"}` (a hand-off's node task: no
   `createdBy`), bypass `OnePerPbi` and the per-PBI cap; other tasks an agent creates inside an execution inherit the
   markers.
   Advance runs on the runner callback (`AgentRunSaga`), on a person's close (`CloseItemEndpoint`) and every minute

@@ -55,11 +55,16 @@ describe("flowStepsOf in a loop", () => {
   });
 });
 
+// The execution is the item's column, the node and round are in its data.
+function markedTask(data: unknown, flowExecutionId: string | null = "FX-001") {
+  return { flowExecutionId, data };
+}
+
 describe("flowMarkersOf with a round", () => {
   it("reads the round a loop task carries and leaves it out otherwise", () => {
-    assert.deepEqual(flowMarkersOf({ flowExecutionId: "FX-001", flowNodeId: "develop", flowRound: 2 }), { flowExecutionId: "FX-001", flowNodeId: "develop", flowRound: 2 });
-    assert.deepEqual(flowMarkersOf({ flowExecutionId: "FX-001", flowNodeId: "develop" }), { flowExecutionId: "FX-001", flowNodeId: "develop" });
-    assert.deepEqual(flowMarkersOf({ flowExecutionId: "FX-001", flowNodeId: "develop", flowRound: "2" }), { flowExecutionId: "FX-001", flowNodeId: "develop" });
+    assert.deepEqual(flowMarkersOf(markedTask({ flowNodeId: "develop", flowRound: 2 })), { flowExecutionId: "FX-001", flowNodeId: "develop", flowRound: 2 });
+    assert.deepEqual(flowMarkersOf(markedTask({ flowNodeId: "develop" })), { flowExecutionId: "FX-001", flowNodeId: "develop" });
+    assert.deepEqual(flowMarkersOf(markedTask({ flowNodeId: "develop", flowRound: "2" })), { flowExecutionId: "FX-001", flowNodeId: "develop" });
   });
 });
 
@@ -131,8 +136,9 @@ describe("flowStepsOf", () => {
 
 describe("flowMarkersOf", () => {
   it("reads both markers or nothing", () => {
-    assert.deepEqual(flowMarkersOf({ flowExecutionId: "FX-001", flowNodeId: "plan", key: "FX-001:plan" }), { flowExecutionId: "FX-001", flowNodeId: "plan" });
-    assert.equal(flowMarkersOf({ flowExecutionId: "FX-001" }), null);
-    assert.equal(flowMarkersOf(null), null);
+    assert.deepEqual(flowMarkersOf(markedTask({ flowNodeId: "plan", key: "FX-001:plan" })), { flowExecutionId: "FX-001", flowNodeId: "plan" });
+    assert.equal(flowMarkersOf(markedTask({})), null);
+    assert.equal(flowMarkersOf(markedTask({ flowNodeId: "plan" }, null)), null);
+    assert.equal(flowMarkersOf(markedTask(null)), null);
   });
 });

@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 import type { ToolPolicyCall } from "@agenttools/runtime";
 import { planningDocsOnly } from "./planningDocsOnly";
 import { PBI_CONTEXT_FILE, planningSeed } from "./planningSeed";
-import { pbiBranch } from "../work/workTarget";
 import { workspaceBlock } from "./planningWorkspace";
 import { WORKTREE_SHELL_CONTRACT, WORKTREE_SHELL_SKILL_FILE } from "../implementation/worktreeShellContract";
 
@@ -40,12 +39,6 @@ describe("planningSeed", () => {
     assert.deepEqual(skills["gsd-codebase-mapper"], [".planning/skills/powerloom-worktree-shell"]);
     assert.equal(WORKTREE_SHELL_SKILL_FILE.path, "skills/powerloom-worktree-shell/SKILL.md");
     assert.ok(WORKTREE_SHELL_SKILL_FILE.content.includes(WORKTREE_SHELL_CONTRACT));
-  });
-});
-
-describe("pbiBranch", () => {
-  it("is named after the top of the PBI's parents", () => {
-    assert.equal(pbiBranch(41), "powerloom/pbi-41");
   });
 });
 

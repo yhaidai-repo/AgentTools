@@ -1,5 +1,5 @@
 import { agentRun, bug, flow, flowExecution, flowTriggerEvent, localItem, workItem, type PowerLoomDb } from "@powerloom/db";
-import { and, count, desc, eq, getTableColumns, inArray, max, sql } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns, inArray, max, ne, sql, type SQL } from "drizzle-orm";
 import { startedByOf, type FlowStartEvent } from "./flowStartedBy";
 import { attentionOf } from "./flowAttention";
 import { flowLoopRoundsOf } from "./flowLoopRounds";
@@ -12,7 +12,7 @@ import type { ExecutionAttention } from "./models/ExecutionAttention";
 
 // Flows and their executions are saved through PowerLoom (the Flows feature); the Flow app reads them here, as the web
 // reads its pages. A row's definition is parsed with the one schema, so a page never sees a shape the API didn't write.
-// An execution's steps come from its tasks (data.flowExecutionId) and their runs, as the backend's view computes them.
+// An execution's steps come from its tasks (flow_execution_id) and their runs, as the backend's view computes them.
 
 export async function readFlows(db: PowerLoomDb, vault: string): Promise<Flow[]> {
   const rows = await db.select().from(flow).where(eq(flow.vault, vault)).orderBy(desc(flow.updatedAt), flow.id);
@@ -75,7 +75,7 @@ export async function readExecutionSnapshot(db: PowerLoomDb, id: string): Promis
 }
 
 export function flowOf(row: typeof flow.$inferSelect): Flow {
-  return { id: row.id, vault: row.vault, name: row.name, version: row.version, definition: definitionOf(row.definition), trigger: row.trigger, approval: row.approval, createdAt: row.createdAt, updatedAt: row.updatedAt };
+  return { id: row.id, vault: row.vault, name: row.name, version: row.version, definition: definitionOf(row.definition), trigger: row.trigger, approval: row.approval, description: row.description, createdAt: row.createdAt, updatedAt: row.updatedAt };
 }
 
 export function executionOf(row: ExecutionRow, tasks: readonly FlowTaskRow[] = [], event: FlowStartEvent | null = null): FlowExecution {
@@ -130,6 +130,12 @@ export async function readExecutionAttentions(db: PowerLoomDb, executionIds: str
   return new Map(executionIds.map((id) => [id, attentionOf(tasks.get(id) ?? [])]));
 }
 
+// The items that are an execution's tasks: those carrying its id but its findings (a finding belongs to the execution without
+// holding it open or waiting on a person there, as the backend's FlowExecutionTasks reads them).
+export function executionTaskConditions(executionIds: string[]): SQL {
+  return and(inArray(localItem.flowExecutionId, executionIds), ne(localItem.kind, "finding"))!;
+}
+
 // Every task of the executions, a deleted one too (it still stands for its node, and the execution fails on it), with its
 // run count and latest run, by execution, oldest first.
 async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Promise<Map<string, FlowTaskRow[]>> {
@@ -139,12 +145,12 @@ async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Prom
     return byExecution;
   }
 
-  const executionId = sql<string>`${localItem.data}->>'flowExecutionId'`;
+  const executionId = sql<string>`${localItem.flowExecutionId}`;
   const rows = await db
     .select({ id: localItem.id, kind: localItem.kind, status: localItem.status, assignee: localItem.assignee, parentId: localItem.parentId, data: localItem.data, attempts: localItem.attempts, heldBy: localItem.heldBy, executionId, runs: count(agentRun.id), lastRunId: max(agentRun.id), activeRuns: sql<number>`count(*) filter (where ${agentRun.outcome} = 'running' and ${agentRun.endedAt} is null and ${agentRun.startedAt} > now() - interval '6 hours')` })
     .from(localItem)
     .leftJoin(agentRun, eq(agentRun.itemId, localItem.id))
-    .where(inArray(executionId, executionIds))
+    .where(executionTaskConditions(executionIds))
     .groupBy(localItem.id)
     .orderBy(localItem.createdAt, localItem.id);
 

@@ -1,26 +1,27 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { StationLine, confirmDialog } from "@powerloom/ui";
+import { confirmDialog, type AgentColorSource } from "@powerloom/ui";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cancelExecutionAction } from "@/app/actions";
 import { cancelExecutionOptions } from "@/lib/cancelExecutionOptions";
-import { runningRunsOf, runsSignature } from "@/lib/executionRuns";
+import { runsSignature } from "@/lib/executionRuns";
 import { executionUrl } from "@/lib/webUrl";
-import { stationsOf } from "@/lib/stations";
 import type { ExecutionView as View } from "@/lib/views";
 import type { FlowAgent } from "@/models/FlowAgent";
+import type { StepAgents } from "@/models/StepAgents";
 import { ExecutionBugs } from "./ExecutionBugs";
 import { ExecutionHeader } from "./ExecutionHeader";
+import { ExecutionSteps } from "./ExecutionSteps";
 import { LinkedExecutions } from "./LinkedExecutions";
 import { useExecutionActions } from "./useExecutionActions";
 
 const POLL_MS = 3000;
 
-// One execution: its header (with Cancel while it runs and a strip per run in progress), its stations line and the results of every
+// One execution: its header (with Cancel while it runs and a strip per run in progress), its steps drawn left to right and the results of every
 // run (drawn by the page: `results`). While running, the page asks /api/executions/<id> every three seconds (quiet while the tab is hidden);
 // when a run starts or ends, the results are drawn again.
-export function ExecutionView({ initial, agents, results }: { initial: View; agents: FlowAgent[]; results: ReactNode }) {
+export function ExecutionView({ initial, agents, agentColors, results }: { initial: View; agents: FlowAgent[]; /** Every stored agent in the config's order with its chosen colour: a step card's colour is its agent's. */ agentColors: AgentColorSource[]; results: ReactNode }) {
   const router = useRouter();
   const [execution, setExecution] = useState(initial);
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +77,7 @@ export function ExecutionView({ initial, agents, results }: { initial: View; age
   };
 
   const labels = useMemo(() => new Map(agents.map((agent) => [agent.id, agent.label])), [agents]);
+  const stepAgents = useMemo<StepAgents>(() => ({ labels, colors: agentColors }), [labels, agentColors]);
   const showFresh = async () => {
     const fresh = await fetchExecution(execution.id);
 
@@ -94,7 +96,7 @@ export function ExecutionView({ initial, agents, results }: { initial: View; age
       {error && <div className="problems">{error}</div>}
       {actions.problem && <div className="problems"><LinkedExecutions text={actions.problem} /></div>}
       {execution.bugs.length > 0 && <ExecutionBugs bugs={execution.bugs} />}
-      <StationLine stations={stationsOf(execution, agents)} running={runningRunsOf(execution.runs).length > 0} />
+      <ExecutionSteps view={execution} agents={stepAgents} />
       {results}
     </div>
   );

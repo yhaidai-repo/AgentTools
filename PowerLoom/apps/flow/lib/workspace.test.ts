@@ -223,7 +223,7 @@ describe("a pipeline's dirty state", () => {
   it("is dirty when only the trigger or the approval changed", () => {
     const { definitionOf } = workspaceOf({ id: "FL-001", position: null });
     const definition = definitionOf("FL-001");
-    const settings: FlowSettings = { trigger: "ado.newBug", approval: "ask", triggerFilter: null };
+    const settings: FlowSettings = { trigger: "ado.newBug", approval: "ask", triggerFilter: null, description: "" };
     const snapshot = snapshotOf("Refine", definition, settings);
 
     assert.equal(isDirty(snapshot, "Refine", definition, settings), false);
@@ -231,10 +231,20 @@ describe("a pipeline's dirty state", () => {
     assert.equal(isDirty(snapshot, "Refine", definition, { ...settings, approval: "auto" }), true);
   });
 
+  it("is dirty when the description changed, but not for spaces around it", () => {
+    const { definitionOf } = workspaceOf({ id: "FL-001", position: null });
+    const definition = definitionOf("FL-001");
+    const settings: FlowSettings = { ...NO_SETTINGS, description: "Checks each invoice" };
+    const snapshot = snapshotOf("Refine", definition, settings);
+
+    assert.equal(isDirty(snapshot, "Refine", definition, { ...settings, description: " Checks each invoice " }), false);
+    assert.equal(isDirty(snapshot, "Refine", definition, { ...settings, description: "" }), true);
+  });
+
   it("is dirty when a New mail filter changed, but not for a blank text or a filter left on another trigger", () => {
     const { definitionOf } = workspaceOf({ id: "FL-001", position: null });
     const definition = definitionOf("FL-001");
-    const mail: FlowSettings = { trigger: "mail.new", approval: "ask", triggerFilter: { sender: "vendor.test" } };
+    const mail: FlowSettings = { trigger: "mail.new", approval: "ask", triggerFilter: { sender: "vendor.test" }, description: "" };
     const snapshot = snapshotOf("Refine", definition, mail);
 
     assert.equal(isDirty(snapshot, "Refine", definition, { ...mail, triggerFilter: { sender: " vendor.test ", subject: "" } }), false);

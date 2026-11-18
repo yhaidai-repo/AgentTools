@@ -17,6 +17,8 @@ public partial class LocalItemConfiguration : IEntityTypeConfiguration<LocalItem
 
         entity.HasIndex(e => new { e.PbiId, e.Status }, "local_item_pbi_status_idx");
 
+        entity.HasIndex(e => e.FlowExecutionId, "local_item_flow_execution_idx").HasFilter("flow_execution_id is not null");
+
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.Assignee).HasColumnName("assignee");
         entity.Property(e => e.Attempts)
@@ -31,6 +33,7 @@ public partial class LocalItemConfiguration : IEntityTypeConfiguration<LocalItem
         entity.Property(e => e.Data)
             .HasColumnType("jsonb")
             .HasColumnName("data");
+        entity.Property(e => e.FlowExecutionId).HasColumnName("flow_execution_id");
         entity.Property(e => e.HandedOnAt).HasColumnName("handed_on_at");
         entity.Property(e => e.HeldBy)
             .HasDefaultValueSql("'[]'::jsonb")

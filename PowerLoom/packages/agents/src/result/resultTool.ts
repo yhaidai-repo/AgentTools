@@ -7,6 +7,7 @@ import type { ReadLog } from "../evidence/ReadLog";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { ClosedItem } from "../tasks/models/ClosedItem";
 import type { ResultDraft } from "./models/ResultDraft";
+import type { ResultFormat } from "./models/ResultFormat";
 import type { RunResult } from "./RunResult";
 
 type Input = z.infer<z.ZodObject<typeof INPUT>>;
@@ -30,16 +31,18 @@ const INPUT = {
 // `closedOf` names the waiting_for items that are closed already: a task never waits for those, so a live call naming one
 // is refused while the agent can still read it and go on; a call taken again on resume is kept, and the settlement
 // releases the task instead.
-export function createResultTool(result: RunResult, readLog: ReadLog, created: readonly CreatedTask[] = [], completionProblem: () => string | null = () => null, closedOf: (ids: string[]) => Promise<ClosedItem[]> = async () => []): ToolDefinition<any> {
+export function createResultTool(result: RunResult, readLog: ReadLog, created: readonly CreatedTask[] = [], completionProblem: () => string | null = () => null, closedOf: (ids: string[]) => Promise<ClosedItem[]> = async () => [], format: ResultFormat | null = null): ToolDefinition<any> {
   const record = async (input: Input, isLive: boolean) => {
     const closed = isLive ? closedWaitProblems(await closedOf(existingRefs(input.waiting_for ?? []))) : [];
-    const problems = [...evidenceProblems(input.evidence, readLog), ...unknownNewRefs(input.waiting_for ?? [], created.length), ...closed, ...completionProblems(input.status, completionProblem), ...summaryProblems(input)];
+    const problems = [...evidenceProblems(input.evidence, readLog), ...unknownNewRefs(input.waiting_for ?? [], created.length), ...closed, ...completionProblems(input.status, completionProblem), ...summaryProblems(input), ...(format?.problems(input.status, input.data) ?? [])];
 
     if (problems.length > 0) {
       return { text: `Result not recorded, fix and call again:\n- ${problems.join("\n- ")}`, isError: true };
     }
 
-    result.record(toDraft(input));
+    const draft = toDraft(input, format);
+
+    result.record(format ? format.contain(draft) : draft);
 
     return { text: `Result recorded (${input.status}).` };
   };
@@ -88,6 +91,9 @@ function isUnknownNewRef(ref: string, createdCount: number): boolean {
   return created !== null && (Number(created[1]) < 1 || Number(created[1]) > createdCount);
 }
 
-function toDraft(input: Input): ResultDraft {
-  return { status: input.status, body: bodyWithDetails(input.body, input.details), data: input.data ?? null, evidence: input.evidence, waitingFor: input.waiting_for ?? [] };
+function toDraft(input: Input, format: ResultFormat | null): ResultDraft {
+  const shaped = format?.shape(input.data) ?? null;
+  const body = shaped ? bodyWithDetails(shaped.body, shaped.details) : bodyWithDetails(input.body, input.details);
+
+  return { status: input.status, body, data: input.data ?? null, evidence: input.evidence, waitingFor: input.waiting_for ?? [] };
 }

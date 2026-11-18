@@ -20,7 +20,7 @@ export async function rootTask(db: PowerLoomDb, task: ItemRow): Promise<ItemRow>
 }
 
 async function executionItemOf(db: PowerLoomDb, task: ItemRow): Promise<string | null> {
-  const executionId = flowMarkersOf(task.data)?.flowExecutionId;
+  const executionId = task.flowExecutionId;
 
   if (!executionId) {
     return null;

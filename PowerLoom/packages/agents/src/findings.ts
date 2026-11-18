@@ -13,7 +13,7 @@ export async function insertFindings(db: PowerLoomDb, task: ItemRow, runId: numb
     const id = await nextGlobalItemId(db, "F");
 
     await db.insert(localItem).values({
-      id, kind: "finding", pbiId: task.pbiId, vault: task.vault, parentId: task.id, title: finding.title.slice(0, 120), status: "open", assignee: "human",
+      id, kind: "finding", pbiId: task.pbiId, vault: task.vault, parentId: task.id, flowExecutionId: task.flowExecutionId, title: finding.title.slice(0, 120), status: "open", assignee: "human",
       body: finding.text, data: { type: finding.type, project: finding.project, impact: finding.impact, action: finding.action, evidence: finding.evidence, default: finding.default, options: finding.options, ...(finding.form ? { form: finding.form } : {}) }, createdByRun: runId,
     });
     ids.push(id);

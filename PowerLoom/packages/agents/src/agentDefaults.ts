@@ -6,7 +6,9 @@ import { CHAT_AGENT_ID } from "./chat/models/ChatPrincipal";
 import { READ_REPOS_INTEGRATION } from "./repos/openRepos";
 import { DEVHUB_INTEGRATION } from "./devHubTools";
 import { BROWSER_INTEGRATION } from "./browser/browserToolset";
-import { SANDBOX_INTEGRATION } from "./sandbox/sandboxTools";
+import { SANDBOX_FILES_INTEGRATION, SANDBOX_INTEGRATION } from "./sandbox/sandboxTools";
+import { INSPECTION_REPORT_INTEGRATION } from "./inspection/InspectionWriter";
+import { ONLY_GRANTED_INTEGRATION } from "./toolset/onlyGranted";
 import { ADO_INTEGRATION } from "./ado/adoTools";
 import { LOCAL_SQL_INTEGRATION, READ_SQL_INTEGRATION } from "./sqlTools";
 import { GITHUB_READ_INTEGRATION } from "./github/githubReadTools";
@@ -21,6 +23,7 @@ import { WRITE_PLAN_INTEGRATION } from "./planning/PlanWriter";
 import { WRITE_IMPLEMENTATION_INTEGRATION } from "./implementation/ImplementationWriter";
 import { WRITE_REFINEMENT_INTEGRATION } from "./betterRefinement/RefinementWriter";
 import { BETTER_REVIEW_INTEGRATION } from "./betterReview/BetterReviewWriter";
+import { REVIEW_CHECKS_INTEGRATION } from "./reviewChecks/reviewChecksGrant";
 import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
 import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesTool";
@@ -236,6 +239,34 @@ const BETTER_REVIEW_OPTIONS: AgentOptionSpec[] = [
     max: 20000,
   },
   {
+    key: "checkCommandTimeoutMinutes",
+    label: "Check command time (minutes)",
+    description: "Longest one check command of the repo (its build or analyzer) may run in the review's sandbox before it is skipped. Only with the Run compiler and analyzer checks grant.",
+    min: 1,
+    max: 30,
+  },
+  {
+    key: "checkTotalMinutes",
+    label: "All checks time (minutes)",
+    description: "Longest the review's checks may take together, copying the code, restoring packages and running every command; checks not started by then are skipped. Keep it inside the agent's run time limit.",
+    min: 1,
+    max: 60,
+  },
+  {
+    key: "maxCheckFindings",
+    label: "Check findings reported",
+    description: "Most warnings and errors the PR adds that the review lists (errors first); the rest are counted.",
+    min: 1,
+    max: 200,
+  },
+  {
+    key: "maxCheckFiles",
+    label: "Changed files given to a check",
+    description: "Most changed files passed to a check command that takes the changed files ({files}); the rest are not checked.",
+    min: 1,
+    max: 1000,
+  },
+  {
     key: "repoRefreshMinutes",
     label: "Repo refresh (minutes)",
     description: "The cached repo's default branch is fetched again only when its last fetch is older than this; the PR's own branches are always fetched.",
@@ -411,9 +442,9 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     model: { provider: "anthropic", model: "claude-opus-5-5" },
     limits: { maxTurns: 80, timeoutMinutes: 30 },
     budgets: { perRunUsd: 4, dailyUsd: 20 },
-    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [BETTER_REVIEW_INTEGRATION]: true, [READ_CODE_RULES_INTEGRATION]: true } },
+    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [BETTER_REVIEW_INTEGRATION]: true, [REVIEW_CHECKS_INTEGRATION]: false, [READ_CODE_RULES_INTEGRATION]: true } },
     skills: ["powerloom-code-review"],
-    options: { batchSize: 3, maxFailures: 2, maxDiffLines: 3000, maxDepth: 2, maxTasksPerRun: 3, maxTasksPerPbi: 15, repoRefreshMinutes: 30 },
+    options: { batchSize: 3, maxFailures: 2, maxDiffLines: 3000, checkCommandTimeoutMinutes: 5, checkTotalMinutes: 12, maxCheckFindings: 30, maxCheckFiles: 200, maxDepth: 2, maxTasksPerRun: 3, maxTasksPerPbi: 15, repoRefreshMinutes: 30 },
     optionSpecs: withToolsetOptions(BETTER_REVIEW_OPTIONS),
     integrationSpecs: INTEGRATIONS,
     canAssign: ["research"],
@@ -496,4 +527,26 @@ AGENT_DEFAULTS.push({
   } },
   skills: ["powerloom-demonstration"], handles: ["demonstration"],
   options: { ...guideBase.options }, canAssign: ["research", "refinement"], waitFor: ["linkedDocuments"],
+});
+
+// The quarantine worker (coordinator plan, Inspector): looks inside a suspicious file in a sandbox with no network and reports in a fixed form. Its grants are the sandbox for
+// files alone and write_result's report form, nothing else; after the first start it is an ordinary agent the user edits in Configuration. Run it with agent_run or a flow node, or
+// let an agent with agent sessions start it. Nothing schedules it.
+AGENT_DEFAULTS.push({
+  id: "inspector",
+  label: "Inspector",
+  description: "Looks inside a suspicious file (an archive or document from a PBI, a task or a mail) in a sandbox with no network, never runs it, and reports its type, contents, a verdict and the evidence in a fixed form that other agents read as untrusted data.",
+  enabled: true,
+  schedule: null,
+  model: { provider: "anthropic", model: "claude-sonnet-5" },
+  limits: { maxTurns: 30, timeoutMinutes: 15 },
+  budgets: { perRunUsd: 0.5, dailyUsd: 3 },
+  capabilities: { webAccess: false, integrations: { [SANDBOX_FILES_INTEGRATION]: true, [INSPECTION_REPORT_INTEGRATION]: true, [ONLY_GRANTED_INTEGRATION]: true } },
+  skills: [],
+  options: { maxDepth: 1, maxTasksPerRun: 1, maxTasksPerPbi: 1 },
+  optionSpecs: withToolsetOptions([]),
+  integrationSpecs: INTEGRATIONS,
+  canAssign: [],
+  handles: [],
+  waitFor: [],
 });

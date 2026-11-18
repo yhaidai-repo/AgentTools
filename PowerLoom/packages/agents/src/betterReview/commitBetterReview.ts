@@ -57,7 +57,7 @@ function reviewOutputs(run: BetterReviewRun, rules: Awaited<ReturnType<typeof sa
   const threads = "threads" in run.context!.otherReviews ? run.context!.otherReviews.threads : null;
   const reviewedIteration = pr.sourceCommit === checkout.sourceCommit ? pr.iteration : null;
   const notes = reviewerNotesWithCarried(run.context!, run.draft.reviewerNotes);
-  const record = (result: BetterReviewSummary) => ({ summaryMd: renderSummary(result, notes), details: detailsOf(run, rules, taskIds, result, notes, threads) });
+  const record = (result: BetterReviewSummary) => ({ summaryMd: renderSummary(result, notes, run.checks), details: detailsOf(run, rules, taskIds, result, notes, threads) });
   const result = run.draft.result!;
 
   return [
@@ -86,6 +86,7 @@ function detailsOf(run: BetterReviewRun, rules: Awaited<ReturnType<typeof saveRu
     rulesSaved: rules.saved,
     rulesProblem: rules.problem,
     researchTaskIds: taskIds,
+    checks: run.checks,
   };
 }
 

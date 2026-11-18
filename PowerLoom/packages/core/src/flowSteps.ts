@@ -4,7 +4,7 @@ import type { FlowRoundTask } from "./models/FlowRoundTask";
 import { agentNodesOf, isOptionalOnly, type FlowAgentNode, type FlowDefinition } from "./models/FlowDefinition";
 import type { FlowExecutionStep, FlowStepStatus } from "./models/FlowExecutionStep";
 
-// What a flow task carries in `local_item.data` (the backend's FlowTaskData): the execution and node it belongs to. A
+// What a flow task carries: its execution (the column `local_item.flow_execution_id`) and its node (`local_item.data`; the backend's FlowTaskData). A
 // task an agent creates inside an execution for a node its own node calls is that node's task and carries the key
 // "<execution>:<node>" too; any other task it creates inherits both from its parent (packages/agents commitCreatedTasks).
 // A task of a loop's node (flowLoopsOf) also carries its round (`flowRound`), which a task created under it inherits.
@@ -14,8 +14,9 @@ export interface FlowMarkers {
   flowRound?: number;
 }
 
-export function flowMarkersOf(data: unknown): FlowMarkers | null {
-  const { flowExecutionId, flowNodeId, flowRound } = (data as Partial<Record<keyof FlowMarkers, unknown>> | null) ?? {};
+export function flowMarkersOf(item: { flowExecutionId: string | null; data: unknown }): FlowMarkers | null {
+  const { flowExecutionId } = item;
+  const { flowNodeId, flowRound } = (item.data as Partial<Record<keyof FlowMarkers, unknown>> | null) ?? {};
 
   if (typeof flowExecutionId !== "string" || typeof flowNodeId !== "string") {
     return null;

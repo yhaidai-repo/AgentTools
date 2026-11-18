@@ -113,7 +113,7 @@ public sealed class BacklogTreeRenderTests(PowerLoomHost host)
         Assert.True(seed.Exists($"{management}.md"));
         Assert.True(seed.Exists($"{management}/RUN-{runId}/result.md"));
 
-        await UpdateAsync(db => db.LocalItems.Where(item => item.Id == task).ExecuteUpdateAsync(set => set.SetProperty(item => item.Data, $$"""{"flowExecutionId":"{{seed.ExecutionId}}"}""")));
+        await UpdateAsync(db => db.LocalItems.Where(item => item.Id == task).ExecuteUpdateAsync(set => set.SetProperty(item => item.FlowExecutionId, seed.ExecutionId)));
         await RenderAsync(seed.Parent);
 
         var inFlow = $"{seed.ParentFolder}/flows/{seed.FlowId}/{seed.ExecutionId}/{task}";
@@ -137,7 +137,7 @@ public sealed class BacklogTreeRenderTests(PowerLoomHost host)
 
             db.WorkItems.Add(seed.Pbi(seed.Parent, "Parent"));
             await db.SaveChangesAsync();
-            db.LocalItems.Add(seed.Item(task, seed.Parent, ItemKinds.Research, null, """{"flowExecutionId":"FX-gone","flowId":"FL-gone"}"""));
+            db.LocalItems.Add(seed.Item(task, seed.Parent, ItemKinds.Research, null, """{"flowId":"FL-gone"}""", "FX-gone"));
             await db.SaveChangesAsync();
         }
 

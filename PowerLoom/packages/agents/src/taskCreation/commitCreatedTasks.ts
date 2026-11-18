@@ -160,7 +160,7 @@ async function insertDocsTask(db: PowerLoomDb, context: TaskCommitContext, task:
   };
 
   await db.insert(localItem).values({
-    id, kind: target.kind, pbiId: null, vault: context.docsVault, parentId: context.parentTaskId, title: task.title, status: "open", assignee: pinnedAgentOf(placement) ?? ANY_AGENT, body: bodyWithDoneWhen(task.goal, task.doneWhen), data: { ...data, ...decisionData(task), ...flowData(context), ...inheritedRound(context, placement) }, createdByRun: context.runId,
+    id, kind: target.kind, pbiId: null, vault: context.docsVault, parentId: context.parentTaskId, flowExecutionId: flowExecutionIdOf(context), title: task.title, status: "open", assignee: pinnedAgentOf(placement) ?? ANY_AGENT, body: bodyWithDoneWhen(task.goal, task.doneWhen), data: { ...data, ...decisionData(task), ...flowData(context), ...inheritedRound(context, placement) }, createdByRun: context.runId,
   });
 
   return id;
@@ -226,10 +226,15 @@ function targetKindOf(task: CreatedTask): NewHandoff["toKind"] {
   return task.kind === "question" ? "question" : "human";
 }
 
-// A task created inside a flow execution carries the execution and the node of the task that created it (PowerLoom Flow
-// phase 2): the Flow app shows it with the execution, and the engine waits for it to close before the execution is done.
-function flowData(context: TaskCommitContext): Partial<FlowMarkers> {
-  return context.flow ? { flowExecutionId: context.flow.flowExecutionId, flowNodeId: context.flow.flowNodeId } : {};
+// A task created inside a flow execution carries the execution (the column) and the node (its data) of the task that created
+// it (PowerLoom Flow phase 2): the Flow app shows it with the execution, and the engine waits for it to close before the
+// execution is done.
+function flowExecutionIdOf(context: TaskCommitContext): string | null {
+  return context.flow?.flowExecutionId ?? null;
+}
+
+function flowData(context: TaskCommitContext): Partial<Pick<FlowMarkers, "flowNodeId">> {
+  return context.flow ? { flowNodeId: context.flow.flowNodeId } : {};
 }
 
 // A task created for something other than a node of the flow (a plain task, a human task or a question under a loop's node) stays in the round of the task that made it.
@@ -243,7 +248,7 @@ function reposData(context: TaskCommitContext): { repos?: string[] } {
 }
 
 function pbiItem(context: TaskCommitContext, id: string) {
-  return { id, pbiId: context.pbiId, vault: context.pbiId === null ? context.vault : vaultOfPbiSql(context.pbiId), parentId: context.parentTaskId, createdByRun: context.runId };
+  return { id, pbiId: context.pbiId, vault: context.pbiId === null ? context.vault : vaultOfPbiSql(context.pbiId), parentId: context.parentTaskId, flowExecutionId: flowExecutionIdOf(context), createdByRun: context.runId };
 }
 
 // Per PBI (`AT-36756-002`), or across the app for a task without one (`AT-004`), as access requests do.

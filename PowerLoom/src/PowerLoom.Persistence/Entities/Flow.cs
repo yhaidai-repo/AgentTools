@@ -27,6 +27,9 @@ public partial class Flow
     // Whether a person approves before the next step, for every execution of the flow, run by hand or by a trigger: `ask` or `auto`.
     public string Approval { get; set; } = "ask";
 
+    // The flow's one-line purpose, shown on the Flows list; null = none.
+    public string? Description { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

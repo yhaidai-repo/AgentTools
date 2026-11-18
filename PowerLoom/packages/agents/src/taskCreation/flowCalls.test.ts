@@ -74,7 +74,7 @@ describe("a hand-off inside a flow execution", () => {
 
     assert.equal(saved.length, 1);
     assert.deepEqual([task.kind, task.assignee, task.parentId], ["implement", "agent:merger", "AT-7-001"]);
-    assert.deepEqual([task.data.flowExecutionId, task.data.flowNodeId, task.data.flowId, task.data.flowVersion, task.data.key, task.data.readsReview], ["FX-001", "merge", "FL-1", 2, "FX-001:merge", true]);
+    assert.deepEqual([task.flowExecutionId, task.data.flowNodeId, task.data.flowId, task.data.flowVersion, task.data.key, task.data.readsReview], ["FX-001", "merge", "FL-1", 2, "FX-001:merge", true]);
     assert.deepEqual(task.data.runConfig, { approval: "ask", createTasks: ["test", "research", "refinement"], mustHandOff: [] });
     assert.deepEqual(task.data.dependsOn, ["AT-7-001"]);
     assert.deepEqual([handoffs.length, handoffs[0].toItemId, handoffs[0].fromTaskId, handoffs[0].intent], [1, "AT-7-002", "AT-7-001", "continue"]);
@@ -164,7 +164,7 @@ describe("a hand-off inside a flow execution", () => {
 
     await commitCreatedTasks(db, { ...contextOf("left", "AT-7-001"), flow: null }, [handOff("implement")]);
 
-    assert.deepEqual([saved[0].assignee, "flowExecutionId" in saved[0].data, saved[0].data.dependsOn], ["agent:*", false, []]);
+    assert.deepEqual([saved[0].assignee, saved[0].flowExecutionId, saved[0].data.dependsOn], ["agent:*", null, []]);
   });
 });
 
