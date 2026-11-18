@@ -83,7 +83,7 @@ public static partial class CodeRuleNotes
         return $"{text[..start]}{updated}{text[(start + rule.Text.Length)..]}";
     }
 
-    // The thread is listed once, whichever run met it.
+    // Each thread is listed once, whichever run met it; a source may itself list several (a promotion's merged ones).
     private static string SourceAdded(string ruleText, string source, string eol)
     {
         var line = SourceLine().Match(ruleText);
@@ -91,10 +91,13 @@ public static partial class CodeRuleNotes
         if (!line.Success)
             return $"{ruleText}{eol}- Source: {source}";
 
-        if (ListedSources(line.Groups[1].Value).Contains(RunSuffix().Replace(source, "")))
+        var listed = ListedSources(line.Groups[1].Value).ToList();
+        var added = source.Split(';').Select(part => part.Trim()).Where(part => part.Length > 0 && !listed.Contains(RunSuffix().Replace(part, ""))).ToList();
+
+        if (added.Count == 0)
             return ruleText;
 
-        return ruleText.Remove(line.Index, line.Length).Insert(line.Index, $"{line.Value.TrimEnd('\r')}; {source}{(line.Value.EndsWith('\r') ? "\r" : "")}");
+        return ruleText.Remove(line.Index, line.Length).Insert(line.Index, $"{line.Value.TrimEnd('\r')}; {string.Join("; ", added)}{(line.Value.EndsWith('\r') ? "\r" : "")}");
     }
 
     private static IEnumerable<string> ListedSources(string sourceLine) => sourceLine.Split(';').Select(source => RunSuffix().Replace(source.Trim(), ""));

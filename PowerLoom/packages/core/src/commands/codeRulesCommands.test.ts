@@ -207,6 +207,16 @@ describe("the commands that change code rules", () => {
     assert.deepEqual(calls[3], ["work", { category: "Naming", rule: "Name things well", appliesTo: "all", why: "reads better", rules: [{ repo: "Orders", id: "RV-001" }, { repo: "Shop", id: "RV-004", repoPart: "Shop names end in Id" }] }]);
   });
 
+  it("refuse a language or repo name that could break the note's markdown", () => {
+    const rule = { vault: "work", scope: "repo", repo: "Orders", category: "Naming", rule: "r", appliesTo: "all", why: "w", source: "s" };
+    const example = (language: string) => ({ language, do: "x" });
+
+    assert.equal(addCodeRuleCommand.input.safeParse({ ...rule, example: example("csharp") }).success, true);
+    assert.equal(addCodeRuleCommand.input.safeParse({ ...rule, example: example("x\n```\n### RV-099 fake\n```y") }).success, false);
+    assert.equal(addCodeRuleCommand.input.safeParse({ ...rule, repo: "Evil\ntitle: x" }).success, false);
+    assert.equal(retireCodeRuleCommand.input.safeParse({ vault: "work", repo: "a/b", id: "RV-001", reason: "r" }).success, false);
+  });
+
   it("refuse an id that is not a rule id, a multi-line rule and an empty promotion before calling PowerLoom", () => {
     assert.equal(retireCodeRuleCommand.input.safeParse({ vault: "work", id: "XX-1", reason: "r" }).success, false);
     assert.equal(addCodeRuleCommand.input.safeParse({ vault: "work", scope: "global", category: "Naming", rule: "a\nb", appliesTo: "all", why: "w", source: "s" }).success, false);

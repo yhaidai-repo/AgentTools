@@ -72,12 +72,66 @@ public static partial class CodeRuleEdits
     // The example is the last block of a record; the publication marker after it stays last.
     private static string WithExample(string text, CodeRuleExampleRequest example, string eol)
     {
+        var block = CodeRuleRender.Example(example).Replace("\n", eol);
+        var span = ExampleSpan(text);
+
+        if (span is { } existing)
+            return $"{text[..existing.Start]}{block}{text[existing.End..]}";
+
         var marker = TrailingMarker().Match(text);
         var body = marker.Success ? text[..marker.Index] : text;
-        var start = ExampleStart().Match(body);
-        var before = (start.Success ? body[..start.Index] : body).TrimEnd();
 
-        return $"{before}{eol}{eol}{CodeRuleRender.Example(example).Replace("\n", eol)}{(marker.Success ? marker.Value : "")}";
+        return $"{body.TrimEnd()}{eol}{eol}{block}{(marker.Success ? marker.Value : "")}";
+    }
+
+    // The example block: the `**Example**` line and the Do / Don't labels with their fenced code, nothing after them; whatever else a person
+    // wrote in the record (prose, a sub-heading, a rule line) is not part of it.
+    private static (int Start, int End)? ExampleSpan(string text)
+    {
+        var lines = CodeRuleLines.Scan(text);
+        var first = lines.ToList().FindIndex(line => !line.Fenced && ExampleStart().IsMatch(line.Text));
+
+        if (first < 0)
+            return null;
+
+        var last = first;
+
+        while (NextLabelledBlockEnd(lines, last) is { } end)
+            last = end;
+
+        return (lines[first].Start, lines[last].Start + lines[last].Text.Length);
+    }
+
+    // The index of the last line of the Do: / Don't: block that follows line `after` (blank lines between are allowed), or null. Scan marks every line from an
+    // opening fence to its closing one as fenced, so the block ends with the last line of that run.
+    private static int? NextLabelledBlockEnd(IReadOnlyList<CodeRuleLine> lines, int after)
+    {
+        var label = NextNonBlank(lines, after + 1);
+
+        if (label >= lines.Count || lines[label].Fenced || !ExampleLabel().IsMatch(lines[label].Text))
+            return null;
+
+        var open = NextNonBlank(lines, label + 1);
+
+        if (open >= lines.Count || !lines[open].Fenced)
+            return null;
+
+        var close = open;
+
+        while (close + 1 < lines.Count && lines[close + 1].Fenced)
+            close++;
+
+        return close;
+    }
+
+    private static int NextNonBlank(IReadOnlyList<CodeRuleLine> lines, int from)
+    {
+        var index = from;
+
+        while (index < lines.Count && !lines[index].Fenced && lines[index].Text.Trim().Length == 0)
+            index++;
+
+        return index;
     }
 
     private static string AfterHeading(string text, string line, string eol)
@@ -93,8 +147,11 @@ public static partial class CodeRuleEdits
     [GeneratedRegex(@"^> \*\*(\w+)\*\*([^\r\n]*)", RegexOptions.Multiline)]
     private static partial Regex StatusLine();
 
-    [GeneratedRegex(@"^\*\*Example\*\*", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^\*\*Example\*\*\s*$")]
     private static partial Regex ExampleStart();
+
+    [GeneratedRegex(@"^(Do|Don't):\s*$")]
+    private static partial Regex ExampleLabel();
 
     [GeneratedRegex(@"\r?\n<!-- powerloom-rule:[^\r\n]* -->\s*$")]
     private static partial Regex TrailingMarker();

@@ -6,7 +6,9 @@ namespace PowerLoom.Features.Docs.CodeRules;
 
 // Changes to rules already in a note: an edit of one rule's text, taking a rule out of use, and promoting repo rules to one global rule.
 // Each runs under the notes' locks, reads the note as it is now, changes only the records it names and keeps the note's line endings, and
-// writes nothing when any rule it names is missing or already retired.
+// writes nothing when any rule it names is missing or already retired. A repo rule is never edited into a repeat of an active global rule.
+// A promotion writes the global note first and then each repo note: when a write fails the answer says what was written, and running the same
+// promotion again finishes it (a repo rule already retired as replaced by that global rule, or already trimmed for it, counts as done).
 public sealed partial class CodeRuleEditor(CodeRuleNoteStore store)
 {
     private const string GlobalPath = "code-rules/global.md";
@@ -18,7 +20,7 @@ public sealed partial class CodeRuleEditor(CodeRuleNoteStore store)
         if (problem is not null)
             return Outcome<ChangedCodeRule>.Failure(Problem.Invalid(problem));
 
-        return await EditAsync(vault, request.Repo, request.Id, "updated", (note, record) => CodeRuleEdits.Update(note, record, request, store.Today()), cancellation);
+        return await EditAsync(vault, request.Repo, request.Id, "updated", record => UpdateRepeatAsync(vault, request, record, cancellation), (note, record) => CodeRuleEdits.Update(note, record, request, store.Today()), cancellation);
     }
 
     public async Task<Outcome<ChangedCodeRule>> RetireAsync(string vault, RetireCodeRuleRequest request, CancellationToken cancellation)
@@ -28,7 +30,7 @@ public sealed partial class CodeRuleEditor(CodeRuleNoteStore store)
         if (problem is not null)
             return Outcome<ChangedCodeRule>.Failure(Problem.Invalid(problem));
 
-        return await EditAsync(vault, request.Repo, request.Id, "retired", (note, record) => CodeRuleEdits.Retire(note, record, request.Reason, request.ReplacedBy, store.Today()), cancellation);
+        return await EditAsync(vault, request.Repo, request.Id, "retired", _ => Task.FromResult<Problem?>(null), (note, record) => CodeRuleEdits.Retire(note, record, request.Reason, request.ReplacedBy, store.Today()), cancellation);
     }
 
     public async Task<Outcome<PromotedCodeRules>> PromoteAsync(string vault, PromoteCodeRulesRequest request, CancellationToken cancellation)
@@ -54,7 +56,7 @@ public sealed partial class CodeRuleEditor(CodeRuleNoteStore store)
         return await PromoteHeldAsync(vault, request, paths, cancellation);
     }
 
-    private async Task<Outcome<ChangedCodeRule>> EditAsync(string vault, string? repo, string id, string change, Func<string, CodeRuleRecord, string> edit, CancellationToken cancellation)
+    private async Task<Outcome<ChangedCodeRule>> EditAsync(string vault, string? repo, string id, string change, Func<CodeRuleRecord, Task<Problem?>> check, Func<string, CodeRuleRecord, string> edit, CancellationToken cancellation)
     {
         var path = CodeRulePaths.Of(CodeRuleChecks.ScopeOf(id), repo);
         var notReady = await store.NotReadyAsync(vault, cancellation);
@@ -74,9 +76,23 @@ public sealed partial class CodeRuleEditor(CodeRuleNoteStore store)
         if (!found.Ok)
             return Outcome<ChangedCodeRule>.Failure(found.Problem);
 
+        var refused = await check(found.Value);
+
+        if (refused is not null)
+            return Outcome<ChangedCodeRule>.Failure(refused);
+
         await store.WriteChangedAsync(vault, path, note, edit(note!, found.Value), cancellation);
 
         return Outcome<ChangedCodeRule>.Success(new ChangedCodeRule(path, id, change));
+    }
+
+    // A repo rule whose instruction or applies-to changes must not become a repeat of an active global rule.
+    private Task<Problem?> UpdateRepeatAsync(string vault, UpdateCodeRuleRequest request, CodeRuleRecord record, CancellationToken cancellation)
+    {
+        if (CodeRuleChecks.ScopeOf(request.Id) != CodeRuleRender.RepoScope || (request.Rule is null && request.AppliesTo is null))
+            return Task.FromResult<Problem?>(null);
+
+        return store.RepeatedGlobalRuleAsync(vault, request.Rule ?? record.Title, request.AppliesTo ?? record.AppliesTo, cancellation);
     }
 
     private async Task<Outcome<PromotedCodeRules>> PromoteHeldAsync(string vault, PromoteCodeRulesRequest request, IReadOnlyList<string> paths, CancellationToken cancellation)
@@ -86,41 +102,101 @@ public sealed partial class CodeRuleEditor(CodeRuleNoteStore store)
         foreach (var path in paths)
             notes[path] = await store.ReadAsync(vault, path, cancellation);
 
-        var sources = MergedSource(request, notes);
+        var existing = notes[GlobalPath] is null ? null : CodeRuleNotes.ActiveSame(CodeRuleParser.Parse(notes[GlobalPath]!), request.Rule, request.AppliesTo);
+        var steps = StepsOf(request, notes, existing);
 
-        if (!sources.Ok)
-            return Outcome<PromotedCodeRules>.Failure(sources.Problem);
+        if (!steps.Ok)
+            return Outcome<PromotedCodeRules>.Failure(steps.Problem);
 
-        var global = CodeRuleNotes.Append(notes[GlobalPath], CodeRuleRender.GlobalScope, "", [GlobalDraft(request, sources.Value)], store.Today());
-        var id = global.Ids[0];
-        var changed = request.Rules.GroupBy(PathOf).ToDictionary(group => group.Key, group => RepoNoteAfter(notes[group.Key]!, group, id));
+        var refused = await RepeatedRepoPartAsync(vault, steps.Value.Where(step => !step.Done), cancellation);
 
-        await store.WriteChangedAsync(vault, GlobalPath, notes[GlobalPath], global.Text, cancellation);
+        if (refused is not null)
+            return Outcome<PromotedCodeRules>.Failure(refused);
 
-        foreach (var (path, text) in changed)
-            await store.WriteChangedAsync(vault, path, notes[path], text, cancellation);
+        var global = CodeRuleNotes.Append(notes[GlobalPath], CodeRuleRender.GlobalScope, "", [GlobalDraft(request, MergedSource(request, steps.Value))], store.Today());
+        var writes = RepoNotesAfter(steps.Value.Where(step => !step.Done).ToList(), notes, global.Ids[0]).Prepend((GlobalPath, global.Text)).ToList();
+        var failure = await WriteAllAsync(vault, writes, notes, cancellation);
 
-        return Outcome<PromotedCodeRules>.Success(new PromotedCodeRules(GlobalPath, id, Labels(request, trimmed: false), Labels(request, trimmed: true)));
+        return failure is null ? Outcome<PromotedCodeRules>.Success(new PromotedCodeRules(GlobalPath, global.Ids[0], Labels(request, trimmed: false), Labels(request, trimmed: true))) : Outcome<PromotedCodeRules>.Failure(failure);
     }
 
-    // The sources of every repo rule, each listed once, with the one the request adds; a rule that is missing or retired stops the promotion.
-    private Outcome<string> MergedSource(PromoteCodeRulesRequest request, Dictionary<string, string?> notes)
+    // Each repo rule as its note holds it; a rule that is missing or retired for another reason stops the promotion.
+    private static Outcome<List<PromotionStep>> StepsOf(PromoteCodeRulesRequest request, Dictionary<string, string?> notes, CodeRuleRecord? existing)
     {
-        var sources = new List<string>();
+        var steps = new List<PromotionStep>();
 
         foreach (var promoted in request.Rules)
         {
-            var found = ActiveRule(notes[PathOf(promoted)], PathOf(promoted), promoted.Id);
+            var record = FindRule(notes[PathOf(promoted)], PathOf(promoted), promoted.Id);
 
-            if (!found.Ok)
-                return Outcome<string>.Failure(found.Problem);
+            if (!record.Ok)
+                return Outcome<List<PromotionStep>>.Failure(record.Problem);
 
-            sources.AddRange(SourcesOf(found.Value, promoted));
+            var done = IsDone(record.Value, existing);
+
+            if (!record.Value.Active && !done)
+                return Outcome<List<PromotionStep>>.Failure(Problem.Conflict($"{promoted.Id} in {PathOf(promoted)} is already retired."));
+
+            steps.Add(new PromotionStep(promoted, record.Value, done));
         }
+
+        return Outcome<List<PromotionStep>>.Success(steps);
+    }
+
+    private static bool IsDone(CodeRuleRecord record, CodeRuleRecord? global)
+    {
+        return global is not null && (record.Active ? record.Text.Contains($"moved to {global.Id})", StringComparison.Ordinal) : record.Text.Contains($"replaced by {global.Id} (", StringComparison.Ordinal));
+    }
+
+    private async Task<Problem?> RepeatedRepoPartAsync(string vault, IEnumerable<PromotionStep> pending, CancellationToken cancellation)
+    {
+        foreach (var step in pending.Where(step => step.Rule.RepoPart is not null))
+        {
+            var repeated = await store.RepeatedGlobalRuleAsync(vault, step.Rule.RepoPart!, step.Record.AppliesTo, cancellation);
+
+            if (repeated is not null)
+                return repeated;
+        }
+
+        return null;
+    }
+
+    private IEnumerable<(string Path, string Text)> RepoNotesAfter(List<PromotionStep> pending, Dictionary<string, string?> notes, string globalId)
+    {
+        return pending.GroupBy(step => PathOf(step.Rule)).Select(group => (group.Key, RepoNoteAfter(notes[group.Key]!, group.Select(step => step.Rule), globalId)));
+    }
+
+    // The global note goes first, so a failure part-way leaves a global rule that the repo copies can still be retired for.
+    private async Task<Problem?> WriteAllAsync(string vault, List<(string Path, string Text)> writes, Dictionary<string, string?> notes, CancellationToken cancellation)
+    {
+        var written = new List<string>();
+
+        try
+        {
+            foreach (var (path, text) in writes)
+            {
+                await store.WriteChangedAsync(vault, path, notes[path], text, cancellation);
+                written.Add(path);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            var missing = writes.Select(write => write.Path).Except(written);
+
+            return new Problem(500, $"The promotion stopped part-way ({error.Message}). Written: {(written.Count == 0 ? "nothing" : string.Join(", ", written))}. Not written: {string.Join(", ", missing)}. Run the same promotion again to finish it.");
+        }
+
+        return null;
+    }
+
+    // The sources of every repo rule, each listed once, with the one the request adds.
+    private static string MergedSource(PromoteCodeRulesRequest request, IEnumerable<PromotionStep> steps)
+    {
+        var sources = steps.SelectMany(step => SourcesOf(step.Record, step.Rule)).ToList();
 
         sources.AddRange(string.IsNullOrWhiteSpace(request.Source) ? [] : [CodeRuleRender.OneLine(request.Source)]);
 
-        return Outcome<string>.Success(string.Join("; ", sources.Distinct(StringComparer.OrdinalIgnoreCase)));
+        return string.Join("; ", sources.Distinct(StringComparer.OrdinalIgnoreCase));
     }
 
     private static IEnumerable<string> SourcesOf(CodeRuleRecord rule, PromotedRepoRule promoted)
@@ -162,14 +238,21 @@ public sealed partial class CodeRuleEditor(CodeRuleNoteStore store)
         return request.Rules.Where(promoted => (promoted.RepoPart is not null) == trimmed).Select(promoted => $"{promoted.Repo} {promoted.Id}").ToArray();
     }
 
-    private static Outcome<CodeRuleRecord> ActiveRule(string? note, string path, string id)
+    private static Outcome<CodeRuleRecord> FindRule(string? note, string path, string id)
     {
         var record = note is null ? null : CodeRuleParser.Parse(note).FirstOrDefault(rule => rule.Id == id);
 
-        if (record is null)
-            return Outcome<CodeRuleRecord>.Failure(Problem.NotFound($"{path} has no rule {id}."));
+        return record is null ? Outcome<CodeRuleRecord>.Failure(Problem.NotFound($"{path} has no rule {id}.")) : Outcome<CodeRuleRecord>.Success(record);
+    }
 
-        return record.Active ? Outcome<CodeRuleRecord>.Success(record) : Outcome<CodeRuleRecord>.Failure(Problem.Conflict($"{id} in {path} is already retired."));
+    private static Outcome<CodeRuleRecord> ActiveRule(string? note, string path, string id)
+    {
+        var found = FindRule(note, path, id);
+
+        if (!found.Ok)
+            return found;
+
+        return found.Value.Active ? found : Outcome<CodeRuleRecord>.Failure(Problem.Conflict($"{id} in {path} is already retired."));
     }
 
     private static string PathOf(PromotedRepoRule promoted) => CodeRulePaths.Of(CodeRuleRender.RepoScope, promoted.Repo);

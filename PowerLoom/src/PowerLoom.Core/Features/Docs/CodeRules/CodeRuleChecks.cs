@@ -30,7 +30,13 @@ public static partial class CodeRuleChecks
 
     public static string? ExampleProblem(CodeRuleExampleRequest? example)
     {
-        return example is not null && (string.IsNullOrWhiteSpace(example.Do) || string.IsNullOrWhiteSpace(example.Language)) ? "an example needs its language and the Do code." : null;
+        if (example is null)
+            return null;
+
+        if (string.IsNullOrWhiteSpace(example.Do) || string.IsNullOrWhiteSpace(example.Language))
+            return "an example needs its language and the Do code.";
+
+        return Language().IsMatch(example.Language) ? null : "an example's language is letters, digits and _ + . # - only (the code fence's tag).";
     }
 
     // A repo's rule is named by its repo; a global one has none.
@@ -39,16 +45,31 @@ public static partial class CodeRuleChecks
         if (!IsRuleId(id))
             return $"{id} isn't a rule id (RV-nnn or GR-nnn).";
 
-        if (id.StartsWith("RV-") && string.IsNullOrWhiteSpace(repo))
-            return "a repo rule names its repo.";
+        if (id.StartsWith("RV-") && RepoProblem(repo) is { } repoProblem)
+            return repoProblem;
 
         return id.StartsWith("GR-") && !string.IsNullOrWhiteSpace(repo) ? "a global rule has no repo." : null;
+    }
+
+    // The repo's name goes into a new note's title, so it is a plain name.
+    public static string? RepoProblem(string? repo)
+    {
+        if (string.IsNullOrWhiteSpace(repo))
+            return "a repo rule names its repo.";
+
+        return RepoName().IsMatch(repo) ? null : "a repo name is letters, digits, spaces and . _ - only.";
     }
 
     public static bool IsRuleId(string id) => RuleId().IsMatch(id);
 
     public static string ScopeOf(string id) => id.StartsWith("GR-") ? CodeRuleRender.GlobalScope : CodeRuleRender.RepoScope;
 
-    [GeneratedRegex(@"^(RV|GR)-\d+$")]
+    [GeneratedRegex(@"^[A-Za-z0-9_+.#-]+\z")]
+    private static partial Regex Language();
+
+    [GeneratedRegex(@"^[A-Za-z0-9._ -]+\z")]
+    private static partial Regex RepoName();
+
+    [GeneratedRegex(@"^(RV|GR)-\d+\z")]
     private static partial Regex RuleId();
 }

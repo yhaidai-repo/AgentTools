@@ -215,6 +215,103 @@ public sealed class CodeRuleChangesTests(PowerLoomHost host)
         Cleanup("_report-template");
     }
 
+    [Fact]
+    public async Task An_example_language_or_repo_name_that_could_end_a_fence_or_a_title_is_refused_and_nothing_is_written()
+    {
+        const string repo = "CcInject";
+        var language = "x\n```\n### RV-099 fake\n```y";
+
+        await RefusedAsync("add", Add(repo, "Rule one", "all", example: new CodeRuleExampleRequest(language, "code", null)), 400);
+        await RefusedAsync("add", Add("Evil\ntitle: injected", "Rule two", "all"), 400);
+        await RefusedAsync("add", Add("a/b", "Rule three", "all"), 400);
+        await RefusedAsync("update", new UpdateCodeRuleRequest(repo, "RV-001", null, null, null, new CodeRuleExampleRequest("a b", "code", null), "why"), 400);
+
+        Assert.False(File.Exists(NotePath(repo)));
+        Assert.Empty(Directory.GetFiles(Path.Combine(host.VaultRoot, "code-rules"), "Evil*"));
+    }
+
+    [Fact]
+    public async Task Replacing_an_example_keeps_the_text_a_person_wrote_after_it()
+    {
+        const string repo = "CcExample";
+
+        await PostAsync<ChangedCodeRule>("add", Add(repo, "Filter in the query", "Repositories", example: new CodeRuleExampleRequest("csharp", "old do", "old dont")));
+        await File.WriteAllTextAsync(NotePath(repo), (await NoteAsync(repo)).Replace("\r\n", "\n").TrimEnd() + "\n\nA person's note after the example.\n\n---\n\nMore of their text.\n");
+
+        await PostAsync<ChangedCodeRule>("update", new UpdateCodeRuleRequest(repo, "RV-001", null, null, null, new CodeRuleExampleRequest("csharp", "new do", null), "better sample"));
+
+        var note = (await NoteAsync(repo)).Replace("\r\n", "\n");
+
+        Assert.Contains("new do", note);
+        Assert.DoesNotContain("old do", note);
+        Assert.DoesNotContain("old dont", note);
+        Assert.DoesNotContain("Don't:", note);
+        Assert.Contains("```csharp\nnew do\n```\n\nA person's note after the example.\n\n---\n\nMore of their text.\n", note);
+
+        Cleanup(repo);
+    }
+
+    [Fact]
+    public async Task Editing_a_repo_rule_into_a_repeat_of_an_active_global_rule_is_refused_and_so_is_a_trimmed_part_that_repeats_one()
+    {
+        const string repo = "CcUpdateRepeat";
+
+        DeleteGlobal();
+
+        var global = await PostAsync<ChangedCodeRule>("add", Add(null, "Never log a token", "all", scope: "global"));
+
+        await PostAsync<ChangedCodeRule>("add", Add(repo, "Name tests after behaviour", "Tests"));
+        await PostAsync<ChangedCodeRule>("add", Add(repo, "Page every list", "all"));
+
+        var update = await RefusedAsync("update", new UpdateCodeRuleRequest(repo, "RV-001", "NEVER log a token.", "all", null, null, "reworded"), 409);
+        var appliesOnly = await RefusedAsync("update", new UpdateCodeRuleRequest(repo, "RV-002", "Never log a token", null, null, null, "reworded"), 409);
+        var trimmedRepeat = await RefusedAsync("promote", new PromoteCodeRulesRequest("Tests", "Name a test after the behaviour", "all", "why", null, null, [new PromotedRepoRule(repo, "RV-002", "Never log a token")]), 409);
+
+        Assert.Contains(global.Id, update);
+        Assert.Contains(global.Id, appliesOnly);
+        Assert.Contains(global.Id, trimmedRepeat);
+        Assert.Contains("Name tests after behaviour", await NoteAsync(repo));
+        Assert.DoesNotContain("Updated:", await NoteAsync(repo));
+        Assert.DoesNotContain("Name a test after the behaviour", await File.ReadAllTextAsync(NotePath("global")));
+
+        Cleanup(repo);
+        DeleteGlobal();
+    }
+
+    [Fact]
+    public async Task Running_a_promotion_again_after_it_stopped_part_way_finishes_it_without_a_second_global_rule_or_a_repeated_source()
+    {
+        const string one = "CcRetryA";
+        const string two = "CcRetryB";
+
+        DeleteGlobal();
+
+        await PostAsync<ChangedCodeRule>("add", Add(one, "Name tests after behaviour", "Tests", source: "PR 1"));
+        await PostAsync<ChangedCodeRule>("add", Add(two, "Name tests after behaviour in api tests", "Tests", source: "PR 2"));
+
+        var secondBefore = await NoteAsync(two);
+        var request = new PromoteCodeRulesRequest("Tests", "Name a test after the behaviour it checks", "Tests", "readable failures", null, null, [new PromotedRepoRule(one, "RV-001", null), new PromotedRepoRule(two, "RV-001", null)]);
+        var first = await PostAsync<PromotedCodeRules>("promote", request);
+
+        await File.WriteAllTextAsync(NotePath(two), secondBefore);
+
+        var retry = await PostAsync<PromotedCodeRules>("promote", request);
+        var again = await PostAsync<PromotedCodeRules>("promote", request);
+        var global = (await File.ReadAllTextAsync(NotePath("global"))).Replace("\r\n", "\n");
+        var repoNotes = (await NoteAsync(one)) + (await NoteAsync(two));
+
+        Assert.Equal(["GR-001", "GR-001", "GR-001"], new[] { first.Id, retry.Id, again.Id });
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(global, "### GR-"));
+        Assert.Contains("- Source: PR 1; PR 2\n", global);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(repoNotes, "replaced by GR-001").Count);
+        Assert.Contains("replaced by GR-001", await NoteAsync(two));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(await NoteAsync(one), "replaced by GR-001"));
+
+        Cleanup(one);
+        Cleanup(two);
+        DeleteGlobal();
+    }
+
     private async Task<T> PostAsync<T>(string action, object request)
     {
         var result = await host.Host.PostJson(request, $"/api/vaults/{PowerLoomHost.Vault}/code-rules/{action}").Receive<T>();

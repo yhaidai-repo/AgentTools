@@ -30,7 +30,7 @@ public sealed class CodeRules(CodeRuleNoteStore store)
         if (problem is not null)
             return Outcome<ChangedCodeRule>.Failure(Problem.Invalid(problem));
 
-        var repeated = await RepeatedGlobalRuleAsync(vault, request, draft, cancellation);
+        var repeated = request.Scope == CodeRuleRender.RepoScope ? await store.RepeatedGlobalRuleAsync(vault, draft.Rule, draft.AppliesTo, cancellation) : null;
 
         if (repeated is not null)
             return Outcome<ChangedCodeRule>.Failure(repeated);
@@ -69,17 +69,6 @@ public sealed class CodeRules(CodeRuleNoteStore store)
         return new NoteChange(path, appended.Ids, appended.Ids.All(known.Contains));
     }
 
-    private async Task<Problem?> RepeatedGlobalRuleAsync(string vault, AddCodeRuleRequest request, CodeRuleDraftRequest draft, CancellationToken cancellation)
-    {
-        if (request.Scope != CodeRuleRender.RepoScope)
-            return null;
-
-        var global = await store.ReadAsync(vault, CodeRulePaths.Of(CodeRuleRender.GlobalScope, null), cancellation);
-        var same = global is null ? null : CodeRuleNotes.ActiveSame(CodeRuleParser.Parse(global), draft.Rule, draft.AppliesTo);
-
-        return same is null ? null : Problem.Conflict($"{same.Id} already says this for every repo (\"{same.Title}\", applies to {same.AppliesTo}): a global rule is never repeated in a repo's note. Update {same.Id} if it needs a change, or word this rule so it holds for this repo only.");
-    }
-
     private static CodeRuleDraftRequest DraftOf(AddCodeRuleRequest request)
     {
         return new CodeRuleDraftRequest("decision", request.Rule ?? "", request.AppliesTo ?? "", request.Why ?? "", request.Category ?? "", null, request.Example, request.Source ?? "", "", null);
@@ -90,7 +79,7 @@ public sealed class CodeRules(CodeRuleNoteStore store)
         if (scope is not (CodeRuleRender.RepoScope or CodeRuleRender.GlobalScope))
             return "scope is repo or global.";
 
-        return scope == CodeRuleRender.RepoScope && string.IsNullOrWhiteSpace(repo) ? "a repo rule names its repo." : null;
+        return scope == CodeRuleRender.RepoScope ? CodeRuleChecks.RepoProblem(repo) : null;
     }
 
     private static string? RequestProblem(AppendCodeRulesRequest request)
