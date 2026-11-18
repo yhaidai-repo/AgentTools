@@ -8,9 +8,8 @@ import { AgentStepRow } from "./AgentStepRow";
 import { BlockFold } from "./BlockFold";
 import { HumanStepItem } from "./HumanStepItem";
 import { StatusBadge } from "./StatusBadge";
-import { TargetLink } from "./TargetLink";
 
-// One execution on the Tasks page: the header names the run and what it ran for; the rows are its steps.
+// One execution on the Tasks page: the header leads with the title of what it ran for and labels the flow's execution (FX id and name) small; the rows are its steps.
 export function ExecutionBlockView({ block, defaultOpen }: { block: ExecutionBlock; defaultOpen: boolean }) {
   return (
     <BlockFold defaultOpen={defaultOpen} waitsOnYou={block.waitsOnYou} header={<BlockHeader block={block} />} foldedNote={stepsSummary(block.progress)} aside={<TimeAgo date={block.startedAt} />}>
@@ -24,12 +23,20 @@ function BlockHeader({ block }: { block: ExecutionBlock }) {
 
   return (
     <>
-      <Link href={executionUrl(block.id)} className="task-block-id">{block.id}</Link>
-      <span className="task-block-flow">{block.flowName}</span>
-      <span className="task-block-target">→ <TargetLink target={block.target} />{block.targetTitle && <span className="task-block-target-title">{block.targetTitle}</span>}</span>
+      <BlockTitle block={block} />
+      <span className="task-block-label"><Link href={executionUrl(block.id)} className="task-block-id">{block.id}</Link> {block.flowName}</span>
       <StatusBadge tone={badge.tone} label={badge.label} />
     </>
   );
+}
+
+// The target's title as a link; a deleted target task has none, so its id shows as plain text with "deleted".
+function BlockTitle({ block }: { block: ExecutionBlock }) {
+  if (block.targetDeleted) {
+    return <span className="task-block-title">{block.target.label} (deleted)</span>;
+  }
+
+  return <span className="task-block-title"><Link href={block.target.url} title={block.target.label}>{block.targetTitle ?? block.target.label}</Link></span>;
 }
 
 function StepRow({ step }: { step: BlockStep }) {

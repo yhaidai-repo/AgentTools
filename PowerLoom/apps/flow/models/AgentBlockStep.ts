@@ -12,6 +12,8 @@ export interface AgentBlockStep {
   taskId: string | null;
   /** The task's title; null without a task. */
   taskTitle: string | null;
+  /** The step's task was deleted: its row names it but does not link to it. */
+  isTaskDeleted: boolean;
   agentLabel: string;
   /** The agent's canvas colour (its slot in the config's order). */
   color: string;

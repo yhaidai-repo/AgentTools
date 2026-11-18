@@ -11,7 +11,7 @@ import type { FormAction } from "../models/FormAction";
 interface TaskSelectionFormProps {
   /** The app's action behind the bar: it cancels, re-runs or restarts the ticked tasks. */
   action: FormAction;
-  /** The app's own confirm window; the browser's when the app has none. */
+  /** PowerLoom's confirm window by default. */
   confirm?: ConfirmFn;
   children: ReactNode;
 }
@@ -51,7 +51,7 @@ function confirmCancel(event: MouseEvent<HTMLButtonElement>, confirm: ConfirmFn 
     return;
   }
 
-  confirmedClick(event, { title: `Cancel ${count} task(s)?`, message: "No agent will take them again.", confirmLabel: "Cancel tasks", isDanger: true }, confirm);
+  confirmedClick(event, { title: `Cancel ${count} task(s)?`, message: "No agent will take them again.", confirmLabel: "Cancel tasks", cancelLabel: "Keep", isDanger: true }, confirm);
 }
 
 function selectedCount(form: HTMLFormElement | null): number {

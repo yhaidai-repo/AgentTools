@@ -1,6 +1,6 @@
 import { agentIdOf } from "../agentStages";
 
-const OPEN_STATUSES = ["open", "in-progress"];
+export const OPEN_STATUSES = ["open", "in-progress"];
 
 // Open questions, human tasks and findings (user decision 2026-10-05), and every agent task whatever its status (user
 // decision 2026-10-16); the item's status doesn't change.

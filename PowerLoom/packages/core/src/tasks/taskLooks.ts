@@ -5,7 +5,7 @@ import { isOpen } from "./items";
 // The status pills of the Tasks page, as task.list filters by them ("all" stands for every one).
 export const TASK_BUCKETS = ["you", "held", "open", "done", "cancelled"] as const satisfies readonly TaskBucket[];
 
-const CANCELLED_STATUSES = ["cancelled", "dismissed", "superseded", "deleted"];
+export const CANCELLED_STATUSES = ["cancelled", "dismissed", "superseded", "deleted"];
 
 export function isHumanWork(task: TaskLike): boolean {
   return task.assignee === "human";

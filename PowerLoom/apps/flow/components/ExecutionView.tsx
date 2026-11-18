@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { StationLine, confirmDialog } from "@powerloom/ui";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cancelExecutionAction } from "@/app/actions";
+import { cancelExecutionOptions } from "@/lib/cancelExecutionOptions";
 import { runningRunsOf, runsSignature } from "@/lib/executionRuns";
 import { executionUrl } from "@/lib/webUrl";
 import { stationsOf } from "@/lib/stations";
@@ -52,7 +53,7 @@ export function ExecutionView({ initial, agents, results }: { initial: View; age
   }, [running, execution.id, router]);
 
   const cancel = async () => {
-    const isConfirmed = await confirmDialog({ message: `Cancel execution ${execution.id}? Its waiting tasks are cancelled; a running one finishes its run.`, confirmLabel: "Cancel execution", isDanger: true });
+    const isConfirmed = await confirmDialog(cancelExecutionOptions(execution.id));
 
     if (!isConfirmed) {
       return;

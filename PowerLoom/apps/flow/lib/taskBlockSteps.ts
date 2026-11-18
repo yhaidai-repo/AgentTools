@@ -64,6 +64,7 @@ function agentStepOf(step: FlowExecutionStep, number: number, task: TaskBlockTas
     number,
     taskId: step.itemId,
     taskTitle: task?.title ?? null,
+    isTaskDeleted: task?.status === "deleted",
     agentLabel: agents.labels.get(step.agent) ?? step.agent,
     color: agentColorOf(agents.colors, step.agent),
     status: step.status,

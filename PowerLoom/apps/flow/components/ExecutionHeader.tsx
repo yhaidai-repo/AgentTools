@@ -38,7 +38,7 @@ export function ExecutionHeader({ execution, labels, busy, isCancelling, onCance
           <div className="hero-actions">
             {offered.rerun && <button type="button" className="secondary" onClick={actions.rerun} disabled={busy}>Re-run</button>}
             {offered.startOver && <button type="button" className="secondary" onClick={actions.startOver} disabled={busy}>Start over</button>}
-            {running && <button type="button" className="danger" onClick={onCancel} disabled={busy}>{isCancelling ? "Cancelling…" : "Cancel"}</button>}
+            {running && <button type="button" className="danger" onClick={onCancel} disabled={busy}>{isCancelling ? "Cancelling…" : "Cancel execution"}</button>}
           </div>
         </div>
         {runningRunsOf(execution.runs).map((run) => <RunStrip key={run.runId} run={run} labels={labels} />)}

@@ -18,13 +18,13 @@ function header(view: ExecutionView, options: { busy?: boolean; isCancelling?: b
 
 // The actions' state rule is the page's own (actionsOffered): the header is given the execution, not what to show.
 describe("the execution page's actions", () => {
-  it("offers Re-run and Start over on a failed, cancelled or done execution, and Cancel only while it runs", () => {
+  it("offers Re-run and Start over on a failed, cancelled or done execution, and Cancel execution only while it runs", () => {
     for (const status of ["failed", "cancelled", "done"] as const) {
       const html = header(execution(status));
 
       assert.match(html, />Re-run</, status);
       assert.match(html, />Start over</, status);
-      assert.doesNotMatch(html, />Cancel</, status);
+      assert.doesNotMatch(html, />Cancel execution</, status);
     }
   });
 
@@ -33,7 +33,7 @@ describe("the execution page's actions", () => {
 
     assert.doesNotMatch(html, />Re-run</);
     assert.match(html, />Start over</);
-    assert.match(html, />Cancel</);
+    assert.match(html, />Cancel execution</);
   });
 
   it("offers neither once it was started over, in any state, and says where it went", () => {
@@ -50,8 +50,8 @@ describe("the execution page's actions", () => {
     const acting = header(execution("running"), { busy: true });
     const cancelling = header(execution("running"), { busy: true, isCancelling: true });
 
-    assert.equal(acting.match(/<button[^>]*disabled=""[^>]*>(Start over|Cancel)</g)?.length, 2);
-    assert.match(acting, />Cancel</);
+    assert.equal(acting.match(/<button[^>]*disabled=""[^>]*>(Start over|Cancel execution)</g)?.length, 2);
+    assert.match(acting, />Cancel execution</);
     assert.doesNotMatch(acting, /Cancelling/);
     assert.match(cancelling, /Cancelling…/);
   });

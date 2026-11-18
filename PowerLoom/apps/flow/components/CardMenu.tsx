@@ -18,7 +18,7 @@ export function CardMenu({ view, actions }: { view: ExecutionView; actions: Exec
     <Dropdown trigger={<span aria-hidden="true">⋯</span>} label="Execution actions" align="right" chevron={false}>
       {offered.rerun && <button type="button" role="menuitem" className="menu-item" disabled={actions.busy} onClick={() => void actions.rerun()}>Re-run</button>}
       {offered.startOver && <button type="button" role="menuitem" className="menu-item" disabled={actions.busy} onClick={() => void actions.startOver()}>Start over</button>}
-      {offered.cancel && <button type="button" role="menuitem" className="menu-item danger-item" disabled={actions.busy} onClick={() => void actions.cancel()}>Cancel</button>}
+      {offered.cancel && <button type="button" role="menuitem" className="menu-item danger-item" disabled={actions.busy} onClick={() => void actions.cancel()}>Cancel execution</button>}
     </Dropdown>
   );
 }

@@ -3,6 +3,7 @@
 import { chooseDialog, confirmDialog, noticeDialog } from "@powerloom/ui";
 import { useState } from "react";
 import { cancelExecutionAction, rerunExecutionAction, startOverExecutionAction } from "@/app/actions";
+import { cancelExecutionOptions } from "@/lib/cancelExecutionOptions";
 import { rerunExecution, startExecutionOver } from "@/lib/executionActionRunner";
 import type { ExecutionView } from "@/lib/views";
 import type { ExecutionActionDeps } from "@/models/ExecutionActionDeps";
@@ -50,7 +51,7 @@ export function useExecutionActions(view: ExecutionView, labels: ReadonlyMap<str
 
 // The same question as the execution page's Cancel button; the refusal, if any, is the action's problem.
 async function cancelExecution(view: ExecutionView, handlers: ExecutionActionHandlers, whileBusy: <T>(action: () => Promise<T>) => Promise<T>): Promise<ExecutionActionResult> {
-  const isConfirmed = await confirmDialog({ message: `Cancel execution ${view.id}? Its waiting tasks are cancelled; a running one finishes its run.`, confirmLabel: "Cancel execution", isDanger: true });
+  const isConfirmed = await confirmDialog(cancelExecutionOptions(view.id));
 
   if (!isConfirmed) {
     return { problem: null, executionId: null };

@@ -4,27 +4,35 @@ import type { ExecutionBlock } from "@/models/ExecutionBlock";
 import type { RunScope } from "@/models/RunScope";
 import type { StepAgents } from "@/models/StepAgents";
 import type { TaskBlockRow } from "@/models/TaskBlockRow";
-import type { TaskBlocks } from "@/models/TaskBlocks";
-import type { TaskOutsideFlow } from "@/models/TaskOutsideFlow";
+import type { TaskBlocksPage } from "@/models/TaskBlocksPage";
+import type { TaskEntryPage } from "@/models/TaskEntryPage";
+import type { TaskEntryRef } from "@/models/TaskEntryRef";
+import type { TaskPageParams } from "@/models/TaskPageParams";
+import type { TaskPill } from "@/models/TaskPill";
 import { getDb } from "./db";
 import { unlessFlowTablesMissing } from "./flowTables";
 import { loadTaskOutsideFlowRows } from "./outsideTaskRows";
 import { taskOutsideFlowOf } from "./outsideTasks";
+import { loadTaskEntryPage } from "./taskEntryPage";
 import { executionProgress } from "./stepLooks";
 import { blockStepsOf } from "./taskBlockSteps";
 import { loadTaskBlockRows } from "./taskBlockRows";
 import { targetOf } from "./views";
 
-/** The Tasks page's blocks, in the query's order, and the tasks no flow touched (only without a scope); null when the flow tables are missing. An execution scope has no period (""). */
-export async function loadTaskBlocks(scope: RunScope | null, range: string, vault: string, agents: StepAgents): Promise<TaskBlocks | null> {
+/** One page of the Tasks list: its blocks, in the query's order, and the tasks no flow touched (only without a scope); null when the flow tables are missing. An execution scope has no period (""). */
+export async function loadTaskBlocks(scope: RunScope | null, range: string, vault: string, agents: StepAgents, pill: TaskPill, params: TaskPageParams): Promise<TaskBlocksPage | null> {
   const since = range ? await periodStart(getDb(), range, vault) : null;
-  const loaded = await unlessFlowTablesMissing(() => Promise.all([loadTaskBlockRows(scope, since, vault), loadOutside(scope, since, vault)]));
 
-  return loaded && { executions: loaded[0].map((row) => executionBlockOf(row, agents)), outside: loaded[1] };
+  return unlessFlowTablesMissing(async () => {
+    const page = await loadTaskEntryPage(scope, since, vault, pill, params);
+    const [executions, outside] = await Promise.all([loadTaskBlockRows(idsOf(page, "execution"), vault), loadTaskOutsideFlowRows(idsOf(page, "task"), vault)]);
+
+    return { blocks: { executions: executions.map((row) => executionBlockOf(row, agents)), outside: outside.map(taskOutsideFlowOf) }, page };
+  });
 }
 
-async function loadOutside(scope: RunScope | null, since: Date | null, vault: string): Promise<TaskOutsideFlow[]> {
-  return scope ? [] : (await loadTaskOutsideFlowRows(since, vault)).map(taskOutsideFlowOf);
+function idsOf(page: TaskEntryPage, kind: TaskEntryRef["kind"]): string[] {
+  return page.refs.filter((ref) => ref.kind === kind).map((ref) => ref.id);
 }
 
 function executionBlockOf(row: TaskBlockRow, agents: StepAgents): ExecutionBlock {
@@ -38,6 +46,7 @@ function executionBlockOf(row: TaskBlockRow, agents: StepAgents): ExecutionBlock
     waitsOnYou: row.waitsOnYou,
     target: targetOf(row),
     targetTitle: row.targetTitle,
+    targetDeleted: row.targetDeleted,
     startedAt: row.startedAt.toISOString(),
     lastChangeAt: new Date(row.lastChangeAt).toISOString(),
     steps,

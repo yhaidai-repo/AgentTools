@@ -1,13 +1,10 @@
 import { flow, flowExecution, localItem, workItem } from "@powerloom/db";
-import { and, desc, eq, gte, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { RunScope } from "@/models/RunScope";
 import type { TaskBlockRow } from "@/models/TaskBlockRow";
 import type { TaskBlockTask } from "@/models/TaskBlockTask";
 import { getDb } from "./db";
-
-// The page shows the latest executions; older ones stay on the Executions page.
-const BLOCK_LIMIT = 100;
 
 // Inside a subquery drizzle may leave the table off a column, which would read the subquery's own id: the outer column
 // is named.
@@ -15,9 +12,13 @@ const EXECUTION_ID = sql.raw('"flow_execution"."id"');
 
 const targetTask = alias(localItem, "target_task");
 
-// The Tasks page's executions in one query: each with its flow's name, its target's title and every task it created
-// (with their runs), what waits on you first, then what runs, then the latest change.
-export function loadTaskBlockRows(scope: RunScope | null, since: Date | null, vault: string): Promise<TaskBlockRow[]> {
+// The page's executions (taskEntryPage chose them) in one query: each with its flow's name, its target's title and every
+// task it created (with their runs), what waits on you first, then what runs, then the latest change.
+export function loadTaskBlockRows(executionIds: readonly string[], vault: string): Promise<TaskBlockRow[]> {
+  if (executionIds.length === 0) {
+    return Promise.resolve([]);
+  }
+
   return getDb()
     .select({
       id: flowExecution.id,
@@ -26,7 +27,8 @@ export function loadTaskBlockRows(scope: RunScope | null, since: Date | null, va
       targetKind: flowExecution.targetKind,
       pbiId: flowExecution.pbiId,
       itemId: flowExecution.itemId,
-      targetTitle: sql<string | null>`coalesce(${targetTask.title}, ${workItem.title})`,
+      targetTitle: sql<string | null>`coalesce(case when ${targetTask.status} = 'deleted' then null else ${targetTask.title} end, ${workItem.title})`,
+      targetDeleted: sql<boolean>`coalesce(${targetTask.status} = 'deleted', false)`,
       startedAt: flowExecution.startedAt,
       lastChangeAt: lastChange(),
       waitsOnYou: waitsOnYou(),
@@ -37,9 +39,8 @@ export function loadTaskBlockRows(scope: RunScope | null, since: Date | null, va
     .innerJoin(flow, eq(flow.id, flowExecution.flowId))
     .leftJoin(targetTask, and(eq(flowExecution.targetKind, "task"), eq(targetTask.id, flowExecution.itemId)))
     .leftJoin(workItem, and(eq(flowExecution.targetKind, "pbi"), eq(workItem.adoId, flowExecution.pbiId)))
-    .where(and(eq(flowExecution.vault, vault), ...blockConditions(scope, since)))
-    .orderBy(...blockOrder())
-    .limit(BLOCK_LIMIT);
+    .where(and(eq(flowExecution.vault, vault), inArray(flowExecution.id, [...executionIds])))
+    .orderBy(...blockOrder());
 }
 
 // An execution scope shows that one execution, whenever it started. Otherwise the period: executions that started in it,
@@ -59,18 +60,18 @@ export function blockOrder(): SQL[] {
 }
 
 // The open statuses are core's isOpen; a human item (task, question, finding) is assigned to "human" (core's isHumanWork).
-function waitsOnYou(): SQL<boolean> {
+export function waitsOnYou(): SQL<boolean> {
   return sql<boolean>`exists (select 1 from local_item h where ${belongsToExecution("h")} and h.assignee = 'human' and h.status in ('open', 'in-progress'))`;
 }
 
 // What the execution created (data.flowExecutionId), and the findings its tasks reported: a finding carries no flow
 // markers, only the task it came from (parent_id).
-function belongsToExecution(alias: string): SQL {
+export function belongsToExecution(alias: string): SQL {
   return sql`(${sql.raw(alias)}.data->>'flowExecutionId' = ${EXECUTION_ID} or (${sql.raw(alias)}.kind = 'finding' and exists (select 1 from local_item p where p.id = ${sql.raw(alias)}.parent_id and p.data->>'flowExecutionId' = ${EXECUTION_ID})))`;
 }
 
 // greatest() skips nulls: an execution without tasks or not finished yet still has its start.
-function lastChange(): SQL<Date> {
+export function lastChange(): SQL<Date> {
   return sql<Date>`greatest(${flowExecution.startedAt}, ${flowExecution.finishedAt}, (select max(c.updated_at) from local_item c where c.data->>'flowExecutionId' = ${EXECUTION_ID}))`;
 }
 

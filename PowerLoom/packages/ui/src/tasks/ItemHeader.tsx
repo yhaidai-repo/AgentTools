@@ -52,10 +52,10 @@ export function ItemHeader({ page, hrefs, parts }: ItemHeaderProps) {
           </div>
           <div className="hero-actions">
             {waitsForYou && <a className="button" href="#answer">{item.kind === "question" ? "Answer" : item.kind === "finding" ? "Review" : "Close the task"}</a>}
-            {isRerunnableTask(item) && <parts.RerunButton adoId={item.pbiId} itemId={item.id} />}
             {parts.continueAction}
-            {(isCancellableTask(item) || isDeletableItem(item)) && (
+            {(isRerunnableTask(item) || isCancellableTask(item) || isDeletableItem(item)) && (
               <Dropdown label="More actions" align="right" pill trigger={<span aria-hidden="true">⋯</span>}>
+                {isRerunnableTask(item) && <parts.RerunButton adoId={item.pbiId} itemId={item.id} inMenu />}
                 {isCancellableTask(item) && <parts.CancelButton adoId={item.pbiId} itemId={item.id} />}
                 {isDeletableItem(item) && <parts.DeleteButton adoId={item.pbiId} itemId={item.id} />}
               </Dropdown>

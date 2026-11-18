@@ -1,0 +1,56 @@
+import { TASK_PAGE_SIZES } from "@powerloom/core/src/tasks/taskPageSizes";
+import { sql } from "drizzle-orm";
+import type { RunScope } from "@/models/RunScope";
+import type { TaskEntryPage } from "@/models/TaskEntryPage";
+import type { TaskEntryRef } from "@/models/TaskEntryRef";
+import type { TaskPageParams } from "@/models/TaskPageParams";
+import { TASK_PILLS, type TaskPill } from "@/models/TaskPill";
+import { getDb } from "./db";
+import { ENTRY_ORDER, pillCondition, taskEntries } from "./taskEntries";
+
+interface PillCountsRow extends Record<string, unknown> {
+  all: string;
+  you: string;
+  done: string;
+  cancelled: string;
+}
+
+/** The page size the address asks for: one of core's sizes, else the first. */
+export function pageSizeOf(requested: string | undefined): number {
+  return TASK_PAGE_SIZES.includes(Number(requested)) ? Number(requested) : TASK_PAGE_SIZES[0];
+}
+
+/** The pages a list of `total` entries makes; an empty list still has one. */
+export function pagesOf(total: number, size: number): number {
+  return Math.max(Math.ceil(total / size), 1);
+}
+
+/** The requested page (1 without one), held to the last page. */
+export function pageOf(requested: string | undefined, pages: number): number {
+  return Math.min(Math.max(Number(requested) || 1, 1), pages);
+}
+
+// The Tasks page's list, asked of the database one page at a time: first how many entries each pill keeps (one aggregate over
+// the scope), then only the chosen pill's entries of the page asked for. The page's blocks and tasks are loaded by id after.
+export async function loadTaskEntryPage(scope: RunScope | null, since: Date | null, vault: string, pill: TaskPill, params: TaskPageParams): Promise<TaskEntryPage> {
+  const counts = await loadPillCounts(scope, since, vault);
+  const size = pageSizeOf(params.size);
+  const total = counts.get(pill) ?? 0;
+  const pages = pagesOf(total, size);
+  const page = pageOf(params.page, pages);
+
+  return { refs: await loadRefs(scope, since, vault, pill, size, (page - 1) * size), counts, page, size, pages, total };
+}
+
+async function loadPillCounts(scope: RunScope | null, since: Date | null, vault: string): Promise<Map<TaskPill, number>> {
+  const result = await getDb().execute<PillCountsRow>(sql`select count(*) as "all", count(*) filter (where e.waits) as "you", count(*) filter (where e.is_done) as "done", count(*) filter (where e.is_cancelled) as "cancelled" from (${taskEntries(scope, since, vault)}) e`);
+  const row = result.rows[0];
+
+  return new Map(TASK_PILLS.map((pill) => [pill, Number(row[pill])]));
+}
+
+async function loadRefs(scope: RunScope | null, since: Date | null, vault: string, pill: TaskPill, limit: number, offset: number): Promise<TaskEntryRef[]> {
+  const result = await getDb().execute<{ kind: TaskEntryRef["kind"]; id: string } & Record<string, unknown>>(sql`select e.kind, e.id from (${taskEntries(scope, since, vault)}) e where ${pillCondition(pill)} order by ${ENTRY_ORDER} limit ${limit} offset ${offset}`);
+
+  return result.rows.map((row) => ({ kind: row.kind, id: row.id }));
+}

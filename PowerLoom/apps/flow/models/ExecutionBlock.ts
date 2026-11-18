@@ -10,6 +10,7 @@ export interface ExecutionBlock {
   waitsOnYou: boolean;
   target: TargetView;
   targetTitle: string | null;
+  targetDeleted: boolean;
   startedAt: string;
   /** The latest of its start, its end and its tasks' changes: the page orders by it. */
   lastChangeAt: string;

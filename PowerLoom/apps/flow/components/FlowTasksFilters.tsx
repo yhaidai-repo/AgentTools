@@ -13,7 +13,7 @@ const PILLS: { key: TaskPill; label: string }[] = [
 
 interface FlowTasksFiltersProps {
   pill: TaskPill;
-  /** Steps per pill. */
+  /** Entries per pill. */
   counts: ReadonlyMap<TaskPill, number>;
   range: string;
   /** The periods the switch offers; none for an execution, which lists from its own start. */
@@ -21,7 +21,7 @@ interface FlowTasksFiltersProps {
   scope: RunScope | null;
 }
 
-// The Tasks page's one filter line: the scope chip, the status pills with their step counts and the period switch.
+// The Tasks page's one filter line: the scope chip, the status pills with their counts and the period switch.
 export function FlowTasksFilters({ pill, counts, range, periods, scope }: FlowTasksFiltersProps) {
   const scopeParams: Record<string, string> = scope ? { [scope.kind]: scope.id } : {};
 
