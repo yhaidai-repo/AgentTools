@@ -23,6 +23,7 @@ import { WRITE_PLAN_INTEGRATION } from "./planning/PlanWriter";
 import { WRITE_IMPLEMENTATION_INTEGRATION } from "./implementation/ImplementationWriter";
 import { WRITE_REFINEMENT_INTEGRATION } from "./betterRefinement/RefinementWriter";
 import { BETTER_REVIEW_INTEGRATION } from "./betterReview/BetterReviewWriter";
+import { REVIEW_CHECKS_INTEGRATION } from "./reviewChecks/reviewChecksGrant";
 import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
 import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesTool";
@@ -167,6 +168,11 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     owner: "better-review",
     label: "Review pull requests (Better Review)",
     description: "The agent reviews its task's pull request against its PBIs, the repo's and the vault's global code rules (it writes new ones and suggested replies) and the other reviewers' threads, with follow-ups anchored to the last reviewed commit; the PR is checked out for the repo tools. Needs Read repositories.",
+  },
+  {
+    key: REVIEW_CHECKS_INTEGRATION,
+    label: "Run compiler and analyzer checks (Better Review)",
+    description: "A review runs the repo's check commands (Settings → Repositories: its review checks, else its build command) in a sandbox of its own on the PR's code and on its merge base, and reports only the warnings and errors the PR adds, in the first message and in the summary. The sandbox has no network; its packages are restored from the merge base's files, never the PR's. A check that fails or times out is skipped, never a block. Needs Read repositories and the sandbox service (SANDBOX_URL); not the Sandbox grant. Off until you grant it.",
   },
   {
     key: DEMONSTRATION_INTEGRATION,

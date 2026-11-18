@@ -4,6 +4,8 @@ import type { reviewComment } from "@powerloom/db";
 import type { PullRequestCheckout } from "@agenttools/runtime";
 import type { DiffScope } from "../review/models/DiffScope";
 import type { LinkedPbi } from "../review/models/LinkedPbi";
+import { checksMessageBlock } from "../reviewChecks/checksMessageBlock";
+import type { CheckReport } from "../reviewChecks/models/CheckReport";
 import type { BetterReviewContext } from "./models/BetterReviewContext";
 import type { ReviewMode } from "./models/ReviewMode";
 import type { ReviewerNote } from "./models/ReviewerNote";
@@ -17,7 +19,7 @@ const MAX_WEIGHED_CHARS = 300;
 
 // The first message (source S0): the PR, the mode with its anchor, each linked PBI in full, the repo's review rules,
 // earlier comments with the user's answers, the other reviewers' threads and the research asked for earlier.
-export function buildBetterReviewMessage(context: BetterReviewContext, checkout: PullRequestCheckout, scope: DiffScope, mode: ReviewMode, outdatedIds: string[], triggerThreads: number[] | null = null): string {
+export function buildBetterReviewMessage(context: BetterReviewContext, checkout: PullRequestCheckout, scope: DiffScope, mode: ReviewMode, outdatedIds: string[], triggerThreads: number[] | null = null, checks: CheckReport | null = null): string {
   const { pr } = context;
 
   return [
@@ -34,6 +36,7 @@ export function buildBetterReviewMessage(context: BetterReviewContext, checkout:
     ].join("\n"),
     `<description>\n${pr.descriptionMd?.trim() || "(none)"}\n</description>`,
     modeBlock(context, scope, mode, triggerThreads),
+    checksMessageBlock(checks),
     pbisBlock(context),
     rulesBlock(context),
     `<earlier-comments>\n${context.earlierComments.map((comment) => commentBlock(comment, outdatedIds, mode)).join("\n\n") || "none: this is the first review"}\n</earlier-comments>`,

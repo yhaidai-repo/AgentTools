@@ -1,7 +1,6 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { RESTORE_CALL_TIMEOUT_MS } from "@powerloom/sandbox";
-import { runOwnerPrefix } from "../devHubTools";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { DiffFile } from "../review/models/DiffFile";
 import { reviewCheckoutsRoot } from "../review/reviewCheckouts";
@@ -9,6 +8,7 @@ import { RunSandboxHandle } from "../sandbox/RunSandboxHandle";
 import type { CheckReport } from "./models/CheckReport";
 import type { CheckRunRequest } from "./models/CheckRunRequest";
 import type { ReviewChecksInput } from "./models/ReviewChecksInput";
+import { checksOwner } from "./checksOwner";
 import { openCheckSandbox } from "./openCheckSandbox";
 import { runChecks } from "./runChecks";
 
@@ -37,7 +37,7 @@ export async function runReviewChecks(deps: AgentDeps, input: ReviewChecksInput)
   const baseParent = join(reviewCheckoutsRoot(deps, input.runId), "base");
   const basePath = join(baseParent, input.repo.name);
 
-  handle.identify({ owner: `${runOwnerPrefix()}checks-${input.runId}`, ttlMinutes: sandboxMinutes(input) });
+  handle.identify({ owner: checksOwner(input.runId), ttlMinutes: sandboxMinutes(input) });
 
   try {
     await deps.repoCache.checkoutCommit(input.repo, input.checkout.mergeBase, basePath);

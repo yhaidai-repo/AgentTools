@@ -74,6 +74,7 @@ async function runWith(options: { comments?: CommentRow[]; threads?: AdoPrThread
     scope: { reviewed: files, skipped: [] },
     mode: options.mode ?? { kind: "follow-up", baseCommit: BASE },
     fullPatches: new Map(files.map((entry) => [entry.path, `${entry.patch}\nFULL`])),
+    checks: null,
     triggerThreads: null,
     outdatedIds: options.outdated ?? [],
     repos: noRepos(),
@@ -310,7 +311,7 @@ describe("Better Review summary and prompt", () => {
   it("starts from the shared framework", async () => {
     const prompt = await loadPrompt("better-review", { team: "Core" });
 
-    assert.match(prompt.version, /^v6\+framework\./);
+    assert.match(prompt.version, /^v7\+framework\./);
     assert.match(prompt.text, /## How you work/);
     assert.match(prompt.text, /Better Review of the Core team/);
   });
@@ -433,6 +434,20 @@ describe("code rules: categories, scope, examples and replies", () => {
     assert.match(message, /<code-rules>/);
     assert.match(message, /# Rules of Repo \(code-rules\/Repo\.md\)\n\n## Naming\n\n### RV-001/);
     assert.match(message, /# Global rules, every repo of the vault \(code-rules\/global\.md\)\n\n## Naming\n\n### GR-001/);
+  });
+});
+
+describe("compiler and analyzer checks in the first message", () => {
+  it("puts what the PR adds after the review mode, only when the checks ran", async () => {
+    const run = await runWith({});
+    const report = { checks: [{ name: "build", skipped: null, added: 1, truncated: false }], findings: [{ path: "src/a.ts", line: 3, severity: "warning" as const, id: "W1", message: "unused" }], omitted: 0, notes: [] };
+    const without = buildBetterReviewMessage(run.context!, run.checkout!, { reviewed: [], skipped: [] }, run.mode, []);
+    const message = buildBetterReviewMessage(run.context!, run.checkout!, { reviewed: [], skipped: [] }, run.mode, [], null, report);
+
+    assert.ok(!without.includes("<compiler-checks>"));
+    assert.ok(message.indexOf("</review-mode>") < message.indexOf("<compiler-checks>"));
+    assert.ok(message.indexOf("<compiler-checks>") < message.indexOf("<linked-pbis>"));
+    assert.ok(message.includes("- src/a.ts:3 warning W1: unused"));
   });
 });
 

@@ -10,13 +10,13 @@ describe("savedCommandsMessage", () => {
   it("does not say coding runs use the commands when only checks were saved", () => {
     const message = savedCommandsMessage({ ...NONE, checks: CHECKS });
 
-    assert.equal(message, "Saved. Reviews will run the checks once that part is built.");
+    assert.equal(message, "Saved. Reviews run the checks when the Better Review agent's Config grants Run compiler and analyzer checks.");
     assert.doesNotMatch(message, /coding run/);
   });
 
   it("names coding runs for a build or test, and the checks too when both are saved", () => {
     assert.equal(savedCommandsMessage({ ...NONE, build: "make" }), "Saved. The next coding run on this repo builds and tests with them.");
-    assert.match(savedCommandsMessage({ ...NONE, test: "make test", checks: CHECKS }), /coding run.*Reviews will run the checks/);
+    assert.match(savedCommandsMessage({ ...NONE, test: "make test", checks: CHECKS }), /coding run.*Reviews run the checks/);
   });
 
   it("says no commands were saved when everything is empty", () => {
