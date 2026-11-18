@@ -139,6 +139,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolHints>> = {
   "mongo_aggregate": { readOnly: true },
   "mongo_describe": { readOnly: true },
   "mongo_find": { readOnly: true },
+  "mongo_write": { destructive: true },
   "open_repo": { readOnly: false },
   "operations_saveSettings": { readOnly: false },
   "pbi_attach": { readOnly: false },

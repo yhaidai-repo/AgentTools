@@ -100,12 +100,12 @@ async function settle(call: Promise<OutsideToolResult>): Promise<OutsideToolResu
 
 export function outcomeOf(result: OutsideToolResult): { outcome: DataAccessOutcome; reason: string | null } {
   if (result.refusal) {
-    return { outcome: "refused", reason: result.refusal };
+    return { outcome: "refused", reason: (result.logReason ?? result.refusal).slice(0, MAX_ERROR_CHARS) };
   }
 
   if (result.denied) {
-    return { outcome: "denied", reason: result.text.slice(0, MAX_ERROR_CHARS) };
+    return { outcome: "denied", reason: (result.logReason ?? result.text).slice(0, MAX_ERROR_CHARS) };
   }
 
-  return result.isError ? { outcome: "failed", reason: result.text.slice(0, MAX_ERROR_CHARS) } : { outcome: "ok", reason: result.note?.slice(0, MAX_ERROR_CHARS) ?? null };
+  return result.isError ? { outcome: "failed", reason: (result.logReason ?? result.text).slice(0, MAX_ERROR_CHARS) } : { outcome: "ok", reason: result.note?.slice(0, MAX_ERROR_CHARS) ?? null };
 }

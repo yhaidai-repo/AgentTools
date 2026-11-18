@@ -1,10 +1,10 @@
-# Local Mongo: provisioned MongoDB servers on this PC (stage 1)
+# Local Mongo: provisioned MongoDB servers on this PC (stages 1 and 2)
 
 Agents with the `localMongo` grant can read a MongoDB that PowerLoom itself runs on this PC, with the Mongo tools they already
-have (`mongo_describe`, `mongo_find`, `mongo_aggregate`). It is built like Local SQL (`local-sql-provisioning.md`): the sandbox
+have (`mongo_describe`, `mongo_find`, `mongo_aggregate`), and change it with `mongo_write`. It is built like Local SQL (`local-sql-provisioning.md`): the sandbox
 service starts the containers, a vault setting holds the connections, and the host of a connection is checked on save and on
-every use. Stage 2 adds `mongo_write` (one transaction, a dry run that really rolls back, logged) behind the same grant; stage 3
-copies data in from a Read Azure Mongo account. Neither is built yet.
+every use. `mongo_write` (stage 2, below) runs one transaction with a dry run that really rolls back, logged, behind the same grant;
+stage 3 copies data in from a Read Azure Mongo account and is not built yet.
 
 ## How it is built
 - **Sandbox service** (`apps/sandbox/src/mongolocal`): routes under `/mongo-local` (bearer `SANDBOX_TOKEN`): `POST /mongo-local`
@@ -52,6 +52,36 @@ A typed connection string that names `localhost` works for programs on this PC b
 Grant `localMongo` ("Local Mongo (a MongoDB on this PC)"): off for every agent and the chat, ticked per agent in Config, blocked
 in agent sessions. The Mongo tools list the agent's Read Azure accounts (with `readMongo`) and its local connections (with
 `localMongo`) together; calls are logged like any Mongo read.
+
+## `mongo_write` (stage 2)
+Tool in `packages/agents/src/localMongo/localMongoWriteTool.ts`, writer `MongoWriter` in `packages/mongo/src/writer`, behind the
+`localMongo` grant (the chat gets it only when its Config grants Local Mongo, like `sql_execute`).
+- **One call** = one connection, one database and an ordered list of operations: `insertMany`, `updateMany` (update operators
+  only), `replaceOne`, `deleteMany`. They run in ONE multi-document transaction (`snapshot` read concern, `majority` write
+  concern) that commits at the end, or is aborted for `dryRun: true` (a real rollback: the counts and inserted ids are reported,
+  nothing stays), or aborts whole when any operation fails.
+- **Guards**, all before anything is sent (`operationProblems.ts`): no empty filter on update, replace or delete; no `$where`,
+  `$function`, `$accumulator`, `$out` or `$merge` anywhere in a filter, update or replacement (the same operator set as the read
+  guard `mongoGuard`, `writeValueProblem`); no pipeline updates, no upsert; no field starting with `$` in a document; database
+  names a plain name and never `admin`, `local` or `config`; collection names a plain name and never `system.*`. Operations
+  are only the four kinds, so there is no drop, `dropDatabase`, user or role command to send.
+- **Caps** (`DEFAULT_MONGO_WRITE_LIMITS`): 20 operations and 1000 documents per call. The documents to insert are counted before
+  the call; the documents a filter reaches are counted after it ran, and a call over the cap is rolled back and refused.
+- **Host rule:** `MongoWriter` runs `LocalMongoHostGate.check` on every call and connects with the string it returns; a Read
+  Azure connection is not in the tool's connection list at all.
+- **Extended JSON:** ids and dates are written `{"$oid": "…"}` and `{"$date": "…"}`.
+- **Log:** every call, dry runs and refusals too, goes to the data access log through `defineOutsideTool` (kind `mongo`,
+  resource the connection, target `server/database`): the request keeps the operation kinds, collections, the shape of the filters
+  (fields and operators, every value shown as `?`), document counts and the names of the fields an update sets, cut at 500
+  characters; never a document or a value. A failed call is logged with the server's text without the `{…}` values it quotes
+  (a duplicate key error), while the agent gets the whole text.
+- **A failed commit:** an error from the commit itself is answered as an UNKNOWN result (the changes may have been applied: read
+  with `mongo_find` before running again), except an error the server labels as an aborted transaction. Everything that fails
+  before the commit has aborted the transaction ("Nothing was changed"). A standalone server is answered with the need for a
+  one-node replica set.
+- **Empty filter** is a syntactic check: a filter that matches everything anyway passes, and the cap and `dryRun` are the defence.
+- **Tests:** `MongoWriter.docker.test.ts` (opt-in: `MONGO_WRITER_DOCKER_IT=1`, a throwaway `mltest-writer` replica set) proves
+  commit, dry-run rollback, rollback after a failure mid-list, the refusals and the cap.
 
 ## Settings
 Compose: the sandbox service gets `MONGO_LOCAL_IMAGE`, `MONGO_LOCAL_MEMORY_MB` (default 1024), `MONGO_LOCAL_NETWORK` and

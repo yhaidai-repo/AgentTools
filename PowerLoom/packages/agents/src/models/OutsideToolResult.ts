@@ -9,6 +9,8 @@ export interface OutsideToolResult {
   images?: ToolImage[];
   /** A guard said no (read-only check, cap): the reason, logged as `refused`. */
   refusal?: string;
+  /** What the log keeps as the reason instead of the text, for a tool whose error text can quote data. */
+  logReason?: string;
   /** The outside system refused access (login, role, key): logged as `denied`. */
   denied?: boolean;
   /** What the log row should say about a call that worked anyway, e.g. the search engines that didn't respond. */
