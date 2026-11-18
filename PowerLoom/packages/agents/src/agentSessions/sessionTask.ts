@@ -14,6 +14,7 @@ export function sessionTask(origin: SessionOrigin, worker: string, message: stri
     id: `agent-session-of-run-${origin.parentRunId}`,
     kind: SESSION_KIND,
     pbiId: origin.pbiId,
+    flowExecutionId: null,
     parentId: null,
     title: `Agent session with ${origin.askerLabel}`,
     status: "in-progress",

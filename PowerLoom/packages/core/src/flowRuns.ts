@@ -45,7 +45,7 @@ export async function readFlowExecutionRuns(db: PowerLoomDb, executionId: string
     .from(agentRun)
     .innerJoin(localItem, eq(agentRun.itemId, localItem.id))
     .leftJoin(runResult, eq(runResult.runId, agentRun.id))
-    .where(eq(sql`${localItem.data}->>'flowExecutionId'`, executionId))
+    .where(eq(localItem.flowExecutionId, executionId))
     .orderBy(asc(agentRun.startedAt), asc(agentRun.id));
 
   return rows.map((row) => ({ ...row, outputs: row.outputs ?? [] }));

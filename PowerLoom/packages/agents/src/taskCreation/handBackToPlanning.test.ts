@@ -49,7 +49,7 @@ describe("an implementation run in a flow that hands the review's changes back t
 
     assert.equal(result.isError, undefined);
     assert.equal(saved[0].kind, "planning");
-    assert.deepEqual([saved[0].data.flowExecutionId, saved[0].data.flowNodeId, saved[0].parentId], ["FX-001", "build", "XT-7-002"]);
+    assert.deepEqual([saved[0].flowExecutionId, saved[0].data.flowNodeId, saved[0].parentId], ["FX-001", "build", "XT-7-002"]);
     assert.equal("runConfig" in saved[0].data, false);
     assert.deepEqual(runConfigOf(saved[0].data), DEFAULT_RUN_CONFIG);
   });

@@ -18,18 +18,18 @@ it("reads the runs of an execution's tasks with the result each wrote, the resul
 
   try {
     await admin.query(`create schema ${namespace}`);
-    await pool.query("create table local_item(id text primary key, pbi_id integer, kind text not null, title text not null, body text, data jsonb, created_at timestamptz not null default now())");
+    await pool.query("create table local_item(id text primary key, pbi_id integer, kind text not null, title text not null, body text, flow_execution_id text, data jsonb, created_at timestamptz not null default now())");
     await pool.query("create table agent_run(id bigserial primary key, stage text not null, item_id text, outcome text not null, error text, started_at timestamptz not null default now(), ended_at timestamptz, outputs jsonb)");
     await pool.query("create table task_estimate(id serial primary key, task_id text not null, human_hours numeric not null, agent_hours numeric, created_at timestamptz not null default now())");
     await pool.query("create table pbi_estimate(id serial primary key, pbi_id integer not null, human_hours numeric not null, agent_hours numeric, created_at timestamptz not null default now())");
     await pool.query("create table run_result(id serial primary key, run_id bigint, status text not null, body text not null)");
-    await pool.query(`insert into local_item(id, pbi_id, kind, title, body, data, created_at) values
-      ('T-1', null, 'planning', 'Plan it', null, '{"flowExecutionId":"FX-1","flowNodeId":"plan","key":"FX-1:plan"}', '2026-01-01'),
-      ('T-2', null, 'research', 'Research it', null, '{"flowExecutionId":"FX-1","flowNodeId":"plan"}', '2026-01-02'),
-      ('T-3', null, 'planning', 'Other execution', null, '{"flowExecutionId":"FX-2","flowNodeId":"plan"}', '2026-01-03'),
-      ('RT-1', null, 'research-result', 'Result', 'Found two options.', null, '2026-01-02 10:00'),
-      ('RT-2', null, 'research-result', 'Result', 'Second finding.', null, '2026-01-02 11:00'),
-      ('HT-1', null, 'human-task', 'Not a result', 'A question for you.', null, '2026-01-02 09:00')`);
+    await pool.query(`insert into local_item(id, pbi_id, kind, title, body, flow_execution_id, data, created_at) values
+      ('T-1', null, 'planning', 'Plan it', null, 'FX-1', '{"flowNodeId":"plan","key":"FX-1:plan"}', '2026-01-01'),
+      ('T-2', null, 'research', 'Research it', null, 'FX-1', '{"flowNodeId":"plan"}', '2026-01-02'),
+      ('T-3', null, 'planning', 'Other execution', null, 'FX-2', '{"flowNodeId":"plan"}', '2026-01-03'),
+      ('RT-1', null, 'research-result', 'Result', 'Found two options.', null, null, '2026-01-02 10:00'),
+      ('RT-2', null, 'research-result', 'Result', 'Second finding.', null, null, '2026-01-02 11:00'),
+      ('HT-1', null, 'human-task', 'Not a result', 'A question for you.', null, null, '2026-01-02 09:00')`);
     await pool.query(`insert into agent_run(id, stage, item_id, outcome, error, started_at, ended_at, outputs) values
       (1, 'planning', 'T-1', 'success', null, '2026-01-01 10:00', '2026-01-01 10:05', '["PBI-7-planning v2", "T-2"]'),
       (2, 'better-research', 'T-2', 'success', null, '2026-01-02 10:00', '2026-01-02 10:03', '["RT-1", "RT-2", "HT-1"]'),

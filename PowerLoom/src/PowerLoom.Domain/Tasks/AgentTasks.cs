@@ -57,6 +57,6 @@ public static class AgentTasks
     // left to close): one may run beside the PBI's own refinement.
     private static IQueryable<LocalItem> OpenTasks(PowerLoomDbContext db, string kind, int adoId)
     {
-        return db.LocalItems.FromSql($"select * from local_item where data -> 'bugs' is null and coalesce(data->>'flowExecutionId', '') = ''").Where(item => item.PbiId == adoId && item.Kind == kind && item.Assignee.StartsWith("agent:") && (item.Status == ItemStatus.Open || item.Status == ItemStatus.InProgress));
+        return db.LocalItems.FromSql($"select * from local_item where data -> 'bugs' is null and flow_execution_id is null").Where(item => item.PbiId == adoId && item.Kind == kind && item.Assignee.StartsWith("agent:") && (item.Status == ItemStatus.Open || item.Status == ItemStatus.InProgress));
     }
 }

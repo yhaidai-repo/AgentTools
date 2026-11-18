@@ -33,7 +33,7 @@ describe("an execution's items", () => {
   it("counts a finding of one of its tasks as waiting on you, like the items it created", () => {
     const order = orderOf();
 
-    assert.match(order, /h\.data->>'flowExecutionId' = "flow_execution"\."id" or \(h\.kind = 'finding' and exists \(select 1 from local_item p where p\.id = h\.parent_id/);
+    assert.match(order, /h\.flow_execution_id = "flow_execution"\."id"/);
   });
 });
 

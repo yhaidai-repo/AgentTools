@@ -7,6 +7,7 @@ export interface ItemListRow {
   title: string;
   heldBy: string[];
   data: unknown;
+  flowExecutionId: string | null;
   parentId: string | null;
   pbiId: number | null;
 }

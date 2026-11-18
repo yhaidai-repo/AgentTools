@@ -145,7 +145,7 @@ public static class TaskValidation
 
     private static IQueryable<LocalItem> PipelineOf(PowerLoomDbContext db, LocalItem task)
     {
-        return FlowTasks.ExecutionIdOf(task.Data) is { } executionId ? FlowTasks.OutsideExecution(db, executionId) : FlowTasks.OutsideFlows(db);
+        return task.FlowExecutionId is { } executionId ? FlowTasks.OutsideExecution(db, executionId) : FlowTasks.OutsideFlows(db);
     }
 
     private static string? UrlOf(string data)

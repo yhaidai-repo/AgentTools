@@ -55,7 +55,7 @@ export async function askAboutMissingFacts(db: PowerLoomDb, task: ItemRow, runId
   }
 
   const created = missingFactsTask(task, missing, earlier.length < MAX_ASSUMPTIONS);
-  const context = { pbiId: task.pbiId, vault: task.vault, parentTaskId: task.id, agent: ACTOR, runId, depth: 0, docsVault: task.vault, flow: flowMarkersOf(task.data), approval: approvalOfTask(task.data) };
+  const context = { pbiId: task.pbiId, vault: task.vault, parentTaskId: task.id, agent: ACTOR, runId, depth: 0, docsVault: task.vault, flow: flowMarkersOf(task), approval: approvalOfTask(task.data) };
   const [id] = await commitCreatedTasks(db, context, [created]);
 
   if (id === undefined) {

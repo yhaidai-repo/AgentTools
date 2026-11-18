@@ -55,7 +55,7 @@ describe("the In flow chips of a PBI", () => {
 
 describe("the flow tag of a task", () => {
   it("links the execution", () => {
-    const html = renderToStaticMarkup(createElement(FlowTag, { data: { flowExecutionId: "FX-001", flowNodeId: "plan" }, executionHref: href }));
+    const html = renderToStaticMarkup(createElement(FlowTag, { item: { flowExecutionId: "FX-001", data: { flowNodeId: "plan" } }, executionHref: href }));
 
     assert.match(html, /href="http:\/\/127\.0\.0\.1:3120\/executions\/FX-001"/);
     assert.match(html, />flow FX-001<\/a>$/);
@@ -63,10 +63,10 @@ describe("the flow tag of a task", () => {
   });
 
   it("is absent when there is no Flow app to link to", () => {
-    assert.equal(renderToStaticMarkup(createElement(FlowTag, { data: { flowExecutionId: "FX-001", flowNodeId: "plan" }, executionHref: () => "" })), "");
+    assert.equal(renderToStaticMarkup(createElement(FlowTag, { item: { flowExecutionId: "FX-001", data: { flowNodeId: "plan" } }, executionHref: () => "" })), "");
   });
 
   it("is absent on a task outside a flow", () => {
-    assert.equal(renderToStaticMarkup(createElement(FlowTag, { data: {}, executionHref: href })), "");
+    assert.equal(renderToStaticMarkup(createElement(FlowTag, { item: { flowExecutionId: null, data: {} }, executionHref: href })), "");
   });
 });

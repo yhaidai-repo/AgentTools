@@ -1074,6 +1074,10 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("data");
 
+                    b.Property<string>("FlowExecutionId")
+                        .HasColumnType("text")
+                        .HasColumnName("flow_execution_id");
+
                     b.Property<DateTime?>("HandedOnAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("handed_on_at");
@@ -1134,6 +1138,9 @@ namespace PowerLoom.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("local_item_pkey");
+
+                    b.HasIndex(new[] { "FlowExecutionId" }, "local_item_flow_execution_idx")
+                        .HasFilter("flow_execution_id is not null");
 
                     b.HasIndex(new[] { "Kind", "Status" }, "local_item_kind_status_idx");
 

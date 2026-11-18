@@ -65,7 +65,7 @@ async function runResultNote(db: PowerLoomDb, ref: ParsedRef): Promise<LocatedFi
     .from(runResult)
     .leftJoin(localItem, eq(localItem.id, runResult.taskId))
     .leftJoin(workItem, eq(workItem.adoId, runResult.pbiId))
-    .leftJoin(flowExecution, sql`${flowExecution.id} = ${localItem.data}->>'flowExecutionId'`)
+    .leftJoin(flowExecution, eq(flowExecution.id, localItem.flowExecutionId))
     .where(eq(runResult.runId, runId));
 
   if (!row) {

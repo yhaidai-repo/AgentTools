@@ -22,7 +22,7 @@ const definition: FlowDefinition = {
 function task(id: string, node: string, round: number, status: FlowTaskRow["status"]): FlowTaskRow {
   const key = round === 1 ? `FX-1:${node}` : `FX-1:${node}:r${round}`;
 
-  return { id, kind: node, status, assignee: "agent:x", parentId: null, data: { flowExecutionId: "FX-1", flowNodeId: node, key, flowRound: round }, runs: 0, lastRunId: null };
+  return { id, kind: node, status, assignee: "agent:x", parentId: null, data: { flowNodeId: node, key, flowRound: round }, runs: 0, lastRunId: null };
 }
 
 // The same cases as the backend's FlowLoopRounds: the round is the highest one a loop node has a task for, and the stop reason
@@ -46,7 +46,7 @@ describe("flowLoopRoundsOf", () => {
 
   it("says limit-reached when it closed in the last round, whether the deciding agent handed on or stopped", () => {
     const tasks = [task("T-1", "develop", 1, "done"), task("T-2", "review", 1, "done"), task("T-3", "develop", 2, "done"), task("T-4", "review", 2, "done")];
-    const handedOn = [...tasks, { ...task("T-5", "release", 1, "done"), data: { flowExecutionId: "FX-1", flowNodeId: "release", key: "FX-1:release" } }];
+    const handedOn = [...tasks, { ...task("T-5", "release", 1, "done"), data: { flowNodeId: "release", key: "FX-1:release" } }];
 
     assert.deepEqual(flowLoopRoundsOf("FX-1", definition, tasks).map((loop) => [loop.round, loop.stopReason]), [[2, "limit-reached"]]);
     assert.deepEqual(flowLoopRoundsOf("FX-1", definition, handedOn).map((loop) => [loop.round, loop.stopReason]), [[2, "limit-reached"]]);

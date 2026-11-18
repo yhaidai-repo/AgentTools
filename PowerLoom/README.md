@@ -187,7 +187,7 @@ always published, and an event no flow listens to is only recorded.
 - **Management runs are manual.** A run starts by a person (Run on a task, Prepare or plan a PBI, `task_create`, an agent's Run now,
   re-run) or by an agent in the pipeline (a task `hand_off` or `create_task` made). Agents' dispatch takes only tasks that exist
   because of a person or an agent (and your own task schedules, which you configured).
-- **Flow tasks stay out of Management's pipeline.** A task of a flow execution (`data.flowExecutionId`) stays in the task lists and on
+- **Flow tasks stay out of Management's pipeline.** A task of a flow execution (`local_item.flow_execution_id`) stays in the task lists and on
   the PBI page, but `AgentTasks.OpenTasks` (the one-per-PBI check of Prepare and `task_create`), the "Other agents' tasks" wait
   (`TaskValidation`) and the PBI's status derivation (`PbiStatusSync`) ignore it. A task of an execution waits only for work outside
   its own execution.

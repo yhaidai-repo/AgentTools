@@ -13,7 +13,7 @@ const databaseUrl = process.env.POWERLOOM_ACCESS_TEST_DATABASE_URL;
 
 const TABLES = [
   "create table work_item(ado_id integer primary key, vault text not null, vault_path text)",
-  "create table local_item(id text primary key, vault text not null, vault_path text, data jsonb)",
+  "create table local_item(id text primary key, vault text not null, vault_path text, flow_execution_id text, data jsonb)",
   "create table attachment(id serial primary key, pbi_id integer, item_id text, vault_path text)",
   "create table run_result(id serial primary key, run_id bigint, task_id text, pbi_id integer)",
   "create table flow_execution(id text primary key, vault text not null, flow_id text not null, pbi_id integer)",
@@ -37,12 +37,12 @@ const FILES = [
 async function seed(pool: Pool): Promise<void> {
   await pool.query("insert into work_item values (7, 'work', 'pbi/PBI-7-login/PBI-7.md'), (8, 'work', 'pbi/PBI-8-gone/PBI-8.md'), (9, 'work', null)");
   await pool.query(`insert into local_item values
-    ('RT-7-001', 'work', 'pbi/PBI-7-login/management/RT-7-001.md', null),
-    ('RT-7-002', 'work', 'pbi/PBI-7-login/flows/FL-3/FX-12/RT-7-002.md', '{"flowExecutionId":"FX-12"}'),
-    ('WT-004', 'work', 'tasks/WT-004.md', null),
-    ('RT-7-003', 'work', null, null),
-    ('RT-7-004', 'work', null, '{"flowExecutionId":"FX-12"}'),
-    ('WT-005', 'work', null, null)`);
+    ('RT-7-001', 'work', 'pbi/PBI-7-login/management/RT-7-001.md', null, null),
+    ('RT-7-002', 'work', 'pbi/PBI-7-login/flows/FL-3/FX-12/RT-7-002.md', 'FX-12', null),
+    ('WT-004', 'work', 'tasks/WT-004.md', null, null),
+    ('RT-7-003', 'work', null, null, null),
+    ('RT-7-004', 'work', null, 'FX-12', null),
+    ('WT-005', 'work', null, null, null)`);
   await pool.query("insert into attachment(id, pbi_id, item_id, vault_path) values (9, 7, 'RT-7-001', 'pbi/PBI-7-login/management/RT-7-001/attachments/ATT-9-ids.csv'), (10, null, 'WT-004', null)");
   await pool.query("insert into run_result(run_id, task_id, pbi_id) values (41, 'RT-7-001', 7), (50, 'WT-004', null), (60, null, 7), (70, 'RT-7-003', 7), (71, 'RT-7-004', 7), (72, 'WT-005', null)");
   await pool.query("insert into flow_execution values ('FX-12', 'work', 'FL-3', 7), ('FX-13', 'work', 'FL-3', null)");

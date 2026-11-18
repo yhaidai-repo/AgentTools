@@ -153,11 +153,11 @@ public sealed class BacklogTreeMover(PowerLoomDbContext db, BacklogFiles files, 
         return new BacklogMoveData(pbis, items, results, uploads, flows);
     }
 
-    // The two flow markers come out of the data column in the query, not the data itself.
+    // The execution comes from its column and the flow id out of the data column in the query, not the data itself.
     private Task<List<MoveItem>> ItemsAsync(string vault, CancellationToken cancellation)
     {
         return db.Database.SqlQuery<MoveItem>($"""
-            select id as "Id", kind as "Kind", pbi_id as "PbiId", vault_path as "VaultPath", nullif(data->>'flowExecutionId', '') as "ExecutionId", data->>'flowId' as "FlowId"
+            select id as "Id", kind as "Kind", pbi_id as "PbiId", vault_path as "VaultPath", flow_execution_id as "ExecutionId", data->>'flowId' as "FlowId"
             from local_item where vault = {vault} and pbi_id is not null
             """).ToListAsync(cancellation);
     }

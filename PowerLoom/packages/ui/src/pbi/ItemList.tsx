@@ -30,7 +30,7 @@ export function ItemList({ items, empty, hrefs, results = [] }: ItemListProps) {
           <span className={dotClass(item)} />
           <HrefLink href={hrefs.item(item)} className="id">{item.id}</HrefLink>
           <span className="item-title" title={item.title}>{item.title}</span>
-          <FlowTag data={item.data} executionHref={hrefs.execution} />
+          <FlowTag item={item} executionHref={hrefs.execution} />
           <span className="item-state">{stateText(item)}<ResultNote result={latestResult(item, results)} /></span>
           <HeldNote item={item} />
         </div>

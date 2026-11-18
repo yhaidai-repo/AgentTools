@@ -41,7 +41,7 @@ public sealed class BacklogLayout(PowerLoomDbContext db)
 
     public async Task<PbiPlaces> PlacesAsync(string pbiFolder, IReadOnlyList<LocalItem> items, CancellationToken cancellation)
     {
-        var executions = items.Select(item => FlowTasks.ExecutionIdOf(item.Data)).OfType<string>().Distinct().ToList();
+        var executions = items.Select(item => item.FlowExecutionId).OfType<string>().Distinct().ToList();
         var flows = await db.FlowExecutions.AsNoTracking().Where(execution => executions.Contains(execution.Id)).ToDictionaryAsync(execution => execution.Id, execution => execution.FlowId, cancellation);
 
         return new PbiPlaces(pbiFolder, flows);

@@ -47,7 +47,7 @@ export function ItemHeader({ page, hrefs, parts }: ItemHeaderProps) {
       <section className="pbi-hero">
         <div className="hero-top">
           <div className="hero-title">
-            <div className="hero-id"><span className="id">{item.id}</span><TaskKindTag kind={item.kind} /><FlowTag data={item.data} executionHref={hrefs.execution} /><TaskStatePill task={item} /></div>
+            <div className="hero-id"><span className="id">{item.id}</span><TaskKindTag kind={item.kind} /><FlowTag item={item} executionHref={hrefs.execution} /><TaskStatePill task={item} /></div>
             <h1 className="item-title-head"><PbiLinkedText text={item.title} hrefs={hrefs} /></h1>
           </div>
           <div className="hero-actions">

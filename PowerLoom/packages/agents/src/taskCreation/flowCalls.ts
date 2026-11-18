@@ -177,11 +177,10 @@ export function pinnedAgentOf(placement: FlowPlacement): string | null {
   return placement.kind === "pinned" ? assigneeOfAgent(placement.agent) : null;
 }
 
-/** What makes the created task the node's own (the backend's FlowTaskData.Markers): execution, node, flow, key and the node's run config. */
+/** What makes the created task the node's own (the backend's FlowTaskData.Markers): node, flow, key and the node's run config; its execution is the column. */
 export function nodeMarkers(placement: Extract<FlowPlacement, { kind: "node" }>, flow: FlowMarkers): object {
   const { node, snapshot, round } = placement;
   const markers = {
-    flowExecutionId: flow.flowExecutionId,
     flowNodeId: node.id,
     flowId: snapshot.flowId,
     flowVersion: snapshot.flowVersion,

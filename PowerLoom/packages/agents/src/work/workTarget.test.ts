@@ -47,7 +47,7 @@ describe("workContentHash", () => {
   it("changes with the task's title or body and with nothing else, a stored doneWhen included", () => {
     const planned = workContentHash(taskTarget());
 
-    assert.equal(workContentHash(taskTarget({ data: { doneWhen: "One row per order", flowExecutionId: "FX-001" } })), planned);
+    assert.equal(workContentHash(taskTarget({ data: { doneWhen: "One row per order", flowNodeId: "plan" } })), planned);
     assert.equal(workContentHash(taskTarget({ data: { doneWhen: "A header too" } })), planned);
     assert.notEqual(workContentHash(taskTarget({ title: "Export invoices" })), planned);
     assert.notEqual(workContentHash(taskTarget({ body: "As JSON" })), planned);

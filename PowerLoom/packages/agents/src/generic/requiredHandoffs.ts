@@ -47,7 +47,7 @@ export async function askUserAboutMissingHandoffs(db: PowerLoomDb, task: ItemRow
 }
 
 function insertMissingHandoffsTask(db: PowerLoomDb, task: ItemRow, runId: number, title: string, kinds: string[]): Promise<string> {
-  const context = { pbiId: task.pbiId, vault: task.vault, parentTaskId: task.id, agent: ACTOR, runId, depth: 0, docsVault: task.vault, flow: flowMarkersOf(task.data) };
+  const context = { pbiId: task.pbiId, vault: task.vault, parentTaskId: task.id, agent: ACTOR, runId, depth: 0, docsVault: task.vault, flow: flowMarkersOf(task) };
   const human = missingHandoffsTask(task.id, kinds);
 
   return insertHumanTask(db, context, { title, body: renderHumanTaskBody(human), data: human });
