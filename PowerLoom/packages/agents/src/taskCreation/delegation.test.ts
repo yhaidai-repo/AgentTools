@@ -5,7 +5,7 @@ import type { DuplicateGuard } from "../DuplicateGuard";
 import { ReadLog } from "../evidence/ReadLog";
 import { buildFirstMessage } from "../generic/runGenericTask";
 import { noRepos } from "../repos/openRepos";
-import { commitCreatedTasks } from "./commitCreatedTasks";
+import { itemsOf } from "./fakeFlowDb";
 import { createHandOffTool } from "../handoff/handOffTool";
 import { createTaskTool } from "./createTaskTool";
 import type { CreatedTask } from "./models/CreatedTask";
@@ -32,13 +32,10 @@ for (const assignee of ["docs", "user", "research", "planning", "test", "custom-
     });
     assert.notEqual(accepted.isError, true);
     assert.equal(tasks[0].docPath, "shop/returns.md");
-    let saved: Record<string, any> | undefined;
     const db = {
-      execute: async () => ({ rows: [{ id: "WT-001" }] }),
-      insert: (table: unknown) => ({ values: async (value: Record<string, any>) => { if (table === localItem) saved = value; } }),
       select: () => ({ from: () => ({ where: () => ({ orderBy: () => ({ limit: async () => [] }) }), innerJoin: () => ({ where: () => ({ orderBy: async () => [] }) }) }) }),
     } as unknown as PowerLoomDb;
-    await commitCreatedTasks(db, { pbiId: null, vault: "personal", docsVault: "personal", parentTaskId: "AT-1", agent: "synthetic", runId: 7, depth: 0 }, tasks);
+    const [saved] = await itemsOf(db, { pbiId: null, vault: "personal", docsVault: "personal", parentTaskId: "AT-1", agent: "synthetic", runId: 7, depth: 0 }, tasks);
     assert.ok(saved);
     assert.equal(saved.data.doneWhen, undefined);
     assert.equal(saved.data.goal, undefined);

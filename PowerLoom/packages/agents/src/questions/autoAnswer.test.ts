@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { localItem, statusHistory, type PowerLoomDb } from "@powerloom/db";
-import { commitCreatedTasks } from "../taskCreation/commitCreatedTasks";
-import { fakeFlowDb } from "../taskCreation/fakeFlowDb";
+import type { PowerLoomDb } from "@powerloom/db";
+import { createdTaskOutputs } from "../taskCreation/commitCreatedTasks";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { TaskCommitContext } from "../taskCreation/models/TaskCommitContext";
-import { approvalOfTask, autoChoiceOf, assumptionText, takeRecommended } from "./autoAnswer";
+import { answerSpecOf, approvalOfTask, autoChoiceOf, assumptionText } from "./autoAnswer";
 
 const OPTIONS = ["Enable the planning workspace", "Leave it off"];
 
@@ -37,52 +36,34 @@ describe("a question created on an Auto flow", () => {
   const question = { assignee: "user", kind: "question", title: "Enable the planning workspace for DT-1-002?", goal: "Enable it?", reason: "Planning needs it", options: OPTIONS, recommended: OPTIONS[0], safeToAssume: true, evidence: [], dependsOn: [], steps: [], docPath: null, handoff: null, form: null, doneWhen: "", outOfScope: null, effort: "lookup", blocking: false } as unknown as CreatedTask;
   const context: TaskCommitContext = { pbiId: 7, vault: "work", docsVault: "work", parentTaskId: "XT-7-001", agent: "planner", runId: 11, depth: 0 };
 
+  const itemOf = async (approval: "auto" | "ask", task: object) => {
+    const [output] = await createdTaskOutputs({} as PowerLoomDb, { ...context, approval }, [task as CreatedTask]);
+
+    return (output.payload as { items: { kind: string; autoAnswer: { resolution: string; data: { assumption: { option: string }; answer: { by: string } } } | null }[] }).items[0];
+  };
+
   it("is answered with the recommended option and recorded as an assumption", async () => {
-    const { db, saved, updated } = fakeFlowDb({ definition: { nodes: [], edges: [] } });
+    const item = await itemOf("auto", question);
 
-    await commitCreatedTasks(db, { ...context, approval: "auto" }, [question]);
-
-    assert.equal(saved[0].kind, "question");
-
-    const written = updated.map((entry) => entry as unknown as { data?: { assumption?: { option: string }; answer?: { by: string } }; resolution?: string; status?: string });
-    const assumption = written.find((entry) => entry.data?.assumption);
-
-    assert.equal(assumption?.data?.assumption?.option, OPTIONS[0]);
-    assert.equal(assumption?.data?.answer?.by, "auto");
-    assert.equal(assumption?.resolution, assumptionText(OPTIONS[0]));
-    assert.equal(written.some((entry) => entry.status === "answered"), true);
+    assert.equal(item.kind, "question");
+    assert.equal(item.autoAnswer?.data.assumption.option, OPTIONS[0]);
+    assert.equal(item.autoAnswer?.data.answer.by, "auto");
+    assert.equal(item.autoAnswer?.resolution, assumptionText(OPTIONS[0]));
   });
 
   it("stays open for a person when the flow asks, or when the question has no recommendation", async () => {
-    const asked = fakeFlowDb({ definition: { nodes: [], edges: [] } });
-    const unrecommended = fakeFlowDb({ definition: { nodes: [], edges: [] } });
-
-    await commitCreatedTasks(asked.db, { ...context, approval: "ask" }, [question]);
-    await commitCreatedTasks(unrecommended.db, { ...context, approval: "auto" }, [{ ...question, recommended: null }]);
-
-    assert.equal(asked.updated.length, 0);
-    assert.equal(unrecommended.updated.length, 0);
+    assert.equal((await itemOf("ask", question)).autoAnswer, null);
+    assert.equal((await itemOf("auto", { ...question, recommended: null })).autoAnswer, null);
   });
 });
 
-describe("takeRecommended", () => {
-  it("writes the answer, the resolution and the answered status in the item's history", async () => {
-    const writes: { table: unknown; value: Record<string, unknown> }[] = [];
-    const db = {
-      select: () => ({ from: () => ({ where: async () => [{ data: { why: "Planning needs it" } }] }) }),
-      update: (table: unknown) => ({ set: (value: Record<string, unknown>) => ({ where: async () => { writes.push({ table, value }); } }) }),
-      insert: (table: unknown) => ({ values: async (value: Record<string, unknown>) => { writes.push({ table, value }); } }),
-      transaction: async (work: (tx: unknown) => Promise<void>) => work(db),
-    } as unknown as PowerLoomDb;
+describe("answerSpecOf", () => {
+  it("gives the answer, the assumption and the resolution PowerLoom applies with the answered status", () => {
+    const spec = answerSpecOf("auto", { options: OPTIONS, recommended: OPTIONS[0], safeToAssume: true })!;
 
-    await takeRecommended(db, "Q-7-001", OPTIONS[0], 11);
-
-    const item = writes.filter((write) => write.table === localItem).map((write) => write.value);
-
-    assert.equal(item[0].resolution, assumptionText(OPTIONS[0]));
-    assert.deepEqual((item[0].data as { why: string }).why, "Planning needs it");
-    assert.equal(item[1].status, "answered");
-    assert.deepEqual(writes.filter((write) => write.table === statusHistory).map((write) => [write.value.toStatus, write.value.actor]), [["answered", "auto"]]);
+    assert.equal(spec.resolution, assumptionText(OPTIONS[0]));
+    assert.deepEqual((spec.data as { assumption: object }).assumption, { option: OPTIONS[0], by: "auto" });
+    assert.equal(answerSpecOf("ask", { options: OPTIONS, recommended: OPTIONS[0], safeToAssume: true }), null);
   });
 });
 

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { startFindingSubmit } from "../findings";
 import type { Command } from "../models/Command";
 import type { SubmitFindingRequest } from "../models/SubmitFindingRequest";
 import { recordContextFields, recordContextInput } from "./recordContext";
@@ -24,7 +23,7 @@ export const submitFindingCommand: Command<SubmitFindingRequest, { itemId: strin
     options: z.array(z.string()).default([]).describe("The options of a question"),
   }),
   async run(context, input) {
-    const started = await startFindingSubmit(context.db, { ...input, ...recordContextFields(context, input.context) });
+    const started = await context.powerloom.startFindingSubmit({ ...input, ...recordContextFields(context, input.context) });
 
     if (!started.ok) {
       return started;

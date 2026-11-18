@@ -1,10 +1,8 @@
-import { vaultOfPbiSql } from "@powerloom/core";
-import { localItem, type PowerLoomDb, type workItem } from "@powerloom/db";
-import { eq } from "drizzle-orm";
+import type { localItem, workItem } from "@powerloom/db";
 import type { AgentDeps } from "../models/AgentDeps";
-import { nextId } from "../taskCreation/commitCreatedTasks";
+import { commitRunOutputs } from "../outputs/commitRunOutputs";
+import type { RunStep } from "../outputs/models/RunStep";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
-import { addRunOutputs } from "../tasks/runOutputs";
 import type { TestReport } from "./models/TestReport";
 import { renderTestReport, resolveNewIds } from "./renderTestReport";
 
@@ -26,23 +24,22 @@ export async function commitTestReport(
   draft: { report: TestReport },
   created: { tasks: CreatedTask[]; taskIds: string[] },
   extra: { commits: Record<string, string>; docsRead: string[]; docsVault: string },
+  step: RunStep = { rootRunId: runId, stepKey: "test-report" },
+  fetcher?: typeof fetch,
 ): Promise<{ blocking: string[] }> {
-  const { db } = deps;
   const report = withResolvedIds(draft.report, created.taskIds);
   const data = { report, reportVersion: REPORT_VERSION, next: { taskIds: created.taskIds, reason: report.nextReason }, commits: extra.commits, docsRead: extra.docsRead };
-  const reportId = await insertReport(db, task, pbi?.adoId ?? null, runId, renderTestReport(report, created.taskIds), data);
-  await addRunOutputs(db, runId, [reportId]);
+
+  await commitRunOutputs(deps.powerloomUrl, runId, step, [{ kind: "items", payload: { executionId: null, items: [reportItem(task, pbi?.adoId ?? null, renderTestReport(report, created.taskIds), data)] } }], fetcher);
 
   return { blocking: report.status === "complete" ? [] : blockingIds(created.tasks, created.taskIds) };
 }
 
-async function insertReport(db: PowerLoomDb, task: ItemRow, pbiId: number | null, runId: number, body: string, data: object): Promise<string> {
-  const id = await nextId(db, "TR", pbiId);
-  const vault = pbiId === null ? task.vault : vaultOfPbiSql(pbiId);
-
-  await db.insert(localItem).values({ id, kind: "test-report", pbiId, vault, parentId: task.id, title: `Test report: ${task.title}`.slice(0, 120), status: "final", assignee: ACTOR, body, data, createdByRun: runId });
-
-  return id;
+// The report (TR, numbered across the app for a task without a PBI), final, under the task.
+function reportItem(task: ItemRow, pbiId: number | null, body: string, data: object) {
+  return {
+    prefix: "TR", pbiId, kind: "test-report", vault: pbiId === null ? task.vault : null, parentId: task.id, title: `Test report: ${task.title}`.slice(0, 120), status: "final", assignee: ACTOR, body, data, output: true, createdByRun: true,
+  };
 }
 
 function blockingIds(tasks: CreatedTask[], taskIds: string[]): string[] {

@@ -94,7 +94,7 @@ async function reportAsHumanTask(context: TaskContext, task: ItemRow, runId: num
 
   const commitContext = { pbiId: null, vault: task.vault, parentTaskId: task.id, agent: context.agent.id, runId, depth: 0, docsVault: task.vault, flow: flowMarkersOf(task) };
 
-  return await insertHumanTask(db, commitContext, { title, body: input.description_md.trim(), data: {} });
+  return await insertHumanTask(context.deps.powerloomUrl, { rootRunId: runId, stepKey: `report-bug:${identityOf(context, task, task.id, input)}` }, commitContext, { title, body: input.description_md.trim(), data: {} });
 }
 
 function identityOf(context: TaskContext, task: ItemRow, parent: string, input: Input): string {

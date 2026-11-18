@@ -1,0 +1,18 @@
+import type { FlowMarkers } from "@powerloom/core";
+import type { TaskCommitContext } from "./models/TaskCommitContext";
+
+// A task created inside a flow execution carries the execution (the item's column, `flowExecutionId` of the spec) and the node (its data) of the
+// task that created it (PowerLoom Flow phase 2): the Flow app shows it with the execution, and the engine waits for it to close before the
+// execution is done.
+export function flowData(context: TaskCommitContext): Partial<Pick<FlowMarkers, "flowNodeId">> {
+  return context.flow ? { flowNodeId: context.flow.flowNodeId } : {};
+}
+
+export function flowExecutionIdOf(context: TaskCommitContext): string | null {
+  return context.flow?.flowExecutionId ?? null;
+}
+
+// A task created for something other than a node of the flow (a plain task, a human task or a question under a loop's node) stays in the round of the task that made it.
+export function inheritedRound(context: TaskCommitContext): { flowRound?: number } {
+  return context.flow?.flowRound ? { flowRound: context.flow.flowRound } : {};
+}

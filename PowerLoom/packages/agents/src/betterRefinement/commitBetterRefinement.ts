@@ -1,9 +1,6 @@
-import type { PowerLoomDb } from "@powerloom/db";
-import { recommendPbiSkills } from "../outputs/recommendPbiSkills";
-import { commitRelevantPages } from "../relevantPages";
-import { insertRefinement } from "../refinement/commitRefinement";
-import { confirmRepos } from "../refinement/confirmRepos";
-import { handOnRefinement } from "../refinement/refinementFollowUp";
+import type { RunOutput } from "../outputs/models/RunOutput";
+import { pagesOutput } from "../relevantPages";
+import { followUpItem } from "../refinement/refinementFollowUp";
 import type { RefinementFollowUp } from "../refinement/models/RefinementFollowUp";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import { USER } from "../taskCreation/taskTargets";
@@ -14,31 +11,36 @@ const NEW_TASK = /new:(\d+)/g;
 
 type Refinement = NonNullable<BetterRefinementDraft["refinement"]>;
 
-// Writes a run's refinement (stage 2b, 2026-10-23: a granted writer, so the toolset has written the tasks and drafts
-// already; blockers point at the tasks): the refinement version with its details, the repo confirmation, skills and
-// pages, and the follow-up refinement when it handed work to the user (not after a budget stop: the user Re-runs that),
-// handed on to with a continue hand-off. Returns what it wrote, for the run's outputs.
-export async function commitBetterRefinement(
-  db: PowerLoomDb,
+// The outputs of a run's refinement (stage 2b, 2026-10-23: a granted writer; blockers point at the tasks), for PowerLoom to write in
+// one step with the tasks the run created (KI-017: a save that fails takes them back): the refinement version with its details, the
+// repo confirmation, the follow-up refinement when it handed work to the user (not after a budget stop: the user Re-runs that),
+// handed on to with a continue hand-off, the recommended skills (they replace the PBI's list only until the user saved one) and the pages.
+export function refinementOutputs(
   task: { id: string; pbiId: number; vault: string },
   runId: number,
   draft: { refinement: Refinement; pages: BetterRefinementDraft["pages"] },
   created: { tasks: CreatedTask[]; taskIds: string[] },
-  extra: { agent: string; docsRead: string[]; documented: Map<string, string>; docsVault: string; stoppedEarly: boolean; powerloomUrl: string },
-): Promise<string[]> {
+  extra: { agent: string; docsRead: string[]; documented: Map<string, string>; docsVault: string; stoppedEarly: boolean },
+): RunOutput[] {
   const refinement = withTaskIds(draft.refinement, created.taskIds);
-  const version = await insertRefinement(db, task.pbiId, runId, refinement, extra.docsRead);
-  const repoQuestionIds = await confirmRepos(db, task.pbiId, runId, refinement.repos.map((repo) => repo.name), extra.documented);
-  const followUp = followUpOf(task, runId, created.tasks, created.taskIds);
-  const followUpId = extra.stoppedEarly ? null : await handOnRefinement(db, followUp, extra.agent, version);
+  const followUp = extra.stoppedEarly ? null : followUpItem(followUpOf(task, runId, created.tasks, created.taskIds), extra.agent);
 
-  await recommendPbiSkills(extra.powerloomUrl, task.pbiId, refinement.skills);
-  await commitRelevantPages(extra.powerloomUrl, task.pbiId, draft.pages, "refinement");
-
-  return [`PBI-${task.pbiId}-refinement v${version}`, ...repoQuestionIds, ...(followUpId ? [followUpId] : [])];
+  return [
+    { kind: "refinement", payload: refinementPayload(task.pbiId, refinement, extra.docsRead) },
+    { kind: "repo-confirmation", payload: { pbiId: task.pbiId, names: refinement.repos.map((repo) => repo.name), documented: Object.fromEntries(extra.documented) } },
+    ...(followUp ? [{ kind: "items", payload: { executionId: null, items: [followUp] } }] : []),
+    { kind: "pbi-skills", payload: { adoId: task.pbiId, skills: refinement.skills.map(({ name, reason }) => ({ name, reason })) } },
+    pagesOutput(task.pbiId, draft.pages, "refinement"),
+  ];
 }
 
-// `taskIds` are the created tasks' ids, in the order of `tasks`.
+function refinementPayload(pbiId: number, refinement: Refinement, docsRead: string[]): object {
+  const { summary, scopeIn, scopeOut, acGaps, dependencies, repos, assumptions, relevantDocs, skills } = refinement;
+
+  return { pbiId, summary, scopeIn, scopeOut, acGaps, dependencies, repos, assumptions, relevantDocs, docsRead, skills, details: refinement.details ?? null };
+}
+
+// `taskIds` are the created tasks' ids (or `new:<n>` while PowerLoom has not numbered them), in the order of `tasks`.
 export function followUpOf(task: { id: string; pbiId: number }, runId: number, tasks: CreatedTask[], taskIds: string[]): RefinementFollowUp & { taskId: string } {
   const idsFor = (assignee: string) => taskIds.filter((_, index) => tasks[index].assignee === assignee);
 

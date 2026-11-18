@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import type { localItem } from "@powerloom/db";
+import { afterEach, describe, it, mock } from "node:test";
+import type { localItem, PowerLoomDb } from "@powerloom/db";
+import { fakePowerLoom } from "../outputs/fakePowerLoom";
 import type { ResultDraft } from "../result/models/ResultDraft";
-import { fakeFlowDb } from "../taskCreation/fakeFlowDb";
 import { askAboutMissingFacts, factsOfResult, missingFactsOf, missingFactsTask, summaryOfResult } from "./missingFacts";
 
 type ItemRow = typeof localItem.$inferSelect;
@@ -46,22 +46,42 @@ describe("the question a blocked run with nothing to wait for becomes (KI-016, W
 
   const row = { id: "AT-7-001", pbiId: 7, vault: "work", data: {} } as unknown as ItemRow;
 
-  it("creates the question under the task, answered at once on an Auto flow", async () => {
-    const { db, saved, updated } = fakeFlowDb({ definition: { nodes: [], edges: [] } });
+  afterEach(() => mock.restoreAll());
 
-    const asked = await askAboutMissingFacts(db, { ...row, data: { runConfig: { approval: "auto" } } } as ItemRow, 11, missingFactsOf(BLOCKED));
+  // The earlier questions of the task (none), then the status the created question has once PowerLoom wrote it.
+  function questionsDb(statusAfterCommit: string) {
+    const answers = [[], [{ status: statusAfterCommit }]];
+    const db = { select: () => ({ from: () => ({ where: async () => answers.shift() }) }) } as unknown as PowerLoomDb;
 
-    assert.equal(asked !== null, true);
-    assert.deepEqual([saved[0].kind, saved[0].parentId, saved[0].title], ["question", "AT-7-001", "AT-7-001 lacks facts to go on"]);
-    assert.equal(updated.some((entry) => (entry as { data?: { assumption?: unknown } }).data?.assumption !== undefined), true);
+    const powerloom = fakePowerLoom({ results: [{ ids: ["Q-7-002"], created: [true] }] });
+
+    mock.method(globalThis, "fetch", powerloom.fetcher);
+
+    return { db, powerloom };
+  }
+
+  function sentItems(powerloom: ReturnType<typeof fakePowerLoom>) {
+    return (powerloom.steps[0].outputs[0].payload as { items: Record<string, any>[] }).items;
+  }
+
+  it("sends the question under the task with the answer PowerLoom applies at once on an Auto flow", async () => {
+    const { db, powerloom } = questionsDb("answered");
+
+    const asked = await askAboutMissingFacts({ db, powerloomUrl: "http://powerloom.test" }, { ...row, data: { runConfig: { approval: "auto" } } } as ItemRow, 11, missingFactsOf(BLOCKED));
+    const [item] = sentItems(powerloom);
+
+    assert.deepEqual(asked, { id: "Q-7-002", isAnswered: true });
+    assert.deepEqual([item.kind, item.parentId, item.title], ["question", "AT-7-001", "AT-7-001 lacks facts to go on"]);
+    assert.equal(item.autoAnswer.data.assumption.option, "Go on with stated assumptions");
   });
 
   it("leaves the question open for a person on an Ask flow", async () => {
-    const { db, saved, updated } = fakeFlowDb({ definition: { nodes: [], edges: [] } });
+    const { db, powerloom } = questionsDb("open");
 
-    await askAboutMissingFacts(db, row, 11, missingFactsOf(BLOCKED));
+    const asked = await askAboutMissingFacts({ db, powerloomUrl: "http://powerloom.test" }, row, 11, missingFactsOf(BLOCKED));
 
-    assert.equal(saved.length, 1);
-    assert.equal(updated.length, 0);
+    assert.equal(sentItems(powerloom).length, 1);
+    assert.equal(sentItems(powerloom)[0].autoAnswer, null);
+    assert.equal(asked?.isAnswered, false);
   });
 });

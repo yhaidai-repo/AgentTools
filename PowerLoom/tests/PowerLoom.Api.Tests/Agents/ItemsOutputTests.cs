@@ -1,0 +1,452 @@
+using System.Net;
+using System.Text.Json;
+using Alba;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Features.Agents.RunOutputs.Models;
+using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
+using PowerLoom.Persistence.Enums;
+using PowerLoom.Persistence.Items;
+
+namespace PowerLoom.Api.Tests.Agents;
+
+// Single write API, stage 1b: the items a run commits (tasks, questions, human tasks, findings, hand-offs, follow-ups, refinement,
+// repo questions) are numbered and placed by PowerLoom, in one step per run, atomic and journaled.
+[Collection(PowerLoomCollection.Name)]
+public sealed class ItemsOutputTests(PowerLoomHost host)
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    [Fact]
+    public async Task Tasks_are_numbered_per_pbi_in_order_and_a_later_one_names_an_earlier_one_by_alias()
+    {
+        var (runId, parent) = await SeedAsync(780001);
+        var answer = await PostAsync(runId, Step(runId, "tasks", Items(Agent("new:1", 780001, parent, "research", "AT", []), Agent("new:2", 780001, parent, "planning", "DT", ["new:1"]))));
+        var ids = IdsOf(answer);
+
+        Assert.Equal(["AT-780001-001", "DT-780001-001"], ids);
+        Assert.Equal(["AT-780001-001"], DependsOn(await LoadAsync(ids[1])));
+        Assert.Equal(ids, answer.Lines);
+        Assert.Equal(parent, (await LoadAsync(ids[0])).ParentId);
+        Assert.Equal(runId, (await LoadAsync(ids[0])).CreatedByRun);
+    }
+
+    [Fact]
+    public async Task A_repeated_step_returns_the_same_ids_and_writes_nothing_twice_and_a_refused_item_takes_the_step_back()
+    {
+        var (runId, parent) = await SeedAsync(780002);
+        var request = Step(runId, "tasks", Items(Agent("new:1", 780002, parent, "research", "AT", [])));
+
+        var first = await PostAsync(runId, request);
+        var again = await PostAsync(runId, Step(runId, "tasks", Items(Agent("new:1", 780002, parent, "research", "AT", []) with { Title = "Changed" })));
+
+        Assert.True(again.Replayed);
+        Assert.Equal(IdsOf(first), IdsOf(again));
+        Assert.Equal(1, await CountAsync($"select count(*) from local_item where pbi_id = 780002 and kind = 'research'"));
+
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(Step(runId, "refused", Items(Agent(null, 780002, parent, "research", "AT", []), Agent(null, 780002, parent, "research", "AT", []) with { Status = "nonsense" }))).ToUrl($"/api/runs/{runId}/outputs");
+            scenario.IgnoreStatusCode();
+        });
+
+        Assert.Equal(1, await CountAsync("select count(*) from local_item where pbi_id = 780002 and kind = 'research'"));
+    }
+
+    [Fact]
+    public async Task A_hand_off_is_recorded_with_its_item_and_a_question_on_auto_is_answered_and_closes_it()
+    {
+        var (runId, parent) = await SeedAsync(780003);
+        var question = Agent(null, 780003, parent, "question", "Q", []) with
+        {
+            Assignee = "human",
+            Handoff = new ItemHandoffSpec(parent, "planner", "question", "ask", "answer", "Which way?", Element(new { results = Array.Empty<string>(), items = Array.Empty<string>(), notes = Array.Empty<string>() })),
+            AutoAnswer = new ItemAutoAnswer("Auto: took the recommended option", Element(new { assumption = new { option = "A", by = "auto" }, answer = new { by = "auto" } })),
+        };
+
+        var ids = IdsOf(await PostAsync(runId, Step(runId, "question", Items(question))));
+        var item = await LoadAsync(ids[0]);
+
+        Assert.Equal(ItemStatus.Answered, item.Status);
+        Assert.Equal("Auto: took the recommended option", item.Resolution);
+        Assert.Contains("\"assumption\"", item.Data);
+        Assert.Equal("closed", await TextAsync($"select status from handoff where to_item_id = '{ids[0]}'"));
+        Assert.Equal(1, await CountAsync($"select count(*) from status_history where entity_id = '{ids[0]}' and to_status = 'answered' and actor = 'auto'"));
+    }
+
+    [Fact]
+    public async Task A_task_for_a_flow_node_is_made_once_and_the_next_hand_off_joins_it_waiting_for_the_sender_too()
+    {
+        var (runId, parent) = await SeedAsync(780004);
+        var (otherRun, otherParent) = await SeedAsync(780005, "RT");
+
+        await SeedItemAsync("PRED-780004-1", 780004, "{\"key\":\"pred-key\"}");
+
+        var node = Agent(null, 780004, parent, "planning", "DT", []) with { Waits = [parent], Flow = FlowOf("node-key", ["pred-key"], null) };
+        var created = IdsOf(await PostAsync(runId, Step(runId, "node", Items(node))));
+        var task = await LoadAsync(created[0]);
+
+        Assert.Equal("agent:flow-agent", task.Assignee);
+        Assert.Equal([parent, "PRED-780004-1"], DependsOn(task));
+        Assert.Contains("\"key\":\"node-key\"", task.Data!.Replace(" ", ""));
+
+        var joiner = node with { Waits = [otherParent], Handoff = new ItemHandoffSpec(otherParent, "other", "agent", "continue", "none", "Goal", Element(new { results = Array.Empty<string>(), items = Array.Empty<string>(), notes = Array.Empty<string>() })) };
+        var joined = await PostAsync(otherRun, Step(otherRun, "join", Items(joiner)));
+
+        Assert.Equal(created, IdsOf(joined));
+        Assert.Equal([parent, "PRED-780004-1", otherParent], DependsOn(await LoadAsync(created[0])));
+        Assert.Equal(1, await CountAsync("select count(*) from local_item where pbi_id = 780004 and kind = 'planning'"));
+        Assert.Equal(1, await CountAsync($"select count(*) from handoff where to_item_id = '{created[0]}'"));
+        Assert.Contains(created[0], joined.Lines);
+    }
+
+    [Fact]
+    public async Task A_node_whose_task_is_closed_gets_a_pinned_task_and_the_node_of_a_cancelled_execution_gets_nothing()
+    {
+        var (runId, parent) = await SeedAsync(780006);
+
+        await SeedItemAsync("CLOSED-780006-1", 780006, "{\"key\":\"closed-key\"}", ItemStatus.Done);
+
+        var pinned = Agent(null, 780006, parent, "planning", "DT", []) with { Waits = [parent], Flow = FlowOf("closed-key", [], null) };
+        var ids = IdsOf(await PostAsync(runId, Step(runId, "pinned", Items(pinned))));
+
+        Assert.NotEqual("CLOSED-780006-1", ids[0]);
+        Assert.Equal("agent:flow-agent", (await LoadAsync(ids[0])).Assignee);
+        Assert.DoesNotContain("closed-key", (await LoadAsync(ids[0])).Data!);
+
+        await SeedExecutionAsync("exec-cancelled-780006", "cancelled");
+
+        var none = await PostAsync(runId, Step(runId, "cancelled", new RunOutput("items", Element(new { executionId = "exec-cancelled-780006", items = new[] { Agent(null, 780006, parent, "research", "AT", []) } }))));
+
+        Assert.Empty(IdsOf(none));
+        Assert.Equal(0, await CountAsync("select count(*) from local_item where id like 'AT-780006-%'"));
+
+        await DbAsync(async db =>
+        {
+            await db.FlowExecutions.Where(execution => execution.FlowId == "items-test-flow").ExecuteDeleteAsync();
+            await db.Flows.Where(flow => flow.Id == "items-test-flow").ExecuteDeleteAsync();
+
+            return 0;
+        });
+    }
+
+    [Fact]
+    public async Task A_follow_up_joins_the_open_task_of_its_kind_instead_of_making_another_and_a_unique_key_is_made_once()
+    {
+        var (runId, parent) = await SeedAsync(780007);
+
+        await SeedItemAsync("RT-780007-900", 780007, "{}", ItemStatus.Open, ItemKinds.Refinement);
+
+        var followUp = Agent(null, 780007, null, "refinement", "RT", []) with { Attach = new ItemAttachSpec("refinement", parent), Handoff = new ItemHandoffSpec(parent, "refiner", "agent", "continue", "none", "Again", Element(new { results = Array.Empty<string>(), items = Array.Empty<string>(), notes = Array.Empty<string>() })) };
+        var joined = await PostAsync(runId, Step(runId, "follow-up", Items(followUp)));
+
+        Assert.Equal(["RT-780007-900"], IdsOf(joined));
+        Assert.Empty(joined.Lines);
+        Assert.Equal(1, await CountAsync("select count(*) from handoff where to_item_id = 'RT-780007-900'"));
+
+        var keyed = Agent(null, 780007, parent, "human", "HT", []) with { Kind = "human", Assignee = "human", UniqueKey = true, Data = Element(new { key = "git-identity" }) };
+
+        var first = IdsOf(await PostAsync(runId, Step(runId, "key-1", Items(keyed))));
+        var second = await PostAsync(runId, Step(runId, "key-2", Items(keyed)));
+
+        Assert.Single(first);
+        Assert.Equal([], IdsOf(second));
+    }
+
+    [Fact]
+    public async Task The_refinement_is_saved_with_the_follow_up_tasks_in_one_step_and_a_save_that_fails_takes_them_back()
+    {
+        var (runId, parent) = await SeedAsync(780008);
+        var follow = Agent("new:1", 780008, parent, "research", "AT", []);
+        var refinement = new RunOutput("refinement", Element(new { pbiId = 780008, summary = "S", scopeIn = new[] { "a" }, scopeOut = Array.Empty<string>(), acGaps = Array.Empty<string>(), dependencies = new[] { "new:1" }, repos = Array.Empty<string>(), assumptions = Array.Empty<string>(), relevantDocs = Array.Empty<string>(), docsRead = Array.Empty<string>(), skills = Array.Empty<string>(), details = (object?)null }));
+        var failing = new RunOutput("refinement", Element(new { pbiId = 999999, summary = "S", scopeIn = Array.Empty<string>(), scopeOut = Array.Empty<string>(), acGaps = Array.Empty<string>(), dependencies = Array.Empty<string>(), repos = Array.Empty<string>(), assumptions = Array.Empty<string>(), relevantDocs = Array.Empty<string>(), docsRead = Array.Empty<string>(), skills = Array.Empty<string>() }));
+
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(Step(runId, "refinement", Items(follow), failing)).ToUrl($"/api/runs/{runId}/outputs");
+            scenario.StatusCodeShouldBe(HttpStatusCode.NotFound);
+        });
+
+        Assert.Equal(0, await CountAsync("select count(*) from local_item where pbi_id = 780008 and kind = 'research'"));
+
+        var saved = await PostAsync(runId, Step(runId, "refinement-ok", Items(follow), refinement));
+
+        Assert.Equal(["AT-780008-001", "PBI-780008-refinement v1"], saved.Lines);
+
+        var row = await DbAsync(db => db.Refinements.AsNoTracking().SingleAsync(r => r.PbiId == 780008));
+
+        Assert.Contains("AT-780008-001", row.Dependencies);
+    }
+
+    [Fact]
+    public async Task The_repo_question_is_asked_once_per_key_and_replaces_an_open_one_when_the_list_changes()
+    {
+        var (runId, _) = await SeedAsync(780009);
+        await SeedReposAsync("repo-a-780009", "repo-b-780009");
+
+        var first = await PostAsync(runId, Step(runId, "repos-1", Confirm(780009, "repo-a-780009")));
+        var question = Assert.Single(first.Lines);
+
+        Assert.Equal(780009, (await LoadAsync(question)).PbiId);
+        Assert.Contains("repos:repo-a-780009", (await LoadAsync(question)).Data);
+        Assert.Equal(question, await TextAsync("select question_id from pbi_repo where pbi_id = 780009"));
+
+        var again = await PostAsync(runId, Step(runId, "repos-2", Confirm(780009, "repo-a-780009")));
+
+        Assert.Empty(again.Lines);
+
+        var changed = await PostAsync(runId, Step(runId, "repos-3", Confirm(780009, "repo-a-780009", "repo-b-780009")));
+
+        Assert.NotEqual(question, Assert.Single(changed.Lines));
+        Assert.Equal(ItemStatus.Dismissed, (await LoadAsync(question)).Status);
+    }
+
+    [Fact]
+    public async Task Items_that_carry_the_work_on_wait_for_the_items_asked_and_earlier_results_are_superseded()
+    {
+        var (runId, parent) = await SeedAsync(780010);
+        var asked = Agent("new:1", 780010, parent, "question", "Q", []) with { Assignee = "human" };
+        var receiver = Agent("new:2", 780010, parent, "planning", "DT", []);
+
+        await SeedItemAsync("RR-780010-OLD", 780010, "{}", ItemStatus.Final, ItemKinds.ResearchResult, parent);
+
+        var answer = await PostAsync(runId, Step(runId, "deps", Items(asked, receiver), new RunOutput("item-dependencies", Element(new { itemIds = new[] { "new:2" }, add = new[] { "new:1" } })), Items(Agent("@item.result", 780010, parent, "research-result", "RR", []) with { Status = "final" }), new RunOutput("supersede-results", Element(new { taskId = parent, keepId = "@item.result", actor = "agent:research" }))));
+        var ids = IdsOf(answer);
+
+        Assert.Equal(["Q-780010-001"], DependsOn(await LoadAsync(ids[1])));
+        Assert.Equal(ItemStatus.Superseded, (await LoadAsync("RR-780010-OLD")).Status);
+        Assert.Equal(ItemStatus.Final, (await LoadAsync("RR-780010-001")).Status);
+    }
+
+    [Fact]
+    public async Task A_finding_is_numbered_across_the_app_and_the_users_submit_saves_their_version_and_marks_it_in_progress()
+    {
+        var (runId, parent) = await SeedAsync(780011);
+        var finding = Agent(null, 780011, parent, "finding", "F", []) with { Kind = "finding", Assignee = "human", Output = false, GlobalNumber = true, Data = Element(new { type = "issue", project = "PowerLoom", impact = "old" }) };
+
+        var id = IdsOf(await PostAsync(runId, Step(runId, "findings", Items(finding))))[0];
+
+        Assert.Matches(@"^F-\d+$", id);
+
+        var request = new RunOutput("finding-submit", Element(new { itemId = id, adoId = 780011, type = "question", project = "powerloom", title = "Final title", text = "Final text", impact = (string?)null, action = "Do it", evidence = new[] { "a" }, @default = new[] { "d" }, options = new[] { "x" } }));
+
+        await PostAsync(0, new RunOutputsRequest(null, null, [request]));
+
+        var submitted = await LoadAsync(id);
+
+        Assert.Equal((ItemStatus.InProgress, "Final title", "Final text"), (submitted.Status, submitted.Title, submitted.Body));
+        Assert.DoesNotContain("impact", submitted.Data);
+        Assert.Equal("Do it", JsonDocument.Parse(submitted.Data!).RootElement.GetProperty("action").GetString());
+
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(new RunOutputsRequest(null, null, [request])).ToUrl("/api/runs/0/outputs");
+            scenario.StatusCodeShouldBe(HttpStatusCode.Conflict);
+        });
+    }
+
+    [Fact]
+    public async Task A_commit_that_began_under_the_old_per_task_journal_is_refused_instead_of_made_again()
+    {
+        var (runId, parent) = await SeedAsync(780012);
+
+        await DbAsync(db => db.Database.ExecuteSqlAsync($"insert into agent_commit_step(root_run_id, step_key, result) values ({runId}, 'task:0123abcd', '{{}}'::jsonb)"));
+
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(Step(runId, "tasks", Items(Agent("new:1", 780012, parent, "research", "AT", [])))).ToUrl($"/api/runs/{runId}/outputs");
+            scenario.StatusCodeShouldBe(HttpStatusCode.Conflict);
+        });
+
+        Assert.Equal(0, await CountAsync("select count(*) from local_item where id like 'AT-780012-%'"));
+
+        var (otherRun, otherParent) = await SeedAsync(780013);
+
+        Assert.Single(IdsOf(await PostAsync(otherRun, Step(otherRun, "tasks", Items(Agent("new:1", 780013, otherParent, "research", "AT", []))))));
+    }
+
+    [Fact]
+    public async Task Two_steps_asking_for_the_same_unique_key_at_once_make_one_item_and_neither_fails()
+    {
+        var (runId, parent) = await SeedAsync(780014);
+        var keyed = Agent(null, 780014, parent, "human", "HT", []) with { Kind = "human", Assignee = "human", UniqueKey = true, Data = Element(new { key = "git-identity" }) };
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 6).Select(index => PostAsync(runId, Step(runId, $"identity-{index}", Items(keyed)))));
+
+        Assert.Equal(1, answers.Count(answer => IdsOf(answer).Count == 1));
+        Assert.Equal(1, await CountAsync("select count(*) from local_item where pbi_id = 780014 and data->>'key' = 'git-identity'"));
+    }
+
+    [Fact]
+    public async Task Steps_handing_off_to_the_same_nodes_in_opposite_orders_all_finish()
+    {
+        var (runId, parent) = await SeedAsync(780015);
+        var tasks = Enumerable.Range(0, 8).Select(round => (Run: round, Forward: round % 2 == 0)).ToList();
+        var steps = tasks.Select(async pair =>
+        {
+            var first = Agent(null, 780015, parent, "planning", "DT", []) with { Flow = FlowOf($"dead-a-{pair.Run / 2}", [], null) };
+            var second = Agent(null, 780015, parent, "planning", "DT", []) with { Flow = FlowOf($"dead-b-{pair.Run / 2}", [], null) };
+            var order = pair.Forward ? new[] { first, second } : new[] { second, first };
+
+            return await PostAsync(runId, Step(runId, $"opposite-{pair.Run}", Items(order)));
+        });
+
+        var answers = await Task.WhenAll(steps);
+
+        Assert.All(answers, answer => Assert.Equal(2, IdsOf(answer).Count));
+        Assert.Equal(8, await CountAsync("select count(*) from local_item where pbi_id = 780015 and data->>'key' like 'dead-%'"));
+    }
+
+    [Fact]
+    public async Task A_cancelled_execution_leaves_no_follow_up_and_no_dependency_naming_a_task_that_was_never_made()
+    {
+        var (runId, parent) = await SeedAsync(780016);
+
+        await SeedExecutionAsync("exec-cancelled-780016", "cancelled");
+
+        var tasks = new RunOutput("items", Element(new { executionId = "exec-cancelled-780016", items = new[] { Agent("new:1", 780016, parent, "question", "Q", []) with { Assignee = "human" }, Agent("new:2", 780016, parent, "research", "AT", []) } }));
+        var refinement = new RunOutput("refinement", Element(new { pbiId = 780016, summary = "S", scopeIn = Array.Empty<string>(), scopeOut = Array.Empty<string>(), acGaps = Array.Empty<string>(), dependencies = new[] { "new:1" }, repos = Array.Empty<string>(), assumptions = Array.Empty<string>(), relevantDocs = Array.Empty<string>(), docsRead = Array.Empty<string>(), skills = Array.Empty<string>() }));
+        var followUp = Agent(null, 780016, null, "refinement", "RT", []) with { Body = "Starts once new:1, new:2 are closed", Data = Element(new { dependsOn = new[] { "new:1", "new:2" } }), Attach = new ItemAttachSpec("refinement", parent) };
+        var dependencies = new RunOutput("item-dependencies", Element(new { itemIds = new[] { "new:2" }, add = new[] { "new:1" } }));
+
+        var answer = await PostAsync(runId, Step(runId, "refinement", tasks, refinement, Items(followUp), dependencies));
+
+        Assert.Equal(["PBI-780016-refinement v1"], answer.Lines);
+        Assert.Equal(0, await CountAsync("select count(*) from local_item where pbi_id = 780016 and id <> '" + parent + "'"));
+
+        await DbAsync(async db =>
+        {
+            await db.FlowExecutions.Where(execution => execution.FlowId == "items-test-flow").ExecuteDeleteAsync();
+            await db.Flows.Where(flow => flow.Id == "items-test-flow").ExecuteDeleteAsync();
+
+            return 0;
+        });
+    }
+
+    [Fact]
+    public async Task An_item_of_a_flow_execution_keeps_the_execution_in_its_column_never_in_its_data()
+    {
+        var (runId, parent) = await SeedAsync(780017);
+
+        await SeedExecutionAsync("exec-column-780017", "running");
+
+        var item = Agent(null, 780017, parent, "research", "AT", []) with { FlowExecutionId = "exec-column-780017", Data = Element(new { flowNodeId = "node" }) };
+        var ids = IdsOf(await PostAsync(runId, Step(runId, "column", Items(item))));
+        var stored = await LoadAsync(ids[0]);
+
+        Assert.Equal("exec-column-780017", stored.FlowExecutionId);
+        Assert.DoesNotContain("flowExecutionId", stored.Data);
+
+        await DbAsync(async db =>
+        {
+            await db.LocalItems.Where(row => row.FlowExecutionId == "exec-column-780017").ExecuteDeleteAsync();
+            await db.FlowExecutions.Where(execution => execution.FlowId == "items-test-flow").ExecuteDeleteAsync();
+            await db.Flows.Where(flow => flow.Id == "items-test-flow").ExecuteDeleteAsync();
+
+            return 0;
+        });
+    }
+
+    private static ItemSpec Agent(string? alias, int pbiId, string? parent, string kind, string prefix, List<string> dependsOn)
+    {
+        return new ItemSpec(alias, prefix, pbiId, kind, null, parent, "A task", "open", "any", "Body", Element(new { dependsOn }), true, true, false, null, null, null, null, null);
+    }
+
+    private static ItemFlowSpec FlowOf(string nodeKey, List<string> predecessorKeys, string? approvalFrom)
+    {
+        return new ItemFlowSpec(true, nodeKey, predecessorKeys, approvalFrom, "agent:flow-agent", Element(new { key = nodeKey, flowNodeId = "node" }), Element(new { flowRound = 1 }));
+    }
+
+    private static RunOutput Items(params ItemSpec[] items) => new("items", Element(new { executionId = (string?)null, items }));
+
+    private static RunOutput Confirm(int pbiId, params string[] names) => new("repo-confirmation", Element(new { pbiId, names, documented = new Dictionary<string, string>() }));
+
+    private static JsonElement Element(object value) => JsonSerializer.SerializeToElement(value, Json);
+
+    private static RunOutputsRequest Step(long runId, string stepKey, params RunOutput[] outputs) => new(runId, stepKey, [.. outputs]);
+
+    private static List<string> IdsOf(RunOutputsResult answer) => answer.Results[0].GetProperty("ids").EnumerateArray().Where(id => id.ValueKind == JsonValueKind.String).Select(id => id.GetString()!).ToList();
+
+    private static List<string> DependsOn(LocalItem item) => JsonDocument.Parse(item.Data!).RootElement.GetProperty("dependsOn").EnumerateArray().Select(id => id.GetString()!).ToList();
+
+    private async Task<RunOutputsResult> PostAsync(long runId, RunOutputsRequest request)
+    {
+        var response = await host.Host.Scenario(scenario => scenario.Post.Json(request).ToUrl($"/api/runs/{runId}/outputs"));
+
+        return response.ReadAsJson<RunOutputsResult>()!;
+    }
+
+    private async Task<(long RunId, string TaskId)> SeedAsync(int adoId, string prefix = "XT")
+    {
+        return await DbAsync(async db =>
+        {
+            var taskId = $"{prefix}-{adoId}-900";
+
+            if (!await db.WorkItems.AnyAsync(row => row.AdoId == adoId))
+                db.WorkItems.Add(new WorkItem { AdoId = adoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "A PBI", AdoState = "Committed", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.New, SyncedAt = DateTime.UtcNow });
+
+            db.LocalItems.Add(new LocalItem { Id = taskId, Kind = ItemKinds.Test, PbiId = adoId, Vault = PowerLoomHost.Vault, Title = "Parent", Status = ItemStatus.InProgress, Assignee = "agent:parent", HeldBy = "[]" });
+
+            var run = new AgentRun { PbiId = adoId, Stage = "planning", Outcome = RunOutcome.Running };
+
+            db.AgentRuns.Add(run);
+            await db.SaveChangesAsync();
+
+            return (run.Id, taskId);
+        });
+    }
+
+    private Task SeedItemAsync(string id, int adoId, string data, ItemStatus status = ItemStatus.Open, string kind = ItemKinds.Research, string? parent = null)
+    {
+        return DbAsync(async db =>
+        {
+            db.LocalItems.Add(new LocalItem { Id = id, Kind = kind, PbiId = adoId, ParentId = parent, Vault = PowerLoomHost.Vault, Title = "Seeded", Status = status, Assignee = "agent:seeded", Data = data, HeldBy = "[]" });
+            await db.SaveChangesAsync();
+
+            return 0;
+        });
+    }
+
+    private Task SeedExecutionAsync(string id, string status)
+    {
+        return DbAsync(async db =>
+        {
+            if (!await db.Flows.AnyAsync(flow => flow.Id == "items-test-flow"))
+                db.Flows.Add(new Flow { Id = "items-test-flow", Vault = PowerLoomHost.Vault, Name = "items-test-flow", Version = 1, Definition = "{}", Approval = "ask", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow });
+
+            db.FlowExecutions.Add(new FlowExecution { Id = id, FlowId = "items-test-flow", FlowVersion = 1, Definition = "{}", Vault = PowerLoomHost.Vault, TargetKind = "pbi", Status = status, StartedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+
+            return 0;
+        });
+    }
+
+    private Task<int> SeedReposAsync(params string[] names)
+    {
+        return DbAsync(async db =>
+        {
+            foreach (var name in names)
+                db.Repos.Add(new Repo { Id = name, AdoProject = "p", Name = name, RemoteUrl = "https://x/" + name, Excluded = false, SyncedAt = DateTime.UtcNow, Vault = PowerLoomHost.Vault });
+
+            await db.SaveChangesAsync();
+
+            return names.Length;
+        });
+    }
+
+    private async Task<LocalItem> LoadAsync(string id) => await DbAsync(db => db.LocalItems.AsNoTracking().SingleAsync(item => item.Id == id));
+
+#pragma warning disable EF1002 // test queries built from constants
+    private async Task<int> CountAsync(string sql) => await DbAsync(db => db.Database.SqlQueryRaw<int>($"select ({sql})::int as \"Value\"").SingleAsync());
+
+    private async Task<string> TextAsync(string sql) => await DbAsync(db => db.Database.SqlQueryRaw<string>($"select ({sql})::text as \"Value\"").SingleAsync());
+#pragma warning restore EF1002
+
+    private async Task<T> DbAsync<T>(Func<PowerLoomDbContext, Task<T>> action)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await action(scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>());
+    }
+}

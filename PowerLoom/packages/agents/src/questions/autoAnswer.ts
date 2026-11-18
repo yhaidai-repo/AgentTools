@@ -1,6 +1,4 @@
-import { runConfigOf, setItemStatus, type ApprovalMode } from "@powerloom/core";
-import { localItem, type PowerLoomDb } from "@powerloom/db";
-import { eq } from "drizzle-orm";
+import { runConfigOf, type ApprovalMode } from "@powerloom/core";
 import { isRisky } from "./riskyWords";
 import type { AutoAnswerable } from "./models/AutoAnswerable";
 
@@ -30,27 +28,17 @@ export function assumptionText(option: string): string {
   return `Auto: took the recommended option "${option}" as a stated assumption. Change it by answering again or in the next task.`;
 }
 
-// Closes the question as answered with the recommended option, recorded as an assumption (data.assumption) with the
-// answer the readers know (data.answer.by is "auto"). Through setItemStatus, so the hand-off that carries it closes too.
-export async function takeRecommended(db: PowerLoomDb, itemId: string, option: string, runId: number | undefined): Promise<void> {
-  const [item] = await db.select({ data: localItem.data }).from(localItem).where(eq(localItem.id, itemId));
-  const comment = assumptionText(option);
-  const answer = { values: {}, comment, by: ACTOR, at: new Date().toISOString() };
-
-  await db.update(localItem).set({ resolution: comment, data: { ...(item?.data as object | null), assumption: { option, by: ACTOR }, answer } }).where(eq(localItem.id, itemId));
-  await setItemStatus(db, itemId, "open", "answered", ACTOR, runId);
-}
-
-// A question just written: answered with its recommendation when the task that asked runs on Auto and the
-// recommendation is safe. Returns whether it was answered.
-export async function answerIfAuto(db: PowerLoomDb, itemId: string, approval: ApprovalMode, question: AutoAnswerable, runId: number | undefined): Promise<boolean> {
+// What closes a question as answered with the recommended option, for PowerLoom to apply when it writes the question: the assumption
+// (data.assumption) and the answer the readers know (data.answer.by is "auto"), and the resolution. PowerLoom changes the status through
+// its one status path, so the hand-off that carries the question closes too. Null when the question waits for a person.
+export function answerSpecOf(approval: ApprovalMode, question: AutoAnswerable): { resolution: string; data: object } | null {
   const option = autoChoiceOf(approval, question);
 
   if (option === null) {
-    return false;
+    return null;
   }
 
-  await takeRecommended(db, itemId, option, runId);
+  const comment = assumptionText(option);
 
-  return true;
+  return { resolution: comment, data: { assumption: { option, by: ACTOR }, answer: { values: {}, comment, by: ACTOR, at: new Date().toISOString() } } };
 }

@@ -59,12 +59,13 @@ import { EVERY_AGENT, assignableTypes, flowMarkersOf, runConfigOf, runRef, type 
 import { addRunOutputs } from "../tasks/runOutputs";
 import { closedItemsOf } from "../tasks/waiting";
 import { commitStep } from "../tasks/commitStep";
-import { commitCreatedTasks, resolveTask } from "../taskCreation/commitCreatedTasks";
+import { askedDependencyOutputs, createdTaskOutputs, idsOf, taskAlias } from "../taskCreation/commitCreatedTasks";
+import { commitRunOutputs } from "../outputs/commitRunOutputs";
+import type { RunOutput } from "../outputs/models/RunOutput";
 import { createTaskTool } from "../taskCreation/createTaskTool";
 import { createHandOffTool } from "../handoff/handOffTool";
 import { loopRefusalOf } from "../taskCreation/flowCalls";
 import type { LoopGuard } from "../taskCreation/loopProblems";
-import { joinAskedToReceivers } from "../handoff/askedDependencies";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { TaskCreationLimits } from "../taskCreation/models/TaskCreationLimits";
 import { commitCaptures, createVaultCaptureTool } from "../vaultCapture";
@@ -204,33 +205,23 @@ export class AgentToolset {
   /** Writes what the shared tools noted into arrays of its own (a runner that lent its draft's arrays commits those with
    *  the draft): the tasks created, the drafts captured, the result, all listed in the run's outputs; and the estimate. */
   async commit(runId: number, stoppedEarly = false): Promise<CommittedToolset> {
-    const { deps } = this.context;
-
-    if (!this.writers.some((writer) => writer.savesWithTasks)) {
-      return this.commitAll(deps, runId, stoppedEarly);
-    }
-
-    return deps.db.transaction((tx) => this.commitAll({ ...deps, db: tx as unknown as PowerLoomDb }, runId, stoppedEarly));
+    return this.commitAll(this.context.deps, runId, stoppedEarly);
   }
 
-  // With a writer that saves with the tasks (the refinement) everything below is one transaction (KI-017): a save that fails
-  // takes back the follow-up tasks made before it, so a run never ends half done; the run then fails and is counted.
+  // The created tasks are one step PowerLoom numbers and places, journaled per root run. With a writer that saves with the tasks (the
+  // refinement) that step is sent inside the writer's own (KI-017): a save that fails takes back the follow-up tasks made before it, so a run
+  // never ends half done; the run then fails and is counted. Until PowerLoom numbers them the tasks are named `new:<n>`.
   private async commitAll(deps: TaskContext["deps"], runId: number, stoppedEarly: boolean): Promise<CommittedToolset> {
     const repos = repoCatalogNames(this.input.repos.repos);
     const target = { pbiId: this.task.pbiId, vault: this.task.vault, parentTaskId: this.task.id, agent: this.context.agent.id, runId, depth: this.limits.depth, docsVault: deps.docsVaultName, repos, flow: flowMarkersOf(this.task), approval: approvalOfTask(this.task.data) };
     const root = this.session.commitRootRunId ?? runId;
-    const taskIds: string[] = [];
-    for (const task of this.input.tasks ? [] : this.tasks) {
-      // Include IDs recovered from prior receipts in both dependency resolution and journal identity.
-      const resolved = resolveTask(task, taskIds);
-      taskIds.push(...await commitStep(deps.db, root, runId, "task", resolved, async tx => {
-        const ids = await commitCreatedTasks(tx, target, [resolved]);
-        await addRunOutputs(tx, runId, ids);
-        return ids;
-      }));
-    }
-    if (!this.input.tasks) await joinAskedToReceivers(deps.db, this.tasks, taskIds);
+    const tasks = this.input.tasks ? [] : this.tasks;
+    const taskStep = { outputs: [...(await createdTaskOutputs(deps.db, target, tasks)), ...askedDependencyOutputs(tasks)], ids: null as string[] | null };
+    const withWriter = this.writers.some((writer) => writer.savesWithTasks);
+    let taskIds = withWriter ? tasks.map((_task, index) => taskAlias(index)) : await this.commitTaskStep(deps, runId, root, taskStep.outputs);
+
     this.result.resolveCreated(taskIds);
+
     const captureIds: string[] = [];
     if (!this.input.captures && this.task.pbiId !== null) for (const capture of this.captures) {
       captureIds.push(...await commitStep(deps.db, root, runId, "capture", capture, async tx => {
@@ -240,14 +231,23 @@ export class AgentToolset {
       }));
     }
 
-    const tasks = this.input.tasks ? [] : this.tasks;
-    const writerIds = await this.commitWriters({ deps, task: this.task, runId, rootRunId: root, agentId: this.context.agent.id, tasks, taskIds, handoffs: handoffsOf(tasks, taskIds), repos: this.input.repos, result: this.result.latest, stoppedEarly });
+    const writerIds = await this.commitWriters({ deps, task: this.task, runId, rootRunId: root, agentId: this.context.agent.id, tasks, taskIds, handoffs: handoffsOf(tasks, taskIds), repos: this.input.repos, result: this.result.latest, stoppedEarly, ...(withWriter ? { taskStep: { outputs: taskStep.outputs, committed: (ids: string[]) => { taskStep.ids = ids; } } } : {}) });
+
+    if (withWriter) {
+      taskIds = taskStep.ids ?? await this.commitTaskStep(deps, runId, root, taskStep.outputs);
+      this.result.resolveCreated(taskIds);
+    }
+
     const resultOutput = await commitResult(deps.powerloomUrl, { rootRunId: root, stepKey: "result" }, { runId, taskId: this.task.id, pbiId: this.task.pbiId, agent: this.context.agent.id }, this.result.latest);
 
     await addRunOutputs(deps.db, runId, [...writerIds, ...taskIds, ...captureIds, ...(resultOutput ? [resultOutput] : [])]);
     await commitEstimate(deps.powerloomUrl, { rootRunId: root, stepKey: "estimate" }, { pbiId: this.task.pbiId, taskId: this.task.id, runId, agent: this.context.agent.id }, this.estimate.latest);
 
     return { taskIds, captureIds };
+  }
+
+  private async commitTaskStep(deps: TaskContext["deps"], runId: number, root: number, outputs: RunOutput[]): Promise<string[]> {
+    return outputs.length === 0 ? [] : idsOf(await commitRunOutputs(deps.powerloomUrl, runId, { rootRunId: root, stepKey: "tasks" }, outputs));
   }
 
   private use(): RunUse {

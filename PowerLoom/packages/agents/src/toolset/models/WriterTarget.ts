@@ -4,6 +4,7 @@ import type { AgentDeps } from "../../models/AgentDeps";
 import type { RepoAccess } from "../../models/RepoAccess";
 import type { ResultDraft } from "../../result/models/ResultDraft";
 import type { CreatedTask } from "../../taskCreation/models/CreatedTask";
+import type { TaskStep } from "./TaskStep";
 
 // What a shared writer gets when the run commits: the task and run, what the toolset already wrote, the repos read.
 export interface WriterTarget {
@@ -22,6 +23,8 @@ export interface WriterTarget {
   repos: RepoAccess;
   /** What write_result recorded, when it was called before the commit. */
   result: ResultDraft | null;
+  /** Present for a writer that saves with the tasks: their step, which that writer sends with its own. `taskIds` are then `new:<n>` for the tasks until PowerLoom numbers them. */
+  taskStep?: TaskStep;
   /** The budget stopped the run: its work is kept, but nothing may queue more runs. */
   stoppedEarly: boolean;
 }

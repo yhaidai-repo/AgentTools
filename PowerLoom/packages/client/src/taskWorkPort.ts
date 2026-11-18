@@ -16,6 +16,11 @@ export function taskWorkPort(powerloom: PowerLoomClient): TaskWorkPort {
 
       return data ? { ok: true, value: { id: data.id, name: data.name, cron: data.cron, enabled: data.enabled } } : powerloomFailure(error, response);
     },
+    async startFindingSubmit(request) {
+      const { data, error, response } = await powerloom.POST("/api/runs/{runId}/outputs", { params: { path: { runId: 0 } }, body: { rootRunId: null, stepKey: null, outputs: [{ kind: "finding-submit", payload: request }] } });
+
+      return data ? { ok: true, value: undefined } : powerloomFailure(error, response);
+    },
     async deleteSchedule(id) {
       return accepted(await powerloom.DELETE("/api/task-schedules/{id}", { params: { path: { id } } }));
     },

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, describe, it, mock } from "node:test";
 import type { RunHandoff } from "@powerloom/core";
 import { agentRun, localItem, type PowerLoomDb } from "@powerloom/db";
 import { PgDialect } from "drizzle-orm/pg-core";
+import { fakePowerLoom } from "../outputs/fakePowerLoom";
 import type { ResultDraft } from "../result/models/ResultDraft";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import { decideSettlement, settleTask, unfinishedReason, type SettlementInput } from "./settleTask";
@@ -186,21 +187,24 @@ function settlingDb(task: Record<string, unknown>, statuses: Record<string, stri
       writes.push({ table, changes });
     } }) }),
     insert: () => ({ values: async () => undefined }),
-    execute: async () => ({ rows: [{ id: "Q-26885-001" }] }),
     transaction: async (work: (tx: unknown) => Promise<void>) => work(db),
   } as unknown as PowerLoomDb;
 
-  return { db, writes };
+  mock.method(globalThis, "fetch", fakePowerLoom({ results: [{ ids: ["Q-26885-001"], created: [true] }] }).fetcher);
+
+  return { db, deps: { db, powerloomUrl: "http://powerloom.test" }, writes };
 }
 
 const TASK = { id: "XT-26885-004", status: "in-progress", data: {}, heldBy: [] } as never;
 const testWaits = (ids: string[]): WriterSettlement => ({ kind: "waits", ids, reason: "The test waits for its blocking items" });
 
 describe("settleTask", () => {
-  it("puts a task back to open without a hold when everything its run named is done already", async () => {
-    const { db, writes } = settlingDb(TASK, { "HT-26885-003": "done" });
+  afterEach(() => mock.restoreAll());
 
-    const settled = await settleTask(db, TASK, 7, { outcome: "success", result: result("blocked", "Waiting for HT-26885-003", ["HT-26885-003"]), writers: [] });
+  it("puts a task back to open without a hold when everything its run named is done already", async () => {
+    const { deps, writes } = settlingDb(TASK, { "HT-26885-003": "done" });
+
+    const settled = await settleTask(deps, TASK, 7, { outcome: "success", result: result("blocked", "Waiting for HT-26885-003", ["HT-26885-003"]), writers: [] });
 
     const items = writes.filter((write) => write.table === localItem).map((write) => write.changes);
 
@@ -214,8 +218,8 @@ describe("settleTask", () => {
     const some = settlingDb(TASK, statuses);
     const none = settlingDb(TASK, statuses);
 
-    const waiting = await settleTask(some.db, TASK, 7, { outcome: "success", result: result("partial"), writers: [testWaits(["Q-1-001", "Q-1-002"])] });
-    const released = await settleTask(none.db, TASK, 7, { outcome: "success", result: result("partial"), writers: [testWaits(["Q-1-001"])] });
+    const waiting = await settleTask(some.deps, TASK, 7, { outcome: "success", result: result("partial"), writers: [testWaits(["Q-1-001", "Q-1-002"])] });
+    const released = await settleTask(none.deps, TASK, 7, { outcome: "success", result: result("partial"), writers: [testWaits(["Q-1-001"])] });
 
     assert.deepEqual(waiting, { kind: "wait", ids: ["Q-1-002"], reason: "The test waits for its blocking items" });
     assert.deepEqual(released, { kind: "release", closed: ["Q-1-001"] });
@@ -224,9 +228,9 @@ describe("settleTask", () => {
   const BLOCKED_RESULT = result("blocked", "Blocked: lacks the deployed pin\n\n- the deployed PVS pin");
 
   it("asks a question for a run blocked with nothing to wait for, and waits for it (KI-016)", async () => {
-    const { db, writes } = settlingDb(TASK, { "Q-26885-001": "open" });
+    const { deps, writes } = settlingDb(TASK, { "Q-26885-001": "open" });
 
-    const settled = await settleTask(db, TASK, 7, { outcome: "success", result: BLOCKED_RESULT, writers: [] });
+    const settled = await settleTask(deps, TASK, 7, { outcome: "success", result: BLOCKED_RESULT, writers: [] });
 
     const held = writes.filter((write) => write.table === localItem).map((write) => write.changes);
 
@@ -237,9 +241,9 @@ describe("settleTask", () => {
 
   it("goes on with the assumption at once on an Auto flow: the question is answered and the task is released (KI-011)", async () => {
     const auto = { ...(TASK as object), data: { runConfig: { approval: "auto" } } } as never;
-    const { db, writes } = settlingDb(auto, { "Q-26885-001": "answered" });
+    const { deps, writes } = settlingDb(auto, { "Q-26885-001": "answered" });
 
-    await settleTask(db, auto, 7, { outcome: "success", result: BLOCKED_RESULT, writers: [] });
+    await settleTask(deps, auto, 7, { outcome: "success", result: BLOCKED_RESULT, writers: [] });
 
     const items = writes.filter((write) => write.table === localItem).map((write) => write.changes);
 
@@ -249,9 +253,9 @@ describe("settleTask", () => {
   });
 
   it("still blocks a run that ended without a result", async () => {
-    const { db, writes } = settlingDb(TASK, {});
+    const { deps, writes } = settlingDb(TASK, {});
 
-    await settleTask(db, TASK, 7, { outcome: "success", result: null, writers: [] });
+    await settleTask(deps, TASK, 7, { outcome: "success", result: null, writers: [] });
 
     assert.equal(writes.some((write) => write.table === localItem && write.changes.status === "blocked"), true);
   });

@@ -4,6 +4,7 @@ import type { NewTask } from "./NewTask";
 import type { Outcome } from "./Outcome";
 import type { RemovedTaskDependency } from "./RemovedTaskDependency";
 import type { SavedSchedule } from "./SavedSchedule";
+import type { SubmitFindingRequest } from "./SubmitFindingRequest";
 import type { TaskEdit } from "./TaskEdit";
 import type { TaskScheduleInput } from "./TaskScheduleInput";
 
@@ -22,6 +23,8 @@ export interface TaskWorkPort {
   removeTaskDependency(adoId: number | null, itemId: string, dependencyId: string): Promise<Outcome<RemovedTaskDependency>>;
   // Stores files on a task that is still to do (and on its PBI, when it has one); their refs (ATT-nnn).
   attachToTask(itemId: string, files: AttachmentFile[]): Promise<Outcome<string[]>>;
+  /** Saves the user's version of a finding and marks it in-progress, for the register job (the vault rules' "ask the user first"); PowerLoom checks the request. */
+  startFindingSubmit(request: SubmitFindingRequest): Promise<Outcome<void>>;
   /** Whether PowerLoom would store the files (it judges every upload); stores nothing. */
   checkAttachments(files: AttachmentFile[]): Promise<Outcome<void>>;
 }

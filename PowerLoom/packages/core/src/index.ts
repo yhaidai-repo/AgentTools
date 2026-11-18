@@ -285,7 +285,7 @@ export { reportBugCommand } from "./commands/reportBugCommand";
 // Bugs and child items (user decision 2026-10-09).
 export { BUG_MARKER, isMarkedBug } from "./bugs/bugRule";
 export { childIds, parentPbi, readChildItems, readDescendantItems, rootPbiId } from "./bugs/childItems";
-export { readBug, recordBug } from "./bugs/bugRecords";
+export { readBug } from "./bugs/bugRecords";
 export { readPbiOverview } from "./bugs/pbiOverview";
 export type { BugInfo } from "./models/BugInfo";
 export type { ChildItem } from "./models/ChildItem";

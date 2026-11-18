@@ -39,7 +39,7 @@ export async function commitVaultReview(db: PowerLoomDb, vaults: VaultsAccess, p
   await recordRecordDecisions(db, runId, draft.records, decidedAt);
 
   const factOutputs = await applyFactDecisions(powerloomUrl, task.id, runId, draft.facts);
-  const findingIds = await insertFindings(db, task, runId, draft.findings);
+  const findingIds = await insertFindings(powerloomUrl, task, runId, draft.findings);
   const outputs = [...summaryLines(draft), ...taskIds, ...factOutputs, ...findingIds];
 
   await addRunOutputs(db, runId, outputs);
