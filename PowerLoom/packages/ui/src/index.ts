@@ -117,7 +117,7 @@ export { TitledList } from "./components/TitledList";
 export { gistOf } from "./lib/commentGist";
 export { GRID_REFRESH_MS } from "./lib/gridRefresh";
 export { kindTag, taskState } from "./lib/taskLooks";
-export { UPDATED_FIRST, tasksUrl } from "./lib/tasksUrl";
+export { tasksUrl } from "./lib/tasksUrl";
 export { useVersionedEditor } from "./lib/useVersionedEditor";
 export { writtenNotes } from "./lib/writtenNotes";
 export type { ConfirmFn } from "./models/ConfirmFn";

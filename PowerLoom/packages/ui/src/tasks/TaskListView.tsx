@@ -25,7 +25,7 @@ interface TaskListViewProps {
 // The Tasks list: the status and kind pills with their counts, the table of the page and its pager. What waits on you
 // comes first, then the latest change (user decisions 2026-10-18).
 export function TaskListView({ rows: loaded, filter, hrefs, periods, scope = {}, SelectionForm }: TaskListViewProps) {
-  const rows = filter.youFirst ? sortTasks(loaded) : loaded;
+  const rows = sortTasks(loaded);
   const ofKind = rows.filter((row) => filter.kind === "" || row.kind === filter.kind);
   const ofStatus = rows.filter((row) => filter.status === "all" || bucketOf(row) === filter.status);
   const shown = rows.filter((row) => matchesTask(row, filter));

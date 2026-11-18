@@ -5,7 +5,7 @@ import { useFormStatus } from "react-dom";
 import { confirmedSubmit } from "@/lib/confirmSubmit";
 import { createNowAction, deleteScheduleAction } from "./schedules/actions";
 
-// "Create now" adds a task to the list below (what happened shows in Last tick); "Delete" asks first.
+// "Run now" runs the schedule at once: it creates one task of the list below (what happened shows in Last tick); "Delete" asks first.
 export function ScheduleActions({ id, name }: { id: number; name: string }) {
   return (
     <div className="actions">
@@ -24,7 +24,7 @@ export function ScheduleActions({ id, name }: { id: number; name: string }) {
 function CreateNowButton() {
   const { pending } = useFormStatus();
 
-  return <button type="submit" className="secondary small" disabled={pending}>{pending ? "Creating…" : "Create now"}</button>;
+  return <button type="submit" className="secondary small" disabled={pending} title="Create this schedule's task now, without waiting for the next tick (not while its last task still waits)">{pending ? "Running…" : "Run now"}</button>;
 }
 
 function confirmDelete(event: FormEvent<HTMLFormElement>, name: string): void {

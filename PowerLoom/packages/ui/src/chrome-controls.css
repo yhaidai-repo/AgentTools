@@ -218,8 +218,17 @@
   align-items: stretch;
 }
 
+.split-button {
+  position: relative;
+}
+
 .split-button > button {
   border-radius: 999px 0 0 999px;
+}
+
+/* The menu belongs to the whole button, not to the arrow: it opens under the button's own edge (left, or right when asked). */
+.split-button .dropdown {
+  position: static;
 }
 
 .split-button .dropdown-trigger {

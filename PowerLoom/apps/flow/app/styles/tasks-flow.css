@@ -15,9 +15,9 @@
 .flow-tasks .task-block-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 16px;
   min-width: 0;
-  padding: 9px 14px 9px 8px;
+  padding: 11px 14px 11px 8px;
   font-size: 13px;
   cursor: pointer;
 }
@@ -40,8 +40,13 @@
   color: var(--text);
 }
 
+/* The title leads; the id and the flow's name are small and grey after it, apart from each other and from the status. */
 .flow-tasks .task-block-id {
-  font: 500 12px var(--font-mono);
+  font: 500 11px var(--font-mono);
+  color: var(--faint);
+}
+
+.flow-tasks .task-block-id:hover {
   color: var(--accent);
 }
 
@@ -58,6 +63,9 @@
 }
 
 .flow-tasks .task-block-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
   font-size: 12px;
   color: var(--faint);
   white-space: nowrap;

@@ -7,15 +7,15 @@ const ATTACH_TITLE = "Attach files (or paste Ctrl+V / drop them on the form)";
 // Several files at once, from the paperclip's picker, the clipboard (Ctrl+V anywhere in the form: a screenshot, or files
 // copied in the file explorer) or dropped anywhere on the form (user decisions 2026-10-09 and 2026-11-14). Everything lands
 // in one file input, so the form posts the files like any picked ones. `onChosen` runs with the form once files were added
-// (a form that attaches them at once submits there); a reset of the form clears the names shown.
-export function FileInput({ name, accept, required, onChosen }: { name: string; accept: string; required?: boolean; onChosen?: (form: HTMLFormElement) => void }) {
+// (a form that attaches them at once submits there); a reset of the form clears the names shown. `disabled` takes no files (picked, pasted or dropped).
+export function FileInput({ name, accept, required, onChosen, disabled = false }: { name: string; accept: string; required?: boolean; onChosen?: (form: HTMLFormElement) => void; disabled?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [names, setNames] = useState<string[]>([]);
 
   function addFiles(files: File[]) {
     const target = input.current;
 
-    if (!target || files.length === 0) {
+    if (!target || disabled || files.length === 0) {
       return;
     }
 
@@ -44,6 +44,10 @@ export function FileInput({ name, accept, required, onChosen }: { name: string; 
     setNames([]);
   }
 
+  const takeFilesRef = useRef(addFiles);
+
+  takeFilesRef.current = addFiles;
+
   useEffect(() => {
     const form = input.current?.form;
 
@@ -52,7 +56,7 @@ export function FileInput({ name, accept, required, onChosen }: { name: string; 
     }
 
     const forgetNames = () => setNames([]);
-    const stopTaking = takeFilesOn(form, addFiles);
+    const stopTaking = takeFilesOn(form, (files) => takeFilesRef.current(files));
 
     form.addEventListener("reset", forgetNames);
 
@@ -68,7 +72,7 @@ export function FileInput({ name, accept, required, onChosen }: { name: string; 
         setNames(fileNames(event.currentTarget));
         notifyChosen(event.currentTarget);
       }} />
-      <button type="button" className="secondary attach-button" title={ATTACH_TITLE} aria-label={ATTACH_TITLE} onClick={() => input.current?.click()} />
+      <button type="button" className="secondary attach-button" title={ATTACH_TITLE} aria-label={ATTACH_TITLE} disabled={disabled} onClick={() => input.current?.click()} />
       {names.length > 0 && (
         <span className="file-names">
           {names.join(", ")} <button type="button" className="link-button" onClick={clear}>clear</button>

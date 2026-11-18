@@ -4,7 +4,6 @@ export interface TaskFilterParams {
   status?: string;
   pbi?: string;
   range?: string;
-  sort?: string;
   page?: string;
   size?: string;
 }
