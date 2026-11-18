@@ -40,15 +40,13 @@ function countsOf(findings: CheckFinding[]): Map<string, number> {
 export function withoutRepeats(findings: CheckFinding[]): CheckFinding[] {
   const seen = new Set<string>();
 
-  return findings.filter((finding) => {
-    const key = `${findingKey(finding)}\u0000${finding.line}\u0000${finding.severity}`;
+  return findings.filter((finding) => isFirstSeen(seen, JSON.stringify([finding.path, finding.id, finding.message, finding.line, finding.severity])));
+}
 
-    if (seen.has(key)) {
-      return false;
-    }
+function isFirstSeen(seen: Set<string>, key: string): boolean {
+  const wasSeen = seen.has(key);
 
-    seen.add(key);
+  seen.add(key);
 
-    return true;
-  });
+  return !wasSeen;
 }

@@ -12,6 +12,8 @@ export interface CheckRunRequest {
   /** Files the change renamed, old path to new: a warning the base printed for the old path is the head's warning for the new one. */
   renamed: Record<string, string>;
   limits: CheckLimits;
-  /** The clock, for the total time; tests set it. */
+  /** When the review's checks must be done (ms since the epoch): set when the review's check phase starts, so copying the trees and restoring the packages count. */
+  deadline: number;
+  /** The clock, for the time left; tests set it. */
   now?: () => number;
 }

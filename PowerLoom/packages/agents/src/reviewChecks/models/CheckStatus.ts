@@ -4,4 +4,6 @@ export interface CheckStatus {
   skipped: string | null;
   /** Findings the change adds, before the cap on what the review reports. */
   added: number;
+  /** The sandbox cut the command's output, so findings may be missing. */
+  truncated: boolean;
 }

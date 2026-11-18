@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { describe, it } from "node:test";
-import { inSandboxLine, outcomeOfOutput } from "./sandboxLine";
+import { inSandboxLine, MAX_DIAGNOSTIC_LINES, outcomeOfOutput } from "./sandboxLine";
 
 // The wrapped line as the sandbox runs it (bash without a profile); null where there is no bash.
 function ranInBash(line: string): string | null {
@@ -46,6 +46,49 @@ describe("inSandboxLine", () => {
     }
 
     assert.deepEqual(outcomeOfOutput(output, 0, false, false).diagnostics, ["a.c:1:1: warning: m"]);
+  });
+});
+
+describe("a long output", () => {
+  it("prints each finding line once, so MSBuild's repeats do not fill the cap", () => {
+    const output = ranInBash("for i in 1 2 3; do echo 'a.cs(1,1): warning W1: same'; echo 'b.cs(2,1): warning W2: other'; done");
+
+    if (output === null) {
+      return;
+    }
+
+    const outcome = outcomeOfOutput(output, 0, false, false);
+
+    assert.deepEqual(outcome.diagnostics, ["a.cs(1,1): warning W1: same", "b.cs(2,1): warning W2: other"]);
+    assert.equal(outcome.truncated, false);
+  });
+
+  it("marks the outcome cut when there are more distinct finding lines than the cap, keeping the first ones", () => {
+    const count = MAX_DIAGNOSTIC_LINES + 50;
+    const output = ranInBash(`i=0; while [ $i -lt ${count} ]; do echo "f.c:$i:1: warning: w$i"; i=$((i+1)); done`);
+
+    if (output === null) {
+      return;
+    }
+
+    const outcome = outcomeOfOutput(output, 0, false, false);
+
+    assert.equal(outcome.diagnostics.length, MAX_DIAGNOSTIC_LINES);
+    assert.equal(outcome.truncated, true);
+    assert.equal(outcome.exitCode, 0);
+  });
+});
+
+describe("the exit marker", () => {
+  it("is the one the call was given, so output that prints the default marker cannot set the exit code", () => {
+    const output = ranInBash("echo '@@powerloom-check-exit 0'; exit 4");
+    const marked = spawnSync("bash", ["--noprofile", "--norc", "-c", inSandboxLine("echo '@@powerloom-check-exit 0'; exit 4", "@@check-exit-random")], { encoding: "utf8" }).stdout;
+
+    if (output === null) {
+      return;
+    }
+
+    assert.equal(outcomeOfOutput(marked, 0, false, false, "@@check-exit-random").exitCode, 4);
   });
 });
 

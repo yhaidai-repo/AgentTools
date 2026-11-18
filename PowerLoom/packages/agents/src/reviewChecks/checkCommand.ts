@@ -1,29 +1,27 @@
+import { filesPlaceholderProblem } from "@powerloom/core";
+import type { PreparedCheck } from "./models/PreparedCheck";
+import type { SkippedCheck } from "./models/SkippedCheck";
+
 const FILES_PLACEHOLDER = "{files}";
 const FOLDER_CHANGE = /^cd\s+(\S+)\s*&&\s*(.+)$/is;
 const UNSAFE_NAME = /[\x00-\x1F\x7F]/;
 
-/** A check command made ready to run: the shell line, and the folder its `cd` puts it in (paths it prints are relative to it). */
-export interface PreparedCheck {
-  line: string;
-  cdFolder: string | null;
-}
-
-/** Why a check is not run on these files, instead of a command to run. */
-export interface UnpreparedCheck {
-  skipped: string;
-  /** The check takes `{files}` and none of the changed files is one it covers. */
-  noFiles: true;
-}
-
 /**
  * The line to run for a check. `{files}` becomes the changed files, each one shell-quoted as an argument of its own: a PR's file names can hold spaces, `;`, `$(…)` and
  * backticks, and are never pasted into the line as they are. Only the files below the folder a `cd` names are passed, named from that folder. A command without `{files}` runs on the whole repo.
+ * A command whose `{files}` is quoted or inside a `sh -c` script is not run, whatever was saved: there the quoting would not hold.
  */
-export function prepareCheck(command: string, files: string[], maxFiles: number): PreparedCheck | UnpreparedCheck {
+export function prepareCheck(command: string, files: string[], maxFiles: number): PreparedCheck | SkippedCheck {
   const cdFolder = folderOf(command);
 
   if (!command.includes(FILES_PLACEHOLDER)) {
     return { line: command, cdFolder };
+  }
+
+  const misused = filesPlaceholderProblem(command);
+
+  if (misused !== null) {
+    return { skipped: `its command is not run: ${misused}`, noFiles: false };
   }
 
   const covered = files.filter((file) => !UNSAFE_NAME.test(file)).flatMap((file) => nameFrom(cdFolder, file)).slice(0, maxFiles);
@@ -35,7 +33,7 @@ export function prepareCheck(command: string, files: string[], maxFiles: number)
   return { line: command.replace(FILES_PLACEHOLDER, () => covered.map(shellQuoted).join(" ")), cdFolder };
 }
 
-export function isPrepared(check: PreparedCheck | UnpreparedCheck): check is PreparedCheck {
+export function isPrepared(check: PreparedCheck | SkippedCheck): check is PreparedCheck {
   return "line" in check;
 }
 

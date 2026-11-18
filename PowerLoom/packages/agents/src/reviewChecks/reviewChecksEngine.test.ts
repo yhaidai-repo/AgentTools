@@ -33,8 +33,19 @@ folderWith(join(cacheRoot, "Shared"), { "Shared.cs": "" });
 
 const headPath = folderWith(join(root, "head", "orders"), { "src/A.cs": "head", "Orders.sln": "head" });
 
-function printed(exitCode: number, ...diagnostics: string[]): CommandResult {
-  const output = [...diagnostics, `@@powerloom-check-exit ${exitCode}`, "the log's end"].join("\n");
+interface Printed {
+  exitCode: number;
+  diagnostics: string[];
+}
+
+function printed(exitCode: number, ...diagnostics: string[]): Printed {
+  return { exitCode, diagnostics };
+}
+
+// What the service answers for a wrapped line: the finding lines, then the line's own random marker with the exit code, then the log's end.
+function answerTo(command: string, what: Printed): CommandResult {
+  const marker = /echo "(@@check-exit-[\w-]+) \$code"/.exec(command)?.[1] ?? "no marker";
+  const output = [...what.diagnostics, `${marker} ${what.exitCode}`, "the log's end"].join("\n");
 
   return { exitCode: 0, output, truncated: false, timedOut: false, durationMs: 5, outputFile: "/workspace/.out/1.log" };
 }
@@ -56,11 +67,15 @@ function input(overrides: Partial<ReviewChecksInput> = {}): ReviewChecksInput {
 }
 
 interface Scenario {
-  head?: CommandResult;
-  base?: CommandResult;
+  head?: Printed;
+  base?: Printed;
   restore?: RestoreResult;
   setups?: RepoSetups;
   noSandbox?: boolean;
+  /** The service lost the sandbox: every command is answered with its "No sandbox" refusal. */
+  gone?: boolean;
+  cleanupFails?: boolean;
+  uploadMs?: number;
   catalogue?: { id: string; name: string; remoteUrl: string; defaultBranch: string; excluded: boolean }[];
 }
 
@@ -75,21 +90,21 @@ function setup(scenario: Scenario = {}) {
   const restores: { repo: string; target: string; siblings: string[]; files: string[] }[] = [];
   const checkedOut: string[] = [];
   const client: Partial<SandboxClient> = {
-    open: async (request) => { calls.push(`open ${request.owner} mounted=${request.worktree !== undefined}`); return { ok: true, value: info }; },
-    uploadRepo: async (_id, name, tar) => { uploads.push({ name, files: await tarMembersOf(tar) }); return { ok: true, value: { path: `/workspace/${name}`, files: 1 } }; },
+    open: async (request) => { calls.push(`open ${request.owner} mounted=${request.worktree !== undefined} ttl=${request.ttlMinutes}`); return { ok: true, value: info }; },
+    uploadRepo: async (_id, name, tar) => { await new Promise((resolve) => setTimeout(resolve, scenario.uploadMs ?? 0)); uploads.push({ name, files: await tarMembersOf(tar) }); return { ok: true, value: { path: `/workspace/${name}`, files: 1 } }; },
     restore: async (_id, repo, target, tar, _credentials, _hosts, _additions = [], siblings = []) => {
       restores.push({ repo, target, siblings, files: await tarMembersOf(tar) });
 
       return { ok: true, value: scenario.restore ?? restored };
     },
-    run: async (_id, request) => { commands.push(request.command); calls.push(`run ${request.cwd} plain=${request.plain}`); return { ok: true, value: (request.cwd === "orders" ? scenario.head : scenario.base) ?? printed(0) }; },
+    run: async (_id, request) => { if (scenario.gone) { return { ok: false, failure: "failed", message: "No sandbox box1" }; } commands.push(request.command); calls.push(`run ${request.cwd} plain=${request.plain}`); return { ok: true, value: answerTo(request.command, (request.cwd === "orders" ? scenario.head : scenario.base) ?? printed(0)) }; },
     remove: async () => { calls.push("remove"); return { ok: true, value: { removed: 1 } } as never; },
     list: async () => ({ ok: true, value: [] }),
   };
   const repoCache = {
     root: cacheRoot,
     checkoutCommit: async (_repo: unknown, commit: string, path: string) => { checkedOut.push(commit); folderWith(path, { "src/A.cs": "base", "Orders.sln": "base" }); },
-    removeCheckout: async (_repo: unknown, path: string) => { calls.push(`removeCheckout ${existsSync(path)}`); },
+    removeCheckout: async (_repo: unknown, path: string) => { calls.push(`removeCheckout ${existsSync(path)}`); if (scenario.cleanupFails) { throw new Error("git is busy"); } },
     acquire: async (refs: { name: string }[]) => { calls.push(`acquire ${refs.map((ref) => ref.name).join(",")}`); return {}; },
     release: (refs: { name: string }[]) => { calls.push(`release ${refs.map((ref) => ref.name).join(",")}`); },
   };
@@ -196,5 +211,48 @@ describe("runReviewChecks", () => {
     assert.equal(commands.length, 2);
     assert.ok(commands[0].includes("( lint 'src/A.cs' 'src/New.cs' )"));
     assert.ok(commands[1].includes("( lint 'src/A.cs' 'src/Gone.cs' )"));
+  });
+
+  it("copies the head and the base in again before each later check, so a build's output never reaches the next check", async () => {
+    const { deps, uploads } = setup({ head: printed(0, "src/A.cs(1,1): warning W1: m") });
+
+    await runReviewChecks(deps, input({ checks: [{ name: "a", command: "a" }, { name: "b", command: "b" }, { name: "c", command: "c" }] }));
+
+    assert.deepEqual(uploads.map((upload) => upload.name), ["orders", "orders-base", "orders", "orders-base", "orders", "orders-base"]);
+  });
+
+  it("skips a check, saying the sandbox is gone, when the service lost it (no empty sandbox is opened in its place)", async () => {
+    const { deps, calls } = setup({ gone: true });
+
+    const report = await runReviewChecks(deps, input());
+
+    assert.equal(report.checks[0].skipped, "failed without a finding (not run): the sandbox is gone (it expired or was removed), so the check was not run");
+    assert.equal(calls.filter((call) => call.startsWith("open")).length, 1);
+  });
+
+  it("counts the copying and restoring in the checks' time: slow setup leaves no time, so the checks are skipped", async () => {
+    const { deps, commands } = setup({ uploadMs: 40 });
+
+    const report = await runReviewChecks(deps, input({ limits: { ...limits, totalMs: 30 } }));
+
+    assert.deepEqual(commands, []);
+    assert.equal(report.checks[0].skipped, "was not run: the time for the review's checks was used up");
+  });
+
+  it("opens a sandbox that outlives the longest restore and then all the checks' time", async () => {
+    const { deps, calls } = setup();
+
+    await runReviewChecks(deps, input());
+
+    assert.match(calls[0], /ttl=50$/);
+  });
+
+  it("returns the report when a cleanup step fails, and still tries the others", async () => {
+    const { deps, calls } = setup({ cleanupFails: true });
+
+    const report = await runReviewChecks(deps, input());
+
+    assert.equal(report.checks[0].skipped, null);
+    assert.ok(calls.includes("remove"));
   });
 });

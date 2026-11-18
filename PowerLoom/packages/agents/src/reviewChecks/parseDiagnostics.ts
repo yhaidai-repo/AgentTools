@@ -1,4 +1,5 @@
 import type { CheckFinding } from "./models/CheckFinding";
+import type { PathContext } from "./models/PathContext";
 
 // No tool or language is named here: two line shapes cover the compilers and analyzers that print one finding per line.
 // `path(line,col): warning ID: message` (MSBuild, tsc) and `path:line:col: warning ID message` (gcc, clang, eslint's unix format, most linters).
@@ -8,12 +9,6 @@ const LEADING_CODE = /^(?<id>[A-Z][A-Za-z]*\d+[\w-]*)\s*:?\s*(?<message>.*)$/;
 const TRAILING_CODE = /^(?<message>.*?)\s*\[(?<id>-?[\w-]+)\]$/;
 // MSBuild ends a finding with the project that printed it: `… [/workspace/app/App.csproj]`.
 const TRAILING_PROJECT = /\s*\[[^\]]*\.\w*proj\]$/i;
-
-/** What a parsed line needs to say where a finding is: the sandbox folders the tool ran in (their prefix is cut from absolute paths) and the folder a `cd` put it in (relative paths are relative to that). */
-export interface PathContext {
-  workspaceFolders: string[];
-  cdFolder: string | null;
-}
 
 /** The findings in lines a check printed; lines of any other shape are ignored. */
 export function parseDiagnostics(lines: string[], context: PathContext): CheckFinding[] {

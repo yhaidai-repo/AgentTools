@@ -31,13 +31,13 @@ describe("repoChecksInput", () => {
 
 describe("the {files} placeholder", () => {
   it("accepts it once and bare, or not at all", () => {
-    for (const command of ["eslint {files}", "dotnet format --verify-no-changes --include {files}", "tsc --noEmit", "git diff --check -- {files}"]) {
+    for (const command of ["eslint {files}", "dotnet format --verify-no-changes --include {files}", "tsc --noEmit", "git diff --check -- {files}", "tool --opt \"a b\" --name 'x y' {files}", "tool --name \"a\\\"b\" {files}"]) {
       assert.equal(filesPlaceholderProblem(command), null, command);
     }
   });
 
   it("refuses a typo, an unterminated token, another token, a repeat and a quoted list", () => {
-    for (const command of ["eslint {file}", "eslint {files", "eslint {}", "eslint {files} {other}", "eslint {files} {files}", "eslint '{files}'", 'eslint "{files}"']) {
+    for (const command of ["eslint {file}", "eslint {files", "eslint {}", "eslint {files} {other}", "eslint {files} {files}", "eslint '{files}'", 'eslint "{files}"', 'sh -c "lint {files} x"', "bash -c 'lint {files} x'", 'tool --opt "a b" "x {files}"', "eval lint {files}", "pwsh -Command lint {files}"]) {
       assert.notEqual(filesPlaceholderProblem(command), null, command);
       assert.equal(repoChecksInput.safeParse([{ name: "a", command }]).success, false, command);
     }

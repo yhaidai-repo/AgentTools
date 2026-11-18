@@ -12,10 +12,12 @@ function printed(exitCode: number | null, ...diagnostics: string[]): CommandOutc
 }
 
 // A host that answers each command by the folder it runs in, and remembers what it was asked.
-function hostAnswering(answers: { head: CommandOutcome[]; base: CommandOutcome[] }) {
+function hostAnswering(answers: { head: CommandOutcome[]; base: CommandOutcome[] }, refreshProblem: string | null = null) {
   const asked: { command: string; folder: string; timeoutMs: number }[] = [];
+  const refreshed: string[] = [];
   const host: CheckHost = {
     folders: { head: "orders", base: "orders-base" },
+    refresh: async (folder) => { refreshed.push(folder); return refreshProblem; },
     run: async (command, folder, timeoutMs) => {
       asked.push({ command, folder, timeoutMs });
 
@@ -23,11 +25,11 @@ function hostAnswering(answers: { head: CommandOutcome[]; base: CommandOutcome[]
     },
   };
 
-  return { host, asked };
+  return { host, asked, refreshed };
 }
 
 function requestOf(host: CheckHost, overrides: Partial<CheckRunRequest> = {}): CheckRunRequest {
-  return { host, checks: [{ name: "build", command: "make" }], headFiles: ["src/a.c"], baseFiles: ["src/a.c"], renamed: {}, limits, ...overrides };
+  return { host, checks: [{ name: "build", command: "make" }], headFiles: ["src/a.c"], baseFiles: ["src/a.c"], renamed: {}, limits, deadline: Date.now() + limits.totalMs, ...overrides };
 }
 
 const OLD = "src/a.c:10:1: warning: old problem";
@@ -40,7 +42,7 @@ describe("runChecks", () => {
     const report = await runChecks(requestOf(host));
 
     assert.deepEqual(asked.map((call) => call.folder), ["orders"]);
-    assert.deepEqual(report, { checks: [{ name: "build", skipped: null, added: 0 }], findings: [], omitted: 0, notes: [] });
+    assert.deepEqual(report, { checks: [{ name: "build", skipped: null, added: 0, truncated: false }], findings: [], omitted: 0, notes: [] });
   });
 
   it("runs the base too when the head prints findings, and reports only what the base does not have", async () => {
@@ -50,7 +52,7 @@ describe("runChecks", () => {
 
     assert.deepEqual(asked.map((call) => call.folder), ["orders", "orders-base"]);
     assert.deepEqual(report.findings.map((finding) => [finding.path, finding.line, finding.message]), [["src/a.c", 20, "new problem"]]);
-    assert.deepEqual(report.checks, [{ name: "build", skipped: null, added: 1 }]);
+    assert.deepEqual(report.checks, [{ name: "build", skipped: null, added: 1, truncated: false }]);
   });
 
   it("reports nothing when every head finding was already in the base", async () => {
@@ -100,7 +102,7 @@ describe("runChecks", () => {
 
     const report = await runChecks(requestOf(host, { checks: [{ name: "slow", command: "make slow" }, { name: "lint", command: "make lint" }] }));
 
-    assert.deepEqual(report.checks, [{ name: "slow", skipped: "timed out", added: 0 }, { name: "lint", skipped: null, added: 1 }]);
+    assert.deepEqual(report.checks, [{ name: "slow", skipped: "timed out", added: 0, truncated: false }, { name: "lint", skipped: null, added: 1, truncated: false }]);
   });
 
   it("skips a check that fails without printing a finding, with the end of its log", async () => {
@@ -124,9 +126,9 @@ describe("runChecks", () => {
   it("gives each command the time that is left, and skips the checks once the total is used up", async () => {
     let clock = 0;
     const { host, asked } = hostAnswering({ head: [printed(0), printed(0)], base: [] });
-    const spending: CheckHost = { folders: host.folders, run: async (command, folder, timeoutMs) => { clock += 500; return host.run(command, folder, timeoutMs); } };
+    const spending: CheckHost = { folders: host.folders, refresh: host.refresh, run: async (command, folder, timeoutMs) => { clock += 500; return host.run(command, folder, timeoutMs); } };
 
-    const report = await runChecks(requestOf(spending, { checks: [{ name: "a", command: "a" }, { name: "b", command: "b" }, { name: "c", command: "c" }], limits: { ...limits, commandTimeoutMs: 800, totalMs: 1_000 }, now: () => clock }));
+    const report = await runChecks(requestOf(spending, { checks: [{ name: "a", command: "a" }, { name: "b", command: "b" }, { name: "c", command: "c" }], limits: { ...limits, commandTimeoutMs: 800 }, deadline: 1_000, now: () => clock }));
 
     assert.deepEqual(asked.map((call) => call.timeoutMs), [800, 500]);
     assert.equal(report.checks[2].skipped, "was not run: the time for the review's checks was used up");
@@ -138,7 +140,7 @@ describe("runChecks", () => {
     const report = await runChecks(requestOf(host));
 
     assert.equal(report.notes.length, 2);
-    assert.match(report.notes.join("\n"), /cut the command's output/);
+    assert.match(report.notes.join("\n"), /the output was cut/);
     assert.match(report.notes.join("\n"), /the head has errors; the checks build offline/);
   });
 
@@ -148,5 +150,40 @@ describe("runChecks", () => {
     const report = await runChecks(requestOf(host, { checks: [{ name: "web", command: "cd web && make" }] }));
 
     assert.equal(report.findings[0].path, "web/src/a.ts");
+  });
+
+  it("puts a tree back before the next check builds in it, not before the first", async () => {
+    const { host, refreshed } = hostAnswering({ head: [printed(0, NEW), printed(0), printed(0)], base: [printed(0), printed(0)] });
+
+    await runChecks(requestOf(host, { checks: [{ name: "a", command: "a" }, { name: "b", command: "b" }, { name: "c", command: "c" }] }));
+
+    assert.deepEqual(refreshed, ["orders", "orders"]);
+  });
+
+  it("skips a check when its tree cannot be put back, saying why", async () => {
+    const { host } = hostAnswering({ head: [printed(0), printed(0)], base: [] }, "copying the review's head failed: boom");
+
+    const report = await runChecks(requestOf(host, { checks: [{ name: "a", command: "a" }, { name: "b", command: "b" }] }));
+
+    assert.equal(report.checks[0].skipped, null);
+    assert.equal(report.checks[1].skipped, "copying the review's head failed: boom");
+  });
+
+  it("does not run a check whose {files} is quoted or in a sh -c script, whatever was saved", async () => {
+    const { host, asked } = hostAnswering({ head: [], base: [] });
+
+    const report = await runChecks(requestOf(host, { checks: [{ name: "a", command: "sh -c \"lint {files} x\"" }] }));
+
+    assert.deepEqual(asked, []);
+    assert.match(report.checks[0].skipped ?? "", /^its command is not run: write {files} outside quotes/);
+  });
+
+  it("marks a check whose output was cut", async () => {
+    const { host } = hostAnswering({ head: [{ ...printed(0), truncated: true }], base: [] });
+
+    const report = await runChecks(requestOf(host));
+
+    assert.equal(report.checks[0].truncated, true);
+    assert.equal(report.notes.length, 1);
   });
 });

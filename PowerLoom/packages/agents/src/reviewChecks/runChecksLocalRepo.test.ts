@@ -46,6 +46,7 @@ function branchWithANewWarning(): { parent: string } {
 function bashInFolders(parent: string): CheckHost {
   return {
     folders: { head: "app", base: "app-base" },
+    refresh: async () => null,
     run: async (command, folder, timeoutMs) => {
       const ran = spawnSync("bash", ["--noprofile", "--norc", "-c", inSandboxLine(command)], { cwd: join(parent, folder), encoding: "utf8", timeout: timeoutMs });
 
@@ -70,9 +71,10 @@ describe("runChecks on a real branch", () => {
       baseFiles: ["old.ts"],
       renamed: {},
       limits: { commandTimeoutMs: 120_000, totalMs: 240_000, maxFindings: 30, maxFiles: 200 },
+      deadline: Date.now() + 240_000,
     });
 
-    assert.deepEqual(report.checks, [{ name: "types", skipped: null, added: 1 }]);
+    assert.deepEqual(report.checks, [{ name: "types", skipped: null, added: 1, truncated: false }]);
     assert.deepEqual(report.findings.map((finding) => [finding.path, finding.line, finding.id, finding.severity]), [["added.ts", 2, "TS6133", "error"]]);
     assert.match(report.findings[0].message, /addedUnused/);
   });

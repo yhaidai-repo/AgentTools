@@ -66,6 +66,17 @@ describe("prepareCheck", () => {
   });
 });
 
+describe("prepareCheck with a {files} that was saved misused", () => {
+  it("does not prepare it: quoted, inside a quote opened earlier, or in a sh -c script", () => {
+    for (const command of ["lint '{files}'", "lint \"a {files}\"", "sh -c 'lint {files}'", "bash -c \"lint {files} x\""]) {
+      const prepared = prepareCheck(command, ["a$(id).cs"], 200);
+
+      assert.equal(isPrepared(prepared), false, command);
+      assert.match((prepared as { skipped: string }).skipped, /^its command is not run: write {files} outside quotes/);
+    }
+  });
+});
+
 describe("shellQuoted", () => {
   it("closes and reopens the quote around a quote", () => {
     assert.equal(shellQuoted("it's"), "'it'\\''s'");

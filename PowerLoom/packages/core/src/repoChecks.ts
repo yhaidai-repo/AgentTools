@@ -9,6 +9,14 @@ const FILES_PLACEHOLDER = "{files}";
 const QUOTED_FILES = /["']\{files\}|\{files\}["']/;
 // What is left of a command once {files} is taken out: {file} (a typo), an unterminated {files, {}, {anything}.
 const OTHER_BRACE_TOKEN = /\{\w*\}|\{\w+/;
+// A shell started with -c (or eval) reads its argument as a script: a file name in it would be parsed as shell, whatever quotes the engine puts round it.
+const SHELL_SCRIPT = /(^|[\s/])(?:(?:ba|z|da|k)?sh|pwsh|powershell)\s+(?:-\S+\s+)*-(?:\S*c|command)\b|\beval\b/i;
+const IN_QUOTES_OR_SCRIPT = "write {files} outside quotes and outside a sh -c or eval script: each changed path is passed as an argument of its own";
+
+interface QuoteState {
+  quote: "'" | '"' | null;
+  escaped: boolean;
+}
 
 /** Why `{files}` is used wrongly in a check command, or null: at most once, bare (the engine passes each changed path as an argument of its own), and no other {…} token. */
 export function filesPlaceholderProblem(command: string): string | null {
@@ -18,11 +26,32 @@ export function filesPlaceholderProblem(command: string): string | null {
     return "{files} may appear once";
   }
 
-  if (QUOTED_FILES.test(command)) {
-    return "write {files} without quotes: each changed path is passed as an argument of its own";
+  if (QUOTED_FILES.test(command) || isInsideQuotes(command.slice(0, command.indexOf(FILES_PLACEHOLDER))) || SHELL_SCRIPT.test(command)) {
+    return IN_QUOTES_OR_SCRIPT;
   }
 
   return OTHER_BRACE_TOKEN.test(command.replace(FILES_PLACEHOLDER, "")) ? "the only {…} token a check knows is {files}" : null;
+}
+
+function isInsideQuotes(textBefore: string): boolean {
+  return [...textBefore].reduce(nextQuoteState, { quote: null, escaped: false } as QuoteState).quote !== null;
+}
+
+// A backslash escapes the next character except inside single quotes; a quote opens when none is open and closes with its own kind.
+function nextQuoteState(state: QuoteState, character: string): QuoteState {
+  if (state.escaped) {
+    return { quote: state.quote, escaped: false };
+  }
+
+  if (character === "\\" && state.quote !== "'") {
+    return { quote: state.quote, escaped: true };
+  }
+
+  if (state.quote === null && (character === "'" || character === '"')) {
+    return { quote: character, escaped: false };
+  }
+
+  return { quote: state.quote === character ? null : state.quote, escaped: false };
 }
 
 /** One check as input: a short name and a command the sandbox would route (it may carry `{files}`). */
@@ -53,17 +82,13 @@ export function checksText(checks: RepoCheck[]): string {
 /** The checks a Settings text lists, or the first line that isn't `name: command`. */
 export function parseChecksText(text: string): { checks: RepoCheck[] } | { error: string } {
   const lines = text.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
-  const checks: RepoCheck[] = [];
+  const unreadable = lines.find((line) => line.indexOf(":") < 1);
 
-  for (const line of lines) {
-    const colon = line.indexOf(":");
+  return unreadable === undefined ? { checks: lines.map(checkOfLine) } : { error: `"${unreadable}" is not "name: command"` };
+}
 
-    if (colon < 1) {
-      return { error: `"${line}" is not "name: command"` };
-    }
+function checkOfLine(line: string): RepoCheck {
+  const colon = line.indexOf(":");
 
-    checks.push({ name: line.slice(0, colon).trim(), command: line.slice(colon + 1).trim() });
-  }
-
-  return { checks };
+  return { name: line.slice(0, colon).trim(), command: line.slice(colon + 1).trim() };
 }

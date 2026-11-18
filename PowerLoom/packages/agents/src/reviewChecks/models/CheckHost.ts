@@ -6,4 +6,6 @@ export interface CheckHost {
   readonly folders: { head: string; base: string };
   /** One check command in `folder` (a repo folder of the sandbox); `command` is the whole shell line, `{files}` already expanded. Never throws: a sandbox that cannot run it answers with no exit code. */
   run(command: string, folder: string, timeoutMs: number): Promise<CommandOutcome>;
+  /** Puts the tree back as it was copied in (no build output of an earlier check, which would make the next build incremental and print no warnings). Null when done, else why not. */
+  refresh(folder: string): Promise<string | null>;
 }

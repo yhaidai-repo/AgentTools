@@ -5,8 +5,10 @@ import type { RunSandboxHandle } from "../sandbox/RunSandboxHandle";
 import type { SandboxAccess } from "../sandbox/models/SandboxAccess";
 import { restoreTargetsOf, siblingFolders, siblingNamesOf } from "../sandbox/repoSetupLookup";
 import { snapshotOf, workspaceSnapshot } from "../sandbox/repoSnapshot";
+import { firstProblem } from "./firstProblem";
 import { SandboxCheckHost } from "./SandboxCheckHost";
 import type { CheckSandboxPlan } from "./models/CheckSandboxPlan";
+import type { CheckTree } from "./models/CheckTree";
 
 const BASE_SUFFIX = "-base";
 const RESTORE_STEP_CHARS = 600;
@@ -31,19 +33,25 @@ export async function openCheckSandbox(deps: AgentDeps, access: SandboxAccess, h
   const held = await holdSiblings(deps, access, plan);
 
   try {
-    const missing = missingSiblings(access, plan, held);
+    const problem = await preparedWith(deps, access, opened.value.id, plan, held);
 
-    if (missing.length > 0) {
-      return { skipped: `the sibling repos ${missing.join(", ")} are not enabled repos of the vault's catalogue` };
-    }
-
-    const copied = await copyTrees(deps, access, opened.value.id, plan);
-    const restored = copied ?? (await restoreFromBase(deps, access, opened.value.id, plan));
-
-    return restored ? { skipped: restored } : new SandboxCheckHost(handle, { head: plan.folder, base: baseFolderOf(plan.folder) });
+    return problem ?? new SandboxCheckHost(access.client, opened.value.id, { head: plan.folder, base: baseFolderOf(plan.folder) }, { [plan.folder]: () => copyTree(deps, access, opened.value.id, plan, headTree(plan)), [baseFolderOf(plan.folder)]: () => copyTree(deps, access, opened.value.id, plan, baseTree(plan)) });
   } finally {
     deps.repoCache.release(held);
   }
+}
+
+// What stands between the sandbox and a host that can run checks: a missing sibling, a failed copy, a failed restore.
+async function preparedWith(deps: AgentDeps, access: SandboxAccess, id: string, plan: CheckSandboxPlan, held: CatalogRepoRef[]): Promise<{ skipped: string } | null> {
+  const missing = missingSiblings(access, plan, held);
+
+  if (missing.length > 0) {
+    return { skipped: `the sibling repos ${missing.join(", ")} are not enabled repos of the vault's catalogue` };
+  }
+
+  const problem = await firstProblem([() => copyTrees(deps, access, id, plan), () => restoreFromBase(deps, access, id, plan)]);
+
+  return problem === null ? null : { skipped: problem };
 }
 
 // The sibling repos come from the vault's catalogue, held in the cache while they are copied.
@@ -65,46 +73,42 @@ function missingSiblings(access: SandboxAccess, plan: CheckSandboxPlan, held: Ca
   return siblingNamesOf(access, plan.folder).filter((name) => !held.some((ref) => ref.catalogName?.toLowerCase() === name.toLowerCase()));
 }
 
-async function copyTrees(deps: AgentDeps, access: SandboxAccess, id: string, plan: CheckSandboxPlan): Promise<string | null> {
-  const root = deps.repoCache.root;
-  const trees = [
-    { folder: plan.folder, path: plan.headPath, label: "the review's head" },
-    { folder: baseFolderOf(plan.folder), path: plan.basePath, label: "the review's base" },
-  ];
-
-  for (const tree of trees) {
-    const snapshot = await snapshotOf(root, { repo: plan.folder, path: tree.path }, plan.folder);
-    const answer = await access.client.uploadRepo(id, tree.folder, snapshot.tar, tree.label);
-
-    if (!answer.ok) {
-      return `copying ${tree.label} failed: ${answer.message}`;
-    }
-  }
-
-  for (const sibling of siblingFolders(access, plan.folder)) {
-    const answer = await access.client.uploadRepo(id, sibling, (await snapshotOf(root, null, sibling)).tar, `sibling of ${plan.folder}`);
-
-    if (!answer.ok) {
-      return `copying the sibling repo ${sibling} failed: ${answer.message}`;
-    }
-  }
-
-  return null;
+function headTree(plan: CheckSandboxPlan): CheckTree {
+  return { folder: plan.folder, path: plan.headPath, label: "the review's head" };
 }
 
-async function restoreFromBase(deps: AgentDeps, access: SandboxAccess, id: string, plan: CheckSandboxPlan): Promise<string | null> {
+function baseTree(plan: CheckSandboxPlan): CheckTree {
+  return { folder: baseFolderOf(plan.folder), path: plan.basePath, label: "the review's base" };
+}
+
+// Copying a tree in replaces the folder: nothing a build left there stays.
+async function copyTree(deps: AgentDeps, access: SandboxAccess, id: string, plan: CheckSandboxPlan, tree: CheckTree): Promise<string | null> {
+  const snapshot = await snapshotOf(deps.repoCache.root, { repo: plan.folder, path: tree.path }, plan.folder);
+  const answer = await access.client.uploadRepo(id, tree.folder, snapshot.tar, tree.label);
+
+  return answer.ok ? null : `copying ${tree.label} failed: ${answer.message}`;
+}
+
+async function copySibling(deps: AgentDeps, access: SandboxAccess, id: string, plan: CheckSandboxPlan, sibling: string): Promise<string | null> {
+  const answer = await access.client.uploadRepo(id, sibling, (await snapshotOf(deps.repoCache.root, null, sibling)).tar, `sibling of ${plan.folder}`);
+
+  return answer.ok ? null : `copying the sibling repo ${sibling} failed: ${answer.message}`;
+}
+
+function copyTrees(deps: AgentDeps, access: SandboxAccess, id: string, plan: CheckSandboxPlan): Promise<string | null> {
+  const siblings = siblingFolders(access, plan.folder).map((sibling) => () => copySibling(deps, access, id, plan, sibling));
+
+  return firstProblem([() => copyTree(deps, access, id, plan, headTree(plan)), () => copyTree(deps, access, id, plan, baseTree(plan)), ...siblings]);
+}
+
+function restoreFromBase(deps: AgentDeps, access: SandboxAccess, id: string, plan: CheckSandboxPlan): Promise<string | null> {
+  return firstProblem(restoreTargetsOf(access, plan.folder).map((target) => () => restoreTarget(deps, access, id, plan, target)));
+}
+
+async function restoreTarget(deps: AgentDeps, access: SandboxAccess, id: string, plan: CheckSandboxPlan, target: string): Promise<string | null> {
   const siblings = siblingFolders(access, plan.folder);
 
-  for (const target of restoreTargetsOf(access, plan.folder)) {
-    const answer = await access.client.restore(id, plan.folder, target, await baseTar(deps, plan, siblings), access.feeds, access.packageHosts, [], siblings);
-    const problem = restoreProblem(answer);
-
-    if (problem) {
-      return problem;
-    }
-  }
-
-  return null;
+  return restoreProblem(await access.client.restore(id, plan.folder, target, await baseTar(deps, plan, siblings), access.feeds, access.packageHosts, [], siblings));
 }
 
 // The repo at the base commit, with its sibling repos from the cache beside it when it has any.
