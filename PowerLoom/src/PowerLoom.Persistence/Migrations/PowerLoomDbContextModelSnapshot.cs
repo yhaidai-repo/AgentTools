@@ -2522,6 +2522,10 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("double precision")
                         .HasColumnName("backlog_priority");
 
+                    b.Property<string>("BranchType")
+                        .HasColumnType("text")
+                        .HasColumnName("branch_type");
+
                     b.Property<bool>("ClosedByUser")
                         .HasColumnType("boolean")
                         .HasColumnName("closed_by_user");

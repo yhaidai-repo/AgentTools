@@ -4,6 +4,9 @@ import type { AttachmentTarget } from "./AttachmentTarget";
 import type { ConfluenceLink } from "./ConfluenceLink";
 import type { Outcome } from "./Outcome";
 import type { PreparedPbis } from "./PreparedPbis";
+import type { PbiPatch } from "./PbiPatch";
+import type { SavedWorkBranch } from "./SavedWorkBranch";
+import type { UpdatedPbi } from "./UpdatedPbi";
 
 // The PBI changes the web made through the API directly before stage 3 of the powerloom-mcp design (2026-10-24).
 export interface PbiWorkPort {
@@ -23,4 +26,8 @@ export interface PbiWorkPort {
   removeConfluenceLink(adoId: number, url: string): Promise<Outcome<ConfluenceLink[]>>;
   // Fetches a linked page's content now (PowerLoom holds the token) and closes the task asking for it.
   loadConfluencePage(adoId: number, url: string): Promise<Outcome<void>>;
+  // Changes only the PBI fields the patch has.
+  updatePbi(adoId: number, patch: PbiPatch): Promise<Outcome<UpdatedPbi>>;
+  // Sets the PBI's work branch; its child items on the earlier branch move with it.
+  savePbiWorkBranch(adoId: number, branch: string): Promise<Outcome<SavedWorkBranch>>;
 }

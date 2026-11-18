@@ -49,6 +49,7 @@ public partial class WorkItemConfiguration : IEntityTypeConfiguration<WorkItem>
         entity.Property(e => e.IterationPath).HasColumnName("iteration_path");
         entity.Property(e => e.ParentId).HasColumnName("parent_id");
         entity.Property(e => e.WorkBranch).HasColumnName("work_branch");
+        entity.Property(e => e.BranchType).HasColumnName("branch_type");
         entity.Property(e => e.Priority).HasColumnName("priority");
         entity.Property(e => e.RemainingWork).HasColumnName("remaining_work");
         entity.Property(e => e.Rev).HasColumnName("rev");

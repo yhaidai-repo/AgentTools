@@ -29,6 +29,8 @@ import { stopTaskCommand } from "./stopTaskCommand";
 import { editTaskCommand } from "./editTaskCommand";
 import { removeTaskDependencyCommand } from "./removeTaskDependencyCommand";
 import { savePbiReposCommand } from "./savePbiReposCommand";
+import { updatePbiCommand } from "./updatePbiCommand";
+import { savePbiBranchCommand } from "./savePbiBranchCommand";
 import { savePbiSkillsCommand } from "./savePbiSkillsCommand";
 import { sqlDatabasesCommand } from "./sqlDatabasesCommand";
 import { sqlDescribeCommand } from "./sqlDescribeCommand";
@@ -74,7 +76,6 @@ import { preparePbisCommand } from "./preparePbisCommand";
 import { syncPbisCommand } from "./syncPbisCommand";
 import { importNowCommand } from "./importNowCommand";
 import { getPbiUserNotesCommand } from "./getPbiUserNotesCommand";
-import { savePbiUserNotesCommand } from "./savePbiUserNotesCommand";
 import { attachToPbiCommand } from "./attachToPbiCommand";
 import { addConfluenceLinkCommand } from "./addConfluenceLinkCommand";
 import { removeConfluenceLinkCommand } from "./removeConfluenceLinkCommand";
@@ -126,7 +127,8 @@ import { listFlowExecutionsCommand } from "./listFlowExecutionsCommand";
 import { getFlowExecutionCommand } from "./getFlowExecutionCommand";
 
 // Every command with a contract (user decision 2026-10-05): what an MCP server lists as tools. Web actions and later
-// callers run them through runCommand, so each change happens in one place.
+// callers run them through runCommand, so each change happens in one place. The user's own notes on a PBI are the user's area
+// (user decision 2026-11-18): agents read them with the PBI's context, and only the PBI page saves them (savePbiUserNotesCommand).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a list of commands with different input and output types
 export const COMMANDS: readonly Command<any, any>[] = [
   finishPbiCommand,
@@ -140,6 +142,8 @@ export const COMMANDS: readonly Command<any, any>[] = [
   reportBugCommand,
   deleteReviewCommand,
   savePbiReposCommand,
+  updatePbiCommand,
+  savePbiBranchCommand,
   savePbiSkillsCommand,
   closeItemCommand,
   submitFindingCommand,
@@ -169,7 +173,6 @@ export const COMMANDS: readonly Command<any, any>[] = [
   syncPbisCommand,
   importNowCommand,
   getPbiUserNotesCommand,
-  savePbiUserNotesCommand,
   attachToPbiCommand,
   addConfluenceLinkCommand,
   removeConfluenceLinkCommand,

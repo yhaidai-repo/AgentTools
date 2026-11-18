@@ -53,7 +53,9 @@ Preserve existing `Created in` and `Updated in` lines when editing a register no
    `PBI-<id>:plan`, `PBI-<id>:build` (the implementation: branch, commits, verification, hand-over),
    `PBI-<id>:design` (from before planning), `PBI-<id>:estimate` (the latest estimate from any agent), a task `TASK-<id>` (or an item id: `Q-…`, `HT-…`, `AT-…`, `F-…`,
    `RR-…`), `TASK-<id>:plan` / `TASK-<id>:build`, a run and its result `RUN-<n>`, a flow execution `FX-<n>`, `DRAFT-<n>`, an attachment `ATT-<n>`, a test case `TC-<id>`, or another `PBI-<id>`.
-3. `pbi_get` with `{"link": "<ADO link, #id or id>"}`: fields, statuses, parent, child items, repos, skills, note path.
+3. `pbi_get` with `{"link": "<ADO link, #id or id>"}`: fields, statuses, work branch, parent, child items, repos, skills, note path.
+   `pbi_saveBranch` sets the work branch and `pbi_update` other PBI fields (now the branch type); ask the user for the new
+   values, show them before calling, and send only what the user asked to change.
 
 Answers in `<existing-items>` are the team's decisions; the user's notes are their own input on the PBI.
 
@@ -148,7 +150,7 @@ The vault keeps the team's code rules in `code-rules/`: one note per repo (`code
 | `review_createFixTask` | creates one fix task (the Fix action) for all of a review's open comments: it belongs to a PBI the PR links and works on the PR's source branch (a worktree, local commits only, never pushed, no plan), and its note names the branch and the comment ids (the run's `<fix-task>` block lists each comment in full: id, file and line, the issue, your answer); withdrawn and fixed comments and ones an open fix task has are left out. The task's result says for each comment whether it was fixed and why. Create it only when the user asks; start it only when the user asks, with `agent_run` and its `taskId`. Answer the comments first, then show the user the list and ask |
 | `pbi_create`, `pbi_delete`, `pbi_finish`, `pbi_close`, `pbi_reopen` | creates, deletes, finishes, closes or reopens a PBI in PowerLoom |
 | `pbi_prepare`, `pbi_plan`, `pbi_sync`, `pbi_importNow` | prepares PBIs for refinement or for planning, syncs from Azure DevOps, reads the connected mailboxes now |
-| `pbi_saveRepos`, `pbi_saveSkills`, `pbi_userNotes_save`, `pbi_attach` | sets a PBI's repos, skills or the user's notes; attaches a file by its path on this PC |
+| `pbi_saveRepos`, `pbi_saveSkills`, `pbi_attach` | sets a PBI's repos or skills; attaches a file by its path on this PC (the user's own notes are theirs: read them, the PBI page saves them) |
 | `pbi_confluenceLink_add`, `pbi_confluenceLink_remove`, `pbi_confluenceLoad` | links or unlinks a Confluence page, loads a linked page |
 | `bug_report` | reports a bug found on a PBI: a PowerLoom bug under the PBI, linked to your task, its run and the flow execution, that publishes the New bug event for the flows (no Management task). Pass the task you work on: a bug found by a flow's task is linked to its execution and publishes no event. Agents in runs have their own report tool when their Config grants it |
 | `task_create`, `schedule_save`, `schedule_delete`, `schedule_tick` | creates a task or a schedule by task type, changes or deletes a schedule, creates its task now |

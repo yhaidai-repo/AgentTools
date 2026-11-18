@@ -1,12 +1,11 @@
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
+using PowerLoom.Domain.Pbis;
 using PowerLoom.Features.Agents.RunOutputs.Models;
 
 namespace PowerLoom.Features.Agents.RunOutputs.Handlers;
 
-// The branch a PBI is planned and built on: the one stored at its first use, so a parent chain that changes later never
-// moves the work. Two first runs may race: only the first finds the branch unset, and both are answered with the one that won.
+// A run asks for the branch of a PBI with none stored yet: PowerLoom names and stores it (WorkBranches) and answers what is stored.
 public sealed class WorkBranchOutputHandler : IRunOutputHandler
 {
     public string Kind => "work-branch";
@@ -22,12 +21,8 @@ public sealed class WorkBranchOutputHandler : IRunOutputHandler
         if (!read.Ok)
             return Outcome<AppliedOutput>.Failure(read.Problem);
 
-        var work = read.Value;
+        var stored = await WorkBranches.StoreFirstAsync(context.Db, read.Value.AdoId, cancellation);
 
-        await context.Db.Database.ExecuteSqlAsync($"update work_item set work_branch = {work.Branch} where ado_id = {work.AdoId} and work_branch is null", cancellation);
-
-        var stored = await context.Db.WorkItems.AsNoTracking().Where(row => row.AdoId == work.AdoId).Select(row => row.WorkBranch).SingleOrDefaultAsync(cancellation);
-
-        return stored is null ? Outcome<AppliedOutput>.Failure(Problem.NotFound($"PBI-{work.AdoId} isn't in PowerLoom.")) : Outcome<AppliedOutput>.Success(AppliedOutput.Of(new { branch = stored }));
+        return stored.Ok ? Outcome<AppliedOutput>.Success(AppliedOutput.Of(new { branch = stored.Value })) : Outcome<AppliedOutput>.Failure(stored.Problem);
     }
 }

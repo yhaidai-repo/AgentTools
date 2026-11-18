@@ -5,7 +5,7 @@ import type { localItem, workItem } from "@powerloom/db";
 import type { CatalogRepoRef } from "../repos/agentRepos";
 import type { WorkTarget } from "./models/WorkTarget";
 import { firstNamed, repoNamesOf, taskRepoSource } from "./workRepo";
-import { pbiBranch, workBranch, workContentHash, workOwner, workSubject, workVault } from "./workTarget";
+import { workBranch, workContentHash, workOwner, workSubject, workVault } from "./workTarget";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -15,10 +15,9 @@ const taskTarget = (overrides: Record<string, unknown> = {}): WorkTarget => ({ k
 const repo = (catalogName: string): CatalogRepoRef => ({ catalogName, name: catalogName.replaceAll(" ", "-"), remoteUrl: `https://example.invalid/${catalogName}`, defaultBranch: "main" });
 
 describe("the branch of the work", () => {
-  it("is the PBI's stored branch, named for the top of its parents", () => {
+  it("is the PBI's stored branch, a child item's being the one of the top of its parents", () => {
     assert.equal(workBranch(pbiTarget()), "powerloom/pbi-41");
-    assert.equal(workBranch(pbiTarget({ adoId: 44, parentId: 43 }, "powerloom/pbi-41")), "powerloom/pbi-41");
-    assert.equal(pbiBranch(41), "powerloom/pbi-41");
+    assert.equal(workBranch(pbiTarget({ adoId: 44, parentId: 43 }, "feature/41-export-orders")), "feature/41-export-orders");
   });
 
   it("is the root task's for a task, so planning and implementation share it", () => {

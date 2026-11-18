@@ -71,6 +71,9 @@ public partial class WorkItem
 
     public string? WorkBranch { get; set; }
 
+    // The type folder its work branch is named with (feature, improvement, bugfix); null: bugfix for a Bug, feature otherwise.
+    public string? BranchType { get; set; }
+
     public PipelineStatus PipelineStatus { get; set; }
 
     // The user closed it in PowerLoom (user decision 2026-10-16): the sync keeps it closed, whatever its ADO state, until
