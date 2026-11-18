@@ -155,9 +155,7 @@ export async function prepare(context: TaskContext, session: AgentRunSession, ta
   return {
     capabilities,
     ...workspaceInput(workspace),
-    systemPrompt: [instructions, await environmentPromptSection(deps.docsRoot, deps.docsVaultName, agent.id), ...(await toolset.promptSections()), agentSession?.promptSection, skills.promptSection, toolsPromptSection(tools)].filter(Boolean).join("
-
-"),
+    systemPrompt: [instructions, await environmentPromptSection(deps.docsRoot, deps.docsVaultName, agent.id), ...(await toolset.promptSections()), agentSession?.promptSection, skills.promptSection, toolsPromptSection(tools)].filter(Boolean).join("\n\n"),
     firstMessage,
     tools,
     limits: agentSession?.limits ?? { maxTurns: agent.limits.maxTurns, timeoutMs: agent.limits.timeoutMinutes * 60_000, maxToolCalls: numberOption(agent, "maxToolCalls", DEFAULT_MAX_TOOL_CALLS) },
