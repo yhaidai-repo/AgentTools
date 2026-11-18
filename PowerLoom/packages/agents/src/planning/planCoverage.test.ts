@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkoutFacts, coverageNotes, type CheckoutFacts } from "./planCoverage";
 
-const NO_SETUP: RepoSetup = { restore: null, siblings: [], areas: [] };
+const NO_SETUP: RepoSetup = { restore: null, siblings: [], areas: [], checks: [] };
 const SIGNALS = { name: "Signals", folder: "Signals", restore: "Signals/PVS.Signals.sln", build: "cd Signals && dotnet build PVS.Signals.sln", test: "cd Signals && dotnet test PVS.Signals.sln" };
 const commands = { build: "dotnet build PVS.Internal.sln", test: null };
 

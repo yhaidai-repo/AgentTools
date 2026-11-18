@@ -1,4 +1,5 @@
 import type { RepoArea } from "./RepoArea";
+import type { RepoCheck } from "./RepoCheck";
 import type { BrowserSettings } from "./BrowserSettings";
 import type { CleanupSettings } from "./CleanupSettings";
 import type { ConfluenceView } from "./ConfluenceView";
@@ -20,7 +21,7 @@ export interface VaultSettingsView {
   sync: SyncSettings;
   imports: { settings: ImportSettings; sources: ImportSourceActivity[] };
   pullRequests: PullRequestSettings;
-  repos: { id: string; name: string; kind: string; enabled: boolean; defaultBranch: string | null; build: string | null; test: string | null; restore: string | null; siblings: string[]; areas: RepoArea[] }[];
+  repos: { id: string; name: string; kind: string; enabled: boolean; defaultBranch: string | null; build: string | null; test: string | null; restore: string | null; siblings: string[]; areas: RepoArea[]; checks: RepoCheck[] }[];
   sandbox: SandboxSettingsView;
   browser: BrowserSettings;
   /** The default days until a fact is re-checked (fact_saveSettings); null while none is saved. */

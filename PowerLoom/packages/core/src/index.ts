@@ -133,6 +133,8 @@ export { removeRepoCommand } from "./commands/removeRepoCommand";
 export { saveRepoCommandsCommand } from "./commands/saveRepoCommandsCommand";
 export { buildCommandsOf, repoCommandProblem, saveRepoCommands } from "./repoCommands";
 export { allCommandsOf, repoSetupOf } from "./repoSetup";
+export { checksText, parseChecksText } from "./repoChecks";
+export type { RepoCheck } from "./models/RepoCheck";
 export type { RepoArea } from "./models/RepoArea";
 export type { RepoSetup } from "./models/RepoSetup";
 export type { RepoBuildCommands } from "./models/RepoBuildCommands";

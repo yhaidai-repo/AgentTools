@@ -83,6 +83,7 @@ function keptEntry(commands: BuildCommands, setup: RepoSetup): RepoCommandEntry 
     ...(setup.restore ? { restore: setup.restore } : {}),
     ...(setup.siblings.length > 0 ? { siblings: setup.siblings } : {}),
     ...(setup.areas.length > 0 ? { areas: setup.areas } : {}),
+    ...(setup.checks.length > 0 ? { checks: setup.checks } : {}),
   };
 
   return Object.keys(kept).length > 0 ? kept : null;
