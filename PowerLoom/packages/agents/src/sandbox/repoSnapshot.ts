@@ -40,3 +40,19 @@ export function repoSnapshot(path: string, excluded: string[] = [".git"]): Reada
 
   return Readable.toWeb(tar.stdout) as ReadableStream<Uint8Array>;
 }
+
+// The files of several repos of the cache side by side, as a tar with a folder per repo (each without .git, like repoSnapshot): the layout a restore needs when a
+// repo's solutions reference its sibling repos next to it. Members are named one by one (`<repo>/<entry>`), never passed as --exclude patterns.
+export function workspaceSnapshot(cacheRoot: string, names: string[]): ReadableStream<Uint8Array> {
+  const members = names.flatMap((name) => readdirSync(join(cacheRoot, name)).filter((entry) => entry !== ".git").map((entry) => `${name}/${entry}`));
+
+  if (members.length === 0) {
+    return Readable.toWeb(Readable.from([Buffer.alloc(EMPTY_TAR_BYTES)])) as ReadableStream<Uint8Array>;
+  }
+
+  const tar = spawn("tar", ["-c", "-C", cacheRoot, "--", ...members], { stdio: ["ignore", "pipe", "pipe"] });
+
+  tar.stderr.on("data", (chunk: Buffer) => console.error(`tar of ${cacheRoot}: ${chunk.toString("utf8").trim()}`));
+
+  return Readable.toWeb(tar.stdout) as ReadableStream<Uint8Array>;
+}

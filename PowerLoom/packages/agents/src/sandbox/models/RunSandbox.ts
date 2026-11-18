@@ -6,6 +6,8 @@ export interface RunSandbox {
   info: SandboxInfo | null;
   repos: string[];
   restored: string[];
+  /** The repos that have a folder of their own at /workspace/<name> (copied in; a mounted worktree has none unless its repo has sibling repos, which are built from a copy). */
+  copied: string[];
   /** An attachment was copied into the sandbox as bytes: what commands print from now on carries the untrusted-data note. */
   hasCopies: boolean;
 }

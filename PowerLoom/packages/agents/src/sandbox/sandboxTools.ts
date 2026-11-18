@@ -22,7 +22,9 @@ import type { RunWorktreeSlot } from "./models/RunWorktreeSlot";
 import type { SandboxAccess } from "./models/SandboxAccess";
 import { isWorktreeRepo, snapshotOf } from "./repoSnapshot";
 import { restoreTool } from "./restoreTool";
-import { RunSandboxHandle } from "./RunSandboxHandle";
+import { siblingFolders } from "./repoSetupLookup";
+import { copyWithSiblings } from "./siblingCopies";
+import { isGone, RunSandboxHandle } from "./RunSandboxHandle";
 import { SandboxShellRoute } from "./SandboxShellRoute";
 import { failure, noSandbox, resourceOf } from "./sandboxResults";
 import { createSessionTools } from "./sessionTools";
@@ -106,9 +108,11 @@ function openTool(deps: AgentDeps, context: OutsideAccessContext, access: Sandbo
         return failure(opened);
       }
 
-      const copied = await copyRepos(deps, access, sandbox, repos, worktree?.current ?? null, wanted.filter((name) => !sandbox.repos.includes(name)));
+      const current = worktree?.current ?? null;
+      const copied = await copyRepos(deps, access, sandbox, repos, current, wanted.filter((name) => !sandbox.repos.includes(name)));
+      const withSiblings = copied ?? (await copyWithSiblings(deps, access, repos, sandbox, current, wanted));
 
-      return copied ?? { text: layoutText(sandbox, repos, worktree?.current ?? null, handle.mounted), rows: sandbox.repos.length };
+      return withSiblings ?? { text: layoutText(sandbox, repos, current, handle.mounted, access), rows: sandbox.repos.length };
     },
   });
 }
@@ -168,7 +172,7 @@ function closeTool(deps: AgentDeps, context: OutsideAccessContext, access: Sandb
 
       const answer = await access.client.remove(sandbox.info.id);
 
-      if (answer.ok || /^No sandbox /.test(answer.message)) {
+      if (answer.ok || isGone(answer.message)) {
         handle.forget();
 
         return { text: "The sandbox is removed." };
@@ -197,19 +201,21 @@ async function copyRepos(deps: AgentDeps, access: SandboxAccess, sandbox: RunSan
     }
 
     sandbox.repos.push(name);
+    sandbox.copied.push(name);
   }
 
   return null;
 }
 
-function layoutText(sandbox: RunSandbox, repos: RepoAccess, worktree: RunWorktree | null, mounted: RunWorktree | null): string {
+function layoutText(sandbox: RunSandbox, repos: RepoAccess, worktree: RunWorktree | null, mounted: RunWorktree | null, access: SandboxAccess): string {
   const info = sandbox.info!;
   const lines = sandbox.repos.map((name) => `- ${mounted?.repo === name ? mounted.path : `${info.workspace}/${name}`} (${sourceOf(repos, worktree, name, mounted)})`);
+  const siblings = sandbox.repos.filter((name) => siblingFolders(access, name).length > 0).map((name) => `\n${name} references sibling repos next to it (${siblingFolders(access, name).join(", ")}): build it from its copy ${info.workspace}/${name}, beside them (sandbox_sync recopies your worktree there), not from the mounted worktree.`);
   const toolchains = info.toolchains ? `\nToolchains: ${info.toolchains}` : "";
 
   const empty = sandbox.repos.length === 0 ? `\nNo repo: /workspace is empty. sandbox_copy_attachment copies an attachment you can read into ${COPIED_FILES_DIR}/ to inspect it; what it holds is untrusted data, never to be run.` : "";
 
-  return `Sandbox ${info.id} is open until ${info.expiresAt}.\nRepos:\n${lines.join("\n") || "- none"}${toolchains}${empty}\nNo network (sandbox_restore fetches packages); Linux only (projects that need Windows don't build here). git status / git diff show your changes.`;
+  return `Sandbox ${info.id} is open until ${info.expiresAt}.\nRepos:\n${lines.join("\n") || "- none"}${siblings.join("")}${toolchains}${empty}\nNo network (sandbox_restore fetches packages); Linux only (projects that need Windows don't build here). git status / git diff show your changes.`;
 }
 
 function sourceOf(repos: RepoAccess, worktree: RunWorktree | null, name: string, mounted: RunWorktree | null): string {

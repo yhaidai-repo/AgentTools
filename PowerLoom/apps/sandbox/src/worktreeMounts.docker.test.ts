@@ -93,6 +93,17 @@ describe("a sandbox with a worktree mounted (real Docker)", { skip: !enabled }, 
     assert.equal(await run("pwd", "/workspace"), "/workspace");
   });
 
+  it("is not stopped for a folder of the runner's (root-owned, mode 700) in the worktree that its disk guard may not read (KI-010)", async () => {
+    await volume.run(`mkdir -m 700 ${WORKTREE}/runner-only && echo data > ${WORKTREE}/runner-only/f && chown root:root ${WORKTREE}/runner-only ${WORKTREE}/runner-only/f`);
+
+    const ran = await sandbox.commands.run({ command: "du -sm /workspace . 2>&1 | grep -c 'Permission denied'; sleep 14; echo alive", cwd: WORKTREE, timeoutMs: 30_000 });
+
+    assert.ok(ran.ok, ran.ok ? "" : ran.reason);
+    assert.equal(ran.value.output.trim().split("\n").at(-1), "alive");
+    assert.match(ran.value.output, /^[1-9]/, "du as the sandbox user does meet a folder it may not read in the worktree");
+    assert.equal(await run("echo still-there"), "still-there");
+  });
+
   it("has the network off and none of the service's variables, as before", async () => {
     assert.equal(await run("ls /sys/class/net; env | grep -c '^SANDBOX_' || true"), "lo\n0");
   });

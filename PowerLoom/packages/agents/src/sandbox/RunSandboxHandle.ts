@@ -15,7 +15,7 @@ const SERVICE_STOPPED_SANDBOX = /^The sandbox \S+ was stopped and removed/;
  *  the run ends. Any run with the shell grant gets one: the vault's `sandbox` integration flag gates only the tools. */
 export class RunSandboxHandle {
   /** What the run's sandbox tools share: the open sandbox, the repos in it, the repos restored. */
-  readonly state: RunSandbox = { info: null, repos: [], restored: [], hasCopies: false };
+  readonly state: RunSandbox = { info: null, repos: [], restored: [], copied: [], hasCopies: false };
   private identity: RunSandboxIdentity | null = null;
   private opening: Promise<SandboxAnswer<SandboxInfo>> | null = null;
   private mountedWorktree: RunWorktree | null = null;
@@ -179,6 +179,7 @@ export class RunSandboxHandle {
     this.state.info = null;
     this.state.repos = [];
     this.state.restored = [];
+    this.state.copied = [];
     this.state.hasCopies = false;
     this.mountedWorktree = null;
   }
@@ -236,9 +237,9 @@ export class RunSandboxHandle {
   }
 }
 
-// The service answers "No sandbox ..." for one it does not have: it was removed already, which is what was asked.
-function isGone(message: string): boolean {
-  return SERVICE_LOST_SANDBOX.test(message);
+/** The service answers "No sandbox ..." for one it does not have, and "... was stopped and removed ..." for one its disk guard removed: either way it was removed already, which is what was asked. */
+export function isGone(message: string): boolean {
+  return SERVICE_LOST_SANDBOX.test(message) || SERVICE_STOPPED_SANDBOX.test(message);
 }
 
 function noSandboxAnswer(): { ok: false; message: string; failure: "failed" } {

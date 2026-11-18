@@ -1,18 +1,21 @@
-import { PLAN_CHECK_VERDICTS } from "@powerloom/db";
+import { PLAN_CHECK_VERDICTS, type PlanContent } from "@powerloom/db";
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { z } from "zod";
 import type { PlanDraft } from "./models/PlanDraft";
 import type { PlanningFolder } from "./models/PlanningFolder";
 import { readPlan } from "./readPlan";
 
+// What the repo's configured commands leave out of a plan: notes for its assumptions (planCoverage).
+type PlanCoverage = (content: PlanContent) => Promise<string[]>;
+
 // The planning agent's output tool. The plan itself is read from the worktree's .planning/ (what GSD wrote), so the
 // stored plan is the one implementation will execute; the agent adds only what no file holds. Nothing is written until
 // the run succeeds.
-export function createPlanTools(draft: PlanDraft, folder: () => PlanningFolder | null): ToolDefinition<any>[] {
-  return [writePlanTool(draft, folder)];
+export function createPlanTools(draft: PlanDraft, folder: () => PlanningFolder | null, coverage: PlanCoverage = async () => []): ToolDefinition<any>[] {
+  return [writePlanTool(draft, folder, coverage)];
 }
 
-function writePlanTool(draft: PlanDraft, folder: () => PlanningFolder | null) {
+function writePlanTool(draft: PlanDraft, folder: () => PlanningFolder | null, coverage: PlanCoverage) {
   return defineTool({
     name: "write_plan",
     annotations: { readOnly: false },
@@ -36,7 +39,9 @@ function writePlanTool(draft: PlanDraft, folder: () => PlanningFolder | null) {
         return { text: `Not saved: ${reading.problem}.`, isError: true };
       }
 
-      draft.plan = { content: reading.content, inspect: reading.inspect };
+      const notes = await coverage(reading.content);
+
+      draft.plan = { content: { ...reading.content, assumptions: [...reading.content.assumptions, ...notes] }, inspect: reading.inspect };
 
       return { text: savedText(draft) };
     },

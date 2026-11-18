@@ -28,7 +28,7 @@ const SANDBOX_ACTIONS: Record<string, Record<string, SandboxAction>> = {
     copies: async (sandbox, request, parts) => sandbox.copies.copy(parts[3] ?? "", request),
     repos: async (sandbox, request, parts, url) => sandbox.repos.import(parts[3] ?? "", request, url.searchParams.get("message") || "base"),
     files: async (sandbox, request) => sandbox.files.writeFile(writeFileRequest(await readJson(request))),
-    restore: async (sandbox, request, parts, url) => sandbox.packages.restore(sandbox.info, { repo: parts[3] ?? "", target: url.searchParams.get("target") ?? "" }, request, restoreOptions(request)),
+    restore: async (sandbox, request, parts, url) => sandbox.packages.restore(sandbox.info, { repo: parts[3] ?? "", target: url.searchParams.get("target") ?? "", siblings: siblingsOf(url) }, request, restoreOptions(request)),
   },
   POST: {
     commands: async (sandbox, request) => sandbox.commands.run(commandRequest(await readJson(request))),
@@ -138,6 +138,11 @@ function ownerFilter(url: URL): (sandbox: Sandbox) => boolean {
   }
 
   return prefix ? (sandbox) => sandbox.info.owner.startsWith(prefix) : () => false;
+}
+
+// The sibling repos a restore's tar carries next to the repo: comma-separated names; none when the query leaves it out.
+function siblingsOf(url: URL): string[] {
+  return (url.searchParams.get("siblings") ?? "").split(",").filter((name) => name.length > 0);
 }
 
 // A restore's feed sign-ins, package hosts and package additions; each empty when its header isn't sent.

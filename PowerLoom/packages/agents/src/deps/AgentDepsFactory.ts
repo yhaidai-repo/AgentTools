@@ -31,7 +31,7 @@ import { SharedAzureServers } from "./SharedAzureServers";
 import { loadCaptureRules } from "../vaultCapture";
 import { adoFeedCredential, adoFeedHosts } from "../sandbox/adoFeedCredential";
 import { sandboxSqlHosts } from "../sandbox/sandboxSqlHosts";
-import { readBuildCommands } from "../sandbox/buildCommandSettings";
+import { readBuildCommands, readRepoSetups } from "../sandbox/buildCommandSettings";
 import { feedCredentialOf, feedHostsOf, readPackageFeeds } from "../sandbox/packageFeeds";
 import { repoGitAuth } from "./env";
 import { SearchThrottle } from "../webSearch/SearchThrottle";
@@ -264,7 +264,7 @@ export class AgentDepsFactory {
     const packageHosts = [...new Set([...settings.packageHosts, ...adoHosts, ...privateFeeds.flatMap(feedHostsOf)])];
     const client = this.sandboxClientFor(this.env.sandbox);
 
-    return { client, url: this.env.sandbox.url, feeds, packageHosts, image: settings.image, packageCache: vault, buildCommands: await readBuildCommands(this.db, vault) };
+    return { client, url: this.env.sandbox.url, feeds, packageHosts, image: settings.image, packageCache: vault, buildCommands: await readBuildCommands(this.db, vault), repoSetups: await readRepoSetups(this.db, vault) };
   }
 
   private async adoAccessOf(vault: string): Promise<AgentDeps["ado"]> {

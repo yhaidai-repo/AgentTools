@@ -270,18 +270,59 @@ describe("the size limits of a sandbox (real Docker)", { skip: !enabled }, () =>
       await afterwards(client, sandbox.id);
     });
 
-    it("stops a sandbox whose process limit is full, where nothing can be measured any more", async () => {
+    // A process table that is full does not by itself stop a sandbox: an exec joins the container's cgroup without a fork, so on some hosts (Docker Desktop's) the guard still measures.
+    // What the proof needs is a writer that works with the table full: bash fills it with sleeps, then writes 100 MB with builtins only (printf into an open descriptor forks nothing).
+    // Where the guard cannot measure, it takes the sandbox as over the cap; where it can, it sees the 100 MB. Either way the sandbox is stopped.
+    const FILL_THE_PROCESS_TABLE = "for i in {1..300}; do sleep 600 & done";
+    const WRITE_WITHOUT_FORKING = 'exec 3>>/workspace/fill; for i in {1..100}; do printf "%1048576s" x >&3; done';
+
+    it("stops a sandbox whose process limit is full, whether or not anything can be measured any more", async () => {
       const client = await serve(40, 48);
       const sandbox = await open(client, "pids", false);
-      const started = await run(client, sandbox.id, "setsid -f bash -c 'for i in $(seq 1 300); do sleep 600 & done; sleep 600' < /dev/null > /dev/null 2>&1; echo started");
+      const started = await run(client, sandbox.id, `setsid -f bash -c '${FILL_THE_PROCESS_TABLE}; ${WRITE_WITHOUT_FORKING}; sleep 600' < /dev/null > /dev/null 2>&1; echo started`);
 
       assert.match(started.output, /started/);
       // The guard gives a measurement that does not answer a minute before it takes it as failed.
-      await untilGone(sandbox.id, 100_000);
+      await untilGone(sandbox.id, 150_000);
 
       const told = await afterwards(client, sandbox.id);
 
       assert.match(told, /could not be measured|over its 40 MB cap/);
+    });
+
+    // KI-010: bytes that a plain `du` as the sandbox user does not see. The writers use builtins only (20 MB of printf into a descriptor opened beforehand), once a second.
+    const WRITE_20_MB = 'printf "%20971520s" x >&3';
+    const detachedWriter = (setup: string) => `setsid -f bash -c '${setup}; while :; do ${WRITE_20_MB}; sleep 1; done' < /dev/null > /dev/null 2>&1; echo started`;
+
+    it("stops a sandbox whose writer holds a file open in a folder made chmod 000, which du cannot read", async () => {
+      const client = await serve(40);
+      const sandbox = await open(client, "hidden", false);
+      const started = await run(client, sandbox.id, detachedWriter("mkdir /workspace/hidden; exec 3>>/workspace/hidden/fill; chmod 000 /workspace/hidden"));
+
+      assert.match(started.output, /started/);
+      await untilGone(sandbox.id);
+      assert.match(await afterwards(client, sandbox.id), /could not be measured|over its 40 MB cap/);
+    });
+
+    it("stops a sandbox whose writer keeps writing to a file that was deleted while open, which no du sees", async () => {
+      const client = await serve(40);
+      const sandbox = await open(client, "deleted", false);
+      const started = await run(client, sandbox.id, detachedWriter("exec 3>>/workspace/fill; rm /workspace/fill"));
+
+      assert.match(started.output, /started/);
+      await untilGone(sandbox.id);
+      assert.match(await afterwards(client, sandbox.id), /the workspace uses \d+ MB, over its 40 MB cap/);
+    });
+
+    it("stops a sandbox whose writer only has the deleted file mapped (descriptor closed), which neither du nor the descriptors show", async () => {
+      const client = await serve(40);
+      const sandbox = await open(client, "mapped", false);
+      const mapper = "import mmap,os,time; f=open(\"/workspace/m\",\"w+b\"); f.truncate(125829120); m=mmap.mmap(f.fileno(),0); os.unlink(\"/workspace/m\"); f.close(); [m.__setitem__(i,1) for i in range(0,len(m),4096)]; time.sleep(600)";
+      const started = await run(client, sandbox.id, `setsid -f python3 -c '${mapper}' < /dev/null > /dev/null 2>&1; echo started`);
+
+      assert.match(started.output, /started/);
+      await untilGone(sandbox.id);
+      assert.match(await afterwards(client, sandbox.id), /the workspace uses \d+ MB, over its 40 MB cap/);
     });
 
     it("refuses a session or a background process while the disk is over the cap, measured at once", async () => {

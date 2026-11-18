@@ -36,7 +36,7 @@ export class Sandbox {
     const exec = new ContainerExec(docker, containerId);
     const folders = worktree ? [WORKSPACE, worktree.path] : [WORKSPACE];
 
-    this.commands = new CommandRunner(exec, new DiskWatch(exec, config.diskMb, worktree ? [...folders, worktree.runRepo] : folders), new SessionRegistry(config.maxSessions), config.maxCommandMs, folders, worktree?.path ?? null, stopForDisk);
+    this.commands = new CommandRunner(exec, new DiskWatch(exec, config.diskMb, [WORKSPACE], worktree ? [worktree.path, worktree.runRepo] : []), new SessionRegistry(config.maxSessions), config.maxCommandMs, folders, worktree?.path ?? null, stopForDisk);
     this.files = new FileEditor(new ContainerFileStore(exec), folders);
     this.repos = new RepoImporter(exec);
     this.exports = new FileExport(exec);

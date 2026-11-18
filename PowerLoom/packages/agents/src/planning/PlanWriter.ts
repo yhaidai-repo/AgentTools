@@ -1,5 +1,6 @@
-import { DEFAULT_RUN_CONFIG, runConfigOf, type RunConfig } from "@powerloom/core";
-import type { localItem } from "@powerloom/db";
+import { join } from "node:path";
+import { DEFAULT_RUN_CONFIG, buildCommandsOf, readRepoCommandSettings, repoSetupOf, runConfigOf, type RunConfig } from "@powerloom/core";
+import type { PlanContent, localItem } from "@powerloom/db";
 import type { ToolDefinition } from "@agenttools/runtime";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { TaskContext } from "../models/TaskContext";
@@ -11,7 +12,8 @@ import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
 import type { WriterWorkspace } from "../toolset/models/WriterWorkspace";
 import { loadWorkTarget, workOwnerOf } from "../work/loadWorkTarget";
-import { workContentHash, workSubject } from "../work/workTarget";
+import { workRepo } from "../work/workRepo";
+import { workContentHash, workSubject, workVault } from "../work/workTarget";
 import { IMPLEMENT_TASK_TYPE, commitPlan, markReviewReaders } from "./commitPlan";
 import { loadEarlierPlanning } from "./earlierPlanning";
 import type { EarlierPlanning } from "./models/EarlierPlanning";
@@ -20,6 +22,7 @@ import type { PlanningFolder } from "./models/PlanningFolder";
 import type { PlanningOutcome } from "./models/PlanningOutcome";
 import type { PreparedPlanning } from "./models/PreparedPlanning";
 import { buildPlanContext } from "./planMessage";
+import { checkoutFacts, coverageNotes } from "./planCoverage";
 import { createPlanTools } from "./planTools";
 import { planningDocsOnly } from "./planningDocsOnly";
 import { planningSeed } from "./planningSeed";
@@ -51,7 +54,7 @@ export class PlanWriter implements RunWriter {
   constructor(private readonly context: TaskContext, private readonly folderAt: (worktree: string) => PlanningFolder = (worktree) => new WorktreePlanningFolder(worktree, inspectorFor(context.deps))) {}
 
   tools(log: ReadLog): ToolDefinition<any>[] {
-    return createPlanTools(this.draft, () => this.runFolder());
+    return createPlanTools(this.draft, () => this.runFolder(), (content) => this.coverageNotes(content));
   }
 
   async contextBlocks(task: ItemRow): Promise<string[]> {
@@ -133,7 +136,25 @@ export class PlanWriter implements RunWriter {
     const target = await loadWorkTarget(deps.db, task);
     const context = await buildPlanContext(deps.db, deps.vaultRoot, task, target);
 
-    return { context, workspace: await planningWorkspace(deps.db, target, task, planningSeed(context)), contentHash: workContentHash(target), subject: workSubject(target) };
+    const workspace = await planningWorkspace(deps.db, target, task, planningSeed(context));
+
+    return { context, workspace, contentHash: workContentHash(target), subject: workSubject(target), repo: await workRepo(deps.db, target, task), vault: workVault(target) };
+  }
+
+  // What the configured commands of the plan's repo leave out of the plan (KI-020), for the plan's assumptions; nothing for a writer that never prepared.
+  private async coverageNotes(content: PlanContent): Promise<string[]> {
+    const prepared = this.prepared ? await this.prepared : null;
+
+    if (!prepared?.repo) {
+      return [];
+    }
+
+    const { deps } = this.context;
+    const settings = await readRepoCommandSettings(deps.db, prepared.vault);
+    const name = prepared.repo.catalogName ?? prepared.repo.name;
+    const checkout = join(deps.repoCache.root, prepared.repo.name);
+
+    return coverageNotes(content, name, repoSetupOf(settings, name), buildCommandsOf(settings, name), checkoutFacts(checkout));
   }
 
   private runFolder(): PlanningFolder | null {

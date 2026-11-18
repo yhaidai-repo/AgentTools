@@ -7,7 +7,7 @@ import { handOverLeftoverRun } from "./handOverLeftoverRun";
 import { handOverRunBranch } from "./handOverRunBranch";
 import type { SandboxAccess } from "./models/SandboxAccess";
 import { RunBundler } from "./RunBundler";
-import { RunSandboxHandle } from "./RunSandboxHandle";
+import { isGone, RunSandboxHandle } from "./RunSandboxHandle";
 
 const WORKTREE = "/repo-cache/.worktrees/team/shop/feature-1";
 const RUN_REPO = "/repo-cache/.runs/team/shop/run-9";
@@ -185,6 +185,20 @@ describe("RunSandboxHandle.quiesce", () => {
     await handle.quiesce();
 
     assert.equal(handle.state.info, null);
+  });
+
+  it("counts a sandbox the disk guard stopped and removed as removed, so the run's branch is still handed over (KI-010)", async () => {
+    const log = seen();
+    const message = "The sandbox box1 was stopped and removed because the workspace uses 900 MB, over its 400 MB cap; everything in it is gone. Open a new one with sandbox_open.";
+    const client = { ...fakeClient("ok", log), remove: async () => ({ ok: false, message, failure: "failed" }) } as unknown as SandboxClient;
+    const handle = handleOf(client);
+
+    await handle.run({ command: "true", timeoutMs: 1000 });
+    await handle.quiesce();
+
+    assert.equal(handle.state.info, null);
+    assert.equal(isGone(message), true);
+    assert.equal(isGone("the service is down"), false);
   });
 
   it("opens its next sandbox read-only, not as a refusal: a late call is answered by a worktree it cannot write, and `rearm` is for a run that starts again", async () => {
