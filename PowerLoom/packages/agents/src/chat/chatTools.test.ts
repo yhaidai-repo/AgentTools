@@ -11,6 +11,7 @@ import { DEVHUB_INTEGRATION } from "../devHubTools";
 import { commandTools } from "../commandTool";
 import type { AgentDeps } from "../models/AgentDeps";
 import { isOutsideTool } from "../outsideAccess";
+import { LOCAL_MONGO_INTEGRATION } from "../localMongo/localMongoIntegration";
 import { LOCAL_SQL_INTEGRATION } from "../sqlTools";
 import { classifyToolCall } from "../toolKinds";
 import { COMMANDS_SOURCE } from "../toolset/toolSources";
@@ -37,8 +38,9 @@ function fakeDeps(): AgentDeps {
     outside: { log, requests: { request: async () => ({ id: "HT-1-001", created: true }) } },
     sql: { reader: {} as SqlReader, connections: [connection] },
     localSql: { reader: {} as SqlReader, writer: {} as SqlWriter, connections: [local] },
+    localMongo: { reader: {}, writer: {}, seeder: {}, gate: {}, connections: [{ name: "scratch", server: "localhost:27018", database: "", connectionString: "mongodb://localhost:27018", enabled: true }] },
     confluence: { client: null, site: null, problem: "Confluence is off for work: switch it on in Configuration → Integrations." },
-    azure: null,
+    azure: { settings: { enabledKinds: { mongo: true }, resources: [{ name: "dev-mongo", kind: "mongo", target: "dev.example.com:27017", secret: "mongodb://reader:pw@dev.example.com:27017/", display: "dev", enabled: true }], subscription: "" }, server: null, serviceBus: null, mongo: { reader: {}, connectionStrings: {} } },
     devHub: null,
     ado: null,
   } as unknown as AgentDeps;
@@ -49,8 +51,13 @@ function withLocalSql(agent: AgentDefinition): AgentDefinition {
   return { ...agent, capabilities: { ...agent.capabilities, integrations: { ...agent.capabilities.integrations, [LOCAL_SQL_INTEGRATION]: true } } };
 }
 
+// The same for Local Mongo, whose mongo_write the vault's POWERLOOM.md names.
+function withLocalMongo(agent: AgentDefinition): AgentDefinition {
+  return { ...agent, capabilities: { ...agent.capabilities, integrations: { ...agent.capabilities.integrations, [LOCAL_MONGO_INTEGRATION]: true } } };
+}
+
 function sessionTools(commands = {} as CommandContext) {
-  const chat = withLocalSql(AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!);
+  const chat = withLocalMongo(withLocalSql(AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!));
 
   return chatTools(fakeDeps(), chat, { vault: "work", client: "test", sessionId: "s1" }, commands);
 }
@@ -102,6 +109,27 @@ describe("a chat session's tools", () => {
     assert.notEqual(execute.annotations?.readOnly, true);
     assert.equal(on.offered.find((tool) => tool.name === "sql_execute")?.source, "Local SQL (change a local SQL Server)");
     assert.equal(on.offered.find((tool) => tool.name === "sql_query")?.source, "Read SQL (SQL Server)");
+  });
+
+  it("offer mongo_write only to a chat granted Local Mongo, as a changing tool, with the readers beside it", () => {
+    const base = AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!;
+    const principal = { vault: "work", client: "test", sessionId: "s1" };
+    const granted = withLocalMongo(base);
+
+    const off = chatSessionTools(fakeDeps(), base, principal, {} as CommandContext);
+    const on = chatSessionTools(fakeDeps(), granted, principal, {} as CommandContext);
+    const write = on.tools.find((tool) => tool.name === "mongo_write");
+
+    assert.equal(off.tools.some((tool) => tool.name === "mongo_write"), false);
+    assert.ok(write);
+    assert.equal(write.annotations?.destructive, true);
+    assert.match(write.description, ASK_OR_CONFIRM);
+    assert.equal(on.offered.find((tool) => tool.name === "mongo_write")?.source, "Local Mongo (change a MongoDB on this PC)");
+    assert.equal(on.tools.some((tool) => tool.name === "mongo_find"), true);
+    assert.equal(off.tools.some((tool) => tool.name === "mongo_seed"), false);
+    assert.equal(on.tools.find((tool) => tool.name === "mongo_seed")?.annotations?.destructive, true);
+    assert.match(on.tools.find((tool) => tool.name === "mongo_seed")?.description ?? "", ASK_OR_CONFIRM);
+    assert.equal(on.offered.find((tool) => tool.name === "mongo_seed")?.source, "Local Mongo (change a MongoDB on this PC)");
   });
 
   it("have unique names, so the MCP server starts the session", () => {

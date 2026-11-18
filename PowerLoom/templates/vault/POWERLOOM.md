@@ -125,6 +125,32 @@ changes them.
 - A server that isn't on this PC is refused on every call, whatever the saved connection says. Add `"database": "<name>"`
   to use another database of the connection's server. These tools use this chat's vault ({{vaultName}}).
 
+## Local Mongo
+The vault's Local Mongo connections (Configuration → Data → Local Mongo) are MongoDB servers on this PC, one-node replica
+sets, for the chat when its Config grants Local Mongo. `mongo_describe`, `mongo_find` and `mongo_aggregate` read them like
+Read Azure's Mongo accounts; `mongo_write` changes them.
+
+- `mongo_write` with `{"connection": "<name>", "database": "<db>", "operations": [{"op": "insertMany", "collection": "orders",
+  "documents": [{"status": "open"}]}, {"op": "updateMany", "collection": "orders", "filter": {"status": "open"}, "update":
+  {"$set": {"status": "paid"}}}], "dryRun": true}` runs the operations in order in one transaction and rolls it back, and
+  answers with the counts per operation (inserted, matched, modified, deleted) and the ids an insert gave. Without `dryRun`
+  (or with `false`) the same call commits. Always run a call with `dryRun` first, show what it would do, and ask before the
+  real run.
+- The operations are `insertMany`, `updateMany` (update operators only), `replaceOne` and `deleteMany`, at most 20 per call and
+  1000 documents. An empty filter, `$where`, `$function`, `$accumulator`, an upsert and `system.*` collections are refused, and
+  any failing operation rolls the whole call back. Ids and dates are Extended JSON (`{"$oid": "…"}`, `{"$date": "…"}`).
+- A server that isn't on this PC is refused on every call, whatever the saved connection says. A call is logged with the
+  shape of its filters and the counts, never the documents or a value. These tools use this chat's vault ({{vaultName}}).
+- `mongo_seed` copies collections from a Mongo server the chat reads (Read Azure: Mongo, its Config must grant that too) into a
+  Local Mongo connection, to give a test its data: `{"source": "<account>", "target": "<local connection>",
+  "sourceDatabase": "<db>", "targetDatabase": "<db>", "collections": [{"collection": "orders", "filter": {"tenantId": "42"},
+  "limit": 100, "replace": true, "copyIndexes": true}], "dryRun": true}`. The source is only read; documents keep their types;
+  `replace` empties a listed target collection first; no other collection is touched. Each collection is kept whole or not at
+  all (one transaction), and a call that reaches a cap (20 collections, 50000 documents, 100 MB, 50 seconds) stops cleanly,
+  keeps the collections it finished and says which it didn't copy. Always run it with `dryRun` first (counts, writes nothing),
+  show what it would copy, and ask before the real run: what it copies is data of the source, possibly personal data, so
+  copy only what the test needs.
+
 ## Reading flows (Flow app)
 A flow is agent nodes and the calls between them, with no trigger node (the sync event that starts it is the flow's `trigger` setting, not a node: New bug, New PBI, New mail, New draft, PR assigned or New PR comment (one event per PR and sync, with all the new comments of other reviewers listed); New mail has its own sender/subject filter and runs on a new task with the mail attached; New draft (one event per new draft in `draft/`) runs on a new docs task naming the draft, for the tech-writer: PowerLoom ships the flow "Docs from drafts" for it (made once per vault, then an ordinary flow); the syncs always publish them and make no agent task): a required call means the agent must hand off to that node, an optional one that it may create that task. Calls that form a closed circle are a loop with a maximum number of rounds, counted as passes in total (default 3: the loop runs at most 3 times, so 2 hand-backs; its call back must be optional, and in the last round that agent can only hand on or stop). Approval is a setting of the flow (ask by default) for every execution, by hand or by a trigger, and schedules are for tasks, not flows. These tools only read:
 | Tool | Does |
@@ -169,6 +195,8 @@ The vault keeps the team's code rules in `code-rules/`: one note per repo (`code
 | `fact_saveSettings` | sets the vault's default re-check period for facts, in days (90 unless set); the vault review leaves a fact alone for that long |
 | `fact_propose` | proposes a fact to the user: a question with Accept and Reject buttons, and the fact is recorded only after Accept (always this chat's vault) |
 | `sql_execute` | changes a Local SQL database (a SQL Server on this PC) with a T-SQL script in one transaction; `dryRun` shows the effect first and rolls it back |
+| `mongo_seed` | copies collections from a Read Azure Mongo account into a Local Mongo database (a filter and a limit per collection, caps on documents, bytes and time); `dryRun` counts and writes nothing |
+| `mongo_write` | changes a Local Mongo database (a MongoDB on this PC) with a list of insert, update, replace and delete operations in one transaction; `dryRun` shows the effect first and rolls it back |
 | `www_create` | adds a What-went-wrong record |
 | `failure_report` | records a failure of a PowerLoom tool, or of the server, that you could not work around (the one tool here you call without asking first: say in one line what you reported) |
 | `agent_create`, `agent_update`, `agent_delete`, `agent_run`, `agent_pause`, `agent_clearLimit`, `agent_saveGlobal`, `agent_saveFramework` | creates, changes or deletes an agent, runs one now, pauses or resumes them all (resuming also ends every provider usage-limit hold), ends one provider's usage-limit hold, sets the shared daily budget, replaces the shared framework |

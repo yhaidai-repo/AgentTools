@@ -9,6 +9,7 @@ import { SandboxRegistry } from "./docker/SandboxRegistry";
 import { sendProblem } from "./http/httpIo";
 import { SandboxRoutes } from "./http/SandboxRoutes";
 import type { SandboxConfig } from "./models/SandboxConfig";
+import type { MongoLocalRoutes } from "./mongolocal/MongoLocalRoutes";
 import type { SqlLocalRoutes } from "./sqllocal/SqlLocalRoutes";
 
 // A file copied into a sandbox as bytes (sandbox_copy_attachment's service side), against real Docker (opt-in: SANDBOX_DOCKER_IT=1), through the service's own
@@ -54,7 +55,7 @@ describe("copying a file into a sandbox with no repo (real Docker)", { skip: !en
 
   before(async () => {
     registry = new SandboxRegistry(docker, config());
-    server = createServer((request, response) => void new SandboxRoutes(registry, {} as SqlLocalRoutes).handle(request, response).catch((error) => sendProblem(response, 500, String(error))));
+    server = createServer((request, response) => void new SandboxRoutes(registry, {} as SqlLocalRoutes, {} as MongoLocalRoutes).handle(request, response).catch((error) => sendProblem(response, 500, String(error))));
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     client = new SandboxClient(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, "token");
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { hostPortRange } from "./config";
+import { hostPortRange, mongoLocalConfigFromEnv } from "./config";
 
 describe("hostPortRange", () => {
   it("is 14330 to 14429 unless the environment says otherwise", () => {
@@ -21,5 +21,26 @@ describe("hostPortRange", () => {
     assert.throws(() => hostPortRange({ SQL_LOCAL_PORT_LAST: "70000" }));
     assert.throws(() => hostPortRange({ SQL_LOCAL_PORT_FIRST: "abc" }));
     assert.throws(() => hostPortRange({ SQL_LOCAL_PORT_FIRST: "14330.5" }));
+  });
+});
+
+describe("mongoLocalConfigFromEnv", () => {
+  it("defaults to a replica-set capable image and its own port range", () => {
+    const config = mongoLocalConfigFromEnv("token", {});
+
+    assert.equal(config.image, "mongo:7");
+    assert.deepEqual([config.hostPortFirst, config.hostPortLast], [27100, 27199]);
+    assert.equal(config.network, null);
+  });
+
+  it("reads its own variables, not the SQL ones", () => {
+    const config = mongoLocalConfigFromEnv("token", { MONGO_LOCAL_IMAGE: "mongo:8.0", MONGO_LOCAL_PORT_FIRST: "30000", MONGO_LOCAL_PORT_LAST: "30009", SQL_LOCAL_PORT_FIRST: "14330" });
+
+    assert.equal(config.image, "mongo:8.0");
+    assert.deepEqual([config.hostPortFirst, config.hostPortLast], [30000, 30009]);
+  });
+
+  it("refuses a range that isn't one, naming its variables", () => {
+    assert.throws(() => mongoLocalConfigFromEnv("token", { MONGO_LOCAL_PORT_FIRST: "30000", MONGO_LOCAL_PORT_LAST: "29999" }), /MONGO_LOCAL_PORT_FIRST \(30000\) and MONGO_LOCAL_PORT_LAST \(29999\)/);
   });
 });

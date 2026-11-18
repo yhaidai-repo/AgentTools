@@ -3,7 +3,7 @@ import { and, desc, eq, gte, type SQL } from "drizzle-orm";
 import type { ConfiguredResource } from "../models/ConfiguredResource";
 import type { DataAccessCall } from "../models/DataAccessCall";
 import type { ResourceUsage } from "../models/ResourceUsage";
-import { readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings } from "../settings";
+import { readLocalMongoSettings, readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings } from "../settings";
 
 export const ALL_ACCESS_AGENTS = "all";
 
@@ -32,7 +32,9 @@ export async function configuredResources(db: PowerLoomDb, vault: string): Promi
   const sql = [...(await readReadSqlSettings(db, vault)).connections, ...(await readLocalSqlSettings(db, vault)).connections].map((connection) => ({ kind: "sql" as const, resource: connection.name, target: `${connection.server}/${connection.database || "default"}` }));
   const azure = (await readReadAzureSettings(db, vault)).resources.map((resource) => ({ kind: resource.kind as DataAccessKind, resource: resource.target, target: resource.display }));
 
-  return [...sql, ...azure];
+  const localMongo = (await readLocalMongoSettings(db, vault)).connections.map((connection) => ({ kind: "mongo" as const, resource: connection.name, target: `${connection.server}/${connection.database || "default"}` }));
+
+  return [...sql, ...azure, ...localMongo];
 }
 
 // Each resource's use: the period's rows by the chosen agent, plus the latest call ever for "last used".

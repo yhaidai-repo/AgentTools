@@ -8,6 +8,7 @@ import { SANDBOX_FILES_INTEGRATION, SANDBOX_INTEGRATION } from "./sandbox/sandbo
 import { INSPECTION_REPORT_INTEGRATION } from "./inspection/InspectionWriter";
 import { ONLY_GRANTED_INTEGRATION } from "./toolset/onlyGranted";
 import { ADO_INTEGRATION } from "./ado/adoTools";
+import { LOCAL_MONGO_SPEC } from "./localMongo/localMongoIntegration";
 import { SQL_LOCAL_ADMIN_INTEGRATION } from "./sqlLocal/sqlLocalIntegration";
 import { LOCAL_SQL_INTEGRATION, READ_SQL_INTEGRATION } from "./sqlTools";
 import { GITHUB_READ_INTEGRATION } from "./github/githubReadTools";
@@ -79,6 +80,7 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     description: "The agent may search the web with search_web (PowerLoom's SearXNG, while Configuration → Agents → Web search is on) and read public pages with read_web_page, PDFs and Office files too. Separate from Web access, the model provider's own search and fetch. Queries and pages go to the model provider.",
   },
   ...AZURE_INTEGRATION_SPECS,
+  LOCAL_MONGO_SPEC,
   {
     key: DEVHUB_INTEGRATION,
     label: "DevHub (run services)",

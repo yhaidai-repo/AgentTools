@@ -1,7 +1,11 @@
 import { hostname } from "node:os";
 import type Docker from "dockerode";
 import type { ContainerInfo, ContainerInspectInfo } from "dockerode";
+import { PORT_TAKEN, errorText, isConflict, isNotFound, statusOf } from "./dockerErrors";
 import { HostPorts } from "./HostPorts";
+import { firstPortThatStarts, hostPortCandidates } from "./hostPortCandidates";
+import { ensureImage } from "./instanceImage";
+import { instanceNetworkOf } from "./instanceNetwork";
 import type { SqlContainerSpec } from "./models/SqlContainerSpec";
 import type { SqlHostAddress } from "./models/SqlHostAddress";
 import type { SqlInstance } from "./models/SqlInstance";
@@ -17,7 +21,6 @@ import { backupVolumeOf, containerNameOf, dataVolumeOf, hostPortLabelKeyOf, inst
 
 // A container is stopped with time to shut SQL Server down cleanly, rather than killed.
 const STOP_SECONDS = 60;
-const PORT_TAKEN = /port is already allocated|address already in use|ports are not available|only one usage of each socket address/i;
 const NO_NETWORK_MODES = new Set(["", "default", "bridge"]);
 
 // The Docker side of Local SQL: starts, finds, lists, removes and recreates (to add a host port) the instances' containers,
@@ -86,7 +89,7 @@ export class SqlContainers {
       return ports;
     }
 
-    await this.ensureImage();
+    await ensureImage(this.docker, this.config.image);
     await this.createVolumes(instance);
 
     const spec = { image: this.config.image, network: network.value, memoryMb: memoryMb ?? this.config.memoryMb, hostPort: null, running: true };
@@ -150,43 +153,8 @@ export class SqlContainers {
     return succeed(null);
   }
 
-  private async networkName(): Promise<SqlLocalOutcome<string>> {
-    if (this.config.network) {
-      return succeed(this.config.network);
-    }
-
-    try {
-      const inspected = await this.docker.getContainer(this.ownHostname).inspect();
-      const own = Object.keys(inspected.NetworkSettings?.Networks ?? {})[0];
-
-      return own ? succeed(own) : refuse(422, "The sandbox service is on no Docker network: set SQL_LOCAL_NETWORK");
-    } catch (error) {
-      return refuse(422, `The sandbox service's own network could not be read (${errorText(error)}): set SQL_LOCAL_NETWORK`);
-    }
-  }
-
-  private async ensureImage(): Promise<void> {
-    if (await this.hasImage()) {
-      return;
-    }
-
-    const progress = await this.docker.pull(this.config.image);
-
-    await new Promise<void>((resolve, reject) => this.docker.modem.followProgress(progress, (error: Error | null) => error ? reject(error) : resolve()));
-  }
-
-  private async hasImage(): Promise<boolean> {
-    try {
-      await this.docker.getImage(this.config.image).inspect();
-
-      return true;
-    } catch (error) {
-      if (isNotFound(error)) {
-        return false;
-      }
-
-      throw error;
-    }
+  private networkName(): Promise<SqlLocalOutcome<string>> {
+    return instanceNetworkOf(this.docker, this.config.network, this.ownHostname, "SQL_LOCAL_NETWORK");
   }
 
   private async createVolumes(instance: SqlInstanceName): Promise<void> {
@@ -196,26 +164,12 @@ export class SqlContainers {
     await Promise.all(names.map((name) => this.docker.createVolume({ Name: name, Labels: ownLabels(ownerPrefix, instance) })));
   }
 
-  // The ports to try in turn: the one named, which must be free; else every free port of the range, the preferred one
-  // first when it is free (it is the port a Local SQL connection remembers, so the same one comes back if it can).
-  private async portsToTry(wish: SqlPortWish): Promise<SqlLocalOutcome<number[]>> {
-    if (wish.hostPort !== undefined) {
-      return (await this.ports.isTaken(wish.hostPort)) ? refuseTakenPort(wish.hostPort) : succeed([wish.hostPort]);
-    }
-
-    const free = await this.ports.free(this.config.hostPortFirst, this.config.hostPortLast);
-    const preferred = wish.preferredHostPort !== undefined && !(await this.ports.isTaken(wish.preferredHostPort)) ? [wish.preferredHostPort] : [];
-    const ordered = [...new Set([...preferred, ...free])];
-
-    return ordered.length > 0 ? succeed(ordered) : refuse(409, `No free host port from ${this.config.hostPortFirst} to ${this.config.hostPortLast}: name a port, or widen the range (SQL_LOCAL_PORT_FIRST, SQL_LOCAL_PORT_LAST)`);
+  private portsToTry(wish: SqlPortWish): Promise<SqlLocalOutcome<number[]>> {
+    return hostPortCandidates(this.ports, { first: this.config.hostPortFirst, last: this.config.hostPortLast, settings: "SQL_LOCAL_PORT_FIRST, SQL_LOCAL_PORT_LAST" }, wish);
   }
 
-  // A port that a process outside Docker holds shows only when the container starts: the next port of the list is tried then.
-  private async startOnFirstPort(instance: SqlInstanceName, spec: SqlContainerSpec, ports: number[]): Promise<SqlLocalOutcome<null>> {
-    const [hostPort, ...others] = ports;
-    const started = await this.startContainer(instance, { ...spec, hostPort });
-
-    return !started.ok && started.portTaken && others.length > 0 ? this.startOnFirstPort(instance, spec, others) : started;
+  private startOnFirstPort(instance: SqlInstanceName, spec: SqlContainerSpec, ports: number[]): Promise<SqlLocalOutcome<null>> {
+    return firstPortThatStarts(ports, (hostPort) => this.startContainer(instance, { ...spec, hostPort }));
   }
 
   // A container with the name that isn't this instance's (another vault/name pair that reads alike, or a stranger's)
@@ -401,20 +355,4 @@ async function volumeLabels(volume: Docker.Volume): Promise<Record<string, strin
 
     throw error;
   }
-}
-
-function statusOf(error: unknown): number | undefined {
-  return (error as { statusCode?: number } | null)?.statusCode;
-}
-
-function isNotFound(error: unknown): boolean {
-  return statusOf(error) === 404;
-}
-
-function isConflict(error: unknown): boolean {
-  return statusOf(error) === 409;
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

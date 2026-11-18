@@ -328,6 +328,13 @@ services:
       # The loopback ports a new container may publish (the first free one is taken; a call can name another).
       SQL_LOCAL_PORT_FIRST: ${SQL_LOCAL_PORT_FIRST:-14330}
       SQL_LOCAL_PORT_LAST: ${SQL_LOCAL_PORT_LAST:-14429}
+      # Local Mongo (provision and remove Mongo containers, each a one-node replica set): same network and loopback publishing as
+      # Local SQL, with a port range and image of their own. The data is one named volume per server.
+      MONGO_LOCAL_NETWORK: ${MONGO_LOCAL_NETWORK:-${COMPOSE_PROJECT_NAME}_default}
+      MONGO_LOCAL_IMAGE: ${MONGO_LOCAL_IMAGE:-mongo:7}
+      MONGO_LOCAL_MEMORY_MB: ${MONGO_LOCAL_MEMORY_MB:-1024}
+      MONGO_LOCAL_PORT_FIRST: ${MONGO_LOCAL_PORT_FIRST:-27100}
+      MONGO_LOCAL_PORT_LAST: ${MONGO_LOCAL_PORT_LAST:-27199}
     networks: [default, docker-api]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3300/health"]

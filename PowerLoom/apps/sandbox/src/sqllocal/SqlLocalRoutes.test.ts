@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, it } from "node:test";
 import type { SandboxRegistry } from "../docker/SandboxRegistry";
 import { SandboxRoutes } from "../http/SandboxRoutes";
+import type { MongoLocalRoutes } from "../mongolocal/MongoLocalRoutes";
 import { SqlLocalRoutes } from "./SqlLocalRoutes";
 import { sqlPasswordOf } from "./sqlPassword";
 import { CONTAINER, DATABASE, TOKEN, localSqlFixture, type LocalSqlFixture } from "./testing/localSqlFixture";
@@ -23,7 +24,7 @@ afterEach(async () => {
 
 async function serve(fixture: LocalSqlFixture): Promise<(method: string, path: string, body?: unknown) => Promise<Answer>> {
   const registry = { list: () => [] } as unknown as SandboxRegistry;
-  const routes = new SandboxRoutes(registry, new SqlLocalRoutes(fixture.service));
+  const routes = new SandboxRoutes(registry, new SqlLocalRoutes(fixture.service), {} as MongoLocalRoutes);
   const server = createServer((request, response) => void routes.handle(request, response));
 
   servers.push(server);

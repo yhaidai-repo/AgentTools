@@ -12,6 +12,7 @@ import type { GoogleDriveSettings } from "./models/GoogleDriveSettings";
 import type { PullRequestSettings } from "./models/PullRequestSettings";
 import type { AzureUserAccount } from "./models/AzureUserAccount";
 import type { ReadAzureSettings } from "./models/ReadAzureSettings";
+import type { LocalMongoSettings } from "./models/LocalMongoSettings";
 import type { LocalSqlSettings } from "./models/LocalSqlSettings";
 import type { ReadSqlSettings } from "./models/ReadSqlSettings";
 import type { RepoCommandSettings } from "./models/RepoCommandSettings";
@@ -30,6 +31,7 @@ const CLEANUP_KEY = "cleanup";
 const PULL_REQUESTS_KEY = "pullRequests";
 const READ_SQL_KEY = "readSql";
 const LOCAL_SQL_KEY = "localSql";
+const LOCAL_MONGO_KEY = "localMongo";
 const READ_AZURE_KEY = "readAzure";
 const GITHUB_KEY = "github";
 // Written by the backend after each GitHub pull request check.
@@ -170,6 +172,12 @@ export async function readReadSqlSettings(db: PowerLoomDb, vault: string): Promi
 
 export async function readLocalSqlSettings(db: PowerLoomDb, vault: string): Promise<LocalSqlSettings> {
   const stored = await readValue<Partial<LocalSqlSettings>>(db, vaultSettingKey(vault, LOCAL_SQL_KEY));
+
+  return { enabled: stored?.enabled ?? false, connections: stored?.connections ?? [] };
+}
+
+export async function readLocalMongoSettings(db: PowerLoomDb, vault: string): Promise<LocalMongoSettings> {
+  const stored = await readValue<Partial<LocalMongoSettings>>(db, vaultSettingKey(vault, LOCAL_MONGO_KEY));
 
   return { enabled: stored?.enabled ?? false, connections: stored?.connections ?? [] };
 }

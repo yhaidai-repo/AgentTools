@@ -1,3 +1,4 @@
+using PowerLoom.AzureIntegration.Features.LocalMongo;
 using PowerLoom.AzureIntegration.Features.Resources;
 using PowerLoom.AzureIntegration.Settings;
 
@@ -10,6 +11,11 @@ public static class AzureIntegrationSetup
         builder.Services.AddScoped<ReadAzureSettingsStore>();
         builder.Services.AddScoped<ReadAzureResources>();
         builder.Services.AddSingleton<IAzureUserLogin, RunnerAzureUserLogin>();
+        builder.Services.AddScoped<LocalMongoSettingsStore>();
+        builder.Services.AddScoped<LocalMongoConnections>();
+        builder.Services.AddSingleton<IProvisionedMongoHosts, SandboxProvisionedMongoHosts>();
+        builder.Services.AddSingleton<LocalMongoHostCheck>();
+        builder.Services.AddSingleton<ILocalMongoProvisioner, HttpLocalMongoProvisioner>();
 
         return builder;
     }

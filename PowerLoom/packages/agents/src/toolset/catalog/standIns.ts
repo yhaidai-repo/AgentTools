@@ -58,6 +58,7 @@ export function depsOf(overrides: Record<string, unknown> = {}): any {
     azure: azureOf(),
     captureRules: { guidance: ["One fact per bullet"], draft: { namePattern: "^[a-z-]+$", notePathPattern: "^draft/", maxLines: 40 } },
     localSql: { reader: anything(), writer: anything(), connections: [connection] },
+    localMongo: { reader: anything(), writer: anything(), seeder: anything(), gate: anything(), connections: [{ name: "scratch", server: "localhost:27018", database: "app", connectionString: "mongodb://localhost:27018", enabled: true }] },
     ...overrides,
   };
 

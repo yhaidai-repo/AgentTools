@@ -9,6 +9,7 @@ import { SCRATCH_MB } from "./docker/sandboxContainerOptions";
 import { sendProblem } from "./http/httpIo";
 import { SandboxRoutes } from "./http/SandboxRoutes";
 import type { SandboxConfig } from "./models/SandboxConfig";
+import type { MongoLocalRoutes } from "./mongolocal/MongoLocalRoutes";
 import type { SqlLocalRoutes } from "./sqllocal/SqlLocalRoutes";
 
 // The hard size limits of a sandbox, against real Docker (opt-in: SANDBOX_DOCKER_IT=1), through the service's own routes: a small compressed file that expands past every cap
@@ -31,7 +32,7 @@ describe("the size limits of a sandbox (real Docker)", { skip: !enabled }, () =>
 
   async function serve(diskMb: number, pidsLimit = 512): Promise<SandboxClient> {
     const registry = new SandboxRegistry(docker, config(diskMb, pidsLimit));
-    const server = createServer((request, response) => void new SandboxRoutes(registry, {} as SqlLocalRoutes).handle(request, response).catch((error) => sendProblem(response, 500, String(error))));
+    const server = createServer((request, response) => void new SandboxRoutes(registry, {} as SqlLocalRoutes, {} as MongoLocalRoutes).handle(request, response).catch((error) => sendProblem(response, 500, String(error))));
 
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     registries.push(registry);

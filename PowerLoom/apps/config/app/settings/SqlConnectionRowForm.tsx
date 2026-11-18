@@ -8,7 +8,7 @@ import type { SqlConnectionRow } from "@/models/SqlConnectionRow";
 
 // One connection: its switch saves at once; to change its string, remove it and add it again. Test signs in with the
 // saved string.
-export function SqlConnectionRowForm({ connection, actions }: { connection: SqlConnectionRow; actions: SqlConnectionActions }) {
+export function SqlConnectionRowForm({ connection, actions, hostAddressOf = sqlHostAddress, defaultDatabaseText = "login's default" }: { connection: SqlConnectionRow; actions: SqlConnectionActions; hostAddressOf?: (port: number) => string; defaultDatabaseText?: string }) {
   const [isPending, startTransition] = useTransition();
   const [testResult, setTestResult] = useState<ActionResult | null>(null);
 
@@ -19,13 +19,17 @@ export function SqlConnectionRowForm({ connection, actions }: { connection: SqlC
         <span className="switch-knob" aria-hidden="true" />
       </label>
       <span className="resource-name-text">{connection.name}</span>
-      <span className="resource-target">{connection.server} · {connection.database || "login's default"}{connection.hostPort ? ` · localhost,${connection.hostPort} on this PC` : ""}</span>
+      <span className="resource-target">{connection.server} · {connection.database || defaultDatabaseText}{connection.hostPort ? ` · ${hostAddressOf(connection.hostPort)} on this PC` : ""}</span>
       <span />
       <span className="resource-actions">
-        <button type="button" className="secondary small" disabled={isPending} onClick={() => startTransition(async () => setTestResult(await actions.testSaved(connection.name)))}>{isPending ? "…" : "Test"}</button>
+        {actions.testSaved && <button type="button" className="secondary small" disabled={isPending} onClick={() => startTransition(async () => setTestResult(await actions.testSaved!(connection.name)))}>{isPending ? "…" : "Test"}</button>}
         <button type="button" className="danger small" disabled={isPending} onClick={() => startTransition(() => actions.remove(connection.name))}>Remove</button>
       </span>
       {testResult && <span className="resource-result"><ResultLine result={testResult} /></span>}
     </div>
   );
+}
+
+function sqlHostAddress(port: number): string {
+  return `localhost,${port}`;
 }

@@ -2516,6 +2516,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vaults/{vault}/local-mongo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * PUT_api_vaults_vault_local_mongo
+         * @description PUT_api_vaults_vault_local_mongo
+         */
+        put: operations["PUT_api_vaults_vault_local_mongo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/local-mongo/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_local_mongo_connections
+         * @description POST_api_vaults_vault_local_mongo_connections
+         */
+        post: operations["POST_api_vaults_vault_local_mongo_connections"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/local-mongo/connections/{name}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * PUT_api_vaults_vault_local_mongo_connections_name_enabled
+         * @description PUT_api_vaults_vault_local_mongo_connections_name_enabled
+         */
+        put: operations["PUT_api_vaults_vault_local_mongo_connections_name_enabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/local-mongo/connections/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * DELETE_api_vaults_vault_local_mongo_connections_name
+         * @description DELETE_api_vaults_vault_local_mongo_connections_name
+         */
+        delete: operations["DELETE_api_vaults_vault_local_mongo_connections_name"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/devhub": {
         parameters: {
             query?: never;
@@ -2886,6 +2966,12 @@ export interface components {
         AddLinkRequest: {
             url: string;
             why: null | string;
+        };
+        AddLocalMongoConnectionRequest: {
+            name: string;
+            connectionString?: null | string;
+            /** Format: int32 */
+            hostPort?: null | number;
         };
         AddLocalRepoRequest: {
             name: string;
@@ -3497,6 +3583,14 @@ export interface components {
         };
         LoadPageRequest: {
             url: string;
+        };
+        LocalMongoConnectionSummary: {
+            name: string;
+            server: string;
+            database: string;
+            enabled: boolean;
+            /** Format: int32 */
+            hostPort?: null | number;
         };
         MailAuthorizeUrl: {
             url: string;
@@ -8238,6 +8332,140 @@ export interface operations {
             header?: never;
             path: {
                 vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PUT_api_vaults_vault_local_mongo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnabledRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_local_mongo_connections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddLocalMongoConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalMongoConnectionSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PUT_api_vaults_vault_local_mongo_connections_name_enabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnabledRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalMongoConnectionSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DELETE_api_vaults_vault_local_mongo_connections_name: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+                name: string;
             };
             cookie?: never;
         };

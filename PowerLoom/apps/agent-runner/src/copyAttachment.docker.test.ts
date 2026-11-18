@@ -12,6 +12,7 @@ import { SandboxRegistry } from "../../sandbox/src/docker/SandboxRegistry";
 import { sendProblem } from "../../sandbox/src/http/httpIo";
 import { SandboxRoutes } from "../../sandbox/src/http/SandboxRoutes";
 import type { SandboxConfig } from "../../sandbox/src/models/SandboxConfig";
+import type { MongoLocalRoutes } from "../../sandbox/src/mongolocal/MongoLocalRoutes";
 import type { SqlLocalRoutes } from "../../sandbox/src/sqllocal/SqlLocalRoutes";
 
 // The agent's own tools for a file to inspect, end to end on real Docker (opt-in: SANDBOX_DOCKER_IT=1): a task with NO repo opens its sandbox, copies an
@@ -43,7 +44,7 @@ describe("sandbox_copy_attachment through the agent's tools (real Docker)", { sk
 
   before(async () => {
     registry = new SandboxRegistry(docker, config());
-    server = createServer((request, response) => void new SandboxRoutes(registry, {} as SqlLocalRoutes).handle(request, response).catch((error) => sendProblem(response, 500, String(error))));
+    server = createServer((request, response) => void new SandboxRoutes(registry, {} as SqlLocalRoutes, {} as MongoLocalRoutes).handle(request, response).catch((error) => sendProblem(response, 500, String(error))));
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 
     const client = new SandboxClient(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, "token");

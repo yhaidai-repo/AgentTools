@@ -5,6 +5,7 @@ import type { SandboxRegistry } from "../docker/SandboxRegistry";
 import type { Sandbox } from "../docker/Sandbox";
 import type { Outcome } from "../models/Outcome";
 import type { RestoreOptions } from "../models/RestoreOptions";
+import type { MongoLocalRoutes } from "../mongolocal/MongoLocalRoutes";
 import type { SqlLocalRoutes } from "../sqllocal/SqlLocalRoutes";
 import { readJson, sendJson, sendProblem } from "./httpIo";
 import { backgroundRequest, commandRequest, editRequest, openRequest, patchText, readFileRequest, sessionStartRequest, stdinRequest, writeFileRequest } from "./requestBodies";
@@ -44,6 +45,7 @@ export class SandboxRoutes {
   constructor(
     private readonly registry: SandboxRegistry,
     private readonly sqlLocal: SqlLocalRoutes,
+    private readonly mongoLocal: MongoLocalRoutes,
   ) {}
 
   async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -52,6 +54,10 @@ export class SandboxRoutes {
 
     if (parts[0] === "sql-local") {
       return this.sqlLocal.handle(request, response, parts, url);
+    }
+
+    if (parts[0] === "mongo-local") {
+      return this.mongoLocal.handle(request, response, parts, url);
     }
 
     if (parts[0] !== "sandboxes") {

@@ -193,6 +193,11 @@ export class SandboxClient {
     return this.call("GET", "/sql-local/hosts");
   }
 
+  /** The hosts that may be trusted as Mongo servers PowerLoom started, every vault's: running containers under their derived names, with their addresses. */
+  mongoHosts(): Promise<SandboxAnswer<SqlHostAddress[]>> {
+    return this.call("GET", "/mongo-local/hosts");
+  }
+
   sqlConnection(vault: string, name: string): Promise<SandboxAnswer<SqlInstanceConnection>> {
     return this.call("GET", sqlPath(vault, name));
   }

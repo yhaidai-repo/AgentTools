@@ -86,6 +86,7 @@ export class FakeDocker {
       inspect: async () => this.inspectContainer(nameOrId, container),
       remove: async () => this.removeContainer(container?.name ?? nameOrId),
       stop: async () => this.stopContainer(container?.name ?? nameOrId),
+      start: async () => this.startNamed(container, nameOrId),
       exec: async (options: Record<string, unknown>) => this.createExec(nameOrId, options),
     };
   }
@@ -162,6 +163,19 @@ export class FakeDocker {
     }
 
     container.state = "running";
+  }
+
+  // Starting a container that exists and is stopped; one that runs answers 304 as Docker does.
+  private async startNamed(container: FakeContainer | undefined, nameOrId: string): Promise<void> {
+    if (!container) {
+      throw Object.assign(new Error(`No such container: ${nameOrId}`), { statusCode: 404 });
+    }
+
+    if (container.state === "running") {
+      throw Object.assign(new Error("container already started"), { statusCode: 304 });
+    }
+
+    await this.start(container);
   }
 
   private inspectContainer(nameOrId: string, container: FakeContainer | undefined): unknown {

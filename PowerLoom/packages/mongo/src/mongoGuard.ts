@@ -17,6 +17,14 @@ export function filterProblem(filter: unknown): string | null {
   return problemOf(forbiddenOperators(filter), "a filter");
 }
 
+// Why a filter, update or replacement of a write may not run, or null: the same operators the read guard refuses (server-side
+// JavaScript and stages that write), found anywhere in the value.
+export function writeValueProblem(value: unknown, where: string): string | null {
+  const operators = forbiddenOperators(value);
+
+  return operators.length === 0 ? null : `Refused: ${operators.join(", ")} can't be used in ${where}.`;
+}
+
 function problemOf(operators: string[], where: string): string | null {
   return operators.length === 0 ? null : `Read only: ${operators.join(", ")} can't be used in ${where}.`;
 }
