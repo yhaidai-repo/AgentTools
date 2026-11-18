@@ -35,6 +35,8 @@ export async function readPbiOverview(db: PowerLoomDb, adoId: number): Promise<P
     notePath: row.vaultPath,
     descriptionMd: row.descriptionMd,
     acceptanceCriteriaMd: row.acceptanceCriteriaMd,
+    workBranch: row.workBranch,
+    branchType: row.branchType,
     parent: parent ? { adoId: parent.adoId, title: parent.title } : null,
     children: await readChildItems(db, row.adoId),
     bug: await readBug(db, row.adoId),

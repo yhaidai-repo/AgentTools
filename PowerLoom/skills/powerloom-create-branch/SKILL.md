@@ -11,7 +11,8 @@ said so in words. One work item, one branch: reuse before you create.
 ## 0. Inside a PowerLoom run: the branch is already there
 A run that writes code gets its branch from PowerLoom before it starts. The runner opens one worktree per repo and branch,
 kept between runs: for a PBI and all its child items, the branch stored on the PBI at its first run (by default
-`powerloom/pbi-<top id>`); for a task without a PBI, `powerloom/task-<root id>`. It starts from the repo's base branch
+`<type>/<top id>-<short-description>` from the top item: `bugfix` for a Bug, `feature` otherwise; older PBIs keep the
+`powerloom/pbi-<top id>` they started with); for a task without a PBI, `powerloom/task-<root id>`. It starts from the repo's base branch
 the first time.
 
 - Your run's instructions name it (`Branch: <branch> (from <base>)`) and your working folder is its worktree: work there.
@@ -51,8 +52,8 @@ Use `read_ref` (agents) or `ref_read` (the PowerLoom MCP server in a chat).
    - Set, and the branch is in this repo (step 3 finds it locally or on the remote) → reuse it, don't make a new name.
    - Set, but found nowhere: a run's branch lives only in the runner's worktree and is never pushed. Build the normal name
      from the top item (`#<top id> <top title>`) and say that PowerLoom's own runs keep using the stored branch.
-   - `-` on both → nothing is stored yet: build the name from the top item the same way, and say that PowerLoom's own runs
-     will work on their own branch (`powerloom/pbi-<top id>`), not on this one.
+   - `-` on both → nothing is stored yet: build the name from the top item the same way. To make PowerLoom's own runs use
+     the same branch, show the name to the person and, on their yes, set it with `pbi_saveBranch` (the PowerLoom MCP server).
    - Never create a `powerloom/…` branch from the base yourself: those names belong to the runner.
 4. Before creating, look for a branch of the top item under any type: `git -C <repo> branch -a --list "*/<top id>-*"`.
    Found → step 3's "exists"; its type folder is the type, don't ask for one.
