@@ -347,7 +347,9 @@ To prepare a host and a vault:
    implementation agent's GSD gets its repo's as `workflow.build_command` and `workflow.test_command`. Each is a single
    command or `cd <folder> && <command>`: a compound isn't routed, so saving one is refused. Stored as the vault setting
    `repoCommands`. A repo also has optional review checks (Settings → Repositories, or `repo_saveCommands`' `checks`: `name: command`
-   per line, `{files}` stands for a review's changed files, same single-command rule): what a review runs in its sandbox to read compiler and
+   per line, same single-command rule; `{files}` stands for a review's changed files: at most once, unquoted, the only `{…}` token allowed,
+   stored as typed, and the engine passes each changed path as an argument of its own, never pasted into a shell line, because PR file names can hold
+   spaces, `;`, `$(…)` and backticks; a check without it runs on the whole repo): what a review runs in its sandbox to read compiler and
    analyzer warnings (the review itself reads them in a later stage). A repo whose solutions need more than its root says so through `repo_saveCommands` too (no row in Settings yet):
    `restore` (the solution `sandbox_restore` restores), `areas` (a folder with a solution of its own, such as `Signals` with
    `Signals/PVS.Signals.sln`, with its restore, build and test; `sandbox_restore` without a target restores the root's and each area's)

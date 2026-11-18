@@ -11,7 +11,11 @@ import { readRepoCommandSettings, saveRepoCommandSettings } from "./settings";
 const SEGMENT_SPLIT = /&&|\|\||[;|\n]/;
 const FOLDER_CHANGE = /^cd\s+\S+$/i;
 // A substitution runs a hidden command the shell's check doesn't see.
-const SUBSTITUTION = /\$\(|`/;
+const SUBSTITUTION = /\$\(|`|<\(|>\(/;
+// A lone & puts a command in the background and starts another; && and the redirects 2>&1 and &>file are no such thing.
+const LONE_AMPERSAND = /(?<![&>])&(?![&>])/;
+// A carriage return ends a command line like a newline does; the other control characters have no place in a command (a tab stays).
+const CONTROL_CHARACTERS = /[\x00-\x08\x0B-\x1F\x7F]/;
 const COMPOUND_PROBLEM = "one command, or `cd <folder> && <command>`: a compound isn't routed to the sandbox";
 
 /** Why a command would not be routed to the sandbox, or null when it is fine; an empty command clears the setting. */
@@ -22,8 +26,16 @@ export function repoCommandProblem(command: string): string | null {
     return null;
   }
 
+  if (CONTROL_CHARACTERS.test(text)) {
+    return "no control characters (a carriage return, a null)";
+  }
+
+  if (LONE_AMPERSAND.test(text)) {
+    return COMPOUND_PROBLEM;
+  }
+
   if (SUBSTITUTION.test(text)) {
-    return "no command substitution ($(…) or backticks)";
+    return "no command substitution ($(…), backticks, <(…) or >(…))";
   }
 
   const segments = text.split(SEGMENT_SPLIT).map((segment) => segment.trim());
