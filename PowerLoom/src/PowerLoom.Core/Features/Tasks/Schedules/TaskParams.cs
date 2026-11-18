@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Tasks.CreateTask.Models;
 using PowerLoom.Persistence.Entities;
 
@@ -16,5 +17,5 @@ public sealed record TaskParams(string Description, int? PbiId, IReadOnlyList<st
 
     public string ToJson() => JsonSerializer.Serialize(this, Json);
 
-    public NewTask ToTask(TaskSchedule schedule) => new(schedule.Vault, schedule.TaskType!, schedule.Name, Description, PbiId, Repos ?? [], schedule.Id);
+    public NewTask ToTask(TaskSchedule schedule) => new(schedule.Vault, schedule.TaskType!, schedule.Name, Description, PbiId, Repos ?? [], schedule.Id, CreatedBy: ItemData.CreatedBySchedule);
 }

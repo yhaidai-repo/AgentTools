@@ -92,6 +92,22 @@ public sealed class OpenAgentTasksPagingTests(PowerLoomHost host) : IAsyncLifeti
         Assert.Equal(ItemStatus.InProgress, (await LoadAsync($"{Prefix}1")).Status);
     }
 
+    // A free runner slot goes to a task a person started (Create and run, a flow run started by hand) before the schedule's older ones; the order is
+    // part of the query, so it holds across pages too.
+    [Fact]
+    public async Task Tasks_a_person_started_come_before_older_ones_the_schedule_made_and_the_order_holds_across_pages()
+    {
+        await SeedAgentAsync();
+        await SeedTasksAsync([Task($"{Prefix}old", minutesOld: 500), Task($"{Prefix}flow", minutesOld: 400, createdBy: "flow"), Task($"{Prefix}schedule", minutesOld: 300, createdBy: "schedule"), Task($"{Prefix}agent", minutesOld: 200, createdBy: "agent"), Task($"{Prefix}legacy-schedule", minutesOld: 100, createdBy: "user", scheduleId: 7), Task($"{Prefix}user-1", minutesOld: 20, createdBy: "user"), Task($"{Prefix}user-2", minutesOld: 10, createdBy: "user")]);
+
+        var firstPage = await ListAsync([], take: 2);
+        var secondPage = await ListAsync(firstPage, take: 2);
+
+        Assert.Equal([$"{Prefix}user-1", $"{Prefix}user-2"], firstPage);
+        Assert.Equal([$"{Prefix}old", $"{Prefix}flow"], secondPage);
+        Assert.Equal([$"{Prefix}schedule", $"{Prefix}agent", $"{Prefix}legacy-schedule"], await ListAsync([.. firstPage, .. secondPage], take: 10));
+    }
+
     // Start on a fix task (a person's start of one named task) runs it and nothing else of the agent: the research tasks stay open though
     // they are older and valid. A task the agent doesn't take (done, or someone else's) starts nothing.
     [Fact]
@@ -135,7 +151,7 @@ public sealed class OpenAgentTasksPagingTests(PowerLoomHost host) : IAsyncLifeti
         return tasks.Select(task => task.Id).ToList();
     }
 
-    private static LocalItem Task(string id, int minutesOld, bool needsWeb = false, ItemStatus status = ItemStatus.Open, string kind = ItemKinds.Research) => new()
+    private static LocalItem Task(string id, int minutesOld, bool needsWeb = false, ItemStatus status = ItemStatus.Open, string kind = ItemKinds.Research, string? createdBy = null, int? scheduleId = null) => new()
     {
         Id = id,
         Kind = kind,
@@ -144,7 +160,7 @@ public sealed class OpenAgentTasksPagingTests(PowerLoomHost host) : IAsyncLifeti
         Status = status,
         Assignee = $"agent:{Agent}",
         HeldBy = "[]",
-        Data = needsWeb ? """{"needsWeb":true}""" : null,
+        Data = needsWeb ? """{"needsWeb":true}""" : createdBy is null ? null : $$"""{"createdBy":"{{createdBy}}"{{(scheduleId is null ? "" : $",\"scheduleId\":{scheduleId}")}}}""",
         CreatedAt = DateTime.UtcNow.AddMinutes(-minutesOld),
         UpdatedAt = DateTime.UtcNow.AddMinutes(-minutesOld),
     };

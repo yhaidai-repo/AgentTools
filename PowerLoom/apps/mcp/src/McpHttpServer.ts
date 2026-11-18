@@ -108,6 +108,13 @@ export class McpHttpServer {
       return;
     }
 
+    // The spec answers 404 for a session id the server no longer knows (after a restart), so the client initializes again.
+    if (hasSessionHeader(request)) {
+      answer(response, 404, { error: "no such session; send an initialize request first" });
+
+      return;
+    }
+
     if (!isInitializeRequest(body)) {
       answer(response, 400, { error: "no session; send an initialize request first" });
 
@@ -184,6 +191,10 @@ export class McpHttpServer {
 
     return vaults.includes(wanted) ? wanted : null;
   }
+}
+
+function hasSessionHeader(request: IncomingMessage): boolean {
+  return request.headers[SESSION_HEADER] !== undefined;
 }
 
 function clientNameOf(body: unknown): string {

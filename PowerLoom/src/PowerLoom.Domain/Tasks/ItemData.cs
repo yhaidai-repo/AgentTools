@@ -5,8 +5,12 @@ namespace PowerLoom.Domain.Tasks;
 // Reads values the agent-runner stores in an item's `data` (jsonb), e.g. `rerunAfter`, `dependsOn`, `blocking`.
 public static class ItemData
 {
-    // Who made the task: a user task or a flow task (TaskCreation writes it, a flow's first task too).
+    // Who made the task (TaskCreation writes it, a flow's first task too): a person (the task form, Create and run), a schedule's
+    // tick, an agent or chat (task_create), or the flow engine. Only a person's tasks are ones a person started.
     public const string CreatedBy = "createdBy";
+    public const string CreatedByUser = "user";
+    public const string CreatedBySchedule = "schedule";
+    public const string CreatedByAgent = "agent";
 
     public static bool? BoolOf(string? data, string property)
     {

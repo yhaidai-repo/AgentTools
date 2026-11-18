@@ -24,7 +24,6 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
 
     // An implementation or a fix task may carry a long note: the fix task of a review lists every open comment with its answer.
     public const int ImplementTextMax = 20_000;
-    private const string CreatedBy = "user";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -213,7 +212,7 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
     {
         var data = type.Kind == ItemKinds.Docs ? DocsData(task) : AgentData(task);
 
-        data[ItemData.CreatedBy] = CreatedBy;
+        data[ItemData.CreatedBy] = task.CreatedBy;
 
         if (task.RunConfig is not null)
             data[RunConfigs.Key] = RunConfigs.ToElement(task.RunConfig);
