@@ -5,7 +5,6 @@ import { flow, flowExecution, localItem } from "@powerloom/db";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "./db";
 import type { ExecutionBadge } from "@/models/ExecutionBadge";
-import type { FlowSummary } from "@/models/FlowSummary";
 import type { RunningExecution } from "@/models/RunningExecution";
 import type { WorkspaceFlow } from "@/models/WorkspaceFlow";
 import { badgesOf } from "./executionBadges";
@@ -25,14 +24,6 @@ export async function listFlows(vault: string): Promise<WorkspaceFlow[]> {
   const attentions = await readExecutionAttentions(getDb(), rows.flatMap((found) => (found.runningExecutionId ? [found.runningExecutionId] : [])));
 
   return rows.map(({ row, runningExecutionId: running }) => workspaceFlowOf(row, running, runningOf(running, attentions)));
-}
-
-// The flows of the vault for the Flows list, oldest first: only the columns a line shows, and the pill of what runs now (the running executions' tasks read in one query).
-export async function listFlowSummaries(vault: string): Promise<FlowSummary[]> {
-  const rows = await getDb().select({ id: flow.id, name: flow.name, description: flow.description, runningExecutionId: runningExecutionIdOfFlow() }).from(flow).where(eq(flow.vault, vault)).orderBy(flow.createdAt, flow.id);
-  const attentions = await readExecutionAttentions(getDb(), rows.flatMap((found) => (found.runningExecutionId ? [found.runningExecutionId] : [])));
-
-  return rows.map((row) => ({ id: row.id, name: row.name, description: row.description ?? "", running: runningOf(row.runningExecutionId, attentions) }));
 }
 
 // The flow's newest running execution, a correlated subquery of the flow's row.

@@ -3,6 +3,7 @@ import { AutoRefresh, GRID_REFRESH_MS, Pager } from "@powerloom/ui";
 import { ExecutionRowView } from "@/components/ExecutionRowView";
 import { FlowTablesMissing } from "@/components/FlowTablesMissing";
 import { NoVault } from "@/components/NoVault";
+import { loadAgentPalette } from "@/lib/agents";
 import { currentVault } from "@/lib/currentVault";
 import { executionsUrl } from "@/lib/executionsUrl";
 import { loadExecutionRowPage } from "@/lib/executionRows";
@@ -23,6 +24,8 @@ export default async function ExecutionsPage({ searchParams }: { searchParams: P
 
   const params = await searchParams;
   const loaded = await unlessFlowTablesMissing(() => loadExecutionRowPage(vault, params));
+  const palette = await loadAgentPalette();
+  const agentLabels = palette.agents.map((agent) => [agent.id, agent.label] as const);
 
   if (!loaded) {
     return <FlowTablesMissing title="Executions" />;
@@ -34,7 +37,7 @@ export default async function ExecutionsPage({ searchParams }: { searchParams: P
         <h1>Executions</h1>
         <AutoRefresh active intervalMs={GRID_REFRESH_MS} />
       </div>
-      {loaded.rows.length === 0 ? <p className="empty-note">No executions yet</p> : <div className="execution-rows">{loaded.rows.map((row) => <ExecutionRowView key={row.id} row={row} />)}</div>}
+      {loaded.rows.length === 0 ? <p className="empty-note">No executions yet</p> : <div className="execution-rows">{loaded.rows.map((row) => <ExecutionRowView key={row.id} row={row} agentLabels={agentLabels} agentColors={palette.colors} />)}</div>}
       {loaded.total > 0 && <Pager page={loaded.page} size={loaded.size} sizes={TASK_PAGE_SIZES} pages={loaded.pages} total={loaded.total} noun="executions" hrefOf={(change) => executionsUrl(change.page ?? loaded.page, change.size ?? loaded.size)} />}
     </div>
   );

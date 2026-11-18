@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Panel } from "@/components/Panel";
 import { agentColorOf } from "@/lib/agentColors";
 import { budgetLevel } from "@/lib/budget";
-import { average, formatDuration, formatTokens, formatUsd } from "@/lib/format";
+import { ESTIMATED_COST_NOTE, average, formatDuration, formatTokens, formatUsd, formatUsdCell } from "@/lib/format";
 import type { SystemStatus } from "@/lib/systemStatus";
 import type { AgentActivity } from "@/models/AgentActivity";
 import type { DayActivity } from "@/models/DayActivity";
@@ -70,8 +70,8 @@ function AgentRow({ agent, color, activity, spentToday, estimatedRuns, limit, ra
       <td><span className="swatch" style={{ background: color }} />{agent.label}{!agent.enabled && <span className="off-tag">off</span>}</td>
       <td className="num"><Link href={`/agents?tab=runs&agent=${agent.id}&range=${range}`} title="Show runs">{activity?.runs ?? 0}</Link></td>
       <td className={`num${failures > 0 ? " text-error" : ""}`}>{failures}</td>
-      <td className="num">{formatUsd(activity?.costUsd ?? 0, activity?.accountingComplete)}</td>
-      <td className="num">{formatUsd(average(activity?.costUsd ?? 0, finished), activity?.accountingComplete)}</td>
+      <td className="num" title={activity?.accountingComplete === false ? ESTIMATED_COST_NOTE : undefined}>{formatUsdCell(activity?.costUsd ?? 0, activity?.accountingComplete)}</td>
+      <td className="num" title={activity?.accountingComplete === false ? ESTIMATED_COST_NOTE : undefined}>{formatUsdCell(average(activity?.costUsd ?? 0, finished), activity?.accountingComplete)}</td>
       <td className="num">{formatTokens(Math.round(average(activity?.tokens ?? 0, finished)))}</td>
       <td className="num">{formatDuration(average(activity?.durationMs ?? 0, finished))}</td>
       <td><BudgetMeter spent={spentToday} estimated={estimatedRuns > 0} limit={limit} /></td>

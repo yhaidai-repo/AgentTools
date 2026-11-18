@@ -4,7 +4,7 @@ import Link from "next/link";
 import { LinkPicker } from "../components/LinkPicker";
 import { SegLinks } from "../components/SegLinks";
 import { kindTag } from "../lib/taskLooks";
-import { UPDATED_FIRST, tasksUrl } from "../lib/tasksUrl";
+import { tasksUrl } from "../lib/tasksUrl";
 import { PbiFilterField } from "./PbiFilterField";
 
 // "For you" leads the row, before All: it is what the page is for.
@@ -29,7 +29,7 @@ interface TaskFiltersProps {
 // The filters as pills with counts (user decision 2026-10-18): what the task waits for (For you first), its kind, the
 // period, and the PBI. Everything lives in the URL; a change goes back to page 1.
 export function TaskFilters({ filter, total, buckets, kinds, periods, scope = {} }: TaskFiltersProps) {
-  const keep = { kind: filter.kind, pbi: filter.pbi, range: filter.range, youFirst: filter.youFirst, size: filter.size };
+  const keep = { kind: filter.kind, pbi: filter.pbi, range: filter.range, size: filter.size };
   const link = (change: Partial<TaskFilter>) => tasksUrl({ ...keep, ...change }, scope);
 
   return (
@@ -41,8 +41,7 @@ export function TaskFilters({ filter, total, buckets, kinds, periods, scope = {}
           {BUCKETS.filter((bucket) => buckets.has(bucket.key) || filter.status === bucket.key).map((bucket) => <Pill key={bucket.key} href={link({ status: bucket.key })} on={filter.status === bucket.key} label={bucket.label} count={buckets.get(bucket.key) ?? 0} />)}
         </nav>
         <span className="sync-line">
-          {filter.status === "all" && <SortToggle filter={filter} scope={scope} />}
-          {periods.length > 0 && <SegLinks name="range" value={filter.range} options={periods} path="/tasks" keep={{ ...scope, status: filter.status, kind: filter.kind, pbi: filter.pbi, sort: filter.youFirst ? "" : UPDATED_FIRST }} small />}
+          {periods.length > 0 && <SegLinks name="range" value={filter.range} options={periods} path="/tasks" keep={{ ...scope, status: filter.status, kind: filter.kind, pbi: filter.pbi }} small />}
         </span>
       </div>
       <div className="backlog-bar">
@@ -61,17 +60,6 @@ function KindPicker({ filter, kinds, link }: { filter: TaskFilter; kinds: Map<st
   ];
 
   return <LinkPicker label="Kind" value={filter.kind} choices={choices} />;
-}
-
-// Waits on you first, or simply the latest change first (user request 2026-10-18); a click flips it. Only under All:
-// a task that waits on you is always in For you, so any other status has nothing to put first.
-function SortToggle({ filter, scope }: { filter: TaskFilter; scope: Record<string, string> }) {
-  return (
-    <Link href={tasksUrl({ ...filter, page: 1, youFirst: !filter.youFirst }, scope)} className={`sort-toggle${filter.youFirst ? " on" : ""}`} role="switch" aria-checked={filter.youFirst} title={filter.youFirst ? "What waits on you is on top; click to sort by the latest change only" : "Sorted by the latest change; click to put what waits on you on top"}>
-      <span className="switch-knob" aria-hidden="true" />
-      Waits on you first
-    </Link>
-  );
 }
 
 function Pill({ href, on, label, count, warm = false }: { href: string; on: boolean; label: string; count?: number; warm?: boolean }) {

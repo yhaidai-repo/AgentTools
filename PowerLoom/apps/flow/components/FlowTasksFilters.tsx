@@ -4,7 +4,6 @@ import type { RunScope } from "@/models/RunScope";
 import type { TaskPill } from "@/models/TaskPill";
 import { OlderNeedYouHint } from "./OlderNeedYouHint";
 import { ScopeChip } from "./ScopeChip";
-import { TaskSearchBox } from "./TaskSearchBox";
 
 const PILLS: { key: TaskPill; label: string }[] = [
   { key: "you", label: "For you" },
@@ -27,7 +26,7 @@ interface FlowTasksFiltersProps {
   scope: RunScope | null;
 }
 
-// The Tasks page's one filter line: the scope chip, the status pills with their counts, the search box and the period switch, and under them the hint about older items for you.
+// The Tasks page's one filter line: the scope chip, the status pills with their counts and the period switch, and under them the hint about older items for you.
 export function FlowTasksFilters({ pill, counts, search, olderYou, range, periods, scope }: FlowTasksFiltersProps) {
   const scopeParams: Record<string, string> = scope ? { [scope.kind]: scope.id } : {};
 
@@ -40,7 +39,6 @@ export function FlowTasksFilters({ pill, counts, search, olderYou, range, period
         <nav className="status-pills" aria-label="Filter by status">
           {PILLS.map((choice) => <Link key={choice.key} href={tasksUrl({ status: choice.key, range, q: search }, scopeParams)} className={pillClass(choice.key, pill)}>{choice.label}<b>{counts.get(choice.key) ?? 0}</b></Link>)}
         </nav>
-        <TaskSearchBox search={search} pill={pill} range={range} scope={scope} />
         {periods.length > 0 && <span className="sync-line"><SegLinks name="range" value={range} options={periods} path="/tasks" keep={{ ...scopeParams, status: pill, q: search }} small /></span>}
       </div>
       <OlderNeedYouHint count={olderYou} widerRange={widest !== range ? widest : null} pill={pill} search={search} scope={scope} />

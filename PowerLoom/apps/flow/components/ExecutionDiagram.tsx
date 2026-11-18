@@ -7,6 +7,7 @@ import type { ExecutionView } from "@/lib/views";
 import type { DiagramLayout } from "@/models/DiagramLayout";
 import type { StepAgents } from "@/models/StepAgents";
 import { GateMarker } from "./GateMarker";
+import { resultHrefOf } from "@/lib/resultLinks";
 import { StepCard } from "./StepCard";
 
 // An execution's steps on its card, left to right in the order the flow runs them (its layout from lib/executionDiagram), the
@@ -34,6 +35,7 @@ export function ExecutionDiagram({ view, layout, agents }: { view: ExecutionView
             label={agents.labels.get(card.agentId) ?? card.agentId}
             color={agentColorOf(agents.colors, card.agentId)}
             gateBeside={besideCards.get(card.nodeId)}
+            resultHref={resultHrefOf(view, card.nodeId)}
           />
         ))}
       </div>

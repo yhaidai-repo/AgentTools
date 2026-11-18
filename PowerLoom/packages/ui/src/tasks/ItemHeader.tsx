@@ -5,6 +5,7 @@ import { isRerunnableTask } from "@powerloom/core/src/rerunTask";
 import { taskBucket } from "@powerloom/core/src/tasks/taskLooks";
 import Link from "next/link";
 import { AutoRefresh } from "../components/AutoRefresh";
+import { ExternalLink } from "../components/ExternalLink";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { Dropdown } from "../components/Dropdown";
 import { HeroStat } from "../components/HeroStat";
@@ -62,7 +63,7 @@ export function ItemHeader({ page, hrefs, parts }: ItemHeaderProps) {
             )}
           </div>
         </div>
-        <Facts detail={detail} hrefs={hrefs} />
+        <Facts detail={detail} pbi={page.pbi} hrefs={hrefs} />
         <Stats detail={detail} />
         {running && <RunningStrip run={running} agentLabel={page.runningLabel ?? running.stage} itemHref={null} runHref={hrefs.run(running.id)} />}
         <ItemProgress item={item} running={isRunning} />
@@ -71,18 +72,29 @@ export function ItemHeader({ page, hrefs, parts }: ItemHeaderProps) {
   );
 }
 
-function Facts({ detail, hrefs }: { detail: Detail; hrefs: TaskHrefs }) {
+function Facts({ detail, pbi, hrefs }: { detail: Detail; pbi: ItemPageData["pbi"]; hrefs: TaskHrefs }) {
   const { item } = detail;
   const noteHref = item.vaultPath ? hrefs.note(item.vault, item.vaultPath) : null;
 
   return (
     <div className="hero-facts">
-      {item.pbiId !== null && <Fact label="PBI"><HrefLink href={hrefs.pbi(item.pbiId)}>PBI-{item.pbiId}</HrefLink></Fact>}
+      {item.pbiId !== null && <PbiFact pbiId={item.pbiId} pbi={pbi} hrefs={hrefs} />}
       {item.parentId && <Fact label="From"><Link href={hrefs.task({ id: item.parentId, pbiId: item.pbiId })}>{item.parentId}</Link></Fact>}
       {item.createdByRun && <Fact label="Created by"><Link href={hrefs.run(item.createdByRun)}>RUN-{item.createdByRun}</Link></Fact>}
       <Fact label="Updated"><span className="mono"><TimeAgo date={item.updatedAt} /></span></Fact>
       {item.vaultPath && <span className="fact-link">{noteHref ? <a href={noteHref}>Vault note</a> : <span>Vault note ({item.vaultPath})</span>}</span>}
     </div>
+  );
+}
+
+// The PBI the task belongs to: its number linked to its page, the ADO mark linking to Azure DevOps when it has a page there, and its title.
+export function PbiFact({ pbiId, pbi, hrefs }: { pbiId: number; pbi: ItemPageData["pbi"]; hrefs: TaskHrefs }) {
+  return (
+    <Fact label="PBI">
+      <HrefLink href={hrefs.pbi(pbiId)}>PBI-{pbiId}</HrefLink>
+      {pbi?.adoUrl && <ExternalLink className="ado-tag" href={pbi.adoUrl} title="Open in Azure DevOps">ADO ↗</ExternalLink>}
+      {pbi && <span className="fact-note" title={pbi.title}>{pbi.title}</span>}
+    </Fact>
   );
 }
 

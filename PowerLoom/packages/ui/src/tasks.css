@@ -162,30 +162,6 @@
   box-shadow: 0 0 14px color-mix(in srgb, var(--warn) 22%, transparent);
 }
 
-/* The order switch: what waits on you on top, or the latest change only. */
-.sort-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
-.sort-toggle:hover {
-  color: var(--text);
-}
-
-.sort-toggle.on .switch-knob {
-  background: color-mix(in srgb, var(--warn) 20%, transparent);
-  border-color: color-mix(in srgb, var(--warn) 50%, transparent);
-}
-
-.sort-toggle.on .switch-knob::after {
-  left: 14px;
-  background: var(--warn);
-  box-shadow: 0 0 6px var(--warn);
-}
-
 .pbi-filter {
   margin-left: auto;
 }
@@ -322,4 +298,21 @@
 
 .item-context[open] > summary {
   margin-bottom: 8px;
+}
+
+/* The mark of an item that lives in Azure DevOps, and its link there (shared: a backlog row, a task's PBI). */
+.ado-tag {
+  margin-left: 6px;
+  padding: 0 6px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: var(--state-ready);
+  border: 1px solid color-mix(in srgb, var(--state-ready) 35%, transparent);
+  border-radius: 999px;
+}
+
+.ado-tag:hover {
+  background: color-mix(in srgb, var(--state-ready) 10%, transparent);
 }

@@ -2,12 +2,13 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
-import { actionsInFlight, installActivityTracking, subscribeToActions } from "@/lib/activityTracker";
+import { Loom } from "./Loom";
+import { actionsInFlight, installActivityTracking, subscribeToActions } from "../lib/activityTracker";
 
 const NAVIGATION_TIMEOUT_MS = 15000;
 
-// A thin line at the top of the window while the server works: after a click on a link until the new page is there, and
-// while a server action runs. The button that started an action shows its own spinner (see [data-busy] in shell.css).
+// The PowerLoom loader (a small mark) at the top of the window while the server works: after a click on a link until the new page is there, and
+// while a server action runs. The button that started an action shows its own spinner (see [data-busy] in activity.css).
 export function ActivityBar() {
   return (
     <Suspense fallback={null}>
@@ -22,7 +23,7 @@ function ActivityLine() {
 
   useEffect(installActivityTracking, []);
 
-  return isNavigating || isActing ? <div className="activity-bar" role="progressbar" aria-label="Loading" /> : null;
+  return isNavigating || isActing ? <div className="activity-loom" role="status" aria-label="Loading"><Loom size={26} /></div> : null;
 }
 
 // True from the click on an internal link until the address (path or query) has changed, or the wait ran out.
@@ -45,9 +46,10 @@ function listenForLinkClicks(onNavigate: () => void): () => void {
     }
   };
 
-  document.addEventListener("click", onClick);
+  // Captured: the router's Link cancels the browser's own navigation before a listener on the way back up would see the click.
+  document.addEventListener("click", onClick, true);
 
-  return () => document.removeEventListener("click", onClick);
+  return () => document.removeEventListener("click", onClick, true);
 }
 
 function stopAfterTimeout(isNavigating: boolean, stop: () => void): (() => void) | undefined {

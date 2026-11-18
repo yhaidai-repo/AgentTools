@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { AppHeader, ConfirmHost, VaultSelect, VaultsDialog } from "@powerloom/ui";
+import { ActivityBar, AppHeader, ConfirmHost, VaultSelect, VaultsDialog } from "@powerloom/ui";
 import { chatLauncherState } from "@powerloom/client";
 import { freeVaultFolders, vaultsRootText } from "@powerloom/ui/server";
 import { openChatAction } from "@/app/chat/actions";
@@ -22,6 +22,7 @@ import "@powerloom/ui/results.css";
 import "@xyflow/react/dist/style.css";
 import "@powerloom/ui/app-base.css";
 import "@powerloom/ui/app-shell.css";
+import "@powerloom/ui/activity.css";
 import "@powerloom/ui/form-fields.css";
 import "@powerloom/ui/page-controls.css";
 import "./styles/flow.css";
@@ -52,6 +53,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <link rel="stylesheet" href={FONTS_URL} />
       </head>
       <body>
+        <ActivityBar />
         <AppHeader
           homeHref="/"
           appName="Flow"

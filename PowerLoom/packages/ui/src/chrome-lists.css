@@ -559,3 +559,13 @@
   background: var(--faint);
   box-shadow: none;
 }
+
+/* A fact's plain note after its link (the title of the PBI a task belongs to): muted, cut short on a narrow page. */
+:where(.ui-views) .fact .fact-note {
+  max-width: 36ch;
+  margin-left: 8px;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

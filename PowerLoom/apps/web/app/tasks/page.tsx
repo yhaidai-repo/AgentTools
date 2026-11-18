@@ -16,7 +16,7 @@ import { TaskSelectionForm } from "./TaskSelectionForm";
 
 export const dynamic = "force-dynamic";
 
-type SearchParams = Promise<{ kind?: string; status?: string; pbi?: string; range?: string; sort?: string; page?: string; size?: string }>;
+type SearchParams = Promise<{ kind?: string; status?: string; pbi?: string; range?: string; page?: string; size?: string }>;
 
 // All tasks, questions and findings of the vault, including those of no PBI (e.g. tech-writer tasks for drafts captured
 // in chat): what waits on you first, then the latest change (user decisions 2026-10-18); schedules below the list.

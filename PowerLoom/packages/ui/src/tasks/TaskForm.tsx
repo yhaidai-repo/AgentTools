@@ -83,7 +83,7 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
               {showSchedule && (
                 <div className="panel new-pbi-side">
                   <Field label="Schedule" hint={isEditing ? "cron required; creates this task on each tick" : "cron, optional: creates this task on each tick, none while the last one still waits; empty = one task now"}><input name="cron" value={cron} onChange={(event) => setCron(event.target.value)} placeholder="0 7 * * 1" /></Field>
-                  {isScheduled && <label className="inline"><input type="checkbox" name="enabled" defaultChecked={shown.enabled} />Enabled (off = only &quot;Create now&quot;)</label>}
+                  {isScheduled && <label className="inline"><input type="checkbox" name="enabled" defaultChecked={shown.enabled} />Enabled (off = only &quot;Run now&quot;)</label>}
                 </div>
               )}
               {!isScheduled && showApproval && <ApprovalPanel value={approval} onChange={setApproval} />}

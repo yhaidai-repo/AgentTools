@@ -191,9 +191,9 @@ button.small {
   border-color: color-mix(in srgb, var(--ok) 45%, transparent);
 }
 
+/* A cancelled run is over and needs no one: grey, not the amber of what waits for a person. */
 .badge.cancelled {
-  color: var(--warn);
-  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  color: var(--muted);
 }
 
 .progress {
@@ -298,7 +298,10 @@ div.problems {
   border-color: color-mix(in srgb, var(--state-ready) 45%, transparent);
 }
 
-.badge.blocked {
+/* Blocked, and waiting for you: both need a person's attention, so both are amber wherever the pill shows (Tasks, Executions,
+   an execution's page, a flow's running chip). */
+.badge.blocked,
+.badge.waits {
   color: var(--warn);
   border-color: color-mix(in srgb, var(--warn) 45%, transparent);
 }
@@ -439,4 +442,15 @@ div.problems {
 
 .exec-loop .ended {
   color: var(--faint);
+}
+
+/* An execution's result card takes its agent's colour on its left edge, as the agent's card on the scheme does (--agent-color). The scheme's
+   link scrolls to it, so it clears the header and lights up while it is the target. */
+.run-result {
+  border-left: 3px solid var(--agent-color, var(--border));
+  scroll-margin-top: 90px;
+}
+
+.run-result:target {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--agent-color, var(--accent)) 45%, transparent), 0 0 18px color-mix(in srgb, var(--agent-color, var(--accent)) 18%, transparent);
 }

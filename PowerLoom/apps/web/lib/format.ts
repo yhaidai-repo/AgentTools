@@ -1,5 +1,5 @@
 // Shared with the Flow and Configuration apps: the run, usage and size formats live in packages/ui.
-export { formatAge, formatBytes, formatDuration, formatEstimatedRuns, formatSharePercent, formatTokens, formatUsd } from "@powerloom/ui";
+export { formatAge, formatBytes, formatDuration, formatEstimatedRuns, ESTIMATED_COST_NOTE, formatSharePercent, formatTokens, formatUsd, formatUsdCell } from "@powerloom/ui";
 
 // A stay in hours as people say it, in its two largest units: "1 d 10 h", "1 h 24 min", "12 min".
 export function formatHours(hours: number): string {

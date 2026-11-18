@@ -8,7 +8,6 @@ export interface TasksParams {
   range?: string;
   /** The text the Tasks list is searched for. */
   q?: string;
-  sort?: string;
   page?: string;
   size?: string;
 }

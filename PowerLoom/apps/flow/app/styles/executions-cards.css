@@ -214,3 +214,66 @@
   color: var(--text);
 }
 
+
+/* A line unfolds into the execution's scheme: the line is a button, and the scheme and a link to the page sit under it. */
+.execution-item.open .execution-row {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+button.execution-row {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  grid-template-columns: 14px 200px minmax(0, 1fr) 120px 90px;
+}
+
+.execution-row-chevron {
+  color: var(--muted);
+  transition: transform var(--motion-fast);
+}
+
+.execution-item.open .execution-row-chevron {
+  transform: rotate(90deg);
+}
+
+.execution-row-panel {
+  display: grid;
+  gap: 10px;
+  padding: 10px 14px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+}
+
+.execution-row-panel .execution-steps {
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.execution-row-loading {
+  display: grid;
+  place-items: center;
+  min-height: 80px;
+}
+
+.execution-row-open {
+  justify-self: end;
+  font-size: 13px;
+}
+
+/* The link from a step of the scheme to its result on the execution page. */
+.step-result {
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--agent-color, var(--accent));
+  opacity: 0.75;
+}
+
+.step-result:hover,
+.step-result:focus-visible {
+  opacity: 1;
+}

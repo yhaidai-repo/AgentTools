@@ -26,5 +26,5 @@ export default async function ExecutionPage({ params, searchParams }: { params: 
 
   if (!execution) notFound();
 
-  return <ExecutionView initial={execution} agents={palette.agents} agentColors={palette.colors} results={<ExecutionResults executionId={execution.id} runs={execution.runs} chosen={(await searchParams).v} />} />;
+  return <ExecutionView initial={execution} agents={palette.agents} agentColors={palette.colors} results={<ExecutionResults executionId={execution.id} runs={execution.runs} chosen={(await searchParams).v} agentColors={palette.colors} />} />;
 }

@@ -1,0 +1,98 @@
+/* The PowerLoom loader (components/Loom): a small piece of woven cloth whose weft rows light up in turn. Waiting for the
+   server shows it three ways: a small mark at the top of the window (a link followed, an action running), a mark in the button
+   that was pressed, and a centred one in place of a page being built. Each appears only after a short delay, so quick answers
+   don't flash. */
+.loom {
+  display: block;
+}
+
+/* The warp is the still frame of the cloth; each weft row lights up in turn, and where it goes under a warp, the warp shows over it. */
+.loom-warp,
+.loom-under {
+  fill: color-mix(in srgb, var(--accent) 45%, var(--bg, #07080b));
+}
+
+.loom-weft rect:first-child {
+  fill: var(--accent);
+}
+
+.loom-weft {
+  opacity: 0.35;
+  animation: loom-weft calc(var(--motion-base) * 1.6) var(--motion-ease) infinite alternate;
+}
+
+.loom-weft:nth-of-type(2) { animation-delay: calc(var(--motion-base) * -0.4); }
+.loom-weft:nth-of-type(3) { animation-delay: calc(var(--motion-base) * -0.8); }
+.loom-weft:nth-of-type(4) { animation-delay: calc(var(--motion-base) * -1.2); }
+
+@keyframes loom-weft {
+  from { opacity: 0.3; }
+  to { opacity: 1; }
+}
+
+/* The mark at the top of the window while a link is followed or an action runs. */
+.activity-loom {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 6px 12px;
+  background: var(--surface-solid, var(--surface));
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: fade-in var(--motion-fast) calc(var(--motion-fast) * 2) backwards;
+}
+
+/* The pressed button: three small threads in place of a spinner. */
+button[data-busy] {
+  pointer-events: none;
+  opacity: 0.8;
+}
+
+button[data-busy]::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 11px;
+  margin-right: 7px;
+  vertical-align: -1px;
+  background:
+    linear-gradient(currentColor, currentColor) 0 50% / 3px 100% no-repeat,
+    linear-gradient(currentColor, currentColor) 50% 50% / 3px 100% no-repeat,
+    linear-gradient(currentColor, currentColor) 100% 50% / 3px 100% no-repeat;
+  border-radius: 2px;
+  animation: fade-in var(--motion-fast) var(--motion-fast) backwards, button-threads calc(var(--motion-base) * 1.5) var(--motion-ease) infinite alternate;
+}
+
+@keyframes button-threads {
+  from { background-size: 3px 40%, 3px 100%, 3px 70%; }
+  to { background-size: 3px 100%, 3px 40%, 3px 100%; }
+}
+
+/* A page being built: the loom, centred, after a short delay. */
+.page-loading {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  min-height: 45vh;
+  color: var(--muted);
+  animation: fade-in var(--motion-base) calc(var(--motion-fast) * 2) backwards;
+}
+
+.page-loading p {
+  margin: 0;
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loom-weft,
+  button[data-busy]::before {
+    animation: none;
+    opacity: 1;
+  }
+}

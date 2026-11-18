@@ -19,7 +19,7 @@ export function ReviewTable({ rows }: { rows: ReviewRow[] }) {
             <th className="col-id">PR</th>
             <th>Pull request</th>
             <th className="col-state">Review</th>
-            <th className="col-comments num" title="Open comments / all comments">Open / all</th>
+            <th className="col-comments num" title="Comments done (fixed, withdrawn or outdated) / all comments">Resolved</th>
             <th className="col-updated num">Reviewed</th>
           </tr>
         </thead>
@@ -57,13 +57,22 @@ function ReviewRowView({ row }: { row: ReviewRow }) {
   );
 }
 
-// Open comments in amber, the answered ones in the tooltip.
-function CommentCounts({ row }: { row: ReviewRow }) {
+// How many of the PR's comments are done out of all of them: fixed, withdrawn or outdated. An open comment, and an answered one that is
+// not fixed yet (the next review run reads the answer), are still to do, so the count is amber and the tooltip says what is left.
+export function CommentCounts({ row }: { row: ReviewRow }) {
   const { open, answered, total } = row.comments;
 
   if (row.review.reviewedAt === null) {
     return <span className="muted">–</span>;
   }
 
-  return <span title={`${answered} answered`}>{open > 0 ? <b className="text-warn">{open}</b> : <span className="muted">0</span>} / {total}</span>;
+  const toDo = open + answered;
+
+  return <span className={toDo > 0 ? "text-warn" : undefined} title={toDoText(open, answered)}>{total - toDo} / {total}</span>;
+}
+
+function toDoText(open: number, answered: number): string {
+  const parts = [open > 0 ? `${open} open` : "", answered > 0 ? `${answered} answered, not fixed yet` : ""].filter(Boolean);
+
+  return parts.length === 0 ? "All done" : parts.join(", ");
 }

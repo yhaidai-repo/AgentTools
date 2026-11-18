@@ -10,6 +10,7 @@ import { TypeTag } from "@/components/TypeTag";
 import { descendantRows, groupChangedAt } from "@/lib/backlogGroups";
 import { holds } from "@/lib/backlogPages";
 import { flowExecutionUrl } from "@/lib/flowUrl";
+import { personName } from "@/lib/personName";
 import { sprintName } from "@/lib/sprintProgress";
 import type { BacklogGroup } from "@/models/BacklogGroup";
 import type { BacklogRow } from "@/models/BacklogRow";
@@ -91,9 +92,9 @@ function PbiRow({ group, ado, depth, parent, isLast = false }: PbiRowProps) {
   );
 }
 
-// Type, ADO state, sprint and priority; a child's sprint reads "same" when it is its parent's. A parent tells its
+// Type, ADO state, sprint, priority and who it is assigned to (the name, the full address on hover); a child's sprint reads "same" when it is its parent's. A parent tells its
 // children and how many wait for you, so folding never hides attention.
-function RowFacts({ row, parent, group }: { row: BacklogRow; parent?: BacklogRow; group: BacklogGroup }) {
+export function RowFacts({ row, parent, group }: { row: BacklogRow; parent?: BacklogRow; group: BacklogGroup }) {
   const sameSprint = parent && parent.iterationPath === row.iterationPath;
 
   return (
@@ -102,6 +103,7 @@ function RowFacts({ row, parent, group }: { row: BacklogRow; parent?: BacklogRow
       {row.source === "ado" && <span title="ADO state">{row.adoState}</span>}
       {row.iterationPath && <span title="Sprint">{sameSprint ? "same sprint" : sprintName(row.iterationPath)}</span>}
       {row.priority !== null && <span className="mono" title="Priority">P{row.priority}</span>}
+      {row.assignedTo && <span title={`Assigned to ${row.assignedTo}`}>{personName(row.assignedTo)}</span>}
       {!group.parentMatches && <span className="context-tag">context</span>}
       {group.children.length > 0 && <ChildrenSummary group={group} />}
     </div>

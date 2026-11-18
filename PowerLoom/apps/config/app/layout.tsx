@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { chatLauncherState } from "@powerloom/client";
-import { AppHeader, VaultsDialog } from "@powerloom/ui";
+import { ActivityBar, AppHeader, VaultsDialog } from "@powerloom/ui";
 import { freeVaultFolders, vaultsRootText } from "@powerloom/ui/server";
 import { openChatAction } from "@/app/chat/actions";
 import { addVaultAction, removeVaultAction } from "@/app/vaults/actions";
@@ -18,6 +18,7 @@ import "@powerloom/ui/chrome-panels.css";
 import "@powerloom/ui/chrome-lists.css";
 import "@powerloom/ui/app-base.css";
 import "@powerloom/ui/app-shell.css";
+import "@powerloom/ui/activity.css";
 import "@powerloom/ui/vault-switch.css";
 import "@powerloom/ui/form-fields.css";
 import "@powerloom/ui/page-controls.css";
@@ -45,6 +46,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <link rel="stylesheet" href={FONTS_URL} />
       </head>
       <body className="ui-views">
+        <ActivityBar />
         <AppHeader
           homeHref="/integrations"
           appName="Configuration"
