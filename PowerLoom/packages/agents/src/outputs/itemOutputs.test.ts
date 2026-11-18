@@ -102,16 +102,16 @@ describe("a refinement's outputs", () => {
 describe("the other items a run writes", () => {
   it("number findings across the app under the task, and write none for a run with none", async () => {
     const { steps, fetcher } = fakePowerLoom({ results: [{ ids: ["F-003"], created: [true] }] });
-    const row = { id: "WT-1", pbiId: 7, vault: "demo" } as never;
+    const row = { id: "WT-1", pbiId: 7, vault: "demo", flowExecutionId: "FX-001" } as never;
     const finding = { type: "issue", project: "PowerLoom", title: "T", text: "X", impact: "I", action: "A", evidence: [], default: [], options: [] } as never;
 
     assert.deepEqual(await insertFindings(URL, row, 41, [finding], fetcher), ["F-003"]);
     assert.deepEqual(await insertFindings(URL, row, 41, [], fetcher), []);
     assert.deepEqual([steps.length, steps[0].stepKey], [1, "findings"]);
 
-    const item = (steps[0].outputs[0].payload as Items).items[0] as unknown as { globalNumber: boolean; pbiId: number; parentId: string };
+    const item = (steps[0].outputs[0].payload as Items).items[0] as unknown as { globalNumber: boolean; pbiId: number; parentId: string; flowExecutionId: string };
 
-    assert.deepEqual([item.globalNumber, item.pbiId, item.parentId], [true, 7, "WT-1"]);
+    assert.deepEqual([item.globalNumber, item.pbiId, item.parentId, item.flowExecutionId], [true, 7, "WT-1", "FX-001"]);
   });
 
   it("write a research result with its pages and supersede the earlier ones by alias", async () => {

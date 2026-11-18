@@ -13,6 +13,8 @@ public partial class LocalItem
 
     public string? ParentId { get; set; }
 
+    public string? FlowExecutionId { get; set; }
+
     public string Title { get; set; } = null!;
 
     public string Assignee { get; set; } = null!;

@@ -8,7 +8,7 @@ import type { RunStep } from "../outputs/models/RunStep";
 import { answerSpecOf } from "../questions/autoAnswer";
 import type { ActualizeTaskData } from "../techWriter/models/ActualizeTaskData";
 import { normalizeNotePath, notePathProblem } from "../techWriter/notePaths";
-import { flowData, inheritedRound } from "./taskFlowData";
+import { flowData, flowExecutionIdOf, inheritedRound } from "./taskFlowData";
 import { flowSpecOf, placementKindOf, type FlowPlacementPlan } from "./flowPlacement";
 import type { CreatedTask } from "./models/CreatedTask";
 import type { TaskCommitContext } from "./models/TaskCommitContext";
@@ -30,6 +30,7 @@ export interface ItemSpecInput {
   kind: string;
   vault: string | null;
   parentId: string | null;
+  flowExecutionId?: string | null;
   title: string;
   status: string;
   assignee: string;
@@ -118,7 +119,7 @@ function agentTaskItem(context: TaskCommitContext, task: CreatedTask, target: Ta
   const data = { ...decisionData(task), ...reposData(context), ...flowData(context), ...(placed ? {} : { ...inheritedRound(context), dependsOn: task.dependsOn }), depth: context.depth + 1 };
 
   return {
-    alias, prefix: target.prefix, pbiId: context.pbiId, kind: target.kind, vault: vaultOf(context), parentId: context.parentTaskId, title: task.title, status: "open", assignee: ANY_AGENT,
+    alias, prefix: target.prefix, pbiId: context.pbiId, kind: target.kind, vault: vaultOf(context), parentId: context.parentTaskId, flowExecutionId: flowExecutionIdOf(context), title: task.title, status: "open", assignee: ANY_AGENT,
     body: bodyWithDoneWhen(task.goal, task.doneWhen), data, output: true, createdByRun: true, waits: placed ? waitsOf(task, context) : null, flow: plan.spec, handoff: handoffOf(context, task), autoAnswer: null,
   };
 }
@@ -149,7 +150,7 @@ function docsTaskItem(context: TaskCommitContext, task: CreatedTask, target: Tas
   const placed = placementKindOf(plan) !== "free";
 
   return {
-    alias, prefix: "WT", pbiId: null, kind: target.kind, vault: context.docsVault, parentId: context.parentTaskId, title: task.title, status: "open", assignee: ANY_AGENT, body: bodyWithDoneWhen(task.goal, task.doneWhen),
+    alias, prefix: "WT", pbiId: null, kind: target.kind, vault: context.docsVault, parentId: context.parentTaskId, flowExecutionId: flowExecutionIdOf(context), title: task.title, status: "open", assignee: ANY_AGENT, body: bodyWithDoneWhen(task.goal, task.doneWhen),
     data: { ...actualize, ...decisionData(task), ...flowData(context), ...(placed ? {} : inheritedRound(context)) }, output: true, createdByRun: true, waits: placed ? waitsOf(task, context) : null, flow: plan.spec, handoff: handoffOf(context, task), autoAnswer: null,
   };
 }
@@ -163,7 +164,7 @@ function userTaskItem(context: TaskCommitContext, task: CreatedTask, alias: stri
 /** A task for a person, under the creating task and inside its flow execution, if it has one. */
 export function humanItem(context: TaskCommitContext, task: { title: string; body: string; data: object; alias?: string; handoff?: object | null }): ItemSpecInput {
   return {
-    alias: task.alias ?? null, prefix: "HT", pbiId: context.pbiId, kind: "human", vault: vaultOf(context), parentId: context.parentTaskId, title: task.title, status: "open", assignee: USER_ASSIGNEE, body: task.body,
+    alias: task.alias ?? null, prefix: "HT", pbiId: context.pbiId, kind: "human", vault: vaultOf(context), parentId: context.parentTaskId, flowExecutionId: flowExecutionIdOf(context), title: task.title, status: "open", assignee: USER_ASSIGNEE, body: task.body,
     data: { ...task.data, ...flowData(context), ...inheritedRound(context) }, output: true, createdByRun: true, handoff: task.handoff ?? null,
   };
 }
@@ -181,7 +182,7 @@ function questionItem(context: TaskCommitContext, task: CreatedTask, alias: stri
   const answer = answerSpecOf(context.approval ?? "ask", { ...task, text: task.screenText === false ? undefined : [task.title, task.goal, task.reason].join(" ") });
 
   return {
-    alias, prefix: "Q", pbiId: context.pbiId, kind: "question", vault: vaultOf(context), parentId: context.parentTaskId, title: task.title, status: "open", assignee: USER_ASSIGNEE, body: task.goal, data, output: true, createdByRun: true,
+    alias, prefix: "Q", pbiId: context.pbiId, kind: "question", vault: vaultOf(context), parentId: context.parentTaskId, flowExecutionId: flowExecutionIdOf(context), title: task.title, status: "open", assignee: USER_ASSIGNEE, body: task.goal, data, output: true, createdByRun: true,
     handoff: handoffOf(context, task), autoAnswer: answer,
   };
 }

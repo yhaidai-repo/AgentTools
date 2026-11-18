@@ -8,4 +8,6 @@ export interface FlowSettings {
   approval: ApprovalMode;
   /** New mail only (plan AD): which mailbox, sender and subject start the flow; null for any other trigger. */
   triggerFilter: MailTriggerFilter | null;
+  /** One line about what the flow is for, shown on the Flows list; empty for none. */
+  description: string;
 }

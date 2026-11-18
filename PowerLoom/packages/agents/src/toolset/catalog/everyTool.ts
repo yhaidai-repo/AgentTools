@@ -21,6 +21,7 @@ import { createFetchDocumentTools } from "../../webDocuments/fetchDocumentTool";
 import { createWebDocumentTools } from "../../webDocuments/webDocumentTools";
 import { WebPageTexts } from "../../webDocuments/WebPageTexts";
 import { AgentToolset, grantedWriters } from "../AgentToolset";
+import { ONLY_GRANTED_INTEGRATION } from "../onlyGranted";
 import type { RunWriter } from "../models/RunWriter";
 import { anything, dbAnswering, depsOf, integrationKeys, repoDepsOf, STAND_IN_AZURE_TOOLS } from "./standIns";
 
@@ -63,7 +64,8 @@ function defaultAgent(id: string): AgentDefinition {
 }
 
 function everyIntegrationOn(agent: AgentDefinition): AgentDefinition {
-  const integrations = Object.fromEntries([BROWSER_INTEGRATION, DEVHUB_INTEGRATION, ...integrationKeys()].map((key) => [key, true]));
+  // "Only granted tools" removes tools: the catalog is of every tool, so that switch stays off.
+  const integrations = Object.fromEntries([BROWSER_INTEGRATION, DEVHUB_INTEGRATION, ...integrationKeys()].map((key) => [key, key !== ONLY_GRANTED_INTEGRATION]));
 
   return { ...agent, capabilities: { ...agent.capabilities, integrations } };
 }
@@ -72,13 +74,20 @@ function withoutIntegration(agent: AgentDefinition, key: string): AgentDefinitio
   return { ...agent, capabilities: { ...agent.capabilities, integrations: { ...agent.capabilities.integrations, [key]: false } } };
 }
 
-async function runToolsOf(agent: AgentDefinition, kind: string): Promise<ToolDefinition<any>[]> {
+export async function runToolsOf(agent: AgentDefinition, kind: string): Promise<ToolDefinition<any>[]> {
+  return (await runToolsetOf(agent, kind)).tools("first message");
+}
+
+/** The run's toolset with its tools made; `input` overrides what the run gives it (an agent session: no writers, isAgentSession). */
+export async function runToolsetOf(agent: AgentDefinition, kind: string, input: Partial<Parameters<typeof AgentToolset.open>[3]> = {}): Promise<AgentToolset> {
   const deps = depsOf();
   const context = { agent, deps, skills: await loadStageSkills(deps, { ...agent, skills: [] }, null) } as unknown as TaskContext;
   const task = { id: "T-7-001", kind, pbiId: 7, vault: "demo", title: "Task", body: "", data: {} } as unknown as ItemRow;
-  const toolset = await AgentToolset.open(context, { runId: 1 } as unknown as AgentRunSession, task, { repos: await openedRepos(agent), guard: DuplicateGuard.none(), depth: 1, writers: preparedWriters(context, task) });
+  const toolset = await AgentToolset.open(context, { runId: 1, spentUsd: 0 } as unknown as AgentRunSession, task, { repos: await openedRepos(agent), guard: DuplicateGuard.none(), depth: 1, writers: preparedWriters(context, task), ...input });
 
-  return toolset.tools("first message");
+  toolset.tools("first message");
+
+  return toolset;
 }
 
 function openedRepos(agent: AgentDefinition): Promise<RepoAccess> {

@@ -71,7 +71,6 @@ function predecessorKeys(snapshot: ExecutionSnapshot, executionId: string, sende
 /** What makes the created task the node's own (the backend's FlowTaskData.Markers): execution, node, flow, key and the node's run config. */
 function nodeMarkers(snapshot: ExecutionSnapshot, node: FlowAgentNode, executionId: string, round: number | null, _task: CreatedTask): object {
   const markers = {
-    flowExecutionId: executionId,
     flowNodeId: node.id,
     flowId: snapshot.flowId,
     flowVersion: snapshot.flowVersion,

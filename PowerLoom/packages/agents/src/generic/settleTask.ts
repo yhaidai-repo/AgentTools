@@ -185,7 +185,7 @@ async function settleByAsking(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task
 // A run that ends in a cancelled execution owes no hand-off and asks nobody: nothing is created in that execution, and the run's
 // own result is kept (the line is its trace).
 async function owedHandoffsOfLiveTask(db: PowerLoomDb, task: ItemRow): Promise<string[]> {
-  const flow = flowMarkersOf(task.data);
+  const flow = flowMarkersOf(task);
 
   if (!(await executionIsCancelled(db, flow))) {
     return owedHandoffsOf(db, task);

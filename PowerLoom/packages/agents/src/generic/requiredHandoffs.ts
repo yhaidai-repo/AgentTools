@@ -49,7 +49,7 @@ export async function askUserAboutMissingHandoffs(deps: Pick<AgentDeps, "db" | "
 }
 
 function insertMissingHandoffsTask(powerloomUrl: string, task: ItemRow, runId: number, title: string, kinds: string[]): Promise<string> {
-  const context = { pbiId: task.pbiId, vault: task.vault, parentTaskId: task.id, agent: ACTOR, runId, depth: 0, docsVault: task.vault, flow: flowMarkersOf(task.data) };
+  const context = { pbiId: task.pbiId, vault: task.vault, parentTaskId: task.id, agent: ACTOR, runId, depth: 0, docsVault: task.vault, flow: flowMarkersOf(task) };
   const human = missingHandoffsTask(task.id, kinds);
 
   return insertHumanTask(powerloomUrl, { rootRunId: runId, stepKey: "missing-handoffs" }, context, { title, body: renderHumanTaskBody(human), data: human });

@@ -2,9 +2,9 @@ import { flowExecution, localItem } from "@powerloom/db";
 import { eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import type { FlowScope } from "./models/FlowScope";
 
-// The flow scopes filter in the same query, on the execution id the flow engine stamps on each task it creates.
+// The flow scopes filter in the same query, on the execution id the flow engine stamps on each task it creates (the column).
 export function flowScopeConditions(scope: FlowScope): SQL[] {
-  const taskExecutionId = sql`${localItem.data}->>'flowExecutionId'`;
+  const taskExecutionId = localItem.flowExecutionId;
   const conditions: SQL[] = [];
 
   if (scope.flowRunsOnly) {

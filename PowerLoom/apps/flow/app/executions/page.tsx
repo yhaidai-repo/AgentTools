@@ -1,46 +1,41 @@
-import { ExecutionCards } from "@/components/ExecutionCards";
+import { TASK_PAGE_SIZES } from "@powerloom/core/src/tasks/taskPageSizes";
+import { AutoRefresh, GRID_REFRESH_MS, Pager } from "@powerloom/ui";
+import { ExecutionRowView } from "@/components/ExecutionRowView";
 import { FlowTablesMissing } from "@/components/FlowTablesMissing";
 import { NoVault } from "@/components/NoVault";
-import { loadAgentPalette } from "@/lib/agents";
 import { currentVault } from "@/lib/currentVault";
-import { latestExecutionViews, listFlowExecutions } from "@/lib/flows";
+import { executionsUrl } from "@/lib/executionsUrl";
+import { loadExecutionRowPage } from "@/lib/executionRows";
 import { unlessFlowTablesMissing } from "@/lib/flowTables";
+import type { TaskPageParams } from "@/models/TaskPageParams";
 
 export const dynamic = "force-dynamic";
 
-// The vault's executions: each flow that has run is a card on its newest execution, with a tab to the older ones.
-// `?flow=<id>` scrolls to that flow's card and highlights it. The cards keep themselves fresh (useShownExecutions), which the
-// Live mark in the heading tells.
-export default async function ExecutionsPage({ searchParams }: { searchParams: Promise<{ flow?: string | string[] }> }) {
+// The vault's executions, a plain line each (the flow, what it ran for, how it stands, when it started), waiting for you
+// first, then the running ones, then the rest by start; one page at a time (the database returns only that page). A line
+// opens the execution, which draws its steps.
+export default async function ExecutionsPage({ searchParams }: { searchParams: Promise<TaskPageParams> }) {
   const vault = await currentVault();
 
   if (!vault) {
     return <NoVault title="Executions" />;
   }
 
-  const loaded = await unlessFlowTablesMissing(() => Promise.all([loadExecutions(vault), loadAgentPalette()]));
+  const params = await searchParams;
+  const loaded = await unlessFlowTablesMissing(() => loadExecutionRowPage(vault, params));
 
   if (!loaded) {
     return <FlowTablesMissing title="Executions" />;
   }
 
-  const [{ lists, latest }, palette] = loaded;
-  const { flow } = await searchParams;
-  const focusFlowId = typeof flow === "string" && lists.some((list) => list.flowId === flow) ? flow : null;
-
   return (
     <div className="ui-views executions-page">
       <div className="page-head">
         <h1>Executions</h1>
-        <span className="live" title="Running steps update every 3 s; new executions appear every 30 s">Live</span>
+        <AutoRefresh active intervalMs={GRID_REFRESH_MS} />
       </div>
-      <ExecutionCards key={vault} lists={lists} latest={latest} agents={palette.agents} agentColors={palette.colors} focusFlowId={focusFlowId} />
+      {loaded.rows.length === 0 ? <p className="empty-note">No executions yet</p> : <div className="execution-rows">{loaded.rows.map((row) => <ExecutionRowView key={row.id} row={row} />)}</div>}
+      {loaded.total > 0 && <Pager page={loaded.page} size={loaded.size} sizes={TASK_PAGE_SIZES} pages={loaded.pages} total={loaded.total} noun="executions" hrefOf={(change) => executionsUrl(change.page ?? loaded.page, change.size ?? loaded.size)} />}
     </div>
   );
-}
-
-async function loadExecutions(vault: string) {
-  const lists = await listFlowExecutions(vault);
-
-  return { lists, latest: await latestExecutionViews(lists, vault) };
 }

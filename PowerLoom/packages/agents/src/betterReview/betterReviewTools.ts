@@ -297,7 +297,7 @@ function summaryTool(run: BetterReviewRun, readLog: ReadLog) {
       };
 
       run.draft.result = result;
-      run.draft.summary = renderSummary(result, reviewerNotesWithCarried(run.context!, run.draft.reviewerNotes));
+      run.draft.summary = renderSummary(result, reviewerNotesWithCarried(run.context!, run.draft.reviewerNotes), run.checks);
 
       return { text: `Review summary saved (${input.verdict}, ${input.status}).` };
     },

@@ -1,4 +1,4 @@
-import { buildCommandsOf, type RepoCommandSettings, type RepoRow } from "@powerloom/core";
+import { buildCommandsOf, checksText, repoSetupOf, type RepoCommandSettings, type RepoRow } from "@powerloom/core";
 import Link from "next/link";
 import { AddLocalRepoForm } from "./AddLocalRepoForm";
 import { RepoRowForm } from "./RepoRowForm";
@@ -26,7 +26,7 @@ export function RepositoriesPanel({ repos, commands, reposRoot, adoActive, show 
       </div>
       <div className="panel">
         {repos.length === 0 && <p className="panel-body hint">{adoActive ? "No repositories yet: the next PBI sync lists the ADO repositories." : "No repositories yet: add local ones above, or connect GitHub or Azure DevOps on the Integrations page."}</p>}
-        {shown.map((row) => <RepoRowForm key={row.id} repo={row} commands={buildCommandsOf(commands, row.name)} />)}
+        {shown.map((row) => <RepoRowForm key={row.id} repo={row} commands={buildCommandsOf(commands, row.name)} checks={repoSetupOf(commands, row.name).checks} checksText={checksText(repoSetupOf(commands, row.name).checks)} />)}
       </div>
     </>
   );

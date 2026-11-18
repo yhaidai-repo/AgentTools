@@ -15,6 +15,8 @@ export interface Flow {
   triggerFilter?: MailTriggerFilter | null;
   /** Whether a person approves before the next step, for every execution of the flow, run by hand or by a trigger. */
   approval: ApprovalMode;
+  /** The flow's one-line purpose; null or left out = none. */
+  description?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

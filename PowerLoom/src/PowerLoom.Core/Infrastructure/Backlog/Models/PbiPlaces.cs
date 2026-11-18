@@ -17,12 +17,12 @@ public sealed class PbiPlaces(string folder, IReadOnlyDictionary<string, string>
     public static bool IsTask(MoveItem item) => TaskActions.IsTask(item.Kind);
 
     // Where the item's note belongs.
-    public Outcome<string> NoteOf(LocalItem item) => BacklogTree.Check(RawNoteOf(item.Id, item.Kind, FlowTasks.ExecutionIdOf(item.Data), FlowTasks.FlowIdOf(item.Data)));
+    public Outcome<string> NoteOf(LocalItem item) => BacklogTree.Check(RawNoteOf(item.Id, item.Kind, item.FlowExecutionId, FlowTasks.FlowIdOf(item.Data)));
 
     public Outcome<string> NoteOf(MoveItem item) => BacklogTree.Check(RawNoteOf(item.Id, item.Kind, item.ExecutionId, item.FlowId));
 
     // The folder of a task's runs and files: beside its note, wherever the note is now.
-    public string TaskFolderOf(LocalItem item) => BacklogTree.TaskFolder(item.VaultPath ?? RawNoteOf(item.Id, item.Kind, FlowTasks.ExecutionIdOf(item.Data), FlowTasks.FlowIdOf(item.Data)));
+    public string TaskFolderOf(LocalItem item) => BacklogTree.TaskFolder(item.VaultPath ?? RawNoteOf(item.Id, item.Kind, item.FlowExecutionId, FlowTasks.FlowIdOf(item.Data)));
 
     private string RawNoteOf(string id, string kind, string? executionId, string? flowId)
     {

@@ -8,6 +8,7 @@ import type { AgentRunInfo } from "../models/AgentRunInfo";
 import type { AgentRunResult } from "../models/AgentRunResult";
 import type { TaskContext } from "../models/TaskContext";
 import { closeRepos, noRepos } from "../repos/openRepos";
+import { removeRunSandbox } from "../sandbox/sandboxCleanup";
 import { commitResult } from "../result/commitResult";
 import type { ResultDraft } from "../result/models/ResultDraft";
 import { loadTaskContext, startDecision } from "../tasks/runAgentTask";
@@ -39,7 +40,8 @@ export class AgentSessionRun implements SessionWorkerRunner {
   ) {}
 
   async run(request: WorkerRunRequest): Promise<WorkerRunReport> {
-    const deps = { ...this.deps, stop: request.signal };
+    // The asker's worktree, shell route and sandbox are the asker's own: the worker's sandbox tools make a sandbox of its own, removed when its turn ends.
+    const deps = { ...this.deps, stop: request.signal, runWorktree: undefined, runShellRoute: undefined, runSandbox: undefined };
     const task = sessionTask({ ...this.origin, parentRunId: request.parentRunId }, request.worker.id, request.message);
 
     try {
@@ -95,7 +97,15 @@ export class AgentSessionRun implements SessionWorkerRunner {
     } finally {
       closeRepos(deps, run.repos);
       await run.toolset?.cleanUp();
+      await removeWorkerSandbox(deps, session.runId);
     }
+  }
+}
+
+// The sandbox a worker opened for its turn goes with the turn; a worker that opened none has nothing to remove.
+async function removeWorkerSandbox(deps: AgentDeps, runId: number): Promise<void> {
+  if (deps.sandbox) {
+    await removeRunSandbox(deps.sandbox.client, runId);
   }
 }
 

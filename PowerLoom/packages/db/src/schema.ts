@@ -141,6 +141,7 @@ export const workItem = pgTable("work_item", {
   // parent a local child was created under. Nested to any depth.
   parentId: integer("parent_id").references((): AnyPgColumn => workItem.adoId),
   workBranch: text("work_branch"), // the branch planning and implementation use for it, stored on first use so a changed parent never moves it
+  branchType: text("branch_type"), // the type folder its branch is named with (feature, improvement, bugfix); null: bugfix for a Bug, feature otherwise
   // App data, never written by sync. Refinement replaces the list until the user saves it (skills_edited_at set).
   skills: jsonb("skills").$type<PbiSkill[]>().notNull().default([]),
   skillsEditedAt: ts("skills_edited_at"),
@@ -221,6 +222,7 @@ export const localItem = pgTable("local_item", {
   kind: text("kind").notNull(),
   pbiId: integer("pbi_id").references(() => workItem.adoId), // null for items no PBI is behind (e.g. a chat draft's tech-writer task)
   parentId: text("parent_id").references((): AnyPgColumn => localItem.id),
+  flowExecutionId: text("flow_execution_id"), // the flow execution the item was created in (a finding: its parent task's); null outside flows
   title: text("title").notNull(),
   status: itemStatus("status").notNull(),
   assignee: text("assignee").notNull(), // agent:<stage> | human
@@ -240,6 +242,7 @@ export const localItem = pgTable("local_item", {
 }, (t) => [
   index("local_item_pbi_status_idx").on(t.pbiId, t.status),
   index("local_item_kind_status_idx").on(t.kind, t.status),
+  index("local_item_flow_execution_idx").on(t.flowExecutionId).where(sql`${t.flowExecutionId} IS NOT NULL`),
   // App-generated items are unique per subject (data.key); see core itemKeys.
   uniqueIndex("local_item_pbi_key_uq").on(t.pbiId, sql`(${t.data}->>'key')`).where(sql`${t.data}->>'key' IS NOT NULL`),
 ]);
@@ -700,6 +703,7 @@ export const flow = pgTable("flow", {
   approval: text("approval").$type<"ask" | "auto">().notNull().default("ask"), // whether a person approves before the next step, for every execution of the flow (user decision 2026-11-09)
   trigger: text("trigger").$type<FlowTrigger>(), // the sync event that starts the flow (sync triggers, user decision 2026-11-09); null = by hand only
   triggerFilter: jsonb("trigger_filter").$type<MailTriggerFilter>(), // the trigger's own setting: for mail.new the sender (address or domain) and subject ("contains") filter; null = none
+  description: text("description"), // the flow's one-line purpose (at most 200 characters), shown on the Flows list; null = none
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
@@ -708,7 +712,7 @@ export const flow = pgTable("flow", {
 ]);
 
 // One run of a flow for a PBI or a task, with the definition as it was when the run started. Phase 1 records it; the
-// engine that creates the nodes' tasks (data.flowExecutionId, data.flowNode) is phase 2.
+// engine that creates the nodes' tasks (flow_execution_id, data.flowNode) is phase 2.
 export const flowExecution = pgTable("flow_execution", {
   id: text("id").primaryKey(), // FX-nnn
   flowId: text("flow_id").notNull().references(() => flow.id, { onDelete: "cascade" }),

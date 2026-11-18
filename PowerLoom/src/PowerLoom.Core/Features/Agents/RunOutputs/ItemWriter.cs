@@ -41,7 +41,7 @@ public static class ItemWriter
         var id = spec.PbiId is { } pbiId && !spec.GlobalNumber ? await ItemIds.NextAsync(db, spec.Prefix, pbiId, cancellation) : await ItemIds.NextGlobalAsync(db, spec.Prefix, cancellation);
         var item = new LocalItem
         {
-            Id = id, Kind = spec.Kind, PbiId = spec.PbiId, ParentId = spec.ParentId, Vault = await VaultOfAsync(db, spec, cancellation), Title = spec.Title, Status = StatusOf(spec.Status),
+            Id = id, Kind = spec.Kind, PbiId = spec.PbiId, ParentId = spec.ParentId, FlowExecutionId = spec.FlowExecutionId, Vault = await VaultOfAsync(db, spec, cancellation), Title = spec.Title, Status = StatusOf(spec.Status),
             Assignee = placement is null ? spec.Assignee : spec.Flow!.NodeAssignee, Body = spec.Body, Data = DataOf(spec, placement).ToJsonString(), HeldBy = "[]", CreatedByRun = spec.CreatedByRun ? context.RunId : null,
         };
 

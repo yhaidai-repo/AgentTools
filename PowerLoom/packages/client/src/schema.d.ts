@@ -740,6 +740,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pbis/{adoId}/work-branch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * PUT_api_pbis_adoId_work_branch
+         * @description PUT_api_pbis_adoId_work_branch
+         */
+        put: operations["PUT_api_pbis_adoId_work_branch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pbis/{adoId}/user-notes": {
         parameters: {
             query?: never;
@@ -762,6 +782,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/pbis/{adoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * PATCH_api_pbis_adoId
+         * @description PATCH_api_pbis_adoId
+         */
+        patch: operations["PATCH_api_pbis_adoId"];
         trace?: never;
     };
     "/api/pbis/{adoId}/skills": {
@@ -3268,6 +3308,7 @@ export interface components {
             trigger?: null | string;
             approval?: null | string;
             triggerFilter?: null | components["schemas"]["MailTriggerFilter"];
+            description?: null | string;
         };
         FlowLoopInput: {
             closingEdge: string;
@@ -3467,6 +3508,9 @@ export interface components {
         PbiIdsRequest: {
             adoIds: number[];
             actor: null | string;
+        };
+        PbiPatch: {
+            branchType?: null | string;
         };
         PbiSyncSettingsRequest: {
             enabled: boolean;
@@ -3819,6 +3863,9 @@ export interface components {
             /** Format: int32 */
             cacheHours: number;
         };
+        SaveWorkBranchRequest: {
+            branch: string;
+        };
         SavedConfluence: {
             enabled: boolean;
         };
@@ -3840,6 +3887,7 @@ export interface components {
             /** @default ask */
             approval: string;
             triggerFilter?: null | components["schemas"]["MailTriggerFilter"];
+            description?: null | string;
         };
         SavedRepos: {
             /** Format: int32 */
@@ -3871,6 +3919,13 @@ export interface components {
         SavedSourceSettings: {
             enabled: boolean;
             importFolder: null | string;
+        };
+        SavedWorkBranch: {
+            /** Format: int32 */
+            adoId: number;
+            branch: string;
+            previousBranch: null | string;
+            movedChildren: number[];
         };
         ScheduleInput: {
             /** Format: int32 */
@@ -4129,6 +4184,12 @@ export interface components {
         UncheckedFact: {
             path: string;
             id: string;
+        };
+        UpdatedPbi: {
+            /** Format: int32 */
+            adoId: number;
+            changed: string[];
+            branchType: null | string;
         };
         VaultStatus: {
             name: string;
@@ -5262,6 +5323,32 @@ export interface operations {
             };
         };
     };
+    PUT_api_pbis_adoId_work_branch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveWorkBranchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedWorkBranch"];
+                };
+            };
+        };
+    };
     GET_api_pbis_adoId_user_notes: {
         parameters: {
             query?: never;
@@ -5306,6 +5393,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PbiUserNotes"];
+                };
+            };
+        };
+    };
+    PATCH_api_pbis_adoId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PbiPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatedPbi"];
                 };
             };
         };

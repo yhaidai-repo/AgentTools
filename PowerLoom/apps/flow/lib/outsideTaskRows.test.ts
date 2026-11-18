@@ -15,7 +15,7 @@ describe("outsideConditions", () => {
   it("leaves out tasks an execution created and tasks an execution runs for", () => {
     const { sql } = render(SINCE);
 
-    assert.match(sql, /"data"->>'flowExecutionId' is null/);
+    assert.match(sql, /"flow_execution_id" is null/);
     assert.match(sql, /not exists \(select 1 from flow_execution x where x\.item_id = "local_item"\."id" and x\.vault = \$\d+\)/);
   });
 

@@ -137,7 +137,7 @@ public sealed class FlowLoopCommitPathTests(PowerLoomHost host) : IAsyncLifetime
     // data, and the run that made it is a run row of the sender's task.
     private async Task<object> CommitOfAsync(LocalItem sender, string kind)
     {
-        var flow = new { flowExecutionId = FlowTasks.ExecutionIdOf(sender.Data), flowNodeId = FlowTaskData.NodeIdOf(sender.Data), flowRound = FlowTaskData.RoundOf(sender.Data) };
+        var flow = new { flowExecutionId = sender.FlowExecutionId, flowNodeId = FlowTaskData.NodeIdOf(sender.Data), flowRound = FlowTaskData.RoundOf(sender.Data) };
 
         return new { context = new { pbiId = AdoId, vault = PowerLoomHost.Vault, parentTaskId = sender.Id, agent = Builder, runId = await RunOfAsync(sender.Id), depth = 0, docsVault = PowerLoomHost.Vault, flow }, task = HandOffOf(kind) };
     }

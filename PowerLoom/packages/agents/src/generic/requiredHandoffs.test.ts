@@ -7,8 +7,8 @@ import { askUserAboutMissingHandoffs, missingHandoffsTask, owedHandoffsOf } from
 type ItemRow = typeof localItem.$inferSelect;
 type Row = Record<string, any>;
 
-function taskWith(data: object): ItemRow {
-  return { id: "DT-7-001", pbiId: 7, vault: "work", kind: "planning", data } as unknown as ItemRow;
+function taskWith(data: object, flowExecutionId: string | null = null): ItemRow {
+  return { id: "DT-7-001", pbiId: 7, vault: "work", kind: "planning", flowExecutionId, data } as unknown as ItemRow;
 }
 
 function itemsOf(powerloom: ReturnType<typeof fakePowerLoom>): Row[] {
@@ -52,7 +52,7 @@ describe("owedHandoffsOf", () => {
 });
 
 describe("askUserAboutMissingHandoffs", () => {
-  const flowTask = taskWith({ flowExecutionId: "FX-001", flowNodeId: "plan" });
+  const flowTask = taskWith({ flowNodeId: "plan" }, "FX-001");
 
   it("creates one human task under the blocked task, inside its execution, naming the missing calls and Re-run", async () => {
     const { deps, sent } = fakeDb([]);
@@ -63,7 +63,7 @@ describe("askUserAboutMissingHandoffs", () => {
     assert.equal(id, "HT-7-009");
     assert.equal(saved.length, 1);
     assert.deepEqual([saved[0].kind, saved[0].assignee, saved[0].parentId, saved[0].title], ["human", "human", "DT-7-001", "DT-7-001 must hand off to implement, test"]);
-    assert.deepEqual([saved[0].data.flowExecutionId, saved[0].data.flowNodeId], ["FX-001", "plan"]);
+    assert.deepEqual([saved[0].flowExecutionId, saved[0].data.flowNodeId], ["FX-001", "plan"]);
     assert.match(saved[0].data.why, /ended without handing off to implement, test/);
     assert.match(saved[0].data.steps[0].action, /Re-run DT-7-001 so its agent hands off to implement, test/);
   });

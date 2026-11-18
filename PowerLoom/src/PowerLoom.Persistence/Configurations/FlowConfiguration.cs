@@ -35,6 +35,7 @@ public partial class FlowConfiguration : IEntityTypeConfiguration<Flow>
         entity.Property(e => e.Approval)
             .HasDefaultValue("ask")
             .HasColumnName("approval");
+        entity.Property(e => e.Description).HasColumnName("description");
         entity.Property(e => e.CreatedAt)
             .HasDefaultValueSql("now()")
             .HasColumnName("created_at");

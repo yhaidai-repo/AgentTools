@@ -1621,6 +1621,49 @@
         }
       }
     },
+    "/api/pbis/{adoId}/work-branch": {
+      "put": {
+        "tags": [
+          "PowerLoom.Features.Pbis.WorkBranch.SaveWorkBranchEndpoint"
+        ],
+        "summary": "PUT_api_pbis_adoId_work_branch",
+        "description": "PUT_api_pbis_adoId_work_branch",
+        "operationId": "PUT_api_pbis_adoId_work_branch",
+        "parameters": [
+          {
+            "name": "adoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveWorkBranchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedWorkBranch"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/pbis/{adoId}/user-notes": {
       "get": {
         "tags": [
@@ -1688,6 +1731,49 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PbiUserNotes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pbis/{adoId}": {
+      "patch": {
+        "tags": [
+          "PowerLoom.Features.Pbis.Update.UpdatePbiEndpoint"
+        ],
+        "summary": "PATCH_api_pbis_adoId",
+        "description": "PATCH_api_pbis_adoId",
+        "operationId": "PATCH_api_pbis_adoId",
+        "parameters": [
+          {
+            "name": "adoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PbiPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatedPbi"
                 }
               }
             }
@@ -8443,6 +8529,12 @@
                 "$ref": "#/components/schemas/MailTriggerFilter"
               }
             ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9238,6 +9330,17 @@
             }
           },
           "actor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PbiPatch": {
+        "type": "object",
+        "properties": {
+          "branchType": {
             "type": [
               "null",
               "string"
@@ -10747,6 +10850,17 @@
           }
         }
       },
+      "SaveWorkBranchRequest": {
+        "required": [
+          "branch"
+        ],
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string"
+          }
+        }
+      },
       "SavedConfluence": {
         "required": [
           "enabled"
@@ -10823,6 +10937,12 @@
               {
                 "$ref": "#/components/schemas/MailTriggerFilter"
               }
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }
@@ -10939,6 +11059,37 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "SavedWorkBranch": {
+        "required": [
+          "adoId",
+          "branch",
+          "previousBranch",
+          "movedChildren"
+        ],
+        "type": "object",
+        "properties": {
+          "adoId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "previousBranch": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "movedChildren": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         }
       },
@@ -11977,6 +12128,32 @@
           }
         }
       },
+      "UpdatedPbi": {
+        "required": [
+          "adoId",
+          "changed",
+          "branchType"
+        ],
+        "type": "object",
+        "properties": {
+          "adoId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "changed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "branchType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "VaultStatus": {
         "required": [
           "name",
@@ -12128,7 +12305,13 @@
       "name": "PowerLoom.Features.Repos.CatalogEndpoints"
     },
     {
+      "name": "PowerLoom.Features.Pbis.WorkBranch.SaveWorkBranchEndpoint"
+    },
+    {
       "name": "PowerLoom.Features.Pbis.UserNotes.UserNotesEndpoints"
+    },
+    {
+      "name": "PowerLoom.Features.Pbis.Update.UpdatePbiEndpoint"
     },
     {
       "name": "PowerLoom.Features.Pbis.Skills.SaveSkillsEndpoint"

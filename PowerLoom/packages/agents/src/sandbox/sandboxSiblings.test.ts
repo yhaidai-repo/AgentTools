@@ -35,7 +35,7 @@ const catalogue = [
   { id: "2", name: "PVS.Shared", remoteUrl: "", defaultBranch: "main", excluded: false },
 ];
 const setups: RepoSetups = {
-  "pvs.internal": { restore: null, siblings: ["PVS.Shared"], areas: [{ name: "Signals", folder: "Signals", restore: "Signals/PVS.Signals.sln", build: null, test: null }] },
+  "pvs.internal": { restore: null, siblings: ["PVS.Shared"], areas: [{ name: "Signals", folder: "Signals", restore: "Signals/PVS.Signals.sln", build: null, test: null }], checks: [] },
 };
 
 function fakeDb(rows: typeof catalogue) {

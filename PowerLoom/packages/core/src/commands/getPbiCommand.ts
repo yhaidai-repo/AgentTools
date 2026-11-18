@@ -7,7 +7,7 @@ import { parsePbiReference } from "../pbiAdmin";
 export const getPbiCommand: Command<{ link: string }, PbiOverview> = {
   name: "pbi.get",
   effect: "read",
-  description: "Read a PBI by its Azure DevOps or PowerLoom link, #id or id: fields, ADO state, pipeline status, parent, child items, bug record, repos, skills and note path. A child item's parent is the PBI whose branch it is worked on.",
+  description: "Read a PBI by its Azure DevOps or PowerLoom link, #id or id: fields, ADO state, pipeline status, work branch (pbi_saveBranch sets it) and branch type (pbi_update), parent, child items, bug record, repos, skills and note path. The work branch is null until the first planning or implementation run, and a child item works on the branch of the top of its parents; a null branch type means bugfix for a Bug and feature otherwise.",
   input: z.object({ link: z.string().trim().min(1).describe("The PBI's Azure DevOps or PowerLoom link, #id or id, e.g. 38519") }),
   async run(context, input) {
     const adoId = parsePbiReference(input.link);

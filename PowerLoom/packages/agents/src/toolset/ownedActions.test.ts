@@ -17,6 +17,7 @@ describe("the Tools tab's Actions from the shipped specs", () => {
       ["writeRefinement", "better-refinement"],
       ["reviewPullRequests", "better-review"],
       ["writeDemonstrations", "demonstration"],
+      ["inspectionReport", "inspector"],
       ["writeTestReports", "autotest"],
     ]);
     assert.equal(actions.find((action) => action.key === "writeRefinement")?.ownerName, "Better Refinement");

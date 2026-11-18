@@ -9,7 +9,7 @@ import { createReportBugTools, REPORT_BUG_TOOL, REPORT_BUGS_INTEGRATION } from "
 type ItemRow = typeof localItem.$inferSelect;
 
 const pbiTask = { id: "TT-7-001", kind: "test", vault: "personal", pbiId: 7, data: {} } as unknown as ItemRow;
-const plainTask = { id: "TT-001", kind: "test", vault: "personal", pbiId: null, data: { flowExecutionId: "FX-001", flowNodeId: "test" } } as unknown as ItemRow;
+const plainTask = { id: "TT-001", kind: "test", vault: "personal", pbiId: null, flowExecutionId: "FX-001", data: { flowNodeId: "test" } } as unknown as ItemRow;
 const evidence = [{ source: "S0", ref: "the export task", note: "AC 1 expects a header row" }];
 const input = { title: "Header row missing", description_md: "1. Open Orders\n2. Click Export\n**Expected:** a header row\n**Actual:** none", priority: 2, evidence };
 const log = () => new ReadLog("AC 1 expects a header row");
@@ -136,7 +136,7 @@ describe("report_bug", () => {
   });
 
   it("is a task for a person titled [BUG] under the task, inside its flow execution, when the task has no PBI, and never twice", async () => {
-    const sentItems: { title: string; kind: string; assignee: string; parentId: string; pbiId: number | null; vault: string | null; data: Record<string, unknown> }[] = [];
+    const sentItems: { title: string; kind: string; assignee: string; parentId: string; flowExecutionId: string | null; pbiId: number | null; vault: string | null; data: Record<string, unknown> }[] = [];
     const fetcher = mock.method(globalThis, "fetch", async (request: Request) => {
       const body = (await request.json()) as { outputs: { kind: string; payload: { items: typeof sentItems } }[] };
 
@@ -153,7 +153,7 @@ describe("report_bug", () => {
 
       assert.match(result.text, /^Reported as HT-001\./);
       assert.deepEqual([sentItems[0].kind, sentItems[0].assignee, sentItems[0].title, sentItems[0].parentId, sentItems[0].pbiId, sentItems[0].vault], ["human", "human", "[BUG] Header row missing", "TT-001", null, "personal"]);
-      assert.deepEqual([sentItems[0].data.flowExecutionId, sentItems[0].data.flowNodeId], ["FX-001", "test"]);
+      assert.deepEqual([sentItems[0].flowExecutionId, sentItems[0].data.flowNodeId], ["FX-001", "test"]);
       assert.equal(sentItems.length, 1);
       assert.match(replay.text, /^Reported as HT-001\./);
     } finally {

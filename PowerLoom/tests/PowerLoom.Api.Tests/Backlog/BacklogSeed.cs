@@ -60,9 +60,10 @@ public sealed class BacklogSeed(PowerLoomHost host)
         SyncedAt = DateTime.UtcNow,
     };
 
-    public LocalItem Item(string id, int? adoId, string kind, string? vaultPath = null, string? data = null) => new()
+    public LocalItem Item(string id, int? adoId, string kind, string? vaultPath = null, string? data = null, string? flowExecutionId = null) => new()
     {
         Id = id,
+        FlowExecutionId = flowExecutionId,
         Vault = Vault,
         PbiId = adoId,
         Kind = kind,

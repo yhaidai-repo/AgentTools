@@ -1,8 +1,9 @@
 "use server";
 
-import { addLocalRepoCommand, enableRepoCommand, removeRepoCommand, runCleanupCommand, saveRepoCommandsCommand, saveBrowserSettingsCommand, saveSandboxSettingsCommand, syncPullRequestsCommand, type RepoBuildCommands } from "@powerloom/core";
+import { addLocalRepoCommand, enableRepoCommand, removeRepoCommand, parseChecksText, runCleanupCommand, saveRepoCommandsCommand, saveBrowserSettingsCommand, saveSandboxSettingsCommand, syncPullRequestsCommand } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { runConfigCommand } from "@/lib/commandContext";
+import { savedCommandsMessage } from "./savedCommandsMessage";
 import { requireVault } from "@/lib/currentVault";
 import { field, isEnabled } from "@/lib/formFields";
 import { powerloom, powerloomResult } from "@/lib/powerloom";
@@ -148,18 +149,20 @@ export async function removeLocalRepoAction(id: string): Promise<void> {
   revalidatePath("/", "layout");
 }
 
-// A repo's build and test commands for coding runs; empty fields clear them.
+// A repo's build, test and review check commands; empty fields clear them.
 export async function saveRepoCommandsAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const input = { vault: await requireVault(), repo: field(form, "repo"), build: field(form, "build"), test: field(form, "test") };
+  const parsed = parseChecksText(String(form.get("checks") ?? ""));
+
+  if ("error" in parsed) {
+    return { ok: false, message: parsed.error };
+  }
+
+  const input = { vault: await requireVault(), repo: field(form, "repo"), build: field(form, "build"), test: field(form, "test"), checks: parsed.checks };
   const saved = await runConfigCommand(saveRepoCommandsCommand, input);
 
   revalidatePath("/", "layout");
 
   return saved.ok ? { ok: true, message: savedCommandsMessage(saved.value) } : { ok: false, message: saved.error };
-}
-
-function savedCommandsMessage(commands: RepoBuildCommands): string {
-  return commands.build || commands.test ? "Saved. The next coding run on this repo builds and tests with them." : "Saved. No commands: runs keep the usual dotnet and npm ones.";
 }
 
 // Read SQL (user decision 2026-10-12), kept by PowerLoom; which agents read is each agent's own switch.

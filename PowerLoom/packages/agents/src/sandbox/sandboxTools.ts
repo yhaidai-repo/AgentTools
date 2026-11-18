@@ -32,9 +32,24 @@ import { createSessionTools } from "./sessionTools";
 import { syncTool } from "./syncTool";
 
 export const SANDBOX_INTEGRATION = "sandbox";
+// The sandbox for files alone (the Inspector's): open with no repo, copy an attachment in, run_command, close. It has no restore, no sync, no shells and no edit tools: nothing in it
+// reaches a package host or a feed, and the container itself has no network at all (NetworkMode none).
+export const SANDBOX_FILES_INTEGRATION = "sandboxFiles";
+
+/** The grant that gives the run its sandbox tools: the full sandbox when granted, else the files-only one, else none. */
+export function sandboxGrantOf(agent: AgentDefinition): typeof SANDBOX_INTEGRATION | typeof SANDBOX_FILES_INTEGRATION | null {
+  const integrations = agent.capabilities.integrations ?? {};
+
+  if (integrations[SANDBOX_INTEGRATION] === true) {
+    return SANDBOX_INTEGRATION;
+  }
+
+  return integrations[SANDBOX_FILES_INTEGRATION] === true ? SANDBOX_FILES_INTEGRATION : null;
+}
 
 // The sandbox outlives the run by this much at most when nothing removes it (the service's own clock).
 const TTL_MARGIN_MINUTES = 10;
+const FILES_ONLY_OPEN = "Open your sandbox before any other sandbox tool: an empty Linux container with no network, no repo and none of PowerLoom's sign-ins. Copy a file in with sandbox_copy_attachment and inspect it there with run_command. Nothing you do there leaves it: put what you found in your result.";
 const DEFAULT_TIMEOUT_MS = 120_000;
 const MAX_TIMEOUT_MS = 600_000;
 const REQUEST_CHARS = 500;
@@ -47,9 +62,10 @@ const REQUEST_CHARS = 500;
 // and sandbox_sync recopies it. Without the slot (a run with no worktree support) the repos come from the cache. With
 // it, the run's worktree shell sends its builds and tests here too (`deps.runShellRoute`, SandboxShellRoute).
 export function createSandboxTools(deps: AgentDeps, agent: AgentDefinition, context: OutsideAccessContext, repos: RepoAccess, attachments: AttachmentSource | null = null): ToolDefinition<any>[] {
-  const isOn = agent.capabilities.integrations?.[SANDBOX_INTEGRATION] === true;
+  const grant = sandboxGrantOf(agent);
+  const filesOnly = grant === SANDBOX_FILES_INTEGRATION;
 
-  if (!isOn || !deps.sandbox) {
+  if (grant === null || !deps.sandbox) {
     return [];
   }
 
@@ -60,9 +76,14 @@ export function createSandboxTools(deps: AgentDeps, agent: AgentDefinition, cont
   const sandbox = handle.state;
 
   handle.identify({ owner: context.owner, ttlMinutes });
-  handle.hasNoRepo = () => repos.repos.length === 0 && worktree?.current == null;
+  handle.hasNoRepo = () => filesOnly || (repos.repos.length === 0 && worktree?.current == null);
 
-  const open = openTool(deps, context, access, handle, repos, worktree);
+  const open = openTool(deps, context, access, handle, repos, worktree, filesOnly);
+
+  if (filesOnly) {
+    return [open, copyAttachmentTool(deps, context, access, handle, attachments), runCommandTool(deps, context, access, sandbox, handle.calls), closeTool(deps, context, access, handle)];
+  }
+
   const restore = restoreTool(deps, context, access, sandbox);
   const sync = worktree ? [syncTool(deps, context, access, sandbox, worktree, handle)] : [];
 
@@ -82,19 +103,19 @@ export function createSandboxTools(deps: AgentDeps, agent: AgentDefinition, cont
   ];
 }
 
-function openTool(deps: AgentDeps, context: OutsideAccessContext, access: SandboxAccess, handle: RunSandboxHandle, repos: RepoAccess, worktree: RunWorktreeSlot | null) {
+function openTool(deps: AgentDeps, context: OutsideAccessContext, access: SandboxAccess, handle: RunSandboxHandle, repos: RepoAccess, worktree: RunWorktreeSlot | null, filesOnly: boolean) {
   const sandbox = handle.state;
 
   return defineOutsideTool(deps.outside, context, {
     name: "sandbox_open",
     annotations: { readOnly: false },
-    description: `Open your sandbox before any other sandbox tool: a Linux container with your repos copied in at /workspace/<repo> (each a git repo of its own at the run's commit), where you can build, run tests, grep and run scripts. A task with no repo (research, docs, mail) gets an empty /workspace: copy a file in with sandbox_copy_attachment and inspect it there (file, unzip -l, 7z l, tar -tvf, strings, xxd, exiftool). It has no network: fetch the packages a build needs with sandbox_restore. Call it again to copy in more repos (open_repo first). Nothing you change leaves the sandbox: put what you found in your result.${worktreeNote(worktree)}`,
+    description: filesOnly ? FILES_ONLY_OPEN : `Open your sandbox before any other sandbox tool: a Linux container with your repos copied in at /workspace/<repo> (each a git repo of its own at the run's commit), where you can build, run tests, grep and run scripts. A task with no repo (research, docs, mail) gets an empty /workspace: copy a file in with sandbox_copy_attachment and inspect it there (file, unzip -l, 7z l, tar -tvf, strings, xxd, exiftool). It has no network: fetch the packages a build needs with sandbox_restore. Call it again to copy in more repos (open_repo first). Nothing you change leaves the sandbox: put what you found in your result.${worktreeNote(worktree)}`,
     input: { repos: z.array(z.string().min(1)).optional().describe("Repos to copy in, by name as the repo tools name them; leave out for every repo of your run") },
     resource: (input) => resourceOf(access, sandbox, (input.repos ?? []).join(",")),
     request: (input) => `open${input.repos ? ` with ${input.repos.join(", ")}` : ""}`,
     handler: async (input) => {
       const known = repos.repos.map((repo) => repo.name);
-      const wanted = input.repos ?? known;
+      const wanted = filesOnly ? [] : (input.repos ?? known);
       const unknown = wanted.filter((name) => !known.includes(name));
 
       if (unknown.length > 0) {

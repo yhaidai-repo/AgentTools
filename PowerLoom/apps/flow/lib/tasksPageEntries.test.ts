@@ -1,28 +1,37 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ExecutionBlock } from "@/models/ExecutionBlock";
+import type { TaskEntryRef } from "@/models/TaskEntryRef";
 import type { TaskOutsideFlow } from "@/models/TaskOutsideFlow";
 import { tasksPageEntries } from "./tasksPageEntries";
 
-function block(id: string, status: ExecutionBlock["status"], waitsOnYou: boolean, lastChangeAt: string): ExecutionBlock {
-  return { id, flowName: "F", status, waitsOnYou, target: { kind: "task", label: "", url: "" }, targetTitle: null, targetDeleted: false, startedAt: "", lastChangeAt, steps: [], progress: { done: 0, total: 0 } };
+function block(id: string): ExecutionBlock {
+  return { id, flowName: "F", status: "running", waitsOnYou: false, badge: { tone: "running", label: "running" }, target: { kind: "task", label: "", url: "" }, targetTitle: null, targetDeleted: false, startedAt: "", lastChangeAt: "", steps: [], progress: { done: 0, total: 0 } };
 }
 
-function task(id: string, bucket: TaskOutsideFlow["bucket"], updatedAt: string): TaskOutsideFlow {
-  return { id, kind: "review", title: id, status: "open", bucket, updatedAt };
+function task(id: string): TaskOutsideFlow {
+  return { id, kind: "review", title: id, status: "open", bucket: "done", updatedAt: "" };
 }
 
 describe("tasksPageEntries", () => {
-  it("puts what waits on you first, then running executions, then the latest change, tasks and executions mixed", () => {
-    const executions = [block("FX-1", "done", false, "2026-11-09T10:00:00.000Z"), block("FX-2", "running", false, "2026-11-09T08:00:00.000Z"), block("FX-3", "running", true, "2026-11-09T07:00:00.000Z")];
-    const outside = [task("CR-1", "done", "2026-11-09T11:00:00.000Z"), task("HT-1", "you", "2026-11-09T06:00:00.000Z"), task("WT-1", "done", "2026-11-09T09:00:00.000Z")];
+  it("keeps the database's order, tasks and executions mixed, and names each entry's group", () => {
+    const refs: TaskEntryRef[] = [
+      { kind: "execution", id: "FX-3", group: "you" },
+      { kind: "task", id: "HT-1", group: "you" },
+      { kind: "execution", id: "FX-2", group: "working" },
+      { kind: "task", id: "CR-1", group: "done" },
+    ];
 
-    const keys = tasksPageEntries(executions, outside).map((entry) => entry.key);
+    const entries = tasksPageEntries(refs, [block("FX-2"), block("FX-3")], [task("CR-1"), task("HT-1")]);
 
-    assert.deepEqual(keys, ["FX-3", "HT-1", "FX-2", "CR-1", "FX-1", "WT-1"]);
+    assert.deepEqual(entries.map((entry) => [entry.key, entry.group]), [["FX-3", "you"], ["HT-1", "you"], ["FX-2", "working"], ["CR-1", "done"]]);
+  });
+
+  it("leaves out a ref whose row is gone", () => {
+    assert.deepEqual(tasksPageEntries([{ kind: "task", id: "HT-9", group: "you" }], [], []), []);
   });
 
   it("is empty when nothing is shown", () => {
-    assert.deepEqual(tasksPageEntries([], []), []);
+    assert.deepEqual(tasksPageEntries([], [], []), []);
   });
 });

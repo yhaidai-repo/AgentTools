@@ -21,7 +21,7 @@ function findingItem(task: ItemRow, finding: FindingDraft): object {
   const { type, project, impact, action, evidence, options } = finding;
 
   return {
-    prefix: "F", pbiId: task.pbiId, globalNumber: true, kind: "finding", vault: task.vault, parentId: task.id, title: finding.title.slice(0, 120), status: "open", assignee: "human", body: finding.text,
+    prefix: "F", pbiId: task.pbiId, globalNumber: true, kind: "finding", vault: task.vault, parentId: task.id, flowExecutionId: task.flowExecutionId, title: finding.title.slice(0, 120), status: "open", assignee: "human", body: finding.text,
     data: { type, project, impact, action, evidence, default: finding.default, options, ...(finding.form ? { form: finding.form } : {}) }, output: false, createdByRun: true,
   };
 }

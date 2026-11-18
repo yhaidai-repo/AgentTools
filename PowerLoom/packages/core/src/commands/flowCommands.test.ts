@@ -31,7 +31,7 @@ describe("the flow commands", () => {
     const broken = saveFlowCommand.input.safeParse({ vault: "work", name: "Plan", definition: { ...definition, edges: [{ id: "e1", from: "plan", to: "gone", kind: "required" }] } });
 
     assert.deepEqual(saved, { ok: true, value: flow });
-    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: null, approval: null, triggerFilter: null }]);
+    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: null, approval: null, description: null, triggerFilter: null }]);
     assert.equal(broken.success, false);
     assert.match(broken.success ? "" : broken.error.issues.map((issue) => issue.message).join("\n"), /no such node/);
   });
@@ -44,9 +44,11 @@ describe("the flow commands", () => {
 
     await saveFlowCommand.run(context, input);
 
-    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "ado.newBug", approval: null, triggerFilter: null }]);
+    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "ado.newBug", approval: null, description: null, triggerFilter: null }]);
     assert.equal(saveFlowCommand.input.parse({ vault: "work", name: "Plan", definition, approval: "auto" }).approval, "auto");
     assert.equal(saveFlowCommand.input.safeParse({ vault: "work", name: "Plan", definition, approval: "never" }).success, false);
+    assert.equal(saveFlowCommand.input.parse({ vault: "work", name: "Plan", definition, description: "  Plans a task  " }).description, "Plans a task");
+    assert.equal(saveFlowCommand.input.safeParse({ vault: "work", name: "Plan", definition, description: "x".repeat(201) }).success, false);
     assert.equal(saveFlowCommand.input.safeParse({ vault: "work", name: "Plan", definition, trigger: "ado.newPbi" }).success, true);
     assert.equal(saveFlowCommand.input.parse({ vault: "work", name: "Plan", definition, trigger: "none" }).trigger, "none");
     assert.equal(saveFlowCommand.input.parse({ vault: "work", name: "Plan", definition }).approval, null);
@@ -62,7 +64,7 @@ describe("the flow commands", () => {
 
     await saveFlowCommand.run(context, input);
 
-    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "mail.new", approval: null, triggerFilter: { sender: "vendor.test", subject: "invoice" } }]);
+    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "mail.new", approval: null, description: null, triggerFilter: { sender: "vendor.test", subject: "invoice" } }]);
     assert.equal(saveFlowCommand.input.parse({ vault: "work", name: "Plan", definition }).triggerFilter, null);
   });
 

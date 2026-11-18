@@ -42,13 +42,13 @@ function loadAttachments(adoId: number) {
   return getDb().select(ATTACHMENT_SUMMARY_COLUMNS).from(attachment).where(eq(attachment.pbiId, adoId)).orderBy(asc(attachment.id));
 }
 
-// The data keys a task row reads: the flow markers of its tag and needsWeb of its state.
-const LISTED_DATA = sql<unknown>`json_build_object('flowExecutionId', ${localItem.data}->'flowExecutionId', 'flowNodeId', ${localItem.data}->'flowNodeId', 'needsWeb', ${localItem.data}->'needsWeb')`;
+// The data keys a task row reads: the flow node of its tag and needsWeb of its state.
+const LISTED_DATA = sql<unknown>`json_build_object('flowNodeId', ${localItem.data}->'flowNodeId', 'needsWeb', ${localItem.data}->'needsWeb')`;
 
 // The PBI's tasks (an action, not a question, finding, human task or result; a deleted one stays out of the pages).
 function loadTasks(adoId: number) {
   return getDb()
-    .select({ id: localItem.id, kind: localItem.kind, status: localItem.status, assignee: localItem.assignee, title: localItem.title, heldBy: localItem.heldBy, data: LISTED_DATA, parentId: localItem.parentId, pbiId: localItem.pbiId })
+    .select({ id: localItem.id, kind: localItem.kind, status: localItem.status, assignee: localItem.assignee, title: localItem.title, heldBy: localItem.heldBy, data: LISTED_DATA, flowExecutionId: localItem.flowExecutionId, parentId: localItem.parentId, pbiId: localItem.pbiId })
     .from(localItem)
     .where(and(eq(localItem.pbiId, adoId), ne(localItem.status, "deleted"), notInArray(localItem.kind, [...NON_TASK_KINDS])))
     .orderBy(localItem.id);

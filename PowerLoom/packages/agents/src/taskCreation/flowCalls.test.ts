@@ -65,7 +65,8 @@ describe("a hand-off inside a flow execution", () => {
 
     const markers = item.flow.nodeData;
 
-    assert.deepEqual([markers.flowExecutionId, markers.flowNodeId, markers.flowId, markers.flowVersion, markers.key, markers.readsReview], ["FX-001", "merge", "FL-1", 2, "FX-001:merge", true]);
+    assert.deepEqual([markers.flowNodeId, markers.flowId, markers.flowVersion, markers.key, markers.readsReview], ["merge", "FL-1", 2, "FX-001:merge", true]);
+    assert.equal(item.flowExecutionId, "FX-001");
     assert.deepEqual(markers.runConfig, { approval: "ask", createTasks: ["test", "research", "refinement"], mustHandOff: [] });
     assert.deepEqual([item.handoff.fromTaskId, item.handoff.intent, item.handoff.toKind], ["AT-7-001", "continue", "agent"]);
   });

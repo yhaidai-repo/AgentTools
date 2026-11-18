@@ -324,6 +324,30 @@ public sealed class ItemsOutputTests(PowerLoomHost host)
         });
     }
 
+    [Fact]
+    public async Task An_item_of_a_flow_execution_keeps_the_execution_in_its_column_never_in_its_data()
+    {
+        var (runId, parent) = await SeedAsync(780017);
+
+        await SeedExecutionAsync("exec-column-780017", "running");
+
+        var item = Agent(null, 780017, parent, "research", "AT", []) with { FlowExecutionId = "exec-column-780017", Data = Element(new { flowNodeId = "node" }) };
+        var ids = IdsOf(await PostAsync(runId, Step(runId, "column", Items(item))));
+        var stored = await LoadAsync(ids[0]);
+
+        Assert.Equal("exec-column-780017", stored.FlowExecutionId);
+        Assert.DoesNotContain("flowExecutionId", stored.Data);
+
+        await DbAsync(async db =>
+        {
+            await db.LocalItems.Where(row => row.FlowExecutionId == "exec-column-780017").ExecuteDeleteAsync();
+            await db.FlowExecutions.Where(execution => execution.FlowId == "items-test-flow").ExecuteDeleteAsync();
+            await db.Flows.Where(flow => flow.Id == "items-test-flow").ExecuteDeleteAsync();
+
+            return 0;
+        });
+    }
+
     private static ItemSpec Agent(string? alias, int pbiId, string? parent, string kind, string prefix, List<string> dependsOn)
     {
         return new ItemSpec(alias, prefix, pbiId, kind, null, parent, "A task", "open", "any", "Body", Element(new { dependsOn }), true, true, false, null, null, null, null, null);

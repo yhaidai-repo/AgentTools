@@ -57,7 +57,7 @@ export async function askAboutMissingFacts(deps: Pick<AgentDeps, "db" | "powerlo
   }
 
   const created = missingFactsTask(task, missing, earlier.length < MAX_ASSUMPTIONS);
-  const context = { pbiId: task.pbiId, vault: task.vault, parentTaskId: task.id, agent: ACTOR, runId, depth: 0, docsVault: task.vault, flow: flowMarkersOf(task.data), approval: approvalOfTask(task.data) };
+  const context = { pbiId: task.pbiId, vault: task.vault, parentTaskId: task.id, agent: ACTOR, runId, depth: 0, docsVault: task.vault, flow: flowMarkersOf(task), approval: approvalOfTask(task.data) };
   const [id] = await commitCreatedTasks(db, deps.powerloomUrl, { rootRunId: runId, stepKey: "missing-facts" }, context, [created]);
 
   if (id === undefined) {

@@ -36,12 +36,12 @@ describe("createdTaskOutputs and flow executions", () => {
 
     assert.equal(items.length, 2);
     assert.equal(items[0].parentId, "XT-7-001");
-    assert.equal(items[0].data.flowExecutionId, "FX-001");
+    assert.equal(items[0].flowExecutionId, "FX-001");
     assert.equal(items[0].data.flowNodeId, "plan");
     assert.equal(items[0].flow.nodeData.flowNodeId, "scout");
     assert.equal(items[0].flow.nodeKey, "FX-001:scout");
     assert.equal(items[1].kind, "question");
-    assert.equal(items[1].data.flowExecutionId, "FX-001");
+    assert.equal(items[1].flowExecutionId, "FX-001");
     assert.equal(items[1].data.flowNodeId, "plan");
   });
 
@@ -68,7 +68,7 @@ describe("createdTaskOutputs and flow executions", () => {
 
     const [item] = await itemsOf(db, context, [task]);
 
-    assert.equal("flowExecutionId" in item.data, false);
+    assert.equal(item.flowExecutionId, null);
     assert.equal("flowNodeId" in item.data, false);
     assert.deepEqual([item.assignee, item.flow], ["agent:*", null]);
   });

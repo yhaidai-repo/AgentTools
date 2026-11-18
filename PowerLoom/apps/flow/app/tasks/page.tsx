@@ -15,8 +15,11 @@ import { resolveRunScope } from "@/lib/runScope";
 import { runsPeriodOf } from "@/lib/runsPeriod";
 import { loadTaskBlocks } from "@/lib/taskBlocks";
 import { stepAgentsOf } from "@/lib/taskBlockSteps";
+import { groupHeading } from "@/lib/taskGroups";
+import { taskSearchOf } from "@/lib/taskSearch";
 import { tasksPageEntries } from "@/lib/tasksPageEntries";
 import { taskPillOf } from "@/lib/taskPills";
+import type { TaskPill } from "@/models/TaskPill";
 import type { RunScope } from "@/models/RunScope";
 import type { TasksPageEntry } from "@/models/TasksPageEntry";
 import type { TasksParams } from "@/models/TasksParams";
@@ -26,10 +29,10 @@ export const dynamic = "force-dynamic";
 // The current sprint comes from the ADO sync, which flow work does not depend on.
 const PERIOD_OPTIONS = PERIODS.filter(({ key }) => key !== SPRINT_PERIOD).map(({ key, label }) => ({ key, label }));
 
-// Flow's tasks: one block per execution and one line per task no flow touched (none under a scope), in one list with
-// what waits on you first (user decision 2026-11-09: the tasks outside a flow are not grouped), narrowed by
-// `?flow=<id>` or `?execution=<id>` (a chip that removes the scope), the status pills and the period, one page at a time
-// (the database returns only that page's entries).
+// Flow's tasks: one block per execution and one line per task no flow touched (none under a scope), in one list by
+// group (needs you, working, waiting, done, stopped; the All tab names them), narrowed by `?flow=<id>` or `?execution=<id>`
+// (a chip that removes the scope), the status pills (For you without one, All under a scope), the search (`?q=`, title or id)
+// and the period, one page at a time (the database returns only that page's entries).
 export default async function TasksPage({ searchParams }: { searchParams: Promise<TasksParams> }) {
   const vault = await currentVault();
 
@@ -40,15 +43,16 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const scope = await resolveRunScope(params, vault);
   const range = runsPeriodOf(params.range, scope);
-  const pill = taskPillOf(params.status);
-  const loaded = await loadTaskBlocks(scope, range, vault, stepAgentsOf(await loadAgentPalette()), pill, params);
+  const pill = taskPillOf(params.status, scope !== null);
+  const search = taskSearchOf(params.q);
+  const loaded = await loadTaskBlocks(scope, range, vault, stepAgentsOf(await loadAgentPalette()), pill, search, params);
 
   if (!loaded) {
     return <FlowTablesMissing title="Tasks" />;
   }
 
   const { blocks, page } = loaded;
-  const entries = tasksPageEntries(blocks.executions, blocks.outside);
+  const entries = tasksPageEntries(page.refs, blocks.executions, blocks.outside);
   const scopeParams: Record<string, string> = scope ? { [scope.kind]: scope.id } : {};
 
   return (
@@ -58,17 +62,23 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         <AutoRefresh active intervalMs={GRID_REFRESH_MS} />
         <Link className="button page-action" href={newTaskUrl(scopedFlowId(scope))}>New item</Link>
       </div>
-      <FlowTasksFilters pill={pill} counts={page.counts} range={range} periods={scope?.kind === "execution" ? [] : PERIOD_OPTIONS} scope={scope} />
-      {entries.length === 0 ? <p className="empty-note">Nothing matches.</p> : entries.map((entry) => <EntryView key={entry.key} entry={entry} scope={scope} />)}
-      {page.total > 0 && <Pager page={page.page} size={page.size} sizes={TASK_PAGE_SIZES} pages={page.pages} total={page.total} noun="tasks" hrefOf={(change) => tasksUrl({ status: pill, range, page: change.page, size: change.size ?? page.size }, scopeParams)} />}
+      <FlowTasksFilters pill={pill} counts={page.counts} search={search} olderYou={page.olderYou} range={range} periods={scope?.kind === "execution" ? [] : PERIOD_OPTIONS} scope={scope} />
+      {entries.length === 0 ? <p className="empty-note">Nothing matches.</p> : entries.map((entry, index) => <EntryView key={entry.key} entry={entry} scope={scope} heading={headingOf(entry, entries[index - 1], pill)} />)}
+      {page.total > 0 && <Pager page={page.page} size={page.size} sizes={TASK_PAGE_SIZES} pages={page.pages} total={page.total} noun="tasks" hrefOf={(change) => tasksUrl({ status: pill, q: search, range, page: change.page, size: change.size ?? page.size }, scopeParams)} />}
     </div>
   );
 }
 
-function EntryView({ entry, scope }: { entry: TasksPageEntry; scope: RunScope | null }) {
-  if (entry.kind === "execution") {
-    return <ExecutionBlockView block={entry.block} defaultOpen={isOpenByDefault(entry.block.status, scope)} />;
-  }
+// The All tab names each group once, over its first entry; the other tabs hold one kind of entry and need no heading.
+function headingOf(entry: TasksPageEntry, previous: TasksPageEntry | undefined, pill: TaskPill): string | null {
+  return pill === "all" && entry.group !== previous?.group ? groupHeading(entry.group) : null;
+}
 
-  return <OutsideTaskBlock task={entry.task} />;
+function EntryView({ entry, scope, heading }: { entry: TasksPageEntry; scope: RunScope | null; heading: string | null }) {
+  return (
+    <>
+      {heading && <h2 className="task-group-head">{heading}</h2>}
+      {entry.kind === "execution" ? <ExecutionBlockView block={entry.block} defaultOpen={isOpenByDefault(entry.block.status, scope)} /> : <OutsideTaskBlock task={entry.task} />}
+    </>
+  );
 }

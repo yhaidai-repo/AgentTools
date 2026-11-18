@@ -81,7 +81,7 @@ public sealed class FlowOneActiveExecutionTests(PowerLoomHost host) : IAsyncLife
         var onPbi = await RunAsync(flow.Id, NewTaskOn(AdoId));
 
         Assert.Contains($"{onPbi.Id} (flow \"PBI and its task\") is still active on PBI {AdoId}", await RefusedAsync($"/api/flows/{flow.Id}/run", Run(TaskTarget(PbiTaskId)), 409));
-        Assert.Null(FlowTasks.ExecutionIdOf((await LoadTaskAsync(PbiTaskId)).Data));
+        Assert.Null((await LoadTaskAsync(PbiTaskId)).FlowExecutionId);
 
         await CancelAsync(onPbi.Id);
 

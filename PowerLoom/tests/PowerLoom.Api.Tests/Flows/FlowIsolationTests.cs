@@ -12,7 +12,7 @@ using PowerLoom.Persistence.Items;
 
 namespace PowerLoom.Api.Tests.Flows;
 
-// Management and Flow stay apart (item AA, user decision 2026-11-11): the tasks of a flow execution (`data.flowExecutionId`) stay in the
+// Management and Flow stay apart (item AA, user decision 2026-11-11): the tasks of a flow execution (`flow_execution_id`) stay in the
 // task lists, but Management's pipeline does not handle them: the one-per-PBI check, the "Other agents' tasks" wait and the PBI's
 // status ignore them. Inside an execution only its own tasks are ignored.
 [Collection(PowerLoomCollection.Name)]
@@ -209,11 +209,11 @@ public sealed class FlowIsolationTests(PowerLoomHost host) : IAsyncLifetime
 
     private async Task<string> AddTaskAsync(string id, string kind, string assignee, ItemStatus status, string? flowExecution = null)
     {
-        var data = flowExecution is null ? "{}" : $$"""{"flowExecutionId":"{{flowExecution}}","flowNodeId":"n1"}""";
+        var data = flowExecution is null ? "{}" : """{"flowNodeId":"n1"}""";
 
         await WithDbAsync(async db =>
         {
-            db.LocalItems.Add(new LocalItem { Id = id, Kind = kind, PbiId = Pbi, Vault = PowerLoomHost.Vault, Title = $"Task {id}", Status = status, Assignee = assignee, Data = data, HeldBy = "[]" });
+            db.LocalItems.Add(new LocalItem { Id = id, Kind = kind, PbiId = Pbi, Vault = PowerLoomHost.Vault, Title = $"Task {id}", Status = status, Assignee = assignee, FlowExecutionId = flowExecution, Data = data, HeldBy = "[]" });
             await db.SaveChangesAsync();
         });
 

@@ -47,6 +47,16 @@ export function pbiWorkPort(powerloom: PowerLoomClient): PbiWorkPort {
     async loadConfluencePage(adoId, url) {
       return accepted(await powerloom.POST("/api/pbis/{adoId}/confluence-pages/load", { params: { path: { adoId } }, body: { url } }));
     },
+    async updatePbi(adoId, patch) {
+      const { data, error, response } = await powerloom.PATCH("/api/pbis/{adoId}", { params: { path: { adoId } }, body: patch });
+
+      return data ? { ok: true, value: data } : powerloomFailure(error, response);
+    },
+    async savePbiWorkBranch(adoId, branch) {
+      const { data, error, response } = await powerloom.PUT("/api/pbis/{adoId}/work-branch", { params: { path: { adoId } }, body: { branch } });
+
+      return data ? { ok: true, value: data } : powerloomFailure(error, response);
+    },
   };
 }
 

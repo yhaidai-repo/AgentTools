@@ -418,3 +418,70 @@
   border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
   border-radius: 999px;
 }
+
+/* The one line about what a flow is for, edited in its header. */
+.pipeline-header .description {
+  flex: 0 1 260px;
+  min-width: 80px;
+  padding: 3px 6px;
+  font-size: 13px;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+}
+
+.pipeline-header .description:hover {
+  border-color: var(--border-hi);
+}
+
+.pipeline-header .description:focus {
+  background: rgb(255 255 255 / 0.04);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* The Flows list: a line per flow, its name, the one line about it and what runs now. */
+.flow-rows {
+  display: grid;
+  gap: 6px;
+}
+
+.flow-row {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 150px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.flow-row-name {
+  overflow: hidden;
+  font-weight: 600;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flow-row-purpose {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The Canvas / List switch: at the right of the list's heading, and beside the search on the canvas. */
+.flows-page .page-head .view-switch {
+  margin-left: auto;
+}
+
+.workspace-overlay .view-switch {
+  flex: none;
+  margin-left: auto;
+}
+
+.workspace-overlay .view-switch + .pipeline-search {
+  margin-left: 0;
+}

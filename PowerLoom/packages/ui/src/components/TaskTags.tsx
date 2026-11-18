@@ -32,10 +32,10 @@ export function InFlowTags({ executionIds, executionHref, grouped = false }: { e
   return <>{executionIds.map((id) => <HrefLink key={id} plain className="kind-tag kind-flow" href={executionHref(id)} title={`Flow execution ${id}`}>In flow {id}</HrefLink>)}</>;
 }
 
-// A task of a flow execution (data.flowExecutionId, PowerLoom Flow phase 2): a small tag linking to the execution in
+// A task of a flow execution (flow_execution_id, PowerLoom Flow phase 2): a small tag linking to the execution in
 // the Flow app; nothing for every other task.
-export function FlowTag({ data, executionHref }: { data: unknown; executionHref: (executionId: string) => string }) {
-  const markers = flowMarkersOf(data);
+export function FlowTag({ item, executionHref }: { item: { flowExecutionId: string | null; data: unknown }; executionHref: (executionId: string) => string }) {
+  const markers = flowMarkersOf(item);
 
   const href = markers ? executionHref(markers.flowExecutionId) : "";
 
