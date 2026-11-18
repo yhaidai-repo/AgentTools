@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DEFAULT_RUN_CONFIG, assignableTypes } from "@powerloom/core";
-import { handoff, localItem, type PowerLoomDb } from "@powerloom/db";
+import type { PowerLoomDb } from "@powerloom/db";
 import { z } from "zod";
 import type { DuplicateGuard } from "../DuplicateGuard";
 import { ReadLog } from "../evidence/ReadLog";
+import { fakePowerLoom } from "../outputs/fakePowerLoom";
 import { commitCreatedTasks } from "../taskCreation/commitCreatedTasks";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { TaskCreationLimits } from "../taskCreation/models/TaskCreationLimits";
@@ -44,19 +45,16 @@ function handOff(overrides: Record<string, unknown> = {}) {
   };
 }
 
-// Records what the commit inserts, per table; ids come from the item id function.
-function recordingDb() {
-  const items: Record<string, any>[] = [];
-  const handoffs: Record<string, any>[] = [];
-  let sequence = 0;
-  const db = {
-    execute: async () => ({ rows: [{ id: `ID-${++sequence}` }] }),
-    insert: (table: unknown) => ({ values: async (value: Record<string, any>) => {
-      (table === handoff ? handoffs : table === localItem ? items : []).push(value);
-    } }),
-  } as unknown as PowerLoomDb;
+type SentItem = Record<string, any>;
 
-  return { db, items, handoffs };
+// Commits the tasks through a PowerLoom that records the items it is sent and numbers them ID-1, ID-2, ...
+async function commitRecorded(tasks: CreatedTask[]) {
+  const { steps, fetcher } = fakePowerLoom({ results: [{ ids: tasks.map((_, index) => `ID-${index + 1}`), created: tasks.map(() => true) }] });
+  const ids = await commitCreatedTasks({} as PowerLoomDb, "http://powerloom.test", { rootRunId: 812, stepKey: "created" }, CONTEXT, tasks, fetcher);
+  const items = steps.flatMap((step) => step.outputs.flatMap((output) => (output.kind === "items" ? (output.payload as { items: SentItem[] }).items : [])));
+  const handoffs = items.flatMap((item) => (item.handoff ? [item.handoff as SentItem] : []));
+
+  return { ids, items, handoffs };
 }
 
 const CONTEXT = { pbiId: null, vault: "demo", docsVault: "demo", parentTaskId: "PT-1", agent: "planning", runId: 812, depth: 1 };
@@ -161,12 +159,10 @@ describe("hand_off", () => {
 
   it("commits a review chain: the gated human task, its hand-off, and the implementation task that depends on it", async () => {
     const { tasks, tool } = setup();
-    const { db, items, handoffs } = recordingDb();
-
     await tool.handler(handOff());
     await tool.handler(handOff({ to: "implement", intent: "continue", gate: "none", title: "Implement the plan", package: { body: "Implement the approved plan.", results: [], items: ["new:1"], notes: [] }, depends_on: ["new:1"] }));
 
-    const ids = await commitCreatedTasks(db, CONTEXT, tasks);
+    const { ids, items, handoffs } = await commitRecorded(tasks);
 
     assert.deepEqual(ids, ["ID-1", "ID-2"]);
     assert.equal(items[0].kind, "human");
@@ -174,22 +170,22 @@ describe("hand_off", () => {
     assert.doesNotMatch(items[0].body, /Handed off by|Read with read_ref/);
     assert.match(items[0].data.handoffContext, /^\*\*Handed off by\*\* PT-1 \(planning, RUN-812\): review the sender's output/);
     assert.match(items[0].data.handoffContext, /Read with read_ref: Results RUN-812\n\nDocs notes: shop\/orders\/expiry\.md/);
-    assert.deepEqual(items[1].data.dependsOn, ["ID-1"]);
-    assert.deepEqual(handoffs.map((row) => [row.fromTaskId, row.fromAgent, row.fromRunId, row.toKind, row.toItemId, row.intent, row.gate]), [
-      ["PT-1", "planning", 812, "human", "ID-1", "review", "approve"],
-      ["PT-1", "planning", 812, "agent", "ID-2", "continue", "none"],
+    assert.deepEqual(items[1].data.dependsOn, ["new:1"]);
+    assert.deepEqual(items.map((item) => item.alias), ["new:1", "new:2"]);
+    assert.deepEqual(handoffs.map((row) => [row.fromTaskId, row.fromAgent, row.toKind, row.intent, row.gate]), [
+      ["PT-1", "planning", "human", "review", "approve"],
+      ["PT-1", "planning", "agent", "continue", "none"],
     ]);
-    assert.deepEqual(handoffs[1].refs.items, ["ID-1"]);
+    assert.deepEqual(handoffs[1].refs.items, ["new:1"]);
   });
 
   it("adds no dependency for an existing open question it only names, and refuses it in depends_on", async () => {
     const { tasks, tool } = setup();
-    const { db, items } = recordingDb();
     const implement = { to: "implement", intent: "continue", gate: "none", title: "Implement the plan" };
 
     const refused = await tool.handler(handOff({ ...implement, depends_on: ["Q-26885-001"] }));
     await tool.handler(handOff({ ...implement, package: { body: "The team's question Q-26885-001 is still open.", results: [], items: ["Q-26885-001"], notes: [] } }));
-    await commitCreatedTasks(db, CONTEXT, tasks);
+    const { items } = await commitRecorded(tasks);
 
     assert.equal(refused.isError, true);
     assert.match(refused.text, /depends_on "Q-26885-001" existed before your run: name it in package\.items for the receiver to read, or in blocked_by/);
@@ -199,15 +195,13 @@ describe("hand_off", () => {
 
   it("keeps a dependency on what the run made and on an earlier item the agent marks as blocking", async () => {
     const { tasks, tool } = setup();
-    const { db, items } = recordingDb();
-
     await tool.handler(handOff());
     await tool.handler(handOff({ to: "implement", intent: "continue", gate: "none", title: "Implement the plan", depends_on: ["new:1"], blocked_by: ["Q-26885-001"] }));
     const notAnItem = await tool.handler(handOff({ to: "research", intent: "continue", gate: "none", title: "Research", blocked_by: ["new:1"] }));
-    await commitCreatedTasks(db, CONTEXT, tasks);
+    const { items } = await commitRecorded(tasks);
 
     assert.match(notAnItem.text, /blocked_by "new:1" is not the id of an existing item: a task or hand-off you made in this run goes in depends_on/);
-    assert.deepEqual(items[1].data.dependsOn, ["ID-1", "Q-26885-001"]);
+    assert.deepEqual(items[1].data.dependsOn, ["new:1", "Q-26885-001"]);
   });
 
   it("drops an earlier item from depends_on when it takes a call from before the rule again on resume", async () => {
@@ -233,10 +227,8 @@ describe("hand_off", () => {
 
   it("keeps a question for a person short and the package apart, in the item's handoffContext and the hand-off row", async () => {
     const { tasks, tool } = setup();
-    const { db, items, handoffs } = recordingDb();
-
     await tool.handler(handOff({ item: "question", intent: "ask", gate: "answer", goal: "Archive after 7 or 30 days?", options: ["7 days", "30 days"], recommended: "30 days" }));
-    await commitCreatedTasks(db, CONTEXT, tasks);
+    const { items, handoffs } = await commitRecorded(tasks);
 
     assert.equal(items[0].kind, "question");
     assert.equal(items[0].body, "Archive after 7 or 30 days?");
@@ -300,9 +292,7 @@ describe("hand_off with an answer form", () => {
     const input = z.object(tool.input).parse(handOff({ item: "question", intent: "ask", gate: "answer", options: ["approve", "changes"], form: DECISION_FORM }));
 
     const result = await tool.handler(input);
-    const { db, items } = recordingDb();
-
-    await commitCreatedTasks(db, CONTEXT, tasks);
+    const { items } = await commitRecorded(tasks);
 
     assert.equal(result.isError, undefined);
     assert.equal(tasks[0].form?.fields[0].required, true);
@@ -315,9 +305,7 @@ describe("hand_off with an answer form", () => {
     const input = z.object(tool.input).parse(handOff({ intent: "ask", gate: "none", steps: [userStep], form: { fields: [{ id: "ttl", label: "TTL in days", kind: "number" }] } }));
 
     await tool.handler(input);
-    const { db, items } = recordingDb();
-
-    await commitCreatedTasks(db, CONTEXT, tasks);
+    const { items } = await commitRecorded(tasks);
 
     assert.equal(items[0].kind, "human");
     assert.equal((items[0].data as { steps: unknown[] }).steps.length, 1);

@@ -7,4 +7,10 @@ namespace PowerLoom.Features.Agents.RunOutputs.Models;
 public sealed record OutputContext(long RunId, PowerLoomDbContext Db)
 {
     public Dictionary<string, List<string>> Written { get; } = [];
+
+    // The ids of the step's items by alias, for the text of the outputs after them.
+    public Dictionary<string, string> Aliases { get; } = [];
+
+    // True once an items output wrote nothing (its flow execution was cancelled): what names those items has nothing to name.
+    public bool ItemsSkipped { get; set; }
 }

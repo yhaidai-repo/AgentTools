@@ -65,7 +65,7 @@ export async function endTask(deps: AgentDeps, agent: AgentDefinition, task: Ite
   }
 
   if (isMissingGitIdentity(result.error)) {
-    await blockForGitIdentity(deps.db, task, result.error ?? "", result.runId);
+    await blockForGitIdentity(deps, task, result.error ?? "", result.runId);
 
     return;
   }
@@ -95,9 +95,9 @@ async function endTaskStoppedByLimit(deps: AgentDeps, agent: AgentDefinition, ta
 }
 
 // A retry would find no identity either: the task waits for the user, who sets one and Re-runs it.
-async function blockForGitIdentity(db: PowerLoomDb, task: ItemRow, reason: string, runId: number | undefined): Promise<void> {
-  await blockTask(db, task, reason, runId);
-  await askUserForGitIdentity(db, task, reason);
+async function blockForGitIdentity(deps: AgentDeps, task: ItemRow, reason: string, runId: number | undefined): Promise<void> {
+  await blockTask(deps.db, task, reason, runId);
+  await askUserForGitIdentity(deps.powerloomUrl, task, reason, runId);
 }
 
 // The task goes back to the dispatcher without counting an attempt; the reason shows on the PBI page.

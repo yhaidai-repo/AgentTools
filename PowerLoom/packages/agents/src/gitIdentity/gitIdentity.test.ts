@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { PowerLoomDb, localItem } from "@powerloom/db";
+import type { localItem } from "@powerloom/db";
+import { fakePowerLoom } from "../outputs/fakePowerLoom";
 import { missingQueryProblem } from "../humanTasks/humanTaskTool";
 import { MissingGitIdentityError } from "./MissingGitIdentityError";
 import { askUserForGitIdentity, gitIdentityTask } from "./askUserForGitIdentity";
@@ -30,7 +31,20 @@ describe("a run with no git identity", () => {
 
   it("gives a task without a PBI no human task: its blocked reason says it", async () => {
     const withoutPbi = { id: "AT-9", pbiId: null } as typeof localItem.$inferSelect;
+    const { steps, fetcher } = fakePowerLoom();
 
-    assert.equal(await askUserForGitIdentity({} as PowerLoomDb, withoutPbi, "no git identity for app"), null);
+    assert.equal(await askUserForGitIdentity("http://powerloom.test", withoutPbi, "no git identity for app", 5, fetcher), null);
+    assert.deepEqual(steps, []);
+  });
+
+  it("posts one human task under the blocked task, kept once per PBI by its key", async () => {
+    const task = { id: "AT-1-001", pbiId: 1 } as typeof localItem.$inferSelect;
+    const { steps, fetcher } = fakePowerLoom({ results: [{ ids: ["HT-1-002"], created: [true] }] });
+
+    const id = await askUserForGitIdentity("http://powerloom.test", task, "no git identity for app", 5, fetcher);
+    const [item] = (steps[0].outputs[0].payload as { items: { prefix: string; pbiId: number; parentId: string; uniqueKey: boolean; data: { key: string } }[] }).items;
+
+    assert.equal(id, "HT-1-002");
+    assert.deepEqual([steps[0].runId, steps[0].stepKey, item.prefix, item.pbiId, item.parentId, item.uniqueKey, item.data.key], [5, "git-identity", "HT", 1, "AT-1-001", true, "git-identity"]);
   });
 });

@@ -16,5 +16,8 @@ public interface IRunOutputHandler
     // False for an output that replaces what it writes, so repeating it changes nothing and it needs no step key.
     bool IsJournaled => true;
 
+    // True for an output that may also be written outside a commit step (an item for a person made when a task blocks), without a step key.
+    bool JournalIsOptional => false;
+
     Task<Outcome<AppliedOutput>> ApplyAsync(OutputContext context, JsonElement payload, CancellationToken cancellation);
 }

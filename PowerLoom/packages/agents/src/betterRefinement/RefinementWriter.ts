@@ -13,7 +13,9 @@ import type { RunWriter } from "../toolset/models/RunWriter";
 import type { SharedRunState } from "../toolset/models/SharedRunState";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
-import { commitBetterRefinement } from "./commitBetterRefinement";
+import { commitRunOutputs } from "../outputs/commitRunOutputs";
+import { idsOf } from "../taskCreation/commitCreatedTasks";
+import { refinementOutputs } from "./commitBetterRefinement";
 import type { BetterRefinementDraft } from "./models/BetterRefinementDraft";
 import { createRefinementTool } from "./refinementTool";
 
@@ -60,9 +62,14 @@ export class RefinementWriter implements RunWriter {
 
     const { deps } = target;
     const pages = withPagesRead(this.draft.pages, await confluencePagesReadInRun(deps, target.runId), "Read by Better Refinement while refining.");
-    const extra = { agent: target.agentId, docsRead: await docsReadInRun(deps, target.runId), documented: await documentedRepos(deps.docsRoot), docsVault: deps.docsVaultName, stoppedEarly: target.stoppedEarly, powerloomUrl: deps.powerloomUrl };
+    const extra = { agent: target.agentId, docsRead: await docsReadInRun(deps, target.runId), documented: await documentedRepos(deps.docsRoot), docsVault: deps.docsVaultName, stoppedEarly: target.stoppedEarly };
     const task = { id: target.task.id, pbiId: requirePbiId(target.task), vault: target.task.vault };
-    return commitBetterRefinement(deps.db, task, target.runId, { refinement: this.draft.refinement, pages }, { tasks: target.tasks, taskIds: target.taskIds }, extra);
+    const outputs = [...(target.taskStep?.outputs ?? []), ...refinementOutputs(task, target.runId, { refinement: this.draft.refinement, pages }, { tasks: target.tasks, taskIds: target.taskIds }, extra)];
+    const committed = await commitRunOutputs(deps.powerloomUrl, target.runId, { rootRunId: target.rootRunId, stepKey: "refinement" }, outputs);
+
+    target.taskStep?.committed(idsOf(committed));
+
+    return committed.lines;
   }
 
   // The refinement is the task's output; a follow-up refinement that waits for the user's answers carries it on with a

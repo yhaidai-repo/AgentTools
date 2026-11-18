@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, describe, it, mock } from "node:test";
 import { handoff, localItem, type PowerLoomDb } from "@powerloom/db";
+import { fakePowerLoom } from "../outputs/fakePowerLoom";
 import { askUserAboutMissingHandoffs, missingHandoffsTask, owedHandoffsOf } from "./requiredHandoffs";
 
 type ItemRow = typeof localItem.$inferSelect;
@@ -10,22 +11,28 @@ function taskWith(data: object): ItemRow {
   return { id: "DT-7-001", pbiId: 7, vault: "work", kind: "planning", data } as unknown as ItemRow;
 }
 
+function itemsOf(powerloom: ReturnType<typeof fakePowerLoom>): Row[] {
+  return powerloom.steps.flatMap((step) => step.outputs.flatMap((output) => (output.kind === "items" ? (output.payload as { items: Row[] }).items : [])));
+}
+
 // The kinds of the tasks the task handed off to (a join of handoff and local_item), the open human tasks it already has,
-// and what gets inserted.
+// and the items PowerLoom is sent (numbering them HT-7-009).
 function fakeDb(handedOffKinds: string[], openHumanTasks: Row[] = []) {
-  const saved: Row[] = [];
+  const powerloom = fakePowerLoom({ results: [{ ids: ["HT-7-009"], created: [true] }] });
   const db = {
     select: () => ({
       from: (table: unknown) => (table === handoff
         ? { innerJoin: () => ({ where: async () => handedOffKinds.map((kind) => ({ kind })) }) }
         : { where: async () => openHumanTasks }),
     }),
-    execute: async () => ({ rows: [{ id: "HT-7-009" }] }),
-    insert: () => ({ values: async (value: Row) => { saved.push(value); } }),
   } as unknown as PowerLoomDb;
 
-  return { db, saved };
+  mock.method(globalThis, "fetch", powerloom.fetcher);
+
+  return { db, deps: { db, powerloomUrl: "http://powerloom.test" }, sent: () => itemsOf(powerloom) };
 }
+
+afterEach(() => mock.restoreAll());
 
 describe("owedHandoffsOf", () => {
   const required = { runConfig: { createTasks: ["implement", "research"], mustHandOff: ["implement", "test"] } };
@@ -48,9 +55,10 @@ describe("askUserAboutMissingHandoffs", () => {
   const flowTask = taskWith({ flowExecutionId: "FX-001", flowNodeId: "plan" });
 
   it("creates one human task under the blocked task, inside its execution, naming the missing calls and Re-run", async () => {
-    const { db, saved } = fakeDb([]);
+    const { deps, sent } = fakeDb([]);
 
-    const id = await askUserAboutMissingHandoffs(db, flowTask, 12, ["implement", "test"]);
+    const id = await askUserAboutMissingHandoffs(deps, flowTask, 12, ["implement", "test"]);
+    const saved = sent();
 
     assert.equal(id, "HT-7-009");
     assert.equal(saved.length, 1);
@@ -61,10 +69,10 @@ describe("askUserAboutMissingHandoffs", () => {
   });
 
   it("doesn't ask again while its earlier task is open", async () => {
-    const { db, saved } = fakeDb([], [{ id: "HT-7-004" }]);
+    const { deps, sent } = fakeDb([], [{ id: "HT-7-004" }]);
 
-    assert.equal(await askUserAboutMissingHandoffs(db, flowTask, 13, ["implement"]), "HT-7-004");
-    assert.equal(saved.length, 0);
+    assert.equal(await askUserAboutMissingHandoffs(deps, flowTask, 13, ["implement"]), "HT-7-004");
+    assert.equal(sent().length, 0);
   });
 
   it("words the task for a person", () => {

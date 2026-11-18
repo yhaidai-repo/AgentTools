@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import { createDb, type PowerLoomDb } from "@powerloom/db";
-import { commitCreatedTasks } from "./commitCreatedTasks";
+import { askedDependencyOutputs, createdTaskOutputs } from "./commitCreatedTasks";
 import type { CreatedTask } from "./models/CreatedTask";
 import type { TaskCommitContext } from "./models/TaskCommitContext";
+import type { RunOutput } from "../outputs/models/RunOutput";
 
-// Runs the run's commit of created tasks against a real PostgreSQL (DATABASE_URL) for the .NET tests of flow loops
-// (FlowLoopCommitPathTests): the same commitCreatedTasks the agent-runner calls, each commit in a transaction of its own as
-// commitStep gives it, all of them at once. The JSON file named by the first argument holds `{ commits: [{ context, task }] }`;
-// the answer on stdout is one `{ ids }` or `{ error }` per commit, in order.
+// Builds the run outputs the agent-runner sends for created tasks, against a real PostgreSQL (DATABASE_URL) for the .NET tests of flow
+// loops (FlowLoopCommitPathTests): the same createdTaskOutputs the agent-runner calls, all the commits at once; the test sends them to
+// PowerLoom's run outputs endpoint, which numbers and places the tasks. The JSON file named by the first argument holds
+// `{ commits: [{ context, task }] }`; the answer on stdout is one `{ outputs }` or `{ error }` per commit, in order.
 interface CommitRequest {
   context: TaskCommitContext;
   task: CreatedTask;
@@ -26,9 +27,9 @@ async function main(): Promise<void> {
   }
 }
 
-async function answerOf(db: PowerLoomDb, commit: CommitRequest): Promise<{ ids: string[] } | { error: string }> {
+async function answerOf(db: PowerLoomDb, commit: CommitRequest): Promise<{ outputs: RunOutput[] } | { error: string }> {
   try {
-    return { ids: await db.transaction((tx) => commitCreatedTasks(tx as unknown as PowerLoomDb, commit.context, [commit.task])) };
+    return { outputs: [...(await createdTaskOutputs(db, commit.context, [commit.task])), ...askedDependencyOutputs([commit.task])] };
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
   }

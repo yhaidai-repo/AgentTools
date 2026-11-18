@@ -1,5 +1,6 @@
 import { flowMarkersOf, handoffsOfRun, setItemStatus, type RunHandoff } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
+import type { AgentDeps } from "../models/AgentDeps";
 import { eq } from "drizzle-orm";
 import type { AgentRunResult } from "../models/AgentRunResult";
 import type { ResultDraft } from "../result/models/ResultDraft";
@@ -114,7 +115,8 @@ export function unfinishedReason(result: ResultDraft | null): string {
 
 // Applies the decision to a task still in progress (writers never change its status). Done and budget leave it to
 // endTask; a budget stop keeps what it waits for in data.dependsOn, so the Re-run waits for them too.
-export async function settleTask(db: PowerLoomDb, task: ItemRow, runId: number, input: Omit<SettlementInput, "openWaitingFor" | "closedWaitingFor" | "handoffs" | "owedHandoffs">): Promise<Settlement> {
+export async function settleTask(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, runId: number, input: Omit<SettlementInput, "openWaitingFor" | "closedWaitingFor" | "handoffs" | "owedHandoffs">): Promise<Settlement> {
+  const { db } = deps;
   const [current] = await db.select().from(localItem).where(eq(localItem.id, task.id));
   const handoffs = await handoffsOfRun(db, runId);
   const owedHandoffs = await owedHandoffsOfLiveTask(db, task);
@@ -144,12 +146,12 @@ export async function settleTask(db: PowerLoomDb, task: ItemRow, runId: number, 
   }
 
   if (settlement.kind === "ask") {
-    return settleByAsking(db, task, current, runId, settlement, input);
+    return settleByAsking(deps, task, current, runId, settlement, input);
   }
 
   if (settlement.kind === "block") {
     await blockTask(db, task, settlement.reason, runId);
-    await askUserAboutOwedHandoffs(db, task, runId, input.result?.status === "complete" ? owedHandoffs : []);
+    await askUserAboutOwedHandoffs(deps, task, runId, input.result?.status === "complete" ? owedHandoffs : []);
   }
 
   return settlement;
@@ -157,8 +159,9 @@ export async function settleTask(db: PowerLoomDb, task: ItemRow, runId: number, 
 
 // KI-016: a blocked run that names nothing to wait for becomes the question that lists what it lacks. A person's question
 // holds the task; on Auto the question is answered with the assumption at once and the task goes on (released).
-async function settleByAsking(db: PowerLoomDb, task: ItemRow, current: ItemRow, runId: number, settlement: Extract<Settlement, { kind: "ask" }>, input: Pick<SettlementInput, "result">): Promise<Settlement> {
-  const asked = await askAboutMissingFacts(db, task, runId, settlement.missing);
+async function settleByAsking(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, current: ItemRow, runId: number, settlement: Extract<Settlement, { kind: "ask" }>, input: Pick<SettlementInput, "result">): Promise<Settlement> {
+  const { db } = deps;
+  const asked = await askAboutMissingFacts(deps, task, runId, settlement.missing);
 
   if (asked === null) {
     const block = { kind: "block" as const, reason: unfinishedReason(input.result) };
@@ -193,9 +196,9 @@ async function owedHandoffsOfLiveTask(db: PowerLoomDb, task: ItemRow): Promise<s
   return [];
 }
 
-async function askUserAboutOwedHandoffs(db: PowerLoomDb, task: ItemRow, runId: number, owedHandoffs: string[]): Promise<void> {
+async function askUserAboutOwedHandoffs(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, runId: number, owedHandoffs: string[]): Promise<void> {
   if (owedHandoffs.length > 0) {
-    await askUserAboutMissingHandoffs(db, task, runId, owedHandoffs);
+    await askUserAboutMissingHandoffs(deps, task, runId, owedHandoffs);
   }
 }
 

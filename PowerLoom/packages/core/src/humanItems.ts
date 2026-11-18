@@ -1,8 +1,5 @@
-import { localItem, type PowerLoomDb } from "@powerloom/db";
-import type { NewHumanTask } from "./models/NewHumanTask";
-import { nextItemId } from "./localItemIds";
+import type { localItem } from "@powerloom/db";
 import { extractUrls } from "./urls";
-import { vaultOfPbiSql } from "./vaults";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -12,15 +9,4 @@ export function linkedUrlOf(item: ItemRow): string | null {
   const urls = extractUrls(item.body ?? "");
 
   return stored ?? (urls.length === 1 ? urls[0] : null);
-}
-
-export async function createHumanTask(db: PowerLoomDb, task: NewHumanTask): Promise<string> {
-  const id = await nextItemId(db, "HT", task.adoId);
-
-  await db.insert(localItem).values({
-    id, kind: "human", pbiId: task.adoId, vault: vaultOfPbiSql(task.adoId), title: task.title.slice(0, 120), status: "open", assignee: "human",
-    body: task.body, data: task.data, createdByRun: task.runId,
-  });
-
-  return id;
 }

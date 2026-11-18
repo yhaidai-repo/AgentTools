@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { handoff, localItem, type PowerLoomDb } from "@powerloom/db";
 import { followUpOf } from "../betterRefinement/commitBetterRefinement";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
-import { followUpDependsOn, handOnRefinement } from "./refinementFollowUp";
+import { followUpDependsOn, followUpItem } from "./refinementFollowUp";
 
 const RUN = { pbiId: 30474, runId: 1438, taskId: "RT-30474-001" };
 
@@ -27,37 +26,16 @@ describe("refinement follow-up", () => {
     assert.deepEqual({ users: followUp.userItemIds, agents: followUp.agentItemIds, planning: followUp.planningQueued }, { users: ["Q-30474-001", "HT-30474-002"], agents: ["AT-30474-001"], planning: false });
   });
 
-  it("hands the work on to a new follow-up with a continue hand-off, or to the refinement already open", async () => {
-    const followUp = { ...RUN, userItemIds: ["Q-30474-001"], agentItemIds: [], planningQueued: false };
-    const fresh = refinementDb(null);
-    const open = refinementDb("RT-30474-009");
+  it("hands the work on with a continue hand-off that PowerLoom attaches to the refinement already open or a new one", () => {
+    const item = followUpItem({ ...RUN, userItemIds: ["Q-30474-001"], agentItemIds: [], planningQueued: false }, "better-refinement") as Record<string, any>;
 
-    assert.equal(await handOnRefinement(fresh.db, followUp, "better-refinement", 3), "RT-30474-002");
-    assert.equal(await handOnRefinement(open.db, followUp, "better-refinement", 3), null);
-    assert.deepEqual(fresh.handoffs.map((row) => [row.fromTaskId, row.toItemId, row.intent, row.refs.items]), [["RT-30474-001", "RT-30474-002", "continue", ["Q-30474-001"]]]);
-    assert.deepEqual(open.handoffs.map((row) => [row.toItemId, row.intent]), [["RT-30474-009", "continue"]]);
-    assert.equal(open.items.length, 0);
+    assert.deepEqual(item.attach, { kind: "refinement", excludeTaskId: "RT-30474-001" });
+    assert.deepEqual([item.prefix, item.pbiId, item.kind, item.data.dependsOn], ["RT", 30474, "refinement", ["Q-30474-001"]]);
+    assert.deepEqual([item.handoff.fromTaskId, item.handoff.fromAgent, item.handoff.toKind, item.handoff.intent, item.handoff.refs.items], ["RT-30474-001", "better-refinement", "agent", "continue", ["Q-30474-001"]]);
+    assert.match(item.handoff.body, /Refinement v@item.refinementVersion handed questions/);
   });
 
-  it("hands nothing on when no follow-up is needed", async () => {
-    const none = refinementDb(null);
-
-    assert.equal(await handOnRefinement(none.db, { ...RUN, userItemIds: [], agentItemIds: [], planningQueued: false }, "better-refinement", 3), null);
-    assert.equal(none.handoffs.length, 0);
+  it("hands nothing on when no follow-up is needed", () => {
+    assert.equal(followUpItem({ ...RUN, userItemIds: [], agentItemIds: [], planningQueued: false }, "better-refinement"), null);
   });
 });
-
-// Answers the open-refinement lookup with `openId`, numbers a new follow-up RT-30474-002, records inserts per table.
-function refinementDb(openId: string | null) {
-  const items: Record<string, any>[] = [];
-  const handoffs: Record<string, any>[] = [];
-  const db = {
-    select: () => ({ from: () => ({ where: () => ({ limit: async () => (openId ? [{ id: openId }] : []) }) }) }),
-    execute: async () => ({ rows: [{ id: "RT-30474-002" }] }),
-    insert: (table: unknown) => ({ values: async (value: Record<string, any>) => {
-      (table === handoff ? handoffs : table === localItem ? items : []).push(value);
-    } }),
-  } as unknown as PowerLoomDb;
-
-  return { db, items, handoffs };
-}

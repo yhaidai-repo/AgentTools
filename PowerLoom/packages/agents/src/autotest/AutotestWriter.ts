@@ -54,7 +54,7 @@ export class AutotestWriter implements RunWriter {
     const { deps } = target;
     const extra = { commits: target.repos.commits, docsRead: await docsReadInRun(deps, target.runId), docsVault: deps.docsVaultName };
 
-    this.blocking = (await commitTestReport(deps, target.task, this.pbi, target.runId, { report: this.draft.report }, { tasks: target.tasks, taskIds: target.taskIds }, extra)).blocking;
+    this.blocking = (await commitTestReport(deps, target.task, this.pbi, target.runId, { report: this.draft.report }, { tasks: target.tasks, taskIds: target.taskIds }, extra, { rootRunId: target.rootRunId, stepKey: "test-report" })).blocking;
 
     return [];
   }

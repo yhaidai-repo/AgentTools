@@ -14,7 +14,7 @@ it("attributes a rewritten maintenance record to the actual task/PBI and preserv
   } } as unknown as TaskVault;
   const db = { insert: () => ({ values: async () => undefined }), update: () => ({ set: () => ({ where: async () => undefined }) }) } as unknown as PowerLoomDb;
   const task = { id: "WT-001", pbiId: 7 } as typeof localItem.$inferSelect;
-  await commitActualize(db, vault, task, 1, { edits: [{ path: "shop/shop-known-issues.md", content: old.replace("Sums twice.", "Includes tax twice.") }], findings: [], home: null, summary: null });
+  await commitActualize(db, vault, task, 1, { edits: [{ path: "shop/shop-known-issues.md", content: old.replace("Sums twice.", "Includes tax twice.") }], findings: [], home: null, summary: null }, "http://powerloom.test");
   const references = parseRegisterRecords(written)[0].workItems!;
   assert.equal(references[0].chatId, "original-chat");
   assert.equal(references[1].action, "updated");

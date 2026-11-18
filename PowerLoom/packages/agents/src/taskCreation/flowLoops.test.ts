@@ -4,8 +4,7 @@ import type { FlowDefinition } from "@powerloom/core";
 import { ReadLog } from "../evidence/ReadLog";
 import { createHandOffTool } from "../handoff/handOffTool";
 import type { DuplicateGuard } from "../DuplicateGuard";
-import { commitCreatedTasks } from "./commitCreatedTasks";
-import { fakeFlowDb } from "./fakeFlowDb";
+import { fakeFlowDb, itemsOf } from "./fakeFlowDb";
 import { loopRefusalOf } from "./flowCalls";
 import type { CreatedTask } from "./models/CreatedTask";
 import type { TaskCommitContext } from "./models/TaskCommitContext";
@@ -43,101 +42,93 @@ function contextOf(nodeId: string, taskId: string, round?: number): TaskCommitCo
 
 describe("a hand-off inside a loop", () => {
   it("keeps round one's key for the first call into the loop's next node and records the round and the node's loop", async () => {
-    const { db, saved } = fakeFlowDb({ definition });
+    const { db } = fakeFlowDb({ definition });
 
-    await commitCreatedTasks(db, contextOf("develop", "XT-7-001", 1), [handOff("code-review")]);
+    const [item] = await itemsOf(db, contextOf("develop", "XT-7-001", 1), [handOff("code-review")]);
+    const markers = item.flow.nodeData;
 
-    assert.deepEqual([saved[0].data.key, saved[0].data.flowRound, saved[0].data.runConfig.loop], ["FX-001:review", 1, { round: 1, max: 3, decider: true }]);
-    assert.deepEqual(saved[0].data.runConfig.createTasks, ["develop", "release"]);
+    assert.deepEqual([item.flow.nodeKey, markers.key, markers.flowRound, markers.runConfig.loop], ["FX-001:review", "FX-001:review", 1, { round: 1, max: 3, decider: true }]);
+    assert.deepEqual(markers.runConfig.createTasks, ["develop", "release"]);
   });
 
   it("treats a task without a round as round one", async () => {
-    const { db, saved } = fakeFlowDb({ definition });
+    const { db } = fakeFlowDb({ definition });
 
-    await commitCreatedTasks(db, contextOf("develop", "XT-7-001"), [handOff("code-review")]);
+    const [item] = await itemsOf(db, contextOf("develop", "XT-7-001"), [handOff("code-review")]);
 
-    assert.deepEqual([saved[0].data.key, saved[0].data.flowRound], ["FX-001:review", 1]);
+    assert.deepEqual([item.flow.nodeKey, item.flow.nodeData.flowRound], ["FX-001:review", 1]);
   });
 
-  it("makes the next round's task when the deciding agent hands back: keyed per round, marked and pinned, waiting for the sender", async () => {
-    const { db, saved, handoffs } = fakeFlowDb({ definition });
+  it("describes the next round's task when the deciding agent hands back: keyed per round, marked and pinned, waiting for the sender", async () => {
+    const { db } = fakeFlowDb({ definition });
 
-    await commitCreatedTasks(db, contextOf("review", "XT-7-002", 1), [handOff("develop")]);
+    const [item] = await itemsOf(db, contextOf("review", "XT-7-002", 1), [handOff("develop")]);
+    const markers = item.flow.nodeData;
 
-    const task = saved[0];
-
-    assert.deepEqual([task.assignee, task.data.key, task.data.flowRound, task.data.flowNodeId, task.data.dependsOn], ["agent:dev", "FX-001:develop:r2", 2, "develop", ["XT-7-002"]]);
-    assert.deepEqual(task.data.runConfig, { approval: "ask", createTasks: ["code-review"], mustHandOff: ["code-review"], loop: { round: 2, max: 3, decider: false } });
-    assert.deepEqual([handoffs.length, handoffs[0].fromTaskId], [1, "XT-7-002"]);
+    assert.deepEqual([item.flow.nodeAssignee, item.flow.nodeKey, markers.flowRound, markers.flowNodeId, item.waits], ["agent:dev", "FX-001:develop:r2", 2, "develop", ["XT-7-002"]]);
+    assert.deepEqual(markers.runConfig, { approval: "ask", createTasks: ["code-review"], mustHandOff: ["code-review"], loop: { round: 2, max: 3, decider: false } });
+    assert.deepEqual([item.handoff.fromTaskId, item.flow.predecessorKeys], ["XT-7-002", []]);
   });
 
   it("keeps the round while the agents hand on inside the loop", async () => {
-    const { db, saved } = fakeFlowDb({ definition });
+    const { db } = fakeFlowDb({ definition });
 
-    await commitCreatedTasks(db, contextOf("develop", "XT-7-003", 2), [handOff("code-review")]);
+    const [item] = await itemsOf(db, contextOf("develop", "XT-7-003", 2), [handOff("code-review")]);
+    const markers = item.flow.nodeData;
 
-    assert.deepEqual([saved[0].data.key, saved[0].data.flowRound, saved[0].data.runConfig.loop], ["FX-001:review:r2", 2, { round: 2, max: 3, decider: true }]);
+    assert.deepEqual([item.flow.nodeKey, markers.flowRound, markers.runConfig.loop], ["FX-001:review:r2", 2, { round: 2, max: 3, decider: true }]);
   });
 
   it("gives the deciding agent of the last round a run config that can only hand on or stop", async () => {
-    const { db, saved } = fakeFlowDb({ definition });
+    const { db } = fakeFlowDb({ definition });
 
-    await commitCreatedTasks(db, contextOf("develop", "XT-7-005", 3), [handOff("code-review")]);
+    const [item] = await itemsOf(db, contextOf("develop", "XT-7-005", 3), [handOff("code-review")]);
+    const markers = item.flow.nodeData;
 
-    assert.deepEqual([saved[0].data.key, saved[0].data.runConfig.createTasks, saved[0].data.runConfig.loop], ["FX-001:review:r3", ["release"], { round: 3, max: 3, decider: true }]);
+    assert.deepEqual([item.flow.nodeKey, markers.runConfig.createTasks, markers.runConfig.loop], ["FX-001:review:r3", ["release"], { round: 3, max: 3, decider: true }]);
   });
 
-  it("joins the round's open task when the same round is handed back to twice, not a second task", async () => {
-    const existing = { id: "XT-7-006", status: "open", data: { key: "FX-001:develop:r2", flowRound: 2, dependsOn: ["XT-7-002"] } };
-    const { db, saved, updated } = fakeFlowDb({ definition, existing });
-
-    const ids = await commitCreatedTasks(db, contextOf("review", "XT-7-002", 1), [handOff("develop")]);
-
-    assert.deepEqual([ids, saved.length, updated[0].data.key], [["XT-7-006"], 0, "FX-001:develop:r2"]);
-  });
-
-  it("refuses a hand-back past the maximum with a readable error and writes nothing", async () => {
-    const { db, saved, handoffs, updated } = fakeFlowDb({ definition });
+  it("refuses a hand-back past the maximum with a readable error and describes nothing", async () => {
+    const { db } = fakeFlowDb({ definition });
 
     await assert.rejects(
-      commitCreatedTasks(db, contextOf("review", "XT-7-004", 3), [handOff("develop")]),
+      itemsOf(db, contextOf("review", "XT-7-004", 3), [handOff("develop")]),
       { message: 'The loop through "develop", "review" is at its last round (3 of 3): "review" can\'t hand back to "develop". Hand on to the step after the loop, or stop.' },
     );
-    assert.deepEqual([saved, handoffs, updated], [[], [], []]);
   });
 
   it("refuses the hand-back past a lower maximum the flow set", async () => {
-    const { db, saved } = fakeFlowDb({ definition: { ...definition, loops: [{ closingEdge: "e2", max: 1 }] } });
+    const { db } = fakeFlowDb({ definition: { ...definition, loops: [{ closingEdge: "e2", max: 1 }] } });
 
-    await assert.rejects(commitCreatedTasks(db, contextOf("review", "XT-7-004", 1), [handOff("develop")]), /last round \(1 of 1\)/);
-    assert.deepEqual(saved, []);
+    await assert.rejects(itemsOf(db, contextOf("review", "XT-7-004", 1), [handOff("develop")]), /last round \(1 of 1\)/);
   });
 
   it("allows a hand-off to a node outside the loop in any round, with the plain key and no round", async () => {
     for (const round of [1, 2, 3]) {
-      const { db, saved } = fakeFlowDb({ definition });
+      const { db } = fakeFlowDb({ definition });
 
-      await commitCreatedTasks(db, contextOf("review", "XT-7-004", round), [handOff("release")]);
+      const [item] = await itemsOf(db, contextOf("review", "XT-7-004", round), [handOff("release")]);
+      const markers = item.flow.nodeData;
 
-      assert.deepEqual([saved[0].data.key, saved[0].data.flowRound, saved[0].data.runConfig.loop], ["FX-001:release", undefined, undefined], `round ${round}`);
+      assert.deepEqual([item.flow.nodeKey, markers.flowRound, markers.runConfig.loop], ["FX-001:release", undefined, undefined], `round ${round}`);
     }
   });
 
   it("lets a task the loop's agent creates for no node stay in that agent's round", async () => {
-    const { db, saved } = fakeFlowDb({ definition });
+    const { db } = fakeFlowDb({ definition });
 
-    await commitCreatedTasks(db, contextOf("review", "XT-7-004", 2), [handOff("research")]);
+    const [item] = await itemsOf(db, contextOf("review", "XT-7-004", 2), [handOff("research")]);
 
-    assert.deepEqual([saved[0].assignee, saved[0].data.flowNodeId, saved[0].data.flowRound, saved[0].data.key], ["agent:*", "review", 2, undefined]);
+    assert.deepEqual([item.assignee, item.data.flowNodeId, item.data.flowRound, item.data.key, item.flow], ["agent:*", "review", 2, undefined, null]);
   });
 
   it("is unchanged outside a loop: no round on the task or in its run config", async () => {
     const plain: FlowDefinition = { nodes: definition.nodes.slice(0, 2), edges: [definition.edges[0]] };
-    const { db, saved } = fakeFlowDb({ definition: plain });
+    const { db } = fakeFlowDb({ definition: plain });
 
-    await commitCreatedTasks(db, contextOf("develop", "XT-7-001"), [handOff("code-review")]);
+    const [item] = await itemsOf(db, contextOf("develop", "XT-7-001"), [handOff("code-review")]);
 
-    assert.deepEqual([saved[0].data.key, "flowRound" in saved[0].data, "loop" in saved[0].data.runConfig], ["FX-001:review", false, false]);
+    assert.deepEqual([item.flow.nodeKey, "flowRound" in item.flow.nodeData, "loop" in item.flow.nodeData.runConfig], ["FX-001:review", false, false]);
   });
 });
 
@@ -192,11 +183,11 @@ describe("what the tools say before a hand-off is noted", () => {
 describe("a task a loop node's agent creates for a person", () => {
   it("stays in the round of the task that made it, a question and a task for a person alike", async () => {
     for (const task of [handOff("user", { kind: "question", options: ["a", "b"], handoff: null }), handOff("user", { kind: "task", handoff: null, steps: [{ action: "Check it", source: "other", resource: "x", query: null, timeRange: null, reportBack: "ok" }] })]) {
-      const { db, saved } = fakeFlowDb({ definition });
+      const { db } = fakeFlowDb({ definition });
 
-      await commitCreatedTasks(db, contextOf("review", "XT-7-004", 2), [task]);
+      const [item] = await itemsOf(db, contextOf("review", "XT-7-004", 2), [task]);
 
-      assert.deepEqual([saved[0].data.flowNodeId, saved[0].data.flowRound], ["review", 2], String(task.kind));
+      assert.deepEqual([item.data.flowNodeId, item.data.flowRound], ["review", 2], String(task.kind));
     }
   });
 });

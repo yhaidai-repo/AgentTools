@@ -17,13 +17,13 @@ it("retains actual plan/review writer outputs together with tasks, captures, res
   let failReview = true;
   const applied: string[] = [];
   const stored = new Map<string, string[]>();
-  const linesOf: Record<string, string[]> = { plan: ["plan v1"], "review-comments": ["RC-7-001"], "review-summary": [], result: ["result: complete"], estimate: ["PBI-7 estimate"] };
+  const linesOf: Record<string, string[]> = { items: ["HT-7-001"], plan: ["plan v1"], "review-comments": ["RC-7-001"], "review-summary": [], result: ["result: complete"], estimate: ["PBI-7 estimate"] };
   // PowerLoom's outputs endpoint: applies a step once per root run and step key, adds its lines to the run's outputs, answers a retry from its journal.
   globalThis.fetch = (async (input: Request | string | URL) => {
     const body = (await (input as Request).json()) as { rootRunId: number; stepKey: string; outputs: { kind: string }[] };
     const key = `${body.rootRunId}:${body.stepKey}`;
     const replay = stored.get(key);
-    const reply = (lines: string[], replayed: boolean) => new Response(JSON.stringify({ replayed, results: body.outputs.map(() => null), lines }), { status: 200, headers: { "content-type": "application/json" } });
+    const reply = (lines: string[], replayed: boolean) => new Response(JSON.stringify({ replayed, results: body.outputs.map((output) => (output.kind === "items" ? { ids: ["HT-7-001"], created: [true] } : null)), lines }), { status: 200, headers: { "content-type": "application/json" } });
 
     if (replay) { outputs = [...new Set([...outputs, ...replay])]; return reply(replay, true); }
     if (failReview && body.stepKey === "review") return new Response(JSON.stringify({ status: 500, detail: "synthetic review commit failure" }), { status: 500, headers: { "content-type": "application/problem+json" } });
@@ -88,6 +88,7 @@ it("retains actual plan/review writer outputs together with tasks, captures, res
   failReview = false;
   await toolset.commit(1);
   assert.deepEqual(outputs, ["earlier recording", "HT-7-001", "CAP-1", "plan v1", "RC-7-001", "result: complete", "PBI-7 estimate"]);
-  for (const table of [localItem, vaultCapture]) assert.equal(inserted.filter(entry => entry.table === table).length, 1);
-  assert.deepEqual(applied, ["plan", "review", "result", "estimate"]);
+  assert.equal(inserted.filter(entry => entry.table === vaultCapture).length, 1);
+  assert.equal(inserted.some(entry => entry.table === localItem), false);
+  assert.deepEqual(applied, ["tasks", "plan", "review", "result", "estimate"]);
 });

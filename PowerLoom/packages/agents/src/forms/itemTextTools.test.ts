@@ -1,26 +1,23 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { z } from "zod";
 import type { DuplicateGuard } from "../DuplicateGuard";
 import { createFindingTools } from "../findingTools";
 import { insertFindings } from "../findings";
-import { insertQuestions } from "../refinement/insertQuestions";
+import { fakePowerLoom } from "../outputs/fakePowerLoom";
 import type { RefinementDraft } from "../refinement/models/RefinementDraft";
 import { createRefinementTools } from "../refinement/refinementTools";
 import type { FindingDraft } from "../techWriter/models/FindingDraft";
 
 const noDuplicates = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 
-function recordingDb() {
-  const rows: Record<string, any>[] = [];
-  let sequence = 0;
-  const db = {
-    execute: async () => ({ rows: [{ id: `ID-${++sequence}` }] }),
-    insert: (table: unknown) => ({ values: async (value: Record<string, any>) => { if (table === localItem) rows.push(value); } }),
-  } as unknown as PowerLoomDb;
+// Commits the findings through a PowerLoom that records the items it is sent.
+async function sentFindingItems(findings: FindingDraft[]) {
+  const { steps, fetcher } = fakePowerLoom();
 
-  return { db, rows };
+  await insertFindings("http://powerloom.test", { id: "AT-1", pbiId: null, vault: "demo" } as never, 7, findings, fetcher);
+
+  return steps.flatMap((step) => step.outputs.flatMap((output) => (output.kind === "items" ? (output.payload as { items: Record<string, any>[] }).items : [])));
 }
 
 function questionTool(draft: RefinementDraft) {
@@ -35,17 +32,15 @@ const SHORT_QUESTION = { question: "Archive after 7 or 30 days?", why: "The job 
 const SHORT_FINDING = { type: "issue", project: "shop", title: "Archiver skips orders", text: "OrderArchiver skips orders without an expiry.", impact: "Those orders stay open.", suggested_action: "Archive them after 30 days.", evidence: ["RUN-812", "shop/orders/expiry.md"] };
 
 describe("create_question", () => {
-  it("notes a short question with its recommended option and stores it in the item's data", async () => {
+  it("notes a short question with its recommended option", async () => {
     const draft = { questions: [] } as unknown as RefinementDraft;
     const tool = questionTool(draft);
-    const { db, rows } = recordingDb();
 
     const noted = await tool.handler(z.object(tool.input).parse(SHORT_QUESTION));
-    await insertQuestions(db, 7, 1, draft.questions);
 
     assert.equal(noted.isError, undefined);
-    assert.equal(rows[0].body, "Archive after 7 or 30 days?");
-    assert.equal(rows[0].data.recommended, "30 days");
+    assert.equal(draft.questions[0].question, "Archive after 7 or 30 days?");
+    assert.equal(draft.questions[0].recommended, "30 days");
   });
 
   it("refuses a question, a why and an option over the limits, naming each field and its limit", async () => {
@@ -84,10 +79,9 @@ describe("record_finding", () => {
   it("notes a short finding and stores what was found, impact, action and evidence apart in the item's data", async () => {
     const findings: FindingDraft[] = [];
     const tool = findingTool(findings);
-    const { db, rows } = recordingDb();
 
     const noted = await tool.handler(z.object(tool.input).parse(SHORT_FINDING));
-    await insertFindings(db, { id: "AT-1", pbiId: null, vault: "demo" } as never, 7, findings);
+    const rows = await sentFindingItems(findings);
 
     assert.equal(noted.isError, undefined);
     assert.equal(rows[0].body, "OrderArchiver skips orders without an expiry.");

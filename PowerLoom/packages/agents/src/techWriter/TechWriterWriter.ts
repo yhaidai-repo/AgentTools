@@ -72,7 +72,7 @@ export class TechWriterWriter implements RunWriter {
 
     this.draft.summary = target.result?.body ?? null;
 
-    const outputs = await this.commitNotes(target.deps.db, vault, target.task, target.runId);
+    const outputs = await this.commitNotes(target.deps.db, target.deps.powerloomUrl, vault, target.task, target.runId);
 
     this.committedNotes = this.draft.edits.length;
 
@@ -86,9 +86,9 @@ export class TechWriterWriter implements RunWriter {
   }
 
   // The commits list the notes written as the run's outputs themselves, so nothing is returned to list twice.
-  private async commitNotes(db: AgentDeps["db"], vault: TaskVault, task: ItemRow, runId: number): Promise<string[]> {
+  private async commitNotes(db: AgentDeps["db"], powerloomUrl: string, vault: TaskVault, task: ItemRow, runId: number): Promise<string[]> {
     if (modeOf(task) !== "draft") {
-      await commitActualize(db, vault, task, runId, this.draft);
+      await commitActualize(db, vault, task, runId, this.draft, powerloomUrl);
 
       return [];
     }
@@ -97,7 +97,7 @@ export class TechWriterWriter implements RunWriter {
     const edits = await relinkDraft(vault.root, draftName, this.draft);
 
     await requireNoDraftLinks(vault.root, draftName, edits);
-    await commitTechWriter(db, vault, task, runId, { ...this.draft, edits });
+    await commitTechWriter(db, vault, task, runId, { ...this.draft, edits }, powerloomUrl);
 
     return [];
   }

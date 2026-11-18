@@ -20,6 +20,12 @@ public static class RunOutputsSetup
         services.AddScoped<IRunOutputHandler, TestCasesOutputHandler>();
         services.AddScoped<IRunOutputHandler, ReviewCommentsOutputHandler>();
         services.AddScoped<IRunOutputHandler, ReviewSummaryOutputHandler>();
+        services.AddScoped<IRunOutputHandler, ItemsOutputHandler>();
+        services.AddScoped<IRunOutputHandler, FindingSubmitOutputHandler>();
+        services.AddScoped<IRunOutputHandler, ItemDependenciesOutputHandler>();
+        services.AddScoped<IRunOutputHandler, SupersedeResultsOutputHandler>();
+        services.AddScoped<IRunOutputHandler, RefinementOutputHandler>();
+        services.AddScoped<IRunOutputHandler, RepoConfirmationOutputHandler>();
 
         return services;
     }

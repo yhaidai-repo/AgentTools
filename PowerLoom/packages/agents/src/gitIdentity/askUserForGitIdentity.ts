@@ -1,34 +1,27 @@
-import { decisionForm, nextItemId, renderHumanTaskBody, vaultOfPbiSql, type HumanTaskData } from "@powerloom/core";
-import { localItem, type PowerLoomDb } from "@powerloom/db";
+import { decisionForm, renderHumanTaskBody, type HumanTaskData } from "@powerloom/core";
+import type { localItem } from "@powerloom/db";
+import { commitRunOutputs } from "../outputs/commitRunOutputs";
+import { idsOf } from "../taskCreation/commitCreatedTasks";
 
 type ItemRow = typeof localItem.$inferSelect;
 
 const KEY = "git-identity";
 
-// A task blocked for want of a git identity gives the user one task to set it (a second block on the same PBI is a no-op);
-// nothing for a task without a PBI, whose blocked reason says the same.
-export async function askUserForGitIdentity(db: PowerLoomDb, task: ItemRow, reason: string): Promise<string | null> {
+// A task blocked for want of a git identity gives the user one task to set it (a second block on the same PBI is a no-op: PowerLoom
+// skips an item whose key the PBI already has); nothing for a task without a PBI, whose blocked reason says the same.
+export async function askUserForGitIdentity(powerloomUrl: string, task: ItemRow, reason: string, runId: number | undefined, fetcher?: typeof fetch): Promise<string | null> {
   if (task.pbiId === null) {
     return null;
   }
 
-  const id = await nextItemId(db, "HT", task.pbiId);
   const human = gitIdentityTask(task.id, reason);
+  const item = {
+    prefix: "HT", pbiId: task.pbiId, kind: "human", vault: null, parentId: task.id, title: "Set the git identity the agents commit with", status: "open", assignee: "human", body: renderHumanTaskBody(human),
+    data: { ...human, key: KEY }, uniqueKey: true, output: false,
+  };
+  const committed = await commitRunOutputs(powerloomUrl, runId ?? 0, runId === undefined ? null : { rootRunId: runId, stepKey: "git-identity" }, [{ kind: "items", payload: { executionId: null, items: [item] } }], fetcher);
 
-  await db.insert(localItem).values({
-    id,
-    kind: "human",
-    pbiId: task.pbiId,
-    vault: vaultOfPbiSql(task.pbiId),
-    parentId: task.id,
-    title: "Set the git identity the agents commit with",
-    status: "open",
-    assignee: "human",
-    body: renderHumanTaskBody(human),
-    data: { ...human, key: KEY },
-  }).onConflictDoNothing();
-
-  return id;
+  return idsOf(committed)[0] ?? null;
 }
 
 export function gitIdentityTask(taskId: string, reason: string): HumanTaskData {

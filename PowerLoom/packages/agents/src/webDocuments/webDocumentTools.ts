@@ -1,8 +1,10 @@
-import { createHumanTask, documentKey, documentUrl, itemStatusWithKey } from "@powerloom/core";
+import { documentKey, documentUrl, itemStatusWithKey } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { z } from "zod";
+import { commitRunOutputs } from "../outputs/commitRunOutputs";
 import { saveAgentNote } from "../outputs/saveAgentNote";
+import { idsOf } from "../taskCreation/commitCreatedTasks";
 import { documentSlug } from "./documentDownload";
 import type { WebDocumentRun } from "./models/WebDocumentRun";
 
@@ -16,7 +18,7 @@ export function createWebDocumentTools(db: PowerLoomDb, powerloomUrl: string, ru
     return [];
   }
 
-  return [saveNotesTool(powerloomUrl, run), requestDocumentTool(db, run)];
+  return [saveNotesTool(powerloomUrl, run), requestDocumentTool(db, powerloomUrl, run)];
 }
 
 function saveNotesTool(powerloomUrl: string, run: WebDocumentRun): ToolDefinition<any> {
@@ -51,7 +53,7 @@ function saveNotesTool(powerloomUrl: string, run: WebDocumentRun): ToolDefinitio
   });
 }
 
-function requestDocumentTool(db: PowerLoomDb, run: WebDocumentRun): ToolDefinition<any> {
+function requestDocumentTool(db: PowerLoomDb, powerloomUrl: string, run: WebDocumentRun): ToolDefinition<any> {
   return defineTool({
     name: "request_document",
     annotations: { readOnly: false },
@@ -74,11 +76,22 @@ function requestDocumentTool(db: PowerLoomDb, run: WebDocumentRun): ToolDefiniti
         return { text: `The user was already asked for it (task ${existing}).` };
       }
 
-      const id = await createHumanTask(db, { adoId: run.adoId, title: "Attach the content of the linked document", body: requestBody(run, url, input.why), runId: run.runId, data: { url, key: documentKey(url) } });
+      const id = await askForDocument(powerloomUrl, run, url, input.why);
 
       return { text: `Asked the user: ${id}.` };
     },
   });
+}
+
+// A task for the user, written at once (it must exist even when the run fails later): PowerLoom numbers it and keeps one per page.
+async function askForDocument(powerloomUrl: string, run: WebDocumentRun, url: string, why: string): Promise<string> {
+  const item = {
+    prefix: "HT", pbiId: run.adoId, kind: "human", vault: null, parentId: null, title: "Attach the content of the linked document", status: "open", assignee: "human", body: requestBody(run, url, why),
+    data: { url, key: documentKey(url) }, output: false, createdByRun: true,
+  };
+  const committed = await commitRunOutputs(powerloomUrl, run.runId, { rootRunId: run.runId, stepKey: `request-document:${url}` }, [{ kind: "items", payload: { executionId: null, items: [item] } }]);
+
+  return idsOf(committed)[0] ?? "";
 }
 
 function unknownPage(run: WebDocumentRun, url: string): string | null {

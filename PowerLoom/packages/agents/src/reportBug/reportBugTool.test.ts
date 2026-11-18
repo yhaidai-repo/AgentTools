@@ -136,16 +136,25 @@ describe("report_bug", () => {
   });
 
   it("is a task for a person titled [BUG] under the task, inside its flow execution, when the task has no PBI, and never twice", async () => {
-    const fetcher = mock.method(globalThis, "fetch", async () => { throw new Error("the bug endpoint must not be called"); });
+    const sentItems: { title: string; kind: string; assignee: string; parentId: string; pbiId: number | null; vault: string | null; data: Record<string, unknown> }[] = [];
+    const fetcher = mock.method(globalThis, "fetch", async (request: Request) => {
+      const body = (await request.json()) as { outputs: { kind: string; payload: { items: typeof sentItems } }[] };
+
+      assert.match(new URL(request.url).pathname, /^\/api\/runs\/\d+\/outputs$/, "the bug endpoint must not be called");
+      sentItems.push(...body.outputs[0].payload.items);
+
+      return new Response(JSON.stringify({ replayed: false, results: [{ ids: ["HT-001"], created: [true] }], lines: ["HT-001"] }), { status: 200, headers: { "content-type": "application/json" } });
+    });
 
     try {
-      const { db, saved } = fakeDb();
+      const { db } = fakeDb();
       const result = await toolOn(db, plainTask).handler(input);
       const replay = await toolOn(fakeDb([{ id: "HT-001" }]).db, plainTask).handler(input);
 
       assert.match(result.text, /^Reported as HT-001\./);
-      assert.deepEqual([saved[0].kind, saved[0].assignee, saved[0].title, saved[0].parentId, saved[0].pbiId, saved[0].vault], ["human", "human", "[BUG] Header row missing", "TT-001", null, "personal"]);
-      assert.deepEqual([(saved[0].data as Record<string, unknown>).flowExecutionId, (saved[0].data as Record<string, unknown>).flowNodeId], ["FX-001", "test"]);
+      assert.deepEqual([sentItems[0].kind, sentItems[0].assignee, sentItems[0].title, sentItems[0].parentId, sentItems[0].pbiId, sentItems[0].vault], ["human", "human", "[BUG] Header row missing", "TT-001", null, "personal"]);
+      assert.deepEqual([sentItems[0].data.flowExecutionId, sentItems[0].data.flowNodeId], ["FX-001", "test"]);
+      assert.equal(sentItems.length, 1);
       assert.match(replay.text, /^Reported as HT-001\./);
     } finally {
       fetcher.mock.restore();

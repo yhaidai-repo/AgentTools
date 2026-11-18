@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DEFAULT_RUN_CONFIG, assignableTypes, runConfigOf, type FlowDefinition } from "@powerloom/core";
-import { localItem, type PowerLoomDb } from "@powerloom/db";
 import type { DuplicateGuard } from "../DuplicateGuard";
 import { ReadLog } from "../evidence/ReadLog";
 import { createHandOffTool } from "../handoff/handOffTool";
-import { commitCreatedTasks } from "./commitCreatedTasks";
+import { fakeFlowDb, itemsOf } from "./fakeFlowDb";
 import type { CreatedTask } from "./models/CreatedTask";
 
 const LIMITS = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
@@ -36,22 +35,18 @@ describe("an implementation run in a flow that hands the review's changes back t
   it("is allowed the hand-off, and the new planning task follows today's chain inside the execution", async () => {
     const tasks: CreatedTask[] = [];
     const tool = createHandOffTool(assignableTypes(implementationConfig, ["planning"]), tasks, noDuplicates, new ReadLog("orders past their expiry stay open"), LIMITS);
-    const saved: Record<string, any>[] = [];
-    const db = {
-      select: () => ({ from: () => ({ where: async () => [{ definition }] }) }),
-      execute: async () => ({ rows: [{ id: "DT-7-002" }] }),
-      insert: (table: unknown) => ({ values: async (value: Record<string, any>) => { if (table === localItem) saved.push(value); } }),
-    } as unknown as PowerLoomDb;
+    const { db } = fakeFlowDb({ definition });
 
     const result = await tool.handler(changes);
 
-    await commitCreatedTasks(db, { pbiId: 7, vault: "work", docsVault: "work", parentTaskId: "XT-7-002", agent: "builder", runId: 12, depth: 0, flow: { flowExecutionId: "FX-001", flowNodeId: "build" } }, tasks);
+    const [item] = await itemsOf(db, { pbiId: 7, vault: "work", docsVault: "work", parentTaskId: "XT-7-002", agent: "builder", runId: 12, depth: 0, flow: { flowExecutionId: "FX-001", flowNodeId: "build" } }, tasks);
 
     assert.equal(result.isError, undefined);
-    assert.equal(saved[0].kind, "planning");
-    assert.deepEqual([saved[0].data.flowExecutionId, saved[0].data.flowNodeId, saved[0].parentId], ["FX-001", "build", "XT-7-002"]);
-    assert.equal("runConfig" in saved[0].data, false);
-    assert.deepEqual(runConfigOf(saved[0].data), DEFAULT_RUN_CONFIG);
+    assert.equal(item.kind, "planning");
+    assert.deepEqual([item.data.flowExecutionId, item.data.flowNodeId, item.parentId], ["FX-001", "build", "XT-7-002"]);
+    assert.equal(item.flow, null);
+    assert.equal("runConfig" in item.data, false);
+    assert.deepEqual(runConfigOf(item.data), DEFAULT_RUN_CONFIG);
   });
 
   it("is refused a hand-off to a task type the flow doesn't list for the node", async () => {

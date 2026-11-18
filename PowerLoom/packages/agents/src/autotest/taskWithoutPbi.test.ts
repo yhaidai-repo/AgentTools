@@ -3,6 +3,7 @@ import { describe, it, mock } from "node:test";
 import { localItem, workItem, type PowerLoomDb } from "@powerloom/db";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { ReadLog } from "../evidence/ReadLog";
+import { fakePowerLoom } from "../outputs/fakePowerLoom";
 import type { TaskContext } from "../models/TaskContext";
 import { noRepos } from "../repos/openRepos";
 import { AutotestWriter } from "./AutotestWriter";
@@ -47,19 +48,16 @@ function writerOn(db: PowerLoomDb): AutotestWriter {
 describe("the test report of a task without a PBI", () => {
   it("is numbered across the app and lives in the task's vault, without calling the bug endpoint", async () => {
     const { db, saved, stems } = fixture();
-    const fetcher = mock.method(globalThis, "fetch", async () => { throw new Error("the bug endpoint must not be called"); });
+    const { steps, fetcher } = fakePowerLoom({ results: [{ ids: ["TR-001"], created: [true] }] });
 
-    try {
-      await commitTestReport({ db, powerloomUrl: "http://unused" }, task, null, 5, { report }, { tasks: [], taskIds: [] }, { commits: {}, docsRead: [], docsVault: "personal" });
-    } finally {
-      fetcher.mock.restore();
-    }
+    await commitTestReport({ db, powerloomUrl: "http://unused" }, task, null, 5, { report }, { tasks: [], taskIds: [] }, { commits: {}, docsRead: [], docsVault: "personal" }, undefined, fetcher);
 
-    const stored = saved[0];
+    const sent = (steps[0].outputs[0].payload as { items: { prefix: string; kind: string; pbiId: number | null; vault: string | null; parentId: string; body: string }[] }).items[0];
 
-    assert.deepEqual(stems, ["TR-"]);
-    assert.deepEqual([stored.id, stored.kind, stored.pbiId, stored.vault, stored.parentId], ["TR-001", "test-report", null, "personal", "TT-001"]);
-    assert.match(stored.body!, /AC 1 failed, see HT-001\./);
+    assert.deepEqual(stems, []);
+    assert.deepEqual(saved, []);
+    assert.deepEqual([sent.prefix, sent.kind, sent.pbiId, sent.vault, sent.parentId], ["TR", "test-report", null, "personal", "TT-001"]);
+    assert.match(sent.body, /AC 1 failed, see HT-001\./);
   });
 });
 

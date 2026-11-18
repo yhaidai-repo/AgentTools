@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using PowerLoom.Domain.Tasks;
+using PowerLoom.Features.Agents.RunOutputs.Models;
 using PowerLoom.Features.Flows;
 using PowerLoom.Features.Flows.Engine;
 using PowerLoom.Features.Flows.Models;
@@ -163,7 +164,7 @@ public sealed class FlowLoopCommitPathTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     // Runs the commits at once in node (tsx) against this test's PostgreSQL and answers each one's ids or error.
-    private static async Task<List<Answer>> CommitAsync(params object[] commits)
+    private async Task<List<Answer>> CommitAsync(params object[] commits)
     {
         var request = Path.Combine(Path.GetTempPath(), $"flow-loop-commit-{Guid.NewGuid():N}.json");
 
@@ -172,11 +173,11 @@ public sealed class FlowLoopCommitPathTests(PowerLoomHost host) : IAsyncLifetime
         try
         {
             var (output, error) = await NodeAsync(request);
-            var answers = JsonSerializer.Deserialize<List<AnswerJson>>(output.Trim().Split('\n').Last(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            var built = JsonSerializer.Deserialize<List<BuiltJson>>(output.Trim().Split('\n').Last(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
-            Assert.True(answers is not null, $"The commit script answered: {output}{error}");
+            Assert.True(built is not null, $"The commit script answered: {output}{error}");
 
-            return answers.Select(answer => new Answer(answer.Ids ?? [], answer.Error)).ToList();
+            return (await Task.WhenAll(built.Zip(commits).Select(pair => SendAsync(pair.First, pair.Second)))).ToList();
         }
         finally
         {
@@ -184,7 +185,31 @@ public sealed class FlowLoopCommitPathTests(PowerLoomHost host) : IAsyncLifetime
         }
     }
 
-    private sealed record AnswerJson(string[]? Ids, string? Error);
+    private sealed record BuiltJson(JsonElement[]? Outputs, string? Error);
+
+    // The outputs the runner built, sent to PowerLoom's run outputs endpoint, which numbers and places the tasks (the commit at once).
+    private async Task<Answer> SendAsync(BuiltJson built, object commit)
+    {
+        if (built.Error is not null)
+            return new Answer([], built.Error);
+
+        var runId = JsonSerializer.SerializeToElement(commit).GetProperty("context").GetProperty("runId").GetInt64();
+        var outputs = built.Outputs!.Select(output => new RunOutput(output.GetProperty("kind").GetString()!, output.GetProperty("payload"))).ToList();
+        var request = new RunOutputsRequest(runId, $"tasks-{Guid.NewGuid():N}", outputs);
+        var response = await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(request).ToUrl($"/api/runs/{runId}/outputs");
+            scenario.IgnoreStatusCode();
+        });
+        var body = response.ReadAsText();
+
+        if (response.Context.Response.StatusCode != 200)
+            return new Answer([], body);
+
+        var ids = JsonDocument.Parse(body).RootElement.GetProperty("results")[0].GetProperty("ids").EnumerateArray().Where(id => id.ValueKind == JsonValueKind.String).Select(id => id.GetString()!).ToArray();
+
+        return new Answer(ids, null);
+    }
 
     private static async Task<(string Output, string Error)> NodeAsync(string request)
     {

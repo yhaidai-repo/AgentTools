@@ -16,14 +16,14 @@ const AUTHOR = "PowerLoom tech-writer";
 
 // A successful run: the notes are written, the draft leaves draft/ (the point of the job), PowerLoom's capture of it is
 // merged, and each finding becomes an item for the user's review. Returns what was written and created, for the outputs.
-export async function commitTechWriter(db: PowerLoomDb, vault: TaskVault, task: ItemRow, runId: number, draft: TechWriterDraft): Promise<string[]> {
+export async function commitTechWriter(db: PowerLoomDb, vault: TaskVault, task: ItemRow, runId: number, draft: TechWriterDraft, powerloomUrl: string): Promise<string[]> {
   const data = task.data as DraftTaskData;
 
   await writeNotes(db, vault, task, runId, draft.edits);
   await vault.writer.removeFile(data.path);
   await db.update(vaultCapture).set({ status: "merged" }).where(and(eq(vaultCapture.name, data.draft), inArray(vaultCapture.status, ["created", "appended"])));
 
-  const findingIds = await insertFindings(db, task, runId, draft.findings);
+  const findingIds = await insertFindings(powerloomUrl, task, runId, draft.findings);
 
   await saveSummary(db, task, draft);
 
@@ -32,10 +32,10 @@ export async function commitTechWriter(db: PowerLoomDb, vault: TaskVault, task: 
 
 // An actualize task (from the vault review, user decision 2026-10-03) or a request (the user's docs task, 2026-10-15):
 // notes are rewritten or created in place; there is no draft.
-export async function commitActualize(db: PowerLoomDb, vault: TaskVault, task: ItemRow, runId: number, draft: TechWriterDraft): Promise<string[]> {
+export async function commitActualize(db: PowerLoomDb, vault: TaskVault, task: ItemRow, runId: number, draft: TechWriterDraft, powerloomUrl: string): Promise<string[]> {
   await writeNotes(db, vault, task, runId, draft.edits);
 
-  const findingIds = await insertFindings(db, task, runId, draft.findings);
+  const findingIds = await insertFindings(powerloomUrl, task, runId, draft.findings);
 
   await saveSummary(db, task, draft);
 
