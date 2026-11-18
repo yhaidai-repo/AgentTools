@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from "react";
-import { hasInspectorBlock } from "@powerloom/core";
+import { hasInspectorBlock } from "@powerloom/core/src/inspection/inspectionReportText";
 import { MarkdownLink } from "../components/MarkdownLink";
 
 type Components = Record<string, (props: any) => ReactNode>;
