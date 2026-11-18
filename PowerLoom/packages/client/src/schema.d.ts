@@ -1712,6 +1712,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent-runs/{runId}/tool-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * PUT_api_agent_runs_runId_tool_calls
+         * @description PUT_api_agent_runs_runId_tool_calls
+         */
+        put: operations["PUT_api_agent_runs_runId_tool_calls"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agents/{agentId}/prompt-versions": {
         parameters: {
             query?: never;
@@ -3743,6 +3763,11 @@ export interface components {
             text: string;
             loadedText: null | string;
         };
+        SaveToolCallsRequest: {
+            vault: null | string;
+            agentId: null | string;
+            calls: null | components["schemas"]["ToolCallEntry"][];
+        };
         SaveUserNotesRequest: {
             text: string;
             loadedText: string;
@@ -4034,6 +4059,19 @@ export interface components {
             startedAt: null | string;
             /** Format: date-time */
             lastTickAt: null | string;
+        };
+        ToolCallEntry: {
+            tool: null | string;
+            ok: boolean;
+            /** Format: int32 */
+            durationMs: number;
+            error: null | string;
+            /** Format: date-time */
+            at: null | string;
+        };
+        ToolCallsSaved: {
+            /** Format: int32 */
+            stored: number;
         };
         TrashEntry: {
             path: string;
@@ -6718,6 +6756,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProviderStatus"];
+                };
+            };
+        };
+    };
+    PUT_api_agent_runs_runId_tool_calls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveToolCallsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolCallsSaved"];
                 };
             };
         };

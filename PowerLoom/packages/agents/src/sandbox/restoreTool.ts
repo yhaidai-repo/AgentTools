@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import type { PackageAddition, RestoreResult, SandboxAnswer } from "@powerloom/sandbox";
 import { z } from "zod";
 import type { AgentDeps } from "../models/AgentDeps";
@@ -8,7 +7,7 @@ import { defineOutsideTool } from "../outsideAccess";
 import type { RunSandbox } from "./models/RunSandbox";
 import type { SandboxAccess } from "./models/SandboxAccess";
 import { mergedRestore } from "./mergedRestore";
-import { repoSnapshot, workspaceSnapshot } from "./repoSnapshot";
+import { restoreSnapshotOf, workspaceSnapshot } from "./repoSnapshot";
 import { restoreTargetsOf, siblingFolders } from "./repoSetupLookup";
 import { RestoreProgressReporter } from "./RestoreProgressReporter";
 import { failure, noSandbox, resourceOf } from "./sandboxResults";
@@ -60,12 +59,12 @@ export function restoreTool(deps: AgentDeps, context: OutsideAccessContext, acce
 
 // One restore per target, in turn (they share the package cache): the first that cannot be asked ends the call. The tar is made again for each, from the cache's unchanged files:
 // the repo's alone, or with its sibling repos beside it, the layout its solutions' references to them expect (KI-020). The packages the agent names are added in the first restore only.
-async function restoreTargets(access: SandboxAccess, what: { id: string; repo: string; targets: string[]; packages: PackageAddition[]; snapshot: () => ReadableStream<Uint8Array> }): Promise<SandboxAnswer<RestoreResult>> {
+async function restoreTargets(access: SandboxAccess, what: { id: string; repo: string; targets: string[]; packages: PackageAddition[]; snapshot: () => Promise<ReadableStream<Uint8Array>> }): Promise<SandboxAnswer<RestoreResult>> {
   const siblings = siblingFolders(access, what.repo);
   const results: RestoreResult[] = [];
 
   for (const [index, target] of what.targets.entries()) {
-    const answer = await access.client.restore(what.id, what.repo, target, what.snapshot(), access.feeds, access.packageHosts, index === 0 ? what.packages : [], siblings);
+    const answer = await access.client.restore(what.id, what.repo, target, await what.snapshot(), access.feeds, access.packageHosts, index === 0 ? what.packages : [], siblings);
 
     if (!answer.ok) {
       return answer;
@@ -77,8 +76,8 @@ async function restoreTargets(access: SandboxAccess, what: { id: string; repo: s
   return { ok: true, value: mergedRestore(results) };
 }
 
-function restoreSnapshot(cacheRoot: string, repo: string, siblings: string[]): ReadableStream<Uint8Array> {
-  return siblings.length > 0 ? workspaceSnapshot(cacheRoot, [repo, ...siblings]) : repoSnapshot(join(cacheRoot, repo));
+function restoreSnapshot(cacheRoot: string, repo: string, siblings: string[]): Promise<ReadableStream<Uint8Array>> {
+  return siblings.length > 0 ? workspaceSnapshot(cacheRoot, [repo, ...siblings]) : restoreSnapshotOf(cacheRoot, repo);
 }
 
 // Tried once is enough for the worktree shell's route, which otherwise restores before its first build.

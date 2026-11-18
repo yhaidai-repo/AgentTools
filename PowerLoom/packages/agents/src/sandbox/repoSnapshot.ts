@@ -1,22 +1,28 @@
 import { spawn } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
+import type { RepoSnapshot } from "./models/RepoSnapshot";
 import type { RunWorktree } from "./models/RunWorktree";
+import type { SubmoduleSurvey } from "./models/SubmoduleSurvey";
+import { submoduleArchive, surveySubmodules } from "./submoduleArchives";
+import { repoMembers } from "./worktreeMembers";
 
-// A worktree holds the agent's own working folders next to the code: its GSD plan, its Claude settings and installed
-// packages are no part of what the sandbox builds.
-const WORKTREE_EXCLUDED = [".git", ".planning", ".claude", "node_modules"];
 // An archive with no members: its two zero end blocks (tar refuses to write one).
 const EMPTY_TAR_BYTES = 1024;
+const NO_SUBMODULES: SubmoduleSurvey = { copies: [], empty: [] };
+// A worktree also holds installed packages, which no sandbox copy carries.
+const WORKTREE_EXCLUDED = [".git", "node_modules"];
 
-// The files of the repo a sandbox copy comes from: the run's worktree for its repo, else the cached checkout.
-export function snapshotOf(cacheRoot: string, worktree: RunWorktree | null, name: string): ReadableStream<Uint8Array> {
-  if (isWorktreeRepo(worktree, name)) {
-    return repoSnapshot(worktree!.path, WORKTREE_EXCLUDED);
-  }
+// The files of the repo a sandbox copy comes from: the run's worktree for its repo, else the cached checkout. The initialised
+// submodules of the cached clone are copied into their folders (a worktree has none of them, a cached checkout often neither). The
+// archives are written one after the other, so the sandbox reads them with tar's ignore-zeros.
+export async function snapshotOf(cacheRoot: string, worktree: RunWorktree | null, name: string): Promise<RepoSnapshot> {
+  const submodules = await surveyOrNone(join(cacheRoot, name));
+  const files = isWorktreeRepo(worktree, name) ? repoSnapshot(worktree!.path, WORKTREE_EXCLUDED) : repoSnapshot(join(cacheRoot, name), [".git"], submoduleFoldersOf(submodules));
 
-  return repoSnapshot(join(cacheRoot, name));
+  return { tar: followedBySubmodules(files, submodules, ""), submodules };
 }
 
 export function isWorktreeRepo(worktree: RunWorktree | null, name: string): boolean {
@@ -27,32 +33,99 @@ export function isWorktreeRepo(worktree: RunWorktree | null, name: string): bool
 // sign-in. The cache never refreshes a repo while a run holds it, so a cached checkout's files are the run's commit.
 // `excluded` names entries at the root only; they are left out of the member list rather than passed as --exclude,
 // whose patterns GNU tar anchors at the root while bsdtar and BusyBox match them at any depth.
-export function repoSnapshot(path: string, excluded: string[] = [".git"]): ReadableStream<Uint8Array> {
-  const members = readdirSync(path).filter((name) => !excluded.includes(name));
+// `excludedPaths` are exact paths below the root, left out wherever tar meets them (the `.git` pointer files of initialised submodules).
+// The .planning and .claude folders go file by file, without the files that hold a secret and never through a link.
+export function repoSnapshot(path: string, excluded: string[] = [".git"], excludedPaths: string[] = []): ReadableStream<Uint8Array> {
+  return tarOf(path, screenedMembers(path, excluded), excludedPaths);
+}
 
-  if (members.length === 0) {
-    return Readable.toWeb(Readable.from([Buffer.alloc(EMPTY_TAR_BYTES)])) as ReadableStream<Uint8Array>;
+function screenedMembers(path: string, excluded: string[], prefix = ""): string[] {
+  const { members, leftOut } = repoMembers(path, excluded);
+
+  if (leftOut.length > 0) {
+    console.warn(`copy of ${path}: left out ${leftOut.length} file(s) that hold a secret, are links or cannot be checked: ${leftOut.slice(0, 5).join(", ")}`);
   }
 
-  const tar = spawn("tar", ["-c", "-C", path, "--", ...members], { stdio: ["ignore", "pipe", "pipe"] });
-
-  tar.stderr.on("data", (chunk: Buffer) => console.error(`tar of ${path}: ${chunk.toString("utf8").trim()}`));
-
-  return Readable.toWeb(tar.stdout) as ReadableStream<Uint8Array>;
+  return members.map((member) => `./${prefix}${member.slice(2)}`);
 }
 
 // The files of several repos of the cache side by side, as a tar with a folder per repo (each without .git, like repoSnapshot): the layout a restore needs when a
 // repo's solutions reference its sibling repos next to it. Members are named one by one (`<repo>/<entry>`), never passed as --exclude patterns.
-export function workspaceSnapshot(cacheRoot: string, names: string[]): ReadableStream<Uint8Array> {
-  const members = names.flatMap((name) => readdirSync(join(cacheRoot, name)).filter((entry) => entry !== ".git").map((entry) => `${name}/${entry}`));
+export async function workspaceSnapshot(cacheRoot: string, names: string[]): Promise<ReadableStream<Uint8Array>> {
+  const surveys = await Promise.all(names.map((name) => surveyOrNone(join(cacheRoot, name))));
+  const members = names.flatMap((name) => screenedMembers(join(cacheRoot, name), [".git"], `${name}/`));
+  const excluded = surveys.flatMap((survey, index) => submoduleFoldersOf(survey).map((path) => `${names[index]}/${path}`));
+  const archives = surveys.flatMap((survey, index) => survey.copies.map((copy) => () => submoduleArchive(copy, `${names[index]}/`)));
 
+  return archivesFollowing(tarOf(cacheRoot, members, excluded), archives);
+}
+
+/** A repo of the cache as a restore sees it: its files with its initialised submodules', so a project reference into a submodule resolves. */
+export async function restoreSnapshotOf(cacheRoot: string, repo: string): Promise<ReadableStream<Uint8Array>> {
+  const survey = await surveyOrNone(join(cacheRoot, repo));
+
+  return followedBySubmodules(repoSnapshot(join(cacheRoot, repo), [".git"], submoduleFoldersOf(survey)), survey, "");
+}
+
+// A tar of the members (`./`-prefixed paths under `root`), listed in a file so a long list fits any command line.
+function tarOf(root: string, members: string[], excludedPaths: string[] = []): ReadableStream<Uint8Array> {
   if (members.length === 0) {
     return Readable.toWeb(Readable.from([Buffer.alloc(EMPTY_TAR_BYTES)])) as ReadableStream<Uint8Array>;
   }
 
-  const tar = spawn("tar", ["-c", "-C", cacheRoot, "--", ...members], { stdio: ["ignore", "pipe", "pipe"] });
+  const listFolder = mkdtempSync(join(tmpdir(), "snapshot-"));
+  const list = join(listFolder, "members.txt");
 
-  tar.stderr.on("data", (chunk: Buffer) => console.error(`tar of ${cacheRoot}: ${chunk.toString("utf8").trim()}`));
+  writeFileSync(list, `${members.map(listedName).join("\n")}\n`);
+
+  const tar = spawn("tar", ["-c", ...excludedPaths.map((path) => `--exclude=${path}`), "-C", root, "-T", list], { stdio: ["ignore", "pipe", "pipe"] });
+
+  tar.stderr.on("data", (chunk: Buffer) => console.error(`tar of ${root}: ${chunk.toString("utf8").trim()}`));
+  tar.on("close", () => rmSync(listFolder, { recursive: true, force: true }));
 
   return Readable.toWeb(tar.stdout) as ReadableStream<Uint8Array>;
+}
+
+// The folder of each initialised submodule: its files come from the screened archive, never from the clone's working folder (which has its `.git` pointer and files no screening has seen).
+function submoduleFoldersOf(survey: SubmoduleSurvey): string[] {
+  return survey.copies.map((copy) => copy.path);
+}
+
+// The member as the archive names it: the path itself, as before; a name that starts with `-` keeps its `./` so tar does not read it as an option.
+function listedName(member: string): string {
+  const name = member.replace(/^\.\//, "");
+
+  return name.startsWith("-") ? `./${name}` : name;
+}
+
+function followedBySubmodules(files: ReadableStream<Uint8Array>, survey: SubmoduleSurvey, prefix: string): ReadableStream<Uint8Array> {
+  return archivesFollowing(files, survey.copies.map((copy) => () => submoduleArchive(copy, prefix)));
+}
+
+function archivesFollowing(files: ReadableStream<Uint8Array>, archives: Array<() => ReadableStream<Uint8Array>>): ReadableStream<Uint8Array> {
+  if (archives.length === 0) {
+    return files;
+  }
+
+  return Readable.toWeb(Readable.from(archivesInTurn(files, archives))) as ReadableStream<Uint8Array>;
+}
+
+// Each archive is started when the one before it has ended.
+async function* archivesInTurn(files: ReadableStream<Uint8Array>, archives: Array<() => ReadableStream<Uint8Array>>): AsyncGenerator<Uint8Array> {
+  yield* files;
+
+  for (const archive of archives) {
+    yield* archive();
+  }
+}
+
+// A cached clone with no readable submodule data copies no submodules: the repo's own files still go.
+async function surveyOrNone(cloneDir: string): Promise<SubmoduleSurvey> {
+  try {
+    return await surveySubmodules(cloneDir);
+  } catch (error) {
+    console.warn(`submodules of ${cloneDir} not read: ${error instanceof Error ? error.message : String(error)}`);
+
+    return NO_SUBMODULES;
+  }
 }

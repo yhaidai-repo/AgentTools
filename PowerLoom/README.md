@@ -331,7 +331,7 @@ To prepare a host and a vault:
    stack's leftovers at its start. It needs its own token, proxy secret and networks; its images are named after its compose
    project (`powerloom-flowdev-app:dev`, `powerloom-flowdev-sandbox:dev`), so it needs no image setting.
 3. Configuration → Agents → Sandbox (or the MCP tool `sandbox_saveSettings`; `settings_get` lists them): the image
-   (empty = `general`) and the package hosts (default `api.nuget.org`, `registry.npmjs.org`): names, `*.example.com` for
+   (empty = `general`) and the package hosts (default `api.nuget.org`, `registry.npmjs.org`, `deno.land`, `*.deno.land`, `jsr.io`, `*.jsr.io`; a list saved earlier replaces the default, so add the Deno hosts to it for a repo with a `deno.json`): names, `*.example.com` for
    every host under it, or `*` inside a label; a host a feed redirects downloads to (a CDN, a blob storage) needs its own
    entry. The vault's own Azure DevOps feeds are signed in with its Azure DevOps token and need no entry. Stored as the
    vault setting `sandbox`.
@@ -351,7 +351,7 @@ To prepare a host and a vault:
    `Signals/PVS.Signals.sln`, with its restore, build and test; `sandbox_restore` without a target restores the root's and each area's)
    and `siblings` (catalogue repos its solutions reference next to it, such as PVS.Shared for `..\PVS.Shared\x.csproj`: they are
    copied into the sandbox beside the repo, which is then built from a copy of its worktree, and restored with them in one tar).
-   A runner does not fetch git submodules, so a submodule's repo is declared as a sibling instead. When a plan is saved, a folder it
+   A runner does not fetch git submodules, so a submodule's repo is declared as a sibling instead; a submodule that is initialised in the repo cache's clone (by hand, no fetch) is copied into its folder at the commit the clone pins, without any `.git` of its own, and one that is not is named as empty when the repo is opened. A restore that fails on a dropped connection or TLS handshake (Deno, npm, NuGet) runs the step again up to twice with a wait; refusals and missing packages are not retried. A worktree copy carries `.planning` and `.claude` (GSD's plan and tools) except files that hold a secret by name or text. When a plan is saved, a folder it
    changes that has a solution of its own, which the repo's restore target, its commands and its root solution don't cover, is
    listed in the plan's assumptions. A root solution with stale entries (PVS.Internal's lists `Patients\src\Querying.SourceGenerator`, a
    folder that no longer exists) can't be fixed by copying anything: restore and build the area's own solution instead.

@@ -19,6 +19,8 @@ import { replayDraft } from "./resume/replayDraft";
 import { RunObserver } from "./RunObserver";
 import { stackOwner } from "./devHubTools";
 import { ToolCallLogger } from "./ToolCallLogger";
+import { RunToolCallRecorder } from "./toolCalls/RunToolCallRecorder";
+import { sendToolCalls } from "./toolCalls/sendToolCalls";
 
 const MISSING_OUTPUT = "Run ended without its required output";
 const STOPPED = "Stopped in PowerLoom";
@@ -131,15 +133,32 @@ export class AgentRunSession {
     await this.phase("agent", { turnsLimit: input.limits.maxTurns, timeoutMs: input.limits.timeoutMs, budgetUsd: input.perRunBudgetUsd, conversation: opening.conversation ?? null });
     await this.sampleSubscription(runtime);
 
-    for await (const event of runtime.run({ runId: String(this.runId), model: info.model, ...input, ...opening, signal: observer.abort.signal })) {
-      await observer.observe(event);
-      input.observe?.(event);
+    const calls = new RunToolCallRecorder();
+
+    try {
+      for await (const event of runtime.run({ runId: String(this.runId), model: info.model, ...input, ...opening, signal: observer.abort.signal })) {
+        await observer.observe(event);
+        input.observe?.(event);
+        calls.observe(event);
+      }
+
+      await tools.flush();
+    } finally {
+      await this.saveToolCalls(info, calls);
     }
 
-    await tools.flush();
     await this.sampleSubscription(runtime);
 
     return this.agentResult(observer, input);
+  }
+
+  // The run's tool calls go to PowerLoom in one batch; a failure is logged and never changes the run's outcome.
+  private async saveToolCalls(info: AgentRunInfo, calls: RunToolCallRecorder): Promise<void> {
+    const saved = await sendToolCalls({ powerloomUrl: this.deps.powerloomUrl, vault: this.deps.docsVaultName, agentId: String(info.labels.agent ?? info.stage), runId: this.runId }, calls);
+
+    if (!saved.ok) {
+      console.error(`run ${this.runId}: tool calls not saved: ${saved.error}`);
+    }
   }
 
   // A continued run first rebuilds its draft from the earlier conversation, then opens with the continuation note. If the

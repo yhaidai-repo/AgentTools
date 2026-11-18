@@ -347,7 +347,7 @@ services:
     command: ["npm", "run", "proxy", "-w", "@powerloom/sandbox-service"]
     environment:
       SANDBOX_PROXY_SECRET: ${SANDBOX_PROXY_SECRET:-}
-      SANDBOX_PACKAGE_HOSTS: ${SANDBOX_PACKAGE_HOSTS:-api.nuget.org,registry.npmjs.org}
+      SANDBOX_PACKAGE_HOSTS: ${SANDBOX_PACKAGE_HOSTS:-api.nuget.org,registry.npmjs.org,deno.land,*.deno.land,jsr.io,*.jsr.io}
       SANDBOX_PROXY_PORT: "3128"
     networks: [default, sandbox-egress]
     restart: unless-stopped

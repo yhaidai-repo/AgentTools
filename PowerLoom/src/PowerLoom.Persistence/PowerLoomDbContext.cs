@@ -78,6 +78,8 @@ public partial class PowerLoomDbContext : DbContext
 
     public virtual DbSet<DataAccess> DataAccesses { get; set; }
 
+    public virtual DbSet<RunToolCall> RunToolCalls { get; set; }
+
     public virtual DbSet<LogEntry> LogEntries { get; set; }
 
     public virtual DbSet<TestCase> TestCases { get; set; }

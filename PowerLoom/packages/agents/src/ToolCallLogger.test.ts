@@ -39,6 +39,18 @@ describe("ToolCallLogger", () => {
     assert.deepEqual([entries[1].kind, entries[1].resource, entries[1].request, entries[1].outcome, entries[1].reason], ["other", "brand_new_tool", '{"anything":1}', "failed", "boom"]);
   });
 
+  it("scrubs a secret out of a failed call's reason and out of the request, in the data access log", async () => {
+    const { log, entries } = fakeLog();
+    const logger = new ToolCallLogger(log, context);
+
+    await logger.observe(call("c1", "brand_new_tool", { header: "Authorization: Basic dXNlcjpwYXNzd29yZDEyMw==" }));
+    await logger.observe(result("c1", "failed with https://user:hunter2pass@feed.example.com/x", true));
+
+    assert.doesNotMatch(JSON.stringify(entries), /dXNlcjpwYXNz|hunter2pass/);
+    assert.match(entries[0]!.reason!, /\[secret removed\]/);
+    assert.match(entries[0]!.request, /\[secret removed\]/);
+  });
+
   it("skips the outside-read tools, which log themselves, and names web and docs calls", async () => {
     const { log, entries } = fakeLog();
     const logger = new ToolCallLogger(log, context);

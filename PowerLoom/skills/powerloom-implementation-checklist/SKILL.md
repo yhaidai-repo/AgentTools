@@ -9,9 +9,9 @@ description: "How the PowerLoom implementation agent builds the approved plan of
 - Read `<implementation>`: only `outcome="approved"` builds. Replan: hand the changes to `planning` as written, nothing else. Blocked: write the reason and stop.
 - Read the plan (`PBI-<id>:plan` for a PBI; for a task, `.planning/` in the worktree is the plan `<implementation>` names) and `planning inspect`: which phases and plans are done (SUMMARY), which are next.
 - Note the build and test commands `<implementation>` names; with none configured, find the repo's own (solution, package scripts) and say so in the verdict.
-- `sandbox_open` and `sandbox_restore` once before the first execute-phase, so packages are restored before the executors build.
+- When you have `sandbox_open` and `sandbox_restore`, call them once before the first execute-phase, so packages are restored before the executors build. Without them, say so in your result as a limitation.
 - Builds and tests are plain Bash, from you and from GSD's executors: the shell runs them in the sandbox on a fresh sync of the worktree. Keep each a single command (or `cd <folder> && <command>`); a compound with other commands isn't routed.
-- A new NuGet package: `sandbox_restore` with `packages` first (the sandbox has no network otherwise), then the PackageReference in the worktree.
+- A new NuGet package, when you have `sandbox_restore`: it with `packages` first (the sandbox has no network otherwise), then the PackageReference in the worktree.
 - PowerLoom records each sandbox build and test: `write_implementation` refuses until the build command passed and the test command ran in this run. A restore or build failure the code can't fix ends the run blocked with the exact error, never a hand-over of unbuilt code; an earlier conversation's "feed unreachable" is retried, not assumed.
 
 ## Executing

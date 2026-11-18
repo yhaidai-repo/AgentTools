@@ -20,6 +20,7 @@ import { RestoreBudget } from "../restore/RestoreBudget";
 import { packageCacheSize } from "../restore/packageCacheSize";
 import { RestoreTracker } from "../restore/RestoreTracker";
 import { runWithStaleLockFallback } from "../restore/staleLockFile";
+import { runWithTransientRetry } from "../restore/runWithTransientRetry";
 import { ContainerExec } from "./ContainerExec";
 import { deadlineAfter, underTimeout } from "./execDeadlines";
 import { proxyTokenOf } from "@powerloom/sandbox";
@@ -30,7 +31,7 @@ const REPO_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const STEP_OUTPUT_CHARS = 8_000;
 const SETUP_DEADLINE_MS = 10 * 60_000;
 const SOURCES_DEADLINE_MS = 60_000;
-const EXTRACT_SCRIPT = `mkdir -p -- "$1" && tar -x -C "$1"`;
+const EXTRACT_SCRIPT = `mkdir -p -- "$1" && tar -x -i -C "$1"`;
 const NPMRC_SCRIPT = `cat > "$HOME/.npmrc"`;
 // A pass outlives its restore's time limit by this much, so a slow last step isn't cut off at the proxy.
 const PASS_MARGIN_MS = 5 * 60_000;
@@ -197,7 +198,7 @@ export class PackageRestore {
   private async runTrackedStep(exec: ContainerExec, step: RestoreStep, env: string[], tracker: RestoreTracker): Promise<RanStep> {
     tracker.stepStarted(step.label);
 
-    const ran = await runWithStaleLockFallback(step, (attempt) => this.runStep(exec, attempt, env, tracker));
+    const ran = await runWithStaleLockFallback(step, (attempt) => runWithTransientRetry(() => this.runStep(exec, attempt, env, tracker), { hasTimeFor: (waitMs) => tracker.budget.remainingMs() > waitMs }));
 
     tracker.stepEnded(ran.result);
 

@@ -15,7 +15,7 @@ const SERVICE_STOPPED_SANDBOX = /^The sandbox \S+ was stopped and removed/;
  *  the run ends. Any run with the shell grant gets one: the vault's `sandbox` integration flag gates only the tools. */
 export class RunSandboxHandle {
   /** What the run's sandbox tools share: the open sandbox, the repos in it, the repos restored. */
-  readonly state: RunSandbox = { info: null, repos: [], restored: [], copied: [], hasCopies: false };
+  readonly state: RunSandbox = { info: null, repos: [], restored: [], copied: [], hasCopies: false, submoduleNotes: [] };
   private identity: RunSandboxIdentity | null = null;
   private opening: Promise<SandboxAnswer<SandboxInfo>> | null = null;
   private mountedWorktree: RunWorktree | null = null;

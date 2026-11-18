@@ -3808,6 +3808,49 @@
         }
       }
     },
+    "/api/agent-runs/{runId}/tool-calls": {
+      "put": {
+        "tags": [
+          "PowerLoom.Features.Agents.ToolCalls.ToolCallsEndpoints"
+        ],
+        "summary": "PUT_api_agent_runs_runId_tool_calls",
+        "description": "PUT_api_agent_runs_runId_tool_calls",
+        "operationId": "PUT_api_agent_runs_runId_tool_calls",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveToolCallsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolCallsSaved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/agents/{agentId}/prompt-versions": {
       "post": {
         "tags": [
@@ -10492,6 +10535,37 @@
           }
         }
       },
+      "SaveToolCallsRequest": {
+        "required": [
+          "vault",
+          "agentId",
+          "calls"
+        ],
+        "type": "object",
+        "properties": {
+          "vault": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "agentId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "calls": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ToolCallEntry"
+            }
+          }
+        }
+      },
       "SaveUserNotesRequest": {
         "required": [
           "text",
@@ -11656,6 +11730,56 @@
           }
         }
       },
+      "ToolCallEntry": {
+        "required": [
+          "tool",
+          "ok",
+          "durationMs",
+          "error",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "ToolCallsSaved": {
+        "required": [
+          "stored"
+        ],
+        "type": "object",
+        "properties": {
+          "stored": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "TrashEntry": {
         "required": [
           "path",
@@ -11945,6 +12069,9 @@
     },
     {
       "name": "PowerLoom.Features.AiProviders.AiProvidersEndpoints"
+    },
+    {
+      "name": "PowerLoom.Features.Agents.ToolCalls.ToolCallsEndpoints"
     },
     {
       "name": "PowerLoom.Features.Agents.PromptVersions.PromptVersionsEndpoints"

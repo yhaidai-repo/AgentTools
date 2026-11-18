@@ -2,12 +2,13 @@ import type { AgentEvent } from "@agenttools/runtime";
 import type { DataAccessLog } from "./DataAccessLog";
 import type { OutsideAccessContext } from "./models/OutsideAccessContext";
 import { isOutsideTool } from "./outsideAccess";
+import { scrubSecrets } from "./secrets/secretPatterns";
 import { classifyToolCall } from "./toolKinds";
 
 type ToolCall = Extract<AgentEvent, { type: "tool_call" }>;
 type ToolResult = Extract<AgentEvent, { type: "tool_result" }>;
 
-// A failed result's text in the log, cut short.
+// A failed result's text in the log, scrubbed of anything that looks like a secret, then cut short (the request text is scrubbed too).
 const MAX_REASON_CHARS = 300;
 
 // Logs every tool call of a run from its events, so a tool added tomorrow is tracked without any wiring (user decision
@@ -48,13 +49,16 @@ export class ToolCallLogger {
     }
 
     this.pending.delete(result.callId);
-    await this.record(call, result.isError ? "failed" : "ok", result.isError ? result.output.slice(0, MAX_REASON_CHARS) : null, Buffer.byteLength(result.output, "utf8"), result.at);
+    await this.record(call, result.isError ? "failed" : "ok", result.isError ? scrubSecrets(result.output).slice(0, MAX_REASON_CHARS) : null, Buffer.byteLength(result.output, "utf8"), result.at);
   }
 
   private record(call: ToolCall, outcome: "ok" | "failed", reason: string | null, bytes: number, endedAt: Date): Promise<void> {
+    const classified = classifyToolCall(call.name, call.input);
+
     return this.log.record({
       ...this.context,
-      ...classifyToolCall(call.name, call.input),
+      ...classified,
+      request: scrubSecrets(classified.request),
       tool: call.name,
       outcome,
       reason,

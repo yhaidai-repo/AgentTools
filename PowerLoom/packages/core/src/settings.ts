@@ -249,8 +249,8 @@ export async function readWebSearchSettings(db: PowerLoomDb): Promise<WebSearchS
 
 // Configuration → Agents → Sandbox, per vault (PowerLoom's API saves it; the agent-runner reads it per run).
 export const SANDBOX_KEY = "sandbox";
-// The public registries only (user decision 2026-10-29); the runner adds the vault's own Azure DevOps feed hosts.
-export const DEFAULT_PACKAGE_HOSTS = ["api.nuget.org", "registry.npmjs.org"];
+// The public registries only (user decision 2026-10-29: NuGet and npm); Deno's std and JSR are in the default too, so a repo with a deno.json restores. The runner adds the vault's own Azure DevOps feed hosts.
+export const DEFAULT_PACKAGE_HOSTS = ["api.nuget.org", "registry.npmjs.org", "deno.land", "*.deno.land", "jsr.io", "*.jsr.io"];
 
 export async function readSandboxSettings(db: PowerLoomDb, vault: string): Promise<SandboxSettings> {
   const stored = await readValue<Partial<SandboxSettings>>(db, vaultSettingKey(vault, SANDBOX_KEY));

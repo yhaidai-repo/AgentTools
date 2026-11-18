@@ -6,6 +6,7 @@ import type { RunSandbox } from "./models/RunSandbox";
 import type { RunWorktree } from "./models/RunWorktree";
 import type { SandboxAccess } from "./models/SandboxAccess";
 import { snapshotOf } from "./repoSnapshot";
+import { recordSubmoduleNotes } from "./submoduleNotes";
 import { siblingNamesOf } from "./repoSetupLookup";
 import { failure } from "./sandboxResults";
 
@@ -51,11 +52,14 @@ async function holdSiblings(deps: AgentDeps, access: SandboxAccess, repos: RepoA
 async function copyAll(deps: AgentDeps, access: SandboxAccess, sandbox: RunSandbox, worktree: RunWorktree | null, folders: string[], repo: string): Promise<OutsideToolResult | null> {
   for (const folder of folders) {
     const isRepo = folder === repo;
-    const answer = await access.client.uploadRepo(sandbox.info!.id, folder, snapshotOf(deps.repoCache.root, isRepo ? worktree : null, folder), isRepo ? "your worktree" : `sibling of ${repo}`);
+    const snapshot = await snapshotOf(deps.repoCache.root, isRepo ? worktree : null, folder);
+    const answer = await access.client.uploadRepo(sandbox.info!.id, folder, snapshot.tar, isRepo ? "your worktree" : `sibling of ${repo}`);
 
     if (!answer.ok) {
       return failure(answer);
     }
+
+    recordSubmoduleNotes(sandbox, folder, snapshot.submodules);
 
     sandbox.copied.push(folder);
 

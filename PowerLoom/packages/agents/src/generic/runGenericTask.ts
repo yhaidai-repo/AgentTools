@@ -19,6 +19,7 @@ import { noteVault } from "../techWriter/taskVault";
 import { AgentToolset, grantedWriters } from "../toolset/AgentToolset";
 import { recordToolOffer } from "../toolset/recordToolOffer";
 import { toolsPromptSection } from "../toolset/toolsPromptSection";
+import { grantedNames, grantedPrompt } from "../grants/grantedPrompt";
 import type { GenericRun } from "./models/GenericRun";
 import { runContextBlock } from "./previousResult";
 import { runCapabilities, workspaceInput, writerWorkspace } from "./runWorkspace";
@@ -124,15 +125,17 @@ async function prepare(context: TaskContext, session: AgentRunSession, task: Ite
   const firstMessage = await buildFirstMessage(deps.db, task, run, await toolset.contextBlocks(), toolset.webDocumentsBlock());
   const tools = toolset.tools(firstMessage);
   const workspace = await writerWorkspace(writers, task);
+  const capabilities = runCapabilities(agent.capabilities, workspace);
+  const instructions = grantedPrompt(prompt.text, grantedNames(tools, capabilities));
 
   run.toolset = toolset;
   await recordToolOffer(deps.db, task.vault, agent.id, toolset.offered);
   await session.phase("first-message", { chars: firstMessage.length });
 
   return {
-    capabilities: runCapabilities(agent.capabilities, workspace),
+    capabilities,
     ...workspaceInput(workspace),
-    systemPrompt: [prompt.text, await environmentPromptSection(deps.docsRoot, deps.docsVaultName, agent.id), ...(await toolset.promptSections()), skills.promptSection, toolsPromptSection(tools)].filter(Boolean).join("\n\n"),
+    systemPrompt: [instructions, await environmentPromptSection(deps.docsRoot, deps.docsVaultName, agent.id), ...(await toolset.promptSections()), skills.promptSection, toolsPromptSection(tools)].filter(Boolean).join("\n\n"),
     firstMessage,
     tools,
     limits: { maxTurns: agent.limits.maxTurns, timeoutMs: agent.limits.timeoutMinutes * 60_000, maxToolCalls: numberOption(agent, "maxToolCalls", DEFAULT_MAX_TOOL_CALLS) },
