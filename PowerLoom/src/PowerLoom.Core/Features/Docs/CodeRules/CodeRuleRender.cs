@@ -9,6 +9,8 @@ public static partial class CodeRuleRender
     public const string RepoScope = "repo";
     public const string GlobalScope = "global";
 
+    public const string OneRuleOnePlaceMarker = "**One rule, one place:**";
+
     private const int MinFence = 3;
 
     public static string Header(string scope, string subject, string today)
@@ -28,7 +30,16 @@ public static partial class CodeRuleRender
             $"# {title}",
             "",
             $"What every review, plan and implementation for {reach} follows, by category. Better Review adds a **decision** when you decline a fix and it accepts your reason, and a **lesson** when another reviewer caught something it missed; the same rule learned again gets the new thread in its Source.",
-            "Edit a rule here as you like; retire one with `[RESOLVED]` in its heading or `> **Retired**` as its status line.");
+            "Edit a rule here as you like; retire one with `[RESOLVED]` in its heading or `> **Retired**` as its status line.",
+            OneRuleOnePlace(scope));
+    }
+
+    // A global rule is never repeated in a repo's note; this line tells every writer so, in both kinds of note.
+    public static string OneRuleOnePlace(string scope)
+    {
+        return scope == GlobalScope
+            ? $"{OneRuleOnePlaceMarker} a rule that holds for every repo of this vault goes here, and no repo's note repeats it."
+            : $"{OneRuleOnePlaceMarker} a rule that holds for every repo of this vault belongs in `code-rules/global.md`. Read the global rules before adding one here, and never repeat a global rule in this note.";
     }
 
     public static string Section(CodeRuleDraftRequest draft)
@@ -40,20 +51,26 @@ public static partial class CodeRuleRender
 
     public static string Rule(string id, CodeRuleDraftRequest draft, string today)
     {
-        var record = string.Join("\n",
+        var lines = new List<string>
+        {
             $"### {id} {OneLine(draft.Rule)}",
             $"> **Active** · {draft.Kind} · Created: {today}",
             $"- Applies to: {OneLine(draft.AppliesTo)}",
             $"- Why: {OneLine(draft.Reason)}",
             $"- Source: {OneLine(draft.Source)}",
-            $"- Quote: {OneLine(draft.SourceText)}");
+        };
+
+        if (!string.IsNullOrWhiteSpace(draft.SourceText))
+            lines.Add($"- Quote: {OneLine(draft.SourceText)}");
+
+        var record = string.Join("\n", lines);
 
         return draft.Example is null ? record : $"{record}\n\n{Example(draft.Example)}";
     }
 
     public static string OneLine(string text) => NewLines().Replace(text.Trim(), " ");
 
-    private static string Example(CodeRuleExampleRequest example)
+    public static string Example(CodeRuleExampleRequest example)
     {
         var blocks = new List<string> { "**Example**", Block("Do", example.Language, example.Do) };
 

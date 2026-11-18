@@ -26,6 +26,7 @@ Every rule you give has:
 - `category`: the section it goes under. Take a starter category or one the notes have (the categories of `<code-rules>`). Only when none fits, name a new one and give `category_reason`, one sentence that goes in the note.
 - `scope`: `repo` (the default) for what holds in this repo; `global` only for what holds in every codebase of the team (a security habit, a naming convention across repos). When unsure, repo.
 - `example`: a few lines of Do (and Don't) code, only when seeing the code makes the rule clearer than the sentence; never a copy of the PR's code.
+One rule, one place: a global rule is never repeated in a repo's note. Before you give a `repo` rule, read the global rules (`<code-rules>`, `read_code_rules`): if an active global rule already says it, add nothing; if what you learned holds for every repo, give it with `scope` `global`. A repo rule is only for what is specific to this repo.
 A rule is one short instruction that holds beyond this PR. Don't add one that only restates this PR's fix. To add a source to a known rule, repeat its rule and applies_to word for word; a near copy is refused.
 
 ## Replies to other reviewers

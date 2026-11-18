@@ -1376,6 +1376,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vaults/{vault}/code-rules/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_code_rules_add
+         * @description POST_api_vaults_vault_code_rules_add
+         */
+        post: operations["POST_api_vaults_vault_code_rules_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/code-rules/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_code_rules_update
+         * @description POST_api_vaults_vault_code_rules_update
+         */
+        post: operations["POST_api_vaults_vault_code_rules_update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/code-rules/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_code_rules_retire
+         * @description POST_api_vaults_vault_code_rules_retire
+         */
+        post: operations["POST_api_vaults_vault_code_rules_retire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/code-rules/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_code_rules_promote
+         * @description POST_api_vaults_vault_code_rules_promote
+         */
+        post: operations["POST_api_vaults_vault_code_rules_promote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dead-letters": {
         parameters: {
             query?: never;
@@ -2750,6 +2830,16 @@ export interface components {
             target: null | string;
             secret: null | string;
         };
+        AddCodeRuleRequest: {
+            scope: string;
+            repo: null | string;
+            category: string;
+            rule: string;
+            appliesTo: string;
+            why: string;
+            source: string;
+            example: null | components["schemas"]["CodeRuleExampleRequest"];
+        };
         AddGoogleDriveFolderRequest: {
             folder: string;
         };
@@ -2889,6 +2979,11 @@ export interface components {
             assumptions: null | string[];
             toFill: null | string[];
             source: string;
+        };
+        ChangedCodeRule: {
+            path: string;
+            id: string;
+            change: string;
         };
         ChangedFact: {
             path: string;
@@ -3515,6 +3610,26 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        PromoteCodeRulesRequest: {
+            category: string;
+            rule: string;
+            appliesTo: string;
+            why: string;
+            source: null | string;
+            example: null | components["schemas"]["CodeRuleExampleRequest"];
+            rules: components["schemas"]["PromotedRepoRule"][];
+        };
+        PromotedCodeRules: {
+            path: string;
+            id: string;
+            retired: string[];
+            trimmed: string[];
+        };
+        PromotedRepoRule: {
+            repo: string;
+            id: string;
+            repoPart: null | string;
+        };
         ProposeFactRequest: {
             project: string;
             claim: string;
@@ -3617,6 +3732,12 @@ export interface components {
         };
         RestoreRequest: {
             hash: string;
+        };
+        RetireCodeRuleRequest: {
+            repo: null | string;
+            id: string;
+            reason: string;
+            replacedBy: null | string;
         };
         ReviewFixResult: {
             taskId: string;
@@ -4129,6 +4250,15 @@ export interface components {
         UncheckedFact: {
             path: string;
             id: string;
+        };
+        UpdateCodeRuleRequest: {
+            repo: null | string;
+            id: string;
+            rule: null | string;
+            appliesTo: null | string;
+            why: null | string;
+            example: null | components["schemas"]["CodeRuleExampleRequest"];
+            changeReason: string;
         };
         VaultStatus: {
             name: string;
@@ -6265,6 +6395,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppendedCodeRules"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_code_rules_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddCodeRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedCodeRule"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_code_rules_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCodeRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedCodeRule"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_code_rules_retire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetireCodeRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedCodeRule"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_code_rules_promote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoteCodeRulesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotedCodeRules"];
                 };
             };
             /** @description Bad Request */

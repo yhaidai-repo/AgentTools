@@ -5,6 +5,7 @@ import { agentWorkPort } from "./agentWorkPort";
 import { diagnosticsPort } from "./diagnosticsPort";
 import { flowWorkPort } from "./flowWorkPort";
 import { captureWorkPort } from "./captureWorkPort";
+import { codeRulesWorkPort } from "./codeRulesWorkPort";
 import { pbiWorkPort } from "./pbiWorkPort";
 import { powerloomFailure, problemDetail } from "./powerloomFailure";
 import { reviewWorkPort } from "./reviewWorkPort";
@@ -19,6 +20,7 @@ export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
     ...reviewWorkPort(powerloom),
     ...vaultWorkPort(powerloom),
     ...captureWorkPort(powerloom),
+    ...codeRulesWorkPort(powerloom),
     ...agentWorkPort(powerloom),
     ...diagnosticsPort(powerloom),
     ...flowWorkPort(powerloom),

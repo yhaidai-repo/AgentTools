@@ -135,7 +135,8 @@ A flow is agent nodes and the calls between them, with no trigger node (the sync
 ## Code rules
 The vault keeps the team's code rules in `code-rules/`: one note per repo (`code-rules/<repo>.md`, rules `RV-nnn`) and `code-rules/global.md` for every repo of the vault (`GR-nnn`): `### RV-nnn <instruction>` under `## <Category>` sections. Better Review writes rules from what a review learns (a fix you declined with a reason it accepted, a point another reviewer caught that it missed); edit or retire them in the note (`[RESOLVED]` in the heading, or a status other than Active); the record format is in `docs/code-rules.md`. The notes that were `review-rules/<repo>.md` moved here at startup, under `## General`, with their ids.
 - Before you plan, code or review in a repo, read its rules: `codeRules_read` with `{"repos": ["<repo>"]}` (reads this chat's vault: the active rules of those repos and the global ones; `category` or a file's `path` narrows them).
-- `codeRules_check` (read-only) finds the same rule kept twice, rules that may contradict each other (the global ones included) and, with a coding skill named, the rules that skill doesn't cite yet.
+- `codeRules_check` (read-only) finds the same rule kept twice, a repo rule that repeats a global one (`repeatsOfGlobal`: fix it), rules that may contradict each other (the global ones included) and, with a coding skill named, the rules that skill doesn't cite yet.
+- One rule, one place: a rule that holds for every repo goes in `code-rules/global.md` and is never repeated in a repo's note. Read the global rules before adding a repo rule.
 - Better Review also writes a suggested reply to another reviewer's comment when the decision is not to fix it; it is stored with the review for you to copy, nothing is posted to Azure DevOps.
 
 ## Tools that change PowerLoom (ask first)
@@ -159,6 +160,7 @@ The vault keeps the team's code rules in `code-rules/`: one note per repo (`code
 | `operations_saveSettings` | PowerLoom's global operational settings, for every vault: parallel runs, log retention days, Local SQL server memory, chat session idle minutes, the PowerLoom-wide sensitive data types |
 | `browser_saveSettings` | the vault's Browser integration: whether agents get the browser, and the origins it may reach |
 | `sensitive_saveSettings` | the sensitive data types the vault hides in screenshots and GIFs, on top of the PowerLoom-wide ones (server-names, hostnames, real-names, secrets, addresses: all hidden unless `operations_saveSettings` unticks some; secrets is always hidden) |
+| `codeRules_add`, `codeRules_update`, `codeRules_retire`, `codeRules_promote` | adds a code rule (a repo's, or global for every repo; a repo rule that repeats an active global one is refused), edits one, retires one (replaced by another rule, or resolved), promotes repo rules to one new global rule (the repo copies are retired or trimmed). Ask for the scope, category, rule, where it applies, why and its source; show the final text first (always this chat's vault) |
 | `vault_capture` | saves verified facts this vault lacks as a draft in draft/, for a person to verify and merge (always this chat's vault) |
 | `register_add`, `register_close` | records an open question, a known issue or a fact (with the user's yes already in this chat) in a project's register; closes a record the user settled, or retires a fact (always this chat's vault) |
 | `fact_saveSettings` | sets the vault's default re-check period for facts, in days (90 unless set); the vault review leaves a fact alone for that long |

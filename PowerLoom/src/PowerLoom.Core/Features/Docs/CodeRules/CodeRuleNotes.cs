@@ -32,6 +32,14 @@ public static partial class CodeRuleNotes
 
     public static string KeyOf(string title, string appliesTo) => $"{Normalised(title)}|{Normalised(appliesTo)}";
 
+    // The active rule that is the same as this instruction and applies-to, if any.
+    public static CodeRuleRecord? ActiveSame(IReadOnlyList<CodeRuleRecord> rules, string title, string appliesTo)
+    {
+        var key = KeyOf(CodeRuleRender.OneLine(title), CodeRuleRender.OneLine(appliesTo));
+
+        return rules.FirstOrDefault(rule => rule.Active && KeyOf(rule.Title, rule.AppliesTo) == key);
+    }
+
     private static AddedCodeRule AddRule(string text, string scope, CodeRuleDraftRequest draft, string today, string eol)
     {
         var marker = string.IsNullOrEmpty(draft.Identity) ? "" : $"<!-- powerloom-rule:{draft.Identity} -->";
@@ -41,8 +49,7 @@ public static partial class CodeRuleNotes
         if (published is not null)
             return new AddedCodeRule(text, published.Id);
 
-        var key = KeyOf(CodeRuleRender.OneLine(draft.Rule), CodeRuleRender.OneLine(draft.AppliesTo));
-        var same = rules.FirstOrDefault(rule => rule.Active && KeyOf(rule.Title, rule.AppliesTo) == key);
+        var same = ActiveSame(rules, draft.Rule, draft.AppliesTo);
 
         return same is not null ? new AddedCodeRule(WithSource(text, same, draft.Source, marker, eol), same.Id) : WithNewRule(text, scope, rules, draft, today, marker, eol);
     }

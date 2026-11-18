@@ -3179,6 +3179,214 @@
         }
       }
     },
+    "/api/vaults/{vault}/code-rules/add": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Docs.CodeRules.CodeRulesEndpoint"
+        ],
+        "summary": "POST_api_vaults_vault_code_rules_add",
+        "description": "POST_api_vaults_vault_code_rules_add",
+        "operationId": "POST_api_vaults_vault_code_rules_add",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCodeRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedCodeRule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/code-rules/update": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Docs.CodeRules.CodeRulesEndpoint"
+        ],
+        "summary": "POST_api_vaults_vault_code_rules_update",
+        "description": "POST_api_vaults_vault_code_rules_update",
+        "operationId": "POST_api_vaults_vault_code_rules_update",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCodeRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedCodeRule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/code-rules/retire": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Docs.CodeRules.CodeRulesEndpoint"
+        ],
+        "summary": "POST_api_vaults_vault_code_rules_retire",
+        "description": "POST_api_vaults_vault_code_rules_retire",
+        "operationId": "POST_api_vaults_vault_code_rules_retire",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetireCodeRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedCodeRule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/code-rules/promote": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Docs.CodeRules.CodeRulesEndpoint"
+        ],
+        "summary": "POST_api_vaults_vault_code_rules_promote",
+        "description": "POST_api_vaults_vault_code_rules_promote",
+        "operationId": "POST_api_vaults_vault_code_rules_promote",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoteCodeRulesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotedCodeRules"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dead-letters": {
       "get": {
         "tags": [
@@ -6309,6 +6517,55 @@
           }
         }
       },
+      "AddCodeRuleRequest": {
+        "required": [
+          "scope",
+          "repo",
+          "category",
+          "rule",
+          "appliesTo",
+          "why",
+          "source",
+          "example"
+        ],
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "repo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "category": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "appliesTo": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "example": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CodeRuleExampleRequest"
+              }
+            ]
+          }
+        }
+      },
       "AddGoogleDriveFolderRequest": {
         "required": [
           "folder"
@@ -6887,6 +7144,25 @@
             }
           },
           "source": {
+            "type": "string"
+          }
+        }
+      },
+      "ChangedCodeRule": {
+        "required": [
+          "path",
+          "id",
+          "change"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "change": {
             "type": "string"
           }
         }
@@ -9435,6 +9711,105 @@
           }
         }
       },
+      "PromoteCodeRulesRequest": {
+        "required": [
+          "category",
+          "rule",
+          "appliesTo",
+          "why",
+          "source",
+          "example",
+          "rules"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "appliesTo": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "example": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CodeRuleExampleRequest"
+              }
+            ]
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromotedRepoRule"
+            }
+          }
+        }
+      },
+      "PromotedCodeRules": {
+        "required": [
+          "path",
+          "id",
+          "retired",
+          "trimmed"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "retired": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "trimmed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PromotedRepoRule": {
+        "required": [
+          "repo",
+          "id",
+          "repoPart"
+        ],
+        "type": "object",
+        "properties": {
+          "repo": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "repoPart": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ProposeFactRequest": {
         "required": [
           "project",
@@ -9860,6 +10235,35 @@
         "properties": {
           "hash": {
             "type": "string"
+          }
+        }
+      },
+      "RetireCodeRuleRequest": {
+        "required": [
+          "repo",
+          "id",
+          "reason",
+          "replacedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "repo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "replacedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -11973,6 +12377,60 @@
             "type": "string"
           },
           "id": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateCodeRuleRequest": {
+        "required": [
+          "repo",
+          "id",
+          "rule",
+          "appliesTo",
+          "why",
+          "example",
+          "changeReason"
+        ],
+        "type": "object",
+        "properties": {
+          "repo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "rule": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appliesTo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "why": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "example": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CodeRuleExampleRequest"
+              }
+            ]
+          },
+          "changeReason": {
             "type": "string"
           }
         }

@@ -75,6 +75,10 @@ export { clearProviderLimitCommand } from "./commands/clearProviderLimitCommand"
 export { runAgentCommand } from "./commands/runAgentCommand";
 export { createReviewFixTaskCommand } from "./commands/createReviewFixTaskCommand";
 export { readCodeRulesCommand } from "./commands/readCodeRulesCommand";
+export { addCodeRuleCommand } from "./commands/addCodeRuleCommand";
+export { updateCodeRuleCommand } from "./commands/updateCodeRuleCommand";
+export { retireCodeRuleCommand } from "./commands/retireCodeRuleCommand";
+export { promoteCodeRulesCommand } from "./commands/promoteCodeRulesCommand";
 export type { CodeRulesRead } from "./models/CodeRulesRead";
 export { saveAgentsGlobalCommand } from "./commands/saveAgentsGlobalCommand";
 export { saveFrameworkCommand } from "./commands/saveFrameworkCommand";
@@ -372,6 +376,14 @@ export type { ProposedFact } from "./models/ProposedFact";
 export type { DueFacts } from "./models/DueFacts";
 export type { AgentWorkPort } from "./models/AgentWorkPort";
 export type { CaptureWorkPort } from "./models/CaptureWorkPort";
+export type { CodeRulesWorkPort } from "./models/CodeRulesWorkPort";
+export type { AddCodeRuleInput } from "./models/AddCodeRuleInput";
+export type { UpdateCodeRuleInput } from "./models/UpdateCodeRuleInput";
+export type { RetireCodeRuleInput } from "./models/RetireCodeRuleInput";
+export type { PromoteCodeRulesInput } from "./models/PromoteCodeRulesInput";
+export type { PromotedRepoRule } from "./models/PromotedRepoRule";
+export type { ChangedCodeRule } from "./models/ChangedCodeRule";
+export type { PromotedCodeRules } from "./models/PromotedCodeRules";
 export * from "./logs";
 
 export * from "./demonstrations/request";
