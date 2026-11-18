@@ -6,6 +6,7 @@ import type { AgentDeps } from "./models/AgentDeps";
 import type { AgentRunInfo } from "./models/AgentRunInfo";
 import type { AgentRunInput } from "./models/AgentRunInput";
 import type { AgentRunResult } from "./models/AgentRunResult";
+import { sessionPlan } from "./agentSessions/sessionPlan";
 import { isEarlyStop } from "./limits/earlyStops";
 import { limitEnd, limitReasonFor } from "./limits/providerLimit";
 import { withPbiContext } from "./pbiContext/withPbiContext";
@@ -35,6 +36,8 @@ export class AgentRunSession {
   private seq = 0;
   private currentPhase = "start";
   private observer: RunObserver | null = null;
+  /** What the run's agent sessions cost; counted in its budget with its own usage. */
+  private sessionUsd = 0;
   private tracker: UsageTracker;
   private trace: TraceRecorder;
   private readonly provider: string;
@@ -56,10 +59,10 @@ export class AgentRunSession {
   }
 
   static async begin(deps: AgentDeps, info: AgentRunInfo): Promise<AgentRunSession> {
-    const plan = await planConversation(deps, info);
+    const plan = info.agentSession ? await sessionPlan(deps, info, info.agentSession) : await planConversation(deps, info);
     const [row] = await deps.db
       .insert(agentRun)
-      .values({ stage: info.stage, pbiId: info.pbiId, itemId: info.itemId, promptVersion: info.promptVersion, model: info.model.model, conversationId: plan.id, continuesRunId: plan.continues?.id ?? null })
+      .values({ stage: info.stage, pbiId: info.pbiId, itemId: info.itemId, promptVersion: info.promptVersion, model: info.model.model, conversationId: plan.id, continuesRunId: plan.continues?.id ?? null, parentRunId: info.agentSession?.parentRunId ?? null })
       .returning({ id: agentRun.id });
     const session = new AgentRunSession(deps, row.id, info, plan);
 
@@ -104,9 +107,24 @@ export class AgentRunSession {
     return { ...final, costUsd: record.costUsd };
   }
 
-  /** What the run has cost so far, from the usage events seen; the budget notes show it to the agent. */
+  /** What the run has cost so far, from the usage events seen and the agent sessions it made; the budget notes show it to the agent. */
   get spentUsd(): number {
-    return this.tracker.costUsd;
+    return this.tracker.costUsd + this.sessionUsd;
+  }
+
+  /** What the agent sessions this run started cost in all (their own runs hold their usage records). */
+  get agentSessionsCostUsd(): number {
+    return this.sessionUsd;
+  }
+
+  /** The provider conversation this run writes (null when the runtime keeps none): an agent session's follow-up continues it. */
+  get conversationId(): string | null {
+    return this.plan.id;
+  }
+
+  /** An agent session the run made ended: its cost counts in this run's budget (the agent session's own run has its usage record). */
+  addSessionCost(usd: number): void {
+    this.sessionUsd += usd;
   }
 
   get providerCostUsd(): number | null {
@@ -116,7 +134,7 @@ export class AgentRunSession {
   private async runAgent(info: AgentRunInfo, input: AgentRunInput): Promise<AgentRunResult> {
     const guard = new BudgetGuard({ perRunUsd: input.perRunBudgetUsd, daily: [] }, this.deps.usageStore);
     const tools = new ToolCallLogger(this.deps.accessLog, { vault: this.deps.docsVaultName, agentId: String(info.labels.agent ?? info.stage), runId: this.runId, owner: stackOwner(this.runId), taskId: info.itemId ?? null, pbiId: info.pbiId });
-    const observer = new RunObserver(this.tracker, guard, (event) => this.record(event), tools);
+    const observer = new RunObserver(this.tracker, guard, (event) => this.record(event), tools, () => this.sessionUsd);
 
     const runtime = this.deps.runtimes.get(info.model.provider);
     const opening = await this.opening(runtime.conversations, input, info);
@@ -166,6 +184,10 @@ export class AgentRunSession {
   private async opening(conversations: ConversationStore | null, input: AgentRunInput, info: AgentRunInfo): Promise<RunOpening> {
     const fresh = { firstMessage: input.firstMessage, conversation: this.plan.id ? { id: this.plan.id, continues: null } : undefined };
     const previous = this.plan.continues;
+
+    if (info.agentSession) {
+      return { firstMessage: input.firstMessage, conversation: this.plan.id ? { id: this.plan.id, continues: previous?.conversationId ?? null } : undefined };
+    }
 
     if (!previous || !conversations || !this.plan.id) {
       return fresh;

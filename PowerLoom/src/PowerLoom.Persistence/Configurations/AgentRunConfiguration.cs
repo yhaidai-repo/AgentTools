@@ -19,9 +19,12 @@ public partial class AgentRunConfiguration : IEntityTypeConfiguration<AgentRun>
 
         entity.HasIndex(e => e.ItemId, "agent_run_item_idx");
 
+        entity.HasIndex(e => e.ParentRunId, "agent_run_parent_idx");
+
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.ContinuesRunId).HasColumnName("continues_run_id");
         entity.Property(e => e.ConversationId).HasColumnName("conversation_id");
+        entity.Property(e => e.ParentRunId).HasColumnName("parent_run_id");
         entity.Property(e => e.EndedAt).HasColumnName("ended_at");
         entity.Property(e => e.Error).HasColumnName("error");
         entity.Property(e => e.Input).HasColumnName("input");
@@ -43,6 +46,11 @@ public partial class AgentRunConfiguration : IEntityTypeConfiguration<AgentRun>
         entity.HasOne(d => d.ContinuesRun).WithMany(p => p.ContinuedBy)
             .HasForeignKey(d => d.ContinuesRunId)
             .HasConstraintName("agent_run_continues_run_id_agent_run_id_fk");
+
+        entity.HasOne(d => d.ParentRun).WithMany(p => p.ChildRuns)
+            .HasForeignKey(d => d.ParentRunId)
+            .OnDelete(DeleteBehavior.Cascade)
+            .HasConstraintName("agent_run_parent_run_id_agent_run_id_fk");
 
         entity.HasOne(d => d.Pbi).WithMany(p => p.AgentRuns)
             .HasForeignKey(d => d.PbiId)

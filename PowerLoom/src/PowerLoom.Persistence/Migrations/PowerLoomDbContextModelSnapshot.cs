@@ -157,6 +157,10 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("outputs");
 
+                    b.Property<long?>("ParentRunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("parent_run_id");
+
                     b.Property<int?>("PbiId")
                         .HasColumnType("integer")
                         .HasColumnName("pbi_id");
@@ -180,6 +184,8 @@ namespace PowerLoom.Persistence.Migrations
                         .HasName("agent_run_pkey");
 
                     b.HasIndex(new[] { "ItemId" }, "agent_run_item_idx");
+
+                    b.HasIndex(new[] { "ParentRunId" }, "agent_run_parent_idx");
 
                     b.HasIndex(new[] { "PbiId" }, "agent_run_pbi_idx");
 
@@ -2755,6 +2761,12 @@ namespace PowerLoom.Persistence.Migrations
                         .HasForeignKey("ItemId")
                         .HasConstraintName("agent_run_item_id_local_item_id_fk");
 
+                    b.HasOne("PowerLoom.Persistence.Entities.AgentRun", "ParentRun")
+                        .WithMany("ChildRuns")
+                        .HasForeignKey("ParentRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("agent_run_parent_run_id_agent_run_id_fk");
+
                     b.HasOne("PowerLoom.Persistence.Entities.WorkItem", "Pbi")
                         .WithMany("AgentRuns")
                         .HasForeignKey("PbiId")
@@ -2763,6 +2775,8 @@ namespace PowerLoom.Persistence.Migrations
                     b.Navigation("ContinuesRun");
 
                     b.Navigation("Item");
+
+                    b.Navigation("ParentRun");
 
                     b.Navigation("Pbi");
                 });
@@ -3281,6 +3295,8 @@ namespace PowerLoom.Persistence.Migrations
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.AgentRun", b =>
                 {
+                    b.Navigation("ChildRuns");
+
                     b.Navigation("ContinuedBy");
 
                     b.Navigation("Designs");

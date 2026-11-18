@@ -13,6 +13,7 @@ import type { Outcome } from "../models/Outcome";
 import type { UpdateAgentInput } from "../models/UpdateAgentInput";
 
 const CRON = /^(\S+\s+){4}\S+$/;
+const AGENT_ID = /^[a-z][a-z0-9-]*$/;
 // A built-in task type or a new one the agent brings (user decision 2026-10-24).
 const TASK_TYPE = z.string().trim().regex(TASK_TYPE_PATTERN, "a task type: lower-case letters, digits and dashes");
 
@@ -31,6 +32,7 @@ const input = z.object({
   skills: z.array(z.string().trim().min(1)).optional().describe("The skills the agent may load (existing names)"),
   options: z.record(z.string(), z.number()).optional().describe("Option values, merged over the current ones (keys as agent_get lists them)"),
   canAssign: z.array(TASK_TYPE).optional().describe("The task types the agent may hand on"),
+  canStartAgents: z.array(z.string().trim().regex(AGENT_ID, "an agent id")).optional().describe("The agents this agent may start live sessions with (start_agent, send_to_agent, agent_status, stop_agent)"),
   handles: z.array(TASK_TYPE).optional().describe("The task types the agent takes"),
   waitFor: z.array(z.string().trim().min(1)).optional().describe("What the agent waits for before it starts"),
   prompt: z.string().optional().describe("The whole prompt; a text equal to the shipped file puts the agent back on the file"),
@@ -127,6 +129,7 @@ function applyChanges(current: AgentDefinition, input: UpdateAgentInput): AgentD
     skills: input.skills ?? current.skills,
     options: { ...current.options, ...(input.options ?? {}) },
     canAssign: input.canAssign ?? current.canAssign,
+    canStartAgents: input.canStartAgents ?? current.canStartAgents ?? [],
     handles: input.handles ?? current.handles,
     waitFor: input.waitFor ?? current.waitFor,
     prompt: input.prompt ?? current.prompt ?? "",

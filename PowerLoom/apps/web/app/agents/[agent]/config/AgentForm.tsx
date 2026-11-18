@@ -10,6 +10,7 @@ import { FormPicker } from "@/components/FormPicker";
 import { SwitchField } from "@/components/SwitchField";
 import type { ActionResult } from "@/models/ActionResult";
 import type { SkillFolder } from "@/models/SkillFolder";
+import type { SessionChoice } from "@/models/SessionChoice";
 import type { TaskTypeChoices } from "@/models/TaskTypeChoices";
 import { createAgentAction, saveAgentAction } from "../../configActions";
 import { IdentitySection } from "./IdentitySection";
@@ -32,6 +33,8 @@ interface AgentFormProps {
   skillFolders: SkillFolder[];
   blockerKinds: BlockerKind[];
   taskTypes: TaskTypeChoices;
+  /** The agents it could be allowed to start (every other agent); none on the New agent page. */
+  startable?: SessionChoice[];
   /** This agent's finished runs today, what its daily budget counts. */
   spentTodayUsd: number;
   estimatedRuns: number;
@@ -49,7 +52,7 @@ interface AgentFormProps {
 // like New PBI (user decision 2026-10-18): who it is, how it runs, its limits and access on the left; its place in the
 // pipeline, prompt, skills and options on the right; Save in a bar that stays on screen. The New agent page is the same
 // form on the template's defaults (user decision 2026-10-24).
-export function AgentForm({ agent, catalog, skills, skillFolders, blockerKinds, taskTypes, spentTodayUsd, estimatedRuns, removable, promptFile, promptVersions, isNew = false }: AgentFormProps) {
+export function AgentForm({ agent, catalog, skills, skillFolders, blockerKinds, taskTypes, startable = [], spentTodayUsd, estimatedRuns, removable, promptFile, promptVersions, isNew = false }: AgentFormProps) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(isNew ? createAgentAction : saveAgentAction, null);
 
   return (
@@ -63,7 +66,7 @@ export function AgentForm({ agent, catalog, skills, skillFolders, blockerKinds, 
         </div>
         <div>
           <ShippedNoteLine note={agent.shipped?.note} />
-          <PipelineFields agent={agent} blockerKinds={blockerKinds} taskTypes={taskTypes} />
+          <PipelineFields agent={agent} blockerKinds={blockerKinds} taskTypes={taskTypes} startable={startable} />
           <PromptField stored={agent.prompt ?? ""} storedVersion={agent.promptVersion ?? 0} file={promptFile} versions={promptVersions} hint={<><code>{"{{framework}}"}</code> pulls in the <a href="/settings?tab=agents">shared framework</a>; the run&apos;s vault adds its <code>ENVIRONMENT.md</code> rules.</>} />
           <SkillsField agentId={agent.id} selected={agent.skills} catalog={skills} folders={skillFolders} />
           <NewSkillFields suggestedName={isNew ? "" : `${agent.id}-checklist`} />

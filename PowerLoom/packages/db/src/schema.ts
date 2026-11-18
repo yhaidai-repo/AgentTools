@@ -202,6 +202,8 @@ export const agentRun = pgTable("agent_run", {
   // The provider conversation this run wrote (kept so the task's next run can continue it) and the run it continued.
   conversationId: uuid("conversation_id"),
   continuesRunId: bigint("continues_run_id", { mode: "number" }).references((): AnyPgColumn => agentRun.id),
+  // An agent session (a worker's short live sub-run) names the run of the agent that asked; null for every other run.
+  parentRunId: bigint("parent_run_id", { mode: "number" }).references((): AnyPgColumn => agentRun.id, { onDelete: "cascade" }),
     commitRootRunId: bigint("commit_root_run_id", { mode: "number" }),
     commitStartedAt: ts("commit_started_at"),
     commitCompletedAt: ts("commit_completed_at"),
@@ -209,6 +211,7 @@ export const agentRun = pgTable("agent_run", {
   index("agent_run_stage_started_idx").on(t.stage, t.startedAt),
   index("agent_run_pbi_idx").on(t.pbiId),
   index("agent_run_item_idx").on(t.itemId),
+  index("agent_run_parent_idx").on(t.parentRunId),
 ]);
 
 // Tasks, questions, results. Ids: RT-/AT-/DT-/HT-/Q-/RR-<adoId>-<nnn>. Items assigned to `agent:<id>` are agent tasks the worker dispatches.

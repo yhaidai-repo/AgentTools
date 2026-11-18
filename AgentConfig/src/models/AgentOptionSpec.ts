@@ -7,4 +7,8 @@ export interface AgentOptionSpec {
   description: string;
   min: number;
   max: number;
+  /** The value the code uses while the definition holds none; shown instead of the minimum. */
+  default?: number;
+  /** The form's step; 1 when left out (decimals need it). */
+  step?: number;
 }

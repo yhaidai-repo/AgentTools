@@ -3,7 +3,8 @@ import type { ResultDraft } from "./models/ResultDraft";
 
 export interface ResultTarget {
   runId: number;
-  taskId: string;
+  /** Null for an agent session's answer: it has no task. */
+  taskId: string | null;
   pbiId: number | null;
   agent: string;
 }

@@ -13,7 +13,7 @@ export function OptionsFields({ agent }: { agent: AgentDefinition }) {
       {agent.optionSpecs.map((spec) => (
         <label key={spec.key} className="option-row">
           <span className="option-text">{spec.label}<small>{spec.min}–{spec.max} · {spec.description}</small></span>
-          <input name={`option:${spec.key}`} type="number" min={spec.min} max={spec.max} step={1} defaultValue={valueOf(agent, spec.key, spec.min)} required />
+          <input name={`option:${spec.key}`} type="number" min={spec.min} max={spec.max} step={spec.step ?? 1} defaultValue={valueOf(agent, spec.key, spec.default ?? spec.min)} required />
         </label>
       ))}
     </section>
@@ -21,7 +21,7 @@ export function OptionsFields({ agent }: { agent: AgentDefinition }) {
 }
 
 // An option the definition doesn't hold yet (a spec added after the agent was saved, or an agent copied from one without
-// it) shows the range's minimum: an empty required field would block the whole form silently.
+// it) shows the value the code uses (the range's minimum when the spec names none): an empty required field would block the whole form silently.
 function valueOf(agent: AgentDefinition, key: string, fallback: number): number {
   const value = agent.options[key];
 

@@ -1,6 +1,7 @@
 import type { StoredTraceEvent, UsageRecord } from "@agenttools/usage";
 import type { ConversationFacts } from "./ConversationFacts";
 import type { RunCaptureView } from "./RunCaptureView";
+import type { RunAgentSessionView } from "./RunAgentSessionView";
 import type { RunFailureReportView } from "./RunFailureReportView";
 import type { RunListRow } from "./RunListRow";
 import type { RunOutputsView } from "./RunOutputsView";
@@ -18,4 +19,6 @@ export interface RunPageData {
   outputs: RunOutputsView;
   captures: RunCaptureView[];
   reports: RunFailureReportView[];
+  /** What the run asked other agents live, oldest first. */
+  agentSessions: RunAgentSessionView[];
 }

@@ -36,9 +36,16 @@ public partial class AgentRun
 
     public long? ContinuesRunId { get; set; }
 
+    // An agent session turn (a worker's short live sub-run) names the run of the agent that asked; null for every other run.
+    public long? ParentRunId { get; set; }
+
     public virtual AgentRun? ContinuesRun { get; set; }
 
     public virtual ICollection<AgentRun> ContinuedBy { get; set; } = new List<AgentRun>();
+
+    public virtual AgentRun? ParentRun { get; set; }
+
+    public virtual ICollection<AgentRun> ChildRuns { get; set; } = new List<AgentRun>();
 
     public virtual ICollection<Design> Designs { get; set; } = new List<Design>();
 

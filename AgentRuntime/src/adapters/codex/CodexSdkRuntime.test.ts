@@ -226,6 +226,8 @@ test("configures isolated read-only execution and removes its working folder", a
     assert.equal(threadOptions.approvalPolicy, "never");
     // With approval policy never, a tool Codex would ask about is refused: the run's own tools are pre-approved.
     assert.equal(((options.config?.mcp_servers as Record<string, Record<string, unknown>>).agent).default_tools_approval_mode, "approve");
+    // A tool call that waits for another agent must not be cut at the CLI's default: the run's own time plus a margin.
+    assert.equal(((options.config?.mcp_servers as Record<string, Record<string, unknown>>).agent).tool_timeout_sec, Math.ceil(request().limits.timeoutMs / 1000) + 30);
     assert.equal(threadOptions.networkAccessEnabled, false);
     assert.equal(threadOptions.webSearchMode, "live");
     assert.equal(threadOptions.modelReasoningEffort, "high");

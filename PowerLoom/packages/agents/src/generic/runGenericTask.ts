@@ -8,6 +8,8 @@ import type { RepoSource } from "../models/RepoSource";
 import type { TaskContext } from "../models/TaskContext";
 import type { OpenReposOptions } from "../models/OpenReposOptions";
 import type { RunWriter } from "../toolset/models/RunWriter";
+import type { SessionPreparation } from "../agentSessions/models/SessionPreparation";
+import { TOOLS_NOT_IN_SESSION } from "../agentSessions/sessionAgent";
 import { projectRepoName } from "../docsRepos";
 import { environmentPromptSection } from "../environment/vaultEnvironment";
 import { isEarlyStop, keepsOnlyResult, stoppedResult } from "../limits/earlyStops";
@@ -49,6 +51,8 @@ export async function runGenericTask(context: TaskContext, task: ItemRow): Promi
 
   try {
     const ran = await session.execute(info, () => prepare(context, session, task, run));
+
+    await endAgentSessions(session, run);
     const stoppedEarly = isEarlyStop(ran.outcome);
     // Turns or time ran out, or Stop: only the result is kept, as a checkpoint. What the run staged (tasks, drafts, its
     // role's outputs) isn't committed for a run that didn't finish; the next run makes those calls again from the
@@ -79,9 +83,18 @@ export async function runGenericTask(context: TaskContext, task: ItemRow): Promi
   }
 }
 
+// Agent sessions still running are stopped before the run's cost is stored: their cost counts in its budget, and the trace says what it was.
+async function endAgentSessions(session: AgentRunSession, run: GenericRun): Promise<void> {
+  await run.toolset?.endSessions();
+
+  if (session.agentSessionsCostUsd > 0) {
+    await session.phase("agent-sessions", { costUsd: session.agentSessionsCostUsd });
+  }
+}
+
 // A run stopped early (budget, turns, time, Stop) keeps its result, or its last words as a partial one when it wrote none, so
 // the work so far isn't lost and the next run starts from it.
-function keepWhatTheStopLeft(outcome: AgentRunResult["outcome"], run: GenericRun): void {
+export function keepWhatTheStopLeft(outcome: AgentRunResult["outcome"], run: GenericRun): void {
   if (isEarlyStop(outcome) && run.toolset && !run.toolset.result.isWritten) {
     run.toolset.result.record(stoppedResult(outcome, run.toolset.meter.lastWords));
   }
@@ -112,34 +125,43 @@ function repoOptions(task: ItemRow, runId: number, writers: RunWriter[]): OpenRe
   return Object.assign({}, ...writers.map((writer) => writer.repoOptions?.(task, runId) ?? {}));
 }
 
-async function prepare(context: TaskContext, session: AgentRunSession, task: ItemRow, run: GenericRun): Promise<AgentRunInput> {
+// An agent session's worker is prepared like any task's agent, over a task row that is never written: no writers (nothing to
+// commit but its answer), the caller's message as the first message, its own limits and budget, and none of the tools that
+// create work or write outside the run.
+export async function prepare(context: TaskContext, session: AgentRunSession, task: ItemRow, run: GenericRun, agentSession: SessionPreparation | null = null): Promise<AgentRunInput> {
   const { deps, agent, prompt, skills } = context;
 
-  const writers = grantedWriters(context, task);
+  const writers = agentSession ? [] : grantedWriters(context, task);
 
   run.writers = writers;
   await session.phase("context", { task: task.id, vault: task.vault });
   run.repos = await openRepos(context, session, await repoSources(context, task, writers), { vault: task.vault, ...repoOptions(task, session.runId, writers) });
 
-  const toolset = await AgentToolset.open(context, session, task, { repos: run.repos, docsRoot: taskVaultRoot(deps, task), writers, depth: chainDepth(task) });
-  const firstMessage = await buildFirstMessage(deps.db, task, run, await toolset.contextBlocks(), toolset.webDocumentsBlock());
-  const tools = toolset.tools(firstMessage);
+  const toolset = await AgentToolset.open(context, session, task, { repos: run.repos, docsRoot: taskVaultRoot(deps, task), writers, depth: chainDepth(task), isAgentSession: agentSession !== null, runLimits: agentSession ? { maxTurns: agentSession.limits.maxTurns, budgetUsd: agentSession.budgetUsd } : undefined });
+  const firstMessage = agentSession?.firstMessage ?? await buildFirstMessage(deps.db, task, run, await toolset.contextBlocks(), toolset.webDocumentsBlock());
+  const tools = agentSession ? toolset.tools(firstMessage).filter((tool) => !TOOLS_NOT_IN_SESSION.includes(tool.name)) : toolset.tools(firstMessage);
   const workspace = await writerWorkspace(writers, task);
   const capabilities = runCapabilities(agent.capabilities, workspace);
   const instructions = grantedPrompt(prompt.text, grantedNames(tools, capabilities));
 
   run.toolset = toolset;
-  await recordToolOffer(deps.db, task.vault, agent.id, toolset.offered);
+  // An agent session is a narrower run of the same agent: the Tools tab keeps showing what its own tasks are offered.
+  if (!agentSession) {
+    await recordToolOffer(deps.db, task.vault, agent.id, toolset.offered);
+  }
+
   await session.phase("first-message", { chars: firstMessage.length });
 
   return {
     capabilities,
     ...workspaceInput(workspace),
-    systemPrompt: [instructions, await environmentPromptSection(deps.docsRoot, deps.docsVaultName, agent.id), ...(await toolset.promptSections()), skills.promptSection, toolsPromptSection(tools)].filter(Boolean).join("\n\n"),
+    systemPrompt: [instructions, await environmentPromptSection(deps.docsRoot, deps.docsVaultName, agent.id), ...(await toolset.promptSections()), agentSession?.promptSection, skills.promptSection, toolsPromptSection(tools)].filter(Boolean).join("
+
+"),
     firstMessage,
     tools,
-    limits: { maxTurns: agent.limits.maxTurns, timeoutMs: agent.limits.timeoutMinutes * 60_000, maxToolCalls: numberOption(agent, "maxToolCalls", DEFAULT_MAX_TOOL_CALLS) },
-    perRunBudgetUsd: agent.budgets.perRunUsd,
+    limits: agentSession?.limits ?? { maxTurns: agent.limits.maxTurns, timeoutMs: agent.limits.timeoutMinutes * 60_000, maxToolCalls: numberOption(agent, "maxToolCalls", DEFAULT_MAX_TOOL_CALLS) },
+    perRunBudgetUsd: agentSession?.budgetUsd ?? agent.budgets.perRunUsd,
     observe: (event) => toolset.observe(event),
     hasRequiredOutput: () => toolset.result.isWritten,
   };

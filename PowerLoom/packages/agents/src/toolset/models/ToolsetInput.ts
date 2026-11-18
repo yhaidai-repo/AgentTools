@@ -18,4 +18,8 @@ export interface ToolsetInput {
   captures?: CaptureDraft[];
   /** The granted writers, when the runner built them first (to open their repos); by default the Config's. */
   writers?: RunWriter[];
+  /** A worker's run in an agent session: it gets no session tools (a worker can't start agents further). */
+  isAgentSession?: boolean;
+  /** The turns and budget the run is held to when they aren't its agent's own (an agent session's), for the use notes. */
+  runLimits?: { maxTurns: number; budgetUsd: number };
 }

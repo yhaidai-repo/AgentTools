@@ -37,6 +37,8 @@ export { WORKTREE_LEASE_WAIT_MS, WorktreeLeases } from "./WorktreeLeases";
 export type { LeaseAnswer } from "./models/LeaseAnswer";
 export type { WorktreeToLease } from "./models/WorktreeToLease";
 export { NO_LIVE_RUNS, liveRunsOf } from "./liveRuns";
+export type { SessionSlot } from "./agentSessions/models/SessionSlot";
+export type { SessionSlots } from "./agentSessions/models/SessionSlots";
 export { MissingGitIdentityError } from "./gitIdentity/MissingGitIdentityError";
 export { isMissingGitIdentity } from "./gitIdentity/gitIdentityProblem";
 export type { LiveRuns } from "./liveRuns";

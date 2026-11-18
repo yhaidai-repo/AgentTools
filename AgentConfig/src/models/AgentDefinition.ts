@@ -33,6 +33,8 @@ export interface AgentDefinition {
   options: Record<string, AgentOptionValue>;
   /** Task types this agent may create tasks of (the user always may get one), e.g. ["research", "design"]. */
   canAssign: string[];
+  /** The agents this agent may start live sessions with (start_agent, send_to_agent, agent_status, stop_agent). Missing or empty = none. */
+  canStartAgents?: string[];
   /** Task types this agent takes: open tasks of these types for any agent, besides the tasks pinned to it. */
   handles: string[];
   /** Blockers the app checks before starting this agent, e.g. ["questions", "drafts"]; the app defines the keys. */

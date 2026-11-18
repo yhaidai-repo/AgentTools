@@ -65,6 +65,7 @@ export default async function AgentConfigPage({ params }: { params: Promise<{ ag
         skillFolders={skillFolders()}
         blockerKinds={BLOCKER_KINDS}
         taskTypes={await taskTypeChoices()}
+        startable={agents.filter((other) => other.id !== agent.id).map((other) => ({ id: other.id, label: other.label }))}
         spentTodayUsd={spend.costUsd}
         estimatedRuns={spend.estimatedRuns}
       />

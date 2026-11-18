@@ -20,6 +20,7 @@ export interface UpdateAgentInput {
   /** Option values, merged over the current ones; keys the agent doesn't declare are refused by AgentConfig. */
   options?: Record<string, number>;
   canAssign?: string[];
+  canStartAgents?: string[];
   handles?: string[];
   waitFor?: string[];
   /** The whole prompt; the file's own text puts a shipped agent back on its file. */

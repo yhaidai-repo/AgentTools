@@ -67,7 +67,7 @@ public sealed class RunnerClient(IHttpClientFactory clients, IOptions<RunnerOpti
         using var document = JsonDocument.Parse(body);
         var root = document.RootElement;
 
-        return new RunnerHealth(true, RunningTasksOf(root), MaxParallelRunsOf(root), null);
+        return new RunnerHealth(true, RunningTasksOf(root), MaxParallelRunsOf(root), null, SessionRunsOf(root));
     }
 
     private static List<string> RunningTasksOf(JsonElement root)
@@ -76,6 +76,12 @@ public sealed class RunnerClient(IHttpClientFactory clients, IOptions<RunnerOpti
             return list.EnumerateArray().Where(task => task.ValueKind == JsonValueKind.String).Select(task => task.GetString()!).ToList();
 
         return root.TryGetProperty("running", out var running) && running.ValueKind == JsonValueKind.String ? [running.GetString()!] : [];
+    }
+
+    // Absent from a runner without agent sessions: none.
+    private static int SessionRunsOf(JsonElement root)
+    {
+        return root.TryGetProperty("sessionRuns", out var runs) && runs.ValueKind == JsonValueKind.Number && runs.TryGetInt32(out var count) ? Math.Max(0, count) : 0;
     }
 
     private static int? MaxParallelRunsOf(JsonElement root)

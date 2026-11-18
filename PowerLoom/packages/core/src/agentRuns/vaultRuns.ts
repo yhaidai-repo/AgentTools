@@ -3,11 +3,13 @@ import { agentRun, localItem, workItem, type PowerLoomDb } from "@powerloom/db";
 import { and, desc, eq, gte, notInArray, type SQL, sql } from "drizzle-orm";
 import { JOB_STAGES } from "../runs";
 
-// A run belongs to the vault of its task, or of its PBI when it has no task. The query must left-join local_item on
-// the run's item and work_item on its PBI.
+// A run belongs to the vault of its task, or of its PBI when it has no task; an agent session's run (no task, no PBI) to the vault
+// of the run that asked. The query must left-join local_item on the run's item and work_item on its PBI.
 export function runInVault(vault: string): SQL {
-  return sql`coalesce(${localItem.vault}, ${workItem.vault}) = ${vault}`;
+  return sql`coalesce(${localItem.vault}, ${workItem.vault}, ${askerVault}) = ${vault}`;
 }
+
+const askerVault = sql`(select coalesce(asker_item.vault, asker_pbi.vault) from agent_run asker left join local_item asker_item on asker_item.id = asker.item_id left join work_item asker_pbi on asker_pbi.ado_id = asker.pbi_id where asker.id = ${agentRun.parentRunId})`;
 
 // The ids of the vault's agent runs since `from`, as usage records key them (text).
 export async function vaultRunIds(db: PowerLoomDb, from: Date, vault: string): Promise<Set<string>> {

@@ -85,6 +85,39 @@ const TOOLSET_OPTIONS: AgentOptionSpec[] = [
     min: 0,
     max: 20,
   },
+  {
+    key: "maxAgentSessionsPerRun",
+    label: "Messages to agents per run",
+    description: "Most messages one run may send to other agents live (start_agent and send_to_agent together); only for an agent that may start sessions with others. Default 5.",
+    min: 1,
+    max: 20,
+    default: 5,
+  },
+  {
+    key: "agentSessionBudgetUsd",
+    label: "Dollars per agent message",
+    description: "Most dollars one message to another agent may cost (never more than that agent's own per-run budget or what the asking run has left); it is counted in the asking run's budget. Default 0.5.",
+    min: 0.05,
+    max: 20,
+    default: 0.5,
+    step: 0.05,
+  },
+  {
+    key: "agentSessionMaxTurns",
+    label: "Turns per agent message",
+    description: "Most turns one message to another agent may take (never more than that agent's own limit). Default 12.",
+    min: 1,
+    max: 100,
+    default: 12,
+  },
+  {
+    key: "agentSessionTimeoutMinutes",
+    label: "Minutes per agent message",
+    description: "How long one message to another agent may take, waited for or not (never more than that agent's own time limit); then it is stopped and the asking run gets a result that says it timed out. Default 5.",
+    min: 1,
+    max: 60,
+    default: 5,
+  },
 ];
 
 // An agent's own options first, then the toolset's it doesn't declare itself.
