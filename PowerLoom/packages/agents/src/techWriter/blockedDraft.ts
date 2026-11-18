@@ -1,4 +1,4 @@
-import { nextItemId, renderHumanTaskBody, vaultOfPbiSql, type HumanTaskData } from "@powerloom/core";
+import { decisionForm, nextItemId, renderHumanTaskBody, vaultOfPbiSql, type HumanTaskData } from "@powerloom/core";
 import { localItem, vaultCapture, type PowerLoomDb } from "@powerloom/db";
 import { eq } from "drizzle-orm";
 import type { DraftTaskData } from "./models/DraftTaskData";
@@ -31,8 +31,9 @@ export function blockedDraftTask(taskId: string, draft: string, reason: string):
       resource: `Docs vault draft ${draft} (task ${taskId})`,
       query: null,
       timeRange: null,
-      reportBack: "Re-run, merged by hand, or dropped",
+      reportBack: "Choose what you did in the form",
     }],
+    form: decisionForm("What did you do with the draft?", ["Re-ran the task", "Merged it by hand", "Dropped it"], null),
   };
 }
 

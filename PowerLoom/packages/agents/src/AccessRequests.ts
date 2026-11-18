@@ -1,4 +1,4 @@
-import { nextItemId, nextScopedItemId, renderHumanTaskBody, type HumanTaskData } from "@powerloom/core";
+import { decisionForm, nextItemId, nextScopedItemId, renderHumanTaskBody, type HumanTaskData } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { AccessRequest } from "./models/AccessRequest";
@@ -51,7 +51,8 @@ export class AccessRequests {
     const data: HumanTaskData & ItemData = {
       why: `${context.agentId}'s ${tool} on ${resource.resource} was refused: ${reason.slice(0, 200)}`,
       solves: `Lets ${context.agentId} finish ${context.taskId ?? "its task"}; it runs again when this task is closed.`,
-      steps: [{ action: FIXES[resource.kind] ?? `Restore ${context.agentId}'s access to ${resource.resource}.`, source: "portal", resource: `${resource.resource} (${resource.target})`, query: null, timeRange: null, reportBack: "Done, or why it can't be done" }],
+      steps: [{ action: FIXES[resource.kind] ?? `Restore ${context.agentId}'s access to ${resource.resource}.`, source: "portal", resource: `${resource.resource} (${resource.target})`, query: null, timeRange: null, reportBack: "Choose the result in the form" }],
+      form: decisionForm("Access", ["Done", "Can't be done"], "Why it can't be done"),
       accessRequest: { kind: resource.kind, resource: resource.resource, agentTaskId: context.taskId },
     };
 

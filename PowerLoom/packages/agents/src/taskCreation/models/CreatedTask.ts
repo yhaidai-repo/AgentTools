@@ -22,6 +22,10 @@ export interface CreatedTask {
   options: string[];
   /** A question's recommended option: one of `options`; null for none. */
   recommended?: string | null;
+  /** The creator marks the recommendation safe to take without a person on an Auto flow (never taken when it names something risky). */
+  safeToAssume?: boolean;
+  /** False for a question the code wrote itself (its words quote the run's result): only its option is screened for risk. */
+  screenText?: boolean;
   steps: HumanTaskStep[];
   /** The preset controls a person answers with, instead of free text; null for none. */
   form: AnswerForm | null;

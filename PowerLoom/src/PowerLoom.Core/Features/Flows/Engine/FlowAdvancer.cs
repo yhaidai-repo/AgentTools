@@ -18,7 +18,7 @@ namespace PowerLoom.Features.Flows.Engine;
 // nodes it calls itself (a required call is one it must make, an optional one it may), and that hand-off creates the called
 // node's task, or joins it when another predecessor made it first, so a node waits for all its predecessors (packages/agents
 // commitCreatedTasks, user decision 2026-11-08). The advance then dispatches the agents of the execution's open tasks, since
-// a task whose dependencies just closed is startable, and settles the execution: failed when a node's task was cancelled
+// a task whose dependencies just closed is startable, and settles the execution: cancelled when a node's task was cancelled
 // (or dismissed, deleted), done when every node's task is Done and nothing created inside the execution is still open.
 // Advancing is idempotent: one advance at a time per execution (an advisory lock), and a node's task is found by its key
 // before it is created (the unique index (pbi_id, data->>'key') is the backstop on a PBI). A blocked task doesn't fail the
@@ -197,7 +197,8 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
         return db.Database.ExecuteSqlAsync($"insert into handoff (from_task_id, from_agent, from_run_id, to_kind, to_item_id, intent, gate, body, refs, status) values ({fromTaskId}, {fromAgent}, {fromRunId}, 'agent', {toTaskId}, {Continue}, 'none', {body}, {refs}::jsonb, 'open')", cancellation);
     }
 
-    // Failed on the first node task a person cancelled (or deleted); done once every node that can have a task has one
+    // Cancelled on the first node task a person cancelled, dismissed or deleted (user decision 2026-11-17, KI-013: a person's
+    // choice is not a failure); done once every node that can have a task has one
     // in Done and nothing created inside the execution is open. A node the engine never creates (optional-only) counts
     // as skipped unless an agent created its task; what agents created inside the execution must close, in any way,
     // before the execution is done (assumption).
@@ -207,7 +208,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
 
         if (failed is not null)
         {
-            Finish(execution, FlowStatuses.Failed, $"Step \"{failed.Title}\" ({failed.Id}) was {Labels.TranslateMemberName(failed.Status.ToString())}.");
+            Finish(execution, FlowStatuses.Cancelled, $"Step \"{failed.Title}\" ({failed.Id}) was {Labels.TranslateMemberName(failed.Status.ToString())}.");
 
             return;
         }

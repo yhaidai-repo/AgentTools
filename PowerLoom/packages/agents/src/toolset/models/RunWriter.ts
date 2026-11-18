@@ -14,6 +14,8 @@ import type { WriterWorkspace } from "./WriterWorkspace";
 export interface RunWriter {
   /** The Config grant (integration key) that gives this writer. */
   readonly integration: string;
+  /** The writer's save and the tasks the run created commit as one: a save that fails takes the tasks back (a refinement never ends half done, KI-017). */
+  readonly savesWithTasks?: boolean;
   tools(log: ReadLog, shared: SharedRunState): ToolDefinition<any>[];
   commit(target: WriterTarget): Promise<string[]>;
   /** Why the task can't run at all (input the writer's work needs is missing or invalid): the task is blocked with it

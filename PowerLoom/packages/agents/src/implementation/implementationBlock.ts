@@ -20,7 +20,21 @@ export function implementationBlock(prepared: PreparedImplementation): string {
     return `<implementation outcome="blocked">\n${outcome.reason}\nDon't build. End with write_result, status blocked, naming this reason.\n</implementation>`;
   }
 
+  if (outcome.kind === "unclear") {
+    return unclearBlock(outcome);
+  }
+
   return approvedBlock(prepared, outcome.reviewId, outcome.planVersion);
+}
+
+// The review's answers contradict its decision (KI-019): the person is asked what they meant, neither building nor handing back.
+function unclearBlock(outcome: Extract<ReviewOutcome, { kind: "unclear" }>): string {
+  return [
+    `<implementation outcome="unclear">`,
+    `${outcome.reason}. Don't build and don't hand back to planning.`,
+    `hand_off to \`person\`, item \`question\`, intent ask: did ${outcome.reviewId} approve the plan or ask for changes? options "Approve the plan" and "Request changes" (the changes go in the answer), recommended null. Then write_result, status blocked, waiting_for the question.`,
+    "</implementation>",
+  ].join("\n");
 }
 
 function replanBlock(outcome: Extract<ReviewOutcome, { kind: "replan" }>, subject: WorkSubject): string {

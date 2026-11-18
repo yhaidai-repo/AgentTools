@@ -214,7 +214,7 @@ public sealed class FlowLoopEngineTests(PowerLoomHost host) : IAsyncLifetime
         await SetStatusAsync(develop2.Id, ItemStatus.Cancelled);
         await AdvanceAsync(execution.Id);
 
-        Assert.Equal(("failed", "develop", 2, (string?)null), await StateAsync(execution.Id));
+        Assert.Equal(("cancelled", "develop", 2, (string?)null), await StateAsync(execution.Id));
         Assert.Contains(develop2.Id, (await LoadExecutionAsync(execution.Id)).Error);
     }
 

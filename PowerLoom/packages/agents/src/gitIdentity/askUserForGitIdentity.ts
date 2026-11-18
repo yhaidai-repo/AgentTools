@@ -1,4 +1,4 @@
-import { nextItemId, renderHumanTaskBody, vaultOfPbiSql, type HumanTaskData } from "@powerloom/core";
+import { decisionForm, nextItemId, renderHumanTaskBody, vaultOfPbiSql, type HumanTaskData } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 
 type ItemRow = typeof localItem.$inferSelect;
@@ -41,7 +41,8 @@ export function gitIdentityTask(taskId: string, reason: string): HumanTaskData {
       resource: `Your git config (task ${taskId})`,
       query: null,
       timeRange: null,
-      reportBack: "Re-run the task",
+      reportBack: "Choose the result in the form",
     }],
+    form: decisionForm("Git identity", ["Identity set, task re-run", "Could not set it"], "What stopped you"),
   };
 }

@@ -9,6 +9,7 @@ import type { TaskTarget } from "./models/TaskTarget";
 import { USER, targetOf } from "./taskTargets";
 import { normalizeNotePath, notePathProblem } from "../techWriter/notePaths";
 import { bodyWithDoneWhen } from "./taskBody";
+import { answerIfAuto } from "../questions/autoAnswer";
 
 const NEW_TASK = /^new:(\d+)$/;
 const USER_ASSIGNEE = "human";
@@ -61,7 +62,16 @@ async function commitTask(db: PowerLoomDb, context: TaskCommitContext, task: Cre
     await insertHandoff(db, newHandoffOf(context, task), id);
   }
 
+  await answerAutoQuestion(db, context, task, id);
+
   return id;
+}
+
+// KI-011: on Auto the agent takes its question's safe recommendation itself, after its hand-off exists so that closes too.
+async function answerAutoQuestion(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask, id: string): Promise<void> {
+  if (task.assignee === USER && task.kind === "question") {
+    await answerIfAuto(db, id, context.approval ?? "ask", { ...task, text: task.screenText === false ? undefined : [task.title, task.goal, task.reason].join(" ") }, context.runId);
+  }
 }
 
 async function placementOfTask(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask): Promise<FlowPlacement> {

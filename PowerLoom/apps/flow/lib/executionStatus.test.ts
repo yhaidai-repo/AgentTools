@@ -28,4 +28,10 @@ describe("executionStatusBadge", () => {
 
     assert.deepEqual(badges, [{ tone: "done", label: "done" }, { tone: "failed", label: "failed" }, { tone: "cancelled", label: "cancelled" }]);
   });
+
+  it("says stalled, not running, for open work with no run, no start, no one to wait for and no reason (KI-013)", () => {
+    const badge = executionStatusBadge({ status: "running", attention: { ...idle, isStalled: true } });
+
+    assert.deepEqual(badge, { tone: "blocked", label: "stalled", title: "No agent is running and nothing can start" });
+  });
 });

@@ -1,3 +1,4 @@
+import { blockedSummaryProblem, bodyWithDetails } from "@powerloom/core";
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { z } from "zod";
 import { optionalEvidenceInput } from "../evidence/evidenceInput";
@@ -17,10 +18,11 @@ const NEW_REF = /^new:(\d+)$/;
 
 const INPUT = {
   status: z.enum(["complete", "partial", "blocked"]).describe("complete: the task is done (also when a bounded search found nothing and that answers it: your own result tool's not_found); partial: what you have so far, or a search cut short; blocked: something stops you, named in the result (the question or task you created)"),
-  body: z.string().min(1).describe("The result in Markdown, in the sections your instructions ask for; the first line is its one-line summary"),
+  body: z.string().min(1).describe("The result in Markdown, in the sections your instructions ask for; the first line is its one-line summary. Keep it short and first: the outcome in 1 line, a blocker in 1-2 lines with one error line, what the user must do in 1 line. A blocked result's body is at most 8 lines"),
+  details: z.string().optional().describe("The long parts the reader opens on demand: logs, the acceptance table, evidence lists, source line references. Stored under a Details heading after the body, which the page folds away"),
   data: z.record(z.string(), z.unknown()).optional().describe("The structured result, when your instructions ask for one"),
   evidence: optionalEvidenceInput.describe("Every source the result relies on"),
-  waiting_for: z.array(z.string().regex(ITEM_REF, "an item id such as Q-30474-004, or new:<n> of a task or hand-off made earlier in this run")).optional().describe("For status partial or blocked: the ids of open items (questions, tasks) the result waits for, or new:<n> of a task or hand-off you made earlier in this run. The task runs again once they close; a result that isn't complete with nothing created and nothing named here ends blocked for a person"),
+  waiting_for: z.array(z.string().regex(ITEM_REF, "an item id such as Q-30474-004, or new:<n> of a task or hand-off made earlier in this run")).optional().describe("For status partial or blocked: the ids of open items (questions, tasks) the result waits for, or new:<n> of a task or hand-off you made earlier in this run. The task runs again once they close; a result with status blocked, nothing created and nothing named here becomes a question to the user listing what is missing (put the missing facts as bullet lines in the body; on an Auto flow the run goes on with a stated assumption)"),
 };
 
 // The one way any agent records what its run produced (user decision 2026-10-22): one result per run, kept as the task's
@@ -31,7 +33,7 @@ const INPUT = {
 export function createResultTool(result: RunResult, readLog: ReadLog, created: readonly CreatedTask[] = [], completionProblem: () => string | null = () => null, closedOf: (ids: string[]) => Promise<ClosedItem[]> = async () => []): ToolDefinition<any> {
   const record = async (input: Input, isLive: boolean) => {
     const closed = isLive ? closedWaitProblems(await closedOf(existingRefs(input.waiting_for ?? []))) : [];
-    const problems = [...evidenceProblems(input.evidence, readLog), ...unknownNewRefs(input.waiting_for ?? [], created.length), ...closed, ...completionProblems(input.status, completionProblem)];
+    const problems = [...evidenceProblems(input.evidence, readLog), ...unknownNewRefs(input.waiting_for ?? [], created.length), ...closed, ...completionProblems(input.status, completionProblem), ...summaryProblems(input)];
 
     if (problems.length > 0) {
       return { text: `Result not recorded, fix and call again:\n- ${problems.join("\n- ")}`, isError: true };
@@ -61,6 +63,12 @@ function closedWaitProblems(closed: ClosedItem[]): string[] {
   return closed.map((item) => `waiting_for ${item.id} is ${item.status} already, so there is nothing to wait for: read it with read_ref and go on, or leave it out`);
 }
 
+function summaryProblems(input: Input): string[] {
+  const problem = input.status === "blocked" ? blockedSummaryProblem(input.body) : null;
+
+  return problem === null ? [] : [problem];
+}
+
 function completionProblems(status: Input["status"], completionProblem: () => string | null): string[] {
   const problem = status === "complete" ? completionProblem() : null;
 
@@ -81,5 +89,5 @@ function isUnknownNewRef(ref: string, createdCount: number): boolean {
 }
 
 function toDraft(input: Input): ResultDraft {
-  return { status: input.status, body: input.body, data: input.data ?? null, evidence: input.evidence, waitingFor: input.waiting_for ?? [] };
+  return { status: input.status, body: bodyWithDetails(input.body, input.details), data: input.data ?? null, evidence: input.evidence, waitingFor: input.waiting_for ?? [] };
 }

@@ -1,7 +1,7 @@
-export { APPROVE_ANSWER, approvalSteps } from "./approvalSteps";
+export { APPROVE_ANSWER, APPROVE_OPTION, FACTS_CORRECT_OPTION, FACTS_OK_OPTION, REQUEST_CHANGES_OPTION, approvalForm, approvalSteps } from "./approvalSteps";
 export { dependsOnOf, loadHandoffContext, loadHandoffsInto } from "./handoffContext";
 export { insertHandoff } from "./insertHandoff";
-export { confirmsFacts, isApproval, reviewAnswers } from "./reviewAnswers";
+export { confirmsFacts, decisionOf, isApproval, reviewAnswers, statesNothingToChange, type ReviewDecision } from "./reviewAnswers";
 export { handoffsOfRun } from "./runHandoffs";
 export { HANDOFF_CONTEXT_KEY, handoffContextOf } from "./handoffContextOf";
 export { handoffChatSection, handoffContextBlock, handoffContextMarkdown } from "./renderHandoff";

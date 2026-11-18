@@ -1,4 +1,4 @@
-import { flowMarkersOf, renderHumanTaskBody, runConfigOf, type HumanTaskData } from "@powerloom/core";
+import { decisionForm, flowMarkersOf, renderHumanTaskBody, runConfigOf, type HumanTaskData } from "@powerloom/core";
 import { handoff, localItem, type PowerLoomDb } from "@powerloom/db";
 import { and, eq, ne } from "drizzle-orm";
 import { insertHumanTask } from "../taskCreation/commitCreatedTasks";
@@ -65,7 +65,8 @@ export function missingHandoffsTask(taskId: string, kinds: string[]): HumanTaskD
       resource: `Task ${taskId}`,
       query: null,
       timeRange: null,
-      reportBack: "Re-run, or the task you created",
+      reportBack: "Choose what you did in the form",
     }],
+    form: decisionForm("What did you do?", ["Re-ran the task", "Created the task myself"], "Which task you created, if any"),
   };
 }

@@ -141,21 +141,41 @@ async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Prom
 
   const executionId = sql<string>`${localItem.data}->>'flowExecutionId'`;
   const rows = await db
-    .select({ id: localItem.id, kind: localItem.kind, status: localItem.status, assignee: localItem.assignee, parentId: localItem.parentId, data: localItem.data, attempts: localItem.attempts, heldBy: localItem.heldBy, executionId, runs: count(agentRun.id), lastRunId: max(agentRun.id) })
+    .select({ id: localItem.id, kind: localItem.kind, status: localItem.status, assignee: localItem.assignee, parentId: localItem.parentId, data: localItem.data, attempts: localItem.attempts, heldBy: localItem.heldBy, executionId, runs: count(agentRun.id), lastRunId: max(agentRun.id), activeRuns: sql<number>`count(*) filter (where ${agentRun.outcome} = 'running' and ${agentRun.endedAt} is null and ${agentRun.startedAt} > now() - interval '6 hours')` })
     .from(localItem)
     .leftJoin(agentRun, eq(agentRun.itemId, localItem.id))
     .where(inArray(executionId, executionIds))
     .groupBy(localItem.id)
     .orderBy(localItem.createdAt, localItem.id);
 
+  const open = await openItemIds(db, rows.flatMap((row) => dependenciesOf(row.data)));
+
   for (const row of rows) {
     const tasks = byExecution.get(row.executionId) ?? [];
+    const openDependencies = dependenciesOf(row.data).filter((id) => open.has(id) && id !== row.id);
 
-    tasks.push({ id: row.id, kind: row.kind, status: row.status, assignee: row.assignee, parentId: row.parentId, data: row.data, runs: Number(row.runs), lastRunId: row.lastRunId === null ? null : Number(row.lastRunId), hasFailed: row.status === "open" && (row.attempts > 0 || row.heldBy.length > 0), heldBy: row.heldBy });
+    tasks.push({ id: row.id, kind: row.kind, status: row.status, assignee: row.assignee, parentId: row.parentId, data: row.data, runs: Number(row.runs), lastRunId: row.lastRunId === null ? null : Number(row.lastRunId), hasFailed: row.status === "open" && (row.attempts > 0 || row.heldBy.length > 0), heldBy: row.heldBy, runActive: Number(row.activeRuns) > 0, openDependencies });
     byExecution.set(row.executionId, tasks);
   }
 
   return byExecution;
+}
+
+function dependenciesOf(data: unknown): string[] {
+  const dependsOn = (data as { dependsOn?: unknown } | null)?.dependsOn;
+
+  return Array.isArray(dependsOn) ? dependsOn.filter((id): id is string => typeof id === "string") : [];
+}
+
+// Which of the items are unsettled (the statuses that hold a task behind them, as the backend's TaskDependencies counts them).
+async function openItemIds(db: PowerLoomDb, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) {
+    return new Set();
+  }
+
+  const rows = await db.select({ id: localItem.id }).from(localItem).where(and(inArray(localItem.id, [...new Set(ids)]), inArray(localItem.status, ["open", "in-progress", "blocked", "draft"])));
+
+  return new Set(rows.map((row) => row.id));
 }
 
 function definitionOf(json: unknown): FlowDefinition {

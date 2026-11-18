@@ -1,5 +1,6 @@
+import { setItemStatus } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
-import { and, eq, inArray, ne, notInArray } from "drizzle-orm";
+import { and, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import type { ClosedItem } from "./models/ClosedItem";
 import type { WaitingTaskData } from "./models/WaitingTaskData";
 import { addRunOutputs } from "./runOutputs";
@@ -52,4 +53,38 @@ export async function recordReleased(db: PowerLoomDb, task: ItemRow, runId: numb
 
   await db.update(localItem).set({ heldBy: [] }).where(eq(localItem.id, task.id));
   await addRunOutputs(db, runId, [released]);
+}
+
+// A task that finished done releases the tasks held only for it (KI-016): a blocked task that lists it in data.dependsOn,
+// is held by that wait and has no other open dependency, goes back to open without a hold, so the dispatcher starts it instead of a person having to
+// Re-run it. Returns the ids released.
+export async function releaseDependents(db: PowerLoomDb, doneTaskId: string, runId: number | undefined): Promise<string[]> {
+  const waiting = await db.select().from(localItem)
+    .where(and(eq(localItem.status, "blocked"), sql`${localItem.data} -> 'dependsOn' @> ${JSON.stringify([doneTaskId])}::jsonb`));
+  const released: string[] = [];
+
+  for (const task of waiting) {
+    if (isHeldByWaitingFor(task, doneTaskId) && await hasNoOpenDependency(db, task)) {
+      await releaseDependent(db, task, doneTaskId, runId);
+      released.push(task.id);
+    }
+  }
+
+  return released;
+}
+
+// Only a hold recordWaiting wrote ("Waiting for X" or "<reason>: waiting for X"): a task blocked by a failure, a budget stop or a
+// person keeps its own reason and stays blocked.
+function isHeldByWaitingFor(task: ItemRow, doneTaskId: string): boolean {
+  return task.heldBy.some((reason) => /waiting for/i.test(reason) && reason.includes(doneTaskId));
+}
+
+async function hasNoOpenDependency(db: PowerLoomDb, task: ItemRow): Promise<boolean> {
+  return (await openItemsOf(db, dependenciesOf(task), task.id)).length === 0;
+}
+
+async function releaseDependent(db: PowerLoomDb, task: ItemRow, doneTaskId: string, runId: number | undefined): Promise<void> {
+  await db.update(localItem).set({ heldBy: [] }).where(eq(localItem.id, task.id));
+  await setItemStatus(db, task.id, "blocked", "open", "agent-runner", runId);
+  console.log(`${task.id}: released, ${doneTaskId} is done`);
 }

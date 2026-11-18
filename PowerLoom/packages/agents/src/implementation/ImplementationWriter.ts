@@ -98,6 +98,10 @@ export class ImplementationWriter implements RunWriter {
       return { kind: "blocked", reason: this.outcome.reason };
     }
 
+    if (this.outcome?.kind === "unclear") {
+      return null;
+    }
+
     if (this.outcome?.kind === "replan") {
       return this.handoffs.hasPlanning ? null : { kind: "missing", output: `the planning task (hand_off to ${PLANNING_TASK_TYPE}, intent continue, with the review's changes)` };
     }

@@ -144,7 +144,8 @@ describe("PlanWriter", () => {
 
     assert.equal(writer.settlement(), null);
     assert.equal(tasks[0].steps.length, 2);
-    assert.match(tasks[0].steps[0].reportBack, /`approve`, or `changes: <what to change>`/);
+    assert.match(tasks[0].steps[0].reportBack, /Approve or Request changes/);
+    assert.equal(tasks[0].form?.fields[0].id, "decision");
     const marked = new PgDialect().sqlToQuery(updated.find((entry) => entry.table === localItem)?.changes.data).sql;
     assert.match(marked, /jsonb_build_object\('readsReview', true\)/);
   });

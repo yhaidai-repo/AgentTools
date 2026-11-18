@@ -90,6 +90,6 @@ public static class HandoffGates
     {
         var word = decision.Trim(DecisionWrapping).ToLowerInvariant();
 
-        return word is Approve or "approved";
+        return word is Approve or "approved" or "ok" or "okay" or "yes" or "lgtm";
     }
 }

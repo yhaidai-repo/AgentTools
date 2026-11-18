@@ -1,7 +1,7 @@
 import type { AgentEvent, ToolDefinition } from "@agenttools/runtime";
 import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 import type { OfferedTool } from "@powerloom/core";
-import { localItem } from "@powerloom/db";
+import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { ADO_INTEGRATION, createAdoTools } from "../ado/adoTools";
 import type { AgentRunSession } from "../AgentRunSession";
 import { createAttachmentTool } from "../attachmentTools";
@@ -84,6 +84,7 @@ import type { WriterTarget } from "./models/WriterTarget";
 import type { ToolsetInput } from "./models/ToolsetInput";
 import { depthOf, taskLimits } from "./taskLimits";
 import { grantSource, HAND_ON_SOURCE, offeredTools, READ_AZURE_SOURCE, SKILLS_SOURCE, toolsOf } from "./toolSources";
+import { approvalOfTask } from "../questions/autoAnswer";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -186,8 +187,19 @@ export class AgentToolset {
    *  the draft): the tasks created, the drafts captured, the result, all listed in the run's outputs; and the estimate. */
   async commit(runId: number, stoppedEarly = false): Promise<CommittedToolset> {
     const { deps } = this.context;
+
+    if (!this.writers.some((writer) => writer.savesWithTasks)) {
+      return this.commitAll(deps, runId, stoppedEarly);
+    }
+
+    return deps.db.transaction((tx) => this.commitAll({ ...deps, db: tx as unknown as PowerLoomDb }, runId, stoppedEarly));
+  }
+
+  // With a writer that saves with the tasks (the refinement) everything below is one transaction (KI-017): a save that fails
+  // takes back the follow-up tasks made before it, so a run never ends half done; the run then fails and is counted.
+  private async commitAll(deps: TaskContext["deps"], runId: number, stoppedEarly: boolean): Promise<CommittedToolset> {
     const repos = repoCatalogNames(this.input.repos.repos);
-    const target = { pbiId: this.task.pbiId, vault: this.task.vault, parentTaskId: this.task.id, agent: this.context.agent.id, runId, depth: this.limits.depth, docsVault: deps.docsVaultName, repos, flow: flowMarkersOf(this.task.data) };
+    const target = { pbiId: this.task.pbiId, vault: this.task.vault, parentTaskId: this.task.id, agent: this.context.agent.id, runId, depth: this.limits.depth, docsVault: deps.docsVaultName, repos, flow: flowMarkersOf(this.task.data), approval: approvalOfTask(this.task.data) };
     const root = this.session.commitRootRunId ?? runId;
     const taskIds: string[] = [];
     for (const task of this.input.tasks ? [] : this.tasks) {

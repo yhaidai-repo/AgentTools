@@ -69,7 +69,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
 
         var failed = await LoadExecutionAsync(execution.Id);
 
-        Assert.Equal(("failed", true), (failed.Status, failed.FinishedAt is not null));
+        Assert.Equal(("cancelled", true), (failed.Status, failed.FinishedAt is not null));
 
         var rerun = await PostAsync<FlowExecutionView>($"/api/flow-executions/{execution.Id}/rerun", new RerunFlowExecutionInput(PowerLoomHost.Vault));
         var reopened = await LoadTaskAsync(plan.Id);
@@ -77,7 +77,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal(("running", ItemStatus.Open, false, "human"), (rerun.Status, reopened.Status, reopened.StartOver, await LastStatusActorAsync(plan.Id)));
         Assert.Equal(("running", (string?)null, (DateTime?)null), (row.Status, row.Error, row.FinishedAt));
-        Assert.Equal([("", "running", "flow"), ("running", "failed", "flow"), ("failed", "running", "human")], await ExecutionHistoryAsync(execution.Id));
+        Assert.Equal([("", "running", "flow"), ("running", "cancelled", "flow"), ("cancelled", "running", "human")], await ExecutionHistoryAsync(execution.Id));
         Assert.Equal([("plan", plan.Id, "open"), ("build", null, "pending"), ("review", null, "pending")], rerun.Steps.Select(step => (step.NodeId, step.ItemId, step.Status)));
 
         await EndTaskAsync(plan.Id, ItemStatus.Done);
@@ -210,7 +210,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Contains("nodeIds is for a done execution only", await RefusedAsync(url, new RerunFlowExecutionInput(PowerLoomHost.Vault, ["plan"]), 400));
         Assert.Contains("is deleted and can't be reopened", await RefusedAsync(url, new RerunFlowExecutionInput(PowerLoomHost.Vault), 409));
-        Assert.Equal("failed", (await LoadExecutionAsync(execution.Id)).Status);
+        Assert.Equal("cancelled", (await LoadExecutionAsync(execution.Id)).Status);
         Assert.Empty(await ReRunsOfAsync(execution.Id));
     }
 
@@ -250,7 +250,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Contains($"isn't in vault {OtherVault}", await RefusedAsync($"/api/flow-executions/{execution.Id}/rerun", new RerunFlowExecutionInput(OtherVault), 404));
         Assert.Contains($"isn't in vault {OtherVault}", await RefusedAsync($"/api/flow-executions/{execution.Id}/start-over", new StartOverFlowInput(OtherVault, true), 404));
-        Assert.Equal(("failed", executions), ((await LoadExecutionAsync(execution.Id)).Status, await ExecutionCountAsync(flow.Id)));
+        Assert.Equal(("cancelled", executions), ((await LoadExecutionAsync(execution.Id)).Status, await ExecutionCountAsync(flow.Id)));
         Assert.Empty(await ReRunsOfAsync(execution.Id));
     }
 
@@ -453,7 +453,7 @@ public sealed class FlowRerunTests(PowerLoomHost host) : IAsyncLifetime
         await AdvanceAsync(execution.Id);
 
         Assert.Contains("can't be reopened, so the execution would fail again at once", await RefusedAsync($"/api/flow-executions/{execution.Id}/rerun", new RerunFlowExecutionInput(PowerLoomHost.Vault), 409));
-        Assert.Equal(("failed", 0), ((await LoadExecutionAsync(execution.Id)).Status, (await ReRunsOfAsync(execution.Id)).Count));
+        Assert.Equal(("cancelled", 0), ((await LoadExecutionAsync(execution.Id)).Status, (await ReRunsOfAsync(execution.Id)).Count));
     }
 
     [Fact]

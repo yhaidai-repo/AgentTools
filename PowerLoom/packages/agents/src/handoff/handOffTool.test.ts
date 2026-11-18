@@ -106,7 +106,9 @@ describe("hand_off", () => {
     const result = await tool.handler(handOff());
 
     assert.equal(result.text, "Noted as new:1 for user; it is created when your run succeeds.");
-    assert.deepEqual(tasks[0].steps.map((step) => step.reportBack), ["`approve`, or `changes: <what to change>`", "`ok`, or your corrections"]);
+    assert.deepEqual(tasks[0].steps.map((step) => step.reportBack), ["Choose Approve or Request changes in the form", "Choose OK or Correct in the form"]);
+    assert.deepEqual(tasks[0].form?.fields.map((field) => [field.id, field.kind, field.options]), [["decision", "select", ["Approve", "Request changes"]], ["facts", "select", ["OK", "Correct"]], ["changes", "text", []], ["corrections", "text", []]]);
+    assert.equal(tasks[0].form?.fields[0].required, true);
     assert.deepEqual(tasks[0].handoff, { intent: "review", gate: "approve", package: { body: "The plan archives orders past their expiry (step 2).", refs: { results: ["RUN-812"], items: [], notes: ["shop/orders/expiry.md"] } } });
   });
 

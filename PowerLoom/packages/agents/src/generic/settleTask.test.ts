@@ -5,7 +5,7 @@ import { agentRun, localItem, type PowerLoomDb } from "@powerloom/db";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { ResultDraft } from "../result/models/ResultDraft";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
-import { decideSettlement, settleTask, type SettlementInput } from "./settleTask";
+import { decideSettlement, settleTask, unfinishedReason, type SettlementInput } from "./settleTask";
 
 function result(status: ResultDraft["status"], body = "# Summary line", waitingFor: string[] = []): ResultDraft {
   return { status, body, data: null, evidence: [], waitingFor };
@@ -142,10 +142,20 @@ describe("decideSettlement", () => {
     assert.deepEqual(complete, { kind: "done" });
   });
 
-  it("blocks an unfinished run with nothing to wait for, with its one-line summary", () => {
-    const settled = decideSettlement(input({ result: result("blocked", "\n# Waits for the facility list\n\nDetails") }));
+  it("turns a blocked run with nothing to wait for into a question that lists what it lacks (KI-016)", () => {
+    const settled = decideSettlement(input({ result: result("blocked", "# Blocked: lacks the deployed pin\n\n- the deployed PVS pin\n- the X12 fail-fast limit\n\n## Details\n\n- a log line") }));
 
-    assert.deepEqual(settled, { kind: "block", reason: "The run ended blocked with nothing to wait for: Waits for the facility list. Settle what it names, then Re-run." });
+    assert.deepEqual(settled, { kind: "ask", missing: { summary: "lacks the deployed pin", facts: ["the deployed PVS pin", "the X12 fail-fast limit"] } });
+  });
+
+  it("states a partial run's reason once, without the status word repeated", () => {
+    const reason = unfinishedReason(result("partial", "Partial: the search was cut short"));
+
+    assert.equal(reason, "The run ended partial with nothing to wait for: the search was cut short. Settle what it names, then Re-run.");
+  });
+
+  it("still blocks a run that ended without any result", () => {
+    assert.deepEqual(decideSettlement(input({ result: null })), { kind: "block", reason: "The run ended without a result. Re-run it." });
   });
 });
 
@@ -176,6 +186,7 @@ function settlingDb(task: Record<string, unknown>, statuses: Record<string, stri
       writes.push({ table, changes });
     } }) }),
     insert: () => ({ values: async () => undefined }),
+    execute: async () => ({ rows: [{ id: "Q-26885-001" }] }),
     transaction: async (work: (tx: unknown) => Promise<void>) => work(db),
   } as unknown as PowerLoomDb;
 
@@ -208,5 +219,40 @@ describe("settleTask", () => {
 
     assert.deepEqual(waiting, { kind: "wait", ids: ["Q-1-002"], reason: "The test waits for its blocking items" });
     assert.deepEqual(released, { kind: "release", closed: ["Q-1-001"] });
+  });
+
+  const BLOCKED_RESULT = result("blocked", "Blocked: lacks the deployed pin\n\n- the deployed PVS pin");
+
+  it("asks a question for a run blocked with nothing to wait for, and waits for it (KI-016)", async () => {
+    const { db, writes } = settlingDb(TASK, { "Q-26885-001": "open" });
+
+    const settled = await settleTask(db, TASK, 7, { outcome: "success", result: BLOCKED_RESULT, writers: [] });
+
+    const held = writes.filter((write) => write.table === localItem).map((write) => write.changes);
+
+    assert.equal(settled.kind, "ask");
+    assert.equal(held.some((changes) => changes.status === "blocked"), false);
+    assert.equal(held.some((changes) => JSON.stringify(changes.heldBy ?? []).includes("waiting for Q-26885-001")), true);
+  });
+
+  it("goes on with the assumption at once on an Auto flow: the question is answered and the task is released (KI-011)", async () => {
+    const auto = { ...(TASK as object), data: { runConfig: { approval: "auto" } } } as never;
+    const { db, writes } = settlingDb(auto, { "Q-26885-001": "answered" });
+
+    await settleTask(db, auto, 7, { outcome: "success", result: BLOCKED_RESULT, writers: [] });
+
+    const items = writes.filter((write) => write.table === localItem).map((write) => write.changes);
+
+    assert.equal(items.some((changes) => changes.status === "blocked"), false);
+    assert.equal(items.some((changes) => changes.status === "open"), true);
+    assert.equal(items.some((changes) => Array.isArray(changes.heldBy) && changes.heldBy.length === 0), true);
+  });
+
+  it("still blocks a run that ended without a result", async () => {
+    const { db, writes } = settlingDb(TASK, {});
+
+    await settleTask(db, TASK, 7, { outcome: "success", result: null, writers: [] });
+
+    assert.equal(writes.some((write) => write.table === localItem && write.changes.status === "blocked"), true);
   });
 });

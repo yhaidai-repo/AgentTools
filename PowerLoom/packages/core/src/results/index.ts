@@ -1,4 +1,6 @@
 // The results domain: the reads the web pages and the read commands share (stage 2 of the powerloom-mcp design, 2026-10-23).
+export { RESULT_DETAILS_HEADING, blockedSummaryProblem, bodyWithDetails, splitResultBody } from "./resultDetails";
+export type { ResultBodyParts } from "../models/ResultBodyParts";
 export { loadResult, resultOwner } from "./resultContent";
 export { PBI_RESULT_KIND_NAMES, RESULT_KIND_NAMES, chosenVersion, pbiResultKindOf, resultKindOf, versionKey } from "./resultLinks";
 export { latestPbiVersion, loadPbiResultSets, loadReviewResultSet, loadSiblingVersions, loadTaskResultSets } from "./resultVersions";
