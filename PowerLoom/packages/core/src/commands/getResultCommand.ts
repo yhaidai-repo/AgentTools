@@ -6,6 +6,7 @@ import { vaultInput } from "./inputs";
 import { loadResult, resultOwner } from "../results/resultContent";
 import { RESULT_KIND_NAMES } from "../results/resultLinks";
 import { resultVault } from "../results/resultVault";
+import { untrustedNoteOf } from "../pbiContext/untrustedResult";
 
 const input = z.object({
   kind: z.enum(RESULT_KIND_NAMES).describe("Where the result is stored: refinement, plan, build, design, estimate, item (a research result or test report), review (a review run) or run (what one run wrote)"),
@@ -34,6 +35,6 @@ export const getResultCommand: Command<{ kind: ResultKind; id: string; vault: st
       return { ok: false, error: `The ${input.kind} result ${input.id} isn't in vault ${input.vault}.` };
     }
 
-    return { ok: true, value: { ...result, owner } };
+    return { ok: true, value: { ...result, owner, ...(result.kind === "run" ? untrustedNoteOf(result.row.data, result.row.body) : {}) } };
   },
 };

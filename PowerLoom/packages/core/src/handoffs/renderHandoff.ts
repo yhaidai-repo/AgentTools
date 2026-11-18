@@ -3,6 +3,7 @@ import type { HandoffContext } from "../models/HandoffContext";
 import type { HandoffView } from "../models/HandoffView";
 import type { NewHandoff } from "../models/NewHandoff";
 import type { PreviousResult } from "../models/PreviousResult";
+import { UNTRUSTED_REPORT_NOTE, hasInspectorBlock } from "../inspection/inspectionReportText";
 
 const INTENT_LINES: Record<NewHandoff["intent"], string> = {
   continue: "carry the work on from here",
@@ -55,7 +56,9 @@ function previousElement(previous: PreviousResult | null): string[] {
 
   const run = previous.runId === null ? "an earlier run" : `RUN-${previous.runId}`;
 
-  return [`<previous-result run="${run}" status="${previous.status}">`, previous.body, "</previous-result>"];
+  const note = hasInspectorBlock(previous.body) ? [UNTRUSTED_REPORT_NOTE] : [];
+
+  return [`<previous-result run="${run}" status="${previous.status}">`, ...note, previous.body, "</previous-result>"];
 }
 
 function readingOrder(context: HandoffContext): string {

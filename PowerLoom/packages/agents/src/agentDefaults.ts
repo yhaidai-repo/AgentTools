@@ -6,7 +6,9 @@ import { CHAT_AGENT_ID } from "./chat/models/ChatPrincipal";
 import { READ_REPOS_INTEGRATION } from "./repos/openRepos";
 import { DEVHUB_INTEGRATION } from "./devHubTools";
 import { BROWSER_INTEGRATION } from "./browser/browserToolset";
-import { SANDBOX_INTEGRATION } from "./sandbox/sandboxTools";
+import { SANDBOX_FILES_INTEGRATION, SANDBOX_INTEGRATION } from "./sandbox/sandboxTools";
+import { INSPECTION_REPORT_INTEGRATION } from "./inspection/InspectionWriter";
+import { ONLY_GRANTED_INTEGRATION } from "./toolset/onlyGranted";
 import { ADO_INTEGRATION } from "./ado/adoTools";
 import { LOCAL_SQL_INTEGRATION, READ_SQL_INTEGRATION } from "./sqlTools";
 import { GITHUB_READ_INTEGRATION } from "./github/githubReadTools";
@@ -496,4 +498,26 @@ AGENT_DEFAULTS.push({
   } },
   skills: ["powerloom-demonstration"], handles: ["demonstration"],
   options: { ...guideBase.options }, canAssign: ["research", "refinement"], waitFor: ["linkedDocuments"],
+});
+
+// The quarantine worker (coordinator plan, Inspector): looks inside a suspicious file in a sandbox with no network and reports in a fixed form. Its grants are the sandbox for
+// files alone and write_result's report form, nothing else; after the first start it is an ordinary agent the user edits in Configuration. Run it with agent_run or a flow node, or
+// let an agent with agent sessions start it. Nothing schedules it.
+AGENT_DEFAULTS.push({
+  id: "inspector",
+  label: "Inspector",
+  description: "Looks inside a suspicious file (an archive or document from a PBI, a task or a mail) in a sandbox with no network, never runs it, and reports its type, contents, a verdict and the evidence in a fixed form that other agents read as untrusted data.",
+  enabled: true,
+  schedule: null,
+  model: { provider: "anthropic", model: "claude-sonnet-5" },
+  limits: { maxTurns: 30, timeoutMinutes: 15 },
+  budgets: { perRunUsd: 0.5, dailyUsd: 3 },
+  capabilities: { webAccess: false, integrations: { [SANDBOX_FILES_INTEGRATION]: true, [INSPECTION_REPORT_INTEGRATION]: true, [ONLY_GRANTED_INTEGRATION]: true } },
+  skills: [],
+  options: { maxDepth: 1, maxTasksPerRun: 1, maxTasksPerPbi: 1 },
+  optionSpecs: withToolsetOptions([]),
+  integrationSpecs: INTEGRATIONS,
+  canAssign: [],
+  handles: [],
+  waitFor: [],
 });

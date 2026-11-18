@@ -1,4 +1,5 @@
 import type { ResultDraft } from "./models/ResultDraft";
+import type { ResultFormat } from "./models/ResultFormat";
 
 const NEW_REF = /^new:(\d+)$/;
 
@@ -6,6 +7,12 @@ const NEW_REF = /^new:(\d+)$/;
 // the run succeeds.
 export class RunResult {
   private recorded: ResultDraft | null = null;
+  private format: ResultFormat | null = null;
+
+  /** The form a grant puts on the result: every draft recorded after that, a limit stop's too, is stored as the form says. */
+  useFormat(format: ResultFormat | null): void {
+    this.format = format;
+  }
 
   get latest(): ResultDraft | null {
     return this.recorded;
@@ -17,7 +24,7 @@ export class RunResult {
   }
 
   record(result: ResultDraft): void {
-    this.recorded = result;
+    this.recorded = this.format ? this.format.contain(result) : result;
   }
 
   /** Once the run's created tasks are written: each new:<n> the result waits for becomes the id written for it. One
