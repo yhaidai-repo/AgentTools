@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using PowerLoom.Contracts;
 using PowerLoom.Features.Flows;
+using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Tasks.CreateTask.Models;
 using PowerLoom.Infrastructure.Http;
 using PowerLoom.Persistence;
@@ -66,8 +67,11 @@ public static class CreateTaskEndpoint
         if (pbiProblem is not null)
             return Outcome<NewTask>.Failure(pbiProblem);
 
-        return Outcome<NewTask>.Success(new NewTask(request.Vault, (request.Type ?? "").Trim(), request.Title ?? "", request.Description ?? "", pbiId, request.Repos ?? [], RunConfig: request.RunConfig));
+        return Outcome<NewTask>.Success(new NewTask(request.Vault, (request.Type ?? "").Trim(), request.Title ?? "", request.Description ?? "", pbiId, request.Repos ?? [], RunConfig: request.RunConfig, CreatedBy: CreatedByOf(request)));
     }
+
+    // The task form acts as "human"; any other actor (a chat, an agent) made the task through task_create.
+    private static string CreatedByOf(CreateTaskRequest request) => ActorOf(request) == DefaultActor ? ItemData.CreatedByUser : ItemData.CreatedByAgent;
 
     private static string ActorOf(CreateTaskRequest request) => string.IsNullOrWhiteSpace(request.Actor) ? DefaultActor : request.Actor.Trim();
 }

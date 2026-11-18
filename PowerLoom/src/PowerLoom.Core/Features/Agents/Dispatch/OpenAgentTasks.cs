@@ -9,13 +9,19 @@ using PowerLoom.Persistence.Items;
 
 namespace PowerLoom.Features.Agents.Dispatch;
 
-// An agent's open tasks in the order they are started: a vault's current sprint first, then ADO backlog order, then
-// age. Its tasks are the ones pinned to it and the ones for any agent of a kind it handles (user decision 2026-10-13);
+// An agent's open tasks in the order they are started: the tasks a person started first (Create and run, a flow run started by
+// hand, a fix task), so a free runner slot never goes to a scheduled agent's task ahead of them; then a vault's current sprint,
+// then ADO backlog order, then age. Its tasks are the ones pinned to it and the ones for any agent of a kind it handles (user decision 2026-10-13);
 // tasks without a PBI too (a chat draft's tech-writer task). The tasks a person starts by hand (the fix task) are listed only for
 // a person's run: the schedule never picks them.
 public static class OpenAgentTasks
 {
     private const string CurrentSprintKey = "currentSprint";
+
+    // The task's data names who made it (ItemData.CreatedBy): a person's task says "user"; a schedule's tick, an agent and the flow
+    // engine's sync say otherwise. Tasks a schedule made before it stamped "schedule" still carry the "user" and a scheduleId.
+    private const string StartedByPersonData = "{\"" + ItemData.CreatedBy + "\":\"" + ItemData.CreatedByUser + "\"}";
+    private const string ScheduleIdKey = "scheduleId";
 
     // One page of them, the next `take` after the ones already seen (`except`): a held task stays open and is skipped, so the
     // dispatch walks on page by page instead of loading every open task. Only a person's run (`explicitRun`) lists the tasks a
@@ -23,10 +29,12 @@ public static class OpenAgentTasks
     public static async Task<List<LocalItem>> ListAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, bool explicitRun, IReadOnlyCollection<string> except, int take, CancellationToken cancellation)
     {
         var sprints = await CurrentSprintsAsync(db, cancellation);
+        string[] byHand = [.. TaskActions.StartedByHand];
 
         return await OpenTasks(db, agentId, handles, explicitRun).AsNoTracking()
             .Where(task => !except.Contains(task.Id))
-            .OrderByDescending(task => task.Pbi != null && task.Pbi.IterationPath != null && sprints.Contains(task.Pbi.IterationPath))
+            .OrderByDescending(task => byHand.Contains(task.Kind) || (task.Data != null && EF.Functions.JsonContains(task.Data, StartedByPersonData) && !EF.Functions.JsonExists(task.Data, ScheduleIdKey)))
+            .ThenByDescending(task => task.Pbi != null && task.Pbi.IterationPath != null && sprints.Contains(task.Pbi.IterationPath))
             .ThenBy(task => task.Pbi == null || task.Pbi.BacklogPriority == null)
             .ThenBy(task => task.Pbi!.BacklogPriority)
             .ThenBy(task => task.CreatedAt)

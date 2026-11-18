@@ -80,6 +80,35 @@ describe("MCP session resource lifetime", { timeout: 15_000 }, () => {
     });
   }
 
+  const TOOLS_LIST = { jsonrpc: "2.0", id: 2, method: "tools/list" };
+  for (const [name, body, sessionId, status] of [
+    ["answers 404 for an unknown session id so the client initializes again", TOOLS_LIST, "stale-session", 404],
+    ["answers 404 for an unknown session id on an initialize request", INITIALIZE, "stale-session", 404],
+    ["keeps 400 for a non-initialize request with no session header", TOOLS_LIST, undefined, 400],
+  ] as const) {
+    it(name, async () => {
+      const f = await fixture();
+      try {
+        const headers = sessionId ? { ...HEADERS, "mcp-session-id": sessionId } : HEADERS;
+        const response = await fetch(f.url, { method: "POST", headers, body: JSON.stringify(body) });
+        await response.text();
+        assert.equal(response.status, status);
+        assert.equal(f.allocations(), 0);
+      } finally { await f.close(); }
+    });
+  }
+
+  for (const method of ["GET", "DELETE"]) {
+    it(`answers 404 to ${method} for an unknown session id`, async () => {
+      const f = await fixture();
+      try {
+        const response = await fetch(f.url, { method, headers: { ...HEADERS, "mcp-session-id": "stale-session" } });
+        await response.text();
+        assert.equal(response.status, 404);
+      } finally { await f.close(); }
+    });
+  }
+
   for (const mode of ["reject", "throw"] as const) {
     it(`disposes an allocated but unregistered session when transport initialization ${mode}s`, async () => {
       const handle = mock.method(StreamableHTTPServerTransport.prototype, "handleRequest", async (_request: IncomingMessage, response: ServerResponse) => {
