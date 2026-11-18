@@ -10,6 +10,8 @@ export interface WriterTarget {
   deps: AgentDeps;
   task: typeof localItem.$inferSelect;
   runId: number;
+  /** The run whose commit this is (the run itself unless the commit resumes an earlier run's): the key of the commit's journal. */
+  rootRunId: number;
   agentId: string;
   /** The tasks create_task and hand_off made in this run, already written, and their ids in the same order. */
   tasks: CreatedTask[];

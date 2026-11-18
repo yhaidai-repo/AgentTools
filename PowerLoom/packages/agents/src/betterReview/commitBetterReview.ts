@@ -1,57 +1,81 @@
-import { codeReview, type localItem } from "@powerloom/db";
-import { eq, sql } from "drizzle-orm";
-import { applyUpdates, insertComments, markOutdated, recordReviewVersion } from "../review/reviewRecords";
-import { recordLocalRepoHead } from "../review/localRepoHead";
+import { codeReview, type localItem, type PowerLoomDb } from "@powerloom/db";
+import { eq } from "drizzle-orm";
+import { movedLocalRepoHead } from "../review/localRepoHead";
 import type { AgentDeps } from "../models/AgentDeps";
-import { addRunOutputs } from "../tasks/runOutputs";
+import { commitRunOutputs } from "../outputs/commitRunOutputs";
+import type { RunOutput } from "../outputs/models/RunOutput";
+import type { RunStep } from "../outputs/models/RunStep";
 import type { BetterReviewRun } from "./models/BetterReviewRun";
+import type { BetterReviewSummary } from "./models/BetterReviewSummary";
 import type { ReviewerNote } from "./models/ReviewerNote";
 import { renderSummary } from "./renderSummary";
 import { saveRules } from "./saveCodeRules";
 import { commentKeys, lastCommentIds, reviewerNotesWithCarried } from "./threadsSeen";
-import { commentGate, publishReview, unresolvedComments } from "../review/reviewPublication";
+import { commentGate } from "../review/commentGate";
 
 type ItemRow = typeof localItem.$inferSelect;
 
 const DETAILS_VERSION = 1;
-const NEW_COMMENT = /^new:(\d+)$/;
 
 // A successful run: the agent's decisions on earlier comments apply (fixed, kept and moved, refined, withdrawn), earlier
 // comments whose code changed and that it didn't decide on are outdated, its new comments are added, the research tasks
 // it created are written, and the review records the reviewed commit (the next follow-up's anchor), the summary, the
 // details (the threads' verdicts, carried ones included, and the newest comment it saw in each) and the comments it saw,
 // so the PR sync doesn't queue a follow-up for them; the commit, summary and details are also this run's version.
+// PowerLoom writes the comments and the record in one step, under the review's lock, and counts the comments still
+// unresolved then: while any are, the record is the one with the approval gate, and the review stays active.
 // Published rules carry stable identities: a later failure can be retried without appending them again.
-export async function commitBetterReview(deps: AgentDeps, task: ItemRow, run: BetterReviewRun, runId: number, taskIds: string[]): Promise<string[]> {
-  return publishReview(deps.db, run.context!.pr.id, db => commitLockedBetterReview({ ...deps, db }, task, run, runId, taskIds));
+export async function commitBetterReview(deps: AgentDeps, task: ItemRow, run: BetterReviewRun, step: RunStep & { runId: number }, taskIds: string[], fetcher?: typeof fetch): Promise<string[]> {
+  await requireOpenReview(deps.db, run.context!.pr.id);
+
+  const rules = await saveRules(deps, run, step.runId, task.id);
+  const committed = await commitRunOutputs(deps.powerloomUrl, step.runId, { rootRunId: step.rootRunId, stepKey: step.stepKey }, reviewOutputs(run, rules, taskIds), fetcher);
+  const ruleIds = rules.ids.filter((id): id is string => id !== null);
+
+  return [...committed.lines, ...taskIds, ...ruleIds];
 }
 
-async function commitLockedBetterReview(deps: AgentDeps, task: ItemRow, run: BetterReviewRun, runId: number, taskIds: string[]): Promise<string[]> {
+// Rules are appended to a vault note before PowerLoom writes the review's records, so a review that is gone or closed is refused first,
+// or its rules would be appended for nothing. PowerLoom checks again under the review's lock.
+async function requireOpenReview(db: PowerLoomDb, prId: number): Promise<void> {
+  const [review] = await db.select({ status: codeReview.status }).from(codeReview).where(eq(codeReview.prId, prId));
+
+  if (!review) {
+    throw new Error(`Review ${prId} no longer exists; publication refused.`);
+  }
+
+  if (review.status === "closed") {
+    throw new Error(`Review ${prId} is closed; publication refused.`);
+  }
+}
+
+function reviewOutputs(run: BetterReviewRun, rules: Awaited<ReturnType<typeof saveRules>>, taskIds: string[]): RunOutput[] {
   const checkout = run.checkout!;
-  const pr = await recordLocalRepoHead(deps.db, run.context!.pr, checkout.sourceCommit);
+  const { pr, moveTo } = movedLocalRepoHead(run.context!.pr, checkout.sourceCommit);
   const decided = new Set(run.draft.updates.map((update) => update.id));
-  const outdated = run.outdatedIds.filter((id) => !decided.has(id));
-
-  await markOutdated(deps.db, outdated);
-  await applyUpdates(deps.db, run.draft.updates);
-
-  const added = await insertComments(deps.db, pr.id, checkout.sourceCommit, runId, run.draft.comments);
-  const unresolved = await unresolvedComments(deps.db, pr.id);
-  const result = unresolved && run.draft.result!.verdict === "ready"
-    ? { ...run.draft.result!, verdict: "not_ready" as const, assessment: `${commentGate(unresolved)} ${run.draft.result!.assessment}` }
-    : run.draft.result!;
-  const notes = reviewerNotesWithCarried(run.context!, run.draft.reviewerNotes.map((note) => withCommentId(note, added)));
+  const comments = { prId: pr.id, commit: checkout.sourceCommit, localRepoCommit: moveTo, outdatedIds: run.outdatedIds.filter((id) => !decided.has(id)), updates: run.draft.updates.map(updateOf), comments: run.draft.comments.map(commentOf) };
   const threads = "threads" in run.context!.otherReviews ? run.context!.otherReviews.threads : null;
   const reviewedIteration = pr.sourceCommit === checkout.sourceCommit ? pr.iteration : null;
-  const outputs = [...added, ...run.draft.updates.map((update) => `${update.id} ${update.action}`), ...outdated.map((id) => `${id} outdated`)];
+  const notes = reviewerNotesWithCarried(run.context!, run.draft.reviewerNotes);
+  const record = (result: BetterReviewSummary) => ({ summaryMd: renderSummary(result, notes), details: detailsOf(run, rules, taskIds, result, notes, threads) });
+  const result = run.draft.result!;
 
-  await addRunOutputs(deps.db, runId, outputs);
+  return [
+    { kind: "review-comments", payload: comments },
+    { kind: "review-summary", payload: { prId: pr.id, reviewedCommit: checkout.sourceCommit, reviewedIteration, ready: record(result), gated: result.verdict === "ready" ? record(gatedResult(result)) : null, seenCommentKeys: threads ? commentKeys(threads) : null } },
+  ];
+}
 
-  const rules = await saveRules(deps, run, runId, task.id);
-  const details = {
+// The approval the comments still unresolved block; PowerLoom puts their count where `{unresolved}` stands.
+function gatedResult(result: BetterReviewSummary): BetterReviewSummary {
+  return { ...result, verdict: "not_ready", assessment: `${commentGate("{unresolved}")} ${result.assessment}` };
+}
+
+function detailsOf(run: BetterReviewRun, rules: Awaited<ReturnType<typeof saveRules>>, taskIds: string[], result: BetterReviewSummary, notes: ReviewerNote[], threads: Parameters<typeof lastCommentIds>[0] | null) {
+  return {
     version: DETAILS_VERSION,
     agent: "better-review",
-    commit: checkout.sourceCommit,
+    commit: run.checkout!.sourceCommit,
     mode: run.mode,
     result,
     reviewerNotes: notes,
@@ -63,30 +87,14 @@ async function commitLockedBetterReview(deps: AgentDeps, task: ItemRow, run: Bet
     rulesProblem: rules.problem,
     researchTaskIds: taskIds,
   };
-  const summaryMd = renderSummary(result, notes);
-
-  await deps.db.update(codeReview).set({
-    reviewedCommit: checkout.sourceCommit,
-    reviewedIteration,
-    summaryMd,
-    details,
-    ...(unresolved ? { status: "active" as const, closedReason: null } : {}),
-    ...(threads ? { seenComments: sql`(select coalesce(jsonb_agg(distinct key), '[]'::jsonb) from jsonb_array_elements_text(coalesce(${codeReview.seenComments}, '[]'::jsonb) || ${JSON.stringify(commentKeys(threads))}::jsonb) as key)` } : {}),
-    reviewedAt: new Date(),
-    updatedAt: new Date(),
-  }).where(eq(codeReview.prId, pr.id));
-  await recordReviewVersion(deps.db, { prId: pr.id, runId, reviewedCommit: checkout.sourceCommit, reviewedIteration, summaryMd, details });
-
-  const ruleIds = rules.ids.filter((id): id is string => id !== null);
-
-  await addRunOutputs(deps.db, runId, ruleIds);
-
-  return [...outputs, ...taskIds, ...ruleIds];
 }
 
-// A `new:<n>` the agent named as covering a reviewer's point becomes the id that comment got.
-function withCommentId(note: ReviewerNote, added: string[]): ReviewerNote {
-  const created = note.coveredBy ? NEW_COMMENT.exec(note.coveredBy) : null;
+function updateOf(update: BetterReviewRun["draft"]["updates"][number]) {
+  const anchor = update.anchor ? { commit: update.anchor.commit, startLine: update.anchor.startLine, endLine: update.anchor.endLine, snippet: update.anchor.snippet, snippetStartLine: update.anchor.snippetStartLine } : null;
 
-  return created ? { ...note, coveredBy: added[Number(created[1]) - 1] ?? note.coveredBy } : note;
+  return { id: update.id, action: update.action, reply: update.reply, body: update.body, anchor };
+}
+
+function commentOf(comment: BetterReviewRun["draft"]["comments"][number]) {
+  return { path: comment.path, startLine: comment.startLine, endLine: comment.endLine, severity: comment.severity, category: comment.category ?? null, body: comment.body, snippet: comment.snippet, snippetStartLine: comment.snippetStartLine };
 }

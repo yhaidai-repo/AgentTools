@@ -1,14 +1,22 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { PgDialect } from "drizzle-orm/pg-core";
-import { agentRun, implementationSnapshot, localItem, type PowerLoomDb } from "@powerloom/db";
+import { beforeEach, describe, it } from "node:test";
+import type { PowerLoomDb } from "@powerloom/db";
 import type { DuplicateGuard } from "../DuplicateGuard";
 import { ReadLog } from "../evidence/ReadLog";
+import { fakePowerLoom } from "../outputs/fakePowerLoom";
 import { createHandOffTool } from "../handoff/handOffTool";
 import type { TaskContext } from "../models/TaskContext";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
 import { ImplementationWriter } from "./ImplementationWriter";
+
+// The build reaches PowerLoom as run outputs: the commit sends them through the generated client, which uses the global fetch.
+const powerloom = fakePowerLoom();
+
+globalThis.fetch = powerloom.fetcher;
+beforeEach(() => { powerloom.steps.length = 0; });
+
+const sentOutput = (kind: string) => powerloom.steps.flatMap((step) => step.outputs).find((output) => output.kind === kind)?.payload as any;
 import type { RunBuildLog } from "../sandbox/models/RunBuildLog";
 import type { SandboxBuildRun } from "../sandbox/models/SandboxBuildRun";
 import type { BuildSource } from "./models/BuildSource";
@@ -103,7 +111,7 @@ function targetOf(recorded: ReturnType<typeof recordingDb>, tasks: CreatedTask[]
   const taskIds = tasks.map((_task, index) => `XT-7-00${index + 2}`);
   const handoffs = tasks.map((task, index) => ({ intent: task.handoff!.intent, toItemId: taskIds[index] }));
 
-  return { deps: { db: recorded.db, repoCache: recorded.repoCache }, task: TASK, runId: 52, agentId: "implementation", tasks, taskIds, handoffs, result: null, stoppedEarly: false } as unknown as WriterTarget;
+  return { deps: { db: recorded.db, repoCache: recorded.repoCache, powerloomUrl: "http://powerloom.test" }, task: TASK, runId: 52, rootRunId: 52, agentId: "implementation", tasks, taskIds, handoffs, result: null, stoppedEarly: false } as unknown as WriterTarget;
 }
 
 async function writeImplementation(writer: ImplementationWriter): Promise<{ text: string; isError?: boolean }> {
@@ -134,15 +142,16 @@ describe("ImplementationWriter", () => {
     assert.match((await writeImplementation(writer)).text, /Implementation saved: 1 of 1 plans done, 1 commits on powerloom\/pbi-7, hand-over ready\./);
     await writer.commit(targetOf(recorded, await handedOff(HAND_OVER)));
 
-    const snapshot = recorded.inserted.find((entry) => entry.table === implementationSnapshot)?.values;
-    const note = new PgDialect().sqlToQuery(recorded.updated.find((entry) => entry.table === localItem)?.changes.body).params;
-    assert.deepEqual([snapshot.pbiId, snapshot.version, snapshot.schemaVersion, snapshot.planVersion, snapshot.runId], [7, 1, 1, 2, 52]);
-    assert.deepEqual(snapshot.build.handOver, { state: "ready", verdict: "phase 01 passed", prTitle: "Archive expired orders", itemId: "XT-7-002" });
-    assert.equal(snapshot.build.worktree, WORKTREE);
-    assert.match(String(note[0]), /\*\*Branch:\*\* `powerloom\/pbi-7` in shop, from `main`, head `a1`, 1 local commits; nothing is pushed\./);
-    assert.match(String(note[0]), /\*\*Title:\*\* Archive expired orders/);
+    const snapshot = sentOutput("build");
+    const note = sentOutput("hand-over-note");
+    assert.deepEqual([snapshot.owner, snapshot.schemaVersion, snapshot.planVersion, powerloom.steps[0].runId], [{ pbiId: 7, taskId: null }, 1, 2, 52]);
+    assert.deepEqual(snapshot.content.handOver, { state: "ready", verdict: "phase 01 passed", prTitle: "Archive expired orders", itemId: "XT-7-002" });
+    assert.equal(snapshot.content.worktree, WORKTREE);
+    assert.equal(note.taskId, "XT-7-002");
+    assert.match(String(note.block), /\*\*Branch:\*\* `powerloom\/pbi-7` in shop, from `main`, head `a1`, 1 local commits; nothing is pushed\./);
+    assert.match(String(note.block), /\*\*Title:\*\* Archive expired orders/);
     assert.deepEqual(recorded.held, [{ path: WORKTREE, reason: "PowerLoom: XT-7-002 (review the branch, push, open the pull request) keeps this worktree until it closes" }]);
-    assert.ok(recorded.updated.some((entry) => entry.table === agentRun));
+    assert.deepEqual(powerloom.steps.map((step) => [step.rootRunId, step.stepKey, step.outputs.map((output) => output.kind)]), [[52, "build", ["build", "hand-over-note"]]]);
     assert.equal(writer.settlement(), null);
   });
 
@@ -155,8 +164,8 @@ describe("ImplementationWriter", () => {
     await writeImplementation(writer);
     await writer.commit({ ...targetOf(recorded, await handedOff(HAND_OVER)), task } as unknown as WriterTarget);
 
-    const snapshot = recorded.inserted.find((entry) => entry.table === implementationSnapshot)?.values;
-    assert.deepEqual([snapshot.pbiId, snapshot.taskId, snapshot.version, snapshot.planVersion, snapshot.runId], [null, "TT-001", 1, 2, 52]);
+    const snapshot = sentOutput("build");
+    assert.deepEqual([snapshot.owner, snapshot.planVersion, powerloom.steps[0].runId], [{ pbiId: null, taskId: "TT-001" }, 2, 52]);
   });
 
   it("saves no build while the branch's commits add the run's working files, and says which", async () => {
@@ -264,9 +273,9 @@ describe("ImplementationWriter", () => {
     const saved = await writeImplementation(writer);
     await writer.commit(targetOf(recorded, await handedOff(HAND_OVER)));
 
-    const note = new PgDialect().sqlToQuery(recorded.updated.find((entry) => entry.table === localItem)?.changes.body).params;
+    const note = sentOutput("hand-over-note");
     assert.match(saved.text, /hand-over gaps\.\nBuild: not built: shop has no build command \(set it under Settings → Repositories, or with repo_saveCommands\); test `dotnet test` failed with exit code 1\./);
-    assert.match(String(note[0]), /\*\*Build in the sandbox:\*\* not built: shop has no build command/);
+    assert.match(String(note.block), /\*\*Build in the sandbox:\*\* not built: shop has no build command/);
     assert.match((await writer.contextBlocks(TASK))[0], /No build command is configured for this repo/);
     assert.equal(writer.settlement(), null);
   });

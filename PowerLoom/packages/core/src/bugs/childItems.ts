@@ -1,5 +1,5 @@
-import { bug, pbiRepo, workItem, type PowerLoomDb } from "@powerloom/db";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { bug, workItem, type PowerLoomDb } from "@powerloom/db";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { nestChildItems } from "./nestChildItems";
 import { belowItem, topOfChain, WORK_ITEMS } from "../work/itemChain";
@@ -25,22 +25,6 @@ export async function rootPbiId(db: PowerLoomDb, adoId: number): Promise<number>
   const [root] = await db.select({ adoId: workItem.adoId }).from(workItem).where(inArray(workItem.adoId, topOfChain(WORK_ITEMS, adoId)));
 
   return root?.adoId ?? adoId;
-}
-
-// A new child starts from its parent's context (user decision 2026-10-09): the parent's skills and repos, so its
-// agents work where the parent's design works.
-export async function inheritParentContext(db: PowerLoomDb, childId: number, parentId: number): Promise<void> {
-  const [parent] = await db.select({ skills: workItem.skills }).from(workItem).where(eq(workItem.adoId, parentId));
-  const repos = await db.select({ repoId: pbiRepo.repoId, source: pbiRepo.source }).from(pbiRepo).where(eq(pbiRepo.pbiId, parentId));
-  const hasNoSkills = sql`jsonb_array_length(${workItem.skills}) = 0`;
-
-  await db.update(workItem).set({ skills: parent?.skills ?? [] }).where(and(eq(workItem.adoId, childId), hasNoSkills));
-
-  if (repos.length === 0) {
-    return;
-  }
-
-  await db.insert(pbiRepo).values(repos.map((row) => ({ pbiId: childId, repoId: row.repoId, source: row.source }))).onConflictDoNothing();
 }
 
 const CHILD_COLUMNS = {

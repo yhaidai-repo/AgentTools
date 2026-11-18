@@ -236,18 +236,11 @@ export class AgentToolset {
     }
 
     const tasks = this.input.tasks ? [] : this.tasks;
-    const writerIds = await this.commitWriters({ deps, task: this.task, runId, agentId: this.context.agent.id, tasks, taskIds, handoffs: handoffsOf(tasks, taskIds), repos: this.input.repos, result: this.result.latest, stoppedEarly });
-    const resultOutput = await commitStep(deps.db, root, runId, "result", this.result.latest, async tx => {
-      const output = await commitResult(tx, { runId, taskId: this.task.id, pbiId: this.task.pbiId, agent: this.context.agent.id }, this.result.latest);
-      if (output) await addRunOutputs(tx, runId, [output]);
-      return output;
-    });
+    const writerIds = await this.commitWriters({ deps, task: this.task, runId, rootRunId: root, agentId: this.context.agent.id, tasks, taskIds, handoffs: handoffsOf(tasks, taskIds), repos: this.input.repos, result: this.result.latest, stoppedEarly });
+    const resultOutput = await commitResult(deps.powerloomUrl, { rootRunId: root, stepKey: "result" }, { runId, taskId: this.task.id, pbiId: this.task.pbiId, agent: this.context.agent.id }, this.result.latest);
 
     await addRunOutputs(deps.db, runId, [...writerIds, ...taskIds, ...captureIds, ...(resultOutput ? [resultOutput] : [])]);
-    await commitStep(deps.db, root, runId, "estimate", this.estimate.latest, async tx => {
-      await commitEstimate(tx, { pbiId: this.task.pbiId, taskId: this.task.id, runId, agent: this.context.agent.id }, this.estimate.latest);
-      return null;
-    });
+    await commitEstimate(deps.powerloomUrl, { rootRunId: root, stepKey: "estimate" }, { pbiId: this.task.pbiId, taskId: this.task.id, runId, agent: this.context.agent.id }, this.estimate.latest);
 
     return { taskIds, captureIds };
   }
@@ -264,9 +257,7 @@ export class AgentToolset {
    *  outputs, the estimate) isn't committed; the next run continues the conversation and makes those calls again. */
   async commitCheckpoint(runId: number): Promise<void> {
     const { deps } = this.context;
-    const output = await commitResult(deps.db, { runId, taskId: this.task.id, pbiId: this.task.pbiId, agent: this.context.agent.id }, this.result.latest);
-
-    await addRunOutputs(deps.db, runId, output ? [output] : []);
+    await commitResult(deps.powerloomUrl, { rootRunId: runId, stepKey: "checkpoint" }, { runId, taskId: this.task.id, pbiId: this.task.pbiId, agent: this.context.agent.id }, this.result.latest);
   }
 
   /** What the granted writers' outputs say about the task's end (see WriterSettlement). */
@@ -294,7 +285,7 @@ export class AgentToolset {
     const ids: string[] = [];
 
     for (const writer of this.writers) {
-      const receipt = await commitStep(target.deps.db, this.session.commitRootRunId ?? target.runId, target.runId, writer.integration, writer.commitDraft?.() ?? null, async tx => {
+      const receipt = await commitStep(target.deps.db, target.rootRunId, target.runId, writer.integration, writer.commitDraft?.() ?? null, async tx => {
         const outputs = await writer.commit({ ...target, deps: { ...target.deps, db: tx } });
         await addRunOutputs(tx, target.runId, outputs);
         return { outputs, settlement: writer.settlement?.() ?? null };
@@ -362,7 +353,7 @@ export class AgentToolset {
       { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard)] },
       { source: HAND_ON_SOURCE, tools: hasCreateTask ? [createTaskTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard)] : [] },
       { source: AGENT_SESSION_SOURCE, tools: this.sessions ? createSessionTools(this.sessions.calls, this.sessions.workers) : [] },
-      { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, this.webDocuments) },
+      { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, deps.powerloomUrl, this.webDocuments) },
       { source: EVERY_AGENT, tools: [createProposeFactTool(deps.powerloomUrl, this.task, this.session.runId)] },
       { source: EVERY_AGENT, tools: [createReportFailureTool(new DbFailureReportStore(deps.db), outsideAccessContext(agent.id, this.session.runId, this.task), this.failureReports)] },
       { source: EVERY_AGENT, tools: deps.captureRules && this.task.pbiId !== null ? [createVaultCaptureTool(this.captures, deps.captureRules)] : [] },

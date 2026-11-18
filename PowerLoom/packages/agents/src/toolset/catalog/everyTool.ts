@@ -55,7 +55,7 @@ export function chatTools(): ToolDefinition<any>[] {
 export function webDocumentTools(): ToolDefinition<any>[] {
   const run = { adoId: 7, agentId: "planning", taskId: "T-7-001", runId: 1, urls: ["https://example.com/spec"] };
 
-  return [...createFetchDocumentTools(run, new WebPageTexts()), ...createWebDocumentTools(dbAnswering([]), run)];
+  return [...createFetchDocumentTools(run, new WebPageTexts()), ...createWebDocumentTools(dbAnswering([]), "http://powerloom-url-not-set", run)];
 }
 
 function defaultAgent(id: string): AgentDefinition {

@@ -279,7 +279,7 @@ export type { PbiReference } from "./models/PbiReference";
 export { reportBugCommand } from "./commands/reportBugCommand";
 // Bugs and child items (user decision 2026-10-09).
 export { BUG_MARKER, isMarkedBug } from "./bugs/bugRule";
-export { childIds, inheritParentContext, parentPbi, readChildItems, readDescendantItems, rootPbiId } from "./bugs/childItems";
+export { childIds, parentPbi, readChildItems, readDescendantItems, rootPbiId } from "./bugs/childItems";
 export { readBug, recordBug } from "./bugs/bugRecords";
 export { readPbiOverview } from "./bugs/pbiOverview";
 export type { BugInfo } from "./models/BugInfo";

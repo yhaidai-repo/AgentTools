@@ -20,7 +20,7 @@ export async function commitResearch(
   context: ResearchContext,
   runId: number,
   draft: ResearchDraft & { result: ResearchResultOutput },
-  extra: { commits: Record<string, string>; docsRead: string[] },
+  extra: { commits: Record<string, string>; docsRead: string[]; powerloomUrl: string },
 ): Promise<string[]> {
   const { task, pbi } = context;
   const depth = Number((task.data as { depth?: number } | null)?.depth ?? 1);
@@ -30,7 +30,7 @@ export async function commitResearch(
   const questionIds = await insertQuestions(db, context, runId, draft.questions);
   const captureIds = await commitCaptures(db, runId, pbi.adoId, task.id, draft.captures);
 
-  await commitRelevantPages(db, pbi.adoId, draft.pages, "research");
+  await commitRelevantPages(extra.powerloomUrl, pbi.adoId, draft.pages, "research");
 
   const webIds = await insertWebResearchTasks(db, pbi.adoId, runId, task.id, depth, draft.webResearch);
   const outputs = [resultId, ...followUpIds, ...webIds, ...humanIds, ...questionIds, ...captureIds];

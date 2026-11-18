@@ -1,6 +1,7 @@
-import { addPbiConfluencePages, confluencePageProblem, pageTitleFromUrl } from "@powerloom/core";
-import type { PowerLoomDb, PbiConfluencePage } from "@powerloom/db";
+import { confluencePageProblem, pageTitleFromUrl } from "@powerloom/core";
+import type { PbiConfluencePage } from "@powerloom/db";
 import { z } from "zod";
+import { commitRunOutputs } from "./outputs/commitRunOutputs";
 import type { RelevantPage } from "./models/RelevantPage";
 
 // The output field refinement and research share (user decision 2026-10-02): useful Confluence pages, like relevant docs.
@@ -14,8 +15,12 @@ export function relevantPageProblems(pages: RelevantPage[]): string[] {
 }
 
 // Added to the PBI's page list when the run succeeds; pages already listed keep their entry.
-export async function commitRelevantPages(db: PowerLoomDb, adoId: number, pages: RelevantPage[], by: PbiConfluencePage["by"]): Promise<void> {
-  await addPbiConfluencePages(db, adoId, pages.map((page) => ({ url: page.url, title: pageTitleFromUrl(page.url), why: page.why, by })));
+export async function commitRelevantPages(powerloomUrl: string, adoId: number, pages: RelevantPage[], by: PbiConfluencePage["by"], fetcher?: typeof fetch): Promise<void> {
+  if (pages.length === 0) {
+    return;
+  }
+
+  await commitRunOutputs(powerloomUrl, 0, null, [{ kind: "pbi-pages", payload: { adoId, pages: pages.map((page) => ({ url: page.url, title: pageTitleFromUrl(page.url), why: page.why, by })) } }], fetcher);
 }
 
 // The pages an agent read in its run join the ones it listed (user decision 2026-10-02: refinement keeps what it used);

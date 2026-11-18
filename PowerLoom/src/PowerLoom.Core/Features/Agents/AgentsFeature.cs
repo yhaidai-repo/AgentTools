@@ -1,6 +1,7 @@
 using PowerLoom.Features.Agents.AgentRun;
 using PowerLoom.Features.Agents.Dispatch;
 using PowerLoom.Features.Agents.ToolCalls;
+using PowerLoom.Features.Agents.RunOutputs;
 using PowerLoom.Infrastructure.Scheduling;
 using Wolverine;
 
@@ -18,6 +19,7 @@ public static class AgentsFeature
     {
         services.AddSingleton<ICronSource, AgentCronSource>();
         services.AddScoped<RunToolCallStore>();
+        services.AddRunOutputs();
         services.ConfigureWolverine(options =>
         {
             options.PublishMessage<DispatchAgent>().ToLocalQueue(DispatchQueue);

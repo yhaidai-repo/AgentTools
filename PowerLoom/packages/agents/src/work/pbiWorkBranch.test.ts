@@ -32,6 +32,21 @@ async function withWorkItems(test: (db: PowerLoomDb, pool: Pool) => Promise<void
   }
 }
 
+// PowerLoom's work-branch output over the test database: store the branch only while none is stored, answer what is stored.
+function powerLoomOver(pool: Pool): typeof fetch {
+  return (async (input: Request | string | URL) => {
+    const request = input as Request;
+    const body = (await request.json()) as { outputs: { payload: { adoId: number; branch: string } }[] };
+    const { adoId, branch } = body.outputs[0].payload;
+
+    await pool.query("update work_item set work_branch = $2 where ado_id = $1 and work_branch is null", [adoId, branch]);
+
+    const stored = await storedBranch(pool, adoId);
+
+    return new Response(JSON.stringify({ replayed: false, results: [{ branch: stored }], lines: [] }), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+}
+
 async function storedBranch(pool: Pool, adoId: number): Promise<string | null> {
   const { rows } = await pool.query("select work_branch from work_item where ado_id = $1", [adoId]);
 
@@ -40,25 +55,25 @@ async function storedBranch(pool: Pool, adoId: number): Promise<string | null> {
 
 it("derives a PBI's branch from the top of its parents at first use and stores it", { skip: !databaseUrl }, async () => {
   await withWorkItems(async (db, pool) => {
-    assert.equal(await pbiWorkBranch(db, unstored(3)), "powerloom/pbi-1");
+    assert.equal(await pbiWorkBranch({ db, powerloomUrl: "http://powerloom.test" }, unstored(3), powerLoomOver(pool)), "powerloom/pbi-1");
     assert.equal(await storedBranch(pool, 3), "powerloom/pbi-1");
   });
 });
 
 it("keeps the stored branch after the parent chain changes, also for a run that loaded the PBI before it was stored", { skip: !databaseUrl }, async () => {
   await withWorkItems(async (db, pool) => {
-    await pbiWorkBranch(db, unstored(3));
+    await pbiWorkBranch({ db, powerloomUrl: "http://powerloom.test" }, unstored(3), powerLoomOver(pool));
     await pool.query("update work_item set parent_id = null where ado_id = 2");
 
-    assert.equal(await pbiWorkBranch(db, { adoId: 3, workBranch: "powerloom/pbi-1" } as unknown as PbiRow), "powerloom/pbi-1");
-    assert.equal(await pbiWorkBranch(db, unstored(3)), "powerloom/pbi-1");
+    assert.equal(await pbiWorkBranch({ db, powerloomUrl: "http://powerloom.test" }, { adoId: 3, workBranch: "powerloom/pbi-1" } as unknown as PbiRow, powerLoomOver(pool)), "powerloom/pbi-1");
+    assert.equal(await pbiWorkBranch({ db, powerloomUrl: "http://powerloom.test" }, unstored(3), powerLoomOver(pool)), "powerloom/pbi-1");
     assert.equal(await storedBranch(pool, 3), "powerloom/pbi-1");
   });
 });
 
 it("leaves one branch when two runs use the PBI first at the same time", { skip: !databaseUrl }, async () => {
   await withWorkItems(async (db, pool) => {
-    const branches = await Promise.all([pbiWorkBranch(db, unstored(11)), pbiWorkBranch(db, unstored(11))]);
+    const branches = await Promise.all([pbiWorkBranch({ db, powerloomUrl: "http://powerloom.test" }, unstored(11), powerLoomOver(pool)), pbiWorkBranch({ db, powerloomUrl: "http://powerloom.test" }, unstored(11), powerLoomOver(pool))]);
 
     assert.deepEqual(branches, ["powerloom/pbi-10", "powerloom/pbi-10"]);
     assert.equal(await storedBranch(pool, 11), "powerloom/pbi-10");
@@ -68,7 +83,7 @@ it("leaves one branch when two runs use the PBI first at the same time", { skip:
 it("answers the branch that won when another first use stores a different one at the same time", { skip: !databaseUrl }, async () => {
   await withWorkItems(async (db, pool) => {
     const other = pool.query("update work_item set work_branch = 'powerloom/pbi-other' where ado_id = 11 and work_branch is null");
-    const [branch] = await Promise.all([pbiWorkBranch(db, unstored(11)), other]);
+    const [branch] = await Promise.all([pbiWorkBranch({ db, powerloomUrl: "http://powerloom.test" }, unstored(11), powerLoomOver(pool)), other]);
 
     assert.equal(branch, await storedBranch(pool, 11));
   });
@@ -78,6 +93,6 @@ it("answers a branch the migration stored without deriving one", { skip: !databa
   await withWorkItems(async (db, pool) => {
     await pool.query("update work_item set work_branch = 'powerloom/pbi-2' where ado_id = 3");
 
-    assert.equal(await pbiWorkBranch(db, unstored(3)), "powerloom/pbi-2");
+    assert.equal(await pbiWorkBranch({ db, powerloomUrl: "http://powerloom.test" }, unstored(3), powerLoomOver(pool)), "powerloom/pbi-2");
   });
 });

@@ -1,5 +1,4 @@
-import { pullRequest, type PowerLoomDb } from "@powerloom/db";
-import { eq } from "drizzle-orm";
+import type { pullRequest } from "@powerloom/db";
 
 type PullRequestRow = typeof pullRequest.$inferSelect;
 
@@ -9,13 +8,11 @@ export const LOCAL_REPO_ORIGIN = "local-repo";
 // A GitHub pull request (its head is `refs/pull/<n>/head`; the GitHub check keeps it current).
 export const GITHUB_ORIGIN = "github";
 
-/** The PR row as the run saw it: a local review's head moves to the commit the run checked out. */
-export async function recordLocalRepoHead(db: PowerLoomDb, pr: PullRequestRow, sourceCommit: string): Promise<PullRequestRow> {
+/** The PR row as the run saw it: a local review's head moves to the commit the run checked out; `moveTo` is that commit for PowerLoom to store, null when the head stays. */
+export function movedLocalRepoHead(pr: PullRequestRow, sourceCommit: string): { pr: PullRequestRow; moveTo: string | null } {
   if (pr.origin !== LOCAL_REPO_ORIGIN || pr.sourceCommit === sourceCommit) {
-    return pr;
+    return { pr, moveTo: null };
   }
 
-  await db.update(pullRequest).set({ sourceCommit, syncedAt: new Date() }).where(eq(pullRequest.id, pr.id));
-
-  return { ...pr, sourceCommit };
+  return { pr: { ...pr, sourceCommit }, moveTo: sourceCommit };
 }

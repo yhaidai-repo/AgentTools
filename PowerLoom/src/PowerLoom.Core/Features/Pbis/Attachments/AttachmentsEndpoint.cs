@@ -9,6 +9,7 @@ using PowerLoom.Infrastructure.Attachments.Models;
 using PowerLoom.Infrastructure.Backlog;
 using PowerLoom.Infrastructure.Http;
 using PowerLoom.Persistence;
+using PowerLoom.Persistence.Enums;
 using Wolverine;
 using Wolverine.Http;
 
@@ -21,7 +22,7 @@ public static class AttachmentsEndpoint
     private const string Actor = "human";
 
     [WolverinePost("/api/pbis/{adoId}/attachments")]
-    public static async Task<Results<Ok<StoredAttachments>, ProblemHttpResult>> Post(int adoId, IFormFileCollection files, [FromForm] string? itemId, [FromForm] string? sourceUrl, PowerLoomDbContext db, IMessageBus bus, CancellationToken cancellation)
+    public static async Task<Results<Ok<StoredAttachments>, ProblemHttpResult>> Post(int adoId, IFormFileCollection files, [FromForm] string? itemId, [FromForm] string? sourceUrl, [FromForm] string? origin, PowerLoomDbContext db, IMessageBus bus, CancellationToken cancellation)
     {
         if (files.Count == 0)
             return Problem.Invalid("Choose, paste or drop a file.").ToProblemResult();
@@ -30,7 +31,7 @@ public static class AttachmentsEndpoint
             return Problem.NotFound($"PBI-{adoId} isn't in PowerLoom.").ToProblemResult();
 
         var uploads = await FormUploads.ReadAsync(files, cancellation);
-        var stored = await AttachmentStore.StoreAsync(db, uploads, new AttachmentTarget(adoId, Text(itemId), Text(sourceUrl)), cancellation);
+        var stored = await AttachmentStore.StoreAsync(db, uploads, new AttachmentTarget(adoId, Text(itemId), Text(sourceUrl), OriginOf(origin)), cancellation);
 
         if (!stored.Ok)
             return stored.Problem!.ToProblemResult();
@@ -39,6 +40,9 @@ public static class AttachmentsEndpoint
 
         return TypedResults.Ok(new StoredAttachments(stored.Value!, stored.Value!.Select(BacklogPaths.AttachmentRef).ToList()));
     }
+
+    // An agent saving notes on a linked page says so ("agent", user decision 2026-10-14); every other upload is a person's.
+    private static AttachmentOrigin OriginOf(string? origin) => origin?.Trim() == "agent" ? AttachmentOrigin.Agent : AttachmentOrigin.Upload;
 
     private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

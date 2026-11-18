@@ -1,29 +1,9 @@
-import { testCase, type PowerLoomDb } from "@powerloom/db";
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { commitRunOutputs } from "../outputs/commitRunOutputs";
 import type { TestCaseRecord } from "../models/TestCaseRecord";
 
-const UPDATED = {
-  title: sql`excluded.title`,
-  state: sql`excluded.state`,
-  priority: sql`excluded.priority`,
-  rev: sql`excluded.rev`,
-  stepsMd: sql`excluded.steps_md`,
-  parameters: sql`excluded.parameters`,
-  fetchedAt: sql`now()`,
-};
+// The PBI's test cases become exactly what Azure DevOps links now: PowerLoom writes the new and changed ones and drops the unlinked ones.
+export async function saveTestCases(powerloomUrl: string, pbiId: number, cases: TestCaseRecord[], fetcher?: typeof fetch): Promise<void> {
+  const rows = cases.map(({ adoId, title, state, priority, rev, stepsMd, parameters }) => ({ adoId, title, state, priority: priority ?? null, rev, stepsMd, parameters: parameters ?? null }));
 
-// The PBI's test cases become exactly what Azure DevOps links now: new and changed ones are written, unlinked ones go.
-export async function saveTestCases(db: PowerLoomDb, pbiId: number, cases: TestCaseRecord[]): Promise<void> {
-  const kept = cases.map((item) => item.adoId);
-  const unlinked = kept.length > 0 ? and(eq(testCase.pbiId, pbiId), notInArray(testCase.adoId, kept)) : eq(testCase.pbiId, pbiId);
-
-  await db.transaction(async (tx) => {
-    await tx.delete(testCase).where(unlinked);
-
-    if (cases.length === 0) {
-      return;
-    }
-
-    await tx.insert(testCase).values(cases.map((item) => ({ pbiId, ...item }))).onConflictDoUpdate({ target: [testCase.pbiId, testCase.adoId], set: UPDATED });
-  });
+  await commitRunOutputs(powerloomUrl, 0, null, [{ kind: "test-cases", payload: { pbiId, cases: rows } }], fetcher);
 }

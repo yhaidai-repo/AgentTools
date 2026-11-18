@@ -2151,6 +2151,14 @@
                   {
                     "type": "object",
                     "properties": {
+                      "origin": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
                       "files": {
                         "$ref": "#/components/schemas/IFormFileCollection"
                       }
@@ -2178,6 +2186,14 @@
                     "type": "object",
                     "properties": {
                       "sourceUrl": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "origin": {
                         "type": "string"
                       }
                     }
@@ -3844,6 +3860,49 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ToolCallsSaved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{runId}/outputs": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Agents.RunOutputs.RunOutputsEndpoint"
+        ],
+        "summary": "POST_api_runs_runId_outputs",
+        "description": "POST_api_runs_runId_outputs",
+        "operationId": "POST_api_runs_runId_outputs",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunOutputsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOutputsResult"
                 }
               }
             }
@@ -8737,6 +8796,7 @@
           "$ref": "#/components/schemas/IFormFile"
         }
       },
+      "JsonElement": { },
       "LauncherAvailability": {
         "required": [
           "label",
@@ -10042,6 +10102,72 @@
           "aborted",
           "max-turns"
         ]
+      },
+      "RunOutput": {
+        "required": [
+          "kind",
+          "payload"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "RunOutputsRequest": {
+        "required": [
+          "rootRunId",
+          "stepKey",
+          "outputs"
+        ],
+        "type": "object",
+        "properties": {
+          "rootRunId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "stepKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunOutput"
+            }
+          }
+        }
+      },
+      "RunOutputsResult": {
+        "required": [
+          "replayed",
+          "results",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "replayed": {
+            "type": "boolean"
+          },
+          "results": {
+            "type": "array"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       },
       "RunnerStatus": {
         "required": [
@@ -12072,6 +12198,9 @@
     },
     {
       "name": "PowerLoom.Features.Agents.ToolCalls.ToolCallsEndpoints"
+    },
+    {
+      "name": "PowerLoom.Features.Agents.RunOutputs.RunOutputsEndpoint"
     },
     {
       "name": "PowerLoom.Features.Agents.PromptVersions.PromptVersionsEndpoints"

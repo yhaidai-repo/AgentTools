@@ -1,8 +1,8 @@
-import { storeAttachment } from "@powerloom/attachments";
-import { attachmentRef, createHumanTask, documentKey, documentUrl, itemStatusWithKey } from "@powerloom/core";
+import { createHumanTask, documentKey, documentUrl, itemStatusWithKey } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { z } from "zod";
+import { saveAgentNote } from "../outputs/saveAgentNote";
 import { documentSlug } from "./documentDownload";
 import type { WebDocumentRun } from "./models/WebDocumentRun";
 
@@ -11,15 +11,15 @@ const MAX_REASON_CHARS = 500;
 
 // The tools of an agent with web access for the PBI's unread web pages (user decision 2026-10-14). Both write at once,
 // not on the run's success: notes are what the page says, and the user's task must exist even when the run fails later.
-export function createWebDocumentTools(db: PowerLoomDb, run: WebDocumentRun | null): ToolDefinition<any>[] {
+export function createWebDocumentTools(db: PowerLoomDb, powerloomUrl: string, run: WebDocumentRun | null): ToolDefinition<any>[] {
   if (!run || run.urls.length === 0) {
     return [];
   }
 
-  return [saveNotesTool(db, run), requestDocumentTool(db, run)];
+  return [saveNotesTool(powerloomUrl, run), requestDocumentTool(db, run)];
 }
 
-function saveNotesTool(db: PowerLoomDb, run: WebDocumentRun): ToolDefinition<any> {
+function saveNotesTool(powerloomUrl: string, run: WebDocumentRun): ToolDefinition<any> {
   const saved = new Map<string, string>();
 
   return defineTool({
@@ -38,13 +38,13 @@ function saveNotesTool(db: PowerLoomDb, run: WebDocumentRun): ToolDefinition<any
         return { text: problem, isError: true };
       }
 
-      const stored = await storeAttachment(db, notesFile(run, url, input.notes), { adoId: run.adoId, itemId: null, sourceUrl: url, origin: "agent" });
+      const stored = await saveAgentNote(powerloomUrl, run.adoId, url, notesFile(run, url, input.notes));
 
       if (!stored.ok) {
         return { text: stored.error, isError: true };
       }
 
-      saved.set(url, attachmentRef(stored.value));
+      saved.set(url, stored.value);
 
       return { text: `Saved as ${saved.get(url)}.` };
     },

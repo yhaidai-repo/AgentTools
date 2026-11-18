@@ -9,7 +9,9 @@ export { workOwnerOf } from "@powerloom/core";
 type ItemRow = typeof localItem.$inferSelect;
 
 // A task of a PBI works on the PBI, any other on its root task.
-export async function loadWorkTarget(db: PowerLoomDb, task: ItemRow): Promise<WorkTarget> {
+export async function loadWorkTarget(deps: { db: PowerLoomDb; powerloomUrl: string }, task: ItemRow): Promise<WorkTarget> {
+  const { db } = deps;
+
   if (task.pbiId === null) {
     return { kind: "task", root: await rootTask(db, task) };
   }
@@ -20,5 +22,5 @@ export async function loadWorkTarget(db: PowerLoomDb, task: ItemRow): Promise<Wo
     throw new Error(`${task.id} belongs to PBI-${task.pbiId}, which is not in the database`);
   }
 
-  return { kind: "pbi", pbi, branch: await pbiWorkBranch(db, pbi) };
+  return { kind: "pbi", pbi, branch: await pbiWorkBranch(deps, pbi) };
 }

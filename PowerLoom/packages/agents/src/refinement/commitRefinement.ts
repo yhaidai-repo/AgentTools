@@ -1,6 +1,7 @@
-import { ANY_AGENT, nextItemId, recommendPbiSkills, vaultOfPbiSql } from "@powerloom/core";
+import { ANY_AGENT, nextItemId, vaultOfPbiSql } from "@powerloom/core";
 import { localItem, refinement, type PowerLoomDb } from "@powerloom/db";
 import { eq, max } from "drizzle-orm";
+import { recommendPbiSkills } from "../outputs/recommendPbiSkills";
 import { commitRelevantPages } from "../relevantPages";
 import { commitCaptures } from "../vaultCapture";
 import { addRunOutputs } from "../tasks/runOutputs";
@@ -17,7 +18,7 @@ import type { ResearchTaskDraft } from "./models/ResearchTaskDraft";
 // user something (a repo confirmation alone needs no rerun).
 // Returns the ids of everything created, for the run's outputs. Ending the task and the PBI status follow from the tasks.
 // `documented`: the repos vault projects name (see documentedRepos), which need no confirmation.
-export async function commitRefinement(db: PowerLoomDb, task: { id: string; pbiId: number }, runId: number, draft: RefinementDraft & { refinement: RefinementOutput }, docsRead: string[], documented: Map<string, string>): Promise<string[]> {
+export async function commitRefinement(db: PowerLoomDb, task: { id: string; pbiId: number }, runId: number, draft: RefinementDraft & { refinement: RefinementOutput }, docsRead: string[], documented: Map<string, string>, powerloomUrl: string): Promise<string[]> {
   const adoId = task.pbiId;
   const version = await insertRefinement(db, adoId, runId, draft.refinement, docsRead);
   const taskIds = await insertResearchTasks(db, adoId, runId, draft.researchTasks);
@@ -29,8 +30,8 @@ export async function commitRefinement(db: PowerLoomDb, task: { id: string; pbiI
   const outputs = [`PBI-${adoId}-refinement v${version}`, ...taskIds, ...webIds, ...questionIds, ...repoQuestionIds, ...captureIds, ...(followUpId ? [followUpId] : [])];
 
   await addRunOutputs(db, runId, outputs);
-  await recommendPbiSkills(db, adoId, draft.refinement.skills);
-  await commitRelevantPages(db, adoId, draft.pages, "refinement");
+  await recommendPbiSkills(powerloomUrl, adoId, draft.refinement.skills);
+  await commitRelevantPages(powerloomUrl, adoId, draft.pages, "refinement");
 
   return outputs;
 }

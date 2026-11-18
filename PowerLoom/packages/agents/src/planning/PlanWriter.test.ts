@@ -1,15 +1,24 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { PgDialect } from "drizzle-orm/pg-core";
-import { agentRun, handoff, localItem, planningSnapshot, type PowerLoomDb } from "@powerloom/db";
+import { beforeEach, describe, it } from "node:test";
+import { agentRun, handoff, planningSnapshot, type PowerLoomDb } from "@powerloom/db";
 import type { DuplicateGuard } from "../DuplicateGuard";
 import { ReadLog } from "../evidence/ReadLog";
+import { fakePowerLoom } from "../outputs/fakePowerLoom";
 import { createHandOffTool } from "../handoff/handOffTool";
 import type { TaskContext } from "../models/TaskContext";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
 import type { PlanningFolder } from "./models/PlanningFolder";
 import { PlanWriter } from "./PlanWriter";
+
+// The plan reaches PowerLoom as run outputs: the commit sends them through the generated client, which uses the global fetch.
+const powerloom = fakePowerLoom();
+
+globalThis.fetch = powerloom.fetcher;
+beforeEach(() => { powerloom.steps.length = 0; });
+
+const sentOutputs = () => powerloom.steps.flatMap((step) => step.outputs);
+const sentPlan = () => sentOutputs().find((output) => output.kind === "plan")?.payload as { owner: { pbiId: number | null; taskId: string | null }; schemaVersion: number; inspect: unknown; content: { requirements: unknown[] }; contentHash: string | null } | undefined;
 
 const LIMITS = { depth: 1, maxDepth: 3, maxPerRun: 5, maxPerPbi: 15, createdOnPbi: 0 };
 const noDuplicates = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
@@ -97,7 +106,7 @@ function targetOf(db: PowerLoomDb, tasks: CreatedTask[]): WriterTarget {
   const taskIds = tasks.map((_task, index) => `XT-7-00${index + 1}`);
   const handoffs = tasks.map((task, index) => ({ intent: task.handoff!.intent, toItemId: taskIds[index] }));
 
-  return { deps: { db }, task: { id: "DT-7-001", pbiId: 7, vault: "demo", data: {} }, runId: 41, agentId: "planning", tasks, taskIds, handoffs, result: null, stoppedEarly: false } as unknown as WriterTarget;
+  return { deps: { db, powerloomUrl: "http://powerloom.test" }, task: { id: "DT-7-001", pbiId: 7, vault: "demo", data: {} }, runId: 41, rootRunId: 41, agentId: "planning", tasks, taskIds, handoffs, result: null, stoppedEarly: false } as unknown as WriterTarget;
 }
 
 async function writePlan(writer: PlanWriter): Promise<{ text: string; isError?: boolean }> {
@@ -108,20 +117,20 @@ async function writePlan(writer: PlanWriter): Promise<{ text: string; isError?: 
 
 describe("PlanWriter", () => {
   it("stores the plan as the PBI's next version with its inspect snapshot", async () => {
-    const { db, inserted, updated } = recordingDb();
+    const { db } = recordingDb();
     const writer = writerWith(db);
 
     assert.match((await writePlan(writer)).text, /Plan saved: 1 plans, 0 decisions, 1 requirements\./);
     await writer.commit(targetOf(db, await handedOff(REVIEW, IMPLEMENT)));
 
-    const snapshot = inserted.find((entry) => entry.table === planningSnapshot)?.values;
-    assert.deepEqual([snapshot.pbiId, snapshot.version, snapshot.schemaVersion, snapshot.runId, snapshot.inspect], [7, 1, 1, 41, INSPECT]);
-    assert.deepEqual(snapshot.plan.requirements, [{ id: "ORD-01", text: "Expired orders are archived.", complete: false, plans: ["01-01"] }]);
-    assert.ok(updated.some((entry) => entry.table === agentRun));
+    const snapshot = sentPlan()!;
+    assert.deepEqual([snapshot.owner, snapshot.schemaVersion, snapshot.inspect], [{ pbiId: 7, taskId: null }, 1, INSPECT]);
+    assert.deepEqual(snapshot.content.requirements, [{ id: "ORD-01", text: "Expired orders are archived.", complete: false, plans: ["01-01"] }]);
+    assert.deepEqual(powerloom.steps.map((step) => [step.runId, step.rootRunId, step.stepKey]), [[41, 41, "plan"]]);
   });
 
   it("stores a task's plan under its root task, not a PBI, with the hash of the work it was made from", async () => {
-    const { db, inserted } = recordingDb({ id: "TT-001" });
+    const { db } = recordingDb({ id: "TT-001" });
     const writer = writerWith(db);
     const task = { id: "DT-003", pbiId: null, vault: "personal", data: {} };
     const target = { ...targetOf(db, await handedOff(REVIEW, IMPLEMENT)), task };
@@ -129,13 +138,13 @@ describe("PlanWriter", () => {
     await writePlan(writer);
     await writer.commit(target as unknown as WriterTarget);
 
-    const snapshot = inserted.find((entry) => entry.table === planningSnapshot)?.values;
-    assert.deepEqual([snapshot.pbiId, snapshot.taskId, snapshot.version, snapshot.runId, snapshot.pbiContentHash], [null, "TT-001", 1, 41, null]);
+    const snapshot = sentPlan()!;
+    assert.deepEqual([snapshot.owner, snapshot.contentHash], [{ pbiId: null, taskId: "TT-001" }, null]);
     assert.equal(writer.settlement(), null);
   });
 
   it("is settled by the gated review and the implementation task behind it, which is marked to read the review", async () => {
-    const { db, updated } = recordingDb();
+    const { db } = recordingDb();
     const writer = writerWith(db);
     const tasks = await handedOff(REVIEW, IMPLEMENT);
 
@@ -146,8 +155,7 @@ describe("PlanWriter", () => {
     assert.equal(tasks[0].steps.length, 2);
     assert.match(tasks[0].steps[0].reportBack, /Approve or Request changes/);
     assert.equal(tasks[0].form?.fields[0].id, "decision");
-    const marked = new PgDialect().sqlToQuery(updated.find((entry) => entry.table === localItem)?.changes.data).sql;
-    assert.match(marked, /jsonb_build_object\('readsReview', true\)/);
+    assert.deepEqual(sentOutputs().find((output) => output.kind === "review-readers")?.payload, { taskIds: ["XT-7-002"] });
   });
 
   it("misses the review when a plan was written without one", async () => {
@@ -214,7 +222,7 @@ describe("PlanWriter", () => {
     await silentWriter.commit(targetOf(silent.db, []));
 
     assert.equal(askingWriter.settlement(), null);
-    assert.equal(asked.inserted.some((entry) => entry.table === planningSnapshot), false);
+    assert.equal(sentPlan(), undefined);
     assert.deepEqual(silentWriter.settlement(), { kind: "missing", output: "a plan (write_plan) or the questions that stop it (hand_off to a person, intent ask)" });
   });
 
@@ -226,13 +234,13 @@ describe("PlanWriter", () => {
     const STORED_IMPLEMENTATION = { intent: "continue", gate: "none", toItemId: "XT-9", assignee: "implement", data: { dependsOn: ["HT-002"] } };
 
     async function rerun(runConfig: Record<string, unknown>, stored: Partial<StoredPlanning>, ...calls: Record<string, unknown>[]) {
-      const { db, inserted } = recordingDb(null, { ...NOTHING_STORED, ...stored });
+      const { db } = recordingDb(null, { ...NOTHING_STORED, ...stored });
       const writer = writerWith(db);
       const target = targetOf(db, await handedOff(...calls));
 
       await writer.commit({ ...target, task: { ...target.task, data: { runConfig } } } as WriterTarget);
 
-      return { settlement: writer.settlement(), wrotePlan: inserted.some((entry) => entry.table === planningSnapshot) };
+      return { settlement: writer.settlement(), wrotePlan: sentPlan() !== undefined };
     }
 
     it("settles on the plan and review an earlier run of the task stored, whether the review is approved or still open", async () => {
