@@ -1,6 +1,10 @@
-// A review human task's two fixed answers (gate approve): step 1 `approve` or `changes: …`, step 2 `ok` or the
-// corrections of the facts and assumptions; empty when the step wasn't answered.
+// A review human task's answers (gate approve). Step 1 is the decision (`Approve` / `Request changes` from the form, or the
+// older free text `approve`, `ok`, `changes: …`), step 2 the facts check (`OK` / `Correct`, or `ok` or the corrections as
+// text). The form's boxes follow: `changes` (step 3), `corrections` (step 4), and the form's own `note`. Empty when not answered.
 export interface ReviewAnswers {
   decision: string;
   facts: string;
+  changes: string;
+  corrections: string;
+  note: string;
 }

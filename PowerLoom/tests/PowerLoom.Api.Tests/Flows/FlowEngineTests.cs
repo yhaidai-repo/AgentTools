@@ -172,7 +172,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_cancelled_predecessor_fails_the_execution_and_a_cancel_cancels_the_waiting_tasks()
+    public async Task A_cancelled_predecessor_cancels_the_execution_and_a_cancel_cancels_the_waiting_tasks()
     {
         var flow = await SaveFlowAsync("Cancel me", Linear(Builder));
         var (failing, _) = await RunAsync(flow.Id, PbiTarget());
@@ -183,7 +183,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
 
         var failed = await LoadExecutionAsync(failing.Id);
 
-        Assert.Equal("failed", failed.Status);
+        Assert.Equal("cancelled", failed.Status);
         Assert.Equal($"Step \"Plan PBI-{AdoId}\" ({first.Id}) was cancelled.", failed.Error);
         Assert.NotNull(failed.FinishedAt);
         Assert.Single(await TasksOfAsync(failing.Id));
@@ -256,12 +256,12 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         var advanced = await AdvanceAsync(execution.Id);
         var failed = await LoadExecutionAsync(execution.Id);
 
-        Assert.Equal("failed", advanced.Status);
+        Assert.Equal("cancelled", advanced.Status);
         Assert.Empty(advanced.CreatedTaskIds);
         Assert.Equal($"""Step "Plan PBI-{AdoId}" ({plan.Id}) was deleted.""", failed.Error);
         Assert.NotNull(failed.FinishedAt);
         Assert.Equal([("plan", plan.Id, "deleted", 0, Builder, Planning), ("build", null, "skipped", 0, Builder, Building), ("review", null, "skipped", 0, Builder, Reviewing)], Shaped(await StepsAsync(execution.Id)));
-        Assert.Equal("failed", (await AdvanceAsync(execution.Id)).Status);
+        Assert.Equal("cancelled", (await AdvanceAsync(execution.Id)).Status);
         Assert.Empty(await TasksOfAsync(execution.Id));
     }
 

@@ -1,4 +1,4 @@
-import { ITEM_TEXT_LIMITS, approvalSteps, optionalAnswerForm, type AnswerForm } from "@powerloom/core";
+import { ITEM_TEXT_LIMITS, approvalForm, approvalSteps, optionalAnswerForm, type AnswerForm } from "@powerloom/core";
 import { HANDOFF_GATES, HANDOFF_INTENTS } from "@powerloom/db";
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { z } from "zod";
@@ -90,6 +90,7 @@ function inputShape(targets: TaskTarget[]) {
     goal: z.string().min(1).describe(`The problem and the facts known so far; mark guesses (inferred). For item question: the question itself, 1-2 sentences, at most ${ITEM_TEXT_LIMITS.question} characters; the facts go in the package`),
     options: z.array(z.string()).default([]).describe(`Questions: the choices you see, each at most ${ITEM_TEXT_LIMITS.option} characters`),
     recommended: z.string().nullable().default(null).describe("Questions: the option you recommend, copied exactly from options; null for none"),
+    safe_to_assume: z.boolean().default(false).describe("Questions: true only when going on with the recommended option is safe and reversible without a person (a style or naming default, a workspace switch). On an Auto flow the recommended option is then taken for you; a question about deploying, merging, deleting, data changes, credentials or payments always waits"),
     steps: z.array(stepInput).default([]).describe("Tasks for a person: what to do, step by step; none with gate approve, whose answers are fixed"),
     form: optionalAnswerForm,
     doc_path: z.string().nullable().default(null).describe("Docs tasks: the note's path in the docs vault"),
@@ -124,6 +125,13 @@ function stepsOf(input: Input): CreatedTask["steps"] {
   return hasFixedAnswers ? approvalSteps(`"${input.title}"`) : input.steps;
 }
 
+// The fixed answers are preset controls (KI-018): Approve / Request changes, OK / Correct, and a box for each thing to say.
+function formOf(input: Input, given: AnswerForm | null): AnswerForm | null {
+  const fixed = input.gate === "approve" && input.steps.length === 0;
+
+  return fixed ? approvalForm(stepsOf(input)) : given;
+}
+
 function toCreatedTask(input: Input, form: AnswerForm | null): CreatedTask {
   return {
     assignee: input.to === PERSON ? USER : input.to,
@@ -139,8 +147,9 @@ function toCreatedTask(input: Input, form: AnswerForm | null): CreatedTask {
     dependsOn: [...madeInRun(input.depends_on), ...input.blocked_by],
     options: input.options,
     recommended: input.recommended,
+    safeToAssume: input.safe_to_assume,
     steps: stepsOf(input),
-    form,
+    form: formOf(input, form),
     docPath: input.doc_path === null ? null : normalizeNotePath(input.doc_path),
     handoff: { intent: input.intent, gate: input.gate, package: { body: input.package.body, refs: { results: input.package.results, items: input.package.items, notes: input.package.notes } } },
   };

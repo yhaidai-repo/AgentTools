@@ -115,4 +115,33 @@ describe(RESULT_TOOL, () => {
     assert.equal(result.isWritten, false);
     assert.equal(result.latest, null);
   });
+
+  it("stores the long parts under a Details heading after the short body (KI-021)", async () => {
+    const { result, tool } = toolWithLog();
+
+    await tool.handler({ status: "complete", body: "Built and handed over.", details: "| Criterion | Met |\n|---|---|\n| 1 | yes |", evidence: [] });
+
+    assert.equal(result.latest?.body, "Built and handed over.\n\n## Details\n\n| Criterion | Met |\n|---|---|\n| 1 | yes |");
+  });
+
+  it("refuses a blocked result whose body is a page long and says to move the logs into details", async () => {
+    const { result, tool } = toolWithLog();
+    const body = Array.from({ length: 20 }, (_, line) => `restore log line ${line}`).join("\n");
+
+    const reply = await tool.handler({ status: "blocked", body, evidence: [] });
+
+    assert.equal(reply.isError, true);
+    assert.match(reply.text, /Move the logs, the acceptance table and the evidence into details/);
+    assert.equal(result.isWritten, false);
+  });
+
+  it("takes a short blocked body with its logs in details", async () => {
+    const { result, tool } = toolWithLog();
+    const logs = Array.from({ length: 20 }, (_, line) => `restore log line ${line}`).join("\n");
+
+    const reply = await tool.handler({ status: "blocked", body: "Build blocked: restore fails.\nError: MSB3202\nRun the restore on the host.", details: logs, evidence: [] });
+
+    assert.equal(reply.text, "Result recorded (blocked).");
+    assert.equal(result.latest?.body.startsWith("Build blocked: restore fails."), true);
+  });
 });

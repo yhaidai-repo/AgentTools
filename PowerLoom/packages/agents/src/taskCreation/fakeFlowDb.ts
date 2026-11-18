@@ -41,6 +41,7 @@ export function fakeFlowDb(options: FakeFlowOptions): FakeFlowDb {
       },
     }),
     update: () => ({ set: (value: { data: Row }) => ({ where: async () => { updated.push(value); } }) }),
+    transaction: async (work: (tx: unknown) => Promise<unknown>) => work(db),
   } as unknown as PowerLoomDb;
 
   return { db, saved, handoffs, updated };

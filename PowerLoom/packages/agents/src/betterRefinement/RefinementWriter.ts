@@ -26,6 +26,7 @@ export const WRITE_REFINEMENT_INTEGRATION = "writeRefinement";
 // Config grants it (user decision 2026-10-18): write_refinement refuses until record_estimate was called.
 export class RefinementWriter implements RunWriter {
   readonly integration = WRITE_REFINEMENT_INTEGRATION;
+  readonly savesWithTasks = true;
   commitDraft(): unknown { return this.draft; }
 
   private readonly draft: BetterRefinementDraft = { refinement: null, captures: [], pages: [] };
@@ -54,7 +55,7 @@ export class RefinementWriter implements RunWriter {
 
   async commit(target: WriterTarget): Promise<string[]> {
     if (!this.draft.refinement) {
-      return [];
+      return refinementMissingOutputs(target);
     }
 
     const { deps } = target;
@@ -69,4 +70,13 @@ export class RefinementWriter implements RunWriter {
   settlement(): WriterSettlement | null {
     return this.draft.refinement ? null : { kind: "missing", output: "a refinement (write_refinement)" };
   }
+}
+
+// A run that made tasks without saving its refinement fails (KI-017), so what it made is taken back with it; a run stopped early keeps its tasks.
+function refinementMissingOutputs(target: WriterTarget): string[] {
+  if (target.tasks.length > 0 && !target.stoppedEarly) {
+    throw new Error(`The run created ${target.taskIds.join(", ")} but never saved its refinement (write_refinement), so nothing it created is kept. Run it again.`);
+  }
+
+  return [];
 }

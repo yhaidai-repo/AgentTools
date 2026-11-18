@@ -38,6 +38,10 @@ export interface FlowTaskRow {
   hasFailed?: boolean;
   /** The dispatcher's reasons for holding the task; empty or left out while it isn't held. */
   heldBy?: string[];
+  /** Whether an agent run of the task is active now; left out, an in-progress task counts as running (KI-013). */
+  runActive?: boolean;
+  /** The items in its dependsOn that are still unsettled: the task can't start while any is; left out, none. */
+  openDependencies?: string[];
 }
 
 // The steps of an execution from its tasks, one per agent node in the definition's order (the backend's FlowSteps):

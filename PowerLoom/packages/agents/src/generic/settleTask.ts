@@ -7,6 +7,7 @@ import { blockTask } from "../tasks/endTask";
 import { closedItemsOf, dependenciesOf, openItemsOf, recordReleased, recordWaiting } from "../tasks/waiting";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import { executionIsCancelled } from "../taskCreation/flowCalls";
+import { askAboutMissingFacts, missingFactsOf, summaryOfResult, type MissingFactsQuestion } from "./missingFacts";
 import { askUserAboutMissingHandoffs, owedHandoffOutput, owedHandoffsOf } from "./requiredHandoffs";
 
 type ItemRow = typeof localItem.$inferSelect;
@@ -33,6 +34,7 @@ export type Settlement =
   | { kind: "budget"; dependsOn: string[] }
   | { kind: "wait"; ids: string[]; reason: string | null }
   | { kind: "release"; closed: string[] }
+  | { kind: "ask"; missing: MissingFactsQuestion }
   | { kind: "block"; reason: string };
 
 // The one decision how a committed run ends its task (user decisions 2026-10-25, 2026-10-28). A budget stop stays
@@ -87,6 +89,10 @@ export function decideSettlement(input: SettlementInput): Settlement {
     return { kind: "release", closed };
   }
 
+  if (input.result?.status === "blocked") {
+    return { kind: "ask", missing: missingFactsOf(input.result) };
+  }
+
   return { kind: "block", reason: unfinishedReason(input.result) };
 }
 
@@ -103,9 +109,7 @@ export function unfinishedReason(result: ResultDraft | null): string {
     return "The run ended without a result. Re-run it.";
   }
 
-  const summary = result.body.split("\n").find((line) => line.trim().length > 0)?.trim().replace(/^#+\s*/, "") ?? "";
-
-  return `The run ended ${result.status} with nothing to wait for: ${summary.slice(0, 300)}. Settle what it names, then Re-run.`;
+  return `The run ended ${result.status} with nothing to wait for: ${summaryOfResult(result).slice(0, 300)}. Settle what it names, then Re-run.`;
 }
 
 // Applies the decision to a task still in progress (writers never change its status). Done and budget leave it to
@@ -139,9 +143,37 @@ export async function settleTask(db: PowerLoomDb, task: ItemRow, runId: number, 
     await recordReleased(db, current, runId, settlement.closed);
   }
 
+  if (settlement.kind === "ask") {
+    return settleByAsking(db, task, current, runId, settlement, input);
+  }
+
   if (settlement.kind === "block") {
     await blockTask(db, task, settlement.reason, runId);
     await askUserAboutOwedHandoffs(db, task, runId, input.result?.status === "complete" ? owedHandoffs : []);
+  }
+
+  return settlement;
+}
+
+// KI-016: a blocked run that names nothing to wait for becomes the question that lists what it lacks. A person's question
+// holds the task; on Auto the question is answered with the assumption at once and the task goes on (released).
+async function settleByAsking(db: PowerLoomDb, task: ItemRow, current: ItemRow, runId: number, settlement: Extract<Settlement, { kind: "ask" }>, input: Pick<SettlementInput, "result">): Promise<Settlement> {
+  const asked = await askAboutMissingFacts(db, task, runId, settlement.missing);
+
+  if (asked === null) {
+    const block = { kind: "block" as const, reason: unfinishedReason(input.result) };
+
+    await blockTask(db, task, block.reason, runId);
+
+    return block;
+  }
+
+  await setItemStatus(db, task.id, "in-progress", "open", ACTOR);
+
+  if (asked.isAnswered) {
+    await recordReleased(db, current, runId, [asked.id]);
+  } else {
+    await recordWaiting(db, current, runId, [asked.id], "It lacks facts to go on");
   }
 
   return settlement;

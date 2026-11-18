@@ -10,6 +10,7 @@ import { forgetConversations } from "../resume/forgetConversations";
 import { holdProviderUntil, limitEnd } from "../limits/providerLimit";
 import { numberOption } from "../stage";
 import { MAX_LIMIT_RELEASES, isLimitLoop } from "./limitLoop";
+import { releaseDependents } from "./waiting";
 import { askUserAboutBlockedDraft } from "../techWriter/blockedDraft";
 
 type ItemRow = typeof localItem.$inferSelect;
@@ -36,6 +37,7 @@ export async function endTask(deps: AgentDeps, agent: AgentDefinition, task: Ite
 
   if (result.outcome === "success") {
     await setItemStatus(deps.db, task.id, "in-progress", "done", ACTOR, result.runId);
+    await releaseDependents(deps.db, task.id, result.runId);
 
     return;
   }

@@ -1,4 +1,4 @@
-import { confirmsFacts, isApproval, reviewAnswers, type HandoffView } from "@powerloom/core";
+import { REQUEST_CHANGES_OPTION, confirmsFacts, decisionOf, reviewAnswers, statesNothingToChange, type HandoffView, type ReviewAnswers } from "@powerloom/core";
 import type { ReviewFacts } from "./models/ReviewFacts";
 import type { ReviewOutcome } from "./models/ReviewOutcome";
 
@@ -26,14 +26,20 @@ export function decideReviewOutcome(facts: ReviewFacts): ReviewOutcome {
 
 function answeredOutcome(review: HandoffView, facts: ReviewFacts): ReviewOutcome {
   const answers = reviewAnswers(review.targetResolution);
-  const corrections = confirmsFacts(answers.facts) ? "" : `Corrected facts and assumptions: ${answers.facts}`;
 
   if (answers.decision === "") {
     return { kind: "blocked", reason: `${review.toItemId} closed without a review decision.` };
   }
 
-  if (!isApproval(answers.decision)) {
-    return { kind: "replan", reviewId: review.toItemId, reason: `${review.toItemId} asked for changes`, corrections: [answers.decision, corrections].filter(Boolean).join("\n\n") };
+  const changes = changesOf(answers);
+  const corrections = correctionsOf(answers);
+
+  if (decisionOf(answers.decision) === "changes") {
+    return changesOutcome(review, changes, corrections);
+  }
+
+  if (corrections === null) {
+    return contradiction(review, "asked to correct the facts but wrote no correction");
   }
 
   if (corrections) {
@@ -41,6 +47,43 @@ function answeredOutcome(review: HandoffView, facts: ReviewFacts): ReviewOutcome
   }
 
   return planOutcome(review.toItemId, facts);
+}
+
+function changesOutcome(review: HandoffView, changes: string | null, corrections: string | null): ReviewOutcome {
+  if (changes === null) {
+    return contradiction(review, "asked for changes but wrote none");
+  }
+
+  return { kind: "replan", reviewId: review.toItemId, reason: `${review.toItemId} asked for changes`, corrections: [changes, corrections].filter(Boolean).join("\n\n") };
+}
+
+// The review contradicts itself (a decision for changes, "Changes: ok"): the person is asked what they meant instead of the
+// plan going back to planning or being built.
+function contradiction(review: HandoffView, what: string): ReviewOutcome {
+  return { kind: "unclear", reviewId: review.toItemId, reason: `${review.toItemId} ${what}: its answers don't agree` };
+}
+
+// The changes a review asks for, in the words it was answered with: the decision's own text (`changes: …`), or the form's
+// box (or its note) after Request changes. Null when it asks for changes and says none.
+function changesOf(answers: ReviewAnswers): string | null {
+  const text = [answers.decision, answers.changes, answers.note].find((candidate) => candidate !== "" && !isChoice(candidate) && !statesNothingToChange(candidate));
+
+  return text ?? null;
+}
+
+function isChoice(text: string): boolean {
+  return text.toLowerCase() === REQUEST_CHANGES_OPTION.toLowerCase();
+}
+
+// "" when the facts are confirmed; the corrections when they are given; null when the facts are marked Correct with none written.
+function correctionsOf(answers: ReviewAnswers): string | "" | null {
+  if (confirmsFacts(answers.facts)) {
+    return "";
+  }
+
+  const text = [answers.corrections, answers.facts, answers.note].find((candidate) => candidate !== "" && !statesNothingToChange(candidate));
+
+  return text === undefined ? null : `Corrected facts and assumptions: ${text}`;
 }
 
 function planOutcome(reviewId: string | null, facts: ReviewFacts): ReviewOutcome {

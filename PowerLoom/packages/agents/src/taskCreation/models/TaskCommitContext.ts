@@ -1,4 +1,4 @@
-import type { FlowMarkers } from "@powerloom/core";
+import type { ApprovalMode, FlowMarkers } from "@powerloom/core";
 
 // Where a successful run's created tasks are written.
 export interface TaskCommitContext {
@@ -18,4 +18,6 @@ export interface TaskCommitContext {
   repos?: string[];
   /** The flow execution and node the creating task belongs to (PowerLoom Flow): what it creates inherits them. */
   flow?: FlowMarkers | null;
+  /** The creating task's approval: on auto, a question with a safe recommendation is answered with it (default ask). */
+  approval?: ApprovalMode;
 }

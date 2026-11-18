@@ -2,10 +2,14 @@
 // while it waits): an agent's run works now, a task an agent can start, the person's task it waits on, and why the other
 // open agent tasks are held.
 export interface ExecutionAttention {
+  /** An agent run of one of its tasks is active now (not merely a task marked in progress). */
   runInProgress: boolean;
+  /** An open agent task that nothing holds and nothing it depends on is still open: the dispatcher starts it. */
   startable: boolean;
   /** The first open task assigned to a person (a human task or a question); null while none is open. */
   waitingForItemId: string | null;
   /** The dispatcher's reasons on held agent tasks, each once, without the "Waiting for you" ones (waitingForItemId says those). */
   heldReasons: string[];
+  /** Open work, but no run, nothing startable, nobody to wait for and no reason: it is stuck (KI-013), not running. */
+  isStalled?: boolean;
 }
