@@ -20,7 +20,8 @@ export function hasReadMongo(agent: AgentDefinition): boolean {
   return isGranted(agent, READ_MONGO_INTEGRATION);
 }
 
-function readAccountsOf(deps: AgentDeps, agent: AgentDefinition): MongoAccount[] {
+/** The agent's Read Azure Mongo accounts alone (with the agent's and the vault's switches on): the servers a copy may read from. */
+export function readAccountsOf(deps: AgentDeps, agent: AgentDefinition): MongoAccount[] {
   const mongo = deps.azure?.mongo ?? null;
   const isOn = hasReadMongo(agent) && deps.azure?.settings.enabledKinds.mongo === true;
   const resources = deps.azure?.settings.resources.filter((resource) => resource.kind === "mongo" && resource.enabled) ?? [];

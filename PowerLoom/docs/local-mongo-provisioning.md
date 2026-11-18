@@ -1,10 +1,10 @@
-# Local Mongo: provisioned MongoDB servers on this PC (stages 1 and 2)
+# Local Mongo: provisioned MongoDB servers on this PC (stages 1 to 3)
 
 Agents with the `localMongo` grant can read a MongoDB that PowerLoom itself runs on this PC, with the Mongo tools they already
-have (`mongo_describe`, `mongo_find`, `mongo_aggregate`), and change it with `mongo_write`. It is built like Local SQL (`local-sql-provisioning.md`): the sandbox
+have (`mongo_describe`, `mongo_find`, `mongo_aggregate`), change it with `mongo_write` and fill it from a dev server with `mongo_seed`. It is built like Local SQL (`local-sql-provisioning.md`): the sandbox
 service starts the containers, a vault setting holds the connections, and the host of a connection is checked on save and on
 every use. `mongo_write` (stage 2, below) runs one transaction with a dry run that really rolls back, logged, behind the same grant;
-stage 3 copies data in from a Read Azure Mongo account and is not built yet.
+`mongo_seed` (stage 3, below) copies data in from a Read Azure Mongo account.
 
 ## How it is built
 - **Sandbox service** (`apps/sandbox/src/mongolocal`): routes under `/mongo-local` (bearer `SANDBOX_TOKEN`): `POST /mongo-local`
@@ -82,6 +82,39 @@ Tool in `packages/agents/src/localMongo/localMongoWriteTool.ts`, writer `MongoWr
 - **Empty filter** is a syntactic check: a filter that matches everything anyway passes, and the cap and `dryRun` are the defence.
 - **Tests:** `MongoWriter.docker.test.ts` (opt-in: `MONGO_WRITER_DOCKER_IT=1`, a throwaway `mltest-writer` replica set) proves
   commit, dry-run rollback, rollback after a failure mid-list, the refusals and the cap.
+
+## `mongo_seed` (stage 3)
+Seeding a local Mongo from a dev server is allowed without further limits (user decision 2026-11-18, F-190). Tool in
+`packages/agents/src/localMongo/localMongoSeedTool.ts`, copier `MongoSeeder` in `packages/mongo/src/seeder`.
+- **Grants:** the tool is there only for an agent (or the chat) with `localMongo` (the target) AND the Read Azure: Mongo grant
+  (the source), when the vault has a usable local connection and an enabled Read Azure Mongo account. The source is only ever
+  one of those accounts, never a local connection.
+- **One call** = source account and database, target connection and database, and an ordered list of collections, each with an
+  optional `filter`, `limit`, `replace` and `copyIndexes`. Documents are read with the driver and written with the driver, so
+  ObjectId, dates, decimals, longs and binary keep their BSON types (no JSON in between); filters are Extended JSON.
+- **Source** is only read: `find`, `countDocuments` and `listIndexes`, with the read guard's `filterProblem` on every filter
+  (no `$where`, `$function`, `$accumulator`). **Target** goes through `LocalMongoHostGate` on every call and its database is
+  never `admin`, `local` or `config`; no other collection than the listed ones is touched.
+- **Atomic per collection:** each collection is one transaction on the target: the emptying that `replace` asks for and all its
+  batches are kept together or not at all. This was chosen over a temp collection and a rename because a rename would have to
+  replace the live collection (and its indexes) and cannot be rolled back with the rest, while a transaction rolls back by
+  itself on a cap, the time limit or an error. A collection is not started when the documents its filter reaches (counted
+  first) no longer fit the cap on documents. Indexes are created after the commit (a transaction can't build them on a
+  collection that exists); a failure there leaves the documents and says so in the note.
+- **Caps** (`DEFAULT_MONGO_SEED_LIMITS`): 20 collections, 50000 documents, 100 MB (BSON size) and 50 seconds per call, read in
+  batches of 500 documents or 8 MB. A cap or the time limit hit in the middle of a collection rolls that collection back and
+  stops the call: the collections before it stay, the one it stopped in is `stopped` and the rest `skipped`, and the answer
+  and the log say which cap. A duplicate `_id` without `replace`, or any other error, fails that collection (rolled back) and
+  stops the call the same way. A commit that did not answer is reported as unknown, as for `mongo_write`.
+- **Dry run:** reads the source under the same caps and answers per collection with the documents and bytes that would be
+  copied, the documents `replace` would remove and the number of indexes, writing nothing and creating nothing.
+- **Log:** one row per call, dry runs and refusals too (kind `mongo`, resource the target connection, target `server/database`):
+  the request has the source, the databases, the collections with the shape of their filters (fields and operators, values as
+  `?`), the limits and flags; the reason holds counts, bytes and the status per collection, with the values a server quotes
+  removed. Never a document or a filter value or a secret. The read of the source is part of that row, not a second one.
+- **Tests:** `MongoSeeder.docker.test.ts` (opt-in: `MONGO_WRITER_DOCKER_IT=1`, throwaway `mltest-seed-source` and
+  `mltest-seed-target` containers) proves type fidelity, filter and limit, the dry run, replace, a failure rolled back, indexes,
+  the byte, document and time caps and the refusals.
 
 ## Settings
 Compose: the sandbox service gets `MONGO_LOCAL_IMAGE`, `MONGO_LOCAL_MEMORY_MB` (default 1024), `MONGO_LOCAL_NETWORK` and

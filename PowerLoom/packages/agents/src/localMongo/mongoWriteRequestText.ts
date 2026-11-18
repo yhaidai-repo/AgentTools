@@ -39,7 +39,8 @@ function operationText(operation: MongoOperation): string {
 }
 
 // The keys and operators of a value, nested, with every leaf as ?; the first items of an array only.
-function shapeOf(value: unknown): string {
+/** A filter as the log keeps it: its fields and operators, every value shown as ?. */
+export function shapeOf(value: unknown): string {
   return JSON.stringify(shapeValue(value));
 }
 

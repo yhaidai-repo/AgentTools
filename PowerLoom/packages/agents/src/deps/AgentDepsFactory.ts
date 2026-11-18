@@ -6,7 +6,7 @@ import type { PowerLoomDb } from "@powerloom/db";
 import { BrowserClient } from "@powerloom/browser";
 import { DevHubClient } from "@powerloom/devhub";
 import { SandboxClient } from "@powerloom/sandbox";
-import { LocalMongoHostGate, MongoReader, MongoWriter } from "@powerloom/mongo";
+import { LocalMongoHostGate, MongoReader, MongoSeeder, MongoWriter } from "@powerloom/mongo";
 import { VaultCaptureCli } from "@powerloom/notes";
 import { cachedProvisionedHosts, SqlReader, SqlWriter } from "@powerloom/sql";
 import { VaultWriter } from "@powerloom/vault";
@@ -60,6 +60,7 @@ export class AgentDepsFactory {
   private readonly mongoReader = new MongoReader();
   private readonly localMongoGate = new LocalMongoHostGate(cachedProvisionedHosts(sandboxMongoHosts(() => (this.env.sandbox ? this.sandboxClientFor(this.env.sandbox) : null))));
   private readonly localMongoWriter = new MongoWriter(this.localMongoGate);
+  private readonly localMongoSeeder = new MongoSeeder(this.localMongoGate);
   // One cache per vault (it remembers when each repo was fetched).
   private readonly repoCaches = new Map<string, RepoCache>();
   // Each vault's git sign-in as its last run read it; its cache reads it on every git command.
@@ -316,7 +317,7 @@ export class AgentDepsFactory {
   private async localMongoAccessOf(vault: string): Promise<AgentDeps["localMongo"]> {
     const connections = usableLocalMongoConnections(await readReadAzureSettings(this.db, vault), await readLocalMongoSettings(this.db, vault));
 
-    return connections.length > 0 ? { reader: this.mongoReader, writer: this.localMongoWriter, gate: this.localMongoGate, connections } : null;
+    return connections.length > 0 ? { reader: this.mongoReader, writer: this.localMongoWriter, seeder: this.localMongoSeeder, gate: this.localMongoGate, connections } : null;
   }
 
   // Cloning with the vault's ADO and GitHub tokens, read again for every run so a token saved in Settings counts from

@@ -15,7 +15,7 @@ export function callProblem(database: string, operations: MongoOperation[], limi
   return databaseProblem(database) ?? sizeProblem(operations, limits) ?? operations.map(operationProblem).find((problem) => problem !== null) ?? null;
 }
 
-function databaseProblem(database: string): string | null {
+export function databaseProblem(database: string): string | null {
   if (!DATABASE_NAME.test(database)) {
     return "Refused: a database name is 1 to 63 letters, digits, '_' or '-'.";
   }
@@ -58,7 +58,7 @@ function specificProblem(operation: MongoOperation, where: string, index: number
   }
 }
 
-function collectionProblem(collection: string, where: string): string | null {
+export function collectionProblem(collection: string, where: string): string | null {
   if (!COLLECTION_NAME.test(collection) || collection.startsWith("system.")) {
     return `Refused: ${where}: a collection name is letters, digits, '_', '-' and '.', starting with a letter, digit or '_', and not system.*.`;
   }
