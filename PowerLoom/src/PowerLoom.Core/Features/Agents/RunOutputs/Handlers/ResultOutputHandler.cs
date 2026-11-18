@@ -20,7 +20,8 @@ public sealed class ResultOutputHandler : IRunOutputHandler
 
         var result = read.Value;
 
-        if (!await context.Db.LocalItems.AnyAsync(item => item.Id == result.TaskId, cancellation))
+        // An agent session's reply belongs to a run with no task.
+        if (result.TaskId is not null && !await context.Db.LocalItems.AnyAsync(item => item.Id == result.TaskId, cancellation))
             return Outcome<AppliedOutput>.Failure(Problem.NotFound($"{result.TaskId} doesn't exist."));
 
         // A run has one result: one that is already stored (a commit the runner repeats, also one the runner's own journal recorded before

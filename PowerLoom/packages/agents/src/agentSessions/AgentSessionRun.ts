@@ -136,7 +136,7 @@ async function lostConversation(context: TaskContext, request: WorkerRunRequest)
 
 // The worker's answer is stored as its run's result (no task, no PBI); an early stop keeps what it had recorded.
 async function saveReply(deps: AgentDeps, runId: number, agent: string, run: GenericRun): Promise<void> {
-  await commitResult(deps.db, { runId, taskId: null, pbiId: null, agent }, run.toolset?.result.latest ?? null);
+  await commitResult(deps.powerloomUrl, { rootRunId: runId, stepKey: "result" }, { runId, taskId: null, pbiId: null, agent }, run.toolset?.result.latest ?? null);
 }
 
 function reportOf(final: AgentRunResult, run: GenericRun, conversationId: string | null): WorkerRunReport {
