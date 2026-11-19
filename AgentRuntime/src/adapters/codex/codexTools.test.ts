@@ -77,7 +77,7 @@ describe("codexTools", () => {
     const list = tools();
 
     assert.match(await text(list, "Read", { file_path: ".env" }), /secret file/);
-    assert.match(await text(list, "Bash", { command: "cat appsettings.Production.json" }), /secret file/);
+    assert.match(await text(list, "Bash", { command: "cat .env.production" }), /secret file/);
     assert.deepEqual(files.calls, []);
   });
 

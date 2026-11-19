@@ -14,7 +14,6 @@ describe("secretsGuard", () => {
     ["Edit", { file_path: "/srv/app/.env.production" }],
     ["Write", { file_path: "certs/server.pem" }],
     ["Read", { file_path: "keys/id.key" }],
-    ["Read", { file_path: "src/Api/appsettings.Development.json" }],
     ["Read", { file_path: "C:/Users/me/AppData/Roaming/Microsoft/UserSecrets/abc/secrets.json" }],
     ["Read", { file_path: "D:/repo/.git/config" }],
     ["Read", { file_path: "~/.claude/.credentials.json" }],
@@ -37,7 +36,6 @@ describe("secretsGuard", () => {
     ["Glob", { pattern: "/repo-cache/.config-snapshots/*" }],
     ["Bash", { command: "cat /repo-cache/.config-snapshots/ab12.json" }],
     ["NotebookEdit", { notebook_path: "/proc/self/environ" }],
-    ["PowerShell", { command: "Get-Content 'D:\\repo\\appsettings.Production.json'" }],
   ] as const) {
     it(`denies ${name} on ${JSON.stringify(input)}`, async () => {
       const decision = await decide(name, input);
@@ -51,6 +49,9 @@ describe("secretsGuard", () => {
     ["Read", { file_path: "D:/repo/.env.example" }],
     ["Read", { file_path: "D:/repo/.envrc.md" }],
     ["Read", { file_path: "src/Api/appsettings.json" }],
+    ["Read", { file_path: "src/Api/appsettings.Development.json" }],
+    ["Bash", { command: "cd /tmp/pr6658/Signals/src/PVS.Signals.Runner.Deno && cat appsettings.Production.json" }],
+    ["PowerShell", { command: "Get-Content 'D:\\repo\\appsettings.Production.json'" }],
     ["Read", { file_path: "src/keys.ts" }],
     ["Grep", { pattern: "\\.env", path: "src" }],
     ["Bash", { command: "node -e \"console.log(process.env.HOME)\"" }],

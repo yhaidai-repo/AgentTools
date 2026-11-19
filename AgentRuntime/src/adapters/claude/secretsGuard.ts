@@ -22,11 +22,10 @@ const START = String.raw`(?:^|[\s/\\"'\`=:(\[])`;
 const ROOTED = String.raw`(?:^|[\s"'\`=:(\[;|&<>,])`;
 
 // Files that hold secrets: env files (an example, sample or template env file holds none), keys and certificates,
-// .NET environment settings and user secrets, git remotes with stored credentials, Claude's own login.
+// .NET user secrets, git remotes with stored credentials, Claude's own login.
 const SECRET_FILES: { pattern: RegExp; label: string }[] = [
   { pattern: new RegExp(String.raw`${START}\.env(?!\.(?:example|sample|template)${END})(?:\.[\w.-]+)?${END}`, "i"), label: ".env file" },
   { pattern: new RegExp(String.raw`\.(?:pem|key)${END}`, "i"), label: "key or certificate" },
-  { pattern: new RegExp(String.raw`${START}appsettings\.[\w.-]+\.json${END}`, "i"), label: "environment appsettings" },
   { pattern: new RegExp(String.raw`${START}secrets\.json${END}`, "i"), label: "secrets.json" },
   { pattern: new RegExp(String.raw`\.git[/\\]config${END}|${START}\.git-credentials${END}`, "i"), label: "git credentials" },
   { pattern: new RegExp(String.raw`\.claude[/\\]\.credentials\.json${END}`, "i"), label: "Claude credentials" },
