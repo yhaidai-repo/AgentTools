@@ -7,11 +7,6 @@
   overflow: hidden;
 }
 
-/* A run with a step that waits on you: an amber edge. */
-.flow-tasks .task-block.waits {
-  border-left: 3px solid var(--warn);
-}
-
 .flow-tasks .task-block-head {
   display: flex;
   align-items: center;
