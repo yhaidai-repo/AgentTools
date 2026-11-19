@@ -25,7 +25,7 @@ export function RerunForm({ action: rerunSelected, children }: RerunFormProps) {
     <form ref={form} action={action} onChange={() => setSelected(selectedCount(form.current))}>
       <div className={`selection-bar${selected > 0 ? " show" : ""}`} aria-hidden={selected === 0}>
         <span key={selected} className="selection-count">{selected} selected</span>
-        <button type="submit" disabled={isPending} title="Reopens the selected runs' tasks (finished or blocked ones; an open task runs again by itself)">{isPending ? "Reopening…" : "Re-run"}</button>
+        <button type="submit" disabled={isPending} title="Reopens the selected runs' tasks (finished, cancelled or blocked ones; an open task runs again by itself)">{isPending ? "Reopening…" : "Re-run"}</button>
         <button type="button" className="link-button selection-clear" onClick={onClear}>Clear</button>
       </div>
       {result && <p className="action-results"><span className={result.ok ? "result-ok" : "result-error"}>{result.message}</span></p>}

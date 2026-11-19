@@ -1,3 +1,5 @@
+using PowerLoom.Domain.Tasks;
+
 namespace PowerLoom.Features.Flows;
 
 // The words of a flow row and its executions, as the TypeScript side spells them (packages/core/src/models/FlowDefinition.ts).
@@ -12,7 +14,7 @@ public static class FlowStatuses
     public const string Cancelled = "cancelled";
 
     // Every other status is active and holds the execution's PBI and task (FlowTargetGuard).
-    public static readonly string[] Finished = [Done, Failed, Cancelled];
+    public static readonly string[] Finished = FlowTasks.FinishedExecutions;
 }
 
 public static class FlowTargetKinds

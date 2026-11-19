@@ -1,6 +1,7 @@
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { and, desc, eq, getTableColumns, gte, isNull, ne, notInArray, sql, type SQL } from "drizzle-orm";
 import { flowScopeConditions } from "../flowScopeConditions";
+import { inFinishedExecution } from "../inFinishedExecution";
 import type { TaskFilter } from "../models/TaskFilter";
 import type { TaskListRow } from "../models/TaskListRow";
 import type { TaskRow } from "../models/TaskRow";
@@ -23,7 +24,7 @@ export async function loadTaskList(db: PowerLoomDb, filter: TaskListFilter, vaul
   const since = filter.executionId ? null : await periodStart(db, filter.range, vault);
 
   return db
-    .select({ ...getTableColumns(localItem), runs: taskRuns() })
+    .select({ ...getTableColumns(localItem), runs: taskRuns(), inFinishedExecution: inFinishedExecution() })
     .from(localItem)
     .where(and(eq(localItem.vault, vault), ...taskListConditions(filter, since)))
     .orderBy(desc(localItem.updatedAt), desc(localItem.id))

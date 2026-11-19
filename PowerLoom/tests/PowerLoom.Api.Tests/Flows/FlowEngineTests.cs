@@ -351,7 +351,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
 
         var flow = await SaveFlowAsync("Take it", Linear(Builder));
 
-        Assert.Contains("isn't open (it is in-progress)", await RefusedAsync(flow.Id, TaskTarget("FT-70411-102"), 409));
+        Assert.Contains("is in-progress; a flow starts only on a task no agent works on", await RefusedAsync(flow.Id, TaskTarget("FT-70411-102"), 409));
         Assert.Contains("is assigned to human, not to an agent", await RefusedAsync(flow.Id, TaskTarget("FT-70411-103"), 409));
         Assert.Equal(0, await ExecutionCountAsync(flow.Id));
 

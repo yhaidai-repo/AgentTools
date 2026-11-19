@@ -38,7 +38,7 @@ export interface PowerLoomPort extends PbiWorkPort, TaskWorkPort, ReviewWorkPort
   reopenPbi(adoId: number, actor: string): Promise<Outcome<string>>;
   // Closes a question, finding or human task with the person's answer; `dryRun` only checks that it can be closed.
   closeItem(request: CloseItemRequest, dryRun?: boolean): Promise<Outcome<{ status: ItemStatus }>>;
-  // Opens a finished, failed or blocked agent task again; `startOver`: its next run neither continues the last run's conversation nor gets its result.
+  // Opens a finished, cancelled, failed or blocked agent task again (not one that waits for its flow or belongs to a finished execution); `startOver`: its next run neither continues the last run's conversation nor gets its result.
   rerunTask(adoId: number | null, itemId: string, startOver: boolean): Promise<Outcome<string>>;
   // Stops the agent task's run in progress; the run keeps what it has and the task is blocked until it is Re-run.
   stopTask(itemId: string): Promise<Outcome<string>>;

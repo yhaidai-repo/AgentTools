@@ -67,7 +67,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         if (execution is null)
             return Failure(NotInVault(id, input.Vault));
 
-        var problem = RerunProblem(execution, input.NodeIds ?? []) ?? await SuccessorProblemAsync(id, cancellation);
+        var problem = RerunProblem(execution, input.NodeIds ?? []) ?? await MovedTargetProblemAsync(execution, cancellation) ?? await SuccessorProblemAsync(id, cancellation);
 
         if (problem is not null)
             return Failure(problem);
@@ -370,6 +370,15 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
             return Problem.Invalid($"Execution {execution.Id} is done: name the steps to re-run (nodeIds).");
 
         return execution.Status != FlowStatuses.Done && nodeIds.Count > 0 ? Problem.Invalid($"Execution {execution.Id} is {execution.Status}: it re-runs its cancelled, failed and blocked steps, so nodeIds is for a done execution only.") : null;
+    }
+
+    // A later flow start can take an execution's target task (FlowRunTargets.ClaimAsync): re-running the old execution would find none
+    // of its steps, and a failed or cancelled one would make a new first task.
+    private async Task<Problem?> MovedTargetProblemAsync(FlowExecution execution, CancellationToken cancellation)
+    {
+        var movedTo = await db.LocalItems.AsNoTracking().Where(item => item.Id == execution.TargetItemId && item.FlowExecutionId != null && item.FlowExecutionId != execution.Id).Select(item => item.FlowExecutionId).SingleOrDefaultAsync(cancellation);
+
+        return movedTo is null ? null : Problem.Conflict($"Execution {execution.Id}'s task {execution.TargetItemId} moved to {movedTo}: use Start over (it copies the task) or run {movedTo}.");
     }
 
     private async Task<Outcome<FlowExecution>> ReopenStepsAsync(FlowExecution seen, RerunFlowExecutionInput input, CancellationToken cancellation)
