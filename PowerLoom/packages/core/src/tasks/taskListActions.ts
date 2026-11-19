@@ -1,9 +1,7 @@
-import type { localItem } from "@powerloom/db";
 import { isCancellableFromTaskList } from "../cancelTask";
 import type { TaskListAction } from "../models/TaskListAction";
+import type { RerunCandidate } from "../models/RerunCandidate";
 import { isRerunnableTask } from "../rerunTask";
-
-type ItemRow = typeof localItem.$inferSelect;
 
 const ACTIONS: TaskListAction[] = ["cancel", "rerun", "start-over"];
 
@@ -19,12 +17,12 @@ export function taskListActionOf(value: FormDataEntryValue | null): TaskListActi
 }
 
 /** A row gets a checkbox when some action of the bar applies to it. */
-export function isSelectableTask(task: ItemRow): boolean {
+export function isSelectableTask(task: RerunCandidate): boolean {
   return isCancellableFromTaskList(task) || isRerunnableTask(task);
 }
 
 /** Why the action leaves this task alone (it started, ended or changed meanwhile), or null when it applies. */
-export function taskListRefusal(task: ItemRow, action: TaskListAction): string | null {
+export function taskListRefusal(task: RerunCandidate, action: TaskListAction): string | null {
   if (action === "cancel") {
     return isCancellableFromTaskList(task) ? null : `${task.id} no longer waits (${task.status}).`;
   }

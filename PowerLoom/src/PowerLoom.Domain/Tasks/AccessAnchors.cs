@@ -52,7 +52,7 @@ public static class AccessAnchors
     {
         var reopened = new List<string>();
 
-        foreach (var task in anchored.Where(TaskRerun.IsRerunnable))
+        foreach (var task in anchored.Where(task => task.Status != ItemStatus.Cancelled && TaskRerun.IsRerunnable(task)))
         {
             var result = await TaskRerun.RerunAsync(db, task.PbiId, task.Id, startOver: false, cancellation);
 

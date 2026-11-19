@@ -20,13 +20,14 @@ using PowerLoom.Persistence.Vaults;
 namespace PowerLoom.Features.Flows;
 
 // What a flow is run for: a task, never a PBI (plan AB). A task goes directly to the flow's first agent and becomes that
-// node's task, so it must be open, assigned to an agent and in no execution yet; a new task is made for the run and goes the
+// node's task, so it must be assigned to an agent, worked on by none and in no active execution (open, blocked, done or cancelled: the claim reopens it); a new task is made for the run and goes the
 // same way (user, 2026-11-06). A sync event on a PBI (New PBI, New bug) makes that first task itself, on the PBI: the PBI is
 // PowerLoom's own work item, so nothing here asks for Azure DevOps. A new draft makes a docs task for that draft (no PBI), a mail its own task.
 public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreation, MailTaskAttachments mailFiles)
 {
     private static readonly KebabCaseNameTranslator Labels = new();
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly string[] Startable = new[] { ItemStatus.Open, ItemStatus.Blocked, ItemStatus.Done, ItemStatus.Cancelled }.Select(status => Labels.TranslateMemberName(status.ToString())).ToArray();
 
     public async Task<Problem?> ProblemAsync(string vault, FlowTargetInput target, FlowGraph graph, TriggeredRun? triggered, CancellationToken cancellation)
     {
@@ -82,21 +83,32 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         return taskId;
     }
 
-    // One conditional update, as TaskClaims.ClaimAsync hands a task out: only an open agent task that is in no execution
-    // is taken. The flow decides the agent, the kind and the run config; the task keeps the rest of its data. A task created
-    // blocked for a flow (New task → Create and run) is taken by any flow's start, and opens with its hold cleared: the hold
-    // only keeps the dispatcher off it.
+    // One conditional update, as TaskClaims.ClaimAsync hands a task out: only an agent task nobody works on (open, blocked, done
+    // or cancelled) that is in no active execution is taken (user decision 2026-11-19: a cancel is undoable and a task can start
+    // another flow). The flow decides the agent, the kind and the run config; the task keeps the rest of its data. It opens as
+    // TaskRerun.ReopenAsync opens a task: attempts, held reasons and hand-on reset, so a finished or cancelled task starts afresh, with
+    // the status change in the item's history and the markers of an earlier execution dropped. One task is in one execution at a time:
+    // a finished execution's target task leaves it for this one, but its other steps stay (re-running that execution would find nothing to reopen).
     public async Task<Problem?> ClaimAsync(FlowExecution execution, FlowGraph graph, FlowNodeInput node, string taskId, CancellationToken cancellation)
     {
         var assignee = AgentStages.AssigneeOf(node.Agent!);
         var markers = FlowTaskData.MarkersJson(execution, node, FlowRunConfig.Of(graph, node), graph.StartRoundOf(node.Id));
         var now = DateTime.UtcNow;
+        var dropped = FlowTaskData.KeysDroppedByClaim(execution);
         var claimed = await db.Database.ExecuteSqlAsync($"""
+            with startable as (
+                select id, status::text as from_status from local_item
+                where id = {taskId} and assignee like 'agent:%' and status::text = any({Startable})
+                    and (flow_execution_id is null or exists (select 1 from flow_execution held where held.id = flow_execution_id and held.status = any({FlowStatuses.Finished}) and held.target_item_id = local_item.id))
+                for update
+            ), history as (
+                insert into status_history (entity_kind, entity_id, from_status, to_status, actor)
+                select 'item'::entity_kind, id, from_status, 'open', {FlowExecutionHistory.HumanActor} from startable where from_status <> 'open'
+            )
             update local_item
-            set flow_execution_id = {execution.Id}, assignee = {assignee}, kind = {node.Kind}, status = 'open', held_by = case when status = 'blocked' then '[]'::jsonb else held_by end,
-                data = coalesce(data, jsonb_build_object()) || {markers}::jsonb, updated_at = {now}
-            where id = {taskId} and assignee like 'agent:%' and flow_execution_id is null
-                and (status = 'open' or (status = 'blocked' and coalesce(data->>{FlowTasks.HeldFor}, '') <> ''))
+            set flow_execution_id = {execution.Id}, assignee = {assignee}, kind = {node.Kind}, status = 'open', attempts = 0, held_by = '[]'::jsonb, handed_on_at = null,
+                start_over = false, closed_at = null, data = (coalesce(data, jsonb_build_object()) - {dropped}::text[]) || {markers}::jsonb, updated_at = {now}
+            where id in (select id from startable)
             """, cancellation);
 
         if (claimed != 1)
@@ -241,14 +253,20 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         if (task is null)
             return Problem.NotFound($"Task {taskId} doesn't exist any more.");
 
-        if (task.Status != ItemStatus.Open && !FlowTasks.IsWaitingForFlow(task))
-            return Problem.Conflict($"Task {taskId} isn't open (it is {Labels.TranslateMemberName(task.Status.ToString())}); only an open task can start a flow.");
+        if (!Startable.Contains(Labels.TranslateMemberName(task.Status.ToString())))
+            return Problem.Conflict($"Task {taskId} is {Labels.TranslateMemberName(task.Status.ToString())}; a flow starts only on a task no agent works on (open, blocked, done or cancelled).");
 
         if (!AgentStages.IsAgentTask(task.Assignee))
             return Problem.Conflict($"Task {taskId} is assigned to {task.Assignee}, not to an agent; only an agent's task can start a flow.");
 
         var execution = task.FlowExecutionId;
 
-        return execution is null ? Problem.Conflict($"Task {taskId} changed while the flow started.") : Problem.Conflict($"Task {taskId} is already in flow execution {execution}.");
+        if (execution is null)
+            return Problem.Conflict($"Task {taskId} changed while the flow started.");
+
+        if (await db.FlowExecutions.AnyAsync(row => row.Id == execution && FlowStatuses.Finished.Contains(row.Status), cancellation))
+            return Problem.Conflict($"Task {taskId} is a step of the finished flow execution {execution}, not its target: use Re-run or Start over on {execution} instead.");
+
+        return Problem.Conflict($"Task {taskId} is already in flow execution {execution}.");
     }
 }

@@ -1,19 +1,20 @@
 import type { UsageRecord, UsageStore } from "@agenttools/usage";
 import { agentRun, localItem, workItem, type PowerLoomDb } from "@powerloom/db";
 import { and, eq } from "drizzle-orm";
+import { inFinishedExecution } from "../inFinishedExecution";
 import type { RunListRow } from "../models/RunListRow";
 import { runInVault } from "./vaultRuns";
 
 // One run with the task it worked on; null when it isn't the vault's (every page shows only the vault picked at the top).
 export async function loadRun(db: PowerLoomDb, runId: number, vault: string): Promise<Pick<RunListRow, "run" | "task"> | null> {
   const [row] = await db
-    .select({ run: agentRun, task: localItem })
+    .select({ run: agentRun, task: localItem, inFinished: inFinishedExecution() })
     .from(agentRun)
     .leftJoin(localItem, eq(localItem.id, agentRun.itemId))
     .leftJoin(workItem, eq(workItem.adoId, agentRun.pbiId))
     .where(and(eq(agentRun.id, runId), runInVault(vault)));
 
-  return row ?? null;
+  return row ? { run: row.run, task: row.task && { ...row.task, inFinishedExecution: row.inFinished } } : null;
 }
 
 // The run's usage record: tokens and cost exist once the run ended (the record is written then).

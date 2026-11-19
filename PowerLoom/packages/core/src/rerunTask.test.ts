@@ -13,13 +13,22 @@ describe("isRerunnableTask", () => {
   it("offers Re-run on a finished or blocked agent task, and on one that failed and waits for another attempt", () => {
     assert.equal(isRerunnableTask(task({ status: "done" })), true);
     assert.equal(isRerunnableTask(task({ status: "blocked" })), true);
+    assert.equal(isRerunnableTask(task({ status: "cancelled" })), true);
+    assert.equal(isRerunnableTask(task({ status: "cancelled", assignee: "human" })), false);
     assert.equal(isRerunnableTask(task({ attempts: 1 })), true);
     assert.equal(isRerunnableTask(task({ heldBy: ["rate limited; agents are paused until the limit resets"] })), true);
   });
 
   it("not on a task that waits, blocked, for a flow to take it; once in an execution its re-run is the flow's as before", () => {
     assert.equal(isRerunnableTask(task({ status: "blocked", data: { forFlow: "FL-003" } })), false);
+    assert.equal(isRerunnableTask(task({ status: "cancelled", data: { forFlow: "FL-003" } })), false);
     assert.equal(isRerunnableTask(task({ status: "blocked", flowExecutionId: "FX-001", data: { forFlow: "FL-003" } })), true);
+  });
+
+  it("not on a task of a finished execution: that execution's own Re-run reopens it", () => {
+    assert.equal(isRerunnableTask({ ...task({ status: "done", flowExecutionId: "FX-001" }), inFinishedExecution: true }), false);
+    assert.equal(isRerunnableTask({ ...task({ status: "cancelled", flowExecutionId: "FX-001" }), inFinishedExecution: true }), false);
+    assert.equal(isRerunnableTask({ ...task({ status: "done", flowExecutionId: "FX-002" }), inFinishedExecution: false }), true);
   });
 
   it("not on a fresh open task, a running one, a human task or a research result", () => {

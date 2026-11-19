@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Persistence;
@@ -7,7 +8,7 @@ using PowerLoom.Persistence.Items;
 
 namespace PowerLoom.Domain.Tasks;
 
-// "Re-run" on a finished agent task (user decision 2026-10-02), or on one that failed and waits for another attempt
+// "Re-run" on a finished or cancelled agent task (user decision 2026-10-02; a cancel must be undoable, 2026-11-19), or on one that failed and waits for another attempt
 // (user request 2026-10-25: a run that failed on a bug that is fixed now starts afresh, its attempts not used up): back
 // to open with a fresh start (attempts, held reasons, hand-on reset); the dispatcher runs it on the agent's next dispatch
 // or "Run now", after the usual checks.
@@ -19,7 +20,7 @@ public static class TaskRerun
     private const string EmptyHeldBy = "[]";
 
     // A task waiting for its flow stays held: reopening it would hand it to the dispatcher outside the flow.
-    public static bool IsRerunnable(LocalItem item) => IsAgentTask(item) && !FlowTasks.IsWaitingForFlow(item) && (item.Status is ItemStatus.Done or ItemStatus.Blocked || HasFailed(item));
+    public static bool IsRerunnable(LocalItem item) => IsAgentTask(item) && !FlowTasks.IsWaitingForFlow(item) && (item.Status is ItemStatus.Done or ItemStatus.Blocked or ItemStatus.Cancelled || HasFailed(item));
 
     public static bool IsAgentTask(LocalItem item) => AgentStages.AgentIdOf(item.Assignee) is not null && item.Kind != ItemKinds.ResearchResult;
 
@@ -33,9 +34,20 @@ public static class TaskRerun
         if (task is null || !IsRerunnable(task))
             return Outcome<string>.Failure(RefusalOf(task, adoId, itemId));
 
+        if (await IsInFinishedExecutionAsync(db, task, cancellation))
+            return Outcome<string>.Failure(Problem.Conflict($"{itemId} belongs to flow execution {task.FlowExecutionId}, which is finished: re-run that execution (its Re-run reopens the step), or start a flow on the task."));
+
         await ReopenAsync(db, task, startOver, cancellation);
 
         return Outcome<string>.Success(task.Id);
+    }
+
+    // Reopened alone it would run with the flow's markers outside any live execution.
+    private static Task<bool> IsInFinishedExecutionAsync(PowerLoomDbContext db, LocalItem task, CancellationToken cancellation)
+    {
+        var executionId = task.FlowExecutionId;
+
+        return executionId is null ? Task.FromResult(false) : db.FlowExecutions.AnyAsync(execution => execution.Id == executionId && FlowTasks.FinishedExecutions.Contains(execution.Status), cancellation);
     }
 
     private static Problem RefusalOf(LocalItem? task, int? adoId, string itemId)
@@ -43,7 +55,7 @@ public static class TaskRerun
         if (task is not null && FlowTasks.IsWaitingForFlow(task))
             return Problem.Conflict($"{itemId} waits for flow {FlowTasks.HeldForOf(task.Data)}; run it from that flow's Run popover.");
 
-        return Problem.Conflict($"{itemId} isn't a finished or failed agent task of {ItemScope.PbiLabel(adoId)}.");
+        return Problem.Conflict($"{itemId} isn't a finished, cancelled or failed agent task of {ItemScope.PbiLabel(adoId)}.");
     }
 
     // The reopening itself, for a task the caller has found and checked (a flow execution's re-run reopens a cancelled one too).

@@ -32,6 +32,9 @@ public static class FlowTasks
 
     public static string? HeldForOf(string? data) => ItemData.StringOf(data, HeldFor) is { Length: > 0 } id ? id : null;
 
-    // Blocked with the hold of New task → Create and run and in no execution yet: only a flow's start may take it.
-    public static bool IsWaitingForFlow(LocalItem task) => task.Status == ItemStatus.Blocked && HeldForOf(task.Data) is not null && task.FlowExecutionId is null;
+    // The statuses of an execution that holds nothing any more (the words of FlowStatuses).
+    public static readonly string[] FinishedExecutions = ["done", "failed", "cancelled"];
+
+    // The hold of New task → Create and run and in no execution yet: only a flow's start may take it, whatever its status (a cancelled one too).
+    public static bool IsWaitingForFlow(LocalItem task) => HeldForOf(task.Data) is not null && task.FlowExecutionId is null;
 }

@@ -25,6 +25,8 @@ public static class FlowTaskData
     public const string ReadsReview = "readsReview";
     public const string StartedOverFrom = "startedOverFrom";
 
+    private static readonly string[] MarkerKeys = [NodeId, FlowId, FlowVersion, Key, Round, ReadsReview, StartedOverFrom];
+
     private const int TitleMax = 120;
     private const string CustomPrefix = "XT";
 
@@ -73,6 +75,10 @@ public static class FlowTaskData
     // What makes a task the node's task: the execution and node, the flow and version, and the key the engine finds it by;
     // with the run config the flow sets for the node. A node in a loop carries its round, and a later round its own key.
     public static string MarkersJson(FlowExecution execution, FlowNodeInput node, RunConfig runConfig, int? round = null) => JsonSerializer.Serialize(Markers(execution, node, runConfig, round), Json);
+
+    // What a claim of a task that ran in an execution before drops before it writes its markers, so none of the old run's survives. A start
+    // over's copy brings its own startedOverFrom, which stays.
+    public static string[] KeysDroppedByClaim(FlowExecution execution) => execution.StartedOverFrom is null ? MarkerKeys : MarkerKeys.Where(key => key != StartedOverFrom).ToArray();
 
     private static Dictionary<string, object?> Markers(FlowExecution execution, FlowNodeInput node, RunConfig runConfig, int? round)
     {

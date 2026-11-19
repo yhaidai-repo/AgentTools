@@ -3,7 +3,7 @@ import type { RunTargets, TaskTarget } from "./targets";
 
 const MAX_PICKS = 5;
 
-/** The Run popover's rows: the open agent tasks that match the search; five at most. */
+/** The Run popover's rows: the agent tasks that match the search; five at most. */
 export function runPicks(targets: RunTargets, query: string): RunPick[] {
   const needle = query.trim().toLowerCase();
 

@@ -2,6 +2,7 @@ import type { UsageRecord, UsageStore } from "@agenttools/usage";
 import { agentRun, localItem, workItem, type PowerLoomDb } from "@powerloom/db";
 import { and, desc, eq, gte, notInArray, type SQL } from "drizzle-orm";
 import { flowScopeConditions } from "../flowScopeConditions";
+import { inFinishedExecution } from "../inFinishedExecution";
 import type { RunListFilter } from "../models/RunListFilter";
 import type { RunListRow } from "../models/RunListRow";
 import { JOB_STAGES } from "../runs";
@@ -13,7 +14,7 @@ export const MAX_RUNS = 200;
 // worked on, newest first.
 export async function loadRunList(db: PowerLoomDb, usage: UsageStore, filter: RunListFilter, from: Date, vault: string): Promise<RunListRow[]> {
   const runs = await db
-    .select({ run: agentRun, task: localItem })
+    .select({ run: agentRun, task: localItem, inFinished: inFinishedExecution() })
     .from(agentRun)
     .leftJoin(localItem, eq(localItem.id, agentRun.itemId))
     .leftJoin(workItem, eq(workItem.adoId, agentRun.pbiId))
@@ -22,7 +23,7 @@ export async function loadRunList(db: PowerLoomDb, usage: UsageStore, filter: Ru
     .limit(MAX_RUNS);
   const usageRecords = await usageByRun(usage, from, runs.map(({ run }) => String(run.id)));
 
-  return runs.map(({ run, task }) => ({ run, task, usage: usageRecords.get(String(run.id)) ?? null }));
+  return runs.map(({ run, task, inFinished }) => ({ run, task: task && { ...task, inFinishedExecution: inFinished }, usage: usageRecords.get(String(run.id)) ?? null }));
 }
 
 export function runConditions(filter: RunListFilter, from: Date): SQL[] {
