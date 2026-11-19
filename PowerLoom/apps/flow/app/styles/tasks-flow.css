@@ -289,7 +289,8 @@
   color: var(--muted);
 }
 
-.flow-tasks .task-group-head {
+.flow-tasks .task-group-head,
+.executions-page .task-group-head {
   margin: 18px 4px 8px;
   font-size: 12px;
   font-weight: 600;

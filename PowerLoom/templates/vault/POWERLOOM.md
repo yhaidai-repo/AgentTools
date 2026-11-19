@@ -55,7 +55,7 @@ Preserve existing `Created in` and `Updated in` lines when editing a register no
    `RR-…`), `TASK-<id>:plan` / `TASK-<id>:build`, a run and its result `RUN-<n>`, a flow execution `FX-<n>`, `DRAFT-<n>`, an attachment `ATT-<n>`, a test case `TC-<id>`, or another `PBI-<id>`.
 3. `pbi_get` with `{"link": "<ADO link, #id or id>"}`: fields, statuses, parent, child items, repos, skills, note path.
 
-Answers in `<existing-items>` are the team's decisions; the user's notes are their own input on the PBI.
+Answers in `<existing-items>` are the team's decisions; the user's notes are their own input on the PBI. They are the user's alone: no tool writes them, so never put your own plan or findings there (a plan for the Autotest agent goes in the test task's own instruction).
 
 A human task, question or finding can carry an answer form: preset controls (select, multiselect, switch, checkbox, buttons,
 text, number) instead of free text, plus an optional comment. An open item lists its `Form:`; an answered one shows
@@ -142,13 +142,13 @@ The vault keeps the team's code rules in `code-rules/`: one note per repo (`code
 | Tool | Does |
 |---|---|
 | `item_close` | answers or dismisses a question or finding, finishes or cancels a human task; an item with a form takes `answers` as `{fieldId: value}` and a `comment` |
-| `item_delete`, `task_rerun`, `task_stop`, `task_edit`, `task_removeDependency`, `task_notes_save` | deletes a question or task, runs a finished agent task again, stops one that is running, edits a task's text, takes one item off what a task waits for, saves a test task's notes |
+| `item_delete`, `task_rerun`, `task_stop`, `task_edit`, `task_removeDependency` | deletes a question or task, runs a finished agent task again, stops one that is running, edits a task's text, takes one item off what a task waits for |
 | `finding_submit` | records a finding in a project's register (open question or known issue) and closes it |
 | `review_add`, `review_addLocal`, `review_queue`, `review_close`, `review_delete`, `review_answerComment`, `pullRequests_sync` | adds a review (of an Azure DevOps branch, or of a local repo's branch without Azure DevOps), starts, closes or deletes (from PowerLoom only) one, answers a comment, checks for new pull requests |
 | `review_createFixTask` | creates one fix task (the Fix action) for all of a review's open comments: it belongs to a PBI the PR links and works on the PR's source branch (a worktree, local commits only, never pushed, no plan), and its note names the branch and the comment ids (the run's `<fix-task>` block lists each comment in full: id, file and line, the issue, your answer); withdrawn and fixed comments and ones an open fix task has are left out. The task's result says for each comment whether it was fixed and why. Create it only when the user asks; start it only when the user asks, with `agent_run` and its `taskId`. Answer the comments first, then show the user the list and ask |
 | `pbi_create`, `pbi_delete`, `pbi_finish`, `pbi_close`, `pbi_reopen` | creates, deletes, finishes, closes or reopens a PBI in PowerLoom |
 | `pbi_prepare`, `pbi_plan`, `pbi_sync`, `pbi_importNow` | prepares PBIs for refinement or for planning, syncs from Azure DevOps, reads the connected mailboxes now |
-| `pbi_saveRepos`, `pbi_saveSkills`, `pbi_userNotes_save`, `pbi_attach` | sets a PBI's repos, skills or the user's notes; attaches a file by its path on this PC |
+| `pbi_saveRepos`, `pbi_saveSkills`, `pbi_attach` | sets a PBI's repos or skills; attaches a file by its path on this PC |
 | `pbi_confluenceLink_add`, `pbi_confluenceLink_remove`, `pbi_confluenceLoad` | links or unlinks a Confluence page, loads a linked page |
 | `bug_report` | reports a bug found on a PBI: a PowerLoom bug under the PBI, linked to your task, its run and the flow execution, that publishes the New bug event for the flows (no Management task). Pass the task you work on: a bug found by a flow's task is linked to its execution and publishes no event. Agents in runs have their own report tool when their Config grants it |
 | `task_create`, `schedule_save`, `schedule_delete`, `schedule_tick` | creates a task or a schedule by task type, changes or deletes a schedule, creates its task now |

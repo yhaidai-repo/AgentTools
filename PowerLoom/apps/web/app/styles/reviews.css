@@ -397,3 +397,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Answered comments under the count: done by the person, waiting for the review agent to accept them. */
+.review-table .comments-answered {
+  display: block;
+  font-size: 11px;
+  color: var(--faint);
+}

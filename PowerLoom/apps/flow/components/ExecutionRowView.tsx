@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { TimeAgo, type AgentColorSource } from "@powerloom/ui";
+import { executionUrl } from "@/lib/webUrl";
 import type { ExecutionRow } from "@/models/ExecutionRow";
 import type { StepAgents } from "@/models/StepAgents";
 import { ExecutionRowPanel } from "./ExecutionRowPanel";
@@ -14,22 +16,26 @@ interface ExecutionRowViewProps {
   agentColors: readonly AgentColorSource[];
 }
 
-// One execution on the Executions page, on a line: the flow, what it ran for (the title first, the id small), how it stands in words and when it started.
-// A click unfolds the execution's scheme under the line (it is read when first opened); the scheme's own link opens the execution page.
+// One execution on the Executions page, on a line: what it ran for (the title leads, the id small and grey), the flow it belongs to, how it stands
+// in words and when it last changed (the finish for a finished one, else the start). A click unfolds the execution's scheme under the line (read when
+// first opened); the small arrow at the right end opens the execution page.
 export function ExecutionRowView({ row, agentLabels, agentColors }: ExecutionRowViewProps) {
   const [isOpen, setIsOpen] = useState(false);
   const agents = useMemo<StepAgents>(() => ({ labels: new Map(agentLabels), colors: agentColors }), [agentLabels, agentColors]);
   const { badge } = row;
 
   return (
-    <div className={isOpen ? "execution-item open" : "execution-item"}>
+    <div className={`execution-item${isOpen ? " open" : ""}${row.group === "finished" ? " finished" : ""}`}>
       <button type="button" className="execution-row" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
         <span className="execution-row-chevron" aria-hidden="true">›</span>
+        <span className="execution-row-title">{targetTitleOf(row)} <small className="execution-row-id">{row.id}</small></span>
         <span className="execution-row-flow">{row.flowName}</span>
-        <span className="execution-row-target">{targetTitleOf(row)} <small className="execution-row-id">{row.id}</small></span>
         <StatusBadge tone={badge.tone} label={badge.label} title={badge.title} />
-        <span className="execution-row-time"><TimeAgo date={row.startedAt} /></span>
+        <span className="execution-row-time"><TimeAgo date={row.finishedAt ?? row.startedAt} /></span>
       </button>
+      <Link href={executionUrl(row.id)} className="execution-row-open" title="Open the execution and its results" aria-label={`Open ${row.id}`}>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3.5h6.5V10M12.5 3.5 4 12" /></svg>
+      </Link>
       {isOpen && <ExecutionRowPanel executionId={row.id} isRunning={row.status === "running"} agents={agents} />}
     </div>
   );
@@ -40,5 +46,5 @@ function targetTitleOf(row: ExecutionRow): string {
     return `${row.target.label} (deleted)`;
   }
 
-  return row.targetTitle ?? row.target.label;
+  return row.targetTitle ?? `${row.target.label} (not found)`;
 }

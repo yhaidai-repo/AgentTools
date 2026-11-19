@@ -7,32 +7,64 @@
   gap: 6px;
 }
 
-.execution-row {
+.execution-item {
+  position: relative;
+}
+
+/* A line is a button, so it is stripped of the app's button look: no glow, no gradient, a flat line in the list's own colours. */
+button.execution-row {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr) 120px 90px;
+  grid-template-columns: 14px minmax(0, 1fr) 170px 120px 90px 28px;
   align-items: center;
   gap: 12px;
+  width: 100%;
   padding: 10px 14px;
+  font: inherit;
   font-size: 14px;
+  font-weight: 400;
+  text-align: left;
   color: var(--text);
   background: var(--surface-solid);
   border: 1px solid var(--border);
   border-radius: 8px;
+  box-shadow: none;
+  filter: none;
+  cursor: pointer;
 }
 
-.execution-row:hover {
-  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+button.execution-row:hover {
+  background: var(--surface-hi);
+  border-color: var(--border-hi);
+  box-shadow: none;
+  filter: none;
 }
 
-.execution-row-flow {
+.execution-item.open button.execution-row {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.execution-item.finished button.execution-row {
+  opacity: 0.78;
+}
+
+.execution-row-chevron {
+  color: var(--muted);
+  transition: transform var(--motion-fast), color var(--motion-fast);
+}
+
+button.execution-row:hover .execution-row-chevron {
+  color: var(--text);
+}
+
+.execution-item.open .execution-row-chevron {
+  transform: rotate(90deg);
+}
+
+/* The title leads; the id is small and grey after it, and the flow's name is quiet beside it. */
+.execution-row-title {
   overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.execution-row-target {
-  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -42,10 +74,36 @@
   color: var(--faint);
 }
 
+.execution-row-flow {
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .execution-row-time {
   font-size: 13px;
   color: var(--muted);
   text-align: right;
+}
+
+/* The small arrow at the right end of a line opens the execution page. */
+.execution-row-open {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: var(--faint);
+  transform: translateY(-50%);
+}
+
+.execution-row-open:hover,
+.execution-row-open:focus-visible {
+  color: var(--accent);
 }
 
 .execution-steps {
@@ -215,32 +273,8 @@
 }
 
 
-/* A line unfolds into the execution's scheme: the line is a button, and the scheme and a link to the page sit under it. */
-.execution-item.open .execution-row {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-button.execution-row {
-  width: 100%;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  grid-template-columns: 14px 200px minmax(0, 1fr) 120px 90px;
-}
-
-.execution-row-chevron {
-  color: var(--muted);
-  transition: transform var(--motion-fast);
-}
-
-.execution-item.open .execution-row-chevron {
-  transform: rotate(90deg);
-}
-
+/* What unfolds under a line: the scheme, plain (no panel frame, no glow), in the list's own colours. */
 .execution-row-panel {
-  display: grid;
-  gap: 10px;
   padding: 10px 14px 14px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -250,19 +284,12 @@ button.execution-row {
 
 .execution-row-panel .execution-steps {
   padding: 0;
-  background: transparent;
-  border: 0;
 }
 
 .execution-row-loading {
   display: grid;
   place-items: center;
   min-height: 80px;
-}
-
-.execution-row-open {
-  justify-self: end;
-  font-size: 13px;
 }
 
 /* The link from a step of the scheme to its result on the execution page. */

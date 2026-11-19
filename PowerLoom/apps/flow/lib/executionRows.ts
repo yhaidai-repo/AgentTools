@@ -6,11 +6,12 @@ import type { TaskPageParams } from "@/models/TaskPageParams";
 import type { ExecutionBadge } from "@/models/ExecutionBadge";
 import { getDb } from "./db";
 import { loadExecutionBadges } from "./executionBadges";
+import { groupOf, needsYou } from "./executionGroups";
 import { pageOf, pagesOf, pageSizeOf } from "./taskEntryPage";
 import { targetDeleted, targetTask, targetTitle } from "./taskBlockRows";
 import { targetOf } from "./views";
 
-/** Waiting for you first (the ones whose pill says so), then the running ones, then the rest, each the latest start first: the order of the Executions list. */
+/** What needs a person first (the ones whose pill says waits for you or blocked), then the running ones, then the rest, each the latest start first: the order of the Executions list. */
 export function executionRowOrder(waitingIds: readonly string[]): SQL[] {
   const waiting = waitingIds.length === 0 ? sql`false` : sql`${flowExecution.id} in (${sql.join(waitingIds.map((id) => sql`${id}`), sql`, `)})`;
   const place = sql`(case when ${waiting} then 0 when ${flowExecution.status} = 'running' then 1 else 2 end)`;
@@ -28,7 +29,7 @@ export async function loadExecutionRowPage(vault: string, params: TaskPageParams
   const page = pageOf(params.page, pages);
   const running = await getDb().select({ id: flowExecution.id, status: flowExecution.status }).from(flowExecution).where(and(inVault, eq(flowExecution.status, "running")));
   const badges = await loadExecutionBadges(running);
-  const waitingIds = running.filter((execution) => badges.get(execution.id)?.tone === "waits").map((execution) => execution.id);
+  const waitingIds = running.filter((execution) => needsYouBadge(badges.get(execution.id))).map((execution) => execution.id);
   const rows = await loadRows(inVault, waitingIds, size, (page - 1) * size);
   const overBadges = await loadExecutionBadges(rows.filter((row) => row.status !== "running"));
 
@@ -47,6 +48,7 @@ function loadRows(inVault: SQL, waitingIds: readonly string[], limit: number, of
       targetTitle: targetTitle(),
       targetDeleted: targetDeleted(),
       startedAt: flowExecution.startedAt,
+      finishedAt: flowExecution.finishedAt,
     })
     .from(flowExecution)
     .innerJoin(flow, eq(flow.id, flowExecution.flowId))
@@ -59,5 +61,9 @@ function loadRows(inVault: SQL, waitingIds: readonly string[], limit: number, of
 }
 
 function rowOf(row: Awaited<ReturnType<typeof loadRows>>[number], badge: ExecutionBadge): ExecutionRow {
-  return { id: row.id, flowName: row.flowName, status: row.status, badge, target: targetOf(row), targetTitle: row.targetTitle, targetDeleted: row.targetDeleted, startedAt: row.startedAt.toISOString() };
+  return { id: row.id, flowName: row.flowName, status: row.status, badge, target: targetOf(row), targetTitle: row.targetTitle, targetDeleted: row.targetDeleted, startedAt: row.startedAt.toISOString(), finishedAt: row.finishedAt?.toISOString() ?? null, group: groupOf(badge, row.status === "running") };
+}
+
+function needsYouBadge(badge: ExecutionBadge | undefined): boolean {
+  return badge !== undefined && needsYou(badge);
 }

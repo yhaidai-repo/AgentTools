@@ -57,8 +57,9 @@ function ReviewRowView({ row }: { row: ReviewRow }) {
   );
 }
 
-// How many of the PR's comments are done out of all of them: fixed, withdrawn or outdated. An open comment, and an answered one that is
-// not fixed yet (the next review run reads the answer), are still to do, so the count is amber and the tooltip says what is left.
+// How many of the PR's comments are done out of all of them: fixed, withdrawn or outdated. Only an open comment waits for the person, so only
+// it makes the count amber. An answered one is not counted as done (the next review run reads the answer and accepts or reopens it), but it is
+// said on its own line, in grey: the person has nothing left to do for it.
 export function CommentCounts({ row }: { row: ReviewRow }) {
   const { open, answered, total } = row.comments;
 
@@ -66,13 +67,16 @@ export function CommentCounts({ row }: { row: ReviewRow }) {
     return <span className="muted">–</span>;
   }
 
-  const toDo = open + answered;
-
-  return <span className={toDo > 0 ? "text-warn" : undefined} title={toDoText(open, answered)}>{total - toDo} / {total}</span>;
+  return (
+    <span title={toDoText(open, answered)}>
+      <span className={open > 0 ? "text-warn" : undefined}>{total - open - answered} / {total}</span>
+      {answered > 0 && <small className="comments-answered">{answered} answered</small>}
+    </span>
+  );
 }
 
 function toDoText(open: number, answered: number): string {
-  const parts = [open > 0 ? `${open} open` : "", answered > 0 ? `${answered} answered, not fixed yet` : ""].filter(Boolean);
+  const parts = [open > 0 ? `${open} open: waiting for you` : "", answered > 0 ? `${answered} answered: the next review run reads the answer` : ""].filter(Boolean);
 
   return parts.length === 0 ? "All done" : parts.join(", ");
 }

@@ -74,7 +74,6 @@ import { preparePbisCommand } from "./preparePbisCommand";
 import { syncPbisCommand } from "./syncPbisCommand";
 import { importNowCommand } from "./importNowCommand";
 import { getPbiUserNotesCommand } from "./getPbiUserNotesCommand";
-import { savePbiUserNotesCommand } from "./savePbiUserNotesCommand";
 import { attachToPbiCommand } from "./attachToPbiCommand";
 import { addConfluenceLinkCommand } from "./addConfluenceLinkCommand";
 import { removeConfluenceLinkCommand } from "./removeConfluenceLinkCommand";
@@ -84,7 +83,6 @@ import { saveScheduleCommand } from "./saveScheduleCommand";
 import { deleteScheduleCommand } from "./deleteScheduleCommand";
 import { tickScheduleCommand } from "./tickScheduleCommand";
 import { deleteItemCommand } from "./deleteItemCommand";
-import { saveTaskNotesCommand } from "./saveTaskNotesCommand";
 import { addLocalReviewCommand } from "./addLocalReviewCommand";
 import { addReviewCommand } from "./addReviewCommand";
 import { queueReviewCommand } from "./queueReviewCommand";
@@ -169,7 +167,6 @@ export const COMMANDS: readonly Command<any, any>[] = [
   syncPbisCommand,
   importNowCommand,
   getPbiUserNotesCommand,
-  savePbiUserNotesCommand,
   attachToPbiCommand,
   addConfluenceLinkCommand,
   removeConfluenceLinkCommand,
@@ -179,7 +176,6 @@ export const COMMANDS: readonly Command<any, any>[] = [
   deleteScheduleCommand,
   tickScheduleCommand,
   deleteItemCommand,
-  saveTaskNotesCommand,
   addReviewCommand,
   addLocalReviewCommand,
   queueReviewCommand,
