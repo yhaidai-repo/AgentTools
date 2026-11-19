@@ -1,5 +1,6 @@
 import type { FlowExecutionStatus } from "@powerloom/db";
 import type { ExecutionBadge } from "./ExecutionBadge";
+import type { ExecutionGroup } from "./ExecutionGroup";
 import type { TargetView } from "@/lib/views";
 
 // One line of the Executions page: an execution with what it ran for, how it stands and when it started.
@@ -14,4 +15,8 @@ export interface ExecutionRow {
   targetTitle: string | null;
   targetDeleted: boolean;
   startedAt: string;
+  /** When it ended; null while it runs. */
+  finishedAt: string | null;
+  /** The group of the list it sits in (needs you, running, finished). */
+  group: ExecutionGroup;
 }

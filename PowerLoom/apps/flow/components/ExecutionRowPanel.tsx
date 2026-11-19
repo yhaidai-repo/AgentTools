@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Loom } from "@powerloom/ui";
 import { fetchExecution } from "@/lib/fetchExecution";
 import type { ExecutionView } from "@/lib/views";
-import { executionUrl } from "@/lib/webUrl";
 import type { StepAgents } from "@/models/StepAgents";
 import { ExecutionSteps } from "./ExecutionSteps";
 
@@ -17,7 +15,7 @@ interface ExecutionRowPanelProps {
   agents: StepAgents;
 }
 
-// What unfolds under an execution's line: its scheme (read when the line is opened, and again every few seconds while it runs), with a link to its page.
+// What unfolds under an execution's line: its scheme (read when the line is opened, and again every few seconds while it runs).
 export function ExecutionRowPanel({ executionId, isRunning, agents }: ExecutionRowPanelProps) {
   const [view, setView] = useState<ExecutionView | null>(null);
   const [isMissing, setIsMissing] = useState(false);
@@ -54,8 +52,7 @@ export function ExecutionRowPanel({ executionId, isRunning, agents }: ExecutionR
     <div className="execution-row-panel">
       {view === null && !isMissing && <div className="execution-row-loading"><Loom size={28} /></div>}
       {isMissing && view === null && <p className="faint">This execution could not be read.</p>}
-      {view !== null && <ExecutionSteps view={view} agents={agents} />}
-      <Link href={executionUrl(executionId)} className="execution-row-open">Open the execution and its results ›</Link>
+      {view !== null && <ExecutionSteps view={view} agents={agents} framed={false} />}
     </div>
   );
 }

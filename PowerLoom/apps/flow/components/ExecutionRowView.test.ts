@@ -7,7 +7,7 @@ import { ExecutionRowView } from "./ExecutionRowView";
 
 Object.assign(globalThis, { React });
 
-const row = (changes: Partial<ExecutionRow> = {}): ExecutionRow => ({ id: "FX-7", flowName: "Review a PR", status: "running", badge: { tone: "running", label: "running" }, target: { kind: "task", label: "T-1", url: "/tasks/T-1" }, targetTitle: "Check the invoice", targetDeleted: false, startedAt: "2026-11-18T08:00:00.000Z", ...changes });
+const row = (changes: Partial<ExecutionRow> = {}): ExecutionRow => ({ id: "FX-7", flowName: "Review a PR", status: "running", badge: { tone: "running", label: "running" }, target: { kind: "task", label: "T-1", url: "/tasks/T-1" }, targetTitle: "Check the invoice", targetDeleted: false, startedAt: "2026-11-18T08:00:00.000Z", finishedAt: null, group: "running", ...changes });
 const html = (changes?: Partial<ExecutionRow>) => renderToStaticMarkup(createElement(ExecutionRowView, { row: row(changes), agentLabels: [["research", "Research"]], agentColors: [] }));
 
 describe("ExecutionRowView", () => {
@@ -16,8 +16,7 @@ describe("ExecutionRowView", () => {
 
     assert.match(shown, /<button type="button" class="execution-row" aria-expanded="false"/);
     assert.doesNotMatch(shown, /execution-row-panel/);
-    assert.match(shown, /Review a PR/);
-    assert.match(shown, /Check the invoice <small class="execution-row-id">FX-7<\/small>/);
+    assert.match(shown, /<span class="execution-row-title">Check the invoice <small class="execution-row-id">FX-7<\/small><\/span><span class="execution-row-flow">Review a PR<\/span>/);
     assert.match(shown, /badge running">running</);
   });
 
@@ -31,7 +30,24 @@ describe("ExecutionRowView", () => {
   });
 
   it("falls back to the target's id without a title, and marks a deleted task", () => {
-    assert.match(html({ targetTitle: null }), />T-1 <small/);
+    assert.match(html({ targetTitle: null }), />T-1 \(not found\) <small/);
     assert.match(html({ targetDeleted: true }), />T-1 \(deleted\) <small/);
+  });
+});
+
+describe("ExecutionRowView, the rest of the line", () => {
+  it("has a small icon link to the execution page and no repeated words about it", () => {
+    const shown = html();
+
+    assert.match(shown, /<a class="execution-row-open" title="Open the execution and its results" aria-label="Open FX-7" href="\/executions\/FX-7">/);
+    assert.doesNotMatch(shown, />Open the execution/);
+  });
+
+  it("shows when a finished execution ended, else when it started, and dims a finished line", () => {
+    const finished = html({ status: "done", badge: { tone: "done", label: "done" }, group: "finished", finishedAt: "2026-11-17T08:00:00.000Z" });
+
+    assert.match(finished, /execution-item finished/);
+    assert.match(finished, /dateTime="2026-11-17T08:00:00\.000Z"/);
+    assert.match(html(), /dateTime="2026-11-18T08:00:00\.000Z"/);
   });
 });

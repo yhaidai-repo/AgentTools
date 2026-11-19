@@ -1,5 +1,3 @@
-
-
 .tile {
   position: relative;
   background: var(--surface);
@@ -7,31 +5,6 @@
   border-radius: var(--radius);
   box-shadow: var(--edge);
   transition: border-color var(--motion-base) var(--motion-ease);
-}
-
-/* On hover a light travels around the border in the card's two colours; the resting outline fades meanwhile so the
-   two never overlap (user, 2026-10-18). */
-.tile::after {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  padding: 1px;
-  border-radius: inherit;
-  background: conic-gradient(from var(--light-angle), transparent 0 66%, var(--tone-2, var(--accent-2)) 80%, var(--tone, var(--accent)) 92%, transparent 100%);
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  filter: drop-shadow(0 0 3px var(--tone, var(--accent)));
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--motion-base) var(--motion-ease);
-}
-
-.tile:hover {
-  border-color: rgb(255 255 255 / 0.04);
-}
-
-.tile:hover::after {
-  opacity: 0.55;
-  animation: travel-light var(--motion-ambient) linear infinite;
 }
 
 .panel > h3 {

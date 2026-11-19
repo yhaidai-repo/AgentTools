@@ -36,7 +36,7 @@ describe("capabilityOf", () => {
 
   it("splits PowerLoom's own commands by name", () => {
     assert.equal(capabilityOf({ name: "task_create", source: COMMANDS }), "tasks");
-    assert.equal(capabilityOf({ name: "task_notes_save", source: COMMANDS }), "tasks");
+    assert.equal(capabilityOf({ name: "task_edit", source: COMMANDS }), "tasks");
     assert.equal(capabilityOf({ name: "flow_run", source: COMMANDS }), "tasks");
     assert.equal(capabilityOf({ name: "vault_notes", source: COMMANDS }), "vault");
     assert.equal(capabilityOf({ name: "register_add", source: COMMANDS }), "vault");
