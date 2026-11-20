@@ -12,7 +12,7 @@ import { StatusBadge } from "./StatusBadge";
 // One execution on the Tasks page: the header leads with the title of what it ran for and labels the flow's execution (FX id and name) small; the rows are its steps.
 export function ExecutionBlockView({ block, defaultOpen }: { block: ExecutionBlock; defaultOpen: boolean }) {
   return (
-    <BlockFold defaultOpen={defaultOpen} waitsOnYou={block.waitsOnYou} header={<BlockHeader block={block} />} foldedNote={stepsSummary(block.progress)} aside={<TimeAgo date={block.startedAt} />}>
+    <BlockFold defaultOpen={defaultOpen} waitsOnYou={block.waitsOnYou} header={<BlockHeader block={block} />} foldedNote={stepsSummary(block.progress)} aside={<TimeAgo date={block.lastChangeAt} />}>
       {block.steps.map((step) => <StepRow key={step.key} step={step} />)}
     </BlockFold>
   );

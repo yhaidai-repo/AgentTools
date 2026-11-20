@@ -4,8 +4,8 @@ import type { TaskOutsideFlow } from "@/models/TaskOutsideFlow";
 import type { TasksPageEntry } from "@/models/TasksPageEntry";
 
 /**
- * The executions and the tasks outside a flow in one list, in the database's order (the refs': group, then the latest change). The
- * blocks and tasks are loaded by id after the page was chosen, so this only puts each back at its place and names its group.
+ * The executions and the tasks outside a flow in one list, in the database's order (the refs': the latest change first). The
+ * blocks and tasks are loaded by id after the page was chosen, so this only puts each back at its place.
  */
 export function tasksPageEntries(refs: readonly TaskEntryRef[], executions: readonly ExecutionBlock[], outside: readonly TaskOutsideFlow[]): TasksPageEntry[] {
   const blocks = new Map(executions.map((block) => [block.id, block]));
@@ -19,8 +19,8 @@ function entryOf(ref: TaskEntryRef, blocks: ReadonlyMap<string, ExecutionBlock>,
   const task = ref.kind === "task" ? tasks.get(ref.id) : undefined;
 
   if (block) {
-    return [{ kind: "execution", key: block.id, group: ref.group, block }];
+    return [{ kind: "execution", key: block.id, block }];
   }
 
-  return task ? [{ kind: "task", key: task.id, group: ref.group, task }] : [];
+  return task ? [{ kind: "task", key: task.id, task }] : [];
 }

@@ -6,7 +6,6 @@ import type { TaskEntryRef } from "@/models/TaskEntryRef";
 import type { TaskPageParams } from "@/models/TaskPageParams";
 import { TASK_PILLS, type TaskPill } from "@/models/TaskPill";
 import { getDb } from "./db";
-import { groupOfRank } from "./taskGroups";
 import { ENTRY_ORDER, pillCondition, taskEntries } from "./taskEntries";
 
 interface PillCountsRow extends Record<string, unknown> {
@@ -64,7 +63,7 @@ async function loadPillCounts(scope: RunScope | null, since: Date | null, vault:
 }
 
 async function loadRefs(scope: RunScope | null, since: Date | null, vault: string, pill: TaskPill, search: string, limit: number, offset: number): Promise<TaskEntryRef[]> {
-  const result = await getDb().execute<{ kind: TaskEntryRef["kind"]; id: string; grp: number } & Record<string, unknown>>(sql`select e.kind, e.id, e.grp from (${taskEntries(scope, since, vault, search)}) e where ${pillCondition(pill)} order by ${ENTRY_ORDER} limit ${limit} offset ${offset}`);
+  const result = await getDb().execute<{ kind: TaskEntryRef["kind"]; id: string} & Record<string, unknown>>(sql`select e.kind, e.id from (${taskEntries(scope, since, vault, search)}) e where ${pillCondition(pill)} order by ${ENTRY_ORDER} limit ${limit} offset ${offset}`);
 
-  return result.rows.map((row) => ({ kind: row.kind, id: row.id, group: groupOfRank(Number(row.grp)) }));
+  return result.rows.map((row) => ({ kind: row.kind, id: row.id }));
 }
