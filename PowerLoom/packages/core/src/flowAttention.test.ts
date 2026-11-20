@@ -64,4 +64,50 @@ describe("attentionOf", () => {
 
     assert.deepEqual(attentionOf(tasks), { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [], isStalled: false });
   });
+
+  it("gives the reason of a blocked agent task and does not call the execution stalled", () => {
+    const reason = "The review can't start: it reviews a pull request and this task names none. Queue the review from the pull request, then Re-run.";
+    const tasks = [task("XT-011", "blocked", { assignee: "agent:better-review", heldBy: [reason], runs: 0, runActive: false })];
+
+    assert.deepEqual(attentionOf(tasks), { runInProgress: false, startable: false, waitingForItemId: null, heldReasons: [reason], isStalled: false });
+  });
+
+  it("gives the reason of a blocked agent task beside its answered question", () => {
+    const reason = "Budget exceeded: the run cost more than 30 USD. Raise planning's per-run budget or narrow the task, then Re-run.";
+    const tasks = [task("DT-39263-005", "blocked", { assignee: "agent:planning", heldBy: [reason] }), task("Q-39263-005", "answered", { kind: "question", assignee: "human" })];
+
+    assert.deepEqual(attentionOf(tasks).heldReasons, [reason]);
+    assert.equal(attentionOf(tasks).waitingForItemId, null);
+  });
+
+  it("says plain Blocked for a blocked agent task with no reason and nothing it depends on", () => {
+    const attention = attentionOf([task("XT-1-001", "blocked")]);
+
+    assert.deepEqual(attention.heldReasons, ["Blocked"]);
+    assert.equal(attention.isStalled, false);
+  });
+
+  it("does not wait for a question a blocked agent task was once held behind, and still reads blocked", () => {
+    const attention = attentionOf([task("DT-1-001", "blocked", { heldBy: ["Waiting for you: Q-1-001"] })]);
+
+    assert.equal(attention.waitingForItemId, null);
+    assert.deepEqual(attention.heldReasons, ["Blocked"]);
+  });
+
+  it("keeps a blocked agent task beside a startable one running and not stalled", () => {
+    const attention = attentionOf([task("XT-1-001", "blocked"), task("DT-1-002", "open")]);
+
+    assert.equal(attention.startable, true);
+    assert.equal(attention.isStalled, false);
+  });
+
+  it("calls a blocked agent task beside a dead in-progress one stalled", () => {
+    assert.equal(attentionOf([task("XT-1-001", "blocked"), task("DT-1-002", "in-progress", { runActive: false })]).isStalled, true);
+  });
+
+  it("still waits for you when a person's task is open beside a blocked agent task", () => {
+    const attention = attentionOf([task("XT-1-001", "blocked"), task("HT-1-001", "open", { kind: "human", assignee: "human" })]);
+
+    assert.equal(attention.waitingForItemId, "HT-1-001");
+  });
 });

@@ -5,6 +5,7 @@ import { isOpen } from "./tasks/items";
 // A human task is assigned to "human" (core's isHumanWork); the dispatcher holds a task behind one with this reason.
 const HUMAN = "human";
 const WAITING_FOR_YOU = "Waiting for you";
+const BLOCKED = "Blocked";
 
 /** The attention an execution needs, from its tasks (the same rows its steps come from). */
 export function attentionOf(tasks: readonly FlowTaskRow[]): ExecutionAttention {
@@ -13,7 +14,7 @@ export function attentionOf(tasks: readonly FlowTaskRow[]): ExecutionAttention {
     runInProgress: agentTasks.some(hasActiveRun),
     startable: agentTasks.some(isStartable),
     waitingForItemId: isOver(agentTasks) ? null : tasks.find((task) => task.assignee === HUMAN && isOpen(task))?.id ?? heldForYou(agentTasks),
-    heldReasons: [...new Set(agentTasks.filter((task) => task.status === "open").flatMap(heldReasonsOf))],
+    heldReasons: [...new Set(agentTasks.filter(isHeld).flatMap(heldReasonsOf))],
   };
 
   return { ...attention, isStalled: isStalled(agentTasks, attention) };
@@ -34,8 +35,14 @@ const PERSON_ENDED: readonly string[] = ["cancelled", "dismissed", "deleted"];
 
 function isStalled(agentTasks: readonly FlowTaskRow[], attention: Omit<ExecutionAttention, "isStalled">): boolean {
   const hasOpenWork = agentTasks.some((task) => task.status === "open" || task.status === "in-progress");
+  const hasOpenHold = agentTasks.some((task) => task.status === "open" && heldReasonsOf(task).length > 0);
 
-  return hasOpenWork && !attention.runInProgress && !attention.startable && attention.waitingForItemId === null && attention.heldReasons.length === 0;
+  return hasOpenWork && !attention.runInProgress && !attention.startable && attention.waitingForItemId === null && !hasOpenHold;
+}
+
+// An open task the dispatcher holds, or a task the agent runner marked blocked (its reason is in held_by).
+function isHeld(task: FlowTaskRow): boolean {
+  return task.status === "open" || task.status === "blocked";
 }
 
 // A question or human task an agent's run asked belongs to the PBI, not the execution: the dispatcher names it in the
@@ -55,5 +62,9 @@ function heldReasonsOf(task: FlowTaskRow): string[] {
   const reasons = (task.heldBy ?? []).filter((reason) => !reason.startsWith(WAITING_FOR_YOU));
   const dependencies = task.openDependencies ?? [];
 
-  return reasons.length === 0 && dependencies.length > 0 && (task.heldBy ?? []).length === 0 ? [`Waiting for ${dependencies.join(", ")}`] : reasons;
+  if (reasons.length === 0 && dependencies.length > 0 && (task.heldBy ?? []).length === 0) {
+    return [`Waiting for ${dependencies.join(", ")}`];
+  }
+
+  return reasons.length === 0 && task.status === "blocked" ? [BLOCKED] : reasons;
 }
