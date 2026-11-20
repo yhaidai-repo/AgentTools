@@ -82,12 +82,13 @@ public static class TaskValidation
         return [.. waiting, .. refusals];
     }
 
-    // Findings are vault upkeep for the user, not PBI work, so they hold no agent (user decision 2026-10-02).
+    // Findings are vault upkeep for the user, not PBI work, so they hold no agent (user decision 2026-10-02). Neither do fact
+    // proposals (vault upkeep too) nor questions marked `blocking: false` (user decision 2026-11-20); a question without the mark holds.
     private static async Task<List<string>> OpenHumanItemsAsync(PowerLoomDbContext db, int pbiId, CancellationToken cancellation)
     {
-        var ids = await db.LocalItems.AsNoTracking()
-            .Where(item => item.PbiId == pbiId && item.Assignee == HumanTasks.Assignee && item.Kind != ItemKinds.Finding && (item.Status == ItemStatus.Open || item.Status == ItemStatus.InProgress))
-            .OrderBy(item => item.Id).Select(item => item.Id).ToListAsync(cancellation);
+        var ids = await db.Database
+            .SqlQuery<string>($"select id as \"Value\" from local_item where pbi_id = {pbiId} and assignee = {HumanTasks.Assignee} and kind <> {ItemKinds.Finding} and status in ('open', 'in-progress') and not (kind = {ItemKinds.Question} and (data->{ItemData.FactProposalKey} is not null or coalesce(data->'blocking' = 'false'::jsonb, false))) order by id")
+            .ToListAsync(cancellation);
 
         return ids.Count > 0 ? [$"Waiting for you: {string.Join(", ", ids)}"] : [];
     }

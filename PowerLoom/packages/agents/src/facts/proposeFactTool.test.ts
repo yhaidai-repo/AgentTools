@@ -89,4 +89,12 @@ describe("fact_propose", () => {
     assert.match(description, /user confirms it/);
     assert.match(description, /never a guess or a task/);
   });
+
+  it("tells the agent to report a defect as a finding or a bug, never as a fact", () => {
+    const { description } = createProposeFactTool("http://powerloom:8080", pbiTask, 5);
+
+    assert.match(description, /defect, bug or risk you found is not a fact/);
+    assert.match(description, /record_finding/);
+    assert.match(description, /report_bug/);
+  });
 });

@@ -9,7 +9,7 @@ import { recordContextFields, recordContextInput } from "./recordContext";
 // What the proposal tools tell their callers; `check` names the way this caller lists a project's facts (a chat has vault_registers,
 // an agent has list_register and read_doc).
 export function factProposalHelp(check: string): string {
-  return `A fact is a short claim proven right, in your own words; the user confirms it, so it is only a proposal until then. Propose one only for something you proved (read in the code, run, or found in a vault note), never a guess or a task. Check ${check} first so it isn't proposed twice.`;
+  return `A fact is a short claim proven right, in your own words; the user confirms it, so it is only a proposal until then. Propose one only for something you proved (read in the code, run, or found in a vault note), never a guess or a task. A defect, bug or risk you found is not a fact: report it as a finding (an issue; record_finding, or finding_submit in a chat) or as a bug (report_bug, or bug_report in a chat), never as a fact. Check ${check} first so it isn't proposed twice.`;
 }
 
 // fact_propose: an agent or a chat proposes a fact; the user gets a question with Accept and Reject buttons, and the fact is
