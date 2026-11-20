@@ -5,6 +5,9 @@ namespace PowerLoom.Domain.Tasks;
 // Reads values the agent-runner stores in an item's `data` (jsonb), e.g. `rerunAfter`, `dependsOn`, `blocking`.
 public static class ItemData
 {
+    // A fact proposal question carries the proposed fact under this key of its data (FactProposalItem).
+    public const string FactProposalKey = "fact";
+
     // Who made the task (TaskCreation writes it, a flow's first task too): a person (the task form, Create and run), a schedule's
     // tick, an agent or chat (task_create), or the flow engine. Only a person's tasks are ones a person started.
     public const string CreatedBy = "createdBy";

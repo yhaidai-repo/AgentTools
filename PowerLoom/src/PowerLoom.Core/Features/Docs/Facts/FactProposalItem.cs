@@ -12,7 +12,7 @@ public static class FactProposalItem
     public const string Accept = "Accept";
     public const string Reject = "Reject";
 
-    private const string FactKey = "fact";
+    private const string FactKey = PowerLoom.Domain.Tasks.ItemData.FactProposalKey;
     private const int TitleMax = 120;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
