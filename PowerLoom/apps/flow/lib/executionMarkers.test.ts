@@ -55,3 +55,44 @@ describe("personTaskOf", () => {
     assert.equal(personTaskOf(undefined), undefined);
   });
 });
+
+describe("a person's task named in a plain waiting-for hold (FX-056)", () => {
+  const steps = new Map([
+    ["refine", { heldBy: ["Waiting for AT-1, Q-1, Q-2"], waitsOnPeople: ["Q-1", "Q-2"] }],
+    ["research", { heldBy: ["Waiting for Q-3"], waitsOnPeople: ["Q-3"] }],
+    ["build", { heldBy: ["Waiting for RT-1, AT-1"] }],
+  ]);
+
+  it("gates a later step on the line into it", () => {
+    const gates = gatesOnLines([line("e1", "refine", "research")], steps);
+
+    assert.deepEqual(gates.map((gate) => [gate.id, gate.reviewId]), [["e1:research", "Q-3"]]);
+  });
+
+  it("puts the first step's question beside its card when its only line carries another gate", () => {
+    const gates = gatesOnLines([line("e1", "refine", "research")], steps);
+    const list = [{ nodeId: "refine", ...steps.get("refine") }, { nodeId: "research", ...steps.get("research") }];
+
+    assert.deepEqual([...gatesBesideCards(list, gates)], [["refine", "Q-1"]]);
+  });
+
+  it("gates a first step on its outgoing line when that line carries no other gate", () => {
+    const gates = gatesOnLines([line("e1", "refine", "build")], steps);
+
+    assert.deepEqual(gates.map((gate) => [gate.id, gate.reviewId]), [["e1:refine", "Q-1"]]);
+  });
+
+  it("draws every gate at its own connection", () => {
+    const gates = gatesOnLines([line("e1", "refine", "research"), line("e2", "research", "build")], steps);
+    const connectors = gates.map((gate) => gate.id.split(":")[0]);
+
+    assert.equal(new Set(connectors).size, gates.length);
+  });
+
+  it("puts no gate on a step that waits for step tasks only", () => {
+    const gates = gatesOnLines([line("e1", "research", "build")], steps);
+
+    assert.equal(gates.some((gate) => gate.nodeId === "build"), false);
+    assert.equal(personTaskOf(steps.get("build")), undefined);
+  });
+});

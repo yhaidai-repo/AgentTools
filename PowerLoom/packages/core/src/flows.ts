@@ -155,17 +155,23 @@ async function readExecutionTasks(db: PowerLoomDb, executionIds: string[]): Prom
     .orderBy(localItem.createdAt, localItem.id);
 
   const open = await openItemIds(db, rows.flatMap((row) => dependenciesOf(row.data)));
+  const openPeople = await openItemIds(db, rows.flatMap((row) => waitedOnIdsOf(row.heldBy)), HUMAN);
 
   for (const row of rows) {
     const tasks = byExecution.get(row.executionId) ?? [];
     const openDependencies = dependenciesOf(row.data).filter((id) => open.has(id) && id !== row.id);
 
-    tasks.push({ id: row.id, kind: row.kind, status: row.status, assignee: row.assignee, parentId: row.parentId, data: row.data, runs: Number(row.runs), lastRunId: row.lastRunId === null ? null : Number(row.lastRunId), hasFailed: row.status === "open" && (row.attempts > 0 || row.heldBy.length > 0), heldBy: row.heldBy, runActive: Number(row.activeRuns) > 0, openDependencies });
+    tasks.push({ id: row.id, kind: row.kind, status: row.status, assignee: row.assignee, parentId: row.parentId, data: row.data, runs: Number(row.runs), lastRunId: row.lastRunId === null ? null : Number(row.lastRunId), hasFailed: row.status === "open" && (row.attempts > 0 || row.heldBy.length > 0), heldBy: row.heldBy, runActive: Number(row.activeRuns) > 0, openDependencies, waitsOnPeople: waitedOnIdsOf(row.heldBy).filter((id) => openPeople.has(id)) });
     byExecution.set(row.executionId, tasks);
   }
 
   return byExecution;
 }
+
+// A human task is assigned to "human" (core's isHumanWork).
+const HUMAN = "human";
+const WAITS_ON_PREFIX = "Waiting for ";
+const WAITS_ON_TASKS = /^Waiting for [A-Z]+-\d/;
 
 function dependenciesOf(data: unknown): string[] {
   const dependsOn = (data as { dependsOn?: unknown } | null)?.dependsOn;
@@ -173,13 +179,26 @@ function dependenciesOf(data: unknown): string[] {
   return Array.isArray(dependsOn) ? dependsOn.filter((id): id is string => typeof id === "string") : [];
 }
 
-// Which of the items are unsettled (the statuses that hold a task behind them, as the backend's TaskDependencies counts them).
-async function openItemIds(db: PowerLoomDb, ids: string[]): Promise<Set<string>> {
+// The ids a dispatcher's plain "Waiting for XT-1, Q-1" hold names (not its "Waiting for you: …" or "Waiting for access: …" ones).
+function waitedOnIdsOf(heldBy: readonly string[]): string[] {
+  const reason = heldBy.find((held) => WAITS_ON_TASKS.test(held));
+
+  return reason ? idsOfList(reason.slice(WAITS_ON_PREFIX.length)) : [];
+}
+
+function idsOfList(list: string): string[] {
+  return list.split(",").map((id) => id.trim()).filter(Boolean);
+}
+
+// Which of the items are unsettled (the statuses that hold a task behind them, as the backend's TaskDependencies counts them),
+// only those assigned to the assignee when given.
+async function openItemIds(db: PowerLoomDb, ids: string[], assignee?: string): Promise<Set<string>> {
   if (ids.length === 0) {
     return new Set();
   }
 
-  const rows = await db.select({ id: localItem.id }).from(localItem).where(and(inArray(localItem.id, [...new Set(ids)]), inArray(localItem.status, ["open", "in-progress", "blocked", "draft"])));
+  const unsettled = and(inArray(localItem.id, [...new Set(ids)]), inArray(localItem.status, ["open", "in-progress", "blocked", "draft"]));
+  const rows = await db.select({ id: localItem.id }).from(localItem).where(assignee === undefined ? unsettled : and(unsettled, eq(localItem.assignee, assignee)));
 
   return new Set(rows.map((row) => row.id));
 }
