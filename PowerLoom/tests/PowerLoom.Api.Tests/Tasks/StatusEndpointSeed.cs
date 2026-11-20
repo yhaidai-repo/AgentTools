@@ -52,6 +52,21 @@ public sealed class StatusEndpointSeed(PowerLoomHost host, int adoId)
         await db.LocalItems.Where(item => item.Id == Id(number)).ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, status));
     }
 
+    // Takes the PBI and everything the test made for it out of the shared database, for a test whose open items another test reads
+    // (the system status counts open access requests).
+    public async Task RemoveAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var pbi = adoId.ToString();
+
+        await db.Database.ExecuteSqlAsync($"delete from status_history where (entity_kind = 'item' and entity_id in (select id from local_item where pbi_id = {adoId})) or (entity_kind = 'pbi' and entity_id = {pbi})");
+        await db.Database.ExecuteSqlAsync($"update local_item set parent_id = null, created_by_run = null where pbi_id = {adoId}");
+        await db.Database.ExecuteSqlAsync($"delete from agent_run where pbi_id = {adoId}");
+        await db.Database.ExecuteSqlAsync($"delete from local_item where pbi_id = {adoId}");
+        await db.Database.ExecuteSqlAsync($"delete from work_item where ado_id = {adoId}");
+    }
+
     public async Task<long> AddRunAsync(string number, RunOutcome outcome = RunOutcome.Running)
     {
         using var scope = host.Host.Services.CreateScope();

@@ -109,6 +109,11 @@ public sealed class ItemsOutputTests(PowerLoomHost host)
 
         Assert.Equal(2, ids.Count);
         Assert.Equal(ItemStatus.Open, (await LoadAsync(ids[0])).Status);
+
+        // The sql request is read by the system status of every later test in the shared database: close what this one opened.
+        var opened = ids.ToArray();
+
+        await DbAsync(db => db.Database.ExecuteSqlAsync($"update local_item set status = 'dismissed' where id = any({opened})"));
     }
 
     [Fact]

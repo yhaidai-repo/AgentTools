@@ -18,6 +18,19 @@ public sealed class AccessRequestTests(PowerLoomHost host)
         var seed = new StatusEndpointSeed(host, 64131);
 
         await seed.SeedPbiAsync();
+
+        try
+        {
+            await AssertOneTaskPerResourceAsync(seed);
+        }
+        finally
+        {
+            await seed.RemoveAsync();
+        }
+    }
+
+    private async Task AssertOneTaskPerResourceAsync(StatusEndpointSeed seed)
+    {
         await seed.AddTaskAsync("001", ItemStatus.InProgress, data: """{"keep":"yes","rerunAfter":["HT-existing"]}""");
 
         var first = await seed.PostAsync<AccessRequested>("/api/access-requests", Request(seed, "alpha"));
@@ -41,11 +54,18 @@ public sealed class AccessRequestTests(PowerLoomHost host)
 
         await seed.SeedPbiAsync();
 
-        await host.Host.Scenario(scenario =>
+        try
         {
-            scenario.Post.Json(new { vault = PowerLoomHost.Vault, pbiId = 64132, kind = "sql", resource = "gamma", title = "Access", data = new { form = "not a form" } }).ToUrl("/api/access-requests");
-            scenario.StatusCodeShouldBe(HttpStatusCode.BadRequest);
-        });
+            await host.Host.Scenario(scenario =>
+            {
+                scenario.Post.Json(new { vault = PowerLoomHost.Vault, pbiId = 64132, kind = "sql", resource = "gamma", title = "Access", data = new { form = "not a form" } }).ToUrl("/api/access-requests");
+                scenario.StatusCodeShouldBe(HttpStatusCode.BadRequest);
+            });
+        }
+        finally
+        {
+            await seed.RemoveAsync();
+        }
     }
 
     [Fact]
