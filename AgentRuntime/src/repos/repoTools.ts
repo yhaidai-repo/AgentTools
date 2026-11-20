@@ -125,7 +125,7 @@ function listBranchesTool(options: RepoToolOptions, reader: RepoRefReader) {
   return defineTool({
     name: "list_branches",
     annotations: { readOnly: true },
-    description: `Branches of a repo on its remote whose name contains 'filter' (up to ${MAX_BRANCHES}), e.g. a PBI id to find its feature branch.`,
+    description: `Branches of a repo on its remote (and local ones the remote doesn't have, marked) whose name contains 'filter' (up to ${MAX_BRANCHES}), e.g. a PBI id to find its feature branch.`,
     input: {
       repo: z.string().describe("The repo"),
       filter: z.string().default("").describe("Part of the branch name, e.g. '36756'"),
@@ -156,7 +156,7 @@ function gitDiffTool(options: RepoToolOptions, reader: RepoRefReader) {
       const diff = await reader.diff(name, from.commit, to.commit, path);
       const cut = diff.length > MAX_DIFF_CHARS ? `\n… diff cut at ${MAX_DIFF_CHARS} characters; give a path to see the rest.` : "";
 
-      return { text: `[${name} ${label(from)} → ${label(to)}]\n${diff.slice(0, MAX_DIFF_CHARS) || "No changes."}${cut}` };
+      return { text: `[${name} ${label(from)} → ${label(to)}]${pendingLines([from, to])}\n${diff.slice(0, MAX_DIFF_CHARS) || "No changes."}${cut}` };
     },
   });
 }
@@ -167,7 +167,7 @@ async function atRef(options: RepoToolOptions, path: string, ref: string, read: 
   const name = allowedRepo(options, repo);
   const resolved = await refs(options).resolve(name, ref);
 
-  return { text: `[${name}@${label(resolved)}]\n${await read(name, resolved, rest.join("/"))}` };
+  return { text: `[${name}@${label(resolved)}]${pendingLines([resolved])}\n${await read(name, resolved, rest.join("/"))}` };
 }
 
 async function searchAtRef(options: RepoToolOptions, query: string, repo: string | undefined, glob: string | undefined, ref: string): Promise<string[]> {
@@ -179,7 +179,7 @@ async function searchAtRef(options: RepoToolOptions, query: string, repo: string
   const resolved = await refs(options).resolve(name, ref);
   const matches = await refs(options).grep(name, resolved.commit, query, glob);
 
-  return [`[${name}@${label(resolved)}]`, ...matches.map((line) => `${name}/${line.slice(0, 240)}`)];
+  return [`[${name}@${label(resolved)}]${pendingLines([resolved])}`, ...matches.map((line) => `${name}/${line.slice(0, 240)}`)];
 }
 
 async function searchCheckouts(options: RepoToolOptions, query: string, repo: string | undefined, glob: string | undefined): Promise<string[]> {
@@ -199,7 +199,13 @@ function pageOf(content: string, offset: number, maxLines: number): string {
 }
 
 function label(resolved: ResolvedRef): string {
-  return `${resolved.ref} ${resolved.commit.slice(0, 10)}`;
+  const note = resolved.note ? ` (${resolved.note})` : "";
+
+  return `${resolved.ref}${note} ${resolved.commit.slice(0, 10)}`;
+}
+
+function pendingLines(resolved: ResolvedRef[]): string {
+  return resolved.filter((one) => one.pendingImport).map((one) => `\nNote on ${one.ref}: ${one.pendingImport}`).join("");
 }
 
 function refs(options: RepoToolOptions): RepoRefReader {

@@ -35,12 +35,16 @@ import { guardRepos } from "./repoGuards";
 import { RepoGuardError } from "./RepoGuardError";
 import { StaleWorktreeError } from "./StaleWorktreeError";
 import { removeCheckoutFolder, removeFolder } from "./removeFolder";
+import { checkoutBranchHead } from "./branchHeadCheckout";
+import { pendingImportMessage, pendingRecordsOf } from "./pendingRunImport";
+import type { BranchHeadSource } from "../models/BranchHeadSource";
 
 // One checkout per repo, cloned once and refreshed at most every `refreshMinutes`.
 // A repo in use by a run is never refreshed under it; read-only agents share the checkout.
 export class RepoCache {
   private readonly lastFetch = new Map<string, number>();
   private readonly inUse = new Map<string, number>();
+  private readonly defaultBranches = new Map<string, string>();
 
   /** Other branches and commits of the cached repos, fetched on demand (the repo tools' `ref`). */
   readonly refs: RepoRefReader;
@@ -56,7 +60,7 @@ export class RepoCache {
     this.foreignRefs = new ForeignRefGuard(options.root, (args, cwd) => this.git(args, cwd));
     this.guardedGit = (args, cwd, config, env) => git(args, cwd, config, (options.gitTimeoutMinutes ?? 15) * 60_000, { ...NO_LAZY_FETCH, ...env });
     this.runRepos = new RunRepos(options.root, this.guardedGit);
-    this.refs = new GitRefReader(options.root, (args, cwd) => this.git(args, cwd, true));
+    this.refs = new GitRefReader(options.root, (args, cwd) => this.git(args, cwd, true), { pendingImport: (repo, branch) => this.pendingImportMessageOf(repo, branch), defaultBranch: (repo) => this.defaultBranches.get(repo) });
   }
 
   /** The folder the checkouts are in: `<root>/<repo name>`; repo tools read from here. */
@@ -105,6 +109,23 @@ export class RepoCache {
     await this.git(["worktree", "add", "--detach", "--force", path, sourceCommit], cwd, true);
 
     return { path, sourceCommit, targetCommit, mergeBase };
+  }
+
+  /** A pinned local commit (a branch no remote has) checked out detached at `path`, with `base` fetched from origin: same shape as checkoutPullRequest. A held worktree at `path` is refused, never removed.
+   *  Acquire the repo first. */
+  async checkoutBranchHead(repo: RepoRef, source: BranchHeadSource, path: string): Promise<PullRequestCheckout> {
+    await this.refuseHeld(path);
+
+    return checkoutBranchHead((args, cwd, needsAuth) => this.git(args, cwd, needsAuth), this.path(repo), source, path);
+  }
+
+  /** The runs whose commits of `branch` are not imported into the shared clone yet (their records are still open); empty when everything is there. */
+  async pendingRunImport(repo: RepoRef, branch: string): Promise<RunRepoRecord[]> {
+    return pendingRecordsOf(await this.runRepos.records(), repo.name, branch);
+  }
+
+  private async pendingImportMessageOf(repo: string, branch: string): Promise<string | null> {
+    return pendingImportMessage(pendingRecordsOf(await this.runRepos.records(), repo, branch));
   }
 
   /** A commit of the repo checked out as a separate worktree at `path` (a review's merge base, read for its unchanged files): detached, so no branch moves. The commit must be in
@@ -464,6 +485,8 @@ export class RepoCache {
   private async acquireOne(repo: RepoRef, refreshMinutes: number): Promise<RepoProgress> {
     const started = Date.now();
     const action = await this.ensure(repo, refreshMinutes);
+
+    this.defaultBranches.set(repo.name, repo.defaultBranch);
 
     await excludeAgentFiles(join(this.path(repo), ".git"));
 
