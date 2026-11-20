@@ -16,6 +16,8 @@ import { CommitRefusedError } from "./CommitRefusedError";
 import { CommonConfigGuard } from "./CommonConfigGuard";
 import { ForeignRefGuard } from "./ForeignRefGuard";
 import { RunRepos } from "./RunRepos";
+import type { HeldWorktree } from "../models/HeldWorktree";
+import { listHeldWorktrees, unsavedWorkOf } from "./heldWorktrees";
 // A partial clone fetches a missing object from its remote on its own; the runner's git on a worktree the agent writes, and on the bundle it imports,
 // must not (a tree may name any object).
 const NO_LAZY_FETCH = { GIT_NO_LAZY_FETCH: "1" };
@@ -200,6 +202,29 @@ export class RepoCache {
     if ((await this.heldReason(path)) !== null) {
       await this.git(["worktree", "unlock", path], path);
     }
+  }
+
+  /** Every held worktree of the cache. */
+  heldWorktrees(): Promise<HeldWorktree[]> {
+    return listHeldWorktrees(this.options.root, (args, cwd) => this.git(args, cwd));
+  }
+
+  /** Gives a held worktree back unless it holds work only its person has (uncommitted changes, commits no remote has): the next run of its branch may remake the folder.
+   *  Returns why it was kept, or null when it was released or was not held. */
+  async releaseWhenNothingUnsaved(path: string): Promise<string | null> {
+    if ((await this.heldReason(path)) === null) {
+      return null;
+    }
+
+    const unsaved = await unsavedWorkOf((args, cwd, needsAuth) => this.git(args, cwd, needsAuth), path);
+
+    if (unsaved !== null) {
+      return unsaved;
+    }
+
+    await this.releaseWorktree(path);
+
+    return null;
   }
 
   /** Why a worktree is held (its lock's reason, possibly empty), or null when it isn't held or doesn't exist. */

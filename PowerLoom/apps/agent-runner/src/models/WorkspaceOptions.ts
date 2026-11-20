@@ -1,4 +1,5 @@
 import type { AgentRequest, FileHost, RepoRef } from "@agenttools/runtime";
+import type { OpenHandOvers } from "./OpenHandOvers";
 import type { RunBranchHandOver } from "./RunBranchHandOver";
 import type { RunShellHost } from "./RunShellHost";
 import type { WorkspaceIdentities } from "./WorkspaceIdentities";
@@ -23,4 +24,6 @@ export interface WorkspaceOptions {
   handOver?: RunBranchHandOver;
   /** Before a sandboxed run opens its branch: settles an earlier run of that branch whose commits were not taken (a failure of it never stops the run). */
   settleEarlierRuns?: (repo: RepoRef, branch: string, runId: string) => Promise<string[]>;
+  /** Which of the hand-over tasks are still being worked on, to release the hold of a closed one. Without it, a hold is never released here. */
+  openHandOvers?: OpenHandOvers;
 }

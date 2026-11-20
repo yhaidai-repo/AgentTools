@@ -19,11 +19,15 @@ import { LiveOperations } from "./LiveOperations";
 import { GsdWorktreePreparer } from "./GsdWorktreePreparer";
 import { SandboxWorktreePrep } from "./SandboxWorktreePrep";
 import { WorkspaceResolver } from "./WorkspaceResolver";
+import { openHandOvers } from "./openHandOvers";
+import { sweepHeldWorktrees } from "./sweepHeldWorktrees";
 import { workspaceRuntimes } from "./workspaceRuntimes";
 
 const INTERRUPTED: CompletedRun = { runId: null, outcome: "aborted", error: "the agent-runner stopped during the run" };
 // Coding agents' worktrees (one per repo and branch) are kept beside the repo caches, where the repo tools don't list them.
 const WORKTREES = ".worktrees";
+// How often the held worktrees of closed hand-over tasks are looked at (also once at start).
+const SWEEP_HOLDS_EVERY_MS = 30 * 60_000;
 // The user's global git config, mounted read-only by compose (GITCONFIG_PATH); only its user.name and user.email are read.
 const identities = new GitIdentitySource(process.env.GIT_IDENTITY_CONFIG || null);
 
@@ -88,6 +92,8 @@ await removeOrphanedRunSandboxes(live);
 await removeLeftoverGsdPlugins();
 await putBackLeftoverRefs(live);
 await importLeftoverRuns(live);
+await sweepHolds();
+setInterval(() => void sweepHolds(), SWEEP_HOLDS_EVERY_MS).unref();
 await clearReviewCheckouts(env.repoCacheRoot, live.runIds);
 
 server.listen(runnerPort);
@@ -137,7 +143,7 @@ async function runAndReport(job: AgentRunJob, stop: AbortSignal): Promise<void> 
 function workspaceResolver(runDeps: AgentDeps, runWorktree: RunWorktreeSlot, runShellRoute: RunShellRouteSlot, stop: AbortSignal, runSandbox: RunSandboxHandle): WorkspaceResolver {
   const worktreeRoot = join(runDeps.repoCacheRoot, WORKTREES, basename(runDeps.repoCache.root));
 
-  return new WorkspaceResolver(runDeps.repoCache, new GsdWorktreePreparer(), { worktreeRoot, gsdCore: process.env.GSD_CORE_DIR ?? null, identities, sandboxPrep: new SandboxWorktreePrep(), shellHost: (request) => (runSandbox.isAvailable ? createSandboxShell(runSandbox, request) : null), fileHost: (request) => (runSandbox.isAvailable ? createSandboxFiles(runSandbox, request) : null), sandboxAvailable: () => runSandbox.isAvailable, handOver: (run) => handOverRunBranch(runDeps.repoCache, runDeps.sandbox, run), settleEarlierRuns: (repo, branch, runId) => settleEarlierRuns(runDeps.repoCache, runDeps.sandbox, repo, branch, runId) }, runWorktree, runShellRoute, { leases: worktreeLeases, signal: stop });
+  return new WorkspaceResolver(runDeps.repoCache, new GsdWorktreePreparer(), { worktreeRoot, gsdCore: process.env.GSD_CORE_DIR ?? null, identities, sandboxPrep: new SandboxWorktreePrep(), shellHost: (request) => (runSandbox.isAvailable ? createSandboxShell(runSandbox, request) : null), fileHost: (request) => (runSandbox.isAvailable ? createSandboxFiles(runSandbox, request) : null), sandboxAvailable: () => runSandbox.isAvailable, handOver: (run) => handOverRunBranch(runDeps.repoCache, runDeps.sandbox, run), settleEarlierRuns: (repo, branch, runId) => settleEarlierRuns(runDeps.repoCache, runDeps.sandbox, repo, branch, runId), openHandOvers: (ids) => openHandOvers(runDeps.db, ids) }, runWorktree, runShellRoute, { leases: worktreeLeases, signal: stop });
 }
 
 // At start: a browser case a run left behind (the runner stopped mid-run) is closed, and its stack is stopped on every
@@ -167,6 +173,15 @@ async function removeLeftoverGsdPlugins(): Promise<void> {
 
   if (removed > 0) {
     console.log(`removed ${removed} leftover GSD plugin folder(s)`);
+  }
+}
+
+// A worktree held for a hand-over task that has closed is released here, so a branch no run opens again doesn't stay locked (F-137).
+async function sweepHolds(): Promise<void> {
+  try {
+    await sweepHeldWorktrees(await deps.repoCachesOfVaults(), (ids) => openHandOvers(db, ids), worktreeLeases);
+  } catch (error) {
+    console.error("sweeping the held worktrees failed:", error);
   }
 }
 

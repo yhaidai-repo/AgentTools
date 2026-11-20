@@ -13,7 +13,17 @@ export function buildOutputs(owner: SnapshotOwner, build: { content: BuildConten
   return handOverId ? [written, { kind: "hand-over-note", payload: { taskId: handOverId, block: handOverBlock(build.content) } }] : [written];
 }
 
+const HOLD_PREFIX = "PowerLoom: ";
+const HOLD_SUFFIX = " (review the branch, push, open the pull request) keeps this worktree until it closes";
+
 // Why the worktree is held: the hand-over task that keeps it until it closes.
 export function holdReason(handOverId: string): string {
-  return `PowerLoom: ${handOverId} (review the branch, push, open the pull request) keeps this worktree until it closes`;
+  return `${HOLD_PREFIX}${handOverId}${HOLD_SUFFIX}`;
+}
+
+// The hand-over task a worktree's hold names, or null for a hold that is not PowerLoom's.
+export function holdItemIdOf(reason: string): string | null {
+  const id = reason.startsWith(HOLD_PREFIX) && reason.endsWith(HOLD_SUFFIX) ? reason.slice(HOLD_PREFIX.length, reason.length - HOLD_SUFFIX.length) : "";
+
+  return /^\S+$/.test(id) ? id : null;
 }

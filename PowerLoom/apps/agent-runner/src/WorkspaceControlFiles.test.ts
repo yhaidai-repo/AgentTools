@@ -53,6 +53,10 @@ class FakeRepos implements WorkspaceRepos {
     return null;
   }
 
+  async releaseWhenNothingUnsaved(): Promise<string | null> {
+    return null;
+  }
+
   async worktreeGitDirs(): Promise<WorktreeGitDirs | null> {
     return { commonDir: this.cacheGit, adminDir: join(this.cacheGit, "worktrees", "wt") };
   }
