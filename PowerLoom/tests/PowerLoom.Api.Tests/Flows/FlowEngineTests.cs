@@ -979,7 +979,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        return await OpenAgentTasks.IdsAsync(db, agentId, [ItemKinds.Research], explicitRun: true, CancellationToken.None);
+        return await OpenAgentTasks.IdsAsync(db, agentId, [ItemKinds.Research], DateTime.MinValue, explicitRun: true, CancellationToken.None);
     }
 
     private async Task<List<CronEntry>> CronEntriesAsync()

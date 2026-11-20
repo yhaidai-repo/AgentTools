@@ -67,9 +67,9 @@ public sealed class TaskTypeDispatchTests(PowerLoomHost host)
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
         var listed = await OpenTaskIdsAsync(FlowAgent, [ItemKinds.Research], explicitRun: true);
-        var count = await OpenAgentTasks.CountAsync(db, FlowAgent, [], explicitRun: true, CancellationToken.None);
-        var ids = await OpenAgentTasks.IdsAsync(db, FlowAgent, [], explicitRun: true, CancellationToken.None);
-        var found = await OpenAgentTasks.FindAsync(db, FlowAgent, [], HeldForFlow, CancellationToken.None);
+        var count = await OpenAgentTasks.CountAsync(db, FlowAgent, [], DateTime.MinValue, explicitRun: true, CancellationToken.None);
+        var ids = await OpenAgentTasks.IdsAsync(db, FlowAgent, [], DateTime.MinValue, explicitRun: true, CancellationToken.None);
+        var found = await OpenAgentTasks.FindAsync(db, FlowAgent, [], DateTime.MinValue, HeldForFlow, CancellationToken.None);
 
         Assert.Equal([AnyResearch, PinnedOpen], listed);
         Assert.Equal(1, count);
@@ -81,7 +81,7 @@ public sealed class TaskTypeDispatchTests(PowerLoomHost host)
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var tasks = await OpenAgentTasks.ListAsync(db, agentId, handles, explicitRun, [], int.MaxValue, CancellationToken.None);
+        var tasks = await OpenAgentTasks.ListAsync(db, agentId, handles, DateTime.MinValue, explicitRun, [], int.MaxValue, CancellationToken.None);
 
         return tasks.Where(task => task.PbiId == AdoId).Select(task => task.Id).Order().ToList();
     }
