@@ -1,14 +1,27 @@
 import type { PullRequestCheckout, RepoRef } from "@agenttools/runtime";
+import { branchName } from "@powerloom/core";
 import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { RepoAccess } from "../models/RepoAccess";
 import type { TaskContext } from "../models/TaskContext";
 import { repoFolderName, type CatalogRepoRef } from "../repos/agentRepos";
 import type { ReviewRun } from "./models/ReviewRun";
+import { RUNNER_ORIGIN } from "./localRepoHead";
 import { reviewCheckoutsRoot } from "./reviewCheckouts";
 
-export async function checkoutPullRequest(context: TaskContext, runId: number, repo: RepoRef, pr: { id: number; sourceRef: string; targetRef: string }): Promise<PullRequestCheckout> {
-  return context.deps.repoCache.checkoutPullRequest(repo, { id: pr.id, sourceRef: pr.sourceRef, targetRef: pr.targetRef }, join(reviewCheckoutsRoot(context.deps, runId), repo.name));
+type CheckedOutPullRequest = { id: number; origin: string; sourceRef: string; sourceCommit: string; targetRef: string };
+
+// A runner review has no pull request to fetch: its head is the commit the caller pinned (pinRunnerBranch), checked out detached with the base
+// fetched from origin. Every other review is checked out from the refs the remote has.
+export async function checkoutPullRequest(context: TaskContext, runId: number, repo: RepoRef, pr: CheckedOutPullRequest): Promise<PullRequestCheckout> {
+  const { repoCache } = context.deps;
+  const path = join(reviewCheckoutsRoot(context.deps, runId), repo.name);
+
+  if (pr.origin === RUNNER_ORIGIN) {
+    return repoCache.checkoutBranchHead(repo, { sourceCommit: pr.sourceCommit, base: branchName(pr.targetRef) }, path);
+  }
+
+  return repoCache.checkoutPullRequest(repo, { id: pr.id, sourceRef: pr.sourceRef, targetRef: pr.targetRef }, path);
 }
 
 export async function removeCheckout(context: TaskContext, run: Pick<ReviewRun, "checkout" | "context">): Promise<void> {

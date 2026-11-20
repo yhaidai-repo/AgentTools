@@ -4,13 +4,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { AdoPrThread } from "@powerloom/ado";
-import type { reviewComment } from "@powerloom/db";
+import { implementationSnapshot, localItem, pullRequest, repo as dbRepo, workItem, type reviewComment } from "@powerloom/db";
 import type { DiffFile } from "../review/models/DiffFile";
+import { AGENT_DEFAULTS } from "../agentDefaults";
 import { ReadLog } from "../evidence/ReadLog";
+import type { TaskContext } from "../models/TaskContext";
+import { fakePowerLoom } from "../outputs/fakePowerLoom";
 import { noRepos } from "../repos/openRepos";
 import { loadPrompt } from "../prompts";
 import { BetterReviewWriter } from "./BetterReviewWriter";
 import { createBetterReviewTools } from "./betterReviewTools";
+import { READ_LOCAL_BRANCHES_INTEGRATION } from "./readLocalBranchesGrant";
 import { buildBetterReviewMessage } from "./betterReviewMessage";
 import type { BetterReviewContext } from "./models/BetterReviewContext";
 import type { BetterReviewRun } from "./models/BetterReviewRun";
@@ -318,16 +322,156 @@ describe("Better Review summary and prompt", () => {
   });
 });
 
-describe("BetterReviewWriter inputProblem", () => {
-  const writer = new BetterReviewWriter({} as never);
+const BRANCH_SHA = "b".repeat(40);
+const BASE_SHA = "a".repeat(40);
+const REPO_ROW = { id: "r1", name: "Orders", remoteUrl: "https://example.com/orders.git", defaultBranch: "develop" };
+const NO_PULL_REQUEST = /names no pull request; tick 'Read unpushed branches' in its Config to review the PBI's work branch/;
+const NO_WORK_BRANCH = /names no pull request and its PBI has no work branch yet/;
 
-  it("blocks a review task that names no pull request, before a run starts", () => {
-    assert.match(writer.inputProblem({ id: "XT-001", data: {} } as never) ?? "", /reviews a pull request and this task names none/);
-    assert.match(writer.inputProblem({ id: "XT-002", data: null } as never) ?? "", /names none/);
+type SetupOptions = { granted?: boolean; workBranch?: string | null; repos?: unknown[]; build?: unknown[]; missingBranch?: boolean; missingBase?: boolean; acquireError?: string; prOrigin?: string; refusal?: string };
+
+type Setup = { context: TaskContext; acquired: string[][]; released: string[][]; resolved: string[][]; updates: unknown[]; powerloom: ReturnType<typeof fakePowerLoom> };
+
+// A database whose every query chain answers the rows of the table it reads, whatever the conditions.
+function chain(rows: unknown[]): unknown {
+  return new Proxy({}, { get: (_, key) => (key === "then" ? (resolve: (rows: unknown[]) => void, reject: (error: unknown) => void) => Promise.resolve(rows).then(resolve, reject) : () => chain(rows)) });
+}
+
+function setupOf(options: SetupOptions = {}): Setup {
+  const setup = { acquired: [], released: [], resolved: [], updates: [], powerloom: fakePowerLoom(options.refusal ? { refusal: { status: 404, detail: options.refusal } } : { results: [{ prId: 9000004, added: true }] }) } as unknown as Setup;
+  const rowsOf = (table: unknown): unknown[] => {
+    if (table === workItem) {
+      return [{ workBranch: options.workBranch === undefined ? "feature/7-orders" : options.workBranch }];
+    }
+
+    if (table === pullRequest) {
+      return [{ origin: options.prOrigin ?? "sync" }];
+    }
+
+    if (table === dbRepo) {
+      return options.repos ?? [REPO_ROW];
+    }
+
+    return table === implementationSnapshot ? options.build ?? [] : [{ data: { repos: ["Orders"], prId: 9000004, commit: BRANCH_SHA } }];
+  };
+  const db = {
+    select: () => ({ from: (table: unknown) => chain(rowsOf(table)) }),
+    update: (table: unknown) => ({ set: (values: unknown) => ({ where: async () => { if (table === localItem) setup.updates.push(values); } }) }),
+  };
+  const repoCache = {
+    acquire: async (repos: { name: string }[]) => { setup.acquired.push(repos.map((entry) => entry.name)); if (options.acquireError) throw new Error(options.acquireError); return {}; },
+    release: (repos: { name: string }[]) => { setup.released.push(repos.map((entry) => entry.name)); },
+    refs: {
+      resolve: async (folder: string, ref: string) => {
+        setup.resolved.push([folder, ref]);
+
+        if ((options.missingBranch && ref === "feature/7-orders") || (options.missingBase && ref === "develop")) {
+          throw new Error(`couldn't find remote ref ${ref}\nmore`);
+        }
+
+        return ref === "develop" ? { ref, commit: BASE_SHA } : { ref, commit: BRANCH_SHA, note: "local, not pushed" };
+      },
+    },
+  };
+  const agent = structuredClone(AGENT_DEFAULTS.find((entry) => entry.id === "better-review")!);
+
+  agent.capabilities.integrations = { ...agent.capabilities.integrations, [READ_LOCAL_BRANCHES_INTEGRATION]: options.granted ?? true };
+  setup.context = { agent, deps: { db, repoCache, powerloomUrl: "http://powerloom.test" } } as unknown as TaskContext;
+
+  return setup;
+}
+
+const flowReview = (overrides: object = {}) => ({ id: "XT-011", vault: "work", pbiId: 7, data: { repos: ["Orders"] }, ...overrides }) as never;
+
+describe("BetterReviewWriter inputProblem", () => {
+  it("lets a queued review start, with the grant off or on, and touches nothing", async () => {
+    for (const granted of [false, true]) {
+      const setup = setupOf({ granted });
+      const writer = new BetterReviewWriter(setup.context, setup.powerloom.fetcher);
+
+      assert.equal(await writer.inputProblem({ id: "XT-003", data: { prId: 12, commit: "abc" } } as never), null);
+      assert.deepEqual([setup.acquired, setup.powerloom.steps, setup.updates], [[], [], []]);
+    }
   });
 
-  it("lets a queued review start", () => {
-    assert.equal(writer.inputProblem({ id: "XT-003", data: { prId: 12, commit: "abc" } } as never), null);
+  it("keeps a runner review of an earlier run behind the grant, and lets it start with the grant on, reading nothing", async () => {
+    const off = setupOf({ granted: false, prOrigin: "runner" });
+    const on = setupOf({ granted: true, prOrigin: "runner" });
+    const task = { id: "XT-011", data: { prId: 9000004, commit: BRANCH_SHA } } as never;
+
+    assert.match((await new BetterReviewWriter(off.context, off.powerloom.fetcher).inputProblem(task)) ?? "", /branch only PowerLoom has, not pushed; tick 'Read unpushed branches' in its Config/);
+    assert.equal(await new BetterReviewWriter(on.context, on.powerloom.fetcher).inputProblem(task), null);
+    assert.deepEqual([on.acquired, on.powerloom.steps], [[], []]);
+  });
+
+  it("is off for Better Review until the Config ticks it", () => {
+    const betterReview = AGENT_DEFAULTS.find((entry) => entry.id === "better-review")!;
+
+    assert.equal(betterReview.capabilities.integrations?.[READ_LOCAL_BRANCHES_INTEGRATION], false);
+  });
+
+  it("returns what PowerLoom refuses as the reason to block the task, instead of throwing", async () => {
+    const setup = setupOf({ refusal: "Orders isn't an enabled repository of work." });
+    const problem = await new BetterReviewWriter(setup.context, setup.powerloom.fetcher).inputProblem(flowReview());
+
+    assert.match(problem ?? "", /^The review can't start: .*Orders isn't an enabled repository of work\./);
+  });
+
+  it("blocks a task that names no pull request while the agent may not read unpushed branches", async () => {
+    const setup = setupOf({ granted: false });
+    const writer = new BetterReviewWriter(setup.context, setup.powerloom.fetcher);
+
+    assert.match((await writer.inputProblem({ id: "XT-001", data: {} } as never)) ?? "", NO_PULL_REQUEST);
+    assert.match((await writer.inputProblem({ id: "XT-002", data: null } as never)) ?? "", NO_PULL_REQUEST);
+    assert.deepEqual([setup.acquired, setup.powerloom.steps], [[], []]);
+  });
+
+  const noWorkBranch: [string, SetupOptions, object][] = [
+    ["its PBI has no stored work branch", { workBranch: null }, {}],
+    ["the task has no PBI", {}, { pbiId: null }],
+    ["the repo isn't in the vault's catalogue", { repos: [] }, {}],
+    ["the work branch isn't in the repo", { missingBranch: true }, {}],
+  ];
+
+  for (const [name, options, overrides] of noWorkBranch) {
+    it(`blocks a granted review when ${name}, and adds no review`, async () => {
+      const setup = setupOf(options);
+      const writer = new BetterReviewWriter(setup.context, setup.powerloom.fetcher);
+
+      assert.match((await writer.inputProblem(flowReview(overrides))) ?? "", NO_WORK_BRANCH);
+      assert.deepEqual([setup.powerloom.steps, setup.updates], [[], []]);
+      assert.deepEqual(setup.released, setup.acquired);
+    });
+  }
+
+  it("names the base that can't be read, and a repo that can't be fetched", async () => {
+    const noBase = setupOf({ missingBase: true });
+    const noClone = setupOf({ acquireError: "clone failed" });
+
+    assert.match((await new BetterReviewWriter(noBase.context, noBase.powerloom.fetcher).inputProblem(flowReview())) ?? "", /base branch develop can't be read from Orders: couldn't find remote ref develop/);
+    assert.match((await new BetterReviewWriter(noClone.context, noClone.powerloom.fetcher).inputProblem(flowReview())) ?? "", /Orders can't be fetched: clone failed/);
+    assert.deepEqual([noBase.powerloom.steps, noClone.powerloom.steps], [[], []]);
+  });
+
+  it("finds or adds the branch review of the work branch, from the commit read, and records it on the task", async () => {
+    const setup = setupOf();
+    const writer = new BetterReviewWriter(setup.context, setup.powerloom.fetcher);
+
+    assert.equal(await writer.inputProblem(flowReview()), null);
+    assert.deepEqual(setup.powerloom.steps, [{
+      runId: 0,
+      rootRunId: null,
+      stepKey: null,
+      outputs: [{ kind: "branch-review", payload: { taskId: "XT-011", vault: "work", repo: "Orders", branch: "feature/7-orders", branchHead: BRANCH_SHA, base: "develop", baseHead: BASE_SHA, pbiId: 7 } }],
+    }]);
+    assert.deepEqual([setup.acquired, setup.released], [[["Orders"]], [["Orders"]]]);
+  });
+
+  it("builds against the base of the PBI's latest build when it has one", async () => {
+    const setup = setupOf({ build: [{ build: { baseBranch: "release/2" } }] });
+
+    assert.equal(await new BetterReviewWriter(setup.context, setup.powerloom.fetcher).inputProblem(flowReview()), null);
+    assert.deepEqual(setup.resolved, [["Orders", "feature/7-orders"], ["Orders", "release/2"]]);
   });
 });
 

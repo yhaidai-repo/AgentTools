@@ -1,8 +1,8 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Repos;
 using PowerLoom.Domain.Reviews;
+using PowerLoom.Domain.Reviews.Models;
 using PowerLoom.Features.Reviews.AddLocal.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
@@ -57,36 +57,19 @@ public static class LocalReviewAdding
 
     private static async Task<Outcome<AddedLocalReview>> AddBranchesAsync(PowerLoomDbContext db, AddLocalReviewRequest request, Repo repo, LocalBranches branches, CancellationToken cancellation)
     {
-        var existing = await db.PullRequests.AsNoTracking().Where(row => row.Origin == PullRequestOrigin.LocalRepo && row.IsListed && row.RepoId == repo.Id && row.SourceRef == BranchRefs.RefOf(branches.Branch)).Select(row => (int?)row.Id).FirstOrDefaultAsync(cancellation);
-
-        if (existing is not null)
-            return Outcome<AddedLocalReview>.Failure(Problem.Conflict($"Local review {existing} of {branches.Branch} is in Reviews already."));
-
         var pbis = await BranchPbis.LinkAsync(db, request.Vault, request.Pbi, branches.Branch, cancellation);
 
         if (!pbis.Ok)
             return Outcome<AddedLocalReview>.Failure(pbis.Problem!);
 
-        var id = await db.Database.SqlQueryRaw<int>("select nextval('local_pr_id')::int as \"Value\"").SingleAsync(cancellation);
+        var review = new NewBranchReview(request.Vault, PullRequestOrigin.LocalRepo, repo, branches.Branch, branches.BranchHead, branches.Base, branches.BaseHead, pbis.Value!);
+        var found = await BranchReviews.FindOrAddAsync(db, review, cancellation);
 
-        // The agents clone the repo at its default branch: one the checkout has, when the repo has none yet.
-        repo.DefaultBranch ??= branches.Base;
-        db.PullRequests.Add(ReviewRow(id, request.Vault, repo, branches, pbis.Value!));
-        db.CodeReviews.Add(new CodeReview { PrId = id });
-        await db.SaveChangesAsync(cancellation);
+        if (!found.Added)
+            return Outcome<AddedLocalReview>.Failure(Problem.Conflict($"Local review {found.PrId} of {branches.Branch} is in Reviews already."));
 
         var linked = pbis.Value!.Count > 0 ? $", linked to PBI-{pbis.Value[0]}" : ", no linked PBI";
 
-        return Outcome<AddedLocalReview>.Success(new AddedLocalReview(id, $"Local review {id} added: {branches.Branch} against {branches.Base} in {repo.Name}{linked}."));
-    }
-
-    private static PullRequest ReviewRow(int id, string vault, Repo repo, LocalBranches branches, List<int> pbis)
-    {
-        return new PullRequest
-        {
-            Id = id, Vault = vault, Origin = PullRequestOrigin.LocalRepo, RepoId = repo.Id, RepoName = repo.Name, Title = $"Branch {branches.Branch}",
-            SourceRef = BranchRefs.RefOf(branches.Branch), TargetRef = BranchRefs.RefOf(branches.Base), SourceCommit = branches.BranchHead, TargetCommit = branches.BaseHead,
-            Iteration = 1, IsDraft = false, WorkItemIds = JsonSerializer.Serialize(pbis), Url = "", IsListed = true, SyncedAt = DateTime.UtcNow,
-        };
+        return Outcome<AddedLocalReview>.Success(new AddedLocalReview(found.PrId, $"Local review {found.PrId} added: {branches.Branch} against {branches.Base} in {repo.Name}{linked}."));
     }
 }
