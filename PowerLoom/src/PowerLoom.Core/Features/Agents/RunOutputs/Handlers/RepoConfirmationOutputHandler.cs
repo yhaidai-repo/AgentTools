@@ -109,9 +109,25 @@ public sealed class RepoConfirmationOutputHandler : IRunOutputHandler
         var vaultNote = fromVault.Count > 0 ? $" Already known from the vault: {string.Join(", ", fromVault)}." : "";
         var text = $"Confirm repos for PBI-{request.PbiId}: {string.Join(", ", toAsk.Select(row => row.Name))}";
         var data = JsonSerializer.SerializeToElement(new { why = $"Research and planning clone only confirmed repos.{vaultNote}", options = new[] { "Confirm", "Correct the list: answer with the repos to use, comma-separated" }, key });
-        var spec = new ItemSpec(null, "Q", request.PbiId, "question", null, null, text.Length > 120 ? text[..120] : text, "open", "human", text, data, false, true, false, null, null, null, null, null);
+        var link = await RunTaskLinkOfAsync(context, cancellation);
+        var spec = new ItemSpec(null, "Q", request.PbiId, "question", null, link.TaskId, text.Length > 120 ? text[..120] : text, "open", "human", text, data, false, context.RunId > 0, false, null, null, null, null, null, false, link.FlowExecutionId);
 
         return (await ItemWriter.WriteAsync(context, spec, cancellation)).Id!;
+    }
+
+    // The question belongs to the task the run works for and, through it, to that task's flow execution, so the Tasks page shows it in the run's group.
+    private static async Task<RunTaskLink> RunTaskLinkOfAsync(OutputContext context, CancellationToken cancellation)
+    {
+        if (context.RunId <= 0)
+            return RunTaskLink.None;
+
+        var db = context.Db;
+        var link = await db.AgentRuns.AsNoTracking()
+            .Where(run => run.Id == context.RunId && run.ItemId != null)
+            .Select(run => new RunTaskLink(run.ItemId, db.LocalItems.Where(item => item.Id == run.ItemId).Select(item => item.FlowExecutionId).FirstOrDefault()))
+            .FirstOrDefaultAsync(cancellation);
+
+        return link ?? RunTaskLink.None;
     }
 
     private static async Task DismissOpenQuestionsAsync(OutputContext context, int pbiId, string? keepId, string resolution, CancellationToken cancellation)
