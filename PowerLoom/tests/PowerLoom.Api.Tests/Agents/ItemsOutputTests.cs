@@ -259,6 +259,83 @@ public sealed class ItemsOutputTests(PowerLoomHost host)
     }
 
     [Fact]
+    public async Task A_human_task_from_the_run_of_a_flow_step_takes_that_step_as_parent_and_its_flow_execution()
+    {
+        var (runId, step) = await SeedStepRunAsync(780041, "exec-person-780041", "running");
+        var ids = IdsOf(await PostAsync(runId, Step(runId, "person", Items(ForPerson(780041, "human", "HT")))));
+        var stored = await LoadAsync(ids[0]);
+
+        Assert.Equal((step, "exec-person-780041"), (stored.ParentId, stored.FlowExecutionId));
+
+        await ForgetAsync(780041);
+    }
+
+    [Fact]
+    public async Task A_question_from_a_run_outside_a_flow_takes_the_task_as_parent_only_and_work_for_agents_is_left_as_it_is()
+    {
+        var (runId, task) = await SeedStepRunAsync(780042, null, null);
+        var agentTask = Agent(null, 780042, null, "research", "AT", []);
+        var ids = IdsOf(await PostAsync(runId, Step(runId, "question", Items(ForPerson(780042, "question", "Q"), agentTask))));
+        var question = await LoadAsync(ids[0]);
+        var research = await LoadAsync(ids[1]);
+
+        Assert.Equal((task, null), (question.ParentId, question.FlowExecutionId));
+        Assert.Equal((null, null), (research.ParentId, research.FlowExecutionId));
+
+        await ForgetAsync(780042);
+    }
+
+    [Fact]
+    public async Task What_the_caller_set_wins_over_the_runs_task_and_execution()
+    {
+        var (runId, _) = await SeedStepRunAsync(780043, "exec-run-780043", "running");
+
+        await SeedExecutionAsync("exec-given-780043", "running");
+
+        var given = ForPerson(780043, "human", "HT") with { ParentId = "XT-780043-900", FlowExecutionId = "exec-given-780043" };
+        var onlyParent = ForPerson(780043, "question", "Q") with { ParentId = "XT-780043-900" };
+        var ids = IdsOf(await PostAsync(runId, Step(runId, "explicit", Items(given, onlyParent))));
+        var kept = await LoadAsync(ids[0]);
+        var completed = await LoadAsync(ids[1]);
+
+        Assert.Equal(("XT-780043-900", "exec-given-780043"), (kept.ParentId, kept.FlowExecutionId));
+        Assert.Equal(("XT-780043-900", "exec-run-780043"), (completed.ParentId, completed.FlowExecutionId));
+
+        await ForgetAsync(780043);
+    }
+
+    [Fact]
+    public async Task An_output_with_no_run_keeps_its_parent_and_execution_as_given()
+    {
+        var (_, task) = await SeedStepRunAsync(780044, "exec-none-780044", "running");
+        var bare = ForPerson(780044, "human", "HT") with { CreatedByRun = false };
+        var withParent = ForPerson(780044, "question", "Q") with { CreatedByRun = false, ParentId = task };
+        var answer = await PostAsync(0, new RunOutputsRequest(null, null, [Items(bare, withParent)]));
+        var first = await LoadAsync(IdsOf(answer)[0]);
+        var second = await LoadAsync(IdsOf(answer)[1]);
+
+        Assert.Equal((null, null), (first.ParentId, first.FlowExecutionId));
+        Assert.Equal((task, null), (second.ParentId, second.FlowExecutionId));
+
+        await ForgetAsync(780044);
+    }
+
+    [Theory]
+    [InlineData("cancelled")]
+    [InlineData("done")]
+    [InlineData("failed")]
+    public async Task A_finished_or_cancelled_execution_is_not_inherited_and_the_item_keeps_the_parent(string status)
+    {
+        var (runId, step) = await SeedStepRunAsync(780045, $"exec-{status}-780045", status);
+        var ids = IdsOf(await PostAsync(runId, Step(runId, "finished", Items(ForPerson(780045, "human", "HT")))));
+        var stored = await LoadAsync(ids[0]);
+
+        Assert.Equal((step, null), (stored.ParentId, stored.FlowExecutionId));
+
+        await ForgetAsync(780045);
+    }
+
+    [Fact]
     public async Task Items_that_carry_the_work_on_wait_for_the_items_asked_and_earlier_results_are_superseded()
     {
         var (runId, parent) = await SeedAsync(780010);
@@ -450,6 +527,36 @@ public sealed class ItemsOutputTests(PowerLoomHost host)
             await db.SaveChangesAsync();
 
             return (run.Id, taskId);
+        });
+    }
+
+    private static ItemSpec ForPerson(int pbiId, string kind, string prefix) => Agent(null, pbiId, null, kind, prefix, []) with { Assignee = "human" };
+
+    // A task and the run working for it; with an execution, the task is a step of that flow execution.
+    private async Task<(long RunId, string TaskId)> SeedStepRunAsync(int adoId, string? execution, string? status)
+    {
+        var (_, task) = await SeedAsync(adoId);
+
+        if (execution is not null)
+        {
+            await SeedExecutionAsync(execution, status!);
+            await DbAsync(async db => await db.LocalItems.Where(row => row.Id == task).ExecuteUpdateAsync(set => set.SetProperty(row => row.FlowExecutionId, execution)));
+        }
+
+        return (await SeedRunOfAsync(adoId, task), task);
+    }
+
+    private Task ForgetAsync(int adoId)
+    {
+        return DbAsync(async db =>
+        {
+            await db.AgentRuns.Where(run => run.PbiId == adoId).ExecuteUpdateAsync(set => set.SetProperty(run => run.ItemId, (string?)null));
+            await db.LocalItems.Where(row => row.PbiId == adoId).ExecuteDeleteAsync();
+            await db.AgentRuns.Where(run => run.PbiId == adoId).ExecuteDeleteAsync();
+            await db.FlowExecutions.Where(execution => execution.FlowId == "items-test-flow").ExecuteDeleteAsync();
+            await db.Flows.Where(flow => flow.Id == "items-test-flow").ExecuteDeleteAsync();
+
+            return 0;
         });
     }
 

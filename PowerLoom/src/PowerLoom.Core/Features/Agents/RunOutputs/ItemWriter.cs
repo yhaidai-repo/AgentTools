@@ -17,9 +17,10 @@ public static class ItemWriter
     private static readonly KebabCaseNameTranslator Labels = new();
     private static readonly ItemStatus[] OpenStatuses = [ItemStatus.Open, ItemStatus.InProgress];
 
-    public static async Task<(string? Id, bool Created)> WriteAsync(OutputContext context, ItemSpec spec, CancellationToken cancellation)
+    public static async Task<(string? Id, bool Created)> WriteAsync(OutputContext context, ItemSpec given, CancellationToken cancellation)
     {
         var db = context.Db;
+        var spec = await ItemRunLink.ApplyAsync(context, given, cancellation);
 
         if (spec.UniqueKey && await KeyExistsAsync(db, spec, cancellation))
             return (null, false);
