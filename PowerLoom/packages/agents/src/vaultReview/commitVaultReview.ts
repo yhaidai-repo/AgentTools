@@ -14,12 +14,11 @@ import type { VaultReviewDraft } from "./models/VaultReviewDraft";
 import { applyFactDecisions } from "./commitVaultFacts";
 import { linksLeftToRemoved, plannedChanges } from "./reviewChanges";
 import type { ReviewScope } from "./ReviewScope";
-import { withRecordWorkReferences } from "@powerloom/vault";
+import { TRASH_FOLDER, withRecordWorkReferences } from "@powerloom/vault";
 
 type ItemRow = typeof localItem.$inferSelect;
 
 const AUTHOR = "PowerLoom vault-review";
-const TRASH_FOLDER = ".trash";
 const TECH_WRITER = "tech-writer";
 
 // A successful review run (user decision 2026-10-03): every vault is checked before anything is written, then link fixes
@@ -30,7 +29,7 @@ export async function commitVaultReview(db: PowerLoomDb, vaults: VaultsAccess, p
   const changes = await changesPerVault(scope, draft);
 
   for (const [vault, vaultChanges] of changes) {
-    await applyChanges(vaults, scope, vault, vaultChanges, task, runId);
+    await applyChanges(vaults, vault, vaultChanges, task, runId);
   }
 
   const decidedAt = new Date();
@@ -68,7 +67,7 @@ async function changesPerVault(scope: ReviewScope, draft: VaultReviewDraft): Pro
   return changes;
 }
 
-async function applyChanges(vaults: VaultsAccess, scope: ReviewScope, vault: string, changes: VaultChanges, task: ItemRow, runId: number): Promise<void> {
+async function applyChanges(vaults: VaultsAccess, vault: string, changes: VaultChanges, task: ItemRow, runId: number): Promise<void> {
   const writer = vaults.writer(vault);
   const author: NoteAuthor = { writer: AUTHOR, context: `RUN-${runId}`, date: new Date().toISOString().slice(0, 10) };
 
@@ -80,10 +79,7 @@ async function applyChanges(vaults: VaultsAccess, scope: ReviewScope, vault: str
   }
 
   for (const path of changes.removed) {
-    const content = (await scope.index(vault)).note(path)!.content;
-
-    await writer.writeNote(`${TRASH_FOLDER}/${path}`, content);
-    await writer.removeFile(path);
+    await writer.trashNote(path);
   }
 }
 

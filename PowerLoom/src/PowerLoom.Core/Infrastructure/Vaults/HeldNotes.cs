@@ -1,4 +1,4 @@
-namespace PowerLoom.Features.Docs.CodeRules;
+namespace PowerLoom.Infrastructure.Vaults;
 
 // The lock files of the notes one change holds; they are all released together.
 public sealed class HeldNotes : IDisposable

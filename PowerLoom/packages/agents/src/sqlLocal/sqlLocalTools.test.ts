@@ -57,7 +57,7 @@ describe("createSqlLocalTools", () => {
 
   it("lists the snapshot tools under the same grant when the vault has a Read SQL connection and is writable", () => {
     const { env } = kit();
-    const deps = { ...env.deps, sql: { reader: {}, connections: [{ name: "dev", server: "db01", database: "App", connectionString: "", enabled: true }] }, docsVault: { readNote: async () => null, writeNote: async () => undefined, removeFile: async () => undefined } } as unknown as AgentDeps;
+    const deps = { ...env.deps, sql: { reader: {}, connections: [{ name: "dev", server: "db01", database: "App", connectionString: "", enabled: true }] }, docsVault: { readNote: async () => null, writeNote: async () => undefined, deleteDraft: async () => undefined } } as unknown as AgentDeps;
     const agent = { ...granted, integrationSpecs: [{ key: SQL_LOCAL_ADMIN_INTEGRATION, label: "Local SQL (provision and back up)", description: "" }] } as unknown as typeof granted;
 
     const groups = sqlGroups(deps, agent, context).filter((candidate) => candidate.source === "Local SQL (provision and back up)");

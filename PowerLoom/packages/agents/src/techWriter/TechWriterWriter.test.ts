@@ -8,7 +8,7 @@ import { TechWriterWriter } from "./TechWriterWriter";
 
 function spyDeps() {
   const calls: string[] = [];
-  const writer = { removeFile: async (path: string) => void calls.push(`remove ${path}`), writeNote: async (path: string) => void calls.push(`write ${path}`), readNote: async () => null };
+  const writer = { deleteDraft: async (path: string) => void calls.push(`remove ${path}`), writeNote: async (path: string) => void calls.push(`write ${path}`), readNote: async () => null };
   const db = new Proxy({}, { get: () => () => { calls.push("db"); throw new Error("no database in this test"); } });
 
   return { calls, deps: { db, docsVault: writer, docsRoot: "/vault", docsVaultName: "docs", vaults: null } as unknown as AgentDeps };

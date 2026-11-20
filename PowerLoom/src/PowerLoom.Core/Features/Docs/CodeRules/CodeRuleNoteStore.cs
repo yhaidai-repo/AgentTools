@@ -20,28 +20,7 @@ public sealed class CodeRuleNoteStore(VaultFiles files, PowerLoomDbContext db, T
     }
 
     // In the order given, so two changes that lock the same notes never wait on each other.
-    public async Task<Outcome<HeldNotes>> LockAsync(string vault, IEnumerable<string> paths, CancellationToken cancellation)
-    {
-        var held = new HeldNotes();
-
-        foreach (var path in paths)
-        {
-            files.EnsureFolderOf(vault, path);
-
-            var entered = await files.LockAsync(vault, path, cancellation);
-
-            if (entered is null)
-            {
-                held.Dispose();
-
-                return Outcome<HeldNotes>.Failure(Problem.Conflict($"{path} is being written by another process: try again in a moment."));
-            }
-
-            held.Add(entered);
-        }
-
-        return Outcome<HeldNotes>.Success(held);
-    }
+    public Task<Outcome<HeldNotes>> LockAsync(string vault, IEnumerable<string> paths, CancellationToken cancellation) => files.LockAllAsync(vault, paths, cancellation);
 
     // A rule that an active global rule already says (same instruction and applies-to) is refused, naming that rule: a global rule is never repeated in a repo's note.
     public async Task<Problem?> RepeatedGlobalRuleAsync(string vault, string title, string appliesTo, CancellationToken cancellation)

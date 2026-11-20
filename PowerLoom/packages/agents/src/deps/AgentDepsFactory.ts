@@ -9,7 +9,7 @@ import { SandboxClient } from "@powerloom/sandbox";
 import { LocalMongoHostGate, MongoReader, MongoSeeder, MongoWriter } from "@powerloom/mongo";
 import { VaultCaptureCli } from "@powerloom/notes";
 import { cachedProvisionedHosts, SqlReader, SqlWriter } from "@powerloom/sql";
-import { VaultWriter } from "@powerloom/vault";
+import { docsVaultOf } from "./docsVaultOf";
 import { PostgresAgentConfigStore, type AgentDefinition, type AgentsGlobal } from "@agenttools/config";
 import { RepoCache, worktreeFolderName, type RuntimeRegistry } from "@agenttools/runtime";
 import { canStillBeTried, importLeftoverRun } from "./importLeftoverRun";
@@ -95,7 +95,7 @@ export class AgentDepsFactory {
       skillFolders: env.skillFolders,
       repoCacheRoot: env.repoCacheRoot,
       captureRules,
-      vaults: { root: env.vaultsRoot, writer: (vault: string) => docsVaultOf(new VaultWriter(`${env.vaultsRoot}/${vault}`)) },
+      vaults: { root: env.vaultsRoot, writer: (vault: string) => docsVaultOf(`${env.vaultsRoot}/${vault}`, vault, env.powerloomUrl) },
       accessLog: new DataAccessLog(db),
       outside: { log: new DataAccessLog(db), requests: new AccessRequests(env.powerloomUrl) },
       powerloomUrl: env.powerloomUrl,
@@ -126,7 +126,7 @@ export class AgentDepsFactory {
   }
 
   // The run reads docs from its vault, writes drafts, merges and the usage log into it, and reads the PBI note from the
-  // vault's backlog. VaultWriter keeps every path inside the vault; the tech-writer's tools refuse draft/ and root files.
+  // vault's backlog. PowerLoom's note endpoints keep every write inside the vault; the tech-writer's tools refuse draft/ and root files.
   async forVault(vault: string): Promise<AgentDeps> {
     const root = `${this.env.vaultsRoot}/${vault}`;
 
@@ -135,7 +135,7 @@ export class AgentDepsFactory {
       repoCache: await this.repoCacheOf(vault),
       docsRoot: root,
       vaultRoot: vaultBacklogRoot(this.env.backlogMount, vault),
-      docsVault: docsVaultOf(new VaultWriter(root)),
+      docsVault: docsVaultOf(root, vault, this.env.powerloomUrl),
       docsVaultName: vault,
       listRegister: async (project, kind) => (await VaultCaptureCli.forVault(vault, "the tech-writer lists a register")).listRegister(project, kind),
       docUsageLog: new DocUsageLog(`${root}/.usage/usage.jsonl`),
@@ -404,17 +404,6 @@ export class AgentDepsFactory {
 
     return repoGitAuth((await readAdoSettings(this.db, vault))?.pat ?? "", github.enabled ? github.token : "");
   }
-}
-
-function docsVaultOf(writer: VaultWriter): NonNullable<AgentDeps["docsVault"]> {
-  return {
-    readNote: (path) => writer.readText(path),
-    appendNote: (path, content) => writer.appendText(path, content),
-    writeNote: async (path, content) => {
-      await writer.writeText(path, content);
-    },
-    removeFile: (path) => writer.remove(path),
-  };
 }
 
 function withoutEmpty(env: Record<string, string>): Record<string, string> {

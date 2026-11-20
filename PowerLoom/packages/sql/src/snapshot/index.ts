@@ -8,6 +8,5 @@ export { exportSnapshot } from "./export/exportSnapshot";
 export { snapshotFiles } from "./snapshotFiles";
 export { schemaDrift, schemaFingerprint } from "./schema/schemaFingerprint";
 export type { SchemaFingerprint } from "./schema/models/SchemaFingerprint";
-export { writeSnapshot } from "./writeSnapshot";
 export type { SnapshotData } from "./export/models/SnapshotData";
 export type { SnapshotFile } from "./models/SnapshotFile";

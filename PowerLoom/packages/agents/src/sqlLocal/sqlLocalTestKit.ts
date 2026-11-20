@@ -31,7 +31,9 @@ export function fakeVault(files: Record<string, string>): DocsVault {
   return {
     readNote: async (path) => files[path] ?? null,
     writeNote: async () => {},
-    removeFile: async () => {},
+    createNote: async () => {},
+    trashNote: async () => {},
+    deleteDraft: async () => {},
   };
 }
 

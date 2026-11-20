@@ -23,6 +23,27 @@ public sealed class TrashFolder(VaultRoots roots)
             .ToList();
     }
 
+    // Moves a note into the trash under its own path (a note trashed before is replaced). False when the note is gone and the trash
+    // already holds it: a repeated call. A note that is in neither place is not found.
+    public Outcome<bool> Trash(string vault, string path)
+    {
+        var relative = VaultPath.Parse(path);
+
+        if (!relative.Ok)
+            return Outcome<bool>.Failure(relative.Problem);
+
+        var source = Path.Combine(roots.RootOf(vault), relative.Value);
+        var target = Path.Combine(TrashRoot(vault), relative.Value);
+
+        if (!File.Exists(source))
+            return File.Exists(target) ? Outcome<bool>.Success(false) : Outcome<bool>.Failure(Problem.NotFound($"{relative.Value} isn't in the vault."));
+
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        File.Move(source, target, overwrite: true);
+
+        return Outcome<bool>.Success(true);
+    }
+
     // Puts a trashed file back where it was; refused when a note is there again, so nothing is overwritten.
     public Outcome<string> Restore(string vault, string path)
     {
