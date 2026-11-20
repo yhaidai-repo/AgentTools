@@ -3,6 +3,7 @@ using System.Text.Json;
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Features.Agents.RunOutputs.Handlers;
 using PowerLoom.Features.Agents.RunOutputs.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
@@ -203,6 +204,61 @@ public sealed class ItemsOutputTests(PowerLoomHost host)
     }
 
     [Fact]
+    public async Task The_repo_question_of_a_run_of_a_flow_step_belongs_to_that_task_and_its_flow_execution()
+    {
+        var (_, step) = await SeedAsync(780031);
+
+        await SeedReposAsync("repo-a-780031");
+        await SeedExecutionAsync("exec-repo-780031", "running");
+        await DbAsync(async db => await db.LocalItems.Where(row => row.Id == step).ExecuteUpdateAsync(set => set.SetProperty(row => row.FlowExecutionId, "exec-repo-780031")));
+
+        var runId = await SeedRunOfAsync(780031, step);
+        var question = Assert.Single((await PostAsync(runId, Step(runId, "repos", Confirm(780031, "repo-a-780031")))).Lines);
+        var stored = await LoadAsync(question);
+
+        Assert.Equal((step, "exec-repo-780031"), (stored.ParentId, stored.FlowExecutionId));
+
+        await DbAsync(async db =>
+        {
+            await db.PbiRepos.Where(row => row.PbiId == 780031).ExecuteDeleteAsync();
+            await db.LocalItems.Where(row => row.ParentId == step).ExecuteDeleteAsync();
+            await db.AgentRuns.Where(run => run.ItemId == step).ExecuteDeleteAsync();
+            await db.LocalItems.Where(row => row.FlowExecutionId == "exec-repo-780031").ExecuteDeleteAsync();
+            await db.FlowExecutions.Where(execution => execution.FlowId == "items-test-flow").ExecuteDeleteAsync();
+            await db.Flows.Where(flow => flow.Id == "items-test-flow").ExecuteDeleteAsync();
+
+            return 0;
+        });
+    }
+
+    [Fact]
+    public async Task The_repo_question_of_a_run_outside_a_flow_belongs_to_the_task_only()
+    {
+        var (_, task) = await SeedAsync(780032);
+
+        await SeedReposAsync("repo-a-780032");
+
+        var runId = await SeedRunOfAsync(780032, task);
+        var question = Assert.Single((await PostAsync(runId, Step(runId, "repos", Confirm(780032, "repo-a-780032")))).Lines);
+        var stored = await LoadAsync(question);
+
+        Assert.Equal((task, null), (stored.ParentId, stored.FlowExecutionId));
+    }
+
+    [Fact]
+    public async Task The_repo_question_of_an_output_with_no_run_has_no_parent_and_no_execution()
+    {
+        await SeedAsync(780033);
+        await SeedReposAsync("repo-a-780033");
+
+        var applied = await DbAsync(async db => await new RepoConfirmationOutputHandler().ApplyAsync(new OutputContext(0, db), Confirm(780033, "repo-a-780033").Payload, CancellationToken.None));
+        var question = Assert.Single(applied.Value!.Lines);
+        var stored = await LoadAsync(question);
+
+        Assert.Equal((null, null), (stored.ParentId, stored.FlowExecutionId));
+    }
+
+    [Fact]
     public async Task Items_that_carry_the_work_on_wait_for_the_items_asked_and_earlier_results_are_superseded()
     {
         var (runId, parent) = await SeedAsync(780010);
@@ -394,6 +450,19 @@ public sealed class ItemsOutputTests(PowerLoomHost host)
             await db.SaveChangesAsync();
 
             return (run.Id, taskId);
+        });
+    }
+
+    private Task<long> SeedRunOfAsync(int adoId, string taskId)
+    {
+        return DbAsync(async db =>
+        {
+            var run = new AgentRun { PbiId = adoId, ItemId = taskId, Stage = "refinement", Outcome = RunOutcome.Running };
+
+            db.AgentRuns.Add(run);
+            await db.SaveChangesAsync();
+
+            return run.Id;
         });
     }
 
