@@ -1,0 +1,25 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using PowerLoom.Contracts;
+using PowerLoom.Features.Tasks.SettleTask.Models;
+using PowerLoom.Infrastructure.Http;
+using PowerLoom.Persistence;
+using Wolverine.Http;
+
+namespace PowerLoom.Features.Tasks.SettleTask;
+
+// The agent-runner settles the task of a committed run that is still in progress (single write API, stage 2): it waits for items,
+// is released to run again, or keeps what a budget stop waits for. A task no longer in progress, or handed out again for a later
+// run, is left alone (`applied` false). The PBI's status follows from the run's own end (AgentRunSaga).
+public static class SettleTaskEndpoint
+{
+    [WolverinePost("/api/tasks/{id}/settle")]
+    public static async Task<Results<Ok<SettledTask>, ProblemHttpResult>> Post(string id, SettleTaskRequest request, PowerLoomDbContext db, CancellationToken cancellation)
+    {
+        if (request.Ids.Count == 0)
+            return Problem.Invalid("A settlement names the items it waits for or that are closed.").ToProblemResult();
+
+        var applied = await TaskSettling.SettleAsync(db, id, request, cancellation);
+
+        return applied is null ? Problem.NotFound($"{id} doesn't exist.").ToProblemResult() : TypedResults.Ok(new SettledTask(applied.Value));
+    }
+}

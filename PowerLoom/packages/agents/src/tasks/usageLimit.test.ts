@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, it } from "node:test";
+import { afterEach, describe, it, mock } from "node:test";
 import type { AgentDefinition, AgentsGlobal } from "@agenttools/config";
 import { JsonlUsageStore } from "@agenttools/usage";
 import { depsOf, fakeConfig, fakeDb } from "../limits/fakes";
@@ -10,6 +10,7 @@ import { MAX_LIMIT_RELEASES } from "./limitLoop";
 import type { AgentRunResult } from "../models/AgentRunResult";
 import type { TaskContext } from "../models/TaskContext";
 import { endTask } from "./endTask";
+import { fakeTaskStatusApi } from "./fakeTaskStatusApi";
 import { startDecision } from "./runAgentTask";
 
 const agent = (provider: string) => ({ id: "planning", enabled: true, model: { provider, model: "m" }, budgets: { dailyUsd: 5, perRunUsd: 1 }, options: {} }) as unknown as AgentDefinition;
@@ -17,21 +18,31 @@ const task = { id: "AT-1-001", attempts: 0, pbiId: 1, vault: "v" } as never;
 const limited = (resetsAt: Date | null): AgentRunResult => ({ runId: 7, outcome: "rate-limited", error: "You've hit your usage limit.", costUsd: 0, rateLimitResetsAt: resetsAt });
 const idle = { runtimes: { get: () => ({ subscriptionUsage: async () => ({ windows: [] }) }) }, usageStore: { latestSubscription: async () => [] } };
 const status = (outcome?: string) => ({ status: "in-progress", outcome });
+const deps = (parts: Record<string, unknown>) => depsOf({ powerloomUrl: "http://powerloom.test", ...parts });
+
+// The task's ending goes through PowerLoom's API: what is asked of it is what the task's status, hold and attempts become.
+function statusApi() {
+  const api = fakeTaskStatusApi();
+
+  mock.method(globalThis, "fetch", api.fetcher);
+
+  return api;
+}
 
 describe("a usage limit ends the task", () => {
+  afterEach(() => mock.restoreAll());
+
   it("hands the task back with the reset time, counts no attempt and holds only the provider", async () => {
-    const { db, written } = fakeDb();
+    const { db } = fakeDb();
+    const api = statusApi();
     const { config, saved } = fakeConfig();
     const resetsAt = new Date(Date.now() + 5 * 3_600_000);
 
-    await endTask(depsOf({ db, config, ...idle }), agent("openai-codex"), task, limited(resetsAt));
+    await endTask(deps({ db, config, ...idle }), agent("openai-codex"), task, limited(resetsAt));
 
     const reason = `ChatGPT subscription limit reached, resets at ${resetsAt.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 
-    assert.deepEqual(written.find((entry) => "heldBy" in entry.values)?.values, { heldBy: [reason] });
-    assert.ok(written.some((entry) => entry.values.status === "open"));
-    assert.ok(!written.some((entry) => "attempts" in entry.values));
-    assert.ok(!written.some((entry) => entry.values.status === "blocked"));
+    assert.deepEqual(api.calls, [{ action: "end", taskId: "AT-1-001", body: { outcome: "released", runId: null, reason, maxFailures: null } }]);
     assert.equal(saved.global.pausedUntil, null);
     assert.equal(saved.global.providerLimits?.["openai-codex"]?.until, resetsAt.toISOString());
     assert.equal(saved.global.providerLimits?.["anthropic"], undefined);
@@ -39,10 +50,12 @@ describe("a usage limit ends the task", () => {
 
   it("uses the configured fallback when nothing names a reset time", async () => {
     const { db } = fakeDb([{ status: "in-progress", value: { providerLimitFallbackMinutes: 30 } }]);
+    statusApi();
+
     const { config, saved } = fakeConfig();
     const before = Date.now();
 
-    await endTask(depsOf({ db, config, ...idle }), agent("anthropic"), task, limited(null));
+    await endTask(deps({ db, config, ...idle }), agent("anthropic"), task, limited(null));
 
     const until = new Date(saved.global.providerLimits!["anthropic"].until).getTime();
 
@@ -51,34 +64,39 @@ describe("a usage limit ends the task", () => {
 });
 
 describe("a task stopped by a limit again and again", () => {
+  afterEach(() => mock.restoreAll());
+
   it("is held while it is fewer than four limit stops in a row", async () => {
-    const { db, written } = fakeDb(Array.from({ length: MAX_LIMIT_RELEASES }, () => status("rate-limited")));
+    const { db } = fakeDb(Array.from({ length: MAX_LIMIT_RELEASES }, () => status("rate-limited")));
+    const api = statusApi();
     const { config, saved } = fakeConfig();
 
-    await endTask(depsOf({ db, config, ...idle }), agent("openai-codex"), task, limited(new Date(Date.now() + 3_600_000)));
+    await endTask(deps({ db, config, ...idle }), agent("openai-codex"), task, limited(new Date(Date.now() + 3_600_000)));
 
     assert.ok(saved.global.providerLimits?.["openai-codex"]);
-    assert.ok(!written.some((entry) => "attempts" in entry.values));
+    assert.deepEqual(api.calls.map((call) => call.body.outcome), ["released"]);
   });
 
   it("counts the fourth limit stop in a row as a failure and still holds the provider", async () => {
-    const { db, written } = fakeDb(Array.from({ length: MAX_LIMIT_RELEASES + 1 }, () => status("rate-limited")));
+    const { db } = fakeDb(Array.from({ length: MAX_LIMIT_RELEASES + 1 }, () => status("rate-limited")));
+    const api = statusApi();
     const { config, saved } = fakeConfig();
 
-    await endTask(depsOf({ db, config, ...idle }), agent("openai-codex"), task, limited(new Date(Date.now() + 3_600_000)));
+    await endTask(deps({ db, config, ...idle }), agent("openai-codex"), task, limited(new Date(Date.now() + 3_600_000)));
 
     assert.ok(saved.global.providerLimits?.["openai-codex"]);
-    assert.ok(written.some((entry) => entry.values.attempts === 1));
+    assert.deepEqual(api.calls.map((call) => [call.body.outcome, call.body.maxFailures]), [["failed", 3]]);
   });
 
   it("does not count a limit stop after a run that did not end in a limit", async () => {
-    const { db, written } = fakeDb([status("rate-limited"), status("rate-limited"), status("success"), status("rate-limited")]);
+    const { db } = fakeDb([status("rate-limited"), status("rate-limited"), status("success"), status("rate-limited")]);
+    const api = statusApi();
     const { config, saved } = fakeConfig();
 
-    await endTask(depsOf({ db, config, ...idle }), agent("openai-codex"), task, limited(new Date(Date.now() + 3_600_000)));
+    await endTask(deps({ db, config, ...idle }), agent("openai-codex"), task, limited(new Date(Date.now() + 3_600_000)));
 
     assert.ok(saved.global.providerLimits?.["openai-codex"]);
-    assert.ok(!written.some((entry) => "attempts" in entry.values));
+    assert.deepEqual(api.calls.map((call) => call.body.outcome), ["released"]);
   });
 });
 

@@ -2,7 +2,7 @@
 import "./deps/preferIpv4";
 
 export { AgentRunSession } from "./AgentRunSession";
-export { recoverInterruptedRuns } from "./recoverInterruptedRuns";
+export { recoverInterruptedRuns, recoverInterruptedRunsWithRetry } from "./recoverInterruptedRuns";
 export { hasPromptFile, loadAgentPrompt, loadPrompt } from "./prompts";
 export { runAgentTask } from "./tasks/runAgentTask";
 export { AGENT_DEFAULTS, GLOBAL_DEFAULTS } from "./agentDefaults";

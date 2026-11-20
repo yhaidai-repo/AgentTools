@@ -1,5 +1,5 @@
 // First import: @powerloom/agents patches dns.lookup, and imports run in order, so no client is created before it.
-import { AGENT_DEFAULTS, AgentDepsFactory, CodexDeviceLogin, CodexHome, DevHubLeases, GLOBAL_DEFAULTS, clearReviewCheckouts, closeOrphanedBrowser, closeRunBrowser, createAzureUserLogin, depsEnvFromProcess, devHubsOfVaults, liveRunsOf, recoverInterruptedRuns, removeOrphanedSandboxes, removeRunSandbox, requireEnv, runAgentTask, spawnCodexLogin, stackOwner, stopOrphanedStack, stopRunStack, WorktreeLeases, RunSandboxHandle, createSandboxFiles, createSandboxShell, handOverRunBranch, settleEarlierRuns, settleRunRepos, type AgentDeps, type LiveRuns, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
+import { AGENT_DEFAULTS, AgentDepsFactory, CodexDeviceLogin, CodexHome, DevHubLeases, GLOBAL_DEFAULTS, clearReviewCheckouts, closeOrphanedBrowser, closeRunBrowser, createAzureUserLogin, depsEnvFromProcess, devHubsOfVaults, liveRunsOf, recoverInterruptedRunsWithRetry, removeOrphanedSandboxes, removeRunSandbox, requireEnv, runAgentTask, spawnCodexLogin, stackOwner, stopOrphanedStack, stopRunStack, WorktreeLeases, RunSandboxHandle, createSandboxFiles, createSandboxShell, handOverRunBranch, settleEarlierRuns, settleRunRepos, type AgentDeps, type LiveRuns, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
 import { captureConsoleErrors, saveClaudeEnvTokenReport, type AgentRunJob } from "@powerloom/core";
 import { createDb, localItem } from "@powerloom/db";
 import { BrowserClient } from "@powerloom/browser";
@@ -83,7 +83,7 @@ const server = new RunnerServer(runAndReport, (connectionString) => sqlReader.ch
 // The sweeps touch only what no run of this process owns: at this cold start that is everything left behind.
 const live = await liveRunsOf(db, server.runningTaskIds());
 
-for (const taskId of await recoverInterruptedRuns(db, live.taskIds)) {
+for (const taskId of await recoverInterruptedRunsWithRetry(env.powerloomUrl, live.taskIds)) {
   await report(taskId, INTERRUPTED);
 }
 

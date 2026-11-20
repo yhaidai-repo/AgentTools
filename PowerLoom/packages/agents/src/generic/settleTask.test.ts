@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it, mock } from "node:test";
 import type { RunHandoff } from "@powerloom/core";
-import { agentRun, localItem, type PowerLoomDb } from "@powerloom/db";
+import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { fakePowerLoom } from "../outputs/fakePowerLoom";
+import { fakeTaskStatusApi, routedFetch } from "../tasks/fakeTaskStatusApi";
 import type { ResultDraft } from "../result/models/ResultDraft";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import { decideSettlement, settleTask, unfinishedReason, type SettlementInput } from "./settleTask";
@@ -162,11 +163,10 @@ describe("decideSettlement", () => {
 
 const OPEN = ["open", "in-progress", "blocked", "draft"];
 
-// The items by id with their status, the task's own row, and what the settlement writes: each select answers from the items
-// whose ids its predicate names (the task itself never counts, as the queries leave it out).
+// The items by id with their status and the task's own row: each select answers from the items whose ids its predicate names (the
+// task itself never counts, as the queries leave it out). What the settlement writes goes to PowerLoom's API, recorded in `calls`.
 function settlingDb(task: Record<string, unknown>, statuses: Record<string, string>) {
   const dialect = new PgDialect();
-  const writes: { table: unknown; changes: Record<string, unknown> }[] = [];
   const named = (predicate: never) => dialect.sqlToQuery(predicate).params.filter((param): param is string => typeof param === "string" && param in statuses);
   const rowsOf = (shape: Record<string, unknown> | undefined, predicate: never) => {
     if (!shape) {
@@ -183,16 +183,12 @@ function settlingDb(task: Record<string, unknown>, statuses: Record<string, stri
 
       return Object.assign(Promise.resolve(rows), { orderBy: async () => rows });
     } }) }),
-    update: (table: unknown) => ({ set: (changes: Record<string, unknown>) => ({ where: async () => {
-      writes.push({ table, changes });
-    } }) }),
-    insert: () => ({ values: async () => undefined }),
-    transaction: async (work: (tx: unknown) => Promise<void>) => work(db),
   } as unknown as PowerLoomDb;
+  const api = fakeTaskStatusApi();
 
-  mock.method(globalThis, "fetch", fakePowerLoom({ results: [{ ids: ["Q-26885-001"], created: [true] }] }).fetcher);
+  mock.method(globalThis, "fetch", routedFetch(api.fetcher, fakePowerLoom({ results: [{ ids: ["Q-26885-001"], created: [true] }] }).fetcher));
 
-  return { db, deps: { db, powerloomUrl: "http://powerloom.test" }, writes };
+  return { db, deps: { db, powerloomUrl: "http://powerloom.test" }, calls: api.calls };
 }
 
 const TASK = { id: "XT-26885-004", status: "in-progress", data: {}, heldBy: [] } as never;
@@ -202,15 +198,12 @@ describe("settleTask", () => {
   afterEach(() => mock.restoreAll());
 
   it("puts a task back to open without a hold when everything its run named is done already", async () => {
-    const { deps, writes } = settlingDb(TASK, { "HT-26885-003": "done" });
+    const { deps, calls } = settlingDb(TASK, { "HT-26885-003": "done" });
 
     const settled = await settleTask(deps, TASK, 7, { outcome: "success", result: result("blocked", "Waiting for HT-26885-003", ["HT-26885-003"]), writers: [] });
 
-    const items = writes.filter((write) => write.table === localItem).map((write) => write.changes);
-
     assert.deepEqual(settled, { kind: "release", closed: ["HT-26885-003"] });
-    assert.deepEqual(items.map((changes) => changes.status ?? changes.heldBy), ["open", []]);
-    assert.equal(writes.some((write) => write.table === agentRun), true);
+    assert.deepEqual(calls, [{ action: "settle", taskId: "XT-26885-004", body: { kind: "release", runId: 7, ids: ["HT-26885-003"], reason: null } }]);
   });
 
   it("waits only for a writer's items that are still open, and for none once all are closed", async () => {
@@ -228,35 +221,28 @@ describe("settleTask", () => {
   const BLOCKED_RESULT = result("blocked", "Blocked: lacks the deployed pin\n\n- the deployed PVS pin");
 
   it("asks a question for a run blocked with nothing to wait for, and waits for it (KI-016)", async () => {
-    const { deps, writes } = settlingDb(TASK, { "Q-26885-001": "open" });
+    const { deps, calls } = settlingDb(TASK, { "Q-26885-001": "open" });
 
     const settled = await settleTask(deps, TASK, 7, { outcome: "success", result: BLOCKED_RESULT, writers: [] });
 
-    const held = writes.filter((write) => write.table === localItem).map((write) => write.changes);
-
     assert.equal(settled.kind, "ask");
-    assert.equal(held.some((changes) => changes.status === "blocked"), false);
-    assert.equal(held.some((changes) => JSON.stringify(changes.heldBy ?? []).includes("waiting for Q-26885-001")), true);
+    assert.deepEqual(calls, [{ action: "settle", taskId: "XT-26885-004", body: { kind: "wait", runId: 7, ids: ["Q-26885-001"], reason: "It lacks facts to go on" } }]);
   });
 
   it("goes on with the assumption at once on an Auto flow: the question is answered and the task is released (KI-011)", async () => {
     const auto = { ...(TASK as object), data: { runConfig: { approval: "auto" } } } as never;
-    const { deps, writes } = settlingDb(auto, { "Q-26885-001": "answered" });
+    const { deps, calls } = settlingDb(auto, { "Q-26885-001": "answered" });
 
     await settleTask(deps, auto, 7, { outcome: "success", result: BLOCKED_RESULT, writers: [] });
 
-    const items = writes.filter((write) => write.table === localItem).map((write) => write.changes);
-
-    assert.equal(items.some((changes) => changes.status === "blocked"), false);
-    assert.equal(items.some((changes) => changes.status === "open"), true);
-    assert.equal(items.some((changes) => Array.isArray(changes.heldBy) && changes.heldBy.length === 0), true);
+    assert.deepEqual(calls, [{ action: "settle", taskId: "XT-26885-004", body: { kind: "release", runId: 7, ids: ["Q-26885-001"], reason: null } }]);
   });
 
   it("still blocks a run that ended without a result", async () => {
-    const { deps, writes } = settlingDb(TASK, {});
+    const { deps, calls } = settlingDb(TASK, {});
 
     await settleTask(deps, TASK, 7, { outcome: "success", result: null, writers: [] });
 
-    assert.equal(writes.some((write) => write.table === localItem && write.changes.status === "blocked"), true);
+    assert.deepEqual(calls.map((call) => [call.action, call.body.outcome, call.body.reason]), [["end", "blocked", "The run ended without a result. Re-run it."]]);
   });
 });

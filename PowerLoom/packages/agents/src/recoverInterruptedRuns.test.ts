@@ -1,27 +1,62 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { agentRun, localItem, type PowerLoomDb } from "@powerloom/db";
-import { recoverInterruptedRuns } from "./recoverInterruptedRuns";
+import { afterEach, describe, it, mock } from "node:test";
+import { recoverInterruptedRuns, recoverInterruptedRunsWithRetry } from "./recoverInterruptedRuns";
+import { fakeTaskStatusApi } from "./tasks/fakeTaskStatusApi";
 
-// A run left `running` by a crash or restart would keep an execution "running" for ever (KI-013): the runner closes it at start.
+// A run left `running` by a crash or restart would keep an execution "running" for ever (KI-013): the runner has PowerLoom close
+// it at start (the status change and the history are PowerLoom's: its tests read them back).
 describe("recoverInterruptedRuns", () => {
-  it("fails the runs left running and puts their tasks back to open with the reason", async () => {
-    const writes: { table: unknown; value: Record<string, unknown> }[] = [];
-    const db = {
-      update: (table: unknown) => ({ set: (value: Record<string, unknown>) => ({ where: () => {
-        writes.push({ table, value });
+  afterEach(() => mock.restoreAll());
 
-        return Object.assign(Promise.resolve(undefined), { returning: async () => [{ id: 6769 }] });
-      } }) }),
-      select: () => ({ from: () => ({ where: async () => [{ id: "RT-1-001" }] }) }),
-      insert: () => ({ values: async () => undefined }),
-      transaction: async (work: (tx: unknown) => Promise<void>) => work(db),
-    } as unknown as PowerLoomDb;
+  it("asks PowerLoom to recover the runs left running, except the tasks running now, and returns the tasks put back", async () => {
+    const api = fakeTaskStatusApi({ recovered: ["RT-1-001"] });
 
-    const released = await recoverInterruptedRuns(db);
+    mock.method(globalThis, "fetch", api.fetcher);
+
+    const released = await recoverInterruptedRuns("http://powerloom.test", new Set(["AT-1-002", "AT-1-002"]));
 
     assert.deepEqual(released, ["RT-1-001"]);
-    assert.deepEqual(writes.filter((write) => write.table === agentRun).map((write) => [write.value.outcome, typeof write.value.error]), [["failed", "string"]]);
-    assert.equal(writes.some((write) => write.table === localItem && write.value.status === "open"), true);
+    assert.deepEqual(api.calls, [{ action: "recover-interrupted", taskId: null, body: { liveTaskIds: ["AT-1-002"] } }]);
+  });
+
+  it("recovers every run at a cold start", async () => {
+    const api = fakeTaskStatusApi();
+
+    mock.method(globalThis, "fetch", api.fetcher);
+
+    assert.deepEqual(await recoverInterruptedRuns("http://powerloom.test"), []);
+    assert.deepEqual(api.calls.map((call) => call.body), [{ liveTaskIds: [] }]);
+  });
+
+  it("is retried with a growing pause while PowerLoom does not answer, and gives up after five attempts without throwing", async () => {
+    const pauses: number[] = [];
+    let calls = 0;
+
+    mock.method(globalThis, "fetch", async () => {
+      calls++;
+
+      throw new TypeError("fetch failed");
+    });
+    mock.method(console, "error", () => undefined);
+
+    assert.deepEqual(await recoverInterruptedRunsWithRetry("http://powerloom.test", [], async (ms) => { pauses.push(ms); }), []);
+    assert.equal(calls, 5);
+    assert.deepEqual(pauses, [1000, 2000, 4000, 8000]);
+  });
+
+  it("returns what the first answer recovered once PowerLoom is up", async () => {
+    const api = fakeTaskStatusApi({ recovered: ["RT-1-001"] });
+    let refused = 1;
+
+    mock.method(globalThis, "fetch", async (input: Request) => {
+      if (refused-- > 0) {
+        throw new TypeError("fetch failed");
+      }
+
+      return api.fetcher(input);
+    });
+    mock.method(console, "error", () => undefined);
+
+    assert.deepEqual(await recoverInterruptedRunsWithRetry("http://powerloom.test", [], async () => undefined), ["RT-1-001"]);
   });
 });

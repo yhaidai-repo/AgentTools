@@ -11,7 +11,7 @@ const RAW_WRITE = /\b(?:sql|query|execute)\s*(?:<[^>]*>)?\s*\(?\s*[`"'](?:\s*--[
 const COLLECTION_VARIABLE = /(\w+)\s*(?::[^=;\n]*)?=\s*new (?:Map|Set|WeakMap|WeakSet)\b/g;
 
 // Where runtime code lives, relative to the repository root: PowerLoom's packages, apps and scripts, and the sibling libraries it runs.
-const RUNTIME_FOLDERS = ["PowerLoom/packages", "PowerLoom/apps", "PowerLoom/scripts", "PowerLoom/tools", "AgentConfig", "AgentRuntime", "AgentUsage"];
+export const RUNTIME_FOLDERS = ["PowerLoom/packages", "PowerLoom/apps", "PowerLoom/scripts", "PowerLoom/tools", "AgentConfig", "AgentRuntime", "AgentUsage"];
 
 // The drizzle tables PowerLoom's schema declares: a write is an `.insert`, `.update` or `.delete` call on one of them.
 export function schemaTables(root: string): string[] {
@@ -53,11 +53,11 @@ function isCollection(receiver: string, source: string): boolean {
   return name !== "" && collections.has(name);
 }
 
-function withoutComments(source: string): string {
+export function withoutComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/[^\n]*/g, "$1");
 }
 
-function sourceFiles(folder: string): string[] {
+export function sourceFiles(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
     if (entry.isDirectory()) {
       return SKIPPED_FOLDERS.has(entry.name) ? [] : sourceFiles(join(folder, entry.name));

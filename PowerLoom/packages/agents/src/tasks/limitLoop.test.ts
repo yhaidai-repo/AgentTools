@@ -1,18 +1,21 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { it } from "node:test";
+import { afterEach, it, mock } from "node:test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import type { AgentDefinition } from "@agenttools/config";
 import type { PowerLoomDb } from "@powerloom/db";
 import { depsOf, fakeConfig } from "../limits/fakes";
 import { endTask } from "./endTask";
+import { fakeTaskStatusApi } from "./fakeTaskStatusApi";
 import { isLimitLoop } from "./limitLoop";
 
 // The task's run history in a real database (the tables as the query reads them), so the streak is cut by the query itself.
 const databaseUrl = process.env.POWERLOOM_ACCESS_TEST_DATABASE_URL;
 const agent = { id: "planning", model: { provider: "openai-codex", model: "m" }, budgets: { dailyUsd: 5, perRunUsd: 1 }, options: {} } as unknown as AgentDefinition;
 const idle = { runtimes: { get: () => ({ subscriptionUsage: async () => ({ windows: [] }) }) }, usageStore: { latestSubscription: async () => [] } };
+
+afterEach(() => mock.restoreAll());
 
 it("counts the limit streak from the task's last success or Re-run, in the database", { skip: !databaseUrl }, async () => {
   const target = new URL(databaseUrl!);
@@ -29,7 +32,6 @@ it("counts the limit streak from the task's last success or Re-run, in the datab
     await admin.query(`create schema ${namespace}`);
     await pool.query("create table agent_run(id bigint primary key, item_id text, outcome text not null, started_at timestamptz not null, ended_at timestamptz)");
     await pool.query("create table status_history(id bigserial primary key, entity_kind text not null, entity_id text not null, from_status text, to_status text not null, at timestamptz not null default now(), actor text not null, run_id bigint)");
-    await pool.query("create table local_item(id text primary key, status text not null, held_by jsonb not null default '[]', attempts int not null default 0, updated_at timestamptz, closed_at timestamptz)");
 
     const db = drizzle(pool) as unknown as PowerLoomDb;
     const minute = (offset: number) => new Date(Date.UTC(2026, 10, 10, 10, offset));
@@ -64,23 +66,22 @@ it("counts the limit streak from the task's last success or Re-run, in the datab
     assert.equal(await isLimitLoop(db, "T-failed"), false);
 
     // The ending of a task: the fourth limit stop in a row is a failure and still holds the provider; the third is not.
-    await pool.query("insert into local_item(id, status) values ('T-four', 'in-progress'), ('T-three', 'in-progress')");
-
+    const api = fakeTaskStatusApi();
     const { config, saved } = fakeConfig();
+
+    mock.method(globalThis, "fetch", api.fetcher);
+
     const resetsAt = new Date(Date.now() + 3_600_000);
-    const stopped = (task: string) => endTask(depsOf({ db, config, ...idle }), agent, { id: task, attempts: 0 } as never, { runId: 1, outcome: "rate-limited", error: "limit", costUsd: 0, rateLimitResetsAt: resetsAt });
+    const stopped = (task: string) => endTask(depsOf({ db, config, powerloomUrl: "http://powerloom.test", ...idle }), agent, { id: task, attempts: 0 } as never, { runId: 1, outcome: "rate-limited", error: "limit", costUsd: 0, rateLimitResetsAt: resetsAt });
 
     await stopped("T-three");
 
-    assert.equal((await pool.query("select attempts, status from local_item where id = 'T-three'")).rows[0].attempts, 0);
+    assert.deepEqual(api.calls.map((call) => [call.taskId, call.body.outcome]), [["T-three", "released"]]);
     assert.ok(saved.global.providerLimits?.["openai-codex"]);
 
     await stopped("T-four");
 
-    const four = (await pool.query("select attempts, status from local_item where id = 'T-four'")).rows[0];
-
-    assert.equal(four.attempts, 1);
-    assert.equal(four.status, "open");
+    assert.deepEqual(api.calls.slice(1).map((call) => [call.taskId, call.body.outcome]), [["T-four", "failed"]]);
     assert.ok(saved.global.providerLimits?.["openai-codex"]);
   } finally {
     await admin.query(`drop schema if exists ${namespace} cascade`).finally(() => Promise.all([admin.end(), pool.end()]));

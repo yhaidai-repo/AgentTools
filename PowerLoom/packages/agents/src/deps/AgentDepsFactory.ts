@@ -97,7 +97,7 @@ export class AgentDepsFactory {
       captureRules,
       vaults: { root: env.vaultsRoot, writer: (vault: string) => docsVaultOf(new VaultWriter(`${env.vaultsRoot}/${vault}`)) },
       accessLog: new DataAccessLog(db),
-      outside: { log: new DataAccessLog(db), requests: new AccessRequests(db) },
+      outside: { log: new DataAccessLog(db), requests: new AccessRequests(env.powerloomUrl) },
       powerloomUrl: env.powerloomUrl,
     };
   }

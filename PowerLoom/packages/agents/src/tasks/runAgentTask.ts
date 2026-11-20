@@ -33,7 +33,7 @@ export async function runAgentTask(deps: AgentDeps, job: AgentRunJob): Promise<A
   try {
     return await runChecked(deps, job.agentId, task);
   } catch (error) {
-    await failAfterError(deps.db, task, await maxFailuresFor(deps, job.agentId), error);
+    await failAfterError(deps, task, await maxFailuresFor(deps, job.agentId), error);
     throw error;
   }
 }
@@ -43,7 +43,7 @@ async function runChecked(deps: AgentDeps, agentId: string, task: ItemRow): Prom
   const start = await startDecision(context, agentId, task);
 
   if (!start.allowed) {
-    await releaseTask(deps.db, task, start.reason);
+    await releaseTask(deps.powerloomUrl, task, start.reason);
 
     return null;
   }
@@ -64,7 +64,7 @@ async function runReserved(deps: AgentDeps, context: TaskContext, agentId: strin
 
   if (inputProblem) {
     console.log(`${agentId} ${task.id}: ${inputProblem}`);
-    await blockTask(deps.db, task, inputProblem, undefined);
+    await blockTask(deps.powerloomUrl, task, inputProblem, undefined);
 
     return null;
   }
@@ -75,7 +75,7 @@ async function runReserved(deps: AgentDeps, context: TaskContext, agentId: strin
 
   if (notConnected) {
     console.log(`${agentId} ${task.id}: ${notConnected}`);
-    await blockTask(deps.db, task, notConnected, undefined);
+    await blockTask(deps.powerloomUrl, task, notConnected, undefined);
 
     return null;
   }

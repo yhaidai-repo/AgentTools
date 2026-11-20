@@ -1,0 +1,129 @@
+using System.Net;
+using Alba;
+using PowerLoom.Features.Tasks.SettleTask.Models;
+using PowerLoom.Persistence.Enums;
+
+namespace PowerLoom.Api.Tests.Tasks;
+
+// A committed run settles its task through POST /api/tasks/{id}/settle (single write API, stage 2): it waits (data.dependsOn, the
+// hold and the run's line), is released, or keeps what a budget stop waits for; a repeat writes nothing twice.
+[Collection(PowerLoomCollection.Name)]
+public sealed class SettleTaskTests(PowerLoomHost host)
+{
+    [Fact]
+    public async Task A_task_that_waits_goes_back_to_open_with_its_dependencies_hold_and_run_line_and_a_repeat_changes_nothing()
+    {
+        var seed = new StatusEndpointSeed(host, 64111);
+
+        await seed.SeedPbiAsync();
+        await seed.AddTaskAsync("001", ItemStatus.InProgress, data: """{"keep":"yes","dependsOn":["Q-1"]}""");
+        await seed.AddOpenQuestionAsync();
+
+        var runId = await seed.AddRunAsync("001");
+        var request = new { kind = "wait", runId, ids = new[] { "Q-2", "Q-1" }, reason = "It lacks facts to go on" };
+        var settled = await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", request);
+        var repeated = await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", request);
+        var task = await seed.LoadTaskAsync("001");
+        var history = (await seed.HistoryAsync(seed.Id("001"))).Single();
+
+        Assert.True(settled.Applied);
+        Assert.False(repeated.Applied);
+        Assert.Equal(ItemStatus.Open, task.Status);
+        Assert.Contains("\"dependsOn\": [\"Q-1\", \"Q-2\"]", task.Data);
+        Assert.Contains("\"keep\": \"yes\"", task.Data);
+        Assert.Equal("""["It lacks facts to go on: waiting for Q-2, Q-1"]""", task.HeldBy);
+        Assert.Contains("It lacks facts to go on: waiting for Q-2, Q-1", await seed.RunOutputsAsync(runId));
+        Assert.Equal(("agent-runner", null), (history.Actor, history.RunId));
+        Assert.Equal(PipelineStatus.InProgress, await seed.PbiStatusAsync());
+        Assert.Empty(await seed.PbiHistoryActorsAsync());
+    }
+
+    [Fact]
+    public async Task A_late_settlement_of_an_earlier_run_leaves_the_task_handed_out_again()
+    {
+        var seed = new StatusEndpointSeed(host, 64116);
+
+        await seed.SeedPbiAsync();
+        await seed.AddTaskAsync("001", ItemStatus.InProgress);
+
+        var first = await seed.AddRunAsync("001");
+
+        await seed.AddRunAsync("001");
+
+        var settled = await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", new { kind = "wait", runId = first, ids = new[] { "Q-9" } });
+
+        Assert.False(settled.Applied);
+        Assert.Equal((ItemStatus.InProgress, "[]"), ((await seed.LoadTaskAsync("001")).Status, (await seed.LoadTaskAsync("001")).HeldBy));
+    }
+
+    [Fact]
+    public async Task A_wait_without_a_reason_says_waiting_for_the_items()
+    {
+        var seed = new StatusEndpointSeed(host, 64112);
+
+        await seed.SeedPbiAsync();
+        await seed.AddTaskAsync("001", ItemStatus.InProgress);
+        await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", new { kind = "wait", ids = new[] { "Q-9" } });
+
+        Assert.Equal("""["Waiting for Q-9"]""", (await seed.LoadTaskAsync("001")).HeldBy);
+    }
+
+    [Fact]
+    public async Task A_release_opens_the_task_without_a_hold_and_tells_the_run()
+    {
+        var seed = new StatusEndpointSeed(host, 64113);
+
+        await seed.SeedPbiAsync();
+        await seed.AddTaskAsync("001", ItemStatus.InProgress, heldBy: """["old"]""");
+
+        var runId = await seed.AddRunAsync("001");
+
+        await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", new { kind = "release", runId, ids = new[] { "Q-3" } });
+
+        var task = await seed.LoadTaskAsync("001");
+
+        Assert.Equal((ItemStatus.Open, "[]"), (task.Status, task.HeldBy));
+        Assert.Contains("Nothing to wait for: Q-3 closed already; the task runs again", await seed.RunOutputsAsync(runId));
+    }
+
+    [Fact]
+    public async Task A_budget_stop_keeps_its_dependencies_without_changing_the_status()
+    {
+        var seed = new StatusEndpointSeed(host, 64114);
+
+        await seed.SeedPbiAsync();
+        await seed.AddTaskAsync("001", ItemStatus.InProgress, data: """{"dependsOn":["Q-1"]}""");
+        await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", new { kind = "budget", ids = new[] { "Q-1", "Q-4" } });
+
+        var task = await seed.LoadTaskAsync("001");
+
+        Assert.Equal(ItemStatus.InProgress, task.Status);
+        Assert.Contains("\"dependsOn\": [\"Q-1\", \"Q-4\"]", task.Data);
+        Assert.Empty(await seed.HistoryAsync(seed.Id("001")));
+    }
+
+    [Fact]
+    public async Task A_task_that_is_not_in_progress_is_left_alone_and_a_settlement_with_no_items_or_task_is_refused()
+    {
+        var seed = new StatusEndpointSeed(host, 64115);
+
+        await seed.SeedPbiAsync();
+        await seed.AddTaskAsync("001", ItemStatus.Blocked, heldBy: """["by a person"]""");
+
+        var settled = await seed.PostAsync<SettledTask>($"/api/tasks/{seed.Id("001")}/settle", new { kind = "wait", ids = new[] { "Q-1" } });
+
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(new { kind = "wait", ids = Array.Empty<string>() }).ToUrl($"/api/tasks/{seed.Id("001")}/settle");
+            scenario.StatusCodeShouldBe(HttpStatusCode.BadRequest);
+        });
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(new { kind = "wait", ids = new[] { "Q-1" } }).ToUrl("/api/tasks/AT-64115-404/settle");
+            scenario.StatusCodeShouldBe(HttpStatusCode.NotFound);
+        });
+
+        Assert.False(settled.Applied);
+        Assert.Equal("""["by a person"]""", (await seed.LoadTaskAsync("001")).HeldBy);
+    }
+}
