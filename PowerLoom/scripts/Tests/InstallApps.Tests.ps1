@@ -336,3 +336,50 @@ Describe 'The next steps' {
         ($said -join "`n") | Should -BeLike '*docker build -t powerloom-sandbox*'
     }
 }
+
+Describe 'The service token' {
+    BeforeEach {
+        $script:EnvFile = Join-Path $TestDrive 'token.env'
+    }
+
+    It 'is generated into an empty line and kept on the next run' {
+        Set-Content -Path $EnvFile -Value "MCP_TOKEN=x`nPOWERLOOM_SERVICE_TOKEN=   # the callers' key`n" -NoNewline
+
+        Initialize-ServiceToken $EnvFile | Out-Null
+        $first = Get-EnvLineValue (Get-Content -Raw $EnvFile) 'POWERLOOM_SERVICE_TOKEN'
+        Initialize-ServiceToken $EnvFile | Out-Null
+
+        $first | Should -Match '^[0-9a-f]{64}$'
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'POWERLOOM_SERVICE_TOKEN' | Should -Be $first
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'MCP_TOKEN' | Should -Be 'x'
+    }
+
+    It 'is added to an .env from before it existed, and never printed' {
+        Set-Content -Path $EnvFile -Value "MCP_TOKEN=x`n" -NoNewline
+
+        $output = Initialize-ServiceToken $EnvFile 6>&1 | Out-String
+
+        $token = Get-EnvLineValue (Get-Content -Raw $EnvFile) 'POWERLOOM_SERVICE_TOKEN'
+        $token | Should -Match '^[0-9a-f]{64}$'
+        $output | Should -Not -BeLike "*$token*"
+    }
+
+    It 'becomes the bearer header of a script, none without a token' {
+        Set-Content -Path $EnvFile -Value "POWERLOOM_SERVICE_TOKEN=abc`n" -NoNewline
+        (Get-ServiceTokenHeaders $EnvFile).Authorization | Should -Be 'Bearer abc'
+
+        Set-Content -Path $EnvFile -Value "POWERLOOM_SERVICE_TOKEN=`n" -NoNewline
+        (Get-ServiceTokenHeaders $EnvFile).Count | Should -Be 0
+    }
+
+    It 'reads the first env file of COMPOSE_ENV_FILES for a deployment' {
+        $env:COMPOSE_ENV_FILES = (Join-Path $TestDrive 'flowdev.env') + ',other.env'
+
+        try {
+            Get-DeploymentEnvFile | Should -Be (Join-Path $TestDrive 'flowdev.env')
+        }
+        finally {
+            Remove-Item Env:COMPOSE_ENV_FILES
+        }
+    }
+}

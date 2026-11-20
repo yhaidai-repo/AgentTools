@@ -459,3 +459,40 @@ Describe 'Always targeting the project of this folder' {
         { Assert-ComposeProject } | Should -Throw '*expected powerloom-flowdev*'
     }
 }
+
+Describe 'The service token at a deployment' {
+    BeforeEach {
+        $script:WithApi = $true; $script:WithRunner = $false; $script:Force = $false
+    }
+
+    It 'refuses a new API alone while the running runner has no token' {
+        Mock Test-RunnerHasServiceToken { $false }
+
+        { Assert-RunnerCanKeepWorking } | Should -Throw '*-WithRunner*'
+    }
+
+    It 'allows it with -WithRunner, with -Force, or when the runner has the token' -ForEach @(
+        @{ Runner = $true; Force = $false; Has = $false }
+        @{ Runner = $false; Force = $true; Has = $false }
+        @{ Runner = $false; Force = $false; Has = $true }
+    ) {
+        $script:WithRunner = $Runner; $script:Force = $Force
+        Mock Test-RunnerHasServiceToken { $Has }
+
+        { Assert-RunnerCanKeepWorking } | Should -Not -Throw
+    }
+
+    It 'is generated before the first compose call of deploy-web.ps1' {
+        $text = Get-Content -Raw (Join-Path $PSScriptRoot '..' 'deploy-web.ps1')
+
+        $text.IndexOf('Initialize-ServiceToken (Get-DeploymentEnvFile)') | Should -BeGreaterThan 0
+        $text.IndexOf('Initialize-ServiceToken (Get-DeploymentEnvFile)') | Should -BeLessThan $text.IndexOf('    Assert-ComposeProject')
+    }
+
+    It 'is generated before install.ps1 starts the stack' {
+        $text = Get-Content -Raw (Join-Path $PSScriptRoot '..' 'install.ps1')
+
+        $text.IndexOf("`nInitialize-ServiceToken `$EnvFile") | Should -BeGreaterThan 0
+        $text.IndexOf("`nInitialize-ServiceToken `$EnvFile") | Should -BeLessThan $text.IndexOf("`nStart-Stack")
+    }
+}

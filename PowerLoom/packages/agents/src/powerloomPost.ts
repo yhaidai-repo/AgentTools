@@ -1,3 +1,4 @@
+import { withServiceToken } from "@powerloom/client";
 import type { PowerLoomAnswer } from "./models/PowerLoomAnswer";
 
 // The one way an agent run posts to PowerLoom's API (`/api/vaults/{vault}/<route>`): the fact proposal, the vault review's fact changes, the
@@ -10,7 +11,7 @@ export function postPowerLoom<T>(powerloomUrl: string, vault: string, route: str
 // The same for any route of the API under `powerloomUrl` (no leading slash in `path`) and either write method.
 export async function callPowerLoom<T>(powerloomUrl: string, method: "POST" | "PUT", path: string, body: unknown, fetcher: typeof fetch = fetch): Promise<PowerLoomAnswer<T>> {
   try {
-    const response = await fetcher(`${powerloomUrl}/${path}`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const response = await withServiceToken(fetcher)(`${powerloomUrl}/${path}`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
     return response.ok ? { ok: true, value: (await response.json()) as T } : { ok: false, error: await problemText(response), status: response.status };
   } catch (error) {

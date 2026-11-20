@@ -1,4 +1,5 @@
 BeforeAll {
+    . (Join-Path $PSScriptRoot '..' 'Deployment.Apps.ps1')
     $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..' 'install.ps1'), [ref]$null, [ref]$null)
     foreach ($definition in $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
         . ([scriptblock]::Create($definition.Extent.Text))
@@ -19,6 +20,7 @@ Describe 'Required installer vault outcomes' {
             $script:attempts.Add($path)
             if ($outcomes[$path] -ne 200) { throw (New-HttpFailure $outcomes[$path]) }
         }
+        Mock Get-ServiceTokenHeaders { @{ Authorization = 'Bearer synthetic' } }
         Mock Set-Providers {}
         Mock Show-NextSteps {}
     }
@@ -26,6 +28,10 @@ Describe 'Required installer vault outcomes' {
         Complete-Installation 'http://synthetic.invalid' @('/vaults/a', '/vaults/b')
         $attempts.Count | Should -Be 2
         Should -Invoke Show-NextSteps -Exactly -Times 1
+    }
+    It 'sends the service token with the vault creation' {
+        Complete-Installation 'http://synthetic.invalid' @('/vaults/a')
+        Should -Invoke Invoke-RestMethod -ParameterFilter { $Headers.Authorization -eq 'Bearer synthetic' } -Exactly -Times 1
     }
     It 'explicitly accepts an already existing vault on retry' {
         $outcomes['/vaults/a'] = 409

@@ -79,6 +79,7 @@ services:
       SQL_LOCAL_MEMORY_MB: ${SQL_LOCAL_MEMORY_MB:-}  # the default of Configuration → Data → Local SQL servers
       MCP_IDLE_MINUTES: ${MCP_IDLE_MINUTES:-}
       POWERLOOM_URL: http://powerloom:8080  # … and takes the one callback per run
+      POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
       # The agents' sandboxes (the `sandbox` profile). Every shell command of an agent (Claude and Codex Bash, GSD's) runs in its run's
       # sandbox, never in this container: both set, or a run with the shell grant has no shell (it fails closed) and no sandbox tools.
       # URL: http://sandbox:3300
@@ -142,6 +143,7 @@ services:
       CONTINUE_LAUNCHER: ${CONTINUE_LAUNCHER:-claude-desktop}  # the agent app chats open in (model agnostic)
       VAULTS_EXCLUDE: ${VAULTS_EXCLUDE:-powerloom-backlog}
       POWERLOOM_URL: http://powerloom:8080  # the trash actions; more features follow the delivery plan
+      POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
       TELEMETRY_INTERNAL_URL: ${OTEL_EXPORTER_OTLP_ENDPOINT:+http://telemetry:18888}
       # Legacy Grafana URL/port values keep existing installations on the same local address.
       TELEMETRY_URL: ${TELEMETRY_URL:-${GRAFANA_URL:-http://127.0.0.1:${TELEMETRY_PORT:-${GRAFANA_PORT:-3200}}}}
@@ -170,6 +172,7 @@ services:
     environment:
       DATABASE_URL: *db-url
       POWERLOOM_URL: http://powerloom:8080  # the flow commands write through PowerLoom, as the web does
+      POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
       WEB_URL: ${WEB_URL-http://127.0.0.1:${WEB_PORT:-3100}}  # the Management app (web) as the browser sees it: task, run, agent and PBI links
       CONFIG_URL: ${CONFIG_URL-http://127.0.0.1:${CONFIG_PORT:-3130}}  # the Configuration app as the browser sees it: the header link
       VAULTS_DIR: /vaults  # the Vaults dialog offers the folders of the vaults root
@@ -194,6 +197,7 @@ services:
     environment:
       DATABASE_URL: *db-url
       POWERLOOM_URL: http://powerloom:8080  # every settings change goes through PowerLoom, as the web does
+      POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
       VAULT_PATH: ${VAULT_PATH}  # shown on the Settings page
       IMPORT_INBOX_PATH: ${IMPORT_INBOX_PATH:-./import-inbox}  # shown in Settings; only PowerLoom reads the folder
       VAULTS_DIR: /vaults  # Settings adds vaults from here
@@ -230,6 +234,7 @@ services:
       MCP_TOKEN: ${MCP_TOKEN:?set in .env}
       MCP_PORT: "3110"
       POWERLOOM_URL: http://powerloom:8080  # the commands write through PowerLoom, as the web does
+      POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
       # The chat's Confluence tools use the vault's own account (Configuration → Integrations); these three are only the
       # fallback of a vault that has saved none yet.
       CONFLUENCE_EMAIL: ${CONFLUENCE_EMAIL:-}
@@ -433,6 +438,10 @@ services:
       context: .
     environment:
       ConnectionStrings__PowerLoom: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      # Writes need this token (Authorization: Bearer); GET, /health and the OAuth return pages stay open. Enforce=false is the
+      # rollout switch (POWERLOOM_SERVICE_TOKEN_ENFORCE=false in .env) that lets every write through again.
+      ServiceToken__Value: ${POWERLOOM_SERVICE_TOKEN:?set in .env}
+      ServiceToken__Enforce: ${POWERLOOM_SERVICE_TOKEN_ENFORCE:-true}
       Vaults__Root: /vaults
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # logs, metrics and traces to Aspire Dashboard; empty = off
       TELEMETRY_INTERNAL_URL: ${OTEL_EXPORTER_OTLP_ENDPOINT:+http://telemetry:18888}

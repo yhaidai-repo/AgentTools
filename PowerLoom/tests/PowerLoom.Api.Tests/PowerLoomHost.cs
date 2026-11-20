@@ -1,7 +1,9 @@
+using PowerLoom.Api.Tests.ServiceToken;
 using PowerLoom.Features.AiProviders;
 using PowerLoom.Infrastructure.ChatLaunch;
 using PowerLoom.Infrastructure.LocalBranches;
 using Alba;
+using Microsoft.AspNetCore.Hosting;
 using JasperFx.CodeGeneration;
 using JasperFx.CommandLine;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +34,10 @@ namespace PowerLoom.Api.Tests;
 public sealed class PowerLoomHost : IAsyncLifetime
 {
     public const string Vault = "test-vault";
+
+    // The service token the host enforces; every scenario sends it unless it carries AnonymousMarker (the token tests).
+    public const string ServiceToken = "test-service-token";
+    public const string AnonymousMarker = "X-Test-Anonymous";
 
     // The vaults root as the PC would see it (written into new vaults' files and chat links).
     public const string HostRoot = "D:/pc/vaults";
@@ -72,6 +78,7 @@ public sealed class PowerLoomHost : IAsyncLifetime
         Environment.SetEnvironmentVariable("Vaults__HostRoot", HostRoot);
         Environment.SetEnvironmentVariable("Vaults__TemplateHome", WriteTemplates());
         Environment.SetEnvironmentVariable("Vaults__Exclude", "powerloom-backlog");
+        Environment.SetEnvironmentVariable("ServiceToken__Value", ServiceToken);
         Environment.SetEnvironmentVariable("Mcp__Url", "http://127.0.0.1:3110/mcp");
         Environment.SetEnvironmentVariable("Mcp__Token", "test-token");
         Environment.SetEnvironmentVariable("Backlog__Root", BacklogRoot);
@@ -100,6 +107,7 @@ public sealed class PowerLoomHost : IAsyncLifetime
     // The tests' own message, handler and cron lines; production ships no cron source until the features arrive.
     private static void AddProbes(IServiceCollection services)
     {
+        services.AddSingleton<IStartupFilter>(new ServiceTokenForTests());
         services.AddSingleton<ProbeLog>();
         services.AddSingleton<FakeVaultCapture>();
         services.AddSingleton<FakeAdoClientFactory>();

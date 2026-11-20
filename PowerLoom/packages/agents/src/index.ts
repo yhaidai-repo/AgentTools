@@ -1,6 +1,7 @@
 // First: it patches dns.lookup for the hosts' containers (no IPv6 route), before any client is created.
 import "./deps/preferIpv4";
 
+export { withServiceToken } from "@powerloom/client";
 export { AgentRunSession } from "./AgentRunSession";
 export { recoverInterruptedRuns, recoverInterruptedRunsWithRetry } from "./recoverInterruptedRuns";
 export { hasPromptFile, loadAgentPrompt, loadPrompt } from "./prompts";

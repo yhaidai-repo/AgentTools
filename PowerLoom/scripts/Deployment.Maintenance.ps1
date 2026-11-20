@@ -62,7 +62,35 @@ function Start-InstalledApps {
     Invoke-Compose (@('up', '-d', '--no-deps') + $services)
 }
 
+# True when no runner container is running, or the running one has POWERLOOM_SERVICE_TOKEN (its value is only tested, never shown).
+function Test-RunnerHasServiceToken {
+    $running = docker compose ps -q --status running agent-runner
+
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Could not list the running agent-runner (docker compose ps failed); the token check needs it.'
+    }
+
+    if (-not $running) {
+        return $true
+    }
+
+    docker compose exec -T agent-runner sh -c 'test -n "$POWERLOOM_SERVICE_TOKEN"' 2>$null | Out-Null
+
+    return $LASTEXITCODE -eq 0
+}
+
+# A new API refuses the writes of a runner that was started before the token existed (every callback and outputs commit would
+# get a 401), so the API is not recreated alone while the running runner lacks the token: -WithRunner recreates both, -Force accepts it.
+function Assert-RunnerCanKeepWorking {
+    if (-not $WithApi -or $WithRunner -or $Force -or (Test-RunnerHasServiceToken)) {
+        return
+    }
+
+    throw 'API NOT recreated: the running agent-runner has no POWERLOOM_SERVICE_TOKEN yet, and the new API would refuse its writes. Deploy with -WithRunner (the API and the runner together), or pass -Force to accept it.'
+}
+
 function Update-AppContainers {
+    Assert-RunnerCanKeepWorking
     # Builds are nondisruptive and may take minutes. Never rely on a pre-build run snapshot.
     if ($WithApi) { Invoke-Compose @('build', 'powerloom') }
     Invoke-Compose @('build', 'agent-runner')
