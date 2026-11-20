@@ -1,5 +1,7 @@
 import { join } from "node:path";
 import type { RepoRefReader } from "../models/RepoRefReader";
+import type { RefReaderHooks } from "../models/RefReaderHooks";
+import type { RemoteBranchState } from "../models/RemoteBranchState";
 import type { ResolvedRef } from "../models/ResolvedRef";
 
 type Git = (args: string[], cwd: string) => Promise<string>;
@@ -7,6 +9,9 @@ type Git = (args: string[], cwd: string) => Promise<string>;
 const COMMIT_ID = /^[0-9a-f]{7,40}$/i;
 const FETCHED_PREFIX = "refs/powerloom/heads/";
 const REFETCH_MS = 5 * 60_000;
+const NOT_PUSHED = "local, not pushed";
+const DIVERGED = "local, diverged from origin";
+const UNREACHABLE = "local, remote unreachable";
 
 // Other branches are fetched on demand into refs/powerloom/heads/*, never into the checkout, so a run reading a branch
 // can't move the files another run reads. Blobs of the partial clone download as they are read.
@@ -16,14 +21,18 @@ export class GitRefReader implements RepoRefReader {
   constructor(
     private readonly root: string,
     private readonly git: Git,
+    private readonly hooks: RefReaderHooks = {},
   ) {}
 
   async listBranches(repo: string, filter: string): Promise<string[]> {
-    const output = await this.git(["ls-remote", "--heads", "origin"], this.path(repo));
-    const names = output.split("\n").filter(Boolean).map((line) => line.split("\t")[1].replace("refs/heads/", ""));
+    const local = await this.localOnlyBranches(repo);
+    const remote = await this.remoteBranchNames(repo, local.length > 0);
+    const unpushed = local.filter((name) => !remote.names.includes(name));
+    const note = remote.isReachable ? NOT_PUSHED : UNREACHABLE;
     const wanted = filter.toLowerCase();
+    const matches = (name: string) => name.toLowerCase().includes(wanted);
 
-    return names.filter((name) => name.toLowerCase().includes(wanted)).sort();
+    return [...remote.names.filter(matches), ...unpushed.filter(matches).map((name) => `${name} (${note})`)].sort();
   }
 
   async resolve(repo: string, ref: string): Promise<ResolvedRef> {
@@ -33,9 +42,10 @@ export class GitRefReader implements RepoRefReader {
       return { ref, commit: await this.commitOf(repo, ref) };
     }
 
-    await this.fetchBranch(repo, ref);
+    const pendingImport = (await this.hooks.pendingImport?.(repo, ref)) ?? undefined;
+    const resolved = (await this.isLocalBranch(repo, ref)) ? await this.resolveLocalBranch(repo, ref) : await this.resolveRemoteBranch(repo, ref, pendingImport);
 
-    return { ref, commit: await this.commitOf(repo, `${FETCHED_PREFIX}${ref}`) };
+    return pendingImport ? { ...resolved, pendingImport } : resolved;
   }
 
   async listTree(repo: string, commit: string, path: string): Promise<string[]> {
@@ -63,15 +73,115 @@ export class GitRefReader implements RepoRefReader {
     return this.git(["diff", "--no-color", "--no-ext-diff", "--find-renames", "--unified=3", base, head, "--", ...(path ? [path] : [])], this.path(repo));
   }
 
-  private async fetchBranch(repo: string, branch: string): Promise<void> {
+  // A branch the repo has no local copy of: today's behaviour. A pending import is named in the error, since its commits may be the ones asked for.
+  private async resolveRemoteBranch(repo: string, ref: string, pendingImport?: string): Promise<ResolvedRef> {
+    try {
+      await this.fetchBranch(repo, ref);
+
+      return { ref, commit: await this.commitOf(repo, `${FETCHED_PREFIX}${ref}`) };
+    } catch (error) {
+      throw pendingImport ? new Error(`${(error as Error).message}\nNote on ${ref}: ${pendingImport}`) : error;
+    }
+  }
+
+  // A local branch the remote doesn't have is read as it is; with a remote twin, the one that has the other's commits wins.
+  private async resolveLocalBranch(repo: string, ref: string): Promise<ResolvedRef> {
+    const local = await this.commitOf(repo, `refs/heads/${ref}`);
+    const remote = await this.remoteState(repo, ref);
+
+    if (remote.status === "unreachable") {
+      return { ref, commit: local, note: UNREACHABLE };
+    }
+
+    if (remote.status === "absent") {
+      return { ref, commit: local, note: NOT_PUSHED };
+    }
+
+    return this.newerOf(repo, ref, local, remote.tip);
+  }
+
+  private async newerOf(repo: string, ref: string, local: string, remote: string): Promise<ResolvedRef> {
+    if (remote === local || (await this.isAncestor(repo, local, remote))) {
+      return { ref, commit: remote };
+    }
+
+    if (await this.isAncestor(repo, remote, local)) {
+      return { ref, commit: local, note: NOT_PUSHED };
+    }
+
+    return { ref, commit: local, note: DIVERGED };
+  }
+
+  // Asked fresh every time (a push must not leave "not pushed" stale). "Not found" is ls-remote's exit code 2, whatever the language of git;
+  // any other failure means the remote could not be asked, and the local branch is read as it is.
+  private async remoteState(repo: string, branch: string): Promise<RemoteBranchState> {
+    try {
+      await this.git(["ls-remote", "--exit-code", "--heads", "origin", `refs/heads/${branch}`], this.path(repo));
+      await this.fetchBranch(repo, branch, true);
+    } catch (error) {
+      return this.remoteStateAfterFailure(repo, branch, error);
+    }
+
+    return { status: "tip", tip: await this.commitOf(repo, `${FETCHED_PREFIX}${branch}`) };
+  }
+
+  private async remoteStateAfterFailure(repo: string, branch: string, error: unknown): Promise<RemoteBranchState> {
+    if (!String(error).includes("exit code 2:")) {
+      return { status: "unreachable" };
+    }
+
+    await this.git(["update-ref", "-d", `${FETCHED_PREFIX}${branch}`], this.path(repo)).catch(() => "");
+    this.fetchedAt.delete(`${repo}:${branch}`);
+
+    return { status: "absent" };
+  }
+
+  // The remote's branch names; with local branches to show, a remote that can't be asked is no failure.
+  private async remoteBranchNames(repo: string, hasLocalBranches: boolean): Promise<{ names: string[]; isReachable: boolean }> {
+    try {
+      const output = await this.git(["ls-remote", "--heads", "origin"], this.path(repo));
+
+      return { names: output.split("\n").filter(Boolean).map((line) => line.split("\t")[1].replace("refs/heads/", "")), isReachable: true };
+    } catch (error) {
+      if (!hasLocalBranches) {
+        throw error;
+      }
+
+      return { names: [], isReachable: false };
+    }
+  }
+
+  private async fetchBranch(repo: string, branch: string, isForced = false): Promise<void> {
     const key = `${repo}:${branch}`;
 
-    if (Date.now() - (this.fetchedAt.get(key) ?? 0) < REFETCH_MS) {
+    if (!isForced && Date.now() - (this.fetchedAt.get(key) ?? 0) < REFETCH_MS) {
       return;
     }
 
     await this.git(["fetch", "origin", `+refs/heads/${branch}:${FETCHED_PREFIX}${branch}`], this.path(repo));
     this.fetchedAt.set(key, Date.now());
+  }
+
+  // The repo's default branch is its checkout, reset to origin on refresh: not a local change.
+  private async isLocalBranch(repo: string, branch: string): Promise<boolean> {
+    const exists = await this.git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], this.path(repo)).then(() => true, () => false);
+
+    return exists && branch !== (await this.defaultBranch(repo));
+  }
+
+  private async defaultBranch(repo: string): Promise<string | null> {
+    return this.hooks.defaultBranch?.(repo) ?? (await this.git(["symbolic-ref", "--short", "-q", "HEAD"], this.path(repo)).then((name) => name.trim(), () => null));
+  }
+
+  private async localOnlyBranches(repo: string): Promise<string[]> {
+    const output = await this.git(["for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads/"], this.path(repo));
+    const defaultBranch = await this.defaultBranch(repo);
+
+    return output.split("\n").filter((name) => name && name !== defaultBranch);
+  }
+
+  private isAncestor(repo: string, ancestor: string, descendant: string): Promise<boolean> {
+    return this.git(["merge-base", "--is-ancestor", ancestor, descendant], this.path(repo)).then(() => true, noAncestry);
   }
 
   private async commitOf(repo: string, ref: string): Promise<string> {
@@ -101,6 +211,15 @@ function treeEntryName(line: string): string {
 function noMatches(error: unknown): string {
   if (String(error).includes("exit code 1")) {
     return "";
+  }
+
+  throw error;
+}
+
+// merge-base --is-ancestor exits with 1 when it is not an ancestor; any other failure is a real one.
+function noAncestry(error: unknown): boolean {
+  if (String(error).includes("exit code 1:")) {
+    return false;
   }
 
   throw error;
