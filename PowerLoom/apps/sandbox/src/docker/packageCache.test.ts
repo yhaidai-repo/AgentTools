@@ -29,6 +29,7 @@ test("a command reads the cache read-only and offline; a restore writes it throu
   assert.deepEqual(sandbox.HostConfig?.Mounts?.[1], { Type: "volume", Source: "powerloom-packages-v-1", Target: PACKAGES, ReadOnly: true });
   assert.ok(sandbox.Env?.includes(`RestoreSources=${PACKAGES}/nuget`));
   assert.ok(sandbox.Env?.includes("NuGetAudit=false"));
+  assert.ok(sandbox.Env?.includes("DOTNET_EnableWriteXorExecute=0"), "a dotnet test under the file-size limit needs W^X off");
   assert.equal(sandbox.HostConfig?.NetworkMode, "none");
   assert.deepEqual(restore.HostConfig?.Mounts?.[1], { Type: "volume", Source: "powerloom-packages-v-1", Target: PACKAGES });
   assert.equal(restore.Env?.some((entry) => entry.startsWith("RestoreSources=")), false);

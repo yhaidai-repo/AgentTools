@@ -32,6 +32,10 @@ export const COPIED_FILES_MB = 160;
 export const SCRATCH_MB = 512;
 export const OUTPUT_MB = 128;
 export const FILE_LIMIT_MB = 1024;
+// .NET's W^X maps its JIT code through a file sized past that limit, so with it on every `dotnet test` and `dotnet exec`
+// is killed by SIGXFSZ (exit 153; runs 7006 and 7071 each spent minutes finding the variable). Off, the runtime maps that
+// memory directly; the sandbox's isolation, not W^X, is what contains the code it runs.
+const FILE_LIMIT_ENV = ["DOTNET_EnableWriteXorExecute=0"];
 const DATA_TMPFS = (megabytes: number) => `rw,nosuid,nodev,noexec,size=${megabytes}m,uid=1000,gid=1000,mode=700`;
 // `exec`: a memory filesystem is noexec unless told otherwise, and a workspace is where an agent writes a script and runs it. The calls' output files get a filesystem of their
 // own, so a workspace that is full (that is what the size is for) still lets the next command start, and be removed from.
@@ -56,7 +60,7 @@ export function sandboxContainerOptions(config: SandboxConfig, image: string, pa
     Cmd: ["sleep", "infinity"],
     User: SANDBOX_USER,
     WorkingDir: WORKSPACE,
-    Env: [...sandboxEnv(), ...OFFLINE_ENV, ...(worktree.length > 0 ? TRUST_ALL_FOLDERS : [])],
+    Env: [...sandboxEnv(), ...OFFLINE_ENV, ...FILE_LIMIT_ENV, ...(worktree.length > 0 ? TRUST_ALL_FOLDERS : [])],
     Labels: labels(config, "sandbox-run", id, owner, expiresAt),
     NetworkDisabled: true,
     HostConfig: {
