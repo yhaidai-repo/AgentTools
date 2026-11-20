@@ -34,4 +34,17 @@ describe("executionStatusBadge", () => {
 
     assert.deepEqual(badge, { tone: "blocked", label: "stalled", title: "No agent is running and nothing can start" });
   });
+
+  it("says blocked with the step's reason, not running, when the only agent step was blocked by the runner", () => {
+    const reason = "Budget exceeded: the run cost more than 30 USD. Raise planning's per-run budget or narrow the task, then Re-run.";
+    const badge = executionStatusBadge({ status: "running", attention: { ...idle, heldReasons: [reason], isStalled: false } });
+
+    assert.deepEqual(badge, { tone: "blocked", label: "blocked", title: reason });
+  });
+
+  it("says blocked, plain, for a blocked step without a reason", () => {
+    const badge = executionStatusBadge({ status: "running", attention: { ...idle, heldReasons: ["Blocked"] } });
+
+    assert.deepEqual(badge, { tone: "blocked", label: "blocked", title: "Blocked" });
+  });
 });
