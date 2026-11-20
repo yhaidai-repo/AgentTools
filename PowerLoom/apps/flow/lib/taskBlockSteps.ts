@@ -1,6 +1,7 @@
 import { flowStepsOf, type FlowTaskRow } from "@powerloom/core/src/flowSteps";
 import type { FlowDefinition } from "@powerloom/core/src/models/FlowDefinition";
 import type { FlowExecutionStep } from "@powerloom/core/src/models/FlowExecutionStep";
+import { activityTimeOf } from "@powerloom/core/src/tasks/taskActivityTime";
 import { isHumanWork, taskBucket } from "@powerloom/core/src/tasks/taskLooks";
 import { agentColorOf, type AgentColorSource } from "@powerloom/ui";
 import type { AgentBlockStep } from "@/models/AgentBlockStep";
@@ -70,7 +71,7 @@ function agentStepOf(step: FlowExecutionStep, number: number, task: TaskBlockTas
     status: step.status,
     bucket: task ? taskBucket(task) : null,
     runs: task?.runs ?? [],
-    updatedAt: task?.updatedAt ?? null,
+    updatedAt: task ? new Date(activityTimeOf(task)).toISOString() : null,
   };
 }
 

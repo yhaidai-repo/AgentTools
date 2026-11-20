@@ -7,6 +7,7 @@ import type { TaskListRow } from "../models/TaskListRow";
 import type { TaskRow } from "../models/TaskRow";
 import { periodStart } from "../periods";
 import { RESULT_KINDS } from "./items";
+import { lastRunAt } from "./taskActivity";
 import { taskBucket } from "./taskLooks";
 
 export { TASK_KINDS } from "./taskKinds";
@@ -24,7 +25,7 @@ export async function loadTaskList(db: PowerLoomDb, filter: TaskListFilter, vaul
   const since = filter.executionId ? null : await periodStart(db, filter.range, vault);
 
   return db
-    .select({ ...getTableColumns(localItem), runs: taskRuns(), inFinishedExecution: inFinishedExecution() })
+    .select({ ...getTableColumns(localItem), runs: taskRuns(), lastRunAt: lastRunAt(), inFinishedExecution: inFinishedExecution() })
     .from(localItem)
     .where(and(eq(localItem.vault, vault), ...taskListConditions(filter, since)))
     .orderBy(desc(localItem.updatedAt), desc(localItem.id))

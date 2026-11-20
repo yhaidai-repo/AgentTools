@@ -17,6 +17,8 @@ export interface ExecutionRow {
   startedAt: string;
   /** When it ended; null while it runs. */
   finishedAt: string | null;
+  /** The newest start or end of a run of its tasks (its own start without runs); null unless it runs. */
+  lastActivityAt: string | null;
   /** The group of the list it sits in (needs you, running, finished). */
   group: ExecutionGroup;
 }

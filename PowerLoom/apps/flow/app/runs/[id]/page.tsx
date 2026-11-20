@@ -34,7 +34,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   const rerun = <RunRerun task={task} isRunning={run.outcome === "running"} RerunButton={RerunTaskButton} StopButton={StopTaskButton} />;
 
   return (
-    <div className="ui-views">
+    <div className="ui-views run-stacked">
       <RunDetail data={data} palette={await loadAgentColors()} crumbs={crumbs} hrefs={runHrefs} rerun={rerun} loadRunEvents={loadRunEvents} />
     </div>
   );

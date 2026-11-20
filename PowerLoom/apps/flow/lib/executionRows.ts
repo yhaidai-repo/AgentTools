@@ -6,6 +6,7 @@ import type { TaskPageParams } from "@/models/TaskPageParams";
 import type { ExecutionBadge } from "@/models/ExecutionBadge";
 import { getDb } from "./db";
 import { loadExecutionBadges } from "./executionBadges";
+import { lastActivityAt } from "./executionLastActivity";
 import { groupOf, needsYou } from "./executionGroups";
 import { pageOf, pagesOf, pageSizeOf } from "./taskEntryPage";
 import { targetDeleted, targetTask, targetTitle } from "./taskBlockRows";
@@ -49,6 +50,7 @@ function loadRows(inVault: SQL, waitingIds: readonly string[], limit: number, of
       targetDeleted: targetDeleted(),
       startedAt: flowExecution.startedAt,
       finishedAt: flowExecution.finishedAt,
+      lastActivityAt: lastActivityAt(),
     })
     .from(flowExecution)
     .innerJoin(flow, eq(flow.id, flowExecution.flowId))
@@ -61,7 +63,7 @@ function loadRows(inVault: SQL, waitingIds: readonly string[], limit: number, of
 }
 
 function rowOf(row: Awaited<ReturnType<typeof loadRows>>[number], badge: ExecutionBadge): ExecutionRow {
-  return { id: row.id, flowName: row.flowName, status: row.status, badge, target: targetOf(row), targetTitle: row.targetTitle, targetDeleted: row.targetDeleted, startedAt: row.startedAt.toISOString(), finishedAt: row.finishedAt?.toISOString() ?? null, group: groupOf(badge, row.status === "running") };
+  return { id: row.id, flowName: row.flowName, status: row.status, badge, target: targetOf(row), targetTitle: row.targetTitle, targetDeleted: row.targetDeleted, startedAt: row.startedAt.toISOString(), finishedAt: row.finishedAt?.toISOString() ?? null, lastActivityAt: row.lastActivityAt ? new Date(row.lastActivityAt).toISOString() : null, group: groupOf(badge, row.status === "running") };
 }
 
 function needsYouBadge(badge: ExecutionBadge | undefined): boolean {

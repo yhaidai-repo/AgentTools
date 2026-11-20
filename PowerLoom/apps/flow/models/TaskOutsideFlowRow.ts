@@ -8,4 +8,5 @@ export interface TaskOutsideFlowRow {
   /** Why the dispatcher has not started an agent task yet (core's taskBucket reads it). */
   heldBy: string[];
   updatedAt: Date;
+  lastRunAt: string | null;
 }
