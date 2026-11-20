@@ -131,8 +131,8 @@ export class RepoCache {
   }
 
   /** A branch's own worktree at `path`, kept between runs (one per PBI): reused as it is while it is on `branch`, else
-   *  checked out again from the local branch with its commits, else started from the remote's `base`. Acquire the repo
-   *  first. */
+   *  checked out again from the local branch with its commits, else started from the remote's branch of that name (a
+   *  pull request's branch a person set as the work branch), else from the remote's `base`. Acquire the repo first. */
   async openBranchWorktree(repo: RepoRef, base: string, branch: string, path: string): Promise<void> {
     if (await this.isWorktreeOn(path, branch)) {
       return;
@@ -144,7 +144,25 @@ export class RepoCache {
       return;
     }
 
-    await this.checkoutNewBranch(repo, base, branch, path);
+    const start = (await this.hasRemoteBranch(repo, branch)) ? branch : base;
+
+    await this.checkoutNewBranch(repo, start, branch, path);
+  }
+
+  /** Whether the remote has the branch. Only "ref not found" (ls-remote exit code 2) is false; a remote that can't be asked
+   *  (network, auth, timeout) throws, so a work branch is never started from the base by mistake. Acquire the repo first. */
+  async hasRemoteBranch(repo: RepoRef, branch: string): Promise<boolean> {
+    try {
+      await this.git(["ls-remote", "--exit-code", "--heads", "origin", `refs/heads/${branch}`], this.path(repo), true);
+
+      return true;
+    } catch (error) {
+      if (String(error).includes("exit code 2:")) {
+        return false;
+      }
+
+      throw new Error(`Could not ask the remote whether it has branch ${branch}: ${(error as Error).message}`);
+    }
   }
 
   /** A branch that lives on the remote too (a pull request's source branch) brought up to the remote's tip in its worktree before a run: fetched, then

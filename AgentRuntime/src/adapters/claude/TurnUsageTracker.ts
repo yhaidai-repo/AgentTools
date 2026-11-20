@@ -56,7 +56,7 @@ export class TurnUsageTracker {
 
     this.addEmitted(model, missing);
 
-    return [toUsageEvent(model, missing)];
+    return [{ type: "usage", model, ...missing, correction: true }];
   }
 
   private addEmitted(model: string, counts: TokenCounts): void {

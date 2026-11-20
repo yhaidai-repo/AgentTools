@@ -1,5 +1,6 @@
 export { PriceBook, baseModel } from "./PriceBook";
 export { UsageTracker } from "./UsageTracker";
+export { SubSessionSpend } from "./SubSessionSpend";
 export { BudgetGuard } from "./BudgetGuard";
 export type { ReservedStart } from "./BudgetGuard";
 export { BudgetReservations, SHARED_BUDGET_RESERVATIONS } from "./BudgetReservations";
@@ -15,6 +16,7 @@ export { PostgresUsageStore } from "./stores/PostgresUsageStore";
 export { JsonlUsageStore } from "./stores/JsonlUsageStore";
 export type { UsageEvent } from "./models/UsageEvent";
 export type { TokenTotals } from "./models/TokenTotals";
+export type { SubSessionProgress } from "./models/SubSessionProgress";
 export type { ModelPrice } from "./models/ModelPrice";
 export type { ModelUsage } from "./models/ModelUsage";
 export type { UsageLabels } from "./models/UsageLabels";

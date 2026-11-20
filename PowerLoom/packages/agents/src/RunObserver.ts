@@ -1,5 +1,5 @@
 import type { AgentEvent, ResultEvent } from "@agenttools/runtime";
-import type { BudgetGuard, UsageTracker } from "@agenttools/usage";
+import type { BudgetGuard, SubSessionSpend, UsageTracker } from "@agenttools/usage";
 import type { ToolCallLogger } from "./ToolCallLogger";
 
 type Record = (entry: { type: string; [field: string]: unknown }) => Promise<void>;
@@ -20,6 +20,9 @@ export class RunObserver {
     private readonly tools: ToolCallLogger,
     /** What the run's agent sessions cost: counted with its own cost against the per-run budget. */
     private readonly sessionUsd: () => number = () => 0,
+    /** What running sub-agents spent that the usage hasn't booked yet: counted too, so a long sub-agent can't pass the
+     *  budget unseen. Null: only booked usage counts. */
+    private readonly subSessions: SubSessionSpend | null = null,
   ) {}
 
   get resultEvent(): ResultEvent | null {
@@ -58,12 +61,16 @@ export class RunObserver {
       case "usage":
         this.addUsage(event);
         break;
+      case "session_progress":
+        this.addProgress(event);
+        break;
       case "rate_limit":
         this.tracker.addSubscription(event.windows ?? []);
         this.resetsAt = event.status === "rejected" ? event.resetsAt : this.resetsAt;
         break;
       case "result":
         this.result = event;
+        this.subSessions?.settle();
         break;
       default:
         break;
@@ -73,7 +80,18 @@ export class RunObserver {
   private addUsage(event: Extract<AgentEvent, { type: "usage" }>): void {
     this.tracker.add(event);
 
-    if (this.guard.isRunOverBudget(this.tracker.costUsd + this.sessionUsd()) && !this.abort.signal.aborted) {
+    this.stopWhenOverBudget();
+  }
+
+  private addProgress(event: Extract<AgentEvent, { type: "session_progress" }>): void {
+    this.subSessions?.progress(event.sessionId, event.model ?? null, { totalTokens: event.totalTokens, toolUses: event.toolUses });
+    this.stopWhenOverBudget();
+  }
+
+  private stopWhenOverBudget(): void {
+    const spentUsd = this.tracker.costUsd + this.sessionUsd() + (this.subSessions?.costUsd ?? 0);
+
+    if (this.guard.isRunOverBudget(spentUsd) && !this.abort.signal.aborted) {
       this.wasAbortedForBudget = true;
       this.abort.abort("budget-exceeded");
     }

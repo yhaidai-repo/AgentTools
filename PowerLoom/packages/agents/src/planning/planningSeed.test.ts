@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ToolPolicyCall } from "@agenttools/runtime";
 import { planningDocsOnly } from "./planningDocsOnly";
-import { PBI_CONTEXT_FILE, planningSeed } from "./planningSeed";
-import { workspaceBlock } from "./planningWorkspace";
+import { PBI_CONTEXT_FILE, PLANNING_SHELL_SKILL_FILE, planningSeed } from "./planningSeed";
+import { workWorkspace, workspaceBlock } from "./planningWorkspace";
+import type { WorkTarget } from "../work/models/WorkTarget";
 import { WORKTREE_SHELL_CONTRACT, WORKTREE_SHELL_SKILL_FILE } from "../implementation/worktreeShellContract";
+
+const NO_COMMANDS = { build: null, test: null };
 
 function call(name: string, input: unknown): ToolPolicyCall {
   return { callId: "c1", name, input, taskId: null, agentType: null };
@@ -12,7 +15,7 @@ function call(name: string, input: unknown): ToolPolicyCall {
 
 describe("planningSeed", () => {
   it("puts the decided models on GSD's sub-agents: Opus where the plan is made and checked, Haiku for the fan-out", () => {
-    const overrides = planningSeed("ctx").config.model_overrides as Record<string, string>;
+    const overrides = planningSeed("ctx", NO_COMMANDS).config.model_overrides as Record<string, string>;
 
     assert.equal(overrides["gsd-planner"], "claude-opus-5-5");
     assert.equal(overrides["gsd-plan-checker"], "claude-opus-5-5");
@@ -22,23 +25,47 @@ describe("planningSeed", () => {
   });
 
   it("keeps planning docs out of commits, checks plans and never advances into execution", () => {
-    const config = planningSeed("ctx").config;
+    const config = planningSeed("ctx", NO_COMMANDS).config;
 
     assert.equal(config.commit_docs, false);
     assert.deepEqual(config.workflow, { research: true, plan_check: true, auto_advance: false, text_mode: true, skip_discuss: false });
   });
 
-  it("writes the PBI context as the file GSD starts from, and the worktree shell contract as a skill", () => {
-    assert.deepEqual(planningSeed("# PBI-1\nArchive orders.").files, [{ path: PBI_CONTEXT_FILE, content: "# PBI-1\nArchive orders." }, WORKTREE_SHELL_SKILL_FILE]);
+  it("gives GSD the repo's configured build and test commands, so its planner grounds verify steps on them", () => {
+    const workflow = planningSeed("ctx", { build: "dotnet build Shop.sln", test: null }).config.workflow as Record<string, unknown>;
+
+    assert.equal(workflow.build_command, "dotnet build Shop.sln");
+    assert.equal(workflow.test_command, undefined);
+    assert.equal(workflow.plan_check, true);
+  });
+
+  it("writes the PBI context as the file GSD starts from, and the planning shell contract as a skill", () => {
+    assert.deepEqual(planningSeed("# PBI-1\nArchive orders.", NO_COMMANDS).files, [{ path: PBI_CONTEXT_FILE, content: "# PBI-1\nArchive orders." }, PLANNING_SHELL_SKILL_FILE]);
   });
 
   it("gives GSD's planning sub-agents the worktree shell contract through agent_skills", () => {
-    const skills = planningSeed("ctx").config.agent_skills as Record<string, string[]>;
+    const skills = planningSeed("ctx", NO_COMMANDS).config.agent_skills as Record<string, string[]>;
 
     assert.deepEqual(skills["gsd-planner"], [".planning/skills/powerloom-worktree-shell"]);
     assert.deepEqual(skills["gsd-codebase-mapper"], [".planning/skills/powerloom-worktree-shell"]);
     assert.equal(WORKTREE_SHELL_SKILL_FILE.path, "skills/powerloom-worktree-shell/SKILL.md");
     assert.ok(WORKTREE_SHELL_SKILL_FILE.content.includes(WORKTREE_SHELL_CONTRACT));
+    assert.equal(PLANNING_SHELL_SKILL_FILE.path, WORKTREE_SHELL_SKILL_FILE.path);
+    assert.ok(PLANNING_SHELL_SKILL_FILE.content.startsWith(WORKTREE_SHELL_SKILL_FILE.content));
+    assert.match(PLANNING_SHELL_SKILL_FILE.content, /In a planning run, build tools .* are refused/);
+  });
+});
+
+describe("workWorkspace", () => {
+  it("opens the work's branch for planning and implementation, following it to the remote's tip once it is pushed", () => {
+    const repo = { name: "shop", remoteUrl: "https://example.invalid/shop", defaultBranch: "main" };
+    const target = { kind: "pbi", pbi: { adoId: 41 }, branch: "improvement/41-totals" } as unknown as WorkTarget;
+
+    const workspace = workWorkspace(repo, target, planningSeed("ctx", NO_COMMANDS));
+
+    assert.equal(workspace.branch, "improvement/41-totals");
+    assert.equal(workspace.baseBranch, "main");
+    assert.equal(workspace.followsPushedBranch, true);
   });
 });
 

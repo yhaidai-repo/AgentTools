@@ -181,7 +181,7 @@ export class WorkspaceResolver {
     await this.options.sandboxPrep.repair(worktree);
     await this.repos.openBranchWorktree(workspace.repo, workspace.baseBranch, workspace.branch, worktree);
 
-    if (workspace.followsRemote) {
+    if (await this.followsRemote(workspace)) {
       await this.repos.followRemoteBranch(workspace.repo, workspace.branch, worktree);
     }
 
@@ -223,6 +223,14 @@ export class WorkspaceResolver {
     } catch (error) {
       console.error(`settling the earlier runs of ${workspace.branch} failed:`, error);
     }
+  }
+
+  private async followsRemote(workspace: AgentWorkspace): Promise<boolean> {
+    if (workspace.followsRemote) {
+      return true;
+    }
+
+    return workspace.followsPushedBranch === true && (await this.repos.hasRemoteBranch(workspace.repo, workspace.branch));
   }
 
   // The CLI loads the project's `.claude` (settings, hooks, skills) and `.codex` from the worktree and runs them with its own rights: a branch that carries

@@ -111,6 +111,13 @@ class FakeRepos implements WorkspaceRepos {
   }
 
   followFails: string | null = null;
+  remoteBranches: string[] = [];
+
+  async hasRemoteBranch(entry: RepoRef, branch: string): Promise<boolean> {
+    this.calls.push(`remote? ${entry.name} ${branch}`);
+
+    return this.remoteBranches.includes(branch);
+  }
 
   async followRemoteBranch(entry: RepoRef, branch: string, path: string): Promise<void> {
     this.calls.push(`follow ${entry.name} ${branch} ${path}`);
@@ -625,6 +632,20 @@ describe("WorkspaceResolver", () => {
 
     assert.deepEqual(following.calls.slice(0, 3), ["acquire app", `open app feature/123-totals feature/123-totals ${worktree}`, `follow app feature/123-totals ${worktree}`]);
     assert.equal(alone.calls.some((call) => call.startsWith("follow")), false);
+  });
+
+  it("brings a planning branch up to its remote tip only while the branch is on the remote", async () => {
+    const pushed = new FakeRepos();
+    const local = new FakeRepos();
+    const planning = request({ workspace: { repo, branch: "feature/123-totals", baseBranch: "main", gsd: false, followsPushedBranch: true } });
+
+    pushed.remoteBranches = ["feature/123-totals"];
+    await resolver(pushed, new FakeGsd()).resolve(planning);
+    await resolver(local, new FakeGsd()).resolve(planning);
+
+    assert.ok(pushed.calls.includes(`follow app feature/123-totals ${worktree}`));
+    assert.ok(local.calls.includes("remote? app feature/123-totals"));
+    assert.equal(local.calls.some((call) => call.startsWith("follow")), false);
   });
 
   it("starts nothing and gives the repo back when the branch can't follow its remote (it diverged)", async () => {

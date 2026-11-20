@@ -7,6 +7,7 @@ import { fakePowerLoom } from "../outputs/fakePowerLoom";
 import { createHandOffTool } from "../handoff/handOffTool";
 import type { TaskContext } from "../models/TaskContext";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
+import type { SharedRunState } from "../toolset/models/SharedRunState";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
 import type { PlanningFolder } from "./models/PlanningFolder";
 import { PlanWriter } from "./PlanWriter";
@@ -110,7 +111,7 @@ function targetOf(db: PowerLoomDb, tasks: CreatedTask[]): WriterTarget {
 }
 
 async function writePlan(writer: PlanWriter): Promise<{ text: string; isError?: boolean }> {
-  const [tool] = writer.tools(new ReadLog(""));
+  const [tool] = writer.tools(new ReadLog(""), { tasks: [] } as unknown as SharedRunState);
 
   return tool.handler({ summary: "Archive expired orders nightly.", checker_verdict: "passed", checker_issues: [], assumptions: [] });
 }

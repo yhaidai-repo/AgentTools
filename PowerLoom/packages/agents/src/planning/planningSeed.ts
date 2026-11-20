@@ -1,4 +1,6 @@
-import type { GsdSeed } from "@agenttools/runtime";
+import type { GsdSeed, GsdSeedFile } from "@agenttools/runtime";
+import type { BuildCommands } from "@powerloom/db";
+import { commandKeys } from "../implementation/implementationSeed";
 import { WORKTREE_SHELL_SKILL_FILE, worktreeShellSkills } from "../implementation/worktreeShellContract";
 
 const ORCHESTRATOR_MODEL = "claude-opus-5-5";
@@ -32,12 +34,22 @@ const PLANNING_CONFIG: Record<string, unknown> = {
   model_profile: "adaptive",
   model_overrides: MODEL_OVERRIDES,
   commit_docs: false,
-  workflow: { research: true, plan_check: true, auto_advance: false, text_mode: true, skip_discuss: false },
   planner: { stall_detection_enabled: false },
   agent_skills: worktreeShellSkills(),
 };
 
-// What the runner writes into the PBI worktree's .planning/ before the run's first GSD command.
-export function planningSeed(pbiContext: string): GsdSeed {
-  return { config: PLANNING_CONFIG, files: [{ path: PBI_CONTEXT_FILE, content: pbiContext }, WORKTREE_SHELL_SKILL_FILE] };
+const PLANNING_WORKFLOW: Record<string, unknown> = { research: true, plan_check: true, auto_advance: false, text_mode: true, skip_discuss: false };
+
+// GSD's sub-agents learn the shell from this skill, not from the planning prompt: in a planning run the build tools are
+// refused (planningShellRefusal), so they hear it before they try.
+const PLANNING_SHELL_LINE = "- In a planning run, build tools (dotnet, deno, npm and the like) are refused: don't build, test or probe the toolchain. Verify steps use .planning/config.json's workflow.build_command and workflow.test_command as they are.\n";
+
+export const PLANNING_SHELL_SKILL_FILE: GsdSeedFile = { ...WORKTREE_SHELL_SKILL_FILE, content: `${WORKTREE_SHELL_SKILL_FILE.content}${PLANNING_SHELL_LINE}` };
+
+// What the runner writes into the PBI worktree's .planning/ before the run's first GSD command. The repo's build and test
+// commands go in as GSD's own keys, so the planner grounds its verify steps on them instead of probing the toolchain.
+export function planningSeed(pbiContext: string, commands: BuildCommands): GsdSeed {
+  const config = { ...PLANNING_CONFIG, workflow: { ...PLANNING_WORKFLOW, ...commandKeys(commands) } };
+
+  return { config, files: [{ path: PBI_CONTEXT_FILE, content: pbiContext }, PLANNING_SHELL_SKILL_FILE] };
 }

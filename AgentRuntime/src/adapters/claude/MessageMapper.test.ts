@@ -245,6 +245,36 @@ describe("MessageMapper run result", () => {
     assert.equal(summedOutput(events, "claude-sonnet-5-5"), 1200);
   });
 
+  it("marks a result's correction, and only it, so a host knows its totals now hold the sub-agents' usage", () => {
+    const mapper = new MessageMapper();
+
+    const events = mapAll(mapper, [
+      assistant("m1", [{ type: "text", text: "start" }], null, { input_tokens: 10, output_tokens: 100 }),
+      assistant("m2", [{ type: "text", text: "next" }], null, { input_tokens: 5, output_tokens: 50 }),
+      result(1, 1, { "claude-opus-5-5": modelTotals(15, 150), "claude-sonnet-5-5": modelTotals(40, 900) }),
+    ]);
+
+    assert.deepEqual(ofType(events, "usage").map((event) => [event.model, event.correction ?? false]), [
+      ["claude-opus-5-5", false],
+      ["claude-opus-5-5", false],
+      ["claude-sonnet-5-5", true],
+    ]);
+  });
+
+  it("names a sub-agent's model on its progress once one of its replies named it", () => {
+    const mapper = new MessageMapper();
+
+    const events = mapAll(mapper, [
+      assistant("m1", [{ type: "tool_use", id: AGENT_CALL, name: "Agent", input: { subagent_type: "gsd-planner" } }]),
+      taskStarted("a09e", AGENT_CALL, "gsd-planner"),
+      taskProgress("a09e"),
+      assistant("m2", [{ type: "tool_use", id: "toolu_read", name: "Read", input: {} }], AGENT_CALL, { input_tokens: 2, output_tokens: 8 }, "claude-haiku-5-5"),
+      taskProgress("a09e"),
+    ]);
+
+    assert.deepEqual(ofType(events, "session_progress").map((event) => event.model), [null, "claude-haiku-5-5"]);
+  });
+
   it("keeps the usage of a turn cut short by the stop, before the result", () => {
     const mapper = new MessageMapper();
 

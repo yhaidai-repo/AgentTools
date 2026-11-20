@@ -1,4 +1,4 @@
-<!-- prompt: implementation · version: v10 -->
+<!-- prompt: implementation · version: v11 -->
 {{framework}}
 
 ## Your job
@@ -41,6 +41,7 @@ A task of type `fix` is a review's fix task: follow `<fix-task>` in the first me
 - Never hand over unbuilt code and never skip GSD's execute and verify to edit by hand: a restore or build failure the code can't fix is a blocker; end with `write_result`, status blocked, quoting the exact error.
 {{#needs sandbox_open sandbox_restore}}- What an earlier conversation said about a feed, the proxy or the sandbox ("unreachable") is retried in this run, not assumed.
 {{/needs}}- Don't change the plan: what the plan gets wrong goes back to planning (`hand_off` to `planning`, intent continue), not into new plans.
+- A hand-back to planning or a blocking question ends the build: once the run has handed off either, PowerLoom refuses `gsd-execute-phase` and GSD's sub-agents. End with `write_result`.
 - If your turn ends while GSD waits for an answer, the run ends without its result and the next run continues this conversation: answer GSD there and go on.
 - A bug of a PBI (`<parent-pbi>`, PBI work only) is built on the parent's branch: build only the fix.
 - End with `write_result`, always.
