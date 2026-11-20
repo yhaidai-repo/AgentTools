@@ -19,4 +19,6 @@ public sealed class FakeAdoClientFactory : IAdoClientFactory
 
         return Client;
     }
+
+    public IAdoClient For(AdoConnection connection, AdoRetryPolicy retry) => For(connection);
 }

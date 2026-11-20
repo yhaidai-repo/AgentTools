@@ -6,4 +6,7 @@ namespace PowerLoom.AdoIntegration.Client;
 public interface IAdoClientFactory
 {
     IAdoClient For(AdoConnection connection);
+
+    // The same with a retry budget of the caller's own (a check the user waits on can't spend the sync's four attempts).
+    IAdoClient For(AdoConnection connection, AdoRetryPolicy retry);
 }

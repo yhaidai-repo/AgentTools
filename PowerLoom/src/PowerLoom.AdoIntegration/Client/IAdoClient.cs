@@ -21,6 +21,9 @@ public interface IAdoClient
     // Every active pull request of the project.
     Task<IReadOnlyList<AdoPullRequest>> ListActivePullRequestsAsync(CancellationToken cancellation);
 
+    // One pull request as ADO has it now (its current source commit); null when ADO doesn't know it.
+    Task<AdoPullRequest?> GetPullRequestAsync(string repoId, int pullRequestId, CancellationToken cancellation);
+
     Task<AdoPullRequestDetails> GetPullRequestDetailsAsync(string repoId, int pullRequestId, CancellationToken cancellation);
 
     // People's comments on the pull request's threads that weren't deleted (system comments left out).

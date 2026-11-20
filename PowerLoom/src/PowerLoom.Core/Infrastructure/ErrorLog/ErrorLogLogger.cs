@@ -10,6 +10,9 @@ public sealed class ErrorLogLogger(string category, ChannelWriter<PendingLogEntr
     // The database's own logs would log again while their entry is written; the writer's own category is left out too.
     private static readonly string[] Unlogged = ["Microsoft.EntityFrameworkCore", "Npgsql", typeof(ErrorLogLogger).Namespace!];
 
+    private const string RunIdArgument = "RunId";
+    private const string VaultArgument = "Vault";
+
     public IDisposable? BeginScope<TState>(TState state)
         where TState : notnull => null;
 
@@ -22,6 +25,13 @@ public sealed class ErrorLogLogger(string category, ChannelWriter<PendingLogEntr
 
         var message = exception is null ? formatter(state, null) : $"{formatter(state, exception)}\n{exception}";
 
-        queue.TryWrite(new PendingLogEntry(logLevel == LogLevel.Warning ? "warn" : "error", $"{category}: {message}"));
+        queue.TryWrite(new PendingLogEntry(logLevel == LogLevel.Warning ? "warn" : "error", $"{category}: {message}", NamedArgument<long>(state, RunIdArgument), NamedArgument<string>(state, VaultArgument)));
+    }
+
+    private static T? NamedArgument<T>(object? state, string name)
+    {
+        var arguments = state as IEnumerable<KeyValuePair<string, object?>>;
+
+        return arguments?.FirstOrDefault(argument => argument.Key == name).Value is T value ? value : default;
     }
 }

@@ -10719,6 +10719,12 @@
           },
           "value": {
             "type": "string"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

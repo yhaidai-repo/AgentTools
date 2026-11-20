@@ -4,12 +4,12 @@ using PowerLoom.Persistence.Enums;
 namespace PowerLoom.Persistence.Runs;
 
 // Jobs record their runs in `agent_run` too (the ADO sync, the pull request check): no agent's, so the agent run lists
-// and counts leave them out.
+// and counts leave them out. `input`: what the job ran for (the vault of a pull request check).
 public static class JobRuns
 {
-    public static async Task<long> StartAsync(PowerLoomDbContext db, string stage, CancellationToken cancellation)
+    public static async Task<long> StartAsync(PowerLoomDbContext db, string stage, CancellationToken cancellation, string? input = null)
     {
-        var run = new AgentRun { Stage = stage };
+        var run = new AgentRun { Stage = stage, Input = input };
 
         db.AgentRuns.Add(run);
         await db.SaveChangesAsync(cancellation);

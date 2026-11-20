@@ -15,14 +15,14 @@ public static class ReviewsEndpoints
 {
     private const string Actor = "human";
 
-    // A full review of the PR's current commit; a review agent takes it from the pool.
+    // A full review of the PR's current commit (asked of Azure DevOps first); a review agent takes it from the pool.
     [WolverinePost("/api/reviews/queue")]
-    public static async Task<Ok<ReviewsResult>> Queue(ReviewIds request, PowerLoomDbContext db, CancellationToken cancellation)
+    public static async Task<Ok<ReviewsResult>> Queue(ReviewIds request, PowerLoomDbContext db, IPullRequestHeads heads, CancellationToken cancellation)
     {
         var result = new ReviewsResult([], []);
 
         foreach (var prId in request.PrIds.Distinct())
-            Collect(result, prId, await ReviewQueueing.QueueAsync(db, prId, cancellation));
+            CollectQueued(result, prId, await ReviewQueueing.QueueAtCurrentHeadAsync(db, heads, prId, cancellation));
 
         return TypedResults.Ok(result);
     }
@@ -60,6 +60,14 @@ public static class ReviewsEndpoints
         var answered = await ReviewComments.AnswerAsync(db, id, answer, cancellation);
 
         return answered.Ok ? TypedResults.Ok(new AnsweredComment(answered.Value, answer is not null)) : answered.Problem!.ToProblemResult();
+    }
+
+    private static void CollectQueued(ReviewsResult result, int prId, Outcome<QueuedReview> outcome)
+    {
+        if (outcome.Ok)
+            result.Done.Add(new ReviewOutcome(prId, outcome.Value.TaskId, outcome.Value.Note));
+        else
+            result.Refused.Add($"PR {prId}: {outcome.Problem.Detail}");
     }
 
     private static void Collect(ReviewsResult result, int prId, Outcome<string> outcome)

@@ -1,4 +1,4 @@
-import type { Outcome, ReviewWorkPort } from "@powerloom/core";
+import type { Outcome, QueuedReview, ReviewWorkPort } from "@powerloom/core";
 import { accepted } from "./accepted";
 import type { PowerLoomClient } from "./createPowerLoomClient";
 import { powerloomFailure } from "./powerloomFailure";
@@ -19,7 +19,7 @@ export function reviewWorkPort(powerloom: PowerLoomClient): ReviewWorkPort {
     async queueReview(prId) {
       const { data, error, response } = await powerloom.POST("/api/reviews/queue", { body: { prIds: [prId] } });
 
-      return data ? oneReview(data) : powerloomFailure(error, response);
+      return data ? queuedReview(data) : powerloomFailure(error, response);
     },
     async closeReview(prId, reason) {
       const { data, error, response } = await powerloom.POST("/api/reviews/close", { body: { prIds: [prId], reason } });
@@ -45,6 +45,12 @@ function fixTaskMessage(task: components["schemas"]["ReviewFixResult"]): string 
   const full = task.leftOut.length > 0 ? `; ${task.leftOut.length} more didn't fit the task's size, so they stay open and the next fix task takes them` : "";
 
   return `${task.taskId} created on PBI-${task.pbiId} with ${task.comments.length} comment(s), branch ${task.branch}${skipped}${full}.`;
+}
+
+function queuedReview(data: components["schemas"]["ReviewsResult"]): Outcome<QueuedReview> {
+  const queued = oneReview(data);
+
+  return queued.ok ? { ok: true, value: { taskId: queued.value, note: data.done[0]?.note ?? null } } : queued;
 }
 
 // The review endpoints answer per PR; for one PR, its line is the outcome.

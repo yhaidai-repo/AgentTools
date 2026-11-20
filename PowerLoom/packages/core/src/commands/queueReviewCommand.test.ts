@@ -9,7 +9,7 @@ for (const outcomes of [[], [false], [true], [true, false]]) {
     const context = {
       agents: { list: async () => outcomes.map((_, i) => ({ id: `reviewer-${i}`, enabled: true, handles: ["review"] })) },
       powerloom: {
-        queueReview: async () => ({ ok: true, value: "CR-17-001" }),
+        queueReview: async () => ({ ok: true, value: { taskId: "CR-17-001", note: null } }),
         runAgent: async (id: string) => { calls.push(id); return outcomes[Number(id.split("-")[1])] ? { ok: true, value: {} } : { ok: false, error: "Agents are paused" }; },
       },
     } as unknown as CommandContext;

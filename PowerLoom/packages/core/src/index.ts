@@ -377,6 +377,7 @@ export type { AddedVault } from "./models/AddedVault";
 export type { HostFolder } from "./models/HostFolder";
 export type { PbiWorkPort } from "./models/PbiWorkPort";
 export type { TaskWorkPort } from "./models/TaskWorkPort";
+export type { QueuedReview } from "./models/QueuedReview";
 export type { ReviewWorkPort } from "./models/ReviewWorkPort";
 export type { VaultWorkPort } from "./models/VaultWorkPort";
 export type { VaultDraftInput } from "./models/VaultDraftInput";
