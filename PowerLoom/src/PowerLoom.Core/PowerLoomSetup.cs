@@ -32,6 +32,7 @@ using PowerLoom.Infrastructure.Messaging;
 using PowerLoom.Infrastructure.Persistence;
 using PowerLoom.Infrastructure.Runner;
 using PowerLoom.Infrastructure.Scheduling;
+using PowerLoom.Infrastructure.ServiceToken;
 using PowerLoom.Infrastructure.Telemetry;
 using PowerLoom.Infrastructure.VaultCapture;
 using PowerLoom.Infrastructure.VaultScan;
@@ -46,6 +47,7 @@ public static class PowerLoomSetup
     public static WebApplicationBuilder AddPowerLoom(this WebApplicationBuilder builder, Assembly applicationAssembly)
     {
         builder.AddPowerLoomJson();
+        builder.AddPowerLoomServiceToken();
         builder.AddPowerLoomTelemetry();
         builder.AddPowerLoomErrorLog();
         builder.AddPowerLoomPersistence();
@@ -84,6 +86,7 @@ public static class PowerLoomSetup
 
     public static WebApplication MapPowerLoom(this WebApplication app)
     {
+        app.UsePowerLoomServiceToken();
         app.UseMiddleware<PerformanceMiddleware>();
         app.MapWolverineEndpoints();
         app.MapPowerLoomHealth();

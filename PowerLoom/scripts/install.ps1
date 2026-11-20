@@ -364,7 +364,7 @@ function Add-Vault([string]$api, [string]$path) {
     $body = @{ folder = $path } | ConvertTo-Json
 
     try {
-        Invoke-RestMethod -Method Post -Uri "$api/api/vaults" -ContentType "application/json" -Body $body | Out-Null
+        Invoke-RestMethod -Method Post -Uri "$api/api/vaults" -Headers (Get-ServiceTokenHeaders $EnvFile) -ContentType "application/json" -Body $body | Out-Null
         Write-Host "Vault $path added."
     }
     catch {
@@ -477,6 +477,7 @@ $RequestedApps = Get-RequestedApps
 
 Assert-Docker
 New-EnvFile
+Initialize-ServiceToken $EnvFile
 & (Join-Path $PSScriptRoot 'Set-DesktopChatHistory.ps1')
 Assert-VaultsRoot
 Select-Apps

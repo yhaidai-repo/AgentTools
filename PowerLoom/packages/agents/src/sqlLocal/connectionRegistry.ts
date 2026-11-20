@@ -1,3 +1,4 @@
+import { withServiceToken } from "@powerloom/client";
 import type { SqlInstanceConnection } from "@powerloom/sandbox";
 import type { SqlLocalEnvironment } from "./models/SqlLocalEnvironment";
 
@@ -42,7 +43,7 @@ async function callApi(env: SqlLocalEnvironment, method: string, path: string, b
   const headers = body === undefined ? undefined : { "Content-Type": "application/json" };
 
   try {
-    const response = await env.options.fetcher(`${baseUrl}${path}`, { method, headers, body, signal: AbortSignal.timeout(API_TIMEOUT_MS) });
+    const response = await withServiceToken(env.options.fetcher)(`${baseUrl}${path}`, { method, headers, body, signal: AbortSignal.timeout(API_TIMEOUT_MS) });
 
     return response.ok ? { ok: true } : { ok: false, message: without(secret, await problemText(response)) };
   } catch (error) {

@@ -4,3 +4,4 @@ export { createPowerLoomClient, type PowerLoomClient } from "./createPowerLoomCl
 export { createPowerLoomPort } from "./createPowerLoomPort";
 export { powerloomFailure, problemDetail } from "./powerloomFailure";
 export type { components, paths } from "./schema";
+export { serviceTokenHeaders, withServiceToken } from "./serviceToken";

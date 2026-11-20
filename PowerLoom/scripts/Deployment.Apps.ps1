@@ -150,6 +150,48 @@ function Set-AppUrl([string]$Text, $Choice, [bool]$Installed) {
     return Set-EnvLine $Text $Choice.UrlVariable ""
 }
 
+# The service token of PowerLoom's own callers (POWERLOOM_SERVICE_TOKEN in the env file): the API refuses writes without it.
+# 32 random bytes from the system's generator, hex.
+function New-ServiceToken {
+    return [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
+}
+
+# Generated once per install into the env file the deployment reads and never printed; an existing value is kept.
+function Initialize-ServiceToken([string]$EnvFile) {
+    if (-not (Test-Path $EnvFile)) {
+        Write-Warning "No env file at ${EnvFile}: POWERLOOM_SERVICE_TOKEN was not generated."
+
+        return
+    }
+
+    $text = Get-Content -Raw $EnvFile
+
+    if (Get-EnvLineValue $text "POWERLOOM_SERVICE_TOKEN") {
+        return
+    }
+
+    Set-Content -Path $EnvFile -Value (Set-EnvLine $text "POWERLOOM_SERVICE_TOKEN" (New-ServiceToken)) -NoNewline
+    Write-Host "POWERLOOM_SERVICE_TOKEN generated in $EnvFile (not shown)."
+}
+
+# The header a script sends with a write to the API, from the env file; none when the file has no token.
+function Get-ServiceTokenHeaders([string]$EnvFile) {
+    $token = Get-EnvLineValue (Get-Content -Raw $EnvFile) "POWERLOOM_SERVICE_TOKEN"
+
+    return $token ? @{ Authorization = "Bearer $token" } : @{}
+}
+
+# The env file a deployment reads: the first of COMPOSE_ENV_FILES (the flow dev stack's), else .env here.
+function Get-DeploymentEnvFile {
+    $first = @($env:COMPOSE_ENV_FILES -split "," | Where-Object { $_ })[0]
+
+    if (-not $first) {
+        return Join-Path (Get-Location) ".env"
+    }
+
+    return [IO.Path]::IsPathRooted($first) ? $first : (Join-Path (Get-Location) $first)
+}
+
 # For an existing install (deploy-web.ps1 runs it first): writes the .env back only when it named no app.
 function Update-LegacyAppProfiles([string]$EnvFile) {
     if (-not (Test-Path $EnvFile)) {

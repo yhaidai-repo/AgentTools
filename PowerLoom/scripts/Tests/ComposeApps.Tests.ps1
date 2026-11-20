@@ -8,7 +8,7 @@ BeforeAll {
     # `docker compose config` only reads the files and the env file: no container, network or volume is touched.
     function Get-ComposeConfig([string[]]$EnvLines, [string[]]$Files = @('docker-compose.yml'), [string]$Project = 'powerloom-compose-test') {
         $envFile = Join-Path $TestDrive "$([guid]::NewGuid()).env"
-        $base = @('POSTGRES_USER=u', 'POSTGRES_PASSWORD=p', 'POSTGRES_DB=d', 'VAULT_PATH=C:/scratch/vaults/backlog', 'VAULTS_ROOT=C:/scratch/vaults', 'SKILLS_PATH=C:/scratch/skills', 'REPOS_ROOT=C:/scratch/repos', 'MCP_TOKEN=t')
+        $base = @('POSTGRES_USER=u', 'POSTGRES_PASSWORD=p', 'POSTGRES_DB=d', 'VAULT_PATH=C:/scratch/vaults/backlog', 'VAULTS_ROOT=C:/scratch/vaults', 'SKILLS_PATH=C:/scratch/skills', 'REPOS_ROOT=C:/scratch/repos', 'MCP_TOKEN=t', 'POWERLOOM_SERVICE_TOKEN=t')
         Set-Content -Path $envFile -Value ($base + $EnvLines)
         $arguments = @('compose', '-p', $Project) + @($Files | ForEach-Object { @('-f', $_) }) + @('--env-file', $envFile, 'config', '--format', 'json')
 

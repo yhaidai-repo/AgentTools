@@ -72,8 +72,10 @@ Set-Location (Join-Path $PSScriptRoot "..")
 # The compose options and the image tag are in the environment only while the deployment runs; without -ComposeArgs the
 # project, files and env file of the caller's shell are cleared, so the live `powerloom` project is always the target.
 Invoke-WithComposeEnvironment $ComposeArgs $ImageTag {
+    # First: compose refuses to read the file while POWERLOOM_SERVICE_TOKEN is empty, and Assert-ComposeProject below reads it.
+    Initialize-ServiceToken (Get-DeploymentEnvFile)
     Assert-ComposeProject
-    # First: the checkout check and every compose call below read the profiles from .env.
+    # The checkout check and every compose call below read the profiles from .env.
     Update-LegacyAppProfiles (Join-Path (Get-Location) ".env")
     Assert-DeploymentCheckout (Join-Path $PSScriptRoot '..')
     Invoke-PowerLoomDeployment

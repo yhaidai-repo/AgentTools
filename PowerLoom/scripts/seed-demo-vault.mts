@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { basename } from "node:path";
 import { and, eq, gte, lt } from "drizzle-orm";
+import { withServiceToken } from "../packages/client/src/index.ts";
 import { config, createDb, runFailureReport, vault, workItem, type PowerLoomDb } from "../packages/db/src/index.ts";
 import { DEMO_AREA, DEMO_ITERATION, DEMO_PBIS, DEMO_PROBLEM_REPORTS, DEMO_SANDBOX, FIRST_DEMO_PBI, pbiDescription } from "./demo-vault/demoData.mts";
 
@@ -50,7 +51,7 @@ async function ensureVault(db: PowerLoomDb, path: string, vaultName: string): Pr
 
   await mkdir(path, { recursive: true });
 
-  const response = await fetch(`${powerloomUrl}/api/vaults`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folder: path }) });
+  const response = await withServiceToken()(`${powerloomUrl}/api/vaults`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folder: path }) });
 
   if (!response.ok) {
     throw new Error(`PowerLoom refused Add vault for ${path} (${response.status}): ${await response.text()}`);

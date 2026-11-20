@@ -23,10 +23,22 @@ $ErrorActionPreference = "Stop"
 $CodexPollSeconds = 5
 $CodexWaitMinutes = 15
 
-function Get-DefaultApi {
+function Read-DotEnvValue([string]$key) {
     $envFile = Join-Path (Split-Path -Parent $PSScriptRoot) ".env"
-    $line = Get-Content $envFile -ErrorAction SilentlyContinue | Where-Object { $_ -match "^POWERLOOM_PORT=" } | Select-Object -First 1
-    $port = (($line -replace "^POWERLOOM_PORT=", "") -replace "\s+#.*$", "").Trim()
+    $line = Get-Content $envFile -ErrorAction SilentlyContinue | Where-Object { $_ -match "^$key=" } | Select-Object -First 1
+
+    return (([string]$line -replace "^$key=", "") -replace "\s+#.*$", "").Trim()
+}
+
+# Writes need PowerLoom's service token: this shell's POWERLOOM_SERVICE_TOKEN, else the .env's. None = nothing sent.
+function Get-ServiceTokenHeaders {
+    $token = if ($env:POWERLOOM_SERVICE_TOKEN) { $env:POWERLOOM_SERVICE_TOKEN } else { Read-DotEnvValue "POWERLOOM_SERVICE_TOKEN" }
+
+    return $token ? @{ Authorization = "Bearer $token" } : @{}
+}
+
+function Get-DefaultApi {
+    $port = Read-DotEnvValue "POWERLOOM_PORT"
 
     return "http://127.0.0.1:$(if ($port) { $port } else { '5180' })"
 }
@@ -48,7 +60,7 @@ function Get-ProblemDetail($errorRecord) {
 
 # Invoke-RestMethod hands a JSON array on as one object; Write-Output unrolls it, so a list answer is its items.
 function Invoke-PowerLoom([string]$method, [string]$path, $body = $null) {
-    $request = @{ Method = $method; Uri = "$Api$path"; ContentType = "application/json" }
+    $request = @{ Method = $method; Uri = "$Api$path"; ContentType = "application/json"; Headers = (Get-ServiceTokenHeaders) }
 
     if ($null -ne $body) {
         $request.Body = $body | ConvertTo-Json -Compress

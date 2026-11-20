@@ -242,6 +242,10 @@ always published, and an event no flow listens to is only recorded.
   read again inside it, so racing reports and syncs publish each bug once. The first PR check of a vault that Management handled counts the comments already
   there as seen (`vault:<name>:prCommentsSeeded`), so only later ones raise `pr.newComment`; the migration marked the vaults that ran on Flow as seeded.
 
+## Service token
+
+The API refuses every write without `POWERLOOM_SERVICE_TOKEN` (generated into `.env` by `install.ps1` and `deploy-web.ps1`) as `Authorization: Bearer`; reads and `/health` stay open. Operator access, the rollout switch and the deploy steps: [docs/service-token.md](docs/service-token.md).
+
 ## Backups
 - `backup` service: one `pg_dump` at start, then daily at `BACKUP_CRON` (UTC) into `BACKUP_PATH` (default `./backups`, the same disk as
   Docker's volumes: copy the dumps elsewhere). It names its dumps `powerloom-YYYYMMDD-HHMM.dump` and deletes only those older than
