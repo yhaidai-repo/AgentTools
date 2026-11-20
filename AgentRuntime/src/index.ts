@@ -45,6 +45,7 @@ export type { SessionEndStatus } from "./models/SessionEndStatus";
 export type { ProjectSettingSource } from "./models/ProjectSettingSource";
 export type { ShellRoute } from "./models/ShellRoute";
 export type { WorktreeGitDirs } from "./models/WorktreeGitDirs";
+export type { HeldWorktree } from "./models/HeldWorktree";
 export type { ShellRouted } from "./models/ShellRouted";
 export type { ShellHost } from "./models/ShellHost";
 export type { CustomizationLook } from "./models/CustomizationLook";

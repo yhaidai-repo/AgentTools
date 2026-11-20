@@ -12,7 +12,7 @@ import type { WorkspaceIdentities } from "./models/WorkspaceIdentities";
 import type { WorkspaceLeasing } from "./models/WorkspaceLeasing";
 import type { WorkspaceOptions } from "./models/WorkspaceOptions";
 import type { WorkspaceRepos } from "./models/WorkspaceRepos";
-import { MissingGitIdentityError, WorktreeLeases, isMissingGitIdentity } from "@powerloom/agents";
+import { MissingGitIdentityError, WorktreeLeases, holdReason, isMissingGitIdentity } from "@powerloom/agents";
 import { WorkspaceResolver } from "./WorkspaceResolver";
 import { WorkspaceRuntime } from "./WorkspaceRuntime";
 
@@ -70,6 +70,24 @@ class FakeRepos implements WorkspaceRepos {
 
   async heldReason(path: string): Promise<string | null> {
     return this.held[path] ?? null;
+  }
+
+  unsaved: string | null = null;
+  failsWith: string | null = null;
+
+  async releaseWhenNothingUnsaved(path: string): Promise<string | null> {
+    if (this.failsWith !== null) {
+      throw new Error(this.failsWith);
+    }
+
+    if (this.unsaved !== null) {
+      return this.unsaved;
+    }
+
+    this.calls.push(`release ${path}`);
+    delete this.held[path];
+
+    return null;
   }
 
   runRepo: OpenedRunRepo = { runRepo: "/cache/.runs/vault/app/run-1", objectsDir: "/cache/app/.git/objects", base: "abc123" };
@@ -181,6 +199,72 @@ function runOn(runId: string, branch: string): AgentRequest {
 }
 
 describe("WorkspaceResolver", () => {
+  it("releases the hold of a hand-over task that is closed before the branch is opened", async () => {
+    const repos = new FakeRepos();
+    const path = join(ROOT, "app", "feature-123-totals");
+
+    repos.held[path] = holdReason("HT-7-002");
+
+    await new WorkspaceResolver(repos, new FakeGsd(), { worktreeRoot: ROOT, gsdCore: null, identities, sandboxPrep: new FakePrep(), openHandOvers: async () => new Set() }, { current: null }, { current: null }).resolve(workspaceRequest(false));
+
+    assert.deepEqual(repos.calls.filter((call) => call.startsWith("release ") || call.startsWith("open ")), [`release ${path}`, `open app develop feature/123-totals ${path}`]);
+  });
+
+  it("keeps the hold of a closed hand-over task whose worktree has unsaved work", async () => {
+    const repos = new FakeRepos();
+    const path = join(ROOT, "app", "feature-123-totals");
+
+    repos.held[path] = holdReason("HT-7-002");
+    repos.unsaved = "it has uncommitted changes";
+
+    await new WorkspaceResolver(repos, new FakeGsd(), { worktreeRoot: ROOT, gsdCore: null, identities, sandboxPrep: new FakePrep(), openHandOvers: async () => new Set() }, { current: null }, { current: null }).resolve(workspaceRequest(false));
+
+    assert.equal(repos.held[path] !== undefined, true);
+    assert.equal(repos.calls.some((call) => call.startsWith("release ")), false);
+  });
+
+  it("keeps the hold and goes on opening when checking the worktree fails", async () => {
+    const repos = new FakeRepos();
+    const path = join(ROOT, "app", "feature-123-totals");
+
+    repos.held[path] = holdReason("HT-7-002");
+    repos.failsWith = "corrupt worktree";
+
+    await new WorkspaceResolver(repos, new FakeGsd(), { worktreeRoot: ROOT, gsdCore: null, identities, sandboxPrep: new FakePrep(), openHandOvers: async () => new Set() }, { current: null }, { current: null }).resolve(workspaceRequest(false));
+
+    assert.equal(repos.held[path] !== undefined, true);
+    assert.equal(repos.calls.some((call) => call.startsWith("open ")), true);
+  });
+
+  it("goes on opening when asking which hand-overs are open fails", async () => {
+    const repos = new FakeRepos();
+    const path = join(ROOT, "app", "feature-123-totals");
+
+    repos.held[path] = holdReason("HT-7-002");
+
+    await new WorkspaceResolver(repos, new FakeGsd(), { worktreeRoot: ROOT, gsdCore: null, identities, sandboxPrep: new FakePrep(), openHandOvers: async () => { throw new Error("db down"); } }, { current: null }, { current: null }).resolve(workspaceRequest(false));
+
+    assert.equal(repos.calls.some((call) => call.startsWith("open ")), true);
+  });
+
+  it("keeps the hold of a hand-over task that is still open, and one that is not PowerLoom's", async () => {
+    const repos = new FakeRepos();
+    const path = join(ROOT, "app", "feature-123-totals");
+    const asked: string[] = [];
+
+    repos.held[path] = holdReason("HT-7-002");
+
+    const open = async (ids: readonly string[]): Promise<ReadonlySet<string>> => { asked.push(...ids); return new Set(ids); };
+    const build = (openHandOvers: WorkspaceOptions["openHandOvers"]) => new WorkspaceResolver(repos, new FakeGsd(), { worktreeRoot: ROOT, gsdCore: null, identities, sandboxPrep: new FakePrep(), openHandOvers }, { current: null }, { current: null });
+
+    await build(open).resolve(workspaceRequest(false));
+    repos.held[path] = "reviewing by hand";
+    await build(async () => new Set()).resolve(workspaceRequest(false));
+
+    assert.deepEqual(asked, ["HT-7-002"]);
+    assert.equal(repos.calls.some((call) => call.startsWith("release ")), false);
+  });
+
   it("leaves a request without a workspace as it is", async () => {
     const repos = new FakeRepos();
     const plain = request();

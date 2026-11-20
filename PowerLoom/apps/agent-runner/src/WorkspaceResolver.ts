@@ -1,4 +1,5 @@
 import { MissingGitIdentityError, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
+import { finishedHoldsOf, releaseFinishedHold } from "./finishedHolds";
 import { removeGsdExtensions } from "./gsdExtensions";
 import { gsdRuntimeOf } from "./gsdRuntimeConfig";
 import { projectInstructionsSection } from "./projectInstructions";
@@ -179,6 +180,7 @@ export class WorkspaceResolver {
   private async openWorktree(workspace: AgentWorkspace, worktree: string, identity: GitIdentity, sandboxedRunId: string | null, runtime: GsdRuntime): Promise<PreparedWorktree> {
     await unlockControlFiles(worktree);
     await this.options.sandboxPrep.repair(worktree);
+    await this.releaseFinishedHold(worktree);
     await this.repos.openBranchWorktree(workspace.repo, workspace.baseBranch, workspace.branch, worktree);
 
     if (await this.followsRemote(workspace)) {
@@ -222,6 +224,29 @@ export class WorkspaceResolver {
       (await this.options.settleEarlierRuns(workspace.repo, workspace.branch, runId)).forEach((line) => console.log(line));
     } catch (error) {
       console.error(`settling the earlier runs of ${workspace.branch} failed:`, error);
+    }
+  }
+
+  // A worktree is held for a person's hand-over task (F-137); once that task is closed nothing needs the hold, and it would block the branch here for good.
+  private async releaseFinishedHold(worktree: string): Promise<void> {
+    try {
+      await this.tryReleaseFinishedHold(worktree);
+    } catch (error) {
+      console.error(`the hold on ${worktree} was kept (checking it failed):`, error);
+    }
+  }
+
+  private async tryReleaseFinishedHold(worktree: string): Promise<void> {
+    const reason = await this.repos.heldReason(worktree);
+
+    if (reason === null || !this.options.openHandOvers) {
+      return;
+    }
+
+    const [finished] = await finishedHoldsOf([{ path: worktree, reason }], this.options.openHandOvers);
+
+    if (finished) {
+      await releaseFinishedHold(this.repos, finished);
     }
   }
 

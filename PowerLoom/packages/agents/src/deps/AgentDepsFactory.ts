@@ -380,6 +380,18 @@ export class AgentDepsFactory {
     return done;
   }
 
+  /** The repo caches of the vaults that have one, to look at the worktrees held in them. */
+  async repoCachesOfVaults(): Promise<RepoCache[]> {
+    const entries = await readdir(this.env.repoCacheRoot, { withFileTypes: true }).catch(() => []);
+    const caches: RepoCache[] = [];
+
+    for (const entry of entries.filter((item) => item.isDirectory() && !item.name.startsWith("."))) {
+      caches.push(await this.repoCacheOf(entry.name));
+    }
+
+    return caches;
+  }
+
   private async putBackIn(vault: string, liveRunIds: ReadonlySet<string>): Promise<string[]> {
     const cache = await this.repoCacheOf(vault);
     const worktrees = join(this.env.repoCacheRoot, ".worktrees", vault);

@@ -39,6 +39,7 @@ export { loadCaptureRules } from "./vaultCapture";
 export { clearReviewCheckouts } from "./review/reviewCheckouts";
 export { DEVHUB_LEASE_WAIT_MS, DevHubLeases } from "./devHubLease";
 export { WORKTREE_LEASE_WAIT_MS, WorktreeLeases } from "./WorktreeLeases";
+export { holdItemIdOf, holdReason } from "./implementation/commitBuild";
 export type { LeaseAnswer } from "./models/LeaseAnswer";
 export type { WorktreeToLease } from "./models/WorktreeToLease";
 export { NO_LIVE_RUNS, liveRunsOf } from "./liveRuns";
