@@ -14,9 +14,6 @@ namespace PowerLoom.Infrastructure.Messaging;
 
 public static class MessagingSetup
 {
-    // Wolverine's own tables live in their own schema, apart from PowerLoom's.
-    private const string WolverineSchema = "powerloom";
-
     // Postgres only: no broker. One vault's messages run one at a time; messages of different vaults in parallel.
     private const string VaultQueueName = "vault";
     private const int VaultQueueSlots = 4;
@@ -29,6 +26,7 @@ public static class MessagingSetup
         builder.Host.UseWolverine(options => ConfigureWolverine(options, connectionString, applicationAssembly));
         builder.Host.UseResourceSetupOnStartup();
         builder.Services.AddWolverineHttp();
+        builder.Services.AddHostedService<AgentRunSagaTableSetup>();
 
         return builder;
     }
@@ -43,8 +41,8 @@ public static class MessagingSetup
         // One node: no leader election, every background agent runs here.
         options.Durability.Mode = DurabilityMode.Solo;
 
-        options.PersistMessagesWithPostgresql(connectionString, WolverineSchema);
-        options.Services.AddDbContextWithWolverineIntegration<PowerLoomDbContext>(db => db.UseNpgsql(connectionString, npgsql => npgsql.MapPowerLoomEnums()), WolverineSchema);
+        options.PersistMessagesWithPostgresql(connectionString, WolverineTables.Schema);
+        options.Services.AddDbContextWithWolverineIntegration<PowerLoomDbContext>(db => db.UseNpgsql(connectionString, npgsql => npgsql.MapPowerLoomEnums()), WolverineTables.Schema);
         // Every local queue is backed by the inbox table: a queued message survives a restart.
         options.Policies.UseDurableLocalQueues();
 

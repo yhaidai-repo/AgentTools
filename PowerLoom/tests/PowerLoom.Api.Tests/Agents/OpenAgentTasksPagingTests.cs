@@ -50,8 +50,8 @@ public sealed class OpenAgentTasksPagingTests(PowerLoomHost host) : IAsyncLifeti
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        Assert.Equal(3, await OpenAgentTasks.CountAsync(db, Agent, [], explicitRun: false, CancellationToken.None));
-        Assert.Equal([$"{Prefix}1", $"{Prefix}2", $"{Prefix}3"], (await OpenAgentTasks.IdsAsync(db, Agent, [], explicitRun: false, CancellationToken.None)).Order().ToList());
+        Assert.Equal(3, await OpenAgentTasks.CountAsync(db, Agent, [], DateTime.MinValue, explicitRun: false, CancellationToken.None));
+        Assert.Equal([$"{Prefix}1", $"{Prefix}2", $"{Prefix}3"], (await OpenAgentTasks.IdsAsync(db, Agent, [], DateTime.MinValue, explicitRun: false, CancellationToken.None)).Order().ToList());
     }
 
     [Fact]
@@ -137,16 +137,16 @@ public sealed class OpenAgentTasksPagingTests(PowerLoomHost host) : IAsyncLifeti
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
-        Assert.Equal($"{Prefix}fix", (await OpenAgentTasks.FindAsync(db, Agent, [], $"{Prefix}fix", CancellationToken.None))?.Id);
-        Assert.Null(await OpenAgentTasks.FindAsync(db, Agent, [], $"{Prefix}done", CancellationToken.None));
-        Assert.Null(await OpenAgentTasks.FindAsync(db, "another-agent", [], $"{Prefix}fix", CancellationToken.None));
+        Assert.Equal($"{Prefix}fix", (await OpenAgentTasks.FindAsync(db, Agent, [], DateTime.MinValue, $"{Prefix}fix", CancellationToken.None))?.Id);
+        Assert.Null(await OpenAgentTasks.FindAsync(db, Agent, [], DateTime.MinValue, $"{Prefix}done", CancellationToken.None));
+        Assert.Null(await OpenAgentTasks.FindAsync(db, "another-agent", [], DateTime.MinValue, $"{Prefix}fix", CancellationToken.None));
     }
 
     private async Task<List<string>> ListAsync(IReadOnlyCollection<string> except, int take, bool explicitRun = false)
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var tasks = await OpenAgentTasks.ListAsync(db, Agent, [], explicitRun, except, take, CancellationToken.None);
+        var tasks = await OpenAgentTasks.ListAsync(db, Agent, [], DateTime.MinValue, explicitRun, except, take, CancellationToken.None);
 
         return tasks.Select(task => task.Id).ToList();
     }
@@ -202,6 +202,7 @@ public sealed class OpenAgentTasksPagingTests(PowerLoomHost host) : IAsyncLifeti
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
+        await db.Database.ExecuteSqlAsync($"DELETE FROM powerloom.agentrunsaga_saga WHERE id LIKE {Prefix + "%"}");
         await db.LocalItems.Where(item => item.Id.StartsWith(Prefix)).ExecuteDeleteAsync();
         await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id = {Agent}");
     }

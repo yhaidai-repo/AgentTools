@@ -1,12 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks;
+using PowerLoom.Features.Agents.Dispatch;
 using PowerLoom.Features.Flows.Engine;
 using PowerLoom.Features.Tasks;
 using PowerLoom.Infrastructure.AgentConfig;
 using PowerLoom.Infrastructure.Runner;
 using PowerLoom.Infrastructure.Runner.Models;
 using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using Wolverine;
 
@@ -18,6 +21,12 @@ namespace PowerLoom.Features.Agents.AgentRun;
 public sealed class AgentRunSaga : Saga
 {
     private const string Actor = "dispatch";
+
+    // Dispatch skips a task while its saga row exists, so the task a run reopens is dispatched again after the saga has ended.
+    // The delay covers the commit of the saga's deletion: the messaging setup has no auto-applied transactions or durable outbox
+    // on sending endpoints, so nothing orders a message sent from the handler after that commit. A timeout does not re-dispatch (a run
+    // that always times out would loop); the next scheduled or manual dispatch picks the task up.
+    private static readonly TimeSpan RedispatchDelay = TimeSpan.FromSeconds(5);
 
     public string Id { get; set; } = "";
 
@@ -55,7 +64,7 @@ public sealed class AgentRunSaga : Saga
         return [message.DelayedFor(options.Value.BusyRetry)];
     }
 
-    public async Task Handle(AgentRunCompleted message, PowerLoomDbContext db, IMessageBus bus, FlowAdvancer flows, ILogger<AgentRunSaga> logger, CancellationToken cancellation)
+    public async Task<OutgoingMessages> Handle(AgentRunCompleted message, PowerLoomDbContext db, IMessageBus bus, FlowAdvancer flows, AgentConfigReader agents, ILogger<AgentRunSaga> logger, CancellationToken cancellation)
     {
         // No hand-on: agents create the next tasks themselves (create_task; user decision 2026-10-13). A task of a flow
         // execution is the exception: the flow engine creates what the flow says follows it (PowerLoom Flow phase 2).
@@ -68,6 +77,8 @@ public sealed class AgentRunSaga : Saga
             await flows.AdvanceForTaskAsync(task, cancellation);
 
         MarkCompleted();
+
+        return await DispatchAgainAsync(task, agents, cancellation);
     }
 
     public async Task Handle(AgentRunTimedOut message, PowerLoomDbContext db, IMessageBus bus, ILogger<AgentRunSaga> logger, CancellationToken cancellation)
@@ -83,6 +94,34 @@ public sealed class AgentRunSaga : Saga
         logger.LogWarning("run {Task}: timed out ({Reason}); the task is open again", Id, reason);
         await PbiChanges.PublishItemAsync(db, bus, PbiId, Id, Actor, cancellation);
         MarkCompleted();
+    }
+
+    // The task's current assignee, not this saga's agent: a flow may have reassigned the task meanwhile. A task for any agent of its
+    // kind goes to the agents that handle the kind.
+    private static async Task<OutgoingMessages> DispatchAgainAsync(LocalItem? task, AgentConfigReader agents, CancellationToken cancellation)
+    {
+        var messages = new OutgoingMessages();
+
+        if (task is not { Status: ItemStatus.Open })
+            return messages;
+
+        foreach (var agentId in await AssigneeAgentsAsync(task, agents, cancellation))
+            messages.Add(new DispatchAgent(agentId).DelayedFor(RedispatchDelay));
+
+        return messages;
+    }
+
+    private static async Task<IEnumerable<string>> AssigneeAgentsAsync(LocalItem task, AgentConfigReader agents, CancellationToken cancellation)
+    {
+        var agentId = AgentStages.AgentIdOf(task.Assignee);
+
+        if (agentId is null)
+            return [];
+
+        if (agentId != AgentStages.AnyAgentId)
+            return [agentId];
+
+        return (await agents.ListAsync(cancellation)).Where(agent => agent.Handles.Contains(task.Kind)).Select(agent => agent.Id);
     }
 
     // A callback or timeout after the saga ended (the runner answered after the timeout, or was restarted and recovered

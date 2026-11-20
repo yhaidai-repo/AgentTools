@@ -90,6 +90,8 @@ public partial class PowerLoomDbContext : DbContext
 
     public virtual DbSet<WwwRecord> WwwRecords { get; set; }
 
+    public virtual DbSet<AgentRunSagaRow> AgentRunSagaRows { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // The PostgreSQL enums come from MapPowerLoomEnums (Npgsql registers them with the model).

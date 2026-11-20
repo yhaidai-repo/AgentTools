@@ -129,6 +129,7 @@ public sealed class ProviderLimitTests(PowerLoomHost host)
             var definition = $$$"""{"id":"{{{agent}}}","label":"{{{agent}}}","enabled":true,"waitFor":[],"model":{"provider":"{{{provider}}}","model":"m"}}""";
 
             await db.Database.ExecuteSqlAsync($"INSERT INTO agent_config.agent (id, definition) VALUES ({agent}, {definition}::jsonb) ON CONFLICT (id) DO UPDATE SET definition = excluded.definition");
+            await db.Database.ExecuteSqlAsync($"DELETE FROM powerloom.agentrunsaga_saga WHERE id = {agent + "-task"}");
             await db.LocalItems.Where(item => item.Id == $"{agent}-task").ExecuteDeleteAsync();
             db.LocalItems.Add(new LocalItem { Id = $"{agent}-task", Kind = ItemKinds.Research, Vault = PowerLoomHost.Vault, Title = "Research", Status = ItemStatus.Open, Assignee = $"agent:{agent}", HeldBy = agent == OnCodex ? heldBy : "[]" });
         }
@@ -193,6 +194,7 @@ public sealed class ProviderLimitTests(PowerLoomHost host)
             var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
             await tests.SetGlobalAsync(found);
+            await db.Database.ExecuteSqlAsync($"DELETE FROM powerloom.agentrunsaga_saga WHERE id IN ({OnCodex + "-task"}, {OnClaude + "-task"})");
             await db.LocalItems.Where(item => item.Id == $"{OnCodex}-task" || item.Id == $"{OnClaude}-task").ExecuteDeleteAsync();
             await db.Database.ExecuteSqlAsync($"DELETE FROM agent_config.agent WHERE id IN ({OnCodex}, {OnClaude})");
         }

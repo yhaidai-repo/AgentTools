@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Domain.Pbis;
@@ -26,12 +27,12 @@ public static class OpenAgentTasks
     // One page of them, the next `take` after the ones already seen (`except`): a held task stays open and is skipped, so the
     // dispatch walks on page by page instead of loading every open task. Only a person's run (`explicitRun`) lists the tasks a
     // person starts by hand; the filter is part of the query, so such a task never takes a place in a page.
-    public static async Task<List<LocalItem>> ListAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, bool explicitRun, IReadOnlyCollection<string> except, int take, CancellationToken cancellation)
+    public static async Task<List<LocalItem>> ListAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun, IReadOnlyCollection<string> except, int take, CancellationToken cancellation)
     {
         var sprints = await CurrentSprintsAsync(db, cancellation);
         string[] byHand = [.. TaskActions.StartedByHand];
 
-        return await OpenTasks(db, agentId, handles, explicitRun).AsNoTracking()
+        return await OpenTasks(db, agentId, handles, sagaLiveSince, explicitRun).AsNoTracking()
             .Where(task => !except.Contains(task.Id))
             .OrderByDescending(task => byHand.Contains(task.Kind) || (task.Data != null && EF.Functions.JsonContains(task.Data, StartedByPersonData) && !EF.Functions.JsonExists(task.Data, ScheduleIdKey)))
             .ThenByDescending(task => task.Pbi != null && task.Pbi.IterationPath != null && sprints.Contains(task.Pbi.IterationPath))
@@ -43,28 +44,64 @@ public static class OpenAgentTasks
     }
 
     // The one task a person starts by name: it, when it is open and one this agent takes (a fix task included); null otherwise.
-    public static Task<LocalItem?> FindAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, string taskId, CancellationToken cancellation)
+    public static Task<LocalItem?> FindAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, string taskId, CancellationToken cancellation)
     {
-        return OpenTasks(db, agentId, handles, explicitRun: true).AsNoTracking().Where(task => task.Id == taskId).SingleOrDefaultAsync(cancellation);
+        return OpenTasks(db, agentId, handles, sagaLiveSince, explicitRun: true).AsNoTracking().Where(task => task.Id == taskId).SingleOrDefaultAsync(cancellation);
     }
 
-    public static Task<int> CountAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, bool explicitRun, CancellationToken cancellation)
+    // An open task whose previous run's saga has not ended yet: it is not listed, and starts with the next dispatch after the saga ends.
+    public static Task<bool> IsFinishingAsync(PowerLoomDbContext db, string taskId, DateTime sagaLiveSince, CancellationToken cancellation)
     {
-        return OpenTasks(db, agentId, handles, explicitRun).CountAsync(cancellation);
+        var liveSagas = LiveSagas(db, sagaLiveSince);
+
+        return db.LocalItems.AnyAsync(task => task.Id == taskId && task.Status == ItemStatus.Open && liveSagas.Any(saga => saga.Id == task.Id), cancellation);
     }
 
-    public static Task<List<string>> IdsAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, bool explicitRun, CancellationToken cancellation)
+    public static Task<int> CountAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun, CancellationToken cancellation)
     {
-        return OpenTasks(db, agentId, handles, explicitRun).Select(task => task.Id).ToListAsync(cancellation);
+        return OpenTasks(db, agentId, handles, sagaLiveSince, explicitRun).CountAsync(cancellation);
     }
 
-    private static IQueryable<LocalItem> OpenTasks(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, bool explicitRun)
+    public static Task<List<string>> IdsAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun, CancellationToken cancellation)
+    {
+        return OpenTasks(db, agentId, handles, sagaLiveSince, explicitRun).Select(task => task.Id).ToListAsync(cancellation);
+    }
+
+    // Open tasks of this agent that a pass skipped because their previous run's saga is still alive: one query for the whole pass.
+    public static Task<bool> AnyFinishingAsync(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun, CancellationToken cancellation)
+    {
+        var liveSagas = LiveSagas(db, sagaLiveSince);
+
+        return OpenTasksOfAgent(db, agentId, handles, explicitRun).AnyAsync(task => liveSagas.Any(saga => saga.Id == task.Id), cancellation);
+    }
+
+    private static IQueryable<LocalItem> OpenTasks(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, DateTime sagaLiveSince, bool explicitRun)
+    {
+        return OpenTasksOfAgent(db, agentId, handles, explicitRun).Where(HasNoLiveSaga(db, sagaLiveSince));
+    }
+
+    private static IQueryable<LocalItem> OpenTasksOfAgent(PowerLoomDbContext db, string agentId, IReadOnlyList<string> handles, bool explicitRun)
     {
         string[] byHand = explicitRun ? [] : [.. TaskActions.StartedByHand];
         var pinned = AgentStages.AssigneeOf(agentId);
         var kinds = TaskKinds.Parse(handles);
 
         return db.LocalItems.Where(task => task.Status == ItemStatus.Open && !byHand.Contains(task.Kind) && (task.Assignee == pinned || (task.Assignee == AgentStages.AnyAgent && kinds.Contains(task.Kind))));
+    }
+
+    // A run that failed fast reopens its task before its saga (id = task id) has handled AgentRunCompleted. Starting the task then
+    // would fail AgentRunSaga.Start on the duplicate key and dead-letter the request, leaving the task in-progress with no run;
+    // the next dispatch picks it up once the saga row is gone.
+    private static Expression<Func<LocalItem, bool>> HasNoLiveSaga(PowerLoomDbContext db, DateTime sagaLiveSince)
+    {
+        var liveSagas = LiveSagas(db, sagaLiveSince);
+
+        return task => !liveSagas.Any(saga => saga.Id == task.Id);
+    }
+
+    private static IQueryable<AgentRunSagaRow> LiveSagas(PowerLoomDbContext db, DateTime sagaLiveSince)
+    {
+        return db.AgentRunSagaRows.Where(saga => saga.LastModified > sagaLiveSince);
     }
 
     // The sync stores each vault's current sprint as a JSON string under vault:<vault>:currentSprint.
