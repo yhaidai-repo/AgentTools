@@ -40,7 +40,7 @@ describe("buildSdkOptions", () => {
     assert.deepEqual(options.tools, []);
     assert.equal(options.hooks, undefined);
     assert.equal(options.persistSession, false);
-    assert.deepEqual(options.settings, { autoMemoryEnabled: false, disableSkillShellExecution: true });
+    assert.deepEqual(options.settings, { autoMemoryEnabled: false, disableSkillShellExecution: true, attribution: { commit: "", pr: "", sessionUrl: false } });
   });
 
   it("takes the request's folder and setting sources", () => {
@@ -63,7 +63,7 @@ describe("buildSdkOptions", () => {
     assert.deepEqual(Object.keys(options.agents ?? {}), ["gsd-x"]);
     assert.deepEqual(options.skills, ["gsd:gsd-x"]);
     assert.deepEqual(options.tools, ["Read", "Grep", "Glob", "Skill"]);
-    assert.deepEqual(options.settings, { hooks: { PreToolUse: [] }, autoMemoryEnabled: false, disableSkillShellExecution: true });
+    assert.deepEqual(options.settings, { hooks: { PreToolUse: [] }, autoMemoryEnabled: false, disableSkillShellExecution: true, attribution: { commit: "", pr: "", sessionUrl: false } });
   });
 
   it("gives no plugins or agents to a run without extensions", () => {

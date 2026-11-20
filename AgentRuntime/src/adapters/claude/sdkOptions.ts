@@ -1,4 +1,4 @@
-import type { CanUseTool, Options } from "@anthropic-ai/claude-agent-sdk";
+import type { CanUseTool, Options, Settings } from "@anthropic-ai/claude-agent-sdk";
 import type { AgentRequest } from "../../models/AgentRequest";
 import type { Conversation } from "../../models/Conversation";
 import type { ShellRoute } from "../../models/ShellRoute";
@@ -16,6 +16,7 @@ import type { ShellHosting } from "./models/ShellHosting";
 import { toolPolicyHooks } from "./toolPolicyHook";
 import { workspaceGuard } from "./workspaceGuard";
 
+const NO_ATTRIBUTION = { commit: "", pr: "", sessionUrl: false } as const;
 const CLIENT_APP = "agenttools-runtime/1.0";
 
 // The SDK ends a run ten minutes after a turn's result unless the agent goes idle, and cancels everything still running:
@@ -41,9 +42,7 @@ export function buildSdkOptions(request: AgentRequest, abort: RunAbort, host: Sd
     permissionMode: permissionMode(request.capabilities),
     cwd,
     settingSources: request.settingSources ?? [],
-    // No skill or custom command runs a shell line of its own (`!command`): a skill file can be written by the agent's sandbox. The runner's own settings
-    // (GSD's allowed hooks) come first, so nothing in them can switch these off.
-    settings: { ...request.extensions?.settings, autoMemoryEnabled: false, disableSkillShellExecution: true },
+    settings: runnerSettings(request),
     ...extensionOptions(request),
     env: runEnv(request, host),
     canUseTool: unattendedPermission,
@@ -51,6 +50,18 @@ export function buildSdkOptions(request: AgentRequest, abort: RunAbort, host: Sd
     ...cliProcessOptions(),
     ...policyOptions(toolPolicies(request, cwd), request.shellRoute ?? null, hostingOf(request)),
     ...conversationOptions(host.conversation),
+  };
+}
+
+// The runner's own settings (GSD's allowed hooks) come first, so nothing in them can switch the rest off.
+function runnerSettings(request: AgentRequest): Settings {
+  return {
+    ...request.extensions?.settings,
+    // The person who reviews the branch owns its commits and pull requests: no Co-Authored-By trailer.
+    attribution: NO_ATTRIBUTION,
+    autoMemoryEnabled: false,
+    // No skill or custom command runs a shell line of its own (`!command`): a skill file can be written by the agent's sandbox.
+    disableSkillShellExecution: true,
   };
 }
 
