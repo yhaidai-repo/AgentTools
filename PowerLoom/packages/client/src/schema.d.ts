@@ -152,6 +152,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_tasks_id_settle
+         * @description POST_api_tasks_id_settle
+         */
+        post: operations["POST_api_tasks_id_settle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/task-schedules": {
         parameters: {
             query?: never;
@@ -272,6 +292,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/recover-interrupted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_tasks_recover_interrupted
+         * @description POST_api_tasks_recover_interrupted
+         */
+        post: operations["POST_api_tasks_recover_interrupted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_tasks_id_end
+         * @description POST_api_tasks_id_end
+         */
+        post: operations["POST_api_tasks_id_end"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{id}": {
         parameters: {
             query?: never;
@@ -366,6 +426,26 @@ export interface paths {
          * @description POST_api_tasks_id_attachments
          */
         post: operations["POST_api_tasks_id_attachments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/access-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_access_requests
+         * @description POST_api_access_requests
+         */
+        post: operations["POST_api_access_requests"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2944,6 +3024,23 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AccessRequestInput: {
+            vault: string;
+            /** Format: int32 */
+            pbiId: null | number;
+            agentTaskId: null | string;
+            /** Format: int64 */
+            runId: null | number;
+            kind: string;
+            resource: string;
+            title: string;
+            body: null | string;
+            data: components["schemas"]["JsonElement"];
+        };
+        AccessRequested: {
+            id: string;
+            created: boolean;
+        };
         AddAzureResourceRequest: {
             name: string;
             kind: string;
@@ -3428,6 +3525,14 @@ export interface components {
         EnabledRequest: {
             enabled: boolean;
         };
+        EndTaskRequest: {
+            outcome: components["schemas"]["TaskEndKind"];
+            /** Format: int64 */
+            runId: null | number;
+            reason: null | string;
+            /** Format: int32 */
+            maxFailures: null | number;
+        };
         FactSettings: {
             /** Format: int32 */
             recheckDays?: number;
@@ -3575,6 +3680,8 @@ export interface components {
         /** Format: binary */
         IFormFile: string;
         IFormFileCollection: components["schemas"]["IFormFile"][];
+        /** @enum {unknown} */
+        ItemStatus: "open" | "in-progress" | "done" | "blocked" | "cancelled" | "answered" | "dismissed" | "draft" | "final" | "superseded" | "deleted";
         JsonElement: unknown;
         LauncherAvailability: {
             label: string;
@@ -3809,6 +3916,13 @@ export interface components {
             taskId?: null | string;
             chatId?: null | string;
             sessionId?: null | string;
+        };
+        RecoverInterruptedRequest: {
+            liveTaskIds: string[];
+        };
+        RecoveredInterrupted: {
+            failedRunIds: number[];
+            taskIds: string[];
         };
         RedateFactRequest: {
             path: string;
@@ -4166,6 +4280,18 @@ export interface components {
             /** Format: int32 */
             hostPort: null | number;
         };
+        /** @enum {unknown} */
+        SettleKind: "wait" | "release" | "budget";
+        SettleTaskRequest: {
+            kind: components["schemas"]["SettleKind"];
+            /** Format: int64 */
+            runId: null | number;
+            ids: string[];
+            reason: null | string;
+        };
+        SettledTask: {
+            applied: boolean;
+        };
         SkillChoice: {
             name: string;
             reason: string;
@@ -4249,6 +4375,13 @@ export interface components {
             outside: components["schemas"]["OutsideComponentState"][];
             cleanups: components["schemas"]["CleanupStatus"][];
             attention: components["schemas"]["Attention"][];
+        };
+        /** @enum {unknown} */
+        TaskEndKind: "done" | "released" | "blocked" | "failed";
+        TaskEnded: {
+            applied: boolean;
+            status: components["schemas"]["ItemStatus"];
+            releasedDependents: string[];
         };
         TaskRef: {
             /** Format: int32 */
@@ -4700,6 +4833,32 @@ export interface operations {
             };
         };
     };
+    POST_api_tasks_id_settle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettledTask"];
+                };
+            };
+        };
+    };
     PUT_api_task_schedules: {
         parameters: {
             query?: never;
@@ -4841,6 +5000,56 @@ export interface operations {
             };
         };
     };
+    POST_api_tasks_recover_interrupted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoverInterruptedRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveredInterrupted"];
+                };
+            };
+        };
+    };
+    POST_api_tasks_id_end: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskEnded"];
+                };
+            };
+        };
+    };
     PUT_api_tasks_id: {
         parameters: {
             query?: never;
@@ -4970,6 +5179,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StoredAttachments"];
+                };
+            };
+        };
+    };
+    POST_api_access_requests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessRequestInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessRequested"];
                 };
             };
         };

@@ -1,0 +1,84 @@
+using System.Text.Json;
+using PowerLoom.Domain.Tasks;
+using PowerLoom.Features.Agents.RunOutputs;
+using PowerLoom.Features.Tasks.SettleTask.Models;
+using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
+using PowerLoom.Persistence.Enums;
+using PowerLoom.Persistence.Items;
+
+namespace PowerLoom.Features.Tasks.SettleTask;
+
+// Applies the decision how a committed run ends its task (user decisions 2026-10-25, 2026-10-28; PowerLoom's settleTask). The task
+// waits for what its run created (user decision 2026-10-14): the ids join data.dependsOn, which the dispatcher checks before it
+// starts again, and the task and the run say so. The run's line is written before the status changes, so a repeated call after a
+// failure finds the line there (it keeps its first position) and finishes the rest.
+public static class TaskSettling
+{
+    // The task's row is locked until the settlement is written. A task that is no longer in progress, or whose later run was
+    // handed out again, is left alone (false); null when the task doesn't exist.
+    public static async Task<bool?> SettleAsync(PowerLoomDbContext db, string taskId, SettleTaskRequest request, CancellationToken cancellation)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+        var task = await TaskLocks.LockAsync(db, taskId, cancellation);
+
+        if (task is null)
+            return null;
+
+        if (task.Status != ItemStatus.InProgress || !await TaskLocks.IsLatestRunAsync(db, taskId, request.RunId, cancellation))
+            return false;
+
+        await ApplyAsync(db, task, request, cancellation);
+        await transaction.CommitAsync(cancellation);
+
+        return true;
+    }
+
+    private static async Task ApplyAsync(PowerLoomDbContext db, LocalItem task, SettleTaskRequest request, CancellationToken cancellation)
+    {
+
+        switch (request.Kind)
+        {
+            case SettleKind.Budget:
+                await KeepDependenciesAsync(db, task, request.Ids, cancellation);
+                break;
+            case SettleKind.Wait:
+                await WaitAsync(db, task, request, cancellation);
+                break;
+            default:
+                await ReleaseAsync(db, task, request, cancellation);
+                break;
+        }
+    }
+
+    private static Task KeepDependenciesAsync(PowerLoomDbContext db, LocalItem task, List<string> ids, CancellationToken cancellation)
+    {
+        task.Data = ItemDataEdits.WithDependsOn(task.Data, ids);
+
+        return db.SaveChangesAsync(cancellation);
+    }
+
+    private static async Task WaitAsync(PowerLoomDbContext db, LocalItem task, SettleTaskRequest request, CancellationToken cancellation)
+    {
+        var named = string.Join(", ", request.Ids);
+        var waiting = string.IsNullOrWhiteSpace(request.Reason) ? $"Waiting for {named}" : $"{request.Reason}: waiting for {named}";
+
+        await RunOutputLines.AppendAsync(db, request.RunId ?? 0, [waiting], cancellation);
+
+        task.Data = ItemDataEdits.WithDependsOn(task.Data, request.Ids);
+        task.HeldBy = JsonSerializer.Serialize(new[] { waiting });
+        await ItemStatusChange.SetAsync(db, task, ItemStatus.Open, TaskEnding.Actor, null, cancellation);
+    }
+
+    // Everything the run named to wait for is closed already: the task goes back to open without a hold, so the dispatcher starts it
+    // again and its next run reads what closed, instead of a person having to Re-run it.
+    private static async Task ReleaseAsync(PowerLoomDbContext db, LocalItem task, SettleTaskRequest request, CancellationToken cancellation)
+    {
+        var released = $"Nothing to wait for: {string.Join(", ", request.Ids)} closed already; the task runs again";
+
+        await RunOutputLines.AppendAsync(db, request.RunId ?? 0, [released], cancellation);
+
+        task.HeldBy = "[]";
+        await ItemStatusChange.SetAsync(db, task, ItemStatus.Open, TaskEnding.Actor, null, cancellation);
+    }
+}

@@ -348,6 +348,48 @@
         }
       }
     },
+    "/api/tasks/{id}/settle": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Tasks.SettleTask.SettleTaskEndpoint"
+        ],
+        "summary": "POST_api_tasks_id_settle",
+        "description": "POST_api_tasks_id_settle",
+        "operationId": "POST_api_tasks_id_settle",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettledTask"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/task-schedules": {
       "put": {
         "tags": [
@@ -546,6 +588,80 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RemovedDependency"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/recover-interrupted": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Tasks.RecoverInterrupted.RecoverInterruptedEndpoint"
+        ],
+        "summary": "POST_api_tasks_recover_interrupted",
+        "description": "POST_api_tasks_recover_interrupted",
+        "operationId": "POST_api_tasks_recover_interrupted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoverInterruptedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveredInterrupted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{id}/end": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Tasks.EndTask.EndTaskEndpoint"
+        ],
+        "summary": "POST_api_tasks_id_end",
+        "description": "POST_api_tasks_id_end",
+        "operationId": "POST_api_tasks_id_end",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskEnded"
                 }
               }
             }
@@ -767,6 +883,38 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StoredAttachments"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/access-requests": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Tasks.AccessRequests.AccessRequestEndpoint"
+        ],
+        "summary": "POST_api_access_requests",
+        "description": "POST_api_access_requests",
+        "operationId": "POST_api_access_requests",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequested"
                 }
               }
             }
@@ -6774,6 +6922,78 @@
   },
   "components": {
     "schemas": {
+      "AccessRequestInput": {
+        "required": [
+          "vault",
+          "pbiId",
+          "agentTaskId",
+          "runId",
+          "kind",
+          "resource",
+          "title",
+          "body",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "vault": {
+            "type": "string"
+          },
+          "pbiId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "agentTaskId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "runId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "resource": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "AccessRequested": {
+        "required": [
+          "id",
+          "created"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "created": {
+            "type": "boolean"
+          }
+        }
+      },
       "AddAzureResourceRequest": {
         "required": [
           "name",
@@ -8749,6 +8969,40 @@
           }
         }
       },
+      "EndTaskRequest": {
+        "required": [
+          "outcome",
+          "runId",
+          "reason",
+          "maxFailures"
+        ],
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/TaskEndKind"
+          },
+          "runId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "maxFailures": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "FactSettings": {
         "type": "object",
         "properties": {
@@ -9387,6 +9641,21 @@
         "items": {
           "$ref": "#/components/schemas/IFormFile"
         }
+      },
+      "ItemStatus": {
+        "enum": [
+          "open",
+          "in-progress",
+          "done",
+          "blocked",
+          "cancelled",
+          "answered",
+          "dismissed",
+          "draft",
+          "final",
+          "superseded",
+          "deleted"
+        ]
       },
       "JsonElement": { },
       "LauncherAvailability": {
@@ -10343,6 +10612,42 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RecoverInterruptedRequest": {
+        "required": [
+          "liveTaskIds"
+        ],
+        "type": "object",
+        "properties": {
+          "liveTaskIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RecoveredInterrupted": {
+        "required": [
+          "failedRunIds",
+          "taskIds"
+        ],
+        "type": "object",
+        "properties": {
+          "failedRunIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "taskIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -11858,6 +12163,57 @@
           }
         }
       },
+      "SettleKind": {
+        "enum": [
+          "wait",
+          "release",
+          "budget"
+        ]
+      },
+      "SettleTaskRequest": {
+        "required": [
+          "kind",
+          "runId",
+          "ids",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/SettleKind"
+          },
+          "runId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SettledTask": {
+        "required": [
+          "applied"
+        ],
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          }
+        }
+      },
       "SkillChoice": {
         "required": [
           "name",
@@ -12204,6 +12560,36 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Attention"
+            }
+          }
+        }
+      },
+      "TaskEndKind": {
+        "enum": [
+          "done",
+          "released",
+          "blocked",
+          "failed"
+        ]
+      },
+      "TaskEnded": {
+        "required": [
+          "applied",
+          "status",
+          "releasedDependents"
+        ],
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ItemStatus"
+          },
+          "releasedDependents": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         }
@@ -12966,6 +13352,9 @@
       "name": "PowerLoom.Features.Tasks.StopTask.StopTaskEndpoint"
     },
     {
+      "name": "PowerLoom.Features.Tasks.SettleTask.SettleTaskEndpoint"
+    },
+    {
       "name": "PowerLoom.Features.Tasks.Schedules.SchedulesEndpoints"
     },
     {
@@ -12976,6 +13365,12 @@
     },
     {
       "name": "PowerLoom.Features.Tasks.RemoveDependency.RemoveDependencyEndpoint"
+    },
+    {
+      "name": "PowerLoom.Features.Tasks.RecoverInterrupted.RecoverInterruptedEndpoint"
+    },
+    {
+      "name": "PowerLoom.Features.Tasks.EndTask.EndTaskEndpoint"
     },
     {
       "name": "PowerLoom.Features.Tasks.EditTask.EditTaskEndpoint"
@@ -12991,6 +13386,9 @@
     },
     {
       "name": "PowerLoom.Features.Tasks.AttachToTask.TaskAttachmentsEndpoint"
+    },
+    {
+      "name": "PowerLoom.Features.Tasks.AccessRequests.AccessRequestEndpoint"
     },
     {
       "name": "PowerLoom.Features.Status.StatusEndpoint"

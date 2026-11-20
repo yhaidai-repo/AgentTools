@@ -1,19 +1,18 @@
-import { flowMarkersOf, handoffsOfRun, setItemStatus, type RunHandoff } from "@powerloom/core";
+import { flowMarkersOf, handoffsOfRun, type RunHandoff } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import type { AgentDeps } from "../models/AgentDeps";
 import { eq } from "drizzle-orm";
 import type { AgentRunResult } from "../models/AgentRunResult";
 import type { ResultDraft } from "../result/models/ResultDraft";
 import { blockTask } from "../tasks/endTask";
-import { closedItemsOf, dependenciesOf, openItemsOf, recordReleased, recordWaiting } from "../tasks/waiting";
+import { settleTaskVia } from "../tasks/taskStatusApi";
+import { closedItemsOf, openItemsOf } from "../tasks/waiting";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import { executionIsCancelled } from "../taskCreation/flowCalls";
 import { askAboutMissingFacts, missingFactsOf, summaryOfResult, type MissingFactsQuestion } from "./missingFacts";
 import { askUserAboutMissingHandoffs, owedHandoffOutput, owedHandoffsOf } from "./requiredHandoffs";
 
 type ItemRow = typeof localItem.$inferSelect;
-
-const ACTOR = "agent-runner";
 
 export interface SettlementInput {
   outcome: AgentRunResult["outcome"];
@@ -129,54 +128,53 @@ export async function settleTask(deps: Pick<AgentDeps, "db" | "powerloomUrl">, t
     return settlement;
   }
 
-  if (settlement.kind === "budget" && settlement.dependsOn.length > 0) {
-    const dependsOn = unique([...dependenciesOf(current), ...settlement.dependsOn]);
-
-    await db.update(localItem).set({ data: { ...(current.data as object), dependsOn } }).where(eq(localItem.id, task.id));
-  }
-
-  if (settlement.kind === "wait") {
-    await setItemStatus(db, task.id, "in-progress", "open", ACTOR);
-    await recordWaiting(db, current, runId, settlement.ids, settlement.reason);
-  }
-
-  if (settlement.kind === "release") {
-    await setItemStatus(db, task.id, "in-progress", "open", ACTOR);
-    await recordReleased(db, current, runId, settlement.closed);
-  }
+  await applySettlement(deps, task, runId, settlement);
 
   if (settlement.kind === "ask") {
-    return settleByAsking(deps, task, current, runId, settlement, input);
+    return settleByAsking(deps, task, runId, settlement, input);
   }
 
   if (settlement.kind === "block") {
-    await blockTask(db, task, settlement.reason, runId);
+    await blockTask(deps.powerloomUrl, task, settlement.reason, runId);
     await askUserAboutOwedHandoffs(deps, task, runId, input.result?.status === "complete" ? owedHandoffs : []);
   }
 
   return settlement;
 }
 
+// The decisions PowerLoom writes: a budget stop keeps what it waits for in data.dependsOn (so the Re-run waits for them too), a
+// wait or a release puts the task back to open with its hold and the run's line.
+async function applySettlement(deps: Pick<AgentDeps, "powerloomUrl">, task: ItemRow, runId: number, settlement: Settlement): Promise<void> {
+  if (settlement.kind === "budget" && settlement.dependsOn.length > 0) {
+    await settleTaskVia(deps.powerloomUrl, task.id, { kind: "budget", ids: settlement.dependsOn, runId });
+  }
+
+  if (settlement.kind === "wait") {
+    await settleTaskVia(deps.powerloomUrl, task.id, { kind: "wait", ids: settlement.ids, runId, reason: settlement.reason });
+  }
+
+  if (settlement.kind === "release") {
+    await settleTaskVia(deps.powerloomUrl, task.id, { kind: "release", ids: settlement.closed, runId });
+  }
+}
+
 // KI-016: a blocked run that names nothing to wait for becomes the question that lists what it lacks. A person's question
 // holds the task; on Auto the question is answered with the assumption at once and the task goes on (released).
-async function settleByAsking(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, current: ItemRow, runId: number, settlement: Extract<Settlement, { kind: "ask" }>, input: Pick<SettlementInput, "result">): Promise<Settlement> {
-  const { db } = deps;
+async function settleByAsking(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, runId: number, settlement: Extract<Settlement, { kind: "ask" }>, input: Pick<SettlementInput, "result">): Promise<Settlement> {
   const asked = await askAboutMissingFacts(deps, task, runId, settlement.missing);
 
   if (asked === null) {
     const block = { kind: "block" as const, reason: unfinishedReason(input.result) };
 
-    await blockTask(db, task, block.reason, runId);
+    await blockTask(deps.powerloomUrl, task, block.reason, runId);
 
     return block;
   }
 
-  await setItemStatus(db, task.id, "in-progress", "open", ACTOR);
-
   if (asked.isAnswered) {
-    await recordReleased(db, current, runId, [asked.id]);
+    await settleTaskVia(deps.powerloomUrl, task.id, { kind: "release", ids: [asked.id], runId });
   } else {
-    await recordWaiting(db, current, runId, [asked.id], "It lacks facts to go on");
+    await settleTaskVia(deps.powerloomUrl, task.id, { kind: "wait", ids: [asked.id], runId, reason: "It lacks facts to go on" });
   }
 
   return settlement;

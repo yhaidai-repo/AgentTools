@@ -1,0 +1,58 @@
+using System.Net;
+using Alba;
+using PowerLoom.Features.Tasks.AccessRequests.Models;
+using PowerLoom.Persistence.Enums;
+
+namespace PowerLoom.Api.Tests.Tasks;
+
+// A tool refused for access becomes one human task and an anchor on the agent task (single write API, stage 2): one task per
+// resource while it is open, a repeated call anchors once.
+[Collection(PowerLoomCollection.Name)]
+public sealed class AccessRequestTests(PowerLoomHost host)
+{
+    private const string Form = """{"fields":[{"id":"decision","label":"Access","kind":"select","options":["Done","Cannot be done"],"required":true,"default":null}]}""";
+
+    [Fact]
+    public async Task A_refused_tool_makes_one_human_task_per_resource_and_anchors_the_agent_task_once()
+    {
+        var seed = new StatusEndpointSeed(host, 64131);
+
+        await seed.SeedPbiAsync();
+        await seed.AddTaskAsync("001", ItemStatus.InProgress, data: """{"keep":"yes","rerunAfter":["HT-existing"]}""");
+
+        var first = await seed.PostAsync<AccessRequested>("/api/access-requests", Request(seed, "alpha"));
+        var again = await seed.PostAsync<AccessRequested>("/api/access-requests", Request(seed, "alpha"));
+        var other = await seed.PostAsync<AccessRequested>("/api/access-requests", Request(seed, "bravo"));
+        var agentTask = await seed.LoadTaskAsync("001");
+
+        Assert.True(first.Created);
+        Assert.Equal((first.Id, false), (again.Id, again.Created));
+        Assert.NotEqual(first.Id, other.Id);
+        Assert.StartsWith("HT-64131-", first.Id);
+        Assert.Contains("\"keep\": \"yes\"", agentTask.Data);
+        Assert.Contains($"\"rerunAfter\": [\"HT-existing\", \"{first.Id}\", \"{other.Id}\"]", agentTask.Data);
+        Assert.Equal(ItemStatus.InProgress, agentTask.Status);
+    }
+
+    [Fact]
+    public async Task A_task_with_a_malformed_form_is_refused()
+    {
+        var seed = new StatusEndpointSeed(host, 64132);
+
+        await seed.SeedPbiAsync();
+
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(new { vault = PowerLoomHost.Vault, pbiId = 64132, kind = "sql", resource = "gamma", title = "Access", data = new { form = "not a form" } }).ToUrl("/api/access-requests");
+            scenario.StatusCodeShouldBe(HttpStatusCode.BadRequest);
+        });
+    }
+
+    private static object Request(StatusEndpointSeed seed, string resource)
+    {
+        var accessRequest = new { kind = "sql", resource, agentTaskId = seed.Id("001") };
+        var data = new { why = "refused", form = System.Text.Json.JsonSerializer.Deserialize<object>(Form), accessRequest };
+
+        return new { vault = PowerLoomHost.Vault, pbiId = 64131, agentTaskId = seed.Id("001"), kind = "sql", resource, title = $"Access to {resource}", body = "fix it", data };
+    }
+}
