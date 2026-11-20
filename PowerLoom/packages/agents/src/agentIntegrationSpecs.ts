@@ -157,7 +157,7 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: WRITE_IMPLEMENTATION_INTEGRATION,
     owner: "implementation",
     label: "Write implementations",
-    description: "The agent builds the approved plan of its PBI, or of its task when it has no PBI, with GSD on the work's branch in its worktree, one local commit per task, never pushed, and stores what it built with write_implementation (plans done, commits, deviations, checkpoints, the verification matrix, open UAT items). A person gets the branch to review, push and open the pull request; review changes go back to planning. It also takes a review's fix task (type fix): the PR's open comments on its source branch, local commits, never pushed, reported with write_fix_result.",
+    description: "The agent builds the approved plan of its PBI, or of its task when it has no PBI, with GSD on the work's branch in its worktree, one local commit per task, never pushed, and stores what it built with write_implementation (plans done, commits, deviations, checkpoints, the verification matrix, open UAT items). A person gets the branch to review, push and open the pull request; review changes go back to planning. It also takes a review's fix task (type fix): the PR's open comments on its source branch, one local commit, never pushed, reported with write_fix_result.",
   },
   {
     key: WRITE_REFINEMENT_INTEGRATION,

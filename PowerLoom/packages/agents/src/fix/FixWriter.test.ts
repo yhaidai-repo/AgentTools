@@ -59,6 +59,7 @@ describe("a fix task's place", () => {
     const [block] = await writer.contextBlocks(TASK);
 
     assert.match(block, /Branch: feature\/archive \(the PR's source branch, as it is on the remote\); commit locally only, never push\./);
+    assert.match(block, /one commit for the task, never one per comment, .*no Co-Authored-By trailer/);
     assert.match(block, /Comments \(2\), each with its place, the issue and the person's answer:/);
     assert.match(block, /RC-6322-001 · major · src\/Archive\.cs L12-14\nIssue: Filter in SQL\.\nNot in memory\.\nAnswer: Agreed, fix it\./);
     assert.match(block, /RC-6322-002 · nit · src\/Archive\.cs L30-30\nIssue: Rename `x`\.\nAnswer: none/);

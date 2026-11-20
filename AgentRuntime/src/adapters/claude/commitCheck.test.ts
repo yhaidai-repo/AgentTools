@@ -120,6 +120,44 @@ describe("the worktree shell's commit check", () => {
     assert.deepEqual(await decide(`${tool} commit "feat" --files src/a.ts`), { allow: true });
   });
 
+  it("refuses a commit message with a Co-Authored-By trailer and tells the agent to commit again without it", async () => {
+    write("src/a.ts", "three\n");
+    git("add", "src/a.ts");
+
+    const command = "git commit -m \"$(cat <<'EOF'\nFix the comments\n\nCo-Authored-By: Someone <s@example.com>\nEOF\n)\"";
+
+    assert.match(reasonOf(await decide(command)), /Co-Authored-By trailer.*without it/);
+  });
+
+  it("refuses a trailer given in a second -m, as --trailer, or as --message=", async () => {
+    write("src/a.ts", "five\n");
+    git("add", "src/a.ts");
+
+    for (const command of [
+      'git commit -m "Fix" -m "Co-Authored-By: X <x@example.com>"',
+      'git commit -m "Fix" --trailer "Co-Authored-By: X <x@example.com>"',
+      'git commit --message="Fix" --trailer="Co-Authored-By: X <x@example.com>"',
+    ]) {
+      assert.match(reasonOf(await decide(command)), /Co-Authored-By trailer/, command);
+    }
+  });
+
+  it("allows a Co-Authored-By line written to a file by a heredoc before a plain commit", async () => {
+    write("src/a.ts", "six\n");
+    git("add", "src/a.ts");
+
+    const command = "cat >> CONTRIBUTING.md <<'EOF'\nCo-Authored-By: X <x@example.com>\nEOF\ngit commit -m x";
+
+    assert.deepEqual(await decide(command), { allow: true });
+  });
+
+  it("allows a commit message that only mentions co-authors in prose", async () => {
+    write("src/a.ts", "four\n");
+    git("add", "src/a.ts");
+
+    assert.deepEqual(await decide("git commit -m \"Fix the co-authored-by text in the docs\""), { allow: true });
+  });
+
   it("leaves a command with no commit alone", async () => {
     write(".planning/STATE.md", "state\n");
     git("add", "-f", ".planning/STATE.md");

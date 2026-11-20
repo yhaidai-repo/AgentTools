@@ -22,6 +22,11 @@ const COMMIT_OPTIONS_WITH_VALUE = ["-m", "--message", "-F", "--file", "-C", "--r
 // Words of `git add` that add every new file too (`-u` and `commit -a` add changes to tracked files only, which the repo has).
 const ADDS_NEW_FILES = /^(?:-A|--all|\.|:\/|\*)$/;
 const NO_TEXT = "";
+// A person owns the commits of a run: an agent adds no `Co-Authored-By` trailer (a repo's own rule, set by the person who reviews them).
+const CO_AUTHOR_TRAILER = /^\s*Co-Authored-By:/im;
+// Options of `git commit` whose value ends up in the message. A message read from a file (`-F`) is not looked at.
+const MESSAGE_OPTIONS = ["-m", "--message", "--trailer"];
+const CO_AUTHOR_REFUSAL = "The commit message has a Co-Authored-By trailer: commit again with the same message and without it.";
 
 /** Why the commits in a shell command are refused, or null when there is none to refuse. `folder` is the run's worktree. */
 export async function commitRefusal(folder: string, command: string): Promise<string | null> {
@@ -31,10 +36,38 @@ export async function commitRefusal(folder: string, command: string): Promise<st
     return null;
   }
 
+  if (messageTexts(command, segments).some((text) => CO_AUTHOR_TRAILER.test(text))) {
+    return CO_AUTHOR_REFUSAL;
+  }
+
   const plans = segments.map(planOf).filter((plan): plan is CommitPlan => plan !== null);
   const named = plans.flatMap((plan) => plan.named).map((word) => asRepoPath(folder, word));
 
   return agentFilesRefusal(await candidatePaths(folder, named, plans.some((plan) => plan.stagesBroadly)));
+}
+
+// What the commits of the command put in their messages: the heredoc messages and the value of every message or trailer option.
+function messageTexts(command: string, segments: string[]): string[] {
+  const heredocs = [...command.matchAll(MESSAGE_HEREDOC)].map((match) => match[0]);
+  const optionValues = segments.flatMap((segment) => {
+    const commit = gitCommand(segment);
+
+    return commit?.subcommand === "commit" ? optionValuesOf(wordsOf(commit.args.join(" "))) : [];
+  });
+
+  return [...heredocs, ...optionValues];
+}
+
+function optionValuesOf(words: string[]): string[] {
+  return words.flatMap((word, index) => {
+    const joined = MESSAGE_OPTIONS.find((option) => word.startsWith(`${option}=`));
+
+    if (joined) {
+      return [word.slice(joined.length + 1).replace(/^["']/, "")];
+    }
+
+    return MESSAGE_OPTIONS.includes(word) && index + 1 < words.length ? [words[index + 1]] : [];
+  });
 }
 
 function isCommit(segment: string): boolean {
