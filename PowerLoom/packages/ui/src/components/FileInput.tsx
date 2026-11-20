@@ -7,8 +7,8 @@ const ATTACH_TITLE = "Attach files (or paste Ctrl+V / drop them on the form)";
 // Several files at once, from the paperclip's picker, the clipboard (Ctrl+V anywhere in the form: a screenshot, or files
 // copied in the file explorer) or dropped anywhere on the form (user decisions 2026-10-09 and 2026-11-14). Everything lands
 // in one file input, so the form posts the files like any picked ones. `onChosen` runs with the form once files were added
-// (a form that attaches them at once submits there); a reset of the form clears the names shown. `disabled` takes no files (picked, pasted or dropped).
-export function FileInput({ name, accept, required, onChosen, disabled = false }: { name: string; accept: string; required?: boolean; onChosen?: (form: HTMLFormElement) => void; disabled?: boolean }) {
+// (a form that attaches them at once submits there); a reset of the form clears the names shown; `restore` puts files back after a reset. `disabled` takes no files (picked, pasted or dropped).
+export function FileInput({ name, accept, required, onChosen, disabled = false, restore }: { name: string; accept: string; required?: boolean; onChosen?: (form: HTMLFormElement) => void; disabled?: boolean; restore?: File[] }) {
   const input = useRef<HTMLInputElement>(null);
   const [names, setNames] = useState<string[]>([]);
 
@@ -43,6 +43,29 @@ export function FileInput({ name, accept, required, onChosen, disabled = false }
 
     setNames([]);
   }
+
+  function putBack(files: File[]) {
+    const target = input.current;
+
+    if (!target) {
+      return;
+    }
+
+    const transfer = new DataTransfer();
+
+    for (const file of files) {
+      transfer.items.add(file);
+    }
+
+    target.files = transfer.files;
+    setNames(fileNames(target));
+  }
+
+  useEffect(() => {
+    if (restore) {
+      putBack(restore);
+    }
+  }, [restore]);
 
   const takeFilesRef = useRef(addFiles);
 

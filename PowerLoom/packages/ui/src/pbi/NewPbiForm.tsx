@@ -6,6 +6,8 @@ import { Field } from "../components/Field";
 import { FileInput } from "../components/FileInput";
 import type { ActionResult } from "../models/ActionResult";
 import type { FormAction } from "../models/FormAction";
+import type { FormOutcome } from "../models/FormOutcome";
+import { outcomeOf } from "./keptFiles";
 
 const TYPES = [
   { value: "Product Backlog Item", label: "PBI", tag: "pbi" },
@@ -29,10 +31,11 @@ interface NewPbiFormProps {
 
 // Two columns (user decision 2026-10-18): what the PBI says on the left; what it is, which repos research and design
 // clone, and its documents on the right; Create in a bar that stays on screen. The fields keep what you typed when
-// creating fails (React clears a form's own fields after its action), and an empty title is told inline. Shared by
+// creating fails (React clears a form's own fields after its action; the files go back into the input), and an empty title is told inline. Shared by
 // Management's New PBI page and Flow's New item.
 export function NewPbiForm({ action: createPbi, accept, cancelHref, note, repos, withParent = false }: NewPbiFormProps) {
-  const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(createPbi, null);
+  const [outcome, action, isSaving] = useActionState<FormOutcome | null, FormData>(createAndKeepFiles, null);
+  const result = outcome?.result ?? null;
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [criteria, setCriteria] = useState("");
@@ -42,6 +45,10 @@ export function NewPbiForm({ action: createPbi, accept, cancelHref, note, repos,
   const [chosenRepos, setChosenRepos] = useState<string[]>([]);
   const [titleProblem, setTitleProblem] = useState<string | null>(null);
   const titleInput = useRef<HTMLInputElement>(null);
+
+  async function createAndKeepFiles(previous: FormOutcome | null, data: FormData) {
+    return outcomeOf(await createPbi(previous?.result ?? null, data), data, "files");
+  }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     if (title.trim() !== "") {
@@ -86,7 +93,7 @@ export function NewPbiForm({ action: createPbi, accept, cancelHref, note, repos,
           {repos && <RepoPanel repos={repos} chosen={chosenRepos} onToggle={toggleRepo} />}
           <div className="panel new-pbi-side">
             <span className="field-label">Attachments <small>documents useful for the PBI</small></span>
-            <FileInput name="files" accept={accept} />
+            <FileInput name="files" accept={accept} restore={outcome?.restore} />
           </div>
         </div>
       </div>
