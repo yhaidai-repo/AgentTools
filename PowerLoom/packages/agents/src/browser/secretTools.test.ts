@@ -31,7 +31,7 @@ function harness(answer: { status: number; body: string }, devHubClient: Partial
       return { ok: true as const, value: { status: answer.status, headers: { "content-type": "application/json" }, body: answer.body, bodyCut: false } };
     },
   } as unknown as BrowserClient;
-  const access = devHubClient ? { client: devHubClient as DevHubClient, url: "http://devhub" } : null;
+  const access = devHubClient ? { client: devHubClient as DevHubClient, url: "http://devhub", buildUnpushedBranches: false } : null;
   const tools = createSecretTools(deps, context, { client, url: "http://browser:3400", allowedOrigins: ORIGINS }, access);
 
   return { tool: (name: string) => tools.find((tool) => tool.name === name)!, entries, sent };

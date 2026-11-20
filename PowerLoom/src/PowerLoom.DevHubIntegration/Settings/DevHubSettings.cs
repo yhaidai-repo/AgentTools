@@ -13,4 +13,7 @@ public sealed class DevHubSettings
 
     // The dev-secrets value dev-hub-token; written by the page, never read back by it.
     public string Token { get; set; } = "";
+
+    // Off until a person turns it on: a branch that exists only in PowerLoom's runner cache (not pushed, written by an agent) is built on this PC only then.
+    public bool BuildUnpushedBranches { get; set; }
 }

@@ -52,7 +52,7 @@ async function holdSiblings(deps: AgentDeps, access: SandboxAccess, repos: RepoA
 async function copyAll(deps: AgentDeps, access: SandboxAccess, sandbox: RunSandbox, worktree: RunWorktree | null, folders: string[], repo: string): Promise<OutsideToolResult | null> {
   for (const folder of folders) {
     const isRepo = folder === repo;
-    const snapshot = await snapshotOf(deps.repoCache.root, isRepo ? worktree : null, folder);
+    const snapshot = await snapshotOf(deps.repoCache.root, isRepo ? worktree : null, folder, deps.runPinnedSource ?? null);
     const answer = await access.client.uploadRepo(sandbox.info!.id, folder, snapshot.tar, isRepo ? "your worktree" : `sibling of ${repo}`);
 
     if (!answer.ok) {

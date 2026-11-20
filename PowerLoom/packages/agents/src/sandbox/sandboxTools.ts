@@ -216,7 +216,7 @@ function worktreeNote(worktree: RunWorktreeSlot | null): string {
 async function copyRepos(deps: AgentDeps, access: SandboxAccess, sandbox: RunSandbox, repos: RepoAccess, worktree: RunWorktree | null, names: string[]): Promise<OutsideToolResult | null> {
   for (const name of names) {
     const message = isWorktreeRepo(worktree, name) ? "your worktree" : `base ${repos.commits[name] ?? "unknown"}`;
-    const snapshot = await snapshotOf(deps.repoCache.root, worktree, name);
+    const snapshot = await snapshotOf(deps.repoCache.root, worktree, name, deps.runPinnedSource ?? null);
     const answer = await access.client.uploadRepo(sandbox.info!.id, name, snapshot.tar, message);
 
     if (!answer.ok) {

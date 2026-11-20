@@ -16,5 +16,5 @@ export default async function DevHubPage() {
 
   const devHub = await readDevHubSettings(getDb(), current);
 
-  return <DevHubForm key={`stack-${current}`} values={{ enabled: devHub.enabled, url: devHub.url, hasToken: devHub.token.length > 0 }} />;
+  return <DevHubForm key={`stack-${current}`} values={{ enabled: devHub.enabled, url: devHub.url, hasToken: devHub.token.length > 0, buildUnpushedBranches: devHub.buildUnpushedBranches }} />;
 }

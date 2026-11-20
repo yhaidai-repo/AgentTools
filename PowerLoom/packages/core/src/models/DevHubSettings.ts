@@ -5,4 +5,6 @@ export interface DevHubSettings {
   enabled: boolean;
   url: string;
   token: string;
+  /** Agents may have DevHub build a branch that exists only in PowerLoom's runner cache (not pushed). Off until a person turns it on. */
+  buildUnpushedBranches: boolean;
 }

@@ -3500,6 +3500,7 @@ export interface components {
             enabled: boolean;
             url: string;
             hasToken: boolean;
+            buildUnpushedBranches: boolean;
         };
         DispatchedAgent: {
             agentId: string;
@@ -4122,6 +4123,8 @@ export interface components {
             enabled: boolean;
             url: null | string;
             token: null | string;
+            /** @default false */
+            buildUnpushedBranches: boolean;
         };
         SaveGitHubRequest: {
             enabled: boolean;

@@ -1,5 +1,5 @@
 // First import: @powerloom/agents patches dns.lookup, and imports run in order, so no client is created before it.
-import { AGENT_DEFAULTS, AgentDepsFactory, CodexDeviceLogin, CodexHome, DevHubLeases, GLOBAL_DEFAULTS, clearReviewCheckouts, closeOrphanedBrowser, closeRunBrowser, createAzureUserLogin, depsEnvFromProcess, devHubsOfVaults, liveRunsOf, recoverInterruptedRunsWithRetry, removeOrphanedSandboxes, removeRunSandbox, requireEnv, runAgentTask, spawnCodexLogin, stackOwner, stopOrphanedStack, stopRunStack, WorktreeLeases, RunSandboxHandle, createSandboxFiles, createSandboxShell, handOverRunBranch, settleEarlierRuns, settleRunRepos, type AgentDeps, type LiveRuns, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
+import { AGENT_DEFAULTS, AgentDepsFactory, CodexDeviceLogin, CodexHome, DevHubLeases, GLOBAL_DEFAULTS, clearReviewCheckouts, closeOrphanedBrowser, closeRunBrowser, createAzureUserLogin, depsEnvFromProcess, devHubsOfVaults, liveRunsOf, recoverInterruptedRunsWithRetry, removeOrphanedSandboxes, removeRunSandbox, requireEnv, runAgentTask, spawnCodexLogin, stackOwner, stopOrphanedStack, stopRunStack, WorktreeLeases, RunSandboxHandle, createSandboxFiles, createSandboxShell, handOverRunBranch, pinnedSourceOrNone, settleEarlierRuns, settleRunRepos, type AgentDeps, type LiveRuns, type RunShellRouteSlot, type RunWorktreeSlot } from "@powerloom/agents";
 import { captureConsoleErrors, saveClaudeEnvTokenReport, type AgentRunJob } from "@powerloom/core";
 import { createDb, localItem } from "@powerloom/db";
 import { BrowserClient } from "@powerloom/browser";
@@ -118,7 +118,8 @@ async function runAndReport(job: AgentRunJob, stop: AbortSignal): Promise<void> 
       const runSandbox = new RunSandboxHandle(runDeps.sandbox, runWorktree);
       repoCache = runDeps.repoCache;
       const runtimes = workspaceRuntimes(runDeps.runtimes, workspaceResolver(runDeps, runWorktree, runShellRoute, stop, runSandbox));
-      const result = await runAgentTask({ ...runDeps, runtimes, runWorktree, runShellRoute, runSandbox, runBuildLog: { runs: [], restores: [] }, stop, devHubLeases, agentSessionSlots: { takeSlot: () => server.takeSessionSlot() } }, job);
+      const pinned = await pinnedSourceOrNone(runDeps, job);
+      const result = await runAgentTask({ ...runDeps, runtimes, runWorktree, runShellRoute, runSandbox, runBuildLog: { runs: [], restores: [] }, runPinnedSource: pinned, stop, devHubLeases, agentSessionSlots: { takeSlot: () => server.takeSessionSlot() } }, job).finally(() => pinned?.dispose());
       return result ? { runId: result.runId, outcome: result.outcome, error: result.error ?? null } : null;
     },
     cleanups: [

@@ -34,4 +34,34 @@ describe("item_close", () => {
     assert.match(closeItemCommand.description, /`answers` as \{fieldId: value\}/);
     assert.match(closeItemCommand.description, /`comment` is the form's optional free text/);
   });
+
+  describe("the task that approves building an unpushed branch", () => {
+    function withItem(actor: string, data: object | null, sent: CloseItemRequest[]): CommandContext {
+      const chain = { from: () => chain, where: async () => [{ data }] };
+
+      return { ...recording(sent), actor, db: { select: () => chain } } as unknown as CommandContext;
+    }
+
+    const approval = { accessRequest: { kind: "localStack", resource: "build of unpushed api@aaaaaaaaaaaa" } };
+    const close = { itemId: "HT-7-001", adoId: 7, decision: "done" as const, answers: { decision: "Approve" } };
+
+    it("is refused to a chat or MCP assistant, and nothing is sent", async () => {
+      const sent: CloseItemRequest[] = [];
+
+      const closed = await runCommand(closeItemCommand, withItem("chat:claude", approval, sent), close);
+
+      assert.equal(closed.ok, false);
+      assert.match(closed.ok ? "" : closed.error, /only a person can close it, on the web page/);
+      assert.deepEqual(sent, []);
+    });
+
+    it("is closed as usual for a person on the web page, and any other item by an assistant", async () => {
+      const sent: CloseItemRequest[] = [];
+
+      assert.equal((await runCommand(closeItemCommand, withItem("human", approval, sent), close)).ok, true);
+      assert.equal((await runCommand(closeItemCommand, withItem("chat:claude", { accessRequest: { kind: "sql", resource: "build of unpushed" } }, sent), close)).ok, true);
+      assert.equal((await runCommand(closeItemCommand, withItem("chat:claude", null, sent), close)).ok, true);
+      assert.equal(sent.length, 3);
+    });
+  });
 });

@@ -185,7 +185,7 @@ export async function readLocalMongoSettings(db: PowerLoomDb, vault: string): Pr
 export async function readDevHubSettings(db: PowerLoomDb, vault: string): Promise<DevHubSettings> {
   const stored = await readValue<Partial<DevHubSettings>>(db, vaultSettingKey(vault, DEVHUB_KEY));
 
-  return { enabled: stored?.enabled ?? false, url: stored?.url || DEFAULT_DEVHUB_URL, token: stored?.token ?? "" };
+  return { enabled: stored?.enabled ?? false, url: stored?.url || DEFAULT_DEVHUB_URL, token: stored?.token ?? "", buildUnpushedBranches: stored?.buildUnpushedBranches === true };
 }
 
 export async function readGitHubSettings(db: PowerLoomDb, vault: string): Promise<GitHubSettings> {

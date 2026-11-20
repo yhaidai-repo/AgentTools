@@ -17,7 +17,7 @@ function fakeLog(): { log: DataAccessLog; entries: DataAccessEntry[] } {
 const noRequests = { request: async () => ({ id: "HT-1-001", created: true }) };
 
 function tool(log: DataAccessLog, handler: () => Promise<{ text: string; isError?: boolean; refusal?: string; denied?: boolean; rows?: number; truncated?: boolean }>, requests = noRequests) {
-  return defineOutsideTool({ log, requests }, context, {
+  return defineOutsideTool({ log, requests: requests as never }, context, {
     name: "sql_query",
     description: "test",
     input: { connection: z.string(), sql: z.string() },

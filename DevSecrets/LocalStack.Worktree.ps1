@@ -64,7 +64,10 @@ function Resolve-BranchRoot([string] $RepoRoot, [string] $Branch, [bool] $Strict
 function Get-StackRoots([hashtable] $Repos, [string[]] $RepoNames, [string] $Branch, [string[]] $Overrides, [bool] $Strict = $false) {
     $roots = @{} + $Repos
 
-    foreach ($override in ($Overrides | ForEach-Object { $_ -split ',' } | Where-Object { $_ })) {
+    # One argument may carry several (-Repo a=x,b=y arrives as one element from pwsh -File), so split before matching names.
+    $pairs = @($Overrides | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+
+    foreach ($override in $pairs) {
         $name, $path = $override -split '=', 2
         $roots[$name.Trim()] = $path.Trim()
     }
@@ -73,7 +76,7 @@ function Get-StackRoots([hashtable] $Repos, [string[]] $RepoNames, [string] $Bra
         return $roots
     }
 
-    foreach ($name in ($RepoNames | Where-Object { -not ($Overrides -match "^$_=") })) {
+    foreach ($name in ($RepoNames | Where-Object { -not ($pairs -match "^$_=") })) {
         $roots[$name] = Resolve-BranchRoot $Repos[$name] $Branch $Strict
     }
 

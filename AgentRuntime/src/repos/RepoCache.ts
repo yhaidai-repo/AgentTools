@@ -38,6 +38,8 @@ import { removeCheckoutFolder, removeFolder } from "./removeFolder";
 import { checkoutBranchHead } from "./branchHeadCheckout";
 import { pendingImportMessage, pendingRecordsOf } from "./pendingRunImport";
 import type { BranchHeadSource } from "../models/BranchHeadSource";
+import type { RepoBundle } from "../models/RepoBundle";
+import { bundleBranchOf, buildFileChangesOf } from "./branchExport";
 
 // One checkout per repo, cloned once and refreshed at most every `refreshMinutes`.
 // A repo in use by a run is never refreshed under it; read-only agents share the checkout.
@@ -126,6 +128,14 @@ export class RepoCache {
 
   private async pendingImportMessageOf(repo: string, branch: string): Promise<string | null> {
     return pendingImportMessage(pendingRecordsOf(await this.runRepos.records(), repo, branch));
+  }
+
+  async bundleBranch(repo: RepoRef, base: string, sha: string): Promise<RepoBundle> {
+    return bundleBranchOf((args, cwd, needsAuth) => this.git(args, cwd, needsAuth), this.path(repo), base, sha);
+  }
+
+  async buildFileChanges(repo: RepoRef, base: string, sha: string): Promise<string[]> {
+    return buildFileChangesOf((args, cwd, needsAuth) => this.git(args, cwd, needsAuth), this.guardedGit, this.path(repo), base, sha);
   }
 
   /** A commit of the repo checked out as a separate worktree at `path` (a review's merge base, read for its unchanged files): detached, so no branch moves. The commit must be in

@@ -24,6 +24,11 @@ public sealed class ItemsOutputHandler : IRunOutputHandler
         if (!read.Ok)
             return Outcome<AppliedOutput>.Failure(read.Problem);
 
+        var forged = UnpushedBuildApprovals.ProblemOf(read.Value.Items);
+
+        if (forged is not null)
+            return Outcome<AppliedOutput>.Failure(forged);
+
         if (await ExecutionIsCancelledAsync(context, read.Value.ExecutionId, cancellation))
         {
             context.ItemsSkipped = true;

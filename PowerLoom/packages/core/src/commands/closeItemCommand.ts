@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { CloseItemInput } from "../models/CloseItemInput";
 import type { Command } from "../models/Command";
 import type { ItemStatus } from "../models/ItemStatus";
+import { buildApprovalRefusal } from "./buildApprovalGuard";
 
 const answerValue = z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]);
 
@@ -19,6 +20,11 @@ export const closeItemCommand: Command<CloseItemInput, { status: ItemStatus }> =
   }),
   async run(context, input) {
     const { comment, ...request } = input;
+    const refusal = await buildApprovalRefusal(context, input.itemId);
+
+    if (refusal) {
+      return { ok: false, error: refusal };
+    }
 
     return context.powerloom.closeItem({ ...request, resolution: comment ?? input.resolution });
   },

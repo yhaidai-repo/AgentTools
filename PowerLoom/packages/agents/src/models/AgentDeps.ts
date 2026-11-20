@@ -22,6 +22,7 @@ import type { SqlAccess } from "./SqlAccess";
 import type { VaultsAccess } from "./VaultsAccess";
 import type { GitHubAccess } from "../github/models/GitHubAccess";
 import type { GoogleDriveAccess } from "../googleDrive/models/GoogleDriveAccess";
+import type { PinnedSource } from "../sandbox/models/PinnedSource";
 import type { RunBuildLog } from "../sandbox/models/RunBuildLog";
 import type { RunShellRouteSlot } from "../sandbox/models/RunShellRouteSlot";
 import type { RunSandboxHandle } from "../sandbox/RunSandboxHandle";
@@ -87,6 +88,8 @@ export interface AgentDeps {
   sandbox: SandboxAccess | null;
   /** The run's worktree, set by the runner when the run has a workspace; the sandbox copies that repo from it and sandbox_sync recopies it. */
   runWorktree?: RunWorktreeSlot;
+  /** The commit of a branch only the runner has that a run without a worktree for its repo works on: the sandbox copies that commit instead of the default branch. */
+  runPinnedSource?: PinnedSource;
   /** Where the run's sandbox tools leave the route of its worktree shell's builds and tests, for the runner to give the run. */
   runShellRoute?: RunShellRouteSlot;
   /** The run's one sandbox, shared by its shell host and its sandbox tools (opened on first use); the runner makes it per run. Absent: the sandbox tools make their own. */

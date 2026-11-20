@@ -3,19 +3,23 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using DevSecrets.DevHub.Config;
 using DevSecrets.DevHub.Models;
+using DevSecrets.DevHub.Sources;
 using Microsoft.Extensions.Options;
 
 namespace DevSecrets.DevHub;
 
 public sealed partial class StackService(
+    StackGate gate,
     ScriptRunner runner,
     StackOperationTracker tracker,
     ServiceCatalog catalog,
     DevSecretsFiles files,
+    ImportedSources imported,
     IOptions<DevHubOptions> options,
     TimeProvider time,
     ILogger<StackService> logger
 )
+    : IStackProbe
 {
     private const string StartScript = "Start-LocalStack.ps1";
     private const string StatusScript = "Get-LocalStack.ps1";
@@ -26,10 +30,31 @@ public sealed partial class StackService(
 
     public async Task<HubResult> StartAsync(StartStackRequest request, CancellationToken cancellationToken)
     {
+        await gate.WaitAsync(cancellationToken);
+
+        try
+        {
+            return await StartGatedAsync(request, cancellationToken);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    public async Task<bool> IsRunningAsync(CancellationToken cancellationToken) => (await GetScriptStatusAsync(cancellationToken)).Running;
+
+    private async Task<HubResult> StartGatedAsync(StartStackRequest request, CancellationToken cancellationToken)
+    {
         var invalid = Validate(request);
 
         if (invalid is not null)
             return invalid;
+
+        var sources = ResolveSources(request);
+
+        if (!sources.IsSuccess)
+            return sources.ToResult();
 
         var status = await GetScriptStatusAsync(cancellationToken);
 
@@ -41,7 +66,7 @@ public sealed partial class StackService(
         if (!tracker.TryBegin(request, now, now.AddMinutes(ResolveTtl(request.TtlMinutes))))
             return HubResult.Conflict("A stack is starting or stopping.");
 
-        var process = runner.StartScript(StartScript, BuildStartArguments(request), tracker.AppendOutput);
+        var process = runner.StartScript(StartScript, StartArguments.Build(request, sources.Value!), tracker.AppendOutput);
         tracker.AttachStartProcess(process);
         _ = WatchStartAsync(process);
 
@@ -94,6 +119,20 @@ public sealed partial class StackService(
 
     public async Task<IReadOnlyList<string>> StopAsync(CancellationToken cancellationToken)
     {
+        await gate.WaitAsync(cancellationToken);
+
+        try
+        {
+            return await StopGatedAsync(cancellationToken);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<IReadOnlyList<string>> StopGatedAsync(CancellationToken cancellationToken)
+    {
         KillStartScript(tracker.BeginStop());
 
         var output = await runner.RunScriptAsync(StopScript, [], cancellationToken);
@@ -101,7 +140,9 @@ public sealed partial class StackService(
         foreach (var line in output.Lines)
             tracker.AppendOutput(line);
 
+        // Reset first: whatever the purge does, DevHub must not stay in "Stopping".
         tracker.Reset();
+        imported.TryPurge();
 
         return output.Lines;
     }
@@ -150,21 +191,22 @@ public sealed partial class StackService(
     private int ResolveTtl(int? requested) =>
         Math.Clamp(requested ?? options.Value.DefaultTtlMinutes, 1, options.Value.MaxTtlMinutes);
 
-    private static List<string> BuildStartArguments(StartStackRequest request)
+    // Every source must have been imported (POST /repos/import) and is still there.
+    private HubResult<IReadOnlyList<ImportedSource>> ResolveSources(StartStackRequest request)
     {
-        var arguments = new List<string> { "-Services", string.Join(',', request.Services) };
+        var found = new List<ImportedSource>();
 
-        if (request.StrictBranch) arguments.Add("-StrictBranch");
-        if (!string.IsNullOrEmpty(request.Branch))
-            arguments.AddRange(["-Branch", request.Branch]);
+        foreach (var source in request.Sources ?? [])
+        {
+            var import = imported.Find(source);
 
-        if (!string.IsNullOrEmpty(request.Environment))
-            arguments.AddRange(["-Values", request.Environment]);
+            if (import is null)
+                return HubResult<IReadOnlyList<ImportedSource>>.From(HubResult.Invalid($"Source {source.Repo}@{source.Sha} is not imported: call POST /repos/import first."));
 
-        if (request.Config is { Count: > 0 })
-            arguments.AddRange(["-Config", JsonSerializer.Serialize(request.Config)]);
+            found.Add(import);
+        }
 
-        return arguments;
+        return HubResult<IReadOnlyList<ImportedSource>>.Ok(found);
     }
 
     private async Task WatchStartAsync(Process process)

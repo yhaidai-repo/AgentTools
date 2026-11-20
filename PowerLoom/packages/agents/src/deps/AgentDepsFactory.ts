@@ -230,7 +230,7 @@ export class AgentDepsFactory {
   private async devHubAccessOf(vault: string): Promise<AgentDeps["devHub"]> {
     const settings = await readDevHubSettings(this.db, vault);
 
-    return settings.enabled && settings.token ? { client: new DevHubClient(settings.url, settings.token), url: settings.url } : null;
+    return settings.enabled && settings.token ? { client: new DevHubClient(settings.url, settings.token), url: settings.url, buildUnpushedBranches: settings.buildUnpushedBranches } : null;
   }
 
   // The host's browser service while the vault's Browser integration is on, with the origins its cases may reach.

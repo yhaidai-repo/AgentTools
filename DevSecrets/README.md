@@ -113,10 +113,12 @@ PowerLoom's agents run in Docker and cannot run these scripts; DevHub runs them 
 | `GET /stack` | `phase` (idle, starting, ready, failed, stopping), services, last 200 lines of script output |
 | `GET /stack/logs/{service}?lines=200&error=false` | tail of the service's log |
 | `DELETE /stack` | runs `Stop-LocalStack.ps1` (also kills a start in progress) |
+| `POST /repos/import?repo=&base=&sha=` | raw `git bundle` body of a branch only PowerLoom's runner cache has -> `{repo, sha, path}`; then `POST /stack` takes `sources: [{repo, sha}]`. 400 bad bundle or base, 404 unknown repo, 409 a stack runs, 413 over 256 MB |
 | `GET /secrets/names` | the dev-secrets value names an agent may use (never the values) |
 | `GET /secrets/value?name=` | one value: PowerLoom's runner types it into its browser or fills an `http_request` placeholder; never shown to an agent |
 | `GET /secrets/redaction` | every value of 4+ characters but URLs: PowerLoom's browser replaces them in what it answers |
 
+- Imported sources: `<stack>/sources/<repo>-<sha12>/{clone.git,tree}`, a bare clone that borrows the host repo's objects and a detached worktree the stack builds from. The host repo is only read; a base the host checkout lacks is fetched from its `origin` into DevHub's clone. An import is refused while a stack runs, removes folders older than 1 hour, and keeps its siblings (a branch over two repos); stopping the stack removes the whole folder (a locked file is left for the next import). Import, start and stop run one at a time.
 - Listens on `127.0.0.1:47811` only; containers call `http://host.docker.internal:47811`.
 - `Authorization: Bearer <token>`: the dev-secrets value `dev-hub-token`, created on the first run.
 - A stack stops when `ttlMinutes` (default 60, max 240) runs out, and when DevHub stops.

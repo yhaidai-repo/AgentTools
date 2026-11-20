@@ -21,7 +21,7 @@ public sealed class DevHubEndpointsTests(PowerLoomHost host)
 
         var saved = await ReadSettingsAsync();
 
-        Assert.Equal(new DevHubSummary(true, "http://host.docker.internal:47811", true), summary);
+        Assert.Equal(new DevHubSummary(true, "http://host.docker.internal:47811", true, false), summary);
         Assert.Equal(Token, saved.Token);
     }
 
@@ -33,8 +33,28 @@ public sealed class DevHubEndpointsTests(PowerLoomHost host)
         var summary = await host.Host.PutJson(new SaveDevHubRequest(false, " ", null), DevHubPath).Receive<DevHubSummary>();
         var saved = await ReadSettingsAsync();
 
-        Assert.Equal(new DevHubSummary(false, DevHubSettings.DefaultUrl, true), summary);
+        Assert.Equal(new DevHubSummary(false, DevHubSettings.DefaultUrl, true, false), summary);
         Assert.Equal(Token, saved.Token);
+    }
+
+    [Fact]
+    public void Building_unpushed_branches_is_off_by_default()
+    {
+        Assert.False(new DevHubSettings().BuildUnpushedBranches);
+    }
+
+    [Fact]
+    public async Task Building_unpushed_branches_is_saved_with_the_form_and_is_off_when_the_form_leaves_it_out()
+    {
+        var on = await host.Host.PutJson(new SaveDevHubRequest(true, null, Token, true), DevHubPath).Receive<DevHubSummary>();
+        var savedOn = await ReadSettingsAsync();
+        var off = await host.Host.PutJson(new SaveDevHubRequest(true, null, null), DevHubPath).Receive<DevHubSummary>();
+        var savedOff = await ReadSettingsAsync();
+
+        Assert.True(on!.BuildUnpushedBranches);
+        Assert.True(savedOn.BuildUnpushedBranches);
+        Assert.False(off!.BuildUnpushedBranches);
+        Assert.False(savedOff.BuildUnpushedBranches);
     }
 
     [Fact]

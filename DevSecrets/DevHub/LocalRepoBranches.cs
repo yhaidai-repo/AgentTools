@@ -17,7 +17,7 @@ public sealed partial class LocalRepoBranches(DevSecretsFiles files)
         if (!BranchName().IsMatch(branch))
             return HubResult<LocalBranch>.From(HubResult.Invalid($"Invalid branch name: {branch}"));
 
-        var root = RootOf(repo);
+        var root = FindCheckout(repo)?.Path;
 
         if (root is null)
             return HubResult<LocalBranch>.From(HubResult.NotFound($"No checkout of {repo} in map.json repos."));
@@ -30,7 +30,8 @@ public sealed partial class LocalRepoBranches(DevSecretsFiles files)
         return HubResult<LocalBranch>.Ok(new LocalBranch(repo, branch, head));
     }
 
-    private string? RootOf(string repo)
+    // The checkout of a repo by its map.json key or folder name; the key is the name the stack scripts know it by.
+    public RepoCheckout? FindCheckout(string repo)
     {
         var repos = files.ReadMap()["repos"]?.AsObject() ?? [];
 
@@ -39,7 +40,7 @@ public sealed partial class LocalRepoBranches(DevSecretsFiles files)
             var path = value?.ToString();
 
             if (path is not null && (Same(key, repo) || Same(Path.GetFileName(path.TrimEnd('/', '\\')), repo)))
-                return path;
+                return new RepoCheckout(key, path);
         }
 
         return null;

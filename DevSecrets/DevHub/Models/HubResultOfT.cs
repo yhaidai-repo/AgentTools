@@ -7,5 +7,7 @@ public sealed record HubResult<T>(int StatusCode, string? Error, T? Value)
 
     public static HubResult<T> Ok(T value) => new(StatusCodes.Status200OK, null, value);
 
+    public HubResult ToResult() => new(StatusCode, Error);
+
     public static HubResult<T> From(HubResult failure) => new(failure.StatusCode, failure.Error, default);
 }

@@ -1,4 +1,6 @@
 import type { DevHubAnswer } from "./models/DevHubAnswer";
+import type { ImportedSource } from "./models/ImportedSource";
+import type { SourceBundle } from "./models/SourceBundle";
 import type { StackLog } from "./models/StackLog";
 import type { StackServiceInfo } from "./models/StackServiceInfo";
 import type { StackStatus } from "./models/StackStatus";
@@ -7,6 +9,8 @@ import type { StartStackRequest } from "./models/StartStackRequest";
 
 // A status call starts a PowerShell script on the host and a stop waits for docker compose; both take seconds.
 const REQUEST_TIMEOUT_MS = 90_000;
+// An import sends a bundle of a branch's commits and DevHub checks it out into its own clone.
+const IMPORT_TIMEOUT_MS = 10 * 60_000;
 const DEVHUB_SCRIPT = "D:/Projects/AgentTools/DevSecrets/Start-DevHub.ps1";
 
 // DevHub on the Windows host (DevSecrets DevHub): it runs Start-/Get-/Stop-LocalStack.ps1 for agents, which can't run
@@ -39,6 +43,14 @@ export class DevHubClient {
     return this.call("POST", "/stack", request);
   }
 
+  // A local branch's commits as a git bundle (`git bundle create <tip ref> ^<base>`): DevHub verifies it against its reference clone, checks it out in a clone of its own
+  // under the stack's folder and answers the worktree it will build. Never written into a person's repo. The stack's start names it in `sources`.
+  importSource(source: SourceBundle, bundle: Uint8Array): Promise<DevHubAnswer<ImportedSource>> {
+    const query = `repo=${encodeURIComponent(source.repo)}&base=${encodeURIComponent(source.base)}&sha=${encodeURIComponent(source.sha)}`;
+
+    return this.call("POST", `/repos/import?${query}`, bundle, IMPORT_TIMEOUT_MS);
+  }
+
   status(): Promise<DevHubAnswer<StackStatus>> {
     return this.call("GET", "/stack");
   }
@@ -65,8 +77,8 @@ export class DevHubClient {
     return this.call("GET", "/secrets/redaction");
   }
 
-  private async call<T>(method: string, path: string, body?: unknown): Promise<DevHubAnswer<T>> {
-    const response = await this.send(method, path, body);
+  private async call<T>(method: string, path: string, body?: unknown, timeoutMs = REQUEST_TIMEOUT_MS): Promise<DevHubAnswer<T>> {
+    const response = await this.send(method, path, body, timeoutMs);
 
     if (response instanceof Error) {
       return { ok: false, message: `DevHub at ${this.url} doesn't answer (${response.message}). Someone has to start ${DEVHUB_SCRIPT} on the host.`, denied: false };
@@ -75,19 +87,27 @@ export class DevHubClient {
     return answerOf<T>(response);
   }
 
-  private async send(method: string, path: string, body: unknown): Promise<Response | Error> {
+  private async send(method: string, path: string, body: unknown, timeoutMs: number): Promise<Response | Error> {
     const headers: Record<string, string> = { Authorization: `Bearer ${this.token}` };
 
     if (body !== undefined) {
-      headers["Content-Type"] = "application/json";
+      headers["Content-Type"] = body instanceof Uint8Array ? "application/octet-stream" : "application/json";
     }
 
     try {
-      return await this.fetcher(`${this.url}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      return await this.fetcher(`${this.url}${path}`, { method, headers, body: bodyText(body), signal: AbortSignal.timeout(timeoutMs) });
     } catch (error) {
       return error as Error;
     }
   }
+}
+
+function bodyText(body: unknown): BodyInit | undefined {
+  if (body === undefined) {
+    return undefined;
+  }
+
+  return body instanceof Uint8Array ? (body as unknown as BodyInit) : JSON.stringify(body);
 }
 
 async function answerOf<T>(response: Response): Promise<DevHubAnswer<T>> {

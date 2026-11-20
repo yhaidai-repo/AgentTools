@@ -22,6 +22,7 @@ export type { RunWorktreeSlot } from "./sandbox/models/RunWorktreeSlot";
 export type { RunShellRouteSlot } from "./sandbox/models/RunShellRouteSlot";
 export type { RunWorktree } from "./sandbox/models/RunWorktree";
 export { RunSandboxHandle } from "./sandbox/RunSandboxHandle";
+export { pinnedSourceOrNone } from "./sandbox/pinnedSourceOf";
 export { SandboxShell } from "./sandbox/SandboxShell";
 export { SandboxFiles } from "./sandbox/SandboxFiles";
 export { createSandboxFiles, createSandboxShell } from "./sandbox/createSandboxShell";

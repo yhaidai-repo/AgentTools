@@ -39,7 +39,7 @@ export async function readVaultSettingsView(db: PowerLoomDb, vault: string): Pro
     localSql: sqlView(await readLocalSqlSettings(db, vault)),
     localMongo: sqlView(await readLocalMongoSettings(db, vault)),
     readAzure: azureView(await readReadAzureSettings(db, vault), (await readAzureUserAccount(db, vault))?.username ?? null),
-    devHub: { enabled: devHub.enabled, url: devHub.url, hasToken: devHub.token.length > 0 },
+    devHub: { enabled: devHub.enabled, url: devHub.url, hasToken: devHub.token.length > 0, buildUnpushedBranches: devHub.buildUnpushedBranches },
     github: { enabled: github.enabled, owner: github.owner, login: github.login, hasToken: github.token.length > 0 },
     googleDrive: { enabled: drive.enabled, account: drive.account, folders: drive.folders },
     confluence: await readConfluenceView(db, vault),

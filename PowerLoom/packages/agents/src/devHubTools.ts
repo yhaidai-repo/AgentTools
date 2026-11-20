@@ -11,6 +11,8 @@ import type { OutsideResource } from "./models/OutsideResource";
 import type { OutsideToolResult } from "./models/OutsideToolResult";
 import { defineOutsideTool } from "./outsideAccess";
 import { acquireDevHub } from "./devHubLease";
+import { DEV_HUB_SOURCES } from "./devHubSources/devHubSources";
+import type { DevHubSources } from "./devHubSources/models/DevHubSources";
 
 // "localStack": the stored key from before the rename to DevHub (2026-10-14): agents' saved switches keep working.
 export const DEVHUB_INTEGRATION = "localStack";
@@ -35,7 +37,7 @@ const MAX_ANSWER_CHARS = 60_000;
 // pointed at each other, read their logs and stop them. The browser that drives them is PowerLoom's own since
 // 2026-10-30 (browser/browserToolset.ts). A stack belongs to the run that started it; the runner stops it when the run
 // ends. Every call goes to the data access log.
-export function createDevHubTools(deps: AgentDeps, agent: AgentDefinition, context: OutsideAccessContext): ToolDefinition<any>[] {
+export function createDevHubTools(deps: AgentDeps, agent: AgentDefinition, context: OutsideAccessContext, sources: DevHubSources = DEV_HUB_SOURCES): ToolDefinition<any>[] {
   const isOn = agent.capabilities.integrations?.[DEVHUB_INTEGRATION] === true;
 
   if (!isOn || !deps.devHub) {
@@ -47,7 +49,7 @@ export function createDevHubTools(deps: AgentDeps, agent: AgentDefinition, conte
 
   return [
     listServicesTool(deps, context, access),
-    startStackTool(deps, context, access, owner, agent.limits.timeoutMinutes + TTL_MARGIN_MINUTES),
+    startStackTool(deps, context, access, owner, agent.limits.timeoutMinutes + TTL_MARGIN_MINUTES, sources),
     stackStatusTool(deps, context, access, owner),
     stackLogsTool(deps, context, access),
     stopStackTool(deps, context, access, owner),
@@ -108,14 +110,14 @@ const CONFIG_INPUT = z.record(z.string().min(1), z.object({
 
 const PROFILE_INPUT = z.string().trim().min(1).optional().describe("The values profile the stack's other dependencies come from: one DevHub reports, e.g. dev or local-db. Leave it out for dev (the shared Azure dev environment, with its dev SQL). Use local-db when the demo or test must run on the local copy of the SQL database, the one the vault's Local SQL (sql_execute) changes, e.g. to see data you seeded there; the services of the stack then read and write that copy, not dev SQL. The profile is checked against the ones DevHub reports before anything starts");
 
-function startStackTool(deps: AgentDeps, context: OutsideAccessContext, access: DevHubAccess, owner: string, ttlMinutes: number) {
+function startStackTool(deps: AgentDeps, context: OutsideAccessContext, access: DevHubAccess, owner: string, ttlMinutes: number, sources: DevHubSources) {
   return defineOutsideTool(deps.outside, context, {
     name: "start_stack",
     annotations: { readOnly: false },
     description: "Start a chain of local services pointed at each other (every other dependency stays on the shared environment, or on the values `profile` you name) and wait until they are ready, up to 6 minutes. Only one stack runs at a time; it stops when the run or chat session that started it ends. Pick names with list_services. Name `profile` local-db to run the stack on the local SQL database copy instead of dev SQL; leave it out otherwise.",
     input: {
       services: z.array(z.string().min(1)).min(1).describe("Service names from list_services, e.g. [\"web\", \"orders-consumer\"]"),
-      branch: z.string().optional().describe("Run this branch's code (its worktree per repo); leave out for the main checkouts"),
+      branch: z.string().optional().describe("Run this branch's code (its worktree per repo); leave out for the main checkouts. A branch only PowerLoom has (not pushed) is sent to DevHub as it is when the vault allows it; the answer says when it is refused"),
       strictBranch: z.boolean().optional().describe("Refuse fallback to a different branch; required by demonstration guides"),
       config: CONFIG_INPUT,
       profile: PROFILE_INPUT,
@@ -129,13 +131,25 @@ function startStackTool(deps: AgentDeps, context: OutsideAccessContext, access: 
         return unknown;
       }
 
+      const plan = await sources.plan(deps, access, context, input.branch);
+
+      if (plan.kind === "refused") {
+        return plan.result;
+      }
+
       const lease = await acquireDevHub(deps, access, owner);
 
       if (!lease.ok) {
         return { text: lease.reason, isError: true };
       }
 
-      const started = await access.client.start({ services: input.services, branch: input.branch, ttlMinutes, owner, config: input.config, ...(input.profile ? { environment: input.profile } : {}), ...(input.strictBranch ? { strictBranch: true } : {}) });
+      const imported = plan.kind === "import" ? await sources.import(deps, access, plan.branches) : { ok: true as const, sources: [] };
+
+      if (!imported.ok) {
+        return imported.result;
+      }
+
+      const started = await access.client.start({ services: input.services, branch: input.branch, ttlMinutes, owner, config: input.config, ...(input.profile ? { environment: input.profile } : {}), ...(input.strictBranch ? { strictBranch: true } : {}), ...(imported.sources.length > 0 ? { sources: imported.sources } : {}) });
 
       if (!started.ok) {
         return failure(started);

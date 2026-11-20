@@ -76,6 +76,41 @@ public sealed class ItemsOutputTests(PowerLoomHost host)
         Assert.Equal(1, await CountAsync($"select count(*) from status_history where entity_id = '{ids[0]}' and to_status = 'answered' and actor = 'auto'"));
     }
 
+    [Theory]
+    [InlineData(780091, "open", false)]
+    [InlineData(780092, "done", false)]
+    [InlineData(780093, "open", true)]
+    public async Task An_item_asking_for_the_approval_of_an_unpushed_build_is_refused_whatever_its_status_or_auto_answer(int pbiId, string status, bool autoAnswer)
+    {
+        var (runId, parent) = await SeedAsync(pbiId);
+        var approval = ForPerson(pbiId, "human", "HT") with
+        {
+            Status = status,
+            Data = Element(new { accessRequest = new { kind = "localStack", resource = "build of unpushed repo-a@0123456789ab", target = "0123456789abcdef" } }),
+            AutoAnswer = autoAnswer ? new ItemAutoAnswer("Approve", Element(new { answer = new { by = "auto" } })) : null,
+        };
+
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Post.Json(Step(runId, "approval", Items(approval))).ToUrl($"/api/runs/{runId}/outputs");
+            scenario.StatusCodeShouldBe(System.Net.HttpStatusCode.BadRequest);
+        });
+
+        Assert.Equal(0, await CountAsync($"select count(*) from local_item where pbi_id = {pbiId} and kind = 'human'"));
+    }
+
+    [Fact]
+    public async Task An_item_with_another_access_request_is_still_written()
+    {
+        var (runId, parent) = await SeedAsync(780095);
+        var item = ForPerson(780095, "human", "HT") with { Data = Element(new { accessRequest = new { kind = "localStack", resource = "start of repo-a" } }) };
+        var other = ForPerson(780095, "human", "HT") with { Data = Element(new { accessRequest = new { kind = "sql", resource = "build of unpushed repo-a@0123456789ab" } }) };
+        var ids = IdsOf(await PostAsync(runId, Step(runId, "other-requests", Items(item, other))));
+
+        Assert.Equal(2, ids.Count);
+        Assert.Equal(ItemStatus.Open, (await LoadAsync(ids[0])).Status);
+    }
+
     [Fact]
     public async Task A_task_for_a_flow_node_is_made_once_and_the_next_hand_off_joins_it_waiting_for_the_sender_too()
     {

@@ -20,7 +20,7 @@ function devHubAnswering(): DevHubAccess {
     redactionValues: async () => ({ ok: true as const, value: { values: ["pa55word"] } }),
   } as unknown as DevHubClient;
 
-  return { client, url: "http://devhub" };
+  return { client, url: "http://devhub", buildUnpushedBranches: false };
 }
 
 function harness(answers: Record<string, McpCallResult> = {}, devHub: DevHubAccess | null = devHubAnswering()) {
