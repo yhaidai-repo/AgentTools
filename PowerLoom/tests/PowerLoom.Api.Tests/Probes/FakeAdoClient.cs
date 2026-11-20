@@ -67,7 +67,30 @@ public sealed class FakeAdoClient : IAdoClient
 
     public Task<IReadOnlyList<AdoRepository>> ListRepositoriesAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<AdoRepository>>(Repositories);
 
-    public Task<IReadOnlyList<AdoPullRequest>> ListActivePullRequestsAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<AdoPullRequest>>(PullRequests);
+    public Task<IReadOnlyList<AdoPullRequest>> ListActivePullRequestsAsync(CancellationToken cancellation)
+    {
+        if (Outage is not null)
+            throw Outage;
+
+        return Task.FromResult<IReadOnlyList<AdoPullRequest>>(PullRequests);
+    }
+
+    // While set, the pull request calls (the list and the single read) throw it, as the real client does when ADO fails after its retries.
+    public AdoRequestException? Outage { get; set; }
+
+    // The single read never answers (until the caller gives up), as a server that accepts the connection and goes quiet.
+    public bool HangPullRequestReads { get; set; }
+
+    public async Task<AdoPullRequest?> GetPullRequestAsync(string repoId, int pullRequestId, CancellationToken cancellation)
+    {
+        if (Outage is not null)
+            throw Outage;
+
+        if (HangPullRequestReads)
+            await Task.Delay(Timeout.Infinite, cancellation);
+
+        return PullRequests.FirstOrDefault(pr => pr.Id == pullRequestId);
+    }
 
     public Task<AdoPullRequestDetails> GetPullRequestDetailsAsync(string repoId, int pullRequestId, CancellationToken cancellation)
     {

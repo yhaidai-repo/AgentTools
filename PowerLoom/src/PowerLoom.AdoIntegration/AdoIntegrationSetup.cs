@@ -30,6 +30,7 @@ public static class AdoIntegrationSetup
         builder.Services.AddScoped<IMailLinkJob, MailLinkJob>();
         builder.Services.AddScoped<DiscussionSync>();
         builder.Services.AddScoped<PullRequestSync>();
+        builder.Services.AddScoped<IPullRequestHeads, PullRequestHeads>();
         builder.Services.AddScoped<BugReferences>();
         builder.Services.AddScoped<Features.AddReview.ReviewAdding>();
         builder.Services.AddScoped<LinkedDocumentCollector>();

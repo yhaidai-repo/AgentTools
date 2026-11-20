@@ -13,9 +13,10 @@ public sealed class ErrorLogStore(NpgsqlDataSource dataSource)
     public const int MaxRows = 20_000;
 
     private const string Upsert = """
-        INSERT INTO log_entry (service, level, message, fingerprint)
-        VALUES (@service, @level, @message, @fingerprint)
-        ON CONFLICT (fingerprint) DO UPDATE SET count = log_entry.count + 1, last_at = now(), message = excluded.message
+        INSERT INTO log_entry (service, level, message, fingerprint, run_id, vault)
+        VALUES (@service, @level, @message, @fingerprint, @run_id, @vault)
+        ON CONFLICT (fingerprint) DO UPDATE SET count = log_entry.count + 1, last_at = now(), message = excluded.message,
+            run_id = COALESCE(excluded.run_id, log_entry.run_id), vault = COALESCE(excluded.vault, log_entry.vault)
         """;
 
     private const string PurgeOld = "DELETE FROM log_entry WHERE last_at < @before";
@@ -29,6 +30,8 @@ public sealed class ErrorLogStore(NpgsqlDataSource dataSource)
         command.Parameters.AddWithValue("level", entry.Level);
         command.Parameters.AddWithValue("message", ErrorLogFingerprint.MessageOf(entry.Message));
         command.Parameters.AddWithValue("fingerprint", ErrorLogFingerprint.Of(Service, entry.Level, null, entry.Message));
+        command.Parameters.AddWithValue("run_id", (object?)entry.RunId ?? DBNull.Value);
+        command.Parameters.AddWithValue("vault", (object?)entry.Vault ?? DBNull.Value);
         await command.ExecuteNonQueryAsync(cancellation);
     }
 

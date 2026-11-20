@@ -3900,6 +3900,7 @@ export interface components {
             /** Format: int32 */
             prId: number;
             value: string;
+            note?: null | string;
         };
         ReviewsResult: {
             done: components["schemas"]["ReviewOutcome"][];

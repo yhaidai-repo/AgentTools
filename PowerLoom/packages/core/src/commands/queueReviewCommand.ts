@@ -22,7 +22,9 @@ export const queueReviewCommand: Command<{ prId: number }, { message: string }> 
     const dispatch = started > 0 ? `${started} agent dispatch(es) accepted` : available ? "no agent dispatch was accepted" : "no enabled agent takes review tasks yet (Agents page)";
     const reasons = refused.length > 0 ? ` Refused: ${refused.join("; ")}.` : "";
 
-    return { ok: true, value: { message: `${queued.value} queued; ${dispatch}.${reasons}` } };
+    const note = queued.value.note ? ` ${queued.value.note}` : "";
+
+    return { ok: true, value: { message: `${queued.value.taskId} queued; ${dispatch}.${reasons}${note}` } };
   },
 };
 

@@ -6,7 +6,7 @@ using PowerLoom.AdoIntegration.Client.Models;
 
 namespace PowerLoom.AdoIntegration.Client;
 
-public sealed class AdoClient(HttpClient http, AdoConnection connection) : IAdoClient
+public sealed class AdoClient(HttpClient http, AdoConnection connection, AdoRetryPolicy? retry = null) : IAdoClient
 {
     private const string ApiVersion = "api-version=7.1";
     // Work item comments have no released 7.1 version yet.
@@ -18,6 +18,7 @@ public sealed class AdoClient(HttpClient http, AdoConnection connection) : IAdoC
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private readonly string _orgUrl = connection.OrgUrl.TrimEnd('/');
+    private readonly AdoRetryPolicy _retry = retry ?? AdoRetryPolicy.Default;
 
     public async Task<IReadOnlyList<int>> QueryIdsAsync(string wiql, CancellationToken cancellation)
     {
@@ -76,6 +77,19 @@ public sealed class AdoClient(HttpClient http, AdoConnection connection) : IAdoC
         while (page.Count == PullRequestPage);
 
         return pullRequests;
+    }
+
+    // ADO answers 404 for a pull request that doesn't exist (anymore); null then.
+    public async Task<AdoPullRequest?> GetPullRequestAsync(string repoId, int pullRequestId, CancellationToken cancellation)
+    {
+        try
+        {
+            return ToPullRequest(await RequestAsync<PullRequestDto>($"{ProjectUrl()}/_apis/git/repositories/{repoId}/pullRequests/{pullRequestId}?{ApiVersion}", null, cancellation));
+        }
+        catch (AdoRequestException error) when (error.Status == 404)
+        {
+            return null;
+        }
     }
 
     public async Task<AdoPullRequestDetails> GetPullRequestDetailsAsync(string repoId, int pullRequestId, CancellationToken cancellation)
@@ -147,7 +161,7 @@ public sealed class AdoClient(HttpClient http, AdoConnection connection) : IAdoC
 
         return new AdoPullRequest(dto.PullRequestId, dto.Repository.Id, dto.Repository.Name, dto.Title, dto.Description, dto.IsDraft ?? false,
             dto.CreatedBy?.UniqueName ?? dto.CreatedBy?.DisplayName, dto.SourceRefName, dto.TargetRefName, dto.LastMergeSourceCommit?.CommitId,
-            dto.LastMergeTargetCommit?.CommitId, reviewers, dto.CreationDate, $"{ProjectUrl()}/_git/{Uri.EscapeDataString(dto.Repository.Name)}/pullrequest/{dto.PullRequestId}");
+            dto.LastMergeTargetCommit?.CommitId, reviewers, dto.CreationDate, $"{ProjectUrl()}/_git/{Uri.EscapeDataString(dto.Repository.Name)}/pullrequest/{dto.PullRequestId}", dto.Status);
     }
 
     public async Task<AdoDownload> DownloadAttachmentAsync(string url, CancellationToken cancellation)
@@ -155,12 +169,7 @@ public sealed class AdoClient(HttpClient http, AdoConnection connection) : IAdoC
         if (!url.StartsWith($"{_orgUrl}/", StringComparison.OrdinalIgnoreCase))
             throw new AdoRequestException(400, $"not an attachment of {_orgUrl}: {url}");
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-
-        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.ASCII.GetBytes($":{connection.Pat}")));
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("*/*"));
-
-        using var response = await http.SendAsync(request, cancellation);
+        using var response = await _retry.SendAsync(http, () => NewRequest(HttpMethod.Get, url, "*/*"), cancellation);
         var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
 
         // An expired token answers with the HTML sign-in page instead of the file.
@@ -176,19 +185,31 @@ public sealed class AdoClient(HttpClient http, AdoConnection connection) : IAdoC
 
     private async Task<T> RequestAsync<T>(string url, object? body, CancellationToken cancellation)
     {
-        using var request = new HttpRequestMessage(body is null ? HttpMethod.Get : HttpMethod.Post, url);
-
-        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.ASCII.GetBytes($":{connection.Pat}")));
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-        if (body is not null)
-            request.Content = JsonContent.Create(body, options: Json);
-
-        using var response = await http.SendAsync(request, cancellation);
+        using var response = await _retry.SendAsync(http, () => NewJsonRequest(url, body), cancellation);
 
         await EnsureJsonSuccessAsync(response, cancellation);
 
         return await response.Content.ReadFromJsonAsync<T>(Json, cancellation) ?? throw new AdoRequestException((int)response.StatusCode, "Azure DevOps returned an empty answer");
+    }
+
+    private HttpRequestMessage NewJsonRequest(string url, object? body)
+    {
+        var request = NewRequest(body is null ? HttpMethod.Get : HttpMethod.Post, url, "application/json");
+
+        if (body is not null)
+            request.Content = JsonContent.Create(body, options: Json);
+
+        return request;
+    }
+
+    private HttpRequestMessage NewRequest(HttpMethod method, string url, string accept)
+    {
+        var request = new HttpRequestMessage(method, url);
+
+        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.ASCII.GetBytes($":{connection.Pat}")));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
+
+        return request;
     }
 
     // A bad or expired PAT often returns an HTML sign-in page with 200/203 instead of 401.
@@ -226,7 +247,7 @@ public sealed class AdoClient(HttpClient http, AdoConnection connection) : IAdoC
     private sealed record ProjectDto(string Name);
 
     private sealed record PullRequestDto(int PullRequestId, string Title, string? Description, bool? IsDraft, string? CreationDate, string SourceRefName, string TargetRefName,
-        IdentityDto? CreatedBy, RepositoryRefDto Repository, CommitDto? LastMergeSourceCommit, CommitDto? LastMergeTargetCommit, List<ReviewerDto>? Reviewers);
+        IdentityDto? CreatedBy, RepositoryRefDto Repository, CommitDto? LastMergeSourceCommit, CommitDto? LastMergeTargetCommit, List<ReviewerDto>? Reviewers, string? Status = null);
 
     private sealed record IdentityDto(string? UniqueName, string? DisplayName);
 

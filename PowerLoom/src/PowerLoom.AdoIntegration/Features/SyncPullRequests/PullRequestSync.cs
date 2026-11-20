@@ -84,7 +84,7 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
         return await db.PullRequests.AsNoTracking().Where(row => ids.Contains(row.Id)).ToDictionaryAsync(row => row.Id, cancellation);
     }
 
-    private async Task UpsertAsync(string vault, IAdoClient client, AdoPullRequest pr, CancellationToken cancellation)
+    public async Task UpsertAsync(string vault, IAdoClient client, AdoPullRequest pr, CancellationToken cancellation)
     {
         var details = await client.GetPullRequestDetailsAsync(pr.RepoId, pr.Id, cancellation);
         var row = await db.PullRequests.SingleOrDefaultAsync(entry => entry.Id == pr.Id, cancellation);

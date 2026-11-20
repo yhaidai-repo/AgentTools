@@ -7,12 +7,13 @@ using PowerLoom.Persistence.Runs;
 
 namespace PowerLoom.AdoIntegration.Features.SyncPullRequests;
 
-// Recorded as a pull-requests run (the Runs page); a failure keeps the run with its error and lets Wolverine retry.
+// Recorded as a pull-requests run (the Runs page); a failure keeps the run with its error, is logged as an error (the log tool
+// and the error log show it, with the run's id) and lets Wolverine retry. The ADO calls retry short outages themselves (AdoRetryPolicy).
 public static class SyncPullRequestsHandler
 {
     public static async Task Handle(SyncPullRequests message, AdoSettingsStore settings, IAdoClientFactory clients, PowerLoomDbContext db, PullRequestSync sync, ILogger<SyncPullRequests> logger, CancellationToken cancellation)
     {
-        var runId = await JobRuns.StartAsync(db, JobStages.PullRequests, cancellation);
+        var runId = await JobRuns.StartAsync(db, JobStages.PullRequests, cancellation, message.Vault);
 
         try
         {
@@ -34,6 +35,8 @@ public static class SyncPullRequestsHandler
         catch (Exception error)
         {
             await JobRuns.FinishAsync(db, runId, RunOutcome.Failed, error.Message, cancellation);
+            logger.LogError(error, "pull-requests {Vault}: the pull request sync failed (RUN-{RunId})", message.Vault, runId);
+
             throw;
         }
     }

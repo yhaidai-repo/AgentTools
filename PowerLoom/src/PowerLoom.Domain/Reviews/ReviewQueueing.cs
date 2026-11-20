@@ -31,6 +31,25 @@ public static class ReviewQueueing
         return await CreateTaskAsync(db, prId, new { prId }, cancellation);
     }
 
+    // The user's queue: the stored pull request is brought up to Azure DevOps' current head first (it may lag the sync); an
+    // unreachable ADO doesn't stop the review, it queues on the stored commit and the note says so.
+    public static async Task<Outcome<QueuedReview>> QueueAtCurrentHeadAsync(PowerLoomDbContext db, IPullRequestHeads heads, int prId, CancellationToken cancellation)
+    {
+        var open = await ReviewTasks.OpenTaskIdAsync(db, prId, cancellation);
+
+        if (open is not null)
+            return Outcome<QueuedReview>.Failure(Problem.Conflict($"{open} is already queued for this pull request."));
+
+        var check = await heads.RefreshAsync(prId, cancellation);
+
+        if (check.Refusal is not null)
+            return Outcome<QueuedReview>.Failure(Problem.Conflict(check.Refusal));
+
+        var queued = await CreateTaskAsync(db, prId, new { prId }, cancellation);
+
+        return queued.Ok ? Outcome<QueuedReview>.Success(new QueuedReview(queued.Value, check.Note)) : Outcome<QueuedReview>.Failure(queued.Problem);
+    }
+
     // What a flow started by a pull request trigger runs for (the flow's start node takes the task over): a review task made
     // whether or not one is open (each flow listening to the trigger gets its own); `threads`: the ADO threads with new comments,
     // which Better Review weighs first.

@@ -4,7 +4,9 @@ import type { CommandContext } from "../models/CommandContext";
 import type { Outcome } from "../models/Outcome";
 import { adoIntegrationProblem, isGitHubActive, readGitHubSettings } from "../settings";
 import { vaultInput } from "./inputs";
+import { describeLastPullRequestCheck, readLastPullRequestCheck } from "./lastPullRequestCheck";
 
+const ADO_SOURCE = "Azure DevOps";
 const NO_SOURCE = "Neither Azure DevOps nor GitHub is set up for this vault: switch one on in the PowerLoom Configuration app (Settings) to list pull requests.";
 
 // The Reviews page's "Check now": PowerLoom checks the vault's pull requests in Azure DevOps and on GitHub (user decision
@@ -20,9 +22,10 @@ export const syncPullRequestsCommand: Command<{ vault: string }, { message: stri
       return { ok: false, error: NO_SOURCE };
     }
 
+    const earlier = sources.some((source) => source.name === ADO_SOURCE) ? ` ${describeLastPullRequestCheck(await readLastPullRequestCheck(context.db, input.vault))}` : "";
     const failure = (await Promise.all(sources.map((source) => source.check()))).find(isFailure);
 
-    return failure ?? { ok: true, value: { message: `Checking ${sources.map((source) => source.name).join(" and ")}; new PRs appear in a few seconds.` } };
+    return failure ?? { ok: true, value: { message: `Checking ${sources.map((source) => source.name).join(" and ")}; new PRs appear in a few seconds.${earlier}` } };
   },
 };
 
@@ -31,7 +34,7 @@ function isFailure(outcome: Outcome<void>): outcome is { ok: false; error: strin
 }
 
 async function sourcesOf(context: CommandContext, vault: string): Promise<{ name: string; check: () => Promise<Outcome<void>> }[]> {
-  const ado = (await adoIntegrationProblem(context.db, vault)) === null ? [{ name: "Azure DevOps", check: () => context.powerloom.syncPullRequests(vault) }] : [];
+  const ado = (await adoIntegrationProblem(context.db, vault)) === null ? [{ name: ADO_SOURCE, check: () => context.powerloom.syncPullRequests(vault) }] : [];
   const github = isGitHubActive(await readGitHubSettings(context.db, vault)) ? [{ name: "GitHub", check: () => context.powerloom.syncGitHubPullRequests(vault) }] : [];
 
   return [...ado, ...github];
