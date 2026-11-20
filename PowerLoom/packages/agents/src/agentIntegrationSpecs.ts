@@ -25,6 +25,7 @@ import { WRITE_IMPLEMENTATION_INTEGRATION } from "./implementation/Implementatio
 import { WRITE_REFINEMENT_INTEGRATION } from "./betterRefinement/RefinementWriter";
 import { BETTER_REVIEW_INTEGRATION } from "./betterReview/BetterReviewWriter";
 import { REVIEW_CHECKS_INTEGRATION } from "./reviewChecks/reviewChecksGrant";
+import { READ_LOCAL_BRANCHES_INTEGRATION } from "./betterReview/readLocalBranchesGrant";
 import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
 import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesTool";
@@ -175,6 +176,11 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: REVIEW_CHECKS_INTEGRATION,
     label: "Run compiler and analyzer checks (Better Review)",
     description: "A review runs the repo's check commands (Settings → Repositories: its review checks, else its build command) in a sandbox of its own on the PR's code and on its merge base, and reports only the warnings and errors the PR adds, in the first message and in the summary. The sandbox has no network; its packages are restored from the merge base's files, never the PR's. A check that fails or times out is skipped, never a block. Needs Read repositories and the sandbox service (SANDBOX_URL); not the Sandbox grant. Off until you grant it.",
+  },
+  {
+    key: READ_LOCAL_BRANCHES_INTEGRATION,
+    label: "Read unpushed branches (Better Review)",
+    description: "A review whose task names no pull request (a flow's review of a PBI) reviews the PBI's work branch as PowerLoom has it, even when it was never pushed: the branch is read in PowerLoom's own clone of the repo, the local copy when it has commits the remote lacks (a warning says so when the two diverged), against the base the work was built from. It is shown in Reviews as \"PowerLoom (not pushed)\"; findings stay in PowerLoom and nothing is posted to Azure DevOps. Needs Read repositories. Off until you grant it.",
   },
   {
     key: DEMONSTRATION_INTEGRATION,

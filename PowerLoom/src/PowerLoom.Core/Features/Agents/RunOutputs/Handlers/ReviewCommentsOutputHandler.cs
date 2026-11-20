@@ -5,6 +5,7 @@ using PowerLoom.Features.Agents.RunOutputs.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
+using PowerLoom.Persistence.Reviews;
 
 namespace PowerLoom.Features.Agents.RunOutputs.Handlers;
 
@@ -29,7 +30,7 @@ public sealed class ReviewCommentsOutputHandler : IRunOutputHandler
         if (problem is not null)
             return Outcome<AppliedOutput>.Failure(problem);
 
-        await MoveLocalRepoHeadAsync(context.Db, review, cancellation);
+        await MoveBranchHeadAsync(context.Db, review, cancellation);
         await MarkOutdatedAsync(context.Db, review.OutdatedIds, cancellation);
         await ApplyUpdatesAsync(context.Db, review.Updates, cancellation);
 
@@ -57,12 +58,12 @@ public sealed class ReviewCommentsOutputHandler : IRunOutputHandler
         return severity is null ? null : Problem.Invalid($"Unknown comment severity {severity}.");
     }
 
-    private static async Task MoveLocalRepoHeadAsync(PowerLoomDbContext db, ReviewCommentsOutput review, CancellationToken cancellation)
+    private static async Task MoveBranchHeadAsync(PowerLoomDbContext db, ReviewCommentsOutput review, CancellationToken cancellation)
     {
         if (review.LocalRepoCommit is null)
             return;
 
-        await db.Database.ExecuteSqlAsync($"update pull_request set source_commit = {review.LocalRepoCommit}, synced_at = now() where id = {review.PrId}", cancellation);
+        await db.Database.ExecuteSqlAsync($"update pull_request set source_commit = {review.LocalRepoCommit}, synced_at = now() where id = {review.PrId} and origin in ({PullRequestOrigin.LocalRepo}, {PullRequestOrigin.Runner})", cancellation);
     }
 
     private static async Task MarkOutdatedAsync(PowerLoomDbContext db, List<string> ids, CancellationToken cancellation)

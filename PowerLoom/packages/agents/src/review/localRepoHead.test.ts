@@ -15,7 +15,15 @@ describe("movedLocalRepoHead", () => {
     assert.equal(moved.moveTo, "b".repeat(40));
   });
 
-  it("leaves a pull request and an unchanged head alone", () => {
+  it("moves a runner review's head the same way", () => {
+    const moved = movedLocalRepoHead({ ...pr, origin: "runner" }, "c".repeat(40));
+
+    assert.deepEqual([moved.pr.sourceCommit, moved.moveTo], ["c".repeat(40), "c".repeat(40)]);
+    assert.equal(movedLocalRepoHead({ ...pr, origin: "runner" }, pr.sourceCommit).moveTo, null);
+  });
+
+  it("leaves a pull request, a GitHub review and an unchanged head alone", () => {
+    assert.equal(movedLocalRepoHead({ ...pr, origin: "github" }, "b".repeat(40)).moveTo, null);
     assert.equal(movedLocalRepoHead({ ...pr, origin: "sync" }, "b".repeat(40)).moveTo, null);
     assert.equal(movedLocalRepoHead(pr, pr.sourceCommit).moveTo, null);
   });

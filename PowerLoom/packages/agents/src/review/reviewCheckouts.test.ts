@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { checkoutPullRequest } from "./reviewCheckout";
 import { clearReviewCheckouts } from "./reviewCheckouts";
 
 async function cacheWithCheckouts(runIds: number[]): Promise<string> {
@@ -44,4 +45,39 @@ describe("clearReviewCheckouts", () => {
 
     assert.deepEqual(await readdir(root), []);
   });
+});
+
+describe("checkoutPullRequest", () => {
+  const CHECKOUT = { path: "p", sourceCommit: "s", targetCommit: "t", mergeBase: "m" };
+  const PR = { id: 9000004, origin: "runner", sourceRef: "refs/heads/feature/1-x", sourceCommit: "a".repeat(40), targetRef: "refs/heads/develop" };
+  const REPO = { name: "Orders" } as never;
+
+  function contextWith(calls: { name: string; args: unknown[] }[]): never {
+    const repoCache = {
+      checkoutPullRequest: async (...args: unknown[]) => { calls.push({ name: "checkoutPullRequest", args }); return CHECKOUT; },
+      checkoutBranchHead: async (...args: unknown[]) => { calls.push({ name: "checkoutBranchHead", args }); return CHECKOUT; },
+    };
+
+    return { deps: { repoCache, repoCacheRoot: "root" } } as never;
+  }
+
+  it("checks a runner review out at the pinned commit, with the base fetched from origin", async () => {
+    const calls: { name: string; args: unknown[] }[] = [];
+
+    assert.equal(await checkoutPullRequest(contextWith(calls), 7, REPO, PR), CHECKOUT);
+    assert.deepEqual(calls.map((call) => call.name), ["checkoutBranchHead"]);
+    assert.deepEqual(calls[0].args[1], { sourceCommit: "a".repeat(40), base: "develop" });
+    assert.equal(calls[0].args[2], join("root", ".reviews", "run-7", "Orders"));
+  });
+
+  for (const origin of ["sync", "user", "local", "local-repo", "github"]) {
+    it(`keeps the existing checkout of a ${origin} review`, async () => {
+      const calls: { name: string; args: unknown[] }[] = [];
+
+      await checkoutPullRequest(contextWith(calls), 7, REPO, { ...PR, origin });
+
+      assert.deepEqual(calls.map((call) => call.name), ["checkoutPullRequest"]);
+      assert.deepEqual(calls[0].args[1], { id: PR.id, sourceRef: PR.sourceRef, targetRef: PR.targetRef });
+    });
+  }
 });

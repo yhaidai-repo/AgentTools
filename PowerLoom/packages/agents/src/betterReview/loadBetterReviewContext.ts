@@ -8,7 +8,7 @@ import { ADO_INTEGRATION } from "../ado/adoTools";
 import { PULL_REQUESTS, adoResource } from "../ado/adoToolResults";
 import { withoutSystemComments } from "../ado/pullRequestMarkdown";
 import { loadReviewContext } from "../review/loadReviewContext";
-import { GITHUB_ORIGIN, LOCAL_REPO_ORIGIN } from "../review/localRepoHead";
+import { GITHUB_ORIGIN, LOCAL_REPO_ORIGIN, RUNNER_ORIGIN } from "../review/localRepoHead";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 import type { TaskContext } from "../models/TaskContext";
@@ -60,7 +60,7 @@ export async function loadCodeRules(deps: AgentDeps, repoName: string): Promise<
 async function loadOtherReviews(context: TaskContext, pr: PullRequestRow, access: OutsideAccessContext): Promise<OtherReviews> {
   const { deps, agent } = context;
 
-  if (pr.origin === "local" || pr.origin === "pc" || pr.origin === LOCAL_REPO_ORIGIN) {
+  if (pr.origin === "local" || pr.origin === "pc" || pr.origin === LOCAL_REPO_ORIGIN || pr.origin === RUNNER_ORIGIN) {
     return { unavailable: "a branch review has no pull request, so there are no other reviewers' comments" };
   }
 

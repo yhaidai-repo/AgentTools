@@ -48,8 +48,7 @@ public sealed class ReviewChatTarget(PowerLoomDbContext db) : IChatTarget
             .ToListAsync(cancellation);
         var source = BranchName(pr.SourceRef);
         var target = BranchName(pr.TargetRef);
-        var isLocalRepo = pr.Origin == PullRequestOrigin.LocalRepo;
-        var brief = ChatBrief.For(pr.Vault, isLocalRepo ? $"Review local branch {source} of {pr.RepoName}" : $"Review PR {prId}: {pr.Title}") with
+        var brief = ChatBrief.For(pr.Vault, BriefTitle(pr, prId, source)) with
         {
             Pbis = LinkedPbis(pr),
             Before =
@@ -75,11 +74,22 @@ public sealed class ReviewChatTarget(PowerLoomDbContext db) : IChatTarget
 
     private static List<int> LinkedPbis(PullRequest pr) => PullRequestWorkItems.Parse(pr.WorkItemIds);
 
+    private static string BriefTitle(PullRequest pr, int prId, string source)
+    {
+        return pr.Origin switch
+        {
+            PullRequestOrigin.LocalRepo => $"Review local branch {source} of {pr.RepoName}",
+            PullRequestOrigin.Runner => $"Review unpushed branch {source} of {pr.RepoName}",
+            _ => $"Review PR {prId}: {pr.Title}",
+        };
+    }
+
     private static string DiffStep(PullRequest pr, string source, string target)
     {
         return pr.Origin switch
         {
             PullRequestOrigin.LocalRepo => LocalDiffStep(pr.RepoName, source, target),
+            PullRequestOrigin.Runner => RunnerDiffStep(pr.RepoName, source),
             PullRequestOrigin.Github => GitHubDiffStep(pr.RepoName, source, target),
             _ => RemoteDiffStep(pr.RepoName, source, target),
         };
@@ -89,6 +99,9 @@ public sealed class ReviewChatTarget(PowerLoomDbContext db) : IChatTarget
 
     // A local repo's branches are in the checkout itself: nothing to fetch.
     private static string LocalDiffStep(string repo, string source, string target) => $"Read the branch in the {repo} repo without changing it: `git diff {target}...{source}` (both are local branches). No checkout, no file changes: review only.";
+
+    // A runner review's branch is in the clone PowerLoom's runner keeps, not pushed: the review's comments and summary are what there is to read.
+    private static string RunnerDiffStep(string repo, string source) => $"The branch {source} of {repo} isn't pushed: it is only in PowerLoom's clone, so there is nothing to fetch. Read the code around the comments in a checkout of the repo only if you have the branch there. No file changes: review only.";
 
     // A GitHub PR's head is `refs/pull/<n>/head` (also from a fork), fetched into a ref outside the branches.
     private static string GitHubDiffStep(string repo, string source, string target)

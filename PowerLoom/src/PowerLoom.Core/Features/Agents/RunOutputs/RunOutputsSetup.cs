@@ -15,6 +15,7 @@ public static class RunOutputsSetup
         services.AddScoped<IRunOutputHandler, EstimateOutputHandler>();
         services.AddScoped<IRunOutputHandler, ResultOutputHandler>();
         services.AddScoped<IRunOutputHandler, WorkBranchOutputHandler>();
+        services.AddScoped<IRunOutputHandler, BranchReviewOutputHandler>();
         services.AddScoped<IRunOutputHandler, PbiSkillsOutputHandler>();
         services.AddScoped<IRunOutputHandler, PbiPagesOutputHandler>();
         services.AddScoped<IRunOutputHandler, TestCasesOutputHandler>();

@@ -1,4 +1,3 @@
-import type { ReviewTaskData } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
 import type { ToolDefinition } from "@agenttools/runtime";
 import { checkoutPullRequest, removeCheckout, reviewRepo } from "../review/reviewCheckout";
@@ -6,6 +5,7 @@ import { loadPullRequest } from "../review/loadReviewContext";
 import { findOutdatedComments } from "../review/outdatedComments";
 import { parseUnifiedDiff } from "../review/prDiff";
 import { reviewCheckoutsRoot } from "../review/reviewCheckouts";
+import { pinRunnerBranch } from "../review/pinRunnerBranch";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { OpenReposOptions } from "../models/OpenReposOptions";
 import type { RepoSource } from "../models/RepoSource";
@@ -20,6 +20,9 @@ import { buildBetterReviewMessage } from "./betterReviewMessage";
 import { createBetterReviewTools } from "./betterReviewTools";
 import { commitBetterReview } from "./commitBetterReview";
 import { loadBetterReviewContext } from "./loadBetterReviewContext";
+import { readLocalBranchesGranted } from "./readLocalBranchesGrant";
+import { isRunnerReview, namesPullRequest, reviewTaskDataOf } from "./reviewTaskData";
+import { startBranchReview } from "./startBranchReview";
 import type { BetterReviewRun } from "./models/BetterReviewRun";
 import { chooseScope } from "./reviewScope";
 
@@ -27,7 +30,9 @@ type ItemRow = typeof localItem.$inferSelect;
 
 export const BETTER_REVIEW_INTEGRATION = "reviewPullRequests";
 const DEFAULT_MAX_DIFF_LINES = 3000;
-const NO_PULL_REQUEST = "The review can't start: it reviews a pull request and this task names none. Queue the review from the pull request, then Re-run.";
+const NO_PULL_REQUEST = "The review can't start: this task names no pull request; tick 'Read unpushed branches' in its Config to review the PBI's work branch, or queue the review from a pull request, then Re-run.";
+
+const NOT_PUSHED_NOT_GRANTED = "The review can't start: it reviews a branch only PowerLoom has, not pushed; tick 'Read unpushed branches' in its Config, then Re-run.";
 
 // Better Review's tools as a granted writer (stage 2b, 2026-10-23): the PR's PBIs in full, the repo's review rules, the
 // other reviewers' threads, research tasks, and a follow-up anchored to the last reviewed commit; the PR is checked out
@@ -51,17 +56,29 @@ export class BetterReviewWriter implements RunWriter {
     draft: { summary: null, comments: [], updates: [], result: null, reviewerNotes: [], rules: [] },
   };
 
-  constructor(private readonly context: TaskContext) {}
+  constructor(private readonly context: TaskContext, private readonly fetcher?: typeof fetch) {}
 
-  // A review is of a pull request the task names (data.prId, set when a PR is queued); a task made without one has nothing to review.
-  inputProblem(task: ItemRow): string | null {
-    const prId = (task.data as Partial<ReviewTaskData> | null)?.prId;
+  // A review is of a pull request the task names (data.prId, set when a PR is queued). A task with none, a flow's review of a PBI, reviews the
+  // PBI's work branch in the runner's clone when the agent may read unpushed branches: the task then names the branch review it made.
+  async inputProblem(task: ItemRow): Promise<string | null> {
+    if (namesPullRequest(task)) {
+      return this.runnerReviewProblem(task);
+    }
 
-    return Number.isInteger(prId) ? null : NO_PULL_REQUEST;
+    return readLocalBranchesGranted(this.context.agent) ? startBranchReview(this.context, task, this.fetcher) : NO_PULL_REQUEST;
+  }
+
+  // A task that names a runner review (made by an earlier run) reads a branch only PowerLoom has: that stays behind the grant.
+  private async runnerReviewProblem(task: ItemRow): Promise<string | null> {
+    if (readLocalBranchesGranted(this.context.agent)) {
+      return null;
+    }
+
+    return (await isRunnerReview(this.context.deps.db, task)) ? NOT_PUSHED_NOT_GRANTED : null;
   }
 
   async repoSources(task: ItemRow): Promise<RepoSource[]> {
-    const reviewed = await loadPullRequest(this.context.deps.db, (task.data as ReviewTaskData).prId);
+    const reviewed = await loadPullRequest(this.context.deps.db, (await reviewTaskDataOf(this.context.deps.db, task)).prId);
 
     return [{ vault: reviewed.vault, names: [reviewed.repoName] }];
   }
@@ -77,7 +94,7 @@ export class BetterReviewWriter implements RunWriter {
   // Each step is a traced phase: the PR and what the review reads first, the PR checkout, the scope.
   async contextBlocks(task: ItemRow, run: WriterRunContext): Promise<string[]> {
     const { deps, agent } = this.context;
-    const data = task.data as ReviewTaskData & { full?: boolean };
+    const data = await reviewTaskDataOf(deps.db, task);
     const reviewed = await loadPullRequest(deps.db, data.prId);
 
     this.run.triggerThreads = data.trigger === "reviewer-comments" ? data.threads ?? [] : null;
@@ -93,8 +110,10 @@ export class BetterReviewWriter implements RunWriter {
       research: this.run.context.research.map((item) => item.taskId),
     });
 
-    this.run.checkout = await checkoutPullRequest(this.context, run.runId, repo, pr);
-    await run.session.phase("checkout", { commit: this.run.checkout.sourceCommit, mergeBase: this.run.checkout.mergeBase });
+    const pinned = await pinRunnerBranch(deps.repoCache, repo, pr);
+
+    this.run.checkout = await checkoutPullRequest(this.context, run.runId, repo, pinned.pr);
+    await run.session.phase("checkout", { commit: this.run.checkout.sourceCommit, mergeBase: this.run.checkout.mergeBase, note: pinned.note ?? undefined });
 
     const prFiles = parseUnifiedDiff(await deps.repoCache.diff(repo, this.run.checkout.mergeBase, this.run.checkout.sourceCommit));
     const choice = await chooseScope(deps.repoCache, repo, this.run.checkout, prFiles, this.run.context.previous?.commit ?? null, numberOption(agent, "maxDiffLines", DEFAULT_MAX_DIFF_LINES), data.full === true);
@@ -109,7 +128,9 @@ export class BetterReviewWriter implements RunWriter {
     this.run.checks = await reviewChecksFor(this.context, { runId: run.runId, vault: reviewed.vault, repoName: reviewed.repoName, repo: reviewRepo(run.repos, reviewed.repoName), checkout: this.run.checkout, prFiles, codeChanged: this.run.codeChanged });
     await run.session.phase("checks", { ran: this.run.checks !== null, checks: this.run.checks?.checks.map((check) => ({ name: check.name, skipped: check.skipped, added: check.added })) ?? [] });
 
-    return [buildBetterReviewMessage(this.run.context, this.run.checkout, this.run.scope, this.run.mode, this.run.outdatedIds, this.run.triggerThreads, this.run.checks)];
+    const message = buildBetterReviewMessage(this.run.context, this.run.checkout, this.run.scope, this.run.mode, this.run.outdatedIds, this.run.triggerThreads, this.run.checks);
+
+    return pinned.note ? [pinned.note, message] : [message];
   }
 
   // The commit lists the comments and rules as the run's outputs itself, so nothing is returned to list twice.
