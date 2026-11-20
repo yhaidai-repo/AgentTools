@@ -1,3 +1,5 @@
+using PowerLoom.Contracts;
+
 namespace PowerLoom.Infrastructure.Vaults;
 
 // Text files of a vault. Writes are atomic (a temp file, then a rename): a reader, or the inline write of a chat note
@@ -87,6 +89,45 @@ public class VaultFiles(VaultRoots roots)
 
     // For a read, change and write back that another process may do at the same time; null when it stays busy.
     public Task<NoteLock?> LockAsync(string vault, string relativePath, CancellationToken cancellation) => NoteLock.TryEnterAsync(FileOf(vault, relativePath), cancellation);
+
+    // Locks the notes in the order given, so two changes that lock the same notes never wait on each other; none is held when one stays busy.
+    public async Task<Outcome<HeldNotes>> LockAllAsync(string vault, IEnumerable<string> paths, CancellationToken cancellation)
+    {
+        var held = new HeldNotes();
+
+        foreach (var path in paths)
+        {
+            EnsureFolderOf(vault, path);
+
+            var entered = await LockAsync(vault, path, cancellation);
+
+            if (entered is null)
+            {
+                held.Dispose();
+
+                return Outcome<HeldNotes>.Failure(Problem.Conflict($"{path} is being written by another process: try again in a moment."));
+            }
+
+            held.Add(entered);
+        }
+
+        return Outcome<HeldNotes>.Success(held);
+    }
+
+    public bool FolderOfExists(string vault, string relativePath) => Directory.Exists(Path.GetDirectoryName(FileOf(vault, relativePath)));
+
+    // Only for a note that is gone (trashed or deleted), after its lock is released: a lock file of a note that stays is never unlinked.
+    public void DeleteLockFile(string vault, string relativePath)
+    {
+        try
+        {
+            File.Delete(NoteLock.LockFileOf(FileOf(vault, relativePath)));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // Another writer holds it right now; the file stays, as an unused lock does.
+        }
+    }
 
     private void RequireVaultFolder(string vault)
     {

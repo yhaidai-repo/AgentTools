@@ -20,7 +20,7 @@ export function taskVault(deps: AgentDeps, task: ItemRow): TaskVault {
   return modeOf(task) === "draft" ? draftVault(deps) : noteVault(deps, (task.data as ActualizeTaskData | RequestTaskData).vault);
 }
 
-// Drafts live in the task's vault (the run's; mounted writable, and VaultWriter keeps every path inside it).
+// Drafts live in the task's vault (the run's; its note writes go through PowerLoom, which keeps every path inside it).
 function draftVault(deps: AgentDeps): TaskVault {
   if (!deps.docsVault) {
     throw new Error(`${deps.docsVaultName} isn't writable for the agent-runner (its mount)`);

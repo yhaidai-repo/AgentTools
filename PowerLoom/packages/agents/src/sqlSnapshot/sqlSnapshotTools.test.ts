@@ -11,7 +11,7 @@ const connection = { name: "dev", server: "db01", database: "App", connectionStr
 
 function fakeDeps(notes: Record<string, string>, options: { writable?: boolean; connections?: unknown[] } = {}): { deps: AgentDeps; entries: DataAccessEntry[] } {
   const entries: DataAccessEntry[] = [];
-  const docsVault = options.writable === false ? null : { readNote: async (path: string) => notes[path] ?? null, writeNote: async () => undefined, removeFile: async () => undefined };
+  const docsVault = options.writable === false ? null : { readNote: async (path: string) => notes[path] ?? null, writeNote: async () => undefined, deleteDraft: async () => undefined };
   const deps = {
     outside: { log: { record: async (entry: DataAccessEntry) => { entries.push(entry); } }, requests: { request: async () => ({ id: "HT-1-001", created: true }) } },
     sql: { reader: {}, connections: options.connections ?? [connection] },

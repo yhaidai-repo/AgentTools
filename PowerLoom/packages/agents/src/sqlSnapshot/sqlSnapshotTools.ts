@@ -118,7 +118,7 @@ async function exportResult(deps: AgentDeps, manifest: SnapshotManifest, source:
   const folder = snapshotFolder(manifest.name, createdAt);
 
   for (const file of snapshotFiles(manifest, scripts, data, createdAt, fingerprint)) {
-    await deps.docsVault!.writeNote(`${folder}/${file.path}`, file.content);
+    await deps.docsVault!.createNote(`${folder}/${file.path}`, file.content);
   }
 
   await deps.docsVault!.writeNote(latestExportPath(manifest.name), latestExportText({ folder, createdAt: createdAt.toISOString(), schemaFingerprint: fingerprint }));

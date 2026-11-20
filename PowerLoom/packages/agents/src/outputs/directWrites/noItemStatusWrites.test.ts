@@ -9,14 +9,14 @@ const REPOSITORY_ROOT = resolve(import.meta.dirname, "../../../../../..");
 // The item's status, hold, attempts, hand-off and close columns and its status history change through PowerLoom's endpoints only
 // (single write API, stage 2). So no runtime file may write local_item or status_history at all, whatever the form (a drizzle
 // update, insert or delete of the table under any name it is imported by, or raw SQL naming the table), unless its file is
-// listed here with what its write is for. The list can only shrink: the writes left are stage 3's vault writers and a run flag.
+// listed here with what its write is for. The list can only shrink: the writes left are the database writes of the vault writers (stage 3b) and a run flag.
 const ITEM_WRITERS: Record<string, string> = {
-  "PowerLoom/packages/agents/src/demonstration/DemonstrationWriter.ts": "stage 3: vault writes (the demonstration task and its input data)",
+  "PowerLoom/packages/agents/src/demonstration/DemonstrationWriter.ts": "stage 3b: database writes of a vault writer (the demonstration task and its input data)",
   "PowerLoom/packages/agents/src/deps/demonstrationRename/taskBodyRenames.ts": "stage 4: finished startup rename, to move into an EF migration",
   "PowerLoom/packages/agents/src/resume/planConversation.ts": "run lifecycle: clears the start-over flag",
-  "PowerLoom/packages/agents/src/techWriter/blockedDraft.ts": "stage 3: vault writes (the question about a blocked draft)",
-  "PowerLoom/packages/agents/src/techWriter/commitTechWriter.ts": "stage 3: vault writes (the task's resolution)",
-  "PowerLoom/packages/agents/src/vaultReview/commitVaultReview.ts": "stage 3: vault writes (the review's resolution and findings)",
+  "PowerLoom/packages/agents/src/techWriter/blockedDraft.ts": "stage 3b: database writes of a vault writer (the question about a blocked draft)",
+  "PowerLoom/packages/agents/src/techWriter/commitTechWriter.ts": "stage 3b: database writes of a vault writer (the task's resolution)",
+  "PowerLoom/packages/agents/src/vaultReview/commitVaultReview.ts": "stage 3b: database writes of a vault writer (the review's resolution and findings)",
 };
 
 const TABLES = ["localItem", "statusHistory"];

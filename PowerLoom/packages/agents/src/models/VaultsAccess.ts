@@ -4,6 +4,6 @@ import type { DocsVault } from "./DocsVault";
 export interface VaultsAccess {
   /** The vaults root inside the container, e.g. /vaults; a vault is the folder `<root>/<name>`. */
   root: string;
-  /** Path-guarded writes inside one vault. */
+  /** One vault: path-guarded reads, and writes through PowerLoom. */
   writer(vault: string): DocsVault;
 }

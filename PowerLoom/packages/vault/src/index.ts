@@ -1,4 +1,4 @@
-export { VaultWriter } from "./VaultWriter";
+export { readVaultNote } from "./readVaultNote";
 export { appendWwwRecord, parseWwwRecords, withWwwStats } from "./www/wwwLog";
 export { parseRegisterRecords } from "./registers/parseRegisterRecords";
 export type { WwwRecord } from "./models/WwwRecord";

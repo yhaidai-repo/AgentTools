@@ -20,7 +20,7 @@ export async function commitTechWriter(db: PowerLoomDb, vault: TaskVault, task: 
   const data = task.data as DraftTaskData;
 
   await writeNotes(db, vault, task, runId, draft.edits);
-  await vault.writer.removeFile(data.path);
+  await vault.writer.deleteDraft(data.path);
   await db.update(vaultCapture).set({ status: "merged" }).where(and(eq(vaultCapture.name, data.draft), inArray(vaultCapture.status, ["created", "appended"])));
 
   const findingIds = await insertFindings(powerloomUrl, task, runId, draft.findings);

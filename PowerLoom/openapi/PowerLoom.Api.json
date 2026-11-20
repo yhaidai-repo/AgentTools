@@ -242,6 +242,162 @@
         }
       }
     },
+    "/api/vaults/{vault}/notes/write": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Vaults.Notes.VaultNoteEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_notes_write",
+        "description": "POST_api_vaults_vault_notes_write",
+        "operationId": "POST_api_vaults_vault_notes_write",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteContentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/notes/trash": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Vaults.Notes.VaultNoteEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_notes_trash",
+        "description": "POST_api_vaults_vault_notes_trash",
+        "operationId": "POST_api_vaults_vault_notes_trash",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotePathRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/notes/delete-draft": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Vaults.Notes.VaultNoteEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_notes_delete_draft",
+        "description": "POST_api_vaults_vault_notes_delete_draft",
+        "operationId": "POST_api_vaults_vault_notes_delete_draft",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotePathRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults": {
       "post": {
         "tags": [
@@ -10041,6 +10197,47 @@
           }
         }
       },
+      "NoteChanged": {
+        "required": [
+          "changed"
+        ],
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "NoteContentRequest": {
+        "required": [
+          "path",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "createOnly": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "NotePathRequest": {
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        }
+      },
       "OpenChatRequest": {
         "required": [
           "kind",
@@ -13349,6 +13546,9 @@
     },
     {
       "name": "PowerLoom.Features.Vaults.Remove.RemoveVaultEndpoint"
+    },
+    {
+      "name": "PowerLoom.Features.Vaults.Notes.VaultNoteEndpoints"
     },
     {
       "name": "PowerLoom.Features.Vaults.Add.AddVaultEndpoint"
