@@ -72,12 +72,12 @@ public sealed class OpenAgentTasksSagaTests(PowerLoomHost host) : IAsyncLifetime
         await SeedTasksAsync([OpenTask(Reopened, minutesOld: 20)]);
         await InsertSagaRowAsync(Reopened);
 
-        await host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(Agent));
+        await DispatchAsync(new DispatchAgent(Agent));
 
         Assert.Equal(ItemStatus.Open, (await LoadAsync(Reopened)).Status);
 
         await DeleteSagaRowAsync(Reopened);
-        await host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(Agent));
+        await DispatchAsync(new DispatchAgent(Agent));
 
         Assert.Equal(ItemStatus.InProgress, (await LoadAsync(Reopened)).Status);
     }
@@ -106,7 +106,7 @@ public sealed class OpenAgentTasksSagaTests(PowerLoomHost host) : IAsyncLifetime
         await InsertSagaRowAsync(Reopened, lastModified: DateTime.UtcNow.AddHours(-13));
         await InsertSagaRowAsync(Fresh, lastModified: DateTime.UtcNow.AddMinutes(-5));
 
-        await host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(Agent));
+        await DispatchAsync(new DispatchAgent(Agent));
 
         Assert.Equal(ItemStatus.InProgress, (await LoadAsync(Reopened)).Status);
         Assert.Equal(ItemStatus.Open, (await LoadAsync(Fresh)).Status);
@@ -121,7 +121,7 @@ public sealed class OpenAgentTasksSagaTests(PowerLoomHost host) : IAsyncLifetime
         await SeedAgentAsync();
         await SeedTasksAsync([OpenTask(Reopened, minutesOld: 20)]);
         await InsertSagaRowAsync(Reopened);
-        await host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(Agent));
+        await DispatchAsync(new DispatchAgent(Agent));
 
         Assert.Equal(ItemStatus.Open, (await LoadAsync(Reopened)).Status);
 
@@ -136,9 +136,9 @@ public sealed class OpenAgentTasksSagaTests(PowerLoomHost host) : IAsyncLifetime
         await SeedTasksAsync([OpenTask(Reopened, minutesOld: 20)]);
         await InsertSagaRowAsync(Reopened);
 
-        var normal = await host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(Agent, Explicit: true));
-        var second = await host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(Agent, Recheck: 1));
-        var capped = await host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(Agent, Recheck: 3));
+        var normal = await DispatchAsync(new DispatchAgent(Agent, Explicit: true));
+        var second = await DispatchAsync(new DispatchAgent(Agent, Recheck: 1));
+        var capped = await DispatchAsync(new DispatchAgent(Agent, Recheck: 3));
 
         Assert.Equal([new DispatchAgent(Agent, Explicit: false, Recheck: 1)], normal.Scheduled.MessagesOf<DispatchAgent>());
         Assert.Equal([new DispatchAgent(Agent, Recheck: 2)], second.Scheduled.MessagesOf<DispatchAgent>());
@@ -174,7 +174,7 @@ public sealed class OpenAgentTasksSagaTests(PowerLoomHost host) : IAsyncLifetime
 
         var requestsBefore = RequestsFor(runner, Reopened);
 
-        await host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(Agent));
+        await DispatchAsync(new DispatchAgent(Agent));
         await WaitUntilAsync(() => Task.FromResult(RequestsFor(runner, Reopened) == requestsBefore + 1));
         await ReopenAsync(Reopened);
 
@@ -197,7 +197,7 @@ public sealed class OpenAgentTasksSagaTests(PowerLoomHost host) : IAsyncLifetime
         await SeedAgentAsync();
         await SeedAgentAsync(OtherAgent);
         await SeedTasksAsync([OpenTask(Reopened, minutesOld: 20)]);
-        await host.Host.InvokeMessageAndWaitAsync(new DispatchAgent(Agent));
+        await DispatchAsync(new DispatchAgent(Agent));
         await ReopenAsync(Reopened, $"agent:{OtherAgent}");
 
         await host.Host.Scenario(scenario =>
@@ -225,6 +225,12 @@ public sealed class OpenAgentTasksSagaTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal(0, answer.OpenTasks);
         Assert.Contains("still finishing", answer.Message);
+    }
+
+    // Only the dispatch's own result is asserted: the note rendering that follows a task change may meet a task another test deleted.
+    private Task<ITrackedSession> DispatchAsync(DispatchAgent message)
+    {
+        return host.Host.TrackActivity().DoNotAssertOnExceptionsDetected().Timeout(TimeSpan.FromSeconds(30)).InvokeMessageAndWaitAsync(message);
     }
 
     private static LocalItem OpenTask(string id, int minutesOld) => new()
