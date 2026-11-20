@@ -8860,7 +8860,8 @@
         "required": [
           "enabled",
           "url",
-          "hasToken"
+          "hasToken",
+          "buildUnpushedBranches"
         ],
         "type": "object",
         "properties": {
@@ -8871,6 +8872,9 @@
             "type": "string"
           },
           "hasToken": {
+            "type": "boolean"
+          },
+          "buildUnpushedBranches": {
             "type": "boolean"
           }
         }
@@ -11469,6 +11473,10 @@
               "null",
               "string"
             ]
+          },
+          "buildUnpushedBranches": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

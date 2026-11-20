@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import type { PinnedSource } from "./models/PinnedSource";
 import { snapshotOf, workspaceSnapshot } from "./repoSnapshot";
 import { tarMembersOf as filesOf } from "./tarMembersOf";
 
@@ -45,6 +46,78 @@ describe("snapshotOf", () => {
     const files = await filesOf((await snapshotOf(cacheRoot, { repo: "orders-api", path: folderWith(join(root, "bare"), [".git"]) }, "orders-api")).tar);
 
     assert.deepEqual(files, []);
+  });
+});
+
+// A cache whose detached checkout of the pinned commit holds the commit's own files, beside the default branch's in the cache root.
+function pinnedSource(events: string[], failCheckout = false): PinnedSource {
+  const repo = { name: "orders-api", remoteUrl: "x", defaultBranch: "main" };
+
+  return {
+    repo,
+    commit: "c".repeat(40),
+    dispose: async () => undefined,
+    checkout: {
+      checkoutCommit: async (_repo, commit, path) => {
+        events.push(`checkout ${commit.slice(0, 4)}`);
+
+        if (failCheckout) {
+          throw new Error("unknown revision");
+        }
+
+        folderWith(path, [".git", "src/Pinned.cs"]);
+      },
+      removeCheckout: async (_repo, path) => {
+        events.push(`remove ${existsSync(path) ? "present" : "gone"}`);
+      },
+    },
+  };
+}
+
+describe("snapshotOf of a pinned commit", () => {
+  it("copies the pinned commit's files, not the default branch's, and removes the checkout once the archive is read", async () => {
+    const events: string[] = [];
+
+    const files = await filesOf((await snapshotOf(cacheRoot, null, "orders-api", pinnedSource(events))).tar);
+
+    assert.deepEqual(files, ["orders-api/src/Pinned.cs"]);
+    assert.deepEqual(events, ["checkout cccc", "remove present"]);
+  });
+
+  it("removes the checkout when the archive is cancelled without ever being read, and once only", async () => {
+    const events: string[] = [];
+    const snapshot = await snapshotOf(cacheRoot, null, "orders-api", pinnedSource(events));
+
+    await snapshot.tar.cancel();
+    await snapshot.tar.cancel();
+
+    assert.deepEqual(events, ["checkout cccc", "remove present"]);
+  });
+
+  it("prefers the run's own worktree for the repo", async () => {
+    const events: string[] = [];
+
+    const files = await filesOf((await snapshotOf(cacheRoot, { repo: "orders-api", path: worktree }, "orders-api", pinnedSource(events))).tar);
+
+    assert.deepEqual(files, [".claude/settings.json", ".planning/PLAN.md", "docs/.planning/kept.md", "src/App.cs", "src/node_modules/kept.js"]);
+    assert.deepEqual(events, []);
+  });
+
+  it("copies the cached checkout for a repo the pin is not of", async () => {
+    const events: string[] = [];
+
+    const files = await filesOf((await snapshotOf(cacheRoot, null, "orders-api", { ...pinnedSource(events), repo: { name: "billing", remoteUrl: "x", defaultBranch: "main" } })).tar);
+
+    assert.deepEqual(files, [".planning/kept.md", "src/Cached.cs"]);
+    assert.deepEqual(events, []);
+  });
+
+  it("removes the checkout and throws when the commit cannot be checked out", async () => {
+    const events: string[] = [];
+
+    await assert.rejects(snapshotOf(cacheRoot, null, "orders-api", pinnedSource(events, true)), /unknown revision/);
+
+    assert.deepEqual(events, ["checkout cccc", "remove gone"]);
   });
 });
 

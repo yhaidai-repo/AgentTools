@@ -26,6 +26,37 @@ describe("DevHubClient", () => {
     assert.equal(seen.init?.body, JSON.stringify({ services: ["catalog"], owner: "powerloom-run-7" }));
   });
 
+  it("sends a bundle to the import endpoint as raw bytes with the repo, base and commit in the query", async () => {
+    const seen: { url?: string; init?: RequestInit } = {};
+    const body = JSON.stringify({ repo: "app", sha: "b".repeat(40), path: "D:/stack/sources/app/wt" });
+    const bundle = new Uint8Array([1, 2, 3]);
+
+    const answer = await clientAnswering(200, body, seen).importSource({ repo: "app", base: "a".repeat(40), sha: "b".repeat(40) }, bundle);
+
+    assert.deepEqual(answer, { ok: true, value: { repo: "app", sha: "b".repeat(40), path: "D:/stack/sources/app/wt" } });
+    assert.equal(seen.url, `http://devhub:1/repos/import?repo=app&base=${"a".repeat(40)}&sha=${"b".repeat(40)}`);
+    assert.equal(seen.init?.method, "POST");
+    assert.equal(seen.init?.body, bundle);
+    assert.equal((seen.init?.headers as Record<string, string>)["Content-Type"], "application/octet-stream");
+    assert.equal((seen.init?.headers as Record<string, string>).Authorization, "Bearer secret");
+  });
+
+  it("answers an import DevHub refused with its problem text", async () => {
+    const problem = JSON.stringify({ title: "Bad Request", detail: "The bundle does not verify." });
+
+    const answer = await clientAnswering(400, problem).importSource({ repo: "app", base: "a".repeat(40), sha: "b".repeat(40) }, new Uint8Array());
+
+    assert.deepEqual(answer, { ok: false, message: "The bundle does not verify.", denied: false });
+  });
+
+  it("sends the sources of a start", async () => {
+    const seen: { url?: string; init?: RequestInit } = {};
+
+    await clientAnswering(202, "", seen).start({ services: ["web"], owner: "o", sources: [{ repo: "app", sha: "b".repeat(40) }] });
+
+    assert.equal(seen.init?.body, JSON.stringify({ services: ["web"], owner: "o", sources: [{ repo: "app", sha: "b".repeat(40) }] }));
+  });
+
   it("lists the profiles DevHub reports once each, from its values files, and nothing else", async () => {
     const seen: { url?: string; init?: RequestInit } = {};
     const body = JSON.stringify([{ file: "dev", extends: null, secrets: [{ file: "dev", name: "a", state: "set", length: 3, usedBy: [] }, { file: "dev", name: "b", state: "set", length: 3, usedBy: [] }] }, { file: "local-db", extends: "dev", secrets: [] }]);

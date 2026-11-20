@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
+import type { PinnedSource } from "./models/PinnedSource";
 import type { RepoSnapshot } from "./models/RepoSnapshot";
 import type { RunWorktree } from "./models/RunWorktree";
 import type { SubmoduleSurvey } from "./models/SubmoduleSurvey";
@@ -18,11 +19,76 @@ const WORKTREE_EXCLUDED = [".git", "node_modules"];
 // The files of the repo a sandbox copy comes from: the run's worktree for its repo, else the cached checkout. The initialised
 // submodules of the cached clone are copied into their folders (a worktree has none of them, a cached checkout often neither). The
 // archives are written one after the other, so the sandbox reads them with tar's ignore-zeros.
-export async function snapshotOf(cacheRoot: string, worktree: RunWorktree | null, name: string): Promise<RepoSnapshot> {
+// A run without a worktree for the repo whose source is a pinned commit (a branch only the runner has) gets that commit's files, from a detached checkout removed once the archive is read, not the default branch's.
+export async function snapshotOf(cacheRoot: string, worktree: RunWorktree | null, name: string, pinned: PinnedSource | null = null): Promise<RepoSnapshot> {
+  if (!isWorktreeRepo(worktree, name) && pinned?.repo.name === name) {
+    return pinnedSnapshot(cacheRoot, pinned);
+  }
+
   const submodules = await surveyOrNone(join(cacheRoot, name));
   const files = isWorktreeRepo(worktree, name) ? repoSnapshot(worktree!.path, WORKTREE_EXCLUDED) : repoSnapshot(join(cacheRoot, name), [".git"], submoduleFoldersOf(submodules));
 
   return { tar: followedBySubmodules(files, submodules, ""), submodules };
+}
+
+// The pinned commit checked out detached in a folder of its own and copied as a workspace of one repo (its submodules come from the cache's clone); the folder goes when the archive has been read or abandoned.
+async function pinnedSnapshot(cacheRoot: string, pinned: PinnedSource): Promise<RepoSnapshot> {
+  const parent = mkdtempSync(join(tmpdir(), "pinned-source-"));
+  const path = join(parent, pinned.repo.name);
+  const remove = once(() => removePinned(pinned, path, parent));
+
+  try {
+    await pinned.checkout.checkoutCommit(pinned.repo, pinned.commit, path);
+
+    const submodules = await surveyOrNone(join(cacheRoot, pinned.repo.name));
+    const tar = await workspaceSnapshot(cacheRoot, [pinned.repo.name], { [pinned.repo.name]: parent });
+
+    return { tar: removedAfter(tar, remove), submodules };
+  } catch (error) {
+    await remove();
+    throw error;
+  }
+}
+
+async function removePinned(pinned: PinnedSource, path: string, parent: string): Promise<void> {
+  await pinned.checkout.removeCheckout(pinned.repo, path).catch(() => undefined);
+  rmSync(parent, { recursive: true, force: true });
+}
+
+// The removal runs once, whichever comes first: the archive read to its end, a read that fails, or the reader giving it up.
+function once(action: () => Promise<void>): () => Promise<void> {
+  let done: Promise<void> | null = null;
+
+  return () => (done ??= action());
+}
+
+// A stream of its own, so the removal also runs when nobody reads it: `cancel` is called when the reader gives up (a generator that never started would never run its `finally`).
+function removedAfter(files: ReadableStream<Uint8Array>, remove: () => Promise<void>): ReadableStream<Uint8Array> {
+  const reader = files.getReader();
+
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+
+        if (done) {
+          controller.close();
+          await remove();
+
+          return;
+        }
+
+        controller.enqueue(value);
+      } catch (error) {
+        await remove();
+        controller.error(error);
+      }
+    },
+    async cancel(reason) {
+      await reader.cancel(reason).catch(() => undefined);
+      await remove();
+    },
+  });
 }
 
 export function isWorktreeRepo(worktree: RunWorktree | null, name: string): boolean {

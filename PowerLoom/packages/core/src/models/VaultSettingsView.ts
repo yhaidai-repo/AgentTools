@@ -31,7 +31,7 @@ export interface VaultSettingsView {
   localSql: { enabled: boolean; connections: { name: string; server: string; database: string; enabled: boolean; hostPort?: number | null }[] };
   localMongo: { enabled: boolean; connections: { name: string; server: string; database: string; enabled: boolean; hostPort?: number | null }[] };
   readAzure: { enabledKinds: Record<string, boolean | undefined>; subscription: string; signedInAs: string | null; resources: { name: string; kind: string; display: string; enabled: boolean }[] };
-  devHub: { enabled: boolean; url: string; hasToken: boolean };
+  devHub: { enabled: boolean; url: string; hasToken: boolean; buildUnpushedBranches: boolean };
   github: { enabled: boolean; owner: string; login: string; hasToken: boolean };
   googleDrive: { enabled: boolean; account: string; folders: { id: string; name: string }[] };
   /** Never the token: only whether one applies; `usesFallback` while the vault saved nothing of its own and the old PowerLoom-wide account applies. */

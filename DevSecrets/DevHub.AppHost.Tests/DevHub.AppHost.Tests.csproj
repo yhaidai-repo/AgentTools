@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DevHub.AppHost\DevHub.AppHost.csproj" />
+    <ProjectReference Include="..\DevHub\DevHub.csproj" />
   </ItemGroup>
 
   <ItemGroup>

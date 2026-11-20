@@ -128,6 +128,15 @@ public sealed class StackOperationTracker
         }
     }
 
+    // A stack that starts, runs or stops owns the stack folder; a failed one (its script rolled back) does not.
+    public bool IsInUse()
+    {
+        lock (_gate)
+        {
+            return _operation.Phase is StackPhase.Starting or StackPhase.Ready or StackPhase.Stopping;
+        }
+    }
+
     private bool IsBusy() => _operation.Phase is StackPhase.Starting or StackPhase.Stopping;
 
     private void TrimOutput()

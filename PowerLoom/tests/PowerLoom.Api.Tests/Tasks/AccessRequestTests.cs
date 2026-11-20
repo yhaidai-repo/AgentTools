@@ -48,6 +48,21 @@ public sealed class AccessRequestTests(PowerLoomHost host)
         });
     }
 
+    [Fact]
+    public async Task The_approval_of_a_build_of_an_unpushed_branch_is_written_by_the_endpoint_as_a_human_task()
+    {
+        var seed = new StatusEndpointSeed(host, 64133);
+
+        await seed.SeedPbiAsync();
+
+        var accessRequest = new { kind = "localStack", resource = "build of unpushed repo-a@0123456789ab", target = "0123456789abcdef" };
+        var data = new { form = System.Text.Json.JsonSerializer.Deserialize<object>(Form), accessRequest };
+        var created = await seed.PostAsync<AccessRequested>("/api/access-requests", new { vault = PowerLoomHost.Vault, pbiId = 64133, kind = "localStack", resource = accessRequest.resource, title = "Approve building unpushed repo-a@0123456789ab on this PC", body = "approve", data });
+
+        Assert.True(created.Created);
+        Assert.StartsWith("HT-64133-", created.Id);
+    }
+
     private static object Request(StatusEndpointSeed seed, string resource)
     {
         var accessRequest = new { kind = "sql", resource, agentTaskId = seed.Id("001") };

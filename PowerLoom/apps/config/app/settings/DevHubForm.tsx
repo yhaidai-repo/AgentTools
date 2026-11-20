@@ -22,6 +22,8 @@ export function DevHubForm({ values }: { values: DevHubValues }) {
           <label className="field"><span>DevHub URL<small>as the agent-runner reaches it</small></span><input name="url" defaultValue={values.url} placeholder="http://host.docker.internal:47811" /></label>
           <label className="field"><span>Token<small>the dev-secrets value dev-hub-token{values.hasToken ? " · set; type a new one to replace it" : ""}</small></span><input name="token" type="password" autoComplete="new-password" placeholder={values.hasToken ? "•••••••• unchanged" : ""} /></label>
         </div>
+        <label className="inline"><input type="checkbox" name="buildUnpushedBranches" defaultChecked={values.buildUnpushedBranches} />Build unpushed PowerLoom branches on this PC</label>
+        <p className="hint">Off by default. When on, an agent's <code>start_stack</code> of a branch that only PowerLoom's runner has (not pushed) sends that branch's commits to DevHub, which builds them from its own clone under the stack's folder; your checkouts are never written. A branch that changes control or build files (<code>*.targets</code>, <code>Directory.Build.*</code>, package scripts, feeds, agent settings) is refused until a person approves that commit in the task PowerLoom creates. Approved branch code still runs on this PC with your rights.</p>
       </div>
       <div className="settings-foot">
         <ResultLine result={saveResult ?? testResult} />

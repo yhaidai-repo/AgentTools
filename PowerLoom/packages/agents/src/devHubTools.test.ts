@@ -17,7 +17,7 @@ function depsWith(client: Partial<DevHubClient> | null): { deps: AgentDeps; entr
   const entries: DataAccessEntry[] = [];
   const log = { record: async (entry: DataAccessEntry) => { entries.push(entry); } } as unknown as DataAccessLog;
   const outside = { log, requests: { request: async () => ({ id: "HT-1-001", created: true }) } };
-  const devHub = client ? { client: client as DevHubClient, url: "http://host.docker.internal:47811" } : null;
+  const devHub = client ? { client: client as DevHubClient, url: "http://host.docker.internal:47811", buildUnpushedBranches: false } : null;
 
   return { deps: { outside, devHub } as unknown as AgentDeps, entries };
 }
@@ -142,6 +142,78 @@ describe("createDevHubTools", () => {
       assert.match(tool.description, /local-db/);
       assert.match(profile.description ?? "", /local-db/);
       assert.match(profile.description ?? "", /Local SQL/);
+    });
+  });
+
+  describe("start_stack of a branch only PowerLoom has", () => {
+    const sha = "f".repeat(40);
+    const branches = [{ repo: { name: "api", catalogName: "API", remoteUrl: "x", defaultBranch: "main" }, branch: "feature/x", sha, base: "main" }];
+    const ready = { phase: "ready", running: true, requestedServices: ["web"], branch: "feature/x", startedAt: null, expiresAt: null, exitCode: null, owner: stackOwner(7), services: [], output: [] };
+    const status = async () => ({ ok: true as const, value: ready as never });
+
+    function sourcesOf(events: string[], plan: unknown, imported: unknown = { ok: true, sources: [{ repo: "API", sha }] }) {
+      return {
+        plan: async () => (events.push("plan"), plan),
+        import: async () => (events.push("import"), imported),
+      } as never;
+    }
+
+    it("imports the branch after the plan and starts the stack with the sources it answered", async () => {
+      const events: string[] = [];
+      let sent: Record<string, unknown> = {};
+      const start = async (request: Record<string, unknown>) => (events.push("start"), sent = request, { ok: true as const, value: null });
+      const { deps } = depsWith({ start: start as never, status });
+      const tool = createDevHubTools(deps, agentWith(true), context, sourcesOf(events, { kind: "import", branches })).find((entry) => entry.name === "start_stack")!;
+
+      const result = await tool.handler({ services: ["web"], branch: "feature/x" });
+
+      assert.deepEqual(events, ["plan", "import", "start"]);
+      assert.deepEqual(sent.sources, [{ repo: "API", sha }]);
+      assert.match(result.text, /^Ready\./);
+    });
+
+    it("sends no sources when the plan has nothing to import", async () => {
+      const events: string[] = [];
+      let sent: Record<string, unknown> = {};
+      const start = async (request: Record<string, unknown>) => (sent = request, { ok: true as const, value: null });
+      const { deps } = depsWith({ start: start as never, status });
+      const tool = createDevHubTools(deps, agentWith(true), context, sourcesOf(events, { kind: "none" })).find((entry) => entry.name === "start_stack")!;
+
+      await tool.handler({ services: ["web"], branch: "main-fix" });
+
+      assert.equal("sources" in sent, false);
+      assert.deepEqual(events, ["plan"]);
+    });
+
+    it("answers the refusal as it is, before the lease, the import and the start", async () => {
+      const events: string[] = [];
+      const refusal = { text: "feature/x of api exists only in PowerLoom's runner. Nothing was started.", isError: true, refusal: "off" };
+      const start = async () => (events.push("start"), { ok: true as const, value: null });
+      const { deps, entries } = depsWith({ start, status });
+      const leased: string[] = [];
+      const withLeases = { ...deps, devHubLeases: { acquire: async () => (leased.push("lease"), { ok: true }) } } as unknown as AgentDeps;
+      const tool = createDevHubTools(withLeases, agentWith(true), context, sourcesOf(events, { kind: "refused", result: refusal })).find((entry) => entry.name === "start_stack")!;
+
+      const result = await tool.handler({ services: ["web"], branch: "feature/x" });
+
+      assert.equal(result.isError, true);
+      assert.match(result.text, /Nothing was started\./);
+      assert.deepEqual(events, ["plan"]);
+      assert.deepEqual(leased, []);
+      assert.equal(entries[0].outcome, "refused");
+    });
+
+    it("answers DevHub's refusal of the import and starts nothing", async () => {
+      const events: string[] = [];
+      const start = async () => (events.push("start"), { ok: true as const, value: null });
+      const { deps } = depsWith({ start, status });
+      const imported = { ok: false, result: { text: "DevHub did not take feature/x of api: no. Nothing was started.", isError: true } };
+      const tool = createDevHubTools(deps, agentWith(true), context, sourcesOf(events, { kind: "import", branches }, imported)).find((entry) => entry.name === "start_stack")!;
+
+      const result = await tool.handler({ services: ["web"], branch: "feature/x" });
+
+      assert.equal(result.isError, true);
+      assert.deepEqual(events, ["plan", "import"]);
     });
   });
 

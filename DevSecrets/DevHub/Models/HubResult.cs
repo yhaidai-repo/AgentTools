@@ -15,5 +15,7 @@ public sealed record HubResult(int StatusCode, string? Error)
 
     public static HubResult NotFound(string error) => new(StatusCodes.Status404NotFound, error);
 
+    public static HubResult TooLarge(string error) => new(StatusCodes.Status413PayloadTooLarge, error);
+
     public static HubResult Failed(string error) => new(StatusCodes.Status500InternalServerError, error);
 }

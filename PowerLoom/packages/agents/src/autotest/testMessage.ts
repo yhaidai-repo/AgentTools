@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { pullRequest, type localItem, type workItem, type PowerLoomDb } from "@powerloom/db";
 import type { RepoAccess } from "../models/RepoAccess";
 import { buildPbiMessage } from "../refinement/pbiMessage";
@@ -16,6 +16,9 @@ type WorkItemRow = typeof workItem.$inferSelect;
 
 const PC_BRANCH = "The branch is only on this PC, not pushed: start_stack builds it from the PC's checkout, so start it as named. The Azure DevOps and code tools can't see it; that is no reason to ask for a push.";
 
+// A branch only PowerLoom's runner has (origin runner): DevHub never sees the runner's clone, so start_stack sends the branch's commits to it.
+const RUNNER_BRANCH = "The branch is only in PowerLoom's runner (an unpushed PowerLoom branch), not pushed and not in any checkout on this PC. start_stack sends its commits to DevHub, which builds them from a clone of its own; no checkout of the person is written. Start it as named. start_stack refuses, and starts nothing, while the vault's Settings → DevHub \"Build unpushed PowerLoom branches on this PC\" is off, or while the branch changes agent control files or build files (project, solution and MSBuild files, package manifests and lockfiles, `nuget.config`, `.npmrc`, Dockerfiles, scripts) that no person approved at that very commit (start_stack then creates a task that asks a person, naming the files; your task runs again when it is closed). On a refusal, end with write_result status blocked and quote its message: it names what a person does (turn the setting on, approve the commit in the task it names, or push). Don't ask for a push to get around it. The Azure DevOps and code tools see the branch only as \"local, not pushed\".";
+
 type TaskData = { goal?: string; depth?: number; reason?: string; outOfScope?: string | null; pullRequestId?: number; branch?: string; repo?: string; dependsOn?: string[]; userNotes?: string };
 
 // The first message: the test task, the PBI with everything attached to it, the task's latest report when it has
@@ -24,27 +27,27 @@ type TaskData = { goal?: string; depth?: number; reason?: string; outOfScope?: s
 export async function buildTestMessage(db: PowerLoomDb, vaultRoot: string, task: ItemRow, pbi: WorkItemRow, repos: RepoAccess): Promise<string> {
   const pbiMessage = (await buildPbiMessage(db, vaultRoot, pbi)).replace(/^Refine this PBI\.\n\n/, "");
   const previous = await loadPreviousReport(db, task.id);
-  const branchOnPc = await isBranchOnlyOnPc(db, pbi.vault, task);
+  const origin = await unpushedBranchOrigin(db, pbi.vault, task);
   const bugs = await loadChildBugs(db, pbi.adoId);
 
-  return composeTestMessage(task, pbi.adoId, pbiMessage, previous, repos, branchOnPc, bugs);
+  return composeTestMessage(task, pbi.adoId, pbiMessage, previous, repos, origin === "pc", bugs, origin === "runner");
 }
 
 // A test task without a PBI (a flow in a vault without Azure DevOps): the task is the whole assignment. The test cases are
 // the ones the run can read, else the run writes its own.
 export async function buildTaskTestMessage(db: PowerLoomDb, task: ItemRow, repos: RepoAccess): Promise<string> {
   const previous = await loadPreviousReport(db, task.id);
-  const branchOnPc = await isBranchOnlyOnPc(db, task.vault, task);
+  const origin = await unpushedBranchOrigin(db, task.vault, task);
 
-  return composeTaskTestMessage(task, previous, repos, branchOnPc);
+  return composeTaskTestMessage(task, previous, repos, origin === "pc", origin === "runner");
 }
 
-export function composeTaskTestMessage(task: ItemRow, previous: PreviousReport | null, repos: RepoAccess, branchOnPc = false): string {
+export function composeTaskTestMessage(task: ItemRow, previous: PreviousReport | null, repos: RepoAccess, branchOnPc = false, branchOnRunner = false): string {
   const opening = previous ? "Test this task: continue from the task's latest report below, running the cases that have no pass yet." : "Test this task: analyse what it asks against the test cases you can read, write your own cases for the rest, then plan the cases.";
 
   return [
     opening,
-    taskBlock(task, branchOnPc),
+    taskBlock(task, branchOnPc, branchOnRunner),
     taskNotesBlock(task),
     ...(previous ? [previousReportBlock(previous)] : []),
     taskWhereToLook(),
@@ -52,29 +55,29 @@ export function composeTaskTestMessage(task: ItemRow, previous: PreviousReport |
   ].join("\n\n");
 }
 
-// The branch under test is a branch review of a branch that isn't pushed (origin pc, user 2026-10-21): DevHub builds it
-// from the PC's checkout, while the Azure DevOps and code tools don't see it. Read on every run, so a push ends it.
-async function isBranchOnlyOnPc(db: PowerLoomDb, vault: string, task: ItemRow): Promise<boolean> {
+// The branch under test is a branch review of a branch that isn't pushed: origin pc (user 2026-10-21), which DevHub builds from the PC's checkout, or origin runner (local changes, stage 3),
+// which only PowerLoom's runner has and DevHub builds from an imported bundle. The Azure DevOps and code tools don't see either. Read on every run, so a push ends it.
+export async function unpushedBranchOrigin(db: PowerLoomDb, vault: string, task: ItemRow): Promise<"pc" | "runner" | null> {
   const { branch, repo } = (task.data ?? {}) as TaskData;
 
   if (!branch || !repo) {
-    return false;
+    return null;
   }
 
-  const rows = await db.select({ id: pullRequest.id }).from(pullRequest)
-    .where(and(eq(pullRequest.vault, vault), eq(pullRequest.repoName, repo), eq(pullRequest.sourceRef, `refs/heads/${branch}`), eq(pullRequest.origin, "pc"), eq(pullRequest.isListed, true)))
-    .limit(1);
+  const rows = await db.select({ origin: pullRequest.origin }).from(pullRequest)
+    .where(and(eq(pullRequest.vault, vault), eq(pullRequest.repoName, repo), eq(pullRequest.sourceRef, `refs/heads/${branch}`), inArray(pullRequest.origin, ["pc", "runner"]), eq(pullRequest.isListed, true)));
+  const origins = rows.map((row) => row.origin);
 
-  return rows.length > 0;
+  return origins.includes("runner") ? "runner" : origins.includes("pc") ? "pc" : null;
 }
 
 // A task with a report continues it: the plan is executed, not derived again.
-export function composeTestMessage(task: ItemRow, pbiId: number, pbiMessage: string, previous: PreviousReport | null, repos: RepoAccess, branchOnPc = false, bugs: ChildBug[] = []): string {
+export function composeTestMessage(task: ItemRow, pbiId: number, pbiMessage: string, previous: PreviousReport | null, repos: RepoAccess, branchOnPc = false, bugs: ChildBug[] = [], branchOnRunner = false): string {
   const opening = previous ? "Test this PBI: continue from the task's latest report below, running the cases that have no pass yet." : "Test this PBI: analyse its acceptance criteria against its test cases, then plan the cases.";
 
   return [
     opening,
-    taskBlock(task, branchOnPc),
+    taskBlock(task, branchOnPc, branchOnRunner),
     taskNotesBlock(task),
     pbiMessage,
     ...(previous ? [previousReportBlock(previous)] : []),
@@ -84,7 +87,7 @@ export function composeTestMessage(task: ItemRow, pbiId: number, pbiMessage: str
   ].join("\n\n");
 }
 
-function taskBlock(task: ItemRow, branchOnPc: boolean): string {
+function taskBlock(task: ItemRow, branchOnPc: boolean, branchOnRunner: boolean): string {
   const data = (task.data ?? {}) as TaskData;
 
   return [
@@ -95,6 +98,7 @@ function taskBlock(task: ItemRow, branchOnPc: boolean): string {
     ...pbiCriteriaLines(task),
     ...(data.branch ? [`Branch under test: ${data.branch}`] : []),
     ...(data.branch && branchOnPc ? [PC_BRANCH] : []),
+    ...(data.branch && branchOnRunner ? [RUNNER_BRANCH] : []),
     ...(data.pullRequestId ? [`Pull request: ${data.pullRequestId}`] : []),
     ...(data.reason ? [`Why it was created: ${data.reason}`] : []),
     ...(data.outOfScope ? [`Out of scope: ${data.outOfScope}`] : []),

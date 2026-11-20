@@ -22,6 +22,7 @@ public sealed class DevHubConnection(DevHubSettingsStore store)
         settings.Enabled = request.Enabled;
         settings.Url = url;
         settings.Token = token;
+        settings.BuildUnpushedBranches = request.BuildUnpushedBranches;
         await store.SaveAsync(vault, settings, cancellation);
 
         return Outcome<DevHubSettings>.Success(settings);
@@ -38,7 +39,7 @@ public sealed class DevHubConnection(DevHubSettingsStore store)
         return problem is null ? Outcome<DevHubTarget>.Success(new DevHubTarget(url, token)) : Outcome<DevHubTarget>.Failure(problem);
     }
 
-    public static DevHubSummary SummaryOf(DevHubSettings settings) => new(settings.Enabled, settings.Url, settings.Token.Length > 0);
+    public static DevHubSummary SummaryOf(DevHubSettings settings) => new(settings.Enabled, settings.Url, settings.Token.Length > 0, settings.BuildUnpushedBranches);
 
     private static string UrlOrDefault(string? url) => string.IsNullOrWhiteSpace(url) ? DevHubSettings.DefaultUrl : url.Trim().TrimEnd('/');
 

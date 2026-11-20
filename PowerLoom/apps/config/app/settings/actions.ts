@@ -218,7 +218,7 @@ export async function saveDevHubAction(_previous: ActionResult | null, form: For
   const enabled = isEnabled(form);
   const saved = await powerloom.PUT("/api/vaults/{vault}/devhub", {
     params: { path: { vault: await requireVault() } },
-    body: { enabled, url: field(form, "url") || null, token: field(form, "token") || null },
+    body: { enabled, url: field(form, "url") || null, token: field(form, "token") || null, buildUnpushedBranches: form.get("buildUnpushedBranches") === "on" },
   });
   const result = powerloomResult(saved, enabled ? "Saved. Agents with DevHub switched on may start this vault's services on this PC." : "Saved. DevHub is off: no agent starts services for this vault.");
 

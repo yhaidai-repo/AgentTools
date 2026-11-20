@@ -5,7 +5,8 @@ import { noRepos } from "../repos/openRepos";
 import type { PreviousReport } from "./models/PreviousReport";
 import type { TestReport } from "./models/TestReport";
 import { renderTestReport } from "./renderTestReport";
-import { composeTestMessage } from "./testMessage";
+import { fakeDb } from "../devHubSources/fakeDb";
+import { composeTaskTestMessage, composeTestMessage, unpushedBranchOrigin } from "./testMessage";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -51,6 +52,29 @@ describe("composeTestMessage", () => {
 
     assert.match(onPc, /Branch under test: feature\/30474-pc\nThe branch is only on this PC, not pushed: start_stack builds it/);
     assert.doesNotMatch(pushed, /only on this PC/);
+  });
+
+  it("tells the agent a branch only PowerLoom's runner has is sent to DevHub, and what a refusal means", () => {
+    const onBranch = { ...task, data: { ...(task.data as object), branch: "powerloom/pbi-30474" } } as unknown as ItemRow;
+
+    const onRunner = composeTestMessage(onBranch, 30474, pbiMessage, null, noRepos(), false, [], true);
+    const pushed = composeTestMessage(onBranch, 30474, pbiMessage, null, noRepos());
+
+    assert.match(onRunner, /Branch under test: powerloom\/pbi-30474\nThe branch is only in PowerLoom's runner \(an unpushed PowerLoom branch\)/);
+    assert.match(onRunner, /sends its commits to DevHub, which builds them from a clone of its own/);
+    assert.match(onRunner, /Build unpushed PowerLoom branches on this PC/);
+    assert.match(onRunner, /no person approved/);
+    assert.match(onRunner, /write_result status blocked and quote its message/);
+    assert.match(onRunner, /Don't ask for a push/);
+    assert.doesNotMatch(pushed, /only in PowerLoom's runner/);
+    assert.doesNotMatch(onRunner, /only on this PC/);
+  });
+
+  it("says the same in a test task without a PBI, and not when the branch is pushed", () => {
+    const onBranch = { ...task, data: { ...(task.data as object), branch: "powerloom/pbi-9" } } as unknown as ItemRow;
+
+    assert.match(composeTaskTestMessage(onBranch, null, noRepos(), false, true), /only in PowerLoom's runner/);
+    assert.doesNotMatch(composeTaskTestMessage(onBranch, null, noRepos()), /only in PowerLoom's runner/);
   });
 
   it("names the PBI's acceptance criteria for a user's task of the PBI only", () => {
@@ -108,5 +132,22 @@ describe("renderTestReport with results carried over from an earlier report", ()
     assert.match(body, /\| API returns 200 for XB \| blocked \| No XB data; waits for Q-30474-007 \|  \|  \|/);
     assert.match(body, /blocked by HT-30474-014/);
     assert.match(body, /\| Export rejects a locked request \| fail \| Exported anyway \| BUG-30474-001 \|  \|/);
+  });
+});
+
+describe("unpushedBranchOrigin", () => {
+  const onBranch = { ...task, data: { branch: "powerloom/pbi-1", repo: "api" } } as unknown as ItemRow;
+
+  it("is the runner when a listed branch review of origin runner names the branch, even beside one of origin pc", async () => {
+    assert.equal(await unpushedBranchOrigin(fakeDb([[{ origin: "pc" }, { origin: "runner" }]]), "docs", onBranch), "runner");
+  });
+
+  it("is the PC when only a branch review of origin pc names it", async () => {
+    assert.equal(await unpushedBranchOrigin(fakeDb([[{ origin: "pc" }]]), "docs", onBranch), "pc");
+  });
+
+  it("is none for a pushed branch and for a task that names no branch", async () => {
+    assert.equal(await unpushedBranchOrigin(fakeDb([[]]), "docs", onBranch), null);
+    assert.equal(await unpushedBranchOrigin(fakeDb([]), "docs", task), null);
   });
 });
