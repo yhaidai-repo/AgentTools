@@ -38,8 +38,8 @@ describe("taskEntries", () => {
     assert.equal(render(pillCondition("cancelled")).sql, "e.is_cancelled");
   });
 
-  it("orders by group, then the latest change", () => {
-    assert.equal(render(ENTRY_ORDER).sql, "e.grp, e.last_change desc, e.id desc");
+  it("orders newest change first, with no group ahead of it", () => {
+    assert.equal(render(ENTRY_ORDER).sql, "e.last_change desc, e.id desc");
   });
 });
 
@@ -90,14 +90,5 @@ describe("the search", () => {
 
   it("finds a % or _ in the text literally", () => {
     assert.equal(containing("50%_off\\"), "%50\\%\\_off\\\\%");
-  });
-});
-
-describe("the groups", () => {
-  it("gives every entry a group, in the order needs you, working, waiting, done, stopped", () => {
-    const { sql } = render(taskEntries(null, SINCE, "work"));
-
-    assert.equal(sql.match(/ as grp/g)?.length, 2);
-    assert.match(sql, /case when .* then 0 when .* then \(case when .* then 1 else 2 end\) when .* then 3 else 4 end\) as grp/);
   });
 });

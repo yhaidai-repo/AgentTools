@@ -3,7 +3,6 @@ import { OPEN_STATUSES, RESULT_KINDS } from "@powerloom/core/src/tasks/items";
 import { flowExecution, localItem, workItem } from "@powerloom/db";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { RunScope } from "@/models/RunScope";
-import { TASK_GROUPS } from "@/models/TaskGroup";
 import type { TaskPill } from "@/models/TaskPill";
 import { outsideConditions, outsideWaitsOnYou } from "./outsideTaskRows";
 import { belongsToExecution, blockConditions, lastChange, waitsOnYou } from "./taskBlockRows";
@@ -25,17 +24,6 @@ function executionHasTask(closedAs: "done" | "cancelled"): SQL {
 
 function taskIs(closedAs: "done" | "cancelled"): SQL {
   return closedAs === "cancelled" ? sql`${localItem.status} in (${list(CANCELLED_STATUSES)})` : sql`${localItem.status} not in (${list([...OPEN_STATUSES, ...CANCELLED_STATUSES])})`;
-}
-
-// The group of an entry for the All tab's headings (TASK_GROUPS' order, as a number): needs you, working (open with an agent task not held), waiting (open, every agent task held), done, stopped.
-function groupRank(group: { waits: SQL; isOpen: SQL; isWorking: SQL; isDone: SQL }): SQL {
-  const rank = (name: typeof TASK_GROUPS[number]) => sql.raw(String(TASK_GROUPS.indexOf(name)));
-
-  return sql`(case when ${group.waits} then ${rank("you")} when ${group.isOpen} then (case when ${group.isWorking} then ${rank("working")} else ${rank("waiting")} end) when ${group.isDone} then ${rank("done")} else ${rank("stopped")} end)`;
-}
-
-function executionWorking(): SQL {
-  return sql`exists (select 1 from local_item w where ${belongsToExecution("w")} and w.assignee <> 'human' and w.status in ('open', 'in-progress') and jsonb_array_length(w.held_by) = 0)`;
 }
 
 /** The text as an `ilike` pattern that finds it anywhere (its own % and _ stay literal). */
@@ -63,17 +51,17 @@ function outsideMatches(search: string): SQL {
 function executionEntries(scope: RunScope | null, since: Date | null, vault: string, search: string): SQL {
   const matches = search ? [executionMatches(search)] : [];
 
-  return sql`select 'execution' as kind, ${flowExecution.id} as id, ${waitsOnYou()} as waits, (${flowExecution.status} = 'running') as running, ${lastChange()} as last_change, ${executionHasTask("done")} as is_done, ${executionHasTask("cancelled")} as is_cancelled, ${groupRank({ waits: waitsOnYou(), isOpen: sql`${flowExecution.status} = 'running'`, isWorking: executionWorking(), isDone: sql`${flowExecution.status} = 'done'` })} as grp
+  return sql`select 'execution' as kind, ${flowExecution.id} as id, ${waitsOnYou()} as waits, (${flowExecution.status} = 'running') as running, ${lastChange()} as last_change, ${executionHasTask("done")} as is_done, ${executionHasTask("cancelled")} as is_cancelled
     from ${flowExecution} where ${and(eq(flowExecution.vault, vault), ...blockConditions(scope, since), ...matches)}`;
 }
 
 function outsideEntries(since: Date | null, vault: string, search: string): SQL {
   const matches = search ? [outsideMatches(search)] : [];
-  return sql`select 'task' as kind, ${localItem.id} as id, ${outsideWaitsOnYou()} as waits, false as running, ${localItem.updatedAt} as last_change, ${taskIs("done")} as is_done, ${taskIs("cancelled")} as is_cancelled, ${groupRank({ waits: outsideWaitsOnYou(), isOpen: sql`${localItem.status} in (${list(OPEN_STATUSES)})`, isWorking: sql`jsonb_array_length(${localItem.heldBy}) = 0`, isDone: taskIs("done") })} as grp
+  return sql`select 'task' as kind, ${localItem.id} as id, ${outsideWaitsOnYou()} as waits, false as running, ${localItem.updatedAt} as last_change, ${taskIs("done")} as is_done, ${taskIs("cancelled")} as is_cancelled
     from ${localItem} where ${and(...outsideConditions(since, vault), ...matches)}`;
 }
 
-/** Every entry the Tasks page could list, one row each (kind, id, what it waits on, its latest change, whether it has a done or cancelled step, and its group): the executions, and without a scope the tasks no flow touched. A search keeps the entries it finds in their title or id. */
+/** Every entry the Tasks page could list, one row each (kind, id, what it waits on, its latest change, and whether it has a done or cancelled step): the executions, and without a scope the tasks no flow touched. A search keeps the entries it finds in their title or id. */
 export function taskEntries(scope: RunScope | null, since: Date | null, vault: string, search = ""): SQL {
   return scope ? executionEntries(scope, since, vault, search) : sql`${executionEntries(scope, since, vault, search)} union all ${outsideEntries(since, vault, search)}`;
 }
@@ -85,5 +73,5 @@ export function pillCondition(pill: TaskPill): SQL {
   return conditions[pill];
 }
 
-/** By group (what needs you, what works, what waits, what is done, what stopped), then the latest change: the order of the page's list. */
-export const ENTRY_ORDER = sql`e.grp, e.last_change desc, e.id desc`;
+/** The latest change first: the order of the page's list. */
+export const ENTRY_ORDER = sql`e.last_change desc, e.id desc`;
