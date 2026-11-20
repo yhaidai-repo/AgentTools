@@ -7,7 +7,7 @@ import { ExecutionRowView } from "./ExecutionRowView";
 
 Object.assign(globalThis, { React });
 
-const row = (changes: Partial<ExecutionRow> = {}): ExecutionRow => ({ id: "FX-7", flowName: "Review a PR", status: "running", badge: { tone: "running", label: "running" }, target: { kind: "task", label: "T-1", url: "/tasks/T-1" }, targetTitle: "Check the invoice", targetDeleted: false, startedAt: "2026-11-18T08:00:00.000Z", finishedAt: null, group: "running", ...changes });
+const row = (changes: Partial<ExecutionRow> = {}): ExecutionRow => ({ id: "FX-7", flowName: "Review a PR", status: "running", badge: { tone: "running", label: "running" }, target: { kind: "task", label: "T-1", url: "/tasks/T-1" }, targetTitle: "Check the invoice", targetDeleted: false, startedAt: "2026-11-18T08:00:00.000Z", finishedAt: null, lastActivityAt: "2026-11-18T09:30:00.000Z", group: "running", ...changes });
 const html = (changes?: Partial<ExecutionRow>) => renderToStaticMarkup(createElement(ExecutionRowView, { row: row(changes), agentLabels: [["research", "Research"]], agentColors: [] }));
 
 describe("ExecutionRowView", () => {
@@ -18,6 +18,10 @@ describe("ExecutionRowView", () => {
     assert.doesNotMatch(shown, /execution-row-panel/);
     assert.match(shown, /<span class="execution-row-title">Check the invoice <small class="execution-row-id">FX-7<\/small><\/span><span class="execution-row-flow">Review a PR<\/span>/);
     assert.match(shown, /badge running">running</);
+  });
+
+  it("marks the line folded with the Tasks page's ▸", () => {
+    assert.match(html(), /<span class="execution-row-chevron" aria-hidden="true">▸<\/span>/);
   });
 
   it("shows the pill it is given, a blocked one included", () => {
@@ -48,6 +52,7 @@ describe("ExecutionRowView, the rest of the line", () => {
 
     assert.match(finished, /execution-item finished/);
     assert.match(finished, /dateTime="2026-11-17T08:00:00\.000Z"/);
-    assert.match(html(), /dateTime="2026-11-18T08:00:00\.000Z"/);
+    assert.match(html(), /dateTime="2026-11-18T09:30:00\.000Z"/);
+    assert.match(html({ lastActivityAt: null }), /dateTime="2026-11-18T08:00:00\.000Z"/);
   });
 });

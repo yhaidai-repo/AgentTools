@@ -18,7 +18,7 @@ const definition: FlowDefinition = {
 const agents = stepAgentsOf({ agents: [{ id: "planner", label: "Planner" }, { id: "builder", label: "Builder" }], colors: [{ id: "planner" }, { id: "builder" }] });
 
 function task(id: string, nodeId: string, overrides: Partial<TaskBlockTask> = {}): TaskBlockTask {
-  return { id, kind: "planning", status: "done", assignee: "agent:planner", heldBy: [], parentId: null, title: id, nodeId, data: { key: null, dependsOn: null }, updatedAt: "2026-11-08T10:00:00Z", runs: [], ...overrides };
+  return { id, kind: "planning", status: "done", assignee: "agent:planner", heldBy: [], parentId: null, title: id, nodeId, data: { key: null, dependsOn: null }, updatedAt: "2026-11-08T10:00:00Z", lastRunAt: null, runs: [], ...overrides };
 }
 
 function stepsOf(tasks: TaskBlockTask[], status: "running" | "done" = "running") {
@@ -32,6 +32,14 @@ describe("blockStepsOf", () => {
 
     assert.deepEqual(blockStepsOf({ id: "FX-1", status: "running", tasks: [] }, withDocs, agents).map((step) => step.key), ["plan", "build"]);
     assert.deepEqual(blockStepsOf({ id: "FX-1", status: "running", tasks: [docs] }, withDocs, agents).map((step) => step.key), ["plan", "build", "docs"]);
+  });
+
+  it("times an in-progress step by its task's last run and any other step by the task's update", () => {
+    const running = task("XT-1", "plan", { status: "in-progress", data: { key: "FX-1:plan", dependsOn: null }, lastRunAt: "2026-11-08T11:30:00Z" });
+    const done = task("XT-2", "build", { data: { key: "FX-1:build", dependsOn: null }, lastRunAt: "2026-11-08T11:30:00Z" });
+    const times = stepsOf([running, done]).map((step) => (step.type === "agent" ? step.updatedAt : null));
+
+    assert.deepEqual(times, ["2026-11-08T11:30:00.000Z", "2026-11-08T10:00:00.000Z"]);
   });
 
   it("orders the agent steps as the flow runs them, not as the canvas lists them", () => {

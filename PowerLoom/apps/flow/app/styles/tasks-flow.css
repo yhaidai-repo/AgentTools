@@ -24,14 +24,19 @@
 .flow-tasks .task-block-chevron {
   width: 22px;
   padding: 0;
-  font-size: 12px;
-  color: var(--faint);
   background: none;
   border: 0;
   cursor: pointer;
 }
 
-.flow-tasks .task-block-chevron:hover {
+.flow-tasks .task-block-chevron,
+.execution-row-chevron {
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.flow-tasks .task-block-chevron:hover,
+button.execution-row:hover .execution-row-chevron {
   color: var(--text);
 }
 

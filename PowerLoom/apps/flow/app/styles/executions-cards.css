@@ -48,19 +48,6 @@ button.execution-row:hover {
   opacity: 0.78;
 }
 
-.execution-row-chevron {
-  color: var(--muted);
-  transition: transform var(--motion-fast), color var(--motion-fast);
-}
-
-button.execution-row:hover .execution-row-chevron {
-  color: var(--text);
-}
-
-.execution-item.open .execution-row-chevron {
-  transform: rotate(90deg);
-}
-
 /* The title leads; the id is small and grey after it, and the flow's name is quiet beside it. */
 .execution-row-title {
   overflow: hidden;

@@ -1,4 +1,5 @@
 import { NON_TASK_KINDS } from "@powerloom/core";
+import { lastRunAt } from "@powerloom/core/src/tasks/taskActivity";
 import { localItem } from "@powerloom/db";
 import { and, desc, eq, gte, inArray, isNull, ne, notInArray, sql, type SQL } from "drizzle-orm";
 import type { TaskOutsideFlowRow } from "@/models/TaskOutsideFlowRow";
@@ -15,7 +16,7 @@ export function loadTaskOutsideFlowRows(taskIds: readonly string[], vault: strin
   }
 
   return getDb()
-    .select({ id: localItem.id, kind: localItem.kind, title: localItem.title, status: localItem.status, assignee: localItem.assignee, heldBy: localItem.heldBy, updatedAt: localItem.updatedAt })
+    .select({ id: localItem.id, kind: localItem.kind, title: localItem.title, status: localItem.status, assignee: localItem.assignee, heldBy: localItem.heldBy, updatedAt: localItem.updatedAt, lastRunAt: lastRunAt() })
     .from(localItem)
     .where(and(eq(localItem.vault, vault), inArray(localItem.id, [...taskIds])))
     .orderBy(desc(outsideWaitsOnYou()), desc(localItem.updatedAt), desc(localItem.id));

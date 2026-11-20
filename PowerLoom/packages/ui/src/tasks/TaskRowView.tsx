@@ -1,4 +1,5 @@
 import type { TaskRow } from "@powerloom/core/src/models/TaskRow";
+import { activityTimeOf } from "@powerloom/core/src/tasks/taskActivityTime";
 import { isSelectableTask } from "@powerloom/core/src/tasks/taskListActions";
 import { isHumanWork, taskBucket } from "@powerloom/core/src/tasks/taskLooks";
 import Link from "next/link";
@@ -29,7 +30,7 @@ export function TaskRowView({ row, hrefs }: { row: TaskRow; hrefs: TaskHrefs }) 
         </div>
       </td>
       <td className="col-state"><TaskStatePill task={row} /></td>
-      <td className="col-updated num"><TimeAgo date={row.updatedAt} /></td>
+      <td className="col-updated num"><TimeAgo date={activityTimeOf(row)} /></td>
     </tr>
   );
 }

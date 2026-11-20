@@ -17,6 +17,8 @@ export interface TaskBlockTask {
   /** Only the keys flowStepsOf reads of `local_item.data`: the node's own task key and the reviews it waits behind. */
   data: { key: unknown; dependsOn: unknown };
   updatedAt: string;
+  /** The newest start or end of one of its runs; null without runs. */
+  lastRunAt: string | null;
   /** Newest first. */
   runs: StepRun[];
 }

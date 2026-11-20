@@ -91,7 +91,7 @@ function executionTasks(): SQL<TaskBlockTask[]> {
   return sql<TaskBlockTask[]>`(select coalesce(json_agg(json_build_object(
     'id', t.id, 'kind', t.kind, 'status', t.status, 'assignee', t.assignee, 'heldBy', t.held_by, 'parentId', t.parent_id, 'title', t.title,
     'nodeId', coalesce(t.data->>'flowNodeId', (select o.data->>'flowNodeId' from local_item o where o.id = t.parent_id and t.kind = 'finding')), 'data', json_build_object('key', t.data->'key', 'dependsOn', t.data->'dependsOn'),
-    'updatedAt', t.updated_at, 'runs', ${taskRuns()}
+    'updatedAt', t.updated_at, 'lastRunAt', (select max(greatest(lr.started_at, lr.ended_at)) from agent_run lr where lr.item_id = t.id), 'runs', ${taskRuns()}
   ) order by t.created_at, t.id), '[]'::json) from local_item t where ${belongsToExecution("t")})`;
 }
 
