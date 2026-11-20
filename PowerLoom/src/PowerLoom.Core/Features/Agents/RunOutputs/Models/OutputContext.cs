@@ -13,4 +13,7 @@ public sealed record OutputContext(long RunId, PowerLoomDbContext Db)
 
     // True once an items output wrote nothing (its flow execution was cancelled): what names those items has nothing to name.
     public bool ItemsSkipped { get; set; }
+
+    // The run's task and that task's flow execution, read once per request by the item writer.
+    public RunTaskLink? TaskLink { get; set; }
 }
