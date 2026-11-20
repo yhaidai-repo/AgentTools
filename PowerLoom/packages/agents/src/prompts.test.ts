@@ -41,9 +41,10 @@ describe("loadPrompt", () => {
   it("gives the planning prompt the framework, GSD's steps and the gated review hand-off", async () => {
     const prompt = await loadPrompt("planning", { team: "Catalog" });
 
-    assert.match(prompt.version, /^v7\+framework\./);
+    assert.match(prompt.version, /^v8\+framework\./);
     assert.match(prompt.text, /How you work/);
     assert.match(prompt.text, /gsd-discuss-phase` with `<phase> --auto`/);
+    assert.match(prompt.text, /PowerLoom refuses `gsd-plan-phase` and GSD's sub-agents/);
     assert.match(prompt.text, /`intent: "review"`, `gate: "approve"`/);
     assert.match(prompt.text, /`depends_on: \["new:1"\]`/);
     assert.match(prompt.text, /`<run-config>` in the first message/);
@@ -57,8 +58,9 @@ describe("loadPrompt", () => {
   it("gives the implementation prompt the outcome first, GSD's execution, the sandbox builds and the hand-over without a push", async () => {
     const prompt = await loadPrompt("implementation", { team: "Catalog" });
 
-    assert.match(prompt.version, /^v10\+framework\./);
+    assert.match(prompt.version, /^v11\+framework\./);
     assert.match(prompt.text, /call `sandbox_open` and `sandbox_restore` once/);
+    assert.match(prompt.text, /A hand-back to planning or a blocking question ends the build/);
     assert.match(prompt.text, /Never hand over unbuilt code .* a restore or build failure the code can't fix is a blocker/);
     assert.match(prompt.text, /\("unreachable"\) is retried in this run, not assumed/);
     assert.match(prompt.text, /A new NuGet package goes through `sandbox_restore` with `packages`, then a PackageReference in the worktree/);

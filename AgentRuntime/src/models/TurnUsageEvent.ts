@@ -8,4 +8,6 @@ export interface TurnUsageEvent extends EventBase {
   outputTokens: number;
   cacheReadTokens: number;
   cacheWriteTokens: number;
+  /** A result's correction: what the turns missed, sub-agents' usage among it. After it, the totals hold all usage so far. */
+  correction?: boolean;
 }

@@ -1,27 +1,19 @@
 import type { AgentWorkspace, GsdSeed, RepoRef } from "@agenttools/runtime";
-import type { PowerLoomDb, localItem } from "@powerloom/db";
 import { WORKTREE_SHELL_CONTRACT } from "../implementation/worktreeShellContract";
 import type { CatalogRepoRef } from "../repos/agentRepos";
 import type { WorkSubject } from "../work/models/WorkSubject";
 import type { WorkTarget } from "../work/models/WorkTarget";
-import { workRepo } from "../work/workRepo";
 import { workBranch } from "../work/workTarget";
 
-type ItemRow = typeof localItem.$inferSelect;
-
-// The worktree a planning run works in: the work's repo, on the work's branch from that repo's default branch, prepared
-// for GSD with the run's seed. Null when the work has no enabled repo: there is nothing to plan in.
-export async function planningWorkspace(db: PowerLoomDb, target: WorkTarget, task: ItemRow, seed: GsdSeed): Promise<AgentWorkspace | null> {
-  const first = await workRepo(db, target, task);
-
-  return first ? workWorkspace(first, target, seed) : null;
-}
-
-// The work branch's worktree in a repo, from the repo's default branch, prepared for GSD with the run's seed.
+// The work branch's worktree in a repo that planning and implementation share, prepared for GSD with the run's seed. A
+// branch new to the runner starts from the remote's branch of that name when there is one, else from the repo's default
+// branch. A work branch that is on the remote (a person set it to a pull request's) is brought up to its tip before each
+// run, so the plan and the build read the code the pull request has now; commits of an earlier run stay, and a branch
+// pushed to on both sides is refused, never reset.
 export function workWorkspace(first: CatalogRepoRef, target: WorkTarget, seed: GsdSeed): AgentWorkspace {
   const repo: RepoRef = { name: first.name, remoteUrl: first.remoteUrl, defaultBranch: first.defaultBranch };
 
-  return { repo, branch: workBranch(target), baseBranch: repo.defaultBranch, gsd: true, gsdSeed: seed };
+  return { repo, branch: workBranch(target), baseBranch: repo.defaultBranch, gsd: true, gsdSeed: seed, followsPushedBranch: true };
 }
 
 // What the first message says about the worktree, so the agent knows where GSD runs, or that it can't.

@@ -1,6 +1,6 @@
 import { agentRun } from "@powerloom/db";
 import type { AgentRuntime, ConversationStore } from "@agenttools/runtime";
-import { BudgetGuard, TraceRecorder, UsageTracker, toOutcome, type RunOutcome } from "@agenttools/usage";
+import { BudgetGuard, SubSessionSpend, TraceRecorder, UsageTracker, toOutcome, type RunOutcome } from "@agenttools/usage";
 import { eq } from "drizzle-orm";
 import type { AgentDeps } from "./models/AgentDeps";
 import type { AgentRunInfo } from "./models/AgentRunInfo";
@@ -134,7 +134,8 @@ export class AgentRunSession {
   private async runAgent(info: AgentRunInfo, input: AgentRunInput): Promise<AgentRunResult> {
     const guard = new BudgetGuard({ perRunUsd: input.perRunBudgetUsd, daily: [] }, this.deps.usageStore);
     const tools = new ToolCallLogger(this.deps.accessLog, { vault: this.deps.docsVaultName, agentId: String(info.labels.agent ?? info.stage), runId: this.runId, owner: stackOwner(this.runId), taskId: info.itemId ?? null, pbiId: info.pbiId });
-    const observer = new RunObserver(this.tracker, guard, (event) => this.record(event), tools, () => this.sessionUsd);
+    const subSessions = new SubSessionSpend(this.deps.prices, info.model.model);
+    const observer = new RunObserver(this.tracker, guard, (event) => this.record(event), tools, () => this.sessionUsd, subSessions);
 
     const runtime = this.deps.runtimes.get(info.model.provider);
     const opening = await this.opening(runtime.conversations, input, info);

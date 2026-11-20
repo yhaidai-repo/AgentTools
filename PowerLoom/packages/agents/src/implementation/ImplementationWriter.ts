@@ -3,18 +3,22 @@ import type { BuildContent, localItem } from "@powerloom/db";
 import type { ToolDefinition } from "@agenttools/runtime";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { TaskContext } from "../models/TaskContext";
+import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import { USER } from "../taskCreation/taskTargets";
 import type { RunWriter } from "../toolset/models/RunWriter";
+import type { SharedRunState } from "../toolset/models/SharedRunState";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
 import type { WriterWorkspace } from "../toolset/models/WriterWorkspace";
 import { loadWorkTarget, workOwnerOf } from "../work/loadWorkTarget";
+import { workStopRefusal } from "../work/workStop";
 import { settlementBlocker } from "./buildGate";
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
 import { buildOutputs, holdReason } from "./commitBuild";
 import { PLANNING_TASK_TYPE, implementationBlock } from "./implementationBlock";
 import { createImplementationTools } from "./implementationTools";
 import { implementationPolicy } from "./implementationPolicy";
+import { IMPLEMENTATION_STOP } from "./implementationStop";
 import type { BuildDraft } from "./models/BuildDraft";
 import type { BuildSource } from "./models/BuildSource";
 import type { BuildTarget } from "./models/BuildTarget";
@@ -43,6 +47,7 @@ export class ImplementationWriter implements RunWriter {
   private prepared: Promise<PreparedImplementation> | null = null;
   private outcome: ReviewOutcome | null = null;
   private handoffs: ImplementationHandoffs = { hasPlanning: false, handOverId: null };
+  private tasks: readonly CreatedTask[] = [];
 
   constructor(
     private readonly context: TaskContext,
@@ -62,7 +67,9 @@ export class ImplementationWriter implements RunWriter {
     return plan ? null : NO_PLAN_YET;
   }
 
-  tools(log: ReadLog): ToolDefinition<any>[] {
+  tools(log: ReadLog, shared: SharedRunState): ToolDefinition<any>[] {
+    this.tasks = shared.tasks;
+
     return createImplementationTools(this.draft, () => this.buildTarget());
   }
 
@@ -74,7 +81,7 @@ export class ImplementationWriter implements RunWriter {
   async workspace(task: ItemRow): Promise<WriterWorkspace | null> {
     const { workspace } = await this.prepare(task);
 
-    return workspace ? { workspace, toolPolicy: implementationPolicy } : null;
+    return workspace ? { workspace, toolPolicy: (call) => workStopRefusal(call, this.tasks, IMPLEMENTATION_STOP) ?? implementationPolicy(call) } : null;
   }
 
   async commit(target: WriterTarget): Promise<string[]> {

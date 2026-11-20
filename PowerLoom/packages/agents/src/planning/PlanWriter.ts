@@ -1,13 +1,15 @@
 import { join } from "node:path";
 import { DEFAULT_RUN_CONFIG, buildCommandsOf, readRepoCommandSettings, repoSetupOf, runConfigOf, type RunConfig } from "@powerloom/core";
-import type { PlanContent, localItem } from "@powerloom/db";
-import type { ToolDefinition } from "@agenttools/runtime";
+import type { BuildCommands, PlanContent, localItem } from "@powerloom/db";
+import type { ToolDefinition, ToolPolicyCall, ToolPolicyDecision } from "@agenttools/runtime";
 import type { ReadLog } from "../evidence/ReadLog";
+import { repoCommands } from "../implementation/prepareImplementation";
 import type { TaskContext } from "../models/TaskContext";
 import { runConfigBlock } from "../runConfig/runConfigBlock";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import { USER } from "../taskCreation/taskTargets";
 import type { RunWriter } from "../toolset/models/RunWriter";
+import type { SharedRunState } from "../toolset/models/SharedRunState";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
 import type { WriterWorkspace } from "../toolset/models/WriterWorkspace";
@@ -15,6 +17,7 @@ import { loadWorkTarget, workOwnerOf } from "../work/loadWorkTarget";
 import { workRepo } from "../work/workRepo";
 import { workContentHash, workSubject, workVault } from "../work/workTarget";
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
+import { workStopRefusal } from "../work/workStop";
 import { IMPLEMENT_TASK_TYPE, planOutputs } from "./commitPlan";
 import { loadEarlierPlanning } from "./earlierPlanning";
 import type { EarlierPlanning } from "./models/EarlierPlanning";
@@ -26,14 +29,19 @@ import { buildPlanContext } from "./planMessage";
 import { checkoutFacts, coverageNotes } from "./planCoverage";
 import { createPlanTools } from "./planTools";
 import { planningDocsOnly } from "./planningDocsOnly";
+import { planningShellRefusal } from "./planningShellRefusal";
+import { PLANNING_STOP } from "./planningStop";
+import { repoCommandsBlock } from "./repoCommandsBlock";
 import { planningSeed } from "./planningSeed";
-import { planningWorkspace, workspaceBlock } from "./planningWorkspace";
+import { workWorkspace, workspaceBlock } from "./planningWorkspace";
 import { inspectorFor } from "./inspectorFor";
 import { WorktreePlanningFolder } from "./WorktreePlanningFolder";
 
 type ItemRow = typeof localItem.$inferSelect;
 
 export const WRITE_PLAN_INTEGRATION = "writePlan";
+
+const NO_COMMANDS: BuildCommands = { build: null, test: null };
 
 // The planning agent's output (user decisions 2026-10-28/29, replacing design): GSD discusses and plans in the work's
 // worktree (a PBI's or a task's), write_plan stores the plan it left in .planning/, and the run hands the plan to a person
@@ -51,23 +59,26 @@ export class PlanWriter implements RunWriter {
   private outcome: PlanningOutcome = { hasAsked: false, hasReview: false, hasImplementation: false };
   private config: RunConfig = DEFAULT_RUN_CONFIG;
   private hasEarlierPlan = false;
+  private tasks: readonly CreatedTask[] = [];
 
   constructor(private readonly context: TaskContext, private readonly folderAt: (worktree: string) => PlanningFolder = (worktree) => new WorktreePlanningFolder(worktree, inspectorFor(context.deps))) {}
 
-  tools(log: ReadLog): ToolDefinition<any>[] {
+  tools(log: ReadLog, shared: SharedRunState): ToolDefinition<any>[] {
+    this.tasks = shared.tasks;
+
     return createPlanTools(this.draft, () => this.runFolder(), (content) => this.coverageNotes(content));
   }
 
   async contextBlocks(task: ItemRow): Promise<string[]> {
-    const { context, workspace, subject } = await this.prepare(task);
+    const { context, workspace, subject, repo, commands } = await this.prepare(task);
 
-    return [context, workspaceBlock(workspace, subject), runConfigBlock(this.config)];
+    return [context, workspaceBlock(workspace, subject), repoCommandsBlock(repo?.name ?? null, commands), runConfigBlock(this.config)];
   }
 
   async workspace(task: ItemRow): Promise<WriterWorkspace | null> {
     const { workspace } = await this.prepare(task);
 
-    return workspace ? { workspace, toolPolicy: planningDocsOnly } : null;
+    return workspace ? { workspace, toolPolicy: (call) => this.policy(call) } : null;
   }
 
   async commit(target: WriterTarget): Promise<string[]> {
@@ -138,9 +149,12 @@ export class PlanWriter implements RunWriter {
     const target = await loadWorkTarget(deps, task);
     const context = await buildPlanContext(deps.db, deps.vaultRoot, task, target);
 
-    const workspace = await planningWorkspace(deps.db, target, task, planningSeed(context));
+    const repo = await workRepo(deps.db, target, task);
+    const vault = workVault(target);
+    const commands = repo ? repoCommands(await readRepoCommandSettings(deps.db, vault), repo) : NO_COMMANDS;
+    const workspace = repo ? workWorkspace(repo, target, planningSeed(context, commands)) : null;
 
-    return { context, workspace, contentHash: workContentHash(target), subject: workSubject(target), repo: await workRepo(deps.db, target, task), vault: workVault(target) };
+    return { context, workspace, contentHash: workContentHash(target), subject: workSubject(target), repo, vault, commands };
   }
 
   // What the configured commands of the plan's repo leave out of the plan (KI-020), for the plan's assumptions; nothing for a writer that never prepared.
@@ -157,6 +171,10 @@ export class PlanWriter implements RunWriter {
     const checkout = join(deps.repoCache.root, prepared.repo.name);
 
     return coverageNotes(content, name, repoSetupOf(settings, name), buildCommandsOf(settings, name), checkoutFacts(checkout));
+  }
+
+  private policy(call: ToolPolicyCall): ToolPolicyDecision | Promise<ToolPolicyDecision> {
+    return workStopRefusal(call, this.tasks, PLANNING_STOP) ?? planningShellRefusal(call) ?? planningDocsOnly(call);
   }
 
   private runFolder(): PlanningFolder | null {

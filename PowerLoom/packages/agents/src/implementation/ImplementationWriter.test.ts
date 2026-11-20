@@ -7,6 +7,7 @@ import { fakePowerLoom } from "../outputs/fakePowerLoom";
 import { createHandOffTool } from "../handoff/handOffTool";
 import type { TaskContext } from "../models/TaskContext";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
+import type { SharedRunState } from "../toolset/models/SharedRunState";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
 import { ImplementationWriter } from "./ImplementationWriter";
 
@@ -115,7 +116,7 @@ function targetOf(recorded: ReturnType<typeof recordingDb>, tasks: CreatedTask[]
 }
 
 async function writeImplementation(writer: ImplementationWriter): Promise<{ text: string; isError?: boolean }> {
-  const [tool] = writer.tools(new ReadLog(""));
+  const [tool] = writer.tools(new ReadLog(""), { tasks: [] } as unknown as SharedRunState);
 
   return tool.handler({ summary: "Expired orders are archived nightly.", pr_title: "Archive expired orders", verdict: "phase 01 passed", checkpoints: [] });
 }

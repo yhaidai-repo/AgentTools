@@ -25,6 +25,20 @@ function remoteWithMain(): { remote: string; root: string } {
   return { remote, root };
 }
 
+// A branch of the remote with one commit on top of main, pushed from the seed clone; returns that commit.
+function pushBranch(root: string, branch: string, file: string): string {
+  const seed = join(root, "seed");
+  const git = (args: string[]) => execFileSync("git", args, { cwd: seed, stdio: "pipe" }).toString().trim();
+
+  git(["checkout", "--quiet", "-b", branch]);
+  writeFileSync(join(seed, file), "pull request\n");
+  git(["add", "."]);
+  git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", branch]);
+  git(["push", "--quiet", "origin", `HEAD:${branch}`]);
+
+  return git(["rev-parse", "HEAD"]);
+}
+
 describe("RepoCache writes", () => {
   it("starts a branch from the remote's base, commits in its own worktree and pushes only that branch", async () => {
     const { remote, root } = remoteWithMain();
@@ -110,6 +124,37 @@ describe("RepoCache writes", () => {
     assert.match(refused ?? "", /^Branch feature\/pr has commits that origin\/feature\/pr doesn't have, and origin\/feature\/pr has commits it doesn't .* Nothing was changed\.$/);
     assert.equal(git(["rev-parse", "HEAD"], work), ownCommit);
     assert.equal(existsSync(join(work, "third.txt")), false);
+  });
+
+  it("starts a work branch the remote already has (a pull request's) from that branch, not from the base", async () => {
+    const { remote, root } = remoteWithMain();
+    const cache = new RepoCache({ root: join(root, "cache"), refreshMinutes: 30 });
+    const repo = { name: "app", remoteUrl: remote, defaultBranch: "main" };
+    const work = join(root, "work", "app");
+    const prCommit = pushBranch(root, "improvement/9-totals", "totals.txt");
+
+    await cache.acquire([repo]);
+    await cache.openBranchWorktree(repo, "main", "improvement/9-totals", work);
+
+    const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: work }).toString().trim();
+
+    assert.equal(head, prCommit);
+    assert.equal(existsSync(join(work, "totals.txt")), true);
+    assert.equal(await cache.hasRemoteBranch(repo, "improvement/9-totals"), true);
+    assert.equal(await cache.hasRemoteBranch(repo, "powerloom/pbi-9"), false);
+  });
+
+  it("throws when the remote can't be asked, instead of reporting the branch as missing", async () => {
+    const { remote, root } = remoteWithMain();
+    const cache = new RepoCache({ root: join(root, "cache"), refreshMinutes: 30 });
+    const repo = { name: "app", remoteUrl: remote, defaultBranch: "main" };
+
+    await cache.acquire([repo]);
+    rmSync(remote, { recursive: true, force: true });
+
+    const failure = await cache.hasRemoteBranch(repo, "improvement/9-totals").then(() => null, (error: Error) => error.message);
+
+    assert.match(failure ?? "", /^Could not ask the remote whether it has branch improvement\/9-totals: git ls-remote/);
   });
 
   it("holds a worktree for a person: git keeps it, and a switched branch isn't replaced until it is released", async () => {

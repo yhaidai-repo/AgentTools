@@ -13,6 +13,9 @@ export interface AgentWorkspace {
   /** The branch is also on the remote and a run must start from its tip (a pull request's source branch): the worktree is fast-forwarded to it before
    *  the run, its own commits are kept, and a branch that has diverged from the remote is refused. */
   followsRemote?: boolean;
+  /** As `followsRemote`, but only while the branch is on the remote (a person set the work branch to a pull request's, or
+   *  pushed it); a branch only the runner has stays as it is. */
+  followsPushedBranch?: boolean;
   /** Prepares the worktree for GSD (its planning folder, local install and settings) before the run. */
   gsd: boolean;
   /** Settings and files the GSD preparation writes into .planning/; only read when `gsd` is set. */

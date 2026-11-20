@@ -13,6 +13,7 @@ export class SubSessions {
   private readonly endedSessions = new Set<string>();
   private readonly sessionOfTask = new Map<string, string>();
   private readonly sessionOfCall = new Map<string, string>();
+  private readonly modelOfSession = new Map<string, string>();
 
   open(message: SDKTaskStartedMessage): EventBody[] {
     const sessionId = message.tool_use_id ?? message.task_id;
@@ -40,7 +41,7 @@ export class SubSessions {
       return [];
     }
 
-    return [{ type: "session_progress", sessionId, ...fromTaskUsage(message.usage), lastToolName: message.last_tool_name ?? null }];
+    return [{ type: "session_progress", sessionId, ...fromTaskUsage(message.usage), lastToolName: message.last_tool_name ?? null, model: this.modelOfSession.get(sessionId) ?? null }];
   }
 
   close(message: SDKTaskNotificationMessage): EventBody[] {
@@ -75,6 +76,7 @@ export class SubSessions {
 
     const opened = this.openInferred(sessionId, frame);
 
+    this.rememberModel(frame, sessionId);
     bodies.forEach((body) => this.rememberCall(body, sessionId));
 
     return [...opened, ...bodies.map((body) => ({ ...body, sessionId }))];
@@ -112,6 +114,14 @@ export class SubSessions {
   private end(sessionId: string): void {
     this.openSessions.delete(sessionId);
     this.endedSessions.add(sessionId);
+  }
+
+  private rememberModel(frame: SdkSubSessionFrame, sessionId: string): void {
+    const model = (frame.message as { model?: unknown } | undefined)?.model;
+
+    if (typeof model === "string" && model) {
+      this.modelOfSession.set(sessionId, model);
+    }
   }
 
   private rememberCall(body: EventBody, sessionId: string): void {
