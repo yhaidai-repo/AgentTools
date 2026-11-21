@@ -6,6 +6,7 @@ import { wrapSessionMessage } from "@powerloom/core/src/agentRuns/sessionMessage
 import type { PowerLoomDb } from "@powerloom/db";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import * as ui from "../index";
 import { RunAgentSessions } from "./RunAgentSessions";
 
 // The run page's read path to its markup: the rows the session query returns go through the real loader into the shared
@@ -22,7 +23,11 @@ const TWO_WORKERS_AND_A_FOLLOW_UP = [
   { id: 13, stage: "reviewer", parentRunId: 10, continuesRunId: 11, outcome: "running", error: null, input: wrapSessionMessage("coordinator", "And for refunds?"), status: null, body: null },
 ];
 
-const usage = { records: async () => [{ runId: "11", costUsd: 0.04 }, { runId: "12", costUsd: 0 }] } as unknown as UsageStore;
+function usageOf(costs: Record<string, number>): UsageStore {
+  return { records: async () => Object.entries(costs).map(([runId, costUsd]) => ({ runId, costUsd })) } as unknown as UsageStore;
+}
+
+const usage = usageOf({ "11": 0.04, "12": 0 });
 
 function dbReturning(rows: readonly Record<string, unknown>[]): PowerLoomDb {
   const builder = { select: () => builder, from: () => builder, leftJoin: () => builder, where: () => builder, orderBy: async () => rows };
@@ -30,10 +35,23 @@ function dbReturning(rows: readonly Record<string, unknown>[]): PowerLoomDb {
   return builder as unknown as PowerLoomDb;
 }
 
-async function runPagePanel(rows: readonly Record<string, unknown>[]): Promise<string> {
-  const agentSessions = await loadRunAgentSessions(dbReturning(rows), usage, 10);
+// One row as the session query returns it: a worker's run under the run that asked, its result already written unless overridden.
+function sessionRow(id: number, parentRunId: number, overrides: Record<string, unknown> = {}) {
+  return { id, stage: "reviewer", parentRunId, continuesRunId: null, outcome: "success", error: null, input: wrapSessionMessage("coordinator", `Message ${id}`), status: "complete", body: `Answer ${id}.`, ...overrides };
+}
+
+async function runPagePanel(rows: readonly Record<string, unknown>[], callerRunIds: number | readonly number[] = 10, costs: UsageStore = usage): Promise<string> {
+  const agentSessions = await loadRunAgentSessions(dbReturning(rows), costs, callerRunIds);
 
   return renderToStaticMarkup(createElement(RunAgentSessions, { agentSessions, hrefs: HREFS }));
+}
+
+function metasOf(html: string): string[] {
+  return html.match(/<div class="agent-turn-meta">[\s\S]*?<\/div>/g) ?? [];
+}
+
+function runLinksIn(markup: string): number[] {
+  return [...markup.matchAll(/href="\/runs\/(\d+)"/g)].map((match) => Number(match[1]));
 }
 
 function disclosuresOf(html: string): string[] {
@@ -72,12 +90,70 @@ describe("RunAgentSessions on the run page", () => {
 
   it("shows each message's status, cost and worker-run link outside its closed text", async () => {
     const html = await runPagePanel(TWO_WORKERS_AND_A_FOLLOW_UP);
-    const metas = html.match(/<div class="agent-turn-meta">[\s\S]*?<\/div>/g) ?? [];
+    const metas = metasOf(html);
 
     assert.equal(metas.length, 3);
     assert.match(metas[0], /href="\/runs\/11"[\s\S]*complete[\s\S]*\$0\.0400/);
     assert.match(metas[1], /href="\/runs\/13"[\s\S]*next message[\s\S]*working…[\s\S]*cost unknown/);
     assert.match(metas[2], /href="\/runs\/12"[\s\S]*complete[\s\S]*\$0\.0000/);
     assert.doesNotMatch(disclosuresOf(html).join(""), /agent-turn-meta/);
+  });
+});
+
+describe("RunAgentSessions, the panel the run and execution pages share", () => {
+  it("is what @powerloom/ui exports: the same function the run page renders", () => {
+    assert.equal(ui.RunAgentSessions, RunAgentSessions);
+  });
+
+  it("renders nothing for a run that asked nobody", async () => {
+    assert.equal(await runPagePanel([]), "");
+  });
+
+  it("keeps two conversations with the same worker apart, and a message continuing another run's session in a thread of its own", async () => {
+    const rows = [sessionRow(11, 10), sessionRow(12, 10), sessionRow(13, 10, { continuesRunId: 12 }), sessionRow(21, 20, { continuesRunId: 11 })];
+    const conversations = (await runPagePanel(rows, [10, 20])).split('<section class="agent-conversation">').slice(1);
+
+    assert.deepEqual(conversations.map(runLinksIn), [[11], [12, 13], [21]]);
+    assert.match(conversations[1], /<h4 class="agent-conversation-head">reviewer <small>2 messages<\/small><\/h4>/);
+  });
+
+  it("tells a pending, a failed and an empty answer apart, and an unknown cost from a free one", async () => {
+    const rows = [
+      sessionRow(31, 10, { outcome: "running", status: null, body: null }),
+      sessionRow(32, 10, { stage: "planner", outcome: "failed", error: "the provider refused", status: null, body: null }),
+      sessionRow(33, 10, { stage: "tester", body: "" }),
+    ];
+    const html = await runPagePanel(rows, 10, usageOf({ "32": 0.0123, "33": 0 }));
+    const metas = metasOf(html);
+
+    assert.match(metas[0], /dot running[\s\S]*href="\/runs\/31"[\s\S]*working…[\s\S]*cost unknown/);
+    assert.match(metas[1], /dot error[\s\S]*href="\/runs\/32"[\s\S]*failed[\s\S]*the provider refused[\s\S]*\$0\.0123/);
+    assert.match(metas[2], /dot ok[\s\S]*href="\/runs\/33"[\s\S]*complete[\s\S]*empty answer[\s\S]*\$0\.0000/);
+    assert.doesNotMatch(html, /agent-turn-label">Answer/);
+  });
+
+  it("shows script-like message and answer text as text, never as markup", async () => {
+    const body = ['Done <img src=x onerror="alert(1)">', "", '<script>alert("answer")</script>'].join("\n");
+    const html = await runPagePanel([sessionRow(11, 10, { input: wrapSessionMessage("coordinator", '<script>alert("message")</script>'), body })]);
+
+    assert.doesNotMatch(html, /<script|<img/i);
+    assert.match(html, /&lt;script&gt;alert\(&quot;message&quot;\)&lt;\/script&gt;/);
+    assert.match(html, /&lt;script&gt;alert\(&quot;answer&quot;\)&lt;\/script&gt;/);
+  });
+
+  it("keeps a long message and a long answer whole under closed details, in the run page's section structure", async () => {
+    const message = [...Array.from({ length: 120 }, (_, index) => `Message line ${index + 1}: check the archive rule.`), "Message ends here: LONG-MESSAGE-TAIL"].join("\n");
+    const body = ["Archive after 30 days.", "", ...Array.from({ length: 200 }, (_, index) => `- order ${index + 1}: kept 30 days`), "", "Answer ends here: LONG-ANSWER-TAIL"].join("\n");
+    const html = await runPagePanel([sessionRow(11, 10, { input: wrapSessionMessage("coordinator", message), body })], 10, usageOf({ "11": 0.5 }));
+    const answer = disclosureWith(html, "LONG-ANSWER-TAIL");
+    const opened = disclosureWith(html, "LONG-MESSAGE-TAIL");
+    const sectionStart = '<section class="panel"><h3><span>Agent sessions <small>live</small></span></h3><div class="panel-body"><section class="agent-conversation"><h4 class="agent-conversation-head">reviewer <small>1 message</small></h4><ol class="agent-turns"><li class="agent-turn"><div class="agent-turn-meta">';
+
+    assert.equal(html.slice(0, sectionStart.length), sectionStart);
+    assert.match(answer.summary, /Archive after 30 days\./);
+    assert.doesNotMatch(answer.summary, /LONG-ANSWER-TAIL/);
+    assert.match(answer.body, /order 200: kept 30 days[\s\S]*LONG-ANSWER-TAIL/);
+    assert.match(opened.body, /Message line 120: check the archive rule\.\nMessage ends here: LONG-MESSAGE-TAIL/);
+    assert.doesNotMatch(html, /<details[^>]*\sopen/);
   });
 });
