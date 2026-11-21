@@ -4,8 +4,9 @@ using PowerLoom.Features.Docs.Facts.Models;
 
 namespace PowerLoom.Features.Docs.Facts;
 
-// How a fact proposal is stored as a question for the user: the claim and where it goes in `data.fact`, and an answer form
-// of two buttons (a click submits it), so the user accepts or rejects in one step on the item page or through item_close.
+// How a proposed claim is stored as a question for the user: the claim and where it goes in `data.fact`, and an answer form of
+// buttons (a click submits it): add it as a fact, a known issue or an open question, or reject it. The proposer's recommended
+// register comes first. A question made before kinds existed has Accept and Reject; its Accept still means a fact.
 public static class FactProposalItem
 {
     public const string DecisionField = "decision";
@@ -17,44 +18,46 @@ public static class FactProposalItem
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
 
-    public static string TitleOf(ProposeFactRequest request)
-    {
-        var title = $"Fact for {request.Project}: {request.Claim}";
+    public static string TitleOf(ProposeFactRequest request) => TitleOf(request.Project, request.Claim, ProposalKinds.Normalized(request.Kind));
 
-        return title[..Math.Min(title.Length, TitleMax)];
-    }
+    // The titles a proposal of this claim may already wait under, whatever kind it was proposed as.
+    public static string[] TitlesOf(ProposeFactRequest request) => ProposalKinds.All.Select(kind => TitleOf(request.Project, request.Claim, kind)).ToArray();
 
-    public static string BodyOf(ProposeFactRequest request, string registerPath)
+    public static string BodyOf(ProposeFactRequest request)
     {
-        var lines = new List<string> { $"Proposed fact for the project **{request.Project}**:", "", $"> {request.Claim}", "" };
+        var lines = new List<string> { $"Proposed for the project **{request.Project}**:", "", $"> {request.Claim}", "" };
 
         if (!string.IsNullOrWhiteSpace(request.CheckedIn))
             lines.Add($"Checked in: {request.CheckedIn}");
 
-        lines.Add(request.RecheckDays is { } days ? $"Re-check period: {days} days." : "Re-check period: the vault's setting.");
-        lines.Add($"Accept adds it to {registerPath} as the next FACT-nnn. Reject writes nothing.");
+        lines.Add(request.RecheckDays is { } days ? $"Re-check period as a fact: {days} days." : "Re-check period as a fact: the vault's setting.");
+        lines.AddRange(ProposalKinds.All.Select(kind => $"{ProposalKinds.ButtonOf(kind)} adds it to {ProposalKinds.RegisterPathOf(request.Project, kind)}."));
+        lines.Add("Reject writes nothing.");
 
-        return string.Join("\n", lines);
+        return string.Join('\n', lines);
     }
 
     public static string DataOf(ProposeFactRequest request)
     {
+        var options = OptionsOf(ProposalKinds.Normalized(request.Kind));
         var data = new JsonObject
         {
             ["why"] = "A fact is a short claim proven right. Agents may treat Current facts as trusted knowledge, so only you confirm one.",
-            ["options"] = new JsonArray(Accept, Reject),
-            ["form"] = FormNode(),
-            [FactKey] = JsonSerializer.SerializeToNode(new FactProposalData(request.Project, request.Claim, request.CheckedIn, request.RecheckDays, request.Context), Json),
+            ["options"] = ToArray(options),
+            ["recommended"] = options[0],
+            ["form"] = FormNode(options),
+            [FactKey] = JsonSerializer.SerializeToNode(new FactProposalData(request.Project, request.Claim, request.CheckedIn, request.RecheckDays, request.Context, null, ProposalKinds.Normalized(request.Kind)), Json),
         };
 
         return data.ToJsonString();
     }
 
-    public static string WithWrittenId(string data, string id)
+    public static string WithWritten(string data, string id, string path)
     {
         var root = JsonNode.Parse(data)!.AsObject();
 
         root[FactKey]!.AsObject()["writtenId"] = id;
+        root[FactKey]!.AsObject()["writtenPath"] = path;
 
         return root.ToJsonString();
     }
@@ -67,17 +70,38 @@ public static class FactProposalItem
         return JsonNode.Parse(data)?[FactKey]?.Deserialize<FactProposalData>(Json);
     }
 
-    public static bool IsAcceptance(IReadOnlyDictionary<string, JsonElement>? answers) =>
-        answers is not null && answers.TryGetValue(DecisionField, out var value) && value.ValueKind == JsonValueKind.String && value.GetString() == Accept;
+    // The register the user chose, or null for a reject or an answer that is no choice.
+    public static string? ChoiceOf(IReadOnlyDictionary<string, JsonElement>? answers)
+    {
+        if (answers is null || !answers.TryGetValue(DecisionField, out var value) || value.ValueKind != JsonValueKind.String)
+            return null;
 
-    private static JsonObject FormNode() => new()
+        var button = value.GetString();
+
+        return button == Accept ? ProposalKinds.Fact : ProposalKinds.KindOfButton(button);
+    }
+
+    private static string TitleOf(string project, string claim, string kind)
+    {
+        var title = $"{ProposalKinds.TitleLabelOf(kind)} for {project}: {claim}";
+
+        return title[..Math.Min(title.Length, TitleMax)];
+    }
+
+    // The recommended register first, the other two after it, Reject last.
+    private static string[] OptionsOf(string recommended) =>
+        [.. ProposalKinds.All.OrderBy(kind => kind == recommended ? 0 : 1).Select(ProposalKinds.ButtonOf), Reject];
+
+    private static JsonArray ToArray(string[] options) => new([.. options.Select(option => JsonValue.Create(option))]);
+
+    private static JsonObject FormNode(string[] options) => new()
     {
         ["fields"] = new JsonArray(new JsonObject
         {
             ["id"] = DecisionField,
-            ["label"] = "Add this fact?",
+            ["label"] = "Where should this go?",
             ["kind"] = "buttons",
-            ["options"] = new JsonArray(Accept, Reject),
+            ["options"] = ToArray(options),
         }),
     };
 }

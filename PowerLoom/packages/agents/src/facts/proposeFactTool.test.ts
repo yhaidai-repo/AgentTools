@@ -39,7 +39,7 @@ describe("fact_propose", () => {
 
     assert.equal(tool.name, PROPOSE_FACT_TOOL);
     assert.equal(result.isError, undefined);
-    assert.match(result.text, /^Proposed as Q-7-001 for the user to accept or reject\. Nothing is recorded until they accept\./);
+    assert.match(result.text, /^Proposed as Q-7-001 for the user to decide: fact, known issue, open question or reject\. Nothing is recorded until they choose\./);
     assert.deepEqual(sent, [{
       url: "http://powerloom:8080/api/vaults/work/fact-proposals",
       body: { project: "shop", claim: "Orders are archived after 30 days", checkedIn: "OrderArchiver.Run", recheckDays: 30, context: { pbiId: 7, taskId: "TT-7-001" }, runId: 5 },
@@ -90,11 +90,29 @@ describe("fact_propose", () => {
     assert.match(description, /never a guess or a task/);
   });
 
-  it("tells the agent to report a defect as a finding or a bug, never as a fact", () => {
+  it("tells the agent a defect, bug or risk is not a fact but a known-issue proposal", () => {
     const { description } = createProposeFactTool("http://powerloom:8080", pbiTask, 5);
 
     assert.match(description, /defect, bug or risk you found is not a fact/);
-    assert.match(description, /record_finding/);
-    assert.match(description, /report_bug/);
+    assert.match(description, /kind known-issue/);
+    assert.match(description, /kind open-question/);
+  });
+
+  it("sends the kind it recommends, and none when it was not given, so PowerLoom proposes a fact", async () => {
+    const sent: { url: string; body: Record<string, unknown> }[] = [];
+    const tool = createProposeFactTool("http://powerloom:8080", pbiTask, 5);
+
+    await withFetch(answering(200, { itemId: "Q-7-002", existing: false }, sent), () => tool.handler({ ...input, kind: "known-issue" }));
+    await withFetch(answering(200, { itemId: "Q-7-003", existing: false }, sent), () => tool.handler(input));
+
+    assert.equal(sent[0].body.kind, "known-issue");
+    assert.equal("kind" in sent[1].body, false);
+  });
+
+  it("takes only the three registers as a kind", () => {
+    const shape = createProposeFactTool("http://powerloom:8080", pbiTask, 5).input as Record<string, { safeParse(value: unknown): { success: boolean } }>;
+
+    assert.deepEqual(["fact", "known-issue", "open-question", "bug", ""].map((kind) => shape.kind.safeParse(kind).success), [true, true, true, false, false]);
+    assert.equal(shape.kind.safeParse(undefined).success, true);
   });
 });

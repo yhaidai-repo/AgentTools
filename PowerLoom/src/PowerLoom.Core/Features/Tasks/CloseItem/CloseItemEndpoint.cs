@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Docs.Facts;
@@ -24,13 +25,18 @@ public static class CloseItemEndpoint
     private const string Actor = "human";
 
     [WolverinePost("/api/items/{id}/close")]
-    public static async Task<Results<Ok<ClosedItem>, ProblemHttpResult>> Post(string id, CloseRequest request, PowerLoomDbContext db, IMessageBus bus, FlowAdvancer flows, FactProposalAnswers factAnswers, CancellationToken cancellation)
+    public static async Task<Results<Ok<ClosedItem>, ProblemHttpResult>> Post(string id, CloseRequest request, PowerLoomDbContext db, IMessageBus bus, FlowAdvancer flows, FactProposalAnswers factAnswers, [FromHeader(Name = FactProposalGuard.ActorHeader)] string? actor, CancellationToken cancellation)
     {
         var closeRequest = new CloseItemRequest(id, request.AdoId, request.Decision, string.IsNullOrWhiteSpace(request.Resolution) ? null : request.Resolution.Trim(), request.HasAttachment, request.Answers);
         var found = await ItemClosing.FindClosableAsync(db, closeRequest, cancellation);
 
         if (!found.Ok)
             return found.Problem!.ToProblemResult();
+
+        var refused = FactProposalGuard.ProblemOf(found.Value!, actor);
+
+        if (refused is not null)
+            return refused.ToProblemResult();
 
         if (request.DryRun)
             return TypedResults.Ok(new ClosedItem(id, Closable));

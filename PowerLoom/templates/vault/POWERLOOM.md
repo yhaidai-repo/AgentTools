@@ -83,7 +83,8 @@ a new date from the vault's period; one that no longer holds becomes Stale with 
 it. The Vault page's Maintenance tab lists the facts (Facts), with the finding of a Stale one. List them with
 `vault_registers` (`kind: "facts"`) and read one with `ref_read` (`<project>/FACT-<n>`).
 When you prove something worth keeping, propose it with `fact_propose` (project, claim, optionally `checkedIn` and
-`recheckDays`): only the user confirms a fact, by accepting the question. With the user's yes already in this chat,
+`recheckDays`, and `kind`: `known-issue` for a defect, bug or risk, `open-question` for an undecided matter): only the user
+confirms it, by choosing a register on the question. With the user's yes already in this chat,
 `register_add` (`kind: "facts"`) writes it at once, and `register_close` (status `retired`) retires one.
 
 ## After investigating an implementation bug
@@ -193,7 +194,7 @@ The vault keeps the team's code rules in `code-rules/`: one note per repo (`code
 | `vault_capture` | saves verified facts this vault lacks as a draft in draft/, for a person to verify and merge (always this chat's vault) |
 | `register_add`, `register_close` | records an open question, a known issue or a fact (with the user's yes already in this chat) in a project's register; closes a record the user settled, or retires a fact (always this chat's vault) |
 | `fact_saveSettings` | sets the vault's default re-check period for facts, in days (90 unless set); the vault review leaves a fact alone for that long |
-| `fact_propose` | proposes a fact to the user: a question with Accept and Reject buttons, and the fact is recorded only after Accept (always this chat's vault) |
+| `fact_propose` | proposes a claim to the user: a question with Add as fact, Add as known issue, Add as open question and Reject buttons, and the record is written only after a register button (always this chat's vault) |
 | `sql_execute` | changes a Local SQL database (a SQL Server on this PC) with a T-SQL script in one transaction; `dryRun` shows the effect first and rolls it back |
 | `mongo_seed` | copies collections from a Read Azure Mongo account into a Local Mongo database (a filter and a limit per collection, caps on documents, bytes and time); `dryRun` counts and writes nothing |
 | `mongo_write` | changes a Local Mongo database (a MongoDB on this PC) with a list of insert, update, replace and delete operations in one transaction; `dryRun` shows the effect first and rolls it back |

@@ -20,7 +20,7 @@ export async function closeItemFromForm(context: CommandContext, form: FormData)
   const files = await readUploads(form, "file");
   const [item] = await context.db.select().from(localItem).where(and(eq(localItem.id, String(form.get("itemId"))), itemOfPbi(formAdoId(form))));
   const request = readCloseRequest(form, files.length > 0, item?.kind);
-  const checked = item ? await context.powerloom.closeItem({ ...request, answers: answersForDecision(item, form, request.decision) }, true) : { ok: false as const, error: `${request.itemId} is not an item of this PBI.` };
+  const checked = item ? await context.powerloom.closeItem({ ...request, answers: answersForDecision(item, form, request.decision) }, true, context.actor) : { ok: false as const, error: `${request.itemId} is not an item of this PBI.` };
 
   if (!item || !checked.ok) {
     return { ok: false, message: checked.ok ? "Unknown item." : checked.error };

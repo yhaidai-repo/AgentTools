@@ -56,9 +56,9 @@ export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
 
       return data ? oneChanged(data) : powerloomFailure(error, response);
     },
-    async closeItem(request: CloseItemRequest, dryRun = false) {
+    async closeItem(request: CloseItemRequest, dryRun = false, actor?: string) {
       const { data, error, response } = await powerloom.POST("/api/items/{id}/close", {
-        params: { path: { id: request.itemId } },
+        params: { path: { id: request.itemId }, header: { "X-PowerLoom-Actor": actor } },
         body: { adoId: request.adoId, decision: request.decision, resolution: request.resolution, hasAttachment: request.hasAttachment, dryRun, answers: answersOf(request) },
       });
 
