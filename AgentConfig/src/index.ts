@@ -4,6 +4,7 @@ export { activeProviderLimits, providerAccountName, providerLimitOf, withProvide
 export { CODE_OWNED_FIELDS, shippedFieldsOf } from "./shippedFields";
 export { isRemovable } from "./removable";
 export { modelCatalog } from "./catalog";
+export { MODEL_ROLES, roleModel } from "./modelRoles";
 export { PostgresAgentConfigStore } from "./stores/PostgresAgentConfigStore";
 export { JsonFileAgentConfigStore } from "./stores/JsonFileAgentConfigStore";
 export type { AgentConfigStore } from "./models/AgentConfigStore";
@@ -18,6 +19,7 @@ export type { AgentOptionSpec } from "./models/AgentOptionSpec";
 export type { AgentIntegrationSpec } from "./models/AgentIntegrationSpec";
 export type { ModelChoice } from "./models/ModelChoice";
 export type { CatalogModel } from "./models/CatalogModel";
+export type { ModelRole } from "./models/ModelRole";
 export type { ConfigChange } from "./models/ConfigChange";
 export type { ValidationResult } from "./models/ValidationResult";
 export type { ShippedFields } from "./models/ShippedFields";

@@ -1,27 +1,26 @@
+import { roleModel } from "@agenttools/config";
 import type { GsdSeed } from "@agenttools/runtime";
 import type { BuildCommands } from "@powerloom/db";
+import { modelOverridesFor } from "../gsd/modelOverridesFor";
 import type { ImplementationModels } from "./models/ImplementationModels";
 import { WORKTREE_SHELL_SKILL_FILE, worktreeShellSkills } from "./worktreeShellContract";
-
-const OPUS = "claude-opus-5-5";
-const FAN_OUT_MODEL = "claude-haiku-5-5";
-
-// Models of GSD's execution (user decision 2026-10-29): Opus 5.5 executes and verifies, Haiku 5.5 maps the code. The
-// executor model stays a per-run value, so a later trial can run executors on another model without a code change.
-export const DEFAULT_IMPLEMENTATION_MODELS: ImplementationModels = { executor: OPUS, verifier: OPUS };
 
 const EXECUTION_AGENTS = ["gsd-executor", "gsd-code-fixer", "gsd-debugger"];
 const VERIFICATION_AGENTS = ["gsd-verifier", "gsd-code-reviewer", "gsd-integration-checker"];
 const MAPPING_AGENTS = ["gsd-codebase-mapper", "gsd-pattern-mapper"];
 
-// The run's models: the defaults, with what the task's `data.gsdModels` sets instead.
-export function implementationModels(taskData: unknown): ImplementationModels {
+// The run's models (user decision 2026-10-29, roles by provider since 2026-11-21): the strong model for the provider executes and
+// verifies (Opus 5.5 on Claude), with what the task's `data.gsdModels` sets instead. The executor stays a per-run value, so a
+// later trial can run executors on another model without a code change.
+export function implementationModels(taskData: unknown, provider: string): ImplementationModels {
   const chosen = (taskData as { gsdModels?: Partial<Record<keyof ImplementationModels, unknown>> } | null)?.gsdModels ?? {};
+  const strong = roleModel(provider, "strong");
 
-  return {
-    executor: typeof chosen.executor === "string" && chosen.executor ? chosen.executor : DEFAULT_IMPLEMENTATION_MODELS.executor,
-    verifier: typeof chosen.verifier === "string" && chosen.verifier ? chosen.verifier : DEFAULT_IMPLEMENTATION_MODELS.verifier,
-  };
+  return { executor: chosenOr(chosen.executor, strong), verifier: chosenOr(chosen.verifier, strong) };
+}
+
+function chosenOr(chosen: unknown, fallback: string | null): string | null {
+  return typeof chosen === "string" && chosen ? chosen : fallback;
 }
 
 // What the runner merges into the PBI worktree's .planning/config.json before the run: unattended execution in the
@@ -29,11 +28,11 @@ export function implementationModels(taskData: unknown): ImplementationModels {
 // verifier on, questions as text, commit_docs off, the repo's build and test commands from the vault's settings, and
 // the worktree shell contract as a skill of every GSD sub-agent. The planning run's keys stay (the preparer merges one
 // level deep).
-export function implementationSeed(models: ImplementationModels, commands: BuildCommands): GsdSeed {
+export function implementationSeed(models: ImplementationModels, commands: BuildCommands, provider: string): GsdSeed {
   return {
     config: {
       mode: "yolo",
-      model_overrides: modelOverrides(models),
+      model_overrides: modelOverrides(models, provider),
       commit_docs: false,
       workflow: { auto_advance: false, text_mode: true, use_worktrees: false, verifier: true, ...commandKeys(commands) },
       agent_skills: worktreeShellSkills(),
@@ -42,12 +41,16 @@ export function implementationSeed(models: ImplementationModels, commands: Build
   };
 }
 
-function modelOverrides(models: ImplementationModels): Record<string, string> {
-  return Object.fromEntries([
-    ...EXECUTION_AGENTS.map((agent) => [agent, models.executor]),
-    ...VERIFICATION_AGENTS.map((agent) => [agent, models.verifier]),
-    ...MAPPING_AGENTS.map((agent) => [agent, FAN_OUT_MODEL]),
-  ]);
+function modelOverrides(models: ImplementationModels, provider: string): Record<string, string> {
+  return {
+    ...modelOverridesFor(provider, Object.fromEntries(MAPPING_AGENTS.map((agent) => [agent, "fast" as const]))),
+    ...assigned(EXECUTION_AGENTS, models.executor),
+    ...assigned(VERIFICATION_AGENTS, models.verifier),
+  };
+}
+
+function assigned(agents: string[], model: string | null): Record<string, string> {
+  return model ? Object.fromEntries(agents.map((agent) => [agent, model])) : {};
 }
 
 // GSD's own keys for the commands; an unset command leaves GSD's default. The worktree's shell routes each to the sandbox

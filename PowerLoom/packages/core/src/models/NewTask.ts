@@ -1,4 +1,5 @@
 import type { RunConfigInput } from "../runConfig";
+import type { RunModelEffort } from "./RunModelEffort";
 
 // A task the user creates for an agent type (the Tasks page's New task): PowerLoom checks it against its type.
 export interface NewTask {
@@ -11,6 +12,10 @@ export interface NewTask {
   repos: string[];
   /** What the run may create and whether it waits for approval (`data.runConfig`); left out: the defaults. */
   runConfig?: RunConfigInput | null;
+  /** The model its runs use instead of the agent's (`data.runModel`, a catalog model); left out: the agent's. */
+  model?: string | null;
+  /** The effort with `model`; left out: the agent's own on the same provider. */
+  effort?: RunModelEffort | null;
   /** The flow that runs it next: the task goes to the flow's first agent and waits, blocked, until that flow starts (never the
    *  dispatcher on its own). */
   flowId?: string | null;

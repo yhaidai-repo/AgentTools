@@ -1,4 +1,4 @@
-import { readAdoSettings, type AgentRunJob } from "@powerloom/core";
+import { readAdoSettings, withTaskModel, type AgentRunJob } from "@powerloom/core";
 import { localItem } from "@powerloom/db";
 import { isPaused, providerLimitOf } from "@agenttools/config";
 import { eq } from "drizzle-orm";
@@ -11,6 +11,7 @@ import { loadAgentPrompt } from "../prompts";
 import { dailyGuard, loadStageSkills, numberOption } from "../stage";
 import type { BudgetReservation } from "@agenttools/usage";
 import { blockTask, endTask, failAfterError, releaseTask } from "./endTask";
+import { modelProblemOf } from "./modelProblemOf";
 import { taskInputProblem } from "./taskInputProblem";
 
 type ItemRow = typeof localItem.$inferSelect;
@@ -40,6 +41,11 @@ export async function runAgentTask(deps: AgentDeps, job: AgentRunJob): Promise<A
 
 async function runChecked(deps: AgentDeps, agentId: string, task: ItemRow): Promise<AgentRunResult | null> {
   const context = await loadTaskContext(deps, agentId, task);
+
+  if (await blockedByModel(deps, agentId, task, context)) {
+    return null;
+  }
+
   const start = await startDecision(context, agentId, task);
 
   if (!start.allowed) {
@@ -55,6 +61,22 @@ async function runChecked(deps: AgentDeps, agentId: string, task: ItemRow): Prom
   } finally {
     start.reservation?.release();
   }
+}
+
+// A model the run can't use blocks the task with the reason before anything is reserved or started, as a provider that isn't connected does.
+async function blockedByModel(deps: AgentDeps, agentId: string, task: ItemRow, context: TaskContext): Promise<boolean> {
+  const problem = modelProblemOf(task.data, context.agent.model.provider);
+
+  if (!problem) {
+    return false;
+  }
+
+  const reason = `${problem}. Create a new task with a catalog model: nothing edits a task's model yet, and Start over copies it.`;
+
+  console.log(`${agentId} ${task.id}: ${reason}`);
+  await blockTask(deps.powerloomUrl, task, reason, undefined);
+
+  return true;
 }
 
 async function runReserved(deps: AgentDeps, context: TaskContext, agentId: string, task: ItemRow): Promise<AgentRunResult | null> {
@@ -89,12 +111,16 @@ async function runReserved(deps: AgentDeps, context: TaskContext, agentId: strin
   return result;
 }
 
+// The agent is the task's own: its chosen model (data.runModel) replaces the agent's, so every reader of the context (the
+// provider hold, the connection check, the run, its record and price, the end of the task) sees the model that runs.
 export async function loadTaskContext(deps: AgentDeps, agentId: string, task: ItemRow): Promise<TaskContext> {
-  const agent = await deps.config.get(agentId);
+  const configured = await deps.config.get(agentId);
 
-  if (!agent) {
+  if (!configured) {
     throw new Error(`agent "${agentId}" is not configured`);
   }
+
+  const agent = withTaskModel(configured, task.data);
 
   const team = (await readAdoSettings(deps.db, task.vault))?.team ?? "";
   const global = await deps.config.getGlobal();

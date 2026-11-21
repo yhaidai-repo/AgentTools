@@ -3,6 +3,8 @@ import type { Command } from "../models/Command";
 import type { CommandContext } from "../models/CommandContext";
 import { demonstrationTaskDescription, type DemonstrationInput } from "../demonstrations/taskInput";
 import { runConfigSchema, type RunConfigInput } from "../runConfig";
+import { RUN_MODEL_EFFORTS, unlistedModelProblem } from "../runModel";
+import type { RunModelEffort } from "../models/RunModelEffort";
 import { vaultInput } from "./inputs";
 import { mapOutcome } from "./mapOutcome";
 import { taskFields } from "./taskFields";
@@ -16,6 +18,8 @@ interface CreateTaskInput {
   repos: string[];
   demonstration: DemonstrationInput | null;
   runConfig: RunConfigInput | null;
+  model: string | null;
+  effort: RunModelEffort | null;
   cron: string | null;
   enabled: boolean;
   flowId: string | null;
@@ -36,6 +40,8 @@ export const createTaskCommand: Command<CreateTaskInput, CreatedTaskOrSchedule> 
     vault: vaultInput,
     ...taskFields,
     runConfig: runConfigSchema.nullable().default(null).describe("Optional, a task now only: what the run may create and whether it waits for approval. approval ask (default): the planning agent hands a review to a person and implementation waits for it; auto: no review. createTasks: the task types it may create, replacing the agent's own (a person can always be asked). mustHandOff: the task types the run must hand off to itself. Leave it out for a plain task"),
+    model: z.string().trim().min(1).nullable().default(null).describe("Optional, a task now only: the model its runs use instead of the agent's own, one of the catalog's (Claude or Codex, any agent). Leave it out to use the agent's model"),
+    effort: z.enum(RUN_MODEL_EFFORTS).nullable().default(null).describe("Optional, with model: low, medium, high, xhigh or max; left out, the agent's own effort only when the model is the agent's own, else the SDK's default"),
     cron: z.string().trim().min(1).nullable().default(null).describe("Optional cron, e.g. 0 7 * * 1: a schedule instead of one task now"),
     enabled: z.boolean().default(true).describe("A schedule's switch (off: only schedule_tick creates its task)"),
     flowId: z.string().trim().min(1).nullable().default(null).describe("A task now only: the flow started for it next (flow_run with its id); the task goes to that flow's first agent and waits, blocked, until the flow starts"),
@@ -51,14 +57,28 @@ export const createTaskCommand: Command<CreateTaskInput, CreatedTaskOrSchedule> 
       return { ok: false, error: "A run config belongs to a task created now; a schedule's tasks take none yet." } as const;
     }
 
+    const problem = modelProblem(input);
+
+    if (problem !== null) {
+      return { ok: false, error: problem } as const;
+    }
+
     const described = { ...input, description: description.value };
 
     return input.cron === null ? createTask(context, described) : createSchedule(context, described, input.cron);
   },
 };
 
+function modelProblem(input: CreateTaskInput): string | null {
+  if (input.model === null) {
+    return input.effort === null ? null : "An effort belongs to a model: set model with it.";
+  }
+
+  return input.cron === null ? unlistedModelProblem(input.model) : "A model belongs to a task created now; a schedule's tasks use their agent's.";
+}
+
 async function createTask(context: CommandContext, input: CreateTaskInput) {
-  const created = await context.powerloom.createTask({ vault: input.vault, type: input.type, title: input.title, description: input.description, pbi: input.pbi, repos: input.repos, runConfig: input.runConfig, flowId: input.flowId }, context.actor);
+  const created = await context.powerloom.createTask({ vault: input.vault, type: input.type, title: input.title, description: input.description, pbi: input.pbi, repos: input.repos, runConfig: input.runConfig, model: input.model, effort: input.effort, flowId: input.flowId }, context.actor);
 
   return mapOutcome(created, (task): CreatedTaskOrSchedule => ({ taskId: task.id, pbiId: task.pbiId, scheduleId: null, message: `${task.id} created; an agent taking ${input.type} tasks picks it up.` }));
 }

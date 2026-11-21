@@ -15,7 +15,7 @@ function call(name: string, input: unknown): ToolPolicyCall {
 
 describe("planningSeed", () => {
   it("puts the decided models on GSD's sub-agents: Opus where the plan is made and checked, Haiku for the fan-out", () => {
-    const overrides = planningSeed("ctx", NO_COMMANDS).config.model_overrides as Record<string, string>;
+    const overrides = planningSeed("ctx", NO_COMMANDS, "anthropic").config.model_overrides as Record<string, string>;
 
     assert.equal(overrides["gsd-planner"], "claude-opus-5-5");
     assert.equal(overrides["gsd-plan-checker"], "claude-opus-5-5");
@@ -24,15 +24,27 @@ describe("planningSeed", () => {
     assert.equal(overrides["gsd-phase-researcher"], "claude-haiku-5-5");
   });
 
+  it("puts Codex models on a Codex parent's sub-agents by role, none of them a Claude id", () => {
+    const overrides = planningSeed("ctx", NO_COMMANDS, "openai-codex").config.model_overrides as Record<string, string>;
+
+    assert.equal(overrides["gsd-planner"], "gpt-6.1-sol");
+    assert.equal(overrides["gsd-codebase-mapper"], "gpt-6.1-sol");
+    assert.ok(Object.values(overrides).every((model) => model.startsWith("gpt-")));
+  });
+
+  it("leaves the sub-agents' models out for a provider without roles", () => {
+    assert.deepEqual(planningSeed("ctx", NO_COMMANDS, "other").config.model_overrides, {});
+  });
+
   it("keeps planning docs out of commits, checks plans and never advances into execution", () => {
-    const config = planningSeed("ctx", NO_COMMANDS).config;
+    const config = planningSeed("ctx", NO_COMMANDS, "anthropic").config;
 
     assert.equal(config.commit_docs, false);
     assert.deepEqual(config.workflow, { research: true, plan_check: true, auto_advance: false, text_mode: true, skip_discuss: false });
   });
 
   it("gives GSD the repo's configured build and test commands, so its planner grounds verify steps on them", () => {
-    const workflow = planningSeed("ctx", { build: "dotnet build Shop.sln", test: null }).config.workflow as Record<string, unknown>;
+    const workflow = planningSeed("ctx", { build: "dotnet build Shop.sln", test: null }, "anthropic").config.workflow as Record<string, unknown>;
 
     assert.equal(workflow.build_command, "dotnet build Shop.sln");
     assert.equal(workflow.test_command, undefined);
@@ -40,11 +52,11 @@ describe("planningSeed", () => {
   });
 
   it("writes the PBI context as the file GSD starts from, and the planning shell contract as a skill", () => {
-    assert.deepEqual(planningSeed("# PBI-1\nArchive orders.", NO_COMMANDS).files, [{ path: PBI_CONTEXT_FILE, content: "# PBI-1\nArchive orders." }, PLANNING_SHELL_SKILL_FILE]);
+    assert.deepEqual(planningSeed("# PBI-1\nArchive orders.", NO_COMMANDS, "anthropic").files, [{ path: PBI_CONTEXT_FILE, content: "# PBI-1\nArchive orders." }, PLANNING_SHELL_SKILL_FILE]);
   });
 
   it("gives GSD's planning sub-agents the worktree shell contract through agent_skills", () => {
-    const skills = planningSeed("ctx", NO_COMMANDS).config.agent_skills as Record<string, string[]>;
+    const skills = planningSeed("ctx", NO_COMMANDS, "anthropic").config.agent_skills as Record<string, string[]>;
 
     assert.deepEqual(skills["gsd-planner"], [".planning/skills/powerloom-worktree-shell"]);
     assert.deepEqual(skills["gsd-codebase-mapper"], [".planning/skills/powerloom-worktree-shell"]);
@@ -61,7 +73,7 @@ describe("workWorkspace", () => {
     const repo = { name: "shop", remoteUrl: "https://example.invalid/shop", defaultBranch: "main" };
     const target = { kind: "pbi", pbi: { adoId: 41 }, branch: "improvement/41-totals" } as unknown as WorkTarget;
 
-    const workspace = workWorkspace(repo, target, planningSeed("ctx", NO_COMMANDS));
+    const workspace = workWorkspace(repo, target, planningSeed("ctx", NO_COMMANDS, "anthropic"));
 
     assert.equal(workspace.branch, "improvement/41-totals");
     assert.equal(workspace.baseBranch, "main");

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PowerLoom.Domain.Tasks;
 using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Tasks.TaskNotes.Models;
 using Alba;
@@ -93,6 +94,40 @@ public sealed class CreateTaskTests(PowerLoomHost host)
         Assert.Equal(("auto", "planning,implement", "implement"), Shaped(RunConfigOf(await LoadAsync(withConfig!.Id))));
         Assert.Equal(((string?)null, (string?)null, "planning"), Shaped(RunConfigOf(await LoadAsync(withPartial!.Id))));
         Assert.Null(RunConfigOf(await LoadAsync(without!.Id)));
+    }
+
+    // The model its person chose for the task's runs (data.runModel), beside the run config: a flow's claim rewrites runConfig, not this.
+    [Fact]
+    public async Task A_task_carries_the_model_and_effort_its_caller_chooses_and_none_when_it_chooses_none()
+    {
+        var chosen = await host.Host.PostJson(Request("planning") with { Model = " gpt-6.1-sol ", Effort = "low" }, "/api/tasks").Receive<CreatedTask>();
+        var modelOnly = await host.Host.PostJson(Request("planning") with { Model = "claude-haiku-5-5" }, "/api/tasks").Receive<CreatedTask>();
+        var without = await host.Host.PostJson(Request("planning"), "/api/tasks").Receive<CreatedTask>();
+
+        Assert.Equal(("gpt-6.1-sol", "low"), RunModelOf(await LoadAsync(chosen!.Id)));
+        Assert.Equal(("claude-haiku-5-5", (string?)null), RunModelOf(await LoadAsync(modelOnly!.Id)));
+        Assert.Null(RunModelOf(await LoadAsync(without!.Id)));
+    }
+
+    [Fact]
+    public async Task An_effort_without_a_model_and_an_unknown_effort_are_refused_and_create_no_task()
+    {
+        var withoutModel = await PostAsync(Request("planning") with { Effort = "low" }, 400);
+        var unknown = await PostAsync(Request("planning") with { Model = "claude-haiku-5-5", Effort = "huge" }, 400);
+
+        Assert.Contains("An effort belongs to a model: set the model with it.", withoutModel);
+        Assert.Contains("Effort \\\"huge\\\" isn't one of: low, medium, high, xhigh, max.", unknown);
+    }
+
+    [Fact]
+    public void The_model_of_a_task_is_read_back_from_its_data_for_a_copy_and_a_task_without_one_has_none()
+    {
+        var stored = RunModels.StoredIn("""{"createdBy":"user","runModel":{"model":"gpt-6.1-sol","effort":"low"}}""");
+
+        Assert.Equal("gpt-6.1-sol", stored!.Value.GetProperty("model").GetString());
+        Assert.Null(RunModels.StoredIn("""{"createdBy":"user"}"""));
+        Assert.Null(RunModels.StoredIn("""{"runModel":"gpt-6.1-sol"}"""));
+        Assert.Null(RunModels.StoredIn(null));
     }
 
     [Fact]
@@ -231,6 +266,13 @@ public sealed class CreateTaskTests(PowerLoomHost host)
         using var data = JsonDocument.Parse(task.Data!);
 
         return data.RootElement.TryGetProperty("runConfig", out var config) ? config.Deserialize<RunConfig>(new JsonSerializerOptions(JsonSerializerDefaults.Web)) : null;
+    }
+
+    private static (string?, string?)? RunModelOf(LocalItem task)
+    {
+        using var data = JsonDocument.Parse(task.Data!);
+
+        return data.RootElement.TryGetProperty("runModel", out var model) ? (model.GetProperty("model").GetString(), model.TryGetProperty("effort", out var effort) ? effort.GetString() : null) : null;
     }
 
     private static (string?, string?, string?) Shaped(RunConfig? config) => (config?.Approval, config?.CreateTasks is null ? null : string.Join(",", config.CreateTasks), config?.MustHandOff is null ? null : string.Join(",", config.MustHandOff));

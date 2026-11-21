@@ -3476,6 +3476,8 @@ export interface components {
             actor: null | string;
             runConfig?: null | components["schemas"]["RunConfig"];
             flowId?: null | string;
+            model?: null | string;
+            effort?: null | string;
         };
         CreateWwwRecordRequest: {
             title: string;

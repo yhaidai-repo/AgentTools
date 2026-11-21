@@ -17,7 +17,7 @@ const NO_COMMANDS: BuildCommands = { build: null, test: null };
 
 // What an implementation run works from: the review outcome first; only an approved plan gets the work branch's worktree
 // (the one planning used), seeded with the run's models and the repo's build and test commands.
-export async function prepareImplementation(db: PowerLoomDb, task: ItemRow, target: WorkTarget): Promise<PreparedImplementation> {
+export async function prepareImplementation(db: PowerLoomDb, task: ItemRow, target: WorkTarget, provider: string): Promise<PreparedImplementation> {
   const subject = workSubject(target);
   const outcome = await loadReviewOutcome(db, task, target);
 
@@ -33,7 +33,7 @@ export async function prepareImplementation(db: PowerLoomDb, task: ItemRow, targ
 
   const commands = repoCommands(await readRepoCommandSettings(db, workVault(target)), repo);
 
-  return { subject, outcome, workspace: workWorkspace(repo, target, implementationSeed(implementationModels(task.data), commands)), commands };
+  return { subject, outcome, workspace: workWorkspace(repo, target, implementationSeed(implementationModels(task.data, provider), commands, provider)), commands };
 }
 
 // The repo's commands by its catalogue name (the name agents give may differ in case).

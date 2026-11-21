@@ -1,6 +1,30 @@
 {
-  "source": "Anthropic published API prices ($ per million tokens), as of 2026-06-24. Cache write = 1-hour TTL (2x input), which Claude Code agents use; 5-minute writes cost 1.25x, so budgets slightly over-estimate. OpenAI rows (gpt-6.1-sol, gpt-6-astra): OpenAI's model pages, 2026-10-24, standard tier only (long-context and speed tiers aren't represented); nominal API-equivalent prices for budgets, since runs on the ChatGPT plan aren't charged per token. Override or extend from the host app.",
+  "source": "Anthropic published API prices ($ per million tokens), as of 2026-06-24. Cache write = 1-hour TTL (2x input), which Claude Code agents use; 5-minute writes cost 1.25x, so budgets slightly over-estimate. OpenAI rows (gpt-6.1-sol, gpt-6-astra): OpenAI's model pages, 2026-10-24, standard tier only (long-context and speed tiers aren't represented); nominal API-equivalent prices for budgets, since runs on the ChatGPT plan aren't charged per token. Override or extend from the host app. Rows added 2026-11-21 from the claude-api skill's model table (cached 2026-11-03; the skill is not a published price list): claude-fable-5-2 $8 / $40 with cache reads $0.20; claude-sonnet-5-5 $2 / $10 with cache reads $0.10; claude-haiku-5-5 $0.10 / $0.50 for prompts up to 100K tokens ($0.50 / $2.50 beyond, not represented). Cache writes are 2x input like the other Claude rows. claude-haiku-5-5's cache read is 0.1 x its $0.10 input = $0.01 per MTok: the claude-api skill's shared/prompt-caching.md (Economics) says cache reads cost ~0.1x base input, with exceptions only for Fable and Mythos 5.1 / 5.2 (0.025x) and Opus 5.5 / Sonnet 5.5 (0.05x), and Haiku 5.5 is none of them. Cache writes of the rows above are all the 1-hour TTL (2x input), as the existing rows assume (the skill: 1.25x for the 5-minute TTL, 2x for the 1-hour one).",
   "prices": [
+    {
+      "model": "claude-fable-5-2",
+      "from": "2026-01-01",
+      "inputPerMTok": 8,
+      "outputPerMTok": 40,
+      "cacheReadPerMTok": 0.2,
+      "cacheWritePerMTok": 16
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "from": "2026-01-01",
+      "inputPerMTok": 2,
+      "outputPerMTok": 10,
+      "cacheReadPerMTok": 0.1,
+      "cacheWritePerMTok": 4
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "from": "2026-01-01",
+      "inputPerMTok": 0.1,
+      "outputPerMTok": 0.5,
+      "cacheReadPerMTok": 0.01,
+      "cacheWritePerMTok": 0.2
+    },
     {
       "model": "claude-fable-5-1",
       "from": "2026-01-01",
