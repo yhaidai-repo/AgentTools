@@ -1,5 +1,6 @@
 import { modelCatalog, type CatalogModel } from "@agenttools/config";
 import type { ModelOptionGroup } from "../models/ModelOptionGroup";
+import { modelLabelOf } from "../modelLabel";
 import type { ModelPicker } from "../models/ModelPicker";
 
 const PROVIDER_NAMES: Record<string, string> = { anthropic: "Claude", "openai-codex": "Codex" };
@@ -11,7 +12,7 @@ const AGENT_MODEL = "Agent's model";
 export function modelPickerOf(agentModelByType: Record<string, string>, catalog: CatalogModel[] = modelCatalog()): ModelPicker {
   return {
     groups: groupsOf(catalog),
-    defaultLabels: Object.fromEntries(Object.entries(agentModelByType).map(([type, model]) => [type, `${AGENT_MODEL} (${labelOf(model, catalog)})`])),
+    defaultLabels: Object.fromEntries(Object.entries(agentModelByType).map(([type, model]) => [type, `${AGENT_MODEL} (${modelLabelOf(model, catalog)})`])),
     fallbackLabel: AGENT_MODEL,
   };
 }
@@ -23,8 +24,4 @@ function groupsOf(catalog: CatalogModel[]): ModelOptionGroup[] {
     label: PROVIDER_NAMES[provider] ?? provider,
     options: catalog.filter((entry) => entry.provider === provider).map((entry) => ({ value: entry.model, label: entry.label })),
   }));
-}
-
-function labelOf(model: string, catalog: CatalogModel[]): string {
-  return catalog.find((entry) => entry.model === model)?.label ?? model;
 }

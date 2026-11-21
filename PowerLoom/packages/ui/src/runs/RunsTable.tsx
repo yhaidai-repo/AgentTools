@@ -1,5 +1,6 @@
 import type { RunSubscriptionShare } from "@agenttools/usage";
 import type { RunListRow } from "@powerloom/core";
+import { modelLabelOf } from "@powerloom/core/src/modelLabel";
 import { USAGE_LIMIT_OUTCOME, isFailedOutcome } from "@powerloom/core/src/outcomeRules";
 import Link from "next/link";
 import { AgentTag } from "../components/AgentTag";
@@ -57,7 +58,7 @@ function RunRowView({ row, shares, palette, hrefs }: { row: RunListRow; shares: 
         <div className="row-facts">
           {task && <Link href={hrefs.task(task)}>{task.id}</Link>}
           {run.pbiId && <HrefLink href={hrefs.pbi(run.pbiId)}>PBI-{run.pbiId}</HrefLink>}
-          {run.model && <span>{run.model}{run.promptVersion ? ` · ${run.promptVersion}` : ""}</span>}
+          {run.model && <span>{modelLabelOf(run.model)}{run.promptVersion ? ` · ${run.promptVersion}` : ""}</span>}
           {shares.length > 0 && <span>{shares.map((share) => `${share.label} ${formatSharePercent(share.share)}`).join(" · ")}</span>}
           {run.error && isFailedOutcome(run.outcome) && <span className="text-error run-error" title={run.error}>{run.error}</span>}
           {run.error && run.outcome === USAGE_LIMIT_OUTCOME && <span className="run-error" title={run.error}>{run.error}</span>}
