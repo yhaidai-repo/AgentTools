@@ -124,6 +124,22 @@ describe("the runner's slot status, read without taking a slot", () => {
     assert.equal(await running.takeSessionSlot(), null);
   });
 
+  it("shows a released session slot exactly once across repeated status reads", async () => {
+    const server = serverWithSlots(2);
+    const slot = await server.takeSessionSlot();
+
+    assert.deepEqual(await server.sessionSlotStatus(), await server.sessionSlotStatus());
+    assert.equal((await server.sessionSlotStatus()).freeSlots, 1);
+
+    slot?.release();
+    slot?.release();
+
+    const released = await server.sessionSlotStatus();
+
+    assert.deepEqual(released, { maxParallelRuns: 2, runningTasks: 0, sessionRuns: 0, freeSlots: 2, maintenance: false });
+    assert.deepEqual(await server.sessionSlotStatus(), released);
+  });
+
   it("follow the parallel runs setting at every read: a raised limit frees a slot, one lowered below what runs frees none", async () => {
     let limit = 2;
     const server = new RunnerServer(NOT_USED, NOT_USED, NOT_USED, {} as never, "not used", null, null, async () => limit);

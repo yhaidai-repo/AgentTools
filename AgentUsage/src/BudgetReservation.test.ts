@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { Pool } from "pg";
 import { budgetCost } from "./budgetCost";
 import { BudgetGuard } from "./BudgetGuard";
+import { BudgetReservations } from "./BudgetReservations";
 import { UsageTracker } from "./UsageTracker";
 import { PriceBook } from "./PriceBook";
 import { JsonlUsageStore } from "./stores/JsonlUsageStore";
@@ -57,6 +58,33 @@ test("JSONL uses an explicit reservation only for budgets and retains unknown ac
   const folder = await mkdtemp(join(tmpdir(), "budget-reservation-"));
   t.after(() => rm(folder, { recursive: true, force: true }));
   await checkReservation(new JsonlUsageStore(folder), randomUUID());
+});
+
+test("daily snapshots replace a completed worker's live reservation with its stored cost once", async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), "budget-worker-settlement-"));
+
+  t.after(() => rm(folder, { recursive: true, force: true }));
+
+  const store = new JsonlUsageStore(folder);
+  const ledger = new BudgetReservations();
+  const guard = new BudgetGuard({ perRunUsd: 5, daily: [{ match: { agent: "worker" }, limitUsd: 10 }, { match: {}, limitUsd: 20 }] }, store, ledger);
+  const started = await guard.reserve({ agent: "worker" }, 5);
+  const pending = await guard.snapshot({ agent: "worker" });
+  const record = new UsageTracker("worker-settled", { agent: "worker" }, new PriceBook()).finish({ outcome: "success", turns: 1, usageComplete: true });
+
+  record.costUsd = 0.123456789;
+
+  await store.saveRecord(record);
+  started.reservation?.release();
+
+  const settled = await guard.snapshot({ agent: "worker" });
+  const repeated = await guard.snapshot({ agent: "worker" });
+
+  assert.deepEqual(pending.map((budget) => [budget.spentUsd, budget.reservedUsd]), [[0, 5], [0, 5]]);
+  assert.deepEqual(settled.map((budget) => [budget.spentUsd, budget.reservedUsd]), [[0.123456789, 0], [0.123456789, 0]]);
+  assert.deepEqual(repeated, settled);
+  assert.equal(ledger.count, 0);
+  assert.equal((await store.records({ from: new Date(0), match: { agent: "worker" } })).length, 1);
 });
 
 const url = process.env.AGENT_USAGE_TEST_DATABASE_URL;

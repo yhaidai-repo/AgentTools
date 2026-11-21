@@ -80,6 +80,20 @@ describe("RunObserver budget", () => {
   });
 });
 
+describe("RunObserver exact run threshold", () => {
+  for (const spent of [BUDGET_USD - Number.EPSILON * BUDGET_USD, BUDGET_USD, BUDGET_USD + Number.EPSILON * BUDGET_USD]) {
+    it(`reports and enforces raw spend ${spent} without rounding`, async () => {
+      const observer = observerWith(() => spent, new SubSessionSpend(new PriceBook(), "claude-opus-5-5"));
+
+      await observer.observe(correction(1));
+
+      assert.equal(observer.spentUsd, spent);
+      assert.equal(observer.isBudgetAbort, spent > BUDGET_USD);
+      assert.equal(observer.abort.signal.aborted, spent > BUDGET_USD);
+    });
+  }
+});
+
 describe("RunObserver live spend", () => {
   it("adds booked usage, what finished agent sessions cost and the running sub-agents' estimate", async () => {
     const subSessions = new SubSessionSpend(new PriceBook(), "claude-opus-5-5");
