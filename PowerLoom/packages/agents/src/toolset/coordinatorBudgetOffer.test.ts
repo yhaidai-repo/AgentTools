@@ -73,7 +73,7 @@ describe("execution_budget in a run's tools", () => {
 
       t.after(() => rm(root, { recursive: true, force: true }));
 
-      const integrations = row.grant === undefined ? {} : { [COORDINATOR_TOOLS]: row.grant };
+      const integrations: Record<string, boolean> = row.grant === undefined ? {} : { [COORDINATOR_TOOLS]: row.grant };
       const agent = { ...plannerWith(integrations), skills: row.skills, canStartAgents: row.canStartAgents };
       const { toolset, tools } = await workerRun(agent, root);
 
