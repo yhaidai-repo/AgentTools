@@ -41,12 +41,22 @@ function AgentTurn({ turn, hrefs }: { turn: RunAgentSessionView; hrefs: RunHrefs
         {turn.isFollowUp && <span className="file-meta">next message</span>}
         <span className="agent-turn-status">{statusOf(turn)}</span>
         {turn.error && <span className="agent-turn-error">{turn.error}</span>}
+        {isEmptyAnswer(turn) && <span className="file-meta">empty answer</span>}
         <span className="item-state">{costOf(turn.costUsd)}</span>
       </div>
       <TurnText label="Message" preview={turn.message}><div className="text-block">{turn.message}</div></TurnText>
-      {turn.fullAnswer && <TurnText label="Answer" preview={turn.answer ?? ""}><MarkdownBlock text={turn.fullAnswer} /></TurnText>}
+      <TurnAnswer turn={turn} />
     </li>
   );
+}
+
+// The worker's answer once it wrote one with text; a blank answer is named in the message's facts instead of opening on nothing.
+function TurnAnswer({ turn }: { turn: RunAgentSessionView }) {
+  if (turn.fullAnswer === null || isEmptyAnswer(turn)) {
+    return null;
+  }
+
+  return <TurnText label="Answer" preview={turn.answer ?? ""}><MarkdownBlock text={turn.fullAnswer} /></TurnText>;
 }
 
 // A message or an answer: its first lines until opened, then all of it. Native details, so the mouse and the keyboard both open it.
@@ -76,6 +86,10 @@ function conversationsOf(sessions: readonly RunAgentSessionView[]): RunAgentSess
 
 function dotOf(turn: RunAgentSessionView): string {
   return turn.fullAnswer === null ? outcomeDot(turn.outcome) : "ok";
+}
+
+function isEmptyAnswer(turn: RunAgentSessionView): boolean {
+  return turn.fullAnswer !== null && turn.fullAnswer.trim() === "";
 }
 
 // The answer's own status once there is one; before that how the worker's run stands.

@@ -87,6 +87,7 @@ export { toneClass } from "./lib/tone";
 export { OutcomePills } from "./runs/OutcomePills";
 export { RerunForm } from "./runs/RerunForm";
 export { RerunTaskButton } from "./runs/RerunTaskButton";
+export { RunAgentSessions } from "./runs/RunAgentSessions";
 export { RunDetail } from "./runs/RunDetail";
 export { RunRerun } from "./runs/RunRerun";
 export { RunsTable } from "./runs/RunsTable";
