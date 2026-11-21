@@ -7,7 +7,9 @@ import type { ReadLog } from "../evidence/ReadLog";
 import { checkedForm } from "../forms/checkedForm";
 import { stepInput } from "../humanTasks/humanTaskTool";
 import { normalizeNotePath } from "../techWriter/notePaths";
-import { taskFieldsInput, taskProblems } from "../taskCreation/createTaskTool";
+import { MODEL_ADVICE, taskFieldsInput, taskProblems } from "../taskCreation/createTaskTool";
+import { joinNote, type JoinGuard } from "../taskCreation/joinNote";
+import { chosenRunModel, runModelProblems } from "../taskCreation/runModelData";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { TaskCreationLimits } from "../taskCreation/models/TaskCreationLimits";
 import type { TaskTarget } from "../taskCreation/models/TaskTarget";
@@ -38,7 +40,7 @@ type Input = z.infer<z.ZodObject<ReturnType<typeof inputShape>>>;
 // The one hand-off tool every agent gets (user decision 2026-10-28): it hands work on to an agent task type the config
 // allows or to a person (a human task or a question), with a package and what it asks. The run's commit creates the
 // item, records the hand-off and the dependency; the task's settlement follows the intent.
-export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard): ToolDefinition<any> {
+export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard, joinGuard?: JoinGuard): ToolDefinition<any> {
   const targets = allowedTargets(canAssign);
   const handOff = async (input: Input, isLive: boolean) => {
     const form = checkedForm(input.form);
@@ -48,9 +50,9 @@ export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], gua
     }
 
     const task = toCreatedTask(input, form.value);
-    const problems = [...(isLive ? earlierItemProblems(input) : []), ...handoffProblems(input, tasks.length), ...assigneeProblems(task.assignee, targets), ...taskProblems(task, tasks, readLog, limits), ...await loopProblems(task, tasks, loopGuard)];
+    const problems = [...(input.to === PERSON ? [] : runModelProblems(input)), ...(isLive ? earlierItemProblems(input) : []), ...handoffProblems(input, tasks.length), ...assigneeProblems(task.assignee, targets), ...taskProblems(task, tasks, readLog, limits), ...await loopProblems(task, tasks, loopGuard)];
 
-    return noteCreatedTask(task, problems, tasks, guard);
+    return noteCreatedTask(task, problems, tasks, guard, await joinNote(task, joinGuard));
   };
 
   return defineTool({
@@ -107,6 +109,7 @@ function describeTool(targets: TaskTarget[]): string {
     ...agents,
     `A question to a person is short and templated: goal is the question (1-2 sentences, at most ${ITEM_TEXT_LIMITS.question} characters), reason is why it matters (at most ${ITEM_TEXT_LIMITS.why}), options are short (at most ${ITEM_TEXT_LIMITS.option} each) with recommended naming one. Put the background in the package: the person sees it collapsed as Context under the question. A longer question is refused with the field to shorten.`,
     "Chain: hand a review to a person, then the next agent with depends_on: [\"new:<n>\"] of that review; it starts only as the gate allows.",
+    `For an agent receiver: ${MODEL_ADVICE}`,
     "The receiver waits only for depends_on (what you made in this run) and blocked_by (items from before your run it truly can't start without). Items it should read, such as an open question you mention, go in package.items: they hold nothing.",
     `Example: ${EXAMPLE}`,
   ].join("\n");
@@ -151,6 +154,7 @@ function toCreatedTask(input: Input, form: AnswerForm | null): CreatedTask {
     steps: stepsOf(input),
     form: formOf(input, form),
     docPath: input.doc_path === null ? null : normalizeNotePath(input.doc_path),
+    runModel: input.to === PERSON ? null : chosenRunModel(input),
     handoff: { intent: input.intent, gate: input.gate, package: { body: input.package.body, refs: { results: input.package.results, items: input.package.items, notes: input.package.notes } } },
   };
 }

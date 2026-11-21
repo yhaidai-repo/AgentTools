@@ -6,6 +6,26 @@ import { followUpDependsOn, followUpItem } from "./refinementFollowUp";
 
 const RUN = { pbiId: 30474, runId: 1438, taskId: "RT-30474-001" };
 
+describe("refinement follow-up's model", () => {
+  const open = { ...RUN, userItemIds: ["Q-30474-001"], agentItemIds: [], planningQueued: false };
+
+  it("takes the model chosen for the run's own task, and none when it has none", () => {
+    const withModel = followUpItem({ ...open, runModel: { model: "gpt-6.1-sol", effort: "low" } }, "better-refinement") as Record<string, any>;
+    const without = followUpItem(open, "better-refinement") as Record<string, any>;
+
+    assert.deepEqual(withModel.data.runModel, { model: "gpt-6.1-sol", effort: "low" });
+    assert.equal("runModel" in without.data, false);
+  });
+
+  it("reads the model off the run's task data, and none off data that can't be read", () => {
+    const tasks = [{ assignee: "user" }] as CreatedTask[];
+
+    assert.deepEqual(followUpOf({ id: RUN.taskId, pbiId: RUN.pbiId, data: { runModel: { model: "claude-haiku-5-5" } } }, RUN.runId, tasks, ["Q-1"]).runModel, { model: "claude-haiku-5-5" });
+    assert.equal(followUpOf({ id: RUN.taskId, pbiId: RUN.pbiId, data: { runModel: { model: "" } } }, RUN.runId, tasks, ["Q-1"]).runModel, null);
+    assert.equal(followUpOf({ id: RUN.taskId, pbiId: RUN.pbiId }, RUN.runId, tasks, ["Q-1"]).runModel, null);
+  });
+});
+
 describe("refinement follow-up", () => {
   it("waits for the user's items and the run's research when the run handed work to the user", () => {
     const dependsOn = followUpDependsOn({ ...RUN, userItemIds: ["Q-30474-001", "HT-30474-002"], agentItemIds: ["AT-30474-001"], planningQueued: false });

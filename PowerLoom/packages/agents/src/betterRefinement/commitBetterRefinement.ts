@@ -1,3 +1,4 @@
+import { runModelOf } from "@powerloom/core";
 import type { RunOutput } from "../outputs/models/RunOutput";
 import { pagesOutput } from "../relevantPages";
 import { followUpItem } from "../refinement/refinementFollowUp";
@@ -16,7 +17,7 @@ type Refinement = NonNullable<BetterRefinementDraft["refinement"]>;
 // repo confirmation, the follow-up refinement when it handed work to the user (not after a budget stop: the user Re-runs that),
 // handed on to with a continue hand-off, the recommended skills (they replace the PBI's list only until the user saved one) and the pages.
 export function refinementOutputs(
-  task: { id: string; pbiId: number; vault: string },
+  task: { id: string; pbiId: number; vault: string; data?: unknown },
   runId: number,
   draft: { refinement: Refinement; pages: BetterRefinementDraft["pages"] },
   created: { tasks: CreatedTask[]; taskIds: string[] },
@@ -41,10 +42,10 @@ function refinementPayload(pbiId: number, refinement: Refinement, docsRead: stri
 }
 
 // `taskIds` are the created tasks' ids (or `new:<n>` while PowerLoom has not numbered them), in the order of `tasks`.
-export function followUpOf(task: { id: string; pbiId: number }, runId: number, tasks: CreatedTask[], taskIds: string[]): RefinementFollowUp & { taskId: string } {
+export function followUpOf(task: { id: string; pbiId: number; data?: unknown }, runId: number, tasks: CreatedTask[], taskIds: string[]): RefinementFollowUp & { taskId: string } {
   const idsFor = (assignee: string) => taskIds.filter((_, index) => tasks[index].assignee === assignee);
 
-  return { pbiId: task.pbiId, runId, taskId: task.id, userItemIds: idsFor(USER), agentItemIds: idsFor("research"), planningQueued: tasks.some((created) => created.assignee === "planning") };
+  return { pbiId: task.pbiId, runId, taskId: task.id, userItemIds: idsFor(USER), agentItemIds: idsFor("research"), planningQueued: tasks.some((created) => created.assignee === "planning"), runModel: runModelOf(task.data ?? null) };
 }
 
 // A blocker names its task as new:<n> until the commit numbers it; both the details and the readable dependencies get the id.

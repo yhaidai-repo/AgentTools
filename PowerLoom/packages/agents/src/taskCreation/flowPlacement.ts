@@ -1,4 +1,4 @@
-import { approvalOf, assigneeOfAgent, callNodeFor, callRound, flowRunConfigOf, loopOfNode, readExecutionSnapshot, type FlowAgentNode, type ExecutionSnapshot } from "@powerloom/core";
+import { approvalOf, assigneeOfAgent, callNodeFor, callRound, flowRunConfigOf, loopOfNode, readExecutionSnapshot, readExecutionTargetModel, type FlowAgentNode, type ExecutionSnapshot, type RunModel } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import { inheritedRound } from "./taskFlowData";
 import { nodeKeyOf } from "./flowCalls";
@@ -31,10 +31,11 @@ export async function flowSpecOf(db: PowerLoomDb, context: TaskCommitContext, ta
     return { spec: null };
   }
 
-  const notNodeData = inheritedRound(context);
+  const model = await inheritedModelData(db, context, task, flow.flowExecutionId);
+  const notNodeData = { ...inheritedRound(context), ...model.notNode };
 
   if (target.scope === "global") {
-    return { spec: { joins: false, nodeKey: "", predecessorKeys: [], approvalFromTaskId: null, nodeAssignee: assigneeOfAgent(node.agent), nodeData: {}, notNodeData } };
+    return { spec: { joins: false, nodeKey: "", predecessorKeys: [], approvalFromTaskId: null, nodeAssignee: assigneeOfAgent(node.agent), nodeData: model.node, notNodeData } };
   }
 
   const { round, refusal } = callRound(snapshot.definition, flow.flowNodeId, node.id, flow.flowRound ?? 1);
@@ -53,10 +54,22 @@ export async function flowSpecOf(db: PowerLoomDb, context: TaskCommitContext, ta
       predecessorKeys: predecessorKeys(snapshot, flow.flowExecutionId, flow.flowNodeId, node.id, round),
       approvalFromTaskId: asksApproval ? context.parentTaskId : null,
       nodeAssignee: assigneeOfAgent(node.agent),
-      nodeData: nodeMarkers(snapshot, node, flow.flowExecutionId, round, task),
+      nodeData: { ...nodeMarkers(snapshot, node, flow.flowExecutionId, round, task), ...model.node },
       notNodeData,
     },
   };
+}
+
+// A task placed in a flow without a model of its creator's inherits the execution's target task's, as a node's task, so a cheap choice made
+// for one step doesn't travel down the flow or into a loop's next round; a task the flow doesn't take as a node's keeps the creating task's.
+async function inheritedModelData(db: PowerLoomDb, context: TaskCommitContext, task: CreatedTask, executionId: string): Promise<{ node: { runModel?: RunModel }; notNode: { runModel?: RunModel } }> {
+  if (task.runModel) {
+    return { node: {}, notNode: {} };
+  }
+
+  const target = await readExecutionTargetModel(db, executionId);
+
+  return { node: target ? { runModel: target } : {}, notNode: context.runModel ? { runModel: context.runModel } : {} };
 }
 
 // The node's other required predecessors: the node waits for their tasks (fan-in). A predecessor in the node's own loop is the one of the node's round.
