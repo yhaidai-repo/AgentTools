@@ -152,7 +152,7 @@ export class PlanWriter implements RunWriter {
     const repo = await workRepo(deps.db, target, task);
     const vault = workVault(target);
     const commands = repo ? repoCommands(await readRepoCommandSettings(deps.db, vault), repo) : NO_COMMANDS;
-    const workspace = repo ? workWorkspace(repo, target, planningSeed(context, commands)) : null;
+    const workspace = repo ? workWorkspace(repo, target, planningSeed(context, commands, this.context.agent.model.provider)) : null;
 
     return { context, workspace, contentHash: workContentHash(target), subject: workSubject(target), repo, vault, commands };
   }

@@ -363,6 +363,21 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await host.Host.PostJson(new { }, $"/api/flow-executions/{taken.Id}/cancel").Receive<FlowExecutionView>();
     }
 
+    // The model a person chose (data.runModel) is not one of the claim's markers, so the claim rewrites runConfig and leaves the model.
+    [Fact]
+    public async Task A_flows_claim_keeps_the_model_its_task_was_created_with()
+    {
+        var flow = await SaveFlowAsync("Held with a model", Linear(Builder));
+        var held = await CreateForFlowAsync(flow.Id, "gpt-6.1-sol");
+
+        await RunAsync(flow.Id, TaskTarget(held));
+
+        var claimed = JsonDocument.Parse((await LoadTaskAsync(held)).Data!).RootElement;
+
+        Assert.Equal("gpt-6.1-sol", claimed.GetProperty("runModel").GetProperty("model").GetString());
+        Assert.True(claimed.TryGetProperty("runConfig", out _));
+    }
+
     // New task → Create and run: the task is created for the flow's first agent and blocked, so no dispatch runs it; the flow's
     // start claims it (open, hold cleared, markers set). The hold only keeps the dispatcher off, so another flow's start takes it too.
     [Fact]
@@ -965,9 +980,9 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.AsNoTracking().SingleAsync(item => item.Id == id);
     }
 
-    private async Task<string> CreateForFlowAsync(string flowId)
+    private async Task<string> CreateForFlowAsync(string flowId, string? model = null)
     {
-        var request = new CreateTaskRequest(PowerLoomHost.Vault, "research", "Write the report", "Describe the report", null, null, null, FlowId: flowId);
+        var request = new CreateTaskRequest(PowerLoomHost.Vault, "research", "Write the report", "Describe the report", null, null, null, FlowId: flowId, Model: model);
         var created = await host.Host.PostJson(request, "/api/tasks").Receive<CreatedTask>();
 
         return created!.Id;

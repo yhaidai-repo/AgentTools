@@ -8702,6 +8702,18 @@
               "null",
               "string"
             ]
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "effort": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -6,4 +6,6 @@ export interface ModelPrice {
   outputPerMTok: number;
   cacheReadPerMTok: number;
   cacheWritePerMTok: number;
+  /** Names a field whose number is a stand-in until the real price is entered; a priced catalog model must have none. */
+  placeholder?: keyof ModelPrice;
 }

@@ -67,7 +67,12 @@ public static class CreateTaskEndpoint
         if (pbiProblem is not null)
             return Outcome<NewTask>.Failure(pbiProblem);
 
-        return Outcome<NewTask>.Success(new NewTask(request.Vault, (request.Type ?? "").Trim(), request.Title ?? "", request.Description ?? "", pbiId, request.Repos ?? [], RunConfig: request.RunConfig, CreatedBy: CreatedByOf(request)));
+        var modelProblem = RunModels.ProblemOf(request.Model, request.Effort);
+
+        if (modelProblem is not null)
+            return Outcome<NewTask>.Failure(Problem.Invalid(modelProblem));
+
+        return Outcome<NewTask>.Success(new NewTask(request.Vault, (request.Type ?? "").Trim(), request.Title ?? "", request.Description ?? "", pbiId, request.Repos ?? [], RunConfig: request.RunConfig, CreatedBy: CreatedByOf(request), RunModel: RunModels.Of(request.Model, request.Effort)));
     }
 
     // The task form acts as "human"; any other actor (a chat, an agent) made the task through task_create.

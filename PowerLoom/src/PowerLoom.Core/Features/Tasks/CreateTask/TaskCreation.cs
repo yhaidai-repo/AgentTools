@@ -217,6 +217,9 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         if (task.RunConfig is not null)
             data[RunConfigs.Key] = RunConfigs.ToElement(task.RunConfig);
 
+        if (task.RunModel is not null)
+            data[RunModels.Key] = RunModels.ToElement(task.RunModel);
+
         if (task.HeldFor is not null)
             data[FlowTasks.HeldFor] = task.HeldFor.FlowId;
 

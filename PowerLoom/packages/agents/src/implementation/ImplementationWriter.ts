@@ -177,7 +177,7 @@ export class ImplementationWriter implements RunWriter {
 }
 
 async function prepareFromDb(context: TaskContext, task: ItemRow): Promise<PreparedImplementation> {
-  return prepareImplementation(context.deps.db, task, await loadWorkTarget(context.deps, task));
+  return prepareImplementation(context.deps.db, task, await loadWorkTarget(context.deps, task), context.agent.model.provider);
 }
 
 // The run's planning task (the changes handed back) and its person's hand-over task.
