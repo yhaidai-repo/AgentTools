@@ -25,14 +25,29 @@ public static class RunModels
 
     public static JsonElement ToElement(RunModel model) => JsonSerializer.SerializeToElement(model, Json);
 
-    // The model a task's data holds, as stored, for a copy of the task (a start over) to carry; null for a task without one.
+    // The model a task's data holds, as stored, for a copy of the task (a start over) or a step made for it to carry; null for a task without
+    // one, and for one the reader (packages/core runModelOf) couldn't read either: a model with a name, and an effort only of the known ones.
     public static JsonElement? StoredIn(string? data)
     {
         if (string.IsNullOrWhiteSpace(data))
             return null;
 
         using var document = JsonDocument.Parse(data);
+        var root = document.RootElement;
 
-        return document.RootElement.TryGetProperty(Key, out var stored) && stored.ValueKind == JsonValueKind.Object ? stored.Clone() : null;
+        if (root.ValueKind != JsonValueKind.Object)
+            return null;
+
+        return root.TryGetProperty(Key, out var stored) && IsReadable(stored) ? stored.Clone() : null;
     }
+
+    private static bool IsReadable(JsonElement stored)
+    {
+        if (stored.ValueKind != JsonValueKind.Object || !HasText(stored, "model"))
+            return false;
+
+        return !stored.TryGetProperty("effort", out var effort) || (effort.ValueKind == JsonValueKind.String && Efforts.Contains(effort.GetString()));
+    }
+
+    private static bool HasText(JsonElement element, string name) => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString());
 }

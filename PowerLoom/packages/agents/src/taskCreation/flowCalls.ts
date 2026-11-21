@@ -48,6 +48,28 @@ function loopConflictOf(definition: FlowDefinition, flow: FlowMarkers, nodeId: s
   return call === "on" && earlier.includes("back") ? `You already handed back to the loop's first step in this run: you can't hand on to "${nodeId}" as well. Choose one.` : null;
 }
 
+/**
+ * The open task a call of `kind` from the creating task would join instead of creating one (a node's task that is still open, as
+ * ItemPlacement decides it when the run commits), for the tool to say that the model it was given can't apply; null when the call
+ * makes a new task, or the run isn't in a flow. Read-only: PowerLoom decides again under the node's lock.
+ */
+export async function joinedOpenTaskOf(db: PowerLoomDb, flow: FlowMarkers | null | undefined, kind: string): Promise<string | null> {
+  const snapshot = flow ? await readExecutionSnapshot(db, flow.flowExecutionId) : null;
+  const node = flow && snapshot ? callNodeFor(snapshot.definition, flow.flowNodeId, kind) : null;
+
+  if (!flow || !snapshot || !node) {
+    return null;
+  }
+
+  const { round } = callRound(snapshot.definition, flow.flowNodeId, node.id, flow.flowRound ?? 1);
+  const result = await db.execute(sql`select id, status from local_item where data->>'key' = ${nodeKeyOf(flow.flowExecutionId, node.id, round)}`);
+  const [existing] = result.rows as { id: string; status: string }[];
+
+  return existing && OPEN_STATUSES.includes(existing.status) ? existing.id : null;
+}
+
+const OPEN_STATUSES = ["open", "in-progress", "blocked"];
+
 export function nodeKeyOf(executionId: string, nodeId: string, round: number | null = null): string {
   return flowTaskKey(executionId, nodeId, round);
 }

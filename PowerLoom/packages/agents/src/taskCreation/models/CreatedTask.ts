@@ -1,4 +1,4 @@
-import type { AnswerForm, HumanTaskStep } from "@powerloom/core";
+import type { AnswerForm, HumanTaskStep, RunModel } from "@powerloom/core";
 import type { Evidence } from "../../models/Evidence";
 import type { HandoffDraft } from "./HandoffDraft";
 import type { TaskEffort } from "./TaskEffort";
@@ -32,4 +32,6 @@ export interface CreatedTask {
   docPath: string | null;
   /** What hand_off asks of the item; null for create_task's plain tasks. */
   handoff: HandoffDraft | null;
+  /** The model its creator chose for the child (`data.runModel`); left out or null: the child takes the creating task's, if it has one. */
+  runModel?: RunModel | null;
 }

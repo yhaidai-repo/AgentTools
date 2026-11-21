@@ -1,5 +1,6 @@
 import { ANY_AGENT, type NewHandoff } from "@powerloom/core";
 import { handoffRowOf } from "../taskCreation/commitCreatedTasks";
+import { runModelData } from "../taskCreation/runModelData";
 import type { RefinementFollowUp } from "./models/RefinementFollowUp";
 
 const TITLE = "Refine the PBI again with the answers";
@@ -20,7 +21,7 @@ export function followUpItem(followUp: RefinementFollowUp & { taskId: string }, 
 
   return {
     prefix: "RT", pbiId: followUp.pbiId, kind: "refinement", vault: null, parentId: null, title: TITLE, status: "open", assignee: ANY_AGENT, body: `Starts once ${dependsOn.join(", ")} are closed: rerun refinement with their answers.`,
-    data: { dependsOn }, output: true, createdByRun: true, attach: { kind: "refinement", excludeTaskId: followUp.taskId }, handoff: handoffRowOf(followUpHandoff(followUp, agent, dependsOn)),
+    data: { dependsOn, ...runModelData(followUp, { runModel: null }) }, output: true, createdByRun: true, attach: { kind: "refinement", excludeTaskId: followUp.taskId }, handoff: handoffRowOf(followUpHandoff(followUp, agent, dependsOn)),
   };
 }
 

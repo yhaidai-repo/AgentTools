@@ -12,8 +12,11 @@ import type { TaskCreationLimits } from "./models/TaskCreationLimits";
 import type { TaskTarget } from "./models/TaskTarget";
 import { USER, allowedTargets, assigneeProblems, targetOf } from "./taskTargets";
 import { loopProblems, type LoopGuard } from "./loopProblems";
+import { joinNote, type JoinGuard } from "./joinNote";
+import { chosenRunModel, runModelInput, runModelProblems } from "./runModelData";
 
 const NEW_TASK = /^new:(\d+)$/;
+export const MODEL_ADVICE = "Unless you set model (and model_effort) the child inherits one: the model of the task you are running, and inside a flow the model of the flow's target task. Pick it from how complex the child's work is, as your skill or prompt says (a cheaper model for simple, mechanical work), and leave it out to inherit. A model outside the catalog is refused with the valid ids.";
 const ITEM_ID = /^[A-Z]{1,3}-\d+(-\d+)?$/;
 
 const EXAMPLE = JSON.stringify({
@@ -34,7 +37,7 @@ type Input = z.infer<z.ZodObject<ReturnType<typeof inputShape>>>;
 // Plain task creation (chaining v2): work for another agent, among the task types the agent's config lets it create; any
 // agent that handles the type takes it. Nothing waits for it: handing work on, to an agent or a person, is hand_off's
 // (user decision 2026-10-28). Tasks are only noted here; the run's commit writes them.
-export function createTaskTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard): ToolDefinition<any> {
+export function createTaskTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard, joinGuard?: JoinGuard): ToolDefinition<any> {
   const targets = allowedTargets(canAssign);
 
   return defineTool({
@@ -45,9 +48,9 @@ export function createTaskTool(canAssign: string[], tasks: CreatedTask[], guard:
     handler: async (input: Input) => {
       const task = toCreatedTask(input);
 
-      const problems = [...assigneeProblems(task.assignee, targets), ...taskProblems(task, tasks, readLog, limits), ...await loopProblems(task, tasks, loopGuard)];
+      const problems = [...runModelProblems(input), ...assigneeProblems(task.assignee, targets), ...taskProblems(task, tasks, readLog, limits), ...await loopProblems(task, tasks, loopGuard)];
 
-      return noteCreatedTask(task, problems, tasks, guard);
+      return noteCreatedTask(task, problems, tasks, guard, await joinNote(task, joinGuard));
     },
     replayOnResume: true,
   });
@@ -74,6 +77,7 @@ export const taskFieldsInput = {
   evidence: evidenceInput,
   blocking: z.boolean().describe("true when the PBI can't be developed until it is closed"),
   depends_on: z.array(z.string()).default([]).describe("Item ids, or new:<n> for a task you created earlier in this run, that must close first"),
+  ...runModelInput,
 };
 
 function describeTool(targets: TaskTarget[], limits: TaskCreationLimits): string {
@@ -84,6 +88,7 @@ function describeTool(targets: TaskTarget[], limits: TaskCreationLimits): string
     "Task types (picked up by any agent taking that type):",
     ...agents,
     "Give the problem and its evidence, not your guess. Name what it depends on, and mark it blocking when the PBI can't be developed without it.",
+    MODEL_ADVICE,
     `Yours would be depth ${limits.depth + 1} of ${limits.maxDepth}; at most ${limits.maxPerRun} agent tasks per run.`,
     `Example: ${EXAMPLE}`,
   ].join("\n");
@@ -107,6 +112,7 @@ function toCreatedTask(input: Input): CreatedTask {
     form: null,
     docPath: input.doc_path === null ? null : normalizeNotePath(input.doc_path),
     handoff: null,
+    runModel: chosenRunModel(input),
   };
 }
 

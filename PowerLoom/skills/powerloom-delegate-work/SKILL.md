@@ -59,7 +59,7 @@ Use the first row whose tools you have.
 | Claude desktop app | `start_session`: `context: "fresh"`, `prompt`, `background` | `model`, `effort` | `use_worktree: true`, `source_branch` | The app wakes you when it ends; `SendMessage` to its session |
 | Claude Code | `Agent` | `model` (`sonnet`, `haiku`) | `isolation: "worktree"` | Its final message; `SendMessage` to continue it |
 | Codex | `spawn_agent`: `task_name`, `message`, `fork_turns: "none"` | `model`, `reasoning_effort` | None built in: run `git worktree add` yourself and name the path in `message` | `wait_agent`; `followup_task` or `send_message` |
-| PowerLoom run | `hand_off` or `create_task`, to an agent you may assign | Set in that agent's Config, not per call | Its own run | The task's result |
+| PowerLoom run | `hand_off` or `create_task`, to an agent you may assign | `model` and `model_effort` on the call, from the tier table's Claude or Codex ids; leave them out to inherit (inside a flow, the flow's target task's model; elsewhere your task's); an explicit model stays with that child | Its own run | The task's result |
 
 The brief stays short. It points to the plan's section and rules, and adds the base, what "done" means and any corrections to the
 plan; the plan is not retold.

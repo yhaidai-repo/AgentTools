@@ -58,7 +58,7 @@ public static class FlowTaskData
 
     public static string PrefixOf(string kind) => AgentStages.PbiPrefixOf(kind) ?? (Prefixes.TryGetValue(kind, out var prefix) ? prefix : CustomPrefix);
 
-    public static string Serialize(FlowExecution execution, FlowNodeInput node, RunConfig runConfig, IReadOnlyList<string> dependsOn, IReadOnlyList<string> repos, int? round = null)
+    public static string Serialize(FlowExecution execution, FlowNodeInput node, RunConfig runConfig, IReadOnlyList<string> dependsOn, IReadOnlyList<string> repos, int? round = null, JsonElement? runModel = null)
     {
         var data = Markers(execution, node, runConfig, round);
 
@@ -68,6 +68,9 @@ public static class FlowTaskData
 
         if (repos.Count > 0)
             data[Repos] = repos;
+
+        if (runModel is not null)
+            data[RunModels.Key] = runModel;
 
         return JsonSerializer.Serialize(data, Json);
     }
