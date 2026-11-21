@@ -29,6 +29,7 @@ import { READ_LOCAL_BRANCHES_INTEGRATION } from "./betterReview/readLocalBranche
 import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
 import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesTool";
+import { COORDINATOR_TOOLS_INTEGRATION } from "./coordinator/coordinatorTools";
 
 // The switches Config offers every agent (and the owned ones of the system agents): see AGENT_DEFAULTS for who has which on.
 // Outside systems PowerLoom can give an agent tools for, and PowerLoom's own grants; each one is switched on per agent in
@@ -127,6 +128,12 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: READ_CODE_RULES_INTEGRATION,
     label: "Read code rules",
     description: "The agent may read the vault's code rules with read_code_rules: the active rules of the repos it works on and the vault's global ones, by category, with examples; narrowed by category or by a file's path. Better Review, planning and implementation have it on by default and read the rules before they review, plan or code; give it to any other agent that works on code.",
+  },
+  // Coordinator tools are a grant of their own: starting agents (Agents it may start) and a skill's instructions are separate.
+  {
+    key: COORDINATOR_TOOLS_INTEGRATION,
+    label: "Coordinator tools",
+    description: "The agent may read the budget its run works within with execution_budget: its run's turns (approximate) and budget, its own and the shared daily budget (spent, reserved by runs in progress, limit, remaining) and the runner's free parallel slots. It sees budgets and changes none of them; the limits stay enforced as before. Starting agents (Agents it may start) and a coordinator skill's instructions are separate: switch those on apart.",
   },
   // An agent-specific output tool belongs to the system agent that owns it (user decisions 2026-10-28 and 2026-10-29,
   // replacing 2026-10-22: granted like readers): always on there, offered to no other agent.

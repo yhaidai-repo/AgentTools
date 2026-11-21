@@ -55,7 +55,9 @@ import { createGitHubReadTools, GITHUB_READ_INTEGRATION } from "../github/github
 import { createGitHubWriteTools, GITHUB_WRITE_INTEGRATION } from "../github/githubWriteTools";
 import { GitHubWorkspace } from "../github/GitHubWorkspace";
 import { createGoogleDriveTools, GOOGLE_DRIVE_INTEGRATION } from "../googleDrive/googleDriveTools";
-import { createAgentDocTools, outsideAccessContext } from "../stage";
+import { createAgentDocTools, dailyGuard, outsideAccessContext } from "../stage";
+import { COORDINATOR_TOOLS_INTEGRATION, createCoordinatorTools } from "../coordinator/coordinatorTools";
+import type { CoordinatorSources } from "../coordinator/models/CoordinatorSources";
 import { EVERY_AGENT, assignableTypes, flowMarkersOf, runConfigOf, runRef, type RunHandoff } from "@powerloom/core";
 import { addRunOutputs } from "../tasks/runOutputs";
 import { closedItemsOf } from "../tasks/waiting";
@@ -337,7 +339,16 @@ export class AgentToolset {
       { source: grantSource(agent, ADO_INTEGRATION), tools: createAdoTools(deps, agent, access) },
       { source: EVERY_AGENT, tools: createFetchDocumentTools(this.webDocuments, this.webPages) },
       { source: grantSource(agent, POWERLOOM_WEB_INTEGRATION), tools: [...createReadWebPageTools(agent, this.webPages), ...createWebSearchTools(deps, agent, access)] },
+      { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinatorTools(agent, () => this.coordinatorSources()) },
     ];
+  }
+
+  // What execution_budget reads, built only for an agent its Config grants it: the agent's and the shared daily budgets over
+  // the usage store and the runner's reservations, the run's use of the limits it is held to, and the runner's slots.
+  private coordinatorSources(): CoordinatorSources {
+    const { deps, agent, global } = this.context;
+
+    return { guard: dailyGuard(deps, agent, global), agentId: agent.id, use: () => this.use(), slots: deps.agentSessionSlots ?? undefined };
   }
 
   // The vault's catalog of enabled repos: what open_repo can add, and what refinement names in its repos.
