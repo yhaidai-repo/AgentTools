@@ -22,7 +22,8 @@ function runView(runId: number, agent: string, taskId: string, taskTitle: string
 }
 
 // The execution's runs, oldest first: RUN-5 and RUN-10 worked on XT-1 (RUN-10, the newest, is the one Results shows), RUN-20 on XT-2.
-const RUNS = [runView(5, "coordinator", "XT-1", "Plan the export"), runView(10, "coordinator", "XT-1", "Plan the export"), runView(20, "developer", "XT-2", "Build the export")];
+const PLAN = runView(10, "coordinator", "XT-1", "Plan the export");
+const RUNS = [runView(5, "coordinator", "XT-1", "Plan the export"), PLAN, runView(20, "developer", "XT-2", "Build the export")];
 
 const CUT_OFF_QUESTION = ["Is the cut-off 30 days?", "Check OrderArchiver and the refund rules.", "Message ends here: MESSAGE-TAIL-11"].join("\n");
 const CUT_OFF_ANSWER = ["Yes, 30 days.", "", "OrderArchiver keeps an order 30 days after its expiry.", "", "Answer ends here: ANSWER-TAIL-11"].join("\n");
@@ -43,6 +44,21 @@ const SESSION_ROWS = [
   sessionRow(21, 20, { stage: "tester", input: wrapSessionMessage("developer", "Test the export."), body: "All green: TESTER-ANSWER-21" }),
 ];
 
+// A busier execution: RUN-10 held two separate sessions with a reviewer (11 then 13, and 14 then 15) and one with a planner (12); RUN-20 held one
+// with a reviewer of its own (21 then 23) and sent a message continuing RUN-10's session (24); RUN-30 asked nobody.
+const BUSY_RUNS = [...RUNS, runView(30, "tester", "XT-3", "Test the export")];
+const BUSY_ROWS = [
+  sessionRow(6, 5),
+  sessionRow(11, 10),
+  sessionRow(12, 10, { stage: "planner" }),
+  sessionRow(13, 10, { continuesRunId: 11 }),
+  sessionRow(14, 10),
+  sessionRow(15, 10, { continuesRunId: 14 }),
+  sessionRow(21, 20),
+  sessionRow(23, 20, { continuesRunId: 21 }),
+  sessionRow(24, 20, { continuesRunId: 11 }),
+];
+
 const usage = { records: async () => [{ runId: "11", costUsd: 0.04 }, { runId: "12", costUsd: 0 }] } as unknown as UsageStore;
 
 function dbReturning(rows: readonly Record<string, unknown>[]): PowerLoomDb {
@@ -51,13 +67,20 @@ function dbReturning(rows: readonly Record<string, unknown>[]): PowerLoomDb {
   return builder as unknown as PowerLoomDb;
 }
 
-// The page's two sections for these runs, loaded as the page loads them, with the version `chosen` named in the page's address.
-async function executionSections(rows: readonly Record<string, unknown>[], runs: readonly RunView[] = RUNS, chosen?: string): Promise<string[]> {
+// The page's Results and Coordination for these runs, loaded as the page loads them, with the version `chosen` named in the page's address.
+async function executionPage(rows: readonly Record<string, unknown>[], runs: readonly RunView[] = RUNS, chosen?: string): Promise<string> {
   const coordination = await loadExecutionCoordination(dbReturning(rows), usage, runs);
   const tasks = [...runsByTask(runs)].map(([taskId, taskRuns]) => ({ taskId, runs: taskRuns, sets: [] }));
-  const html = renderToStaticMarkup(createElement(ExecutionResultsContent, { executionId: "FX-3", tasks, coordination, chosen, agentColors: AGENT_COLORS }));
 
+  return renderToStaticMarkup(createElement(ExecutionResultsContent, { executionId: "FX-3", tasks, coordination, chosen, agentColors: AGENT_COLORS }));
+}
+
+function sectionsOf(html: string): string[] {
   return html.split('<section class="exec-section">').slice(1);
+}
+
+async function executionSections(rows: readonly Record<string, unknown>[], runs: readonly RunView[] = RUNS, chosen?: string): Promise<string[]> {
+  return sectionsOf(await executionPage(rows, runs, chosen));
 }
 
 function callerCardsOf(coordination: string): string[] {
@@ -75,8 +98,38 @@ function conversationsOf(card: string): string[] {
   return card.split('<section class="agent-conversation">').slice(1);
 }
 
+function workerOf(conversation: string): string {
+  return conversation.match(/^<h4 class="agent-conversation-head">([^<]*) <small>/)?.[1] ?? "";
+}
+
 function runLinksIn(markup: string): number[] {
   return [...markup.matchAll(/href="\/runs\/(\d+)"/g)].map((match) => Number(match[1]));
+}
+
+// Coordination as a reader goes through it: each caller card (colour, agent, run), then each of its conversations (worker, runs of its messages).
+function coordinationOutlineOf(coordination: string): unknown[] {
+  return callerCardsOf(coordination).map((card) => [...callerOf(card), conversationsOf(card).map((conversation) => [workerOf(conversation), runLinksIn(conversation)])]);
+}
+
+// Results as a reader goes through it: each task card's task, its run tabs (the shown run marked) and why it has nothing to read.
+function resultsOutlineOf(results: string): string[][] {
+  return results.split("<article ").slice(1).map((card) => [taskOf(card), ...runTabsOf(card), card.match(/<div class="faint">([^<]*)<\/div>/)?.[1] ?? ""]);
+}
+
+function taskOf(card: string): string {
+  return card.match(/<a href="\/tasks\/[^"]*">([^<]*)<\/a>/)?.[1] ?? "";
+}
+
+function runTabsOf(card: string): string[] {
+  return [...card.matchAll(/<a class="run-outcome( active)?"[^>]*><span class="dot [^"]*"><\/span>(RUN-\d+)<\/a>/g)].map(([, active, label]) => (active ? `${label} shown` : label));
+}
+
+// The closed disclosure holding a text: what shows before it opens (its summary) and what opening it shows (its body).
+function disclosureWith(markup: string, text: string): { summary: string; body: string } {
+  const details = markup.match(/<details class="agent-turn-text">[\s\S]*?<\/details>/g) ?? [];
+  const [summary = "", body = ""] = (details.find((disclosure) => disclosure.includes(text)) ?? "").split("</summary>");
+
+  return { summary, body };
 }
 
 describe("the execution page's Results and Coordination", () => {
@@ -113,5 +166,55 @@ describe("the execution page's Results and Coordination", () => {
     assert.deepEqual(callerOf(earlier), ["var(--series-1)", "coordinator", "5"]);
     assert.deepEqual(conversationsOf(earlier).map(runLinksIn), [[6]]);
     assert.match(earlier, /EARLIER-ANSWER-6/);
+  });
+});
+
+describe("the execution page's Results and Coordination, structure and edges", () => {
+  it("lays out both sections whole: every task in Results, and each asking run's conversations kept to their own run and thread", async () => {
+    const [results = "", coordination = ""] = await executionSections(BUSY_ROWS, BUSY_RUNS);
+
+    assert.deepEqual(resultsOutlineOf(results), [
+      ["Plan the export", "RUN-5", "RUN-10 shown", "No result written."],
+      ["Build the export", "RUN-20 shown", "No result written."],
+      ["Test the export", "RUN-30 shown", "No result written."],
+    ]);
+    assert.deepEqual(coordinationOutlineOf(coordination), [
+      ["var(--series-1)", "coordinator", "5", [["reviewer", [6]]]],
+      ["var(--series-1)", "coordinator", "10", [["reviewer", [11, 13]], ["planner", [12]], ["reviewer", [14, 15]]]],
+      ["#d97706", "developer", "20", [["reviewer", [21, 23]], ["reviewer", [24]]]],
+    ]);
+  });
+
+  it("draws no Coordination when no run asked anybody, and Results as before", async () => {
+    const html = await executionPage([]);
+    const [results = "", ...others] = sectionsOf(html);
+
+    assert.deepEqual(resultsOutlineOf(results), [
+      ["Plan the export", "RUN-5", "RUN-10 shown", "No result written."],
+      ["Build the export", "RUN-20 shown", "No result written."],
+    ]);
+    assert.deepEqual(others, []);
+    assert.doesNotMatch(html, /Coordination|Agent sessions|agent-conversation/);
+  });
+
+  it("draws only Results' first words for an execution with no run yet", async () => {
+    assert.equal(await executionPage([], []), '<section class="exec-section"><h2>Results</h2><p class="faint">No run yet.</p></section>');
+  });
+
+  it("keeps a long message and a long answer whole under closed details, with the status, the cost and the worker's and the caller's links in view", async () => {
+    const message = [...Array.from({ length: 120 }, (_, index) => `Message line ${index + 1}: check the archive rule.`), "Message ends here: LONG-MESSAGE-TAIL"].join("\n");
+    const body = ["Archive after 30 days.", "", ...Array.from({ length: 200 }, (_, index) => `- order ${index + 1}: kept 30 days`), "", "Answer ends here: LONG-ANSWER-TAIL"].join("\n");
+    const [, coordination = ""] = await executionSections([sessionRow(11, 10, { input: wrapSessionMessage("coordinator", message), body })], [PLAN]);
+    const [card = ""] = callerCardsOf(coordination);
+    const answer = disclosureWith(card, "LONG-ANSWER-TAIL");
+    const opened = disclosureWith(card, "LONG-MESSAGE-TAIL");
+
+    assert.deepEqual(callerOf(card), ["var(--series-1)", "coordinator", "10"]);
+    assert.match(card, /<div class="agent-turn-meta">[\s\S]*?href="\/runs\/11"[\s\S]*?complete[\s\S]*?\$0\.0400[\s\S]*?<\/div>/);
+    assert.match(answer.summary, /Archive after 30 days\./);
+    assert.doesNotMatch(answer.summary, /LONG-ANSWER-TAIL/);
+    assert.match(answer.body, /order 200: kept 30 days[\s\S]*LONG-ANSWER-TAIL/);
+    assert.match(opened.body, /Message line 120: check the archive rule\.\nMessage ends here: LONG-MESSAGE-TAIL/);
+    assert.doesNotMatch(coordination, /<details[^>]*\sopen/);
   });
 });
