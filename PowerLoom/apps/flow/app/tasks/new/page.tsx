@@ -1,5 +1,5 @@
 import { ACCEPT_ANY_FILE } from "@powerloom/attachments/src/limits";
-import { NEW_TASK_VALUES, USER_TASK_TYPES, customTaskTypes, enabledRepos, modelPickerOf } from "@powerloom/core";
+import { NEW_TASK_VALUES, USER_TASK_TYPES, agentModelByType, customTaskTypes, enabledRepos, modelPickerOf } from "@powerloom/core";
 import { NewPbiForm, TaskForm } from "@powerloom/ui";
 import { notFound } from "next/navigation";
 import { NewItemChoice } from "@/components/NewItemChoice";
@@ -10,7 +10,6 @@ import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { listFlows } from "@/lib/flows";
 import { flowAgentOf, flowsForNewTask, newTaskChoiceOf } from "@/lib/newTask";
-import { agentModelByType } from "@/lib/newTaskModels";
 import { createTaskAction, createTaskAndRunAction } from "./actions";
 import { createPbiAction } from "./pbiActions";
 

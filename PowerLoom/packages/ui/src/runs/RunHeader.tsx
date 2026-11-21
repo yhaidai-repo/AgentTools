@@ -1,5 +1,6 @@
 import type { UsageRecord } from "@agenttools/usage";
 import type { AgentRunRow, ConversationFacts, RunListRow } from "@powerloom/core";
+import { modelLabelOf } from "@powerloom/core/src/modelLabel";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AgentTag } from "../components/AgentTag";
@@ -45,7 +46,7 @@ export function RunHeader({ run, task, usage, palette, crumbs, hrefs, conversati
           {task && <span className="fact"><b>Task</b><Link href={hrefs.task(task)}>{task.id}</Link></span>}
           {run.parentRunId && <span className="fact"><b>Started by</b><Link href={hrefs.run(run.parentRunId)}>RUN-{run.parentRunId}</Link></span>}
           {run.pbiId && <span className="fact"><b>PBI</b><HrefLink href={hrefs.pbi(run.pbiId)}>PBI-{run.pbiId}</HrefLink></span>}
-          <span className="fact"><b>Model</b><span className="mono">{run.model ?? "–"}</span></span>
+          <span className="fact"><b>Model</b><span className="mono">{run.model ? modelLabelOf(run.model) : "–"}</span></span>
           <span className="fact"><b>Prompt</b><span className="mono">{run.promptVersion ?? "–"}</span></span>
           <span className="fact"><b>Started</b><span className="mono"><TimeAgo date={run.startedAt} /></span></span>
           {conversation && <ConversationFactsView facts={conversation} hrefs={hrefs} />}

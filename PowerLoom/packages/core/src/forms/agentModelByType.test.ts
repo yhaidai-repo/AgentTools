@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { FlowAgent } from "@/models/FlowAgent";
-import { agentModelByType } from "./newTaskModels";
+import type { TypeTaker } from "../models/TypeTaker";
+import { agentModelByType } from "./agentModelByType";
 
-function agent(id: string, handles: string[], enabled = true): FlowAgent {
-  return { id, label: id, description: "", enabled, handles, canAssign: [] };
+function agent(id: string, handles: string[], enabled = true): TypeTaker {
+  return { id, enabled, handles };
 }
 
 const MODELS = { research: "claude-opus-5-5", planning: "gpt-6.1-sol", spare: "claude-haiku-5-5", off: "claude-sonnet-5-5" };

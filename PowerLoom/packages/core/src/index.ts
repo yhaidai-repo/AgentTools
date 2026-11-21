@@ -328,6 +328,8 @@ export type { TaskFormValues } from "./models/TaskFormValues";
 export type { ModelOption } from "./models/ModelOption";
 export type { ModelOptionGroup } from "./models/ModelOptionGroup";
 export type { ModelPicker } from "./models/ModelPicker";
+export type { TypeTaker } from "./models/TypeTaker";
+export { modelLabelOf } from "./modelLabel";
 export type { VaultReviewOptions } from "./models/VaultReviewOptions";
 export type { VaultReviewCandidates } from "./models/VaultReviewCandidates";
 export type { ReviewTaskData } from "./models/ReviewTaskData";

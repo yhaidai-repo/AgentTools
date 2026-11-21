@@ -122,6 +122,27 @@ it("the task form shows the Model select with the agent's model first and the ca
   assert.doesNotMatch(renderToStaticMarkup(components.TaskForm(props)), /name="model"/);
 });
 
+it("the web New task form sends the chosen model to task_create, and none for the agent's own", async () => {
+  const sent: any[] = [];
+  const actions = await source("../app/tasks/new/actions.ts", {
+    "@powerloom/core": core, "next/cache": { revalidatePath() {} }, "next/navigation": { redirect() { throw new Redirect(); }, unstable_rethrow(error: unknown) { if (error instanceof Redirect) throw error; } },
+    "@/lib/currentVault": { requireVault: async () => "synthetic" }, "@/lib/formFields": { formText: (data: FormData, key: string) => String(data.get(key) ?? "").trim() || null, readUploads: async () => [] },
+    "@/lib/items": { itemPath: () => "/tasks/task-1" },
+    "@/lib/commandContext": { webCommandContext: () => ({}), runWebCommand: async (command: core.Command<unknown, unknown>, input: any) => {
+      sent.push(command.input.parse(input));
+      return { ok: true, value: { taskId: "task-1", pbiId: null } };
+    } },
+  });
+  const base = { title: "Why", description: "Find out", type: "research" };
+
+  for (const model of ["gpt-6.1-sol", ""]) {
+    await assert.rejects(actions.saveTaskAction(null, form({ ...base, model })), Redirect);
+  }
+
+  assert.deepEqual(sent.map((input) => input.model), ["gpt-6.1-sol", null]);
+  assert.deepEqual(sent.map((input) => input.effort), [null, null]);
+});
+
 it("create and update preflight reject invalid agent input before creating a skill", async () => {
   const created = await agentFixture();
   assert.equal((await created.actions.createAgentAction(null, form({ ...created.values, prompt: "short" }))).ok, false);
