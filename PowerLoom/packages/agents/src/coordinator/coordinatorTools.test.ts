@@ -67,6 +67,48 @@ describe("Coordinator tools", () => {
     assert.deepEqual(failing.slots, { known: false, reason: "the runner couldn't read its slots: malformed maintenance lease" });
   });
 
+  it("preserves fractional guard values without rounding or recalculating its remainder", async () => {
+    const daily = { match: { agent: "planning" }, limitUsd: 0.3, spentUsd: 0.10000000000000002, reservedUsd: 0.2, remainingUsd: -0.00000000000000003 };
+    let reads = 0;
+    let slotsRead = 0;
+    const sources: CoordinatorSources = {
+      ...sourcesWith(undefined),
+      guard: { snapshot: async (labels) => {
+        assert.deepEqual(labels, { agent: "planning" });
+        reads += 1;
+
+        return [daily];
+      } },
+      slots: { status: async () => {
+        slotsRead += 1;
+
+        return SLOTS;
+      } },
+    };
+    const tools = createCoordinatorTools(grantedAs(true), () => sources);
+    const first = await reportOf(tools);
+    const second = await reportOf(tools);
+
+    assert.deepEqual(first.daily, [{ scope: "agent", spentUsd: daily.spentUsd, reservedUsd: daily.reservedUsd, limitUsd: daily.limitUsd, remainingUsd: daily.remainingUsd }]);
+    assert.deepEqual(second, first);
+    assert.equal(reads, 2);
+    assert.equal(slotsRead, 2);
+    assert.match(tools[0].description, /approximateTurns.*tool calls/);
+    assert.deepEqual(Object.keys(tools[0].input ?? {}), []);
+  });
+
+  it("propagates an unavailable budget snapshot instead of inventing a budget", async () => {
+    const sources = {
+      ...sourcesWith(undefined),
+      guard: { snapshot: async () => {
+        throw new Error("budget store unavailable");
+      } },
+    };
+    const tools = createCoordinatorTools(grantedAs(true), () => sources);
+
+    await assert.rejects(reportOf(tools), /budget store unavailable/);
+  });
+
   it("are read-only", () => {
     const [tool] = createCoordinatorTools(grantedAs(true), () => sourcesWith(undefined));
 

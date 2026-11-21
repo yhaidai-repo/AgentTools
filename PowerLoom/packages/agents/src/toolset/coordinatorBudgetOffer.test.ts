@@ -54,7 +54,49 @@ async function reportOf(tool: ToolDefinition<any>): Promise<unknown> {
   return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
 }
 
+const GRANT_CASES = [
+  { grant: true, skills: [], canStartAgents: [] },
+  { grant: true, skills: ["powerloom-coordination"], canStartAgents: [] },
+  { grant: true, skills: [], canStartAgents: ["research"] },
+  { grant: true, skills: ["powerloom-coordination"], canStartAgents: ["research"] },
+  { grant: false, skills: [], canStartAgents: [] },
+  { grant: false, skills: ["powerloom-coordination"], canStartAgents: [] },
+  { grant: false, skills: [], canStartAgents: ["research"] },
+  { grant: false, skills: ["powerloom-coordination"], canStartAgents: ["research"] },
+  { grant: undefined, skills: ["powerloom-coordination"], canStartAgents: ["research"] },
+];
+
 describe("execution_budget in a run's tools", () => {
+  for (const [index, row] of GRANT_CASES.entries()) {
+    it(`keeps tool, skill and session access independent (combination ${index + 1})`, async (t) => {
+      const root = await mkdtemp(join(tmpdir(), "coordinator-matrix-"));
+
+      t.after(() => rm(root, { recursive: true, force: true }));
+
+      const integrations = row.grant === undefined ? {} : { [COORDINATOR_TOOLS]: row.grant };
+      const agent = { ...plannerWith(integrations), skills: row.skills, canStartAgents: row.canStartAgents };
+      const { toolset, tools } = await workerRun(agent, root);
+
+      assert.equal(toolset.offered.some((offer) => offer.name === "execution_budget"), row.grant === true);
+      assert.equal(tools.find((tool) => tool.name === "execution_budget") !== undefined, row.grant === true);
+      assert.deepEqual(agent.skills, row.skills);
+      assert.deepEqual(agent.canStartAgents, row.canStartAgents);
+    });
+  }
+
+  for (const grant of [true, false]) {
+    it(`keeps the Coordinator tools grant ${grant ? "available" : "unavailable"} with Only granted tools`, async (t) => {
+      const root = await mkdtemp(join(tmpdir(), "coordinator-only-granted-"));
+
+      t.after(() => rm(root, { recursive: true, force: true }));
+
+      const { toolset, tools } = await workerRun(plannerWith({ [COORDINATOR_TOOLS]: grant, [ONLY_GRANTED_INTEGRATION]: true }), root);
+
+      assert.equal(toolset.offered.some((offer) => offer.name === "execution_budget"), grant);
+      assert.equal(tools.find((tool) => tool.name === "execution_budget") !== undefined, grant);
+    });
+  }
+
   it("gives a granted worker run the real execution_budget: its effective run limits, its daily budgets and the runner's slots", async (t) => {
     const root = await mkdtemp(join(tmpdir(), "coordinator-toolset-"));
     t.after(() => rm(root, { recursive: true, force: true }));
