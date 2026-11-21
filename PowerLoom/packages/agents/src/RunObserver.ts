@@ -41,6 +41,11 @@ export class RunObserver {
     return this.wasStoppedByUser;
   }
 
+  /** What the run has spent so far, as its per-run budget counts it: booked usage, its agent sessions, running sub-agents. */
+  get spentUsd(): number {
+    return this.tracker.costUsd + this.sessionUsd() + (this.subSessions?.costUsd ?? 0);
+  }
+
   /** Stop on the run page: the runtime ends the run as aborted. */
   stopByUser(): void {
     if (this.abort.signal.aborted) {
@@ -89,9 +94,7 @@ export class RunObserver {
   }
 
   private stopWhenOverBudget(): void {
-    const spentUsd = this.tracker.costUsd + this.sessionUsd() + (this.subSessions?.costUsd ?? 0);
-
-    if (this.guard.isRunOverBudget(spentUsd) && !this.abort.signal.aborted) {
+    if (this.guard.isRunOverBudget(this.spentUsd) && !this.abort.signal.aborted) {
       this.wasAbortedForBudget = true;
       this.abort.abort("budget-exceeded");
     }

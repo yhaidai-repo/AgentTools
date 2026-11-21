@@ -26,6 +26,7 @@ export type { FinishInfo } from "./models/FinishInfo";
 export type { TraceEntry } from "./models/TraceEntry";
 export type { StoredTraceEvent } from "./models/StoredTraceEvent";
 export type { DailyBudget } from "./models/DailyBudget";
+export type { DailyBudgetSnapshot } from "./models/DailyBudgetSnapshot";
 export type { BudgetPolicy } from "./models/BudgetPolicy";
 export type { BudgetDecision } from "./models/BudgetDecision";
 export type { UsageQuery } from "./models/UsageQuery";

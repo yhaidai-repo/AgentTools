@@ -107,9 +107,10 @@ export class AgentRunSession {
     return { ...final, costUsd: record.costUsd };
   }
 
-  /** What the run has cost so far, from the usage events seen and the agent sessions it made; the budget notes show it to the agent. */
+  /** What the run has cost so far as its per-run budget counts it: once the agent runs, the observer's live spend (running
+   *  sub-agents included); before that, the usage events seen and the agent sessions it made. The budget notes show it to the agent. */
   get spentUsd(): number {
-    return this.tracker.costUsd + this.sessionUsd;
+    return this.observer?.spentUsd ?? (this.tracker.costUsd + this.sessionUsd);
   }
 
   /** What the agent sessions this run started cost in all (their own runs hold their usage records). */
