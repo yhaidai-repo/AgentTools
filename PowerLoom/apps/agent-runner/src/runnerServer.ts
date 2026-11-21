@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { azureTokenAnswer, type SessionSlot } from "@powerloom/agents";
+import { azureTokenAnswer, type ParallelSlotStatus, type SessionSlot } from "@powerloom/agents";
 import type { AgentRunJob } from "@powerloom/core";
 import type { AzureUserLogin } from "@powerloom/azure";
 import type { DevHubCheck } from "@powerloom/devhub";
@@ -53,13 +53,28 @@ export class RunnerServer {
   async takeSessionSlot(): Promise<SessionSlot | null> {
     const limit = await this.maxParallelRuns();
 
-    if (this.maintenance?.owner() || this.running.size + this.sessionRuns >= limit) {
+    if (this.slotStatusUnder(limit).freeSlots === 0) {
       return null;
     }
 
     this.sessionRuns += 1;
 
     return this.sessionSlot();
+  }
+
+  /** The parallel runs as they are now (the limit is read now, as for taking a slot), read without taking or freeing a slot. */
+  async sessionSlotStatus(): Promise<ParallelSlotStatus> {
+    const limit = await this.maxParallelRuns();
+
+    return this.slotStatusUnder(limit);
+  }
+
+  // Synchronous: nothing is awaited between this reading and taking a slot, so two callers can't both take the last one.
+  private slotStatusUnder(limit: number): ParallelSlotStatus {
+    const maintenance = Boolean(this.maintenance?.owner());
+    const freeSlots = maintenance ? 0 : Math.max(0, limit - this.running.size - this.sessionRuns);
+
+    return { maxParallelRuns: limit, runningTasks: this.running.size, sessionRuns: this.sessionRuns, freeSlots, maintenance };
   }
 
   private sessionSlot(): SessionSlot {
