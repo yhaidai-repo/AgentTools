@@ -107,7 +107,7 @@ describe("better-refinement prompt", () => {
   it("starts with the shared framework and records both versions", async () => {
     const prompt = await loadPrompt("better-refinement", { team: "Catalog" });
 
-    assert.equal(prompt.version, "v14+framework.v15");
+    assert.equal(prompt.version, "v14+framework.v16");
     assert.match(prompt.text, /^## How you work/);
     assert.match(prompt.text, /You are Better Refinement for one PBI or one task of the Catalog team/);
   });

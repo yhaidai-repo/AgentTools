@@ -48,6 +48,19 @@ describe("fact_propose", () => {
     assert.deepEqual([seen.added, seen.closed], [[], []]);
   });
 
+  it("passes the recommended kind on, takes only the three registers and names the buttons the user gets", async () => {
+    const seen = calls();
+    const input = proposeFactCommand.input.parse({ vault: "work", project: "shop", claim: "Orders are lost on retry", kind: "known-issue" });
+
+    await proposeFactCommand.run(contextWith(seen), input);
+
+    assert.equal(seen.proposed[0].kind, "known-issue");
+    assert.equal(proposeFactCommand.input.safeParse({ vault: "work", project: "shop", claim: "x", kind: "bug" }).success, false);
+    assert.equal(proposeFactCommand.input.safeParse({ vault: "work", project: "shop", claim: "x" }).success, true);
+    assert.match(proposeFactCommand.description, /Add as known issue/);
+    assert.match(proposeFactCommand.description, /Add as open question/);
+  });
+
   it("passes a refusal on, and refuses a claim over several lines or a period out of range before calling", async () => {
     const seen = calls();
     const refused = await proposeFactCommand.run(contextWith(seen, { ok: false, error: "claim is one short line." }), proposeFactCommand.input.parse({ vault: "work", project: "shop", claim: "x" }));
@@ -60,7 +73,7 @@ describe("fact_propose", () => {
 
   it("says that the user decides and what to check first", () => {
     assert.match(proposeFactCommand.description, /user confirms it/);
-    assert.match(proposeFactCommand.description, /Accept and Reject/);
+    assert.match(proposeFactCommand.description, /Add as fact/);
     assert.match(proposeFactCommand.description, /vault_registers/);
   });
 });
@@ -146,11 +159,13 @@ describe("the re-check period's numbers", () => {
   const TEMPLATE = new URL("../../../../templates/vault/POWERLOOM.md", import.meta.url);
 
   it("are bounded by the one maximum in every command that takes a period, and described with the one default", () => {
-    const withDays = (recheckDays: number) => ({ vault: "work", project: "shop", kind: "facts", title: "A claim", claim: "A claim", recheckDays });
+    const withDays = (kind: string, recheckDays: number) => ({ vault: "work", project: "shop", kind, title: "A claim", claim: "A claim", recheckDays });
 
     for (const command of [addRegisterRecordCommand, proposeFactCommand, saveFactSettingsCommand]) {
-      assert.equal((command.input as unknown as z.ZodType).safeParse(withDays(MAX_RECHECK_DAYS)).success, true, command.name);
-      assert.equal((command.input as unknown as z.ZodType).safeParse(withDays(MAX_RECHECK_DAYS + 1)).success, false, command.name);
+      const kind = command === proposeFactCommand ? "fact" : "facts";
+
+      assert.equal((command.input as unknown as z.ZodType).safeParse(withDays(kind, MAX_RECHECK_DAYS)).success, true, command.name);
+      assert.equal((command.input as unknown as z.ZodType).safeParse(withDays(kind, MAX_RECHECK_DAYS + 1)).success, false, command.name);
     }
 
     for (const command of [addRegisterRecordCommand, proposeFactCommand]) {

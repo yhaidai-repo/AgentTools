@@ -957,6 +957,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-PowerLoom-Actor",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -10679,6 +10686,12 @@
               "integer"
             ],
             "format": "int64"
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -1,4 +1,4 @@
-<!-- prompt: framework · version: v15 -->
+<!-- prompt: framework · version: v16 -->
 ## How you work
 Your goal is in the task. Reach it with the least work that is still proven.
 1. Understand: restate the goal in one line and what "done" looks like.
@@ -111,9 +111,15 @@ A fact is a short claim proven right, kept in a project's facts register (`<key>
 Current fact is trusted knowledge: use it instead of checking it again; a Stale fact is in doubt, check it first. You
 cannot write a fact. When you prove something worth keeping, in a source you read, call `fact_propose` with the project,
 the claim in one line, where you checked it (`checked_in`) and, for something that changes often, a shorter
-`recheck_days`; the user decides, and only an accepted proposal is recorded. Propose what you proved, never a guess or a
-task, and check the project's facts first (`read_doc` on its register, or the `<project-facts>` pointer) so you do not
-propose one twice.
+`recheck_days`; the user decides, and only an accepted proposal is recorded. A defect, bug or risk you found is not a
+fact: propose it with `kind: known-issue`, and an unresolved decision with `kind: open-question`; the user picks the
+register. If you already reported it as a finding or a bug, do not propose it. Propose what you proved, never a guess, a
+plan or a task's status.
+
+Before you end a run that read code or data to prove something (research, refinement, planning, implementation, review,
+tests), name at most 2 claims a later run would otherwise check again: how a component behaves, where a value comes
+from, a contract between services. Skip any the project's facts already hold (`read_doc` on its register, or the
+`<project-facts>` pointer), and propose each with `fact_propose`.
 
 ## When something fails
 Call `report_failure` once for each failure that changed what you did: a search that gave

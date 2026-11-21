@@ -35,6 +35,45 @@ describe("item_close", () => {
     assert.match(closeItemCommand.description, /`comment` is the form's optional free text/);
   });
 
+  describe("a proposal for a fact, known issue or open question", () => {
+    function withProposal(actor: string, sent: CloseItemRequest[], actors: (string | undefined)[] = []): CommandContext {
+      const chain = { from: () => chain, where: async () => [{ data: { fact: { project: "shop", claim: "A claim" } } }] };
+      const context = recording(sent) as unknown as { powerloom: { closeItem: (request: CloseItemRequest, dryRun?: boolean, actor?: string) => Promise<unknown> } };
+      const inner = context.powerloom.closeItem;
+
+      context.powerloom.closeItem = (request, dryRun, caller) => (actors.push(caller), inner(request, dryRun, caller));
+
+      return { ...context, actor, db: { select: () => chain } } as unknown as CommandContext;
+    }
+
+    const answer = { itemId: "Q-7-001", adoId: 7, decision: "answer" as const, answers: { decision: "Add as known issue" } };
+
+    it("is refused to a chat or MCP assistant for every decision, pointing to register_add, and nothing is sent", async () => {
+      const sent: CloseItemRequest[] = [];
+
+      for (const request of [answer, { ...answer, answers: { decision: "Reject" } }, { ...answer, decision: "dismiss" as const, answers: {} }]) {
+        const closed = await runCommand(closeItemCommand, withProposal("chat:claude", sent), request);
+
+        assert.equal(closed.ok, false);
+        assert.match(closed.ok ? "" : closed.error, /register_add/);
+      }
+
+      assert.deepEqual(sent, []);
+    });
+
+    it("is refused to an agent too", async () => {
+      assert.equal((await runCommand(closeItemCommand, withProposal("agent", []), answer)).ok, false);
+    });
+
+    it("is closed for a person on the web page, who is named to PowerLoom as the actor", async () => {
+      const sent: CloseItemRequest[] = [];
+      const actors: (string | undefined)[] = [];
+
+      assert.equal((await runCommand(closeItemCommand, withProposal("human", sent, actors), answer)).ok, true);
+      assert.deepEqual([sent.length, actors], [1, ["human"]]);
+    });
+  });
+
   describe("the task that approves building an unpushed branch", () => {
     function withItem(actor: string, data: object | null, sent: CloseItemRequest[]): CommandContext {
       const chain = { from: () => chain, where: async () => [{ data }] };

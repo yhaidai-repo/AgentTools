@@ -3957,6 +3957,7 @@ export interface components {
             context?: null | components["schemas"]["RecordWorkContext"];
             /** Format: int64 */
             runId?: null | number;
+            kind?: null | string;
         };
         ProposedFact: {
             itemId: string;
@@ -5309,7 +5310,9 @@ export interface operations {
     POST_api_items_id_close: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-PowerLoom-Actor"?: string;
+            };
             path: {
                 id: string;
             };

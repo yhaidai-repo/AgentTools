@@ -385,6 +385,7 @@ export type { DraftOutcome } from "./models/DraftOutcome";
 export type { RegisterRecordInput } from "./models/RegisterRecordInput";
 export type { RecordClosingInput } from "./models/RecordClosingInput";
 export type { FactProposalInput } from "./models/FactProposalInput";
+export { FACT_PROPOSAL_KINDS, FACT_KIND_DESCRIPTION, type FactProposalKind } from "./factProposalKinds";
 export type { ProposedFact } from "./models/ProposedFact";
 export type { DueFacts } from "./models/DueFacts";
 export type { AgentWorkPort } from "./models/AgentWorkPort";
