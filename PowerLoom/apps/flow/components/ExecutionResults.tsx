@@ -10,6 +10,7 @@ import { areAllRunVersions, selectedRun, versionOfRun } from "@/lib/runTabs";
 import { taskHrefs } from "@/lib/taskHrefs";
 import { resultAnchor } from "@/lib/webUrl";
 import type { RunView } from "@/lib/views";
+import type { ExecutionCoordinationGroup } from "@/models/ExecutionCoordinationGroup";
 import { RunTabs } from "./RunTabs";
 
 // What the execution's runs produced, one card per task in the order the tasks first ran: the agents, the task, its
@@ -20,6 +21,11 @@ import { RunTabs } from "./RunTabs";
 export async function ExecutionResults({ executionId, runs, chosen, agentColors }: { executionId: string; runs: RunView[]; chosen: string | undefined; agentColors: readonly AgentColorSource[] }) {
   const tasks = await loadExecutionResults(runs);
 
+  return <ExecutionResultsContent executionId={executionId} tasks={tasks} coordination={[]} chosen={chosen} agentColors={agentColors} />;
+}
+
+// What ExecutionResults draws once its tasks are loaded.
+export function ExecutionResultsContent({ executionId, tasks, chosen, agentColors }: { executionId: string; tasks: TaskResults[]; coordination: ExecutionCoordinationGroup[]; chosen: string | undefined; agentColors: readonly AgentColorSource[] }) {
   return (
     <section className="exec-section">
       <h2>Results</h2>
