@@ -8,6 +8,8 @@ export interface AgentPalette {
   agents: FlowAgent[];
   /** Every stored agent (retired ones too) in the config's order with its chosen colour: an agent's colour on the canvas is the chosen one, else its slot here. */
   colors: AgentColorSource[];
+  /** The model id of each stored agent by agent id: what the New task form's first option names. */
+  agentModels: Record<string, string>;
   /** Where the list came from: the DB, or the stub (FLOW_AGENTS_STUB=1). */
   source: "database" | "stub";
   /** Set when the DB read failed; the palette is then empty. */
@@ -18,15 +20,15 @@ export interface AgentPalette {
 // FLOW_AGENTS_STUB=1 serves a fixed list instead, for a PC without the compose stack.
 export async function loadAgentPalette(): Promise<AgentPalette> {
   if (process.env.FLOW_AGENTS_STUB === "1") {
-    return { agents: STUB_AGENTS, colors: STUB_AGENTS.map((agent) => ({ id: agent.id })), source: "stub", error: null };
+    return { agents: STUB_AGENTS, colors: STUB_AGENTS.map((agent) => ({ id: agent.id })), agentModels: Object.fromEntries(STUB_AGENTS.map((agent) => [agent.id, "claude-opus-5-5"])), source: "stub", error: null };
   }
 
   try {
     const definitions = await new PostgresAgentConfigStore(getPool()).list();
 
-    return { agents: paletteAgentsOf(definitions), colors: colorsOf(definitions), source: "database", error: null };
+    return { agents: paletteAgentsOf(definitions), colors: colorsOf(definitions), agentModels: modelsOf(definitions), source: "database", error: null };
   } catch (error) {
-    return { agents: [], colors: [], source: "database", error: error instanceof Error ? error.message : String(error) };
+    return { agents: [], colors: [], agentModels: {}, source: "database", error: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -34,6 +36,10 @@ export async function loadAgentPalette(): Promise<AgentPalette> {
 // palette shows.
 export async function loadAgentColors(): Promise<AgentColorSource[]> {
   return colorsOf(await new PostgresAgentConfigStore(getPool()).list());
+}
+
+function modelsOf(definitions: AgentDefinition[]): Record<string, string> {
+  return Object.fromEntries(definitions.map((agent) => [agent.id, agent.model.model]));
 }
 
 function colorsOf(definitions: AgentDefinition[]): AgentColorSource[] {

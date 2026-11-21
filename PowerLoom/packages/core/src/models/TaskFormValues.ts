@@ -14,4 +14,6 @@ export interface TaskFormValues {
   cron: string;
   enabled: boolean;
   approval?: ApprovalMode;
+  /** The model chosen in the Model select; empty or left out: the agent's own. */
+  model?: string;
 }

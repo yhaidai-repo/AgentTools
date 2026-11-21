@@ -1,7 +1,7 @@
 import type { NewTaskChoice } from "@/models/NewTaskChoice";
 import type { RunScope } from "@/models/RunScope";
 import type { WorkspaceFlow } from "@/models/WorkspaceFlow";
-import { firstAgentKind } from "./firstAgent";
+import { firstAgentKind, firstAgentNode } from "./firstAgent";
 
 type PickableFlow = Pick<WorkspaceFlow, "id" | "name" | "definition">;
 
@@ -34,6 +34,17 @@ export function newTaskChoiceOf(flows: readonly PickableFlow[], flowId: string):
   const type = firstTypeOf(flows, flowId);
 
   return type === null ? { kind: "missing" } : { kind: "flow", flowId, type };
+}
+
+/** The agent a task for the chosen flow goes to, the flow's first node's; undefined without a flow. */
+export function flowAgentOf(flows: readonly PickableFlow[], choice: NewTaskChoice): string | undefined {
+  if (choice.kind !== "flow") {
+    return undefined;
+  }
+
+  const flow = flows.find((candidate) => candidate.id === choice.flowId);
+
+  return flow ? firstAgentNode(flow.definition)?.agent : undefined;
 }
 
 function firstTypeOf(flows: readonly PickableFlow[], flowId: string): string | null {

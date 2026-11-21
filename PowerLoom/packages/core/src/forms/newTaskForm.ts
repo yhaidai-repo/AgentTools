@@ -22,6 +22,7 @@ export function newTaskFromForm(form: FormData) {
     pbi: formText(form, "pbi"),
     repos: form.getAll("repos").map(String).filter(Boolean),
     demonstration: guideInputs(form),
+    model: formText(form, "model"),
   };
 }
 
@@ -46,6 +47,7 @@ export function submittedTaskValues(form: FormData): TaskFormValues {
     cron: text("cron"),
     enabled: form.get("enabled") === "on",
     approval: formApproval(form),
+    model: text("model"),
   };
 }
 
