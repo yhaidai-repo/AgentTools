@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { mergeWithDefaults, refreshUserAgents } from "./defaults";
+import { mergeWithDefaults, refreshSystemAgent, refreshUserAgents } from "./defaults";
 import type { AgentDefinition } from "./models/AgentDefinition";
 
 const specs = [
@@ -103,5 +103,21 @@ describe("owned switches", () => {
 
     assert.deepEqual(refreshed.integrationSpecs.map((spec) => spec.key), ["readRepos", "readGoogleDrive"]);
     assert.deepEqual(refreshed.capabilities.integrations, { readRepos: true, readGoogleDrive: false });
+  });
+});
+
+describe("a chosen colour", () => {
+  function defaultsOf(): AgentDefinition {
+    return { ...agent("research", "builtin", {}), ...CODE_OWNED, options: {}, optionSpecs: [], model: {}, limits: {}, budgets: {} } as unknown as AgentDefinition;
+  }
+
+  it("survives a refresh of the system agent from the code", () => {
+    const refreshed = refreshSystemAgent({ color: "#12ab34" }, defaultsOf(), new Set()).agent;
+
+    assert.equal(refreshed.color, "#12ab34");
+  });
+
+  it("stays unset when none was chosen", () => {
+    assert.equal(mergeWithDefaults({}, defaultsOf()).color, undefined);
   });
 });

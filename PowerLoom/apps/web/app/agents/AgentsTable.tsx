@@ -1,7 +1,8 @@
 import type { AgentDefinition } from "@agenttools/config";
+import type { AgentColorSource } from "@powerloom/ui";
 import Link from "next/link";
 import { TimeAgo } from "@/components/TimeAgo";
-import { agentColorOf } from "@/lib/agentColors";
+import { agentRowColors } from "@/lib/agentRowColors";
 import { agentsUrl } from "@/lib/agentsUrl";
 import { budgetFill } from "@/lib/budget";
 import { cronText } from "@/lib/cronText";
@@ -14,6 +15,8 @@ import { RunNowResults } from "./RunNowResults";
 
 interface AgentsTableProps {
   agents: AgentDefinition[];
+  /** Every configured agent, retired too: where each colour comes from. */
+  palette: AgentColorSource[];
   totals: Map<string, AgentTotals>;
   counts: Map<string, RunCounts>;
   spentToday: Map<string, number | null>;
@@ -25,11 +28,12 @@ interface AgentsTableProps {
 // time and schedule under it; its runs; its cost, with a bar of today's spend against its daily budget (user, 2026-10-22:
 // the same as its page's Today tile); its last run. The row opens its config; Run now shows on hover. Agents that are
 // on come first, then by cost.
-export function AgentsTable({ agents, totals, counts, spentToday, range, paused }: AgentsTableProps) {
+export function AgentsTable({ agents, palette, totals, counts, spentToday, range, paused }: AgentsTableProps) {
   if (agents.length === 0) {
     return <p className="quiet-line">No agents yet: they appear once the agent-runner has started.</p>;
   }
 
+  const colors = agentRowColors(agents, palette);
   const sorted = [...agents].sort((a, b) => Number(b.enabled) - Number(a.enabled) || costOf(totals, b) - costOf(totals, a));
 
   return (
@@ -40,7 +44,7 @@ export function AgentsTable({ agents, totals, counts, spentToday, range, paused 
             <tr><th>Agent</th><th className="col-runs num">Runs</th><th className="col-cost num">Cost</th><th className="col-last num">Last run</th><th className="col-act" aria-label="Actions" /></tr>
           </thead>
           <tbody>
-            {sorted.map((agent) => <AgentRow key={agent.id} agent={agent} color={agentColorOf(agents, agent.id)} totals={totals.get(agent.id)} counts={counts.get(agent.id)} spentToday={spentToday.has(agent.id) ? spentToday.get(agent.id)! : 0} range={range} paused={paused} />)}
+            {sorted.map((agent) => <AgentRow key={agent.id} agent={agent} color={colors.get(agent.id)!} totals={totals.get(agent.id)} counts={counts.get(agent.id)} spentToday={spentToday.has(agent.id) ? spentToday.get(agent.id)! : 0} range={range} paused={paused} />)}
           </tbody>
         </table>
       </RunNowResults>
