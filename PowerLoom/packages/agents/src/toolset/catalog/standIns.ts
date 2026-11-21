@@ -73,6 +73,11 @@ export function repoDepsOf(): any {
   return depsOf({ db: dbAnswering([catalogRow]), repoCache });
 }
 
+/** The agents' global settings a run's daily guard reads: the shared daily budget. */
+export function globalOf(): any {
+  return { dailyBudgetUsd: 100 };
+}
+
 /** Every integration key any default agent knows, switched on. */
 export function integrationKeys(): string[] {
   return AGENT_DEFAULTS.flatMap((other) => [...Object.keys(other.capabilities.integrations ?? {}), ...(other.integrationSpecs ?? []).map((spec) => spec.key)]);

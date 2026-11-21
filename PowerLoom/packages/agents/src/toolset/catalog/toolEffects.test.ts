@@ -13,6 +13,7 @@ describe("the tool catalog in core", () => {
     const expected = toolEffectsModule(toolEffectsOf(await everyTool()));
 
     assert.equal(written.replace(/\r\n/g, "\n"), expected.replace(/\r\n/g, "\n"));
+    assert.match(written, /"execution_budget": \{ readOnly: true, destructive: false \}/);
   });
 
   it("knows the effect of a reader, a writer and a destructive tool", async () => {

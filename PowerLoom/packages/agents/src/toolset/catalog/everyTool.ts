@@ -23,7 +23,7 @@ import { WebPageTexts } from "../../webDocuments/WebPageTexts";
 import { AgentToolset, grantedWriters } from "../AgentToolset";
 import { ONLY_GRANTED_INTEGRATION } from "../onlyGranted";
 import type { RunWriter } from "../models/RunWriter";
-import { anything, dbAnswering, depsOf, integrationKeys, repoDepsOf, STAND_IN_AZURE_TOOLS } from "./standIns";
+import { anything, dbAnswering, depsOf, globalOf, integrationKeys, repoDepsOf, STAND_IN_AZURE_TOOLS } from "./standIns";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -81,7 +81,7 @@ export async function runToolsOf(agent: AgentDefinition, kind: string): Promise<
 /** The run's toolset with its tools made; `input` overrides what the run gives it (an agent session: no writers, isAgentSession). */
 export async function runToolsetOf(agent: AgentDefinition, kind: string, input: Partial<Parameters<typeof AgentToolset.open>[3]> = {}): Promise<AgentToolset> {
   const deps = depsOf();
-  const context = { agent, deps, skills: await loadStageSkills(deps, { ...agent, skills: [] }, null) } as unknown as TaskContext;
+  const context = { agent, deps, global: globalOf(), skills: await loadStageSkills(deps, { ...agent, skills: [] }, null) } as unknown as TaskContext;
   const task = { id: "T-7-001", kind, pbiId: 7, vault: "demo", title: "Task", body: "", data: {} } as unknown as ItemRow;
   const toolset = await AgentToolset.open(context, { runId: 1, spentUsd: 0 } as unknown as AgentRunSession, task, { repos: await openedRepos(agent), guard: DuplicateGuard.none(), depth: 1, writers: preparedWriters(context, task), ...input });
 
