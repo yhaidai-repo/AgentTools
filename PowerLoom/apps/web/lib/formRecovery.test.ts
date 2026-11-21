@@ -55,7 +55,7 @@ it("schedule edits with empty or invalid cron preserve fields and never create i
     assert.equal(result.values.scheduleId, 7);
     const components = await source("../../../packages/ui/src/tasks/TaskForm.tsx", {
       react: { useActionState: () => [result, () => {}, false], useState: (value: unknown) => [value, () => {}] },
-      "next/link": { __esModule: true, default: (props: any) => createElement("a", props) }, "../components/Field": { Field: (props: any) => props.children }, "./TaskContentFields": { TaskContentFields: (props: any) => createElement("div", null, createElement("input", { name: "title", defaultValue: props.values.title }), props.sideTop) }, "../lib/missingTaskFields": { missingTaskFields: () => ({}) }, "./GuideFields": { GuideFields: () => null }, "./ApprovalPanel": { ApprovalPanel: () => null }, "@powerloom/core/src/tasks/taskActions": { actionLabel: core.actionLabel },
+      "next/link": { __esModule: true, default: (props: any) => createElement("a", props) }, "../components/Field": { Field: (props: any) => props.children }, "./TaskContentFields": { TaskContentFields: (props: any) => createElement("div", null, createElement("input", { name: "title", defaultValue: props.values.title }), props.sideTop) }, "../lib/missingTaskFields": { missingTaskFields: () => ({}) }, "./GuideFields": { GuideFields: () => null }, "./ApprovalPanel": { ApprovalPanel: () => null }, "./ModelPanel": { ModelPanel: () => null }, "@powerloom/core/src/tasks/taskActions": { actionLabel: core.actionLabel },
     });
     const html = renderToStaticMarkup(components.TaskForm({ action: actions.saveTaskAction, values: result.values, types: ["research"], repos: [], cancelHref: "/tasks", showSchedule: true }));
     assert.match(html, /Save schedule/);
@@ -102,6 +102,25 @@ async function agentFixture(existing = false) {
   const values = { id: template.id, label: "Synthetic agent", prompt, handles: ["research"], model: template.model.model, maxTurns: "10", timeoutMinutes: "5", perRunUsd: "1", dailyUsd: "5", newSkillName: "synthetic-skill", newSkillDescription: "Use when: reviewing ordinary changes", newSkillContent: "## Checklist\n- Check ordinary code changes carefully." };
   return { actions, values, skills, definitions, writes: () => ({ skillWrites, agentWrites }), failNextSave: () => { failSave = true; }, loseSkillResponse: () => { loseResponse = true; } };
 }
+
+it("the task form shows the Model select with the agent's model first and the catalog by provider, only when it is given models", async () => {
+  const field = { Field: (props: any) => createElement("label", null, props.label, props.children) };
+  const panel = await source("../../../packages/ui/src/tasks/ModelPanel.tsx", { "../components/Field": field });
+  const components = await source("../../../packages/ui/src/tasks/TaskForm.tsx", {
+    react: { useActionState: () => [null, () => {}, false], useState: (value: unknown) => [value, () => {}] },
+    "next/link": { __esModule: true, default: (props: any) => createElement("a", props) }, "../components/Field": field, "./TaskContentFields": { TaskContentFields: (props: any) => createElement("div", null, props.sideTop, props.sideBottom) }, "../lib/missingTaskFields": { missingTaskFields: () => ({}) }, "./GuideFields": { GuideFields: () => null }, "./ApprovalPanel": { ApprovalPanel: () => null }, "./ModelPanel": panel, "@powerloom/core/src/tasks/taskActions": { actionLabel: core.actionLabel },
+  });
+  const props = { action: async () => ({ ok: true as const, message: "" }), values: { ...core.NEW_TASK_VALUES, model: "gpt-6.1-sol" }, types: ["research"], repos: [], cancelHref: "/tasks", showSchedule: false };
+  const models = core.modelPickerOf({ research: "claude-opus-5-5" });
+  const html = renderToStaticMarkup(components.TaskForm({ ...props, models }));
+
+  assert.match(html, /<select name="model"/);
+  assert.match(html, /<option value="">Agent(&#x27;|')s model \(Claude Opus 5\.5\)<\/option>/);
+  assert.match(html, /<optgroup label="Claude">/);
+  assert.match(html, /<optgroup label="Codex">/);
+  assert.match(html, /<option value="gpt-6\.1-sol" selected="">GPT-6\.1 Sol \(Codex\)<\/option>/);
+  assert.doesNotMatch(renderToStaticMarkup(components.TaskForm(props)), /name="model"/);
+});
 
 it("create and update preflight reject invalid agent input before creating a skill", async () => {
   const created = await agentFixture();

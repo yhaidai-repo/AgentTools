@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FlowDefinition } from "@powerloom/core/src/models/FlowDefinition";
-import { flowsForNewTask, newTaskChoiceOf, newTaskUrl, scopedFlowId } from "./newTask";
+import { flowAgentOf, flowsForNewTask, newTaskChoiceOf, newTaskUrl, scopedFlowId } from "./newTask";
 
 const at = { x: 0, y: 0 };
 
@@ -49,5 +49,12 @@ describe("newTaskChoiceOf", () => {
   it("is missing for a flow the vault does not have or one without agents", () => {
     assert.deepEqual(newTaskChoiceOf(flows, "FL-9"), { kind: "missing" });
     assert.deepEqual(newTaskChoiceOf(flows, "FL-2"), { kind: "missing" });
+  });
+});
+
+describe("flowAgentOf", () => {
+  it("is the agent of the chosen flow's first node, and none without a flow", () => {
+    assert.equal(flowAgentOf(flows, newTaskChoiceOf(flows, "FL-1")), "planner");
+    assert.equal(flowAgentOf(flows, newTaskChoiceOf(flows, "")), undefined);
   });
 });

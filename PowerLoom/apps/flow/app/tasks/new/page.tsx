@@ -1,5 +1,5 @@
 import { ACCEPT_ANY_FILE } from "@powerloom/attachments/src/limits";
-import { NEW_TASK_VALUES, USER_TASK_TYPES, customTaskTypes, enabledRepos } from "@powerloom/core";
+import { NEW_TASK_VALUES, USER_TASK_TYPES, customTaskTypes, enabledRepos, modelPickerOf } from "@powerloom/core";
 import { NewPbiForm, TaskForm } from "@powerloom/ui";
 import { notFound } from "next/navigation";
 import { NewItemChoice } from "@/components/NewItemChoice";
@@ -9,7 +9,8 @@ import { loadAgentPalette } from "@/lib/agents";
 import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { listFlows } from "@/lib/flows";
-import { flowsForNewTask, newTaskChoiceOf } from "@/lib/newTask";
+import { flowAgentOf, flowsForNewTask, newTaskChoiceOf } from "@/lib/newTask";
+import { agentModelByType } from "@/lib/newTaskModels";
 import { createTaskAction, createTaskAndRunAction } from "./actions";
 import { createPbiAction } from "./pbiActions";
 
@@ -57,6 +58,8 @@ async function NewTask({ vault, flowId }: { vault: string; flowId: string }) {
   const [repos, palette] = await Promise.all([enabledRepos(getDb(), vault), loadAgentPalette()]);
   const custom = customTaskTypes(palette.agents);
   const flowType = choice.kind === "flow" ? choice.type : undefined;
+  const flowAgent = flowAgentOf(flows, choice);
+  const models = modelPickerOf(agentModelByType(palette.agents, palette.agentModels, flowAgent));
 
   return (
     <>
@@ -73,6 +76,7 @@ async function NewTask({ vault, flowId }: { vault: string; flowId: string }) {
         cancelHref={choice.kind === "flow" ? `/?flow=${encodeURIComponent(choice.flowId)}` : "/tasks"}
         showSchedule={false}
         showApproval={false}
+        models={models}
         submitLabel={choice.kind === "flow" ? "Create and run" : "Create"}
       />
     </>

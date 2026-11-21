@@ -1,4 +1,4 @@
-import type { TaskFormValues } from "@powerloom/core";
+import type { ModelPicker, TaskFormValues } from "@powerloom/core";
 import type { TaskActionResult } from "./TaskActionResult";
 
 export interface TaskFormProps {
@@ -18,4 +18,6 @@ export interface TaskFormProps {
   submitLabel?: string;
   /** The Approval panel (a task's own approval); false where the flow decides it (Flow's New task page). True when unset. */
   showApproval?: boolean;
+  /** The Model select of one task (not a schedule's): set where a task may run on a model of its own; left out, the form has none. */
+  models?: ModelPicker;
 }
