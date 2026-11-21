@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 import { BudgetGuard } from "./BudgetGuard";
 import { BudgetReservations } from "./BudgetReservations";
+import { budgetDayStart } from "./budgetDay";
+import { PriceBook } from "./PriceBook";
+import { JsonlUsageStore } from "./stores/JsonlUsageStore";
+import { UsageTracker } from "./UsageTracker";
 import type { BudgetPolicy } from "./models/BudgetPolicy";
 import type { UsageLabels } from "./models/UsageLabels";
+import type { UsageRecord } from "./models/UsageRecord";
 import type { UsageStore } from "./models/UsageStore";
 
 // A store whose cost read takes a moment, as Postgres does: the window two unguarded starts race through.
@@ -17,7 +25,28 @@ function storeSpending(spent: Record<string, number>, delayMs = 5): UsageStore {
   return { costSince } as unknown as UsageStore;
 }
 
+function storeKeepingReads(spent: Record<string, number>, reads: { from: Date; match: UsageLabels }[]): UsageStore {
+  const store = storeSpending(spent, 0);
+  const costSince = (from: Date, match: UsageLabels) => {
+    reads.push({ from, match });
+
+    return store.costSince(from, match);
+  };
+
+  return { costSince } as unknown as UsageStore;
+}
+
+function finishedRun(agent: string): UsageRecord {
+  const tracker = new UsageTracker(`run-${agent}`, { agent }, new PriceBook());
+
+  tracker.add({ runId: `run-${agent}`, model: "claude-opus-5-5", inputTokens: 1000, outputTokens: 500, cacheReadTokens: 0, cacheWriteTokens: 0 });
+
+  return tracker.finish({ outcome: "success", turns: 1, usageComplete: true });
+}
+
 const POLICY: BudgetPolicy = { perRunUsd: 5, daily: [{ match: { agent: "coder" }, limitUsd: 10 }, { match: {}, limitUsd: 20 }] };
+const NOW = new Date("2026-11-21T15:30:00Z");
+const BUDGET_DAY_START = new Date("2026-11-21T00:00:00Z");
 
 describe("BudgetGuard.canStart", () => {
   it("allows a start while the day's spend is under every applicable budget", async () => {
@@ -87,5 +116,85 @@ describe("BudgetGuard.reserve", () => {
     await assert.rejects(guard.reserve({ agent: "coder" }, 5), /down/);
     fail = false;
     assert.equal((await guard.reserve({ agent: "coder" }, 5)).allowed, true);
+  });
+});
+
+describe("BudgetGuard.snapshot", () => {
+  it("shows each daily budget the labels fall under with the day's stored spend, the active reservations and what is left", async () => {
+    const ledger = new BudgetReservations();
+    const guard = new BudgetGuard(POLICY, storeSpending({ coder: 4, writer: 6 }), ledger);
+
+    ledger.add({ agent: "coder" }, 5);
+    ledger.add({ agent: "writer" }, 3);
+
+    assert.deepEqual(await guard.snapshot({ agent: "coder" }, NOW), [
+      { match: { agent: "coder" }, limitUsd: 10, spentUsd: 4, reservedUsd: 5, remainingUsd: 1 },
+      { match: {}, limitUsd: 20, spentUsd: 10, reservedUsd: 8, remainingUsd: 2 },
+    ]);
+  });
+
+  it("reads the store from the start of the budget day", async () => {
+    const reads: { from: Date; match: UsageLabels }[] = [];
+    const guard = new BudgetGuard(POLICY, storeKeepingReads({ coder: 4 }, reads), new BudgetReservations());
+
+    await guard.snapshot({ agent: "coder" }, NOW);
+
+    assert.deepEqual(reads, [{ from: BUDGET_DAY_START, match: { agent: "coder" } }, { from: BUDGET_DAY_START, match: {} }]);
+  });
+
+  it("leaves out the daily budgets the labels don't fall under", async () => {
+    const guard = new BudgetGuard(POLICY, storeSpending({ coder: 4, writer: 6 }), new BudgetReservations());
+
+    assert.deepEqual(await guard.snapshot({ agent: "writer" }, NOW), [{ match: {}, limitUsd: 20, spentUsd: 10, reservedUsd: 0, remainingUsd: 10 }]);
+  });
+
+  it("keeps an overrun visible: what is left goes below zero", async () => {
+    const ledger = new BudgetReservations();
+    const guard = new BudgetGuard(POLICY, storeSpending({ coder: 12 }), ledger);
+
+    ledger.add({ agent: "coder" }, 5);
+
+    const [agent] = await guard.snapshot({ agent: "coder" }, NOW);
+
+    assert.equal(agent.remainingUsd, -7);
+  });
+
+  it("refuses a start exactly when the same reading leaves nothing of a daily budget", async () => {
+    const ledger = new BudgetReservations();
+    const guard = new BudgetGuard(POLICY, storeSpending({ coder: 6 }), ledger);
+
+    ledger.add({ agent: "coder" }, 4);
+
+    const [agent] = await guard.snapshot({ agent: "coder" }, NOW);
+    const decision = await guard.canStart({ agent: "coder" }, NOW);
+
+    assert.equal(agent.remainingUsd, 0);
+    assert.equal(decision.allowed, false);
+    assert.match(decision.reason ?? "", /\$6.0000 plus \$4.0000 reserved by runs in progress of \$10.00/);
+  });
+
+  it("reads without reserving, releasing or writing, so repeated snapshots leave the reservations and stored records as they were", async (t) => {
+    const folder = await mkdtemp(join(tmpdir(), "budget-snapshot-"));
+
+    t.after(() => rm(folder, { recursive: true, force: true }));
+
+    const store = new JsonlUsageStore(folder);
+    const ledger = new BudgetReservations();
+    const guard = new BudgetGuard(POLICY, store, ledger);
+    const query = { from: new Date(0), match: { agent: "coder" } };
+
+    await store.saveRecord(finishedRun("coder"));
+    ledger.add({ agent: "coder" }, 5);
+
+    const stored = await store.records(query);
+    const first = await guard.snapshot({ agent: "coder" });
+    const second = await guard.snapshot({ agent: "coder" });
+
+    assert.deepEqual(second, first);
+    assert.ok(first[0].spentUsd > 0);
+    assert.equal(first[0].spentUsd, await store.costSince(budgetDayStart(), { agent: "coder" }));
+    assert.equal(first[0].reservedUsd, 5);
+    assert.equal(ledger.count, 1);
+    assert.deepEqual(await store.records(query), stored);
   });
 });

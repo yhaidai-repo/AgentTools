@@ -6,11 +6,11 @@ import { RunObserver } from "./RunObserver";
 
 const BUDGET_USD = 30;
 
-function observerWith(bookedUsd: () => number, subSessions: SubSessionSpend): RunObserver {
+function observerWith(bookedUsd: () => number, subSessions: SubSessionSpend, sessionUsd: () => number = () => 0): RunObserver {
   const tracker = { addSubscription() {}, add() {}, get costUsd() { return bookedUsd(); } };
   const guard = { isRunOverBudget: (spentUsd: number) => spentUsd > BUDGET_USD };
 
-  return new RunObserver(tracker as never, guard as never, async () => undefined, { observe: async () => undefined } as never, () => 0, subSessions);
+  return new RunObserver(tracker as never, guard as never, async () => undefined, { observe: async () => undefined } as never, sessionUsd, subSessions);
 }
 
 function progress(seq: number, totalTokens: number, toolUses: number): AgentEvent {
@@ -77,5 +77,39 @@ describe("RunObserver budget", () => {
     await observer.observe(result(4));
 
     assert.equal(subSessions.costUsd, 0);
+  });
+});
+
+describe("RunObserver live spend", () => {
+  it("adds booked usage, what finished agent sessions cost and the running sub-agents' estimate", async () => {
+    const subSessions = new SubSessionSpend(new PriceBook(), "claude-opus-5-5");
+    const observer = observerWith(() => 3, subSessions, () => 2);
+
+    await observer.observe(progress(1, 300_000, 100));
+
+    assert.ok(subSessions.costUsd > 0);
+    assert.equal(observer.spentUsd, 3 + 2 + subSessions.costUsd);
+  });
+
+  it("stops the run on that spend, so what finished agent sessions cost counts against the budget too", async () => {
+    const observer = observerWith(() => 10, new SubSessionSpend(new PriceBook(), "claude-opus-5-5"), () => 6);
+
+    await observer.observe(progress(1, 300_000, 100));
+
+    assert.ok(observer.spentUsd > BUDGET_USD);
+    assert.equal(observer.isBudgetAbort, true);
+  });
+
+  it("counts a settled sub-agent once: after the result its booked usage replaces the estimate", async () => {
+    let bookedUsd = 0;
+    const subSessions = new SubSessionSpend(new PriceBook(), "claude-opus-5-5");
+    const observer = observerWith(() => bookedUsd, subSessions, () => 2);
+
+    await observer.observe(progress(1, 300_000, 100));
+    bookedUsd = subSessions.costUsd;
+    await observer.observe(correction(2));
+    await observer.observe(result(3));
+
+    assert.equal(observer.spentUsd, bookedUsd + 2);
   });
 });
