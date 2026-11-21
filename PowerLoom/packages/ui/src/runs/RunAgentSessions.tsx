@@ -1,10 +1,14 @@
 import Link from "next/link";
 import type { RunAgentSessionView } from "@powerloom/core";
+import type { ReactNode } from "react";
+import { MarkdownBlock } from "../components/MarkdownBlock";
 import { Panel } from "../components/Panel";
+import { outcomeDot } from "../lib/runOutcomes";
 import type { RunHrefs } from "../models/RunHrefs";
 
-// The live sessions the agent started with other agents (start_agent, send_to_agent): who, what it told them, the first line
-// of the answer and the cost, each linking to the worker's own run. Their cost is counted in this run's budget.
+// The live sessions the agent started with other agents (start_agent, send_to_agent), one conversation per worker session, oldest first, each message
+// in order: what it told them and the whole answer, a few lines each until opened, with the status, the cost and a link to the worker's own run.
+// Their cost is counted in this run's budget.
 export function RunAgentSessions({ agentSessions, hrefs }: { agentSessions: RunAgentSessionView[]; hrefs: RunHrefs }) {
   if (agentSessions.length === 0) {
     return null;
@@ -12,18 +16,77 @@ export function RunAgentSessions({ agentSessions, hrefs }: { agentSessions: RunA
 
   return (
     <Panel title={<span>Agent sessions <small>live</small></span>}>
-      <div className="item-rows">
-        {agentSessions.map((item) => (
-          <div key={item.runId} className="item-row">
-            <span className={item.answer ? "dot ok" : item.outcome === "running" ? "dot" : "dot error"} />
-            <span className="item-title">
-              <Link href={hrefs.run(item.runId)}>{item.worker}</Link>{item.isFollowUp ? " · next message" : ""}: {item.message}
-              <span className="file-meta">{item.answer ?? item.error ?? (item.outcome === "running" ? "working…" : item.outcome)}</span>
-            </span>
-            <span className="item-state">{item.costUsd === null ? "" : `$${item.costUsd.toFixed(4)}`}</span>
-          </div>
-        ))}
-      </div>
+      {conversationsOf(agentSessions).map((turns) => <AgentConversation key={`${turns[0].parentRunId}-${turns[0].threadRootRunId}`} turns={turns} hrefs={hrefs} />)}
     </Panel>
   );
+}
+
+function AgentConversation({ turns, hrefs }: { turns: RunAgentSessionView[]; hrefs: RunHrefs }) {
+  return (
+    <section className="agent-conversation">
+      <h4 className="agent-conversation-head">{turns[0].worker} <small>{turns.length === 1 ? "1 message" : `${turns.length} messages`}</small></h4>
+      <ol className="agent-turns">
+        {turns.map((turn) => <AgentTurn key={turn.runId} turn={turn} hrefs={hrefs} />)}
+      </ol>
+    </section>
+  );
+}
+
+function AgentTurn({ turn, hrefs }: { turn: RunAgentSessionView; hrefs: RunHrefs }) {
+  return (
+    <li className="agent-turn">
+      <div className="agent-turn-meta">
+        <span className={`dot ${dotOf(turn)}`} />
+        <Link href={hrefs.run(turn.runId)}>{turn.worker}</Link>
+        {turn.isFollowUp && <span className="file-meta">next message</span>}
+        <span className="agent-turn-status">{statusOf(turn)}</span>
+        {turn.error && <span className="agent-turn-error">{turn.error}</span>}
+        <span className="item-state">{costOf(turn.costUsd)}</span>
+      </div>
+      <TurnText label="Message" preview={turn.message}><div className="text-block">{turn.message}</div></TurnText>
+      {turn.fullAnswer && <TurnText label="Answer" preview={turn.answer ?? ""}><MarkdownBlock text={turn.fullAnswer} /></TurnText>}
+    </li>
+  );
+}
+
+// A message or an answer: its first lines until opened, then all of it. Native details, so the mouse and the keyboard both open it.
+function TurnText({ label, preview, children }: { label: string; preview: string; children: ReactNode }) {
+  return (
+    <details className="agent-turn-text">
+      <summary><span className="fold-mark" aria-hidden="true">›</span><span className="agent-turn-label">{label}</span><span className="agent-turn-preview">{preview}</span></summary>
+      {children}
+    </details>
+  );
+}
+
+// The sessions as conversations: one per asking run and thread, ordered by their first message, each with its messages oldest first.
+function conversationsOf(sessions: readonly RunAgentSessionView[]): RunAgentSessionView[][] {
+  const conversations = new Map<string, RunAgentSessionView[]>();
+
+  for (const session of [...sessions].sort((a, b) => a.runId - b.runId)) {
+    const key = `${session.parentRunId}-${session.threadRootRunId}`;
+    const turns = conversations.get(key) ?? [];
+
+    turns.push(session);
+    conversations.set(key, turns);
+  }
+
+  return [...conversations.values()];
+}
+
+function dotOf(turn: RunAgentSessionView): string {
+  return turn.fullAnswer === null ? outcomeDot(turn.outcome) : "ok";
+}
+
+// The answer's own status once there is one; before that how the worker's run stands.
+function statusOf(turn: RunAgentSessionView): string {
+  if (turn.status !== null) {
+    return turn.status;
+  }
+
+  return turn.outcome === "running" ? "working…" : turn.outcome;
+}
+
+function costOf(costUsd: number | null): string {
+  return costUsd === null ? "cost unknown" : `$${costUsd.toFixed(4)}`;
 }

@@ -310,6 +310,115 @@
   border-left: 1px solid color-mix(in srgb, var(--accent-2) 30%, transparent);
 }
 
+/* A run's agent sessions (RunAgentSessions): one conversation per worker session, its messages in order. A message and its answer show three lines
+   until opened, then all of their text, wrapped; the worker's run link, the status and the cost stay visible either way. */
+.agent-conversation + .agent-conversation {
+  margin-top: 14px;
+}
+
+.agent-conversation-head {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.agent-conversation-head small {
+  font-weight: 400;
+  color: var(--faint);
+}
+
+.agent-turns {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-turn {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.agent-turn:last-child {
+  border-bottom: none;
+}
+
+.agent-turn-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 13px;
+}
+
+.agent-turn-meta .item-state {
+  margin-left: auto;
+}
+
+.agent-turn-status {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.agent-turn-error {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: var(--error);
+}
+
+.agent-turn-text {
+  margin-top: 6px;
+}
+
+.agent-turn-text > summary {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12.5px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.agent-turn-text > summary::-webkit-details-marker {
+  display: none;
+}
+
+.agent-turn-text[open] > summary .fold-mark {
+  transform: rotate(90deg);
+}
+
+.agent-turn-label {
+  flex: none;
+  color: var(--faint);
+}
+
+.agent-turn-preview {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.agent-turn-text[open] .agent-turn-preview {
+  display: none;
+}
+
+.agent-turn-text > .text-block {
+  margin-top: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agent-turn-text > .markdown-block {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 1000px) {
   .run-columns {
     grid-template-columns: minmax(0, 1fr);
