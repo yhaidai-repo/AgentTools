@@ -4,11 +4,12 @@ import type { AgentDefinition } from "@agenttools/config";
 import type { CommandContext } from "../models/CommandContext";
 import { updateAgentCommand } from "./updateAgentCommand";
 
-function fixture(capabilities: AgentDefinition["capabilities"] = { webAccess: false, integrations: {} }) {
+function fixture(capabilities: AgentDefinition["capabilities"] = { webAccess: false, integrations: {} }, extra: Partial<AgentDefinition> = {}) {
   let definition: AgentDefinition = {
     id: "review-repair-test", label: "Test", description: "", enabled: true, schedule: null,
     model: { provider: "claude", model: "sonnet" }, limits: { maxTurns: 10, timeoutMinutes: 1 }, budgets: { perRunUsd: 1, dailyUsd: 1 },
     capabilities, skills: [], options: {}, canAssign: [], handles: ["research"], waitFor: [], optionSpecs: [], integrationSpecs: [{ key: "readRepos", label: "Read repos", description: "" }], prompt: "v1", promptVersion: 1,
+    ...extra,
   };
   const history = new Map<number, { version: number; text: string }>([[1, { version: 1, text: "v1" }]]);
   let failSave = false;
@@ -125,4 +126,83 @@ it("refuses a colour that is not #rrggbb and leaves the agent as it was", async 
   assert.equal(parsed.success, false);
   assert.equal((await updateAgentCommand.run(f.context, { id: "review-repair-test", color: "red" })).ok, false);
   assert.equal(f.definition().color, undefined);
+});
+
+const COORDINATOR_SPECS = [{ key: "readRepos", label: "Read repos", description: "" }, { key: "coordinatorTools", label: "Coordinator tools", description: "" }];
+const EDITS = {
+  grant: { id: "review-repair-test", grants: ["readRepos", "coordinatorTools"] },
+  label: { id: "review-repair-test", label: "New label" },
+};
+
+// An agent offered Coordinator tools, with a skill and an agent it may start: the grant is a switch apart from both.
+function coordinatorFixture(coordinatorTools: boolean) {
+  const f = fixture({ webAccess: false, integrations: { readRepos: true, coordinatorTools } }, { integrationSpecs: COORDINATOR_SPECS, skills: ["coordinator-notes"], canStartAgents: ["worker"] });
+  const list = f.context.agents!.list;
+
+  f.context.skills.names = async () => ["coordinator-notes"];
+  f.context.agents!.list = async () => [...await list(), { ...f.definition(), id: "worker" }];
+
+  return f;
+}
+
+// Every save of the fixture's first context waits until released: that process keeps the agent it read while another saves.
+function holdSaves(f: ReturnType<typeof fixture>) {
+  let enter!: () => void;
+  let release!: () => void;
+  const entered = new Promise<void>((resolve) => { enter = resolve; });
+  const released = new Promise<void>((resolve) => { release = resolve; });
+  const save = f.context.agents!.saveIfUnchanged!;
+
+  f.context.agents!.saveIfUnchanged = async (current, next) => {
+    enter();
+    await released;
+    return save(current, next);
+  };
+
+  return { entered, release };
+}
+
+it("keeps Coordinator tools through an update that names no grants, and the skills and startable agents through one that does", async () => {
+  const f = coordinatorFixture(true);
+
+  assert.ok((await updateAgentCommand.run(f.context, { id: "review-repair-test", label: "Renamed" })).ok);
+  const kept = f.definition().capabilities.integrations;
+  assert.ok((await updateAgentCommand.run(f.context, { id: "review-repair-test", grants: ["readRepos"] })).ok);
+
+  assert.deepEqual(kept, { readRepos: true, coordinatorTools: true });
+  assert.deepEqual(f.definition().capabilities.integrations, { readRepos: true, coordinatorTools: false });
+  assert.deepEqual([f.definition().skills, f.definition().canStartAgents], [["coordinator-notes"], ["worker"]]);
+});
+
+it("saves the same grants again without changing the agent or its prompt history", async () => {
+  const f = coordinatorFixture(false);
+  const saved: AgentDefinition[] = [];
+
+  for (const grants of [["coordinatorTools"], ["coordinatorTools"], [], []]) {
+    assert.ok((await updateAgentCommand.run(f.context, { id: "review-repair-test", grants })).ok);
+    saved.push(f.definition());
+  }
+
+  assert.deepEqual([saved[0]!.capabilities.integrations.coordinatorTools, saved[2]!.capabilities.integrations.coordinatorTools], [true, false]);
+  assert.deepEqual(saved[1], saved[0]);
+  assert.deepEqual(saved[3], saved[2]);
+  assert.equal(f.history.size, 1);
+});
+
+for (const [delayed, concurrent] of [["grant", "label"], ["label", "grant"]] as const) it(`a delayed ${delayed} edit keeps the ${concurrent} edit another process saved meanwhile`, async () => {
+  const f = coordinatorFixture(false);
+  const second = f.secondContext();
+  const held = holdSaves(f);
+  const first = updateAgentCommand.run(f.context, EDITS[delayed]);
+
+  try {
+    await held.entered;
+    assert.ok((await updateAgentCommand.run(second, EDITS[concurrent])).ok);
+  } finally {
+    held.release();
+  }
+
+  assert.ok((await first).ok);
+  assert.equal(f.definition().label, "New label");
+  assert.equal(f.definition().capabilities.integrations.coordinatorTools, true);
 });

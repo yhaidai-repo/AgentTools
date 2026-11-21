@@ -102,3 +102,25 @@ it("always exposes a complete previous or next JSON document during repeated wri
     if (result.status === "rejected") throw result.reason;
   }
 });
+
+it("saves the Coordinator tools grant on and off, as another instance reads it back", async (t) => {
+  const folder = await fs.mkdtemp(join(tmpdir(), "config-coordinator-"));
+  t.after(() => fs.rm(folder, { recursive: true, force: true }));
+  const path = join(folder, "agents.json");
+  const writer = new JsonFileAgentConfigStore(path);
+  await writer.ensureDefaults([], GLOBAL);
+  const reads: unknown[] = [];
+
+  for (const coordinatorTools of [true, false]) {
+    await writer.save(coordinatorAgent(coordinatorTools));
+    reads.push((await new JsonFileAgentConfigStore(path).get("coordinator"))?.capabilities.integrations);
+  }
+
+  assert.deepEqual(reads, [{ coordinatorTools: true }, { coordinatorTools: false }]);
+});
+
+function coordinatorAgent(coordinatorTools: boolean): AgentDefinition {
+  const integrationSpecs = [{ key: "coordinatorTools", label: "Coordinator tools", description: "" }];
+
+  return { ...agent("coordinator"), capabilities: { webAccess: false, integrations: { coordinatorTools } }, integrationSpecs };
+}

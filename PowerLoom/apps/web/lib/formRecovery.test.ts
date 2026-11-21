@@ -70,8 +70,8 @@ it("schedule edits with empty or invalid cron preserve fields and never create i
   assert.deepEqual(calls.slice(2), ["task.create", "schedule.save", "schedule.save"]);
 });
 
-async function agentFixture(existing = false) {
-  const definitions = new Map<string, AgentDefinition>();
+async function agentFixture(existing = false, builtins: AgentDefinition[] = []) {
+  const definitions = new Map<string, AgentDefinition>(builtins.map((agent) => [agent.id, agent]));
   const history = new Map<number, { version: number; text: string }>();
   const skills = new Map<string, string>();
   let skillWrites = 0, agentWrites = 0, failSave = false, loseResponse = false;
@@ -220,4 +220,92 @@ for (const ownedCount of [1, 5001]) it(`web and shared read totals keep ${ownedC
   assert.equal(agent.durationMs, expected.durationMs);
   assert.equal(agent.accountingComplete, false);
   assert.deepEqual(await core.loadRunTotals(usage, []), { runs: 0, tokens: 0, costUsd: 0, durationMs: 0 });
+});
+
+const COORDINATOR_TOOLS = { key: "coordinatorTools", label: "Coordinator tools", description: "Reads the budget its run works within" };
+// Local imports a rendered section does not use (other fields, the actions): every export renders nothing.
+const UNUSED_LOCAL = new Proxy({}, { get: () => () => null });
+
+// A system agent the store ships, so a new agent's template and the Config form offer the shared switches.
+function shippedAgent(): AgentDefinition {
+  return {
+    id: "research", label: "Research", description: "", enabled: true, schedule: null, origin: "builtin",
+    model: { provider: "claude", model: "sonnet" }, limits: { maxTurns: 10, timeoutMinutes: 1 }, budgets: { perRunUsd: 1, dailyUsd: 1 },
+    capabilities: { webAccess: false, integrations: { readRepos: true } }, skills: [], options: {}, canAssign: [], handles: ["research"], waitFor: [], optionSpecs: [],
+    integrationSpecs: [{ key: "readRepos", label: "Read repos", description: "" }, COORDINATOR_TOOLS],
+  };
+}
+
+// The form's first save: agent.create redirects a new agent to its Config page; an existing one is saved with agent.update.
+async function firstSave(f: Awaited<ReturnType<typeof agentFixture>>, existing: boolean, values: Record<string, string | string[]>): Promise<void> {
+  if (existing) {
+    assert.equal((await f.actions.saveAgentAction(null, form(values))).ok, true);
+    return;
+  }
+
+  await assert.rejects(f.actions.createAgentAction(null, form(values)), Redirect);
+}
+
+// The stored agent after each of two identical Config saves.
+async function saveTwice(f: Awaited<ReturnType<typeof agentFixture>>, values: Record<string, string | string[]>): Promise<AgentDefinition[]> {
+  const saved: AgentDefinition[] = [];
+
+  for (let save = 0; save < 2; save++) {
+    assert.equal((await f.actions.saveAgentAction(null, form(values))).ok, true);
+    saved.push(f.definitions.get(f.values.id)!);
+  }
+
+  return saved;
+}
+
+function withLocalStubs(ports: Record<string, unknown>): Record<string, unknown> {
+  const local = (id: string) => id.startsWith("@/") || id.startsWith(".");
+
+  return new Proxy(ports, { has: (target, id) => id in target || local(String(id)), get: (target, id) => target[id as string] ?? UNUSED_LOCAL });
+}
+
+// The Config page's actual Access section, session chips and skills field, rendered for one agent.
+async function configSections(agent: AgentDefinition): Promise<string> {
+  const switchField = await source("../../../packages/ui/src/components/SwitchField.tsx", {});
+  const page = await source("../app/agents/[agent]/config/AgentForm.tsx", withLocalStubs({ react: { useActionState: () => [null, () => {}, false], useState: (value: unknown) => [value, () => {}] }, "@/components/SwitchField": switchField }));
+  const sessions = await source("../app/agents/[agent]/config/AgentSessionsField.tsx", {});
+  const skills = await source("../app/agents/[agent]/config/SkillsField.tsx", { react: { useState: (value: unknown) => [value, () => {}] }, "@/components/Dropdown": { Dropdown: () => null } });
+  const startable = [{ id: "worker", label: "Worker" }];
+  const catalog = { skills: [], missingFolders: [] };
+  const sections = [page.AccessSection({ agent }), sessions.AgentSessionsField({ agent, startable }), skills.SkillsField({ agentId: agent.id, selected: ["coordinator-notes"], catalog, folders: [] })];
+
+  return renderToStaticMarkup(createElement("form", null, ...sections));
+}
+
+for (const existing of [false, true]) it(`the Config form saves Coordinator tools on and off for ${existing ? "an existing custom" : "a new"} agent, and the same form saved again changes nothing`, async () => {
+  const f = await agentFixture(existing, [shippedAgent()]);
+  const off = { ...f.values, newSkillName: "" };
+  const on = { ...off, "integration:coordinatorTools": "on" };
+
+  await firstSave(f, existing, on);
+  const first = f.definitions.get(f.values.id)!;
+  const savedOn = await saveTwice(f, on);
+  const savedOff = await saveTwice(f, off);
+
+  assert.equal(first.capabilities.integrations.coordinatorTools, true);
+  assert.deepEqual(savedOn.map((agent) => agent.capabilities.integrations.coordinatorTools), [true, true]);
+  assert.deepEqual(savedOn[1], savedOn[0]);
+  assert.deepEqual(savedOff.map((agent) => agent.capabilities.integrations.coordinatorTools), [false, false]);
+  assert.deepEqual(savedOff[1], savedOff[0]);
+  assert.deepEqual([savedOn[0]!.skills, savedOn[0]!.canStartAgents], [[], []]);
+});
+
+it("the Config page shows Coordinator tools as a switch of its own, apart from the agents it may start and its skills", async () => {
+  const f = await agentFixture(true, [shippedAgent()]);
+  const agent = f.definitions.get(f.values.id)!;
+  const granted = { ...agent, capabilities: { ...agent.capabilities, integrations: { ...agent.capabilities.integrations, coordinatorTools: true } } };
+
+  const html = await configSections(agent);
+  const grantedHtml = await configSections(granted);
+
+  assert.match(html, /<label class="switch-field"><input type="checkbox" name="integration:coordinatorTools"\/><span class="switch-knob" aria-hidden="true"><\/span><span class="switch-text">Coordinator tools<small>/);
+  assert.match(grantedHtml, /<input type="checkbox" name="integration:coordinatorTools" checked=""\/>/);
+  assert.match(html, /<input type="checkbox" name="canStartAgents" value="worker"\/>/);
+  assert.match(html, /<input type="hidden" name="skills" value="coordinator-notes"\/>/);
+  assert.deepEqual(["integration:coordinatorTools", "canStartAgents", "skills"].map((name) => html.split(`name="${name}"`).length - 1), [1, 1, 1]);
 });

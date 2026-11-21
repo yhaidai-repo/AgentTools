@@ -46,3 +46,15 @@ describe("an agent's colour", () => {
     assert.equal("color" in mergeWithDefaults({}, defaults), false);
   });
 });
+
+describe("the Coordinator tools switch", () => {
+  const declared = [{ key: "coordinatorTools", label: "Coordinator tools", description: "" }];
+
+  it("is accepted on and off once the host declares it, and refused when it does not", () => {
+    const accepted = [true, false].map((coordinatorTools) => validateAgent(agentWith({ capabilities: { webAccess: false, integrations: { coordinatorTools } }, integrationSpecs: declared })));
+    const undeclared = validateAgent(agentWith({ capabilities: { webAccess: false, integrations: { coordinatorTools: true } } }));
+
+    assert.deepEqual(accepted.map((result) => result.ok), [true, true]);
+    assert.equal(undeclared.ok, false);
+  });
+});

@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { refreshSystemAgent, validateAgent } from "@agenttools/config";
+import { refreshSystemAgent, sharedSpecs, validateAgent } from "@agenttools/config";
 import { AGENT_DESCRIPTION_MAX } from "@powerloom/core";
 import { DEFAULT_MAX_TOOL_CALLS } from "@agenttools/runtime";
 import { AGENT_DEFAULTS } from "./agentDefaults";
 import { numberOption } from "./stage";
+import { INTEGRATIONS } from "./agentIntegrationSpecs";
+import { COORDINATOR_TOOLS_INTEGRATION } from "./coordinator/coordinatorTools";
 
 describe("the shipped agents", () => {
   // The Config page sends every field on Save: a shipped description agent.update refuses would fail every save.
@@ -69,5 +71,25 @@ describe("the tool call cap of a Codex run", () => {
     const planning = AGENT_DEFAULTS.find((agent) => agent.id === "planning")!;
 
     assert.equal(numberOption({ ...planning, options: { ...planning.options, maxToolCalls: 400 } }, "maxToolCalls", DEFAULT_MAX_TOOL_CALLS), 400);
+  });
+});
+
+describe("the Coordinator tools switch", () => {
+  it("is shared with no owner, offered to agents made in the UI, and on for no shipped agent", () => {
+    const spec = INTEGRATIONS.find(({ key }) => key === COORDINATOR_TOOLS_INTEGRATION);
+    const copied = sharedSpecs(AGENT_DEFAULTS.find((agent) => agent.integrationSpecs.length > 0)!.integrationSpecs);
+
+    assert.ok(spec);
+    assert.equal(spec.owner, undefined);
+    assert.ok(copied.some(({ key }) => key === COORDINATOR_TOOLS_INTEGRATION));
+    assert.deepEqual(AGENT_DEFAULTS.filter((agent) => agent.capabilities.integrations[COORDINATOR_TOOLS_INTEGRATION] === true).map((agent) => agent.id), []);
+  });
+
+  it("keeps the value a stored config saved for a shipped agent, which then still saves", () => {
+    const shipped = AGENT_DEFAULTS.find((agent) => agent.integrationSpecs.some(({ key }) => key === COORDINATOR_TOOLS_INTEGRATION))!;
+    const refreshed = [true, false].map((on) => refreshSystemAgent({ ...shipped, capabilities: { ...shipped.capabilities, integrations: { ...shipped.capabilities.integrations, [COORDINATOR_TOOLS_INTEGRATION]: on } } }, shipped, new Set()).agent);
+
+    assert.deepEqual(refreshed.map((agent) => agent.capabilities.integrations[COORDINATOR_TOOLS_INTEGRATION]), [true, false]);
+    assert.deepEqual(refreshed.map((agent) => validateAgent(agent).ok), [true, true]);
   });
 });

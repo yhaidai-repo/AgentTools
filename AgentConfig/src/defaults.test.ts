@@ -121,3 +121,31 @@ describe("a chosen colour", () => {
     assert.equal(mergeWithDefaults({}, defaultsOf()).color, undefined);
   });
 });
+
+// Coordinator tools (stage 3a): a switch every agent shares, with no owner; it gives execution_budget only when on.
+describe("the shared Coordinator tools switch", () => {
+  const withCoordinator = [...specs, { key: "coordinatorTools", label: "Coordinator tools", description: "" }];
+
+  function coordinatorDefaults(integrations: Record<string, boolean>): AgentDefinition {
+    return { ...agent("research", "builtin", integrations, withCoordinator), ...CODE_OWNED, options: {}, optionSpecs: [], model: {}, limits: {}, budgets: {} } as unknown as AgentDefinition;
+  }
+
+  it("reaches an older agent made in the UI switched off, and keeps the value an agent made in the UI saved", () => {
+    const older = agent("older-agent", "user", { readRepos: true });
+    const savedOn = agent("granted-agent", "user", { coordinatorTools: true }, withCoordinator);
+    const savedOff = agent("plain-agent", "user", { coordinatorTools: false }, withCoordinator);
+
+    const refreshed = refreshUserAgents([older, savedOn, savedOff], [coordinatorDefaults({ readRepos: true })]);
+
+    assert.deepEqual(refreshed.map((each) => each.capabilities.integrations.coordinatorTools), [false, true, false]);
+    assert.deepEqual(refreshed[0]!.integrationSpecs, withCoordinator);
+  });
+
+  it("is not on for a system agent the code leaves it off for, and keeps what the stored copy saved", () => {
+    const stored: Record<string, boolean>[] = [{}, { coordinatorTools: true }, { coordinatorTools: false }];
+
+    const merged = stored.map((integrations) => mergeWithDefaults({ capabilities: { webAccess: false, integrations } }, coordinatorDefaults({ readRepos: true })));
+
+    assert.deepEqual(merged.map((each) => each.capabilities.integrations.coordinatorTools), [undefined, true, false]);
+  });
+});
