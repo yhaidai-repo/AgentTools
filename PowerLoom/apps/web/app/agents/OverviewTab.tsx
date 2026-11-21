@@ -2,6 +2,7 @@ import { withoutRetiredAgents } from "@powerloom/core";
 import type { ReactNode } from "react";
 import { PeriodPicker } from "@/components/PeriodPicker";
 import { getAgentConfig } from "@/lib/agentConfig";
+import { loadAgentColors } from "@/lib/loadAgentColors";
 import { loadAgentTotals } from "@/lib/agentTotals";
 import { spentTodayByAgent } from "@/lib/budgetUsage";
 import { periodStart } from "@/lib/periodStart";
@@ -28,7 +29,7 @@ export async function OverviewTab({ vault, params, tabs, paused }: { vault: stri
         <div className="tab-filters"><PeriodPicker value={range} path="/agents" keep={{ tab: "overview" }} /></div>
       </div>
       <SubscriptionMeters statuses={statuses} />
-      <AgentsTable agents={agents} totals={await loadAgentTotals(since, vault)} counts={await loadRunCounts(since, vault)} spentToday={await spentTodayByAgent(agents.map((agent) => agent.id))} range={range} paused={paused} />
+      <AgentsTable agents={agents} palette={await loadAgentColors()} totals={await loadAgentTotals(since, vault)} counts={await loadRunCounts(since, vault)} spentToday={await spentTodayByAgent(agents.map((agent) => agent.id))} range={range} paused={paused} />
     </>
   );
 }
