@@ -1,4 +1,4 @@
-import { FLOW_TRIGGERS, type Flow, type FlowExecution, type FlowTarget, type FlowWorkPort } from "@powerloom/core";
+import { FLOW_TRIGGERS, type ApprovalMode, type Flow, type FlowAgentNode, type FlowEdge, type FlowExecution, type FlowKind, type FlowTarget, type FlowWorkerMode, type FlowWorkPort } from "@powerloom/core";
 import type { PowerLoomClient } from "./createPowerLoomClient";
 import type { components } from "./schema";
 import { powerloomFailure } from "./powerloomFailure";
@@ -56,23 +56,46 @@ function targetBody(target: FlowTarget): components["schemas"]["FlowTargetInput"
   }
 }
 
-// The API's flat node record.
+// The API's flat node record. What a definition leaves out goes as null (the API stores no null), so its default applies.
 function definitionBody(definition: Flow["definition"]): DefinitionBody {
   return {
-    nodes: definition.nodes.map((node) => ({ id: node.id, type: node.type, agent: node.agent, kind: node.kind, title: node.title, runs: node.runs ?? null, position: node.position, approval: node.approval ?? null })),
-    edges: definition.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, kind: edge.kind })),
+    nodes: definition.nodes.map((node) => ({ id: node.id, type: node.type, agent: node.agent, kind: node.kind, title: node.title, runs: node.runs ?? null, position: node.position, approval: node.approval ?? null, entry: node.entry ?? null })),
+    edges: definition.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, kind: edge.kind, maxCalls: edge.maxCalls ?? null, mode: edge.mode ?? null, approval: edge.approval ?? null })),
     approval: definition.approval ?? null,
     loops: definition.loops?.map((loop) => ({ closingEdge: loop.closingEdge, max: loop.max ?? null, nodes: loop.nodes ?? null, entry: loop.entry ?? null })) ?? null,
+    kind: definition.kind ?? null,
   };
 }
 
 // Back from the flat record: PowerLoom validated the definition, so the shape is the schema's.
 function definitionOf(definition: DefinitionBody): Flow["definition"] {
   return {
-    nodes: definition.nodes.map((node) => ({ id: node.id, type: "agent" as const, agent: node.agent ?? "", kind: node.kind ?? "", title: node.title ?? "", position: node.position, ...(node.runs != null ? { runs: node.runs } : {}), ...approvalOf(node.approval) })),
-    edges: definition.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, kind: edge.kind === "optional" ? "optional" : "required" })),
+    nodes: definition.nodes.map((node) => ({ id: node.id, type: "agent" as const, agent: node.agent ?? "", kind: node.kind ?? "", title: node.title ?? "", position: node.position, ...(node.runs != null ? { runs: node.runs } : {}), ...approvalOf(node.approval), ...entryOf(node.entry) })),
+    edges: definition.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, kind: edge.kind === "optional" ? "optional" : "required", ...edgeLimitsOf(edge) })),
     ...approvalOf(definition.approval),
     ...loopsOf(definition.loops),
+    ...kindOf(definition.kind),
+  };
+}
+
+// The flow's kind as PowerLoom stored it, or nothing for a flow saved without one (fixed). PowerLoom refuses any other word; one this
+// client doesn't know is kept as it came, never read as fixed (a fixed flow would start its workers and take its permissions for an order).
+function kindOf(kind: string | null | undefined): Pick<Flow["definition"], "kind"> {
+  return kind != null ? { kind: kind as FlowKind } : {};
+}
+
+// A node's entry marker (the Coordinator of an orchestrated flow) as PowerLoom stored it, or nothing.
+function entryOf(entry: boolean | null | undefined): Pick<FlowAgentNode, "entry"> {
+  return entry != null ? { entry } : {};
+}
+
+// An edge's limits as PowerLoom stored them, each left out when the save left it out, so its default still applies (5 calls, a live
+// session, the flow's approval) instead of being written in. Like the kind, a stored word is kept as it came.
+function edgeLimitsOf(edge: DefinitionBody["edges"][number]): Pick<FlowEdge, "maxCalls" | "mode" | "approval"> {
+  return {
+    ...(edge.maxCalls != null ? { maxCalls: edge.maxCalls } : {}),
+    ...(edge.mode != null ? { mode: edge.mode as FlowWorkerMode } : {}),
+    ...(edge.approval != null ? { approval: edge.approval as ApprovalMode } : {}),
   };
 }
 

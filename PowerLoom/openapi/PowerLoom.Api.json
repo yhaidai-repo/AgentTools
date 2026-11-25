@@ -9291,6 +9291,12 @@
             "items": {
               "$ref": "#/components/schemas/FlowLoopInput"
             }
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9314,6 +9320,25 @@
           },
           "kind": {
             "type": "string"
+          },
+          "maxCalls": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "mode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "approval": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9593,6 +9618,12 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "entry": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         }

@@ -3620,12 +3620,17 @@ export interface components {
             edges: components["schemas"]["FlowEdgeInput"][];
             approval?: null | string;
             loops?: null | components["schemas"]["FlowLoopInput"][];
+            kind?: null | string;
         };
         FlowEdgeInput: {
             id: string;
             from: string;
             to: string;
             kind: string;
+            /** Format: int32 */
+            maxCalls?: null | number;
+            mode?: null | string;
+            approval?: null | string;
         };
         FlowExecutionView: {
             id: string;
@@ -3686,6 +3691,7 @@ export interface components {
             runs: null | number;
             position: components["schemas"]["FlowPosition"];
             approval?: null | string;
+            entry?: null | boolean;
         };
         FlowPosition: {
             /** Format: double */

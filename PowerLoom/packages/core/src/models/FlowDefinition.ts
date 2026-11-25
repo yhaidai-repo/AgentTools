@@ -3,6 +3,8 @@ import { FLOW_TRIGGERS } from "@powerloom/db/src/models/FlowTrigger";
 import { z } from "zod";
 import { flowLoopsOf, MOST_LOOP_ROUNDS } from "../flowLoops";
 import { APPROVAL_MODES, type ApprovalMode } from "./ApprovalMode";
+import { FLOW_KINDS, flowKindOf, type FlowKind } from "./FlowKind";
+import { FLOW_WORKER_MODES } from "./FlowWorkerMode";
 
 // A flow's canvas (PowerLoom Flow, design 2026-11-03): the one definition of what `flow.definition` holds, mirrored by
 // the backend's FlowDefinitionRules (which also checks, against agent_config, that each node's kind is one its agent
@@ -10,10 +12,17 @@ import { APPROVAL_MODES, type ApprovalMode } from "./ApprovalMode";
 // node (an execution starts from a task, a schedule or another agent's create_task), so the nodes nothing leads into
 // start with the execution. A required edge makes the target wait for the source; an optional edge says the
 // source's agent may create the target (today's canAssign). Positions are the canvas's.
+// That is a fixed flow (`kind` fixed or left out, FlowKind). An orchestrated flow starts with its one entry node only (`entry`, the
+// Coordinator): its edges are what that node may call, each with its limits (`maxCalls`, `mode`, `approval`; left out, 5 messages per
+// Coordinator run, a live session and the flow's approval, ask on either one winning), as the backend's FlowGraph reads them.
 
 export const FLOW_EDGE_KINDS = ["required", "optional"] as const;
 
 export type FlowEdgeKind = typeof FLOW_EDGE_KINDS[number];
+
+// The API keeps an edge's maxCalls in an int32 (FlowEdgeInput.MaxCalls): the most a call limit can say on the wire, not a ceiling on
+// delegation (the session limits still apply at run time).
+const MOST_EDGE_CALLS = 2_147_483_647;
 
 const positionSchema = z.object({ x: z.number(), y: z.number() });
 
@@ -28,6 +37,7 @@ export const agentNodeSchema = z.object({
   runs: z.number().int().min(1).optional().describe("How many runs the node is expected to take (1 when left out)"),
   approval: z.enum(APPROVAL_MODES).optional().describe("Not used: kept for flows saved with it. Approval is the flow's own setting (flow_save)"),
   position: positionSchema,
+  entry: z.boolean().optional().describe("Orchestrated flows only: true marks the entry node, the Coordinator the execution starts with; exactly one node is the entry and no edge leads into it. A fixed flow ignores it"),
 });
 
 export const flowNodeSchema = agentNodeSchema;
@@ -36,7 +46,10 @@ export const flowEdgeSchema = z.object({
   id: z.string().trim().min(1).describe("The edge's id, unique in the flow"),
   from: nodeId,
   to: nodeId,
-  kind: z.enum(FLOW_EDGE_KINDS).describe("required: the source's agent must hand off to the target node; optional: the source's agent may create that task"),
+  kind: z.enum(FLOW_EDGE_KINDS).describe("required: the source's agent must hand off to the target node; optional: the source's agent may create that task. In an orchestrated flow the edges are only what the entry node may call, whichever word they carry"),
+  maxCalls: z.number().int().min(1).max(MOST_EDGE_CALLS).optional().describe("Orchestrated flows only: how many messages the entry node may send this worker in one Coordinator run, its start and follow-ups included; 5 when left out"),
+  mode: z.enum(FLOW_WORKER_MODES).optional().describe("Orchestrated flows only: live (the entry node talks to the worker in a live agent session, the default when left out) or task (the worker runs a task while the entry node coordinates)"),
+  approval: z.enum(APPROVAL_MODES).optional().describe("Orchestrated flows only: ask or auto for calls to this worker; left out, the flow's approval applies. Ask on either the flow or the edge wins"),
 });
 
 // A loop is a cycle of calls (flowLoopsOf); a save finds them all, so a caller sets only the closing call's `max` (3 when left out).
@@ -59,6 +72,8 @@ export interface FlowDefinition {
   approval?: ApprovalMode;
   /** The loops (closed circles of calls) with their maximum rounds; a save writes the ones it finds (flowLoopsOf). */
   loops?: FlowLoopSetting[];
+  /** `fixed` (when left out, as in every flow saved before kinds) or `orchestrated` (FlowKind); read it with flowKindOf. */
+  kind?: FlowKind;
 }
 
 // The structural rules, as the backend checks them (FlowDefinitionRules.Check); one message per problem. `trigger`: the sync event
@@ -83,6 +98,43 @@ export function flowDefinitionProblems(definition: FlowDefinition, trigger: stri
     else if (edge.from === edge.to) problems.push(`Edge "${edge.id}" connects "${edge.from}" to itself.`);
   }
 
+  problems.push(...kindProblems(nodeIds, definition));
+
+  const triggerProblem = triggerProblemOf(definition, trigger);
+
+  if (triggerProblem) problems.push(triggerProblem);
+
+  return problems;
+}
+
+export const flowDefinitionSchema: z.ZodType<FlowDefinition> = z.object({
+  nodes: z.array(flowNodeSchema).describe("The agent nodes"),
+  edges: z.array(flowEdgeSchema).describe("What follows what; in an orchestrated flow, the workers the entry node may call"),
+  approval: z.enum(APPROVAL_MODES).optional().describe("Not used: kept for flows saved with it. Approval is the flow's own setting (flow_save)"),
+  loops: z.array(flowLoopSchema).optional().describe("The maximum rounds of each loop, as passes in total (a closed circle of calls, which needs an optional call back to its first node); a save finds the loops itself and keeps the `max` given here"),
+  kind: z.enum(FLOW_KINDS).optional().describe("fixed (the default when left out): the edges are the order of the nodes and the nodes nothing leads into start the execution. orchestrated: only the entry node (the Coordinator) starts, and its edges are the workers it may call, each with its limits; an orchestrated flow has no loops"),
+}).superRefine((definition, context) => {
+  for (const message of flowDefinitionProblems(definition)) {
+    context.addIssue({ code: "custom", message });
+  }
+});
+
+// The edges of a fixed flow (one without a kind included) are the order of its nodes, so the order rules apply; the edges of an
+// orchestrated flow are what its entry node may call, so only the entry rules do. Any other kind is refused, never read as fixed (the
+// backend's FlowDefinitionRules.KindProblem).
+function kindProblems(nodeIds: Set<string>, definition: FlowDefinition): string[] {
+  const kind = flowKindOf(definition);
+
+  switch (kind) {
+    case "fixed": return orderProblems(nodeIds, definition);
+    case "orchestrated": return entryProblems(definition);
+    default: return [`Kind "${kind}" isn't "fixed" or "orchestrated".`];
+  }
+}
+
+// A fixed flow's order rules: no cycle of required edges, sound loops, and no required edge out of a node only optional edges lead into.
+function orderProblems(nodeIds: Set<string>, definition: FlowDefinition): string[] {
+  const problems: string[] = [];
   const cycle = requiredCycle(definition);
 
   if (cycle) {
@@ -95,23 +147,31 @@ export function flowDefinitionProblems(definition: FlowDefinition, trigger: stri
 
   if (waiting) problems.push(`Edge "${waiting.id}": "${waiting.to}" can't wait for "${waiting.from}", which only optional edges lead into (its task may never be created).`);
 
-  const triggerProblem = triggerProblemOf(definition, trigger);
-
-  if (triggerProblem) problems.push(triggerProblem);
-
   return problems;
 }
 
-export const flowDefinitionSchema: z.ZodType<FlowDefinition> = z.object({
-  nodes: z.array(flowNodeSchema).describe("The agent nodes"),
-  edges: z.array(flowEdgeSchema).describe("What follows what"),
-  approval: z.enum(APPROVAL_MODES).optional().describe("Not used: kept for flows saved with it. Approval is the flow's own setting (flow_save)"),
-  loops: z.array(flowLoopSchema).optional().describe("The maximum rounds of each loop, as passes in total (a closed circle of calls, which needs an optional call back to its first node); a save finds the loops itself and keeps the `max` given here"),
-}).superRefine((definition, context) => {
-  for (const message of flowDefinitionProblems(definition)) {
-    context.addIssue({ code: "custom", message });
+// An orchestrated flow starts with its one entry node (the Coordinator) and nothing calls it; any other node, connected or not, is a
+// worker it may call through an edge. The backend's FlowDefinitionRules.EntryProblem, word for word.
+function entryProblems(definition: FlowDefinition): string[] {
+  const entries = markedEntriesOf(definition).map((node) => node.id);
+
+  if (entries.length === 0) {
+    return ["An orchestrated flow needs an entry node (its Coordinator): mark one node as the entry."];
   }
-});
+
+  if (entries.length > 1) {
+    return [`An orchestrated flow has exactly one entry node, but ${entries.length} are marked: ${entries.map((id) => `"${id}"`).join(", ")}.`];
+  }
+
+  const into = definition.edges.find((edge) => edge.to === entries[0]);
+
+  return into ? [`Edge "${into.id}" leads into the entry node "${entries[0]}"; nothing calls the entry of an orchestrated flow.`] : [];
+}
+
+// The nodes marked as the entry: only `true` marks one.
+function markedEntriesOf(definition: FlowDefinition): FlowAgentNode[] {
+  return definition.nodes.filter((node) => node.entry === true);
+}
 
 // Loops are looked for once the nodes and edges are sound, as the backend does (it checks them in order).
 function structureIsSound(nodeIds: Set<string>, definition: FlowDefinition): boolean {
@@ -216,11 +276,28 @@ export function approvalOf(definition: FlowDefinition, node: FlowAgentNode): App
   return node.approval ?? definition.approval ?? "ask";
 }
 
-/** The nodes the engine creates with the execution: no required predecessor and not optional-only (the backend's FlowGraph.StartNodes). */
+/**
+ * The nodes the engine creates with the execution (the backend's FlowGraph.StartNodes). Fixed (no kind included): no required predecessor
+ * and not optional-only. Orchestrated: the one entry node. Any other kind: none.
+ */
 export function startNodesOf(definition: FlowDefinition): FlowAgentNode[] {
+  const kind = flowKindOf(definition);
+
+  if (kind !== "fixed") {
+    return kind === "orchestrated" ? soleEntryOf(definition) : [];
+  }
+
   const required = new Set(definition.edges.filter((edge) => edge.kind === "required").map((edge) => edge.to));
 
   return definition.nodes.filter((node) => !required.has(node.id) && !isOptionalOnly(definition, node.id));
+}
+
+// A save refuses an orchestrated flow without exactly one entry (entryProblems); should a snapshot hold none or several, no other node
+// starts in the entry's place.
+function soleEntryOf(definition: FlowDefinition): FlowAgentNode[] {
+  const entries = markedEntriesOf(definition);
+
+  return entries.length === 1 ? entries : [];
 }
 
 /** The agent nodes of a definition, in canvas order. */
