@@ -51,6 +51,10 @@ public sealed class FlowGraph
         _ => [],
     };
 
+    public string Kind => FlowKinds.Fixed;
+
+    public IReadOnlyList<FlowPermission> PermissionsFrom(string nodeId) => [];
+
     /// <summary>The loops of the flow (closed circles of calls, FlowLoops), each with its maximum rounds.</summary>
     public IReadOnlyList<FlowLoop> Loops => _loops;
 

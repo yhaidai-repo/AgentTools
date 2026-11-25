@@ -1,5 +1,6 @@
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Domain.Tasks.Models;
+using PowerLoom.Features.Flows;
 using PowerLoom.Features.Flows.Engine;
 using PowerLoom.Features.Flows.Models;
 
@@ -10,10 +11,22 @@ namespace PowerLoom.Api.Tests.Flows;
 // to. packages/core flowRunConfig.test.ts holds the same cases for the tasks agents create.
 public sealed class FlowRunConfigTests
 {
+    private const string Nothing = """{"approval":"auto","createTasks":[],"mustHandOff":[]}""";
+
     // plan → build (required) → review (required); plan → scout (optional); review → build (optional, a hand-back loop).
     private static readonly FlowDefinitionInput Definition = new(
         [Node("plan"), Node("build") with { Approval = "auto" }, Node("review"), Node("scout")],
         [Edge("e1", "plan", "build", "required"), Edge("e2", "build", "review", "required"), Edge("e3", "plan", "scout", "optional"), Edge("e4", "review", "build", "optional")]);
+
+    // The entry (coordinate) is last on the canvas. It may call build, scout and build-2 (build's kind) through tasks, one of those edges
+    // saying required (no order in an orchestrated flow), and advise in a live session. build → review → build is a circle of workers'
+    // edges with a loop setting, which an orchestrated flow never reads.
+    private static readonly FlowDefinitionInput Orchestrated = new(
+        [Node("build"), Node("build-2") with { Kind = "build" }, Node("review"), Node("scout"), Node("advise"), Node("coordinate") with { Entry = true }],
+        [Edge("o1", "coordinate", "build", "required") with { Mode = "task" }, Edge("o2", "coordinate", "scout", "optional") with { Mode = "task", MaxCalls = 2 }, Edge("o3", "coordinate", "build-2", "optional") with { Mode = "task" }, Edge("o4", "coordinate", "advise", "required"), Edge("o5", "build", "review", "required"), Edge("o6", "review", "build", "optional")],
+        "auto",
+        [new FlowLoopInput("o6")],
+        FlowKinds.Orchestrated);
 
     [Fact]
     public void A_node_lists_its_required_then_optional_calls_and_must_hand_off_the_required_ones()
@@ -55,12 +68,87 @@ public sealed class FlowRunConfigTests
         Assert.Equal("""{"approval":"ask","createTasks":["build","scout"],"mustHandOff":["build"]}""", json);
     }
 
+    [Fact]
+    public void An_orchestrated_entry_may_create_the_kinds_of_its_task_mode_workers_once_each_and_must_hand_off_none_whatever_word_its_edges_carry()
+    {
+        Assert.Null(FlowDefinitionRules.Check(Orchestrated));
+        Assert.Equal("""{"approval":"auto","createTasks":["build","scout"],"mustHandOff":[]}""", JsonOf(Orchestrated, "coordinate"));
+    }
+
+    [Fact]
+    public void An_orchestrated_entry_with_live_workers_only_or_none_may_create_nothing()
+    {
+        var live = Orchestrated with { Edges = [.. Orchestrated.Edges.Where(edge => edge.Id == "o4")] };
+        var alone = Orchestrated with { Edges = [] };
+
+        Assert.Equal(Nothing, JsonOf(live, "coordinate"));
+        Assert.Equal(Nothing, JsonOf(alone, "coordinate"));
+    }
+
+    [Fact]
+    public void An_orchestrated_worker_may_create_hand_off_or_hand_back_nothing_whatever_edges_lead_into_or_out_of_it()
+    {
+        foreach (var node in new[] { "build", "build-2", "review", "scout", "advise" })
+        {
+            Assert.Equal((node, Nothing), (node, JsonOf(Orchestrated, node)));
+        }
+    }
+
+    [Fact]
+    public void An_orchestrated_flow_keeps_no_loop_or_round_even_with_a_loop_setting_over_a_circle_of_its_workers()
+    {
+        Assert.Equal(Nothing, JsonOf(Orchestrated, "review", 3));
+        Assert.Equal(Nothing, JsonOf(Orchestrated, "build", 2));
+    }
+
+    [Fact]
+    public void An_orchestrated_entrys_config_is_the_same_whatever_order_the_edges_are_in_with_no_call_it_must_make()
+    {
+        var reordered = Orchestrated with { Edges = [.. Enumerable.Reverse(Orchestrated.Edges)] };
+
+        Assert.Equal(JsonOf(Orchestrated, "coordinate"), JsonOf(reordered, "coordinate"));
+        Assert.Empty(ConfigOf(reordered, "coordinate").MustHandOff!);
+    }
+
+    [Fact]
+    public void No_node_of_a_flow_of_an_unknown_kind_may_create_anything()
+    {
+        var unknown = Orchestrated with { Kind = "parallel" };
+
+        Assert.Equal(Nothing, JsonOf(unknown, "coordinate"));
+        Assert.Equal(Nothing, JsonOf(unknown, "build"));
+    }
+
+    [Fact]
+    public void A_flow_saved_as_fixed_keeps_the_config_of_one_without_a_kind_for_every_node_and_round_and_ignores_an_entry_marker()
+    {
+        var looped = Definition with { Loops = [new FlowLoopInput("e4")] };
+        var saved = looped with { Kind = FlowKinds.Fixed };
+        var marked = looped with { Nodes = [.. looped.Nodes.Select(node => node.Id == "review" ? node with { Entry = true } : node)] };
+        var cases = looped.Nodes.SelectMany(node => new[] { 1, 2, 3 }.Select(round => (node.Id, round))).ToList();
+
+        foreach (var (id, round) in cases)
+        {
+            Assert.Equal((id, round, JsonOf(looped, id, round)), (id, round, JsonOf(saved, id, round)));
+            Assert.Equal((id, round, JsonOf(looped, id, round)), (id, round, JsonOf(marked, id, round)));
+        }
+    }
+
     private static RunConfig ConfigOf(string node)
     {
         var graph = FlowGraph.Of(Definition);
 
         return FlowRunConfig.Of(graph, graph.Node(node)!);
     }
+
+    private static RunConfig ConfigOf(FlowDefinitionInput definition, string node, int round = 1)
+    {
+        var graph = FlowGraph.Of(definition);
+
+        return FlowRunConfig.Of(graph, graph.Node(node)!, round);
+    }
+
+    private static string JsonOf(FlowDefinitionInput definition, string node, int round = 1) => RunConfigs.ToElement(ConfigOf(definition, node, round)).GetRawText();
 
     private static (string?, string, string) Shaped(RunConfig config) => (config.Approval, string.Join(",", config.CreateTasks!), string.Join(",", config.MustHandOff!));
 
