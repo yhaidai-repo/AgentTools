@@ -15,8 +15,13 @@ public static class FlowRunConfig
 {
     public static RunConfig Of(FlowGraph graph, FlowNodeInput node, int round = 1)
     {
+        if (graph.Kind != FlowKinds.Fixed)
+        {
+            return Permitted(graph, node);
+        }
+
         var loop = graph.LoopOf(node.Id);
-        var approval = node.Approval ?? graph.Approval ?? RunConfigs.Ask;
+        var approval = ApprovalOf(graph, node);
         var required = graph.RequiredKinds(node.Id).ToList();
 
         if (loop is null)
@@ -27,6 +32,16 @@ public static class FlowRunConfig
 
         return new RunConfig(approval, kinds, required, new RunConfigLoop(round, loop.Max, decider));
     }
+
+    // An orchestrated flow's edges are what its entry may call (FlowGraph.PermissionsFrom): the entry may create the tasks of its task-mode
+    // workers (its optional kinds) and must hand off to none. A worker creates nothing, since only the entry delegates and no worker starts
+    // another, and nothing hands back or goes round a loop. A flow of an unknown kind grants nothing.
+    private static RunConfig Permitted(FlowGraph graph, FlowNodeInput node)
+    {
+        return new RunConfig(ApprovalOf(graph, node), graph.OptionalKinds(node.Id).ToList(), []);
+    }
+
+    private static string ApprovalOf(FlowGraph graph, FlowNodeInput node) => node.Approval ?? graph.Approval ?? RunConfigs.Ask;
 
     private static List<string> CreatableKinds(FlowGraph graph, FlowNodeInput node)
     {
