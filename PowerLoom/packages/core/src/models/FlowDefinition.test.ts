@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { agentNodesOf, flowDefinitionProblems, flowDefinitionSchema, isOptionalOnly, startNodesOf, type FlowDefinition } from "./FlowDefinition";
+import { flowKindOf } from "./FlowKind";
 
 const plan = { id: "plan", type: "agent", agent: "planner", kind: "planning", title: "{kind} for {flow}", position: { x: 320, y: 80 } } as const;
 const build = { id: "build", type: "agent", agent: "builder", kind: "implementation", title: "Build it", runs: 3, position: { x: 600, y: 80 } } as const;
@@ -165,5 +166,50 @@ describe("an orchestrated flow definition", () => {
     assert.equal(accepts({ approval: "never" as "ask" }), false);
     assert.deepEqual([0, -1, 1.5, 2_147_483_648].map((maxCalls) => accepts({ maxCalls })), [false, false, false, false]);
     assert.deepEqual([1, 7, 2_147_483_647].map((maxCalls) => accepts({ maxCalls })), [true, true, true]);
+  });
+});
+
+// A definition as the API stores it in a flow or an execution row (FlowJson: camelCase, no null), read the way readFlow and
+// readExecutionSnapshot read it, through the schema.
+describe("a stored definition read back", () => {
+  it("reads a snapshot saved before kinds as fixed, with its order, loop and start nodes as before, like one saved as fixed", () => {
+    const stored = {
+      nodes: [
+        { id: "plan", type: "agent", agent: "planner", kind: "planning", title: "Plan {flow}", runs: 1, position: { x: 0, y: 0 } },
+        { id: "build", type: "agent", agent: "builder", kind: "implementation", title: "Build {flow}", runs: 2, position: { x: 300, y: 0 } },
+      ],
+      edges: [{ id: "e1", from: "plan", to: "build", kind: "required" }, { id: "e2", from: "build", to: "plan", kind: "optional" }],
+      approval: "ask",
+      loops: [{ closingEdge: "e2", max: 3, nodes: ["plan", "build"], entry: "plan" }],
+    };
+    const omitted = flowDefinitionSchema.parse(stored);
+    const explicit = flowDefinitionSchema.parse({ ...stored, kind: "fixed" });
+
+    assert.deepEqual(omitted, stored);
+    assert.deepEqual(explicit, { ...stored, kind: "fixed" });
+    assert.deepEqual([flowKindOf(omitted), flowKindOf(explicit)], ["fixed", "fixed"]);
+    assert.deepEqual([startNodesOf(omitted).map((node) => node.id), startNodesOf(explicit).map((node) => node.id)], [["plan"], ["plan"]]);
+    assert.deepEqual([flowDefinitionProblems(omitted), flowDefinitionProblems(explicit)], [[], []]);
+  });
+
+  it("reads an orchestrated snapshot twice with every edge kept apart, equal limits included, and no default written in", () => {
+    const stored = {
+      kind: "orchestrated",
+      nodes: [plan, build, { ...build, id: "review" }, coordinate],
+      edges: [
+        { id: "e1", from: "coordinate", to: "plan", kind: "optional", maxCalls: 1, mode: "live", approval: "ask" },
+        { id: "e2", from: "coordinate", to: "build", kind: "optional", maxCalls: 7, mode: "task", approval: "auto" },
+        { id: "e3", from: "coordinate", to: "review", kind: "optional", maxCalls: 7, mode: "task", approval: "auto" },
+        { id: "e4", from: "coordinate", to: "review", kind: "required" },
+      ],
+      approval: "auto",
+    };
+    const first = flowDefinitionSchema.parse(stored);
+    const second = flowDefinitionSchema.parse(JSON.parse(JSON.stringify(first)));
+
+    assert.deepEqual(first, stored);
+    assert.deepEqual(second, stored);
+    assert.equal(flowKindOf(second), "orchestrated");
+    assert.deepEqual(startNodesOf(second).map((node) => node.id), ["coordinate"]);
   });
 });

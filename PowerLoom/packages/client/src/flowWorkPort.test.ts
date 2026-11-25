@@ -43,6 +43,29 @@ function echoing(sent: { body?: any }): PowerLoomClient {
   } as unknown as PowerLoomClient;
 }
 
+// The definition as PowerLoom stores it and answers with it: JSON without null (FlowJson), so a value left out stays out.
+function stored(definition: unknown): unknown {
+  return JSON.parse(JSON.stringify(definition, (_key, value) => (value === null ? undefined : value)));
+}
+
+// A PowerLoom that saves what it is sent and answers with the definition as it stored it.
+function storing(sent: { body?: any }): PowerLoomClient {
+  return {
+    PUT: async (_url: string, options: { body: any }) => {
+      sent.body = options.body;
+
+      return { data: { id: "FL-1", vault: "work", name: "Flow", version: 1, definition: stored(options.body.definition), createdAt: "2026-11-07T10:00:00Z", updatedAt: "2026-11-07T10:00:00Z" } };
+    },
+  } as unknown as PowerLoomClient;
+}
+
+// A PowerLoom that starts an execution and answers with its view: the definition is the snapshot it stored.
+function running(snapshot: unknown): PowerLoomClient {
+  return {
+    POST: async () => ({ data: { id: "FX-1", flowId: "FL-1", flowVersion: 3, vault: "work", targetKind: "task", pbiId: null, itemId: "T-1", status: "running", error: null, startedAt: "2026-11-25T10:00:00Z", finishedAt: null, definition: snapshot, steps: [], loops: [] } }),
+  } as unknown as PowerLoomClient;
+}
+
 describe("flowWorkPort.saveFlow", () => {
   it("sends the flow's approval mode and a node's own, and reads them back", async () => {
     const sent: { body?: any } = {};
@@ -95,5 +118,29 @@ describe("flowWorkPort.saveFlow", () => {
     assert.deepEqual(sent.body.definition.edges.map((edge: { maxCalls: unknown; mode: unknown; approval: unknown }) => [edge.maxCalls, edge.mode, edge.approval]), [[null, null, null]]);
     assert.equal(saved.ok && "kind" in saved.value.definition, false);
     assert.deepEqual(saved.ok ? saved.value.definition : null, definition);
+  });
+
+  it("keeps every edge apart through two saves and two reads of what PowerLoom stored, equal limits included, and fills in no default", async () => {
+    const repeated: FlowDefinition = { ...orchestrated, edges: [...orchestrated.edges, { id: "e4", from: "coordinate", to: "build", kind: "optional", maxCalls: 7, mode: "task", approval: "auto" }] };
+    const sent: { body?: any } = {};
+    const first = await flowWorkPort(storing(sent)).saveFlow({ id: null, vault: "work", name: "Flow", definition: repeated });
+    const firstBody = sent.body.definition;
+    const second = await flowWorkPort(storing(sent)).saveFlow({ id: "FL-1", vault: "work", name: "Flow", definition: first.ok ? first.value.definition : orchestrated });
+
+    assert.deepEqual(first.ok ? first.value.definition : null, repeated);
+    assert.deepEqual(second.ok ? second.value.definition : null, repeated);
+    assert.deepEqual(sent.body.definition, firstBody);
+    assert.deepEqual(sent.body.definition.edges.map((edge: { id: string }) => edge.id), ["e1", "e2", "e3", "e4"]);
+  });
+});
+
+describe("flowWorkPort.runFlow", () => {
+  it("reads an execution's snapshot with its kind, entry and edge limits, and one saved before kinds without any", async () => {
+    const coordinated = await flowWorkPort(running(stored(orchestrated))).runFlow("FL-1", "work", { kind: "task", itemId: "T-1" });
+    const legacy = await flowWorkPort(running(stored(definition))).runFlow("FL-1", "work", { kind: "task", itemId: "T-1" });
+
+    assert.deepEqual(coordinated.ok ? coordinated.value.definition : null, orchestrated);
+    assert.deepEqual(legacy.ok ? legacy.value.definition : null, definition);
+    assert.equal(legacy.ok && "kind" in legacy.value.definition, false);
   });
 });

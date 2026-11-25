@@ -164,6 +164,39 @@ public sealed class FlowKindRulesTests
         Assert.Equal(["coordinate"], StartOf(reversed));
     }
 
+    // Read back from its row and stored again, an orchestrated definition is the same text: every edge stays apart with its own settings,
+    // two edges with the same limits included, and none left out gets a default written in.
+    [Fact]
+    public void An_orchestrated_definition_read_back_and_stored_again_keeps_every_edge_apart_with_its_own_settings()
+    {
+        var definition = Definition("orchestrated", EntryLast(), [Limited(Edge("e1", "coordinate", "build", "optional"), 1, "live", "ask"), Limited(Edge("e2", "coordinate", "review", "optional"), 7, "task", "auto"), Limited(Edge("e3", "coordinate", "scout", "optional"), 7, "task", "auto"), Edge("e4", "coordinate", "build")]);
+        var stored = FlowJson.Serialize(definition);
+        var again = FlowJson.Parse(stored);
+        var edges = JsonNode.Parse(FlowJson.Serialize(again))!["edges"]!.AsArray();
+
+        Assert.Equal(stored, FlowJson.Serialize(again));
+        Assert.Equal(["e1", "e2", "e3", "e4"], edges.Select(edge => (string?)edge!["id"]));
+        Assert.Equal([(1, "live", "ask"), (7, "task", "auto"), (7, "task", "auto")], again.Edges.Take(3).Select(edge => (edge.MaxCalls!.Value, edge.Mode!, edge.Approval!)));
+        Assert.Equal((false, false, false), (Has(edges[3]!, "maxCalls"), Has(edges[3]!, "mode"), Has(edges[3]!, "approval")));
+        Assert.Equal(["coordinate"], StartOf(again));
+    }
+
+    // An execution row written before kinds: no kind, entry or edge setting, its loop written in. Read back it is a fixed flow (its rules,
+    // start node and loop as before), and stored again it is the same text, with none of the new fields.
+    [Fact]
+    public void A_snapshot_saved_before_kinds_reads_as_fixed_and_is_stored_again_unchanged()
+    {
+        const string old = """{"nodes":[{"id":"plan","type":"agent","agent":"planner","kind":"planning","title":"Plan {flow}","runs":1,"position":{"x":0,"y":0}},{"id":"build","type":"agent","agent":"builder","kind":"implementation","title":"Build {flow}","runs":2,"position":{"x":300,"y":0}}],"edges":[{"id":"e1","from":"plan","to":"build","kind":"required"},{"id":"e2","from":"build","to":"plan","kind":"optional"}],"approval":"ask","loops":[{"closingEdge":"e2","max":3,"nodes":["plan","build"],"entry":"plan"}]}""";
+        var snapshot = FlowJson.Parse(old);
+        var loop = Assert.Single(FlowGraph.Of(snapshot).Loops);
+
+        Assert.Null(snapshot.Kind);
+        Assert.Null(ProblemOf(snapshot));
+        Assert.Equal(["plan"], StartOf(snapshot));
+        Assert.Equal(("e2", "plan", "build", 3), (loop.ClosingEdge, loop.Entry, loop.Decider, loop.Max));
+        Assert.Equal(old, FlowJson.Serialize(snapshot));
+    }
+
     [Fact]
     public void A_flow_without_a_kind_keeps_its_order_loop_and_cycle_rules() => AssertFixedRules(null);
 

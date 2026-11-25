@@ -1,6 +1,7 @@
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Features.Flows;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
@@ -291,6 +292,55 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         await DeleteAsync(looped.Id);
     }
 
+    // Saving the same orchestrated definition twice and reading it back twice (the answers and the row) keeps every edge with its own
+    // settings, merges none (two edges have the same limits) and writes no default for those left out; each save is the next version.
+    [Fact]
+    public async Task An_orchestrated_flow_saved_and_read_twice_keeps_every_edge_and_its_settings_and_each_save_is_the_next_version()
+    {
+        var definition = Permissions();
+        var first = await host.Host.PutJson(Input(null, "Coordinate twice", definition), "/api/flows").Receive<SavedFlow>();
+        var firstRow = await LoadFlowAsync(first!.Id);
+        var second = await host.Host.PutJson(Input(first.Id, "Coordinate twice", first.Definition), "/api/flows").Receive<SavedFlow>();
+        var secondRow = await LoadFlowAsync(first.Id);
+        using var stored = JsonDocument.Parse(secondRow.Definition);
+
+        Assert.Equal((1, 2, 2), (first.Version, second!.Version, secondRow.Version));
+        Assert.All(new[] { first.Definition, second.Definition, FlowJson.Parse(firstRow.Definition), FlowJson.Parse(secondRow.Definition) }, read => Assert.Equal(Canonical(definition), Canonical(read)));
+        Assert.Equal(["e1", "e2", "e3", "e4"], second.Definition.Edges.Select(edge => edge.Id));
+        Assert.Equal(["entry", "maxCalls", "mode", "approval", "maxCalls", "mode", "approval", "maxCalls", "mode", "approval"], NewFieldsOf(stored.RootElement));
+
+        await DeleteAsync(first.Id);
+    }
+
+    // A save PowerLoom refuses (an invalid definition or edge setting, an entry agent that isn't configured, a name another flow has)
+    // changes nothing: the row keeps its definition, its version and its saved time, and the next good save is version 2.
+    [Fact]
+    public async Task A_refused_save_of_an_orchestrated_flow_leaves_its_definition_and_version_as_they_were()
+    {
+        var saved = await host.Host.PutJson(Input(null, "Coordinate, then refused", Permissions()), "/api/flows").Receive<SavedFlow>();
+        var other = await host.Host.PutJson(Input(null, "Another flow"), "/api/flows").Receive<SavedFlow>();
+        var before = await LoadFlowAsync(saved!.Id);
+        var twoEntries = Permissions() with { Nodes = Permissions().Nodes.Select(Entry).ToList() };
+        var noCalls = Permissions() with { Edges = [Limited(Edge("e1", "coordinate", "build", "optional"), 0, FlowWorkerModes.Live, "ask")] };
+        var unknownMode = Permissions() with { Edges = [Edge("e1", "coordinate", "build", "optional") with { Mode = "batch" }] };
+        var unconfigured = Permissions() with { Nodes = [.. Permissions().Nodes.SkipLast(1), Entry(Agent("coordinate", "nobody", "planning"))] };
+
+        Assert.Contains("exactly one entry node, but 4 are marked", await RefusedAsync(Input(saved.Id, "Coordinate, then refused", twoEntries), 400));
+        Assert.Contains("Edge \"e1\": maxCalls is at least 1.", await RefusedAsync(Input(saved.Id, "Coordinate, then refused", noCalls), 400));
+        Assert.Contains("Edge \"e1\": mode \"batch\" isn't \"live\" or \"task\".", await RefusedAsync(Input(saved.Id, "Coordinate, then refused", unknownMode), 400));
+        Assert.Contains("agent \"nobody\" is not configured", await RefusedAsync(Input(saved.Id, "Coordinate, then refused", unconfigured), 400));
+        Assert.Contains("already has a flow named \"Another flow\"", await RefusedAsync(Input(saved.Id, "Another flow", Permissions()), 409));
+
+        var after = await LoadFlowAsync(saved.Id);
+        var next = await host.Host.PutJson(Input(saved.Id, "Coordinate, then refused", Permissions()), "/api/flows").Receive<SavedFlow>();
+
+        Assert.Equal((before.Version, before.Name, before.Definition, before.UpdatedAt), (after.Version, after.Name, after.Definition, after.UpdatedAt));
+        Assert.Equal((1, 2), (after.Version, next!.Version));
+
+        await DeleteAsync(saved.Id);
+        await DeleteAsync(other!.Id);
+    }
+
     private static FlowTargetInput NewTaskOn(int pbiId, string title = "Plan the PBI") => new("new-task", pbiId, null, title, "Details");
 
     private static FlowInput Input(string? id, string name, FlowDefinitionInput? definition = null) => new(id, PowerLoomHost.Vault, name, definition ?? TwoSteps());
@@ -316,6 +366,21 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
     private static FlowNodeInput Entry(FlowNodeInput node) => node with { Entry = true };
 
     private static FlowDefinitionInput AsFixed(FlowDefinitionInput definition) => definition with { Kind = FlowKinds.Fixed };
+
+    // The entry (the Coordinator) last on the canvas; a live and a task edge with their own call limits and approvals, a second task edge
+    // with the same limits as the first, and one edge that leaves every limit to its default (5 calls, a live session, the flow's approval).
+    private static FlowDefinitionInput Permissions()
+    {
+        List<FlowNodeInput> nodes = [Agent("build", Builder, "implementation"), Agent("review", Builder, "review"), Agent("check", Builder, "review"), Entry(Agent("coordinate", Planner, "planning"))];
+        List<FlowEdgeInput> edges = [Limited(Edge("e1", "coordinate", "build", "optional"), 1, FlowWorkerModes.Live, "ask"), Limited(Edge("e2", "coordinate", "review", "optional"), 7, FlowWorkerModes.Task, "auto"), Limited(Edge("e3", "coordinate", "check", "optional"), 7, FlowWorkerModes.Task, "auto"), Edge("e4", "coordinate", "build")];
+
+        return Orchestrated(nodes, edges);
+    }
+
+    private static FlowEdgeInput Limited(FlowEdgeInput edge, int maxCalls, string mode, string approval) => edge with { MaxCalls = maxCalls, Mode = mode, Approval = approval };
+
+    // One comparable text for a definition, whichever answer or row it was read from: the stored form (FlowJson).
+    private static string Canonical(FlowDefinitionInput definition) => FlowJson.Serialize(definition);
 
     // The node and edge fields stage 3b added, wherever a stored definition holds one.
     private static List<string> NewFieldsOf(JsonElement definition)

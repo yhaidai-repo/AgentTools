@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { CommandContext } from "../models/CommandContext";
+import type { FlowDefinition } from "../models/FlowDefinition";
 import { cancelFlowExecutionCommand } from "./cancelFlowExecutionCommand";
 import { deleteFlowCommand } from "./deleteFlowCommand";
+import { getFlowCommand } from "./getFlowCommand";
 import { listRunsCommand } from "./listRunsCommand";
 import { listTasksCommand } from "./listTasksCommand";
 import { moveFlowCommand } from "./moveFlowCommand";
+import { runCommand } from "./runCommand";
 import { runFlowCommand } from "./runFlowCommand";
 import { rerunFlowExecutionCommand } from "./rerunFlowExecutionCommand";
 import { saveFlowCommand } from "./saveFlowCommand";
@@ -17,6 +20,42 @@ const definition = {
   ],
   edges: [],
 };
+
+// Stage 3b: an orchestrated canvas with its entry last, a live and a task edge with their own call limits and approvals, a second task
+// edge with the same limits (kept apart) and one edge that leaves every limit to its default.
+const orchestrated: FlowDefinition = {
+  kind: "orchestrated",
+  nodes: [
+    { id: "build", type: "agent", agent: "builder", kind: "implementation", title: "Build {flow}", position: { x: 0, y: 0 } },
+    { id: "review", type: "agent", agent: "reviewer", kind: "review", title: "Review {flow}", position: { x: 300, y: 0 } },
+    { id: "coordinate", type: "agent", agent: "coordinator", kind: "coordination", title: "Coordinate {flow}", entry: true, position: { x: 600, y: 0 } },
+  ],
+  edges: [
+    { id: "e1", from: "coordinate", to: "build", kind: "optional", maxCalls: 1, mode: "live", approval: "ask" },
+    { id: "e2", from: "coordinate", to: "review", kind: "optional", maxCalls: 7, mode: "task", approval: "auto" },
+    { id: "e3", from: "coordinate", to: "build", kind: "optional", maxCalls: 7, mode: "task", approval: "auto" },
+    { id: "e4", from: "coordinate", to: "review", kind: "required" },
+  ],
+};
+
+// PowerLoom as these commands see it: a save stores the definition as JSON (FlowJson writes no null) as the flow's next version, and
+// flow_get reads the stored row back (readFlow).
+function storingPowerLoom() {
+  const rows = new Map<string, Record<string, unknown> & { version: number }>();
+  const sent: unknown[] = [];
+  const saveFlow = async (input: { id: string | null; vault: string; name: string; definition: unknown }) => {
+    const id = input.id ?? "FL-010";
+    const row = { id, vault: input.vault, name: input.name, version: (rows.get(id)?.version ?? 0) + 1, definition: JSON.parse(JSON.stringify(input.definition)), trigger: null, approval: "ask", description: null, createdAt: new Date(0), updatedAt: new Date(0) };
+
+    sent.push(input.definition);
+    rows.set(id, row);
+
+    return { ok: true, value: row };
+  };
+  const db = { select: () => ({ from: () => ({ where: async () => [...rows.values()] }) }) };
+
+  return { context: { powerloom: { saveFlow }, db } as unknown as CommandContext, rows, sent };
+}
 
 // Flows are PowerLoom's own tables (user decision 2026-10-26): the commands hand every write to the API and pass its
 // refusal on; the structural checks run before the call, so a broken canvas never reaches PowerLoom.
@@ -123,6 +162,51 @@ describe("the flow commands", () => {
     assert.deepEqual(cancelling, { ok: true, value: { id: "FX-009", status: "running" } });
     assert.deepEqual(calls, [["startOver", "FX-001", "work", false], ["startOver", "FX-002", "work", true]]);
     assert.equal(startOverFlowExecutionCommand.input.safeParse({ id: "FX-001", vault: "work", cancelRunning: "yes" }).success, false);
+  });
+
+  it("save and read an orchestrated flow twice: each edge keeps its own limits, none is merged or filled in, and each save is the next version", async () => {
+    const { context, sent } = storingPowerLoom();
+    const first = await runCommand(saveFlowCommand, context, { vault: "work", name: "Coordinate", definition: orchestrated });
+    const read = await runCommand(getFlowCommand, context, { id: "FL-010", vault: "work" });
+    const second = await runCommand(saveFlowCommand, context, { id: "FL-010", vault: "work", name: "Coordinate", definition: read.ok ? read.value.definition : null });
+    const reread = await runCommand(getFlowCommand, context, { id: "FL-010", vault: "work" });
+
+    assert.deepEqual(sent, [orchestrated, orchestrated]);
+    assert.deepEqual([first.ok && first.value.version, second.ok && second.value.version], [1, 2]);
+    assert.deepEqual(read.ok ? read.value.definition : null, orchestrated);
+    assert.deepEqual(reread.ok ? reread.value.definition : null, orchestrated);
+  });
+
+  it("refuse an orchestrated definition PowerLoom would refuse, in its words, before calling it, so the saved flow keeps its definition and version", async () => {
+    const { context, rows, sent } = storingPowerLoom();
+
+    await runCommand(saveFlowCommand, context, { vault: "work", name: "Coordinate", definition: orchestrated });
+
+    const stored = structuredClone(rows.get("FL-010"));
+    const twoEntries = { ...orchestrated, nodes: orchestrated.nodes.map((node) => ({ ...node, entry: true })) };
+    const intoEntry = { ...orchestrated, edges: [...orchestrated.edges, { id: "e5", from: "build", to: "coordinate", kind: "optional" }] };
+    const noCalls = { ...orchestrated, edges: [{ ...orchestrated.edges[0], maxCalls: 0 }] };
+    const unknownMode = { ...orchestrated, edges: [{ ...orchestrated.edges[0], mode: "batch" }] };
+    const refusals = await Promise.all([twoEntries, intoEntry, noCalls, unknownMode].map((definition) => runCommand(saveFlowCommand, context, { id: "FL-010", vault: "work", name: "Coordinate", definition })));
+
+    assert.deepEqual(refusals.map((refusal) => refusal.ok), [false, false, false, false]);
+    assert.match(refusals[0].ok ? "" : refusals[0].error, /An orchestrated flow has exactly one entry node, but 3 are marked: "build", "review", "coordinate"\./);
+    assert.match(refusals[1].ok ? "" : refusals[1].error, /Edge "e5" leads into the entry node "coordinate"; nothing calls the entry of an orchestrated flow\./);
+    assert.equal(sent.length, 1);
+    assert.deepEqual(rows.get("FL-010"), stored);
+  });
+
+  it("say in flow_save and flow_get how an orchestrated flow's permissions differ from a fixed flow's order, with each edge's defaults, and keep the fixed guidance", () => {
+    for (const command of [saveFlowCommand, getFlowCommand]) {
+      assert.match(command.description, /orchestrated/, command.name);
+      assert.match(command.description, /`entry: true`/, command.name);
+      assert.match(command.description, /`maxCalls` \(messages[^)]*follow-ups[^)]*5 when (left out|absent)\)/, command.name);
+      assert.match(command.description, /`mode` \(live/, command.name);
+      assert.match(command.description, /ask on either the flow or the edge wins/, command.name);
+      assert.match(command.description, /required edge/, command.name);
+      assert.match(command.description, /loops/, command.name);
+      assert.match(command.description, /`trigger`/, command.name);
+    }
   });
 
   it("say in both descriptions that they start paid agent runs and to ask the user first", () => {

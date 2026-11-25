@@ -741,6 +741,40 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(["a", "b"], (await TasksOfAsync(byName.Id)).Select(NodeOf).Order());
     }
 
+    // A running execution keeps the definition it started with: the flow saved again with another entry and other permissions (version
+    // 2), then as a fixed flow (version 3), changes neither the running execution's snapshot nor what advancing it starts. An execution
+    // started after those saves runs the last one.
+    [Fact]
+    public async Task Saving_an_orchestrated_flow_again_leaves_a_running_execution_on_its_snapshot_and_the_next_one_runs_the_new_version()
+    {
+        var first = Orchestrated(
+            [Agent("build", Builder, Building), Agent("review", Builder, Reviewing), Entry(Agent("coordinate", Builder, Planning, "Coordinate {target}"))],
+            [Edge("e1", "coordinate", "build", "optional") with { MaxCalls = 1, Mode = FlowWorkerModes.Live, Approval = "ask" }, Edge("e2", "coordinate", "review", "optional") with { MaxCalls = 7, Mode = FlowWorkerModes.Task, Approval = "auto" }]);
+        var moved = Orchestrated(
+            [Entry(Agent("build", Builder, Building)), Agent("review", Builder, Reviewing), Agent("coordinate", Builder, Planning, "Coordinate {target}")],
+            [Edge("e3", "build", "review", "optional") with { MaxCalls = 2, Mode = FlowWorkerModes.Task }]);
+        var flow = await SaveFlowAsync("Coordinate, then edited", first);
+        var (running, _) = await RunAsync(flow.Id, PbiTarget());
+        var entry = Assert.Single(await TasksOfAsync(running.Id));
+        var edited = await host.Host.PutJson(new FlowInput(flow.Id, PowerLoomHost.Vault, "Coordinate, then edited", moved), "/api/flows").Receive<SavedFlow>();
+        var refixed = await host.Host.PutJson(new FlowInput(flow.Id, PowerLoomHost.Vault, "Coordinate, then edited", FanIn()), "/api/flows").Receive<SavedFlow>();
+
+        await AdvanceAsync(running.Id);
+
+        var stillRunning = await TasksOfAsync(running.Id);
+        var cancelled = await host.Host.PostJson(new { }, $"/api/flow-executions/{running.Id}/cancel").Receive<FlowExecutionView>();
+        var next = await RunAndCancelAsync(flow.Id, PbiTarget());
+
+        Assert.Equal((2, 3), (edited!.Version, refixed!.Version));
+        Assert.Equal("coordinate", NodeOf(entry));
+        Assert.Equal([entry.Id], stillRunning.Select(task => task.Id));
+        Assert.Equal((1, FlowKinds.Orchestrated), (cancelled!.FlowVersion, cancelled.Definition.Kind));
+        Assert.Equal(["coordinate"], EntriesOf(cancelled.Definition));
+        Assert.Equal(EdgesOf(first), EdgesOf(cancelled.Definition));
+        Assert.Equal((3, (string?)null), (next.FlowVersion, next.Definition.Kind));
+        Assert.Equal(["a", "b"], (await TasksOfAsync(next.Id)).Select(NodeOf).Order());
+    }
+
     private async Task<List<string>> OpenDependenciesAsync(LocalItem task)
     {
         using var scope = host.Host.Services.CreateScope();
@@ -860,6 +894,11 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     private static FlowDefinitionInput Orchestrated(List<FlowNodeInput> nodes, List<FlowEdgeInput> edges) => new(nodes, edges, Kind: FlowKinds.Orchestrated);
 
     private static FlowNodeInput Entry(FlowNodeInput node) => node with { Entry = true };
+
+    private static List<string> EntriesOf(FlowDefinitionInput definition) => definition.Nodes.Where(node => node.Entry == true).Select(node => node.Id).ToList();
+
+    // Each edge with its settings, in the definition's order: what an orchestrated flow lets its entry call.
+    private static List<(string, string, string, int?, string?, string?)> EdgesOf(FlowDefinitionInput definition) => definition.Edges.Select(edge => (edge.Id, edge.From, edge.To, edge.MaxCalls, edge.Mode, edge.Approval)).ToList();
 
     private static RunFlowInput PbiTarget() => new(PowerLoomHost.Vault, new FlowTargetInput("pbi", AdoId, null));
 
