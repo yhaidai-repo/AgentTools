@@ -2,6 +2,7 @@
 import { FLOW_TRIGGERS } from "@powerloom/db/src/models/FlowTrigger";
 import { z } from "zod";
 import { flowLoopsOf, MOST_LOOP_ROUNDS } from "../flowLoops";
+import { entryNodeOf, permissionsOf } from "../flowPermissions";
 import { APPROVAL_MODES, type ApprovalMode } from "./ApprovalMode";
 import { FLOW_KINDS, flowKindOf, type FlowKind } from "./FlowKind";
 import { FLOW_WORKER_MODES } from "./FlowWorkerMode";
@@ -281,23 +282,15 @@ export function approvalOf(definition: FlowDefinition, node: FlowAgentNode): App
  * and not optional-only. Orchestrated: the one entry node. Any other kind: none.
  */
 export function startNodesOf(definition: FlowDefinition): FlowAgentNode[] {
-  const kind = flowKindOf(definition);
+  if (flowKindOf(definition) !== "fixed") {
+    const entry = entryNodeOf(definition);
 
-  if (kind !== "fixed") {
-    return kind === "orchestrated" ? soleEntryOf(definition) : [];
+    return entry === null ? [] : [entry];
   }
 
   const required = new Set(definition.edges.filter((edge) => edge.kind === "required").map((edge) => edge.to));
 
   return definition.nodes.filter((node) => !required.has(node.id) && !isOptionalOnly(definition, node.id));
-}
-
-// A save refuses an orchestrated flow without exactly one entry (entryProblems); should a snapshot hold none or several, no other node
-// starts in the entry's place.
-function soleEntryOf(definition: FlowDefinition): FlowAgentNode[] {
-  const entries = markedEntriesOf(definition);
-
-  return entries.length === 1 ? entries : [];
 }
 
 /** The agent nodes of a definition, in canvas order. */
@@ -311,8 +304,15 @@ export interface FlowCall {
   required: boolean;
 }
 
-/** The calls of the node `fromNodeId`, in edge order: every edge out of it that leads to an agent node. */
+/**
+ * The calls of the node `fromNodeId`, in edge order. Fixed: every edge out of it that leads to an agent node. Orchestrated: the entry's
+ * task-mode permissions (permissionsOf), each a call it may make, never one it must; a worker calls nothing. Any other kind: none.
+ */
 export function callsOf(definition: FlowDefinition, fromNodeId: string): FlowCall[] {
+  if (flowKindOf(definition) !== "fixed") {
+    return taskCallsOf(definition, fromNodeId);
+  }
+
   return definition.edges.filter((edge) => edge.from === fromNodeId).flatMap((edge) => {
     const node = definition.nodes.find((candidate) => candidate.id === edge.to);
 
@@ -320,7 +320,12 @@ export function callsOf(definition: FlowDefinition, fromNodeId: string): FlowCal
   });
 }
 
-/** The node a task of `kind` created by the node `fromNodeId` is for: the first node of that kind it calls (required or optional); null when the flow names none. */
+// A worker the entry calls in a live session gets no task from it, so only the task-mode permissions become calls.
+function taskCallsOf(definition: FlowDefinition, fromNodeId: string): FlowCall[] {
+  return permissionsOf(definition, fromNodeId).filter((permission) => permission.mode === "task").map((permission) => ({ node: permission.node, required: false }));
+}
+
+/** The node a task of `kind` created by the node `fromNodeId` is for: the first node of that kind it calls (callsOf: required or optional, an orchestrated entry's task-mode workers only); null when the flow names none. */
 export function callNodeFor(definition: FlowDefinition, fromNodeId: string, kind: string): FlowAgentNode | null {
   return callsOf(definition, fromNodeId).find((call) => call.node.kind === kind)?.node ?? null;
 }

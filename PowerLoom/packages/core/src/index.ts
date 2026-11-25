@@ -213,6 +213,8 @@ export type { RunConfig, RunConfigLoop } from "./models/RunConfig";
 export { DEFAULT_RUN_CONFIG, runConfigSchema, runConfigOf, assignableTypes } from "./runConfig";
 export type { RunConfigInput } from "./runConfig";
 export { flowRunConfigOf } from "./flowRunConfig";
+export { permissionsOf } from "./flowPermissions";
+export type { FlowPermission } from "./models/FlowPermission";
 export type { RunModel } from "./models/RunModel";
 export type { RunModelEffort } from "./models/RunModelEffort";
 export { RUN_MODEL_EFFORTS, runModelOf, runModelSchema, taskModelProblem, unlistedModelProblem, withTaskModel } from "./runModel";
