@@ -13,7 +13,7 @@ public static class FlowDefinitionRules
 {
     public static Problem? Check(FlowDefinitionInput definition, string? trigger = null, string approval = RunConfigs.Ask)
     {
-        return NodesProblem(definition.Nodes) ?? ApprovalProblem(definition) ?? EdgesProblem(definition) ?? RequiredCycleProblem(definition) ?? LoopsProblem(definition) ?? OptionalOnlySourceProblem(definition) ?? TriggerProblem(definition, trigger) ?? FlowApprovalProblem(approval);
+        return NodesProblem(definition.Nodes) ?? ApprovalProblem(definition) ?? EdgesProblem(definition) ?? EdgeSettingsProblem(definition) ?? KindProblem(definition) ?? TriggerProblem(definition, trigger) ?? FlowApprovalProblem(approval);
     }
 
     public static async Task<Problem?> CheckAgentsAsync(FlowDefinitionInput definition, AgentConfigReader agents, CancellationToken cancellation)
@@ -115,6 +115,60 @@ public static class FlowDefinitionRules
         }
 
         return null;
+    }
+
+    // An edge's limits, each checked when it is given (left out, its default applies): at least one call, a known mode and approval.
+    private static Problem? EdgeSettingsProblem(FlowDefinitionInput definition)
+    {
+        return definition.Edges.Select(EdgeSettingProblem).FirstOrDefault(problem => problem is not null);
+    }
+
+    private static Problem? EdgeSettingProblem(FlowEdgeInput edge)
+    {
+        if (edge.MaxCalls is < 1)
+        {
+            return Problem.Invalid($"Edge \"{edge.Id}\": maxCalls is at least 1.");
+        }
+
+        if (edge.Mode is not (null or FlowWorkerModes.Live or FlowWorkerModes.Task))
+        {
+            return Problem.Invalid($"Edge \"{edge.Id}\": mode \"{edge.Mode}\" isn't \"{FlowWorkerModes.Live}\" or \"{FlowWorkerModes.Task}\".");
+        }
+
+        return edge.Approval is null || RunConfigs.IsApproval(edge.Approval) ? null : Problem.Invalid($"Edge \"{edge.Id}\": approval \"{edge.Approval}\" isn't \"{RunConfigs.Ask}\" or \"{RunConfigs.Auto}\".");
+    }
+
+    // The edges of a fixed flow (a definition without a kind included) are the order of its nodes, so the order rules apply; the edges
+    // of an orchestrated flow are what its entry node may call, so only the entry rules do. Any other kind is refused, never read as fixed.
+    private static Problem? KindProblem(FlowDefinitionInput definition)
+    {
+        return definition.Kind switch
+        {
+            null or FlowKinds.Fixed => RequiredCycleProblem(definition) ?? LoopsProblem(definition) ?? OptionalOnlySourceProblem(definition),
+            FlowKinds.Orchestrated => EntryProblem(definition),
+            _ => Problem.Invalid($"Kind \"{definition.Kind}\" isn't \"{FlowKinds.Fixed}\" or \"{FlowKinds.Orchestrated}\"."),
+        };
+    }
+
+    // An orchestrated flow starts with its one entry node (the Coordinator) and nothing calls it; any other node, connected or not, is a
+    // worker it may call through an edge.
+    private static Problem? EntryProblem(FlowDefinitionInput definition)
+    {
+        var entries = definition.Nodes.Where(node => node.Entry == true).Select(node => node.Id).ToList();
+
+        if (entries.Count == 0)
+        {
+            return Problem.Invalid("An orchestrated flow needs an entry node (its Coordinator): mark one node as the entry.");
+        }
+
+        if (entries.Count > 1)
+        {
+            return Problem.Invalid($"An orchestrated flow has exactly one entry node, but {entries.Count} are marked: {string.Join(", ", entries.Select(id => $"\"{id}\""))}.");
+        }
+
+        var into = definition.Edges.FirstOrDefault(edge => edge.To == entries[0]);
+
+        return into is null ? null : Problem.Invalid($"Edge \"{into.Id}\" leads into the entry node \"{entries[0]}\"; nothing calls the entry of an orchestrated flow.");
     }
 
     // A required cycle would wait for itself forever; optional edges only say what an agent may create.

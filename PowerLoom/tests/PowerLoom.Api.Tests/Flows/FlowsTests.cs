@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -6,6 +5,7 @@ using PowerLoom.Features.Flows.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
+using System.Text.Json;
 
 namespace PowerLoom.Api.Tests.Flows;
 
@@ -198,6 +198,46 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         await DeleteAsync(flow.Id);
     }
 
+    // Stage 3b: the edges of an orchestrated flow are what its one entry node (the Coordinator) may call, so a definition without an
+    // entry, with two, or with an edge into the entry is refused; the entry's agent must still handle its node's kind.
+    [Fact]
+    public async Task An_orchestrated_flow_is_refused_without_an_entry_with_two_entries_or_with_an_edge_into_its_entry()
+    {
+        var noEntry = Orchestrated([Agent("plan", Planner, "planning"), Agent("build", Builder, "implementation")], [Edge("e2", "plan", "build", "optional")]);
+        var twoEntries = Orchestrated([Entry(Agent("plan", Planner, "planning")), Entry(Agent("build", Builder, "implementation"))], []);
+        var intoEntry = Orchestrated([Entry(Agent("plan", Planner, "planning")), Agent("build", Builder, "implementation")], [Edge("e2", "build", "plan", "optional")]);
+        var unhandled = Orchestrated([Entry(Agent("plan", Planner, "implementation"))], []);
+
+        Assert.Contains("An orchestrated flow needs an entry node (its Coordinator)", await RefusedAsync(Input(null, "No entry", noEntry), 400));
+        Assert.Contains("exactly one entry node, but 2 are marked: \"plan\", \"build\"", await RefusedAsync(Input(null, "Two entries", twoEntries), 400));
+        Assert.Contains("Edge \"e2\" leads into the entry node \"plan\"", await RefusedAsync(Input(null, "Into the entry", intoEntry), 400));
+        Assert.Contains("agent \"flow-planner\" doesn't handle \"implementation\" (it handles: planning)", await RefusedAsync(Input(null, "Unhandled entry", unhandled), 400));
+    }
+
+    // The answer and the row keep the kind and the entry, which may sit after a node nothing connects to; a flow saved without a kind is
+    // stored as before, with neither.
+    [Fact]
+    public async Task An_orchestrated_flow_keeps_its_kind_and_entry_and_a_flow_saved_without_a_kind_stores_neither()
+    {
+        var coordinate = Orchestrated([Agent("scout", Builder, "review"), Entry(Agent("coordinate", Planner, "planning"))], []);
+        var saved = await host.Host.PutJson(Input(null, "Coordinate", coordinate), "/api/flows").Receive<SavedFlow>();
+        var plain = await host.Host.PutJson(Input(null, "Plan then build, no kind"), "/api/flows").Receive<SavedFlow>();
+        using var row = JsonDocument.Parse((await LoadFlowAsync(saved!.Id)).Definition);
+        using var plainRow = JsonDocument.Parse((await LoadFlowAsync(plain!.Id)).Definition);
+        var nodes = row.RootElement.GetProperty("nodes");
+
+        Assert.Equal((FlowKinds.Orchestrated, 1), (saved.Definition.Kind, saved.Version));
+        Assert.Equal(new bool?[] { null, true }, saved.Definition.Nodes.Select(node => node.Entry));
+        Assert.Equal(FlowKinds.Orchestrated, row.RootElement.GetProperty("kind").GetString());
+        Assert.Equal((false, true), (nodes[0].TryGetProperty("entry", out _), nodes[1].GetProperty("entry").GetBoolean()));
+        Assert.Null(plain.Definition.Kind);
+        Assert.False(plainRow.RootElement.TryGetProperty("kind", out _));
+        Assert.All(plainRow.RootElement.GetProperty("nodes").EnumerateArray(), node => Assert.False(node.TryGetProperty("entry", out _)));
+
+        await DeleteAsync(saved.Id);
+        await DeleteAsync(plain.Id);
+    }
+
     private static FlowTargetInput NewTaskOn(int pbiId, string title = "Plan the PBI") => new("new-task", pbiId, null, title, "Details");
 
     private static FlowInput Input(string? id, string name, FlowDefinitionInput? definition = null) => new(id, PowerLoomHost.Vault, name, definition ?? TwoSteps());
@@ -217,6 +257,10 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
     private static FlowNodeInput Agent(string id, string agent, string kind) => new(id, "agent", agent, kind, "{kind} for {flow}", 1, new FlowPosition(320, 80));
 
     private static FlowEdgeInput Edge(string id, string from, string to, string kind = "required") => new(id, from, to, kind);
+
+    private static FlowDefinitionInput Orchestrated(List<FlowNodeInput> nodes, List<FlowEdgeInput> edges) => new(nodes, edges, Kind: FlowKinds.Orchestrated);
+
+    private static FlowNodeInput Entry(FlowNodeInput node) => node with { Entry = true };
 
     private Task<string> RefusedAsync(FlowInput input, int status) => RefusedAsync(input, "/api/flows", status, put: true);
 

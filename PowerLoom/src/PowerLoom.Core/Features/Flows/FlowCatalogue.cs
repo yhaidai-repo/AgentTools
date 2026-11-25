@@ -41,7 +41,7 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
         var approval = ApprovalOf(input.Approval, row);
         var filter = FilterOf(input.TriggerFilter, trigger, row);
         var description = DescriptionOf(input.Description, row);
-        var definition = WithKeptLoops(input.Definition, row);
+        var definition = DefinitionOf(input.Definition, row);
         var problem = FlowDefinitionRules.Check(definition, trigger, approval) ?? MailFilterJson.ProblemOf(trigger, filter) ?? await FlowDefinitionRules.CheckAgentsAsync(definition, agents, cancellation);
 
         if (description is not null && description.Length > MaxDescriptionLength)
@@ -59,7 +59,7 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
             row.Version += 1;
 
         row.Name = name;
-        row.Definition = FlowJson.Serialize(FlowLoops.Resolved(definition));
+        row.Definition = FlowJson.Serialize(StoredDefinitionOf(definition));
         row.Trigger = trigger;
         row.TriggerFilter = MailFilterJson.Serialize(filter);
         row.Approval = approval;
@@ -69,6 +69,19 @@ public sealed class FlowCatalogue(PowerLoomDbContext db, AgentConfigReader agent
         await db.SaveChangesAsync(cancellation);
 
         return Outcome<Flow>.Success(row);
+    }
+
+    // A fixed flow keeps its loops (WithKeptLoops). The edges of an orchestrated flow are what its entry node may call, not calls in order,
+    // so it has no loops: neither the ones it had as a fixed flow nor any sent with it, and no round limit ever applies to its workers.
+    private static FlowDefinitionInput DefinitionOf(FlowDefinitionInput requested, Flow? row)
+    {
+        return requested.Kind == FlowKinds.Orchestrated ? requested with { Loops = null } : WithKeptLoops(requested, row);
+    }
+
+    // A fixed flow is stored with the loops its edges form written in (FlowLoops.Resolved); an orchestrated one as it was checked.
+    private static FlowDefinitionInput StoredDefinitionOf(FlowDefinitionInput definition)
+    {
+        return definition.Kind == FlowKinds.Orchestrated ? definition : FlowLoops.Resolved(definition);
     }
 
     // Left out (null), the flow keeps the maximum rounds of its loops (matched by the closing edge's id), as it keeps its trigger: the Flow

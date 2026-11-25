@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +15,7 @@ using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
+using System.Text.Json;
 using Wolverine;
 using Wolverine.Tracking;
 
@@ -659,6 +659,50 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
 
+    // Stage 3b tracer: an orchestrated flow whose only node is its entry (no worker it may call yet) is saved, runs on a task and finishes
+    // when the entry's task closes. The stored definition and the execution's snapshot keep the kind and the entry.
+    [Fact]
+    public async Task An_orchestrated_flow_with_only_its_entry_runs_that_task_and_finishes_when_it_closes()
+    {
+        const string target = "FT-70411-301";
+
+        await SeedTaskAsync(target, "Coordinate the report", "Describe the report");
+
+        var flow = await SaveFlowAsync("Coordinate alone", Orchestrated([Entry(Agent("coordinate", Builder, Planning, "Coordinate {target}"))], []));
+        var stored = await StoredDefinitionAsync(flow.Id);
+        var (execution, _) = await RunAsync(flow.Id, TaskTarget(target));
+        var task = Assert.Single(await TasksOfAsync(execution.Id));
+
+        Assert.Equal((FlowKinds.Orchestrated, (bool?)true), (flow.Definition.Kind, flow.Definition.Nodes[0].Entry));
+        Assert.Contains("\"kind\": \"orchestrated\"", stored);
+        Assert.Equal((FlowKinds.Orchestrated, (bool?)true), (execution.Definition.Kind, execution.Definition.Nodes[0].Entry));
+        Assert.Equal((target, "coordinate", $"agent:{Builder}", ItemStatus.Open), (task.Id, NodeOf(task), task.Assignee, task.Status));
+        Assert.Equal([("coordinate", (string?)target)], execution.Steps.Select(step => (step.NodeId, step.ItemId)));
+
+        await EndTaskAsync(target, ItemStatus.Done, Builder);
+        await AdvanceAsync(execution.Id);
+
+        var finished = await LoadExecutionAsync(execution.Id);
+
+        Assert.Equal(("done", (string?)null), (finished.Status, finished.Error));
+        Assert.Single(await TasksOfAsync(execution.Id));
+    }
+
+    // The entry starts alone wherever it sits on the canvas. The same nodes in a flow saved without a kind start every node nothing leads
+    // into, and there the entry marker means nothing.
+    [Fact]
+    public async Task An_orchestrated_flow_starts_only_its_entry_when_a_disconnected_node_comes_first()
+    {
+        List<FlowNodeInput> nodes = [Agent("scout", Builder, Reviewing), Entry(Agent("coordinate", Builder, Planning, "Coordinate {target}"))];
+        var orchestrated = await SaveFlowAsync("Coordinate after a scout", Orchestrated(nodes, []));
+        var withoutKind = await SaveFlowAsync("Scout and coordinate", new FlowDefinitionInput(nodes, []));
+        var entryOnly = await RunAndCancelAsync(orchestrated.Id, PbiTarget());
+        var everyStart = await RunAndCancelAsync(withoutKind.Id, PbiTarget());
+
+        Assert.Equal(["coordinate"], (await TasksOfAsync(entryOnly.Id)).Select(NodeOf));
+        Assert.Equal(["coordinate", "scout"], (await TasksOfAsync(everyStart.Id)).Select(NodeOf).Order());
+    }
+
     private async Task<List<string>> OpenDependenciesAsync(LocalItem task)
     {
         using var scope = host.Host.Services.CreateScope();
@@ -774,6 +818,10 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     private static FlowNodeInput Agent(string id, string agent, string kind, string title = "{kind} for {flow}") => new(id, "agent", agent, kind, title, 1, new FlowPosition(320, 80));
 
     private static FlowEdgeInput Edge(string id, string from, string to, string kind = "required") => new(id, from, to, kind);
+
+    private static FlowDefinitionInput Orchestrated(List<FlowNodeInput> nodes, List<FlowEdgeInput> edges) => new(nodes, edges, Kind: FlowKinds.Orchestrated);
+
+    private static FlowNodeInput Entry(FlowNodeInput node) => node with { Entry = true };
 
     private static RunFlowInput PbiTarget() => new(PowerLoomHost.Vault, new FlowTargetInput("pbi", AdoId, null));
 
@@ -964,6 +1012,13 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
 
         return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().StatusHistories.AsNoTracking().Where(row => row.EntityId == itemId).OrderByDescending(row => row.Id).Select(row => row.Actor).FirstOrDefaultAsync();
+    }
+
+    private async Task<string> StoredDefinitionAsync(string flowId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().Flows.AsNoTracking().Where(row => row.Id == flowId).Select(row => row.Definition).SingleAsync();
     }
 
     private async Task<FlowExecution> LoadExecutionAsync(string id)

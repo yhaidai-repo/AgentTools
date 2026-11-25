@@ -7,6 +7,7 @@ namespace PowerLoom.Features.Flows.Engine;
 // A required edge from an agent node makes the target wait for the source's task, and its agent must hand off to the target
 // itself; the engine creates only the nodes that start the execution. A node fed only by optional edges may or may not get
 // a task (its upstream agent may create it), so it can't block the execution either.
+// That is a fixed flow (FlowKinds). An orchestrated flow starts with its one entry node only: its edges are what that node may call.
 public sealed class FlowGraph
 {
     private readonly List<FlowNodeInput> _agentNodes;
@@ -17,6 +18,7 @@ public sealed class FlowGraph
     private readonly ILookup<string, string> _requiredOut;
     private readonly ILookup<string, string> _forwardOptional;
     private readonly List<FlowLoop> _loops;
+    private readonly string? _kind;
 
     private FlowGraph(FlowDefinitionInput definition)
     {
@@ -29,6 +31,7 @@ public sealed class FlowGraph
         Approval = definition.Approval;
         _forwardOptional = ForwardOptionalEdges(definition);
         _loops = FlowLoops.Stored(definition);
+        _kind = definition.Kind;
     }
 
     /// <summary>The flow's approval mode; null when the definition leaves it out (ask).</summary>
@@ -39,8 +42,14 @@ public sealed class FlowGraph
     /// <summary>The agent nodes in the definition's order.</summary>
     public IReadOnlyList<FlowNodeInput> AgentNodes => _agentNodes;
 
-    /// <summary>The nodes the engine creates with the execution (the only tasks it creates): no required predecessor, and not optional-only.</summary>
-    public IReadOnlyList<FlowNodeInput> StartNodes => _agentNodes.Where(node => !_required[node.Id].Any() && !IsOptionalOnly(node.Id)).ToList();
+    /// <summary>The nodes the engine creates with the execution (the only tasks it creates). Fixed (no kind included): no required predecessor,
+    /// and not optional-only. Orchestrated: the one entry node. Any other kind: none.</summary>
+    public IReadOnlyList<FlowNodeInput> StartNodes => _kind switch
+    {
+        null or FlowKinds.Fixed => _agentNodes.Where(node => !_required[node.Id].Any() && !IsOptionalOnly(node.Id)).ToList(),
+        FlowKinds.Orchestrated => EntryNodes(),
+        _ => [],
+    };
 
     /// <summary>The loops of the flow (closed circles of calls, FlowLoops), each with its maximum rounds.</summary>
     public IReadOnlyList<FlowLoop> Loops => _loops;
@@ -67,6 +76,15 @@ public sealed class FlowGraph
 
     /// <summary>Fed by agent nodes through optional edges only (back-edges from downstream nodes don't count): the engine never creates its task.</summary>
     public bool IsOptionalOnly(string nodeId) => !_required[nodeId].Any() && _forwardOptional[nodeId].Any();
+
+    // A save refuses an orchestrated flow without exactly one entry (FlowDefinitionRules); should a snapshot hold none or several, no
+    // other node starts in the entry's place.
+    private List<FlowNodeInput> EntryNodes()
+    {
+        var entries = _agentNodes.Where(node => node.Entry == true).ToList();
+
+        return entries.Count == 1 ? entries : [];
+    }
 
     // The optional edges whose source is not reachable from the target through any edge: the ones that really feed it.
     private ILookup<string, string> ForwardOptionalEdges(FlowDefinitionInput definition)
