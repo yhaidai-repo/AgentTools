@@ -15,6 +15,23 @@ const definition: FlowDefinition = {
   approval: "ask",
 };
 
+// Stage 3b: the entry (the Coordinator) last on the canvas, a live and a task edge with their own call limits and approvals, and an
+// edge that leaves all three to their defaults (5 calls, a live session, the flow's approval).
+const orchestrated: FlowDefinition = {
+  kind: "orchestrated",
+  nodes: [
+    { id: "build", type: "agent", agent: "builder", kind: "implement", title: "Build", position: at },
+    { id: "review", type: "agent", agent: "reviewer", kind: "review", title: "Review", position: at },
+    { id: "coordinate", type: "agent", agent: "coordinator", kind: "coordination", title: "Coordinate", entry: true, position: at },
+  ],
+  edges: [
+    { id: "e1", from: "coordinate", to: "build", kind: "optional", maxCalls: 1, mode: "live", approval: "ask" },
+    { id: "e2", from: "coordinate", to: "review", kind: "optional", maxCalls: 7, mode: "task", approval: "auto" },
+    { id: "e3", from: "coordinate", to: "review", kind: "optional" },
+  ],
+  approval: "auto",
+};
+
 // A PowerLoom that saves what it is sent, as the API does (it answers with the definition it stored).
 function echoing(sent: { body?: any }): PowerLoomClient {
   return {
@@ -57,5 +74,26 @@ describe("flowWorkPort.saveFlow", () => {
 
     assert.equal(sent.body.definition.approval, null);
     assert.equal(saved.ok && "approval" in saved.value.definition, false);
+  });
+
+  it("sends an orchestrated flow's kind, its entry and each edge's limits, and reads them back as they were", async () => {
+    const sent: { body?: any } = {};
+    const saved = await flowWorkPort(echoing(sent)).saveFlow({ id: null, vault: "work", name: "Flow", definition: orchestrated });
+
+    assert.equal(sent.body.definition.kind, "orchestrated");
+    assert.deepEqual(sent.body.definition.nodes.map((node: { entry: unknown }) => node.entry), [null, null, true]);
+    assert.deepEqual(sent.body.definition.edges.map((edge: { id: string; maxCalls: unknown; mode: unknown; approval: unknown }) => [edge.id, edge.maxCalls, edge.mode, edge.approval]), [["e1", 1, "live", "ask"], ["e2", 7, "task", "auto"], ["e3", null, null, null]]);
+    assert.deepEqual(saved.ok ? saved.value.definition : null, orchestrated);
+  });
+
+  it("sends no kind, entry or edge limits for a flow that sets none, and reads none back", async () => {
+    const sent: { body?: any } = {};
+    const saved = await flowWorkPort(echoing(sent)).saveFlow({ id: null, vault: "work", name: "Flow", definition });
+
+    assert.equal(sent.body.definition.kind, null);
+    assert.deepEqual(sent.body.definition.nodes.map((node: { entry: unknown }) => node.entry), [null, null]);
+    assert.deepEqual(sent.body.definition.edges.map((edge: { maxCalls: unknown; mode: unknown; approval: unknown }) => [edge.maxCalls, edge.mode, edge.approval]), [[null, null, null]]);
+    assert.equal(saved.ok && "kind" in saved.value.definition, false);
+    assert.deepEqual(saved.ok ? saved.value.definition : null, definition);
   });
 });

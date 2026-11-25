@@ -101,3 +101,69 @@ describe("a flow definition", () => {
     assert.equal(flowDefinitionSchema.safeParse(flow([], [{ ...build, runs: 0 }])).success, false);
   });
 });
+
+const coordinate = { id: "coordinate", type: "agent", agent: "coordinator", kind: "coordination", title: "Coordinate {flow}", entry: true, position: { x: 880, y: 80 } } as const;
+
+function orchestrated(edges: FlowDefinition["edges"], nodes: FlowDefinition["nodes"] = [plan, build, coordinate]): FlowDefinition {
+  return { kind: "orchestrated", nodes, edges };
+}
+
+// Stage 3b: the edges of an orchestrated flow are what its one entry node (the Coordinator) may call, each with its own limits.
+// The backend's FlowDefinitionRules and FlowGraph word and apply these rules the same way.
+describe("an orchestrated flow definition", () => {
+  it("keeps its kind, its entry and each edge's limits through the schema, and adds none to a flow without them", () => {
+    const definition = orchestrated([
+      { id: "e1", from: "coordinate", to: "plan", kind: "optional", maxCalls: 1, mode: "live", approval: "ask" },
+      { id: "e2", from: "coordinate", to: "build", kind: "optional", maxCalls: 7, mode: "task", approval: "auto" },
+      { id: "e3", from: "coordinate", to: "build", kind: "required" },
+    ]);
+    const fixed = flow([{ id: "e1", from: "plan", to: "build", kind: "required" }]);
+
+    assert.deepEqual(flowDefinitionSchema.parse(definition), definition);
+    assert.deepEqual(flowDefinitionSchema.parse(fixed), fixed);
+  });
+
+  it("refuses one with no entry, with two entries or with an edge into its entry, in the API's words", () => {
+    const intoEntry = orchestrated([{ id: "e1", from: "coordinate", to: "plan", kind: "optional" }, { id: "e2", from: "plan", to: "coordinate", kind: "optional" }]);
+
+    assert.deepEqual(flowDefinitionProblems(orchestrated([], [plan, build])), ["An orchestrated flow needs an entry node (its Coordinator): mark one node as the entry."]);
+    assert.deepEqual(flowDefinitionProblems(orchestrated([], [{ ...plan, entry: true }, build, coordinate])), ['An orchestrated flow has exactly one entry node, but 2 are marked: "plan", "coordinate".']);
+    assert.deepEqual(flowDefinitionProblems(intoEntry), ['Edge "e2" leads into the entry node "coordinate"; nothing calls the entry of an orchestrated flow.']);
+    assert.equal(flowDefinitionSchema.safeParse(orchestrated([], [plan, build])).success, false);
+  });
+
+  it("keeps the fixed order rules for a flow without a kind and one saved as fixed, and applies none of them to an orchestrated one", () => {
+    const cycle: FlowDefinition["edges"] = [{ id: "e1", from: "plan", to: "build", kind: "required" }, { id: "e2", from: "build", to: "plan", kind: "required" }];
+    const waiting: FlowDefinition["edges"] = [{ id: "e1", from: "coordinate", to: "plan", kind: "optional" }, { id: "e2", from: "plan", to: "build", kind: "required" }];
+    const circle: FlowDefinition["edges"] = [{ id: "e1", from: "plan", to: "build", kind: "optional" }, { id: "e2", from: "build", to: "plan", kind: "optional" }];
+
+    assert.deepEqual(flowDefinitionProblems(flow(cycle)), ['Required edges form a cycle through "plan".']);
+    assert.deepEqual(flowDefinitionProblems({ ...flow(cycle), kind: "fixed" }), ['Required edges form a cycle through "plan".']);
+    assert.deepEqual(flowDefinitionProblems({ ...orchestrated(waiting), kind: "fixed" }), [`Edge "e2": "build" can't wait for "plan", which only optional edges lead into (its task may never be created).`]);
+    assert.notDeepEqual(flowDefinitionProblems(flow(circle, [plan, build, coordinate])), []);
+    assert.deepEqual(flowDefinitionProblems(orchestrated(cycle)), []);
+    assert.deepEqual(flowDefinitionProblems(orchestrated(waiting)), []);
+    assert.deepEqual(flowDefinitionProblems(orchestrated(circle)), []);
+  });
+
+  it("starts with its entry only, wherever it is on the canvas, and with no node in place of a missing or doubled entry", () => {
+    const edges: FlowDefinition["edges"] = [{ id: "e1", from: "coordinate", to: "plan", kind: "required" }];
+
+    assert.deepEqual(startNodesOf(orchestrated(edges)).map((node) => node.id), ["coordinate"]);
+    assert.deepEqual(startNodesOf(orchestrated([])).map((node) => node.id), ["coordinate"]);
+    assert.deepEqual(startNodesOf(orchestrated([], [plan, build])), []);
+    assert.deepEqual(startNodesOf(orchestrated([], [{ ...plan, entry: true }, build, coordinate])), []);
+    assert.deepEqual(startNodesOf({ ...orchestrated(edges), kind: "fixed" }).map((node) => node.id), ["build", "coordinate"]);
+    assert.deepEqual(startNodesOf(flow([], [plan, build, coordinate])).map((node) => node.id), ["plan", "build", "coordinate"]);
+  });
+
+  it("refuses an unknown kind, edge mode or edge approval, and call limits that aren't a whole number from 1 to the API's int32 maximum", () => {
+    const accepts = (settings: Partial<FlowDefinition["edges"][number]>) => flowDefinitionSchema.safeParse(orchestrated([{ id: "e1", from: "coordinate", to: "plan", kind: "optional", ...settings }])).success;
+
+    assert.equal(flowDefinitionSchema.safeParse({ ...orchestrated([]), kind: "parallel" }).success, false);
+    assert.equal(accepts({ mode: "batch" as "live" }), false);
+    assert.equal(accepts({ approval: "never" as "ask" }), false);
+    assert.deepEqual([0, -1, 1.5, 2_147_483_648].map((maxCalls) => accepts({ maxCalls })), [false, false, false, false]);
+    assert.deepEqual([1, 7, 2_147_483_647].map((maxCalls) => accepts({ maxCalls })), [true, true, true]);
+  });
+});
