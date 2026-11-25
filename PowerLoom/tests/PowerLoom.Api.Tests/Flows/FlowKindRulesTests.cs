@@ -131,6 +131,59 @@ public sealed class FlowKindRulesTests
         Assert.Equal((7, "task", "ask"), ((int?)edge["maxCalls"], (string?)edge["mode"], (string?)edge["approval"]));
     }
 
+    [Fact]
+    public void A_definition_saved_without_the_new_fields_is_stored_without_them()
+    {
+        var stored = JsonNode.Parse(FlowJson.Serialize(Definition(null, [Node("plan"), Node("build")], [Edge("e1", "plan", "build")])))!;
+        var edge = stored["edges"]![0]!;
+
+        Assert.False(Has(stored, "kind"));
+        Assert.All(stored["nodes"]!.AsArray(), node => Assert.False(Has(node!, "entry")));
+        Assert.Equal((false, false, false), (Has(edge, "maxCalls"), Has(edge, "mode"), Has(edge, "approval")));
+    }
+
+    [Fact]
+    public void An_orchestrated_definition_stores_only_the_edge_settings_it_was_given()
+    {
+        var definition = Definition("orchestrated", [Entry("coordinate"), Node("build"), Node("review")], [With(Edge("e1", "coordinate", "build", "optional"), "mode", "task"), Edge("e2", "coordinate", "review", "optional")]);
+        var edges = JsonNode.Parse(FlowJson.Serialize(definition))!["edges"]!.AsArray();
+
+        Assert.Equal(("task", false, false), ((string?)edges[0]!["mode"], Has(edges[0]!, "maxCalls"), Has(edges[0]!, "approval")));
+        Assert.Equal((false, false, false), (Has(edges[1]!, "maxCalls"), Has(edges[1]!, "mode"), Has(edges[1]!, "approval")));
+    }
+
+    [Fact]
+    public void An_orchestrated_entry_last_on_the_canvas_starts_alone_whatever_its_edges_and_their_order()
+    {
+        var forward = Definition("orchestrated", EntryLast(), [Limited(Edge("e1", "coordinate", "build", "optional"), 3, "task", "ask"), Edge("e2", "coordinate", "review"), Edge("e3", "build", "review")]);
+        var reversed = Definition("orchestrated", EntryLast(), [Edge("e3", "build", "review"), Edge("e2", "coordinate", "review"), Limited(Edge("e1", "coordinate", "build", "optional"), 3, "task", "ask")]);
+
+        Assert.Null(ProblemOf(forward));
+        Assert.Null(ProblemOf(reversed));
+        Assert.Equal(["coordinate"], StartOf(forward));
+        Assert.Equal(["coordinate"], StartOf(reversed));
+    }
+
+    [Fact]
+    public void A_flow_without_a_kind_keeps_its_order_loop_and_cycle_rules() => AssertFixedRules(null);
+
+    [Fact]
+    public void A_flow_saved_as_fixed_keeps_the_same_order_loop_and_cycle_rules() => AssertFixedRules("fixed");
+
+    // A fixed flow, its kind left out or given: develop and review form a loop entered from plan, and two required edges in a circle
+    // are refused.
+    private static void AssertFixedRules(string? kind)
+    {
+        var looped = Definition(kind, [Node("plan"), Node("develop"), Node("review")], [Edge("e1", "plan", "develop"), Edge("e2", "develop", "review"), Edge("e3", "review", "develop", "optional")]);
+        var cycle = Definition(kind, [Node("a"), Node("b")], [Edge("e1", "a", "b"), Edge("e2", "b", "a")]);
+        var loop = Assert.Single(FlowLoops.Resolved(looped).Loops!);
+
+        Assert.Null(ProblemOf(looped));
+        Assert.Equal(["plan"], StartOf(looped));
+        Assert.Equal(("e3", "develop", 3), (loop.ClosingEdge, loop.Entry, loop.Max));
+        Assert.Equal("Required edges form a cycle through \"a\".", ProblemOf(cycle));
+    }
+
     private static FlowDefinitionInput Definition(string? kind, JsonArray nodes, JsonArray? edges = null)
     {
         var definition = new JsonObject { ["nodes"] = nodes, ["edges"] = edges ?? new JsonArray() };
@@ -147,6 +200,11 @@ public sealed class FlowKindRulesTests
     private static FlowDefinitionInput Permission(JsonObject edge) => Definition("orchestrated", [Entry("coordinate"), Node("build")], [edge]);
 
     private static JsonArray Canvas() => [Entry("coordinate"), Node("research"), Node("build")];
+
+    // The workers the entry may call, a node nothing connects to, then the entry last on the canvas.
+    private static JsonArray EntryLast() => [Node("build"), Node("review"), Node("scout"), Entry("coordinate")];
+
+    private static bool Has(JsonNode json, string name) => json.AsObject().ContainsKey(name);
 
     private static string? ProblemOf(FlowDefinitionInput definition) => FlowDefinitionRules.Check(definition)?.Detail;
 

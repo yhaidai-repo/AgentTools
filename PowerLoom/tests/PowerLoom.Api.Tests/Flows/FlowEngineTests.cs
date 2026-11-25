@@ -703,6 +703,44 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(["coordinate", "scout"], (await TasksOfAsync(everyStart.Id)).Select(NodeOf).Order());
     }
 
+    // The entry may come last on the canvas, after the workers it may call and a node nothing connects to: it starts alone, later
+    // advances start no worker, and the snapshot keeps each edge's settings as saved, with no default written for those left out. The
+    // entry is a role any configured agent that handles its kind can take.
+    [Fact]
+    public async Task An_orchestrated_entry_last_on_the_canvas_starts_alone_and_later_advances_start_no_worker()
+    {
+        var definition = Orchestrated(
+            [Agent("build", Builder, Building), Agent("review", Builder, Reviewing), Agent("scout", Builder, Reviewing), Entry(Agent("coordinate", Builder, Planning, "Coordinate {target}"))],
+            [Edge("e1", "coordinate", "build", "optional") with { MaxCalls = 3, Mode = FlowWorkerModes.Task, Approval = "ask" }, Edge("e2", "coordinate", "review"), Edge("e3", "build", "review", "optional")]);
+        var flow = await SaveFlowAsync("Coordinate last", definition);
+        var (execution, _) = await RunAsync(flow.Id, PbiTarget());
+        var entry = Assert.Single(await TasksOfAsync(execution.Id));
+
+        await AdvanceAsync(execution.Id);
+        await AdvanceAsync(execution.Id);
+
+        Assert.Equal(("coordinate", $"agent:{Builder}"), (NodeOf(entry), entry.Assignee));
+        Assert.Equal([entry.Id], (await TasksOfAsync(execution.Id)).Select(task => task.Id));
+        Assert.Equal("running", (await LoadExecutionAsync(execution.Id)).Status);
+        Assert.Equal([((int?)3, (string?)FlowWorkerModes.Task, (string?)"ask"), (null, null, null), (null, null, null)], execution.Definition.Edges.Select(edge => (edge.MaxCalls, edge.Mode, edge.Approval)));
+
+        await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
+    }
+
+    // A flow saved as fixed runs as one saved without a kind always has: both start nodes of a fan-in start with the execution.
+    [Fact]
+    public async Task A_flow_saved_as_fixed_starts_every_start_node_like_one_saved_without_a_kind()
+    {
+        var omitted = await SaveFlowAsync("Fan in by default", FanIn());
+        var explicitFixed = await SaveFlowAsync("Fan in as fixed", FanIn() with { Kind = FlowKinds.Fixed });
+        var byDefault = await RunAndCancelAsync(omitted.Id, PbiTarget());
+        var byName = await RunAndCancelAsync(explicitFixed.Id, PbiTarget());
+
+        Assert.Equal(((string?)null, FlowKinds.Fixed), (omitted.Definition.Kind, explicitFixed.Definition.Kind));
+        Assert.Equal(["a", "b"], (await TasksOfAsync(byDefault.Id)).Select(NodeOf).Order());
+        Assert.Equal(["a", "b"], (await TasksOfAsync(byName.Id)).Select(NodeOf).Order());
+    }
+
     private async Task<List<string>> OpenDependenciesAsync(LocalItem task)
     {
         using var scope = host.Host.Services.CreateScope();

@@ -18,6 +18,8 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
     private const int AdoId = 70311;
     private const string TaskId = "FT-70311-001";
 
+    private static readonly string[] EdgeSettings = ["maxCalls", "mode", "approval"];
+
     private readonly FlowTestAdo _ado = new();
 
     public Task InitializeAsync() => SeedAsync();
@@ -238,6 +240,57 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         await DeleteAsync(plain.Id);
     }
 
+    // A flow saved without a kind and one saved as fixed keep the fixed rules, their loops and their version steps, and their rows hold
+    // no node or edge field the save was not given.
+    [Fact]
+    public async Task A_flow_saved_without_a_kind_and_one_saved_as_fixed_keep_their_rules_loops_and_versions()
+    {
+        var omitted = await host.Host.PutJson(Input(null, "Fixed by default"), "/api/flows").Receive<SavedFlow>();
+        var explicitFixed = await host.Host.PutJson(Input(null, "Fixed by name", AsFixed(TwoSteps())), "/api/flows").Receive<SavedFlow>();
+        var omittedAgain = await host.Host.PutJson(Input(omitted!.Id, "Fixed by default", TwoSteps(optionalReview: true)), "/api/flows").Receive<SavedFlow>();
+        var explicitAgain = await host.Host.PutJson(Input(explicitFixed!.Id, "Fixed by name", AsFixed(TwoSteps(optionalReview: true))), "/api/flows").Receive<SavedFlow>();
+        var cycle = AsFixed(TwoSteps() with { Edges = [Edge("e2", "plan", "build"), Edge("e3", "build", "plan")] });
+        using var omittedRow = JsonDocument.Parse((await LoadFlowAsync(omitted.Id)).Definition);
+        using var explicitRow = JsonDocument.Parse((await LoadFlowAsync(explicitFixed.Id)).Definition);
+
+        Assert.Equal((1, 2, 1, 2), (omitted.Version, omittedAgain!.Version, explicitFixed.Version, explicitAgain!.Version));
+        Assert.Equal(((string?)null, FlowKinds.Fixed), (omittedAgain.Definition.Kind, explicitAgain.Definition.Kind));
+        Assert.False(omittedRow.RootElement.TryGetProperty("kind", out _));
+        Assert.Equal(FlowKinds.Fixed, explicitRow.RootElement.GetProperty("kind").GetString());
+        Assert.All(new[] { omittedRow, explicitRow }, row => Assert.Equal("e3", row.RootElement.GetProperty("loops")[0].GetProperty("closingEdge").GetString()));
+        Assert.All(new[] { omittedRow, explicitRow }, row => Assert.Empty(NewFieldsOf(row.RootElement)));
+        Assert.Contains("Required edges form a cycle through", await RefusedAsync(Input(null, "Fixed cycle", cycle), 400));
+
+        await DeleteAsync(omitted.Id);
+        await DeleteAsync(explicitFixed.Id);
+    }
+
+    // Saving a fixed flow again as orchestrated, its entry after the workers on the canvas, is the next version: the row keeps the edge
+    // settings given and writes no default for those left out, keeps none of the fixed loops, and an execution started before keeps its
+    // snapshot as it was.
+    [Fact]
+    public async Task Saving_a_fixed_flow_as_orchestrated_keeps_the_settings_given_drops_its_loops_and_leaves_a_running_snapshot_alone()
+    {
+        var looped = await host.Host.PutJson(Input(null, "Looped then orchestrated", TwoSteps(optionalReview: true)), "/api/flows").Receive<SavedFlow>();
+        var running = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, NewTaskOn(AdoId, "Plan before the switch")), $"/api/flows/{looped!.Id}/run").Receive<FlowExecutionView>();
+        var orchestrated = Orchestrated(
+            [Agent("build", Builder, "implementation"), Agent("review", Builder, "review"), Entry(Agent("plan", Planner, "planning"))],
+            [Edge("e2", "plan", "build", "optional") with { MaxCalls = 3, Mode = FlowWorkerModes.Task, Approval = "ask" }, Edge("e4", "plan", "review"), Edge("e5", "build", "review", "optional")]);
+        var switched = await host.Host.PutJson(Input(looped.Id, "Looped then orchestrated", orchestrated), "/api/flows").Receive<SavedFlow>();
+        using var row = JsonDocument.Parse((await LoadFlowAsync(looped.Id)).Definition);
+        var cancelled = await host.Host.PostJson(new { }, $"/api/flow-executions/{running!.Id}/cancel").Receive<FlowExecutionView>();
+        var permission = switched!.Definition.Edges[0];
+
+        Assert.Equal((2, FlowKinds.Orchestrated), (switched.Version, switched.Definition.Kind));
+        Assert.Equal(((int?)3, FlowWorkerModes.Task, "ask"), (permission.MaxCalls, permission.Mode, permission.Approval));
+        Assert.False(row.RootElement.TryGetProperty("loops", out _));
+        Assert.Equal(["entry", "maxCalls", "mode", "approval"], NewFieldsOf(row.RootElement));
+        Assert.Equal((1, (string?)null, "e3"), (cancelled!.FlowVersion, cancelled.Definition.Kind, Assert.Single(cancelled.Definition.Loops!).ClosingEdge));
+        Assert.All(cancelled.Definition.Nodes, node => Assert.Null(node.Entry));
+
+        await DeleteAsync(looped.Id);
+    }
+
     private static FlowTargetInput NewTaskOn(int pbiId, string title = "Plan the PBI") => new("new-task", pbiId, null, title, "Details");
 
     private static FlowInput Input(string? id, string name, FlowDefinitionInput? definition = null) => new(id, PowerLoomHost.Vault, name, definition ?? TwoSteps());
@@ -261,6 +314,17 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
     private static FlowDefinitionInput Orchestrated(List<FlowNodeInput> nodes, List<FlowEdgeInput> edges) => new(nodes, edges, Kind: FlowKinds.Orchestrated);
 
     private static FlowNodeInput Entry(FlowNodeInput node) => node with { Entry = true };
+
+    private static FlowDefinitionInput AsFixed(FlowDefinitionInput definition) => definition with { Kind = FlowKinds.Fixed };
+
+    // The node and edge fields stage 3b added, wherever a stored definition holds one.
+    private static List<string> NewFieldsOf(JsonElement definition)
+    {
+        var entries = definition.GetProperty("nodes").EnumerateArray().Where(node => node.TryGetProperty("entry", out _)).Select(_ => "entry");
+        var settings = definition.GetProperty("edges").EnumerateArray().SelectMany(edge => EdgeSettings.Where(name => edge.TryGetProperty(name, out _)));
+
+        return entries.Concat(settings).ToList();
+    }
 
     private Task<string> RefusedAsync(FlowInput input, int status) => RefusedAsync(input, "/api/flows", status, put: true);
 
