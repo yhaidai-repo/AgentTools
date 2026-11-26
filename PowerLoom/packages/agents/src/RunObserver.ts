@@ -46,6 +46,16 @@ export class RunObserver {
     return this.tracker.costUsd + this.sessionUsd() + (this.subSessions?.costUsd ?? 0);
   }
 
+  /** A budget abort ends running sub-agents before the SDK books their tokens: what the guard estimated for them, so the run
+   *  records the figure that stopped it, less what corrections booked of it since. Zero for every other run. */
+  get unbookedSubSessionUsd(): number {
+    if (!this.wasAbortedForBudget) {
+      return 0;
+    }
+
+    return this.subSessions?.costUsd ?? 0;
+  }
+
   /** Stop on the run page: the runtime ends the run as aborted. */
   stopByUser(): void {
     if (this.abort.signal.aborted) {
@@ -75,7 +85,7 @@ export class RunObserver {
         break;
       case "result":
         this.result = event;
-        this.subSessions?.settle();
+        this.settleUnlessBudgetAbort();
         break;
       default:
         break;
@@ -83,12 +93,35 @@ export class RunObserver {
   }
 
   private addUsage(event: Extract<AgentEvent, { type: "usage" }>): void {
+    const bookedBefore = this.tracker.costUsd;
+
     this.tracker.add(event);
+
+    if (event.correction) {
+      this.subSessions?.book(this.tracker.costUsd - bookedBefore);
+    }
 
     this.stopWhenOverBudget();
   }
 
+  // The runtime closes every run with a result, also one it ends after an abort; that closing result books nothing, so
+  // a budget abort keeps the running sub-agents' estimate for the run's record (KI-029). Corrections already took out
+  // what the SDK did book.
+  private settleUnlessBudgetAbort(): void {
+    if (this.wasAbortedForBudget) {
+      return;
+    }
+
+    this.subSessions?.settle();
+  }
+
+  // After a budget abort the estimate stays the guard's figure that stopped the run: what sub-agents report while they
+  // wind down isn't added to the run's record (KI-029).
   private addProgress(event: Extract<AgentEvent, { type: "session_progress" }>): void {
+    if (this.wasAbortedForBudget) {
+      return;
+    }
+
     this.subSessions?.progress(event.sessionId, event.model ?? null, { totalTokens: event.totalTokens, toolUses: event.toolUses });
     this.stopWhenOverBudget();
   }

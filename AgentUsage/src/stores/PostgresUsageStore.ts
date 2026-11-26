@@ -25,12 +25,12 @@ export class PostgresUsageStore implements UsageStore {
     // SQL reservations are operator-only: ordinary run completion must not grant itself budget credit.
     await this.pool.query(
       `INSERT INTO agent_usage.usage_record (run_id, labels, started_at, ended_at, duration_ms, turns, outcome, error,
-         input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, provider_cost_usd, models, subscription, accounting_complete)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+         input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, provider_cost_usd, models, subscription, accounting_complete, booked_cost_usd)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
        ON CONFLICT (run_id) DO NOTHING`,
       [record.runId, JSON.stringify(record.labels), record.startedAt, record.endedAt, record.durationMs, record.turns,
         record.outcome, record.error, record.inputTokens, record.outputTokens, record.cacheReadTokens,
-        record.cacheWriteTokens, record.costUsd, record.providerCostUsd, JSON.stringify(record.models), JSON.stringify(record.subscription ?? []), record.accountingComplete !== false],
+        record.cacheWriteTokens, record.costUsd, record.providerCostUsd, JSON.stringify(record.models), JSON.stringify(record.subscription ?? []), record.accountingComplete !== false, record.bookedCostUsd ?? null],
     );
   }
 
@@ -146,6 +146,7 @@ function toRecord(row: Row): UsageRecord {
     cacheReadTokens: Number(row.cache_read_tokens),
     cacheWriteTokens: Number(row.cache_write_tokens),
     costUsd: Number(row.cost_usd),
+    ...(row.booked_cost_usd == null ? {} : { bookedCostUsd: Number(row.booked_cost_usd) }),
     accountingComplete: row.accounting_complete !== false,
     budgetReservationUsd: row.budget_reservation_usd == null ? null : Number(row.budget_reservation_usd),
     providerCostUsd: row.provider_cost_usd === null ? null : Number(row.provider_cost_usd),
