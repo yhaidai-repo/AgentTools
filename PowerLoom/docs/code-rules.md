@@ -48,9 +48,20 @@ At every start PowerLoom's API moves each vault's `review-rules/<repo>.md` to `c
 - `category`: a starter category, one the note the rule goes to already has (any casing), or a new one with `category_reason`. Anything else is refused.
 - `scope`: `repo` (default) or `global`. A global rule goes to `code-rules/global.md` with the next `GR` id. A rule that repeats a known rule (same instruction and applies-to) takes that rule's scope and category and adds its source to it.
 - `example`: `{ language, do, dont? }`.
-- The similar-rule check and the conflict check run in the agent over the repo's and the global rules and over the rules the run drafted already.
+- The similar-rule check runs in the agent over the repo's and the global rules and over the rules the run drafted already.
+- A lesson that contradicts a rule is not saved: `assess_reviewer_comment` takes `rule_conflict` instead of `rule` (see Contradictions).
 
 The notes are written by PowerLoom's API only (the single write API): Better Review's commit posts the run's rules to `POST /api/vaults/{vault}/code-rules/append` (`Features/Docs/CodeRules`, C#), once per scope, and the agent runner writes no note. The API reads the note, adds each rule under its category (a new section for a new category, with its reason), numbers it (`RV-nnn` or `GR-nnn`, never reused), merges a repeated rule's source (once per thread), and writes the note back under the note's lock file (`.<note>.lock`, the one every writer of a note takes), so appends at the same time get distinct ids and a person's edit is never overwritten. A draft carries an identity (a hash of the task and the rule): a retried commit adds nothing twice. The note's own line endings are kept. When the API writes nothing (a vault that isn't mounted, a note that stays busy) the answer is a refusal: the rules stay in the review's details (`rulesSaved` false, `rulesProblem` says why).
+
+## Contradictions
+No code looks for them (user decision, KI-033): word matching can't read meaning. The model that saves a rule (a chat, Better Review or another agent) checks it itself, **before saving**:
+1. Read the active global rules and the affected repos' rules (`codeRules_read` or `read_code_rules`, no category filter: the other side may sit under another category) and each affected repo's coding skill.
+2. Compare their meaning with the new or changed rule.
+3. On a contradiction, show the person both texts and ask which wins instead of saving. By the user's standing policy a project rule (a repo rule, the repo's coding skill or instructions) wins over a global one; the person still decides.
+
+The instruction is in the descriptions of `codeRules_add`, `codeRules_update` and `codeRules_promote` (one text, `codeRuleMeaningCheck.ts`) and of `codeRules_check`, in the vault's `POWERLOOM.md` and in the Better Review prompt. The add and update tools answer after the write, so they list nothing to compare: the read comes first.
+
+Better Review has nobody to ask during a run: it gives no rule and puts both texts and the question in `rule_conflict` (a missed point, shown with the thread) or in the comment's reply (a decision), and in the summary's risks. Its run reads only the PR's repo, so for a global rule it says that other repos' rules weren't compared.
 
 ## Suggested replies
 `assess_reviewer_comment` takes `suggested_reply`: required for the verdict `disagree`, optional for the others when the thread settles a decision not to fix. It is short, polite, in the person's voice and cites the rule or the code. It is stored on the reviewer note in the review's `details.reviewerNotes` (`suggestedReply`), carried with the verdict while the thread doesn't change. Nothing is posted to Azure DevOps; the review page shows it with a copy button.
@@ -58,7 +69,7 @@ The notes are written by PowerLoom's API only (the single write API): Better Rev
 ## Reading
 - `read_code_rules` (agent tool): the active rules of the repos the run opened plus the global ones, grouped by category, optionally narrowed by `category` or by the `path` of a file (rules whose "Applies to" names its folders, file or language, and the general ones). It is the shared grant **Read code rules** (key `readCodeRules`), on by default for Better Review, planning and implementation, and switchable for any other agent in Config → Tools. It is not an owned action: an owner is one agent and always on, so it could not be given to others.
 - `codeRules_read` (MCP, read-only): the same for a chat: `repos`, `category`, `path`. Like `codeRules_check` it reads the chat's own vault, whatever vault the call names (the tools take no `vault`).
-- `codeRules_check` (MCP, read-only, formerly `reviewRules_check`): duplicates within a note, `repeatsOfGlobal` (an active repo rule that repeats or overlaps an active global rule: the same instruction and applies-to, or a title that close for the same applies-to; each is a duplicate to fix), conflict candidates (the global rules included) and a coding skill's coverage.
+- `codeRules_check` (MCP, read-only, formerly `reviewRules_check`): duplicates within a note, `repeatsOfGlobal` (an active repo rule that repeats or overlaps an active global rule: the same instruction and applies-to, or a title that close for the same applies-to; each is a duplicate to fix) and a coding skill's coverage. It does not look for contradictions (see Contradictions).
 
 ## Changing rules from a chat (MCP)
 The tools below are changing tools: each asks the user what is needed, shows the final text, and calls after the user's yes. They take the chat's own vault and post to PowerLoom's API (`Features/Docs/CodeRules`, `CodeRules` and `CodeRuleEditor`, the one writer: note lock, the note's line endings kept, ids never reused); a refusal comes back as the tool's error with its reason, never as a crash.
