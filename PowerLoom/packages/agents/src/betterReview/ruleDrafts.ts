@@ -1,4 +1,4 @@
-import { STARTER_CODE_RULE_CATEGORIES, GENERAL_CATEGORY, conflictsWith, findSameCodeRule, findSimilarCodeRule, ruleStatement, type CodeRuleScope, type CodeRuleWording } from "@powerloom/core";
+import { STARTER_CODE_RULE_CATEGORIES, GENERAL_CATEGORY, findSameCodeRule, findSimilarCodeRule, type CodeRuleScope, type CodeRuleWording } from "@powerloom/core";
 import { z } from "zod";
 import type { BetterReviewRun } from "./models/BetterReviewRun";
 import type { CheckedRuleDraft } from "./models/CheckedRuleDraft";
@@ -71,21 +71,17 @@ export function similarRuleProblem(run: BetterReviewRun, rule: CodeRuleDraft): s
     : null;
 }
 
-// What the tool answers about the rule: the known rule it is (whose Source gets this one), or the known rules it may
-// contradict, for the agent to confirm.
+// What the tool answers about the rule: the known rule it is (whose Source gets this one), or the new rule it drafted.
 export function ruleNoteOf(run: BetterReviewRun, rule: CodeRuleDraft): string {
-  const known = knownRules(run, rule.source);
-  const same = findSameCodeRule(known, wordingOf(rule));
+  const same = findSameCodeRule(knownRules(run, rule.source), wordingOf(rule));
 
   if (same) {
     return `; the rule is ${same.ref}, so this source is added to it instead of a new rule`;
   }
 
-  const conflicts = conflictsWith(ruleStatement({ id: "new", title: rule.rule }), known.map((entry) => ruleStatement({ id: entry.ref, title: entry.title })));
-  const listed = conflicts.map((conflict) => `${conflict.second} ("${conflict.secondText}")`).join("; ");
   const where = rule.scope === "global" ? "global " : "";
 
-  return `, with a ${where}${rule.kind} rule under ${rule.category}${listed ? `. It may contradict ${listed}: if it does, say which in your reply; a person settles it` : ""}`;
+  return `, with a ${where}${rule.kind} rule under ${rule.category}`;
 }
 
 // The repo's and the vault's global active rules first, then the ones this run drafted from other sources: a new rule is
