@@ -41,6 +41,27 @@ public sealed class ProviderLimitTests(PowerLoomHost host)
         Assert.DoesNotContain(runner.Requests, request => request.TaskId == held.Id);
     }
 
+    // The runner runs a task on its own model's provider (data.runModel); dispatch holds it by that provider instead of claiming it
+    // for the agent's provider and having the runner hand it back.
+    [Fact]
+    public async Task Dispatch_holds_a_task_whose_own_model_is_on_a_limited_provider_though_its_agent_is_not()
+    {
+        var runner = host.Host.Services.GetRequiredService<FakeRunnerClient>();
+
+        await using var limit = await LimitAsync("2099-01-01T00:00:00Z");
+
+        await SetDataAsync($"{OnClaude}-task", """{"runModel":{"model":"gpt-6.1-sol","effort":"medium"}}""");
+
+        var requestsBefore = runner.Requests.Count(request => request.TaskId == $"{OnClaude}-task");
+
+        await DispatchAsync(OnClaude);
+
+        var held = await LoadTaskAsync($"{OnClaude}-task");
+
+        Assert.Equal((ItemStatus.Open, $"[\"{Reason}\"]"), (held.Status, held.HeldBy));
+        Assert.Equal(requestsBefore, runner.Requests.Count(request => request.TaskId == held.Id));
+    }
+
     [Fact]
     public async Task Dispatch_adds_the_limit_to_the_other_holds_of_a_task_and_replaces_an_earlier_limit()
     {
@@ -141,6 +162,14 @@ public sealed class ProviderLimitTests(PowerLoomHost host)
         await limit.SetAsync(until);
 
         return limit;
+    }
+
+    private async Task SetDataAsync(string taskId, string data)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await db.Database.ExecuteSqlAsync($"UPDATE local_item SET data = {data}::jsonb WHERE id = {taskId}");
     }
 
     private async Task<string?> ReadGlobalAsync()

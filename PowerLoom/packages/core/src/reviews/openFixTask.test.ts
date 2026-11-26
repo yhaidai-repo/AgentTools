@@ -40,8 +40,8 @@ it("finds the review's open fix tasks, oldest first, by the PR in their note, an
     const db = drizzle(pool) as unknown as PowerLoomDb;
 
     assert.deepEqual(await loadOpenFixTasks(db, "v", 42), [
-      { id: "XT-7-001", pbiId: 7, title: "older fix of PR 42, running", status: "in-progress", commentIds: ["RC-2"] },
-      { id: "XT-7-002", pbiId: 7, title: "newer open fix of PR 42", status: "open", commentIds: ["RC-1"] },
+      { id: "XT-7-001", pbiId: 7, title: "older fix of PR 42, running", status: "in-progress", entryIds: ["RC-2"] },
+      { id: "XT-7-002", pbiId: 7, title: "newer open fix of PR 42", status: "open", entryIds: ["RC-1"] },
     ]);
     assert.deepEqual((await loadOpenFixTasks(db, "v", 420)).map((task) => task.id), ["XT-7-003"]);
     assert.deepEqual(await loadOpenFixTasks(db, "v", 43), []);

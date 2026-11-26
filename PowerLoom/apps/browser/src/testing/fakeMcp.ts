@@ -17,7 +17,7 @@ export interface FakeMcps {
 }
 
 export function testConfig(firstMcpPort: number, maxCases = 2): BrowserConfig {
-  return { token: "t", port: 0, recordingsRoot: mkdtempSync(join(tmpdir(), "browser-test-")), settingsRoot: mkdtempSync(join(tmpdir(), "browser-settings-")), mcpCli: "/mcp/cli.js", firstMcpPort, maxCases, idleMinutes: 30, proxyUrl: "http://browser-egress:3129", proxySecret: SECRET };
+  return { token: "t", port: 0, recordingsRoot: mkdtempSync(join(tmpdir(), "browser-test-")), settingsRoot: mkdtempSync(join(tmpdir(), "browser-settings-")), mcpCli: "/mcp/cli.js", firstMcpPort, maxCases, idleMinutes: 30, proxyUrl: "http://browser-egress:3129", proxySecret: SECRET, viewport: { width: 1440, height: 900 } };
 }
 
 // A stand-in for the Playwright MCP: hands out a session id, answers tools/call with what it was asked, and records the

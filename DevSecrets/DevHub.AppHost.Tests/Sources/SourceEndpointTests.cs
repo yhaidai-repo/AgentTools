@@ -3,7 +3,9 @@ using DevHub.AppHost.Tests.Support;
 using DevSecrets.DevHub;
 using DevSecrets.DevHub.Config;
 using DevSecrets.DevHub.Models;
+using DevSecrets.DevHub.Projects;
 using DevSecrets.DevHub.Sources;
+using DevSecrets.DevHub.Stacks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -89,11 +91,10 @@ public sealed class SourceEndpointTests : IDisposable
             File.WriteAllText(Path.Combine(projectDir, "map.json"), "{ \"repos\": { \"" + Repo + "\": \"" + git.HostRepo.Replace('\\', '/') + "\" } }");
             Environment.SetEnvironmentVariable("LOCAL_STACK_DIR", null);
 
-            var branches = new LocalRepoBranches(new DevSecretsFiles(options));
             var folders = new StackFolders(options);
-            var imported = new ImportedSources(folders, branches, NullLogger<ImportedSources>.Instance);
+            var stacks = new StackRegistry(new ProjectLocator(options, folders), new DevSecretsFiles(options), NullLogger<ImportedSources>.Instance);
 
-            return new SourceImporter(branches, imported, new SourceGit(folders), new StackOperationTracker(), new FakeStackProbe(), new StackGate(), TimeProvider.System) { MaxBytes = maxBytes ?? SourceImporter.MaxBundleBytes };
+            return new SourceImporter(stacks, new SourceGit(folders), TimeProvider.System) { MaxBytes = maxBytes ?? SourceImporter.MaxBundleBytes };
         }
     }
 }

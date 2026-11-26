@@ -1,0 +1,40 @@
+/* A run's browser recordings (KI-030): a case's video, its screenshots and its trace. */
+.recording-case + .recording-case {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.recording-case h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.recording-video {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #000;
+}
+
+.recording-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 6px;
+}
+
+.recording-images img {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.recording-download {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 12px;
+}

@@ -1,9 +1,9 @@
 import { configUrl } from "@/lib/configUrl";
-import { ExternalLink } from "@powerloom/ui";
+import { ExternalLink, appHref } from "@powerloom/ui";
 
 // No vault is configured: the Configuration app adds one (Flow has no vault management of its own).
 export function NoVault({ title }: { title: string }) {
-  const configHref = `${configUrl()}/settings`;
+  const configHref = appHref("config", configUrl(), "/settings");
 
   return (
     <>

@@ -5,7 +5,7 @@ namespace PowerLoom.Domain.Pbis;
 // closed (PipelineStatusRule: Done and Removed only) is another matter and unchanged.
 public static class BugReopening
 {
-    private static readonly string[] Finished = ["Resolved", "Closed", "Done", "Removed"];
+    public static readonly string[] FinishedStates = ["Resolved", "Closed", "Done", "Removed"];
 
-    public static bool IsReopened(string previousAdoState, string adoState) => Finished.Contains(previousAdoState) && !Finished.Contains(adoState);
+    public static bool IsReopened(string previousAdoState, string adoState) => FinishedStates.Contains(previousAdoState) && !FinishedStates.Contains(adoState);
 }

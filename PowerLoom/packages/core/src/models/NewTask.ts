@@ -16,6 +16,8 @@ export interface NewTask {
   model?: string | null;
   /** The effort with `model`; left out: the agent's own on the same provider. */
   effort?: RunModelEffort | null;
+  /** A checkout on this PC under the repos folder that Better Review and Autotest read read-only (`data.pcCheckout`); left out: none. */
+  pcCheckout?: string | null;
   /** The flow that runs it next: the task goes to the flow's first agent and waits, blocked, until that flow starts (never the
    *  dispatcher on its own). */
   flowId?: string | null;

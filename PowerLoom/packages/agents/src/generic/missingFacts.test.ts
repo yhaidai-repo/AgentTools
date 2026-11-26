@@ -73,6 +73,8 @@ describe("the question a blocked run with nothing to wait for becomes (KI-016, W
     assert.deepEqual(asked, { id: "Q-7-002", isAnswered: true });
     assert.deepEqual([item.kind, item.parentId, item.title], ["question", "AT-7-001", "AT-7-001 lacks facts to go on"]);
     assert.equal(item.autoAnswer.data.assumption.option, "Go on with stated assumptions");
+    assert.deepEqual(item.autoAnswer.data.answer.values, { answer: "Go on with stated assumptions" });
+    assert.deepEqual(item.data.form.fields.map((field: { kind: string; options: string[] }) => [field.kind, field.options]), [["buttons", ["Go on with stated assumptions", "Stop until I provide the facts"]]]);
   });
 
   it("leaves the question open for a person on an Ask flow", async () => {

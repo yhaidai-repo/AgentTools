@@ -1,4 +1,5 @@
 using PowerLoom.Features.Cleanup.Models;
+using PowerLoom.Infrastructure.Vaults;
 
 namespace PowerLoom.Features.Cleanup.Cleaners;
 
@@ -7,10 +8,8 @@ public static class StaleFiles
 {
     public static IReadOnlyList<FileInfo> Under(string folder, DateTimeOffset cutoff)
     {
-        if (!Directory.Exists(folder))
-            return [];
-
-        return new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories)
+        return FolderTree.Files(folder)
+            .Select(path => new FileInfo(path))
             .Where(file => file.LastWriteTimeUtc < cutoff.UtcDateTime)
             .OrderBy(file => file.FullName, StringComparer.Ordinal)
             .ToList();
@@ -43,19 +42,13 @@ public static class StaleFiles
         if (!Directory.Exists(root))
             return;
 
-        var folders = Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories).OrderByDescending(path => path.Length).ToList();
+        var folders = FolderTree.Folders(root).OrderByDescending(path => path.Length).ToList();
 
         foreach (var folder in folders.Where(folder => !Directory.EnumerateFileSystemEntries(folder).Any()))
             Directory.Delete(folder);
     }
 
-    public static long SizeOf(string folder)
-    {
-        if (!Directory.Exists(folder))
-            return 0;
-
-        return new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories).Sum(file => file.Length);
-    }
+    public static long SizeOf(string folder) => FolderTree.Files(folder).Sum(path => new FileInfo(path).Length);
 
     public static string RelativeTo(string root, FileInfo file) => Path.GetRelativePath(root, file.FullName).Replace('\\', '/');
 }

@@ -1,9 +1,10 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using PowerLoom.Domain.Pbis;
 using PowerLoom.Features.Reviews.FixTask.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
+using System.Text.Json;
 
 namespace PowerLoom.Features.Reviews.FixTask;
 
@@ -35,7 +36,29 @@ public sealed class ReviewFixPlans(PowerLoomDbContext db)
             .ToListAsync(cancellation);
     }
 
-    // The open fix tasks of this PR, with the comments their notes carry (read from the notes' marker).
+    // The work items the PR's comments link that are still to fix (not closed in PowerLoom, not finished in Azure DevOps), by id, each with the
+    // open fix task that has it (of any review) and its cost: the capped lengths of its title, description with the repro steps and acceptance
+    // criteria, counted by the database.
+    public async Task<List<ReviewFixCandidate>> LinkedItemCandidatesAsync(string vault, int prId, CancellationToken cancellation)
+    {
+        var finished = BugReopening.FinishedStates;
+        var rows = await db.WorkItems.AsNoTracking()
+            .Where(item => item.Vault == vault && db.PrCommentWorkItems.Any(link => link.PrId == prId && link.WorkItemId == item.AdoId))
+            .Where(item => item.PipelineStatus != PipelineStatus.Closed && !finished.Contains(item.AdoState))
+            .OrderBy(item => item.AdoId)
+            .Select(item => new
+            {
+                item.AdoId,
+                Cost = Math.Min(item.Title.Length, ReviewFixBudget.TextCap) + Math.Min(item.DescriptionMd == null ? 0 : item.DescriptionMd.Length, ReviewFixBudget.TextCap)
+                    + Math.Min(item.AcceptanceCriteriaMd == null ? 0 : item.AcceptanceCriteriaMd.Length, ReviewFixBudget.TextCap) + ReviewFixBudget.PerComment,
+                HeldBy = db.FixTaskWorkItems.Where(held => held.WorkItemId == item.AdoId && OpenStatuses.Contains(held.Task.Status)).OrderBy(held => held.Task.CreatedAt).Select(held => held.TaskId).FirstOrDefault(),
+            })
+            .ToListAsync(cancellation);
+
+        return rows.Select(row => new ReviewFixCandidate(ReviewFixItemIds.Of(row.AdoId), row.Cost, row.HeldBy)).ToList();
+    }
+
+    // The open fix tasks of this PR, with the ids their notes carry (read from the notes' marker).
     public async Task<IReadOnlyList<OpenFixTask>> OpenTasksAsync(string vault, int prId, CancellationToken cancellation)
     {
         var rows = await db.LocalItems.AsNoTracking()
@@ -44,7 +67,7 @@ public sealed class ReviewFixPlans(PowerLoomDbContext db)
             .Select(item => new { item.Id, item.Body })
             .ToListAsync(cancellation);
 
-        return rows.Select(row => new OpenFixTask(row.Id, ReviewFixNote.CommentIdsIn(row.Body))).ToList();
+        return rows.Select(row => new OpenFixTask(row.Id, ReviewFixNote.IdsIn(row.Body))).ToList();
     }
 
     // The PBI the fix belongs to, among the work items the PR links that PowerLoom has in this vault: a PBI first (in the order the PR lists

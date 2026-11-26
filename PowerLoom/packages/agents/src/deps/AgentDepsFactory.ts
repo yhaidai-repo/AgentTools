@@ -94,6 +94,7 @@ export class AgentDepsFactory {
       docsExclude: env.docsExclude,
       skillFolders: env.skillFolders,
       repoCacheRoot: env.repoCacheRoot,
+      pcCheckouts: env.pcCheckouts,
       captureRules,
       vaults: { root: env.vaultsRoot, writer: (vault: string) => docsVaultOf(`${env.vaultsRoot}/${vault}`, vault, env.powerloomUrl) },
       accessLog: new DataAccessLog(db),
@@ -331,7 +332,7 @@ export class AgentDepsFactory {
       return cached;
     }
 
-    const cache = new RepoCache({ root: `${this.env.repoCacheRoot}/${vault}`, gitAuth: () => this.repoAuth.get(vault) ?? [], refreshMinutes: REPO_REFRESH_MINUTES });
+    const cache = new RepoCache({ root: `${this.env.repoCacheRoot}/${vault}`, gitAuth: () => this.repoAuth.get(vault) ?? [], refreshMinutes: REPO_REFRESH_MINUTES, gitRetry: this.env.gitRetry });
 
     this.repoCaches.set(vault, cache);
 

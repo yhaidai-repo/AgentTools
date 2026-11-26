@@ -1,13 +1,13 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.AdoIntegration.Features.SyncPbis.Models;
 using PowerLoom.AdoIntegration.Settings;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Persistence;
-using PowerLoom.Persistence.Settings;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
+using PowerLoom.Persistence.Settings;
+using System.Text.Json;
 
 namespace PowerLoom.AdoIntegration.Features.SyncPbis;
 
@@ -33,7 +33,7 @@ public sealed class WorkItemStore(PowerLoomDbContext db, AdoSettingsStore settin
 
         if (existing is null)
         {
-            await InsertAsync(vault, runId, item, cancellation);
+            await InsertAsync(vault, runId, item, await ParentInPowerLoomAsync(vault, item, cancellation), cancellation);
 
             return true;
         }
@@ -49,10 +49,18 @@ public sealed class WorkItemStore(PowerLoomDbContext db, AdoSettingsStore settin
         return true;
     }
 
-    private async Task InsertAsync(string vault, long runId, MappedWorkItem item, CancellationToken cancellation)
+    // A work item a pull request comment links, new to PowerLoom: under ADO's parent when PowerLoom has it, else under the PR's
+    // PBI, so it never comes in top-level. A bug among them is fixed through the review's fix task, so no `ado.newBug` carries it.
+    public async Task InsertLinkedAsync(string vault, long runId, MappedWorkItem item, int pbiId, CancellationToken cancellation)
+    {
+        var parentId = await ParentInPowerLoomAsync(vault, item, cancellation) ?? pbiId;
+
+        await InsertAsync(vault, runId, item, parentId, cancellation, forFixAll: true);
+    }
+
+    private async Task InsertAsync(string vault, long runId, MappedWorkItem item, int? parentId, CancellationToken cancellation, bool forFixAll = false)
     {
         var status = PipelineStatusRule.Initial(item.AdoState);
-        var parentId = await ParentInPowerLoomAsync(vault, item, cancellation);
         var row = new WorkItem { AdoId = item.AdoId, Vault = vault, ParentId = parentId, Skills = "[]", ConfluencePages = "[]", PipelineStatus = status };
 
         Mirror(row, item);
@@ -60,7 +68,7 @@ public sealed class WorkItemStore(PowerLoomDbContext db, AdoSettingsStore settin
         PbiStatusChange.Set(db, row, null, status, Actor, runId);
 
         await db.SaveChangesAsync(cancellation);
-        await LinkChildAsync(item, null, parentId, null, cancellation);
+        await LinkChildAsync(item, null, parentId, null, cancellation, forFixAll);
     }
 
     private async Task UpdateAsync(string vault, long runId, WorkItem existing, MappedWorkItem item, CancellationToken cancellation)
@@ -141,8 +149,23 @@ public sealed class WorkItemStore(PowerLoomDbContext db, AdoSettingsStore settin
         return true;
     }
 
-    // ADO's parent when PowerLoom has it in this vault, at any level; else the item is top-level itself, e.g. a PBI under a Feature.
+    // ADO's parent when PowerLoom has it in this vault, at any level; else the PBI of the pull request whose comment brought the item
+    // in; else the item is top-level itself, e.g. a PBI under a Feature.
     private async Task<int?> ParentInPowerLoomAsync(string vault, MappedWorkItem item, CancellationToken cancellation)
+    {
+        return await AdoParentInPowerLoomAsync(vault, item, cancellation) ?? await CommentParentAsync(item.AdoId, cancellation);
+    }
+
+    private Task<int?> CommentParentAsync(int adoId, CancellationToken cancellation)
+    {
+        return db.PrCommentWorkItems.AsNoTracking()
+            .Where(link => link.WorkItemId == adoId && link.GivesParent)
+            .OrderBy(link => link.CreatedAt)
+            .Select(link => (int?)link.PbiId)
+            .FirstOrDefaultAsync(cancellation);
+    }
+
+    private async Task<int?> AdoParentInPowerLoomAsync(string vault, MappedWorkItem item, CancellationToken cancellation)
     {
         if (item.AdoParentId is null)
             return null;
@@ -154,7 +177,7 @@ public sealed class WorkItemStore(PowerLoomDbContext db, AdoSettingsStore settin
 
     // A new child starts from its parent's skills and repos (user decision 2026-10-09); a [BUG] Task is recorded as a
     // bug of its parent (once). `existed` is the row PowerLoom already had, when there is one.
-    private async Task LinkChildAsync(MappedWorkItem item, int? previousParentId, int? parentId, WorkItem? existed, CancellationToken cancellation)
+    private async Task LinkChildAsync(MappedWorkItem item, int? previousParentId, int? parentId, WorkItem? existed, CancellationToken cancellation, bool forFixAll = false)
     {
         if (parentId is null)
             return;
@@ -163,7 +186,9 @@ public sealed class WorkItemStore(PowerLoomDbContext db, AdoSettingsStore settin
             await PbiChildren.InheritParentContextAsync(db, item.AdoId, parentId.Value, cancellation);
 
         if (BugRule.IsMarkedBug(item.Type, item.Title))
-            await Bugs.RecordAsync(db, item.AdoId, parentId.Value, BugSource.Ado, Actor, null, cancellation, alreadyHandedOver: await PredatesNestingAsync(existed, previousParentId, parentId.Value, cancellation));
+        {
+            await Bugs.RecordAsync(db, item.AdoId, parentId.Value, BugSource.Ado, Actor, null, cancellation, alreadyHandedOver: await PredatesNestingAsync(existed, previousParentId, parentId.Value, cancellation), forFixAll: forFixAll);
+        }
     }
 
     // An item that sat top-level while only top-level PBIs were parents: PowerLoom had it before nesting began, and it gets a parent

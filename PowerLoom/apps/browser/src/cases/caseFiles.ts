@@ -6,6 +6,7 @@ import { mcpConfigOf, secretsFileText } from "./mcpLaunch";
 
 const TRACES_FOLDER = "traces";
 const TRACE_ZIP = "trace.zip";
+const SCREENSHOT = /[.](png|jpe?g|webp)$/i;
 const run = promisify(execFile);
 
 export interface CaseSettings {
@@ -49,6 +50,13 @@ export async function zipTrace(folder: string): Promise<void> {
   } catch (error) {
     console.error(`zipping the trace of ${folder} failed: ${(error as Error).message}`);
   }
+}
+
+// The case's screenshots, wherever the agent saved them in its folder; the video and the trace stay.
+export async function removeScreenshots(folder: string): Promise<void> {
+  const screenshots = (await filesUnder(folder)).filter((file) => SCREENSHOT.test(file));
+
+  await Promise.all(screenshots.map((file) => rm(file, { force: true })));
 }
 
 // Every file under a folder, as forward-slash paths, sorted.

@@ -1,9 +1,11 @@
+using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 
 namespace DevHub.AppHost.Manifest;
 
 // Where the AppHost finds its inputs: --manifest or DEVHUB_MANIFEST, --values-env or DEVHUB_ENV, --values-dir or
-// DEVHUB_VALUES_DIR, --config or DEVHUB_CONFIG (a JSON file with one object per resource) and --tool-dir or DEVHUB_TOOL_DIR.
+// DEVHUB_VALUES_DIR, --config or DEVHUB_CONFIG (a JSON file with one object per resource), --tool-dir or DEVHUB_TOOL_DIR
+// and --repos or DEVHUB_REPOS (a JSON object of repo name to folder).
 internal static class ManifestLocation
 {
     public static string Manifest(IConfiguration configuration)
@@ -36,6 +38,19 @@ internal static class ManifestLocation
         var setting = Setting(configuration, "tool-dir", "DEVHUB_TOOL_DIR");
 
         return Path.GetFullPath(string.IsNullOrWhiteSpace(setting) ? Path.Combine(appHostDirectory, "..") : setting);
+    }
+
+    // Folders that replace the manifest's for this run: a branch's worktree or an imported commit instead of the checkout.
+    public static IReadOnlyDictionary<string, string> RepoOverrides(IConfiguration configuration)
+    {
+        var json = Setting(configuration, "repos", "DEVHUB_REPOS");
+
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return new Dictionary<string, string>();
+        }
+
+        return JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? [];
     }
 
     private static string? Setting(IConfiguration configuration, string argument, string variable) =>

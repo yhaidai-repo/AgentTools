@@ -102,7 +102,9 @@ optional `form`: preset controls the person fills in instead of free text (selec
 switch, checkbox, buttons, text, number). Use one when the answer is a decision or a few short
 facts you can list (approve or reject, which of A / B / C, confirm, a number); leave it out
 when the answer is free text. A `buttons` field submits the form on click, so give a form at
-most one. Every form also has an optional comment.
+most one. Every form also has an optional comment. A question with two or more options is a
+decision: without a form of your own, its options become buttons (a select over six) with the
+recommended one marked.
 The answers come back as `label → value` lines, with the comment, under the item in
 `<existing-items>` and in `read_ref`; an item still open lists its `Form:`. Read them there
 and do not ask again.

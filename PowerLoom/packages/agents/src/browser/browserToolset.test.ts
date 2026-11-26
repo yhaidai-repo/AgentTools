@@ -10,7 +10,7 @@ const context = { vault: "work-projects", agentId: "tester", runId: 7, owner: "p
 const BROWSER = { client: {} as BrowserClient, url: "http://browser:3400", allowedOrigins: ["http://localhost:5000"] };
 
 function agentWith(integrations: Record<string, boolean>): AgentDefinition {
-  return { capabilities: { webAccess: false, integrations } } as unknown as AgentDefinition;
+  return { capabilities: { webAccess: false, integrations }, options: {} } as unknown as AgentDefinition;
 }
 
 function depsWith(browser: AgentDeps["browser"]): AgentDeps {

@@ -34,7 +34,7 @@ const WITHOUT_PBI_READ_REPOS = ["research", "refinement", "planning", "test"];
 // `customTypes`: the types agents made in the UI brought (user decision 2026-10-24); like research, they read repos when
 // the task has no PBI. `accept`: the file types a new task takes (user decision 2026-11-06); a schedule takes none.
 // Shared by Management's and Flow's New task pages (user decision 2026-11-09): Flow fixes the type to its first agent's.
-export function TaskForm({ action: saveTaskAction, values, types, fixedType, customTypes = [], repos, accept, cancelHref, showSchedule, submitLabel = "Create", showApproval = true, models }: TaskFormProps) {
+export function TaskForm({ action: saveTaskAction, values, types, fixedType, customTypes = [], repos, settingsHref, accept, cancelHref, showSchedule, submitLabel = "Create", showApproval = true, models }: TaskFormProps) {
   const [result, action, isSaving] = useActionState<TaskActionResult | null, FormData>(saveTaskAction, null);
   const shown = result?.values ?? values;
   const [type, setType] = useState(fixedType ?? values.type);
@@ -46,6 +46,7 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
   const readsRepos = (WITHOUT_PBI_READ_REPOS.includes(type) || customTypes.includes(type)) && pbi.trim() === "";
   const isEditing = values.scheduleId !== null;
   const isScheduled = isEditing || cron.trim() !== "";
+  const namesPcCheckout = !isScheduled && type !== "docs";
   const isFixedType = fixedType !== undefined;
   const shownTypes = isFixedType ? [fixedType] : types;
 
@@ -67,6 +68,7 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
           values={{ ...shown, description: type === "demonstration" ? withoutGuideBlock(shown.description) : shown.description }}
           problems={problems}
           repos={readsRepos ? repos : undefined}
+          settingsHref={settingsHref}
           accept={isScheduled ? undefined : accept}
           guide={type === "demonstration" && <GuideFields description={shown.description} raw={shown.guideInputs} />}
           sideTop={(
@@ -77,6 +79,7 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
                 {shownTypes.map((name) => <button key={name} type="button" className={name === type ? "on" : undefined} aria-disabled={isFixedType || undefined} onClick={() => setType(name)}>{actionLabel(name)}</button>)}
               </div>
               {pbiHint && <Field label="PBI" hint={pbiHint}><input name="pbi" value={pbi} onChange={(event) => setPbi(event.target.value)} placeholder="id or Azure DevOps link" /></Field>}
+              {namesPcCheckout && <Field label="PC checkout (optional)" hint="a checkout under the repos folder; Better Review and Autotest read it read-only"><input name="pcCheckout" defaultValue={shown.pcCheckout ?? ""} placeholder="D:\Projects\Repo\.claude\worktrees\branch" /></Field>}
             </div>
           )}
           sideBottom={(

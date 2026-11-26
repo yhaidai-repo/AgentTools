@@ -4,15 +4,17 @@ using PowerLoom.Features.Reviews.FixTask.Models;
 using PowerLoom.Features.Tasks.CreateTask;
 using PowerLoom.Features.Tasks.CreateTask.Models;
 using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Items;
 
 namespace PowerLoom.Features.Reviews.FixTask;
 
-// One task for all of a review's open comments (user decision 2026-11-14), made by the user and never by itself: a `fix` task on the PR's
-// PBI whose note names the PR's source branch and the comment ids (the run's <fix-task> block lists each comment in full). Comments an open fix task
-// of the review has already are left out; with none left nothing is made. The check and the creation are one step under an advisory lock on the review
-// (the transaction's), so two calls at once make one task and the second finds the first one's. The task goes through TaskCreation like
-// any new task. A task takes the comments that fit ReviewFixBudget (in file and line order); the others stay open and a call after it takes the next ones.
+// One task for all of a review's open comments (user decision 2026-11-14) and the open work items its comments link (user decision 2026-11-24),
+// made by the user and never by itself: a `fix` task on the PR's PBI whose note names the PR's source branch and the ids (the run's <fix-task>
+// block lists each in full). Comments and work items an open fix task has already are left out; with none left nothing is made. The check and the
+// creation are one step under an advisory lock on the vault (the transaction's), so two calls at once make one task and the second finds the first
+// one's, also when two reviews link the same work item. The task goes through TaskCreation like any new task. A task takes what fits
+// ReviewFixBudget (comments in file and line order, then work items by id); the others stay open and a call after it takes the next ones.
 public sealed class ReviewFixTasks(PowerLoomDbContext db, TaskCreation creation, ReviewFixPlans plans)
 {
     private const int TitleMax = TaskCreation.TitleMax;
@@ -26,7 +28,7 @@ public sealed class ReviewFixTasks(PowerLoomDbContext db, TaskCreation creation,
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 
-        await db.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"review-fix:{vault}:{prId}"}, 0))", cancellation);
+        await db.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"review-fix:{vault}"}, 0))", cancellation);
 
         var made = await CreateLockedAsync(pr, cancellation);
 
@@ -45,22 +47,37 @@ public sealed class ReviewFixTasks(PowerLoomDbContext db, TaskCreation creation,
 
         var selection = await SelectAsync(pr, cancellation);
 
-        if (selection.Comments.Count == 0)
+        if (selection.Ids.Count == 0)
+        {
             return Outcome<ReviewFixResult>.Failure(Problem.Conflict(NothingToTake(pr, selection)));
+        }
 
-        var task = new NewTask(pr.Vault, ItemKinds.Fix, TitleOf(pr, selection.Comments.Count), ReviewFixNote.Build(pr, selection.Comments), pbi, []);
+        var comments = selection.Ids.Where(id => !ReviewFixItemIds.IsWorkItem(id)).ToList();
+        var workItems = selection.Ids.Where(ReviewFixItemIds.IsWorkItem).Select(ReviewFixItemIds.NumberOf).ToList();
+        var task = new NewTask(pr.Vault, ItemKinds.Fix, TitleOf(pr, comments.Count, workItems.Count), ReviewFixNote.Build(pr, selection.Ids), pbi, []);
         var created = await creation.CreateAsync(task, cancellation);
 
         if (!created.Ok)
             return Outcome<ReviewFixResult>.Failure(created.Problem!);
 
-        return Outcome<ReviewFixResult>.Success(new ReviewFixResult(created.Value.Id, pbi.Value, ReviewFixNote.BranchName(pr.SourceRef), selection.Comments, selection.Skipped, selection.LeftOut));
+        await HoldAsync(created.Value.Id, workItems, cancellation);
+
+        return Outcome<ReviewFixResult>.Success(new ReviewFixResult(created.Value.Id, pbi.Value, ReviewFixNote.BranchName(pr.SourceRef), comments, workItems, selection.Skipped, selection.LeftOut));
+    }
+
+    private async Task HoldAsync(string taskId, List<int> workItems, CancellationToken cancellation)
+    {
+        db.FixTaskWorkItems.AddRange(workItems.Select(id => new FixTaskWorkItem { TaskId = taskId, WorkItemId = id }));
+
+        await db.SaveChangesAsync(cancellation);
     }
 
     private async Task<ReviewFixSelection> SelectAsync(ReviewFixPullRequest pr, CancellationToken cancellation)
     {
-        var open = await plans.CandidatesAsync(pr.Id, cancellation);
-        var held = (await plans.OpenTasksAsync(pr.Vault, pr.Id, cancellation)).SelectMany(task => task.CommentIds.Select(id => (Id: id, Task: task.Id))).GroupBy(entry => entry.Id).ToDictionary(group => group.Key, group => group.First().Task);
+        var workItems = await plans.LinkedItemCandidatesAsync(pr.Vault, pr.Id, cancellation);
+        List<ReviewFixCandidate> open = [.. await plans.CandidatesAsync(pr.Id, cancellation), .. workItems];
+        var inNotes = (await plans.OpenTasksAsync(pr.Vault, pr.Id, cancellation)).SelectMany(task => task.Ids.Select(id => (Id: id, Task: task.Id)));
+        var held = inNotes.Concat(workItems.Where(item => item.HeldBy is not null).Select(item => (item.Id, Task: item.HeldBy!))).GroupBy(entry => entry.Id).ToDictionary(group => group.Key, group => group.First().Task);
 
         var taken = ReviewFixBudget.Take(open.Where(comment => !held.ContainsKey(comment.Id)).ToList());
 
@@ -72,15 +89,24 @@ public sealed class ReviewFixTasks(PowerLoomDbContext db, TaskCreation creation,
 
     private static string NothingToTake(ReviewFixPullRequest pr, ReviewFixSelection selection)
     {
-        return selection.Skipped.Count == 0
-            ? $"Pull request {pr.Id} has no open comments to fix."
-            : $"Every open comment of pull request {pr.Id} is in an open fix task already ({string.Join(", ", selection.Skipped.Select(skipped => skipped.TaskId).Distinct())}).";
+        if (selection.Skipped.Count == 0)
+        {
+            return $"Pull request {pr.Id} has no open comments to fix and no open work items linked in its comments.";
+        }
+
+        var workItems = selection.Skipped.Any(skipped => ReviewFixItemIds.IsWorkItem(skipped.Id)) ? " and linked work item" : "";
+        var tasks = string.Join(", ", selection.Skipped.Select(skipped => skipped.TaskId).Distinct());
+
+        return $"Every open comment{workItems} of pull request {pr.Id} is in an open fix task already ({tasks}).";
     }
 
-    private static string TitleOf(ReviewFixPullRequest pr, int count)
+    private static string TitleOf(ReviewFixPullRequest pr, int comments, int workItems)
     {
-        var title = $"Fix {count} review comment{(count == 1 ? "" : "s")} of PR {pr.Id}: {pr.Title}";
+        var counted = new[] { Counted(comments, "review comment"), Counted(workItems, "linked work item") }.OfType<string>();
+        var title = $"Fix {string.Join(" and ", counted)} of PR {pr.Id}: {pr.Title}";
 
         return title.Length > TitleMax ? $"{title[..(TitleMax - 1)]}…" : title;
     }
+
+    private static string? Counted(int count, string name) => count == 0 ? null : $"{count} {name}{(count == 1 ? "" : "s")}";
 }

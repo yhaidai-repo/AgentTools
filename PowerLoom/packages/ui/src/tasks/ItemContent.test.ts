@@ -63,6 +63,14 @@ describe("ItemContent of a question or a finding of the template", () => {
     assert.doesNotMatch(html, /Context/);
   });
 
+  it("leaves out the options list when the question's form shows them as controls (KI-027)", () => {
+    const form = { fields: [{ id: "answer", label: "Your answer", kind: "buttons", options: ["7 days", "30 days"], required: true, default: null }] };
+    const html = renderToStaticMarkup(createElement(ItemContent, { item: question({ why: "The job needs a cut-off.", options: ["7 days", "30 days"], recommended: "30 days", form }), hrefs }));
+
+    assert.match(html, /<h2>Why it matters<\/h2>/);
+    assert.doesNotMatch(html, /Options/);
+  });
+
   it("shows the hand-off package collapsed under the question, as Context", () => {
     const item = question({ why: "x", options: [], handoffContext: "**Handed off by** PT-1 (planning): answer this.\n\nResearch status: done." });
     const html = renderToStaticMarkup(createElement(ItemContent, { item, hrefs }));

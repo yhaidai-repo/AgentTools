@@ -50,6 +50,8 @@ export class UsageTracker {
     const endedAt = new Date();
     const models = this.modelUsage();
     const tokens = models.reduce<TokenTotals>((sum, usage) => addTokens(sum, usage), emptyTokens());
+    const unbookedUsd = Math.max(0, info.unbookedSubSessionUsd ?? 0);
+    const hasUnbookedEstimate = unbookedUsd > 0;
 
     return {
       runId: this.runId,
@@ -61,8 +63,9 @@ export class UsageTracker {
       outcome: info.outcome,
       error: info.error ?? null,
       ...tokens,
-      costUsd: this.costUsd,
-      accountingComplete: info.usageComplete !== false || (info.refusedBeforeModel === true && hasNoTokens(tokens)),
+      costUsd: this.costUsd + unbookedUsd,
+      ...(hasUnbookedEstimate ? { bookedCostUsd: this.costUsd } : {}),
+      accountingComplete: !hasUnbookedEstimate && (info.usageComplete !== false || (info.refusedBeforeModel === true && hasNoTokens(tokens))),
       providerCostUsd: info.providerCostUsd ?? null,
       models,
       subscription: this.subscriptionUsage,

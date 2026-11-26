@@ -40,6 +40,12 @@ and you worked around it? Call `failure_report` once per cause (`tool`: the tool
 what you did instead; the impact on your answer). Not for a retry that worked, an expected "not found", or your own tools
 (web search, shell, editor). Never put in data a tool returned or secrets. `failure_reports` lists what was reported.
 
+## Starting build work
+Before you start a session or sub-agent that builds or fixes code (your own idea or the user's), load the
+`powerloom-delegate-work` skill and follow it: set the model and effort of each piece from its tier table instead of
+letting a session inherit your model. The user didn't have to say "delegate". A PBI run by PowerLoom's own planning and
+implementation agents (`agent_run`, `flow_run`) takes its model from the agent's settings and needs none of this.
+
 ## Working on a PBI
 When creating or closing a WWW/KI/OQ maintenance record (`www_create`, `register_add`, `register_close`,
 `finding_submit`, or feedback through `pbi_finish`), include `context` with the known `pbiId`, `taskId` and actual
@@ -49,6 +55,8 @@ Preserve existing `Created in` and `Updated in` lines when editing a register no
 1. Start with `ref_read` and `{"ref": "PBI-<id>"}`: the PBI's prepared context, the same the agents get. It holds the
    ADO fields, the note (description, acceptance criteria), the user's own notes (`<user-notes>`), the parent, links,
    attachments, questions with the team's answers, and every related item as a reference (`<pbi-related>`).
+   Do this, and follow [Code rules](#code-rules) before planning, coding or reviewing, even when a hand-off or pasted
+   text lists the requirements: it is a summary, not the spec.
 2. Read any reference it lists in full with `ref_read` and `{"ref": "<ref>"}`: `PBI-<id>:refinement`,
    `PBI-<id>:plan`, `PBI-<id>:build` (the implementation: branch, commits, verification, hand-over),
    `PBI-<id>:design` (from before planning), `PBI-<id>:estimate` (the latest estimate from any agent), a task `TASK-<id>` (or an item id: `Q-…`, `HT-…`, `AT-…`, `F-…`,
@@ -164,9 +172,10 @@ A flow is agent nodes and the calls between them, with no trigger node (the sync
 ## Code rules
 The vault keeps the team's code rules in `code-rules/`: one note per repo (`code-rules/<repo>.md`, rules `RV-nnn`) and `code-rules/global.md` for every repo of the vault (`GR-nnn`): `### RV-nnn <instruction>` under `## <Category>` sections. Better Review writes rules from what a review learns (a fix you declined with a reason it accepted, a point another reviewer caught that it missed); edit or retire them in the note (`[RESOLVED]` in the heading, or a status other than Active); the record format is in `docs/code-rules.md`. The notes that were `review-rules/<repo>.md` moved here at startup, under `## General`, with their ids.
 - Before you plan, code or review in a repo, read its rules: `codeRules_read` with `{"repos": ["<repo>"]}` (reads this chat's vault: the active rules of those repos and the global ones; `category` or a file's `path` narrows them).
-- `codeRules_check` (read-only) finds the same rule kept twice, a repo rule that repeats a global one (`repeatsOfGlobal`: fix it), rules that may contradict each other (the global ones included) and, with a coding skill named, the rules that skill doesn't cite yet.
+- `codeRules_check` (read-only) finds the same rule kept twice, a repo rule that repeats a global one (`repeatsOfGlobal`: fix it) and, with a coding skill named, the rules that skill doesn't cite yet. It does not find contradictions.
 - A report that checks code against the rules follows `code-rules/_report-template.md` (PowerLoom keeps it up to date): what was checked, a summary table, findings grouped by rule with each rule's id and title, and the exceptions, false alarms and decisions apart.
 - One rule, one place: a rule that holds for every repo goes in `code-rules/global.md` and is never repeated in a repo's note. Read the global rules before adding a repo rule.
+- Contradictions are yours to find, by meaning: no tool compares what rules say. Before you add, change or promote a rule, read the active global rules and the affected repos' rules (`codeRules_read`, no category filter; for a global rule pass every `list_repos` name) and each affected repo's coding skill (`skill_list`, `skill_get`). When one contradicts the new or changed rule, show the user both texts and ask which wins instead of saving. By the user's standing policy a project rule (a repo rule or the repo's coding skill) wins over a global one; the user still decides.
 - Better Review also writes a suggested reply to another reviewer's comment when the decision is not to fix it; it is stored with the review for you to copy, nothing is posted to Azure DevOps.
 
 ## Tools that change PowerLoom (ask first)
@@ -176,7 +185,7 @@ The vault keeps the team's code rules in `code-rules/`: one note per repo (`code
 | `item_delete`, `task_rerun`, `task_stop`, `task_edit`, `task_removeDependency`, `task_notes_save` | deletes a question or task, runs a finished agent task again, stops one that is running, edits a task's text, takes one item off what a task waits for, saves a test task's notes |
 | `finding_submit` | records a finding in a project's register (open question or known issue) and closes it |
 | `review_add`, `review_addLocal`, `review_queue`, `review_close`, `review_delete`, `review_answerComment`, `pullRequests_sync` | adds a review (of an Azure DevOps branch, or of a local repo's branch without Azure DevOps), starts, closes or deletes (from PowerLoom only) one, answers a comment, checks for new pull requests |
-| `review_createFixTask` | creates one fix task (the Fix action) for all of a review's open comments: it belongs to a PBI the PR links and works on the PR's source branch (a worktree, local commits only, never pushed, no plan), and its note names the branch and the comment ids (the run's `<fix-task>` block lists each comment in full: id, file and line, the issue, your answer); withdrawn and fixed comments and ones an open fix task has are left out. The task's result says for each comment whether it was fixed and why. Create it only when the user asks; start it only when the user asks, with `agent_run` and its `taskId`. Answer the comments first, then show the user the list and ask |
+| `review_createFixTask` | creates one fix task (the Fix action) for all of a review's open comments and the open work items (task, bug, PBI) the PR's comments link: it belongs to a PBI the PR links and works on the PR's source branch (a worktree, local commits only, never pushed, no plan), and its note names the branch and the ids (the run's `<fix-task>` block lists each comment in full: id, file and line, the issue, your answer; and each work item `WI-<id>`: type, title, description and repro steps); withdrawn and fixed comments, closed and finished work items and ones an open fix task has are left out. The task's result says for each comment and work item whether it was fixed and why. Create it only when the user asks; start it only when the user asks, with `agent_run` and its `taskId`. Answer the comments first, then show the user the list (`review_get`: `allComments` and `linkedWorkItems`) and ask |
 | `pbi_create`, `pbi_delete`, `pbi_finish`, `pbi_close`, `pbi_reopen` | creates, deletes, finishes, closes or reopens a PBI in PowerLoom |
 | `pbi_prepare`, `pbi_plan`, `pbi_sync`, `pbi_importNow` | prepares PBIs for refinement or for planning, syncs from Azure DevOps, reads the connected mailboxes now |
 | `pbi_saveRepos`, `pbi_saveSkills`, `pbi_attach` | sets a PBI's repos or skills; attaches a file by its path on this PC (the user's own notes are theirs: read them, the PBI page saves them) |

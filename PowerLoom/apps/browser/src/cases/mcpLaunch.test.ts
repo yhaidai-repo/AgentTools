@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mcpArguments, mcpConfigOf, secretsFileText } from "./mcpLaunch";
 
-const LAUNCH = { cli: "/mcp/cli.js", port: 8931, folder: "/recordings/powerloom-run-7/login", configFile: "/tmp/c.json", secretsFile: null };
+const LAUNCH = { cli: "/mcp/cli.js", port: 8931, folder: "/recordings/powerloom-run-7/login", configFile: "/tmp/c.json", secretsFile: null, viewport: { width: 1440, height: 900 } };
 
 test("the MCP runs headless on loopback with the case's config, recording into the case folder", () => {
   const args = mcpArguments(LAUNCH);
@@ -13,6 +13,7 @@ test("the MCP runs headless on loopback with the case's config, recording into t
   assert.deepEqual(args.slice(args.indexOf("--host"), args.indexOf("--host") + 4), ["--host", "127.0.0.1", "--port", "8931"]);
   assert.equal(args[args.indexOf("--output-dir") + 1], LAUNCH.folder);
   assert.equal(args[args.indexOf("--config") + 1], "/tmp/c.json");
+  assert.equal(args[args.indexOf("--viewport-size") + 1], "1440x900");
   assert.equal(args.includes("--secrets"), false);
   assert.equal(mcpArguments({ ...LAUNCH, secretsFile: "/tmp/s.env" }).at(-1), "/tmp/s.env");
 });

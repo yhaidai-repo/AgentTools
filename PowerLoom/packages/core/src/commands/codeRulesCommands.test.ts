@@ -8,6 +8,7 @@ import type { CommandContext } from "../models/CommandContext";
 import { commandToolName } from "../commandToolName";
 import { COMMANDS } from "./commandRegistry";
 import { checkCodeRulesCommand } from "./checkCodeRulesCommand";
+import { CODE_RULE_MEANING_CHECK } from "./codeRuleMeaningCheck";
 import { readCodeRulesCommand } from "./readCodeRulesCommand";
 import { addCodeRuleCommand } from "./addCodeRuleCommand";
 import { promoteCodeRulesCommand } from "./promoteCodeRulesCommand";
@@ -118,7 +119,6 @@ describe("codeRules.check", () => {
 
       assert.ok(result.ok);
       assert.deepEqual([result.value.path, result.value.activeRules, result.value.globalRules], ["code-rules/Orders.md", 2, 2]);
-      assert.ok(result.value.conflicts.some((conflict) => [conflict.first, conflict.second].sort().join() === "GR-001,RV-003"), JSON.stringify(result.value.conflicts));
     });
   });
 
@@ -191,6 +191,14 @@ describe("the commands that change code rules", () => {
 
     assert.equal(commands.length, 4);
     assert.ok(commands.every((command) => command.effect === undefined && /show (the user|them)/i.test(command.description) && /ask/i.test(command.description)));
+  });
+
+  it("tell the caller to compare meaning itself and ask which wins, since no code finds contradictions", () => {
+    const saving = [addCodeRuleCommand, updateCodeRuleCommand, promoteCodeRulesCommand];
+
+    assert.ok(saving.every((command) => command.description.endsWith(CODE_RULE_MEANING_CHECK)));
+    assert.match(CODE_RULE_MEANING_CHECK, /codeRules_read.*skill_get.*ask which wins/);
+    assert.match(checkCodeRulesCommand.description, /does not look for contradictions.*ask which wins/);
   });
 
   it("send the rule to PowerLoom's API for the vault, with the example's missing Don't as null", async () => {

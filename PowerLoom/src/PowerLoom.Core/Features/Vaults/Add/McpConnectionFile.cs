@@ -1,7 +1,8 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.Extensions.Options;
 using PowerLoom.Infrastructure.Mcp;
+using PowerLoom.Infrastructure.Vaults;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace PowerLoom.Features.Vaults.Add;
 
@@ -22,7 +23,7 @@ public sealed class McpConnectionFile(IOptions<McpOptions> options)
         if (!options.Value.IsConfigured)
             return false;
 
-        var path = Path.Combine(root, FileName);
+        var path = ContainedPath.Of(root, FileName);
         var document = await ReadAsync(path, cancellation);
 
         if (document is null)

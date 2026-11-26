@@ -76,7 +76,7 @@ function Stats({ agent, totals, counts, spentTodayUsd, estimatedRuns, budgetRese
     <div className="hero-stats item-stats">
       <HeroStat label="Runs · 30 days" value={String(counts?.runs ?? 0)} />
       <HeroStat label="Failed" value={String(failures)} tone={failures > 0 ? "error" : undefined} />
-      <HeroStat label="Cost · 30 days" value={formatUsd(cost, totals?.accountingComplete)} note={totals?.accountingComplete === false ? "Includes runs counted at their token cost: final usage is missing for an interrupted run." : totals?.runs ? `${formatUsd(average(cost, totals.runs))} a run` : undefined} />
+      <HeroStat label="Cost · 30 days" value={formatUsd(cost, totals?.accountingComplete)} note={totals?.accountingComplete === false ? "Includes estimated runs: an interrupted run counted at its token cost, or a run stopped at its budget with the sub-agents still running." : totals?.runs ? `${formatUsd(average(cost, totals.runs))} a run` : undefined} />
       <HeroStat label="Budget · today" value={formatUsd(spentTodayUsd)} note={`of ${formatUsd(agent.budgets.dailyUsd)}${estimatedRuns > 0 ? ` (${formatEstimatedRuns(estimatedRuns)})` : ""}${budgetReservedUsd > 0 ? ` · Includes ${formatUsd(budgetReservedUsd)} reserved on top of the token cost of incomplete runs.` : ""}`} tone={isNearBudget(spentTodayUsd, agent.budgets.dailyUsd) ? "warn" : undefined}>
         <div className="budget-meter"><b style={{ width: `${budgetFill(spentTodayUsd, agent.budgets.dailyUsd) * 100}%` }} /></div>
       </HeroStat>

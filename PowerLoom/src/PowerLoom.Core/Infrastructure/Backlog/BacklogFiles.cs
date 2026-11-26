@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using PowerLoom.Contracts;
 using PowerLoom.Infrastructure.Backlog.Models;
 using PowerLoom.Infrastructure.Vaults;
 
@@ -27,6 +28,7 @@ public sealed class BacklogFiles(IOptions<BacklogOptions> options, BacklogRootGu
 
         await RequireMountedAsync(vault, cancellation);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        RequireContained(vault, relativePath);
         await File.WriteAllTextAsync(temp, text, cancellation);
         File.Move(temp, file, overwrite: true);
     }
@@ -55,6 +57,7 @@ public sealed class BacklogFiles(IOptions<BacklogOptions> options, BacklogRootGu
 
         await RequireMountedAsync(vault, cancellation);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        RequireContained(vault, relativePath);
         await File.WriteAllBytesAsync(file, bytes, cancellation);
 
         return true;
@@ -97,6 +100,14 @@ public sealed class BacklogFiles(IOptions<BacklogOptions> options, BacklogRootGu
         if (!Directory.Exists(folder))
             return;
 
+        // A link goes as a link: nothing is deleted from where it leads.
+        if (FolderTree.IsLink(folder))
+        {
+            Directory.Delete(folder);
+
+            return;
+        }
+
         DeleteUnkept(vault, folder, keep);
         DeleteEmptyFolders(folder);
     }
@@ -119,6 +130,7 @@ public sealed class BacklogFiles(IOptions<BacklogOptions> options, BacklogRootGu
             return MoveResult.TargetTaken;
 
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        RequireContained(vault, to);
         MoveEntry(source, target, isFolder);
         PruneEmptyFolders(vault, from);
 
@@ -128,16 +140,20 @@ public sealed class BacklogFiles(IOptions<BacklogOptions> options, BacklogRootGu
     // Where a backlog file or folder is on disk (the cleanup measures and moves it there).
     public string PathOf(string vault, string relativePath) => FileOf(vault, relativePath);
 
-    // The vault's backlog `.trash/`: where the cleanup moves a closed PBI's folder, restorable until the trash is emptied.
-    public string TrashRootOf(string vault) => Path.Combine(options.Value.Root, vault, TrashFolderName);
+    // The same, with a refusal as a result: for a caller that goes on with its other paths.
+    public Outcome<string> Find(string vault, string relativePath) => ContainedPath.Find(RootOf(vault), VaultPath.Trusted(relativePath));
+
+    public string RootOf(string vault) => Path.Combine(options.Value.Root, vault);
 
     // Moves a file or folder into the backlog's `.trash/` under the same relative path; a stale copy there is replaced.
     public void MoveToTrash(string vault, string relativePath)
     {
         var source = FileOf(vault, relativePath);
-        var target = Path.Combine(TrashRootOf(vault), VaultPath.Trusted(relativePath));
+        var trashed = $"{TrashFolderName}/{VaultPath.Trusted(relativePath)}";
+        var target = FileOf(vault, trashed);
 
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        RequireContained(vault, trashed);
         ReplaceInTrash(source, target);
     }
 
@@ -170,17 +186,30 @@ public sealed class BacklogFiles(IOptions<BacklogOptions> options, BacklogRootGu
     private void DeleteUnkept(string vault, string folder, IReadOnlyCollection<string> keep)
     {
         var root = Path.GetFullPath(Path.Combine(options.Value.Root, vault));
-        var files = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).ToList();
+        var files = FolderTree.Files(folder).ToList();
+        var links = FolderTree.FolderLinks(folder).ToList();
 
-        foreach (var file in files.Where(file => !IsKept(Path.GetRelativePath(root, file).Replace('\\', '/'), keep)))
+        foreach (var file in files.Where(file => !IsKept(root, file, keep)))
+        {
             File.Delete(file);
+        }
+
+        foreach (var link in links.Where(link => !IsKept(root, link, keep)))
+        {
+            Directory.Delete(link);
+        }
     }
 
-    private static bool IsKept(string path, IReadOnlyCollection<string> keep) => keep.Any(kept => path == kept || path.StartsWith($"{kept}/", StringComparison.Ordinal));
+    private static bool IsKept(string root, string entry, IReadOnlyCollection<string> keep)
+    {
+        var path = Path.GetRelativePath(root, entry).Replace('\\', '/');
+
+        return keep.Any(kept => path == kept || path.StartsWith($"{kept}/", StringComparison.Ordinal));
+    }
 
     private static void DeleteEmptyFolders(string folder)
     {
-        var folders = Directory.EnumerateDirectories(folder, "*", SearchOption.AllDirectories).OrderByDescending(path => path.Length).Append(folder).ToList();
+        var folders = FolderTree.Folders(folder).OrderByDescending(path => path.Length).Append(folder).ToList();
 
         foreach (var empty in folders.Where(path => !Directory.EnumerateFileSystemEntries(path).Any()))
             Directory.Delete(empty);
@@ -205,7 +234,7 @@ public sealed class BacklogFiles(IOptions<BacklogOptions> options, BacklogRootGu
         if (Directory.Exists(source))
         {
             if (Directory.Exists(target))
-                Directory.Delete(target, recursive: true);
+                FolderTree.Delete(target);
 
             Directory.Move(source, target);
 
@@ -215,5 +244,7 @@ public sealed class BacklogFiles(IOptions<BacklogOptions> options, BacklogRootGu
         File.Move(source, target, overwrite: true);
     }
 
-    private string FileOf(string vault, string relativePath) => Path.Combine(options.Value.Root, vault, VaultPath.Trusted(relativePath));
+    private void RequireContained(string vault, string relativePath) => ContainedPath.RequireContained(RootOf(vault), VaultPath.Trusted(relativePath));
+
+    private string FileOf(string vault, string relativePath) => ContainedPath.Of(RootOf(vault), VaultPath.Trusted(relativePath));
 }

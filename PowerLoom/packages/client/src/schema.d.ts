@@ -3562,6 +3562,7 @@ export interface components {
             flowId?: null | string;
             model?: null | string;
             effort?: null | string;
+            pcCheckout?: null | string;
         };
         CreateWwwRecordRequest: {
             title: string;
@@ -4162,11 +4163,12 @@ export interface components {
             pbiId: number;
             branch: string;
             comments: string[];
+            workItems: number[];
             skipped: components["schemas"]["ReviewFixSkipped"][];
             leftOut: string[];
         };
         ReviewFixSkipped: {
-            commentId: string;
+            id: string;
             taskId: string;
         };
         ReviewFixTaskRequest: {

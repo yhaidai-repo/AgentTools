@@ -1,6 +1,6 @@
 namespace DevSecrets.DevHub.Models;
 
-// GET /stack: DevHub's operation plus what the scripts see running.
+// GET /stack: DevHub's operation on a project plus what its AppHost runs.
 public sealed record StackStatus(
     StackPhase Phase,
     bool Running,
@@ -11,8 +11,9 @@ public sealed record StackStatus(
     DateTimeOffset? ExpiresAt,
     int? ExitCode,
     string? Owner,
-    ScriptServiceStatus[] Services,
+    ServiceStatus[] Services,
     IReadOnlyList<string> Output,
-    Dictionary<string, string>? BuildIdentity = null,
-    bool StrictBranch = false
+    Dictionary<string, string>? BuildIdentity,
+    bool StrictBranch,
+    string Project
 );

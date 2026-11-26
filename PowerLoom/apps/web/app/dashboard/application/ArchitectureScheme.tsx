@@ -19,8 +19,8 @@ const PAIR_OFFSET = 7;
 
 // One level of the scheme at a time. The open level lives in the URL (`focus`), so an attention entry and the browser's
 // back button open a level too; the breadcrumb goes back up. Wheel zooms around the pointer, dragging pans. `highlight`
-// marks one node of the level.
-export function ArchitectureScheme({ health, focus, highlight }: { health: Record<string, NodeHealth>; focus: string | null; highlight: string | null }) {
+// marks one node of the level; `notes` replace a node's description with its state.
+export function ArchitectureScheme({ health, notes = {}, focus, highlight }: { health: Record<string, NodeHealth>; notes?: Record<string, string>; focus: string | null; highlight: string | null }) {
   const router = useRouter();
   const layout = layoutLevel(focus);
   const [view, setView] = useState<ViewBox>({ x: 0, y: 0, w: layout.width, h: layout.height });
@@ -92,7 +92,7 @@ export function ArchitectureScheme({ health, focus, highlight }: { health: Recor
           </marker>
         </defs>
         {layout.links.map((link) => <Link key={`${link.from.node.id}-${link.to.node.id}`} link={link} paired={layout.links.some((other) => other.from === link.to && other.to === link.from)} />)}
-        {layout.nodes.map((placed) => <Node key={placed.node.id} placed={placed} health={health[placed.node.id] ?? "off"} marked={placed.node.id === highlight} onClick={onNodeClick} />)}
+        {layout.nodes.map((placed) => <Node key={placed.node.id} placed={placed} health={health[placed.node.id] ?? "off"} note={notes[placed.node.id]} marked={placed.node.id === highlight} onClick={onNodeClick} />)}
       </svg>
       <p className="muted">Click a module to open it, scroll to zoom, drag to move. Colors: PowerLoom&apos;s status; a parent shows the worst of its parts.</p>
     </div>
@@ -112,17 +112,18 @@ function Breadcrumb({ level, onSelect }: { level: string | null; onSelect: (id: 
   );
 }
 
-function Node({ placed, health, marked, onClick }: { placed: PlacedNode; health: NodeHealth; marked: boolean; onClick: (placed: PlacedNode) => void }) {
+function Node({ placed, health, note, marked, onClick }: { placed: PlacedNode; health: NodeHealth; note?: string; marked: boolean; onClick: (placed: PlacedNode) => void }) {
   const { node, x, y, hasChildren } = placed;
+  const detail = note ?? node.detail;
   const classes = ["scheme-node", `kind-${node.kind}`, `health-${health}`, marked ? "marked" : "", hasChildren ? "openable" : ""].filter(Boolean).join(" ");
 
   return (
     <g className={classes} transform={`translate(${x} ${y})`} onClick={() => onClick(placed)}>
-      <title>{node.detail ? `${node.label}: ${node.detail}` : node.label}</title>
+      <title>{detail ? `${node.label}: ${detail}` : node.label}</title>
       <rect width={NODE_WIDTH} height={NODE_HEIGHT} rx={8} />
       <circle className="scheme-dot" cx={14} cy={14} r={5} />
       <text x={26} y={19} className="scheme-label">{node.label}</text>
-      {node.detail && <text x={12} y={41} className="scheme-detail">{clip(node.detail, 30)}</text>}
+      {detail && <text x={12} y={41} className="scheme-detail">{clip(detail, 30)}</text>}
       {hasChildren && <text x={NODE_WIDTH - 14} y={19} className="scheme-more">+</text>}
     </g>
   );

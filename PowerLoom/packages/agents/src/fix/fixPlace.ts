@@ -35,7 +35,7 @@ export async function fixPlaceOf(db: PowerLoomDb, repoCache: RepoCache, task: It
   const branch = pr.sourceRef.replace(/^refs\/heads\//, "");
   const problem = await branchProblem(repoCache, repo, branch);
 
-  return problem ? refused(problem) : { place: { prId: pr.id, prTitle: pr.title, commentIds: note.commentIds, workspace: { repo, branch, baseBranch: branch, gsd: false, followsRemote: true } }, problem: null };
+  return problem ? refused(problem) : { place: { prId: pr.id, prTitle: pr.title, entryIds: note.entryIds, workspace: { repo, branch, baseBranch: branch, gsd: false, followsRemote: true } }, problem: null };
 }
 
 function refused(problem: string): FixPlaceProblem {

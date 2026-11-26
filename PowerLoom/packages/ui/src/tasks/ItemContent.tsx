@@ -6,6 +6,7 @@ import { MarkdownBlock } from "../components/MarkdownBlock";
 import { MarkdownInline } from "../components/MarkdownInline";
 import { MarkdownText } from "../components/MarkdownText";
 import { PbiLinkedText } from "../components/PbiLinkedText";
+import { hasOwnForm } from "../lib/hasOwnForm";
 import type { TaskHrefs } from "../models/TaskHrefs";
 import { ContextSection } from "./ContextSection";
 import { DemonstrationContent } from "./DemonstrationContent";
@@ -90,7 +91,7 @@ function QuestionContent(item: ItemRow, data: ItemData, _editable: boolean, href
     <>
       <Section title="Question" text={item.body} hrefs={hrefs} />
       <Section title="Why it matters" text={data.why} hrefs={hrefs} />
-      <Bullets title="Options" items={data.options?.map((option) => withRecommended(option, data.recommended))} />
+      {!hasOwnForm(data) && <Bullets title="Options" items={data.options?.map((option) => withRecommended(option, data.recommended))} />}
       {data.url && <p>Linked document: <ExternalLink href={data.url}>{data.url}</ExternalLink>. Upload its content below to answer.</p>}
     </>
   );

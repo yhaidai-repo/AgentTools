@@ -35,7 +35,7 @@ describe("createDevHubTools", () => {
   it("gives the stack tools only when both are on: the browser is PowerLoom's own", () => {
     const names = createDevHubTools(depsWith({}).deps, agentWith(true), context).map((tool) => tool.name);
 
-    assert.deepEqual(names, ["list_services", "start_stack", "stack_status", "stack_logs", "stop_stack"]);
+    assert.deepEqual(names, ["list_services", "start_stack", "stack_status", "stack_logs", "stop_stack", "start_service", "stop_service", "restart_service", "switch_dependency"]);
   });
 
   it("lists the services as a table and logs the call as a local stack read", async () => {
@@ -185,6 +185,36 @@ describe("createDevHubTools", () => {
       assert.deepEqual(events, ["plan"]);
     });
 
+    it("passes the checkouts the plan names to DevHub, each by its repo, and imports nothing for them", async () => {
+      const events: string[] = [];
+      let sent: Record<string, unknown> = {};
+      const start = async (request: Record<string, unknown>) => (sent = request, { ok: true as const, value: null });
+      const { deps } = depsWith({ start: start as never, status });
+      const checkouts = [{ repo: "API", hostPath: "D:/api-wt/feature/x" }, { repo: "web", hostPath: "D:/web" }];
+      const tool = createDevHubTools(deps, agentWith(true), context, sourcesOf(events, { kind: "none", checkouts })).find((entry) => entry.name === "start_stack")!;
+
+      await tool.handler({ services: ["web"], branch: "feature/x" });
+
+      assert.deepEqual(sent.checkouts, { API: "D:/api-wt/feature/x", web: "D:/web" });
+      assert.deepEqual(events, ["plan"]);
+    });
+
+    it("sends the checkouts beside the imported sources, and none when the plan names none", async () => {
+      let sent: Record<string, unknown> = {};
+      const start = async (request: Record<string, unknown>) => (sent = request, { ok: true as const, value: null });
+      const { deps } = depsWith({ start: start as never, status });
+      const withBoth = { kind: "import", branches, checkouts: [{ repo: "web", hostPath: "D:/web" }] };
+      const startWith = (plan: unknown) => createDevHubTools(deps, agentWith(true), context, sourcesOf([], plan)).find((entry) => entry.name === "start_stack")!.handler({ services: ["web"], branch: "feature/x" });
+
+      await startWith(withBoth);
+
+      assert.deepEqual([sent.sources, sent.checkouts], [[{ repo: "API", sha }], { web: "D:/web" }]);
+
+      await startWith({ kind: "none", checkouts: [] });
+
+      assert.equal("checkouts" in sent, false);
+    });
+
     it("answers the refusal as it is, before the lease, the import and the start", async () => {
       const events: string[] = [];
       const refusal = { text: "feature/x of api exists only in PowerLoom's runner. Nothing was started.", isError: true, refusal: "off" };
@@ -229,6 +259,177 @@ describe("createDevHubTools", () => {
 
     assert.equal(owner, stackOwner(7));
     assert.match(result.text, /^Stopped\./);
+  });
+
+  describe("the project argument", () => {
+    const ready = { phase: "ready", running: true, requestedServices: ["site"], branch: null, startedAt: null, expiresAt: null, exitCode: 0, owner: stackOwner(7), services: [], output: [], project: "other" };
+    const answer = <T>(value: T) => async () => ({ ok: true as const, value });
+
+    // A client whose calls are recorded with the project it was asked about.
+    function projects(calls: string[], project = "default"): Partial<DevHubClient> {
+      const record = <T>(name: string, value: T) => async () => (calls.push(`${name} ${project}`), { ok: true as const, value });
+
+      return {
+        forProject: ((name: string) => projects(calls, name)) as never,
+        services: record("services", []) as never,
+        status: record("status", ready) as never,
+        logs: record("logs", { service: "site", lines: [] }) as never,
+        start: record("start", null) as never,
+        stop: record("stop", { output: [] }) as never,
+        startService: record("startService", null) as never,
+        stopService: record("stopService", null) as never,
+        restartService: record("restartService", null) as never,
+        switchDependency: record("switchDependency", null) as never,
+        profiles: answer(["dev"]) as never,
+      };
+    }
+
+    const inputs: [string, Record<string, unknown>, string][] = [
+      ["list_services", {}, "services"],
+      ["start_stack", { services: ["site"] }, "start"],
+      ["stack_status", {}, "status"],
+      ["stack_logs", { service: "site" }, "logs"],
+      ["stop_stack", {}, "stop"],
+      ["start_service", { service: "site" }, "startService"],
+      ["stop_service", { service: "site" }, "stopService"],
+      ["restart_service", { service: "site" }, "restartService"],
+      ["switch_dependency", { service: "site", dependency: "api", target: "dev" }, "switchDependency"],
+    ];
+
+    it("is optional on every tool: without it DevHub's default project is asked", async () => {
+      for (const [name, input, call] of inputs) {
+        const calls: string[] = [];
+
+        await toolNamed(depsWith(projects(calls)).deps, name).handler(input);
+
+        assert.equal(calls[0], `${call} default`, name);
+      }
+    });
+
+    it("logs another project's resource under the project's name", async () => {
+      const { deps, entries } = depsWith(projects([]));
+
+      await toolNamed(deps, "restart_service").handler({ service: "site", project: "other" });
+      await toolNamed(deps, "stack_status").handler({});
+
+      assert.deepEqual(entries.map((entry) => entry.resource), ["other: site", "stack"]);
+    });
+
+    it("asks about the named project on every call of every tool, and names it in the access log", async () => {
+      for (const [name, input, call] of inputs) {
+        const calls: string[] = [];
+        const { deps, entries } = depsWith(projects(calls));
+
+        await toolNamed(deps, name).handler({ ...input, project: "other" });
+
+        assert.equal(calls[0], `${call} other`, name);
+        assert.deepEqual(calls.filter((entry) => !entry.endsWith(" other")), [], name);
+        assert.match(entries[0].request ?? "", /in project other/, name);
+      }
+    });
+  });
+
+  describe("the service tools", () => {
+    const api = { name: "api", running: true, url: "http://localhost:1", log: null, errorLog: null, state: "Running", health: "Healthy", targets: { orders: "dev" } };
+    const worker = { name: "worker", running: false, url: null, log: null, errorLog: null, state: "FailedToStart", health: null, targets: {} };
+    const statusOf = (phase: string, exitCode: number, output: string[] = []) => async () => ({
+      ok: true as const,
+      value: { phase, running: true, requestedServices: ["api"], branch: null, startedAt: null, expiresAt: null, exitCode, owner: stackOwner(7), services: [api, worker], output } as never,
+    });
+
+    it("starts a service as the run's owner and waits for it", async () => {
+      const sent: string[] = [];
+      const startService = async (service: string, owner: string) => (sent.push(`${service} ${owner}`), { ok: true as const, value: null });
+      const { deps, entries } = depsWith({ startService, status: statusOf("ready", 0) });
+
+      const result = await toolNamed(deps, "start_service").handler({ service: "api" });
+
+      assert.deepEqual(sent, [`api ${stackOwner(7)}`]);
+      assert.match(result.text, /^Started api\./);
+      assert.match(result.text, /\| api \| running \| http:\/\/localhost:1 \| - \| orders=dev \|/);
+      assert.match(result.text, /\| worker \| stopped \(FailedToStart\) \|/);
+      assert.equal(entries[0].request, "start service api");
+    });
+
+    it("says that the others keep running when an operation failed, with DevHub's output", async () => {
+      const restartService = async () => ({ ok: true as const, value: null });
+      const { deps } = depsWith({ restartService, status: statusOf("ready", 1, ["Not ready: api (FailedToStart)."]) });
+
+      const result = await toolNamed(deps, "restart_service").handler({ service: "api" });
+
+      assert.equal(result.isError, true);
+      assert.match(result.text, /^It did not work; the other services keep running\./);
+      assert.match(result.text, /Not ready: api/);
+    });
+
+    it("says when the stack did not come back", async () => {
+      const startService = async () => ({ ok: true as const, value: null });
+      const { deps } = depsWith({ startService, status: statusOf("failed", 1) });
+
+      const result = await toolNamed(deps, "start_service").handler({ service: "api" });
+
+      assert.equal(result.isError, true);
+      assert.match(result.text, /^The stack did not come back/);
+    });
+
+    it("switches a dependency as the run's owner", async () => {
+      let sent: unknown = null;
+      const switchDependency = async (service: string, change: unknown) => (sent = { service, change }, { ok: true as const, value: null });
+      const { deps, entries } = depsWith({ switchDependency: switchDependency as never, status: statusOf("ready", 0) });
+
+      const result = await toolNamed(deps, "switch_dependency").handler({ service: "api", dependency: "orders", target: "dev" });
+
+      assert.deepEqual(sent, { service: "api", change: { dependency: "orders", target: "dev", owner: stackOwner(7) } });
+      assert.match(result.text, /^api: orders now points at dev\./);
+      assert.equal(entries[0].request, "switch orders of api to dev");
+    });
+
+    it("answers DevHub's refusal at once, without waiting", async () => {
+      let asked = 0;
+      const startService = async () => ({ ok: false as const, message: "No stack runs for shop: start one first (POST /stack).", denied: false });
+      const status = async () => (asked++, { ok: false as const, message: "unused", denied: false });
+      const { deps } = depsWith({ startService, status });
+
+      const result = await toolNamed(deps, "start_service").handler({ service: "api" });
+
+      assert.equal(result.isError, true);
+      assert.match(result.text, /No stack runs/);
+      assert.equal(asked, 0);
+    });
+
+    it("stops one service as the run's owner and answers once DevHub has stopped it", async () => {
+      let sent = "";
+      const stopService = async (service: string, owner: string) => (sent = `${service} ${owner}`, { ok: true as const, value: null });
+
+      const result = await toolNamed(depsWith({ stopService, status: statusOf("ready", 0) }).deps, "stop_service").handler({ service: "worker" });
+
+      assert.equal(sent, `worker ${stackOwner(7)}`);
+      assert.match(result.text, /^Stopped worker; the other services keep running\./);
+      assert.match(result.text, /\| worker \| stopped/);
+    });
+
+    it("says that a service could not be stopped, with DevHub's output", async () => {
+      const stopService = async () => ({ ok: true as const, value: null });
+      const { deps } = depsWith({ stopService, status: statusOf("ready", 1, ["worker is still Stopping; try again when it has settled."]) });
+
+      const result = await toolNamed(deps, "stop_service").handler({ service: "worker" });
+
+      assert.equal(result.isError, true);
+      assert.match(result.text, /still Stopping/);
+    });
+  });
+
+  it("says a move DevHub refused left the stack as it was", async () => {
+    const start = async () => ({ ok: true as const, value: null });
+    const status = async () => ({
+      ok: true as const,
+      value: { phase: "ready", running: true, requestedServices: ["web"], branch: null, startedAt: null, expiresAt: null, exitCode: 1, owner: stackOwner(7), services: [], output: ["Branch 'x' not found"] } as never,
+    });
+
+    const result = await toolNamed(depsWith({ start, status }).deps, "start_stack").handler({ services: ["web"], branch: "x" });
+
+    assert.equal(result.isError, true);
+    assert.match(result.text, /^DevHub did not move the stack there; it still runs as before\./);
   });
 
   it("hands a refused token to the access request flow", async () => {

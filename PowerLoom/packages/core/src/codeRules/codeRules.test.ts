@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { codeRulesPath, GLOBAL_CODE_RULES_PATH, parseCodeRules } from "./codeRuleRegister";
-import { codeRuleConflicts, conflictsWith, ruleStatement } from "./codeRuleConflicts";
 import { matchingCodeRules } from "./codeRuleFilter";
 import { findSameCodeRule, sameRuleGroups } from "./sameCodeRule";
-import { citedRuleIds, skillRuleCoverage, skillStatements } from "./skillRuleCoverage";
+import { citedRuleIds, skillRuleCoverage } from "./skillRuleCoverage";
 import { readCodeRuleFiles } from "./readCodeRules";
 import { renderCodeRules } from "./renderCodeRules";
 
@@ -134,25 +133,6 @@ describe("reading the notes of a vault", () => {
     assert.deepEqual(matchingCodeRules(rules, { category: "style" }).map((rule) => rule.id), ["RV-004", "RV-005", "RV-006"]);
     assert.deepEqual(matchingCodeRules(rules, { path: "src/Services/Orders.cs" }).map((rule) => rule.id), ["RV-001", "RV-002", "RV-004", "RV-005", "GR-001"]);
     assert.deepEqual(matchingCodeRules(rules, { path: "web/app/page.tsx", category: "Style" }).map((rule) => rule.id), []);
-  });
-});
-
-describe("conflict candidates", () => {
-  it("pairs a rule with a skill line that asks for what it forbids, and skips lines citing it", () => {
-    const rules = parseCodeRules(NOTE).filter((rule) => rule.active);
-    const conflicts = codeRuleConflicts([...rules.map(ruleStatement), ...skillStatements("repo-code-rules", SKILL)]);
-    const pairs = conflicts.map((conflict) => `${conflict.first} × ${conflict.second}`);
-
-    assert.ok(pairs.includes("RV-001 × repo-code-rules line 8"), pairs.join(", "));
-    assert.ok(pairs.includes("RV-005 × repo-code-rules line 6"), pairs.join(", "));
-    assert.ok(!pairs.includes("RV-001 × repo-code-rules line 12"), pairs.join(", "));
-    assert.ok(!pairs.some((pair) => pair.includes("line 10")), "code blocks aren't statements");
-  });
-
-  it("finds nothing for unrelated rules", () => {
-    const conflicts = conflictsWith(ruleStatement({ id: "new", title: "Never log a password" }), [ruleStatement({ id: "RV-006", title: "Name queues after their consumer" })]);
-
-    assert.deepEqual(conflicts, []);
   });
 });
 

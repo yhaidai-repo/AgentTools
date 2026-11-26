@@ -7,7 +7,8 @@ namespace PowerLoom.Features.Agents.Dispatch;
 
 // A run's saga ends with its callback or its timeout (the agent's timeoutMinutes plus the runner's margin). A row older than that
 // plus some slack has lost its timeout message: it hides its task from the dispatch until it is deleted, which happens just before
-// the task is started again (a started task would otherwise fail AgentRunSaga.Start on the duplicate key).
+// the task is started again (the new request would otherwise reach the old saga, which ignores it, and leave the task in progress
+// without a run).
 public static class StaleAgentRunSagas
 {
     private static readonly TimeSpan Slack = TimeSpan.FromMinutes(5);

@@ -22,11 +22,14 @@ public sealed class SqlSnapshotsCleaner(VaultRoots roots) : IArtefactCleaner
         if (cutoff is null)
             return Task.FromResult(CleanerResult.Off);
 
-        var root = Path.Combine(roots.RootOf(context.Vault), SqlSnapshotExports.RootFolder);
-        var actions = SqlSnapshotExports.NameFolders(root).SelectMany(nameFolder => CleanName(context, nameFolder, cutoff.Value)).ToList();
+        var root = ContainedPath.Find(roots.RootOf(context.Vault), SqlSnapshotExports.RootFolder);
+        var actions = root.Ok ? CleanRoot(context, root.Value, cutoff.Value) : [CleanupAction.Failed(StoreName, SqlSnapshotExports.RootFolder, 0, root.Problem.Detail)];
 
         return Task.FromResult(new CleanerResult(actions));
     }
+
+    private static List<CleanupAction> CleanRoot(CleanupContext context, string root, DateTimeOffset cutoff) =>
+        SqlSnapshotExports.NameFolders(root).SelectMany(nameFolder => CleanName(context, nameFolder, cutoff)).ToList();
 
     private static List<CleanupAction> CleanName(CleanupContext context, string nameFolder, DateTimeOffset cutoff)
     {

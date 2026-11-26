@@ -30,6 +30,20 @@ describe("SubSessionSpend", () => {
     near(spend.costUsd, 0.032 + 0.28);
   });
 
+  it("takes what the usage booked out of the estimate, never below zero, and keeps tracking from there", () => {
+    const spend = new SubSessionSpend(new PriceBook(), "claude-opus-5-5");
+
+    spend.progress("planner", "claude-opus-5-5", { totalTokens: 100_000, toolUses: 1 });
+    spend.book(1);
+    near(spend.costUsd, 2.82 - 1);
+
+    spend.book(100);
+    near(spend.costUsd, 0);
+
+    spend.progress("planner", "claude-opus-5-5", { totalTokens: 150_000, toolUses: 3 });
+    near(spend.costUsd, 0.06 + 1.4);
+  });
+
   it("prices a sub-agent whose model no reply has named yet at the run's own model", () => {
     const spend = new SubSessionSpend(new PriceBook(), "claude-haiku-4-5");
 

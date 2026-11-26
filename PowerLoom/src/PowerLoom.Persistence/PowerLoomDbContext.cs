@@ -52,6 +52,12 @@ public partial class PowerLoomDbContext : DbContext
 
     public virtual DbSet<PbiRepo> PbiRepos { get; set; }
 
+    public virtual DbSet<PrCommentWorkItem> PrCommentWorkItems { get; set; }
+
+    public virtual DbSet<PrRefusedWorkItem> PrRefusedWorkItems { get; set; }
+
+    public virtual DbSet<FixTaskWorkItem> FixTaskWorkItems { get; set; }
+
     public virtual DbSet<PullRequest> PullRequests { get; set; }
 
     public virtual DbSet<Refinement> Refinements { get; set; }

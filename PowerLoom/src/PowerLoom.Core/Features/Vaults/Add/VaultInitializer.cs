@@ -72,7 +72,7 @@ public sealed class VaultInitializer(VaultRoots roots, IOptions<VaultOptions> op
         if (Directory.Exists(path))
             return false;
 
-        Directory.CreateDirectory(path);
+        Directory.CreateDirectory(ContainedPath.Of(root, folder));
 
         return true;
     }
@@ -84,14 +84,14 @@ public sealed class VaultInitializer(VaultRoots roots, IOptions<VaultOptions> op
         if (File.Exists(target))
             return [];
 
-        await File.WriteAllTextAsync(target, await RenderAsync(file, vault, cancellation), cancellation);
+        await File.WriteAllTextAsync(ContainedPath.Of(root, file), await RenderAsync(file, vault, cancellation), cancellation);
 
         return [file];
     }
 
     private async Task<bool> RefreshAsync(string root, string file, string vault, CancellationToken cancellation)
     {
-        var target = Path.Combine(root, file);
+        var target = ContainedPath.Of(root, file);
         var content = await RenderAsync(file, vault, cancellation);
 
         if (File.Exists(target) && await File.ReadAllTextAsync(target, cancellation) == content)
@@ -107,7 +107,7 @@ public sealed class VaultInitializer(VaultRoots roots, IOptions<VaultOptions> op
         if (!File.Exists(Path.Combine(options.Value.TemplateHome, file)))
             return false;
 
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, file))!);
+        Directory.CreateDirectory(Path.GetDirectoryName(ContainedPath.Of(root, file))!);
 
         return await RefreshAsync(root, file, vault, cancellation);
     }

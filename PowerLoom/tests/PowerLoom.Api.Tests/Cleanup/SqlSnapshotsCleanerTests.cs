@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using PowerLoom.Api.Tests.Vaults;
 using PowerLoom.Features.Cleanup;
 using PowerLoom.Features.Cleanup.Models;
 using PowerLoom.Infrastructure.Vaults;
@@ -206,6 +207,24 @@ public sealed class SqlSnapshotsCleanerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_snapshot_folder_that_links_out_of_the_vault_is_reported_and_nothing_behind_it_goes()
+    {
+        var outside = Path.Combine(vaults, "outside");
+        var exports = new[] { -60, -80 }.Select(days => MakeFolder(Path.Combine(outside, "shop", Now.AddDays(days).UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'")))).ToList();
+
+        LinkFixture.LinkFolder(Path.Combine(vaults, Vault, ".sql-snapshots"), outside);
+
+        var result = await CleanAsync();
+
+        var action = Assert.Single(result.Actions);
+
+        Assert.Equal(".sql-snapshots", action.Target);
+        Assert.NotNull(action.Error);
+        Assert.False(action.Deleted);
+        Assert.All(exports, folder => Assert.True(File.Exists(Path.Combine(folder, "keep.txt")), folder));
+    }
+
+    [Fact]
     public async Task Another_vaults_exports_are_not_touched()
     {
         Export("shop", Now.AddDays(-1));
@@ -223,7 +242,9 @@ public sealed class SqlSnapshotsCleanerTests : IDisposable
     public void Dispose()
     {
         if (Directory.Exists(vaults))
-            Directory.Delete(vaults, recursive: true);
+        {
+            FolderTree.Delete(vaults);
+        }
     }
 
     private Task<CleanerResult> CleanAsync() =>

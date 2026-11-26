@@ -3,17 +3,18 @@ import { Field } from "../components/Field";
 import { SwitchField } from "../components/SwitchField";
 import { AnswerChips } from "./AnswerChips";
 import { hintOf } from "./hintOf";
+import { optionText } from "./optionText";
 
 // The control of one field in the design system's own parts: a select in a labelled field, toggle chips for several
 // choices, a switch or a checkbox, a line of text or a number. Its name is `answer:<fieldId>`; a `required` field says so
 // next to its label, and a field the form could not send says why (`problem`, marked invalid for assistive technology).
-export function AnswerFieldControl({ field, problem }: { field: FormField; problem?: string }) {
+export function AnswerFieldControl({ field, problem, recommended = null }: { field: FormField; problem?: string; recommended?: string | null }) {
   const name = `answer:${field.id}`;
   const invalid = problem ? true : undefined;
 
   switch (field.kind) {
     case "select":
-      return <SelectControl field={field} name={name} problem={problem} />;
+      return <SelectControl field={field} name={name} problem={problem} recommended={recommended} />;
     case "multiselect":
       return <AnswerChips field={field} name={name} problem={problem} />;
     case "switch":
@@ -27,12 +28,12 @@ export function AnswerFieldControl({ field, problem }: { field: FormField; probl
   }
 }
 
-function SelectControl({ field, name, problem }: { field: FormField; name: string; problem?: string }) {
+function SelectControl({ field, name, problem, recommended }: { field: FormField; name: string; problem?: string; recommended: string | null }) {
   return (
     <Field label={field.label} hint={hintOf(field)} problem={problem}>
       <select name={name} required={field.required} aria-invalid={problem ? true : undefined} defaultValue={typeof field.default === "string" ? field.default : ""}>
         <option value="">–</option>
-        {field.options.map((option) => <option key={option} value={option}>{option}</option>)}
+        {field.options.map((option) => <option key={option} value={option}>{optionText(option, recommended)}</option>)}
       </select>
     </Field>
   );

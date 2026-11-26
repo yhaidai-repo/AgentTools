@@ -90,7 +90,7 @@ public static class OpenAgentTasks
     }
 
     // A run that failed fast reopens its task before its saga (id = task id) has handled AgentRunCompleted. Starting the task then
-    // would fail AgentRunSaga.Start on the duplicate key and dead-letter the request, leaving the task in-progress with no run;
+    // would send its request to that saga, which ignores a request while it is open, leaving the task in-progress with no run;
     // the next dispatch picks it up once the saga row is gone.
     private static Expression<Func<LocalItem, bool>> HasNoLiveSaga(PowerLoomDbContext db, DateTime sagaLiveSince)
     {

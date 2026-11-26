@@ -1,3 +1,5 @@
+import type { Viewport } from "./Viewport";
+
 // The browser service's settings, from its environment (compose service `browser`).
 export interface BrowserConfig {
   token: string;
@@ -11,4 +13,6 @@ export interface BrowserConfig {
   idleMinutes: number;
   proxyUrl: string;
   proxySecret: string;
+  /** Every case's viewport; the agent records the video at this size. */
+  viewport: Viewport;
 }

@@ -4,6 +4,7 @@ import { DEVHUB_INTEGRATION } from "../devHubTools";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 import { createBrowserTools } from "./browserTools";
+import { recordingSettingsOf } from "./recordingSettings";
 import { createSecretTools } from "./secretTools";
 
 export const BROWSER_INTEGRATION = "browser";
@@ -17,7 +18,7 @@ export function createBrowserToolset(deps: AgentDeps, agent: AgentDefinition, co
     return [];
   }
 
-  return [...createSecretTools(deps, context, deps.browser, deps.devHub), ...createBrowserTools(deps, context, deps.browser, deps.devHub, context.owner)];
+  return [...createSecretTools(deps, context, deps.browser, deps.devHub), ...createBrowserTools(deps, context, deps.browser, deps.devHub, context.owner, recordingSettingsOf(agent))];
 }
 
 // Agents saved before the browser moved out of DevHub (2026-10-30) have only the DevHub switch: it still gives them the

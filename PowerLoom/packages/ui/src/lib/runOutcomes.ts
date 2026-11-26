@@ -9,6 +9,11 @@ export type { RunOutcomeGroup };
 
 const BUDGET_STOP = "budget-exceeded";
 
+// The outcome group the address asks for, or "" (all) for none or an unknown one.
+export function outcomeKeyOf(requested: string | undefined): string {
+  return RUN_OUTCOME_GROUPS.find((group) => group.key === requested)?.key ?? "";
+}
+
 // The dot of a run's outcome: pulsing while it runs, amber when its budget or the provider's usage limit stopped it (neither done nor failed), grey
 // and still when the user stopped it (ended as asked), rose when it failed, teal otherwise.
 export function outcomeDot(outcome: string | null): string {

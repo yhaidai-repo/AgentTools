@@ -1,6 +1,7 @@
 using DevHub.AppHost.Manifest;
 using DevHub.AppHost.Models;
 using DevHub.AppHost.Tests.Support;
+using Microsoft.Extensions.Configuration;
 
 namespace DevHub.AppHost.Tests.Manifest;
 
@@ -63,6 +64,39 @@ public sealed class ManifestLoaderTests
         Assert.Equal("C:/one", repos["one"]);
         Assert.Equal("C:/other", repos["two"]);
         Assert.Equal("C:/three", repos["three"]);
+    }
+
+    [Fact]
+    public void Load_ReplacesTheReposTheRunOverrides()
+    {
+        using var folder = new TempFolder();
+        folder.Write("map.json", """{ "projects": {}, "repos": { "one": "C:/one", "two": "C:/two" } }""");
+
+        var path = folder.Write("manifest.json", """{ "project": "demo" }""");
+
+        var repos = ManifestLoader.Load(path, repoOverrides: new Dictionary<string, string> { ["two"] = "C:/two-wt/x" }).Manifest.Repos;
+
+        Assert.Equal("C:/one", repos["one"]);
+        Assert.Equal("C:/two-wt/x", repos["two"]);
+    }
+
+    [Fact]
+    public void Load_RefusesAnOverrideOfARepoTheProjectDoesNotHave()
+    {
+        using var folder = new TempFolder();
+        var path = folder.Write("manifest.json", Minimal);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => ManifestLoader.Load(path, repoOverrides: new Dictionary<string, string> { ["nowhere"] = "C:/x" }));
+
+        Assert.Contains("nowhere", exception.Message);
+    }
+
+    [Fact]
+    public void RepoOverrides_AreReadFromTheJsonSetting()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["repos"] = """{"one":"C:/one-wt"}""" }).Build();
+
+        Assert.Equal("C:/one-wt", ManifestLocation.RepoOverrides(configuration)["one"]);
     }
 
     [Fact]

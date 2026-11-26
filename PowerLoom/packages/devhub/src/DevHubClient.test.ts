@@ -57,6 +57,15 @@ describe("DevHubClient", () => {
     assert.equal(seen.init?.body, JSON.stringify({ services: ["web"], owner: "o", sources: [{ repo: "app", sha: "b".repeat(40) }] }));
   });
 
+  it("sends the checkouts of a start", async () => {
+    const seen: { url?: string; init?: RequestInit } = {};
+    const request = { services: ["web"], branch: "feature/x", owner: "o", checkouts: { app: "D:/app-wt/feature/x" } };
+
+    await clientAnswering(202, "", seen).start(request);
+
+    assert.equal(seen.init?.body, JSON.stringify(request));
+  });
+
   it("lists the profiles DevHub reports once each, from its values files, and nothing else", async () => {
     const seen: { url?: string; init?: RequestInit } = {};
     const body = JSON.stringify([{ file: "dev", extends: null, secrets: [{ file: "dev", name: "a", state: "set", length: 3, usedBy: [] }, { file: "dev", name: "b", state: "set", length: 3, usedBy: [] }] }, { file: "local-db", extends: "dev", secrets: [] }]);
@@ -106,6 +115,69 @@ describe("DevHubClient", () => {
 
     assert.equal(seen.url, "http://devhub:1/stack?owner=run%207");
     assert.equal(seen.init?.method, "DELETE");
+  });
+
+  it("asks about the project it was made for on every stack call", async () => {
+    const seen: { url?: string; init?: RequestInit } = {};
+    const client = clientAnswering(200, "{}", seen).forProject("other app");
+    const calls = [
+      () => client.services(),
+      () => client.status(),
+      () => client.logs("web", 5, true),
+      () => client.stop("o"),
+      () => client.importSource({ repo: "app", base: "a", sha: "b" }, new Uint8Array()),
+    ];
+    const urls: string[] = [];
+
+    for (const call of calls) {
+      await call();
+      urls.push(seen.url!);
+    }
+
+    assert.deepEqual(urls, [
+      "http://devhub:1/services?project=other%20app",
+      "http://devhub:1/stack?project=other%20app",
+      "http://devhub:1/stack/logs/web?lines=5&error=true&project=other%20app",
+      "http://devhub:1/stack?owner=o&project=other%20app",
+      "http://devhub:1/repos/import?repo=app&base=a&sha=b&project=other%20app",
+    ]);
+
+    await client.start({ services: ["web"], owner: "o" });
+
+    assert.equal(seen.init?.body, JSON.stringify({ services: ["web"], owner: "o", project: "other app" }));
+  });
+
+  it("calls the service operations as the owner, on the default project or the named one", async () => {
+    const seen: { url?: string; init?: RequestInit } = {};
+    const client = clientAnswering(202, "", seen);
+
+    await client.startService("web api", "run 7");
+
+    assert.equal(seen.url, "http://devhub:1/stack/services/web%20api/start?owner=run%207");
+    assert.equal(seen.init?.method, "POST");
+
+    await client.restartService("web", "o");
+
+    assert.equal(seen.url, "http://devhub:1/stack/services/web/restart?owner=o");
+
+    await client.forProject("other").stopService("web", "o");
+
+    assert.equal(seen.url, "http://devhub:1/stack/services/web/stop?owner=o&project=other");
+
+    await client.forProject("other").switchDependency("web", { dependency: "api", target: "dev", owner: "o" });
+
+    assert.equal(seen.url, "http://devhub:1/stack/services/web/switch");
+    assert.equal(seen.init?.body, JSON.stringify({ dependency: "api", target: "dev", owner: "o", project: "other" }));
+  });
+
+  it("lists the projects DevHub has a stack for", async () => {
+    const seen: { url?: string; init?: RequestInit } = {};
+    const body = JSON.stringify([{ project: "shop", phase: "ready", owner: "o" }]);
+
+    const answer = await clientAnswering(200, body, seen).stacks();
+
+    assert.equal(seen.url, "http://devhub:1/stacks");
+    assert.deepEqual(answer, { ok: true, value: [{ project: "shop", phase: "ready", owner: "o" }] });
   });
 
   it("asks for secret names, one value by name and the redaction values", async () => {

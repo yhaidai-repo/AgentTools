@@ -8918,6 +8918,12 @@
               "null",
               "string"
             ]
+          },
+          "pcCheckout": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -11390,6 +11396,7 @@
           "pbiId",
           "branch",
           "comments",
+          "workItems",
           "skipped",
           "leftOut"
         ],
@@ -11411,6 +11418,13 @@
               "type": "string"
             }
           },
+          "workItems": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
           "skipped": {
             "type": "array",
             "items": {
@@ -11427,12 +11441,12 @@
       },
       "ReviewFixSkipped": {
         "required": [
-          "commentId",
+          "id",
           "taskId"
         ],
         "type": "object",
         "properties": {
-          "commentId": {
+          "id": {
             "type": "string"
           },
           "taskId": {

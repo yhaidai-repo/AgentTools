@@ -1,4 +1,5 @@
 using DevSecrets.DevHub.Models;
+using DevSecrets.DevHub.Stacks;
 
 namespace DevSecrets.DevHub;
 
@@ -10,48 +11,61 @@ public static class StackEndpoints
 
     public static WebApplication MapStackEndpoints(this WebApplication app)
     {
+        var calls = app.MapGroup("").AddEndpointFilter<AspireProblemFilter>();
+
         app.MapGet(HealthPath, () => TypedResults.Ok("ok"));
-        app.MapGet("/services", (ServiceCatalog catalog) => TypedResults.Ok(catalog.GetServices()));
-        app.MapGet(StackPath, (StackService stacks, CancellationToken cancellationToken) => stacks.GetStatusAsync(cancellationToken));
-        app.MapPost(StackPath, StartAsync);
-        app.MapDelete(StackPath, StopAsync);
-        app.MapGet($"{StackPath}/logs/{{service}}", ReadLogAsync);
-        app.MapGet("/repos/branch", FindBranchAsync);
+        calls.MapGet("/services", GetServices);
+        calls.MapGet("/stacks", (StackService stacks) => TypedResults.Ok(stacks.GetSummaries()));
+        calls.MapGet(StackPath, GetStatusAsync);
+        calls.MapPost(StackPath, StartAsync);
+        calls.MapDelete(StackPath, StopAsync);
+        calls.MapGet($"{StackPath}/logs/{{service}}", ReadLogAsync);
+        calls.MapGet("/repos/branch", FindBranchAsync);
 
         return app;
+    }
+
+    private static IResult GetServices(StackService stacks, string? project = null)
+    {
+        var services = stacks.GetServices(project);
+
+        return services.IsSuccess ? TypedResults.Ok(services.Value) : services.ToResult().ToProblem();
+    }
+
+    private static async Task<IResult> GetStatusAsync(StackService stacks, CancellationToken cancellationToken, string? project = null)
+    {
+        var status = await stacks.GetStatusAsync(project, cancellationToken);
+
+        return status.IsSuccess ? TypedResults.Ok(status.Value) : status.ToResult().ToProblem();
     }
 
     private static async Task<IResult> StartAsync(StartStackRequest request, StackService stacks, CancellationToken cancellationToken)
     {
         var result = await stacks.StartAsync(request, cancellationToken);
 
-        if (!result.IsSuccess)
-            return TypedResults.Problem(result.Error, statusCode: result.StatusCode);
-
-        return TypedResults.Accepted(StackPath);
+        return result.IsSuccess ? TypedResults.Accepted(StackPath) : result.ToProblem();
     }
 
     // Without ?owner= it stops any stack (a person at the console); with it, only that owner's or an unclaimed one.
-    private static async Task<IResult> StopAsync(StackService stacks, StackOperationTracker tracker, string? owner = null)
+    private static async Task<IResult> StopAsync(StackService stacks, string? owner = null, string? project = null)
     {
         // Not the request's token: a client that gives up must not leave a half-stopped stack.
-        var result = await stacks.StopAsync(owner, CancellationToken.None);
+        var result = await stacks.StopAsync(project, owner, CancellationToken.None);
 
-        if (!result.IsSuccess)
-            return TypedResults.Problem(result.Error, statusCode: result.StatusCode);
-
-        return TypedResults.Ok(new { output = tracker.Output });
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToResult().ToProblem();
     }
 
     // A branch of a repo's checkout on this PC (PowerLoom's branch reviews of branches that aren't pushed).
-    private static async Task<IResult> FindBranchAsync(string repo, string branch, LocalRepoBranches branches, CancellationToken cancellationToken)
+    private static async Task<IResult> FindBranchAsync(string repo, string branch, StackRegistry stacks, CancellationToken cancellationToken, string? project = null)
     {
-        var found = await branches.FindAsync(repo, branch, cancellationToken);
+        var stack = stacks.Find(project);
 
-        if (!found.IsSuccess)
-            return TypedResults.Problem(found.Error, statusCode: found.StatusCode);
+        if (!stack.IsSuccess)
+            return stack.ToResult().ToProblem();
 
-        return TypedResults.Ok(found.Value);
+        var found = await stack.Value!.Repos.FindAsync(repo, branch, cancellationToken);
+
+        return found.IsSuccess ? TypedResults.Ok(found.Value) : found.ToResult().ToProblem();
     }
 
     private static async Task<IResult> ReadLogAsync(
@@ -59,14 +73,12 @@ public static class StackEndpoints
         StackService stacks,
         CancellationToken cancellationToken,
         int lines = DefaultLogLines,
-        bool error = false
+        bool error = false,
+        string? project = null
     )
     {
-        var log = await stacks.ReadLogAsync(service, error, lines, cancellationToken);
+        var log = await stacks.ReadLogAsync(project, service, error, lines, cancellationToken);
 
-        if (log is null)
-            return TypedResults.Problem($"No {(error ? "error " : "")}log for '{service}' in the current stack.", statusCode: StatusCodes.Status404NotFound);
-
-        return TypedResults.Ok(new { service, lines = log });
+        return log.IsSuccess ? TypedResults.Ok(log.Value) : log.ToResult().ToProblem();
     }
 }

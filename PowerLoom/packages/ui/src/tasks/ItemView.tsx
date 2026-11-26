@@ -6,6 +6,7 @@ import { isEditableTask } from "@powerloom/core/src/rerunTask";
 import { isHumanTaskData } from "@powerloom/core/src/humanTasks";
 import { formOf } from "@powerloom/core/src/answerForms/formOf";
 import { hasOwnForm } from "../lib/hasOwnForm";
+import { recommendedOf } from "../lib/recommendedOf";
 import { isOpen, takesFiles } from "@powerloom/core/src/tasks/items";
 import Link from "next/link";
 import { MarkdownBlock } from "../components/MarkdownBlock";
@@ -60,6 +61,7 @@ export function ItemView({ page, chosen, hrefs, actions, parts, loadResult }: It
       <TaskEstimateSection estimate={detail.estimate} />
       <DocsResult detail={detail} hrefs={hrefs} />
       <TaskResultSets page={page} chosen={chosen} hrefs={hrefs} loadResult={loadResult} />
+      {parts.recordings}
       <Findings detail={detail} hrefs={hrefs} />
       <Resolution detail={detail} hrefs={hrefs} parts={parts} actions={actions} />
     </>
@@ -214,7 +216,7 @@ function OpenForms({ item, hrefs, parts, actions }: { item: Item; hrefs: TaskHre
     return (
       <>
         <h2 id="answer">{item.kind === "question" ? "Your answer" : "Close the task"}</h2>
-        <CloseItemForm action={actions.close} adoId={item.pbiId} itemId={item.id} kind={item.kind} accept={parts.accept} steps={steps} stepViews={steps.map((step, index) => <StepView key={index} step={step} hrefs={hrefs} />)} form={form} />
+        <CloseItemForm action={actions.close} adoId={item.pbiId} itemId={item.id} kind={item.kind} accept={parts.accept} steps={steps} stepViews={steps.map((step, index) => <StepView key={index} step={step} hrefs={hrefs} />)} form={form} recommended={recommendedOf(item.data)} />
       </>
     );
   }

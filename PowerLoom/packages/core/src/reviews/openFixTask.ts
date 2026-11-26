@@ -14,11 +14,11 @@ export async function loadOpenFixTasks(db: PowerLoomDb, vault: string, prId: num
     .where(and(eq(localItem.kind, "fix"), eq(localItem.vault, vault), inArray(localItem.status, [...OPEN_STATUSES]), sql`${localItem.body} like ${`%<!-- review-fix pr=${prId} %`}`))
     .orderBy(asc(localItem.createdAt));
 
-  return tasks.map((task) => ({ id: task.id, pbiId: task.pbiId, title: task.title, status: task.status as OpenFixTask["status"], commentIds: commentIdsIn(task.body) }));
+  return tasks.map((task) => ({ id: task.id, pbiId: task.pbiId, title: task.title, status: task.status as OpenFixTask["status"], entryIds: entryIdsIn(task.body) }));
 }
 
-// The ids in the note's last marker.
-function commentIdsIn(body: string | null): string[] {
+// The comment and work item ids in the note's last marker.
+function entryIdsIn(body: string | null): string[] {
   const last = [...(body ?? "").matchAll(MARKER)].at(-1);
 
   return last ? last[1].split(",").map((id) => id.trim()).filter(Boolean) : [];

@@ -1,5 +1,6 @@
 import type { ProviderStatus } from "@/lib/aiProviders";
 import type { StateLevel, SystemStatus } from "@/lib/systemStatus";
+import type { McpState } from "@/models/McpState";
 import type { ObservabilityState } from "@/models/ObservabilityState";
 import { SCHEME_NODES } from "./architecture";
 
@@ -8,19 +9,21 @@ export type NodeHealth = StateLevel | "off";
 /** What the web asks beside PowerLoom's status: the AI providers (null while PowerLoom can't say) and the MCP server. */
 export interface SchemeExtras {
   providers: ProviderStatus[] | null;
-  mcpAnswers: boolean;
+  mcp: McpState;
   observability?: ObservabilityState;
 }
 
 // The provider nodes of the scheme, by the provider ids of Settings → AI providers.
 const PROVIDER_NODES: Record<string, string> = { anthropic: "claude", "openai-codex": "codex" };
 
+const MCP_HEALTH: Record<McpState, NodeHealth> = { "not installed": "off", answers: "ok", "no answer": "failed" };
+
 const ORDER: Record<NodeHealth, number> = { off: 0, ok: 1, degraded: 2, failed: 3 };
 
 // What color each node gets: the status of the components PowerLoom reports, the outside systems the agents read (and
 // their tool nodes), the attention entries' components, the providers (connected or off) and the MCP server, and for
 // every parent the worst of its children (so a problem shows from the top level down).
-export function schemeHealth(status: SystemStatus | null, extras: SchemeExtras = { providers: null, mcpAnswers: false }): Record<string, NodeHealth> {
+export function schemeHealth(status: SystemStatus | null, extras: SchemeExtras = { providers: null, mcp: "no answer" }): Record<string, NodeHealth> {
   const health: Record<string, NodeHealth> = { ...(status ? ownStates(status) : { powerloom: "failed", "pl-http": "failed" }), ...extraStates(extras) };
 
   for (const node of SCHEME_NODES) {
@@ -30,6 +33,12 @@ export function schemeHealth(status: SystemStatus | null, extras: SchemeExtras =
   }
 
   return health;
+}
+
+// What a node says instead of its description: the MCP server that wasn't chosen at installation, so its grey reads as
+// "not installed", not as "not answering".
+export function schemeNotes(extras: SchemeExtras): Record<string, string> {
+  return extras.mcp === "not installed" ? { mcp: "not installed" } : {};
 }
 
 function ownStates(status: SystemStatus): Record<string, NodeHealth> {
@@ -63,9 +72,10 @@ function ownStates(status: SystemStatus): Record<string, NodeHealth> {
   return states;
 }
 
-// A provider that isn't connected is off, not a failure: Codex is optional (owner's decision 2026-10-24).
+// A provider that isn't connected is off, not a failure: Codex is optional (owner's decision 2026-10-24). So is an MCP server
+// that wasn't chosen at installation.
 function extraStates(extras: SchemeExtras): Record<string, NodeHealth> {
-  const states: Record<string, NodeHealth> = { mcp: extras.mcpAnswers ? "ok" : "failed" };
+  const states: Record<string, NodeHealth> = { mcp: MCP_HEALTH[extras.mcp] };
   states["telemetry-dashboard"] = extras.observability === "answers" ? "ok" : extras.observability === "no answer" ? "degraded" : "off";
 
   for (const provider of extras.providers ?? []) {

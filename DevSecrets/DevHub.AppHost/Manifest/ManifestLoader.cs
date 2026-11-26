@@ -14,11 +14,11 @@ internal static class ManifestLoader
     };
 
     // The environment is the one given, else the manifest's default, else local.
-    public static LoadedManifest Load(string manifestPath, string? environment = null)
+    public static LoadedManifest Load(string manifestPath, string? environment = null, IReadOnlyDictionary<string, string>? repoOverrides = null)
     {
         var directory = Path.GetDirectoryName(manifestPath)!;
         var map = MapReader.ReadBeside(directory);
-        var manifest = WithMapRepos(Read(manifestPath), map);
+        var manifest = WithRepoOverrides(WithMapRepos(Read(manifestPath), map), repoOverrides ?? new Dictionary<string, string>());
         var resolvedEnvironment = environment ?? manifest.DefaultEnvironment ?? ConfigMapping.LocalEnvironment;
 
         Validate(manifestPath, manifest);
@@ -43,6 +43,26 @@ internal static class ManifestLoader
         var repos = new Dictionary<string, string>(map.Repos);
 
         foreach (var (name, folder) in manifest.Repos)
+        {
+            repos[name] = folder;
+        }
+
+        return manifest with { Repos = repos };
+    }
+
+    // An override for a repo the project doesn't have is a mistake of the caller: it would silently run the checkout.
+    private static ProjectManifest WithRepoOverrides(ProjectManifest manifest, IReadOnlyDictionary<string, string> overrides)
+    {
+        var unknown = overrides.Keys.Where(name => !manifest.Repos.ContainsKey(name)).ToArray();
+
+        if (unknown.Length > 0)
+        {
+            throw new InvalidOperationException($"Repo override(s) for repos the project doesn't have: {string.Join(", ", unknown)}.");
+        }
+
+        var repos = new Dictionary<string, string>(manifest.Repos);
+
+        foreach (var (name, folder) in overrides)
         {
             repos[name] = folder;
         }

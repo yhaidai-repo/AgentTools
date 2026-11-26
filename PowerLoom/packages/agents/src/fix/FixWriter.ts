@@ -13,6 +13,7 @@ import { fixBlock } from "./fixBlock";
 import { loadFixComments } from "./fixComments";
 import { fixPlaceOf } from "./fixPlace";
 import { createFixTools } from "./fixTools";
+import { loadFixWorkItems } from "./fixWorkItems";
 import { askHandOverCommit } from "../sandbox/handOverCommit";
 import { workOwnerOf } from "../work/loadWorkTarget";
 import type { FixDraft } from "./models/FixDraft";
@@ -20,10 +21,10 @@ import type { FixPlace } from "./models/FixPlace";
 
 type ItemRow = typeof localItem.$inferSelect;
 
-// The fix action of the implementation agent (user decision 2026-11-14): a task of type fix works through a review's open comments on the
-// PR's source branch, in a worktree of that branch (through the normal workspace lease and the sandbox), with no plan and no GSD. It
-// commits locally and never pushes (the implementation policy refuses it); write_fix_result says for each comment whether it was fixed
-// and why. It has the implementation's grant (Write implementations); the task's type picks this writer.
+// The fix action of the implementation agent (user decision 2026-11-14): a task of type fix works through a review's open comments and the work
+// items they link on the PR's source branch, in a worktree of that branch (through the normal workspace lease and the sandbox), with no plan and no GSD. It
+// commits locally and never pushes (the implementation policy refuses it); write_fix_result says for each comment and work item
+// whether it was fixed and why. It has the implementation's grant (Write implementations); the task's type picks this writer.
 export class FixWriter implements RunWriter {
   readonly integration = WRITE_IMPLEMENTATION_INTEGRATION;
   commitDraft(): unknown { return this.draft; }
@@ -41,19 +42,19 @@ export class FixWriter implements RunWriter {
     this.place = found.place;
     this.owner = await workOwnerOf(this.context.deps.db, task);
 
-    return found.problem ?? (await this.commentsProblem());
+    return found.problem ?? (await this.entriesProblem(task.vault));
   }
 
-  // The run hands over one commit `#<id> <summary>` for the whole task, never one per comment (KI-023): the runner folds the run's commits
+  // The run hands over one commit `#<id> <summary>` for the whole task, never one per comment or work item (KI-023): the runner folds the run's commits
   // into it when the run ends. The id is the work's, as the implementation's commit names it.
   tools(_log: ReadLog): ToolDefinition<any>[] {
-    return createFixTools(this.draft, () => this.place?.commentIds ?? [], (summary) => (this.owner ? askHandOverCommit(this.context.deps.runWorktree, this.owner, summary) : null));
+    return createFixTools(this.draft, () => this.place?.entryIds ?? [], (summary) => (this.owner ? askHandOverCommit(this.context.deps.runWorktree, this.owner, summary) : null));
   }
 
   async contextBlocks(task: ItemRow): Promise<string[]> {
     const place = await this.placeOf(task);
 
-    return place ? [fixBlock(place, await loadFixComments(this.context.deps.db, place.prId, place.commentIds))] : [];
+    return place ? [await this.blockOf(task.vault, place)] : [];
   }
 
   async workspace(task: ItemRow): Promise<WriterWorkspace | null> {
@@ -63,10 +64,10 @@ export class FixWriter implements RunWriter {
   }
 
   completionProblem(): string | null {
-    return this.draft.result ? null : "report the fix first with write_fix_result: every comment of the task, fixed or not fixed with why";
+    return this.draft.result ? null : "report the fix first with write_fix_result: every comment and work item of the task, fixed or not fixed with why";
   }
 
-  // The answers are the run's outputs, one line per comment.
+  // The answers are the run's outputs, one line per comment or work item.
   async commit(_target: WriterTarget): Promise<string[]> {
     return this.draft.result?.comments.map((entry) => `${entry.commentId} ${entry.status === "fixed" ? "fixed" : "not fixed"}: ${entry.reason}`) ?? [];
   }
@@ -75,18 +76,24 @@ export class FixWriter implements RunWriter {
     return this.draft.result ? null : { kind: "missing", output: "the fix result (write_fix_result)" };
   }
 
-  // A task whose comments are all gone from the review has nothing to fix.
-  private async commentsProblem(): Promise<string | null> {
-    const place = this.place!;
-    const comments = await loadFixComments(this.context.deps.db, place.prId, place.commentIds);
+  private async blockOf(vault: string, place: FixPlace): Promise<string> {
+    const comments = await loadFixComments(this.context.deps.db, place.prId, place.entryIds);
 
-    if (comments.length > 0) {
+    return fixBlock(place, comments, await loadFixWorkItems(this.context.deps.db, vault, place.entryIds));
+  }
+
+  // A task whose comments are all gone from the review, and whose work items are all gone from PowerLoom, has nothing to fix.
+  private async entriesProblem(vault: string): Promise<string | null> {
+    const place = this.place!;
+    const comments = await loadFixComments(this.context.deps.db, place.prId, place.entryIds);
+
+    if (comments.length > 0 || (await loadFixWorkItems(this.context.deps.db, vault, place.entryIds)).length > 0) {
       return null;
     }
 
     this.place = null;
 
-    return "None of the task's comments is in the review any more, so there is nothing to fix.";
+    return "None of the task's comments is in the review, and none of its work items is in PowerLoom, so there is nothing to fix.";
   }
 
   private async placeOf(task: ItemRow): Promise<FixPlace | null> {

@@ -2,7 +2,9 @@ using DevHub.AppHost.Tests.Support;
 using DevSecrets.DevHub;
 using DevSecrets.DevHub.Config;
 using DevSecrets.DevHub.Models;
+using DevSecrets.DevHub.Projects;
 using DevSecrets.DevHub.Sources;
+using DevSecrets.DevHub.Stacks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -14,12 +16,11 @@ public sealed class SourceImportTests : IDisposable
     private const string Repo = "demo";
 
     private readonly GitFixture _git = new();
-    private readonly StackOperationTracker _tracker = new();
+    private readonly StackRegistry _stacks;
+    private readonly StackOperationTracker _tracker;
     private readonly StackFolders _folders;
     private readonly ImportedSources _imported;
-    private readonly LocalRepoBranches _branches;
-    private readonly FakeStackProbe _probe = new();
-    private readonly StackGate _gate = new();
+    private readonly StackGate _gate;
     private readonly SourceImporter _importer;
 
     public SourceImportTests()
@@ -31,10 +32,15 @@ public sealed class SourceImportTests : IDisposable
         File.WriteAllText(Path.Combine(projectDir, "map.json"), "{ \"repos\": { \"" + Repo + "\": \"" + _git.HostRepo.Replace('\\', '/') + "\" } }");
         Environment.SetEnvironmentVariable("LOCAL_STACK_DIR", null);
 
-        _branches = new LocalRepoBranches(new DevSecretsFiles(options));
-        _folders = new StackFolders(options);
-        _imported = new ImportedSources(_folders, _branches, NullLogger<ImportedSources>.Instance);
-        _importer = new SourceImporter(_branches, _imported, new SourceGit(_folders), _tracker, _probe, _gate, TimeProvider.System);
+        _stacks = new StackRegistry(new ProjectLocator(options, new StackFolders(options)), new DevSecretsFiles(options), NullLogger<ImportedSources>.Instance);
+
+        var stack = _stacks.Find(null).Value!;
+
+        _tracker = stack.Tracker;
+        _folders = stack.Folders;
+        _imported = stack.Imported;
+        _gate = stack.Gate;
+        _importer = new SourceImporter(_stacks, new SourceGit(_folders), TimeProvider.System);
     }
 
     [Fact]
@@ -139,7 +145,7 @@ public sealed class SourceImportTests : IDisposable
     {
         var (bundle, sha) = _git.MakeRunnerBundle();
 
-        _tracker.TryBegin(new StartStackRequest(["web"], null, null, "owner"), DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddMinutes(5));
+        BeginStart();
 
         var result = await ImportAsync(bundle, sha);
 
@@ -151,7 +157,7 @@ public sealed class SourceImportTests : IDisposable
     {
         var (bundle, sha) = _git.MakeRunnerBundle();
 
-        _tracker.TryBegin(new StartStackRequest(["web"], null, null, "owner"), DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddMinutes(5));
+        BeginStart();
         _tracker.CompleteStart(1);
 
         var result = await ImportAsync(bundle, sha);
@@ -308,19 +314,35 @@ public sealed class SourceImportTests : IDisposable
     }
 
     [Fact]
-    public async Task An_import_is_refused_and_purges_nothing_while_a_stack_runs_that_DevHub_did_not_start()
+    public async Task A_running_stack_takes_an_import_and_keeps_the_old_folders_it_builds_from()
     {
         var (bundle, sha) = _git.MakeRunnerBundle();
-        var old = Path.Combine(_folders.SourcesDir, "old-123456789abc");
+        var used = _imported.FolderOf(Repo, new string('d', 40));
+        var unused = Path.Combine(_folders.SourcesDir, "old-123456789abc");
 
-        Directory.CreateDirectory(old);
-        Directory.SetCreationTimeUtc(old, DateTime.UtcNow.AddHours(-2));
-        _probe.Running = true;
+        Directory.CreateDirectory(used);
+        Directory.CreateDirectory(unused);
+        Directory.SetCreationTimeUtc(used, DateTime.UtcNow.AddHours(-2));
+        Directory.SetCreationTimeUtc(unused, DateTime.UtcNow.AddHours(-2));
+        _stacks.Find(null).Value!.Desired.Save(new DesiredStack { Sources = [new StackSource(Repo, new string('d', 40))] });
+        BeginStart();
+        _tracker.CompleteStart(0);
 
         var result = await ImportAsync(bundle, sha);
 
-        Assert.Equal(StatusCodes.Status409Conflict, result.StatusCode);
-        Assert.True(Directory.Exists(old));
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.True(Directory.Exists(used));
+        Assert.False(Directory.Exists(unused));
+    }
+
+    [Fact]
+    public async Task An_import_for_an_unknown_project_is_not_found()
+    {
+        var (bundle, sha) = _git.MakeRunnerBundle();
+
+        var result = await _importer.ImportAsync(Repo, _git.BaseSha, sha, OpenBundle(bundle), CancellationToken.None, "nope");
+
+        Assert.Equal(StatusCodes.Status404NotFound, result.StatusCode);
     }
 
     [Fact]
@@ -361,7 +383,7 @@ public sealed class SourceImportTests : IDisposable
     [Fact]
     public async Task A_bundle_over_the_size_limit_is_refused_and_leaves_nothing()
     {
-        var limited = new SourceImporter(_branches, _imported, new SourceGit(_folders), _tracker, _probe, _gate, TimeProvider.System) { MaxBytes = 10 };
+        var limited = new SourceImporter(_stacks, new SourceGit(_folders), TimeProvider.System) { MaxBytes = 10 };
         var sha = new string('c', 40);
 
         var result = await limited.ImportAsync(Repo, _git.BaseSha, sha, new MemoryStream(new byte[100]), CancellationToken.None);
@@ -390,35 +412,6 @@ public sealed class SourceImportTests : IDisposable
         Assert.Contains("timed out", run.Output);
     }
 
-    [Fact]
-    public void The_start_arguments_carry_each_source_as_a_repo_override()
-    {
-        var request = new StartStackRequest(["web"], "feature/x", null, "owner");
-        var sources = new[] { new ImportedSource("pvs", new string('a', 40), "D:/s/pvs-aaa/tree"), new ImportedSource("signals", new string('b', 40), "D:/s/signals-bbb/tree") };
-
-        var arguments = StartArguments.Build(request, sources);
-
-        Assert.Equal("pvs=D:/s/pvs-aaa/tree,signals=D:/s/signals-bbb/tree", arguments[arguments.IndexOf("-Repo") + 1]);
-        Assert.DoesNotContain("-Repo", StartArguments.Build(request, []));
-    }
-
-    [Fact]
-    public async Task A_start_naming_a_source_that_was_not_imported_is_refused()
-    {
-        var (bundle, sha) = _git.MakeRunnerBundle();
-        var options = Options.Create(new DevHubOptions { ValuesDir = Path.Combine(_git.Root, "values"), ProjectDir = Path.Combine(_git.Root, "project") });
-        var files = new DevSecretsFiles(options);
-        var stacks = new StackService(_gate, new ScriptRunner(options), _tracker, new ServiceCatalog(files), files, _imported, options, TimeProvider.System, NullLogger<StackService>.Instance);
-
-        File.WriteAllText(Path.Combine(_git.Root, "project", "manifest.json"), "{ \"resources\": { \"web\": { \"type\": \"dotnet\", \"repo\": \"demo\", \"path\": \"x\" } } }");
-
-        var refused = await stacks.StartAsync(new StartStackRequest(["web"], null, null, "o", Sources: [new StackSource(Repo, sha)]), CancellationToken.None);
-
-        Assert.Equal(StatusCodes.Status400BadRequest, refused.StatusCode);
-        Assert.Contains("not imported", refused.Error);
-        Assert.False(_tracker.HasOperation());
-    }
-
     public void Dispose()
     {
         foreach (var stream in _open)
@@ -428,6 +421,9 @@ public sealed class SourceImportTests : IDisposable
     }
 
     private readonly List<Stream> _open = [];
+
+    private void BeginStart() =>
+        _tracker.TryBegin(new StackOperation(StackPhase.Starting, ["web"], null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddMinutes(5), null, "owner"), out _);
 
     private Stream OpenBundle(string bundle)
     {
