@@ -371,7 +371,7 @@ export type { ImportSourceActivity } from "./models/ImportSourceActivity";
 export * from "./humanTasks";
 export { COMMENT_LABEL, answerLines, displayValue, formLines } from "./answerForms/answerLines";
 export { FORM_LIMITS } from "./answerForms/formLimits";
-export { choiceField, decisionForm, noteField } from "./answerForms/decisionForm";
+export { choiceField, decisionForm, noteField, optionsForm, questionFormOf } from "./answerForms/decisionForm";
 export { ITEM_TEXT_LIMITS } from "./itemText/itemTextLimits";
 export { findingTextProblems, questionTextProblems } from "./itemText/textProblems";
 export type { FindingText } from "./models/FindingText";

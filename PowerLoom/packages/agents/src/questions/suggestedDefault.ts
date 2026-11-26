@@ -64,6 +64,11 @@ function isAnswered(field: FormField, value: AnswerValue | undefined): boolean {
   return field.kind === "checkbox" ? value === true : value !== undefined;
 }
 
+// A one-field form's answer is its value alone, as an option would be (the options a question's form is made of, KI-027).
 function summaryOf(form: AnswerForm, values: Record<string, AnswerValue>): string {
+  if (form.fields.length === 1) {
+    return displayValue(form.fields[0], values[form.fields[0].id]);
+  }
+
   return form.fields.filter((field) => field.id in values).map((field) => `${field.label} → ${displayValue(field, values[field.id])}`).join("; ");
 }

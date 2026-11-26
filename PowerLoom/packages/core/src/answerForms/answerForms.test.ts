@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { answerLines, displayValue, formLines } from "./answerLines";
+import { questionFormOf } from "./decisionForm";
 import { answerOf, formOf } from "./formOf";
 import { answerTextOf, answersViewOf, formTextOf } from "./itemForms";
 import { normalizeValue } from "./normalizeValue";
@@ -159,5 +160,34 @@ describe("labels", () => {
     const data = { steps: [{ action: "Run it" }, { action: "Run it" }], answer: { values: { step1: "a", step2: "b" }, comment: null, by: "human", at: "t" } };
 
     assert.deepEqual(answersViewOf(data)?.answers, { "Run it": "a", "Run it (2)": "b" });
+  });
+});
+
+describe("questionFormOf", () => {
+  it("offers up to six options as buttons, and keeps a form the agent gave", () => {
+    const own = { fields: [{ id: "x", label: "X", kind: "switch" as const, options: [], required: false, default: null }] };
+    const form = questionFormOf(null, ["Run the test plan", "Change the test plan first"]);
+
+    assert.deepEqual(form?.fields.map((field) => [field.kind, field.label, field.required]), [["buttons", "Your answer", true]]);
+    assert.equal(validateForm(form).ok, true);
+    assert.equal(questionFormOf(own, ["A", "B"]), own);
+  });
+
+  it("offers more options as a select, up to the select's limit", () => {
+    const seven = questionFormOf(null, ["1", "2", "3", "4", "5", "6", "7"]);
+    const tooMany = questionFormOf(null, Array.from({ length: 21 }, (_, index) => `option ${index}`));
+
+    assert.deepEqual(seven?.fields.map((field) => [field.kind, field.default]), [["select", null]]);
+    assert.equal(validateForm(seven).ok, true);
+    assert.equal(tooMany, null);
+  });
+
+  it("drops empty, over-long and repeated options, and makes no form when fewer than two remain", () => {
+    const form = questionFormOf(null, [" A ", "A", "", "x".repeat(101), "x".repeat(100)]);
+
+    assert.deepEqual(form?.fields[0].options, ["A", "x".repeat(100)]);
+    assert.equal(validateForm(form).ok, true);
+    assert.equal(questionFormOf(null, ["A", " A"]), null);
+    assert.equal(questionFormOf(null, []), null);
   });
 });

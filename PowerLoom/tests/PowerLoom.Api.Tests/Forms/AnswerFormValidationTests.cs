@@ -113,6 +113,18 @@ public sealed class AnswerFormValidationTests
     }
 
     [Fact]
+    public void An_option_may_be_as_long_as_a_questions_option_so_its_options_can_be_controls()
+    {
+        var longest = new string('x', FormLimits.MaxOption);
+        var fits = ParseFields("{\"id\":\"answer\",\"label\":\"Your answer\",\"kind\":\"buttons\",\"options\":[\"" + longest + "\",\"b\"]}");
+        var over = ParseFields("{\"id\":\"answer\",\"label\":\"Your answer\",\"kind\":\"buttons\",\"options\":[\"" + longest + "x\",\"b\"]}");
+
+        Assert.Equal(100, FormLimits.MaxOption);
+        Assert.True(fits.Ok, fits.Problem?.Detail);
+        Assert.Contains("longer than 100 characters", over.Problem!.Detail);
+    }
+
+    [Fact]
     public void A_stored_form_that_is_not_valid_counts_as_none_so_the_item_stays_answerable_with_text()
     {
         Assert.False(AnswerForms.Has("""{"form":{"fields":[{"id":"x","label":"X","kind":"slider"}]}}"""));

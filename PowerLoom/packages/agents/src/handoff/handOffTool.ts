@@ -107,7 +107,7 @@ function describeTool(targets: TaskTarget[]): string {
     "Receivers:",
     "- person: decisions (item question, with options), access or actions no tool can do (item task, with steps), or a review of your output (intent review, gate approve: the person answers approve or changes).",
     ...agents,
-    `A question to a person is short and templated: goal is the question (1-2 sentences, at most ${ITEM_TEXT_LIMITS.question} characters), reason is why it matters (at most ${ITEM_TEXT_LIMITS.why}), options are short (at most ${ITEM_TEXT_LIMITS.option} each) with recommended naming one. Put the background in the package: the person sees it collapsed as Context under the question. A longer question is refused with the field to shorten.`,
+    `A question to a person is short and templated: goal is the question (1-2 sentences, at most ${ITEM_TEXT_LIMITS.question} characters), reason is why it matters (at most ${ITEM_TEXT_LIMITS.why}), options are short (at most ${ITEM_TEXT_LIMITS.option} each) with recommended naming one. Put the background in the package: the person sees it collapsed as Context under the question. A longer question is refused with the field to shorten. Without a form, the options become buttons (a select over six) with the recommended one marked.`,
     "Chain: hand a review to a person, then the next agent with depends_on: [\"new:<n>\"] of that review; it starts only as the gate allows.",
     `For an agent receiver: ${MODEL_ADVICE}`,
     "The receiver waits only for depends_on (what you made in this run) and blocked_by (items from before your run it truly can't start without). Items it should read, such as an open question you mention, go in package.items: they hold nothing.",
