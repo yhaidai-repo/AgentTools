@@ -30,14 +30,15 @@ public static class WorkBranches
         """;
 
     // The item's stored branch; at first use, the top parent's stored branch or a new name built from the top parent (with its branch
-    // type when one is set), stored on both. A run reads its branch here after its run row is stored, inside the run outputs commit's
-    // transaction and under the top PBI's lock: a save waits for it and then sees the run, or the run waits and reads the saved branch.
-    public static async Task<Outcome<string>> StoreFirstAsync(PowerLoomDbContext db, int adoId, CancellationToken cancellation)
+    // type when one is set), stored on both; the branch it starts from (WorkBases), and the PBI's active pull requests (WorkBranchPullRequests). A run reads its branch here after its run row is
+    // stored, inside the run outputs commit's transaction and under the top PBI's lock: a save waits for it and then sees the run, or the
+    // run waits and reads the saved branch.
+    public static async Task<Outcome<WorkBranchPlace>> StoreFirstAsync(PowerLoomDbContext db, int adoId, MissingBranch missing, CancellationToken cancellation)
     {
         var owner = await OwnerAsync(db, adoId, cancellation);
 
         if (owner is null)
-            return Outcome<string>.Failure(Problem.NotFound($"PBI-{adoId} isn't in PowerLoom."));
+            return Outcome<WorkBranchPlace>.Failure(Problem.NotFound($"PBI-{adoId} isn't in PowerLoom."));
 
         await LockAsync(db, owner.AdoId, cancellation);
 
@@ -45,21 +46,26 @@ public static class WorkBranches
 
         await db.Database.ExecuteSqlAsync($"update work_item set work_branch = {branch} where ado_id in ({adoId}, {owner.AdoId}) and work_branch is null", cancellation);
 
-        return Outcome<string>.Success(await StoredAsync(db, adoId, cancellation) ?? branch);
+        var stored = await StoredAsync(db, adoId, cancellation) ?? branch;
+        var workBase = await WorkBases.ResolveAsync(db, adoId, owner, missing, cancellation);
+        var pullRequests = await WorkBranchPullRequests.ActiveAsync(db, [adoId, owner.AdoId, .. await PbiChildren.DescendantIdsAsync(db, owner.AdoId, cancellation)], cancellation);
+
+        return Outcome<WorkBranchPlace>.Success(new WorkBranchPlace(stored, workBase, pullRequests));
     }
 
-    // Sets a PBI's branch by hand (pbi.saveBranch). Only the top of a parent chain has a branch of its own: its child items work on it.
+    // Sets a PBI's branch by hand (pbi.saveBranch), and its base when one is given (empty clears it: WorkBases.SaveAsync). Only the top of a
+    // parent chain has a branch of its own: its child items work on it.
     // The name follows the policy, and the child items that worked on the earlier branch move with it. Refused while the work is under
     // way on the earlier branch: a run working on any of them, or an open implement or fix task (an approved plan's implement task stays
     // open until it builds, and the plan lives in the earlier branch's worktree).
-    public static async Task<Outcome<SavedWorkBranch>> SaveAsync(PowerLoomDbContext db, int adoId, string branch, CancellationToken cancellation)
+    public static async Task<Outcome<SavedWorkBranch>> SaveAsync(PowerLoomDbContext db, int adoId, string branch, string? workBase, CancellationToken cancellation)
     {
         var owner = await OwnerAsync(db, adoId, cancellation);
 
         if (owner is null)
             return Outcome<SavedWorkBranch>.Failure(Problem.NotFound($"PBI-{adoId} isn't in PowerLoom."));
 
-        var problem = ChildProblem(adoId, owner, "branch") ?? WorkBranchNames.PolicyProblem(branch, adoId);
+        var problem = ChildProblem(adoId, owner, "branch") ?? WorkBranchNames.PolicyProblem(branch, adoId) ?? BaseProblem(workBase);
 
         if (problem is not null)
             return Outcome<SavedWorkBranch>.Failure(Problem.Invalid(problem));
@@ -76,9 +82,10 @@ public static class WorkBranches
             return Outcome<SavedWorkBranch>.Failure(Problem.Conflict(busy));
 
         await db.Database.ExecuteSqlAsync($"update work_item set work_branch = {branch} where ado_id = any({ids.ToArray()})", cancellation);
+        await SaveBaseAsync(db, adoId, workBase, cancellation);
         await transaction.CommitAsync(cancellation);
 
-        return Outcome<SavedWorkBranch>.Success(new SavedWorkBranch(adoId, branch, previous, moved));
+        return Outcome<SavedWorkBranch>.Success(new SavedWorkBranch(adoId, branch, previous, moved, await StoredBaseAsync(db, adoId, cancellation)));
     }
 
     // Why a field of the branch can't be set on this item: it is a child item, which works on the branch of the top of its parents.
@@ -90,7 +97,7 @@ public static class WorkBranches
     // The work item the branch belongs to: the top of the item's parents, the item itself when it has none.
     public static Task<BranchOwner?> OwnerAsync(PowerLoomDbContext db, int adoId, CancellationToken cancellation)
     {
-        return db.WorkItems.FromSqlRaw(TopOfParents, adoId, DepthLimit).AsNoTracking().Select(row => new BranchOwner(row.AdoId, row.Type, row.Title, row.WorkBranch, row.BranchType)).SingleOrDefaultAsync(cancellation);
+        return db.WorkItems.FromSqlRaw(TopOfParents, adoId, DepthLimit).AsNoTracking().Select(row => new BranchOwner(row.AdoId, row.Type, row.Title, row.WorkBranch, row.BranchType, row.Tags, row.WorkBaseBranch, row.WorkBaseAt)).SingleOrDefaultAsync(cancellation);
     }
 
     // One branch change or branch read at a time per top PBI, until the transaction ends.
@@ -119,6 +126,21 @@ public static class WorkBranches
         var descendants = await PbiChildren.DescendantIdsAsync(db, adoId, cancellation);
 
         return await db.WorkItems.AsNoTracking().Where(row => descendants.Contains(row.AdoId) && row.WorkBranch == branch).OrderBy(row => row.AdoId).Select(row => row.AdoId).ToListAsync(cancellation);
+    }
+
+    private static string? BaseProblem(string? workBase) => workBase is null ? null : WorkBases.NameProblem(workBase);
+
+    private static async Task SaveBaseAsync(PowerLoomDbContext db, int adoId, string? workBase, CancellationToken cancellation)
+    {
+        if (workBase is not null)
+        {
+            await WorkBases.SaveAsync(db, adoId, workBase, cancellation);
+        }
+    }
+
+    private static Task<string?> StoredBaseAsync(PowerLoomDbContext db, int adoId, CancellationToken cancellation)
+    {
+        return db.WorkItems.AsNoTracking().Where(row => row.AdoId == adoId).Select(row => row.WorkBaseBranch).SingleOrDefaultAsync(cancellation);
     }
 
     private static Task<string?> StoredAsync(PowerLoomDbContext db, int adoId, CancellationToken cancellation)

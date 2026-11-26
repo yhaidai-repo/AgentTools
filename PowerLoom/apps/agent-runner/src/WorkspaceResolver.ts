@@ -224,11 +224,14 @@ export class WorkspaceResolver {
     await unlockControlFiles(worktree);
     await this.options.sandboxPrep.repair(worktree);
     await this.releaseFinishedHold(worktree);
+    await this.repos.fetchBase(workspace.repo, workspace.baseBranch);
     await this.repos.openBranchWorktree(workspace.repo, workspace.baseBranch, workspace.branch, worktree);
 
     if (await this.followsRemote(workspace)) {
       await this.repos.followRemoteBranch(workspace.repo, workspace.branch, worktree);
     }
+
+    await this.warnOtherBase(workspace, worktree);
 
     if (workspace.gsd || sandboxedRunId !== null) {
       await this.requireBaseControlFiles(workspace, worktree);
@@ -304,6 +307,16 @@ export class WorkspaceResolver {
   // The CLI loads the project's `.claude` (settings, hooks, skills) and `.codex` from the worktree and runs them with its own rights: a branch that carries
   // changes to them (or a submodule) that its base does not have is not opened. The import of a run's branch refuses them too; this covers a branch that got
   // them any other way.
+  // A worktree kept from an earlier run may have been cut from another base (before a hot-fix's base was said, KI-024): the runner never moves its commits,
+  // so it says so for a person to set the branch again.
+  private async warnOtherBase(workspace: AgentWorkspace, worktree: string): Promise<void> {
+    if (await this.repos.isBasedOn(worktree, workspace.baseBranch)) {
+      return;
+    }
+
+    console.warn(`Branch ${workspace.branch} doesn't contain origin/${workspace.baseBranch}: it was cut from another base. Its commits are kept; to start it from ${workspace.baseBranch}, set the work branch again (pbi_saveBranch).`);
+  }
+
   private async requireBaseControlFiles(workspace: AgentWorkspace, worktree: string): Promise<void> {
     const changed = await this.repos.controlFilesChangedSince(worktree, workspace.baseBranch);
 

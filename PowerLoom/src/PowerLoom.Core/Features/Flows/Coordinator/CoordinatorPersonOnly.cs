@@ -1,5 +1,7 @@
 using System.Text.Json;
+using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks;
+using PowerLoom.Domain.Tasks.Forms;
 using PowerLoom.Features.Agents.RunOutputs;
 using PowerLoom.Persistence.Entities;
 
@@ -9,7 +11,7 @@ namespace PowerLoom.Features.Flows.Coordinator;
 // refused for, and a document to attach. The approval of a build of an unpushed branch is a decision, not a credential: the Coordinator
 // may give it, and only for its own execution (packages/agents isBuildApproved reads the close's actor). A proposal for a fact, known issue
 // or open question is the user's acceptance of knowledge and holds no work; a flow's worker approval is never asked on Auto. Both stay
-// with a person.
+// with a person. So does the question for a hot-fix's base branch (KI-024): taking a default there builds the work on a guessed release.
 public static class CoordinatorPersonOnly
 {
     private const string AccessRequestKey = "accessRequest";
@@ -26,7 +28,24 @@ public static class CoordinatorPersonOnly
         if (IsAccessRequest(item))
             return "it asks for access or a credential a tool was refused for: only a person can give it";
 
+        if (AsksBaseBranch(item))
+        {
+            return "it asks which branch a hot-fix is built from: only a person knows the release it targets";
+        }
+
         return ItemData.StringOf(item.Data, DocumentUrlKey) is null ? null : "it asks for a document only a person can attach";
+    }
+
+    private static bool AsksBaseBranch(LocalItem item)
+    {
+        if (!AnswerForms.Has(item.Data))
+        {
+            return false;
+        }
+
+        var form = AnswerForms.Read(item.Data);
+
+        return form.Ok && form.Value.Fields.Any(field => field.Id == WorkBases.BaseBranchField);
     }
 
     private static bool IsAccessRequest(LocalItem item)

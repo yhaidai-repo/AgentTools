@@ -3,6 +3,8 @@ using System.Text.Json;
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Api.Tests.Flows;
+using PowerLoom.Api.Tests.Probes;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Pbis.Models;
 using PowerLoom.Features.Agents.RunOutputs.Models;
@@ -11,6 +13,7 @@ using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
+using PowerLoom.Persistence.Reviews;
 
 namespace PowerLoom.Api.Tests.Pbis;
 
@@ -21,6 +24,10 @@ public sealed class WorkBranchTests(PowerLoomHost host)
 {
     private const string Pbi = "Product Backlog Item";
 
+    private readonly FlowTestAdo _ado = new();
+
+    private FakeAdoClientFactory Ado => host.Host.Services.GetRequiredService<FakeAdoClientFactory>();
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     [Fact]
@@ -28,9 +35,9 @@ public sealed class WorkBranchTests(PowerLoomHost host)
     {
         await SeedAsync(Item(781001, Pbi, "Export orders as CSV"), Item(781002, "Bug", "Crash when saving"));
 
-        Assert.Equal("feature/781001-export-orders-csv", await FirstUseAsync(781001));
-        Assert.Equal("bugfix/781002-crash-when-saving", await FirstUseAsync(781002));
-        Assert.Equal("feature/781001-export-orders-csv", await StoredAsync(781001));
+        Assert.Equal("feature/781001-Export-orders-CSV", await FirstUseAsync(781001));
+        Assert.Equal("bugfix/781002-Crash-when-saving", await FirstUseAsync(781002));
+        Assert.Equal("feature/781001-Export-orders-CSV", await StoredAsync(781001));
     }
 
     [Fact]
@@ -38,10 +45,10 @@ public sealed class WorkBranchTests(PowerLoomHost host)
     {
         await SeedAsync(Item(781010, Pbi, "Archive old orders"), Item(781011, "Bug", "Archive misses refunds", 781010), Item(781012, "Task", "Fix the refund query", 781011));
 
-        Assert.Equal("feature/781010-archive-old-orders", await FirstUseAsync(781012));
-        Assert.Equal("feature/781010-archive-old-orders", await StoredAsync(781010));
+        Assert.Equal("feature/781010-Archive-old-orders", await FirstUseAsync(781012));
+        Assert.Equal("feature/781010-Archive-old-orders", await StoredAsync(781010));
         Assert.Null(await StoredAsync(781011));
-        Assert.Equal("feature/781010-archive-old-orders", await FirstUseAsync(781011));
+        Assert.Equal("feature/781010-Archive-old-orders", await FirstUseAsync(781011));
     }
 
     [Fact]
@@ -64,7 +71,7 @@ public sealed class WorkBranchTests(PowerLoomHost host)
 
         var branches = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => FirstUseAsync(781030)));
 
-        Assert.All(branches, branch => Assert.Equal("feature/781030-parallel-runs", branch));
+        Assert.All(branches, branch => Assert.Equal("feature/781030-Parallel-runs", branch));
     }
 
     [Fact]
@@ -124,7 +131,7 @@ public sealed class WorkBranchTests(PowerLoomHost host)
         await using (var reading = await runDb.Database.BeginTransactionAsync())
         {
             await SeedRunningAsync(781110);
-            await WorkBranches.StoreFirstAsync(runDb, 781110, CancellationToken.None);
+            await WorkBranches.StoreFirstAsync(runDb, 781110, (_, _, _) => Task.FromResult<string?>(null), CancellationToken.None);
 
             var save = host.Host.Scenario(scenario =>
             {
@@ -184,10 +191,176 @@ public sealed class WorkBranchTests(PowerLoomHost host)
 
         Assert.Equal("improvement", fresh.BranchType);
         Assert.Equal(["branchType"], fresh.Changed);
-        Assert.Equal("improvement/781050-not-run-yet", await FirstUseAsync(781050));
+        Assert.Equal("improvement/781050-Not-run-yet", await FirstUseAsync(781050));
         Assert.Equal("bugfix", named.BranchType);
         Assert.Empty(again.Changed);
         Assert.Equal("feature/781051-already-named", await StoredAsync(781051));
+    }
+
+    [Fact]
+    public async Task A_normal_pbi_starts_from_the_repo_base_with_nothing_to_ask()
+    {
+        await SeedAsync(Item(781120, Pbi, "Export invoices", tags: "Backend"));
+
+        var place = await FirstUsePlaceAsync(781120);
+
+        Assert.Equal(("feature/781120-Export-invoices", null, null), (Text(place, "branch"), Text(place, "base"), Text(place, "baseQuestion")));
+        Assert.Null(await StoredBaseAsync(781120));
+    }
+
+    [Fact]
+    public async Task A_hot_fix_with_an_answered_base_starts_from_it_and_stores_it_for_the_pbi_and_its_child_items()
+    {
+        await SeedAsync(Item(781130, Pbi, "Fix eligibility totals", tags: "hot-fix; Backend"), Item(781131, "Bug", "Totals off", 781130));
+        await SeedQuestionAsync("Q-781131-001", 781131, ItemStatus.Answered, """{"answer":{"values":{"baseBranch":" origin/Production/7.267 ","scriptFolder":"7-267-1"},"by":"user"}}""");
+
+        var place = await FirstUsePlaceAsync(781130);
+
+        Assert.Equal(("Production/7.267", null), (Text(place, "base"), Text(place, "baseQuestion")));
+        Assert.Equal("Production/7.267", await StoredBaseAsync(781130));
+        Assert.Equal("Production/7.267", await StoredBaseAsync(781131));
+        Assert.Equal("Production/7.267", Text(await FirstUsePlaceAsync(781131), "base"));
+    }
+
+    [Fact]
+    public async Task A_child_of_a_hot_fix_without_an_answered_base_gets_a_question_for_a_person_and_no_base()
+    {
+        await SeedAsync(Item(781140, Pbi, "Fix the export", tags: "Hotfix"), Item(781141, "Bug", "Export drops rows", 781140, tags: "QA"));
+        await SeedQuestionAsync("Q-781140-001", 781140, ItemStatus.Answered, """{"answer":{"values":{},"comment":"This should be done from the production branch it is hotfix","by":"user"}}""");
+        await SeedQuestionAsync("Q-781140-002", 781140, ItemStatus.Open, """{"form":{"fields":[{"id":"baseBranch","label":"Base","kind":"text","required":true}]}}""");
+
+        var place = await FirstUsePlaceAsync(781141);
+
+        Assert.Null(Text(place, "base"));
+        Assert.Contains("PBI-781140 is a hot-fix", Text(place, "baseQuestion"));
+        Assert.Contains("DB script folder", Text(place, "baseQuestion"));
+        Assert.Null(await StoredBaseAsync(781140));
+    }
+
+    [Fact]
+    public async Task Only_the_hot_fix_spellings_the_skill_lists_count()
+    {
+        await SeedAsync(Item(781145, Pbi, "Fix the label", tags: "hot fix; hotfixes"));
+
+        Assert.Null(Text(await FirstUsePlaceAsync(781145), "baseQuestion"));
+    }
+
+    [Fact]
+    public async Task A_later_answer_replaces_the_base_an_earlier_one_named()
+    {
+        await SeedAsync(Item(781150, Pbi, "Fix the claim", tags: "hot-fix"));
+        await SeedQuestionAsync("Q-781150-001", 781150, ItemStatus.Answered, """{"answer":{"values":{"baseBranch":"release/26-7"},"by":"user"}}""", DateTime.UtcNow.AddHours(-2));
+
+        Assert.Equal("release/26-7", Text(await FirstUsePlaceAsync(781150), "base"));
+
+        await SeedQuestionAsync("Q-781150-002", 781150, ItemStatus.Done, """{"answer":{"values":{"baseBranch":"Production/7.267"},"by":"user"}}""", DateTime.UtcNow.AddHours(-1));
+
+        Assert.Equal("Production/7.267", Text(await FirstUsePlaceAsync(781150), "base"));
+        Assert.Equal("Production/7.267", await StoredBaseAsync(781150));
+    }
+
+    [Fact]
+    public async Task A_person_sets_or_clears_the_base_with_the_branch_and_earlier_answers_no_longer_count()
+    {
+        await SeedAsync(Item(781155, Pbi, "Fix the totals", branch: "bugfix/781155-Fix-totals", tags: "hot-fix"));
+        await SeedQuestionAsync("Q-781155-001", 781155, ItemStatus.Answered, """{"answer":{"values":{"baseBranch":"release/26-7"},"by":"user"}}""", DateTime.UtcNow.AddHours(-1));
+
+        var set = await SaveBranchAsync(781155, "bugfix/781155-Fix-totals", "origin/Production/7.267");
+
+        Assert.Equal("Production/7.267", set.Base);
+        Assert.Equal("Production/7.267", Text(await FirstUsePlaceAsync(781155), "base"));
+
+        var cleared = await SaveBranchAsync(781155, "bugfix/781155-Fix-totals", "");
+
+        Assert.Null(cleared.Base);
+        Assert.Contains("is a hot-fix", Text(await FirstUsePlaceAsync(781155), "baseQuestion"));
+        await RefuseBranchAsync(781155, "bugfix/781155-Fix-totals", HttpStatusCode.BadRequest, "release 26");
+    }
+
+    [Fact]
+    public async Task A_base_its_azure_devops_repo_lacks_is_refused_when_set_and_asked_again_when_answered()
+    {
+        await SeedAsync(Item(781190, Pbi, "Fix the invoices", branch: "bugfix/781190-Fix-invoices", tags: "hot-fix"));
+        await SeedAdoRepoAsync(781190, "r-781190", "PVS");
+        Ado.Client.BranchHeads["r-781190:Production/7.267"] = "abc";
+        await DbAsync(async db =>
+        {
+            await _ado.EnableAsync(db);
+
+            return 0;
+        });
+
+        try
+        {
+            var refused = await RefuseBranchAsync(781190, "bugfix/781190-Fix-invoices", HttpStatusCode.BadRequest, "release/26-7");
+            var patched = await PatchAsync(781190, new PbiPatch(Base: "Production/7.267"));
+
+            await SeedQuestionAsync("Q-781190-001", 781190, ItemStatus.Answered, """{"answer":{"values":{"baseBranch":"release/26-9"},"by":"user"}}""");
+
+            var asked = await FirstUsePlaceAsync(781190);
+
+            Assert.Contains("release/26-7 isn't a branch of PVS", refused);
+            Assert.Equal("Production/7.267", patched.Base);
+            Assert.Equal(["base"], patched.Changed);
+            Assert.Contains("release/26-9 isn't a branch of PVS", Text(asked, "baseQuestion"));
+            Assert.Equal("Production/7.267", await StoredBaseAsync(781190));
+        }
+        finally
+        {
+            await DbAsync(async db =>
+            {
+                await _ado.RestoreAsync(db);
+
+                return 0;
+            });
+        }
+    }
+
+    [Fact]
+    public async Task Pbi_update_sets_and_clears_the_base_without_the_branch_and_not_on_a_child()
+    {
+        await SeedAsync(Item(781195, Pbi, "Fix the labels", branch: "bugfix/781195-Fix-labels"), Item(781196, "Bug", "Label cut", 781195));
+
+        var set = await PatchAsync(781195, new PbiPatch(Base: "origin/release/26-7"));
+        var cleared = await PatchAsync(781195, new PbiPatch(Base: ""));
+        var child = await RefusePatchAsync(781196, new PbiPatch(Base: "release/26-7"), HttpStatusCode.BadRequest);
+
+        Assert.Equal("release/26-7", set.Base);
+        Assert.Null(cleared.Base);
+        Assert.Null(await StoredBaseAsync(781195));
+        Assert.Contains("PBI-781195", child);
+    }
+
+    [Fact]
+    public async Task A_pull_request_branch_in_the_titles_case_can_be_set_as_it_is()
+    {
+        await SeedAsync(Item(781160, Pbi, "Admin area free trial", branch: "feature/781160-admin-area-free-trial"));
+
+        var saved = await SaveBranchAsync(781160, "feature/781160-Admin-Area-Facility-Free-Trial");
+
+        Assert.Equal("feature/781160-Admin-Area-Facility-Free-Trial", saved.Branch);
+        Assert.Equal("feature/781160-Admin-Area-Facility-Free-Trial", await FirstUseAsync(781160));
+    }
+
+    [Fact]
+    public async Task The_active_pull_requests_of_the_pbi_and_its_child_items_are_answered_with_their_repo_and_source_branch()
+    {
+        await SeedAsync(Item(781170, Pbi, "Admin area free trial"), Item(781171, "Bug", "Trial ends early", 781170));
+        await SeedPullRequestAsync(781171, 6491, "refs/heads/feature/781170-Admin-Area-Facility-Free-Trial");
+
+        var pullRequests = (await FirstUsePlaceAsync(781170)).GetProperty("pullRequests");
+
+        Assert.Equal(1, pullRequests.GetArrayLength());
+        Assert.Equal((6491, "PVS", "feature/781170-Admin-Area-Facility-Free-Trial"), (pullRequests[0].GetProperty("id").GetInt32(), Text(pullRequests[0], "repoName"), Text(pullRequests[0], "branch")));
+    }
+
+    [Fact]
+    public async Task A_closed_pull_request_is_not_answered()
+    {
+        await SeedAsync(Item(781180, Pbi, "Closed review"));
+        await SeedPullRequestAsync(781180, 6492, "refs/heads/feature/781180-Other", isListed: false);
+
+        Assert.Equal(0, (await FirstUsePlaceAsync(781180)).GetProperty("pullRequests").GetArrayLength());
     }
 
     [Fact]
@@ -200,31 +373,40 @@ public sealed class WorkBranchTests(PowerLoomHost host)
         await RefusePatchAsync(789999, new PbiPatch(BranchType: "bugfix"), HttpStatusCode.NotFound);
     }
 
-    private static WorkItem Item(int adoId, string type, string title, int? parentId = null, string? branch = null)
+    private static WorkItem Item(int adoId, string type, string title, int? parentId = null, string? branch = null, string? tags = null)
     {
-        return new WorkItem { AdoId = adoId, Vault = PowerLoomHost.Vault, Type = type, Title = title, ParentId = parentId, WorkBranch = branch, AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.New, SyncedAt = DateTime.UtcNow };
+        return new WorkItem { AdoId = adoId, Vault = PowerLoomHost.Vault, Type = type, Title = title, ParentId = parentId, WorkBranch = branch, Tags = tags, AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.New, SyncedAt = DateTime.UtcNow };
     }
 
     private async Task<string> FirstUseAsync(int adoId)
     {
+        var place = await FirstUsePlaceAsync(adoId);
+
+        return place.GetProperty("branch").GetString()!;
+    }
+
+    private async Task<JsonElement> FirstUsePlaceAsync(int adoId)
+    {
         var request = new RunOutputsRequest(null, null, [new RunOutput("work-branch", JsonSerializer.SerializeToElement(new { adoId }, Json))]);
         var response = await host.Host.Scenario(scenario => scenario.Post.Json(request).ToUrl("/api/runs/0/outputs"));
 
-        return response.ReadAsJson<RunOutputsResult>()!.Results[0].GetProperty("branch").GetString()!;
+        return response.ReadAsJson<RunOutputsResult>()!.Results[0];
     }
 
-    private async Task<SavedWorkBranch> SaveBranchAsync(int adoId, string branch)
+    private static string? Text(JsonElement place, string property) => place.GetProperty(property).GetString();
+
+    private async Task<SavedWorkBranch> SaveBranchAsync(int adoId, string branch, string? workBase = null)
     {
-        var response = await host.Host.Scenario(scenario => scenario.Put.Json(new SaveWorkBranchRequest(branch)).ToUrl($"/api/pbis/{adoId}/work-branch"));
+        var response = await host.Host.Scenario(scenario => scenario.Put.Json(new SaveWorkBranchRequest(branch, workBase)).ToUrl($"/api/pbis/{adoId}/work-branch"));
 
         return response.ReadAsJson<SavedWorkBranch>()!;
     }
 
-    private async Task<string> RefuseBranchAsync(int adoId, string branch, HttpStatusCode status)
+    private async Task<string> RefuseBranchAsync(int adoId, string branch, HttpStatusCode status, string? workBase = null)
     {
         var response = await host.Host.Scenario(scenario =>
         {
-            scenario.Put.Json(new SaveWorkBranchRequest(branch)).ToUrl($"/api/pbis/{adoId}/work-branch");
+            scenario.Put.Json(new SaveWorkBranchRequest(branch, workBase)).ToUrl($"/api/pbis/{adoId}/work-branch");
             scenario.StatusCodeShouldBe(status);
         });
 
@@ -259,6 +441,37 @@ public sealed class WorkBranchTests(PowerLoomHost host)
         });
     }
 
+    private Task<int> SeedQuestionAsync(string id, int adoId, ItemStatus status, string data, DateTime? answeredAt = null)
+    {
+        return DbAsync(db =>
+        {
+            db.LocalItems.Add(new LocalItem { Id = id, Kind = ItemKinds.Question, PbiId = adoId, Vault = PowerLoomHost.Vault, Title = "Which branch?", Status = status, Assignee = "user", HeldBy = "[]", Data = data, ClosedAt = answeredAt ?? DateTime.UtcNow });
+
+            return db.SaveChangesAsync();
+        });
+    }
+
+    private Task<int> SeedAdoRepoAsync(int adoId, string repoId, string name)
+    {
+        return DbAsync(db =>
+        {
+            db.Repos.Add(new Repo { Id = repoId, AdoProject = "Test", Name = name, RemoteUrl = "https://x", Vault = PowerLoomHost.Vault, Kind = RepoKind.Ado });
+            db.PbiRepos.Add(new PbiRepo { PbiId = adoId, RepoId = repoId, Source = RepoSource.UserConfirmed });
+
+            return db.SaveChangesAsync();
+        });
+    }
+
+    private Task<int> SeedPullRequestAsync(int adoId, int prId, string sourceRef, bool isListed = true)
+    {
+        return DbAsync(db =>
+        {
+            db.PullRequests.Add(new PullRequest { Id = prId, Vault = PowerLoomHost.Vault, RepoId = "r", RepoName = "PVS", Title = "Free trial", SourceRef = sourceRef, TargetRef = "refs/heads/development", SourceCommit = "c1", WorkItemIds = $"[{adoId}]", Url = "https://x", IsListed = isListed, Iteration = 1, Origin = PullRequestOrigin.Sync, SyncedAt = DateTime.UtcNow });
+
+            return db.SaveChangesAsync();
+        });
+    }
+
     private Task<int> SeedRunningAsync(int adoId)
     {
         return DbAsync(db =>
@@ -267,6 +480,11 @@ public sealed class WorkBranchTests(PowerLoomHost host)
 
             return db.SaveChangesAsync();
         });
+    }
+
+    private Task<string?> StoredBaseAsync(int adoId)
+    {
+        return DbAsync(db => db.WorkItems.AsNoTracking().Where(row => row.AdoId == adoId).Select(row => row.WorkBaseBranch).SingleAsync());
     }
 
     private Task<string?> StoredAsync(int adoId)

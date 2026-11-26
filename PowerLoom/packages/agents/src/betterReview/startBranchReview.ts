@@ -15,7 +15,7 @@ type ItemRow = typeof localItem.$inferSelect;
 // Re-run reviews the same row. Returns why the review can't start, or null once the task names its review (PowerLoom wrote it on the task).
 export async function startBranchReview(context: TaskContext, task: ItemRow, fetcher?: typeof fetch): Promise<string | null> {
   const { deps } = context;
-  const found = await branchReviewPlaceOf(deps.db, task, await pcCheckoutBranchOf(context, task));
+  const found = await branchReviewPlaceOf(deps, task, await pcCheckoutBranchOf(context, task));
 
   if (found.place === null) {
     return found.problem;

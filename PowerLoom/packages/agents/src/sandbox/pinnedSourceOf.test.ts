@@ -13,6 +13,7 @@ function depsWith(task: unknown[], note?: string, events: string[] = []): AgentD
   const refs = { resolve: async () => ({ ref: "b", commit: SHA, ...(note ? { note } : {}) }) };
   const repoCache = {
     refs,
+    remoteHasBranch: async () => false,
     acquire: async () => events.push("acquire"),
     release: () => events.push("release"),
     checkoutCommit: async () => events.push("checkout"),

@@ -65,6 +65,7 @@ public sealed class CoordinatorCapsTests
     [InlineData("""{"workerApproval":{"executionId":"FX-1","nodeId":"lead","workerId":"reviewer"}}""", "only a person answers it")]
     [InlineData("""{"accessRequest":{"kind":"sql","resource":"Orders DB"}}""", "access or a credential")]
     [InlineData("""{"url":"https://example.test/spec.pdf"}""", "a document only a person can attach")]
+    [InlineData("""{"form":{"fields":[{"id":"baseBranch","label":"Base","kind":"text","required":true,"default":"release/26-7"}]}}""", "which branch a hot-fix is built from")]
     public void What_no_agent_can_act_on_stays_for_a_person(string data, string reason)
     {
         Assert.Contains(reason, CoordinatorPersonOnly.ReasonOf(ItemWith(data)));

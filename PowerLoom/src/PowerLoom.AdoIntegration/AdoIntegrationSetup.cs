@@ -31,6 +31,7 @@ public static class AdoIntegrationSetup
         builder.Services.AddScoped<DiscussionSync>();
         builder.Services.AddScoped<PullRequestSync>();
         builder.Services.AddScoped<IPullRequestHeads, PullRequestHeads>();
+        builder.Services.AddScoped<IRemoteBranches, Features.RemoteBranches.AdoRemoteBranches>();
         builder.Services.AddScoped<BugReferences>();
         builder.Services.AddScoped<CommentWorkItemLinker>();
         builder.Services.AddScoped<LinkedWorkItemFetcher>();

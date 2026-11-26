@@ -73,11 +73,18 @@ describe("workWorkspace", () => {
     const repo = { name: "shop", remoteUrl: "https://example.invalid/shop", defaultBranch: "main" };
     const target = { kind: "pbi", pbi: { adoId: 41 }, branch: "improvement/41-totals" } as unknown as WorkTarget;
 
-    const workspace = workWorkspace(repo, target, planningSeed("ctx", NO_COMMANDS, "anthropic"));
+    const workspace = workWorkspace(repo, target, planningSeed("ctx", NO_COMMANDS, "anthropic"), "main");
 
     assert.equal(workspace.branch, "improvement/41-totals");
     assert.equal(workspace.baseBranch, "main");
     assert.equal(workspace.followsPushedBranch, true);
+  });
+
+  it("starts the branch from the base it is given (workBaseBranch)", () => {
+    const repo = { name: "pvs", remoteUrl: "https://example.invalid/pvs", defaultBranch: "development" };
+    const target = { kind: "pbi", pbi: { adoId: 41 }, branch: "bugfix/41-fix" } as unknown as WorkTarget;
+
+    assert.equal(workWorkspace(repo, target, planningSeed("ctx", NO_COMMANDS, "anthropic"), "Production/7.267").baseBranch, "Production/7.267");
   });
 });
 
@@ -88,6 +95,22 @@ describe("workspaceBlock", () => {
     assert.match(block, /Repo: shop\nBranch: powerloom\/pbi-41 \(from main\)/);
     assert.ok(block.includes(WORKTREE_SHELL_CONTRACT));
     assert.match(workspaceBlock(null), /no enabled repo/);
+  });
+
+  it("tells the agent PowerLoom asked a person for a hot-fix's base and the run ends blocked, asking nothing itself", () => {
+    const block = workspaceBlock(null, "PBI", { kind: "base-question", reason: "PBI-41 is a hot-fix, and no answered question names the branch it is built from." }, "Q-41-006");
+
+    assert.match(block, /PBI-41 is a hot-fix/);
+    assert.match(block, /PowerLoom asked a person in Q-41-006/);
+    assert.match(block, /hand off no other question about the base/);
+    assert.match(block, /Never record a base as an assumption/);
+  });
+
+  it("tells the agent to end the run blocked when the PBI's pull request comes from another branch", () => {
+    const block = workspaceBlock(null, "PBI", { kind: "pull-request", reason: "The work branch feature/41-fix isn't the source branch of PR 6491." });
+
+    assert.match(block, /PR 6491/);
+    assert.match(block, /write_result, status blocked/);
   });
 });
 

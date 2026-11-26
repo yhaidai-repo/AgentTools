@@ -186,6 +186,39 @@ export class RepoCache {
     await this.checkoutNewBranch(repo, start, branch, path);
   }
 
+  /** Fetches the remote's `base` into `origin/<base>`: the clone is single-branch, so a base other than the repo's default (a hot-fix's release branch)
+   *  is there only once fetched, and the checks against it (control files, the base's own files) need it even when the work branch already exists.
+   *  A base the remote doesn't have is refused with a reason a person can act on. Acquire the repo first. */
+  async fetchBase(repo: RepoRef, base: string): Promise<void> {
+    if (!(await this.hasRemoteBranch(repo, base))) {
+      throw new Error(`The base branch ${base} is not on the remote of ${repo.name}: correct the PBI's base (pbi_saveBranch, or answer its base-branch question again), then run again. Nothing was changed.`);
+    }
+
+    await this.git(["fetch", "origin", `+refs/heads/${base}:refs/remotes/origin/${base}`], this.path(repo), true);
+  }
+
+  /** Whether the repo's remote has the branch, asked at its URL, so it needs no clone (choosing a base before the repo is acquired). Only "ref not
+   *  found" is false; a remote that can't be asked throws, so a base is never picked by mistake. */
+  async remoteHasBranch(repo: RepoRef, branch: string): Promise<boolean> {
+    try {
+      await this.git(["ls-remote", "--exit-code", "--heads", repo.remoteUrl, `refs/heads/${branch}`], undefined, true);
+
+      return true;
+    } catch (error) {
+      if (String(error).includes("exit code 2:")) {
+        return false;
+      }
+
+      throw new Error(`Could not ask the remote of ${repo.name} whether it has branch ${branch}: ${(error as Error).message}`);
+    }
+  }
+
+  /** Whether the worktree's branch contains `origin/<base>`: false for a branch cut from another base (an earlier run's, before the PBI's base was said).
+   *  Fetch the base first. */
+  isBasedOn(worktree: string, base: string): Promise<boolean> {
+    return this.isAncestor(`refs/remotes/origin/${base}`, "HEAD", worktree);
+  }
+
   /** Whether the remote has the branch. Only "ref not found" (ls-remote exit code 2) is false; a remote that can't be asked
    *  (network, auth, timeout) throws, so a work branch is never started from the base by mistake. Acquire the repo first. */
   async hasRemoteBranch(repo: RepoRef, branch: string): Promise<boolean> {
