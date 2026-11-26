@@ -94,6 +94,7 @@ export class AgentDepsFactory {
       docsExclude: env.docsExclude,
       skillFolders: env.skillFolders,
       repoCacheRoot: env.repoCacheRoot,
+      pcCheckouts: env.pcCheckouts,
       captureRules,
       vaults: { root: env.vaultsRoot, writer: (vault: string) => docsVaultOf(`${env.vaultsRoot}/${vault}`, vault, env.powerloomUrl) },
       accessLog: new DataAccessLog(db),

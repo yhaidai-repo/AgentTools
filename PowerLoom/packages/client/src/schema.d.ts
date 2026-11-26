@@ -3478,6 +3478,7 @@ export interface components {
             flowId?: null | string;
             model?: null | string;
             effort?: null | string;
+            pcCheckout?: null | string;
         };
         CreateWwwRecordRequest: {
             title: string;

@@ -29,6 +29,8 @@ import type { RunSandboxHandle } from "../sandbox/RunSandboxHandle";
 import type { RunWorktreeSlot } from "../sandbox/models/RunWorktreeSlot";
 import type { SandboxAccess } from "../sandbox/models/SandboxAccess";
 import type { WebSearchAccess } from "../webSearch/models/WebSearchAccess";
+import type { PcCheckoutsHost } from "../pcCheckouts/models/PcCheckoutsHost";
+import type { WorktreeLeases } from "../WorktreeLeases";
 
 export interface AgentDeps {
   db: PowerLoomDb;
@@ -50,6 +52,10 @@ export interface AgentDeps {
   /** VaultCapture rules; null when the module is not available (then agents get no vault_capture tool). */
   captureRules: CaptureRules | null;
   repoCacheRoot: string;
+  /** The PC's repos folder, read-only, for Read PC checkouts (REPOS_HOST_ROOT and its mount); null or absent where it isn't set: no checkout on the PC is read. */
+  pcCheckouts?: PcCheckoutsHost | null;
+  /** The runner's leases on the branches' worktrees: a snapshot of a worktree's uncommitted edits is taken under one. Absent in a chat session: no worktree's edits are read. */
+  worktreeLeases?: WorktreeLeases;
   /** The run's vault, writable, for the tech-writer; null where PowerLoom may not write it. */
   docsVault: DocsVault | null;
   /** The run's vault's folder name: findings and the Vault page's note writes are about it. */

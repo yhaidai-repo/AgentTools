@@ -383,6 +383,7 @@ export type { AddedLocalReview } from "./models/AddedLocalReview";
 export type { RepoSummary } from "./models/RepoSummary";
 export type { AddedVault } from "./models/AddedVault";
 export type { HostFolder } from "./models/HostFolder";
+export { containerPathOf } from "./hostPaths";
 export type { PbiWorkPort } from "./models/PbiWorkPort";
 export type { TaskWorkPort } from "./models/TaskWorkPort";
 export type { QueuedReview } from "./models/QueuedReview";

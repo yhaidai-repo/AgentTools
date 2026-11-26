@@ -20,6 +20,7 @@ const FS_WRITERS: Record<string, string> = {
   "PowerLoom/packages/agents/src/DocUsageLog.ts": "telemetry: the doc-usage log (.usage/usage.jsonl in a vault), accepted as direct in the plan",
   "PowerLoom/packages/agents/src/codex/": "the Codex home of a run (auth file): no vault",
   "PowerLoom/packages/agents/src/github/": "a GitHub workspace's repo checkout: no vault",
+  "PowerLoom/packages/agents/src/pcCheckouts/pcCheckoutFixture.ts": "the PC checkout tests' temp git repos: no vault",
   "PowerLoom/packages/agents/src/review/": "review checkouts of a repo: no vault",
   "PowerLoom/packages/agents/src/reviewChecks/": "review check checkouts of a repo: no vault",
   "PowerLoom/packages/agents/src/sandbox/": "repo snapshots and run branches handed to the sandbox: no vault",

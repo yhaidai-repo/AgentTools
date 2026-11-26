@@ -5,35 +5,63 @@ import { isBuildApproved } from "./buildApproval";
 import { askForBuildApproval } from "./buildApprovalTask";
 import type { SourcesPlan } from "./models/SourcesPlan";
 import type { UnpushedBranch } from "./models/UnpushedBranch";
+import type { LocalChanges } from "./models/LocalChanges";
+import { localChangesAmong, taskPcCheckoutOf } from "./localChanges";
 import { candidateRepos, unpushedAmong } from "./unpushedBranches";
+import type { CatalogRepoRef } from "../repos/agentRepos";
 
 const SHOWN_FILES = 8;
 
 /** What start_stack does about `branch` before it takes a lease or starts anything: nothing when no repo has it only in the runner's clone; refuses (with the reason and what a person does) while the
  *  vault's setting is off or while the branch changes control or build files no person approved; otherwise the branches to import. The repos are held while they are looked at, and a failure to look
- *  (offline, a fetch refused) is a refusal too, never an exception. Without a branch or a database there is nothing to plan. */
-export async function planSources(deps: AgentDeps, access: DevHubAccess, context: OutsideAccessContext, branch: string | undefined): Promise<SourcesPlan> {
+ *  (offline, a fetch refused) is a refusal too, never an exception. Without a branch or a database there is nothing to plan. With Read PC checkouts ticked
+ *  (`readsPcCheckouts`), uncommitted edits and the PC checkout the task names count too (localChangesAmong); a task that names one is refused without it. */
+export async function planSources(deps: AgentDeps, access: DevHubAccess, context: OutsideAccessContext, branch: string | undefined, readsPcCheckouts = false): Promise<SourcesPlan> {
   if (!branch || !deps.db || !deps.repoCache) {
     return { kind: "none" };
   }
 
   try {
-    return await planHeld(deps, access, context, branch);
+    return await planHeld(deps, access, context, branch, readsPcCheckouts);
   } catch (error) {
     return refused(`${branch} could not be checked for a build on this PC: ${(error as Error).message.replace(/\.$/, "")}.`);
   }
 }
 
-async function planHeld(deps: AgentDeps, access: DevHubAccess, context: OutsideAccessContext, branch: string): Promise<SourcesPlan> {
+async function planHeld(deps: AgentDeps, access: DevHubAccess, context: OutsideAccessContext, branch: string, readsPcCheckouts: boolean): Promise<SourcesPlan> {
+  const pcCheckout = await taskPcCheckoutOf(deps, context);
+
+  if (pcCheckout !== null && !readsPcCheckouts) {
+    return refused(`This task names a checkout on this PC (${pcCheckout}), and this agent may not read PC checkouts. A person ticks 'Read PC checkouts' in its Config, then Re-runs.`);
+  }
+
   const repos = await candidateRepos(deps, context);
 
   await deps.repoCache.acquire(repos);
 
   try {
-    return await planFor(deps, access, context, await unpushedAmong(deps, context, repos, branch));
+    const changes = await branchesToSend(deps, context, repos, branch, readsPcCheckouts ? { pcCheckout } : null);
+
+    return withLocalChanges(await planFor(deps, access, context, changes.branches), changes);
   } finally {
     deps.repoCache.release(repos);
   }
+}
+
+// Without Read PC checkouts only branches the runner alone has are sent, as before.
+async function branchesToSend(deps: AgentDeps, context: OutsideAccessContext, repos: CatalogRepoRef[], branch: string, pc: { pcCheckout: string | null } | null): Promise<LocalChanges> {
+  return pc === null ? { branches: await unpushedAmong(deps, context, repos, branch), checkouts: [], notes: [] } : localChangesAmong(deps, context, repos, branch, pc.pcCheckout);
+}
+
+function withLocalChanges(plan: SourcesPlan, changes: LocalChanges): SourcesPlan {
+  if (plan.kind === "refused") {
+    return plan;
+  }
+
+  const notes = changes.notes.length > 0 ? { notes: changes.notes } : {};
+  const checkouts = changes.checkouts.length > 0 ? { checkouts: changes.checkouts } : {};
+
+  return { ...plan, ...notes, ...checkouts };
 }
 
 /** The plan for branches already found to be only in the runner's clone. */

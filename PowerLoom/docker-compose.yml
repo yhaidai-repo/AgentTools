@@ -61,6 +61,8 @@ services:
       CONFLUENCE_API_TOKEN: ${CONFLUENCE_API_TOKEN:-}
       CONFLUENCE_SITE: ${CONFLUENCE_SITE:-}
       REPO_CACHE_ROOT: /repo-cache
+      # The PC path of the /repos mount below: Read PC checkouts (Better Review, Autotest) reads a checkout the task names by its PC path through it, read-only.
+      REPOS_HOST_ROOT: ${REPOS_ROOT:-}
       DOCS_EXCLUDE: ${DOCS_EXCLUDE:-}  # folders of a vault hidden from agents
       BACKLOG_MOUNT: /vault
       SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevSecrets/skills

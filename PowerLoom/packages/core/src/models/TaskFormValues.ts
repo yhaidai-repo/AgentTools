@@ -16,4 +16,6 @@ export interface TaskFormValues {
   approval?: ApprovalMode;
   /** The model chosen in the Model select; empty or left out: the agent's own. */
   model?: string;
+  /** The PC checkout typed in; empty or left out: none. */
+  pcCheckout?: string;
 }

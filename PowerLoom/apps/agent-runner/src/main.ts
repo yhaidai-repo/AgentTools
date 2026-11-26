@@ -119,7 +119,7 @@ async function runAndReport(job: AgentRunJob, stop: AbortSignal): Promise<void> 
       repoCache = runDeps.repoCache;
       const runtimes = workspaceRuntimes(runDeps.runtimes, workspaceResolver(runDeps, runWorktree, runShellRoute, stop, runSandbox));
       const pinned = await pinnedSourceOrNone(runDeps, job);
-      const result = await runAgentTask({ ...runDeps, runtimes, runWorktree, runShellRoute, runSandbox, runBuildLog: { runs: [], restores: [] }, runPinnedSource: pinned, stop, devHubLeases, agentSessionSlots: { takeSlot: () => server.takeSessionSlot() } }, job).finally(() => pinned?.dispose());
+      const result = await runAgentTask({ ...runDeps, runtimes, runWorktree, runShellRoute, runSandbox, runBuildLog: { runs: [], restores: [] }, runPinnedSource: pinned, stop, devHubLeases, worktreeLeases, agentSessionSlots: { takeSlot: () => server.takeSessionSlot() } }, job).finally(() => pinned?.dispose());
       return result ? { runId: result.runId, outcome: result.outcome, error: result.error ?? null } : null;
     },
     cleanups: [

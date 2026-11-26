@@ -8714,6 +8714,12 @@
               "null",
               "string"
             ]
+          },
+          "pcCheckout": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

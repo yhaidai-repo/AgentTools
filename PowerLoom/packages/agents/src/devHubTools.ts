@@ -13,6 +13,7 @@ import { defineOutsideTool } from "./outsideAccess";
 import { acquireDevHub } from "./devHubLease";
 import { DEV_HUB_SOURCES } from "./devHubSources/devHubSources";
 import type { DevHubSources } from "./devHubSources/models/DevHubSources";
+import { readPcCheckoutsGranted } from "./pcCheckouts/readPcCheckoutsGrant";
 
 // "localStack": the stored key from before the rename to DevHub (2026-10-14): agents' saved switches keep working.
 export const DEVHUB_INTEGRATION = "localStack";
@@ -49,7 +50,7 @@ export function createDevHubTools(deps: AgentDeps, agent: AgentDefinition, conte
 
   return [
     listServicesTool(deps, context, access),
-    startStackTool(deps, context, access, owner, agent.limits.timeoutMinutes + TTL_MARGIN_MINUTES, sources),
+    startStackTool(deps, context, access, owner, agent.limits.timeoutMinutes + TTL_MARGIN_MINUTES, sources, readPcCheckoutsGranted(agent)),
     stackStatusTool(deps, context, access, owner),
     stackLogsTool(deps, context, access),
     stopStackTool(deps, context, access, owner),
@@ -110,7 +111,7 @@ const CONFIG_INPUT = z.record(z.string().min(1), z.object({
 
 const PROFILE_INPUT = z.string().trim().min(1).optional().describe("The values profile the stack's other dependencies come from: one DevHub reports, e.g. dev or local-db. Leave it out for dev (the shared Azure dev environment, with its dev SQL). Use local-db when the demo or test must run on the local copy of the SQL database, the one the vault's Local SQL (sql_execute) changes, e.g. to see data you seeded there; the services of the stack then read and write that copy, not dev SQL. The profile is checked against the ones DevHub reports before anything starts");
 
-function startStackTool(deps: AgentDeps, context: OutsideAccessContext, access: DevHubAccess, owner: string, ttlMinutes: number, sources: DevHubSources) {
+function startStackTool(deps: AgentDeps, context: OutsideAccessContext, access: DevHubAccess, owner: string, ttlMinutes: number, sources: DevHubSources, readsPcCheckouts: boolean) {
   return defineOutsideTool(deps.outside, context, {
     name: "start_stack",
     annotations: { readOnly: false },
@@ -131,7 +132,7 @@ function startStackTool(deps: AgentDeps, context: OutsideAccessContext, access: 
         return unknown;
       }
 
-      const plan = await sources.plan(deps, access, context, input.branch);
+      const plan = await sources.plan(deps, access, context, input.branch, readsPcCheckouts);
 
       if (plan.kind === "refused") {
         return plan.result;
@@ -155,9 +156,14 @@ function startStackTool(deps: AgentDeps, context: OutsideAccessContext, access: 
         return failure(started);
       }
 
-      return waitResult(await waitForStack(() => access.client.status(), { timeoutMs: START_WAIT_MS, pollMs: POLL_MS }));
+      return withPlanNotes(waitResult(await waitForStack(() => access.client.status(), { timeoutMs: START_WAIT_MS, pollMs: POLL_MS })), plan.notes ?? []);
     },
   });
+}
+
+// Where the code of a repo came from (Read PC checkouts: a PC checkout, uncommitted edits, files left out), after the stack's answer.
+function withPlanNotes(result: OutsideToolResult, notes: string[]): OutsideToolResult {
+  return notes.length === 0 ? result : { ...result, text: `${result.text}\n\n${notes.join("\n")}` };
 }
 
 // A profile DevHub doesn't report is refused here, before the lease is taken or anything starts, with the ones it does report.

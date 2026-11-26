@@ -1,3 +1,5 @@
+import type { PcCheckoutsHost } from "../../pcCheckouts/models/PcCheckoutsHost";
+
 // What a host (the agent-runner, the MCP server) reads from its environment to build the deps of a vault.
 export interface DepsEnv {
   /** VAULTS_DIR: every vault, writable. */
@@ -19,4 +21,6 @@ export interface DepsEnv {
   sandbox: { url: string; token: string } | null;
   /** BROWSER_URL and BROWSER_TOKEN; null = no browser tools. */
   browser: { url: string; token: string } | null;
+  /** REPOS_HOST_ROOT (the PC's repos folder), REPOS_MOUNT (default /repos) and GIT_IDENTITY_CONFIG; null while REPOS_HOST_ROOT is not set = no checkout on the PC is read. */
+  pcCheckouts: PcCheckoutsHost | null;
 }

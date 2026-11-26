@@ -20,6 +20,7 @@ interface CreateTaskInput {
   runConfig: RunConfigInput | null;
   model: string | null;
   effort: RunModelEffort | null;
+  pcCheckout: string | null;
   cron: string | null;
   enabled: boolean;
   flowId: string | null;
@@ -42,6 +43,7 @@ export const createTaskCommand: Command<CreateTaskInput, CreatedTaskOrSchedule> 
     runConfig: runConfigSchema.nullable().default(null).describe("Optional, a task now only: what the run may create and whether it waits for approval. approval ask (default): the planning agent hands a review to a person and implementation waits for it; auto: no review. createTasks: the task types it may create, replacing the agent's own (a person can always be asked). mustHandOff: the task types the run must hand off to itself. Leave it out for a plain task"),
     model: z.string().trim().min(1).nullable().default(null).describe("Optional, a task now only: the model its runs use instead of the agent's own, one of the catalog's (Claude or Codex, any agent). Leave it out to use the agent's model"),
     effort: z.enum(RUN_MODEL_EFFORTS).nullable().default(null).describe("Optional, with model: low, medium, high, xhigh or max; left out, the agent's own effort only when the model is the agent's own, else the SDK's default"),
+    pcCheckout: z.string().trim().min(1).nullable().default(null).describe("Optional, a task now only: the Windows path of a checkout on this PC under the repos folder (a main checkout or a git worktree, e.g. D:\\Projects\\Repo\\.claude\\worktrees\\branch), whose branch and uncommitted edits Better Review and Autotest read read-only when the agent's Config ticks \"Read PC checkouts\". Never invent it: ask the user. Leave it out otherwise"),
     cron: z.string().trim().min(1).nullable().default(null).describe("Optional cron, e.g. 0 7 * * 1: a schedule instead of one task now"),
     enabled: z.boolean().default(true).describe("A schedule's switch (off: only schedule_tick creates its task)"),
     flowId: z.string().trim().min(1).nullable().default(null).describe("A task now only: the flow started for it next (flow_run with its id); the task goes to that flow's first agent and waits, blocked, until the flow starts"),
@@ -55,6 +57,10 @@ export const createTaskCommand: Command<CreateTaskInput, CreatedTaskOrSchedule> 
 
     if (input.cron !== null && input.runConfig !== null) {
       return { ok: false, error: "A run config belongs to a task created now; a schedule's tasks take none yet." } as const;
+    }
+
+    if (input.cron !== null && input.pcCheckout !== null) {
+      return { ok: false, error: "A PC checkout belongs to a task created now; a schedule's tasks name none." } as const;
     }
 
     const problem = modelProblem(input);
@@ -78,7 +84,7 @@ function modelProblem(input: CreateTaskInput): string | null {
 }
 
 async function createTask(context: CommandContext, input: CreateTaskInput) {
-  const created = await context.powerloom.createTask({ vault: input.vault, type: input.type, title: input.title, description: input.description, pbi: input.pbi, repos: input.repos, runConfig: input.runConfig, model: input.model, effort: input.effort, flowId: input.flowId }, context.actor);
+  const created = await context.powerloom.createTask({ vault: input.vault, type: input.type, title: input.title, description: input.description, pbi: input.pbi, repos: input.repos, runConfig: input.runConfig, model: input.model, effort: input.effort, pcCheckout: input.pcCheckout, flowId: input.flowId }, context.actor);
 
   return mapOutcome(created, (task): CreatedTaskOrSchedule => ({ taskId: task.id, pbiId: task.pbiId, scheduleId: null, message: `${task.id} created; an agent taking ${input.type} tasks picks it up.` }));
 }

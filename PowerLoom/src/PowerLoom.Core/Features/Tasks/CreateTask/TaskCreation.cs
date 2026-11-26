@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Domain.Pbis;
@@ -11,6 +10,7 @@ using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
 using PowerLoom.Persistence.Vaults;
+using System.Text.Json;
 
 namespace PowerLoom.Features.Tasks.CreateTask;
 
@@ -234,7 +234,14 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
 
     private static Dictionary<string, object?> AgentData(NewTask task)
     {
-        return new() { ["repos"] = task.PbiId is null ? task.Repos : Array.Empty<string>() };
+        var data = new Dictionary<string, object?> { ["repos"] = task.PbiId is null ? task.Repos : Array.Empty<string>() };
+
+        if (task.PcCheckout is not null)
+        {
+            data[PcCheckouts.Key] = task.PcCheckout;
+        }
+
+        return data;
     }
 
     // The tech-writer's request task (user decision 2026-10-15): no note is named; the tech-writer finds the notes the

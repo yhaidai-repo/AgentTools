@@ -2,6 +2,7 @@ import type { localItem } from "@powerloom/db";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { TaskContext } from "../models/TaskContext";
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
+import { pcBranchReaderOf, pcCheckoutBranchOf } from "../pcCheckouts/pcBranchReader";
 import { branchReviewPlaceOf } from "./branchReviewPlace";
 import type { BranchHeads } from "./models/BranchHeads";
 import type { BranchReviewPlace } from "./models/BranchReviewPlace";
@@ -14,13 +15,14 @@ type ItemRow = typeof localItem.$inferSelect;
 // Re-run reviews the same row. Returns why the review can't start, or null once the task names its review (PowerLoom wrote it on the task).
 export async function startBranchReview(context: TaskContext, task: ItemRow, fetcher?: typeof fetch): Promise<string | null> {
   const { deps } = context;
-  const found = await branchReviewPlaceOf(deps.db, task);
+  const found = await branchReviewPlaceOf(deps.db, task, await pcCheckoutBranchOf(context, task));
 
   if (found.place === null) {
     return found.problem;
   }
 
-  const read = await readBranchHeads(deps.repoCache, found.place);
+  const readerOf = pcBranchReaderOf(context, task, found.place.repo, `start:${task.id}`);
+  const read = await readBranchHeads(deps.repoCache, found.place, readerOf?.(found.place.branch) ?? null);
 
   if (read.heads === null) {
     return read.problem;
