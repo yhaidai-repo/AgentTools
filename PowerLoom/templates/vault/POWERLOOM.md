@@ -40,6 +40,12 @@ and you worked around it? Call `failure_report` once per cause (`tool`: the tool
 what you did instead; the impact on your answer). Not for a retry that worked, an expected "not found", or your own tools
 (web search, shell, editor). Never put in data a tool returned or secrets. `failure_reports` lists what was reported.
 
+## Starting build work
+Before you start a session or sub-agent that builds or fixes code (your own idea or the user's), load the
+`powerloom-delegate-work` skill and follow it: set the model and effort of each piece from its tier table instead of
+letting a session inherit your model. The user didn't have to say "delegate". A PBI run by PowerLoom's own planning and
+implementation agents (`agent_run`, `flow_run`) takes its model from the agent's settings and needs none of this.
+
 ## Working on a PBI
 When creating or closing a WWW/KI/OQ maintenance record (`www_create`, `register_add`, `register_close`,
 `finding_submit`, or feedback through `pbi_finish`), include `context` with the known `pbiId`, `taskId` and actual
@@ -49,6 +55,8 @@ Preserve existing `Created in` and `Updated in` lines when editing a register no
 1. Start with `ref_read` and `{"ref": "PBI-<id>"}`: the PBI's prepared context, the same the agents get. It holds the
    ADO fields, the note (description, acceptance criteria), the user's own notes (`<user-notes>`), the parent, links,
    attachments, questions with the team's answers, and every related item as a reference (`<pbi-related>`).
+   Do this, and follow [Code rules](#code-rules) before planning, coding or reviewing, even when a hand-off or pasted
+   text lists the requirements: it is a summary, not the spec.
 2. Read any reference it lists in full with `ref_read` and `{"ref": "<ref>"}`: `PBI-<id>:refinement`,
    `PBI-<id>:plan`, `PBI-<id>:build` (the implementation: branch, commits, verification, hand-over),
    `PBI-<id>:design` (from before planning), `PBI-<id>:estimate` (the latest estimate from any agent), a task `TASK-<id>` (or an item id: `Q-…`, `HT-…`, `AT-…`, `F-…`,
