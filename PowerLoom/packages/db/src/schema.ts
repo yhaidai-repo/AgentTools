@@ -166,7 +166,7 @@ export const bug = pgTable("bug", {
   source: bugSource("source").notNull(),
   foundIn: pipelineStatus("found_in").notNull(), // the parent's pipeline status when the bug came in
   reportedBy: text("reported_by").notNull(), // sync | human | cli | agent:<stage>
-  handledKind: text("handled_kind"), // how the bug was handled once: "batch" (its parent's refinement task, or an ado.newBug event) or "execution" (reported by a task of a flow execution)
+  handledKind: text("handled_kind"), // how the bug was handled once: "batch" (its parent's refinement task, or an ado.newBug event) or "execution" (reported by a task of a flow execution), or "fix-all" (brought in by a pull request comment: no ado.newBug, the review's fix task takes it)
   appearance: integer("appearance").notNull().default(1), // how often the bug appeared: first seen, then each reopening (ADO Resolved/Closed/Done/Removed → open, or reopened in PowerLoom); a text edit changes nothing
   handledAppearance: integer("handled_appearance"), // the appearance it was handed over at; a reopened bug is new again, unless an execution handled it
   handledBatch: text("handled_batch"), // the event key or the refinement task of the batch
@@ -898,6 +898,30 @@ export const reviewComment = pgTable("review_comment", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [index("review_comment_pr_idx").on(t.prId, t.status)]);
+
+// A work item a pull request comment links (the pull request sync records it): the review's fix task takes it with the open comments.
+export const prCommentWorkItem = pgTable("pr_comment_work_item", {
+  prId: integer("pr_id").notNull().references(() => pullRequest.id, { onDelete: "cascade" }),
+  threadId: integer("thread_id").notNull(),
+  commentId: integer("comment_id").notNull(),
+  workItemId: integer("work_item_id").notNull().references((): AnyPgColumn => workItem.adoId, { onDelete: "cascade" }),
+  pbiId: integer("pbi_id").notNull().references((): AnyPgColumn => workItem.adoId, { onDelete: "cascade" }), // the PR's parent PBI when the comment was synced
+  givesParent: boolean("gives_parent").notNull(), // stored because of this comment: it stays under pbiId while ADO gives it no parent PowerLoom has
+  createdAt: createdAt(),
+}, (t) => [
+  primaryKey({ columns: [t.prId, t.threadId, t.commentId, t.workItemId], name: "pr_comment_work_item_pkey" }),
+  index("pr_comment_work_item_item_idx").on(t.workItemId),
+  index("pr_comment_work_item_pbi_idx").on(t.pbiId),
+]);
+
+// A linked work item a review's fix task has: while the task is open, no other one takes it.
+export const fixTaskWorkItem = pgTable("fix_task_work_item", {
+  taskId: text("task_id").notNull().references((): AnyPgColumn => localItem.id, { onDelete: "cascade" }),
+  workItemId: integer("work_item_id").notNull().references((): AnyPgColumn => workItem.adoId, { onDelete: "cascade" }),
+}, (t) => [
+  primaryKey({ columns: [t.taskId, t.workItemId], name: "fix_task_work_item_pkey" }),
+  index("fix_task_work_item_item_idx").on(t.workItemId),
+]);
 
 // Finishing a PBI (user decision 2026-10-05): how the agents did and what it cost the user; one row per finish.
 export const pbiFeedback = pgTable("pbi_feedback", {

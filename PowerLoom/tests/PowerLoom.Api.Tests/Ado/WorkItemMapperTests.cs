@@ -1,14 +1,24 @@
-using System.Text.Json;
 using PowerLoom.AdoIntegration.Client.Models;
 using PowerLoom.AdoIntegration.Features.SyncPbis;
 using PowerLoom.AdoIntegration.Features.SyncPbis.Models;
 using PowerLoom.Persistence.Enums;
+using System.Text.Json;
 
 namespace PowerLoom.Api.Tests.Ado;
 
 public sealed class WorkItemMapperTests
 {
     public static AdoWorkItem Item(int id, int rev, string fieldsJson) => new(id, rev, JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(fieldsJson)!);
+
+    [Fact]
+    public void A_bug_with_a_description_and_repro_steps_keeps_both_in_its_description()
+    {
+        var item = Item(9, 1, """{"System.WorkItemType":"Bug","System.Title":"Crash","System.State":"New","System.Description":"<p>Context</p>","Microsoft.VSTS.TCM.ReproSteps":"<p>Press save</p>"}""");
+
+        var description = WorkItemMapper.Map(item).DescriptionMd.Replace("\r\n", "\n");
+
+        Assert.Matches("Context\n+#+ Repro steps\n+Press save", description);
+    }
 
     [Fact]
     public void Fields_are_mapped_and_rich_text_becomes_markdown()

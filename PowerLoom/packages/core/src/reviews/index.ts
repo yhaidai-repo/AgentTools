@@ -3,6 +3,10 @@ export { loadReviewDetail, loadReviewRows, reviewTaskPrId, reviewTasksOf } from 
 export { branchName, countReviewStatuses, isReviewClosed, matchesReviewSearch, matchesReviewStatus, reviewNeedsYou, unresolvedReviewComments } from "./reviewLooks";
 export { toReviewRead, toReviewSummary } from "./reviewReads";
 export { loadOpenFixTasks } from "./openFixTask";
+export { loadFixableWorkItems } from "./linkedWorkItems";
+export { workItemEntryId, workItemNumberOf } from "./fixWorkItemIds";
+export { isFinishedWorkItem } from "./isFinishedWorkItem";
+export type { LinkedWorkItem } from "../models/LinkedWorkItem";
 export type { OpenFixTask } from "../models/OpenFixTask";
 export { REVIEW_LIST_STATUSES } from "../models/ReviewListStatus";
 export type { ReviewListStatus } from "../models/ReviewListStatus";

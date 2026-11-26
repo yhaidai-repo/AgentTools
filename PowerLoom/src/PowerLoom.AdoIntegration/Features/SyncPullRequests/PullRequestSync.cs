@@ -1,7 +1,3 @@
-using PowerLoom.Infrastructure.LocalBranches;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.AdoIntegration.Client;
 using PowerLoom.AdoIntegration.Client.Models;
@@ -11,16 +7,20 @@ using PowerLoom.Contracts;
 using PowerLoom.Domain.Repos;
 using PowerLoom.Domain.Reviews;
 using PowerLoom.Features.Flows;
+using PowerLoom.Infrastructure.LocalBranches;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Reviews;
 using PowerLoom.Persistence.Settings;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 namespace PowerLoom.AdoIntegration.Features.SyncPullRequests;
 
 // One check of the vault's pull requests; the database only (the review's notes come from the review runs).
-public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localBranches, IAdoClientFactory clients, SyncTriggerPublisher triggers, BugReferences bugReferences)
+public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localBranches, IAdoClientFactory clients, SyncTriggerPublisher triggers, BugReferences bugReferences, CommentWorkItemLinker linker)
 {
     private const string Actor = "pull-requests";
     private const string UnlistedReason = "The PR was completed or abandoned in Azure DevOps, or you're no longer a reviewer.";
@@ -251,7 +251,9 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
         var events = new CommentEvents();
 
         if (await VaultSettings.ReadRawAsync(db, vault, CommentsSeededSetting, cancellation) is null)
-            return await SeedCommentsAsync(vault, reviews, prs, client, events, cancellation);
+        {
+            return await SeedCommentsAsync(vault, reviews, prs, ado, client, runId, events, cancellation);
+        }
 
         foreach (var review in reviews)
             await RaiseReviewCommentsAsync(vault, review, prs[review.PrId], ado, client, runId, events, cancellation);
@@ -261,11 +263,11 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
 
     // Counts every comment of the reviewed PRs as seen, raising nothing. The vault is seeded once all its PRs were read; one that
     // couldn't be read keeps the seed for the next check, so no review falls back to "comments after it was reviewed".
-    private async Task<CommentEvents> SeedCommentsAsync(string vault, List<CodeReview> reviews, Dictionary<int, AdoPullRequest> prs, IAdoClient client, CommentEvents events, CancellationToken cancellation)
+    private async Task<CommentEvents> SeedCommentsAsync(string vault, List<CodeReview> reviews, Dictionary<int, AdoPullRequest> prs, AdoSettings ado, IAdoClient client, long? runId, CommentEvents events, CancellationToken cancellation)
     {
         foreach (var review in reviews)
         {
-            var comments = await ReadCommentsAsync(prs[review.PrId], client, events, cancellation);
+            var comments = await ReadAndLinkCommentsAsync(vault, prs[review.PrId], ado, client, runId, events, cancellation);
 
             if (comments is not null)
                 await RememberCommentsAsync(review, SeenComments(review.SeenComments), comments, cancellation);
@@ -280,12 +282,16 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
     private async Task RaiseReviewCommentsAsync(string vault, CodeReview review, AdoPullRequest pr, AdoSettings ado, IAdoClient client, long? runId, CommentEvents events, CancellationToken cancellation)
     {
         if (await ReviewTasks.OpenTaskIdAsync(db, review.PrId, cancellation) is not null)
+        {
             return;
+        }
 
-        var comments = await ReadCommentsAsync(pr, client, events, cancellation);
+        var comments = await ReadAndLinkCommentsAsync(vault, pr, ado, client, runId, events, cancellation);
 
         if (comments is null)
+        {
             return;
+        }
 
         var seen = SeenComments(review.SeenComments);
         var fresh = comments.Where(comment => IsOtherReviewer(comment, pr, ado.User) && (seen is null ? comment.PublishedAt > review.ReviewedAt : !seen.Contains(comment.Key))).ToList();
@@ -319,6 +325,19 @@ public sealed class PullRequestSync(PowerLoomDbContext db, ILocalBranches localB
         }
 
         await RememberCommentsAsync(review, seen, comments, cancellation);
+    }
+
+    // Every comment read links its work items, the ones seen before too. A work item it stores is recorded against the run.
+    private async Task<IReadOnlyList<AdoThreadComment>?> ReadAndLinkCommentsAsync(string vault, AdoPullRequest pr, AdoSettings ado, IAdoClient client, long? runId, CommentEvents events, CancellationToken cancellation)
+    {
+        var comments = await ReadCommentsAsync(pr, client, events, cancellation);
+
+        if (comments is not null && runId is not null)
+        {
+            await linker.LinkAsync(vault, pr.Id, comments, ado, client, runId.Value, cancellation);
+        }
+
+        return comments;
     }
 
     private static async Task<IReadOnlyList<AdoThreadComment>?> ReadCommentsAsync(AdoPullRequest pr, IAdoClient client, CommentEvents events, CancellationToken cancellation)

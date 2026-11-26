@@ -1,5 +1,5 @@
-// The review a fix task's note belongs to and the comments it lists.
+// The review a fix task's note belongs to and the comment (RC-…) and linked work item (WI-…) ids it lists.
 export interface FixNote {
   prId: number;
-  commentIds: string[];
+  entryIds: string[];
 }

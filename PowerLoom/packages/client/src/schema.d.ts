@@ -4163,11 +4163,12 @@ export interface components {
             pbiId: number;
             branch: string;
             comments: string[];
+            workItems: number[];
             skipped: components["schemas"]["ReviewFixSkipped"][];
             leftOut: string[];
         };
         ReviewFixSkipped: {
-            commentId: string;
+            id: string;
             taskId: string;
         };
         ReviewFixTaskRequest: {
