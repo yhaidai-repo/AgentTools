@@ -50,12 +50,12 @@ public sealed partial class ImportedSources(StackFolders folders, LocalRepoBranc
         }
     }
 
-    // After Stop-LocalStack: the sources go only when the script succeeded and no stack is left running on them.
+    // After a stop: the sources go only when the stop succeeded and no stack is left running on them.
     public bool PurgeAfterStop(int stopExitCode, bool stackStillRunning)
     {
         if (stopExitCode != 0 || stackStillRunning)
         {
-            logger.LogWarning("Imported sources kept: the stop script exited with {ExitCode} and a stack running is {Running}", stopExitCode, stackStillRunning);
+            logger.LogWarning("Imported sources kept: the stop ended with {ExitCode} and a stack running is {Running}", stopExitCode, stackStillRunning);
 
             return false;
         }
@@ -66,13 +66,15 @@ public sealed partial class ImportedSources(StackFolders folders, LocalRepoBranc
     // Everything imported: called when a stack ends. A folder that can't be removed now (a locked file) is left for a later import's PurgeStale.
     public bool TryPurge() => TryRemove(folders.SourcesDir);
 
-    // Imports a start never used. The age keeps the other repos' imports of a start that is still being prepared.
-    public void PurgeStale(TimeSpan maxAge, DateTimeOffset now)
+    // Imports a start never used. The age keeps the other repos' imports of a start that is still being prepared;
+    // `inUse` are the folders the running stack builds from.
+    public void PurgeStale(TimeSpan maxAge, DateTimeOffset now, IReadOnlyCollection<string>? inUse = null)
     {
         if (!Directory.Exists(folders.SourcesDir))
             return;
 
-        var stale = Directory.EnumerateDirectories(folders.SourcesDir).Where(folder => IsImport(folder) && now - Directory.GetCreationTimeUtc(folder) > maxAge);
+        var stale = Directory.EnumerateDirectories(folders.SourcesDir)
+            .Where(folder => IsImport(folder) && inUse?.Contains(folder) != true && now - Directory.GetCreationTimeUtc(folder) > maxAge);
 
         foreach (var folder in stale)
             TryRemove(folder);

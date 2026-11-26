@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { StackPhase, StackStatus } from "@powerloom/devhub";
+import type { StackPhase } from "@powerloom/devhub";
 import { stopOrphanedChatStack, stopOrphanedStack, stopRunStack } from "./devHubCleanup";
 
 function devHubWith(phase: StackPhase, owner: string | null) {
   const stops: string[] = [];
-  const status: StackStatus = { phase, running: phase === "ready", requestedServices: [], branch: null, startedAt: null, expiresAt: null, exitCode: null, owner, services: [], output: [] };
 
   const client = {
-    status: async () => ({ ok: true as const, value: status }),
+    stacks: async () => ({ ok: true as const, value: [{ project: "shop", phase, owner }] }),
     stop: async (name: string) => {
       stops.push(name);
 
@@ -26,7 +25,7 @@ describe("stopRunStack", () => {
     const note = await stopRunStack(devHub.client, 7);
 
     assert.deepEqual(devHub.stops, ["powerloom-run-7"]);
-    assert.equal(note, "stopped the local stack of powerloom-run-7");
+    assert.equal(note, "stopped the local stack of powerloom-run-7 (project shop)");
   });
 
   it("leaves another run's stack, a person's stack and an idle DevHub alone", async () => {
@@ -42,9 +41,31 @@ describe("stopRunStack", () => {
   });
 
   it("does nothing when DevHub doesn't answer", async () => {
-    const client = { status: async () => ({ ok: false as const, message: "down", denied: false }), stop: async () => assert.fail("no stop without a status") };
+    const client = { stacks: async () => ({ ok: false as const, message: "down", denied: false }), stop: async () => assert.fail("no stop without the stacks") };
 
     assert.equal(await stopRunStack(client, 7), null);
+  });
+
+  it("stops the run's stack of every project, each by its project, and says which failed", async () => {
+    const stops: string[] = [];
+    const stacks = [
+      { project: "shop", phase: "ready" as const, owner: "powerloom-run-7" },
+      { project: "other", phase: "failed" as const, owner: "powerloom-run-7" },
+      { project: "third", phase: "ready" as const, owner: "powerloom-run-8" },
+    ];
+    const client = {
+      stacks: async () => ({ ok: true as const, value: stacks }),
+      stop: async (owner: string, project?: string) => {
+        stops.push(`${owner} ${project}`);
+
+        return project === "other" ? { ok: false as const, message: "busy", denied: false } : { ok: true as const, value: { output: [] } };
+      },
+    };
+
+    const note = await stopRunStack(client, 7);
+
+    assert.deepEqual(stops, ["powerloom-run-7 shop", "powerloom-run-7 other"]);
+    assert.equal(note, "stopped the local stack of powerloom-run-7 (project shop); stopping the local stack of powerloom-run-7 (project other) failed: busy");
   });
 });
 
@@ -66,7 +87,7 @@ describe("stopOrphanedStack", () => {
     const liveOwners = new Set(["powerloom-run-3"]);
 
     assert.equal(await stopOrphanedStack(live.client, liveOwners), null);
-    assert.equal(await stopOrphanedStack(gone.client, liveOwners), "stopped the local stack of powerloom-run-4");
+    assert.equal(await stopOrphanedStack(gone.client, liveOwners), "stopped the local stack of powerloom-run-4 (project shop)");
     assert.deepEqual([...live.stops, ...gone.stops], ["powerloom-run-4"]);
   });
 });
@@ -82,7 +103,7 @@ describe("the MCP server's start", () => {
     await stopOrphanedChatStack(run.client);
     await stopOrphanedChatStack(person.client);
 
-    assert.equal(note, "stopped the local stack of powerloom-chat-0b5f");
+    assert.equal(note, "stopped the local stack of powerloom-chat-0b5f (project shop)");
     assert.deepEqual([...chat.stops, ...run.stops, ...person.stops], ["powerloom-chat-0b5f"]);
   });
 });

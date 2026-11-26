@@ -64,7 +64,7 @@ const NAME_WORDS: [string, CapabilityKey][] = [
   ...words("diagnostics", "logs", "telemetry", "trace", "traces", "performance", "report_failure", "failure"),
   ...words("browser", "search_web", "read_web_page", "http_request", "browser"),
   ...words("sandbox", "exec_command", "write_stdin", "apply_patch", "edit_file", "write_file", "sandbox"),
-  ...words("devhub", "list_services", "list_secret_names", "stack", "start_stack", "stop_stack"),
+  ...words("devhub", "list_services", "list_secret_names", "stack", "start_stack", "stop_stack", "start_service", "stop_service", "restart_service", "switch_dependency"),
 ];
 
 /** The capability group of a tool: "actions" when an owned grant gives it, else by the grant that gives it, else by its

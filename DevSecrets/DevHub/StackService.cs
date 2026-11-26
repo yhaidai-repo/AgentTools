@@ -1,204 +1,244 @@
-using System.Diagnostics;
-using System.Text.Json;
-using System.Text.RegularExpressions;
-using DevSecrets.DevHub.Config;
+using DevSecrets.DevHub.AppHosts;
+using DevSecrets.DevHub.Checkouts;
 using DevSecrets.DevHub.Models;
-using DevSecrets.DevHub.Sources;
+using DevSecrets.DevHub.Stacks;
 using Microsoft.Extensions.Options;
 
 namespace DevSecrets.DevHub;
 
-public sealed partial class StackService(
-    StackGate gate,
-    ScriptRunner runner,
-    StackOperationTracker tracker,
-    ServiceCatalog catalog,
-    DevSecretsFiles files,
-    ImportedSources imported,
+// A project's stack as a whole: start, status, logs and stop. One stack per project, with its owner and time limit.
+public sealed class StackService(
+    StackRegistry stacks,
+    StackRequestValidator validator,
+    CheckoutValidator checkoutValidator,
+    CheckoutCopies copies,
+    AppHostDriver driver,
+    StackLauncher launcher,
+    AppHostShutdown shutdown,
+    StackStatusReader statuses,
+    StackLogs logs,
     IOptions<DevHubOptions> options,
-    TimeProvider time,
-    ILogger<StackService> logger
+    TimeProvider time
 )
-    : IStackProbe
 {
-    private const string StartScript = "Start-LocalStack.ps1";
-    private const string StatusScript = "Get-LocalStack.ps1";
-    private const string StopScript = "Stop-LocalStack.ps1";
-    private const int MaxLogLines = 2000;
-
-    private static readonly JsonSerializerOptions ScriptJson = new() { PropertyNameCaseInsensitive = true };
+    private const string AlreadyRunning = "A local stack is running. Stop it first (DELETE /stack).";
 
     public async Task<HubResult> StartAsync(StartStackRequest request, CancellationToken cancellationToken)
     {
-        await gate.WaitAsync(cancellationToken);
+        var found = stacks.Find(request.Project);
+
+        if (!found.IsSuccess)
+            return found.ToResult();
+
+        var stack = found.Value!;
+
+        await stack.Gate.WaitAsync(cancellationToken);
 
         try
         {
-            return await StartGatedAsync(request, cancellationToken);
+            return await StartGatedAsync(stack, request, cancellationToken);
         }
         finally
         {
-            gate.Release();
+            stack.Gate.Release();
         }
     }
 
-    public async Task<bool> IsRunningAsync(CancellationToken cancellationToken) => (await GetScriptStatusAsync(cancellationToken)).Running;
-
-    private async Task<HubResult> StartGatedAsync(StartStackRequest request, CancellationToken cancellationToken)
+    public HubResult<IReadOnlyList<ServiceInfo>> GetServices(string? project)
     {
-        var invalid = Validate(request);
+        var found = stacks.Find(project);
+
+        if (!found.IsSuccess)
+            return HubResult<IReadOnlyList<ServiceInfo>>.From(found.ToResult());
+
+        return HubResult<IReadOnlyList<ServiceInfo>>.Ok(found.Value!.Catalog.GetServices());
+    }
+
+    // The projects DevHub has a stack for.
+    public IReadOnlyList<StackSummary> GetSummaries() =>
+        stacks.All
+            .Where(stack => stack.Tracker.HasOperation())
+            .Select(stack => new StackSummary(stack.Key, stack.Tracker.Current.Phase, stack.Tracker.Current.Owner))
+            .ToList();
+
+    public async Task<HubResult<StackStatus>> GetStatusAsync(string? project, CancellationToken cancellationToken)
+    {
+        var found = stacks.Find(project);
+
+        if (!found.IsSuccess)
+            return HubResult<StackStatus>.From(found.ToResult());
+
+        var state = found.Value!.Desired.Read();
+
+        if (!state.IsSuccess)
+            return HubResult<StackStatus>.From(state.ToResult());
+
+        return HubResult<StackStatus>.Ok(await statuses.ReadAsync(found.Value!, cancellationToken));
+    }
+
+    public async Task<HubResult<StackLog>> ReadLogAsync(string? project, string service, bool errorLog, int lines, CancellationToken cancellationToken)
+    {
+        var found = stacks.Find(project);
+
+        if (!found.IsSuccess)
+            return HubResult<StackLog>.From(found.ToResult());
+
+        return await logs.ReadAsync(found.Value!, service, errorLog, lines, cancellationToken);
+    }
+
+    public async Task<HubResult<StackStopped>> StopAsync(string? project, string? owner, CancellationToken cancellationToken)
+    {
+        var found = stacks.Find(project);
+
+        if (!found.IsSuccess)
+            return HubResult<StackStopped>.From(found.ToResult());
+
+        var stack = found.Value!;
+
+        await stack.Gate.WaitAsync(cancellationToken);
+
+        try
+        {
+            return await StopOwnedGatedAsync(stack, owner, cancellationToken);
+        }
+        finally
+        {
+            stack.Gate.Release();
+        }
+    }
+
+    public async Task<IReadOnlyList<string>> StopAsync(ProjectStack stack, CancellationToken cancellationToken)
+    {
+        await stack.Gate.WaitAsync(cancellationToken);
+
+        try
+        {
+            return await StopGatedAsync(stack, cancellationToken);
+        }
+        finally
+        {
+            stack.Gate.Release();
+        }
+    }
+
+    private async Task<HubResult> StartGatedAsync(ProjectStack stack, StartStackRequest request, CancellationToken cancellationToken)
+    {
+        var state = stack.Desired.Read();
+
+        if (!state.IsSuccess)
+            return state.ToResult();
+
+        var manifest = StackManifestReader.Read(stack);
+        var invalid = validator.Refusal(manifest, request);
 
         if (invalid is not null)
             return invalid;
 
-        var sources = ResolveSources(request);
+        var sources = ResolveSources(stack, request);
 
         if (!sources.IsSuccess)
             return sources.ToResult();
 
-        var status = await GetScriptStatusAsync(cancellationToken);
+        var checkouts = await checkoutValidator.ValidateAsync(stack, request, cancellationToken);
 
-        if (status.Running)
-            return HubResult.Conflict("A local stack is running. Stop it first (DELETE /stack).");
+        if (!checkouts.IsSuccess)
+            return checkouts.ToResult();
 
+        // From here the request names its checkouts by repo key and real folder.
+        request = request with { Checkouts = checkouts.Value };
+
+        var isRunning = await driver.IsRunningAsync(stack.Key, cancellationToken);
+        var previous = isRunning ? RestartableBy(stack, request) : null;
+
+        if (isRunning && previous is null)
+            return HubResult.Conflict(AlreadyRunning);
+
+        return Launch(stack, manifest, request, previous, sources.Value!);
+    }
+
+    private HubResult Launch(ProjectStack stack, StackManifest manifest, StartStackRequest request, DesiredStack? previous, IReadOnlyList<ImportedSource> sources)
+    {
         var now = time.GetUtcNow();
+        var expires = now.AddMinutes(ResolveTtl(request.TtlMinutes));
+        var desired = StackPlanner.Plan(manifest, request, previous) with { Owner = request.Owner, StartedAt = now, ExpiresAt = expires };
+        var operation = new StackOperation(StackPhase.Starting, desired.Requested, desired.Branch, now, expires, null, request.Owner);
 
-        if (!tracker.TryBegin(request, now, now.AddMinutes(ResolveTtl(request.TtlMinutes))))
+        if (!stack.Tracker.TryBegin(operation, out var replaced))
             return HubResult.Conflict("A stack is starting or stopping.");
 
-        var process = runner.StartScript(StartScript, StartArguments.Build(request, sources.Value!), tracker.AppendOutput);
-        tracker.AttachStartProcess(process);
-        _ = WatchStartAsync(process);
+        var plan = new LaunchPlan(manifest, desired, sources, previous is null ? null : replaced);
+
+        stack.RunInBackground(token => launcher.LaunchAsync(stack, plan, token));
 
         return HubResult.Accepted();
     }
 
-    public async Task<StackStatus> GetStatusAsync(CancellationToken cancellationToken)
+    // The owner of a ready stack may move it: a start on another branch, profile, commit or configuration restarts the
+    // AppHost there. What the running stack should run, when this request is such a move.
+    private static DesiredStack? RestartableBy(ProjectStack stack, StartStackRequest request)
     {
-        var status = await GetScriptStatusAsync(cancellationToken);
-        var operation = tracker.Current;
+        var current = stack.Tracker.Current;
 
-        return new StackStatus(
-            operation.Phase,
-            status.Running,
-            operation.Services,
-            operation.Branch,
-            status.Environment,
-            operation.StartedAt,
-            operation.ExpiresAt,
-            operation.ExitCode,
-            operation.Owner,
-            status.Services,
-            tracker.Output,
-            status.BuildIdentity,
-            status.StrictBranch
-        );
-    }
-
-    public async Task<string[]?> ReadLogAsync(string service, bool errorLog, int lines, CancellationToken cancellationToken)
-    {
-        var status = await GetScriptStatusAsync(cancellationToken);
-        var entry = status.Services.FirstOrDefault(s => s.Name == service);
-        var path = errorLog ? entry?.ErrorLog : entry?.Log;
-
-        if (path is null || !File.Exists(path))
+        if (current.Phase != StackPhase.Ready || request.Owner is null || current.Owner != request.Owner)
             return null;
 
-        return ReadTail(path, Math.Clamp(lines, 1, MaxLogLines));
+        var desired = stack.Desired.Load();
+
+        return desired is not null && StackPlanner.IsAnotherPlace(desired, request) ? desired : null;
     }
 
-    public async Task<HubResult> StopAsync(string? owner, CancellationToken cancellationToken)
+    // Asked under the gate: a start that came first has made the stack someone's.
+    private async Task<HubResult<StackStopped>> StopOwnedGatedAsync(ProjectStack stack, string? owner, CancellationToken cancellationToken)
     {
-        if (!tracker.IsStoppableBy(owner))
-            return HubResult.Conflict($"The stack belongs to {tracker.Current.Owner}; only its owner stops it.");
+        if (!stack.Tracker.IsStoppableBy(owner))
+            return HubResult<StackStopped>.From(HubResult.Conflict($"The stack belongs to {stack.Tracker.Current.Owner}; only its owner stops it."));
 
-        await StopAsync(cancellationToken);
-
-        return HubResult.Ok();
+        return HubResult<StackStopped>.Ok(new StackStopped(await StopGatedAsync(stack, cancellationToken)));
     }
 
-    public async Task<IReadOnlyList<string>> StopAsync(CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<string>> StopGatedAsync(ProjectStack stack, CancellationToken cancellationToken)
     {
-        await gate.WaitAsync(cancellationToken);
+        stack.Tracker.BeginStop();
+        await stack.CancelWorkAsync();
+
+        var isStopped = false;
 
         try
         {
-            return await StopGatedAsync(cancellationToken);
+            isStopped = await shutdown.StopAsync(stack, cancellationToken);
         }
         finally
         {
-            gate.Release();
+            // Whatever the stop does, DevHub must not stay in "Stopping".
+            stack.Tracker.Reset();
         }
+
+        if (isStopped)
+            Forget(stack);
+
+        stack.Imported.PurgeAfterStop(isStopped ? 0 : 1, !isStopped);
+
+        return stack.Tracker.Output;
     }
 
-    private async Task<IReadOnlyList<string>> StopGatedAsync(CancellationToken cancellationToken)
+    private void Forget(ProjectStack stack)
     {
-        KillStartScript(tracker.BeginStop());
-
-        var output = await runner.RunScriptAsync(StopScript, [], cancellationToken);
-
-        foreach (var line in output.Lines)
-            tracker.AppendOutput(line);
-
-        // Reset first: whatever the purge does, DevHub must not stay in "Stopping".
-        tracker.Reset();
-        imported.TryPurge();
-
-        return output.Lines;
-    }
-
-    private HubResult? Validate(StartStackRequest request)
-    {
-        if (request.Services is not { Length: > 0 })
-            return HubResult.Invalid("Pass at least one service (GET /services lists them).");
-
-        var unknown = catalog.FindUnknown(request.Services);
-
-        if (unknown.Length > 0)
-            return HubResult.Invalid($"Unknown service(s): {string.Join(", ", unknown)}. GET /services lists them.");
-
-        // Passed to pwsh as an argument: a value starting with '-' would be read as a parameter.
-        if (request.Branch is not null && !BranchName().IsMatch(request.Branch))
-            return HubResult.Invalid($"Invalid branch name: {request.Branch}");
-
-        return EnvironmentRefusal(request.Environment) ?? ConfigRefusal(request);
-    }
-
-    // Config is keyed by a service in the stack that takes one; what it holds is the script's to check.
-    private HubResult? ConfigRefusal(StartStackRequest request)
-    {
-        if (request.Config is null || request.Config.Count == 0)
-            return null;
-
-        var configurable = catalog.GetServices().Where(service => service.Configurable.Length > 0).Select(service => service.Name).ToHashSet(StringComparer.Ordinal);
-        var refused = request.Config.Keys.Where(name => !request.Services.Contains(name) || !configurable.Contains(name)).ToArray();
-
-        if (refused.Length > 0)
-            return HubResult.Invalid($"Config for service(s) not in the stack or not configurable: {string.Join(", ", refused)}. GET /services shows what each takes.");
-
-        return null;
-    }
-
-    // An environment is a values file; the name also goes to pwsh as an argument.
-    private HubResult? EnvironmentRefusal(string? environment)
-    {
-        if (environment is null || files.ValuesFileNames().Contains(environment))
-            return null;
-
-        return HubResult.Invalid($"Unknown environment {environment}: one of {string.Join(", ", files.ValuesFileNames())}.");
+        stack.Desired.Delete();
+        StackFiles.ClearIdentities(stack);
+        copies.PurgeExcept(stack, []);
     }
 
     private int ResolveTtl(int? requested) =>
         Math.Clamp(requested ?? options.Value.DefaultTtlMinutes, 1, options.Value.MaxTtlMinutes);
 
     // Every source must have been imported (POST /repos/import) and is still there.
-    private HubResult<IReadOnlyList<ImportedSource>> ResolveSources(StartStackRequest request)
+    private static HubResult<IReadOnlyList<ImportedSource>> ResolveSources(ProjectStack stack, StartStackRequest request)
     {
         var found = new List<ImportedSource>();
 
         foreach (var source in request.Sources ?? [])
         {
-            var import = imported.Find(source);
+            var import = stack.Imported.Find(source);
 
             if (import is null)
                 return HubResult<IReadOnlyList<ImportedSource>>.From(HubResult.Invalid($"Source {source.Repo}@{source.Sha} is not imported: call POST /repos/import first."));
@@ -208,56 +248,4 @@ public sealed partial class StackService(
 
         return HubResult<IReadOnlyList<ImportedSource>>.Ok(found);
     }
-
-    private async Task WatchStartAsync(Process process)
-    {
-        try
-        {
-            await process.WaitForExitAsync();
-            tracker.CompleteStart(process.ExitCode);
-            logger.LogInformation("Start-LocalStack exited with {ExitCode}", process.ExitCode);
-        }
-        catch (Exception e)
-        {
-            logger.LogError(e, "Watching Start-LocalStack failed");
-            tracker.CompleteStart(-1);
-        }
-        finally
-        {
-            process.Dispose();
-        }
-    }
-
-    private void KillStartScript(Process? startProcess)
-    {
-        if (startProcess is null || startProcess.HasExited)
-            return;
-
-        // The services it already started are its children; Stop-LocalStack cleans up the rest.
-        logger.LogInformation("Killing the running Start-LocalStack");
-        startProcess.Kill(entireProcessTree: true);
-    }
-
-    private async Task<ScriptStackStatus> GetScriptStatusAsync(CancellationToken cancellationToken)
-    {
-        var output = await runner.RunScriptAsync(StatusScript, ["-Json"], cancellationToken);
-
-        if (output.ExitCode != 0)
-            throw new InvalidOperationException($"{StatusScript} failed: {string.Join(Environment.NewLine, output.Lines)}");
-
-        return JsonSerializer.Deserialize<ScriptStackStatus>(string.Join('\n', output.Lines), ScriptJson) ?? ScriptStackStatus.None;
-    }
-
-    private static string[] ReadTail(string path, int lines)
-    {
-        // The running service keeps its log open for writing.
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        using var reader = new StreamReader(stream);
-        var all = reader.ReadToEnd().Split('\n');
-
-        return all.TakeLast(lines).Select(line => line.TrimEnd('\r')).ToArray();
-    }
-
-    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9._/-]*$")]
-    private static partial Regex BranchName();
 }

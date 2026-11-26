@@ -7,4 +7,9 @@ export interface StackServiceState {
   log: string | null;
   errorLog: string | null;
   workers?: string[] | null;
+  // The AppHost's resource state ("Running", "Waiting", "FailedToStart", ...), its health and the target each
+  // switchable dependency points at.
+  state?: string;
+  health?: string | null;
+  targets?: Record<string, string>;
 }

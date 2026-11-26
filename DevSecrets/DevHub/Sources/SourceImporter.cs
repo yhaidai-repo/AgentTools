@@ -1,19 +1,12 @@
 using System.Text.RegularExpressions;
 using DevSecrets.DevHub.Models;
+using DevSecrets.DevHub.Stacks;
 
 namespace DevSecrets.DevHub.Sources;
 
 // Takes a git bundle of a branch that exists only in PowerLoom's runner cache into a clone DevHub owns. The host repo is only
 // read (its objects are borrowed through alternates); no git command here writes to it, and none runs hooks.
-public sealed partial class SourceImporter(
-    LocalRepoBranches repos,
-    ImportedSources imported,
-    SourceGit git,
-    StackOperationTracker tracker,
-    IStackProbe probe,
-    StackGate gate,
-    TimeProvider time
-)
+public sealed partial class SourceImporter(StackRegistry stacks, SourceGit git, TimeProvider time)
 {
     public const long MaxBundleBytes = 256L * 1024 * 1024;
 
@@ -25,43 +18,80 @@ public sealed partial class SourceImporter(
 
     public long MaxBytes { get; init; } = MaxBundleBytes;
 
-    public async Task<HubResult<ImportedSource>> ImportAsync(string repo, string baseSha, string sha, Stream bundle, CancellationToken cancellation)
+    public async Task<HubResult<ImportedSource>> ImportAsync(string repo, string baseSha, string sha, Stream bundle, CancellationToken cancellation, string? project = null)
     {
         var invalid = ValidateNames(repo, baseSha, sha);
 
         if (invalid is not null)
             return Fail(invalid);
 
-        var checkout = repos.FindCheckout(repo);
+        var found = stacks.Find(project);
+
+        if (!found.IsSuccess)
+            return Fail(found.ToResult());
+
+        var stack = found.Value!;
+        var checkout = stack.Repos.FindCheckout(repo);
 
         if (checkout is null)
             return Fail(HubResult.NotFound($"No checkout of {repo} in map.json repos."));
 
-        await gate.WaitAsync(cancellation);
+        await stack.Gate.WaitAsync(cancellation);
 
         try
         {
-            return await ImportWhenIdleAsync(checkout, baseSha, sha, bundle, cancellation);
+            return await ImportWhenSettledAsync(stack, checkout, baseSha, sha, bundle, cancellation);
         }
         finally
         {
-            gate.Release();
+            stack.Gate.Release();
         }
     }
 
-    private async Task<HubResult<ImportedSource>> ImportWhenIdleAsync(RepoCheckout checkout, string baseSha, string sha, Stream bundle, CancellationToken cancellation)
+    // A running stack takes imports too (its owner's next start moves it to them); what it builds from is not touched.
+    private async Task<HubResult<ImportedSource>> ImportWhenSettledAsync(ProjectStack stack, RepoCheckout checkout, string baseSha, string sha, Stream bundle, CancellationToken cancellation)
     {
-        if (tracker.IsInUse() || await probe.IsRunningAsync(cancellation))
-            return Fail(HubResult.Conflict("A stack is running, starting or stopping. Stop it first (DELETE /stack)."));
+        if (stack.Tracker.IsBusy())
+            return Fail(HubResult.Conflict("The stack is starting or stopping. Try again when it has settled."));
 
-        imported.PurgeStale(StaleAfter, time.GetUtcNow());
+        var state = stack.Desired.Read();
 
-        var folder = imported.FolderOf(checkout.Key, sha);
+        // Without the state file nothing says what the stack builds from: nothing is removed or replaced.
+        if (!state.IsSuccess)
+            return Fail(state.ToResult());
+
+        var inUse = FoldersInUse(stack, state.Value);
+        var folder = stack.Imported.FolderOf(checkout.Key, sha);
+
+        if (inUse.Contains(folder))
+            return ReuseOf(stack, checkout, sha);
+
+        stack.Imported.PurgeStale(StaleAfter, time.GetUtcNow(), inUse);
+
+        return await ImportOrRemoveAsync(stack.Imported, checkout, folder, baseSha, sha, bundle, cancellation);
+    }
+
+    private static HashSet<string> FoldersInUse(ProjectStack stack, DesiredStack? desired) =>
+        (desired?.Sources ?? [])
+            .Select(source => stack.Imported.FolderOf(source.Repo, source.Sha))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private static HubResult<ImportedSource> ReuseOf(ProjectStack stack, RepoCheckout checkout, string sha)
+    {
+        var existing = stack.Imported.Find(new StackSource(checkout.Key, sha));
+
+        return existing is null
+            ? Fail(HubResult.Conflict($"The running stack uses an import of {checkout.Key}@{sha} that is damaged: stop the stack first."))
+            : HubResult<ImportedSource>.Ok(existing);
+    }
+
+    private async Task<HubResult<ImportedSource>> ImportOrRemoveAsync(ImportedSources imported, RepoCheckout checkout, string folder, string baseSha, string sha, Stream bundle, CancellationToken cancellation)
+    {
         var succeeded = false;
 
         try
         {
-            var result = await ImportIntoAsync(checkout, folder, baseSha, sha, bundle, cancellation);
+            var result = await ImportIntoAsync(imported, checkout, folder, baseSha, sha, bundle, cancellation);
 
             succeeded = result.IsSuccess;
 
@@ -74,16 +104,16 @@ public sealed partial class SourceImporter(
         }
     }
 
-    private async Task<HubResult<ImportedSource>> ImportIntoAsync(RepoCheckout checkout, string folder, string baseSha, string sha, Stream bundle, CancellationToken cancellation)
+    private async Task<HubResult<ImportedSource>> ImportIntoAsync(ImportedSources imported, RepoCheckout checkout, string folder, string baseSha, string sha, Stream bundle, CancellationToken cancellation)
     {
         var tree = ImportedSources.TreeOf(folder);
 
         if (tree.Contains(','))
-            return Fail(HubResult.Failed($"The stack folder path has a comma ({tree}); the stack scripts can't take it."));
+            return Fail(HubResult.Failed($"The stack folder path has a comma ({tree}); the stack's hooks can't take it."));
 
         try
         {
-            var failure = await RunStepsAsync(checkout, folder, baseSha, sha, bundle, cancellation);
+            var failure = await RunStepsAsync(imported, checkout, folder, baseSha, sha, bundle, cancellation);
 
             return failure is null ? HubResult<ImportedSource>.Ok(new ImportedSource(checkout.Key, sha, tree)) : Fail(failure);
         }
@@ -93,7 +123,7 @@ public sealed partial class SourceImporter(
         }
     }
 
-    private async Task<HubResult?> RunStepsAsync(RepoCheckout checkout, string folder, string baseSha, string sha, Stream bundle, CancellationToken cancellation)
+    private async Task<HubResult?> RunStepsAsync(ImportedSources imported, RepoCheckout checkout, string folder, string baseSha, string sha, Stream bundle, CancellationToken cancellation)
     {
         var clone = ImportedSources.CloneOf(folder);
         var bundleFile = Path.Combine(folder, "import.bundle");

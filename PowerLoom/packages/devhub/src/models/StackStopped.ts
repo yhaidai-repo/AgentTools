@@ -1,4 +1,4 @@
-// DELETE /stack: what Stop-LocalStack printed.
+// DELETE /stack: what the stop did.
 export interface StackStopped {
   output: string[];
 }

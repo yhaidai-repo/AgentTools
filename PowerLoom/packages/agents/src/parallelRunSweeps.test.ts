@@ -46,7 +46,7 @@ function devHubOwnedBy(owner: string) {
   const stops: string[] = [];
 
   const client = {
-    status: async () => ({ ok: true as const, value: { phase: "ready" as const, running: true, requestedServices: [], branch: null, startedAt: null, expiresAt: null, exitCode: null, owner, services: [], output: [] } }),
+    stacks: async () => ({ ok: true as const, value: [{ project: "shop", phase: "ready" as const, owner }] }),
     stop: async (name: string) => {
       stops.push(name);
 
