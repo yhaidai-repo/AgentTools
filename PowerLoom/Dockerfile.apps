@@ -1,4 +1,8 @@
 # One image for agent-runner, web, mcp, flow and config. Build context: the AgentTools folder (see docker-compose.yml).
+# The same Deno version as Dockerfile.sandbox.
+ARG DENO_VERSION=2.5.6
+FROM denoland/deno:alpine-${DENO_VERSION} AS deno
+
 FROM node:24-alpine
 # Node's connection racing (autoselect family) times out on this Docker network; plain connect works.
 ENV NODE_OPTIONS=--no-network-family-autoselection \
@@ -13,6 +17,13 @@ RUN git config --system --add safe.directory '/repos/*'
 # PowerShell 7 (musl build) for the VaultCapture module, which the agent-runner calls to save vault drafts.
 ARG PWSH_VERSION=7.6.6
 RUN apk add --no-cache ca-certificates less ncurses-terminfo-base krb5-libs libgcc libintl libssl3 libstdc++ tzdata userspace-rcu zlib icu-libs gcompat  && wget -q -O /tmp/pwsh.tar.gz https://github.com/PowerShell/PowerShell/releases/download/v${PWSH_VERSION}/powershell-${PWSH_VERSION}-linux-musl-x64.tar.gz  && mkdir -p /opt/microsoft/powershell/7 && tar zxf /tmp/pwsh.tar.gz -C /opt/microsoft/powershell/7  && chmod +x /opt/microsoft/powershell/7/pwsh && ln -s /opt/microsoft/powershell/7/pwsh /usr/bin/pwsh && rm /tmp/pwsh.tar.gz
+# Deno, which runs the agent tool actions. Its binary needs a newer glibc than gcompat offers, so it brings the Deno
+# image's own and loads it by path: an LD_LIBRARY_PATH or a /lib64 loader would also reach node, pwsh and the az shim.
+COPY --from=deno /bin/deno /opt/deno/deno
+COPY --from=deno /usr/local/lib/ /opt/deno/lib/
+RUN printf '%s\n' '#!/bin/sh' 'exec /opt/deno/lib/ld-linux-x86-64.so.2 --library-path /opt/deno/lib /opt/deno/deno "$@"' > /usr/local/bin/deno \
+ && chmod 755 /usr/local/bin/deno \
+ && deno --version
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY AgentConfig/package.json AgentConfig/
