@@ -1,4 +1,5 @@
 import type { PcCheckoutsHost } from "../../pcCheckouts/models/PcCheckoutsHost";
+import type { GitRetryPolicy } from "@agenttools/runtime";
 
 // What a host (the agent-runner, the MCP server) reads from its environment to build the deps of a vault.
 export interface DepsEnv {
@@ -8,6 +9,8 @@ export interface DepsEnv {
   backlogMount: string;
   /** REPO_CACHE_ROOT: one cache per vault under it. */
   repoCacheRoot: string;
+  /** GIT_RETRY_ATTEMPTS and GIT_RETRY_FIRST_DELAY_SECONDS: how the repo caches try a git command that reaches the remote again on a transient network failure. */
+  gitRetry: GitRetryPolicy;
   docsExclude: string[];
   skillFolders: string[];
   powerloomUrl: string;

@@ -34,6 +34,7 @@ import { RepoGuardError } from "./RepoGuardError";
 import { StaleWorktreeError } from "./StaleWorktreeError";
 import { removeCheckoutFolder, removeFolder } from "./removeFolder";
 import { checkoutBranchHead } from "./branchHeadCheckout";
+import { clonePartial } from "./partialClone";
 import { pendingImportMessage, pendingRecordsOf } from "./pendingRunImport";
 import type { BranchHeadSource } from "../models/BranchHeadSource";
 import type { RepoBundle } from "../models/RepoBundle";
@@ -537,9 +538,7 @@ export class RepoCache {
   }
 
   private async clone(repo: RepoRef): Promise<void> {
-    // Partial clone: full history for git_log, file contents only for the checked-out version.
-    await this.git(["clone", "--filter=blob:none", "--single-branch", "--branch", repo.defaultBranch, repo.remoteUrl, this.path(repo)], undefined, true);
-    await this.config.record(this.path(repo));
+    await clonePartial((args, cwd, needsAuth) => this.git(args, cwd, needsAuth), repo, this.path(repo), () => this.config.record(this.path(repo)));
     await lockRepoControlFiles(this.path(repo));
     this.lastFetch.set(repo.name, Date.now());
   }
@@ -560,7 +559,7 @@ export class RepoCache {
 
   // git() checks the shared config before the runner's git touches the repo (CommonConfigGuard, registered above).
   private git(args: string[], cwd?: string, needsAuth = false, env: Record<string, string> = {}): Promise<string> {
-    return git(args, cwd, needsAuth ? this.authConfig() : [], (this.options.gitTimeoutMinutes ?? 15) * 60_000, env);
+    return git(args, cwd, needsAuth ? this.authConfig() : [], (this.options.gitTimeoutMinutes ?? 15) * 60_000, env, needsAuth ? this.options.gitRetry ?? {} : null);
   }
 
   private authConfig(): string[] {

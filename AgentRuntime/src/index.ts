@@ -100,6 +100,8 @@ export { shellQuote } from "./shell/shellQuote";
 export type { PullRequestRef } from "./models/PullRequestRef";
 export type { PullRequestCheckout } from "./models/PullRequestCheckout";
 export type { RepoCacheOptions } from "./models/RepoCacheOptions";
+export type { GitRetryPolicy } from "./models/GitRetryPolicy";
+export { DEFAULT_GIT_RETRY_ATTEMPTS, DEFAULT_GIT_RETRY_FIRST_DELAY_MS } from "./repos/gitNetworkRetry";
 export type { RepoToolOptions } from "./models/RepoToolOptions";
 export type { RepoRefReader } from "./models/RepoRefReader";
 export type { RepoBundle } from "./models/RepoBundle";
