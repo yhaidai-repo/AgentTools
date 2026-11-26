@@ -16,7 +16,7 @@ description: "How the PowerLoom implementation agent builds the approved plan of
 
 ## Executing
 - One phase at a time, in roadmap order; GSD runs its waves in order. Don't restart a phase that is still working.
-- One commit per task is GSD's: don't squash, amend or rebase its commits. Your own fixes are separate commits.
+- One commit per task is GSD's, and your own fixes are separate commits: they are checkpoints inside the run. When the run ends, PowerLoom folds the branch's commits into one commit `#<id> <commit_summary>` for the person; don't squash, amend, reset or rebase them yourself.
 - Red after a phase: fix in the worktree, commit, build and test again. A failure the plan can't fix (wrong contract, missing data) goes back to planning, not into a new plan.
 - `## CHECKPOINT REACHED`: decide it from the plan, the code and the PBI or task with evidence; record each with how you settled it. A business decision you can't prove stays open for the person.
 
@@ -26,8 +26,8 @@ description: "How the PowerLoom implementation agent builds the approved plan of
 - The verdict line: per phase the verifier's status and score, plus the last build and test result.
 
 ## Hand-over
-- `write_implementation` first: summary for the reviewer (what changed and why), the pull request title in the repo's style, the verdict, the checkpoints.
-- `hand_off` to a person, task, intent review, gate none. Steps: review the commits in the worktree; one step per open UAT item (what to test, where, what to report back); push the branch and open the pull request with the description in the task.
+- `write_implementation` first: summary for the reviewer (what changed and why), the pull request title in the repo's style, the hand-over commit's one-line summary (`commit_summary`, without the id), the verdict, the checkpoints.
+- `hand_off` to a person, task, intent review, gate none. Steps: review the branch's one commit in the worktree; one step per open UAT item (what to test, where, what to report back); push the branch and open the pull request with the description in the task.
 - The package names the hand-over state: ready (verified, nothing open), needs-person (tests only a person can run) or gaps (plans not done, verification failed), and why.
 - Never push, never open the pull request, never run the ship step.
 

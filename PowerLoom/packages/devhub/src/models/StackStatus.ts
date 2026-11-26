@@ -15,4 +15,6 @@ export interface StackStatus {
   owner: string | null;
   services: StackServiceState[];
   output: string[];
+  // The DevHub project the stack is of.
+  project?: string;
 }

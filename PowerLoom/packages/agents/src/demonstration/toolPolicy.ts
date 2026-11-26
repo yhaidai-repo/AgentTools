@@ -18,7 +18,8 @@ export function demonstrationTools(tools: ToolDefinition<any>[], body: string, c
     if (/Page URL:/.test(text)) verifiedUrl = allowedUrlOf(text, origins);
   };
   const snapshot = tools.find(tool => tool.name === "browser_snapshot");
-  const scoped = tools.filter(tool => tool.name !== "http_request").filter(tool => request.mode !== "remote-url" || !["list_services", "start_stack", "stack_status", "stack_logs", "stop_stack"].includes(tool.name));
+  // The single-service tools would start or repoint services outside the requested ones: a guide never gets them.
+  const scoped = tools.filter(tool => tool.name !== "http_request" && !SERVICE_TOOLS.includes(tool.name)).filter(tool => request.mode !== "remote-url" || !["list_services", "start_stack", "stack_status", "stack_logs", "stop_stack"].includes(tool.name));
   const bounded = capture.wrap(scoped).map(tool => ({
     ...tool,
     handler: async (input: any) => {
@@ -45,6 +46,7 @@ export function demonstrationTools(tools: ToolDefinition<any>[], body: string, c
   capture.attach(bounded);
   return bounded;
 }
+const SERVICE_TOOLS = ["start_service", "stop_service", "restart_service", "switch_dependency"];
 const MODAL_TOOLS = ["browser_file_upload", "browser_handle_dialog"];
 // Tools after which the page in front is unknown until a check sees it again.
 const FORGETS_PAGE = ["browser_tabs", "browser_close", "browser_open"];

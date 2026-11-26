@@ -2,6 +2,9 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { NO_DIFF_PROGRAMS, RUNNER_GIT_CONFIG } from "../shell/runnerGitConfig";
 import { guardedRepoEnv } from "./repoGuards";
+import { GitCommandError } from "./GitCommandError";
+import { withGitNetworkRetry } from "./gitNetworkRetry";
+import type { GitRetryPolicy } from "../models/GitRetryPolicy";
 
 const run = promisify(execFile);
 const MAX_OUTPUT = 20 * 1024 * 1024;
@@ -13,7 +16,14 @@ const DEFAULT_TIMEOUT_MS = 15 * 60_000;
 // git, and these would run with the runner's whole environment; see RUNNER_GIT_CONFIG), and killed after `timeoutMs`
 // with a clear error. `config`:
 // `key=value` settings for this command only (e.g. a sign-in header), never stored and left out of error messages.
-export async function git(args: string[], cwd?: string, config: string[] = [], timeoutMs = DEFAULT_TIMEOUT_MS, env: Record<string, string> = {}): Promise<string> {
+// `retry`: for a command that reaches a remote, tried again on a transient network failure (withGitNetworkRetry); null = tried once.
+export async function git(args: string[], cwd?: string, config: string[] = [], timeoutMs = DEFAULT_TIMEOUT_MS, env: Record<string, string> = {}, retry: GitRetryPolicy | null = null): Promise<string> {
+  const runOnce = () => gitOnce(args, cwd, config, timeoutMs, env);
+
+  return retry ? withGitNetworkRetry(runOnce, `git ${args[0]}`, retry) : runOnce();
+}
+
+async function gitOnce(args: string[], cwd: string | undefined, config: string[], timeoutMs: number, env: Record<string, string>): Promise<string> {
   const settings = [...RUNNER_GIT_CONFIG, ...config].flatMap((setting) => ["-c", setting]);
   const repoEnv = await guardedRepoEnv(cwd);
 
@@ -22,8 +32,14 @@ export async function git(args: string[], cwd?: string, config: string[] = [], t
 
     return stdout;
   } catch (error) {
-    throw new Error(describeFailure(args, error, timeoutMs));
+    throw commandError(args, error, timeoutMs);
   }
+}
+
+function commandError(args: string[], error: unknown, timeoutMs: number): GitCommandError {
+  const failure = error as { killed?: boolean; stderr?: string };
+
+  return new GitCommandError(describeFailure(args, error, timeoutMs), failure.stderr ?? "", failure.killed === true);
 }
 
 // A diff, log or show may run the textconv or external diff program a repo's config or attributes name.

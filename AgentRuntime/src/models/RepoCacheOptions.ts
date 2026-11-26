@@ -1,3 +1,5 @@
+import type { GitRetryPolicy } from "./GitRetryPolicy";
+
 export interface RepoCacheOptions {
   /** Folder holding one checkout per repo. */
   root: string;
@@ -10,4 +12,6 @@ export interface RepoCacheOptions {
   refreshMinutes: number;
   /** Kill a git command after this long; default 15. */
   gitTimeoutMinutes?: number;
+  /** How a signed-in git command (the ones that reach the remote, a partial clone's checkout included) is tried again on a transient network failure. */
+  gitRetry?: GitRetryPolicy;
 }

@@ -95,7 +95,7 @@ function serviceTable(services) {
   const rows = services.map((service) => `
     <tr>
       <td><strong>${escapeHtml(service.name)}</strong></td>
-      <td class="${service.running ? "ok" : "error"}">${service.running ? "running" : "stopped"}</td>
+      <td class="${service.running ? "ok" : "error"}" title="${escapeHtml(service.state ?? "")}">${service.running ? "running" : "stopped"}</td>
       <td>${service.url ? `<a href="${escapeHtml(service.url)}" target="_blank" rel="noreferrer" class="mono">${escapeHtml(service.url)}</a>` : ""}</td>
     </tr>`).join("");
 
@@ -169,9 +169,7 @@ function fillLogServices(services) {
   }
 
   const current = select.value;
-  const withLog = services.filter((service) => service.log);
-
-  select.innerHTML = withLog.map((service) => `<option ${service.name === current ? "selected" : ""}>${escapeHtml(service.name)}</option>`).join("") || `<option value="">no app with a log</option>`;
+  select.innerHTML = services.map((service) => `<option ${service.name === current ? "selected" : ""}>${escapeHtml(service.name)}</option>`).join("") || `<option value="">no app with a log</option>`;
 }
 
 async function showLog() {

@@ -2,7 +2,7 @@ import { Panel } from "@/components/Panel";
 import { loadAiProviders } from "@/lib/aiProviders";
 import { loadDeadLetters } from "@/lib/deadLetters";
 import { loadApplicationPerformance } from "@/lib/applicationPerformance";
-import { mcpAnswers } from "@/lib/mcpHealth";
+import { mcpState } from "@/lib/mcpHealth";
 import { loadObservabilityState, telemetryDashboardUrl } from "@/lib/observability";
 import type { SystemStatus } from "@/lib/systemStatus";
 import { ArchitectureScheme } from "./ArchitectureScheme";
@@ -11,7 +11,7 @@ import { HealthBand } from "./HealthBand";
 import { TelemetryPanel } from "./TelemetryPanel";
 import { PerformanceCharts } from "./PerformanceCharts";
 import { nodeById } from "./schemeLayout";
-import { schemeHealth } from "./schemeHealth";
+import { schemeHealth, schemeNotes } from "./schemeHealth";
 import { StatePanels } from "./StatePanels";
 
 interface ApplicationTabProps {
@@ -29,6 +29,7 @@ export async function ApplicationTab({ status, vault, focus, mark }: Application
   const level = focus && nodeById(focus) ? focus : null;
   const [observability, performance] = await Promise.all([loadObservabilityState(), loadApplicationPerformance()]);
   const letters = status ? await loadDeadLetters() : null;
+  const extras = { providers: await loadAiProviders(), mcp: await mcpState(), observability };
 
   return (
     <>
@@ -39,7 +40,7 @@ export async function ApplicationTab({ status, vault, focus, mark }: Application
       <PerformanceCharts history={performance} />
       <div className="gap-top"><TelemetryPanel state={observability} url={telemetryDashboardUrl()} /></div>
       <div className="section-label">Architecture</div>
-      <ArchitectureScheme health={schemeHealth(status, { providers: await loadAiProviders(), mcpAnswers: await mcpAnswers(), observability })} focus={level} highlight={mark} />
+      <ArchitectureScheme health={schemeHealth(status, extras)} notes={schemeNotes(extras)} focus={level} highlight={mark} />
     </>
   );
 }

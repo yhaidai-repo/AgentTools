@@ -2,6 +2,7 @@ using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Api.Tests.Probes;
+using PowerLoom.Api.Tests.Vaults;
 using PowerLoom.DevHubIntegration.Features.BrowserArtefacts;
 using PowerLoom.DevHubIntegration.Features.BrowserArtefacts.Models;
 using PowerLoom.Features.Cleanup;
@@ -22,6 +23,7 @@ public sealed class CleanupJobTests(PowerLoomHost host)
 {
     private const int ClosedPbi = 68001;
     private const int OpenPbi = 68002;
+    private const int LinkedPbi = 68003;
     private static readonly string ClosedFolder = $"pbi/PBI-{ClosedPbi}-closed-one";
     private static readonly string OpenFolder = $"pbi/PBI-{OpenPbi}-open-one";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
@@ -85,6 +87,35 @@ public sealed class CleanupJobTests(PowerLoomHost host)
         Assert.Contains(devHub.Owners, owner => owner.Owner == $"powerloom-run-{failedRun}");
         Assert.Contains(await LogRowsAsync(), row => row.Resource == TrashCleaner.StoreName && row.Outcome == CleanupLog.Ok && row.Request == "delete");
         Assert.Contains(await CronEntriesAsync(), entry => entry.Key == $"cleanup:{PowerLoomHost.Vault}" && entry.Cron == CleanupCronSource.Cron && entry.Message is CleanUpArtefacts);
+    }
+
+    [Fact]
+    public async Task A_closed_pbi_folder_that_links_out_of_the_backlog_is_reported_and_left_alone()
+    {
+        using var links = new LinkFixture();
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var folder = $"pbi/PBI-{LinkedPbi}-linked-one";
+
+        db.WorkItems.Add(Pbi(LinkedPbi, PipelineStatus.Closed, $"{folder}/PBI-{LinkedPbi}.md"));
+        await db.SaveChangesAsync();
+        LinkFixture.LinkFolder(BacklogPath(folder), links.Outside);
+
+        try
+        {
+            var cleaner = scope.ServiceProvider.GetServices<IArtefactCleaner>().Single(candidate => candidate.Store == ClosedPbiFoldersCleaner.StoreName);
+            var context = new CleanupContext(PowerLoomHost.Vault, new CleanupSettings { DryRun = false }, DateTimeOffset.UtcNow);
+
+            var result = await cleaner.CleanAsync(context, CancellationToken.None);
+
+            Assert.Contains(result.Actions, action => action.Target == folder && action.Error is not null && !action.Deleted);
+            links.AssertOutsideUntouched();
+        }
+        finally
+        {
+            Directory.Delete(BacklogPath(folder));
+            await db.WorkItems.Where(row => row.AdoId == LinkedPbi).ExecuteDeleteAsync();
+        }
     }
 
     [Fact]

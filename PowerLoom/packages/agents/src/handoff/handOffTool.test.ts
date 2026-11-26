@@ -326,6 +326,32 @@ describe("hand_off with an answer form", () => {
     assert.equal(tasks.length, 0);
   });
 
+  it("commits a person's question with options and no form with its options as buttons (KI-027)", async () => {
+    const { tasks, tool } = setup();
+    const input = z.object(tool.input).parse(handOff({ item: "question", intent: "ask", gate: "answer", goal: "Run this test plan? 10 cases for PBI 41239", options: ["Run the test plan", "Change the test plan first"], recommended: "Run the test plan" }));
+
+    const result = await tool.handler(input);
+    const { items } = await commitRecorded(tasks);
+
+    assert.equal(result.isError, undefined);
+    assert.deepEqual((items[0].data as { form: unknown }).form, { fields: [{ id: "answer", label: "Your answer", kind: "buttons", options: ["Run the test plan", "Change the test plan first"], required: true, default: null }] });
+    assert.equal(items[0].data.recommended, "Run the test plan");
+  });
+
+  it("leaves out options that can't be controls instead of refusing, and keeps a one-option question and a task without a form", async () => {
+    const { tasks, tool } = setup();
+
+    const repeated = await tool.handler(handOff({ item: "question", intent: "ask", gate: "answer", goal: "Archive after how long?", options: ["30 days", " 30 days", "", "7 days", "o".repeat(95)] }));
+    const single = await tool.handler(handOff({ item: "question", intent: "ask", gate: "answer", goal: "What is the cut-off?", options: ["30 days", "30 days"] }));
+    const task = await tool.handler(handOff({ intent: "ask", gate: "none", steps: [userStep], options: ["a", "b"] }));
+    const { items } = await commitRecorded(tasks);
+
+    assert.deepEqual([repeated.isError, single.isError, task.isError], [undefined, undefined, undefined]);
+    assert.deepEqual(items[0].data.form.fields[0].options, ["30 days", "7 days", "o".repeat(95)]);
+    assert.equal("form" in items[1].data, false);
+    assert.equal("form" in items[2].data, false);
+  });
+
   it("refuses a form for an agent and for a review with fixed answers", async () => {
     const { tasks, tool } = setup();
 

@@ -43,6 +43,7 @@ export function toReviewRead(detail: ReviewDetail): ReviewRead {
     ...toReviewSummary(detail),
     summaryMd: unresolvedReviewComments(detail) ? `Merge approval blocked: ${unresolvedReviewComments(detail)} unresolved review comments, including nits. Historical summary follows.\n\n${detail.review.summaryMd ?? ""}` : detail.review.summaryMd,
     allComments: detail.allComments.map(toCommentRead),
+    linkedWorkItems: detail.linkedWorkItems,
     tasks: detail.tasks.map((task) => ({ id: task.id, status: task.status, title: task.title, createdAt: task.createdAt })),
     runs: detail.runs.map(({ run, usage }) => ({ id: run.id, outcome: run.outcome, startedAt: run.startedAt, endedAt: run.endedAt, costUsd: usage?.costUsd ?? null, isCostEstimated: usage?.accountingComplete === false })),
   };

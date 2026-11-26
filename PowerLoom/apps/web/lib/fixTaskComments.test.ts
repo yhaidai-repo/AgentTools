@@ -16,8 +16,17 @@ describe("fix task comments", () => {
 
     assert.match(message, /^2 comments go into one fix task on feature\/x/);
     assert.match(message, /never pushes/);
-    assert.match(message, /the comments that don't fit its size stay open for the next fix task/);
+    assert.match(message, /what doesn't fit its size stays open for the next fix task/);
     assert.match(message, /RC-1-001 · src\/A\.cs L12 · Blocker: rename x\nRC-1-002 · src\/A\.cs L12 · Rename this$/);
+  });
+
+  it("counts and lists the linked work items after the comments, also when there are no comments", () => {
+    const bug = { id: "WI-26301", adoId: 26301, type: "Bug", title: "Archive crashes", adoState: "New", heldBy: null };
+    const both = fixConfirmMessage([comment("RC-1-001", "open")], "main", [bug]);
+
+    assert.match(both, /^1 comment and 1 linked work item go into one fix task on main/);
+    assert.match(both, /RC-1-001 .*\nWI-26301 · Bug · Archive crashes$/);
+    assert.match(fixConfirmMessage([], "main", [bug]), /^1 linked work item goes into/);
   });
 
   it("says one comment in the singular and cuts a long list", () => {

@@ -1,16 +1,16 @@
-using System.Text.Json;
-using PowerLoom.Domain.Tasks;
-using PowerLoom.Domain.Tasks.Models;
-using PowerLoom.Features.Tasks.TaskNotes.Models;
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Domain.Tasks;
+using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Tasks.CreateTask;
 using PowerLoom.Features.Tasks.CreateTask.Models;
+using PowerLoom.Features.Tasks.TaskNotes.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
+using System.Text.Json;
 
 namespace PowerLoom.Api.Tests.Tasks;
 
@@ -142,6 +142,60 @@ public sealed class CreateTaskTests(PowerLoomHost host)
         Assert.Null(RunModels.StoredIn("""{"runModel":{"model":"gpt-6.1-sol","effort":"huge"}}"""));
         Assert.Null(RunModels.StoredIn("""{"runModel":{"model":"gpt-6.1-sol","effort":null}}"""));
         Assert.Equal("low", RunModels.StoredIn("""{"runModel":{"model":"gpt-6.1-sol","effort":"low"}}""")!.Value.GetProperty("effort").GetString());
+    }
+
+    // The host's repos folder is D:/pc/repos (Chat__ReposRoot); the path is kept as the person typed it, trimmed.
+    [Fact]
+    public async Task An_agent_task_carries_the_PC_checkout_its_caller_names_and_none_when_it_names_none()
+    {
+        var named = await host.Host.PostJson(Request("planning") with { PcCheckout = @" D:\PC\Repos\Tools\.claude\worktrees\feature-x " }, "/api/tasks").Receive<CreatedTask>();
+        var blank = await host.Host.PostJson(Request("planning") with { PcCheckout = " " }, "/api/tasks").Receive<CreatedTask>();
+        var without = await host.Host.PostJson(Request("planning"), "/api/tasks").Receive<CreatedTask>();
+
+        Assert.Equal(@"D:\PC\Repos\Tools\.claude\worktrees\feature-x", PcCheckoutOf(await LoadAsync(named!.Id)));
+        Assert.Null(PcCheckoutOf(await LoadAsync(blank!.Id)));
+        Assert.Null(PcCheckoutOf(await LoadAsync(without!.Id)));
+    }
+
+    [Fact]
+    public async Task A_docs_task_carries_no_PC_checkout()
+    {
+        var created = await host.Host.PostJson(Request("docs") with { PcCheckout = "D:/pc/repos/Tools" }, "/api/tasks").Receive<CreatedTask>();
+
+        Assert.Null(PcCheckoutOf(await LoadAsync(created!.Id)));
+    }
+
+    [Fact]
+    public async Task A_PC_checkout_outside_the_repos_folder_is_refused_and_creates_no_task()
+    {
+        var outside = await PostAsync(Request("planning") with { PcCheckout = @"D:\Other\Tools" }, 400);
+        var prefixOnly = await PostAsync(Request("planning") with { PcCheckout = "D:/pc/repos-old/Tools" }, 400);
+        var rootItself = await PostAsync(Request("planning") with { PcCheckout = "D:/pc/repos/" }, 400);
+
+        Assert.Contains(@"D:\\Other\\Tools is outside the repos folder D:/pc/repos: PowerLoom reads checkouts only there.", outside);
+        Assert.Contains("D:/pc/repos-old/Tools is outside the repos folder", prefixOnly);
+        Assert.Contains("D:/pc/repos/ is outside the repos folder", rootItself);
+    }
+
+    [Fact]
+    public async Task A_relative_PC_checkout_and_one_that_climbs_up_with_two_dots_are_refused()
+    {
+        var relative = await PostAsync(Request("planning") with { PcCheckout = @"Tools\.claude\worktrees\feature-x" }, 400);
+        var noRoot = await PostAsync(Request("planning") with { PcCheckout = "D:pc/repos/Tools" }, 400);
+        var climbsUp = await PostAsync(Request("planning") with { PcCheckout = @"D:\pc\repos\Tools\..\..\secrets" }, 400);
+
+        Assert.Contains("isn't a full path without", relative);
+        Assert.Contains("isn't a full path without", noRoot);
+        Assert.Contains("isn't a full path without", climbsUp);
+    }
+
+    [Fact]
+    public void A_PC_checkout_is_checked_against_the_repos_folder_only_when_one_is_set()
+    {
+        Assert.Null(PcCheckouts.ProblemOf("/home/me/repos/Tools", ""));
+        Assert.Null(PcCheckouts.ProblemOf(@"d:\PC\REPOS\Tools", @"D:\pc\repos\"));
+        Assert.Null(PcCheckouts.ProblemOf(null, "D:/pc/repos"));
+        Assert.NotNull(PcCheckouts.ProblemOf("/home/me/repos/Tools", "D:/pc/repos"));
     }
 
     [Fact]
@@ -287,6 +341,13 @@ public sealed class CreateTaskTests(PowerLoomHost host)
         using var data = JsonDocument.Parse(task.Data!);
 
         return data.RootElement.TryGetProperty("runModel", out var model) ? (model.GetProperty("model").GetString(), model.TryGetProperty("effort", out var effort) ? effort.GetString() : null) : null;
+    }
+
+    private static string? PcCheckoutOf(LocalItem task)
+    {
+        using var data = JsonDocument.Parse(task.Data!);
+
+        return data.RootElement.TryGetProperty("pcCheckout", out var checkout) ? checkout.GetString() : null;
     }
 
     private static (string?, string?, string?) Shaped(RunConfig? config) => (config?.Approval, config?.CreateTasks is null ? null : string.Join(",", config.CreateTasks), config?.MustHandOff is null ? null : string.Join(",", config.MustHandOff));

@@ -9,6 +9,8 @@ import type { TaskContext } from "../models/TaskContext";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { SharedRunState } from "../toolset/models/SharedRunState";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
+import type { ConversationStore } from "@agenttools/runtime";
+import { replayDraft } from "../resume/replayDraft";
 import { ImplementationWriter } from "./ImplementationWriter";
 
 // The build reaches PowerLoom as run outputs: the commit sends them through the generated client, which uses the global fetch.
@@ -19,6 +21,7 @@ beforeEach(() => { powerloom.steps.length = 0; });
 
 const sentOutput = (kind: string) => powerloom.steps.flatMap((step) => step.outputs).find((output) => output.kind === kind)?.payload as any;
 import type { RunBuildLog } from "../sandbox/models/RunBuildLog";
+import type { RunWorktreeSlot } from "../sandbox/models/RunWorktreeSlot";
 import type { SandboxBuildRun } from "../sandbox/models/SandboxBuildRun";
 import type { BuildSource } from "./models/BuildSource";
 import type { PreparedImplementation } from "./models/PreparedImplementation";
@@ -93,8 +96,8 @@ function recordingDb(root: { id: string } | null = null) {
   return { db, repoCache, inserted, updated, held };
 }
 
-function writerWith(db: PowerLoomDb, prepared: PreparedImplementation, log: RunBuildLog = restoredLog(TESTED), source: BuildSource = SOURCE): ImplementationWriter {
-  const context = { deps: { db, runWorktree: { current: { repo: "shop", path: WORKTREE } }, runBuildLog: log } } as unknown as TaskContext;
+function writerWith(db: PowerLoomDb, prepared: PreparedImplementation, log: RunBuildLog = restoredLog(TESTED), source: BuildSource = SOURCE, slot: RunWorktreeSlot = { current: { repo: "shop", path: WORKTREE } }): ImplementationWriter {
+  const context = { deps: { db, runWorktree: slot, runBuildLog: log } } as unknown as TaskContext;
 
   return new ImplementationWriter(context, () => source, async () => prepared);
 }
@@ -149,7 +152,7 @@ describe("ImplementationWriter", () => {
     assert.deepEqual(snapshot.content.handOver, { state: "ready", verdict: "phase 01 passed", prTitle: "Archive expired orders", itemId: "XT-7-002" });
     assert.equal(snapshot.content.worktree, WORKTREE);
     assert.equal(note.taskId, "XT-7-002");
-    assert.match(String(note.block), /\*\*Branch:\*\* `powerloom\/pbi-7` in shop, from `main`, head `a1`, 1 local commits; nothing is pushed\./);
+    assert.match(String(note.block), /\*\*Branch:\*\* `powerloom\/pbi-7` in shop, from `main`, head `a1`, one local commit `feat\(01-01\): archive expired orders`; nothing is pushed\./);
     assert.match(String(note.block), /\*\*Title:\*\* Archive expired orders/);
     assert.deepEqual(recorded.held, [{ path: WORKTREE, reason: "PowerLoom: XT-7-002 (review the branch, push, open the pull request) keeps this worktree until it closes" }]);
     assert.deepEqual(powerloom.steps.map((step) => [step.rootRunId, step.stepKey, step.outputs.map((output) => output.kind)]), [[52, "build", ["build", "hand-over-note"]]]);
@@ -179,6 +182,104 @@ describe("ImplementationWriter", () => {
 
     assert.equal(saved.isError, true);
     assert.match(saved.text, /^Not saved: The branch was not handed over: its commits add \.planning\/STATE\.md/);
+  });
+
+  describe("the one hand-over commit (KI-023)", () => {
+    it("names the run's hand-over commit `#<id> <commit_summary>` once the build is saved, and says the runner folds the commits into it", async () => {
+      const slot: RunWorktreeSlot = { current: { repo: "shop", path: WORKTREE } };
+      const writer = writerWith(recordingDb().db, APPROVED, restoredLog(TESTED), SOURCE, slot);
+      const [tool] = writer.tools(new ReadLog(""), { tasks: [] } as unknown as SharedRunState);
+
+      await writer.contextBlocks(TASK);
+
+      const saved = await tool.handler({ summary: "Expired orders are archived nightly.", pr_title: "PBI 7: Archive expired orders", commit_summary: "Archive expired orders nightly", verdict: "phase 01 passed", checkpoints: [] });
+
+      assert.equal(slot.handOverCommit, "#7 Archive expired orders nightly");
+      assert.match(saved.text, /PowerLoom folds the branch's commits into one commit: #7 Archive expired orders nightly\. Don't squash, amend or reset the branch yourself\./);
+    });
+
+    it("takes the pull request's title, without the id it starts with, when no commit summary is given", async () => {
+      const slot: RunWorktreeSlot = { current: { repo: "shop", path: WORKTREE } };
+      const writer = writerWith(recordingDb().db, APPROVED, restoredLog(TESTED), SOURCE, slot);
+      const [tool] = writer.tools(new ReadLog(""), { tasks: [] } as unknown as SharedRunState);
+
+      await writer.contextBlocks(TASK);
+      await tool.handler({ summary: "Expired orders are archived nightly.", pr_title: "PBI 7: Archive expired orders", verdict: "phase 01 passed", checkpoints: [] });
+
+      assert.equal(slot.handOverCommit, "#7 Archive expired orders");
+    });
+
+    it("names the commit when a continued run replays write_implementation before its worktree is open", async () => {
+      const slot: RunWorktreeSlot = { current: null };
+      const writer = writerWith(recordingDb().db, APPROVED, restoredLog(TESTED), SOURCE, slot);
+      const input = { summary: "Expired orders are archived nightly.", pr_title: "Archive expired orders", commit_summary: "Archive expired orders nightly", verdict: "phase 01 passed", checkpoints: [] };
+      const store = { exists: async () => true, toolCalls: async () => [{ callId: "c1", name: "write_implementation", input, isError: false, output: "Implementation saved" }], remove: async () => undefined } as unknown as ConversationStore;
+
+      await writer.contextBlocks(TASK);
+      await replayDraft(store, "conversation-1", writer.tools(new ReadLog(""), { tasks: [] } as unknown as SharedRunState), { withDrafts: true });
+
+      assert.equal(slot.handOverCommit, "#7 Archive expired orders nightly");
+    });
+
+    it("names no commit for a run that builds nothing (the plan went back to planning)", async () => {
+      const slot: RunWorktreeSlot = { current: null };
+      const writer = writerWith(recordingDb().db, REPLAN, restoredLog(TESTED), SOURCE, slot);
+
+      await writer.contextBlocks(TASK);
+      await writeImplementation(writer);
+
+      assert.equal(slot.handOverCommit, undefined);
+    });
+
+    it("names no commit while the build is not saved", async () => {
+      const slot: RunWorktreeSlot = { current: { repo: "shop", path: WORKTREE } };
+      const writer = writerWith(recordingDb().db, APPROVED, restoredLog(TESTED), { ...SOURCE, agentFilesAdded: async () => [".planning/STATE.md"] }, slot);
+
+      await writer.contextBlocks(TASK);
+      await writeImplementation(writer);
+
+      assert.equal(slot.handOverCommit, undefined);
+    });
+
+    it("stores the commit and head the branch has after the run, not the checkpoint commits write_implementation saw", async () => {
+      const recorded = recordingDb();
+      const branch = { commits: [{ sha: "a1", message: "feat(01-01): archive" }, { sha: "a2", message: "test(01-01): failing test" }, { sha: "a3", message: "fix(01-01): review" }], head: "a3" };
+      const source: BuildSource = { ...SOURCE, commits: async () => branch.commits, head: async () => branch.head };
+      const writer = writerWith(recorded.db, APPROVED, restoredLog(TESTED), source);
+
+      await writer.contextBlocks(TASK);
+      await writeImplementation(writer);
+      branch.commits = [{ sha: "s1", message: "#7 Archive expired orders" }];
+      branch.head = "s1";
+      await writer.commit(targetOf(recorded, await handedOff(HAND_OVER)));
+
+      const snapshot = sentOutput("build");
+
+      assert.deepEqual([snapshot.content.commits, snapshot.content.headSha], [[{ sha: "s1", message: "#7 Archive expired orders" }], "s1"]);
+      assert.match(String(sentOutput("hand-over-note").block), /head `s1`, one local commit `#7 Archive expired orders`; nothing is pushed\./);
+    });
+
+    it("keeps the commits write_implementation saw when the branch can't be read after the run", async () => {
+      const recorded = recordingDb();
+      const reads = { count: 0 };
+      const headReadOnce = async (): Promise<string> => {
+        reads.count += 1;
+
+        if (reads.count > 1) {
+          throw new Error("worktree gone");
+        }
+
+        return "a1";
+      };
+      const source: BuildSource = { ...SOURCE, head: headReadOnce };
+      const writer = writerWith(recorded.db, APPROVED, restoredLog(TESTED), source);
+
+      await writer.contextBlocks(TASK);
+      await writeImplementation(writer);
+      await writer.commit(targetOf(recorded, await handedOff(HAND_OVER)));
+
+      assert.equal(sentOutput("build").content.headSha, "a1");
+    });
   });
 
   it("misses the build, then the hand-over, of an approved plan", async () => {

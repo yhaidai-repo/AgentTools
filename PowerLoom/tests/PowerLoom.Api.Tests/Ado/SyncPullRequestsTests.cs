@@ -1,21 +1,22 @@
-using PowerLoom.Persistence.Runs;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.AdoIntegration.Client.Models;
+using PowerLoom.AdoIntegration.Features.SyncPbis;
 using PowerLoom.AdoIntegration.Features.SyncPullRequests;
 using PowerLoom.AdoIntegration.Settings;
-using PowerLoom.Contracts;
-using PowerLoom.Features.Pbis.BugBatches;
-using PowerLoom.Domain.Reviews;
+using PowerLoom.Api.Tests.Persistence;
 using PowerLoom.Api.Tests.Probes;
+using PowerLoom.Contracts;
+using PowerLoom.Domain.Reviews;
+using PowerLoom.Features.Pbis.BugBatches;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
+using PowerLoom.Persistence.Runs;
 using PowerLoom.Persistence.Settings;
+using System.Text.Json;
 using Wolverine;
 using Wolverine.Tracking;
-using PowerLoom.Api.Tests.Persistence;
 
 namespace PowerLoom.Api.Tests.Ado;
 
@@ -422,6 +423,198 @@ public sealed class SyncPullRequestsTests(PowerLoomHost host)
         }
     }
 
+    // KI-031 (user decision 2026-11-24): what a comment links is synced when missing, put under the PR's PBI and recorded for the fix task.
+    [Fact]
+    public async Task A_work_item_a_comment_links_is_synced_under_the_PRs_PBI_and_the_link_is_recorded_once()
+    {
+        await ConfigureAsync();
+        await SeedBugAsync(7840, 7841);
+
+        try
+        {
+            var ado = host.Host.Services.GetRequiredService<FakeAdoClientFactory>().Client;
+
+            ado.WorkItems =
+            [
+                WorkItemMapperTests.Item(7842, 1, """{"System.WorkItemType":"Bug","System.TeamProject":"proj","System.Title":"Crash","System.State":"New","System.Parent":7849,"Microsoft.VSTS.TCM.ReproSteps":"<p>steps</p>"}"""),
+                WorkItemMapperTests.Item(7843, 1, """{"System.WorkItemType":"Feature","System.TeamProject":"proj","System.Title":"Not linkable","System.State":"New"}"""),
+            ];
+            ado.PullRequests = [PullRequest(7805, "POS", "sam@x.io", "c1")];
+            ado.Details[7805] = new AdoPullRequestDetails(1, [7840]);
+            ado.Threads[7805] = [];
+
+            await Sync();
+            await MarkReviewedAsync(7805, DateTime.UtcNow.AddHours(-1));
+
+            ado.Threads[7805] =
+            [
+                new AdoThreadComment(50913, 1, "lee@x.io", DateTime.UtcNow, "Bugs #7841 and https://dev.azure.com/org/proj/_workitems/edit/7842, see #7840, #7843 and #7848"),
+                new AdoThreadComment(50925, 1, "pat@x.io", DateTime.UtcNow, "Also #7841"),
+            ];
+
+            var first = await Sync();
+
+            await Sync();
+
+            Assert.Equal([(50913, 7841, false), (50913, 7842, true), (50925, 7841, false)], await LinksOfAsync(7805));
+            Assert.Equal((7840, "steps"), await ParentAndDescriptionAsync(7842));
+            Assert.False(await WorkItemExistsAsync(7843));
+            Assert.DoesNotContain(first.Sent.MessagesOf<SyncTriggerRaised>(), raised => raised.Trigger == FlowTriggers.NewPbi && raised.Payload.PbiId == 7842);
+
+            await ChangeInAdoAsync(7842);
+
+            Assert.Equal(7840, (await ParentAndDescriptionAsync(7842)).Parent);
+        }
+        finally
+        {
+            await SyncTestState.ResetAsync(host);
+            await SyncTestState.ForgetPbisAsync(host, 7840, 7841, 7842);
+        }
+    }
+
+    [Fact]
+    public async Task A_deleted_work_item_a_comment_links_stays_deleted()
+    {
+        await ConfigureAsync();
+        await SeedParentAsync(7850);
+
+        try
+        {
+            var ado = host.Host.Services.GetRequiredService<FakeAdoClientFactory>().Client;
+
+            await RememberDeletedAsync(7851);
+
+            ado.WorkItems = [WorkItemMapperTests.Item(7851, 1, """{"System.WorkItemType":"Task","System.TeamProject":"proj","System.Title":"Deleted","System.State":"New"}""")];
+            ado.PullRequests = [PullRequest(7806, "POS", "sam@x.io", "c1")];
+            ado.Details[7806] = new AdoPullRequestDetails(1, [7850]);
+            ado.Threads[7806] = [];
+
+            await Sync();
+            await MarkReviewedAsync(7806, DateTime.UtcNow.AddHours(-1));
+
+            ado.Threads[7806] = [new AdoThreadComment(1, 1, "lee@x.io", DateTime.UtcNow, "See #7851")];
+
+            await Sync();
+
+            Assert.False(await WorkItemExistsAsync(7851));
+            Assert.Empty(await LinksOfAsync(7806));
+        }
+        finally
+        {
+            await SyncTestState.ResetAsync(host);
+            await SyncTestState.ForgetPbisAsync(host, 7850);
+        }
+    }
+
+    // A bare number may be a step or a colour: it counts only under the PR's PBI, and a link counts only into the vault's project.
+    [Fact]
+    public async Task Only_an_explicitly_named_work_item_or_one_under_the_PBI_comes_in_and_a_linked_bug_starts_no_bug_event()
+    {
+        await ConfigureAsync();
+        await SeedParentAsync(7860);
+
+        try
+        {
+            var ado = host.Host.Services.GetRequiredService<FakeAdoClientFactory>().Client;
+
+            ado.WorkItems =
+            [
+                LinkedTask(7861, "proj", 7860),
+                LinkedTask(7862, "proj", 7869),
+                LinkedTask(7863, "proj", 7869),
+                LinkedTask(7864, "other", 7860),
+                LinkedTask(7865, "proj", 7860),
+                LinkedTask(7866, "proj", 7861),
+            ];
+            ado.PullRequests = [PullRequest(7807, "POS", "sam@x.io", "c1")];
+            ado.Details[7807] = new AdoPullRequestDetails(1, [7860]);
+            ado.Threads[7807] = [];
+
+            await Sync();
+            await MarkReviewedAsync(7807, DateTime.UtcNow.AddHours(-1));
+
+            ado.Threads[7807] =
+            [
+                new AdoThreadComment(1, 1, "lee@x.io", DateTime.UtcNow, "#7861 and #7866 break, step #7862 fails, see https://dev.azure.com/elsewhere/proj/_workitems/edit/7865"),
+                new AdoThreadComment(2, 1, "lee@x.io", DateTime.UtcNow, "<a href=\"#\" data-vss-mention=\"version:1.0\">#7863</a> and https://dev.azure.com/org/proj/_workitems/edit/7864"),
+            ];
+
+            await Sync();
+
+            Assert.Equal([(1, 7861, true), (1, 7866, true), (2, 7863, true)], await LinksOfAsync(7807));
+            Assert.Equal([7862, 7864], await RefusedOfAsync(7807));
+            Assert.False(await WorkItemExistsAsync(7862));
+            Assert.False(await WorkItemExistsAsync(7864));
+            Assert.False(await WorkItemExistsAsync(7865));
+            Assert.True(await BugExistsAsync(7861));
+            Assert.DoesNotContain((await StartBugBatchesAsync(7860)).Sent.MessagesOf<SyncTriggerRaised>(), raised => raised.Trigger == FlowTriggers.NewBug);
+
+            ado.Threads[7807] = [.. ado.Threads[7807], new AdoThreadComment(3, 1, "lee@x.io", DateTime.UtcNow, "https://dev.azure.com/org/proj/_workitems/edit/7862 too")];
+
+            await Sync();
+
+            Assert.True(await WorkItemExistsAsync(7862));
+        }
+        finally
+        {
+            await SyncTestState.ResetAsync(host);
+            await SyncTestState.ForgetPbisAsync(host, 7860, 7861, 7862, 7863, 7866);
+        }
+    }
+
+    private static AdoWorkItem LinkedTask(int id, string project, int parent)
+    {
+        return WorkItemMapperTests.Item(id, 1, $$"""{"System.WorkItemType":"Task","System.TeamProject":"{{project}}","System.Title":"[BUG] {{id}}","System.State":"New","System.Parent":{{parent}}}""");
+    }
+
+    private async Task<List<int>> RefusedOfAsync(int prId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().PrRefusedWorkItems.AsNoTracking().Where(row => row.PrId == prId).Select(row => row.WorkItemId).Order().ToListAsync();
+    }
+
+    private async Task<List<(int Thread, int WorkItem, bool GivesParent)>> LinksOfAsync(int prId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var links = await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().PrCommentWorkItems.AsNoTracking().Where(link => link.PrId == prId).OrderBy(link => link.ThreadId).ThenBy(link => link.WorkItemId).ToListAsync();
+
+        return links.Select(link => (link.ThreadId, link.WorkItemId, link.GivesParent)).ToList();
+    }
+
+    private async Task<(int? Parent, string? Description)> ParentAndDescriptionAsync(int id)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var item = await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().WorkItems.AsNoTracking().SingleAsync(row => row.AdoId == id);
+
+        return (item.ParentId, item.DescriptionMd);
+    }
+
+    // A later revision of the item, whose ADO parent PowerLoom still doesn't have, synced as any PBI sync would.
+    private async Task ChangeInAdoAsync(int id)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var item = WorkItemMapperTests.Item(id, 2, """{"System.WorkItemType":"Bug","System.TeamProject":"proj","System.Title":"Crash again","System.State":"New","System.Parent":7849,"Microsoft.VSTS.TCM.ReproSteps":"<p>steps</p>"}""");
+
+        await scope.ServiceProvider.GetRequiredService<WorkItemStore>().UpsertAsync(PowerLoomHost.Vault, await LastRunIdAsync(), WorkItemMapper.Map(item), CancellationToken.None);
+    }
+
+    private async Task<long> LastRunIdAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().AgentRuns.AsNoTracking().Where(run => run.Stage == JobStages.PullRequests).MaxAsync(run => run.Id);
+    }
+
+    private async Task RememberDeletedAsync(int id)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        db.DeletedPbis.Add(new DeletedPbi { AdoId = id, Title = "Deleted", DeletedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+    }
+
     [Fact]
     public void Only_a_work_item_reference_counts_not_a_PR_number_a_bang_or_a_longer_token()
     {
@@ -467,13 +660,13 @@ public sealed class SyncPullRequestsTests(PowerLoomHost host)
         return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().WorkItems.AnyAsync(item => item.AdoId == id);
     }
 
-    private Task<ITrackedSession> StartBugBatchesAsync()
+    private Task<ITrackedSession> StartBugBatchesAsync(int parentId = 7820)
     {
         return host.Host.Services.TrackActivity().Timeout(Timeout).ExecuteAndWaitAsync((Func<IMessageContext, Task>)(async _ =>
         {
             using var scope = host.Host.Services.CreateScope();
 
-            await scope.ServiceProvider.GetRequiredService<BugBatchStarter>().StartAsync(7820, CancellationToken.None);
+            await scope.ServiceProvider.GetRequiredService<BugBatchStarter>().StartAsync(parentId, CancellationToken.None);
         }));
     }
 

@@ -194,6 +194,22 @@ namespace PowerLoom.Persistence.Migrations
                     b.ToTable("agent_run", (string)null);
                 });
 
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.AgentRunSagaRow", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("LastModified")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modified");
+
+                    b.ToTable("agentrunsaga_saga", "powerloom", t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("PowerLoom.Persistence.Entities.Attachment", b =>
                 {
                     b.Property<int>("Id")
@@ -741,6 +757,24 @@ namespace PowerLoom.Persistence.Migrations
                         {
                             t.HasCheckConstraint("design_complexity_ck", "complexity >= 1 AND complexity <= 5");
                         });
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.FixTaskWorkItem", b =>
+                {
+                    b.Property<string>("TaskId")
+                        .HasColumnType("text")
+                        .HasColumnName("task_id");
+
+                    b.Property<int>("WorkItemId")
+                        .HasColumnType("integer")
+                        .HasColumnName("work_item_id");
+
+                    b.HasKey("TaskId", "WorkItemId")
+                        .HasName("fix_task_work_item_pkey");
+
+                    b.HasIndex(new[] { "WorkItemId" }, "fix_task_work_item_item_idx");
+
+                    b.ToTable("fix_task_work_item", (string)null);
                 });
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.Flow", b =>
@@ -1493,6 +1527,68 @@ namespace PowerLoom.Persistence.Migrations
                         .HasName("pbi_repo_pbi_id_repo_id_pk");
 
                     b.ToTable("pbi_repo", (string)null);
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.PrCommentWorkItem", b =>
+                {
+                    b.Property<int>("PrId")
+                        .HasColumnType("integer")
+                        .HasColumnName("pr_id");
+
+                    b.Property<int>("ThreadId")
+                        .HasColumnType("integer")
+                        .HasColumnName("thread_id");
+
+                    b.Property<int>("CommentId")
+                        .HasColumnType("integer")
+                        .HasColumnName("comment_id");
+
+                    b.Property<int>("WorkItemId")
+                        .HasColumnType("integer")
+                        .HasColumnName("work_item_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("GivesParent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("gives_parent");
+
+                    b.Property<int>("PbiId")
+                        .HasColumnType("integer")
+                        .HasColumnName("pbi_id");
+
+                    b.HasKey("PrId", "ThreadId", "CommentId", "WorkItemId")
+                        .HasName("pr_comment_work_item_pkey");
+
+                    b.HasIndex(new[] { "WorkItemId" }, "pr_comment_work_item_item_idx");
+
+                    b.HasIndex(new[] { "PbiId" }, "pr_comment_work_item_pbi_idx");
+
+                    b.ToTable("pr_comment_work_item", (string)null);
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.PrRefusedWorkItem", b =>
+                {
+                    b.Property<int>("PrId")
+                        .HasColumnType("integer")
+                        .HasColumnName("pr_id");
+
+                    b.Property<int>("WorkItemId")
+                        .HasColumnType("integer")
+                        .HasColumnName("work_item_id");
+
+                    b.Property<bool>("IsAnyMention")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_any_mention");
+
+                    b.HasKey("PrId", "WorkItemId")
+                        .HasName("pr_refused_work_item_pkey");
+
+                    b.ToTable("pr_refused_work_item", (string)null);
                 });
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.PullRequest", b =>
@@ -2925,6 +3021,27 @@ namespace PowerLoom.Persistence.Migrations
                     b.Navigation("Run");
                 });
 
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.FixTaskWorkItem", b =>
+                {
+                    b.HasOne("PowerLoom.Persistence.Entities.LocalItem", "Task")
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fix_task_work_item_task_id_local_item_id_fk");
+
+                    b.HasOne("PowerLoom.Persistence.Entities.WorkItem", "WorkItem")
+                        .WithMany()
+                        .HasForeignKey("WorkItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fix_task_work_item_work_item_id_work_item_ado_id_fk");
+
+                    b.Navigation("Task");
+
+                    b.Navigation("WorkItem");
+                });
+
             modelBuilder.Entity("PowerLoom.Persistence.Entities.Flow", b =>
                 {
                     b.HasOne("PowerLoom.Persistence.Entities.Vault", "VaultNavigation")
@@ -3111,6 +3228,48 @@ namespace PowerLoom.Persistence.Migrations
                     b.Navigation("Question");
 
                     b.Navigation("Repo");
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.PrCommentWorkItem", b =>
+                {
+                    b.HasOne("PowerLoom.Persistence.Entities.WorkItem", "Pbi")
+                        .WithMany()
+                        .HasForeignKey("PbiId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("pr_comment_work_item_pbi_id_work_item_ado_id_fk");
+
+                    b.HasOne("PowerLoom.Persistence.Entities.PullRequest", "Pr")
+                        .WithMany()
+                        .HasForeignKey("PrId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("pr_comment_work_item_pr_id_pull_request_id_fk");
+
+                    b.HasOne("PowerLoom.Persistence.Entities.WorkItem", "WorkItem")
+                        .WithMany()
+                        .HasForeignKey("WorkItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("pr_comment_work_item_work_item_id_work_item_ado_id_fk");
+
+                    b.Navigation("Pbi");
+
+                    b.Navigation("Pr");
+
+                    b.Navigation("WorkItem");
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.PrRefusedWorkItem", b =>
+                {
+                    b.HasOne("PowerLoom.Persistence.Entities.PullRequest", "Pr")
+                        .WithMany()
+                        .HasForeignKey("PrId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("pr_refused_work_item_pr_id_pull_request_id_fk");
+
+                    b.Navigation("Pr");
                 });
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.PullRequest", b =>

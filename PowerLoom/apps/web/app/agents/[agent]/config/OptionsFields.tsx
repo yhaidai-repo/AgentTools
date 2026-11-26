@@ -1,4 +1,4 @@
-import type { AgentDefinition } from "@agenttools/config";
+import type { AgentDefinition, AgentOptionSpec } from "@agenttools/config";
 
 // One row per option the agent's code declares: its label and range with the description under it, the number on the
 // right; there are no free-form options to add.
@@ -12,12 +12,29 @@ export function OptionsFields({ agent }: { agent: AgentDefinition }) {
       <h3>Options</h3>
       {agent.optionSpecs.map((spec) => (
         <label key={spec.key} className="option-row">
-          <span className="option-text">{spec.label}<small>{spec.min}–{spec.max} · {spec.description}</small></span>
-          <input name={`option:${spec.key}`} type="number" min={spec.min} max={spec.max} step={spec.step ?? 1} defaultValue={valueOf(agent, spec.key, spec.default ?? spec.min)} required />
+          <span className="option-text">{spec.label}<small>{rangeText(spec)}{spec.description}</small></span>
+          <OptionInput spec={spec} value={valueOf(agent, spec.key, spec.default ?? spec.min)} />
         </label>
       ))}
     </section>
   );
+}
+
+// An option with choices is a list of their labels; the form still posts the chosen number.
+function OptionInput({ spec, value }: { spec: AgentOptionSpec; value: number }) {
+  if (spec.choices) {
+    return (
+      <select name={`option:${spec.key}`} defaultValue={String(value)}>
+        {spec.choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+      </select>
+    );
+  }
+
+  return <input name={`option:${spec.key}`} type="number" min={spec.min} max={spec.max} step={spec.step ?? 1} defaultValue={value} required />;
+}
+
+function rangeText(spec: AgentOptionSpec): string {
+  return spec.choices ? "" : `${spec.min}–${spec.max} · `;
 }
 
 // An option the definition doesn't hold yet (a spec added after the agent was saved, or an agent copied from one without

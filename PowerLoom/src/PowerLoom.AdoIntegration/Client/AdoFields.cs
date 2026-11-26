@@ -21,6 +21,7 @@ public static class AdoFields
     public const string RemainingWork = "Microsoft.VSTS.Scheduling.RemainingWork";
     public const string OriginalEstimate = "Microsoft.VSTS.Scheduling.OriginalEstimate";
     public const string Parent = "System.Parent";
+    public const string TeamProject = "System.TeamProject";
 
     // The sync reads every field and link a work item has, so a team's own rich-text fields (e.g. Notes) and its attached
     // files reach its note too.

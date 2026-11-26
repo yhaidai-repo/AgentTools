@@ -26,6 +26,7 @@ import { WRITE_REFINEMENT_INTEGRATION } from "./betterRefinement/RefinementWrite
 import { BETTER_REVIEW_INTEGRATION } from "./betterReview/BetterReviewWriter";
 import { REVIEW_CHECKS_INTEGRATION } from "./reviewChecks/reviewChecksGrant";
 import { READ_LOCAL_BRANCHES_INTEGRATION } from "./betterReview/readLocalBranchesGrant";
+import { READ_PC_CHECKOUTS_INTEGRATION } from "./pcCheckouts/readPcCheckoutsGrant";
 import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
 import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesTool";
@@ -165,7 +166,7 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: WRITE_IMPLEMENTATION_INTEGRATION,
     owner: "implementation",
     label: "Write implementations",
-    description: "The agent builds the approved plan of its PBI, or of its task when it has no PBI, with GSD on the work's branch in its worktree, one local commit per task, never pushed, and stores what it built with write_implementation (plans done, commits, deviations, checkpoints, the verification matrix, open UAT items). A person gets the branch to review, push and open the pull request; review changes go back to planning. It also takes a review's fix task (type fix): the PR's open comments on its source branch, one local commit, never pushed, reported with write_fix_result.",
+    description: "The agent builds the approved plan of its PBI, or of its task when it has no PBI, with GSD on the work's branch in its worktree, its commits folded into one local commit `#<id> <summary>` when the run ends, never pushed, and stores what it built with write_implementation (plans done, commits, deviations, checkpoints, the verification matrix, open UAT items). A person gets the branch to review, push and open the pull request; review changes go back to planning. It also takes a review's fix task (type fix): the PR's open comments on its source branch, one local commit `#<id> <summary>` per run, never pushed, reported with write_fix_result.",
   },
   {
     key: WRITE_REFINEMENT_INTEGRATION,
@@ -188,6 +189,11 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: READ_LOCAL_BRANCHES_INTEGRATION,
     label: "Read unpushed branches (Better Review)",
     description: "A review whose task names no pull request (a flow's review of a PBI) reviews the PBI's work branch as PowerLoom has it, even when it was never pushed: the branch is read in PowerLoom's own clone of the repo, the local copy when it has commits the remote lacks (a warning says so when the two diverged), against the base the work was built from. It is shown in Reviews as \"PowerLoom (not pushed)\"; findings stay in PowerLoom and nothing is posted to Azure DevOps. Needs Read repositories. Off until you grant it.",
+  },
+  {
+    key: READ_PC_CHECKOUTS_INTEGRATION,
+    label: "Read PC checkouts (Better Review, Autotest)",
+    description: "Branches and edits in checkouts on this PC, read-only. A review of a PBI's work branch, and Autotest's build of a branch, also read the uncommitted edits of PowerLoom's own worktree of the branch, and the checkout the task names by its PC path (New task → PC checkout, or task_create's pcCheckout) inside the PC's repos folder: its branch is fetched from the read-only repos mount, never written, reset or checked out there. The copy whose commits include the other's is read (a warning when they diverged); uncommitted edits are read as a snapshot commit that leaves out files that look like secrets and files git ignores. Autotest builds a person's checkout through DevHub as before. Needs Read repositories (and REPOS_HOST_ROOT for the runner). Off until you grant it.",
   },
   {
     key: DEMONSTRATION_INTEGRATION,

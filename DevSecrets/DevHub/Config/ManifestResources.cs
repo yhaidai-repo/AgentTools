@@ -15,6 +15,9 @@ public static class ManifestResources
 
     public static bool IsRunnable(JsonObject resource) => IsContainer(resource) || RunProject(resource) is not null;
 
+    // The AppHost starts any resource with a path; one without it is only configured.
+    public static bool IsStartable(JsonObject resource) => !string.IsNullOrWhiteSpace(Text(resource, "path"));
+
     public static bool IsContainer(JsonObject resource) => Text(resource, "type") == ContainerType;
 
     // "<repo>/<path>": how map.json names the project the resource starts.

@@ -5,10 +5,10 @@ import { AnswerFieldControl } from "./AnswerFieldControl";
 // comment, shared by Flow's and Management's item pages. Each control posts as `answer:<fieldId>`, the comment as
 // `resolution`; the buttons field is drawn apart (AnswerButtons), in the row of the form's own buttons, so the comment is
 // written before a click submits. `problems` are the required fields the form could not send, by field id.
-export function AnswerFormFields({ form, problems = {} }: { form: AnswerForm; problems?: Record<string, string> }) {
+export function AnswerFormFields({ form, problems = {}, recommended = null }: { form: AnswerForm; problems?: Record<string, string>; recommended?: string | null }) {
   return (
     <div className="answer-fields">
-      {form.fields.filter((field) => field.kind !== "buttons").map((field) => <AnswerFieldControl key={field.id} field={field} problem={problems[field.id]} />)}
+      {form.fields.filter((field) => field.kind !== "buttons").map((field) => <AnswerFieldControl key={field.id} field={field} problem={problems[field.id]} recommended={recommended} />)}
       <textarea name="resolution" rows={2} aria-label="Comment" placeholder="Comment (optional)" />
     </div>
   );

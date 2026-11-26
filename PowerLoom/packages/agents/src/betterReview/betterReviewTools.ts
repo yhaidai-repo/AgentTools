@@ -182,7 +182,8 @@ const assessInput = {
   suggested_reply: z.string().trim().min(1).optional().describe("A short, polite reply for the person to copy to that reviewer, in their voice, citing the rule or the code. Required for disagree; also give one when the thread settles a decision not to fix. Nothing is posted to Azure DevOps"),
   covered_by: z.string().optional().describe("covered: your comment that makes the point, an earlier id (RC-6322-003) or new:<n> of this run"),
   note: z.string().min(1).describe("One or two sentences: what the point is and why your verdict"),
-  rule: ruleInput.optional().describe("Only for missed, where it is required: the lesson for later reviews (what to check, where), as a code rule with its category, repo or global scope and an example when it helps"),
+  rule: ruleInput.optional().describe("Only for missed, where it or rule_conflict is required: the lesson for later reviews (what to check, where), as a code rule with its category, repo or global scope and an example when it helps"),
+  rule_conflict: z.string().trim().min(1).optional().describe("Only for missed, instead of rule, when the lesson contradicts a code rule or the repo's coding conventions: both texts, where each comes from, and the question which wins. No rule is saved; the person reads this with the thread"),
 };
 
 type AssessInput = z.infer<z.ZodObject<typeof assessInput>>;
@@ -217,7 +218,7 @@ async function assessThread(run: BetterReviewRun, input: AssessInput, requiresRe
   }
 
   const ruleNote = rule ? ruleNoteOf(run, rule) : "";
-  const note: ReviewerNote = { threadId: input.thread_id, verdict: input.verdict, coveredBy: input.covered_by ?? null, note: input.note, suggestedReply: input.suggested_reply ?? null, author: first?.author ?? null, filePath: thread!.filePath, line: thread!.startLine };
+  const note: ReviewerNote = { threadId: input.thread_id, verdict: input.verdict, coveredBy: input.covered_by ?? null, note: reviewerNoteText(input), suggestedReply: input.suggested_reply ?? null, author: first?.author ?? null, filePath: thread!.filePath, line: thread!.startLine };
 
   run.draft.reviewerNotes = [...run.draft.reviewerNotes.filter((entry) => entry.threadId !== input.thread_id), note];
   run.draft.rules = [...run.draft.rules.filter((draft) => draft.source !== source), ...(rule ? [rule] : [])];
@@ -225,9 +226,21 @@ async function assessThread(run: BetterReviewRun, input: AssessInput, requiresRe
   return { text: `Thread ${input.thread_id}: ${input.verdict} noted${ruleNote}.` };
 }
 
+function reviewerNoteText(input: AssessInput): string {
+  return input.rule_conflict ? `${input.note} No rule saved, a person decides: ${input.rule_conflict}` : input.note;
+}
+
+function hasExactlyOne(first: unknown, second: unknown): boolean {
+  return Boolean(first) !== Boolean(second);
+}
+
 function assessProblem(run: BetterReviewRun, input: AssessInput, requiresReply: boolean): string | null {
-  if (input.verdict === "missed" && !input.rule) {
-    return "missed needs rule: the lesson that makes later reviews catch it.";
+  if (input.verdict === "missed" && !hasExactlyOne(input.rule, input.rule_conflict)) {
+    return "missed needs rule (the lesson that makes later reviews catch it) or, when that lesson contradicts a rule, rule_conflict; not both.";
+  }
+
+  if (input.verdict !== "missed" && input.rule_conflict) {
+    return "rule_conflict is only for missed, where it replaces rule: for another verdict leave it out and put what the person should know in note.";
   }
 
   if (requiresReply && input.verdict !== "missed" && input.rule) {

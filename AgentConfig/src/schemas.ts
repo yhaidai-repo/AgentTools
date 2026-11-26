@@ -58,6 +58,7 @@ export const agentDefinitionSchema = z.object({
     max: z.number(),
     default: z.number().optional(),
     step: z.number().positive().optional(),
+    choices: z.array(z.object({ value: z.number(), label: z.string().min(1) })).min(2).optional(),
   })),
   integrationSpecs: z.array(z.object({
     key: z.string().min(1),
@@ -119,7 +120,17 @@ function optionProblem(spec: AgentOptionSpec | undefined, value: AgentOptionValu
     return "must be a number";
   }
 
+  if (spec.choices) {
+    return choiceProblem(spec, value);
+  }
+
   return value < spec.min || value > spec.max ? `must be between ${spec.min} and ${spec.max}` : null;
+}
+
+function choiceProblem(spec: AgentOptionSpec, value: number): string | null {
+  const allowed = spec.choices!.map((choice) => choice.value);
+
+  return allowed.includes(value) ? null : `must be one of ${allowed.join(", ")}`;
 }
 
 export function validateAgent(input: unknown): ValidationResult<AgentDefinition> {

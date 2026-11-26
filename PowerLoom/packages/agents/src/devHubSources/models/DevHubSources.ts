@@ -7,6 +7,6 @@ import type { UnpushedBranch } from "./UnpushedBranch";
 
 // What start_stack needs to build a branch the runner alone has: the plan (before the lease) and the import (after it). A seam for tests.
 export interface DevHubSources {
-  plan(deps: AgentDeps, access: DevHubAccess, context: OutsideAccessContext, branch: string | undefined): Promise<SourcesPlan>;
+  plan(deps: AgentDeps, access: DevHubAccess, context: OutsideAccessContext, branch: string | undefined, readsPcCheckouts?: boolean): Promise<SourcesPlan>;
   import(deps: AgentDeps, access: DevHubAccess, branches: UnpushedBranch[]): Promise<SourcesImport>;
 }

@@ -13,6 +13,19 @@ function observerWith(bookedUsd: () => number, subSessions: SubSessionSpend, ses
   return new RunObserver(tracker as never, guard as never, async () => undefined, { observe: async () => undefined } as never, sessionUsd, subSessions);
 }
 
+// A tracker whose every correction books `perCorrectionUsd` on top of `startUsd`, as an SDK result mid-run does.
+function observerBooking(startUsd: number, perCorrectionUsd: number, subSessions: SubSessionSpend): RunObserver {
+  let bookedUsd = startUsd;
+  const tracker = { addSubscription() {}, add() { bookedUsd += perCorrectionUsd; }, get costUsd() { return bookedUsd; } };
+  const guard = { isRunOverBudget: (spentUsd: number) => spentUsd > BUDGET_USD };
+
+  return new RunObserver(tracker as never, guard as never, async () => undefined, { observe: async () => undefined } as never, () => 0, subSessions);
+}
+
+function abortedResult(seq: number): AgentEvent {
+  return { type: "result", reason: "aborted", turns: 1, durationMs: 1000, providerCostUsd: null, message: null, runId: "9", seq, at: new Date() };
+}
+
 function progress(seq: number, totalTokens: number, toolUses: number): AgentEvent {
   return { type: "session_progress", sessionId: "toolu_planner", totalTokens, toolUses, durationMs: 1000, lastToolName: "Bash", model: "claude-opus-5-5", runId: "9", seq, at: new Date() };
 }
@@ -115,15 +128,116 @@ describe("RunObserver live spend", () => {
   });
 
   it("counts a settled sub-agent once: after the result its booked usage replaces the estimate", async () => {
-    let bookedUsd = 0;
+    const probe = new SubSessionSpend(new PriceBook(), "claude-opus-5-5");
+
+    probe.progress("toolu_planner", "claude-opus-5-5", { totalTokens: 300_000, toolUses: 100 });
+
     const subSessions = new SubSessionSpend(new PriceBook(), "claude-opus-5-5");
-    const observer = observerWith(() => bookedUsd, subSessions, () => 2);
+    const observer = observerBooking(0, probe.costUsd, subSessions);
 
     await observer.observe(progress(1, 300_000, 100));
-    bookedUsd = subSessions.costUsd;
     await observer.observe(correction(2));
     await observer.observe(result(3));
 
-    assert.equal(observer.spentUsd, bookedUsd + 2);
+    assert.equal(observer.isBudgetAbort, false);
+    assert.ok(Math.abs(observer.spentUsd - probe.costUsd) < 1e-9);
+  });
+});
+
+describe("RunObserver unbooked sub-agent spend (KI-029)", () => {
+  it("hands a budget abort the running sub-agents' estimate that stopped it, so the run records it", async () => {
+    const subSessions = new SubSessionSpend(new PriceBook(), "claude-opus-5-5");
+    const observer = observerWith(() => 10, subSessions);
+
+    await observer.observe(progress(1, 300_000, 100));
+    await observer.observe(progress(2, 400_000, 200));
+
+    assert.equal(observer.isBudgetAbort, true);
+    assert.ok(observer.unbookedSubSessionUsd > 0);
+    assert.equal(observer.unbookedSubSessionUsd, subSessions.costUsd);
+  });
+
+  it("hands nothing to a run under its budget, though sub-agents are still running", async () => {
+    const subSessions = new SubSessionSpend(new PriceBook(), "claude-opus-5-5");
+    const observer = observerWith(() => 0, subSessions);
+
+    await observer.observe(progress(1, 300_000, 100));
+
+    assert.ok(subSessions.costUsd > 0);
+    assert.equal(observer.unbookedSubSessionUsd, 0);
+  });
+
+  it("keeps the estimate through the closing result the runtime yields after the abort, which books nothing", async () => {
+    const subSessions = new SubSessionSpend(new PriceBook(), "claude-opus-5-5");
+    const observer = observerWith(() => 10, subSessions);
+
+    await observer.observe(progress(1, 300_000, 100));
+    await observer.observe(progress(2, 400_000, 200));
+
+    const atAbort = observer.unbookedSubSessionUsd;
+
+    await observer.observe(abortedResult(3));
+
+    assert.equal(observer.isBudgetAbort, true);
+    assert.ok(atAbort > 0);
+    assert.equal(observer.unbookedSubSessionUsd, atAbort);
+  });
+
+  it("keeps the guard's figure at the abort: progress while sub-agents wind down adds nothing", async () => {
+    const subSessions = new SubSessionSpend(new PriceBook(), "claude-opus-5-5");
+    const observer = observerWith(() => 10, subSessions);
+
+    await observer.observe(progress(1, 300_000, 100));
+    await observer.observe(progress(2, 400_000, 200));
+
+    const atAbort = observer.unbookedSubSessionUsd;
+
+    await observer.observe(progress(3, 500_000, 300));
+    await observer.observe(abortedResult(4));
+
+    assert.equal(observer.isBudgetAbort, true);
+    assert.equal(observer.unbookedSubSessionUsd, atAbort);
+  });
+
+  it("takes out of the abort's estimate what a correction after it booked", async () => {
+    const subSessions = new SubSessionSpend(new PriceBook(), "claude-opus-5-5");
+    const observer = observerBooking(10, 5, subSessions);
+
+    await observer.observe(progress(1, 300_000, 100));
+    await observer.observe(progress(2, 400_000, 200));
+
+    const atAbort = observer.unbookedSubSessionUsd;
+
+    await observer.observe(correction(3));
+    await observer.observe(abortedResult(4));
+
+    assert.ok(Math.abs(observer.unbookedSubSessionUsd - (atAbort - 5)) < 1e-9);
+  });
+});
+
+describe("RunObserver corrections mid-run (KI-029)", () => {
+  it("doesn't count a sub-agent both booked and estimated when an SDK result books it mid-run", async () => {
+    const subSessions = new SubSessionSpend(new PriceBook(), "claude-opus-5-5");
+    const observer = observerBooking(0, 4, subSessions);
+
+    await observer.observe(progress(1, 300_000, 100));
+
+    const estimated = subSessions.costUsd;
+
+    await observer.observe(correction(2));
+
+    assert.ok(estimated > 4);
+    assert.ok(Math.abs(observer.spentUsd - estimated) < 1e-9, "the booked $4 replaces $4 of the estimate");
+  });
+
+  it("drops the estimate to zero, never below, when a correction books more than it held", async () => {
+    const subSessions = new SubSessionSpend(new PriceBook(), "claude-opus-5-5");
+    const observer = observerBooking(0, 1_000, subSessions);
+
+    await observer.observe(progress(1, 300_000, 100));
+    await observer.observe(correction(2));
+
+    assert.equal(subSessions.costUsd, 0);
+    assert.equal(observer.spentUsd, 1_000);
   });
 });

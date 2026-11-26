@@ -1,10 +1,10 @@
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
 using PowerLoom.AdoIntegration.Client;
 using PowerLoom.AdoIntegration.Client.Models;
 using PowerLoom.AdoIntegration.Features.SyncPbis.Models;
 using PowerLoom.Infrastructure.Text;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 namespace PowerLoom.AdoIntegration.Features.SyncPbis;
 
@@ -14,7 +14,7 @@ public static class WorkItemMapper
     {
         var fields = item.Fields;
         var title = Text(fields, AdoFields.Title) ?? "";
-        var descriptionHtml = Text(fields, AdoFields.Description) ?? Text(fields, AdoFields.ReproSteps) ?? "";
+        var descriptionHtml = DescriptionHtml(fields);
         var acceptanceCriteriaHtml = Text(fields, AdoFields.AcceptanceCriteria) ?? "";
 
         return new MappedWorkItem(
@@ -38,6 +38,20 @@ public static class WorkItemMapper
             ExtraTextFields.Render(fields),
             AttachedFiles.Urls(item.Relations),
             ContentHash(title, descriptionHtml, acceptanceCriteriaHtml));
+    }
+
+    // A bug may fill the description, the repro steps or both; with both, the repro steps follow under their own heading.
+    private static string DescriptionHtml(Dictionary<string, JsonElement> fields)
+    {
+        var description = Text(fields, AdoFields.Description);
+        var reproSteps = Text(fields, AdoFields.ReproSteps);
+
+        if (description is null || reproSteps is null)
+        {
+            return description ?? reproSteps ?? "";
+        }
+
+        return $"{description}<h4>Repro steps</h4>{reproSteps}";
     }
 
     // Staleness is driven by what agents read: title, description and acceptance criteria (the HTML as ADO sent it).

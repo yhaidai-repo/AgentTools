@@ -1,3 +1,5 @@
+import type { AgentOptionChoice } from "./AgentOptionChoice";
+
 // Declares one agent option, so clients can label it, explain it and check its value.
 // Declared by the agent's code (its defaults), never edited by clients; the value lives in AgentDefinition.options.
 export interface AgentOptionSpec {
@@ -11,4 +13,6 @@ export interface AgentOptionSpec {
   default?: number;
   /** The form's step; 1 when left out (decimals need it). */
   step?: number;
+  /** The only values allowed, each with its label; the form shows a list instead of a number field. */
+  choices?: AgentOptionChoice[];
 }

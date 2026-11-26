@@ -3,10 +3,25 @@ using Microsoft.Extensions.Options;
 
 namespace DevSecrets.DevHub.Sources;
 
-// Where the stack's files live: the scripts' LOCAL_STACK_DIR, else <values>/stack. Imported sources go below it.
-public sealed class StackFolders(IOptions<DevHubOptions> options)
+// Where a stack's files live. The default project's is the scripts' LOCAL_STACK_DIR, else <values>/stack; every other
+// project has its own below it. Imported sources go below a stack's folder.
+public sealed class StackFolders
 {
-    public string StackDir => Environment.GetEnvironmentVariable("LOCAL_STACK_DIR") is { Length: > 0 } dir ? dir : Path.Combine(options.Value.ValuesDir, "stack");
+    private readonly Func<string> _stackDir;
+
+    public StackFolders(IOptions<DevHubOptions> options)
+    {
+        _stackDir = () => Environment.GetEnvironmentVariable("LOCAL_STACK_DIR") is { Length: > 0 } dir ? dir : Path.Combine(options.Value.ValuesDir, "stack");
+    }
+
+    private StackFolders(string stackDir)
+    {
+        _stackDir = () => stackDir;
+    }
+
+    public static StackFolders At(string stackDir) => new(stackDir);
+
+    public string StackDir => _stackDir();
 
     public string SourcesDir => Path.Combine(StackDir, "sources");
 

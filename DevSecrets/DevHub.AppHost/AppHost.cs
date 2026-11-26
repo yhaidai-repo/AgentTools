@@ -4,7 +4,10 @@ using DevHub.AppHost.Values;
 
 var builder = DistributedApplication.CreateBuilder(ManifestLocation.WithValidateValue(args));
 
-var loaded = ManifestLoader.Load(ManifestLocation.Manifest(builder.Configuration), ManifestLocation.Environment(builder.Configuration));
+var loaded = ManifestLoader.Load(
+    ManifestLocation.Manifest(builder.Configuration),
+    ManifestLocation.Environment(builder.Configuration),
+    ManifestLocation.RepoOverrides(builder.Configuration));
 
 // --validate: read and check the manifest and map.json, print what would run and stop.
 if (ManifestLocation.ValidateOnly(builder.Configuration))

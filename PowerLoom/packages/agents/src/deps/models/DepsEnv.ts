@@ -1,3 +1,6 @@
+import type { PcCheckoutsHost } from "../../pcCheckouts/models/PcCheckoutsHost";
+import type { GitRetryPolicy } from "@agenttools/runtime";
+
 // What a host (the agent-runner, the MCP server) reads from its environment to build the deps of a vault.
 export interface DepsEnv {
   /** VAULTS_DIR: every vault, writable. */
@@ -6,6 +9,8 @@ export interface DepsEnv {
   backlogMount: string;
   /** REPO_CACHE_ROOT: one cache per vault under it. */
   repoCacheRoot: string;
+  /** GIT_RETRY_ATTEMPTS and GIT_RETRY_FIRST_DELAY_SECONDS: how the repo caches try a git command that reaches the remote again on a transient network failure. */
+  gitRetry: GitRetryPolicy;
   docsExclude: string[];
   skillFolders: string[];
   powerloomUrl: string;
@@ -19,4 +24,6 @@ export interface DepsEnv {
   sandbox: { url: string; token: string } | null;
   /** BROWSER_URL and BROWSER_TOKEN; null = no browser tools. */
   browser: { url: string; token: string } | null;
+  /** REPOS_HOST_ROOT (the PC's repos folder), REPOS_MOUNT (default /repos) and GIT_IDENTITY_CONFIG; null while REPOS_HOST_ROOT is not set = no checkout on the PC is read. */
+  pcCheckouts: PcCheckoutsHost | null;
 }

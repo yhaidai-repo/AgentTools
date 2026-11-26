@@ -143,6 +143,41 @@ it("the web New task form sends the chosen model to task_create, and none for th
   assert.deepEqual(sent.map((input) => input.effort), [null, null]);
 });
 
+it("the web New task form sends the typed PC checkout to task_create, and none for an empty field", async () => {
+  const sent: any[] = [];
+  const actions = await source("../app/tasks/new/actions.ts", {
+    "@powerloom/core": core, "next/cache": { revalidatePath() {} }, "next/navigation": { redirect() { throw new Redirect(); }, unstable_rethrow(error: unknown) { if (error instanceof Redirect) throw error; } },
+    "@/lib/currentVault": { requireVault: async () => "synthetic" }, "@/lib/formFields": { formText: (data: FormData, key: string) => String(data.get(key) ?? "").trim() || null, readUploads: async () => [] },
+    "@/lib/items": { itemPath: () => "/tasks/task-1" },
+    "@/lib/commandContext": { webCommandContext: () => ({}), runWebCommand: async (command: core.Command<unknown, unknown>, input: any) => {
+      sent.push(command.input.parse(input));
+
+      return { ok: true, value: { taskId: "task-1", pbiId: null } };
+    } },
+  });
+  const base = { title: "Why", description: "Find out", type: "research" };
+
+  for (const pcCheckout of [" D:\\Projects\\Repo\\.claude\\worktrees\\feature-x ", ""]) {
+    await assert.rejects(actions.saveTaskAction(null, form({ ...base, pcCheckout })), Redirect);
+  }
+
+  assert.deepEqual(sent.map((input) => input.pcCheckout), ["D:\\Projects\\Repo\\.claude\\worktrees\\feature-x", null]);
+});
+
+it("the task form offers the PC checkout field for a task now of an agent type, not for docs or a schedule", async () => {
+  const field = { Field: (props: any) => createElement("label", null, props.label, props.children) };
+  const components = await source("../../../packages/ui/src/tasks/TaskForm.tsx", {
+    react: { useActionState: () => [null, () => {}, false], useState: (value: unknown) => [value, () => {}] },
+    "next/link": { __esModule: true, default: (props: any) => createElement("a", props) }, "../components/Field": field, "./TaskContentFields": { TaskContentFields: (props: any) => createElement("div", null, props.sideTop, props.sideBottom) }, "../lib/missingTaskFields": { missingTaskFields: () => ({}) }, "./GuideFields": { GuideFields: () => null }, "./ApprovalPanel": { ApprovalPanel: () => null }, "./ModelPanel": { ModelPanel: () => null }, "@powerloom/core/src/tasks/taskActions": { actionLabel: core.actionLabel },
+  });
+  const props = { action: async () => ({ ok: true as const, message: "" }), types: ["research", "docs"], repos: [], cancelHref: "/tasks", showSchedule: true };
+  const render = (values: core.TaskFormValues) => renderToStaticMarkup(components.TaskForm({ ...props, values }));
+
+  assert.match(render({ ...core.NEW_TASK_VALUES, pcCheckout: "D:/Projects/Repo" }), /name="pcCheckout" value="D:\/Projects\/Repo"/);
+  assert.doesNotMatch(render({ ...core.NEW_TASK_VALUES, type: "docs" }), /name="pcCheckout"/);
+  assert.doesNotMatch(render({ ...core.NEW_TASK_VALUES, cron: "0 7 * * 1" }), /name="pcCheckout"/);
+});
+
 it("create and update preflight reject invalid agent input before creating a skill", async () => {
   const created = await agentFixture();
   assert.equal((await created.actions.createAgentAction(null, form({ ...created.values, prompt: "short" }))).ok, false);

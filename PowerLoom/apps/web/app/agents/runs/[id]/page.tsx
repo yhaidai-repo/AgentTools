@@ -8,6 +8,7 @@ import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { obsidianLink } from "@/lib/obsidian";
 import { runHrefs } from "@/lib/runHrefs";
+import { listRunRecordings } from "@/lib/runRecordings";
 import { getUsageStore } from "@/lib/usage";
 import { RerunTaskButton } from "@/app/items/RerunTaskButton";
 import { StopTaskButton } from "@/app/items/StopTaskButton";
@@ -34,5 +35,5 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   const crumbs = [{ label: "Agents", href: agentsUrl({ tab: "overview" }) }, { label: "Runs", href: agentsUrl({ tab: "runs", agent: run.stage }) }, { label: `RUN-${run.id}` }];
   const rerun = <RunRerun task={task} isRunning={run.outcome === "running"} RerunButton={RerunTaskButton} StopButton={StopTaskButton} />;
 
-  return <RunDetail data={data} palette={await loadAgentColors()} crumbs={crumbs} hrefs={runHrefs} rerun={rerun} loadRunEvents={loadRunEvents} noteHref={obsidianLink} />;
+  return <RunDetail data={data} palette={await loadAgentColors()} crumbs={crumbs} hrefs={runHrefs} rerun={rerun} loadRunEvents={loadRunEvents} noteHref={obsidianLink} recordings={await listRunRecordings(run.id)} />;
 }

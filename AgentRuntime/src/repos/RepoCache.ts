@@ -18,9 +18,7 @@ import { ForeignRefGuard } from "./ForeignRefGuard";
 import { RunRepos } from "./RunRepos";
 import type { HeldWorktree } from "../models/HeldWorktree";
 import { listHeldWorktrees, unsavedWorkOf } from "./heldWorktrees";
-// A partial clone fetches a missing object from its remote on its own; the runner's git on a worktree the agent writes, and on the bundle it imports,
-// must not (a tree may name any object).
-const NO_LAZY_FETCH = { GIT_NO_LAZY_FETCH: "1" };
+import { NO_LAZY_FETCH } from "./noLazyFetch";
 import { agentControlChanges } from "./agentControlChanges";
 import type { BaseFileRead } from "../models/BaseFileRead";
 import type { GitRunner } from "../models/GitRunner";
@@ -36,10 +34,13 @@ import { RepoGuardError } from "./RepoGuardError";
 import { StaleWorktreeError } from "./StaleWorktreeError";
 import { removeCheckoutFolder, removeFolder } from "./removeFolder";
 import { checkoutBranchHead } from "./branchHeadCheckout";
+import { clonePartial } from "./partialClone";
 import { pendingImportMessage, pendingRecordsOf } from "./pendingRunImport";
 import type { BranchHeadSource } from "../models/BranchHeadSource";
 import type { RepoBundle } from "../models/RepoBundle";
 import { bundleBranchOf, buildFileChangesOf } from "./branchExport";
+import { stageAll } from "./stageAll";
+import { RepoSnapshots } from "./RepoSnapshots";
 
 // One checkout per repo, cloned once and refreshed at most every `refreshMinutes`.
 // A repo in use by a run is never refreshed under it; read-only agents share the checkout.
@@ -50,6 +51,8 @@ export class RepoCache {
 
   /** Other branches and commits of the cached repos, fetched on demand (the repo tools' `ref`). */
   readonly refs: RepoRefReader;
+  /** Uncommitted edits as commits: of the cache's worktrees, and of a person's checkouts read from the repos mount. */
+  readonly snapshots: RepoSnapshots;
 
   private readonly config: CommonConfigGuard;
   private readonly foreignRefs: ForeignRefGuard;
@@ -62,6 +65,7 @@ export class RepoCache {
     this.foreignRefs = new ForeignRefGuard(options.root, (args, cwd) => this.git(args, cwd));
     this.guardedGit = (args, cwd, config, env) => git(args, cwd, config, (options.gitTimeoutMinutes ?? 15) * 60_000, { ...NO_LAZY_FETCH, ...env });
     this.runRepos = new RunRepos(options.root, this.guardedGit);
+    this.snapshots = new RepoSnapshots(options.root, (args, cwd) => this.git(args, cwd), this.guardedGit);
     this.refs = new GitRefReader(options.root, (args, cwd) => this.git(args, cwd, true), { pendingImport: (repo, branch) => this.pendingImportMessageOf(repo, branch), defaultBranch: (repo) => this.defaultBranches.get(repo) });
   }
 
@@ -429,21 +433,8 @@ export class RepoCache {
     return (await this.git(["rev-parse", "HEAD"], path, false, NO_LAZY_FETCH)).trim();
   }
 
-  // `git add --all` of everything but the folders that hold a repo of their own, tracked (a gitlink) or not: git would otherwise look inside, at a `.git`
-  // and a config the agent wrote, and could run what they name (a filter, a promisor remote's program) with the runner's rights.
-  private async stageAll(path: string, isIntentToAdd: boolean): Promise<void> {
-    const nested = await this.embeddedRepos(path);
-    const skip = nested.map((folder) => `:(exclude,literal)${folder}`);
-
-    await this.git(["add", "--all", ...(isIntentToAdd ? ["--intent-to-add"] : []), "--", ".", ...skip], path, false, NO_LAZY_FETCH);
-  }
-
-  // The untracked repos (`ls-files --others` names one as a folder, without looking inside) and the gitlinks of the index.
-  private async embeddedRepos(path: string): Promise<string[]> {
-    const untracked = (await this.git(["ls-files", "--others", "--exclude-standard", "-z"], path, false, NO_LAZY_FETCH)).split("\0").filter((name) => name.endsWith("/"));
-    const tracked = (await this.git(["ls-files", "--stage", "-z"], path, false, NO_LAZY_FETCH)).split("\0").filter((line) => line.startsWith("160000 ")).map((line) => line.slice(line.indexOf("\t") + 1));
-
-    return [...new Set([...untracked, ...tracked])].map((name) => name.replace(/\/$/, ""));
+  private stageAll(path: string, isIntentToAdd: boolean): Promise<void> {
+    return stageAll((args) => this.git(args, path, false, NO_LAZY_FETCH), isIntentToAdd);
   }
 
   /** The worktree's changes since its last commit, new files included (`git add --intent-to-add`). */
@@ -580,9 +571,7 @@ export class RepoCache {
   }
 
   private async clone(repo: RepoRef): Promise<void> {
-    // Partial clone: full history for git_log, file contents only for the checked-out version.
-    await this.git(["clone", "--filter=blob:none", "--single-branch", "--branch", repo.defaultBranch, repo.remoteUrl, this.path(repo)], undefined, true);
-    await this.config.record(this.path(repo));
+    await clonePartial((args, cwd, needsAuth) => this.git(args, cwd, needsAuth), repo, this.path(repo), () => this.config.record(this.path(repo)));
     await lockRepoControlFiles(this.path(repo));
     this.lastFetch.set(repo.name, Date.now());
   }
@@ -603,7 +592,7 @@ export class RepoCache {
 
   // git() checks the shared config before the runner's git touches the repo (CommonConfigGuard, registered above).
   private git(args: string[], cwd?: string, needsAuth = false, env: Record<string, string> = {}): Promise<string> {
-    return git(args, cwd, needsAuth ? this.authConfig() : [], (this.options.gitTimeoutMinutes ?? 15) * 60_000, env);
+    return git(args, cwd, needsAuth ? this.authConfig() : [], (this.options.gitTimeoutMinutes ?? 15) * 60_000, env, needsAuth ? this.options.gitRetry ?? {} : null);
   }
 
   private authConfig(): string[] {

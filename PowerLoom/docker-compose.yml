@@ -17,7 +17,8 @@ x-app: &app
 # The apps are chosen at installation (scripts/install.ps1, saved as COMPOSE_PROFILES in .env): the profiles management
 # (web), flow, config and mcp. The API, database and agent-runner are always installed. A *_URL variable that is set but
 # empty (the installer writes it for an app that isn't installed) hides that app's links in the other apps' headers; unset,
-# it falls back to the app's local address, so an .env from before the choice keeps every link.
+# it falls back to the app's local address, so an .env from before the choice keeps every link. Links to such an app inside
+# a page open the current app's not-installed page, which shows the install command built from COMPOSE_PROFILES.
 
 services:
   db:
@@ -61,6 +62,13 @@ services:
       CONFLUENCE_API_TOKEN: ${CONFLUENCE_API_TOKEN:-}
       CONFLUENCE_SITE: ${CONFLUENCE_SITE:-}
       REPO_CACHE_ROOT: /repo-cache
+      # The PC path of the /repos mount below: Read PC checkouts (Better Review, Autotest) reads a checkout the task names by its PC path through it, read-only.
+      REPOS_HOST_ROOT: ${REPOS_ROOT:-}
+      # Tries in all of a git command that reaches the remote, on a transient network or TLS failure (KI-028), and the wait before
+      # the first retry (doubled for each later one). Empty = 4 tries, 10 s. Whole numbers, at most 6 tries and 60 s; tries whose
+      # waits would add up to more than 5 minutes are dropped.
+      GIT_RETRY_ATTEMPTS: ${GIT_RETRY_ATTEMPTS:-}
+      GIT_RETRY_FIRST_DELAY_SECONDS: ${GIT_RETRY_FIRST_DELAY_SECONDS:-}
       DOCS_EXCLUDE: ${DOCS_EXCLUDE:-}  # folders of a vault hidden from agents
       BACKLOG_MOUNT: /vault
       SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevSecrets/skills
@@ -133,6 +141,8 @@ services:
       SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevSecrets/skills  # same as agent-runner, to list the skills an agent may use
       FLOW_URL: ${FLOW_URL-http://127.0.0.1:${FLOW_PORT:-3120}}  # the Flow app as the browser sees it: the header link and the flow tag on a task
       CONFIG_URL: ${CONFIG_URL-http://127.0.0.1:${CONFIG_PORT:-3130}}  # the Configuration app as the browser sees it: the header link and the redirect of the old /settings
+      MCP_URL: ${MCP_URL-http://127.0.0.1:${MCP_PORT:-3110}/mcp}  # empty: the MCP server isn't installed, the dashboard shows it so instead of asking it
+      COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}  # what is installed: the not-installed page's install command keeps it
       SKILLS_PATH: ${SKILLS_PATH}
       VAULTS_DIR: /vaults  # the Vault page reads the selected vault's notes and its VaultUsage log (the Configuration app adds vaults from its own mount)
       # "Continue with Claude": PC paths in the claude:// link; the chat opens in the vaults root and adds the repos.
@@ -148,6 +158,7 @@ services:
       # Legacy Grafana URL/port values keep existing installations on the same local address.
       TELEMETRY_URL: ${TELEMETRY_URL:-${GRAFANA_URL:-http://127.0.0.1:${TELEMETRY_PORT:-${GRAFANA_PORT:-3200}}}}
       SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json  # Configuration → Agents → Sandbox lists its images
+      BROWSER_RECORDINGS: /recordings  # the run and task pages play and link a run's browser recordings (KI-030)
     ports:
       - "127.0.0.1:${WEB_PORT:-3100}:3000"
     volumes:
@@ -157,6 +168,7 @@ services:
       - ${SKILLS_PATH:?set in .env}:/skills:ro
       - ./skills:/app/PowerLoom/skills:ro  # PowerLoom writes the skills now
       - ../DevSecrets/skills:/app/DevSecrets/skills:ro  # DevSecrets tool skills (dev-local-run), read-only
+      - browser-recordings:/recordings:ro  # read-only: the web app serves only a run's own folder; the browser service writes it
     depends_on:
       powerloom:
         condition: service_healthy
@@ -175,6 +187,7 @@ services:
       POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
       WEB_URL: ${WEB_URL-http://127.0.0.1:${WEB_PORT:-3100}}  # the Management app (web) as the browser sees it: task, run, agent and PBI links
       CONFIG_URL: ${CONFIG_URL-http://127.0.0.1:${CONFIG_PORT:-3130}}  # the Configuration app as the browser sees it: the header link
+      COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}  # what is installed: the not-installed page's install command keeps it
       VAULTS_DIR: /vaults  # the Vaults dialog offers the folders of the vaults root
       CONTINUE_FOLDER: ${VAULTS_ROOT:?set in .env}  # the vaults root as the PC sees it, shown in the Vaults dialog
     ports:
@@ -206,6 +219,7 @@ services:
       SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json  # Configuration → Agents → Sandbox lists its images
       WEB_URL: ${WEB_URL-http://127.0.0.1:${WEB_PORT:-3100}}  # the Management app (web) as the browser sees it: the header link
       FLOW_URL: ${FLOW_URL-http://127.0.0.1:${FLOW_PORT:-3120}}  # the Flow app as the browser sees it: the header link
+      COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}  # what is installed: the not-installed page's install command keeps it
       # The defaults of the Configuration app's Agents, Sync and Data pages (parallel runs, log retention, Local SQL memory, MCP idle minutes)
       # while nothing is saved there; the services read the saved value when they need it, so a change needs no restart.
       RUNNER_MAX_PARALLEL_RUNS: ${RUNNER_MAX_PARALLEL_RUNS:-}
@@ -241,6 +255,11 @@ services:
       CONFLUENCE_API_TOKEN: ${CONFLUENCE_API_TOKEN:-}
       CONFLUENCE_SITE: ${CONFLUENCE_SITE:-}
       REPO_CACHE_ROOT: /repo-cache
+      # Tries in all of a git command that reaches the remote, on a transient network or TLS failure (KI-028), and the wait before
+      # the first retry (doubled for each later one). Empty = 4 tries, 10 s. Whole numbers, at most 6 tries and 60 s; tries whose
+      # waits would add up to more than 5 minutes are dropped.
+      GIT_RETRY_ATTEMPTS: ${GIT_RETRY_ATTEMPTS:-}
+      GIT_RETRY_FIRST_DELAY_SECONDS: ${GIT_RETRY_FIRST_DELAY_SECONDS:-}
       DOCS_EXCLUDE: ${DOCS_EXCLUDE:-}
       BACKLOG_MOUNT: /vault
       SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevSecrets/skills

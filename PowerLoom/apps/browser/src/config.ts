@@ -2,6 +2,11 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { BrowserConfig } from "./models/BrowserConfig";
+import type { Viewport } from "./models/Viewport";
+
+// One viewport for every case (KI-031): the video is recorded at the same size, so the page fills its frame; 1440×900 shows
+// most of a form without scrolling.
+const CASE_VIEWPORT: Viewport = { width: 1440, height: 900 };
 
 export function configFromEnv(): BrowserConfig {
   return {
@@ -15,6 +20,7 @@ export function configFromEnv(): BrowserConfig {
     idleMinutes: number("BROWSER_IDLE_MINUTES", 30),
     proxyUrl: process.env.BROWSER_PROXY_URL || "http://browser-egress:3129",
     proxySecret: required("BROWSER_PROXY_SECRET"),
+    viewport: CASE_VIEWPORT,
   };
 }
 

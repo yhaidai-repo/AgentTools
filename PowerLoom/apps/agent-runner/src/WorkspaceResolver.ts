@@ -14,7 +14,9 @@ import type { ResolvedWorkspace } from "./models/ResolvedWorkspace";
 import type { WorkspaceLeasing } from "./models/WorkspaceLeasing";
 import type { WorkspaceOptions } from "./models/WorkspaceOptions";
 import type { WorkspaceRepos } from "./models/WorkspaceRepos";
+import type { OpenedWorkspace } from "./models/OpenedWorkspace";
 import type { PreparedWorktree } from "./models/PreparedWorktree";
+import type { RunEnding } from "./models/RunEnding";
 import type { RunShellHost } from "./models/RunShellHost";
 
 // How long ending the processes of a run's shell may take before the run is taken as not quiet.
@@ -54,7 +56,7 @@ export class WorkspaceResolver {
       return resolved;
     }
 
-    return { request: { ...request, ...(shell ? { shellHost: shell } : {}), ...(files ? { fileHost: files } : {}) }, release: async () => { await resolved.release(await quiesced(shell)); } };
+    return { request: { ...request, ...(shell ? { shellHost: shell } : {}), ...(files ? { fileHost: files } : {}) }, release: async (_isQuiet?: boolean, hasFinished = false) => { await resolved.release(await quiesced(shell), hasFinished); } };
   }
 
   private async resolveWorkspace(request: AgentRequest, isSandboxed: boolean): Promise<ResolvedWorkspace> {
@@ -85,14 +87,19 @@ export class WorkspaceResolver {
       }
 
       const instructions = workspace.gsd ? await projectInstructionsSection(this.repos, workspace) : "";
-      const opened = prepared;
+      const opened: OpenedWorkspace = { run: prepared.run, extensions: prepared.extensions, startTip: await this.startTipOf(worktree, workspace, prepared.run) };
 
-      return { request: inWorktree(request, worktree, { ...prepared.env, ...(prepared.run ? gitEnvOf(prepared.dirs, worktree) : {}) }, this.shellRoute, prepared.extensions, instructions, prepared.run !== null), release: (isQuiet = true) => this.finish(request.runId, workspace, opened.run, opened.extensions, isQuiet) };
+      return { request: inWorktree(request, worktree, { ...prepared.env, ...(prepared.run ? gitEnvOf(prepared.dirs, worktree) : {}) }, this.shellRoute, prepared.extensions, instructions, prepared.run !== null), release: (isQuiet = true, hasFinished = false) => this.finish(request.runId, workspace, opened, { isQuiet, hasFinished }) };
     } catch (error) {
       await removeGsdExtensions(prepared?.extensions ?? null);
       this.repos.release([workspace.repo]);
       throw error;
     }
+  }
+
+  // The tip the run starts from, which its squash folds from: a sandboxed run's git dir was made for it; a run on the shared clone reads it now.
+  private async startTipOf(worktree: string, workspace: AgentWorkspace, run: OpenedRunRepo | null): Promise<string | null> {
+    return run?.base ?? (await this.options.branchTip?.(worktree, workspace.branch)) ?? null;
   }
 
   private async leaseWorktree(runId: string, workspace: AgentWorkspace, path: string): Promise<void> {
@@ -108,12 +115,17 @@ export class WorkspaceResolver {
   }
 
   // The run's agent has ended. A sandboxed run's branch is taken from its git dir into the shared clone (nothing else of it is); a run that shared the
-  // clone has the refs it moved in other branches put back. A failure of either is logged, never the run's; then the repo is given back.
-  private async finish(runId: string, workspace: AgentWorkspace, run: OpenedRunRepo | null, extensions: AgentExtensions | null, isQuiet: boolean): Promise<void> {
-    await removeGsdExtensions(extensions).catch((error) => console.error(`removing the commands given to run ${runId} failed:`, error));
+  // clone has the refs it moved in other branches put back. Then the commits of a run that finished become its one hand-over commit (a run stopped
+  // early keeps only its result, so its commits stay as checkpoints). A failure of any of it is logged, never the run's; then the repo is given back.
+  private async finish(runId: string, workspace: AgentWorkspace, opened: OpenedWorkspace, ending: RunEnding): Promise<void> {
+    await removeGsdExtensions(opened.extensions).catch((error) => console.error(`removing the commands given to run ${runId} failed:`, error));
 
     try {
-      await (run ? this.handBackWhenQuiet(runId, workspace, run, isQuiet) : this.repos.restoreForeignRefs(workspace.repo, runId, (branch) => this.isHeldByOthers(runId, workspace, branch)));
+      const isBranchTaken = await (opened.run ? this.handBackWhenQuiet(runId, workspace, opened.run, ending.isQuiet) : this.restoreForeignRefs(runId, workspace));
+
+      if (isBranchTaken && ending.hasFinished) {
+        await this.squashHandOver(runId, workspace, opened.startTip);
+      }
     } catch (error) {
       console.error(`taking back ${workspace.repo.name} after run ${runId} failed:`, error);
     }
@@ -121,16 +133,46 @@ export class WorkspaceResolver {
     this.release(workspace);
   }
 
-  // A run whose processes could not be ended is not handed over: whatever still runs may be writing its git dir, and a bundle made now could be of a moving target.
-  // Its git dir and record stay, and the next run of the branch or the next start takes the branch (the sandbox is still registered, so it is removed then).
-  private async handBackWhenQuiet(runId: string, workspace: AgentWorkspace, run: OpenedRunRepo, isQuiet: boolean): Promise<void> {
-    if (isQuiet) {
-      await this.handBackBranch(runId, workspace, run);
+  private async restoreForeignRefs(runId: string, workspace: AgentWorkspace): Promise<boolean> {
+    await this.repos.restoreForeignRefs(workspace.repo, runId, (branch) => this.isHeldByOthers(runId, workspace, branch));
+
+    return true;
+  }
+
+  // KI-023: a run hands over one commit `#<id> <summary>` (the message its writer set), not one per task, test step or review fix. Not while an earlier run
+  // of the branch waits to be taken: its import needs the tip it started from, which the squash would replace.
+  private async squashHandOver(runId: string, workspace: AgentWorkspace, startTip: string | null): Promise<void> {
+    const message = this.runWorktree.handOverCommit;
+
+    if (!message || !startTip || !this.options.squash) {
+      return;
+    }
+
+    const waiting = await this.repos.pendingRunImport(workspace.repo, workspace.branch);
+
+    if (waiting.length > 0) {
+      console.warn(`the commits of run ${runId} on ${workspace.branch} were not folded into one: runs ${waiting.map((record) => record.runId).join(", ")} of the branch are not taken yet.`);
 
       return;
     }
 
+    const outcome = await this.options.squash(this.worktreePath(workspace), { branch: workspace.branch, since: startTip, message });
+
+    console.log(`the hand-over commit of run ${runId} on ${workspace.branch}: ${JSON.stringify(outcome)}`);
+  }
+
+  // A run whose processes could not be ended is not handed over: whatever still runs may be writing its git dir, and a bundle made now could be of a moving target.
+  // Its git dir and record stay, and the next run of the branch or the next start takes the branch (the sandbox is still registered, so it is removed then).
+  private async handBackWhenQuiet(runId: string, workspace: AgentWorkspace, run: OpenedRunRepo, isQuiet: boolean): Promise<boolean> {
+    if (isQuiet) {
+      await this.handBackBranch(runId, workspace, run);
+
+      return true;
+    }
+
     console.error(`the branch of run ${runId} (${workspace.branch}) was not taken: the processes of its sandbox could not be ended. Its git dir is kept; the next run of the branch or the next start takes it.`);
+
+    return false;
   }
 
   // A bundle the runner refused is parked at once (the same bundle gets the same answer); any other failure (no sandbox, no service) is retried by the next run of
@@ -161,6 +203,7 @@ export class WorkspaceResolver {
 
   private release(workspace: AgentWorkspace): void {
     this.runWorktree.current = null;
+    this.runWorktree.handOverCommit = undefined;
     this.repos.release([workspace.repo]);
   }
 

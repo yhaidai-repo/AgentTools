@@ -33,6 +33,8 @@ public static class AdoIntegrationSetup
         builder.Services.AddScoped<IPullRequestHeads, PullRequestHeads>();
         builder.Services.AddScoped<IRemoteBranches, Features.RemoteBranches.AdoRemoteBranches>();
         builder.Services.AddScoped<BugReferences>();
+        builder.Services.AddScoped<CommentWorkItemLinker>();
+        builder.Services.AddScoped<LinkedWorkItemFetcher>();
         builder.Services.AddScoped<Features.AddReview.ReviewAdding>();
         builder.Services.AddScoped<LinkedDocumentCollector>();
         builder.Services.AddSingleton<ICronSource, AdoCronSource>();

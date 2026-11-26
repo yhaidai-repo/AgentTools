@@ -13,7 +13,7 @@ public sealed class ServiceCatalog(DevSecretsFiles files)
         var local = files.ReadValues("local") ?? [];
 
         return files.ReadServices()
-            .Where(service => ManifestResources.IsRunnable(service.Value!.AsObject()))
+            .Where(service => ManifestResources.IsStartable(service.Value!.AsObject()))
             .Select(service => ToServiceInfo(service.Key, service.Value!.AsObject(), local))
             .OrderBy(service => service.Name, StringComparer.Ordinal)
             .ToList();

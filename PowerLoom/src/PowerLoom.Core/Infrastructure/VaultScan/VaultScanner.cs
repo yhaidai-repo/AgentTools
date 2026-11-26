@@ -21,10 +21,7 @@ public sealed class VaultScanner(VaultRoots roots)
 
     private static List<string> VisibleFiles(string root)
     {
-        if (!Directory.Exists(root))
-            return [];
-
-        return Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+        return FolderTree.ReadableFiles(root)
             .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))
             .Where(path => !ProtectedNotes.IsHiddenPath(path))
             .Order(StringComparer.Ordinal)

@@ -231,12 +231,26 @@ describe("Better Review tools", () => {
     assert.equal(run.draft.rules.length, 3);
   });
 
-  it("names the rules a new one may contradict", async () => {
+  it("takes a missed point whose lesson contradicts a rule without saving it, and shows the person why", async () => {
     const rules = noteOf({ id: "RV-001", title: "Return service errors without HTTP status codes", appliesTo: "Services" });
     const run = await runWith({ threads: [thread(31, "Use a 409 here")], rules });
-    const result = await tool(run, "assess_reviewer_comment").handler({ thread_id: 31, verdict: "missed", note: "real", rule: { rule: "Build service errors with HTTP status codes 400/409", applies_to: "Services", reason: "clients", ...RULE } });
+    const assess = tool(run, "assess_reviewer_comment");
+    const missed = { thread_id: 31, verdict: "missed", note: "real" };
+    const lesson = { rule: "Build service errors with HTTP status codes 400/409", applies_to: "Services", reason: "clients", ...RULE };
+    const conflict = "RV-001 'Return service errors without HTTP status codes' against 'use a 409': which wins?";
 
-    assert.match(result.text, /may contradict RV-001/);
+    assert.ok((await assess.handler({ ...missed, rule: lesson, rule_conflict: conflict })).isError);
+    assert.ok(!(await assess.handler({ ...missed, rule_conflict: conflict })).isError);
+    assert.equal(run.draft.rules.length, 0);
+    assert.equal(run.draft.reviewerNotes[0].note, `real No rule saved, a person decides: ${conflict}`);
+  });
+
+  it("refuses rule_conflict on a verdict other than missed instead of dropping it", async () => {
+    const run = await runWith({ threads: [thread(31, "nit")] });
+    const result = await tool(run, "assess_reviewer_comment").handler({ thread_id: 31, verdict: "not_applicable", note: "praise", rule_conflict: "which wins?" });
+
+    assert.match(result.text, /rule_conflict is only for missed/);
+    assert.equal(run.draft.reviewerNotes.length, 0);
   });
 
   it("writes the summary only once answers are decided and threads weighed", async () => {
@@ -316,7 +330,7 @@ describe("Better Review summary and prompt", () => {
   it("starts from the shared framework", async () => {
     const prompt = await loadPrompt("better-review", { team: "Core" });
 
-    assert.match(prompt.version, /^v7\+framework\./);
+    assert.match(prompt.version, /^v8\+framework\./);
     assert.match(prompt.text, /## How you work/);
     assert.match(prompt.text, /Better Review of the Core team/);
   });

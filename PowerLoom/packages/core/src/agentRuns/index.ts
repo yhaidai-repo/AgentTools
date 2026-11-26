@@ -1,9 +1,10 @@
 // The agentRuns domain: the reads the web pages and the read commands share (stage 2 of the powerloom-mcp design, 2026-10-23).
-export { inVaultRuns, latestVaultRunsOfAgent, runInVault, runRef, vaultRunIds } from "./vaultRuns";
+export { inVaultRuns, isRunInVault, latestVaultRunsOfAgent, runInVault, runRef, vaultRunIds } from "./vaultRuns";
 export { RUN_OUTCOME_GROUPS, RUN_OUTCOME_GROUP_KEYS, outcomeGroupOf } from "./runOutcomes";
 export { MAX_RUNS, loadRunList } from "./runList";
 export { loadRun, loadRunUsage, tokensOf } from "./runDetail";
 export { loadRunPage } from "./runPage";
+export { loadRunTaskKeys } from "./runTaskKeys";
 export { loadRunExport } from "./runExport";
 export { sessionMessageOf, summaryOf, wrapSessionMessage } from "./sessionMessage";
 export { conversationChain, conversationCost, loadConversationFacts } from "./conversationChain";
@@ -17,6 +18,7 @@ export { MAIN_SESSION_ID, runSessionsOf, sessionDurationMs, sessionIdOf, session
 export type { AgentRunRow } from "../models/AgentRunRow";
 export type { RunListFilter } from "../models/RunListFilter";
 export type { RunListRow } from "../models/RunListRow";
+export type { RunTaskKey } from "../models/RunTaskKey";
 export type { ConversationFacts } from "../models/ConversationFacts";
 export type { RunCaptureView } from "../models/RunCaptureView";
 export type { RunAgentSessionView } from "../models/RunAgentSessionView";

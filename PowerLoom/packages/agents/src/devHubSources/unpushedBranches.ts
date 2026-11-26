@@ -54,6 +54,6 @@ async function unpushedIn(deps: AgentDeps, context: OutsideAccessContext, repo: 
 }
 
 // The PBI's base, as the branch review reads it (pbiBaseBranch); the repo's base without a PBI.
-function baseBranchOf(deps: AgentDeps, context: OutsideAccessContext, repo: CatalogRepoRef): Promise<string> {
+export function baseBranchOf(deps: AgentDeps, context: OutsideAccessContext, repo: CatalogRepoRef): Promise<string> {
   return context.pbiId === null ? repoBaseBranch(deps, repo) : pbiBaseBranch(deps, context.pbiId, repo);
 }

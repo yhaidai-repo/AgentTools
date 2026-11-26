@@ -7,6 +7,7 @@ import { CHAT_AGENT_ID } from "./chat/models/ChatPrincipal";
 import { READ_REPOS_INTEGRATION } from "./repos/openRepos";
 import { DEVHUB_INTEGRATION } from "./devHubTools";
 import { BROWSER_INTEGRATION } from "./browser/browserToolset";
+import { RECORDING_OPTIONS } from "./browser/recordingSettings";
 import { SANDBOX_FILES_INTEGRATION, SANDBOX_INTEGRATION } from "./sandbox/sandboxTools";
 import { INSPECTION_REPORT_INTEGRATION } from "./inspection/InspectionWriter";
 import { ONLY_GRANTED_INTEGRATION } from "./toolset/onlyGranted";
@@ -27,6 +28,7 @@ import { WRITE_REFINEMENT_INTEGRATION } from "./betterRefinement/RefinementWrite
 import { BETTER_REVIEW_INTEGRATION } from "./betterReview/BetterReviewWriter";
 import { REVIEW_CHECKS_INTEGRATION } from "./reviewChecks/reviewChecksGrant";
 import { READ_LOCAL_BRANCHES_INTEGRATION } from "./betterReview/readLocalBranchesGrant";
+import { READ_PC_CHECKOUTS_INTEGRATION } from "./pcCheckouts/readPcCheckoutsGrant";
 import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
 import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesTool";
@@ -394,14 +396,14 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     waitFor: ["humanItems", "linkedDocuments", "drafts", "otherAgentTasks"],
   },
   // Wave 3 (user decisions 2026-10-28/29): takes the `implement` task the planning agent hands on behind its review. It reads
-  // the review first; an approved plan is executed by GSD on the PBI branch in the run's worktree (one local commit per
-  // task, never pushed, no ship step), checked with verify-work, and handed to a person to review, push and open the pull
+  // the review first; an approved plan is executed by GSD on the PBI branch in the run's worktree (its commits folded into
+  // one `#<id> <summary>` commit when the run ends, never pushed, no ship step), checked with verify-work, and handed to a person to review, push and open the pull
   // request. Opus 5.5 at effort high orchestrates; executors and verifiers get their models per run from
   // .planning/config.json (implementationSeed). Builds and tests run in the sandbox, hence its grant.
   {
     id: "implementation",
     label: "Implementation",
-    description: "Builds the approved plan of one PBI, or of a task without a PBI, with GSD on the work's branch: executes each phase wave by wave with one local commit per task, verifies the work, and hands the branch with a ready pull request description to a person to review, push and open the PR. Review changes go back to planning.",
+    description: "Builds the approved plan of one PBI, or of a task without a PBI, with GSD on the work's branch: executes each phase wave by wave, verifies the work, and hands the branch, its commits folded into one `#<id> <summary>` commit, with a ready pull request description to a person to review, push and open the PR. Review changes go back to planning.",
     enabled: true,
     schedule: "15 */2 * * *",
     model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" },
@@ -445,7 +447,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     model: { provider: "anthropic", model: "claude-opus-5-5" },
     limits: { maxTurns: 80, timeoutMinutes: 30 },
     budgets: { perRunUsd: 4, dailyUsd: 20 },
-    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [BETTER_REVIEW_INTEGRATION]: true, [REVIEW_CHECKS_INTEGRATION]: false, [READ_LOCAL_BRANCHES_INTEGRATION]: false, [READ_CODE_RULES_INTEGRATION]: true } },
+    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [BETTER_REVIEW_INTEGRATION]: true, [REVIEW_CHECKS_INTEGRATION]: false, [READ_LOCAL_BRANCHES_INTEGRATION]: false, [READ_PC_CHECKOUTS_INTEGRATION]: false, [READ_CODE_RULES_INTEGRATION]: true } },
     skills: ["powerloom-code-review"],
     options: { batchSize: 3, maxFailures: 2, maxDiffLines: 3000, checkCommandTimeoutMinutes: 5, checkTotalMinutes: 12, maxCheckFindings: 30, maxCheckFiles: 200, maxDepth: 2, maxTasksPerRun: 3, maxTasksPerPbi: 15, repoRefreshMinutes: 30 },
     optionSpecs: withToolsetOptions(BETTER_REVIEW_OPTIONS),
@@ -505,10 +507,10 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     limits: { maxTurns: 120, timeoutMinutes: 45 },
     budgets: { perRunUsd: 10, dailyUsd: 20 },
     // DevHub (the stack), the browser and the ADO test cases are its job (user decisions 2026-10-20, 2026-10-30).
-    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: true, [BROWSER_INTEGRATION]: true, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [REPORT_BUGS_INTEGRATION]: true, [AUTOTEST_INTEGRATION]: true } },
+    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: true, [BROWSER_INTEGRATION]: true, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [REPORT_BUGS_INTEGRATION]: true, [AUTOTEST_INTEGRATION]: true, [READ_PC_CHECKOUTS_INTEGRATION]: false } },
     skills: ["powerloom-autotest-checklist"],
     options: { batchSize: 1, maxFailures: 3, maxDepth: 3, maxTasksPerRun: 8, maxTasksPerPbi: 20, repoRefreshMinutes: 30 },
-    optionSpecs: withToolsetOptions(BETTER_RESEARCH_OPTIONS),
+    optionSpecs: withToolsetOptions([...BETTER_RESEARCH_OPTIONS, ...RECORDING_OPTIONS]),
     integrationSpecs: INTEGRATIONS,
     canAssign: ["research", "refinement"],
     handles: ["test"],

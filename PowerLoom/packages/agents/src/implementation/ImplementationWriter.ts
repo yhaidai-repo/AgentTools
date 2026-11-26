@@ -30,6 +30,7 @@ import type { ReviewOutcome } from "./models/ReviewOutcome";
 import { prepareImplementation } from "./prepareImplementation";
 import { inspectorFor } from "../planning/inspectorFor";
 import { WorktreeBuildSource } from "./WorktreeBuildSource";
+import { askHandOverCommit } from "../sandbox/handOverCommit";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -51,6 +52,7 @@ export class ImplementationWriter implements RunWriter {
   private handoffs: ImplementationHandoffs = { hasPlanning: false, handOverId: null };
   private tasks: readonly CreatedTask[] = [];
   private baseQuestionId: string | null = null;
+  private task: ItemRow | null = null;
 
   constructor(
     private readonly context: TaskContext,
@@ -73,7 +75,7 @@ export class ImplementationWriter implements RunWriter {
   tools(log: ReadLog, shared: SharedRunState): ToolDefinition<any>[] {
     this.tasks = shared.tasks;
 
-    return createImplementationTools(this.draft, () => this.buildTarget());
+    return createImplementationTools(this.draft, () => this.buildTarget(), (summary) => this.askHandOverCommit(summary));
   }
 
   async contextBlocks(task: ItemRow, run?: WriterRunContext): Promise<string[]> {
@@ -98,7 +100,7 @@ export class ImplementationWriter implements RunWriter {
       return [];
     }
 
-    const content = withHandOverItem(this.draft.build.content, this.handoffs.handOverId);
+    const content = withHandOverItem(await this.withBranchAsTaken(this.draft.build.content), this.handoffs.handOverId);
 
     await commitRunOutputs(target.deps.powerloomUrl, target.runId, { rootRunId: target.rootRunId, stepKey: "build" }, buildOutputs(await workOwnerOf(target.deps.db, target.task), { content, inspect: this.draft.build.inspect }, this.handoffs.handOverId));
     await this.holdHandOverWorktree(target, content);
@@ -167,6 +169,7 @@ export class ImplementationWriter implements RunWriter {
   private async prepareRun(task: ItemRow): Promise<PreparedImplementation> {
     const prepared = await this.prepareFor(task);
 
+    this.task = task;
     this.outcome = prepared.outcome;
 
     return prepared;
@@ -176,14 +179,38 @@ export class ImplementationWriter implements RunWriter {
     const worktree = this.context.deps.runWorktree?.current;
     const prepared = this.prepared ? await this.prepared : null;
 
-    if (!worktree || prepared?.outcome.kind !== "approved" || !prepared.workspace) {
+    if (!worktree || !this.task || prepared?.outcome.kind !== "approved" || !prepared.workspace) {
       return null;
     }
 
     const { workspace, commands, outcome } = prepared;
     const place = { repo: workspace.repo.name, branch: workspace.branch, baseBranch: workspace.baseBranch, worktree: worktree.path, planVersion: outcome.planVersion, commands };
-
     return { source: this.sourceAt(worktree.path), place, buildLog: this.context.deps.runBuildLog ?? { runs: [], restores: [] } };
+  }
+
+  // Only a run that builds an approved plan hands over a commit; it is named on the run's slot, which exists before the worktree opens.
+  private async askHandOverCommit(summary: string): Promise<string | null> {
+    const prepared = this.prepared ? await this.prepared : null;
+
+    if (!this.task || prepared?.outcome.kind !== "approved") {
+      return null;
+    }
+
+    return askHandOverCommit(this.context.deps.runWorktree, await workOwnerOf(this.context.deps.db, this.task), summary);
+  }
+
+  // By the time the run's outputs are written its branch is back in the shared clone with its commits folded into the hand-over commit (KI-023):
+  // the stored build names that commit and head, not the checkpoints write_implementation saw. A branch that can't be read keeps what was saved.
+  private async withBranchAsTaken(content: BuildContent): Promise<BuildContent> {
+    try {
+      const source = this.sourceAt(content.worktree);
+
+      return { ...content, commits: await source.commits(content.baseBranch), headSha: await source.head() };
+    } catch (error) {
+      console.warn(`the commits of ${content.branch} were not read again after the run: ${error instanceof Error ? error.message : String(error)}`);
+
+      return content;
+    }
   }
 }
 

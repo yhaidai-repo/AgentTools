@@ -67,4 +67,11 @@ describe("AnswerButtons", () => {
     assert.match(html, /<button type="submit" value="Reject" name="answer:pick">Reject<\/button>/);
     assert.match(html, /aria-label="Verdict"/);
   });
+
+  it("marks the question's recommended option (KI-027)", () => {
+    const html = renderToStaticMarkup(createElement(AnswerButtons, { field: field({ id: "pick", label: "Your answer", kind: "buttons", options: ["Run the test plan", "Change the test plan first"] }), disabled: false, recommended: "Run the test plan" }));
+
+    assert.match(html, /value="Run the test plan" name="answer:pick">Run the test plan \(recommended\)<\/button>/);
+    assert.match(html, /value="Change the test plan first" name="answer:pick">Change the test plan first<\/button>/);
+  });
 });

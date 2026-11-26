@@ -31,4 +31,10 @@ export class SubSessionSpend {
   settle(): void {
     this.spentUsd = 0;
   }
+
+  /** An SDK result mid-run (a background sub-agent's) booked usage the estimate may already hold: that much leaves the
+   *  estimate, so the per-run figure and the recorded cost never count it twice. Sub-agents still running keep the rest. */
+  book(bookedUsd: number): void {
+    this.spentUsd = Math.max(0, this.spentUsd - bookedUsd);
+  }
 }

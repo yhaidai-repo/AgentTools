@@ -1,9 +1,8 @@
-using System.Diagnostics;
 using DevSecrets.DevHub.Models;
 
 namespace DevSecrets.DevHub;
 
-// The one stack operation DevHub runs at a time, and the tail of its output.
+// The one operation DevHub runs on a project's stack at a time, and the tail of its output.
 public sealed class StackOperationTracker
 {
     private const int MaxOutputLines = 200;
@@ -11,7 +10,6 @@ public sealed class StackOperationTracker
     private readonly Lock _gate = new();
     private readonly Queue<string> _output = new();
     private StackOperation _operation = StackOperation.Idle;
-    private Process? _startProcess;
 
     public StackOperation Current
     {
@@ -35,25 +33,46 @@ public sealed class StackOperationTracker
         }
     }
 
-    public bool TryBegin(StartStackRequest request, DateTimeOffset startedAt, DateTimeOffset expiresAt)
+    // The operation a DevHub before this one left behind.
+    public void Restore(StackOperation operation)
     {
         lock (_gate)
         {
-            if (IsBusy())
+            _operation = operation;
+        }
+    }
+
+    // A new start, or an owner's restart. `replaced` is the operation it takes over from.
+    public bool TryBegin(StackOperation operation, out StackOperation replaced)
+    {
+        lock (_gate)
+        {
+            replaced = _operation;
+
+            if (IsBusyLocked())
                 return false;
 
             _output.Clear();
-            _operation = new StackOperation(StackPhase.Starting, request.Services, request.Branch, startedAt, expiresAt, null, request.Owner);
+            _operation = operation;
 
             return true;
         }
     }
 
-    public void AttachStartProcess(Process process)
+    // An operation on one service of a settled stack: owner and time limit stay.
+    public bool TryBeginUpdate(out StackOperation before)
     {
         lock (_gate)
         {
-            _startProcess = process;
+            before = _operation;
+
+            if (IsBusyLocked())
+                return false;
+
+            _output.Clear();
+            _operation = _operation with { Phase = StackPhase.Starting, ExitCode = null };
+
+            return true;
         }
     }
 
@@ -70,8 +89,6 @@ public sealed class StackOperationTracker
     {
         lock (_gate)
         {
-            _startProcess = null;
-
             // A stop that began meanwhile owns the phase now.
             if (_operation.Phase != StackPhase.Starting)
                 return;
@@ -81,16 +98,22 @@ public sealed class StackOperationTracker
         }
     }
 
-    // Returns the start script still running, if any, so the caller can kill it.
-    public Process? BeginStop()
+    // Ends an operation with the stack as `settled` describes it, unless a stop began meanwhile.
+    public void Settle(StackOperation settled)
     {
         lock (_gate)
         {
-            var startProcess = _startProcess;
-            _startProcess = null;
-            _operation = _operation with { Phase = StackPhase.Stopping };
+            if (_operation.Phase == StackPhase.Starting)
+                _operation = settled;
+        }
+    }
 
-            return startProcess;
+    public void BeginStop()
+    {
+        lock (_gate)
+        {
+            _output.Clear();
+            _operation = _operation with { Phase = StackPhase.Stopping };
         }
     }
 
@@ -128,16 +151,15 @@ public sealed class StackOperationTracker
         }
     }
 
-    // A stack that starts, runs or stops owns the stack folder; a failed one (its script rolled back) does not.
-    public bool IsInUse()
+    public bool IsBusy()
     {
         lock (_gate)
         {
-            return _operation.Phase is StackPhase.Starting or StackPhase.Ready or StackPhase.Stopping;
+            return IsBusyLocked();
         }
     }
 
-    private bool IsBusy() => _operation.Phase is StackPhase.Starting or StackPhase.Stopping;
+    private bool IsBusyLocked() => _operation.Phase is StackPhase.Starting or StackPhase.Stopping;
 
     private void TrimOutput()
     {

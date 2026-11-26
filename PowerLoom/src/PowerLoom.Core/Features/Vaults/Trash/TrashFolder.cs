@@ -1,6 +1,6 @@
+using PowerLoom.Contracts;
 using PowerLoom.Features.Vaults.Trash.Models;
 using PowerLoom.Infrastructure.Vaults;
-using PowerLoom.Contracts;
 
 namespace PowerLoom.Features.Vaults.Trash;
 
@@ -12,13 +12,15 @@ public sealed class TrashFolder(VaultRoots roots)
     // Every trashed file, newest first.
     public IReadOnlyList<TrashEntry> List(string vault)
     {
-        var root = TrashRoot(vault);
+        var trash = TrashRoot(vault);
 
-        if (!Directory.Exists(root))
+        if (!trash.Ok)
+        {
             return [];
+        }
 
-        return Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-            .Select(file => ToEntry(root, file))
+        return FolderTree.ReadableFiles(trash.Value)
+            .Select(file => ToEntry(trash.Value, file))
             .OrderByDescending(entry => entry.ModifiedAt)
             .ToList();
     }
@@ -32,16 +34,21 @@ public sealed class TrashFolder(VaultRoots roots)
         if (!relative.Ok)
             return Outcome<bool>.Failure(relative.Problem);
 
-        var source = Path.Combine(roots.RootOf(vault), relative.Value);
-        var target = Path.Combine(TrashRoot(vault), relative.Value);
+        var source = ContainedPath.Find(roots.RootOf(vault), relative.Value);
 
-        if (!File.Exists(source))
-            return File.Exists(target) ? Outcome<bool>.Success(false) : Outcome<bool>.Failure(Problem.NotFound($"{relative.Value} isn't in the vault."));
+        if (!source.Ok)
+        {
+            return Outcome<bool>.Failure(source.Problem);
+        }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        File.Move(source, target, overwrite: true);
+        var target = InTrash(vault, relative.Value);
 
-        return Outcome<bool>.Success(true);
+        if (!target.Ok)
+        {
+            return Outcome<bool>.Failure(target.Problem);
+        }
+
+        return MoveToTrash(vault, relative.Value, source.Value, target.Value);
     }
 
     // Puts a trashed file back where it was; refused when a note is there again, so nothing is overwritten.
@@ -52,17 +59,21 @@ public sealed class TrashFolder(VaultRoots roots)
         if (!parsed.Ok)
             return parsed;
 
-        var source = Path.Combine(TrashRoot(vault), parsed.Value);
-        var target = Path.Combine(roots.RootOf(vault), parsed.Value);
-        var problem = RestoreProblem(parsed.Value, source, target);
+        var source = InTrash(vault, parsed.Value);
 
-        if (problem is not null)
-            return Outcome<string>.Failure(problem);
+        if (!source.Ok)
+        {
+            return source;
+        }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        File.Move(source, target);
+        var target = ContainedPath.Find(roots.RootOf(vault), parsed.Value);
 
-        return parsed;
+        if (!target.Ok)
+        {
+            return target;
+        }
+
+        return MoveBack(vault, parsed.Value, source.Value, target.Value);
     }
 
     // Deletes for good; a file that is already gone is no error.
@@ -73,12 +84,70 @@ public sealed class TrashFolder(VaultRoots roots)
         if (!parsed.Ok)
             return parsed;
 
-        File.Delete(Path.Combine(TrashRoot(vault), parsed.Value));
+        var file = InTrash(vault, parsed.Value);
+
+        if (!file.Ok)
+        {
+            return file;
+        }
+
+        File.Delete(file.Value);
 
         return parsed;
     }
 
-    private string TrashRoot(string vault) => Path.Combine(roots.RootOf(vault), FolderName);
+    private Outcome<string> TrashRoot(string vault) => ContainedPath.Find(roots.RootOf(vault), FolderName);
+
+    private Outcome<string> InTrash(string vault, string relative)
+    {
+        var trash = TrashRoot(vault);
+
+        return trash.Ok ? ContainedPath.Find(trash.Value, relative) : trash;
+    }
+
+    private Outcome<bool> MoveToTrash(string vault, string relative, string source, string target)
+    {
+        if (!File.Exists(source))
+        {
+            return File.Exists(target) ? Outcome<bool>.Success(false) : Outcome<bool>.Failure(Problem.NotFound($"{relative} isn't in the vault."));
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+
+        var checkedTarget = InTrash(vault, relative);
+
+        if (!checkedTarget.Ok)
+        {
+            return Outcome<bool>.Failure(checkedTarget.Problem);
+        }
+
+        File.Move(source, checkedTarget.Value, overwrite: true);
+
+        return Outcome<bool>.Success(true);
+    }
+
+    private Outcome<string> MoveBack(string vault, string relative, string source, string target)
+    {
+        var problem = RestoreProblem(relative, source, target);
+
+        if (problem is not null)
+        {
+            return Outcome<string>.Failure(problem);
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+
+        var checkedTarget = ContainedPath.Find(roots.RootOf(vault), relative);
+
+        if (!checkedTarget.Ok)
+        {
+            return checkedTarget;
+        }
+
+        File.Move(source, checkedTarget.Value);
+
+        return Outcome<string>.Success(relative);
+    }
 
     private static Problem? RestoreProblem(string relative, string source, string target)
     {
