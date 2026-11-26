@@ -10,6 +10,7 @@ import type { ActualizeTaskData } from "../techWriter/models/ActualizeTaskData";
 import { normalizeNotePath, notePathProblem } from "../techWriter/notePaths";
 import { inheritedApproval } from "./inheritedApproval";
 import { isApprovalReview } from "./isApprovalReview";
+import { explicitRunModelData, runModelData } from "./runModelData";
 import { flowData, flowExecutionIdOf, inheritedRound } from "./taskFlowData";
 import { flowSpecOf, placementKindOf, type FlowPlacementPlan } from "./flowPlacement";
 import type { CreatedTask } from "./models/CreatedTask";
@@ -116,9 +117,14 @@ async function itemOfTask(db: PowerLoomDb, context: TaskCommitContext, task: Cre
   return target.scope === "global" ? docsTaskItem(context, task, target, plan, alias) : agentTaskItem(context, task, target, plan, alias);
 }
 
+// Inside a flow a node's task inherits from the execution's target (flowSpecOf puts it in the node's data), anywhere else from the creating task.
+function modelOf(context: TaskCommitContext, task: CreatedTask, placed: boolean) {
+  return placed ? explicitRunModelData(task) : runModelData(context, task);
+}
+
 function agentTaskItem(context: TaskCommitContext, task: CreatedTask, target: TaskTarget, plan: FlowPlacementPlan, alias: string): ItemSpecInput {
   const placed = placementKindOf(plan) !== "free";
-  const data = { ...decisionData(task), ...reposData(context), ...flowData(context), ...inheritedApproval(context), ...(placed ? {} : { ...inheritedRound(context), dependsOn: task.dependsOn }), depth: context.depth + 1 };
+  const data = { ...decisionData(task), ...reposData(context), ...modelOf(context, task, placed), ...flowData(context), ...inheritedApproval(context), ...(placed ? {} : { ...inheritedRound(context), dependsOn: task.dependsOn }), depth: context.depth + 1 };
 
   return {
     alias, prefix: target.prefix, pbiId: context.pbiId, kind: target.kind, vault: vaultOf(context), parentId: context.parentTaskId, flowExecutionId: flowExecutionIdOf(context), title: task.title, status: "open", assignee: ANY_AGENT,
@@ -153,7 +159,7 @@ function docsTaskItem(context: TaskCommitContext, task: CreatedTask, target: Tas
 
   return {
     alias, prefix: "WT", pbiId: null, kind: target.kind, vault: context.docsVault, parentId: context.parentTaskId, flowExecutionId: flowExecutionIdOf(context), title: task.title, status: "open", assignee: ANY_AGENT, body: bodyWithDoneWhen(task.goal, task.doneWhen),
-    data: { ...actualize, ...decisionData(task), ...flowData(context), ...inheritedApproval(context), ...(placed ? {} : inheritedRound(context)) }, output: true, createdByRun: true, waits: placed ? waitsOf(task, context, plan) : null, flow: plan.spec, handoff: handoffOf(context, task), autoAnswer: null,
+    data: { ...actualize, ...decisionData(task), ...modelOf(context, task, placed), ...flowData(context), ...inheritedApproval(context), ...(placed ? {} : inheritedRound(context)) }, output: true, createdByRun: true, waits: placed ? waitsOf(task, context, plan) : null, flow: plan.spec, handoff: handoffOf(context, task), autoAnswer: null,
   };
 }
 

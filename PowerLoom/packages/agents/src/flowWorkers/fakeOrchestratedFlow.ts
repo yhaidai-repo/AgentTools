@@ -34,8 +34,15 @@ export function orchestratedDb(definition: unknown, approvals: Row[] = [], nodeT
     return isNodeTaskRead(fields) ? nodeTasks : rows;
   };
 
+  // The execution's target model is read through a join; its rows hold no data, so the target has none.
+  const from = (fields?: Row) => {
+    const chain = { where: async () => rowsOf(fields), innerJoin: () => chain };
+
+    return chain;
+  };
+
   return {
-    select: (fields?: Row) => ({ from: () => ({ where: async () => rowsOf(fields) }) }),
+    select: (fields?: Row) => ({ from: () => from(fields) }),
     selectDistinctOn: () => ({ from: () => ({ where: () => ({ orderBy: async () => approvals }) }) }),
   } as unknown as PowerLoomDb;
 }

@@ -1,4 +1,4 @@
-import type { AnswerForm, HumanTaskStep, WorkerApprovalMark } from "@powerloom/core";
+import type { AnswerForm, HumanTaskStep, RunModel, WorkerApprovalMark } from "@powerloom/core";
 import type { Evidence } from "../../models/Evidence";
 import type { HandoffDraft } from "./HandoffDraft";
 import type { TaskEffort } from "./TaskEffort";
@@ -30,4 +30,6 @@ export interface CreatedTask {
   handoff: HandoffDraft | null;
   /** Set only by the code that asks the user to approve a flow's worker, never from an agent's input. */
   workerApproval?: WorkerApprovalMark;
+  /** The model its creator chose for the child (`data.runModel`); left out or null: the child takes the creating task's, if it has one. */
+  runModel?: RunModel | null;
 }

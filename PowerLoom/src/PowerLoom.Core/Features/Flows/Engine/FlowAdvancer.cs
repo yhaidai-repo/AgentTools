@@ -82,10 +82,10 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
 
             pbiId = await TargetPbiIdAsync(db, execution, cancellation);
 
-            var repos = await TargetReposAsync(db, execution, cancellation);
+            var carry = await TargetCarryAsync(db, execution, cancellation);
             var triggerText = execution.ItemId is null && graph.StartNodes.Any(node => tasks.Of(node.Id) is null) ? await FlowTriggerText.ReadAsync(db, execution, cancellation) : null;
 
-            created = await CreateStartTasksAsync(execution, pbiId, repos, graph, flowName, triggerText, tasks, cancellation);
+            created = await CreateStartTasksAsync(execution, pbiId, carry, graph, flowName, triggerText, tasks, cancellation);
             toDispatch = AgentsToDispatch(tasks, created).ToList();
             Settle(execution, graph, tasks, created);
             await db.SaveChangesAsync(cancellation);
@@ -113,28 +113,28 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
     }
 
     // A task without a PBI is read by its agents through its own data.repos, so the tasks of the later nodes carry the
-    // repos of the target task; a PBI execution takes its repos from the PBI.
-    private static async Task<IReadOnlyList<string>> TargetReposAsync(PowerLoomDbContext db, FlowExecution execution, CancellationToken cancellation)
+    // repos of the target task; a PBI execution takes its repos from the PBI. They carry the target's chosen model too.
+    private static async Task<TargetCarry> TargetCarryAsync(PowerLoomDbContext db, FlowExecution execution, CancellationToken cancellation)
     {
         if (execution.ItemId is null)
-            return [];
+            return new TargetCarry([], null);
 
         var data = await db.LocalItems.AsNoTracking().Where(item => item.Id == execution.ItemId).Select(item => item.Data).SingleOrDefaultAsync(cancellation);
 
-        return ItemData.StringsOf(data, FlowTaskData.Repos);
+        return new TargetCarry(ItemData.StringsOf(data, FlowTaskData.Repos), RunModels.StoredIn(data));
     }
 
-    private async Task<List<LocalItem>> CreateStartTasksAsync(FlowExecution execution, int? pbiId, IReadOnlyList<string> repos, FlowGraph graph, string flowName, string? triggerText, FlowExecutionTasks tasks, CancellationToken cancellation)
+    private async Task<List<LocalItem>> CreateStartTasksAsync(FlowExecution execution, int? pbiId, TargetCarry carry, FlowGraph graph, string flowName, string? triggerText, FlowExecutionTasks tasks, CancellationToken cancellation)
     {
         var created = new List<LocalItem>();
 
         foreach (var node in graph.StartNodes.Where(node => tasks.Of(node.Id) is null))
-            created.Add(await CreateTaskAsync(execution, pbiId, repos, graph, node, flowName, triggerText, cancellation));
+            created.Add(await CreateTaskAsync(execution, pbiId, carry, graph, node, flowName, triggerText, cancellation));
 
         return created;
     }
 
-    private async Task<LocalItem> CreateTaskAsync(FlowExecution execution, int? pbiId, IReadOnlyList<string> repos, FlowGraph graph, FlowNodeInput node, string flowName, string? triggerText, CancellationToken cancellation)
+    private async Task<LocalItem> CreateTaskAsync(FlowExecution execution, int? pbiId, TargetCarry carry, FlowGraph graph, FlowNodeInput node, string flowName, string? triggerText, CancellationToken cancellation)
     {
         var title = FlowTaskData.TitleOf(node, flowName, FlowTaskData.TargetOf(execution, pbiId), pbiId);
         var prefix = FlowTaskData.PrefixOf(node.Kind!);
@@ -151,7 +151,7 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             Status = ItemStatus.Open,
             Assignee = AgentStages.AssigneeOf(node.Agent!),
             Body = BodyOf(execution, pbiId, flowName, title, triggerText),
-            Data = FlowTaskData.Serialize(execution, node, runConfig, [], repos, graph.StartRoundOf(node.Id)),
+            Data = FlowTaskData.Serialize(execution, node, runConfig, [], carry.Repos, graph.StartRoundOf(node.Id), carry.RunModel),
             HeldBy = "[]",
         };
 

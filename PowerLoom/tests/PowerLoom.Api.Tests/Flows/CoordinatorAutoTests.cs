@@ -120,6 +120,23 @@ public sealed class CoordinatorAutoTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Contains("re-run", detail);
     }
 
+    // The per-task model is no marker of an execution or of the Coordinator: the claim of the target and a re-run both keep it.
+    [Fact]
+    public async Task The_claimed_entry_and_a_worker_task_the_Coordinator_re_runs_keep_their_chosen_model()
+    {
+        var started = await StartAsync(targetData: """{"createdBy":"user","runModel":{"model":"gpt-6.1-sol","effort":"low"}}""");
+        var worker = await SeedWorkerTaskAsync(started, ItemStatus.Blocked, """{"flowNodeId":"work","runModel":{"model":"claude-haiku-5-5"}}""");
+
+        await MarkBlockedAndSeenAsync(worker, started.RunId);
+
+        var (status, _) = await ResolveAsync(started.RunId, new CoordinatorResolveRequest(worker, CoordinatorActions.Rerun, "The outage it hit is over."));
+        var reopened = await LoadAsync(worker);
+
+        Assert.Equal((200, ItemStatus.Open), (status, reopened.Status));
+        Assert.Equal("claude-haiku-5-5", RunModels.StoredIn(reopened.Data)?.GetProperty("model").GetString());
+        Assert.Equal("gpt-6.1-sol", RunModels.StoredIn((await LoadAsync(started.EntryId)).Data)?.GetProperty("model").GetString());
+    }
+
     [Fact]
     public async Task A_worker_that_keeps_asking_is_blocked_after_five_answers_and_its_next_question_wakes_nobody()
     {
@@ -514,11 +531,11 @@ public sealed class CoordinatorAutoTests(PowerLoomHost host) : IAsyncLifetime
         await host.Host.PostJson(new { }, $"/api/runs/{runId}/coordinator/open-items").Receive<CoordinatorOpenItems>();
     }
 
-    private async Task<CoordinatorTestRun> StartAsync(string approval = RunConfigs.Auto, bool beginRun = true)
+    private async Task<CoordinatorTestRun> StartAsync(string approval = RunConfigs.Auto, bool beginRun = true, string targetData = """{"createdBy":"user"}""")
     {
         var target = NewId("FT");
 
-        await SeedTargetAsync(target);
+        await SeedTargetAsync(target, targetData);
 
         var definition = new FlowDefinitionInput(
             [new FlowNodeInput("lead", "agent", Lead, ItemKinds.Planning, "Coordinate {target}", 1, new FlowPosition(0, 0), Entry: true), new FlowNodeInput("work", "agent", Worker, ItemKinds.Research, "Research", 1, new FlowPosition(200, 0))],
@@ -543,20 +560,20 @@ public sealed class CoordinatorAutoTests(PowerLoomHost host) : IAsyncLifetime
 
     private static string NewId(string prefix) => $"{prefix}{IdMark}{Guid.NewGuid():N}"[..22];
 
-    private async Task SeedTargetAsync(string id)
+    private async Task SeedTargetAsync(string id, string data)
     {
         await using var scope = await ScopeAsync();
 
-        scope.Db.LocalItems.Add(new LocalItem { Id = id, Kind = ItemKinds.Planning, Vault = PowerLoomHost.Vault, Title = "Coordinate the archive check", Body = "Find who archives orders", Status = ItemStatus.Open, Assignee = "agent:*", Data = """{"createdBy":"user"}""", HeldBy = "[]" });
+        scope.Db.LocalItems.Add(new LocalItem { Id = id, Kind = ItemKinds.Planning, Vault = PowerLoomHost.Vault, Title = "Coordinate the archive check", Body = "Find who archives orders", Status = ItemStatus.Open, Assignee = "agent:*", Data = data, HeldBy = "[]" });
         await scope.Db.SaveChangesAsync();
     }
 
-    private async Task<string> SeedWorkerTaskAsync(CoordinatorTestRun started, ItemStatus status)
+    private async Task<string> SeedWorkerTaskAsync(CoordinatorTestRun started, ItemStatus status, string data = """{"flowNodeId":"work"}""")
     {
         await using var scope = await ScopeAsync();
         var id = NewId("XT");
 
-        scope.Db.LocalItems.Add(new LocalItem { Id = id, Kind = ItemKinds.Research, FlowExecutionId = started.ExecutionId, ParentId = started.EntryId, Vault = PowerLoomHost.Vault, Title = "Find the writer", Status = status, Assignee = $"agent:{Worker}", Data = """{"flowNodeId":"work"}""", HeldBy = "[]" });
+        scope.Db.LocalItems.Add(new LocalItem { Id = id, Kind = ItemKinds.Research, FlowExecutionId = started.ExecutionId, ParentId = started.EntryId, Vault = PowerLoomHost.Vault, Title = "Find the writer", Status = status, Assignee = $"agent:{Worker}", Data = data, HeldBy = "[]" });
         await scope.Db.SaveChangesAsync();
 
         return id;

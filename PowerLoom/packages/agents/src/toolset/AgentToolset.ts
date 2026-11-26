@@ -59,7 +59,7 @@ import { createAgentDocTools, dailyGuard, outsideAccessContext } from "../stage"
 import { createCoordinationRecordTools } from "../coordinator/coordinationRecordTools";
 import { COORDINATOR_TOOLS_INTEGRATION, createCoordinatorTools } from "../coordinator/coordinatorTools";
 import type { CoordinatorSources } from "../coordinator/models/CoordinatorSources";
-import { EVERY_AGENT, assignableTypes, flowMarkersOf, runConfigOf, runRef, type RunHandoff } from "@powerloom/core";
+import { EVERY_AGENT, assignableTypes, flowMarkersOf, runConfigOf, runModelOf, runRef, type RunHandoff } from "@powerloom/core";
 import { addRunOutputs } from "../tasks/runOutputs";
 import { closedItemsOf } from "../tasks/waiting";
 import { commitStep } from "../tasks/commitStep";
@@ -68,7 +68,8 @@ import { commitRunOutputs } from "../outputs/commitRunOutputs";
 import type { RunOutput } from "../outputs/models/RunOutput";
 import { createTaskTool } from "../taskCreation/createTaskTool";
 import { createHandOffTool } from "../handoff/handOffTool";
-import { loopRefusalOf } from "../taskCreation/flowCalls";
+import { joinedOpenTaskOf, loopRefusalOf } from "../taskCreation/flowCalls";
+import type { JoinGuard } from "../taskCreation/joinNote";
 import type { LoopGuard } from "../taskCreation/loopProblems";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { TaskCreationLimits } from "../taskCreation/models/TaskCreationLimits";
@@ -249,7 +250,7 @@ export class AgentToolset {
   // never ends half done; the run then fails and is counted. Until PowerLoom numbers them the tasks are named `new:<n>`.
   private async commitAll(deps: TaskContext["deps"], runId: number, stoppedEarly: boolean): Promise<CommittedToolset> {
     const repos = repoCatalogNames(this.input.repos.repos);
-    const target = { pbiId: this.task.pbiId, vault: this.task.vault, parentTaskId: this.task.id, agent: this.context.agent.id, runId, depth: this.limits.depth, docsVault: deps.docsVaultName, repos, flow: flowMarkersOf(this.task), approval: approvalOfTask(this.task.data) };
+    const target = { pbiId: this.task.pbiId, vault: this.task.vault, parentTaskId: this.task.id, agent: this.context.agent.id, runId, depth: this.limits.depth, docsVault: deps.docsVaultName, repos, flow: flowMarkersOf(this.task), approval: approvalOfTask(this.task.data), runModel: runModelOf(this.task.data) };
     const root = this.session.commitRootRunId ?? runId;
     const tasks = this.input.tasks ? [] : this.tasks;
     const taskStep = { outputs: [...(await createdTaskOutputs(deps.db, target, tasks)), ...askedDependencyOutputs(tasks)], ids: null as string[] | null };
@@ -415,10 +416,11 @@ export class AgentToolset {
     const flow = flowMarkersOf(this.task);
     const loopGuard: LoopGuard = (kind, earlierKinds, isHandOff) => loopRefusalOf(deps.db, flow, kind, earlierKinds, isHandOff);
     const workerGuard = this.flowWorkers ?? undefined;
+    const joinGuard: JoinGuard = (kind) => joinedOpenTaskOf(deps.db, flow, kind);
 
     const shared = [
-      { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard)] },
-      { source: HAND_ON_SOURCE, tools: hasCreateTask ? [createTaskTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard)] : [] },
+      { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard)] },
+      { source: HAND_ON_SOURCE, tools: hasCreateTask ? [createTaskTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard)] : [] },
       { source: AGENT_SESSION_SOURCE, tools: this.sessions ? createSessionTools(this.sessions.calls, this.sessions.workers) : [] },
       { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, deps.powerloomUrl, this.webDocuments) },
       { source: EVERY_AGENT, tools: [createProposeFactTool(deps.powerloomUrl, this.task, this.session.runId)] },

@@ -1,6 +1,7 @@
 import { callNodeFor, callRound, flowTaskKey, loopCallOf, readExecutionSnapshot, type FlowDefinition, type FlowMarkers } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import { sql } from "drizzle-orm";
+import { readNodeTaskSlot } from "../flowWorkers/readNodeTaskSlot";
 
 /** Whether the flow execution was cancelled (a person's cancel, or a start over that ended it): a run still finishing in it owes and asks nothing. Read-only: PowerLoom's items step checks again under a row lock when it writes. */
 export async function executionIsCancelled(db: PowerLoomDb, flow: FlowMarkers | null | undefined): Promise<boolean> {
@@ -46,6 +47,23 @@ function loopConflictOf(definition: FlowDefinition, flow: FlowMarkers, nodeId: s
   }
 
   return call === "on" && earlier.includes("back") ? `You already handed back to the loop's first step in this run: you can't hand on to "${nodeId}" as well. Choose one.` : null;
+}
+
+/**
+ * The open task a call of `kind` from the creating task would join instead of creating one (a node's task that is still open, as
+ * ItemPlacement decides it when the run commits), for the tool to say that the model it was given can't apply; null when the call
+ * makes a new task, or the run isn't in a flow. Read-only: PowerLoom decides again under the node's lock.
+ */
+export async function joinedOpenTaskOf(db: PowerLoomDb, flow: FlowMarkers | null | undefined, kind: string): Promise<string | null> {
+  const snapshot = flow ? await readExecutionSnapshot(db, flow.flowExecutionId) : null;
+
+  if (!flow || !snapshot) {
+    return null;
+  }
+
+  const slot = await readNodeTaskSlot(db, { definition: snapshot.definition, markers: flow }, kind);
+
+  return slot?.openTaskId ?? null;
 }
 
 export function nodeKeyOf(executionId: string, nodeId: string, round: number | null = null): string {

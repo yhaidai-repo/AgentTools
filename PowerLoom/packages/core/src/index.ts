@@ -197,7 +197,7 @@ export { listFlowsCommand } from "./commands/listFlowsCommand";
 export { getFlowCommand } from "./commands/getFlowCommand";
 export { listFlowExecutionsCommand } from "./commands/listFlowExecutionsCommand";
 export { getFlowExecutionCommand } from "./commands/getFlowExecutionCommand";
-export { readFlows, readFlow, readFlowExecutions, readFlowExecution, readExecutionSnapshot, readExecutionBugs, readExecutionAttentions } from "./flows";
+export { readFlows, readFlow, readFlowExecutions, readFlowExecution, readExecutionSnapshot, readExecutionTargetModel, readExecutionBugs, readExecutionAttentions } from "./flows";
 export type { FlowStartedBy } from "./models/FlowStartedBy";
 export type { FlowExecutionBug } from "./models/FlowExecutionBug";
 export type { ExecutionSnapshot } from "./flows";

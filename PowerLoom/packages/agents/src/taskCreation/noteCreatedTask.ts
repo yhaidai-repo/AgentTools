@@ -1,4 +1,5 @@
 import type { DuplicateGuard } from "../DuplicateGuard";
+import { droppedModelNote } from "./joinNote";
 import type { CreatedTask } from "./models/CreatedTask";
 import type { NodeTaskSlot } from "./models/NodeTaskSlot";
 import { USER, targetOf } from "./taskTargets";
@@ -7,8 +8,8 @@ type ToolText = { text: string; isError?: boolean };
 
 // Notes a checked task for the run's commit, unless it has problems or repeats one already on the PBI; create_task and
 // hand_off share the run's list, so `new:<n>` counts both. A call that joins the one open task of a flow's node (`slot`) is noted
-// too, so `new:<n>` names that task, and is told what of it is kept.
-export function noteCreatedTask(task: CreatedTask, problems: string[], tasks: CreatedTask[], guard: DuplicateGuard, slot: NodeTaskSlot | null = null): ToolText {
+// too, so `new:<n>` names that task, and is told what of it is kept. `note` is added to the answer of a call that makes its own task.
+export function noteCreatedTask(task: CreatedTask, problems: string[], tasks: CreatedTask[], guard: DuplicateGuard, slot: NodeTaskSlot | null = null, note: string | null = null): ToolText {
   if (problems.length > 0) {
     return { text: `Not created, fix and retry: ${problems.join("; ")}.`, isError: true };
   }
@@ -24,7 +25,7 @@ export function noteCreatedTask(task: CreatedTask, problems: string[], tasks: Cr
   tasks.push(task);
   guard.remember(guardKindOf(task), `new:${tasks.length}`, task.goal);
 
-  return { text: joined === null ? createdText(task, tasks.length) : joinedText(task, tasks.length, joined) };
+  return { text: joined === null ? createdText(task, tasks.length, note) : joinedText(task, tasks.length, joined) };
 }
 
 // The node's open task, or the one an earlier call of this run makes for the node (a node takes one task type).
@@ -42,14 +43,17 @@ function joinedTaskOf(task: CreatedTask, slot: NodeTaskSlot | null, noted: reado
   return first < 0 ? null : `new:${first + 1}`;
 }
 
-function createdText(task: CreatedTask, position: number): string {
-  return `Noted as new:${position} for ${task.assignee}; it is created when your run succeeds.`;
+function createdText(task: CreatedTask, position: number, note: string | null): string {
+  const noted = `Noted as new:${position} for ${task.assignee}; it is created when your run succeeds.`;
+
+  return note ? `${noted} ${note}` : noted;
 }
 
 function joinedText(task: CreatedTask, position: number, joined: string): string {
   const opening = `No second task: ${task.assignee} has one open task in this flow, ${joined}, and this call joins it if it is still open when your run succeeds (new:${position} then names ${joined}).`;
+  const kept = task.handoff ? joinedHandOffText(task, joined) : droppedTaskText(task, joined);
 
-  return `${opening} ${task.handoff ? joinedHandOffText(task, joined) : droppedTaskText(task, joined)}`;
+  return [opening, kept, ...(task.runModel ? [droppedModelNote(joined, task.runModel)] : [])].join(" ");
 }
 
 function joinedHandOffText(task: CreatedTask, joined: string): string {

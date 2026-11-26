@@ -1,4 +1,5 @@
-import { ANY_AGENT, nextGlobalItemId } from "@powerloom/core";
+import { ANY_AGENT, nextGlobalItemId, runModelOf } from "@powerloom/core";
+import { runModelData } from "../taskCreation/runModelData";
 import { localItem, vaultReviewDecision, type PowerLoomDb } from "@powerloom/db";
 import { eq } from "drizzle-orm";
 import { insertFindings } from "../findings";
@@ -109,7 +110,7 @@ async function recordRecordDecisions(db: PowerLoomDb, runId: number, decisions: 
 }
 
 // A tech-writer task in actualize mode (user decision 2026-10-03: a direct task, not a draft), linked to the review task.
-async function createActualizeTask(db: PowerLoomDb, task: ItemRow, runId: number, decision: ReviewDecision): Promise<string> {
+export async function createActualizeTask(db: PowerLoomDb, task: ItemRow, runId: number, decision: ReviewDecision): Promise<string> {
   const id = await nextGlobalItemId(db, "WT");
   const data: ActualizeTaskData = {
     key: `actualize:${decision.vault}:${decision.path}:RUN-${runId}`,
@@ -132,7 +133,7 @@ async function createActualizeTask(db: PowerLoomDb, task: ItemRow, runId: number
     status: "open",
     assignee: ANY_AGENT,
     body: [decision.reasons, ...decision.suspectFacts.map((fact) => `- ${fact}`)].join("\n"),
-    data,
+    data: { ...data, ...runModelData({ runModel: runModelOf(task.data) }, { runModel: null }) },
     createdByRun: runId,
   });
 

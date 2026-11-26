@@ -334,6 +334,32 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.False(JsonDocument.Parse(other.Data!).RootElement.TryGetProperty("repos", out _));
     }
 
+    // A step the engine makes for the target task runs on the model its person chose for the target, as a child of any other task does.
+    [Fact]
+    public async Task The_other_start_nodes_task_runs_on_the_model_chosen_for_the_target_task()
+    {
+        const string target = "FT-70411-203";
+
+        await SeedTaskAsync(target, pbiId: null, runModel: new RunModel("gpt-6.1-sol", "low"));
+
+        var other = await OtherStartTaskOfAsync(await SaveFlowAsync("Model on", FanIn()), TaskTarget(target));
+        var runModel = JsonDocument.Parse(other.Data!).RootElement.GetProperty("runModel");
+
+        Assert.Equal(("gpt-6.1-sol", "low"), (runModel.GetProperty("model").GetString(), runModel.GetProperty("effort").GetString()));
+    }
+
+    [Fact]
+    public async Task The_other_start_nodes_task_has_no_model_when_the_target_task_has_none()
+    {
+        const string target = "FT-70411-204";
+
+        await SeedTaskAsync(target, pbiId: null);
+
+        var other = await OtherStartTaskOfAsync(await SaveFlowAsync("Model off", FanIn()), TaskTarget(target));
+
+        Assert.False(JsonDocument.Parse(other.Data!).RootElement.TryGetProperty("runModel", out _));
+    }
+
     [Fact]
     public async Task The_tasks_of_a_PBI_execution_get_no_repos()
     {
@@ -1017,7 +1043,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.Where(item => item.Id == taskId).ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, status));
     }
 
-    private async Task SeedTaskAsync(string id, string title = "The target task", string description = "Describe it", ItemStatus status = ItemStatus.Open, string assignee = "agent:*", int? pbiId = AdoId, string[]? repos = null, string kind = "planning")
+    private async Task SeedTaskAsync(string id, string title = "The target task", string description = "Describe it", ItemStatus status = ItemStatus.Open, string assignee = "agent:*", int? pbiId = AdoId, string[]? repos = null, string kind = "planning", RunModel? runModel = null)
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
@@ -1025,6 +1051,9 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
 
         if (repos is not null)
             fields["repos"] = repos;
+
+        if (runModel is not null)
+            fields["runModel"] = RunModels.ToElement(runModel);
 
         var data = JsonSerializer.Serialize(fields);
 

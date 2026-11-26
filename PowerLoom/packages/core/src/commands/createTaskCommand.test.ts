@@ -137,3 +137,48 @@ describe("task_create for a demonstration", () => {
     assert.match(schema, /local DevHub stack/);
   });
 });
+
+describe("task_create with a model", () => {
+  function recording(sent: { model?: unknown; effort?: unknown }[]): CommandContext {
+    const created = async (value: { model?: unknown; effort?: unknown }) => {
+      sent.push(value);
+
+      return { ok: true, value: { id: "DT-1", pbiId: null, name: "Plan", cron: "0 7 * * 1", enabled: true } };
+    };
+
+    return { actor: "human", db: null, powerloom: { createTask: created, saveSchedule: created } } as unknown as CommandContext;
+  }
+
+  const plain = { vault: "work", type: "planning", title: "Plan the export", description: "As CSV" };
+
+  it("sends a catalog model and its effort, and none for a plain task", async () => {
+    const sent: { model?: unknown; effort?: unknown }[] = [];
+
+    await runCommand(createTaskCommand, recording(sent), { ...plain, model: "gpt-6.1-sol", effort: "low" });
+    await runCommand(createTaskCommand, recording(sent), plain);
+
+    assert.deepEqual(sent.map((value) => [value.model, value.effort]), [["gpt-6.1-sol", "low"], [null, null]]);
+  });
+
+  it("refuses a model the catalog doesn't list and an effort without a model, sending nothing", async () => {
+    const sent: { model?: unknown }[] = [];
+
+    const unlisted = await runCommand(createTaskCommand, recording(sent), { ...plain, model: "claude-made-up" });
+    const effortOnly = await runCommand(createTaskCommand, recording(sent), { ...plain, effort: "low" });
+
+    assert.equal(unlisted.ok, false);
+    assert.equal(effortOnly.ok, false);
+    assert.equal(sent.length, 0);
+  });
+
+  it("keeps refusing a model on a schedule, while a schedule without one is made as before", async () => {
+    const sent: { model?: unknown }[] = [];
+
+    const withModel = await runCommand(createTaskCommand, recording(sent), { ...plain, cron: "0 7 * * 1", model: "claude-haiku-5-5" });
+    const without = await runCommand(createTaskCommand, recording(sent), { ...plain, cron: "0 7 * * 1" });
+
+    assert.equal(withModel.ok, false);
+    assert.equal(without.ok, true);
+    assert.equal(sent.length, 1);
+  });
+});

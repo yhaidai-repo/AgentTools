@@ -130,6 +130,20 @@ public sealed class CreateTaskTests(PowerLoomHost host)
         Assert.Null(RunModels.StoredIn(null));
     }
 
+    // A copy or a step made for a task carries what the runner can read: a data root that isn't an object, a model without a name and an
+    // unknown effort give none, so the flow's advance never fails on them.
+    [Fact]
+    public void A_model_the_runner_could_not_read_and_a_data_root_that_is_not_an_object_are_not_carried_over()
+    {
+        Assert.Null(RunModels.StoredIn("null"));
+        Assert.Null(RunModels.StoredIn("[1,2]"));
+        Assert.Null(RunModels.StoredIn("""{"runModel":{"effort":"low"}}"""));
+        Assert.Null(RunModels.StoredIn("""{"runModel":{"model":" "}}"""));
+        Assert.Null(RunModels.StoredIn("""{"runModel":{"model":"gpt-6.1-sol","effort":"huge"}}"""));
+        Assert.Null(RunModels.StoredIn("""{"runModel":{"model":"gpt-6.1-sol","effort":null}}"""));
+        Assert.Equal("low", RunModels.StoredIn("""{"runModel":{"model":"gpt-6.1-sol","effort":"low"}}""")!.Value.GetProperty("effort").GetString());
+    }
+
     [Fact]
     public async Task A_run_config_with_an_unknown_value_is_refused_and_creates_no_task()
     {

@@ -3,6 +3,8 @@ import { and, count, desc, eq, getTableColumns, inArray, max, ne, sql, type SQL 
 import { startedByOf, type FlowStartEvent } from "./flowStartedBy";
 import { attentionOf } from "./flowAttention";
 import { flowLoopRoundsOf } from "./flowLoopRounds";
+import type { RunModel } from "./models/RunModel";
+import { runModelOf } from "./runModel";
 import { flowStepsOf, type FlowTaskRow } from "./flowSteps";
 import type { Flow } from "./models/Flow";
 import { flowDefinitionSchema, type FlowDefinition } from "./models/FlowDefinition";
@@ -72,6 +74,14 @@ export async function readExecutionSnapshot(db: PowerLoomDb, id: string): Promis
   const parsed = row ? flowDefinitionSchema.safeParse(row.definition) : null;
 
   return row && parsed?.success ? { flowId: row.flowId, flowVersion: row.flowVersion, definition: parsed.data } : null;
+}
+
+// The model its person chose for the task an execution runs for (its target): what the node tasks made in the execution inherit. Null
+// when the target has none, is no task (a PBI), or holds one that can't be read.
+export async function readExecutionTargetModel(db: PowerLoomDb, id: string): Promise<RunModel | null> {
+  const [row] = await db.select({ data: localItem.data }).from(flowExecution).innerJoin(localItem, eq(localItem.id, flowExecution.itemId)).where(eq(flowExecution.id, id));
+
+  return runModelOf(row?.data ?? null);
 }
 
 export function flowOf(row: typeof flow.$inferSelect): Flow {

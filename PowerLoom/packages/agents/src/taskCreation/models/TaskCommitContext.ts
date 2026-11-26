@@ -1,4 +1,4 @@
-import type { ApprovalMode, FlowMarkers } from "@powerloom/core";
+import type { ApprovalMode, FlowMarkers, RunModel } from "@powerloom/core";
 
 // Where a successful run's created tasks are written.
 export interface TaskCommitContext {
@@ -21,4 +21,6 @@ export interface TaskCommitContext {
   /** The creating task's approval (default ask). On auto, a question with a suggested default is answered with it, a review that gates
    *  what follows is approved, and the tasks it creates run on auto. */
   approval?: ApprovalMode;
+  /** The creating task's chosen model (`data.runModel`): the tasks it creates take it unless their creator chose another. */
+  runModel?: RunModel | null;
 }
