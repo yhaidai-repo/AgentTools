@@ -1,11 +1,12 @@
 import { ACCEPT_ANY_FILE } from "@powerloom/attachments/src/limits";
 import { NEW_TASK_VALUES, USER_TASK_TYPES, agentModelByType, customTaskTypes, enabledRepos, modelPickerOf } from "@powerloom/core";
-import { NewPbiForm, TaskForm } from "@powerloom/ui";
+import { NewPbiForm, TaskForm, appHref } from "@powerloom/ui";
 import { notFound } from "next/navigation";
 import { NewItemChoice } from "@/components/NewItemChoice";
 import { NewTaskFlowSelect } from "@/components/NewTaskFlowSelect";
 import { NoVault } from "@/components/NoVault";
 import { loadAgentPalette } from "@/lib/agents";
+import { configUrl } from "@/lib/configUrl";
 import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { listFlows } from "@/lib/flows";
@@ -71,6 +72,7 @@ async function NewTask({ vault, flowId }: { vault: string; flowId: string }) {
         fixedType={flowType}
         customTypes={custom}
         repos={repos.map((row) => row.name)}
+        settingsHref={appHref("config", configUrl(), "/repos")}
         accept={ACCEPT_ANY_FILE}
         cancelHref={choice.kind === "flow" ? `/?flow=${encodeURIComponent(choice.flowId)}` : "/tasks"}
         showSchedule={false}

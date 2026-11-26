@@ -1,7 +1,14 @@
+import { appHref } from "@powerloom/ui";
+
 // The web app's address for the links into it (header, task, agent and PBI pages); 127.0.0.1 so the vault cookie is
 // shared. Server-side only: the pages put the finished URLs into what they send to the browser.
 export function webUrl(): string {
   return (process.env.WEB_URL ?? "http://127.0.0.1:3100").replace(/\/$/, "");
+}
+
+// A page of the web app, or Flow's not-installed page when Management was not chosen at installation.
+export function managementHref(path: string): string {
+  return appHref("management", webUrl(), path);
 }
 
 // A task's page in Flow (it has no PBI redirect: a task of a PBI opens here too).
@@ -29,7 +36,7 @@ export function runUrl(runId: number): string {
 }
 
 export function agentUrl(agentId: string): string {
-  return `${webUrl()}/agents/${encodeURIComponent(agentId)}`;
+  return managementHref(`/agents/${encodeURIComponent(agentId)}`);
 }
 
 // A PBI's page in Flow.

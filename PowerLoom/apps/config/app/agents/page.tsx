@@ -1,4 +1,5 @@
 import { DEFAULT_GLOBAL_SENSITIVE_TYPES, FRAMEWORK_ID, LOCKED_SENSITIVE_TYPE, SENSITIVE_TYPES, readBrowserSettings, readGlobalSensitiveTypes, readSensitiveSettings, type SensitiveType } from "@powerloom/core";
+import { appHref } from "@powerloom/ui";
 import { BrowserForm } from "@/app/settings/BrowserForm";
 import { FrameworkForm } from "@/app/settings/FrameworkForm";
 import { GlobalAgentForm } from "@/app/settings/GlobalAgentForm";
@@ -28,7 +29,7 @@ export default async function AgentsPage() {
 
   return (
     <>
-      <GlobalAgentForm global={global} spentTodayUsd={spend.costUsd} estimatedRuns={spend.estimatedRuns} agentsUrl={`${managementUrl()}/agents`} />
+      <GlobalAgentForm global={global} spentTodayUsd={spend.costUsd} estimatedRuns={spend.estimatedRuns} agentsUrl={appHref("management", managementUrl(), "/agents")} />
       <CapacityCard />
       <FrameworkForm
         stored={global.framework ?? ""}

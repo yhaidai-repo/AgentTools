@@ -48,6 +48,21 @@ Describe 'The apps in the compose file' -Skip:(-not $DockerCompose) {
         $config.services['powerloom'].environment['Mcp__Url'] | Should -BeNullOrEmpty
     }
 
+    It 'tells the apps what is installed, and Management that the MCP server is not' {
+        $config = Get-ComposeConfig @('COMPOSE_PROFILES=management,flow,config,sandbox', 'MCP_URL=')
+
+        $config.services['web'].environment['MCP_URL'] | Should -BeNullOrEmpty
+        $config.services['web'].environment['COMPOSE_PROFILES'] | Should -Be 'management,flow,config,sandbox'
+        $config.services['flow'].environment['COMPOSE_PROFILES'] | Should -Be 'management,flow,config,sandbox'
+        $config.services['config'].environment['COMPOSE_PROFILES'] | Should -Be 'management,flow,config,sandbox'
+    }
+
+    It 'gives Management the MCP address of an .env that never set it' {
+        $config = Get-ComposeConfig @('COMPOSE_PROFILES=management,flow,config,mcp')
+
+        $config.services['web'].environment['MCP_URL'] | Should -Be 'http://127.0.0.1:3110/mcp'
+    }
+
     It 'starts no web app with MCP alone, and the vaults keep their MCP address' {
         $config = Get-ComposeConfig @('COMPOSE_PROFILES=mcp', 'WEB_URL=', 'FLOW_URL=', 'CONFIG_URL=')
 

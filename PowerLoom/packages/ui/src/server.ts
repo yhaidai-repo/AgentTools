@@ -3,3 +3,4 @@
 export { ContinueChat } from "./server/ContinueChat";
 export { freeVaultFolders } from "./server/freeVaultFolders";
 export { vaultsRootText } from "./server/vaultsRootText";
+export { notInstalledRoute } from "./server/notInstalledRoute";
