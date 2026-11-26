@@ -16,6 +16,8 @@ const FS_WRITERS: Record<string, string> = {
   "AgentRuntime/": "repo checkouts and worktrees, the CLI and runner homes, skill folders, shell scratch: no vault",
   "PowerLoom/apps/agent-runner/src/": "the runner's own homes (GSD and Codex extensions, sandbox worktree prep, maintenance lock): no vault",
   "PowerLoom/apps/browser/src/": "the browser service's own case and recording folders: no vault",
+  "PowerLoom/packages/actions/src/testing/actionFixture.ts": "the action tests' temp script files: no vault",
+  "PowerLoom/packages/actions/src/withScriptFolder.ts": "an action call's own empty temp folder (its cwd), removed after: no vault",
   "PowerLoom/packages/agents/scripts/writeToolEffects.ts": "build script that writes a generated source file",
   "PowerLoom/packages/agents/src/DocUsageLog.ts": "telemetry: the doc-usage log (.usage/usage.jsonl in a vault), accepted as direct in the plan",
   "PowerLoom/packages/agents/src/codex/": "the Codex home of a run (auth file): no vault",
