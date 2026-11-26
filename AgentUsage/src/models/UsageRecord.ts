@@ -13,9 +13,13 @@ export interface UsageRecord extends TokenTotals {
   turns: number;
   outcome: RunOutcome;
   error: string | null;
-  /** Our calculation from tokens × prices, fixed at run time. */
+  /** Our calculation from tokens × prices, fixed at run time. A run stopped at its per-run budget adds what its running
+   *  sub-agents spent unbooked (see bookedCostUsd). */
   costUsd: number;
-  /** False means costUsd is only the measured lower bound; it must not approve a daily budget. Legacy records omit it. */
+  /** Set when costUsd includes running sub-agents the usage never booked (a budget abort ends them before the SDK books
+   *  their tokens): the booked part; the rest of costUsd is the per-run guard's estimate. Null or omitted otherwise. */
+  bookedCostUsd?: number | null;
+  /** False means costUsd is the measured lower bound or includes an estimate; it must not approve a daily budget. Legacy records omit it. */
   accountingComplete?: boolean;
   /** Explicitly authorized provisional charge for budget checks only; does not complete usage accounting. */
   budgetReservationUsd?: number | null;

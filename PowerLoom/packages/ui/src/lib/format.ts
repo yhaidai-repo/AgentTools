@@ -20,7 +20,7 @@ export function formatUsd(amount: number | null, accountingComplete = true): str
 }
 
 // What "estimated" means, for the tooltip of a cost in a table cell.
-export const ESTIMATED_COST_NOTE = "Estimated: some runs are counted at their token cost, because the provider gave no final usage for them (an interrupted run).";
+export const ESTIMATED_COST_NOTE = "Estimated: some runs are counted at their token cost, because the provider gave no final usage for them (an interrupted run), or include the sub-agents still running when a run hit its budget.";
 
 // A cost for a narrow table cell: "≈ $0.35" when it includes estimated runs, with ESTIMATED_COST_NOTE as its tooltip instead of the words "(estimated)",
 // which are too long for the column.

@@ -98,7 +98,7 @@ export class AgentRunSession {
    *  An early stop may save only a checkpoint; it must not mark the full output commit complete. */
   async finish(result: AgentRunResult, commit: Commit | null, keepOnEarlyStop = false, phase = "commit"): Promise<AgentRunResult> {
     const final = await this.withLimitEnd(await this.commitIfSuccess(result, commit, keepOnEarlyStop, phase));
-    const record = this.tracker.finish({ outcome: final.outcome, turns: this.observer?.resultEvent?.turns ?? 0, error: final.error, providerCostUsd: this.providerCostUsd, usageComplete: this.observer?.resultEvent?.usageComplete, refusedBeforeModel: this.observer?.resultEvent?.refusedBeforeModel });
+    const record = this.tracker.finish({ outcome: final.outcome, turns: this.observer?.resultEvent?.turns ?? 0, error: final.error, providerCostUsd: this.providerCostUsd, usageComplete: this.observer?.resultEvent?.usageComplete, refusedBeforeModel: this.observer?.resultEvent?.refusedBeforeModel, unbookedSubSessionUsd: this.observer?.unbookedSubSessionUsd });
 
     await this.trace.flush();
     await this.deps.usageStore.saveRecord(record);
