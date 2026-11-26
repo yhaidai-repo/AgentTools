@@ -3,7 +3,7 @@ import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, rmSync, writ
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, it } from "node:test";
-import type { AgentExtensions, AgentRequest, BaseFileRead, OpenedRunRepo, RepoRef, WorktreeGitDirs } from "@agenttools/runtime";
+import type { AgentExtensions, AgentRequest, BaseFileRead, OpenedRunRepo, RepoRef, RunRepoRecord, WorktreeGitDirs } from "@agenttools/runtime";
 import type { GitIdentityEnv } from "./models/GitIdentityEnv";
 import type { GsdWorktreeOptions } from "./models/GsdWorktreeOptions";
 import type { WorkspaceRepos } from "./models/WorkspaceRepos";
@@ -36,6 +36,7 @@ class FakeRepos implements WorkspaceRepos {
 
   async markRunRepoDone(): Promise<void> {}
   async parkRunImport(): Promise<void> {}
+  async pendingRunImport(): Promise<RunRepoRecord[]> { return []; }
 
   async controlFilesChangedSince(): Promise<string[]> {
     return [];

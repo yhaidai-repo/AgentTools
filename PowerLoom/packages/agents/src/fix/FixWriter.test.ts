@@ -4,10 +4,12 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { pullRequest, reviewComment, workItem, type localItem } from "@powerloom/db";
 import { AGENT_DEFAULTS } from "../agentDefaults";
 import type { TaskContext } from "../models/TaskContext";
+import type { RunWorktreeSlot } from "../sandbox/models/RunWorktreeSlot";
 import { grantedWriters } from "../toolset/AgentToolset";
 import { FixWriter } from "./FixWriter";
 import { fixNoteOf } from "./fixNote";
 import { FIX_TEXT_CAP, fixBlock } from "./fixBlock";
+import { createFixTools } from "./fixTools";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -218,6 +220,57 @@ describe("write_fix_result", () => {
     assert.match((await tool.handler({ summary: "s", comments: [fixed("RC-6322-001"), fixed("RC-6322-002"), fixed("RC-1-001")] })).text, /RC-1-001 isn't a comment or work item of this task/);
     assert.match((await tool.handler({ summary: "s", comments: [fixed("RC-6322-001"), fixed("RC-6322-001"), fixed("RC-6322-002")] })).text, /RC-6322-001 answered twice/);
     assert.match(writer.completionProblem() ?? "", /write_fix_result/);
+  });
+
+  describe("the run's one commit (KI-023)", () => {
+    async function startedIn(slot: RunWorktreeSlot) {
+      const { context } = contextOf();
+      const writer = new FixWriter({ ...context, deps: { ...context.deps, runWorktree: slot } } as TaskContext);
+
+      await writer.inputProblem(TASK);
+
+      return writer.tools(null as never)[0];
+    }
+
+    const answers = [{ comment_id: "RC-6322-001", status: "fixed" as const, reason: "src/Archive.cs:12" }, { comment_id: "RC-6322-002", status: "not_fixed" as const, reason: "the person's answer: leave the name" }];
+
+    it("names one commit `#<pbi> <commit_summary>` for the whole task once the result is saved", async () => {
+      const slot: RunWorktreeSlot = { current: null };
+      const saved = await (await startedIn(slot)).handler({ summary: "Filters in SQL now.", commit_summary: "Filter archived orders in SQL", comments: answers });
+
+      assert.equal(slot.handOverCommit, "#7 Filter archived orders in SQL");
+      assert.match(saved.text, /PowerLoom folds the run's commits into one commit: #7 Filter archived orders in SQL\./);
+    });
+
+    it("names the fixed comments when no commit summary is given, says when none was fixed, and names no commit for a refused result", async () => {
+      const named: RunWorktreeSlot = { current: null };
+      const noneFixed: RunWorktreeSlot = { current: null };
+      const refused: RunWorktreeSlot = { current: null };
+      const notFixed = answers.map((entry) => ({ ...entry, status: "not_fixed" as const }));
+
+      await (await startedIn(named)).handler({ summary: "s", comments: answers });
+      await (await startedIn(noneFixed)).handler({ summary: "s", comments: notFixed });
+      await (await startedIn(refused)).handler({ summary: "s", comments: [answers[0]] });
+
+      assert.equal(named.handOverCommit, "#7 Fix review comments RC-6322-001");
+      assert.equal(noneFixed.handOverCommit, "#7 Review comments RC-6322-001, RC-6322-002: none fixed");
+      assert.equal(refused.handOverCommit, undefined);
+    });
+
+    it("names the fixed comments and work items by kind in the default summary", async () => {
+      const asked: string[] = [];
+      const [tool] = createFixTools({ result: null }, () => ["RC-6322-001", "WI-26301"], (summary) => {
+        asked.push(summary);
+
+        return null;
+      });
+      const fixed = (id: string) => ({ comment_id: id, status: "fixed" as const, reason: "done" });
+
+      await tool.handler({ summary: "s", comments: [fixed("RC-6322-001"), fixed("WI-26301")] });
+      await tool.handler({ summary: "s", comments: [{ ...fixed("RC-6322-001"), status: "not_fixed" as const }, { ...fixed("WI-26301"), status: "not_fixed" as const }] });
+
+      assert.deepEqual(asked, ["Fix review comments RC-6322-001 and work items WI-26301", "Review comments RC-6322-001 and work items WI-26301: none fixed"]);
+    });
   });
 });
 

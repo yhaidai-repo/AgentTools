@@ -6,7 +6,7 @@ import { BrowserClient } from "@powerloom/browser";
 import { DevHubClient, checkDevHub } from "@powerloom/devhub";
 import { SandboxClient } from "@powerloom/sandbox";
 import { SqlReader } from "@powerloom/sql";
-import { ClaudeAgentSdkRuntime, CodexSdkRuntime, RuntimeRegistry, prepareCliAccount } from "@agenttools/runtime";
+import { ClaudeAgentSdkRuntime, CodexSdkRuntime, RuntimeRegistry, branchTip, prepareCliAccount, squashBranch } from "@agenttools/runtime";
 import { eq } from "drizzle-orm";
 import { sweepGsdExtensions } from "./gsdExtensions";
 import { PowerLoomCallback, type CompletedRun } from "./powerloomCallback";
@@ -144,7 +144,7 @@ async function runAndReport(job: AgentRunJob, stop: AbortSignal): Promise<void> 
 function workspaceResolver(runDeps: AgentDeps, runWorktree: RunWorktreeSlot, runShellRoute: RunShellRouteSlot, stop: AbortSignal, runSandbox: RunSandboxHandle): WorkspaceResolver {
   const worktreeRoot = join(runDeps.repoCacheRoot, WORKTREES, basename(runDeps.repoCache.root));
 
-  return new WorkspaceResolver(runDeps.repoCache, new GsdWorktreePreparer(), { worktreeRoot, gsdCore: process.env.GSD_CORE_DIR ?? null, identities, sandboxPrep: new SandboxWorktreePrep(), shellHost: (request) => (runSandbox.isAvailable ? createSandboxShell(runSandbox, request) : null), fileHost: (request) => (runSandbox.isAvailable ? createSandboxFiles(runSandbox, request) : null), sandboxAvailable: () => runSandbox.isAvailable, handOver: (run) => handOverRunBranch(runDeps.repoCache, runDeps.sandbox, run), settleEarlierRuns: (repo, branch, runId) => settleEarlierRuns(runDeps.repoCache, runDeps.sandbox, repo, branch, runId), openHandOvers: (ids) => openHandOvers(runDeps.db, ids) }, runWorktree, runShellRoute, { leases: worktreeLeases, signal: stop });
+  return new WorkspaceResolver(runDeps.repoCache, new GsdWorktreePreparer(), { worktreeRoot, gsdCore: process.env.GSD_CORE_DIR ?? null, identities, sandboxPrep: new SandboxWorktreePrep(), shellHost: (request) => (runSandbox.isAvailable ? createSandboxShell(runSandbox, request) : null), fileHost: (request) => (runSandbox.isAvailable ? createSandboxFiles(runSandbox, request) : null), sandboxAvailable: () => runSandbox.isAvailable, handOver: (run) => handOverRunBranch(runDeps.repoCache, runDeps.sandbox, run), settleEarlierRuns: (repo, branch, runId) => settleEarlierRuns(runDeps.repoCache, runDeps.sandbox, repo, branch, runId), openHandOvers: (ids) => openHandOvers(runDeps.db, ids), squash: squashBranch, branchTip }, runWorktree, runShellRoute, { leases: worktreeLeases, signal: stop });
 }
 
 // At start: a browser case a run left behind (the runner stopped mid-run) is closed, and its stack is stopped on every

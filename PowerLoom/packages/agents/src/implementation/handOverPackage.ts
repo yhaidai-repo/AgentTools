@@ -21,7 +21,7 @@ export function pullRequestBody(build: BuildContent): string {
 // request ready to paste.
 export function handOverBlock(build: BuildContent): string {
   return [
-    `**Branch:** \`${build.branch}\` in ${build.repo}, from \`${build.baseBranch}\`, head \`${build.headSha ?? "-"}\`, ${build.commits.length} local commits; nothing is pushed.`,
+    `**Branch:** \`${build.branch}\` in ${build.repo}, from \`${build.baseBranch}\`, head \`${build.headSha ?? "-"}\`, ${commitsText(build)}; nothing is pushed.`,
     `**Worktree:** \`${build.worktree}\` (kept for this task until it closes).`,
     `**Hand-over:** ${build.handOver.state}: ${build.handOver.verdict}`,
     `**Build in the sandbox:** ${checksText(build)}`,
@@ -34,6 +34,13 @@ export function handOverBlock(build: BuildContent): string {
 // The open UAT tests, each a step of the hand-over task.
 export function uatLine(item: OpenUatItem): string {
   return `Phase ${item.phase}, test ${item.test}: ${item.name} (${item.result}${item.reason ? `: ${item.reason}` : ""})`;
+}
+
+// The branch's one hand-over commit by its message (KI-023), or how many local commits it has when they were not folded.
+function commitsText(build: BuildContent): string {
+  const [only] = build.commits;
+
+  return build.commits.length === 1 ? `one local commit \`${only.message}\`` : `${build.commits.length} local commits`;
 }
 
 function listSection(heading: string, lines: string[]): string[] {

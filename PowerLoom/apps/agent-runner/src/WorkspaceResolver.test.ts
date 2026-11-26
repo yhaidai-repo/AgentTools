@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { RunShellRouteSlot, RunWorktreeSlot } from "@powerloom/agents";
-import { RunImportRefusedError, type AgentEvent, type AgentExtensions, type BaseFileRead, type AgentRequest, type AgentRuntime, type FileHost, type OpenedRunRepo, type RepoRef, type WorktreeGitDirs } from "@agenttools/runtime";
+import { RunImportRefusedError, type AgentEvent, type AgentExtensions, type BaseFileRead, type AgentRequest, type AgentRuntime, type FileHost, type OpenedRunRepo, type RepoRef, type RunEndReason, type RunRepoRecord, type WorktreeGitDirs } from "@agenttools/runtime";
 import type { WorktreeSandboxPrep } from "./models/WorktreeSandboxPrep";
 import type { GitIdentityEnv } from "./models/GitIdentityEnv";
 import type { GsdWorktreeOptions } from "./models/GsdWorktreeOptions";
@@ -120,6 +120,12 @@ class FakeRepos implements WorkspaceRepos {
 
   async markRunRepoDone(entry: RepoRef, runId: string): Promise<void> {
     this.calls.push(`done ${entry.name} ${runId}`);
+  }
+
+  pendingImports: RunRepoRecord[] = [];
+
+  async pendingRunImport(_entry: RepoRef, _branch: string): Promise<RunRepoRecord[]> {
+    return this.pendingImports;
   }
 
   async worktreeGitDirs(path: string): Promise<WorktreeGitDirs | null> {
@@ -614,6 +620,100 @@ describe("WorkspaceResolver", () => {
       assert.deepEqual(handedOver, ["run-1"]);
     });
 
+    describe("the run's one hand-over commit (KI-023)", () => {
+      const quietWith = (repos: FakeRepos): Partial<WorkspaceOptions> => ({
+        shellHost: () => ({ run: async () => ({ exitCode: 0, output: "" }), quiesce: async () => undefined }),
+        squash: async (path, request) => {
+          repos.calls.push(`squash ${path} ${request.branch} ${request.since} ${request.message}`);
+
+          return { kind: "nothing" };
+        },
+      });
+      const runNaming = async (repos: FakeRepos, message: string | null, extra: Partial<WorkspaceOptions> = quietWith(repos), hasFinished = true): Promise<RunWorktreeSlot> => {
+        const slot: RunWorktreeSlot = { current: null, ...(message ? { handOverCommit: message } : {}) };
+        const resolved = await sandboxed(repos, async () => null, slot, extra).resolve(shellRun());
+
+        await resolved.release(true, hasFinished);
+
+        return slot;
+      };
+
+      it("folds the run's commits since the tip its git dir started from into the commit its writer named, once the branch is taken and before the repo is given back", async () => {
+        const repos = new FakeRepos();
+        const slot = await runNaming(repos, "#123 Add the totals");
+
+        assert.deepEqual(repos.calls.slice(-3), ["done app run-1", `squash ${worktree} feature/123-totals ${repos.runRepo.base} #123 Add the totals`, "release app"]);
+        assert.equal(slot.handOverCommit, undefined);
+      });
+
+      it("keeps a message a continued run's replayed writer call named before the worktree opened", async () => {
+        const repos = new FakeRepos();
+        const slot: RunWorktreeSlot = { current: null };
+        const resolving = sandboxed(repos, async () => null, slot, quietWith(repos)).resolve(shellRun());
+
+        slot.handOverCommit = "#123 Fix review comments RC-1";
+        await (await resolving).release(true, true);
+
+        assert.equal(repos.calls.some((call) => call.endsWith("#123 Fix review comments RC-1")), true);
+      });
+
+      it("does not fold the commits of a run that did not finish (stopped early, failed): they stay as checkpoints", async () => {
+        const repos = new FakeRepos();
+
+        await runNaming(repos, "#123 Add the totals", quietWith(repos), false);
+
+        assert.equal(repos.calls.some((call) => call.startsWith("squash")), false);
+      });
+
+      it("leaves the commits of a run whose writer named no hand-over commit as they are", async () => {
+        const repos = new FakeRepos();
+
+        await runNaming(repos, null);
+
+        assert.equal(repos.calls.some((call) => call.startsWith("squash")), false);
+      });
+
+      it("does not fold while an earlier run of the branch waits to be taken: its import needs the tip it started from", async () => {
+        const repos = new FakeRepos();
+
+        repos.pendingImports = [{ repo: "app", runId: "run-0", branch: "feature/123-totals", base: "abc", worktree, runRepo: "/r", objectsDir: "/o", checkout: "/c" }];
+        await runNaming(repos, "#123 Add the totals");
+
+        assert.equal(repos.calls.some((call) => call.startsWith("squash")), false);
+        assert.equal(repos.calls.at(-1), "release app");
+      });
+
+      it("does not fold a branch that was not taken (the run's processes could not be ended)", async () => {
+        const repos = new FakeRepos();
+        const notQuiet = { ...quietWith(repos), shellHost: () => ({ run: async () => ({ exitCode: 0, output: "" }), quiesce: async () => { throw new Error("device busy"); } }) };
+
+        await runNaming(repos, "#123 Add the totals", notQuiet);
+
+        assert.equal(repos.calls.some((call) => call.startsWith("squash")), false);
+      });
+
+      it("folds a run on the shared clone from the branch's tip when the run started, after its foreign refs are put back", async () => {
+        const repos = new FakeRepos();
+        const slot: RunWorktreeSlot = { current: null, handOverCommit: "#123 Fix review comments RC-1" };
+        const branchTip = async (path: string, branch: string) => (path === worktree && branch === "feature/123-totals" ? "start-tip" : null);
+        const resolved = await new WorkspaceResolver(repos, new FakeGsd(), { worktreeRoot: ROOT, gsdCore: "D:/gsd-core", identities, sandboxPrep: new FakePrep(), ...quietWith(repos), branchTip }, slot, { current: null }).resolve(workspaceRequest(false));
+
+        await resolved.release(true, true);
+
+        assert.deepEqual(repos.calls.slice(-3), ["restore app run-1", `squash ${worktree} feature/123-totals start-tip #123 Fix review comments RC-1`, "release app"]);
+      });
+
+      it("does not fold a run on the shared clone whose start tip is not known", async () => {
+        const repos = new FakeRepos();
+        const slot: RunWorktreeSlot = { current: null, handOverCommit: "#123 Fix review comments RC-1" };
+        const resolved = await new WorkspaceResolver(repos, new FakeGsd(), { worktreeRoot: ROOT, gsdCore: "D:/gsd-core", identities, sandboxPrep: new FakePrep(), ...quietWith(repos) }, slot, { current: null }).resolve(workspaceRequest(false));
+
+        await resolved.release(true, true);
+
+        assert.equal(repos.calls.some((call) => call.startsWith("squash")), false);
+      });
+    });
+
     it("leaves a run without the shell grant, or without a sandbox, on the shared clone", async () => {
       const noShell = new FakeRepos();
       const noSandbox = new FakeRepos();
@@ -768,7 +868,7 @@ class FakeRuntime implements AgentRuntime {
   readonly conversations = null;
   ran: AgentRequest | null = null;
 
-  constructor(private readonly fail = false) {}
+  constructor(private readonly fail = false, private readonly ending: RunEndReason | null = null) {}
 
   async *run(request: AgentRequest): AsyncIterable<AgentEvent> {
     this.ran = request;
@@ -778,6 +878,10 @@ class FakeRuntime implements AgentRuntime {
     }
 
     yield { type: "text", text: "done" } as unknown as AgentEvent;
+
+    if (this.ending) {
+      yield { type: "result", reason: this.ending } as unknown as AgentEvent;
+    }
   }
 
   async subscriptionUsage() {
@@ -866,5 +970,16 @@ describe("WorkspaceRuntime", () => {
     await assert.rejects(drain(new WorkspaceRuntime(new FakeRuntime(true), resolver(repos, new FakeGsd())).run(workspaceRequest(true))), /run failed/);
 
     assert.equal(repos.calls.at(-1), "release app");
+  });
+
+  it("tells the workspace the run finished only when its last result is a success (KI-023: a stopped run's commits are not folded)", async () => {
+    const endings: (boolean | undefined)[] = [];
+    const recording = { resolve: async (request: AgentRequest) => ({ request, release: (_isQuiet?: boolean, hasFinished?: boolean) => { endings.push(hasFinished); } }) } as unknown as WorkspaceResolver;
+
+    for (const ending of ["success", "max-turns", "aborted", null] as (RunEndReason | null)[]) {
+      await drain(new WorkspaceRuntime(new FakeRuntime(false, ending), recording).run(workspaceRequest(true)));
+    }
+
+    assert.deepEqual(endings, [true, false, false, false]);
   });
 });

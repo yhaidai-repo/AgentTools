@@ -1,4 +1,5 @@
 import type { ToolDefinition } from "@agenttools/runtime";
+import type { SnapshotOwner } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
 import type { ReadLog } from "../evidence/ReadLog";
 import { WRITE_IMPLEMENTATION_INTEGRATION } from "../implementation/ImplementationWriter";
@@ -13,6 +14,8 @@ import { loadFixComments } from "./fixComments";
 import { fixPlaceOf } from "./fixPlace";
 import { createFixTools } from "./fixTools";
 import { loadFixWorkItems } from "./fixWorkItems";
+import { askHandOverCommit } from "../sandbox/handOverCommit";
+import { workOwnerOf } from "../work/loadWorkTarget";
 import type { FixDraft } from "./models/FixDraft";
 import type { FixPlace } from "./models/FixPlace";
 
@@ -28,6 +31,7 @@ export class FixWriter implements RunWriter {
 
   private readonly draft: FixDraft = { result: null };
   private place: FixPlace | null = null;
+  private owner: SnapshotOwner | null = null;
 
   constructor(private readonly context: TaskContext) {}
 
@@ -36,12 +40,15 @@ export class FixWriter implements RunWriter {
     const found = await fixPlaceOf(this.context.deps.db, this.context.deps.repoCache, task);
 
     this.place = found.place;
+    this.owner = await workOwnerOf(this.context.deps.db, task);
 
     return found.problem ?? (await this.entriesProblem(task.vault));
   }
 
+  // The run hands over one commit `#<id> <summary>` for the whole task, never one per comment or work item (KI-023): the runner folds the run's commits
+  // into it when the run ends. The id is the work's, as the implementation's commit names it.
   tools(_log: ReadLog): ToolDefinition<any>[] {
-    return createFixTools(this.draft, () => this.place?.entryIds ?? []);
+    return createFixTools(this.draft, () => this.place?.entryIds ?? [], (summary) => (this.owner ? askHandOverCommit(this.context.deps.runWorktree, this.owner, summary) : null));
   }
 
   async contextBlocks(task: ItemRow): Promise<string[]> {

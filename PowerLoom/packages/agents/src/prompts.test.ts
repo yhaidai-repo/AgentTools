@@ -58,7 +58,7 @@ describe("loadPrompt", () => {
   it("gives the implementation prompt the outcome first, GSD's execution, the sandbox builds and the hand-over without a push", async () => {
     const prompt = await loadPrompt("implementation", { team: "Catalog" });
 
-    assert.match(prompt.version, /^v11\+framework\./);
+    assert.match(prompt.version, /^v12\+framework\./);
     assert.match(prompt.text, /call `sandbox_open` and `sandbox_restore` once/);
     assert.match(prompt.text, /A hand-back to planning or a blocking question ends the build/);
     assert.match(prompt.text, /Never hand over unbuilt code .* a restore or build failure the code can't fix is a blocker/);
@@ -71,6 +71,7 @@ describe("loadPrompt", () => {
     assert.match(prompt.text, /answer `skip: needs a person: <why>`/);
     assert.match(prompt.text, /`intent: "review"`, `gate: "none"`/);
     assert.match(prompt.text, /Never `git push`, never open a pull request, never run GSD's ship step/);
+    assert.match(prompt.text, /PowerLoom folds them into one commit `#<id> <commit_summary>`.*never squash, amend, reset or rebase the branch yourself/);
     assert.match(prompt.text, /a task without a PBI/);
     assert.match(prompt.text, /`powerloom\/task-<id>`/);
   });
