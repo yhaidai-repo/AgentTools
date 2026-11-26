@@ -12,6 +12,8 @@ using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using Wolverine;
+using Wolverine.ErrorHandling;
+using Wolverine.Runtime.Handlers;
 
 namespace PowerLoom.Features.Agents.AgentRun;
 
@@ -28,6 +30,10 @@ public sealed class AgentRunSaga : Saga
     // that always times out would loop); the next scheduled or manual dispatch picks the task up.
     private static readonly TimeSpan RedispatchDelay = TimeSpan.FromSeconds(5);
 
+    // The saga's messages run on different queues (the runner queue, the timeout's and the callback's), so two of them can update
+    // the row at once and one fails the version check. Run again, it loads the row as the other left it.
+    private static readonly TimeSpan[] ConcurrencyRetries = [TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)];
+
     public string Id { get; set; } = "";
 
     public string AgentId { get; set; } = "";
@@ -38,14 +44,41 @@ public sealed class AgentRunSaga : Saga
 
     public DateTimeOffset? AcceptedAt { get; set; }
 
-    public static (AgentRunSaga, OutgoingMessages) Start(AgentRunRequested message, IOptions<RunnerOptions> options)
+    private bool IsOpen => Attempt != Guid.Empty;
+
+    // Wolverine loads the task's row first and passes a new saga when there is none, so a request while the run is open reaches the
+    // open saga instead of failing the insert on the duplicate key.
+    public OutgoingMessages StartOrHandle(AgentRunRequested message, IOptions<RunnerOptions> options, ILogger<AgentRunSaga> logger)
     {
-        var saga = new AgentRunSaga { Id = message.TaskId, AgentId = message.AgentId, PbiId = message.PbiId, Attempt = Guid.NewGuid() };
+        return IsOpen ? IgnoreRepeat(message, logger) : Begin(message, options);
+    }
+
+    private OutgoingMessages Begin(AgentRunRequested message, IOptions<RunnerOptions> options)
+    {
+        Id = message.TaskId;
+        AgentId = message.AgentId;
+        PbiId = message.PbiId;
+        Attempt = Guid.NewGuid();
+
         var messages = new OutgoingMessages { new StartAgentRun(message.TaskId) };
 
-        messages.Delay(new AgentRunTimedOut(message.TaskId, saga.Attempt), TimeSpan.FromMinutes(message.TimeoutMinutes) + options.Value.TimeoutMargin);
+        messages.Delay(new AgentRunTimedOut(message.TaskId, Attempt), TimeSpan.FromMinutes(message.TimeoutMinutes) + options.Value.TimeoutMargin);
 
-        return (saga, messages);
+        return messages;
+    }
+
+    // Requested again while this run is open: the run keeps its one timeout, and nothing is started or scheduled a second time.
+    private OutgoingMessages IgnoreRepeat(AgentRunRequested message, ILogger<AgentRunSaga> logger)
+    {
+        logger.LogWarning("run {Task}: requested again for {Agent} while its run is open; the open run goes on", Id, message.AgentId);
+
+        return [];
+    }
+
+    // A message that still clashes after the retries goes to the dead letters as before: it is a real failure, worth seeing.
+    public static void Configure(HandlerChain chain)
+    {
+        chain.OnException<SagaConcurrencyException>().RetryWithCooldown(ConcurrencyRetries);
     }
 
     // A runner that is busy, or not up (restarting), is asked again later; the timeout is the backstop.
@@ -78,10 +111,17 @@ public sealed class AgentRunSaga : Saga
 
         MarkCompleted();
 
+        // A task the runner handed back unstarted waits for the next scheduled or manual dispatch. The runner checks the provider of
+        // the task's own model, the dispatch only the agent's, so starting it again at once would loop while that limit holds.
+        if (message.IsStartRefused)
+        {
+            return [];
+        }
+
         return await DispatchAgainAsync(task, agents, cancellation);
     }
 
-    public async Task Handle(AgentRunTimedOut message, PowerLoomDbContext db, IMessageBus bus, ILogger<AgentRunSaga> logger, CancellationToken cancellation)
+    public async Task Handle(AgentRunTimeoutDue message, PowerLoomDbContext db, IMessageBus bus, ILogger<AgentRunSaga> logger, CancellationToken cancellation)
     {
         if (message.Attempt != Attempt)
             return;
@@ -131,7 +171,7 @@ public sealed class AgentRunSaga : Saga
         logger.LogWarning("run {Task}: completed ({Outcome}) but no run is open for it", message.TaskId, message.Outcome);
     }
 
-    public static void NotFound(AgentRunTimedOut message)
+    public static void NotFound(AgentRunTimeoutDue message)
     {
     }
 
