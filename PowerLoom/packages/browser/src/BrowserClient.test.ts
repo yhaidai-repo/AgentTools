@@ -42,6 +42,10 @@ describe("BrowserClient", () => {
     assert.equal(seen.init?.method, "DELETE");
     assert.deepEqual(closed.ok && closed.value.artifacts, ["/recordings/powerloom-run-7/login/video.webm"]);
 
+    await client.closeCase("powerloom-run-7", false);
+
+    assert.equal(seen.url, "http://browser:3400/cases/powerloom-run-7?screenshots=drop");
+
     await client.typeText("powerloom-run-7", { element: "Password", target: "e12", text: "x", submit: false });
 
     assert.equal(seen.url, "http://browser:3400/cases/powerloom-run-7/type");

@@ -32,8 +32,11 @@ export class BrowserClient {
     return this.call("GET", "/cases");
   }
 
-  closeCase(owner: string): Promise<BrowserAnswer<ClosedCase>> {
-    return this.call("DELETE", `/cases/${encodeURIComponent(owner)}`);
+  // Without keepScreenshots the case's images are removed as it closes; the video and the trace stay.
+  closeCase(owner: string, keepScreenshots = true): Promise<BrowserAnswer<ClosedCase>> {
+    const query = keepScreenshots ? "" : "?screenshots=drop";
+
+    return this.call("DELETE", `/cases/${encodeURIComponent(owner)}${query}`);
   }
 
   // The owner's case's Playwright MCP, behind the service's token (the MCP itself accepts only localhost).

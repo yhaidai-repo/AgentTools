@@ -60,6 +60,7 @@ export function ItemView({ page, chosen, hrefs, actions, parts, loadResult }: It
       <TaskEstimateSection estimate={detail.estimate} />
       <DocsResult detail={detail} hrefs={hrefs} />
       <TaskResultSets page={page} chosen={chosen} hrefs={hrefs} loadResult={loadResult} />
+      {parts.recordings}
       <Findings detail={detail} hrefs={hrefs} />
       <Resolution detail={detail} hrefs={hrefs} parts={parts} actions={actions} />
     </>

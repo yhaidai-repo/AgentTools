@@ -1,5 +1,5 @@
 import type { StoredTraceEvent } from "@agenttools/usage";
-import type { RunPageData, RunSessionTrace } from "@powerloom/core";
+import type { RunPageData, RunRecording, RunSessionTrace } from "@powerloom/core";
 import { MAIN_SESSION_ID } from "@powerloom/core/src/agentRuns/runSessions";
 import type { ReactNode } from "react";
 import { AutoRefresh } from "../components/AutoRefresh";
@@ -15,6 +15,7 @@ import { RunAgentSessions } from "./RunAgentSessions";
 import { RunFailureReports } from "./RunFailureReports";
 import { RunHeader } from "./RunHeader";
 import { RunOutputs } from "./RunOutputs";
+import { RunRecordings } from "./RunRecordings";
 import { SessionTraceView } from "./SessionTraceView";
 import { TraceView } from "./TraceView";
 
@@ -33,12 +34,14 @@ interface RunDetailProps {
   /** The app's server action that loads a run's events, one session's or all. */
   loadRunEvents: (runId: number, sessionId?: string) => Promise<StoredTraceEvent[]>;
   noteHref?: (vault: string, path: string) => string | null;
+  /** The run's browser recordings, from an app that can read them; each file is served at the run's address plus /recordings/<case>/<file>. */
+  recordings?: RunRecording[];
 }
 
 // One run, the same page in every app (KI-025): its header, then its outputs, failure and first message, and the trace
 // below them in one centred column (user's change, first made in Flow 2026-11-21). A run whose agent started sub-agents
 // shows its trace by session (user decision 2026-10-28); one without looks as before.
-export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, noteHref }: RunDetailProps) {
+export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, noteHref, recordings = [] }: RunDetailProps) {
   const { run, task, usage, trace, sessions, conversation } = data;
   const hasSubSessions = sessions.sessions.length > 1;
   const isLarge = trace.length > LARGE_TRACE_EVENTS;
@@ -53,6 +56,7 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
         <div>
           {endPanel && <section className={`panel run-end-panel${endPanel.tone ? ` tone-${endPanel.tone}` : ""}`}><h3>{endPanel.title} <small>{run.outcome}</small></h3><p className="panel-body">{run.error ?? "no message"}</p></section>}
           <Panel title="Outputs"><RunOutputs outputs={data.outputs} producers={hasSubSessions ? outputProducers(sessions, run.outputs ?? []) : {}} hrefs={hrefs} noteHref={noteHref} /></Panel>
+          <RunRecordings recordings={recordings} href={(recording) => recordingHref(hrefs.run(run.id), recording)} />
           <RunAgentSessions agentSessions={data.agentSessions} hrefs={hrefs} />
           {data.coordination && <Panel title="Plan and decisions"><CoordinationRecordLists record={data.coordination} hrefs={hrefs} /></Panel>}
           <RunCaptures captures={data.captures} />
@@ -68,6 +72,12 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
       </div>
     </>
   );
+}
+
+function recordingHref(runHref: string, recording: RunRecording): string {
+  const fileParts = recording.file.split("/").map(encodeURIComponent);
+
+  return `${runHref}/recordings/${encodeURIComponent(recording.caseName)}/${fileParts.join("/")}`;
 }
 
 function mainEvents(sessions: RunSessionTrace): RunSessionTrace["events"] {

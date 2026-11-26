@@ -237,6 +237,9 @@ export { WORKER_APPROVAL_FIELD, WORKER_APPROVE_OPTION, WORKER_REJECT_OPTION, wor
 export type { WorkerApprovalMark } from "./models/WorkerApprovalMark";
 export type { RunModel } from "./models/RunModel";
 export type { RunModelEffort } from "./models/RunModelEffort";
+export type { RecordingKind } from "./models/RecordingKind";
+export type { RunRecording } from "./models/RunRecording";
+export type { TaskRunRecordings } from "./models/TaskRunRecordings";
 export { RUN_MODEL_EFFORTS, runModelOf, runModelSchema, taskModelProblem, unlistedModelProblem, withTaskModel } from "./runModel";
 export { DEFAULT_LOOP_MAX, MOST_LOOP_ROUNDS, callRound, detectedLoopsOf, flowLoopsOf, flowTaskKey, isLastRoundDecider, isLoopProblem, loopCallOf, loopOfNode, roundOfData, roundOfKey, storedLoopsOf } from "./flowLoops";
 export type { CallRound } from "./models/CallRound";

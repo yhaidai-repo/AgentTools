@@ -27,7 +27,7 @@ export class BrowserRoutes {
       "POST /cases": async (request, response) => this.answer(response, await this.registry.open(openCaseRequest(await readJson(request))), 201),
       "GET /cases": async (_request, response) => sendJson(response, 200, this.registry.list()),
       "GET /cases/*": async (_request, response, parts) => this.answer(response, this.registry.status(parts[1])),
-      "DELETE /cases/*": async (_request, response, parts) => this.answer(response, await this.registry.close(parts[1])),
+      "DELETE /cases/*": async (_request, response, parts, url) => this.answer(response, await this.registry.close(parts[1], url.searchParams.get("screenshots") !== "drop")),
       "POST /cases/*/type": async (request, response, parts) => this.answer(response, await this.registry.type(parts[1], typeRequest(await readJson(request)))),
       "GET /image": async (_request, response, _parts, url) => this.answer(response, await readImage(this.config.recordingsRoot, param(url, "owner"), param(url, "caseName"), param(url, "file"))),
       "GET /artifacts/owners": async (_request, response) => sendJson(response, 200, await listOwners(this.config.recordingsRoot)),
