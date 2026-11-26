@@ -75,7 +75,7 @@ public static class DispatchAgentHandler
             return;
         }
 
-        var started = await StartTasksAsync(db, bus, agent, batch, message.Explicit, sagaLiveSince, logger, cancellation);
+        var started = await StartTasksAsync(db, bus, global, agent, batch, message.Explicit, sagaLiveSince, logger, cancellation);
 
         await RecheckWhenFinishingAsync(db, bus, agent, message, sagaLiveSince, cancellation);
 
@@ -105,7 +105,7 @@ public static class DispatchAgentHandler
             return;
         }
 
-        var limit = global.LimitOf(agent.Provider, DateTimeOffset.UtcNow);
+        var limit = LimitOfTask(global, agent, task);
 
         if (limit is not null)
         {
@@ -122,14 +122,14 @@ public static class DispatchAgentHandler
             return;
         }
 
-        var isStarted = await TryStartAsync(db, bus, agent, task, sagaLiveSince, logger, cancellation);
+        var isStarted = await TryStartAsync(db, bus, global, agent, task, sagaLiveSince, logger, cancellation);
 
         logger.LogInformation("dispatch {Agent}: {Task} {Result}", agent.Id, task.Id, isStarted ? "started" : "not started");
     }
 
     // Walks the open tasks in dispatch order, a page at a time, until the batch is started. A held task stays open and is
     // skipped, so a page may start nothing; the next one leaves out the tasks already seen.
-    private static async Task<int> StartTasksAsync(PowerLoomDbContext db, IMessageBus bus, AgentSummary agent, int batch, bool explicitRun, DateTime sagaLiveSince, ILogger<DispatchAgent> logger, CancellationToken cancellation)
+    private static async Task<int> StartTasksAsync(PowerLoomDbContext db, IMessageBus bus, AgentsGlobal global, AgentSummary agent, int batch, bool explicitRun, DateTime sagaLiveSince, ILogger<DispatchAgent> logger, CancellationToken cancellation)
     {
         var seen = new List<string>();
         var started = 0;
@@ -139,7 +139,7 @@ public static class DispatchAgentHandler
         {
             var page = await OpenAgentTasks.ListAsync(db, agent.Id, agent.Handles, sagaLiveSince, explicitRun, seen, PageSize, cancellation);
 
-            started += await StartPageAsync(db, bus, agent, page, batch - started, sagaLiveSince, logger, cancellation);
+            started += await StartPageAsync(db, bus, global, agent, page, batch - started, sagaLiveSince, logger, cancellation);
             seen.AddRange(page.Select(task => task.Id));
             isLastPage = page.Count < PageSize;
         }
@@ -147,12 +147,12 @@ public static class DispatchAgentHandler
         return started;
     }
 
-    private static async Task<int> StartPageAsync(PowerLoomDbContext db, IMessageBus bus, AgentSummary agent, List<LocalItem> page, int room, DateTime sagaLiveSince, ILogger<DispatchAgent> logger, CancellationToken cancellation)
+    private static async Task<int> StartPageAsync(PowerLoomDbContext db, IMessageBus bus, AgentsGlobal global, AgentSummary agent, List<LocalItem> page, int room, DateTime sagaLiveSince, ILogger<DispatchAgent> logger, CancellationToken cancellation)
     {
         var started = 0;
 
         foreach (var task in page.TakeWhile(_ => started < room))
-            started += await TryStartAsync(db, bus, agent, task, sagaLiveSince, logger, cancellation) ? 1 : 0;
+            started += await TryStartAsync(db, bus, global, agent, task, sagaLiveSince, logger, cancellation) ? 1 : 0;
 
         return started;
     }
@@ -181,7 +181,7 @@ public static class DispatchAgentHandler
     // (user decision 2026-10-02): a page still missing is fetched before the checks, and a valid task's pages are
     // brought to their current version. A task a hand-off gate refused (a review asked for changes or was cancelled) is
     // blocked with the gate's reasons first: waiting would never release it.
-    private static async Task<bool> TryStartAsync(PowerLoomDbContext db, IMessageBus bus, AgentSummary agent, LocalItem task, DateTime sagaLiveSince, ILogger<DispatchAgent> logger, CancellationToken cancellation)
+    private static async Task<bool> TryStartAsync(PowerLoomDbContext db, IMessageBus bus, AgentsGlobal global, AgentSummary agent, LocalItem task, DateTime sagaLiveSince, ILogger<DispatchAgent> logger, CancellationToken cancellation)
     {
         var refusals = await HandoffGates.RefusalsAsync(db, task, cancellation);
 
@@ -190,6 +190,11 @@ public static class DispatchAgentHandler
             await TaskClaims.BlockAsync(db, task.Id, refusals, Actor, cancellation);
             await PbiChanges.PublishItemAsync(db, bus, task.PbiId, task.Id, Actor, cancellation);
 
+            return false;
+        }
+
+        if (await HoldForTaskLimitAsync(db, global, agent, task, cancellation))
+        {
             return false;
         }
 
@@ -218,6 +223,27 @@ public static class DispatchAgentHandler
         await PbiChanges.PublishItemAsync(db, bus, task.PbiId, task.Id, Actor, cancellation);
 
         return true;
+    }
+
+    // A task with a model of its own (data.runModel) runs on that model's provider, which the runner checks (withTaskModel): the
+    // limit of that provider holds it here, so it is not claimed only to be handed back by the runner.
+    private static async Task<bool> HoldForTaskLimitAsync(PowerLoomDbContext db, AgentsGlobal global, AgentSummary agent, LocalItem task, CancellationToken cancellation)
+    {
+        var limit = LimitOfTask(global, agent, task);
+
+        if (limit is null)
+        {
+            return false;
+        }
+
+        await TaskClaims.HoldAllAsync(db, [task.Id], limit.Reason, cancellation);
+
+        return true;
+    }
+
+    private static ProviderLimit? LimitOfTask(AgentsGlobal global, AgentSummary agent, LocalItem task)
+    {
+        return global.LimitOf(ModelProviders.OfTask(task.Data, agent.Provider), DateTimeOffset.UtcNow);
     }
 
     private static async Task CollectDocumentsAsync(IMessageBus bus, AgentSummary agent, LocalItem task)

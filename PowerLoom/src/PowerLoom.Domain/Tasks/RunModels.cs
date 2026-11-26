@@ -41,6 +41,9 @@ public static class RunModels
         return root.TryGetProperty(Key, out var stored) && IsReadable(stored) ? stored.Clone() : null;
     }
 
+    // The name of the model a task's data holds; null for a task without a readable one.
+    public static string? ModelIn(string? data) => StoredIn(data) is { } stored ? stored.GetProperty("model").GetString() : null;
+
     private static bool IsReadable(JsonElement stored)
     {
         if (stored.ValueKind != JsonValueKind.Object || !HasText(stored, "model"))
