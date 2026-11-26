@@ -32,16 +32,11 @@ describe("the old /settings address", () => {
     assert.equal(response.headers.get("location"), "http://127.0.0.1:3130/settings?tab=ado");
   });
 
-  it("shows a short note instead of a redirect when Configuration is not installed", async () => {
+  it("opens Management's not-installed page when Configuration is not installed", async () => {
     process.env.CONFIG_URL = "";
     const response = await GET(...settingsRequest("integrations"));
-    const body = await response.text();
 
-    assert.equal(response.status, 404);
-    assert.match(response.headers.get("content-type") ?? "", /text\/html/);
-    assert.equal(response.headers.get("location"), null);
-    assert.match(body, /Configuration is not installed/);
-    assert.match(body, /Set-AiProviders\.ps1/);
-    assert.match(body, /-Apps/);
+    assert.equal(response.status, 307);
+    assert.equal(response.headers.get("location"), "/not-installed/config");
   });
 });

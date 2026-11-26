@@ -10,6 +10,8 @@ export interface TaskFormProps {
   fixedType?: string;
   customTypes?: string[];
   repos: string[];
+  /** Where the Repositories panel's "turn them on" link goes; the app's own /settings when unset. */
+  settingsHref?: string;
   accept?: string;
   cancelHref: string;
   /** The Schedule panel: a cron makes the form save a schedule instead of one task. */
