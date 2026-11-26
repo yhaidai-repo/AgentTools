@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { DEFAULT_GIT_RETRY_ATTEMPTS, DEFAULT_GIT_RETRY_FIRST_DELAY_MS, type GitRetryPolicy } from "@agenttools/runtime";
 import type { DepsEnv } from "./models/DepsEnv";
 
 export function requireEnv(name: string): string {
@@ -43,6 +44,7 @@ export function depsEnvFromProcess(azureTokenUrl: string): DepsEnv {
     vaultsRoot: requireEnv("VAULTS_DIR"),
     backlogMount: requireEnv("BACKLOG_MOUNT"),
     repoCacheRoot: requireEnv("REPO_CACHE_ROOT"),
+    gitRetry: gitRetryFromEnv(),
     docsExclude: docsExclude(),
     skillFolders: skillFolders(),
     powerloomUrl: requireEnv("POWERLOOM_URL").replace(/\/+$/, ""),
@@ -52,6 +54,37 @@ export function depsEnvFromProcess(azureTokenUrl: string): DepsEnv {
     sandbox: sandboxEnv(),
     browser: serviceEnv("BROWSER_URL", "BROWSER_TOKEN"),
   };
+}
+
+const MAX_GIT_RETRY_ATTEMPTS = 6;
+const MAX_GIT_RETRY_FIRST_DELAY_SECONDS = 60;
+// All waits of one command's retries together stay well inside the shortest task agent's run timeout (15 minutes).
+const MAX_GIT_RETRY_TOTAL_WAIT_SECONDS = 300;
+
+// KI-028: Azure DevOps drops a TLS handshake now and then. An unset, non-whole or out-of-range variable keeps the runtime's
+// default; tries whose waits would add up to more than the cap are dropped.
+export function gitRetryFromEnv(): GitRetryPolicy {
+  const attempts = wholeNumberUpTo("GIT_RETRY_ATTEMPTS", MAX_GIT_RETRY_ATTEMPTS) ?? DEFAULT_GIT_RETRY_ATTEMPTS;
+  const firstDelaySeconds = wholeNumberUpTo("GIT_RETRY_FIRST_DELAY_SECONDS", MAX_GIT_RETRY_FIRST_DELAY_SECONDS) ?? DEFAULT_GIT_RETRY_FIRST_DELAY_MS / 1000;
+
+  return { attempts: attemptsWithinTotalWait(attempts, firstDelaySeconds), firstDelayMs: firstDelaySeconds * 1000 };
+}
+
+function wholeNumberUpTo(name: string, max: number): number | undefined {
+  const value = Number(process.env[name]);
+
+  return Number.isInteger(value) && value >= 1 && value <= max ? value : undefined;
+}
+
+// Each wait is twice the one before, so `attempts` tries wait firstDelay × (2^(attempts − 1) − 1) in all.
+function attemptsWithinTotalWait(attempts: number, firstDelaySeconds: number): number {
+  let allowed = attempts;
+
+  while (allowed > 1 && firstDelaySeconds * (2 ** (allowed - 1) - 1) > MAX_GIT_RETRY_TOTAL_WAIT_SECONDS) {
+    allowed -= 1;
+  }
+
+  return allowed;
 }
 
 // The sandbox service is the host's, not a vault's: both variables set, or no sandbox tools.

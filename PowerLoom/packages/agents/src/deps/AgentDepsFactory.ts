@@ -331,7 +331,7 @@ export class AgentDepsFactory {
       return cached;
     }
 
-    const cache = new RepoCache({ root: `${this.env.repoCacheRoot}/${vault}`, gitAuth: () => this.repoAuth.get(vault) ?? [], refreshMinutes: REPO_REFRESH_MINUTES });
+    const cache = new RepoCache({ root: `${this.env.repoCacheRoot}/${vault}`, gitAuth: () => this.repoAuth.get(vault) ?? [], refreshMinutes: REPO_REFRESH_MINUTES, gitRetry: this.env.gitRetry });
 
     this.repoCaches.set(vault, cache);
 

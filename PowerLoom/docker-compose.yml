@@ -61,6 +61,11 @@ services:
       CONFLUENCE_API_TOKEN: ${CONFLUENCE_API_TOKEN:-}
       CONFLUENCE_SITE: ${CONFLUENCE_SITE:-}
       REPO_CACHE_ROOT: /repo-cache
+      # Tries in all of a git command that reaches the remote, on a transient network or TLS failure (KI-028), and the wait before
+      # the first retry (doubled for each later one). Empty = 4 tries, 10 s. Whole numbers, at most 6 tries and 60 s; tries whose
+      # waits would add up to more than 5 minutes are dropped.
+      GIT_RETRY_ATTEMPTS: ${GIT_RETRY_ATTEMPTS:-}
+      GIT_RETRY_FIRST_DELAY_SECONDS: ${GIT_RETRY_FIRST_DELAY_SECONDS:-}
       DOCS_EXCLUDE: ${DOCS_EXCLUDE:-}  # folders of a vault hidden from agents
       BACKLOG_MOUNT: /vault
       SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevSecrets/skills
@@ -241,6 +246,11 @@ services:
       CONFLUENCE_API_TOKEN: ${CONFLUENCE_API_TOKEN:-}
       CONFLUENCE_SITE: ${CONFLUENCE_SITE:-}
       REPO_CACHE_ROOT: /repo-cache
+      # Tries in all of a git command that reaches the remote, on a transient network or TLS failure (KI-028), and the wait before
+      # the first retry (doubled for each later one). Empty = 4 tries, 10 s. Whole numbers, at most 6 tries and 60 s; tries whose
+      # waits would add up to more than 5 minutes are dropped.
+      GIT_RETRY_ATTEMPTS: ${GIT_RETRY_ATTEMPTS:-}
+      GIT_RETRY_FIRST_DELAY_SECONDS: ${GIT_RETRY_FIRST_DELAY_SECONDS:-}
       DOCS_EXCLUDE: ${DOCS_EXCLUDE:-}
       BACKLOG_MOUNT: /vault
       SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevSecrets/skills
