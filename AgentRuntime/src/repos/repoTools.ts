@@ -1,4 +1,4 @@
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { defineTool } from "../defineTool";
@@ -6,7 +6,7 @@ import type { RepoRefReader } from "../models/RepoRefReader";
 import type { RepoToolOptions } from "../models/RepoToolOptions";
 import type { ResolvedRef } from "../models/ResolvedRef";
 import type { ToolDefinition } from "../models/ToolDefinition";
-import { resolveExistingInside } from "../tools/safePath";
+import { isGitMetadata, resolveExistingInside, toRelative } from "../tools/safePath";
 import { git, gitOrEmpty } from "./git";
 
 const DEFAULT_READ_LINES = 400;
@@ -42,7 +42,6 @@ function listFilesTool(options: RepoToolOptions) {
 
       const entries = await readdir(await resolveRepoPath(options, path), { withFileTypes: true });
       const visible = await Promise.all(entries.map(async (entry) => {
-        if (entry.name === ".git") return false;
         try { await resolveRepoPath(options, `${path}/${entry.name}`); return true; }
         catch { return false; }
       }));
@@ -228,7 +227,16 @@ async function resolveRepoPath(options: RepoToolOptions, path: string): Promise<
 
   allowedRepo(options, repo);
 
-  return resolveExistingInside(join(options.root, repo), path.slice(repo.length + 1) || ".");
+  const root = join(options.root, repo);
+  const inner = path.slice(repo.length + 1) || ".";
+  const target = await resolveExistingInside(root, inner);
+
+  // The resolved path too: a link inside the repo can lead into .git under another name.
+  if (isGitMetadata(inner) || isGitMetadata(toRelative(await realpath(root), target))) {
+    throw new Error(`Git metadata isn't readable: ${path}`);
+  }
+
+  return target;
 }
 
 function allowedRepo(options: RepoToolOptions, repo: string): string {

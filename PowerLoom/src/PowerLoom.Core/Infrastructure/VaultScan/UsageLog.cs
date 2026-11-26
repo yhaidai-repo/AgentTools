@@ -1,5 +1,6 @@
-using System.Text.Json;
 using PowerLoom.Infrastructure.VaultScan.Models;
+using PowerLoom.Infrastructure.Vaults;
+using System.Text.Json;
 
 namespace PowerLoom.Infrastructure.VaultScan;
 
@@ -15,12 +16,14 @@ public static class UsageLog
 
     public static async Task<IReadOnlyList<VaultUsageEvent>> ReadAsync(string root, CancellationToken cancellation)
     {
-        var file = Path.Combine(root, LogFile);
+        var file = ContainedPath.Find(root, LogFile);
 
-        if (!File.Exists(file))
+        if (!file.Ok || !File.Exists(file.Value))
+        {
             return [];
+        }
 
-        var lines = await File.ReadAllLinesAsync(file, cancellation);
+        var lines = await File.ReadAllLinesAsync(file.Value, cancellation);
 
         return lines.Where(line => line.Trim().Length > 0).Select(ParseLine).Where(entry => entry is not null).Select(entry => entry!).ToList();
     }

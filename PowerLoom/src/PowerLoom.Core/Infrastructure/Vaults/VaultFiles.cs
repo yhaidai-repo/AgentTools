@@ -23,6 +23,7 @@ public class VaultFiles(VaultRoots roots)
 
         RequireVaultFolder(vault);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        RequireContained(vault, relativePath);
         await File.WriteAllTextAsync(temp, text, cancellation);
         File.Move(temp, file, overwrite: true);
     }
@@ -51,6 +52,7 @@ public class VaultFiles(VaultRoots roots)
 
         RequireVaultFolder(vault);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        RequireContained(vault, relativePath);
 
         try
         {
@@ -88,7 +90,15 @@ public class VaultFiles(VaultRoots roots)
     public bool Exists(string vault, string relativePath) => File.Exists(FileOf(vault, relativePath));
 
     // For a read, change and write back that another process may do at the same time; null when it stays busy.
-    public Task<NoteLock?> LockAsync(string vault, string relativePath, CancellationToken cancellation) => NoteLock.TryEnterAsync(FileOf(vault, relativePath), cancellation);
+    public Task<NoteLock?> LockAsync(string vault, string relativePath, CancellationToken cancellation)
+    {
+        var note = FileOf(vault, relativePath);
+
+        // The lock file is opened for writing too, so a link in its place is refused like one in the note's.
+        ContainedPath.RequireContained(roots.RootOf(vault), NoteLock.LockFileOf(note));
+
+        return NoteLock.TryEnterAsync(note, cancellation);
+    }
 
     // Locks the notes in the order given, so two changes that lock the same notes never wait on each other; none is held when one stays busy.
     public async Task<Outcome<HeldNotes>> LockAllAsync(string vault, IEnumerable<string> paths, CancellationToken cancellation)
@@ -135,5 +145,7 @@ public class VaultFiles(VaultRoots roots)
             throw new VaultNotMountedException(NotMountedMessage(vault));
     }
 
-    private string FileOf(string vault, string relativePath) => Path.Combine(roots.RootOf(vault), VaultPath.Trusted(relativePath));
+    private void RequireContained(string vault, string relativePath) => ContainedPath.RequireContained(roots.RootOf(vault), VaultPath.Trusted(relativePath));
+
+    private string FileOf(string vault, string relativePath) => ContainedPath.Of(roots.RootOf(vault), VaultPath.Trusted(relativePath));
 }

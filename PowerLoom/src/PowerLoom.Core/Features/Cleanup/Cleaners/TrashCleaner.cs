@@ -1,3 +1,4 @@
+using PowerLoom.Contracts;
 using PowerLoom.Features.Cleanup.Models;
 using PowerLoom.Features.Vaults.Trash;
 using PowerLoom.Infrastructure.Backlog;
@@ -20,15 +21,21 @@ public sealed class TrashCleaner(VaultRoots roots, BacklogFiles backlog) : IArte
         if (cutoff is null)
             return Task.FromResult(CleanerResult.Off);
 
-        var vaultTrash = Path.Combine(roots.RootOf(context.Vault), TrashFolder.FolderName);
-        var backlogTrash = backlog.TrashRootOf(context.Vault);
+        var vaultTrash = ContainedPath.Find(roots.RootOf(context.Vault), TrashFolder.FolderName);
+        var backlogTrash = backlog.Find(context.Vault, BacklogFiles.TrashFolderName);
         var actions = Clean("vault", vaultTrash, cutoff.Value, context.DryRun).Concat(Clean("backlog", backlogTrash, cutoff.Value, context.DryRun)).ToList();
 
         return Task.FromResult(new CleanerResult(actions));
     }
 
-    private static IEnumerable<CleanupAction> Clean(string label, string root, DateTimeOffset cutoff, bool dryRun)
+    private static IEnumerable<CleanupAction> Clean(string label, Outcome<string> trash, DateTimeOffset cutoff, bool dryRun)
     {
+        if (!trash.Ok)
+        {
+            return [CleanupAction.Failed(StoreName, $"{label}/.trash", 0, trash.Problem.Detail)];
+        }
+
+        var root = trash.Value;
         var actions = StaleFiles.Under(root, cutoff).Select(file => StaleFiles.Remove(StoreName, $"{label}/.trash/{StaleFiles.RelativeTo(root, file)}", file, dryRun)).ToList();
 
         if (!dryRun)

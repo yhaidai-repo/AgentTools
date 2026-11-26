@@ -1,4 +1,3 @@
-using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -13,6 +12,7 @@ using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
+using System.Text;
 
 namespace PowerLoom.Api.Tests.Backlog;
 
@@ -214,6 +214,45 @@ public sealed class BacklogTreeRenderTests(PowerLoomHost host)
 
         Assert.False(seed.Exists($"tasks/{task}.md"));
         Assert.True(seed.Exists($"tasks/{task}/RUN-{runId}/result.md"), "a deleted task's runs stay as its history");
+    }
+
+    [Fact]
+    public async Task A_task_whose_row_is_deleted_during_the_render_leaves_no_note_and_fails_nothing()
+    {
+        var seed = new BacklogSeed(host);
+        var task = $"WT-{seed.Parent}-001";
+        var noteWasWritten = false;
+
+        using (var scope = await seed.OpenAsync())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+            db.LocalItems.Add(seed.Item(task, null, ItemKinds.Docs));
+            await db.SaveChangesAsync();
+        }
+
+        using var rendering = host.Host.Services.CreateScope();
+        var renderingDb = rendering.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        // The renderer's first save comes right after it wrote the note.
+        renderingDb.SavingChanges += (_, _) =>
+        {
+            noteWasWritten |= seed.Exists($"tasks/{task}.md");
+            DeleteRow(task);
+        };
+
+        await rendering.ServiceProvider.GetRequiredService<TaskNotesRenderer>().RenderAsync(task, CancellationToken.None);
+        await renderingDb.SaveChangesAsync();
+
+        Assert.True(noteWasWritten);
+        Assert.False(seed.Exists($"tasks/{task}.md"));
+    }
+
+    private void DeleteRow(string itemId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().LocalItems.Where(item => item.Id == itemId).ExecuteDelete();
     }
 
     [Fact]

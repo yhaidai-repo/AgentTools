@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { scopedFilePath } from "@powerloom/vault";
-import type { RepoCache } from "@agenttools/runtime";
+import { isGitMetadata, type RepoCache } from "@agenttools/runtime";
 import type { GitHubRepoTarget } from "./models/GitHubRepoTarget";
 import type { WorkCopy } from "./models/WorkCopy";
 
@@ -103,10 +103,7 @@ export class GitHubWorkspace {
   private async fileOf(copy: WorkCopy, path: string): Promise<string> {
     try {
       const file = await scopedFilePath(copy.path, path);
-      const metadata = [relative(resolve(copy.path), file.path), relative(file.root, file.canonical)].some((inner) => inner.split(/[\\/]/).some((part) => {
-        const normalized = process.platform === "win32" ? part.replace(/[. ]+$/g, "").split(":")[0] : part;
-        return normalized.toLowerCase() === ".git";
-      }));
+      const metadata = [relative(resolve(copy.path), file.path), relative(file.root, file.canonical)].some(isGitMetadata);
       if (metadata) throw new Error("Git metadata is not writable through working-copy tools.");
       return file.path;
     } catch (error) {
