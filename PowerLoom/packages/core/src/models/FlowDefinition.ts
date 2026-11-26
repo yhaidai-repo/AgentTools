@@ -14,8 +14,9 @@ import { FLOW_WORKER_MODES } from "./FlowWorkerMode";
 // start with the execution. A required edge makes the target wait for the source; an optional edge says the
 // source's agent may create the target (today's canAssign). Positions are the canvas's.
 // That is a fixed flow (`kind` fixed or left out, FlowKind). An orchestrated flow starts with its one entry node only (`entry`, the
-// Coordinator): its edges are what that node may call, each with its limits (`maxCalls`, `mode`, `approval`; left out, 5 messages per
-// Coordinator run, a live session and the flow's approval, ask on either one winning), as the backend's FlowGraph reads them.
+// Coordinator): its edges are what that node may call, each with its limits (`maxCalls`, `mode`; left out, 5 calls and a live
+// session), as the backend's FlowGraph reads them. Whether a person approves the calls is the flow's mode alone (flowApprovalOf); an
+// `approval` an edge was saved with is dropped on reading.
 
 export const FLOW_EDGE_KINDS = ["required", "optional"] as const;
 
@@ -48,9 +49,8 @@ export const flowEdgeSchema = z.object({
   from: nodeId,
   to: nodeId,
   kind: z.enum(FLOW_EDGE_KINDS).describe("required: the source's agent must hand off to the target node; optional: the source's agent may create that task. In an orchestrated flow the edges are only what the entry node may call, whichever word they carry"),
-  maxCalls: z.number().int().min(1).max(MOST_EDGE_CALLS).optional().describe("Orchestrated flows only: how many messages the entry node may send this worker in one Coordinator run, its start and follow-ups included; 5 when left out"),
+  maxCalls: z.number().int().min(1).max(MOST_EDGE_CALLS).optional().describe("Orchestrated flows only: how many calls the entry node may make to this worker; 5 when left out. Live: messages in one Coordinator run, its start and follow-ups included. Task: tasks in one flow execution, over all the Coordinator's runs"),
   mode: z.enum(FLOW_WORKER_MODES).optional().describe("Orchestrated flows only: live (the entry node talks to the worker in a live agent session, the default when left out) or task (the worker runs a task while the entry node coordinates)"),
-  approval: z.enum(APPROVAL_MODES).optional().describe("Orchestrated flows only: ask or auto for calls to this worker; left out, the flow's approval applies. Ask on either the flow or the edge wins"),
 });
 
 // A loop is a cycle of calls (flowLoopsOf); a save finds them all, so a caller sets only the closing call's `max` (3 when left out).
@@ -272,9 +272,14 @@ function downstreamOf(definition: FlowDefinition, nodeId: string): Set<string> {
   return reached;
 }
 
-/** The approval mode a node's run uses: its own, else the flow's, else `ask`. */
+/** The approval mode a node's run uses: its own, else the flow's. */
 export function approvalOf(definition: FlowDefinition, node: FlowAgentNode): ApprovalMode {
-  return node.approval ?? definition.approval ?? "ask";
+  return node.approval ?? flowApprovalOf(definition);
+}
+
+/** The flow's mode, `ask` when left out; it alone decides whether an orchestrated flow's calls to its workers need a person's approval. */
+export function flowApprovalOf(definition: FlowDefinition): ApprovalMode {
+  return definition.approval ?? "ask";
 }
 
 /**

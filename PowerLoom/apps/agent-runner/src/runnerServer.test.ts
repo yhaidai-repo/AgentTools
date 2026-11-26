@@ -202,6 +202,22 @@ describe("the runner's stop route", () => {
     await server.close();
   });
 
+  it("cancels an agent session's worker run alone, and refuses one that isn't working", async () => {
+    let cancelled = 0;
+    let endWorker = () => {};
+    const working = server.sessionRunStops.whileWorking(88, () => { cancelled += 1; endWorker(); }, () => new Promise<void>((resolve) => { endWorker = resolve; }));
+    const other = await call(32414, "POST", "/sessions/stop", { runId: 89 });
+    const mine = await call(32414, "POST", "/sessions/stop", { runId: 88 });
+
+    await working;
+
+    const ended = await call(32414, "POST", "/sessions/stop", { runId: 88 });
+    const malformed = await call(32414, "POST", "/sessions/stop", { runId: "88" });
+
+    assert.deepEqual([other.status, mine.status, ended.status, malformed.status], [409, 202, 409, 400]);
+    assert.equal(cancelled, 1);
+  });
+
   it("stops the task that runs and refuses any other", async () => {
     const idle = await call(32414, "POST", "/runs/stop", { taskId: "T-1" });
 

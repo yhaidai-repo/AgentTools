@@ -40,6 +40,21 @@ public sealed class FakeRunnerClient : IRunnerClient
         }
     }
 
+    // The agent session's worker run the runner says it works on, for its Cancel.
+    public long? RunningSession { get; set; }
+
+    public List<long> SessionStops { get; } = [];
+
+    public Task<bool> StopSessionAsync(long runId, CancellationToken cancellation)
+    {
+        lock (_lock)
+        {
+            SessionStops.Add(runId);
+
+            return Task.FromResult(RunningSession == runId);
+        }
+    }
+
     public Task<RunnerAnswer> StartAsync(RunnerRequest request, CancellationToken cancellation)
     {
         lock (_lock)

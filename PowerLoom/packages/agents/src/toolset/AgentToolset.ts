@@ -56,6 +56,7 @@ import { createGitHubWriteTools, GITHUB_WRITE_INTEGRATION } from "../github/gith
 import { GitHubWorkspace } from "../github/GitHubWorkspace";
 import { createGoogleDriveTools, GOOGLE_DRIVE_INTEGRATION } from "../googleDrive/googleDriveTools";
 import { createAgentDocTools, dailyGuard, outsideAccessContext } from "../stage";
+import { createCoordinationRecordTools } from "../coordinator/coordinationRecordTools";
 import { COORDINATOR_TOOLS_INTEGRATION, createCoordinatorTools } from "../coordinator/coordinatorTools";
 import type { CoordinatorSources } from "../coordinator/models/CoordinatorSources";
 import { EVERY_AGENT, assignableTypes, flowMarkersOf, runConfigOf, runRef, type RunHandoff } from "@powerloom/core";
@@ -90,11 +91,15 @@ import type { WriterSettlement } from "./models/WriterSettlement";
 import type { WriterTarget } from "./models/WriterTarget";
 import type { ToolsetInput } from "./models/ToolsetInput";
 import { depthOf, taskLimits } from "./taskLimits";
-import { AGENT_SESSION_SOURCE, grantSource, HAND_ON_SOURCE, offeredTools, READ_AZURE_SOURCE, SKILLS_SOURCE, toolsOf } from "./toolSources";
+import { AGENT_SESSION_SOURCE, AUTO_COORDINATION_SOURCE, grantSource, HAND_ON_SOURCE, offeredTools, READ_AZURE_SOURCE, SKILLS_SOURCE, toolsOf } from "./toolSources";
+import { AutoCoordination } from "../coordinator/AutoCoordination";
+import { createResolveItemTool } from "../coordinator/resolveItemTool";
 import { approvalOfTask } from "../questions/autoAnswer";
 import type { SessionAccess } from "../agentSessions/models/SessionAccess";
 import { openAgentSessions } from "../agentSessions/openAgentSessions";
 import { createSessionTools } from "../agentSessions/sessionTools";
+import type { FlowWorkers } from "../flowWorkers/FlowWorkers";
+import { openFlowWorkers } from "../flowWorkers/openFlowWorkers";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -123,6 +128,8 @@ export class AgentToolset {
   /** The run's GitHub working copies while its agent has GitHub (write); removed by cleanUp(). */
   private readonly gitHub: GitHubWorkspace | null;
   private readonly committedSettlements = new Map<string, WriterSettlement | null>();
+  private calledWorkerTasks: string[] = [];
+  private closedCalls: string[] = [];
   /** The web pages the run read, shared by fetch_document and read_web_page. */
   private readonly webPages = new WebPageTexts();
 
@@ -136,6 +143,10 @@ export class AgentToolset {
     private readonly limits: TaskCreationLimits,
     /** The agent sessions the run may start, when its Config names agents and the runner lends slots; null: no session tools. */
     private readonly sessions: SessionAccess | null,
+    /** The run's workers when its task belongs to an orchestrated flow; null for any other. */
+    private readonly flowWorkers: FlowWorkers | null,
+    /** What the run resolves in a person's place when it is the Coordinator of an Auto orchestrated flow; null for any other run. */
+    private readonly autoCoordination: AutoCoordination | null,
   ) {
     this.tasks = input.tasks ?? [];
     this.captures = input.captures ?? [];
@@ -162,9 +173,31 @@ export class AgentToolset {
     const webDocuments = await webDocumentRun(context, task, session.runId);
     const guard = input.guard ?? (task.pbiId === null ? DuplicateGuard.none() : await DuplicateGuard.load(context.deps.db, task.pbiId));
     const limits = await taskLimits(context, task.pbiId, depth);
-    const sessions = await openAgentSessions(context, session, task, input);
+    const flowWorkers = input.isAgentSession ? null : await openFlowWorkers(context, task, session.runId, session.commitRootRunId);
+    const sessions = await openAgentSessions(context, session, task, input, flowWorkers);
+    const autoCoordination = flowWorkers?.isAutoEntry ? await AutoCoordination.open(context.deps.db, { powerloomUrl: context.deps.powerloomUrl, runId: session.runId }, flowWorkers.executionId) : null;
 
-    return new AgentToolset(context, session, task, input, webDocuments, guard, limits, sessions);
+    return new AgentToolset(context, session, task, input, webDocuments, guard, limits, sessions, flowWorkers, autoCoordination);
+  }
+
+  /** The first message's block of what waits in an Auto orchestrated execution for its Coordinator; empty for any other run. */
+  openItemsBlock(): string {
+    return this.autoCoordination?.block() ?? "";
+  }
+
+  /** The questions the run's task waits for before it may call a worker of its flow. */
+  approvalWaits(): string[] {
+    return this.flowWorkers?.approvalWaits() ?? [];
+  }
+
+  /** The tasks the committed run called its flow's workers with, which the run's task waits for. */
+  workerTasks(): string[] {
+    return this.calledWorkerTasks;
+  }
+
+  /** The worker tasks that were open when the run began and closed while it ran: they hold nothing, and the task runs again to read them. */
+  closedWorkerTasks(): string[] {
+    return this.closedCalls;
   }
 
   /** The first message's block of the PBI's web pages still to read; empty when there are none. */
@@ -241,12 +274,27 @@ export class AgentToolset {
       this.result.resolveCreated(taskIds);
     }
 
+    await this.noteWorkerTasks(tasks, taskIds);
+
     const resultOutput = await commitResult(deps.powerloomUrl, { rootRunId: root, stepKey: "result" }, { runId, taskId: this.task.id, pbiId: this.task.pbiId, agent: this.context.agent.id }, this.result.latest);
 
     await addRunOutputs(deps.db, runId, [...writerIds, ...taskIds, ...captureIds, ...(resultOutput ? [resultOutput] : [])]);
     await commitEstimate(deps.powerloomUrl, { rootRunId: root, stepKey: "estimate" }, { pbiId: this.task.pbiId, taskId: this.task.id, runId, agent: this.context.agent.id }, this.estimate.latest);
 
     return { taskIds, captureIds };
+  }
+
+  // What the task waits for: the run's own calls and what earlier runs called that is not settled yet (a Coordinator woken to resolve what
+  // waits ends its run while workers still work). What was open when the run began and closed meanwhile is noted apart: it releases the task.
+  private async noteWorkerTasks(tasks: CreatedTask[], taskIds: string[]): Promise<void> {
+    if (!this.flowWorkers) {
+      return;
+    }
+
+    const stillOpen = await this.flowWorkers.openCalls();
+
+    this.calledWorkerTasks = [...new Set([...this.flowWorkers.workerTasksOf(tasks, taskIds), ...stillOpen])];
+    this.closedCalls = this.flowWorkers.closedSinceStart(stillOpen);
   }
 
   private async commitTaskStep(deps: TaskContext["deps"], runId: number, root: number, outputs: RunOutput[]): Promise<string[]> {
@@ -366,10 +414,11 @@ export class AgentToolset {
     const hasCreateTask = assignable.length > 0;
     const flow = flowMarkersOf(this.task);
     const loopGuard: LoopGuard = (kind, earlierKinds, isHandOff) => loopRefusalOf(deps.db, flow, kind, earlierKinds, isHandOff);
+    const workerGuard = this.flowWorkers ?? undefined;
 
     const shared = [
-      { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard)] },
-      { source: HAND_ON_SOURCE, tools: hasCreateTask ? [createTaskTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard)] : [] },
+      { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard)] },
+      { source: HAND_ON_SOURCE, tools: hasCreateTask ? [createTaskTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard)] : [] },
       { source: AGENT_SESSION_SOURCE, tools: this.sessions ? createSessionTools(this.sessions.calls, this.sessions.workers) : [] },
       { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, deps.powerloomUrl, this.webDocuments) },
       { source: EVERY_AGENT, tools: [createProposeFactTool(deps.powerloomUrl, this.task, this.session.runId)] },
@@ -377,6 +426,8 @@ export class AgentToolset {
       { source: EVERY_AGENT, tools: deps.captureRules && this.task.pbiId !== null ? [createVaultCaptureTool(this.captures, deps.captureRules)] : [] },
       { source: grantSource(agent, ESTIMATE_INTEGRATION), tools: createEstimateTools(this.estimate) },
       { source: grantSource(agent, REPORT_BUGS_INTEGRATION), tools: createReportBugTools(this.context, this.task, this.session.runId, log) },
+      { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinationRecordTools(agent, () => ({ powerloomUrl: deps.powerloomUrl, runId: this.session.runId })) },
+      { source: AUTO_COORDINATION_SOURCE, tools: this.autoCoordination ? [createResolveItemTool(this.autoCoordination.target)] : [] },
     ];
     // A writer's tool with a shared tool's name gives way to it.
     const own = this.writers.map((writer) => ({ source: grantSource(agent, writer.integration), tools: ownTools(writer.tools(log, { estimate: this.estimate, tasks: this.tasks }), toolsOf(shared)) }));

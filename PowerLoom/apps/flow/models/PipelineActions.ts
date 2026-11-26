@@ -1,3 +1,4 @@
+import type { FlowKind } from "@powerloom/core/src/models/FlowKind";
 import type { FlowSettings } from "./FlowSettings";
 import type { PopoverAnchor } from "./PopoverAnchor";
 
@@ -7,6 +8,10 @@ export interface PipelineActions {
   /** Changes the flow's trigger or approval; saved with the pipeline. */
   setSettings(id: string, changes: Partial<FlowSettings>): void;
   save(id: string): void;
+  /** Fixed or orchestrated; saved with the pipeline's definition. */
+  setKind(id: string, kind: FlowKind): void;
+  /** Makes the card the one entry of the orchestrated pipeline. */
+  markEntry(id: string, nodeId: string): void;
   /** Back to the last saved state: name, nodes, positions and edges. */
   revert(id: string): void;
   /** Opens the Run popover under `anchor`, the ▶ that was pressed. */

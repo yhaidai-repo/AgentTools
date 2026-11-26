@@ -365,6 +365,12 @@
   color: var(--error);
 }
 
+/* A checklist item, a decision and its reason (CoordinationRecordLists): an agent's own words, wrapped however long they are. */
+.coordination-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .agent-turn-text {
   margin-top: 6px;
 }

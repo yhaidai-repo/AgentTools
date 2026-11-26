@@ -6,7 +6,7 @@ export const DEFAULT_RUN_CONFIG: RunConfig = { approval: "ask", createTasks: nul
 
 // Every field is optional: what a caller leaves out takes the default.
 export const runConfigSchema = z.object({
-  approval: z.enum(APPROVAL_MODES).optional().describe("ask: the agent hands off a review with gate approve and what follows waits for it; auto: no review is required (default ask)"),
+  approval: z.enum(APPROVAL_MODES).optional().describe("ask: the agent hands off a review with gate approve and what follows waits for it; auto: no review is required, and a question with a suggested default (a recommended option, or a form whose required fields all have a default) goes on with it (default ask)"),
   createTasks: z.array(z.string().trim().min(1)).optional().describe("The task types the run may create with hand_off and create_task; they replace the agent's own (default: the agent's own); a person can always be asked"),
   mustHandOff: z.array(z.string().trim().min(1)).optional().describe("The task types the run must hand off to itself; it isn't done without them (default none)"),
   loop: z.object({ round: z.number().int().min(1), max: z.number().int().min(1), decider: z.boolean() }).nullable().optional().describe("Set by the flow engine for a task of a loop: its round, the loop's maximum rounds and whether its agent decides to go another round"),

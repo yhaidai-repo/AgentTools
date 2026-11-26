@@ -2,6 +2,7 @@ using PowerLoom.Contracts.Confluence;
 using PowerLoom.Contracts.Documents;
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Agents.AgentRun;
+using PowerLoom.Features.Flows.Coordinator;
 using PowerLoom.Features.Tasks;
 using PowerLoom.Infrastructure.AgentConfig;
 using PowerLoom.Infrastructure.AgentConfig.Models;
@@ -195,11 +196,12 @@ public static class DispatchAgentHandler
         await CollectDocumentsAsync(bus, agent, task);
         await SyncPagesAsync(bus, task, PageSyncScope.Missing);
 
-        var reasons = await TaskValidation.ValidateAsync(db, task, agent.Id, agent.WaitFor, agent.WebAccess, cancellation);
+        var wakeUp = await CoordinatorWake.CheckAsync(db, task, cancellation);
+        var reasons = await TaskValidation.ValidateAsync(db, task, agent.Id, agent.WaitFor, agent.WebAccess, wakeUp.WaivedExecution, cancellation);
 
         if (reasons.Count > 0)
         {
-            await TaskClaims.HoldAsync(db, task.Id, reasons, cancellation);
+            await TaskClaims.HoldAsync(db, task.Id, [.. reasons, .. wakeUp.WaitsForPerson], cancellation);
 
             return false;
         }
@@ -211,6 +213,7 @@ public static class DispatchAgentHandler
         if (!await TaskClaims.ClaimAsync(db, task.Id, Actor, cancellation))
             return false;
 
+        await CoordinatorWake.RecordAsync(db, task.Id, wakeUp, cancellation);
         await bus.PublishAsync(new AgentRunRequested(task.Id, agent.Id, task.PbiId, task.Vault, agent.TimeoutMinutes));
         await PbiChanges.PublishItemAsync(db, bus, task.PbiId, task.Id, Actor, cancellation);
 

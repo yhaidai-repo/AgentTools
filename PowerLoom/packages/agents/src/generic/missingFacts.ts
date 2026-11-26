@@ -46,7 +46,7 @@ function titleOf(taskId: string): string {
 
 // A person gets one question for the task (inside its flow execution, so the flow waits for it): the facts it lacks and
 // the choice to go on with assumptions, the recommended option while the task hasn't gone on that way too often. On
-// Auto the recommended option is taken at once (KI-011). Returns the question's id and whether it is answered already; null when nothing was created (a cancelled execution).
+// Auto the recommended option is taken at once. Returns the question's id and whether it is answered already; null when nothing was created (a cancelled execution).
 export async function askAboutMissingFacts(deps: Pick<AgentDeps, "db" | "powerloomUrl">, task: ItemRow, runId: number, missing: MissingFactsQuestion): Promise<{ id: string; isAnswered: boolean } | null> {
   const { db } = deps;
   const earlier = await questionsOf(db, task);
@@ -81,7 +81,7 @@ export function missingFactsTask(task: Pick<ItemRow, "id">, missing: MissingFact
     goal: `${task.id} ended without the facts it needs: ${missing.summary}`.slice(0, ITEM_TEXT_LIMITS.question),
     doneWhen: "The choice is answered", outOfScope: null, effort: "lookup",
     reason: `Missing: ${listed}`.slice(0, ITEM_TEXT_LIMITS.why),
-    evidence: [], blocking: true, dependsOn: [], options: [GO_ON, WAIT], recommended: mayRecommend ? GO_ON : null, safeToAssume: true, screenText: false,
+    evidence: [], blocking: true, dependsOn: [], options: [GO_ON, WAIT], recommended: mayRecommend ? GO_ON : null,
     steps: [], form: null, docPath: null, handoff: null,
   };
 }

@@ -1,3 +1,4 @@
+using PowerLoom.Features.Flows.Coordinator;
 using PowerLoom.Features.Flows.Mail;
 using PowerLoom.Features.Flows.Engine;
 using PowerLoom.Features.Flows.Models;
@@ -25,6 +26,7 @@ public static class FlowsFeature
             .Validate(options => options.MaxWaitDays >= 1, "FlowTriggers:MaxWaitDays must be at least 1: a smaller value gives up every waiting event at once.")
             .ValidateOnStart();
         services.AddScoped<FlowAdvancer>();
+        services.AddScoped<CoordinatorResolution>();
         services.AddSingleton<ICronSource, FlowCronSource>();
         services.AddSingleton<ICronSource, PendingTriggerCronSource>();
 

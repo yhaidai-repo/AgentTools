@@ -1,5 +1,7 @@
 import type { FlowExecutionStatus } from "@powerloom/db";
 import { loopOfNode, roundOfKey, roundOfData } from "./flowLoops";
+import { isWorkerNode } from "./flowPermissions";
+import { flowKindOf } from "./models/FlowKind";
 import type { FlowRoundTask } from "./models/FlowRoundTask";
 import { agentNodesOf, isOptionalOnly, type FlowAgentNode, type FlowDefinition } from "./models/FlowDefinition";
 import type { FlowExecutionStep, FlowStepStatus } from "./models/FlowExecutionStep";
@@ -48,7 +50,7 @@ export interface FlowTaskRow {
 }
 
 // The steps of an execution from its tasks, one per agent node in the definition's order (the backend's FlowSteps):
-// the engine's task of the node (its key), else, for a node fed only by optional edges, the task an upstream agent
+// the engine's task of the node (its key), else, for a node of a fixed flow fed only by optional edges, the task an upstream agent
 // created for it: the first of the node's kind whose parent is a task of one of those predecessors.
 export function flowStepsOf(executionId: string, status: FlowExecutionStatus, definition: FlowDefinition, tasks: readonly FlowTaskRow[]): FlowExecutionStep[] {
   const nodes = agentNodesOf(definition);
@@ -62,7 +64,7 @@ export function flowStepsOf(executionId: string, status: FlowExecutionStatus, de
     }
   }
 
-  const optionalOnly = new Set(nodes.filter((node) => isOptionalOnly(definition, node.id)).map((node) => node.id));
+  const optionalOnly = optionalOnlyNodeIds(definition);
   const byNode = new Map(own);
 
   for (const node of nodes) {
@@ -73,7 +75,21 @@ export function flowStepsOf(executionId: string, status: FlowExecutionStatus, de
     if (attributed) byNode.set(node.id, attributed);
   }
 
-  return nodes.map((node) => stepOf(node, byNode.get(node.id) ?? null, status, tasks, loopOfNode(definition, node.id) !== null));
+  return nodes.map((node) => stepOf(node, byNode.get(node.id) ?? null, untaskedStatusOf(status, isWorkerNode(definition, node.id)), tasks, loopOfNode(definition, node.id) !== null));
+}
+
+// Only a fixed flow's edges feed a node: an orchestrated flow's are permissions, so no task is attributed through them.
+function optionalOnlyNodeIds(definition: FlowDefinition): Set<string> {
+  if (flowKindOf(definition) !== "fixed") {
+    return new Set();
+  }
+
+  return new Set(agentNodesOf(definition).filter((node) => isOptionalOnly(definition, node.id)).map((node) => node.id));
+}
+
+// A node without a task is still to come while the execution runs, unless it is a worker the entry only may call.
+function untaskedStatusOf(status: FlowExecutionStatus, isWorker: boolean): FlowStepStatus {
+  return status === "running" && !isWorker ? "pending" : "skipped";
 }
 
 /** Every round's task of a node (its key, plain for round 1, "<key>:r<n>" after): by round, then in the order the tasks were created (the order the rows come in). */
@@ -91,9 +107,9 @@ export function roundTasksOf(executionId: string, nodeId: string, tasks: readonl
   return found.sort((a, b) => a.round - b.round || a.created - b.created).map(({ round, task }) => ({ round, task }));
 }
 
-function stepOf(node: FlowAgentNode, task: FlowTaskRow | null, status: FlowExecutionStatus, tasks: readonly FlowTaskRow[], inLoop: boolean): FlowExecutionStep {
+function stepOf(node: FlowAgentNode, task: FlowTaskRow | null, untasked: FlowStepStatus, tasks: readonly FlowTaskRow[], inLoop: boolean): FlowExecutionStep {
   if (!task) {
-    return { nodeId: node.id, itemId: null, status: status === "running" ? "pending" : "skipped", runs: 0, lastRunId: null, agent: node.agent, kind: node.kind };
+    return { nodeId: node.id, itemId: null, status: untasked, runs: 0, lastRunId: null, agent: node.agent, kind: node.kind };
   }
 
   const review = awaitedReview(task, tasks);

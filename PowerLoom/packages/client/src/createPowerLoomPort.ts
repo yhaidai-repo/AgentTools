@@ -78,6 +78,11 @@ export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
 
       return data ? { ok: true, value: data.taskId } : powerloomFailure(error, response);
     },
+    async stopSessionRun(runId) {
+      const { data, error, response } = await powerloom.POST("/api/runs/{runId}/stop", { params: { path: { runId } } });
+
+      return data ? { ok: true, value: data.runId } : powerloomFailure(error, response);
+    },
     async deleteItem(adoId, itemId) {
       const { data, error, response } = await powerloom.DELETE("/api/items/{id}", { params: { path: { id: itemId } }, body: { adoId } });
 

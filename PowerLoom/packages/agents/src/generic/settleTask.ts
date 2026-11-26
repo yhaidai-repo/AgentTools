@@ -26,6 +26,13 @@ export interface SettlementInput {
   writers: WriterSettlement[];
   /** The task types the task's run config requires it to hand off to that it hasn't (a flow node's required calls). */
   owedHandoffs?: string[];
+  /** The questions that ask the user to approve a flow's worker, which the task waits for. */
+  approvalWaits?: string[];
+  /** The tasks the run called an orchestrated flow's workers with, which the task waits for. */
+  workerTasks?: string[];
+  /** The worker tasks that were open when the run began and closed while it ran: named like a closed waiting_for, so with nothing else
+   *  to wait for the task runs again and reads them instead of ending blocked. */
+  closedWorkerTasks?: string[];
 }
 
 /** done and budget leave the task to endTask (done; blocked with the budget's reason). */
@@ -35,7 +42,7 @@ export type Settlement =
   | { kind: "wait"; ids: string[]; reason: string | null }
   | { kind: "release"; closed: string[] }
   | { kind: "ask"; missing: MissingFactsQuestion }
-  | { kind: "block"; reason: string };
+  | { kind: "block"; reason: string; dependsOn?: string[] };
 
 // The one decision how a committed run ends its task (user decisions 2026-10-25, 2026-10-28). A budget stop stays
 // blocked whatever it handed off (what it asked is kept for the Re-run). A writer that names a reason only a person
@@ -46,7 +53,9 @@ export type Settlement =
 // again. Complete is done only with every output the task promised. Anything else waits for what it named, or is blocked
 // for a person: nothing would run it again. A required hand-off the run never made (a flow node's required call, user
 // 2026-11-08) is an output the task promised: it is never done without it. An item named to wait for that is closed
-// already never holds or blocks the task: with nothing else to wait for, it is released to run again.
+// already never holds or blocks the task: with nothing else to wait for, it is released to run again. A task that asked the
+// user to approve a worker waits for the answer whatever else it did, closed meanwhile or not: only its next run may use it.
+// So does a task that called a flow's worker with a task: its next run reads and checks what the worker answered.
 export function decideSettlement(input: SettlementInput): Settlement {
   const waits = input.writers.flatMap((writer) => (writer.kind === "waits" ? [writer] : []));
   const blocked = input.writers.flatMap((writer) => (writer.kind === "blocked" ? [writer.reason] : []));
@@ -54,7 +63,9 @@ export function decideSettlement(input: SettlementInput): Settlement {
   const asked = input.handoffs.filter((handoff) => handoff.intent === "ask").map((handoff) => handoff.toItemId);
   const handedOn = input.handoffs.some((handoff) => handoff.intent !== "ask");
   const ownWaits = waits.flatMap((writer) => writer.ids);
-  const waitFor = unique([...(waits.length > 0 ? ownWaits : asked), ...input.openWaitingFor]);
+  const approvals = input.approvalWaits ?? [];
+  const workerTasks = input.workerTasks ?? [];
+  const waitFor = unique([...(waits.length > 0 ? ownWaits : asked), ...approvals, ...workerTasks, ...input.openWaitingFor]);
   const closed = input.closedWaitingFor ?? [];
 
   if (input.outcome === "budget-exceeded") {
@@ -62,11 +73,19 @@ export function decideSettlement(input: SettlementInput): Settlement {
   }
 
   if (blocked.length > 0) {
-    return { kind: "block", reason: blocked.join("; ") };
+    return blockedByWriters(blocked.join("; "), workerTasks);
   }
 
   if (waits.length > 0) {
     return { kind: "wait", ids: waitFor, reason: waits.map((writer) => writer.reason).join("; ") };
+  }
+
+  if (approvals.length > 0) {
+    return { kind: "wait", ids: waitFor, reason: "Waiting for your approval of an agent it wants to call" };
+  }
+
+  if (workerTasks.length > 0) {
+    return { kind: "wait", ids: waitFor, reason: "Waiting for the agents it called" };
   }
 
   if (handedOn && missing.length === 0) {
@@ -96,6 +115,11 @@ export function decideSettlement(input: SettlementInput): Settlement {
   return { kind: "block", reason: unfinishedReason(input.result) };
 }
 
+// The Re-run of a blocked task still waits for the workers' tasks and reads their results.
+function blockedByWriters(reason: string, workerTasks: string[]): Settlement {
+  return workerTasks.length > 0 ? { kind: "block", reason, dependsOn: workerTasks } : { kind: "block", reason };
+}
+
 // What the writers say is missing, and each owed hand-off no writer names already (the planning writer names its own).
 function missingOutputs(input: SettlementInput): string[] {
   const named = input.writers.flatMap((writer) => (writer.kind === "missing" ? [writer.output] : []));
@@ -119,7 +143,7 @@ export async function settleTask(deps: Pick<AgentDeps, "db" | "powerloomUrl">, t
   const [current] = await db.select().from(localItem).where(eq(localItem.id, task.id));
   const handoffs = await handoffsOfRun(db, runId);
   const owedHandoffs = await owedHandoffsOfLiveTask(db, task);
-  const named = [...(input.result?.waitingFor ?? []), ...writerWaitsOf(input.writers)];
+  const named = [...(input.result?.waitingFor ?? []), ...writerWaitsOf(input.writers), ...(input.closedWorkerTasks ?? [])];
   const closedWaitingFor = (await closedItemsOf(db, named)).map((item) => item.id);
   const writers = await withOpenWaits(db, input.writers, task.id);
   const settlement = decideSettlement({ ...input, writers, handoffs, owedHandoffs, closedWaitingFor, openWaitingFor: await openItemsOf(db, input.result?.waitingFor ?? [], task.id) });
@@ -142,11 +166,13 @@ export async function settleTask(deps: Pick<AgentDeps, "db" | "powerloomUrl">, t
   return settlement;
 }
 
-// The decisions PowerLoom writes: a budget stop keeps what it waits for in data.dependsOn (so the Re-run waits for them too), a
-// wait or a release puts the task back to open with its hold and the run's line.
+// The decisions PowerLoom writes: a stop that blocks the task keeps what it waits for in data.dependsOn (so the Re-run waits for them
+// too), a wait or a release puts the task back to open with its hold and the run's line.
 async function applySettlement(deps: Pick<AgentDeps, "powerloomUrl">, task: ItemRow, runId: number, settlement: Settlement): Promise<void> {
-  if (settlement.kind === "budget" && settlement.dependsOn.length > 0) {
-    await settleTaskVia(deps.powerloomUrl, task.id, { kind: "budget", ids: settlement.dependsOn, runId });
+  const kept = keptDependenciesOf(settlement);
+
+  if (kept.length > 0) {
+    await settleTaskVia(deps.powerloomUrl, task.id, { kind: "budget", ids: kept, runId });
   }
 
   if (settlement.kind === "wait") {
@@ -156,6 +182,10 @@ async function applySettlement(deps: Pick<AgentDeps, "powerloomUrl">, task: Item
   if (settlement.kind === "release") {
     await settleTaskVia(deps.powerloomUrl, task.id, { kind: "release", ids: settlement.closed, runId });
   }
+}
+
+function keptDependenciesOf(settlement: Settlement): string[] {
+  return settlement.kind === "budget" || settlement.kind === "block" ? settlement.dependsOn ?? [] : [];
 }
 
 // KI-016: a blocked run that names nothing to wait for becomes the question that lists what it lacks. A person's question

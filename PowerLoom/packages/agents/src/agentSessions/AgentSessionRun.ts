@@ -15,6 +15,7 @@ import { loadTaskContext, startDecision } from "../tasks/runAgentTask";
 import type { localItem } from "@powerloom/db";
 import { sessionAgentOf } from "./sessionAgent";
 import { sessionTask } from "./sessionTask";
+import { SessionRunStops } from "./SessionRunStops";
 import type { SessionLink } from "./models/SessionLink";
 import type { SessionOrigin } from "./models/SessionOrigin";
 import type { SessionPreparation } from "./models/SessionPreparation";
@@ -86,7 +87,8 @@ export class AgentSessionRun implements SessionWorkerRunner {
     const session = await AgentRunSession.begin(deps, info);
 
     try {
-      const ran = await session.execute(info, () => prepare(context, session, task, run, preparationOf(request, this.origin.askerLabel)));
+      const stops = context.deps.agentSessionStops ?? new SessionRunStops();
+      const ran = await stops.whileWorking(session.runId, () => request.cancel(), () => session.execute(info, () => prepare(context, session, task, run, preparationOf(request, this.origin.askerLabel))));
 
       // A worker a limit or a Stop ended still answers with what it had recorded (or its last words).
       keepWhatTheStopLeft(ran.outcome, run);

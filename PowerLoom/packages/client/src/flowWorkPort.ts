@@ -1,4 +1,4 @@
-import { FLOW_TRIGGERS, type ApprovalMode, type Flow, type FlowAgentNode, type FlowEdge, type FlowExecution, type FlowKind, type FlowTarget, type FlowWorkerMode, type FlowWorkPort } from "@powerloom/core";
+import { FLOW_TRIGGERS, type Flow, type FlowAgentNode, type FlowEdge, type FlowExecution, type FlowKind, type FlowTarget, type FlowWorkerMode, type FlowWorkPort } from "@powerloom/core";
 import type { PowerLoomClient } from "./createPowerLoomClient";
 import type { components } from "./schema";
 import { powerloomFailure } from "./powerloomFailure";
@@ -60,7 +60,7 @@ function targetBody(target: FlowTarget): components["schemas"]["FlowTargetInput"
 function definitionBody(definition: Flow["definition"]): DefinitionBody {
   return {
     nodes: definition.nodes.map((node) => ({ id: node.id, type: node.type, agent: node.agent, kind: node.kind, title: node.title, runs: node.runs ?? null, position: node.position, approval: node.approval ?? null, entry: node.entry ?? null })),
-    edges: definition.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, kind: edge.kind, maxCalls: edge.maxCalls ?? null, mode: edge.mode ?? null, approval: edge.approval ?? null })),
+    edges: definition.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, kind: edge.kind, maxCalls: edge.maxCalls ?? null, mode: edge.mode ?? null })),
     approval: definition.approval ?? null,
     loops: definition.loops?.map((loop) => ({ closingEdge: loop.closingEdge, max: loop.max ?? null, nodes: loop.nodes ?? null, entry: loop.entry ?? null })) ?? null,
     kind: definition.kind ?? null,
@@ -90,12 +90,11 @@ function entryOf(entry: boolean | null | undefined): Pick<FlowAgentNode, "entry"
 }
 
 // An edge's limits as PowerLoom stored them, each left out when the save left it out, so its default still applies (5 calls, a live
-// session, the flow's approval) instead of being written in. Like the kind, a stored word is kept as it came.
-function edgeLimitsOf(edge: DefinitionBody["edges"][number]): Pick<FlowEdge, "maxCalls" | "mode" | "approval"> {
+// session) instead of being written in. Like the kind, a stored word is kept as it came.
+function edgeLimitsOf(edge: DefinitionBody["edges"][number]): Pick<FlowEdge, "maxCalls" | "mode"> {
   return {
     ...(edge.maxCalls != null ? { maxCalls: edge.maxCalls } : {}),
     ...(edge.mode != null ? { mode: edge.mode as FlowWorkerMode } : {}),
-    ...(edge.approval != null ? { approval: edge.approval as ApprovalMode } : {}),
   };
 }
 

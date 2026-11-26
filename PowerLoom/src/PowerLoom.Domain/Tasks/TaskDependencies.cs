@@ -14,7 +14,13 @@ public static class TaskDependencies
 
     private static readonly ItemStatus[] Unsettled = [ItemStatus.Open, ItemStatus.InProgress, ItemStatus.Blocked, ItemStatus.Draft];
 
-    public static async Task<List<string>> OpenDependenciesAsync(PowerLoomDbContext db, LocalItem task, CancellationToken cancellation)
+    public static Task<List<string>> OpenDependenciesAsync(PowerLoomDbContext db, LocalItem task, CancellationToken cancellation)
+    {
+        return OpenDependenciesAsync(db, task, null, cancellation);
+    }
+
+    // `waivedExecution`: the items of that flow execution don't hold the task (an Auto orchestrated flow's Coordinator woken to resolve them).
+    public static async Task<List<string>> OpenDependenciesAsync(PowerLoomDbContext db, LocalItem task, string? waivedExecution, CancellationToken cancellation)
     {
         var dependencies = ItemData.StringsOf(task.Data, DependsOn);
 
@@ -22,7 +28,7 @@ public static class TaskDependencies
             return [];
 
         return await db.LocalItems.AsNoTracking()
-            .Where(item => dependencies.Contains(item.Id) && Unsettled.Contains(item.Status))
+            .Where(item => dependencies.Contains(item.Id) && Unsettled.Contains(item.Status) && (waivedExecution == null || item.FlowExecutionId != waivedExecution))
             .OrderBy(item => item.Id).Select(item => item.Id).ToListAsync(cancellation);
     }
 }

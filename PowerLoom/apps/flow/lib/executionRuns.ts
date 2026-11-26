@@ -16,6 +16,11 @@ export function runsSignature(runs: readonly RunView[]): string {
   return runs.map((run) => `${run.runId}:${run.outcome}`).join(",");
 }
 
+// What the execution page's server-drawn parts (the results and Coordination) show, in one line: they are drawn again when it changes.
+export function drawnSignature(view: { runs: readonly RunView[]; coordinationSignature?: string | null }): string {
+  return `${runsSignature(view.runs)}#${view.coordinationSignature ?? ""}`;
+}
+
 // The runs in progress right now (parallel nodes can have several).
 export function runningRunsOf(runs: readonly RunView[]): RunView[] {
   return runs.filter((run) => run.outcome === "running");

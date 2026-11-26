@@ -1,5 +1,6 @@
 import type { StoredTraceEvent, UsageRecord } from "@agenttools/usage";
 import type { ConversationFacts } from "./ConversationFacts";
+import type { CoordinationRecord } from "./CoordinationRecord";
 import type { RunCaptureView } from "./RunCaptureView";
 import type { RunAgentSessionView } from "./RunAgentSessionView";
 import type { RunFailureReportView } from "./RunFailureReportView";
@@ -21,4 +22,6 @@ export interface RunPageData {
   reports: RunFailureReportView[];
   /** What the run asked other agents live, oldest first. */
   agentSessions: RunAgentSessionView[];
+  /** The decisions the run recorded and the checklist it saved with its task; null when it did neither. */
+  coordination: CoordinationRecord | null;
 }

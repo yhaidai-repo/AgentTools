@@ -2985,6 +2985,82 @@
         }
       }
     },
+    "/api/runs/{runId}/coordinator/open-items": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Flows.Coordinator.CoordinatorEndpoints"
+        ],
+        "summary": "POST_api_runs_runId_coordinator_open_items",
+        "description": "POST_api_runs_runId_coordinator_open_items",
+        "operationId": "POST_api_runs_runId_coordinator_open_items",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoordinatorOpenItems"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{runId}/coordinator/resolve": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Flows.Coordinator.CoordinatorEndpoints"
+        ],
+        "summary": "POST_api_runs_runId_coordinator_resolve",
+        "description": "POST_api_runs_runId_coordinator_resolve",
+        "operationId": "POST_api_runs_runId_coordinator_resolve",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoordinatorResolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoordinatorResolved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/drafts": {
       "post": {
         "tags": [
@@ -4465,6 +4541,39 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ToolCallsSaved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{runId}/stop": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Agents.StopSessionRun.StopSessionRunEndpoint"
+        ],
+        "summary": "POST_api_runs_runId_stop",
+        "description": "POST_api_runs_runId_stop",
+        "operationId": "POST_api_runs_runId_stop",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoppedSessionRun"
                 }
               }
             }
@@ -8565,6 +8674,101 @@
           }
         }
       },
+      "CoordinatorOpenItem": {
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "status",
+          "raisedBy",
+          "personOnly"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "raisedBy": {
+            "type": "string"
+          },
+          "personOnly": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CoordinatorOpenItems": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoordinatorOpenItem"
+            }
+          }
+        }
+      },
+      "CoordinatorResolveRequest": {
+        "required": [
+          "itemId",
+          "action",
+          "why"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "answer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "answers": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": { }
+          }
+        }
+      },
+      "CoordinatorResolved": {
+        "required": [
+          "itemId",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
       "CreatePbiRequest": {
         "required": [
           "vault",
@@ -9329,12 +9533,6 @@
             "format": "int32"
           },
           "mode": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "approval": {
             "type": [
               "null",
               "string"
@@ -12608,6 +12806,18 @@
           "failed"
         ]
       },
+      "StoppedSessionRun": {
+        "required": [
+          "runId"
+        ],
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "StoppedTask": {
         "required": [
           "taskId"
@@ -13733,6 +13943,9 @@
       "name": "PowerLoom.Features.Flows.FlowsEndpoints"
     },
     {
+      "name": "PowerLoom.Features.Flows.Coordinator.CoordinatorEndpoints"
+    },
+    {
       "name": "PowerLoom.Features.Docs.Records.ChatRecordsEndpoints"
     },
     {
@@ -13761,6 +13974,9 @@
     },
     {
       "name": "PowerLoom.Features.Agents.ToolCalls.ToolCallsEndpoints"
+    },
+    {
+      "name": "PowerLoom.Features.Agents.StopSessionRun.StopSessionRunEndpoint"
     },
     {
       "name": "PowerLoom.Features.Agents.RunOutputs.RunOutputsEndpoint"

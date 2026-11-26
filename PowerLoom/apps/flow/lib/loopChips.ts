@@ -14,12 +14,13 @@ export const LEAST_LOOP_MAX = 1;
 export const MOST_LOOP_MAX = MOST_LOOP_ROUNDS;
 
 /**
- * The loops of every pipeline, found once per change (one pass over each pipeline's calls): a chip for each loop of an expanded
+ * The loops of every fixed pipeline (an orchestrated flow has none), found once per change (one pass over each pipeline's calls): a chip for each loop of an expanded
  * pipeline whose calls pass the loop rules (a required call out of a loop, say, would still be refused, so there is no chip until it
  * is optional), and the id of every call that closes a loop. A chip sits on the closing call's path, clear of the cards.
  */
 export function workspaceLoops(nodes: readonly CanvasNode[], edges: readonly FlowEdge[], collapsed: ReadonlySet<string>): WorkspaceLoops {
-  const found = nodes.filter(isPipeline).map((group) => pipelineLoops(group.id, group.position, childrenOf(nodes, group.id), edgesOf(edges, group.id)));
+  const ordered = nodes.filter(isPipeline).filter((group) => group.data.kind !== "orchestrated");
+  const found = ordered.map((group) => pipelineLoops(group.id, group.position, childrenOf(nodes, group.id), edgesOf(edges, group.id)));
 
   return {
     chips: found.filter((pipeline) => !collapsed.has(pipeline.id)).flatMap((pipeline) => pipeline.chips),

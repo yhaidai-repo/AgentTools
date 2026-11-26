@@ -411,7 +411,7 @@ public sealed class FlowExecutions(PowerLoomDbContext db, FlowAdvancer advancer,
         var graph = FlowGraph.Of(FlowJson.Parse(seen.Definition));
         var tasks = await FlowExecutionTasks.LoadAsync(db, seen, graph, cancellation);
 
-        return seen.Status == FlowStatuses.Done ? FlowRerunSteps.ChosenOf(graph, tasks, input.NodeIds ?? []) : FlowRerunSteps.StoppedOf(tasks);
+        return seen.Status == FlowStatuses.Done ? FlowRerunSteps.ChosenOf(graph, tasks, input.NodeIds ?? []) : FlowRerunSteps.StoppedOf(graph, tasks);
     }
 
     // Only the execution still in the state the caller saw is taken, and only while no other execution is active on its target

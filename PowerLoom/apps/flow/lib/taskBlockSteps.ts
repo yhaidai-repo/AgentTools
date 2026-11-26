@@ -11,11 +11,12 @@ import type { HumanItemKind } from "@/models/HumanItemKind";
 import type { StepAgents } from "@/models/StepAgents";
 import type { TaskBlockRow } from "@/models/TaskBlockRow";
 import type { TaskBlockTask } from "@/models/TaskBlockTask";
+import { isUncalledWorker } from "./orchestratedSteps";
 import { topologicalOrder } from "./stations";
 
-/** The agent steps of an execution in the order the flow runs them (as the stations line), each followed by the human tasks of its node; human tasks of no step come last. A step only optional connections reach shows once it has a task. */
+/** The agent steps of an execution in the order the flow runs them (as the stations line), each followed by the human tasks of its node; human tasks of no step come last. A step only optional connections reach shows once it has a task, as does a worker of an orchestrated flow. */
 export function blockStepsOf(row: Pick<TaskBlockRow, "id" | "status" | "tasks">, definition: FlowDefinition, agents: StepAgents): BlockStep[] {
-  const steps = orderedSteps(flowStepsOf(row.id, row.status, definition, row.tasks.map(flowTaskRowOf)), definition).filter((step) => !isUnreachedOptional(step, definition));
+  const steps = orderedSteps(flowStepsOf(row.id, row.status, definition, row.tasks.map(flowTaskRowOf)), definition).filter((step) => !isUnreachedOptional(step, definition) && !isUncalledWorker(definition, step));
   const tasks = new Map(row.tasks.map((task) => [task.id, task]));
   const humans = humanTasksOf(row.tasks, steps);
   const nodeIds = new Set(steps.map((step) => step.nodeId));

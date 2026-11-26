@@ -17,4 +17,6 @@ export interface AgentSession {
   settled: Promise<void> | null;
   /** Stops the message in progress. */
   abort: AbortController | null;
+  /** The user cancelled the worker's run: the session is stopped, and its answer says who stopped it. */
+  isCancelled?: boolean;
 }

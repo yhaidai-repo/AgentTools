@@ -1,4 +1,5 @@
 import { DEFAULT_MAX_TOOL_CALLS } from "@agenttools/runtime";
+import { loadWorkerResults, workerResultsBlock } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { AgentRunSession } from "../AgentRunSession";
 import type { AgentRunInfo } from "../models/AgentRunInfo";
@@ -10,6 +11,7 @@ import type { OpenReposOptions } from "../models/OpenReposOptions";
 import type { RunWriter } from "../toolset/models/RunWriter";
 import type { SessionPreparation } from "../agentSessions/models/SessionPreparation";
 import { TOOLS_NOT_IN_SESSION } from "../agentSessions/sessionAgent";
+import { coordinationBlock } from "../coordinator/coordinationBlock";
 import { projectRepoName } from "../docsRepos";
 import { environmentPromptSection } from "../environment/vaultEnvironment";
 import { isEarlyStop, keepsOnlyResult, stoppedResult } from "../limits/earlyStops";
@@ -72,7 +74,7 @@ export async function runGenericTask(context: TaskContext, task: ItemRow): Promi
 
     // Settled once everything is committed, never by a writer; a failed commit is ended by endTask as a failure.
     if (committed.isDone && run.toolset && (final.outcome === "success" || final.outcome === "budget-exceeded")) {
-      await settleTask(deps, task, final.runId, { outcome: final.outcome, result: run.toolset.result.latest, writers: run.toolset.settlements() });
+      await settleTask(deps, task, final.runId, { outcome: final.outcome, result: run.toolset.result.latest, writers: run.toolset.settlements(), approvalWaits: run.toolset.approvalWaits(), workerTasks: run.toolset.workerTasks(), closedWorkerTasks: run.toolset.closedWorkerTasks() });
     }
 
     return final;
@@ -138,7 +140,7 @@ export async function prepare(context: TaskContext, session: AgentRunSession, ta
   run.repos = await openRepos(context, session, await repoSources(context, task, writers), { vault: task.vault, ...repoOptions(task, session.runId, writers) });
 
   const toolset = await AgentToolset.open(context, session, task, { repos: run.repos, docsRoot: taskVaultRoot(deps, task), writers, depth: chainDepth(task), isAgentSession: agentSession !== null, runLimits: agentSession ? { maxTurns: agentSession.limits.maxTurns, budgetUsd: agentSession.budgetUsd } : undefined });
-  const firstMessage = agentSession?.firstMessage ?? await buildFirstMessage(deps.db, task, run, await toolset.contextBlocks(), toolset.webDocumentsBlock());
+  const firstMessage = agentSession?.firstMessage ?? await buildFirstMessage(deps.db, task, run, [...(await toolset.contextBlocks()), toolset.openItemsBlock()], toolset.webDocumentsBlock());
   const tools = agentSession ? toolset.tools(firstMessage).filter((tool) => !TOOLS_NOT_IN_SESSION.includes(tool.name)) : toolset.tools(firstMessage);
   const workspace = await writerWorkspace(writers, task);
   const capabilities = runCapabilities(agent.capabilities, workspace);
@@ -157,12 +159,19 @@ export async function prepare(context: TaskContext, session: AgentRunSession, ta
     ...workspaceInput(workspace),
     systemPrompt: [instructions, await environmentPromptSection(deps.docsRoot, deps.docsVaultName, agent.id), ...(await toolset.promptSections()), agentSession?.promptSection, skills.promptSection, toolsPromptSection(tools)].filter(Boolean).join("\n\n"),
     firstMessage,
+    keptWithTask: await keptWithTask(deps.db, task, toolset.openItemsBlock()),
     tools,
     limits: agentSession?.limits ?? { maxTurns: agent.limits.maxTurns, timeoutMs: agent.limits.timeoutMinutes * 60_000, maxToolCalls: numberOption(agent, "maxToolCalls", DEFAULT_MAX_TOOL_CALLS) },
     perRunBudgetUsd: agentSession?.budgetUsd ?? agent.budgets.perRunUsd,
     observe: (event) => toolset.observe(event),
     hasRequiredOutput: () => toolset.result.isWritten,
   };
+}
+
+/** What a continued conversation is told again in place of the first message: the task's coordination record, the workers' results it
+ *  waited for and, for an Auto orchestrated flow's Coordinator, what waits in its execution. */
+export async function keptWithTask(db: PowerLoomDb, task: ItemRow, openItems = ""): Promise<string> {
+  return [coordinationBlock(task), workerResultsBlock(await loadWorkerResults(db, task)), openItems].filter(Boolean).join("\n\n");
 }
 
 // A refinement starts a PBI's chain: the tasks it creates are depth 1. Every other task carries its depth.
@@ -196,6 +205,7 @@ export async function buildFirstMessage(db: PowerLoomDb, task: ItemRow, run: Gen
     ...writerBlocks,
     // The task row was read before the run began, so it still holds the Start over the run clears.
     await runContextBlock(db, task),
+    coordinationBlock(task),
     webDocuments,
     reposBlock(run.repos),
     "Work on the task. Record what you have early with write_result (status partial), then call it again with the final result: each call replaces the last, and the last one is the run's result.",

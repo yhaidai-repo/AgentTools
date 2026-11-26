@@ -1,5 +1,6 @@
-import { ANY_AGENT, type NewHandoff } from "@powerloom/core";
+import { ANY_AGENT, type ApprovalMode, type NewHandoff } from "@powerloom/core";
 import { handoffRowOf } from "../taskCreation/commitCreatedTasks";
+import { inheritedApproval } from "../taskCreation/inheritedApproval";
 import type { RefinementFollowUp } from "./models/RefinementFollowUp";
 
 const TITLE = "Refine the PBI again with the answers";
@@ -11,7 +12,7 @@ const TITLE = "Refine the PBI again with the answers";
 // Better Refinement's follow-up as a hand-off (user decision 2026-10-28): the refinement task that carries the run's
 // work on, the new follow-up or the one already open on the PBI (PowerLoom finds it when it writes), gets a continue hand-off from
 // the run's task, so the settlement ends that task done. The item is null when no follow-up is needed.
-export function followUpItem(followUp: RefinementFollowUp & { taskId: string }, agent: string): object | null {
+export function followUpItem(followUp: RefinementFollowUp & { taskId: string }, agent: string, approval?: ApprovalMode): object | null {
   const dependsOn = followUpDependsOn(followUp);
 
   if (dependsOn.length === 0) {
@@ -20,7 +21,7 @@ export function followUpItem(followUp: RefinementFollowUp & { taskId: string }, 
 
   return {
     prefix: "RT", pbiId: followUp.pbiId, kind: "refinement", vault: null, parentId: null, title: TITLE, status: "open", assignee: ANY_AGENT, body: `Starts once ${dependsOn.join(", ")} are closed: rerun refinement with their answers.`,
-    data: { dependsOn }, output: true, createdByRun: true, attach: { kind: "refinement", excludeTaskId: followUp.taskId }, handoff: handoffRowOf(followUpHandoff(followUp, agent, dependsOn)),
+    data: { dependsOn, ...inheritedApproval({ approval }) }, output: true, createdByRun: true, attach: { kind: "refinement", excludeTaskId: followUp.taskId }, handoff: handoffRowOf(followUpHandoff(followUp, agent, dependsOn)),
   };
 }
 

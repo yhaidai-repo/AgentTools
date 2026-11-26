@@ -4,6 +4,7 @@ import type { PipelineActions } from "@/models/PipelineActions";
 import type { PopoverAnchor } from "@/models/PopoverAnchor";
 import type { PipelineView } from "@/models/PipelineView";
 import type { RunningExecution } from "@/models/RunningExecution";
+import { KindSwitch } from "./KindSwitch";
 import { PipelineSettings } from "./PipelineSettings";
 import { RunningExecutionChip } from "./RunningExecutionChip";
 
@@ -27,6 +28,7 @@ export function PipelineHeader({ view, actions }: HeaderPartProps) {
         {view.dirty && view.saved && <RevertButton view={view} actions={actions} />}
         <RunButton view={view} actions={actions} />
       </div>
+      {!view.collapsed && <KindSwitch view={view} actions={actions} />}
       <span className="spacer" />
       <DeleteButton view={view} actions={actions} />
     </div>

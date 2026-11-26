@@ -6,6 +6,7 @@ import { isMailboxRemoved } from "@/lib/mailFilter";
 import { APPROVAL_LABELS, APPROVAL_MODES, FLOW_TRIGGERS, sharedTriggerNote, triggerName, triggerSummary } from "@/lib/flowSettings";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PipelineView } from "@/models/PipelineView";
+import { ChoiceSwitch } from "./ChoiceSwitch";
 import { MailTriggerFilterFields } from "./MailTriggerFilterFields";
 import { useMailboxes } from "./PipelineContext";
 import { TriggerIcon } from "./TriggerIcon";
@@ -75,13 +76,5 @@ function TriggerItem({ choice, current, disabled, onChoose }: { choice: FlowTrig
 }
 
 function ApprovalSwitch({ view, actions }: SettingsProps) {
-  return (
-    <div className="approval-switch nodrag" role="group" aria-label="Approval" title="Ask: a person approves the plan before implementation">
-      {APPROVAL_MODES.map((mode) => (
-        <button key={mode} type="button" className={`approval-option${mode === view.settings.approval ? " active" : ""}`} aria-pressed={mode === view.settings.approval} disabled={view.busy} onClick={() => actions.setSettings(view.id, { approval: mode })}>
-          {APPROVAL_LABELS[mode]}
-        </button>
-      ))}
-    </div>
-  );
+  return <ChoiceSwitch label="Approval" title="Ask: a person approves plans and calls to agents, and answers questions. Auto: suggested defaults are taken; only a question without one waits" choices={APPROVAL_MODES} labels={APPROVAL_LABELS} current={view.settings.approval} disabled={view.busy} onChoose={(approval) => actions.setSettings(view.id, { approval })} />;
 }

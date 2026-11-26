@@ -7,6 +7,7 @@ namespace PowerLoom.Features.Agents.RunOutputs.Handlers;
 
 // A run that hands its work on and also asks something ends done, so nothing of its own waits for the answers: the agent tasks that
 // carry the work on wait for them instead (their data.dependsOn, which the dispatcher checks). The set union keeps a repeat from adding an id twice.
+// A task never waits for itself: one that both asked and carries the work on (a call that joined it) would never start.
 public sealed class ItemDependenciesOutputHandler : IRunOutputHandler
 {
     public string Kind => "item-dependencies";
@@ -26,7 +27,8 @@ public sealed class ItemDependenciesOutputHandler : IRunOutputHandler
             await context.Db.Database.ExecuteSqlAsync($$"""
                 update local_item set data = jsonb_set(coalesce(data, '{}'::jsonb), '{dependsOn}', (
                     select coalesce(jsonb_agg(distinct e.dependency), '[]'::jsonb)
-                    from jsonb_array_elements_text(coalesce(data->'dependsOn', '[]'::jsonb) || {{add}}::jsonb) as e(dependency)))
+                    from jsonb_array_elements_text(coalesce(data->'dependsOn', '[]'::jsonb) || {{add}}::jsonb) as e(dependency)
+                    where e.dependency <> local_item.id))
                 where id = any({{items}})
                 """, cancellation);
 

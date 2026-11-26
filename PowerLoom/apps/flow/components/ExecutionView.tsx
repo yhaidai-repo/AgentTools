@@ -5,7 +5,7 @@ import { confirmDialog, type AgentColorSource } from "@powerloom/ui";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cancelExecutionAction } from "@/app/actions";
 import { cancelExecutionOptions } from "@/lib/cancelExecutionOptions";
-import { runsSignature } from "@/lib/executionRuns";
+import { drawnSignature } from "@/lib/executionRuns";
 import { executionUrl } from "@/lib/webUrl";
 import type { ExecutionView as View } from "@/lib/views";
 import type { FlowAgent } from "@/models/FlowAgent";
@@ -20,17 +20,17 @@ const POLL_MS = 3000;
 
 // One execution: its header (with Cancel while it runs and a strip per run in progress), its steps drawn left to right and the results of every
 // run (drawn by the page: `results`). While running, the page asks /api/executions/<id> every three seconds (quiet while the tab is hidden);
-// when a run starts or ends, the results are drawn again.
+// when a run or an agent session starts or ends, or an item of the execution changes status, the results are drawn again.
 export function ExecutionView({ initial, agents, agentColors, results }: { initial: View; agents: FlowAgent[]; /** Every stored agent in the config's order with its chosen colour: a step card's colour is its agent's. */ agentColors: AgentColorSource[]; results: ReactNode }) {
   const router = useRouter();
   const [execution, setExecution] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const running = execution.status === "running";
-  const drawnRuns = useRef(runsSignature(initial.runs));
+  const drawn = useRef(drawnSignature(initial));
 
   useEffect(() => {
-    drawnRuns.current = runsSignature(initial.runs);
+    drawn.current = drawnSignature(initial);
     setExecution(initial);
   }, [initial]);
 
@@ -44,8 +44,8 @@ export function ExecutionView({ initial, agents, agentColors, results }: { initi
 
       if (fresh) setExecution(fresh);
 
-      if (fresh && runsSignature(fresh.runs) !== drawnRuns.current) {
-        drawnRuns.current = runsSignature(fresh.runs);
+      if (fresh && drawnSignature(fresh) !== drawn.current) {
+        drawn.current = drawnSignature(fresh);
         router.refresh();
       }
     }, POLL_MS);

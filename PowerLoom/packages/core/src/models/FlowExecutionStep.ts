@@ -3,7 +3,8 @@ import type { localItem } from "@powerloom/db";
 export type FlowStepStatus = typeof localItem.$inferSelect["status"] | "pending" | "skipped";
 
 // One agent node of an execution and the task that stands for it (PowerLoom Flow phase 2; the backend's FlowStepView):
-// the task's status, or "pending" while the execution runs without one, "skipped" once it finished without.
+// the task's status, or "pending" while the execution runs without one, "skipped" once it finished without. A worker of an
+// orchestrated flow without a task is "skipped" from the start: the execution doesn't wait for it.
 export interface FlowExecutionStep {
   nodeId: string;
   itemId: string | null;

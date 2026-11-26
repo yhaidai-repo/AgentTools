@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { UsageStore } from "@agenttools/usage";
+import type { TaskCoordinationRecord } from "@powerloom/core";
 import { wrapSessionMessage } from "@powerloom/core/src/agentRuns/sessionMessage";
 import type { PowerLoomDb } from "@powerloom/db";
 import React, { createElement } from "react";
@@ -8,6 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { loadExecutionCoordination } from "@/lib/executionCoordination";
 import { runsByTask } from "@/lib/executionRuns";
 import type { RunView } from "@/lib/views";
+import type { CoordinationWorker } from "@/models/CoordinationWorker";
 import { ExecutionResultsContent } from "./ExecutionResults";
 
 Object.assign(globalThis, { React });
@@ -68,11 +70,11 @@ function dbReturning(rows: readonly Record<string, unknown>[]): PowerLoomDb {
 }
 
 // The page's Results and Coordination for these runs, loaded as the page loads them, with the version `chosen` named in the page's address.
-async function executionPage(rows: readonly Record<string, unknown>[], runs: readonly RunView[] = RUNS, chosen?: string): Promise<string> {
+async function executionPage(rows: readonly Record<string, unknown>[], runs: readonly RunView[] = RUNS, chosen?: string, workers: CoordinationWorker[] = [], records: TaskCoordinationRecord[] = []): Promise<string> {
   const coordination = await loadExecutionCoordination(dbReturning(rows), usage, runs);
   const tasks = [...runsByTask(runs)].map(([taskId, taskRuns]) => ({ taskId, runs: taskRuns, sets: [] }));
 
-  return renderToStaticMarkup(createElement(ExecutionResultsContent, { executionId: "FX-3", tasks, coordination, chosen, agentColors: AGENT_COLORS }));
+  return renderToStaticMarkup(createElement(ExecutionResultsContent, { executionId: "FX-3", tasks, workers, records, coordination, chosen, agentColors: AGENT_COLORS }));
 }
 
 function sectionsOf(html: string): string[] {
@@ -195,6 +197,33 @@ describe("the execution page's Results and Coordination, structure and edges", (
     ]);
     assert.deepEqual(others, []);
     assert.doesNotMatch(html, /Coordination|Agent sessions|agent-conversation/);
+  });
+
+  it("lists each worker with its link and status, and Cancel only on the running one, also before any run asked anybody", async () => {
+    const workers: CoordinationWorker[] = [
+      { key: "run-11", agent: "reviewer", status: "running", href: "/runs/11", label: "RUN-11", cancel: { kind: "session", runId: 11 } },
+      { key: "approval-Q-1", agent: "developer", status: "waiting for approval", href: "/tasks/Q-1", label: "Q-1", cancel: null },
+    ];
+    const [, coordination = ""] = sectionsOf(await executionPage([], RUNS, undefined, workers));
+    const [running = "", waiting = ""] = coordination.split('<li class="agent-turn">').slice(1);
+
+    assert.match(coordination, /^<h2>Coordination<\/h2>/);
+    assert.match(running, /<code>reviewer<\/code><a [^>]*href="\/runs\/11">RUN-11<\/a><span class="badge running">running<\/span>[\s\S]*aria-label="Cancel RUN-11"/);
+    assert.match(waiting, /<code>developer<\/code><a [^>]*href="\/tasks\/Q-1">Q-1<\/a><span class="badge waits">waiting for approval<\/span>/);
+    assert.doesNotMatch(waiting, /<button/);
+  });
+
+  it("lists a task's checklist and decisions, linking to the task and the deciding run, also before any run asked anybody", async () => {
+    const record = {
+      plan: { runId: 10, updatedAt: "2026-11-20T09:04:00Z", items: [{ item: "Check the archive rule", state: "done" as const }, { item: "Plan the export", state: "in-progress" as const }] },
+      decisions: [{ what: "The planner plans first", why: "The cut-off is unclear.", assumption: true, runId: 10, at: "2026-11-20T09:03:00Z" }],
+    };
+    const [, coordination = ""] = sectionsOf(await executionPage([], RUNS, undefined, [], [{ taskId: "XT-1", taskTitle: "Plan the export", record }]));
+    const [plan = "", decisions = ""] = conversationsOf(coordination);
+
+    assert.match(coordination, /^<h2>Coordination<\/h2><article class="card"><header class="run-result-head"><a [^>]*href="\/tasks\/XT-1">XT-1<\/a><span class="muted">Plan the export<\/span>/);
+    assert.match(plan, /^<h4 class="agent-conversation-head">Plan <small>1 of 2 done<\/small>[\s\S]*dot ok[\s\S]*Check the archive rule[\s\S]*>done<[\s\S]*dot running[\s\S]*Plan the export[\s\S]*>in-progress</);
+    assert.match(decisions, /^<h4 class="agent-conversation-head">Decisions <small>1<\/small>[\s\S]*The planner plans first[\s\S]*>assumption<[\s\S]*href="\/runs\/10">RUN-(<!-- -->)?10<\/a>[\s\S]*The cut-off is unclear\./);
   });
 
   it("draws only Results' first words for an execution with no run yet", async () => {

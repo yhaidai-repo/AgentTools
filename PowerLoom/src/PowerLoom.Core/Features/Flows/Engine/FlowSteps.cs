@@ -8,7 +8,8 @@ namespace PowerLoom.Features.Flows.Engine;
 
 // One step per agent node of the snapshot, in the definition's order, from the execution's tasks: the node's task (its latest
 // round's, for a node in a loop) with its status and how many runs it took; "pending" while the execution runs and the task
-// doesn't exist yet, "skipped" once the execution finished without one. The rounds of each loop come from the same tasks
+// doesn't exist yet, "skipped" once the execution finished without one, and from the start for a worker of an orchestrated flow
+// (the execution doesn't wait for it). The rounds of each loop come from the same tasks
 // (packages/core's flowStepsOf and flowLoopRoundsOf mirror this for the Flow app's reads).
 public static class FlowSteps
 {
@@ -30,13 +31,15 @@ public static class FlowSteps
 
     public static async Task<List<FlowStepView>> ComputeAsync(PowerLoomDbContext db, FlowExecution execution, CancellationToken cancellation) => (await ProgressAsync(db, execution, cancellation)).Steps;
 
+    private static string UntaskedStatusOf(FlowExecution execution, bool isWorker) => execution.Status == FlowStatuses.Running && !isWorker ? Pending : Skipped;
+
     // The pinned agent; a task for any agent of its kind shows the node's.
     private static string? AgentOf(LocalItem task) => task.Assignee == AgentStages.AnyAgent ? null : AgentStages.AgentIdOf(task.Assignee);
 
     private static FlowStepView StepOf(FlowExecution execution, FlowNodeInput node, LocalItem? task, Dictionary<string, int> runs, FlowGraph graph)
     {
         if (task is null)
-            return new FlowStepView(node.Id, null, execution.Status == FlowStatuses.Running ? Pending : Skipped, 0, node.Agent ?? "", node.Kind ?? "");
+            return new FlowStepView(node.Id, null, UntaskedStatusOf(execution, graph.IsWorker(node.Id)), 0, node.Agent ?? "", node.Kind ?? "");
 
         var round = graph.LoopOf(node.Id) is null ? (int?)null : FlowTaskData.RoundOf(task.Data);
 

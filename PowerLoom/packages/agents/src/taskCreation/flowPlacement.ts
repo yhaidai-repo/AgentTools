@@ -1,4 +1,4 @@
-import { approvalOf, assigneeOfAgent, callNodeFor, callRound, flowRunConfigOf, loopOfNode, readExecutionSnapshot, type FlowAgentNode, type ExecutionSnapshot } from "@powerloom/core";
+import { approvalOf, assigneeOfAgent, callNodeFor, callRound, flowKindOf, flowRunConfigOf, loopOfNode, readExecutionSnapshot, type FlowAgentNode, type ExecutionSnapshot } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import { inheritedRound } from "./taskFlowData";
 import { nodeKeyOf } from "./flowCalls";
@@ -11,6 +11,8 @@ const IMPLEMENT_KIND = "implement";
 /** How an agent task is placed in its flow execution: `spec` is what PowerLoom decides the database part with, null outside one (a plain task). */
 export interface FlowPlacementPlan {
   spec: object | null;
+  /** A call to a worker of an orchestrated flow: the creating task waits for the task, never the other way round. */
+  isWorkerCall: boolean;
 }
 
 export function placementKindOf(plan: FlowPlacementPlan): "free" | "placed" {
@@ -28,13 +30,14 @@ export async function flowSpecOf(db: PowerLoomDb, context: TaskCommitContext, ta
   const node = flow && snapshot ? callNodeFor(snapshot.definition, flow.flowNodeId, target.kind) : null;
 
   if (!flow || !snapshot || !node) {
-    return { spec: null };
+    return { spec: null, isWorkerCall: false };
   }
 
-  const notNodeData = inheritedRound(context);
+  const notNodeData = followUpData(snapshot, context, node);
+  const isWorkerCall = flowKindOf(snapshot.definition) === "orchestrated";
 
   if (target.scope === "global") {
-    return { spec: { joins: false, nodeKey: "", predecessorKeys: [], approvalFromTaskId: null, nodeAssignee: assigneeOfAgent(node.agent), nodeData: {}, notNodeData } };
+    return { spec: { joins: false, nodeKey: "", predecessorKeys: [], approvalFromTaskId: null, nodeAssignee: assigneeOfAgent(node.agent), nodeData: {}, notNodeData }, isWorkerCall };
   }
 
   const { round, refusal } = callRound(snapshot.definition, flow.flowNodeId, node.id, flow.flowRound ?? 1);
@@ -53,9 +56,10 @@ export async function flowSpecOf(db: PowerLoomDb, context: TaskCommitContext, ta
       predecessorKeys: predecessorKeys(snapshot, flow.flowExecutionId, flow.flowNodeId, node.id, round),
       approvalFromTaskId: asksApproval ? context.parentTaskId : null,
       nodeAssignee: assigneeOfAgent(node.agent),
-      nodeData: nodeMarkers(snapshot, node, flow.flowExecutionId, round, task),
+      nodeData: nodeMarkers(snapshot, node, flow.flowExecutionId, round),
       notNodeData,
     },
+    isWorkerCall,
   };
 }
 
@@ -68,16 +72,22 @@ function predecessorKeys(snapshot: ExecutionSnapshot, executionId: string, sende
     .map((edge) => nodeKeyOf(executionId, edge.from, loop?.nodes.includes(edge.from) ? round : null));
 }
 
+// A task for a node that is not the node's own (a global one, or one made after the node's task closed) keeps the sender's round. In
+// an orchestrated flow it is still the worker's task: with the sender's node it would run under the entry's permissions, and without a
+// run config under its agent's own canAssign.
+function followUpData(snapshot: ExecutionSnapshot, context: TaskCommitContext, node: FlowAgentNode): object {
+  const inherited = inheritedRound(context);
+
+  return flowKindOf(snapshot.definition) === "orchestrated" ? { ...inherited, ...ownerMarkers(snapshot, node, null) } : inherited;
+}
+
 /** What makes the created task the node's own (the backend's FlowTaskData.Markers): execution, node, flow, key and the node's run config. */
-function nodeMarkers(snapshot: ExecutionSnapshot, node: FlowAgentNode, executionId: string, round: number | null, _task: CreatedTask): object {
-  const markers = {
-    flowNodeId: node.id,
-    flowId: snapshot.flowId,
-    flowVersion: snapshot.flowVersion,
-    key: nodeKeyOf(executionId, node.id, round),
-    runConfig: flowRunConfigOf(snapshot.definition, node, round ?? 1),
-    ...(round === null ? {} : { flowRound: round }),
-  };
+function nodeMarkers(snapshot: ExecutionSnapshot, node: FlowAgentNode, executionId: string, round: number | null): object {
+  return { ...ownerMarkers(snapshot, node, round), key: nodeKeyOf(executionId, node.id, round), ...(round === null ? {} : { flowRound: round }) };
+}
+
+function ownerMarkers(snapshot: ExecutionSnapshot, node: FlowAgentNode, round: number | null): object {
+  const markers = { flowNodeId: node.id, flowId: snapshot.flowId, flowVersion: snapshot.flowVersion, runConfig: flowRunConfigOf(snapshot.definition, node, round ?? 1) };
 
   return node.kind === IMPLEMENT_KIND ? { ...markers, readsReview: true } : markers;
 }

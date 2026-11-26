@@ -1,4 +1,3 @@
-using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Flows.Models;
 
 namespace PowerLoom.Features.Flows.Engine;
@@ -10,8 +9,8 @@ namespace PowerLoom.Features.Flows.Engine;
 // a task (its upstream agent may create it), so it can't block the execution either.
 // That is a fixed flow (FlowKinds). An orchestrated flow starts with its one entry node only: its edges are what that node may call
 // (PermissionsFrom), never an order, so it has no predecessors, required calls, hand-backs or loops. An edge's limits left out are
-// 5 messages per Coordinator run, the start and follow-ups included (Q-9000016-002), a live session (Q-9000016-003) and the flow's
-// approval, ask on either the flow or the edge winning (Q-9000016-004).
+// 5 calls (live: messages per Coordinator run, the start and follow-ups included, Q-9000016-002; task: tasks per execution) and a live session
+// (Q-9000016-003).
 public sealed class FlowGraph
 {
     private const int DefaultEdgeCalls = 5;
@@ -54,6 +53,13 @@ public sealed class FlowGraph
 
     /// <summary>The agent nodes in the definition's order.</summary>
     public IReadOnlyList<FlowNodeInput> AgentNodes => _agentNodes;
+
+    /// <summary>The agent nodes that are steps of an execution: every one but the workers (IsWorker).</summary>
+    public IEnumerable<FlowNodeInput> StepNodes => _agentNodes.Where(node => !IsWorker(node.Id));
+
+    /// <summary>A node of an orchestrated flow other than its entry: an agent the entry may call, never a step the execution waits for. False in
+    /// any other kind, and without exactly one entry. packages/core isWorkerNode mirrors it.</summary>
+    public bool IsWorker(string nodeId) => _entry is not null && _entry.Id != nodeId;
 
     /// <summary>The nodes the engine creates with the execution (the only tasks it creates). Fixed (no kind included): no required predecessor,
     /// and not optional-only. Orchestrated: the one entry node. Any other kind: none.</summary>
@@ -131,17 +137,7 @@ public sealed class FlowGraph
 
     private FlowPermission PermissionOf(FlowEdgeInput edge)
     {
-        return new FlowPermission(edge.Id, _nodes[edge.To], edge.MaxCalls ?? DefaultEdgeCalls, edge.Mode ?? FlowWorkerModes.Live, EffectiveApprovalOf(edge));
-    }
-
-    // Auto only when both the flow and the edge are auto: a flow without an approval asks, and an edge without one takes the flow's. A node's
-    // own approval (kept only for flows saved with it) plays no part, so it can't turn an ask into an auto.
-    private string EffectiveApprovalOf(FlowEdgeInput edge)
-    {
-        var flowApproval = Approval ?? RunConfigs.Ask;
-        var edgeApproval = edge.Approval ?? flowApproval;
-
-        return flowApproval == RunConfigs.Auto && edgeApproval == RunConfigs.Auto ? RunConfigs.Auto : RunConfigs.Ask;
+        return new FlowPermission(edge.Id, _nodes[edge.To], edge.MaxCalls ?? DefaultEdgeCalls, edge.Mode ?? FlowWorkerModes.Live);
     }
 
     // A worker the entry calls in a live session gets no task from it, so only the task-mode permissions are kinds it may create.

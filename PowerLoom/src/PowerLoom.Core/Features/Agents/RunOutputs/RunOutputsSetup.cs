@@ -27,6 +27,8 @@ public static class RunOutputsSetup
         services.AddScoped<IRunOutputHandler, SupersedeResultsOutputHandler>();
         services.AddScoped<IRunOutputHandler, RefinementOutputHandler>();
         services.AddScoped<IRunOutputHandler, RepoConfirmationOutputHandler>();
+        services.AddScoped<IRunOutputHandler, CoordinationDecisionOutputHandler>();
+        services.AddScoped<IRunOutputHandler, CoordinationPlanOutputHandler>();
 
         return services;
     }

@@ -11,4 +11,6 @@ export interface WorkerRunRequest {
   limits: SessionLimits;
   /** Aborted by the caller's Stop or when the agent session's time is up. */
   signal: AbortSignal;
+  /** The user's Cancel of this worker alone: it stops the session and leaves the caller running. */
+  cancel(): void;
 }

@@ -5,6 +5,8 @@ export interface AgentRunInput {
   capabilities: AgentCapabilities;
   systemPrompt: string;
   firstMessage: string;
+  /** What a continued run's note, which replaces the first message, also carries: the records its task keeps. */
+  keptWithTask?: string;
   tools: ToolDefinition<any>[];
   limits: RunLimits;
   perRunBudgetUsd: number;

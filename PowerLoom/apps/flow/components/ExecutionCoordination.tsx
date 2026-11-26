@@ -1,21 +1,41 @@
-import { RunAgentSessions, agentColorOf, type AgentColorSource } from "@powerloom/ui";
+import type { TaskCoordinationRecord } from "@powerloom/core";
+import { CoordinationRecordLists, RunAgentSessions, agentColorOf, type AgentColorSource } from "@powerloom/ui";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { runHrefs } from "@/lib/runHrefs";
+import { taskUrl } from "@/lib/webUrl";
+import type { CoordinationWorker } from "@/models/CoordinationWorker";
 import type { ExecutionCoordinationGroup } from "@/models/ExecutionCoordinationGroup";
+import { ExecutionWorkers } from "./ExecutionWorkers";
 
-// Who the execution's runs asked (start_agent, send_to_agent) and what was said: one card per run that asked, in the runs' order, in its agent's
-// colour with a link to the run, holding its conversations as the run page shows them. Nothing when no run asked anybody.
-export function ExecutionCoordination({ groups, agentColors }: { groups: ExecutionCoordinationGroup[]; agentColors: readonly AgentColorSource[] }) {
-  if (groups.length === 0) {
+// The execution's workers and where each stands (ExecutionWorkers), the checklist and decisions its tasks keep, one card per task, then
+// who the execution's runs asked (start_agent, send_to_agent) and what was said: one card per run that asked, in the runs' order, in its
+// agent's colour with a link to the run, holding its conversations as the run page shows them. Nothing when there is no worker, no record
+// and no run asked anybody.
+export function ExecutionCoordination({ executionId, workers, records, groups, agentColors }: { executionId: string; workers: CoordinationWorker[]; records: TaskCoordinationRecord[]; groups: ExecutionCoordinationGroup[]; agentColors: readonly AgentColorSource[] }) {
+  if (workers.length === 0 && records.length === 0 && groups.length === 0) {
     return null;
   }
 
   return (
     <section className="exec-section">
       <h2>Coordination</h2>
+      <ExecutionWorkers executionId={executionId} workers={workers} />
+      {records.map((task) => <RecordCard key={task.taskId} task={task} />)}
       {groups.map((group) => <CallerCard key={group.caller.runId} group={group} agentColors={agentColors} />)}
     </section>
+  );
+}
+
+function RecordCard({ task }: { task: TaskCoordinationRecord }) {
+  return (
+    <article className="card">
+      <header className="run-result-head">
+        <Link href={taskUrl(task.taskId)}>{task.taskId}</Link>
+        <span className="muted">{task.taskTitle}</span>
+      </header>
+      <CoordinationRecordLists record={task.record} hrefs={runHrefs} />
+    </article>
   );
 }
 

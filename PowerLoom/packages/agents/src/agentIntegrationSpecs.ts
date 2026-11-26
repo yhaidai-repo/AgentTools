@@ -133,7 +133,7 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
   {
     key: COORDINATOR_TOOLS_INTEGRATION,
     label: "Coordinator tools",
-    description: "The agent may read the budget its run works within with execution_budget: its run's turns (approximate) and budget, its own and the shared daily budget (spent, reserved by runs in progress, limit, remaining) and the runner's free parallel slots. It sees budgets and changes none of them; the limits stay enforced as before. Starting agents (Agents it may start) and a coordinator skill's instructions are separate: switch those on apart.",
+    description: "The agent may read the budget its run works within with execution_budget: its run's turns (approximate) and budget, its own and the shared daily budget (spent, reserved by runs in progress, limit, remaining) and the runner's free parallel slots. It sees budgets and changes none of them; the limits stay enforced as before. It may also keep records with its task: record_decision (what it decided, why, and whether it is an assumption taken without a person) and plan_update (a checklist of the work). The run page and the flow execution page show them, and the task's later runs read them. Starting agents (Agents it may start) and a coordinator skill's instructions are separate: switch those on apart.",
   },
   // An agent-specific output tool belongs to the system agent that owns it (user decisions 2026-10-28 and 2026-10-29,
   // replacing 2026-10-22: granted like readers): always on there, offered to no other agent.

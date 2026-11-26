@@ -103,4 +103,36 @@ describe("item_close", () => {
       assert.equal(sent.length, 3);
     });
   });
+
+  describe("a flow's question whether its agent may call a worker", () => {
+    function withQuestion(actor: string, sent: CloseItemRequest[]): CommandContext {
+      const data = { workerApproval: { executionId: "FX-1", nodeId: "lead", workerId: "reviewer" } };
+      const chain = { from: () => chain, where: async () => [{ data }] };
+
+      return { ...recording(sent), actor, db: { select: () => chain } } as unknown as CommandContext;
+    }
+
+    const approve = { itemId: "Q-7-001", adoId: 7, decision: "answer" as const, answers: { decision: "Approve" } };
+
+    it("is refused to an agent or a chat, for an approval and a dismissal alike, and nothing is sent", async () => {
+      const sent: CloseItemRequest[] = [];
+
+      for (const request of [approve, { ...approve, decision: "dismiss" as const, answers: {} }]) {
+        const closed = await runCommand(closeItemCommand, withQuestion("chat:claude", sent), request);
+
+        assert.equal(closed.ok, false);
+        assert.match(closed.ok ? "" : closed.error, /only a person can answer or dismiss it/);
+      }
+
+      assert.equal((await runCommand(closeItemCommand, withQuestion("agent", sent), approve)).ok, false);
+      assert.deepEqual(sent, []);
+    });
+
+    it("is answered by a person on its page", async () => {
+      const sent: CloseItemRequest[] = [];
+
+      assert.equal((await runCommand(closeItemCommand, withQuestion("human", sent), approve)).ok, true);
+      assert.equal(sent.length, 1);
+    });
+  });
 });

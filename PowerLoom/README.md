@@ -192,7 +192,8 @@ always published, and an event no flow listens to is only recorded.
   (`TaskValidation`) and the PBI's status derivation (`PbiStatusSync`) ignore it. A task of an execution waits only for work outside
   its own execution.
 - A flow's `trigger` is a setting of the flow (`flow.trigger`, set with `flow_save`), not a canvas node, and so is its
-  `approval` (`flow.approval`, ask by default): every execution of the flow, by hand or by a trigger, uses the flow's approval.
+  `approval` (`flow.approval`, ask by default): every execution of the flow, by hand or by a trigger, uses the flow's approval
+  (what ask and auto wait for: `docs/agent-sessions.md`, "Auto runs").
   - `ado.newBug`: the new bugs of one parent PBI go as one event per parent per sync (key `parentId:` + a hash of the sorted
     `bugId:appearance` list); the flow runs on the parent and the bugs (id, title, repro) are in the start nodes' task body. A bug
     appears when it is first seen and again when it is reopened (ADO Resolved/Closed/Done/Removed → open, or reopened in PowerLoom); a

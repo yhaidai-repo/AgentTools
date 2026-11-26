@@ -6,8 +6,8 @@ import type { ReadLog } from "../evidence/ReadLog";
 import { repoCommands } from "../implementation/prepareImplementation";
 import type { TaskContext } from "../models/TaskContext";
 import { runConfigBlock } from "../runConfig/runConfigBlock";
+import { isApprovalReview } from "../taskCreation/isApprovalReview";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
-import { USER } from "../taskCreation/taskTargets";
 import type { RunWriter } from "../toolset/models/RunWriter";
 import type { SharedRunState } from "../toolset/models/SharedRunState";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
@@ -187,7 +187,7 @@ export class PlanWriter implements RunWriter {
 // With approval auto the implementation task needs no review behind it. What an earlier run of the task handed off counts
 // as the run's own: a new implementation task may wait for the review that run stored.
 function handoffOutcome(target: WriterTarget, config: RunConfig, earlier: EarlierPlanning | null): PlanningOutcome {
-  const reviewRefs = [...(earlier?.reviewIds ?? []), ...target.tasks.flatMap((task, index) => (isPlanReview(task) ? [`new:${index + 1}`, target.taskIds[index]] : []))];
+  const reviewRefs = [...(earlier?.reviewIds ?? []), ...target.tasks.flatMap((task, index) => (isApprovalReview(task) ? [`new:${index + 1}`, target.taskIds[index]] : []))];
   const isGated = (dependsOn: readonly string[]) => config.approval === "auto" || dependsOn.some((ref) => reviewRefs.includes(ref));
   const isImplementation = (task: CreatedTask) => task.assignee === IMPLEMENT_TASK_TYPE && isGated(task.dependsOn);
 
@@ -196,8 +196,4 @@ function handoffOutcome(target: WriterTarget, config: RunConfig, earlier: Earlie
     hasReview: reviewRefs.length > 0,
     hasImplementation: target.tasks.some(isImplementation) || (earlier?.implementations ?? []).some((task) => isGated(task.dependsOn)),
   };
-}
-
-function isPlanReview(task: CreatedTask): boolean {
-  return task.assignee === USER && task.handoff?.intent === "review" && task.handoff.gate === "approve";
 }

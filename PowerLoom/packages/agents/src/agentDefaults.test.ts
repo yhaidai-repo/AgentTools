@@ -75,14 +75,25 @@ describe("the tool call cap of a Codex run", () => {
 });
 
 describe("the Coordinator tools switch", () => {
-  it("is shared with no owner, offered to agents made in the UI, and on for no shipped agent", () => {
+  it("is shared with no owner, offered to agents made in the UI, and on for the shipped Coordinator alone", () => {
     const spec = INTEGRATIONS.find(({ key }) => key === COORDINATOR_TOOLS_INTEGRATION);
     const copied = sharedSpecs(AGENT_DEFAULTS.find((agent) => agent.integrationSpecs.length > 0)!.integrationSpecs);
 
     assert.ok(spec);
     assert.equal(spec.owner, undefined);
     assert.ok(copied.some(({ key }) => key === COORDINATOR_TOOLS_INTEGRATION));
-    assert.deepEqual(AGENT_DEFAULTS.filter((agent) => agent.capabilities.integrations[COORDINATOR_TOOLS_INTEGRATION] === true).map((agent) => agent.id), []);
+    assert.deepEqual(AGENT_DEFAULTS.filter((agent) => agent.capabilities.integrations[COORDINATOR_TOOLS_INTEGRATION] === true).map((agent) => agent.id), ["coordinator"]);
+  });
+
+  it("ships the Coordinator with both coordination grants, workers to start and no writing tools", () => {
+    const coordinator = AGENT_DEFAULTS.find((agent) => agent.id === "coordinator")!;
+    const workers = (coordinator.canStartAgents ?? []).map((id) => AGENT_DEFAULTS.some((agent) => agent.id === id));
+
+    assert.deepEqual(coordinator.capabilities.integrations, { [COORDINATOR_TOOLS_INTEGRATION]: true });
+    assert.deepEqual(coordinator.skills, ["powerloom-coordination"]);
+    assert.deepEqual(coordinator.handles, ["coordination"]);
+    assert.deepEqual(workers, [true, true]);
+    assert.equal(validateAgent(coordinator).ok, true);
   });
 
   it("keeps the value a stored config saved for a shipped agent, which then still saves", () => {

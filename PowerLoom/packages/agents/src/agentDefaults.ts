@@ -1,6 +1,7 @@
 import { DEMONSTRATION_LABEL } from "@powerloom/core";
 import type { AgentDefinition, AgentOptionSpec, AgentsGlobal } from "@agenttools/config";
 import { CONFLUENCE_INTEGRATION } from "./confluenceTools";
+import { COORDINATOR_TOOLS_INTEGRATION } from "./coordinator/coordinatorTools";
 import { AZURE_ACCESS_INTEGRATION, AZURE_INTEGRATIONS, READ_COSMOS_INTEGRATION, READ_MONGO_INTEGRATION, READ_SERVICE_BUS_INTEGRATION } from "./azure/azureIntegrations";
 import { CHAT_AGENT_ID } from "./chat/models/ChatPrincipal";
 import { READ_REPOS_INTEGRATION } from "./repos/openRepos";
@@ -550,5 +551,28 @@ AGENT_DEFAULTS.push({
   integrationSpecs: INTEGRATIONS,
   canAssign: [],
   handles: [],
+  waitFor: [],
+});
+
+// The shipped Coordinator (coordinator plan, stage 3b): both coordination grants (the Coordinator tools and the powerloom-coordination skill) and a
+// list of read-only workers it may start, and no code, sandbox, browser or database write tools. After the first start it is an ordinary agent:
+// the user changes whom it may start in Configuration. It takes tasks of its own type, "coordination"; nothing schedules it.
+AGENT_DEFAULTS.push({
+  id: "coordinator",
+  label: "Coordinator",
+  description: "Splits a goal into pieces, briefs other agents in live sessions, checks their answers against the task and reports the result, within its budget and the agents it may start.",
+  enabled: true,
+  schedule: null,
+  model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" },
+  limits: { maxTurns: 100, timeoutMinutes: 90 },
+  budgets: { perRunUsd: 15, dailyUsd: 30 },
+  capabilities: { webAccess: false, integrations: { [COORDINATOR_TOOLS_INTEGRATION]: true } },
+  skills: ["powerloom-coordination"],
+  options: { maxDepth: 3, maxTasksPerRun: 5, maxTasksPerPbi: 15, maxAgentSessionsPerRun: 10, agentSessionBudgetUsd: 2, agentSessionMaxTurns: 40, agentSessionTimeoutMinutes: 15 },
+  optionSpecs: withToolsetOptions([]),
+  integrationSpecs: INTEGRATIONS,
+  canAssign: [],
+  canStartAgents: ["better-research", "inspector"],
+  handles: ["coordination"],
   waitFor: [],
 });

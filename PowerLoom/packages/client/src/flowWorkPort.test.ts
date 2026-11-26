@@ -15,8 +15,8 @@ const definition: FlowDefinition = {
   approval: "ask",
 };
 
-// Stage 3b: the entry (the Coordinator) last on the canvas, a live and a task edge with their own call limits and approvals, and an
-// edge that leaves all three to their defaults (5 calls, a live session, the flow's approval).
+// Stage 3b: the entry (the Coordinator) last on the canvas, a live and a task edge with their own call limits, and an edge that leaves
+// both to their defaults (5 calls, a live session).
 const orchestrated: FlowDefinition = {
   kind: "orchestrated",
   nodes: [
@@ -25,8 +25,8 @@ const orchestrated: FlowDefinition = {
     { id: "coordinate", type: "agent", agent: "coordinator", kind: "coordination", title: "Coordinate", entry: true, position: at },
   ],
   edges: [
-    { id: "e1", from: "coordinate", to: "build", kind: "optional", maxCalls: 1, mode: "live", approval: "ask" },
-    { id: "e2", from: "coordinate", to: "review", kind: "optional", maxCalls: 7, mode: "task", approval: "auto" },
+    { id: "e1", from: "coordinate", to: "build", kind: "optional", maxCalls: 1, mode: "live" },
+    { id: "e2", from: "coordinate", to: "review", kind: "optional", maxCalls: 7, mode: "task" },
     { id: "e3", from: "coordinate", to: "review", kind: "optional" },
   ],
   approval: "auto",
@@ -105,7 +105,7 @@ describe("flowWorkPort.saveFlow", () => {
 
     assert.equal(sent.body.definition.kind, "orchestrated");
     assert.deepEqual(sent.body.definition.nodes.map((node: { entry: unknown }) => node.entry), [null, null, true]);
-    assert.deepEqual(sent.body.definition.edges.map((edge: { id: string; maxCalls: unknown; mode: unknown; approval: unknown }) => [edge.id, edge.maxCalls, edge.mode, edge.approval]), [["e1", 1, "live", "ask"], ["e2", 7, "task", "auto"], ["e3", null, null, null]]);
+    assert.deepEqual(sent.body.definition.edges.map((edge: { id: string; maxCalls: unknown; mode: unknown }) => [edge.id, edge.maxCalls, edge.mode]), [["e1", 1, "live"], ["e2", 7, "task"], ["e3", null, null]]);
     assert.deepEqual(saved.ok ? saved.value.definition : null, orchestrated);
   });
 
@@ -115,13 +115,22 @@ describe("flowWorkPort.saveFlow", () => {
 
     assert.equal(sent.body.definition.kind, null);
     assert.deepEqual(sent.body.definition.nodes.map((node: { entry: unknown }) => node.entry), [null, null]);
-    assert.deepEqual(sent.body.definition.edges.map((edge: { maxCalls: unknown; mode: unknown; approval: unknown }) => [edge.maxCalls, edge.mode, edge.approval]), [[null, null, null]]);
+    assert.deepEqual(sent.body.definition.edges.map((edge: { maxCalls: unknown; mode: unknown }) => [edge.maxCalls, edge.mode]), [[null, null]]);
     assert.equal(saved.ok && "kind" in saved.value.definition, false);
     assert.deepEqual(saved.ok ? saved.value.definition : null, definition);
   });
 
+  it("neither sends nor reads back an approval an edge was saved with", async () => {
+    const earlier = { ...orchestrated, edges: orchestrated.edges.map((edge) => ({ ...edge, approval: "ask" })) } as FlowDefinition;
+    const sent: { body?: any } = {};
+    const saved = await flowWorkPort(storing(sent)).saveFlow({ id: null, vault: "work", name: "Flow", definition: earlier });
+
+    assert.equal(sent.body.definition.edges.some((edge: object) => "approval" in edge), false);
+    assert.deepEqual(saved.ok ? saved.value.definition : null, orchestrated);
+  });
+
   it("keeps every edge apart through two saves and two reads of what PowerLoom stored, equal limits included, and fills in no default", async () => {
-    const repeated: FlowDefinition = { ...orchestrated, edges: [...orchestrated.edges, { id: "e4", from: "coordinate", to: "build", kind: "optional", maxCalls: 7, mode: "task", approval: "auto" }] };
+    const repeated: FlowDefinition = { ...orchestrated, edges: [...orchestrated.edges, { id: "e4", from: "coordinate", to: "build", kind: "optional", maxCalls: 7, mode: "task" }] };
     const sent: { body?: any } = {};
     const first = await flowWorkPort(storing(sent)).saveFlow({ id: null, vault: "work", name: "Flow", definition: repeated });
     const firstBody = sent.body.definition;

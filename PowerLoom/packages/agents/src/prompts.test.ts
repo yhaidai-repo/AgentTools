@@ -78,7 +78,7 @@ describe("loadPrompt", () => {
   it("gives the autotest prompt the continue and hand-off rules", async () => {
     const prompt = await loadPrompt("autotest", { team: "Catalog" });
 
-    assert.match(prompt.version, /^v18\+framework\./);
+    assert.match(prompt.version, /^v19\+framework\./);
     assert.match(prompt.text, /acceptance criteria of a PBI, or of a task without a PBI/);
     assert.match(prompt.text, /Use Azure DevOps only when your tools list it \(`read_test_cases`\)/);
     assert.match(prompt.text, /When you cannot read any, write every case yourself from the criteria/);

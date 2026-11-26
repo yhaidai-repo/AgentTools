@@ -2,6 +2,7 @@
 
 import type { Outcome } from "@powerloom/core";
 import { cancelFlowExecutionCommand } from "@powerloom/core/src/commands/cancelFlowExecutionCommand";
+import { cancelFlowWorkerCommand } from "@powerloom/core/src/commands/cancelFlowWorkerCommand";
 import { deleteFlowCommand } from "@powerloom/core/src/commands/deleteFlowCommand";
 import { rerunFlowExecutionCommand } from "@powerloom/core/src/commands/rerunFlowExecutionCommand";
 import { startOverFlowExecutionCommand } from "@powerloom/core/src/commands/startOverFlowExecutionCommand";
@@ -10,6 +11,7 @@ import { runFlowCommand as runFlow } from "@powerloom/core/src/commands/runFlowC
 import { saveFlowCommand } from "@powerloom/core/src/commands/saveFlowCommand";
 import type { FlowPosition } from "@powerloom/core/src/models/FlowPosition";
 import type { FlowTarget } from "@powerloom/core/src/models/FlowTarget";
+import type { FlowWorkerTarget } from "@powerloom/core/src/models/FlowWorkerTarget";
 import { revalidatePath } from "next/cache";
 import { runFlowCommand } from "@/lib/commandContext";
 import { requireVault } from "@/lib/currentVault";
@@ -86,6 +88,17 @@ export async function cancelExecutionAction(id: string): Promise<Outcome<{ statu
   revalidatePath("/", "layout");
 
   return { ok: true, value: { status: outcome.value.status } };
+}
+
+/** Cancels one worker of the execution (stops an agent session's worker run, or closes a worker's task as cancelled), leaving the rest. */
+export async function cancelWorkerAction(executionId: string, worker: FlowWorkerTarget): Promise<Outcome<FlowWorkerTarget>> {
+  const outcome = await runFlowCommand(cancelFlowWorkerCommand, { executionId, worker });
+
+  if (outcome.ok) {
+    revalidatePath("/", "layout");
+  }
+
+  return outcome;
 }
 
 /** Runs a failed, cancelled or done execution again: its stopped steps, or the `nodeIds` of a done one. Paid agent runs start at once. */

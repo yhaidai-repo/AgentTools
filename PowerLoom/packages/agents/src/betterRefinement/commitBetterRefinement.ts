@@ -1,3 +1,4 @@
+import type { ApprovalMode } from "@powerloom/core";
 import type { RunOutput } from "../outputs/models/RunOutput";
 import { pagesOutput } from "../relevantPages";
 import { followUpItem } from "../refinement/refinementFollowUp";
@@ -20,10 +21,10 @@ export function refinementOutputs(
   runId: number,
   draft: { refinement: Refinement; pages: BetterRefinementDraft["pages"] },
   created: { tasks: CreatedTask[]; taskIds: string[] },
-  extra: { agent: string; docsRead: string[]; documented: Map<string, string>; docsVault: string; stoppedEarly: boolean },
+  extra: { agent: string; docsRead: string[]; documented: Map<string, string>; docsVault: string; stoppedEarly: boolean; approval?: ApprovalMode },
 ): RunOutput[] {
   const refinement = withTaskIds(draft.refinement, created.taskIds);
-  const followUp = extra.stoppedEarly ? null : followUpItem(followUpOf(task, runId, created.tasks, created.taskIds), extra.agent);
+  const followUp = extra.stoppedEarly ? null : followUpItem(followUpOf(task, runId, created.tasks, created.taskIds), extra.agent, extra.approval);
 
   return [
     { kind: "refinement", payload: refinementPayload(task.pbiId, refinement, extra.docsRead) },

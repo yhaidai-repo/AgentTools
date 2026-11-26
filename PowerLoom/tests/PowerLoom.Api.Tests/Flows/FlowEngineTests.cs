@@ -688,6 +688,60 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Single(await TasksOfAsync(execution.Id));
     }
 
+    // A worker is a permission, not a step: it is skipped while the execution runs and the execution is done once the entry's task closes,
+    // although the worker was never called.
+    [Fact]
+    public async Task An_orchestrated_execution_waits_for_no_worker_and_finishes_when_the_entry_closes()
+    {
+        const string target = "FT-70411-302";
+
+        await SeedTaskAsync(target, "Coordinate the check", "Check the report");
+
+        var flow = await SaveFlowAsync("Coordinate a check", Orchestrated([Entry(Agent("coordinate", Builder, Planning, "Coordinate {target}")), Agent("review", Builder, Reviewing)], [Edge("e1", "coordinate", "review")]));
+        var (execution, _) = await RunAsync(flow.Id, TaskTarget(target));
+
+        Assert.Equal([("coordinate", (string?)target), ("review", null)], execution.Steps.Select(step => (step.NodeId, step.ItemId)));
+        Assert.Equal("skipped", execution.Steps[1].Status);
+
+        await EndTaskAsync(target, ItemStatus.Done, Builder);
+        await AdvanceAsync(execution.Id);
+
+        Assert.Equal("done", (await LoadExecutionAsync(execution.Id)).Status);
+    }
+
+    // The entry settles waiting for the task it called a worker with. A person's cancel of that task leaves the execution running,
+    // releases the entry to run again and, once the entry ends, lets the execution finish.
+    [Fact]
+    public async Task A_cancelled_worker_task_cancels_no_orchestrated_execution_and_wakes_the_entry_that_waits_for_it()
+    {
+        const string target = "FT-70411-303";
+        const string worker = "XT-70411-303";
+
+        await SeedTaskAsync(target, "Coordinate the review", "Check the report");
+
+        var flow = await SaveFlowAsync("Coordinate a review", Orchestrated([Entry(Agent("coordinate", Builder, Planning, "Coordinate {target}")), Agent("review", Builder, Reviewing)], [Edge("e1", "coordinate", "review")]));
+        var (execution, _) = await RunAsync(flow.Id, TaskTarget(target));
+
+        await SeedWorkerTaskAsync(worker, execution.Id, "review", ItemStatus.Blocked);
+        await SettleWaitingAsync(target, worker);
+
+        Assert.Equal("running", (await AdvanceAsync(execution.Id)).Status);
+        Assert.Equal([worker], await OpenDependenciesAsync(target));
+
+        var session = await host.Host.Services.TrackActivity().Timeout(Timeout).ExecuteAndWaitAsync((Func<IMessageContext, Task>)(async _ => await host.Host.PostJson(new CloseRequest(AdoId, CloseDecision.Cancel, "Cancelled by the user", false), $"/api/items/{worker}/close").Receive<ClosedItem>()));
+
+        Assert.Equal("running", (await LoadExecutionAsync(execution.Id)).Status);
+        Assert.Equal(ItemStatus.Cancelled, (await LoadTaskAsync(worker)).Status);
+        Assert.Equal(ItemStatus.Open, (await LoadTaskAsync(target)).Status);
+        Assert.Empty(await OpenDependenciesAsync(target));
+        Assert.Contains(session.Executed.MessagesOf<DispatchAgent>(), message => message.AgentId == Builder);
+
+        await EndTaskAsync(target, ItemStatus.Done, Builder);
+        await AdvanceAsync(execution.Id);
+
+        Assert.Equal("done", (await LoadExecutionAsync(execution.Id)).Status);
+    }
+
     // The entry starts alone wherever it sits on the canvas. The same nodes in a flow saved without a kind start every node nothing leads
     // into, and there the entry marker means nothing.
     [Fact]
@@ -711,7 +765,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     {
         var definition = Orchestrated(
             [Agent("build", Builder, Building), Agent("review", Builder, Reviewing), Agent("scout", Builder, Reviewing), Entry(Agent("coordinate", Builder, Planning, "Coordinate {target}"))],
-            [Edge("e1", "coordinate", "build", "optional") with { MaxCalls = 3, Mode = FlowWorkerModes.Task, Approval = "ask" }, Edge("e2", "coordinate", "review"), Edge("e3", "build", "review", "optional")]);
+            [Edge("e1", "coordinate", "build", "optional") with { MaxCalls = 3, Mode = FlowWorkerModes.Task }, Edge("e2", "coordinate", "review"), Edge("e3", "build", "review", "optional")]);
         var flow = await SaveFlowAsync("Coordinate last", definition);
         var (execution, _) = await RunAsync(flow.Id, PbiTarget());
         var entry = Assert.Single(await TasksOfAsync(execution.Id));
@@ -722,7 +776,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal(("coordinate", $"agent:{Builder}"), (NodeOf(entry), entry.Assignee));
         Assert.Equal([entry.Id], (await TasksOfAsync(execution.Id)).Select(task => task.Id));
         Assert.Equal("running", (await LoadExecutionAsync(execution.Id)).Status);
-        Assert.Equal([((int?)3, (string?)FlowWorkerModes.Task, (string?)"ask"), (null, null, null), (null, null, null)], execution.Definition.Edges.Select(edge => (edge.MaxCalls, edge.Mode, edge.Approval)));
+        Assert.Equal([((int?)3, (string?)FlowWorkerModes.Task), (null, null), (null, null)], execution.Definition.Edges.Select(edge => (edge.MaxCalls, edge.Mode)));
 
         await host.Host.PostJson(new { }, $"/api/flow-executions/{execution.Id}/cancel").Receive<FlowExecutionView>();
     }
@@ -749,7 +803,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     {
         var first = Orchestrated(
             [Agent("build", Builder, Building), Agent("review", Builder, Reviewing), Entry(Agent("coordinate", Builder, Planning, "Coordinate {target}"))],
-            [Edge("e1", "coordinate", "build", "optional") with { MaxCalls = 1, Mode = FlowWorkerModes.Live, Approval = "ask" }, Edge("e2", "coordinate", "review", "optional") with { MaxCalls = 7, Mode = FlowWorkerModes.Task, Approval = "auto" }]);
+            [Edge("e1", "coordinate", "build", "optional") with { MaxCalls = 1, Mode = FlowWorkerModes.Live }, Edge("e2", "coordinate", "review", "optional") with { MaxCalls = 7, Mode = FlowWorkerModes.Task }]);
         var moved = Orchestrated(
             [Entry(Agent("build", Builder, Building)), Agent("review", Builder, Reviewing), Agent("coordinate", Builder, Planning, "Coordinate {target}")],
             [Edge("e3", "build", "review", "optional") with { MaxCalls = 2, Mode = FlowWorkerModes.Task }]);
@@ -898,7 +952,7 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
     private static List<string> EntriesOf(FlowDefinitionInput definition) => definition.Nodes.Where(node => node.Entry == true).Select(node => node.Id).ToList();
 
     // Each edge with its settings, in the definition's order: what an orchestrated flow lets its entry call.
-    private static List<(string, string, string, int?, string?, string?)> EdgesOf(FlowDefinitionInput definition) => definition.Edges.Select(edge => (edge.Id, edge.From, edge.To, edge.MaxCalls, edge.Mode, edge.Approval)).ToList();
+    private static List<(string, string, string, int?, string?)> EdgesOf(FlowDefinitionInput definition) => definition.Edges.Select(edge => (edge.Id, edge.From, edge.To, edge.MaxCalls, edge.Mode)).ToList();
 
     private static RunFlowInput PbiTarget() => new(PowerLoomHost.Vault, new FlowTargetInput("pbi", AdoId, null));
 
@@ -1043,6 +1097,37 @@ public sealed class FlowEngineTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
 
         return await scope.ServiceProvider.GetRequiredService<FlowAdvancer>().AdvanceAsync(executionId, CancellationToken.None);
+    }
+
+    private async Task SeedWorkerTaskAsync(string id, string executionId, string nodeId, ItemStatus status)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var data = JsonSerializer.Serialize(new { flowNodeId = nodeId });
+
+        db.LocalItems.Add(new LocalItem { Id = id, Kind = Reviewing, PbiId = AdoId, FlowExecutionId = executionId, Vault = PowerLoomHost.Vault, Title = id, Status = status, Assignee = $"agent:{Builder}", Data = data, HeldBy = "[]" });
+        await db.SaveChangesAsync();
+    }
+
+    private async Task SettleWaitingAsync(string taskId, string waitedFor)
+    {
+        using (var scope = host.Host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+            await db.LocalItems.Where(item => item.Id == taskId).ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, ItemStatus.InProgress));
+        }
+
+        await host.Host.Scenario(scenario => scenario.Post.Json(new { kind = "wait", ids = new[] { waitedFor } }).ToUrl($"/api/tasks/{taskId}/settle"));
+    }
+
+    private async Task<List<string>> OpenDependenciesAsync(string taskId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var task = await db.LocalItems.AsNoTracking().SingleAsync(item => item.Id == taskId);
+
+        return await TaskDependencies.OpenDependenciesAsync(db, task, CancellationToken.None);
     }
 
     private async Task<List<FlowStepView>> StepsAsync(string executionId)

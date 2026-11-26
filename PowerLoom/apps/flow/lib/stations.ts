@@ -1,7 +1,10 @@
 import { formatDuration, type Station, type StationState } from "@powerloom/ui";
+import { entryNodeOf } from "@powerloom/core/src/flowPermissions";
 import type { FlowDefinition } from "@powerloom/core/src/models/FlowDefinition";
+import { flowKindOf } from "@powerloom/core/src/models/FlowKind";
 import type { FlowAgent } from "@/models/FlowAgent";
 import { disabledAgentsOf } from "./disabledAgents";
+import { isUncalledWorker, uncalledWorkerWords } from "./orchestratedSteps";
 import { isStepUnstarted, stepTone } from "./stepLooks";
 import type { ExecutionView, RunView, StepView } from "./views";
 
@@ -46,8 +49,22 @@ export function stationState(status: string, executionStatus: ExecutionView["sta
   return tone === "pending" ? "ahead" : "current";
 }
 
-/** The agent nodes' ids, a node after the nodes that feed it; nodes no edge orders keep the definition's order. */
+/**
+ * The agent nodes' ids in the order a page lists them. Fixed: a node after the nodes that feed it; nodes no edge orders keep the
+ * definition's order. Orchestrated: the entry first, then the others in the definition's order.
+ */
 export function topologicalOrder(definition: FlowDefinition): string[] {
+  return flowKindOf(definition) === "orchestrated" ? entryFirstOrder(definition) : edgeOrder(definition);
+}
+
+// An orchestrated flow's edges are what its entry may call, so they order nothing.
+function entryFirstOrder(definition: FlowDefinition): string[] {
+  const entryId = entryNodeOf(definition)?.id;
+
+  return definition.nodes.map((node) => node.id).sort((a, b) => Number(b === entryId) - Number(a === entryId));
+}
+
+function edgeOrder(definition: FlowDefinition): string[] {
   const agentIds = definition.nodes.map((node) => node.id);
   const feeds = definition.edges.filter((edge) => agentIds.includes(edge.from) && agentIds.includes(edge.to));
   const ordered: string[] = [];
@@ -66,7 +83,9 @@ function stationOf(step: StepView, execution: ExecutionView, name: string, isAge
   const state = stationState(step.status, execution.status);
   const runs = execution.runs.filter((run) => run.nodeId === step.nodeId);
 
-  return { key: step.nodeId, name, state, detail: detailOf(state, runs), note: noteOf(step, execution.status, isAgentDisabled) };
+  const detail = isUncalledWorker(execution.definition, step) ? uncalledWorkerWords(execution.status) : detailOf(state, runs);
+
+  return { key: step.nodeId, name, state, detail, note: noteOf(step, execution.status, isAgentDisabled) };
 }
 
 function noteOf(step: StepView, executionStatus: ExecutionView["status"], isAgentDisabled: boolean): string | null {

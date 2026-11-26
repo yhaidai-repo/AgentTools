@@ -46,6 +46,7 @@ const TOOL_KINDS: Record<string, ToolKind> = {
   read_web_page: web,
   save_document_notes: web,
   report_failure: internal,
+  plan_update: internal,
   // PowerLoom's commands that read the vault or the skills, as chats call them over MCP; every other command is
   // PowerLoom's own (see commandKindOf).
   vault_notes: docs,

@@ -21,7 +21,7 @@ const definition = {
   edges: [],
 };
 
-// Stage 3b: an orchestrated canvas with its entry last, a live and a task edge with their own call limits and approvals, a second task
+// Stage 3b: an orchestrated canvas with its entry last, a live and a task edge with their own call limits, a second task
 // edge with the same limits (kept apart) and one edge that leaves every limit to its default.
 const orchestrated: FlowDefinition = {
   kind: "orchestrated",
@@ -31,9 +31,9 @@ const orchestrated: FlowDefinition = {
     { id: "coordinate", type: "agent", agent: "coordinator", kind: "coordination", title: "Coordinate {flow}", entry: true, position: { x: 600, y: 0 } },
   ],
   edges: [
-    { id: "e1", from: "coordinate", to: "build", kind: "optional", maxCalls: 1, mode: "live", approval: "ask" },
-    { id: "e2", from: "coordinate", to: "review", kind: "optional", maxCalls: 7, mode: "task", approval: "auto" },
-    { id: "e3", from: "coordinate", to: "build", kind: "optional", maxCalls: 7, mode: "task", approval: "auto" },
+    { id: "e1", from: "coordinate", to: "build", kind: "optional", maxCalls: 1, mode: "live" },
+    { id: "e2", from: "coordinate", to: "review", kind: "optional", maxCalls: 7, mode: "task" },
+    { id: "e3", from: "coordinate", to: "build", kind: "optional", maxCalls: 7, mode: "task" },
     { id: "e4", from: "coordinate", to: "review", kind: "required" },
   ],
 };
@@ -202,7 +202,8 @@ describe("the flow commands", () => {
       assert.match(command.description, /`entry: true`/, command.name);
       assert.match(command.description, /`maxCalls` \(messages[^)]*follow-ups[^)]*5 when (left out|absent)\)/, command.name);
       assert.match(command.description, /`mode` \(live/, command.name);
-      assert.match(command.description, /ask on either the flow or the edge wins/, command.name);
+      assert.match(command.description, /calls to (a )?workers?/, command.name);
+      assert.doesNotMatch(command.description, /either the flow or the edge/, command.name);
       assert.match(command.description, /required edge/, command.name);
       assert.match(command.description, /loops/, command.name);
       assert.match(command.description, /`trigger`/, command.name);

@@ -1,6 +1,7 @@
 import { flowOf, readExecutionAttentions, readExecutionBugs, readFlow, readFlowExecution } from "@powerloom/core/src/flows";
 import type { ExecutionAttention } from "@powerloom/core/src/models/ExecutionAttention";
 import { readFlowExecutionRuns } from "@powerloom/core/src/flowRuns";
+import { readCoordinationSignature } from "@powerloom/core/src/flowWorkerReads";
 import { flow, flowExecution, localItem } from "@powerloom/db";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "./db";
@@ -55,11 +56,11 @@ export async function getExecution(id: string, vault: string): Promise<Execution
 
   if (!execution) return null;
 
-  const [flow, runs, bugs] = await Promise.all([readFlow(db, execution.flowId, vault), readFlowExecutionRuns(db, id), readExecutionBugs(db, id)]);
+  const [flow, runs, bugs, coordinationSignature] = await Promise.all([readFlow(db, execution.flowId, vault), readFlowExecutionRuns(db, id), readExecutionBugs(db, id), readCoordinationSignature(db, id)]);
 
   const waitingTitle = await titleOfItem(db, execution.attention.waitingForItemId);
 
-  return { ...executionViewOf(execution, flow?.name ?? execution.flowId, runs, bugs), waitingTitle };
+  return { ...executionViewOf(execution, flow?.name ?? execution.flowId, runs, bugs), waitingTitle, coordinationSignature };
 }
 
 // The title of the item an execution waits for, for its card to name; null for none or one that is gone.

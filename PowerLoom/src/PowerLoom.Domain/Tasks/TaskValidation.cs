@@ -22,12 +22,19 @@ public static class TaskValidation
     private static readonly string[] UnmergedDrafts = ["pending", "created", "appended"];
     private static readonly KebabCaseNameTranslator Labels = new();
 
-    public static async Task<List<string>> ValidateAsync(PowerLoomDbContext db, LocalItem task, string agentId, IReadOnlyList<string> waitFor, bool webAccess, CancellationToken cancellation)
+    public static Task<List<string>> ValidateAsync(PowerLoomDbContext db, LocalItem task, string agentId, IReadOnlyList<string> waitFor, bool webAccess, CancellationToken cancellation)
+    {
+        return ValidateAsync(db, task, agentId, waitFor, webAccess, null, cancellation);
+    }
+
+    // `waivedExecution`: an Auto orchestrated flow's Coordinator is woken to resolve what waits in that execution (CoordinatorWake), so the
+    // execution's own items hold it neither as dependencies nor as items for a person.
+    public static async Task<List<string>> ValidateAsync(PowerLoomDbContext db, LocalItem task, string agentId, IReadOnlyList<string> waitFor, bool webAccess, string? waivedExecution, CancellationToken cancellation)
     {
         var reasons = WebAccessMissing(task, agentId, webAccess).Concat(waitFor.Where(key => !Known.Contains(key)).Select(key => $"Unknown blocker \"{key}\" in the agent's config")).ToList();
 
         reasons.AddRange(await AccessMissingAsync(db, task, cancellation));
-        reasons.AddRange(await DependenciesOpenAsync(db, task, cancellation));
+        reasons.AddRange(await DependenciesOpenAsync(db, task, waivedExecution, cancellation));
 
         // The waitFor checks are about the task's PBI; a task without one (e.g. a chat draft's tech-writer task) has
         // none to wait for.
@@ -35,18 +42,18 @@ public static class TaskValidation
             return reasons;
 
         foreach (var key in waitFor.Where(Known.Contains))
-            reasons.AddRange(await CheckAsync(db, key, agentId, task, webAccess, cancellation));
+            reasons.AddRange(await CheckAsync(db, key, agentId, task, webAccess, waivedExecution, cancellation));
 
         return reasons;
     }
 
-    private static Task<List<string>> CheckAsync(PowerLoomDbContext db, string key, string agentId, LocalItem task, bool webAccess, CancellationToken cancellation)
+    private static Task<List<string>> CheckAsync(PowerLoomDbContext db, string key, string agentId, LocalItem task, bool webAccess, string? waivedExecution, CancellationToken cancellation)
     {
         var pbiId = task.PbiId!.Value;
 
         return key switch
         {
-            HumanItems => OpenHumanItemsAsync(db, pbiId, cancellation),
+            HumanItems => OpenHumanItemsAsync(db, pbiId, waivedExecution, cancellation),
             LinkedDocuments => DocumentsWithoutContentAsync(db, pbiId, webAccess, cancellation),
             Drafts => UnmergedDraftsAsync(db, agentId, task.Vault, pbiId, cancellation),
             _ => OtherAgentsOpenTasksAsync(db, agentId, task, cancellation),
@@ -73,9 +80,9 @@ public static class TaskValidation
 
     // Always checked, not a waitFor box: the agent that created the task said what must close first, and a gated hand-off
     // how it must close (HandoffGates), so every start, a Re-run's too, passes the gate.
-    private static async Task<IEnumerable<string>> DependenciesOpenAsync(PowerLoomDbContext db, LocalItem task, CancellationToken cancellation)
+    private static async Task<IEnumerable<string>> DependenciesOpenAsync(PowerLoomDbContext db, LocalItem task, string? waivedExecution, CancellationToken cancellation)
     {
-        var open = await TaskDependencies.OpenDependenciesAsync(db, task, cancellation);
+        var open = await TaskDependencies.OpenDependenciesAsync(db, task, waivedExecution, cancellation);
         var refusals = await HandoffGates.RefusalsAsync(db, task, cancellation);
         var waiting = open.Count > 0 ? [$"Waiting for {string.Join(", ", open)}"] : new List<string>();
 
@@ -84,10 +91,10 @@ public static class TaskValidation
 
     // Findings are vault upkeep for the user, not PBI work, so they hold no agent (user decision 2026-10-02). Neither do fact
     // proposals (vault upkeep too) nor questions marked `blocking: false` (user decision 2026-11-20); a question without the mark holds.
-    private static async Task<List<string>> OpenHumanItemsAsync(PowerLoomDbContext db, int pbiId, CancellationToken cancellation)
+    private static async Task<List<string>> OpenHumanItemsAsync(PowerLoomDbContext db, int pbiId, string? waivedExecution, CancellationToken cancellation)
     {
         var ids = await db.Database
-            .SqlQuery<string>($"select id as \"Value\" from local_item where pbi_id = {pbiId} and assignee = {HumanTasks.Assignee} and kind <> {ItemKinds.Finding} and status in ('open', 'in-progress') and not (kind = {ItemKinds.Question} and (data->{ItemData.FactProposalKey} is not null or coalesce(data->'blocking' = 'false'::jsonb, false))) order by id")
+            .SqlQuery<string>($"select id as \"Value\" from local_item where pbi_id = {pbiId} and assignee = {HumanTasks.Assignee} and kind <> {ItemKinds.Finding} and status in ('open', 'in-progress') and not (kind = {ItemKinds.Question} and (data->{ItemData.FactProposalKey} is not null or coalesce(data->'blocking' = 'false'::jsonb, false))) and ({waivedExecution}::text is null or flow_execution_id is distinct from {waivedExecution}) order by id")
             .ToListAsync(cancellation);
 
         return ids.Count > 0 ? [$"Waiting for you: {string.Join(", ", ids)}"] : [];

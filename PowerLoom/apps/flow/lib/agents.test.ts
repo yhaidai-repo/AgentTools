@@ -14,6 +14,12 @@ describe("paletteAgentsOf", () => {
     assert.deepEqual(palette.map((entry) => [entry.id, entry.enabled]), [["planning", true], ["autotest", false]]);
   });
 
+  it("offers an agent whose task type is its own, such as the shipped coordinator", () => {
+    const palette = paletteAgentsOf([agent("coordinator", true, ["coordination"])]);
+
+    assert.deepEqual(palette.map((entry) => [entry.id, entry.handles]), [["coordinator", ["coordination"]]]);
+  });
+
   it("leaves out an agent that handles no task kind, which can never be a node, and keeps the others in order", () => {
     const palette = paletteAgentsOf([agent("planning", true), agent("records", true, []), agent("research", true), agent("autotest", false)]);
 

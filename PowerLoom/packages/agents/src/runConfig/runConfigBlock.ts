@@ -23,7 +23,7 @@ function loopLine(loop: RunConfigLoop): string {
 function approvalLine(config: RunConfig): string {
   return config.approval === "ask"
     ? "ask. A person approves before what follows starts: hand your output to a person for review (hand_off to person, item task, intent review, gate approve)."
-    : "auto. No review is required: don't hand one off, what follows starts without it.";
+    : "auto. No review is required: don't hand one off, what follows starts without it. A question with a suggested default is answered with it at once.";
 }
 
 function mustHandOffLine(config: RunConfig): string {

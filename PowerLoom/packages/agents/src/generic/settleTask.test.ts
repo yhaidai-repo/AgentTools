@@ -70,6 +70,24 @@ describe("decideSettlement", () => {
     assert.deepEqual(complete, { kind: "wait", ids: ["Q-1-006", "HT-1-007"], reason: "Waiting for what it asked" });
   });
 
+  it("waits for the approval of a flow's worker, even when the run handed work on or says complete", () => {
+    const waiting = { kind: "wait", ids: ["Q-1-006"], reason: "Waiting for your approval of an agent it wants to call" };
+
+    assert.deepEqual(decideSettlement(input({ handoffs: [ask("Q-1-006")], approvalWaits: ["Q-1-006"] })), waiting);
+    assert.deepEqual(decideSettlement(input({ handoffs: [carryOn("DT-1-002"), ask("Q-1-006")], approvalWaits: ["Q-1-006"] })), waiting);
+    assert.deepEqual(decideSettlement(input({ result: result("blocked"), approvalWaits: ["Q-1-006"] })), waiting);
+  });
+
+  it("keeps an approval question among what a budget stop or a writer waits for, and lets a writer's block stand", () => {
+    const budget = decideSettlement(input({ outcome: "budget-exceeded", approvalWaits: ["Q-1-006"] }));
+    const writer = decideSettlement(input({ writers: [{ kind: "waits", ids: ["Q-1-001"], reason: "The test waits for its blocking items" }], approvalWaits: ["Q-1-006"] }));
+    const blocked = decideSettlement(input({ writers: [{ kind: "blocked", reason: "A person settles it" }], approvalWaits: ["Q-1-006"] }));
+
+    assert.deepEqual(budget, { kind: "budget", dependsOn: ["Q-1-006"] });
+    assert.deepEqual(writer, { kind: "wait", ids: ["Q-1-001", "Q-1-006"], reason: "The test waits for its blocking items" });
+    assert.deepEqual(blocked, { kind: "block", reason: "A person settles it" });
+  });
+
   it("lets planning without a plan wait for the questions it handed to a person", () => {
     const settled = decideSettlement(input({ result: result("blocked", "Needs the cut-off"), handoffs: [ask("Q-1-006")] }));
 
@@ -229,7 +247,7 @@ describe("settleTask", () => {
     assert.deepEqual(calls, [{ action: "settle", taskId: "XT-26885-004", body: { kind: "wait", runId: 7, ids: ["Q-26885-001"], reason: "It lacks facts to go on" } }]);
   });
 
-  it("goes on with the assumption at once on an Auto flow: the question is answered and the task is released (KI-011)", async () => {
+  it("goes on with the assumption at once on an Auto flow: the question is answered and the task is released", async () => {
     const auto = { ...(TASK as object), data: { runConfig: { approval: "auto" } } } as never;
     const { deps, calls } = settlingDb(auto, { "Q-26885-001": "answered" });
 

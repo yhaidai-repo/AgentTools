@@ -1,4 +1,6 @@
 import { storedLoopsOf } from "@powerloom/core/src/flowLoops";
+import { entryNodeOf, permissionsOf } from "@powerloom/core/src/flowPermissions";
+import { flowKindOf } from "@powerloom/core/src/models/FlowKind";
 import type { FlowLoop } from "@powerloom/core/src/models/FlowLoop";
 import type { Area } from "@/models/Area";
 import type { DiagramCard } from "@/models/DiagramCard";
@@ -14,6 +16,8 @@ import { topologicalOrder } from "./stations";
 // steps, independent of the editor's saved positions. A step sits one column after the latest step that feeds it, so
 // steps that run in parallel stack in one column, each column centred on the tallest. The connections run as the canvas's
 // do (lib/diagramRoutes); the diagram grows only by what a loop's arc and chip, or a lane past the cards, reach beyond them.
+// An orchestrated flow has no order: its entry stands first, every other agent together in the column after it, and only the entry's
+// calls are drawn, dashed.
 
 export const CARD_WIDTH = 156;
 export const CARD_HEIGHT = 66;
@@ -32,6 +36,18 @@ export function diagramLayoutOf(definition: SavedDefinition): DiagramLayout {
 
 /** The node ids by column, left to right; within a column in the flow's run order. */
 export function diagramColumnsOf(definition: SavedDefinition): string[][] {
+  return flowKindOf(definition) === "orchestrated" ? permissionColumnsOf(definition) : orderColumnsOf(definition);
+}
+
+// The entry, then every other agent in one column: no worker comes after another.
+function permissionColumnsOf(definition: SavedDefinition): string[][] {
+  const [first, ...others] = topologicalOrder(definition);
+  const columns = [first === undefined ? [] : [first], others];
+
+  return columns.filter((column) => column.length > 0);
+}
+
+function orderColumnsOf(definition: SavedDefinition): string[][] {
   const order = topologicalOrder(definition);
   const columns = new Map<string, number>();
 
@@ -67,7 +83,18 @@ function cardsOf(definition: SavedDefinition): DiagramCard[] {
 function drawingOf(definition: SavedDefinition, cards: readonly DiagramCard[]): Pick<DiagramLayout, "connectors" | "loops"> {
   const areas = new Map(cards.map((card) => [card.nodeId, cardArea(card)]));
 
-  return { connectors: definition.edges.flatMap((edge) => connectorOf(edge, areas)), loops: storedLoopsOf(definition).flatMap((loop) => loopChipOf(loop, definition.edges, areas)) };
+  return { connectors: drawnEdgesOf(definition).flatMap((edge) => connectorOf(edge, areas)), loops: storedLoopsOf(definition).flatMap((loop) => loopChipOf(loop, definition.edges, areas)) };
+}
+
+// A fixed flow draws its edges as saved. An orchestrated flow draws what its entry may call, each as an optional call, as the canvas does.
+function drawnEdgesOf(definition: SavedDefinition): readonly SavedEdge[] {
+  if (flowKindOf(definition) !== "orchestrated") {
+    return definition.edges;
+  }
+
+  const entry = entryNodeOf(definition);
+
+  return entry === null ? [] : permissionsOf(definition, entry.id).map((permission): SavedEdge => ({ id: permission.edgeId, from: entry.id, to: permission.node.id, kind: "optional" }));
 }
 
 function connectorOf(edge: SavedEdge, areas: ReadonlyMap<string, Area>): DiagramConnector[] {

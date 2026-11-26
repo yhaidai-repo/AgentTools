@@ -2,11 +2,13 @@
 
 import { useEdgesState, useNodesState, type Connection, type NodeChange } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flowKindOf, type FlowKind } from "@powerloom/core/src/models/FlowKind";
 import { confirmDialog, noticeDialog } from "@powerloom/ui";
 import { deleteFlowAction, moveFlowAction, saveFlowAction } from "@/app/actions";
 import { NO_SETTINGS, sharedTriggerCount } from "@/lib/flowSettings";
 import { withEdgeKindToggled } from "@/lib/edgeKind";
 import { freeSpot } from "@/lib/nodePlacement";
+import { withEntry, withKind } from "@/lib/orchestration";
 import { grownFrames, LOAD_OVERLAP_TOLERANCE, resolveOverlaps } from "@/lib/overlaps";
 import { offFrameEdge } from "@/lib/frameEdge";
 import { newPipelinePosition } from "@/lib/pipelinePlacement";
@@ -22,6 +24,7 @@ import {
   frameAfterSave,
   frameRects,
   isDirty,
+  isOrchestratedEntry,
   isPipeline,
   localPosition,
   newPipeline,
@@ -30,6 +33,7 @@ import {
   pipelineOf,
   renamePipeline,
   revertPipeline,
+  savedKindOf,
   snapshotOf,
   withoutPipeline,
 } from "@/lib/workspace";
@@ -71,7 +75,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
   const lastSizes = useRef<Map<string, Size> | null>(null);
 
   const views = useMemo(
-    () => new Map(Object.entries(pipelines).map(([id, state]) => [id, viewOf(id, state, sharedTriggerCount(state.settings.trigger, otherSettings(pipelines, id)), isDirty(state.saved, state.name, pipelineDefinition(id, nodes, edges, state.frame), state.settings), collapsed.has(id), childrenOf(nodes, id).length, running.get(id) ?? null, hasSelectedNode(nodes, id))])),
+    () => new Map(Object.entries(pipelines).map(([id, state]) => [id, viewOf(id, state, sharedTriggerCount(state.settings.trigger, otherSettings(pipelines, id)), isDirty(state.saved, state.name, pipelineDefinition(id, nodes, edges, state.frame), state.settings), collapsed.has(id), childrenOf(nodes, id).length, running.get(id) ?? null, hasSelectedNode(nodes, id), flowKindOf({ kind: savedKindOf(nodes, id) }))])),
     [pipelines, nodes, edges, collapsed, running],
   );
 
@@ -279,10 +283,12 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     const source = nodes.find((node) => node.id === connection.source);
     const target = nodes.find((node) => node.id === connection.target);
 
-    return source !== undefined && target !== undefined && source.id !== target.id && pipelineOf(source) === pipelineOf(target);
+    return source !== undefined && target !== undefined && source.id !== target.id && pipelineOf(source) === pipelineOf(target) && !isOrchestratedEntry(nodes, target.id);
   };
 
-  const toggleEdgeKind = (id: string) => setEdges((current) => withEdgeKindToggled(current, id));
+  const toggleEdgeKind = (id: string) => setEdges((current) => withEdgeKindToggled(current, id, nodes));
+  const setKind = (id: string, kind: FlowKind) => setNodes((current) => withKind(current, id, kind));
+  const markEntry = (id: string, nodeId: string) => setNodes((current) => withEntry(current, id, nodeId));
 
   const moved = async (node: CanvasNode) => {
     const state = pipelines[node.id];
@@ -294,7 +300,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     await persistPosition(node.id, flowPositionOf(node.position, state.frame));
   };
 
-  const actions = { rename: (id: string, name: string) => patch(id, { name }), setSettings: (id: string, changes: Partial<FlowSettings>) => setPipelines((current) => (current[id] ? { ...current, [id]: { ...current[id], settings: { ...current[id].settings, ...changes } } } : current)), save, revert, remove, addPipeline, addAgent, connect, isValidConnection, toggleEdgeKind, moved };
+  const actions = { rename: (id: string, name: string) => patch(id, { name }), setSettings: (id: string, changes: Partial<FlowSettings>) => setPipelines((current) => (current[id] ? { ...current, [id]: { ...current[id], settings: { ...current[id].settings, ...changes } } } : current)), save, revert, remove, addPipeline, addAgent, connect, isValidConnection, toggleEdgeKind, setKind, markEntry, moved };
 
   return { nodes, edges, setNodes, setEdges, onNodesChange, onEdgesChange, views, actions };
 }
@@ -312,8 +318,8 @@ function openedState(flow: WorkspaceFlow, definition: ReturnType<typeof pipeline
   return { name: flow.name, settings: flow.settings, saved: snapshotOf(flow.name, definition, flow.settings), version: flow.version, savedAt: flow.updatedAt, problems: [], busy: false, frame };
 }
 
-function viewOf(id: string, state: PipelineState, sharedTrigger: number, dirty: boolean, collapsed: boolean, agentCount: number, running: RunningExecution | null, selected: boolean): PipelineView {
-  return { id, name: state.name, settings: state.settings, sharedTrigger, saved: state.saved !== null, dirty, busy: state.busy, problems: state.problems, collapsed, agentCount, runningExecutionId: running?.id ?? null, running, selected };
+function viewOf(id: string, state: PipelineState, sharedTrigger: number, dirty: boolean, collapsed: boolean, agentCount: number, running: RunningExecution | null, selected: boolean, kind: FlowKind): PipelineView {
+  return { id, name: state.name, settings: state.settings, kind, sharedTrigger, saved: state.saved !== null, dirty, busy: state.busy, problems: state.problems, collapsed, agentCount, runningExecutionId: running?.id ?? null, running, selected };
 }
 
 // The other pipelines' saved settings: a flow that was never saved starts nothing yet.

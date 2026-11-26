@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { permissionsOf } from "./flowPermissions";
+import { isWorkerNode, permissionsOf, workerNodeIdsOf } from "./flowPermissions";
 import type { ApprovalMode } from "./models/ApprovalMode";
-import { flowDefinitionProblems, type FlowAgentNode, type FlowDefinition, type FlowEdge } from "./models/FlowDefinition";
+import { flowApprovalOf, flowDefinitionProblems, type FlowAgentNode, type FlowDefinition, type FlowEdge } from "./models/FlowDefinition";
 
 const at = { x: 0, y: 0 };
 const coordinate: FlowAgentNode = { id: "coordinate", type: "agent", agent: "coordinator", kind: "coordination", title: "Coordinate", position: at, entry: true };
@@ -18,8 +18,8 @@ const orchestrated: FlowDefinition = {
   approval: "auto",
   nodes: [build, review, scout, audit, coordinate],
   edges: [
-    { id: "e1", from: "coordinate", to: "build", kind: "required", maxCalls: 7, mode: "task", approval: "auto" },
-    { id: "e2", from: "coordinate", to: "review", kind: "optional", maxCalls: 1, mode: "live", approval: "ask" },
+    { id: "e1", from: "coordinate", to: "build", kind: "required", maxCalls: 7, mode: "task" },
+    { id: "e2", from: "coordinate", to: "review", kind: "optional", maxCalls: 1, mode: "live" },
     { id: "e3", from: "coordinate", to: "scout", kind: "optional" },
     { id: "e4", from: "review", to: "build", kind: "required" },
   ],
@@ -29,38 +29,48 @@ function flow(edges: FlowEdge[], approval?: ApprovalMode, nodes: FlowAgentNode[]
   return { kind: "orchestrated", nodes, edges, ...(approval ? { approval } : {}) };
 }
 
+describe("isWorkerNode", () => {
+  it("is every node of an orchestrated flow but its entry, whether or not an edge reaches it", () => {
+    assert.deepEqual(workerNodeIdsOf(orchestrated), ["build", "review", "scout", "audit"]);
+    assert.equal(isWorkerNode(orchestrated, "coordinate"), false);
+  });
+
+  it("is no node of a fixed flow, or of an orchestrated one without exactly one entry", () => {
+    assert.deepEqual(workerNodeIdsOf({ ...orchestrated, kind: "fixed" }), []);
+    assert.deepEqual(workerNodeIdsOf(flow([], "auto", [build, review])), []);
+  });
+});
+
 describe("permissionsOf", () => {
   it("gives the entry one permission per edge out of it, in edge order, each with its own limits", () => {
     assert.deepEqual(flowDefinitionProblems(orchestrated), []);
     assert.deepEqual(permissionsOf(orchestrated, "coordinate"), [
-      { edgeId: "e1", node: build, maxCalls: 7, mode: "task", approval: "auto" },
-      { edgeId: "e2", node: review, maxCalls: 1, mode: "live", approval: "ask" },
-      { edgeId: "e3", node: scout, maxCalls: 5, mode: "live", approval: "auto" },
+      { edgeId: "e1", node: build, maxCalls: 7, mode: "task" },
+      { edgeId: "e2", node: review, maxCalls: 1, mode: "live" },
+      { edgeId: "e3", node: scout, maxCalls: 5, mode: "live" },
     ]);
   });
 
-  it("fills in what an edge leaves out: 5 messages per Coordinator run, a live session and the flow's approval, ask when the flow has none", () => {
+  it("fills in what an edge leaves out: 5 messages per Coordinator run and a live session", () => {
     const plain: FlowEdge = { id: "e1", from: "coordinate", to: "build", kind: "optional" };
 
-    assert.deepEqual(permissionsOf(flow([plain]), "coordinate"), [{ edgeId: "e1", node: build, maxCalls: 5, mode: "live", approval: "ask" }]);
-    assert.deepEqual(permissionsOf(flow([plain], "ask"), "coordinate"), [{ edgeId: "e1", node: build, maxCalls: 5, mode: "live", approval: "ask" }]);
-    assert.deepEqual(permissionsOf(flow([plain], "auto"), "coordinate"), [{ edgeId: "e1", node: build, maxCalls: 5, mode: "live", approval: "auto" }]);
+    assert.deepEqual(permissionsOf(flow([plain]), "coordinate"), [{ edgeId: "e1", node: build, maxCalls: 5, mode: "live" }]);
   });
 
   it("keeps edges apart that lead to the same worker, or to workers of the same kind, with equal settings", () => {
     const buildAgain: FlowAgentNode = { ...build, id: "build-2", title: "Build again" };
     const edges: FlowEdge[] = [
-      { id: "a", from: "coordinate", to: "build", kind: "optional", maxCalls: 3, mode: "task", approval: "auto" },
-      { id: "b", from: "coordinate", to: "build", kind: "optional", maxCalls: 3, mode: "task", approval: "auto" },
-      { id: "c", from: "coordinate", to: "build-2", kind: "optional", maxCalls: 3, mode: "task", approval: "auto" },
+      { id: "a", from: "coordinate", to: "build", kind: "optional", maxCalls: 3, mode: "task" },
+      { id: "b", from: "coordinate", to: "build", kind: "optional", maxCalls: 3, mode: "task" },
+      { id: "c", from: "coordinate", to: "build-2", kind: "optional", maxCalls: 3, mode: "task" },
     ];
     const twice = flow(edges, "auto", [coordinate, build, buildAgain]);
 
     assert.deepEqual(flowDefinitionProblems(twice), []);
     assert.deepEqual(permissionsOf(twice, "coordinate"), [
-      { edgeId: "a", node: build, maxCalls: 3, mode: "task", approval: "auto" },
-      { edgeId: "b", node: build, maxCalls: 3, mode: "task", approval: "auto" },
-      { edgeId: "c", node: buildAgain, maxCalls: 3, mode: "task", approval: "auto" },
+      { edgeId: "a", node: build, maxCalls: 3, mode: "task" },
+      { edgeId: "b", node: build, maxCalls: 3, mode: "task" },
+      { edgeId: "c", node: buildAgain, maxCalls: 3, mode: "task" },
     ]);
   });
 
@@ -93,35 +103,10 @@ describe("permissionsOf", () => {
     assert.deepEqual(permissionsOf(backIntoEntry, "review"), []);
   });
 
-  it("asks when the flow or the edge asks and is auto only when both are, an edge without its own taking the flow's and a flow without one asking", () => {
-    const levels = [undefined, "ask", "auto"] as const;
-    const effective = levels.flatMap((flowApproval) => levels.map((edgeApproval) => {
-      const edge: FlowEdge = { id: "e1", from: "coordinate", to: "build", kind: "optional", ...(edgeApproval ? { approval: edgeApproval } : {}) };
-
-      return [flowApproval ?? "none", edgeApproval ?? "inherited", permissionsOf(flow([edge], flowApproval), "coordinate")[0]?.approval];
-    }));
-
-    assert.deepEqual(effective, [
-      ["none", "inherited", "ask"],
-      ["none", "ask", "ask"],
-      ["none", "auto", "ask"],
-      ["ask", "inherited", "ask"],
-      ["ask", "ask", "ask"],
-      ["ask", "auto", "ask"],
-      ["auto", "inherited", "auto"],
-      ["auto", "ask", "ask"],
-      ["auto", "auto", "auto"],
-    ]);
-  });
-
-  it("lets no node's own approval, kept only for flows saved with it, turn an ask into an auto", () => {
+  it("gives the flow one mode for every call, ask when it has none, whatever a node still holds", () => {
     const autoNodes: FlowAgentNode[] = [{ ...coordinate, approval: "auto" }, { ...build, approval: "auto" }];
-    const inherited: FlowEdge = { id: "e1", from: "coordinate", to: "build", kind: "optional" };
-    const asking: FlowEdge = { ...inherited, approval: "ask" };
 
-    assert.equal(permissionsOf(flow([inherited], undefined, autoNodes), "coordinate")[0]?.approval, "ask");
-    assert.equal(permissionsOf(flow([inherited], "ask", autoNodes), "coordinate")[0]?.approval, "ask");
-    assert.equal(permissionsOf(flow([asking], "auto", autoNodes), "coordinate")[0]?.approval, "ask");
+    assert.deepEqual([undefined, "ask" as const, "auto" as const].map((approval) => flowApprovalOf(flow([], approval, autoNodes))), ["ask", "ask", "auto"]);
   });
 
   it("grants nothing in a fixed flow, one saved without a kind or one of an unknown kind, even from a node marked as the entry", () => {

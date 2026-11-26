@@ -53,7 +53,7 @@ async function refusalFor(deps: AgentDeps, access: DevHubAccess, context: Outsid
   for (const unpushed of branches) {
     const risky = await deps.repoCache.buildFileChanges(unpushed.repo, unpushed.base, unpushed.sha);
 
-    if (risky.length > 0 && !(await isBuildApproved(deps.db, context.vault, unpushed.repo.name, unpushed.sha))) {
+    if (risky.length > 0 && !(await isBuildApproved(deps.db, context.vault, unpushed.repo.name, unpushed.sha, context.taskId))) {
       return refused(await needsApproval(deps, context, unpushed, risky));
     }
   }

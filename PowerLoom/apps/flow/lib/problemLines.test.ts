@@ -60,6 +60,16 @@ describe("saveRefusalOf", () => {
     assert.deepEqual(saveRefusalOf('Vault work already has a flow named "Loop".', cards).notice, 'Vault work already has a flow named "Loop".');
   });
 
+  it("keeps a problem about an orchestrated flow's entry on the pipeline, naming the cards", () => {
+    const missing = "An orchestrated flow needs an entry node (its Coordinator): mark one node as the entry.";
+    const into = 'Edge "e3" leads into the entry node "agent-1"; nothing calls the entry of an orchestrated flow.';
+    const two = 'An orchestrated flow has exactly one entry node, but 2 are marked: "agent-1", "agent-2".';
+
+    assert.deepEqual(saveRefusalOf(missing, cards), { problems: [missing], notice: null });
+    assert.deepEqual(saveRefusalOf(into, cards).problems, ['A connection leads into the entry node "Developer (planning)"; nothing calls the entry of an orchestrated flow.']);
+    assert.deepEqual(saveRefusalOf(two, cards).problems, ['An orchestrated flow has exactly one entry node, but 2 are marked: "Developer (planning)", "Reviewer (review)".']);
+  });
+
   it("shows a list of validation problems on the pipeline", () => {
     assert.deepEqual(saveRefusalOf("✖ Name is required\n✖ Node id \"a\" is used twice.", cards), { problems: ["Name is required", 'Node id "a" is used twice.'], notice: null });
   });

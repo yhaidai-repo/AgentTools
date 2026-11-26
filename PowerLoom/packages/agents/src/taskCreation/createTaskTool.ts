@@ -6,10 +6,11 @@ import { evidenceProblems } from "../evidence/evidenceProblems";
 import type { ReadLog } from "../evidence/ReadLog";
 import { missingQueryProblem, reasonInput } from "../humanTasks/humanTaskTool";
 import { normalizeNotePath, notePathProblem } from "../techWriter/notePaths";
-import { noteCreatedTask } from "./noteCreatedTask";
+import { noteCheckedTask } from "./noteCheckedTask";
 import type { CreatedTask } from "./models/CreatedTask";
 import type { TaskCreationLimits } from "./models/TaskCreationLimits";
 import type { TaskTarget } from "./models/TaskTarget";
+import type { WorkerCallGuard } from "./models/WorkerCallGuard";
 import { USER, allowedTargets, assigneeProblems, targetOf } from "./taskTargets";
 import { loopProblems, type LoopGuard } from "./loopProblems";
 
@@ -34,7 +35,7 @@ type Input = z.infer<z.ZodObject<ReturnType<typeof inputShape>>>;
 // Plain task creation (chaining v2): work for another agent, among the task types the agent's config lets it create; any
 // agent that handles the type takes it. Nothing waits for it: handing work on, to an agent or a person, is hand_off's
 // (user decision 2026-10-28). Tasks are only noted here; the run's commit writes them.
-export function createTaskTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard): ToolDefinition<any> {
+export function createTaskTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard, workerGuard?: WorkerCallGuard): ToolDefinition<any> {
   const targets = allowedTargets(canAssign);
 
   return defineTool({
@@ -47,7 +48,7 @@ export function createTaskTool(canAssign: string[], tasks: CreatedTask[], guard:
 
       const problems = [...assigneeProblems(task.assignee, targets), ...taskProblems(task, tasks, readLog, limits), ...await loopProblems(task, tasks, loopGuard)];
 
-      return noteCreatedTask(task, problems, tasks, guard);
+      return noteCheckedTask(task, problems, tasks, guard, workerGuard);
     },
     replayOnResume: true,
   });

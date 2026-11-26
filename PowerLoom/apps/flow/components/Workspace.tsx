@@ -154,6 +154,8 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, vault, focusFlo
   const headerActions: PipelineActions = {
     rename: graph.actions.rename,
     setSettings: graph.actions.setSettings,
+    setKind: graph.actions.setKind,
+    markEntry: graph.actions.markEntry,
     save: graph.actions.save,
     revert: graph.actions.revert,
     run: runPipeline,

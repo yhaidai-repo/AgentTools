@@ -1,5 +1,7 @@
 import type { ChoiceGroup, Chosen } from "@powerloom/ui";
+import { isWorkerNode } from "@powerloom/core/src/flowPermissions";
 import type { FlowDefinition } from "@powerloom/core/src/models/FlowDefinition";
+import { flowKindOf } from "@powerloom/core/src/models/FlowKind";
 import type { ActionsOffered } from "@/models/ActionsOffered";
 import type { PickStep } from "@/models/PickStep";
 import type { RerunPlan } from "@/models/RerunPlan";
@@ -35,8 +37,13 @@ export function stepNamesOf(view: ExecutionView, labels: ReadonlyMap<string, str
   return ordered.map((step, index) => ({ nodeId: step.nodeId, name: names.filter((name) => name === names[index]).length > 1 ? `${names[index]} (${step.kind})` : names[index], step }));
 }
 
-/** The steps after `nodeIds` (their callees, and theirs in turn), in the order the flow runs them, not counting `nodeIds` themselves. */
+/** The steps after `nodeIds` (their callees, and theirs in turn), in the order the flow runs them, not counting `nodeIds` themselves; none in an orchestrated flow. */
 export function followingOf(definition: FlowDefinition, nodeIds: readonly string[], names: readonly StepName[]): StepName[] {
+  // An orchestrated flow's edges are what its entry may call: no step follows another.
+  if (flowKindOf(definition) === "orchestrated") {
+    return [];
+  }
+
   const reached = new Set<string>();
   const queue = [...nodeIds];
 
@@ -64,7 +71,8 @@ export function rerunPlanOf(view: ExecutionView, labels: ReadonlyMap<string, str
     return { kind: "pick", steps: named.filter(({ step }) => step.itemId !== null).map(({ nodeId, name, step }) => pickStepOf({ nodeId, name }, step, followingOf(view.definition, [nodeId], names))) };
   }
 
-  const deleted = named.find(({ step }) => step.status === "deleted");
+  // A worker's deleted task doesn't stop the execution from carrying on (the backend's FlowRerunSteps).
+  const deleted = named.find(({ step }) => step.status === "deleted" && !isWorkerNode(view.definition, step.nodeId));
 
   if (deleted) {
     return { kind: "refused", reason: `${deleted.name} (${deleted.step.itemId}) was deleted, so ${view.id} can't carry on; start it over instead.` };
@@ -136,8 +144,21 @@ export function isStartOver(chosen: Chosen): boolean {
   return chosen[HOW]?.[0] === START_OVER;
 }
 
+// A fixed flow's steps in the order it runs them; an orchestrated flow's entry and whom it may call.
+function flowStepsText(view: ExecutionView, labels: ReadonlyMap<string, string>): string {
+  const names = stepNamesOf(view, labels).map((step) => step.name);
+
+  if (flowKindOf(view.definition) !== "orchestrated") {
+    return names.join(" → ");
+  }
+
+  const [entry, ...workers] = names;
+
+  return workers.length === 0 ? entry : `${entry} first, which may call ${workers.join(", ")}`;
+}
+
 export function startOverMessage(view: ExecutionView, labels: ReadonlyMap<string, string>): string {
-  const steps = stepNamesOf(view, labels).map((step) => step.name).join(" → ");
+  const steps = flowStepsText(view, labels);
   const cancels = view.status === "running" ? ` ${view.id} is running: it is cancelled first.` : "";
   const copies = view.target.kind === "task" ? " The task is copied for the new execution." : "";
 

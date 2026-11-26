@@ -11,6 +11,8 @@ export const HAND_ON_SOURCE = "Task types it may hand on";
 export const AGENT_SESSION_SOURCE = "Agents it may start";
 export const READ_AZURE_SOURCE = "Read Azure";
 export const COMMANDS_SOURCE = "PowerLoom commands";
+/** No Config switch: the entry of an Auto orchestrated flow gets it from the flow (user decision 2026-11-26). */
+export const AUTO_COORDINATION_SOURCE = "Coordinator of an Auto flow";
 
 export function grantSource(agent: AgentDefinition, key: string): string {
   return agent.integrationSpecs?.find((spec) => spec.key === key)?.label ?? key;

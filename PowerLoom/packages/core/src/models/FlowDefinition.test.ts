@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { agentNodesOf, flowDefinitionProblems, flowDefinitionSchema, isOptionalOnly, startNodesOf, type FlowDefinition } from "./FlowDefinition";
+import { agentNodesOf, flowApprovalOf, flowDefinitionProblems, flowDefinitionSchema, isOptionalOnly, startNodesOf, type FlowDefinition } from "./FlowDefinition";
 import { flowKindOf } from "./FlowKind";
 
 const plan = { id: "plan", type: "agent", agent: "planner", kind: "planning", title: "{kind} for {flow}", position: { x: 320, y: 80 } } as const;
@@ -114,8 +114,8 @@ function orchestrated(edges: FlowDefinition["edges"], nodes: FlowDefinition["nod
 describe("an orchestrated flow definition", () => {
   it("keeps its kind, its entry and each edge's limits through the schema, and adds none to a flow without them", () => {
     const definition = orchestrated([
-      { id: "e1", from: "coordinate", to: "plan", kind: "optional", maxCalls: 1, mode: "live", approval: "ask" },
-      { id: "e2", from: "coordinate", to: "build", kind: "optional", maxCalls: 7, mode: "task", approval: "auto" },
+      { id: "e1", from: "coordinate", to: "plan", kind: "optional", maxCalls: 1, mode: "live" },
+      { id: "e2", from: "coordinate", to: "build", kind: "optional", maxCalls: 7, mode: "task" },
       { id: "e3", from: "coordinate", to: "build", kind: "required" },
     ]);
     const fixed = flow([{ id: "e1", from: "plan", to: "build", kind: "required" }]);
@@ -158,12 +158,11 @@ describe("an orchestrated flow definition", () => {
     assert.deepEqual(startNodesOf(flow([], [plan, build, coordinate])).map((node) => node.id), ["plan", "build", "coordinate"]);
   });
 
-  it("refuses an unknown kind, edge mode or edge approval, and call limits that aren't a whole number from 1 to the API's int32 maximum", () => {
+  it("refuses an unknown kind or edge mode, and call limits that aren't a whole number from 1 to the API's int32 maximum", () => {
     const accepts = (settings: Partial<FlowDefinition["edges"][number]>) => flowDefinitionSchema.safeParse(orchestrated([{ id: "e1", from: "coordinate", to: "plan", kind: "optional", ...settings }])).success;
 
     assert.equal(flowDefinitionSchema.safeParse({ ...orchestrated([]), kind: "parallel" }).success, false);
     assert.equal(accepts({ mode: "batch" as "live" }), false);
-    assert.equal(accepts({ approval: "never" as "ask" }), false);
     assert.deepEqual([0, -1, 1.5, 2_147_483_648].map((maxCalls) => accepts({ maxCalls })), [false, false, false, false]);
     assert.deepEqual([1, 7, 2_147_483_647].map((maxCalls) => accepts({ maxCalls })), [true, true, true]);
   });
@@ -192,14 +191,27 @@ describe("a stored definition read back", () => {
     assert.deepEqual([flowDefinitionProblems(omitted), flowDefinitionProblems(explicit)], [[], []]);
   });
 
+  it("reads a definition whose edges were saved with an approval, dropping it, so the flow's mode alone is left", () => {
+    const edges = [
+      { id: "e1", from: "coordinate", to: "plan", kind: "optional" },
+      { id: "e2", from: "coordinate", to: "build", kind: "optional" },
+    ];
+    const earlier = { kind: "orchestrated", approval: "auto", nodes: [plan, build, coordinate], edges: [{ ...edges[0], approval: "ask" }, { ...edges[1], approval: "anything" }] };
+
+    const definition = flowDefinitionSchema.parse(earlier);
+
+    assert.deepEqual(definition, { ...earlier, edges });
+    assert.equal(flowApprovalOf(definition), "auto");
+  });
+
   it("reads an orchestrated snapshot twice with every edge kept apart, equal limits included, and no default written in", () => {
     const stored = {
       kind: "orchestrated",
       nodes: [plan, build, { ...build, id: "review" }, coordinate],
       edges: [
-        { id: "e1", from: "coordinate", to: "plan", kind: "optional", maxCalls: 1, mode: "live", approval: "ask" },
-        { id: "e2", from: "coordinate", to: "build", kind: "optional", maxCalls: 7, mode: "task", approval: "auto" },
-        { id: "e3", from: "coordinate", to: "review", kind: "optional", maxCalls: 7, mode: "task", approval: "auto" },
+        { id: "e1", from: "coordinate", to: "plan", kind: "optional", maxCalls: 1, mode: "live" },
+        { id: "e2", from: "coordinate", to: "build", kind: "optional", maxCalls: 7, mode: "task" },
+        { id: "e3", from: "coordinate", to: "review", kind: "optional", maxCalls: 7, mode: "task" },
         { id: "e4", from: "coordinate", to: "review", kind: "required" },
       ],
       approval: "auto",

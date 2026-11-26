@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { azureTokenAnswer, type ParallelSlotStatus, type SessionSlot } from "@powerloom/agents";
+import { azureTokenAnswer, SessionRunStops, type ParallelSlotStatus, type SessionSlot } from "@powerloom/agents";
 import type { AgentRunJob } from "@powerloom/core";
 import type { AzureUserLogin } from "@powerloom/azure";
 import type { DevHubCheck } from "@powerloom/devhub";
@@ -14,7 +14,8 @@ const NO_CODEX = "Codex isn't set up in this agent-runner: CODEX_HOME is not set
 // the running tasks). Up to `maxParallelRuns` tasks at a time (Settings → Agents → Parallel runs, read at every start and
 // every answer, so a change counts at once; RUNNER_MAX_PARALLEL_RUNS is the default, 1 without it); PowerLoom asks
 // again later. `POST /runs/stop {taskId}` → 202 and that task's run stops (keeping what it has), or 409 when that task
-// isn't running here. `POST /sql/test {connectionString}` → 200 {ok, message}: Settings' Read SQL test,
+// isn't running here. `POST /sessions/stop {runId}` → 202 and that agent session's worker run stops alone (the run that asked
+// carries on), or 409 when it isn't working here. `POST /sql/test {connectionString}` → 200 {ok, message}: Settings' Read SQL test,
 // signed in through the agents' own SQL driver, also while a run is in progress. `POST /devhub/test {url, token}` →
 // 200 {ok, message}: Settings' DevHub test, from the container the agents' DevHub calls come from. `/azure/login/*`: the user's own
 // device-code sign-in for Azure (start, status, sign out); the runner keeps the token cache. `GET /azure/token`: the `az` shim's
@@ -23,6 +24,8 @@ const NO_CODEX = "Codex isn't set up in this agent-runner: CODEX_HOME is not set
 // `GET /health` for PowerLoom's health check and Docker's: `runningTasks` and `maxParallelRuns` (the slots), `running`
 // the first of them for older readers.
 export class RunnerServer {
+  /** The agent session workers working here now: Cancel stops one of them without its caller. */
+  readonly sessionRunStops = new SessionRunStops();
   private readonly running = new Map<string, RunningJob>();
   /** Slots lent to agent sessions (a worker's sub-run while its caller waits): they count against the parallel runs like a task. */
   private sessionRuns = 0;
@@ -122,6 +125,12 @@ export class RunnerServer {
 
     if (request.method === "POST" && request.url === "/runs/stop") {
       await this.stop(request, response);
+      return;
+    }
+
+    if (request.method === "POST" && request.url === "/sessions/stop") {
+      await this.stopSession(request, response);
+
       return;
     }
 
@@ -332,6 +341,24 @@ export class RunnerServer {
     }
     running.stopper.abort();
     answer(response, 202, { taskId: body.taskId });
+  }
+
+  private async stopSession(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const body = (await readBody(request)) as { runId?: unknown } | null;
+
+    if (typeof body?.runId !== "number") {
+      answer(response, 400, { error: "expected {runId}" });
+
+      return;
+    }
+
+    if (!this.sessionRunStops.stop(body.runId)) {
+      answer(response, 409, { error: `RUN-${body.runId} isn't an agent session working here` });
+
+      return;
+    }
+
+    answer(response, 202, { runId: body.runId });
   }
 
   private async setMaintenance(request: IncomingMessage, response: ServerResponse): Promise<void> {

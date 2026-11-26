@@ -10,9 +10,14 @@ export const EXECUTION_BUDGET_TOOL = "execution_budget";
 const UNKNOWN_SLOTS = "this runner doesn't report its parallel slots";
 
 // Coordinator tools: a Config grant of its own, apart from the agents a run may start and from any skill. Only an agent whose
-// Config switches it on gets them, and only then are their sources built. They read; the runtime keeps enforcing every limit.
+// Config switches it on gets them, and only then are their sources built.
+export function hasCoordinatorTools(agent: AgentDefinition): boolean {
+  return agent.capabilities.integrations?.[COORDINATOR_TOOLS_INTEGRATION] === true;
+}
+
+// The grant's reading tool (its recording tools: createCoordinationRecordTools). It reads; the runtime keeps enforcing every limit.
 export function createCoordinatorTools(agent: AgentDefinition, sources: () => CoordinatorSources): ToolDefinition<any>[] {
-  if (agent.capabilities.integrations?.[COORDINATOR_TOOLS_INTEGRATION] !== true) {
+  if (!hasCoordinatorTools(agent)) {
     return [];
   }
 

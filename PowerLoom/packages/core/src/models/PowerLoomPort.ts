@@ -42,6 +42,8 @@ export interface PowerLoomPort extends PbiWorkPort, TaskWorkPort, ReviewWorkPort
   rerunTask(adoId: number | null, itemId: string, startOver: boolean): Promise<Outcome<string>>;
   // Stops the agent task's run in progress; the run keeps what it has and the task is blocked until it is Re-run.
   stopTask(itemId: string): Promise<Outcome<string>>;
+  // Stops one agent session's worker run; the run that asked keeps going and sees the session stopped.
+  stopSessionRun(runId: number): Promise<Outcome<number>>;
   // Soft-deletes a question or task.
   deleteItem(adoId: number | null, itemId: string): Promise<Outcome<string>>;
   // Files a bug under a PBI as a PowerLoom work item of type Bug and publishes the New bug event (no Management task).

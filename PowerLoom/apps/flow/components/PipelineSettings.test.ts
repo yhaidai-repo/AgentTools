@@ -4,6 +4,7 @@ import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PipelineView } from "@/models/PipelineView";
+import { KindSwitch } from "./KindSwitch";
 import { PipelineContext } from "./PipelineContext";
 import { PipelineSettings } from "./PipelineSettings";
 
@@ -13,10 +14,28 @@ Object.assign(globalThis, { React });
 const actions = {} as PipelineActions;
 
 function view(changes: Partial<PipelineView>): PipelineView {
-  return { id: "FL-001", name: "F", settings: { trigger: null, approval: "ask", triggerFilter: null, description: "" }, sharedTrigger: 0, saved: true, dirty: false, busy: false, problems: [], collapsed: false, agentCount: 1, runningExecutionId: null, running: null, selected: false, ...changes };
+  return { id: "FL-001", name: "F", settings: { trigger: null, approval: "ask", triggerFilter: null, description: "" }, kind: "fixed", sharedTrigger: 0, saved: true, dirty: false, busy: false, problems: [], collapsed: false, agentCount: 1, runningExecutionId: null, running: null, selected: false, ...changes };
 }
 
 const render = (changes: Partial<PipelineView>) => renderToStaticMarkup(createElement(PipelineSettings, { view: view(changes), actions }));
+
+describe("a pipeline header's kind", () => {
+  const renderKind = (changes: Partial<PipelineView>) => renderToStaticMarkup(createElement(KindSwitch, { view: view(changes), actions }));
+
+  it("keeps a fixed flow's switch with the header's hidden controls", () => {
+    const html = renderKind({});
+
+    assert.match(html, /class="approval-switch nodrag reveal" role="group" aria-label="Flow kind"/);
+    assert.match(html, /class="approval-option active" aria-pressed="true">Fixed</);
+  });
+
+  it("always shows an orchestrated flow's, and disables it while the flow saves", () => {
+    const html = renderKind({ kind: "orchestrated", busy: true });
+
+    assert.match(html, /class="approval-switch nodrag" role="group"/);
+    assert.match(html, /class="approval-option active" aria-pressed="true" disabled="">Orchestrated</);
+  });
+});
 
 describe("a pipeline header's trigger and approval", () => {
   it("shows a muted trigger icon named Manual while the flow runs by hand only, and the Ask | Auto switch on Ask", () => {

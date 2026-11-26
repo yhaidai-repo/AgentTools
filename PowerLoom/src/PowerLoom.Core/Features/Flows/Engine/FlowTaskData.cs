@@ -25,7 +25,9 @@ public static class FlowTaskData
     public const string ReadsReview = "readsReview";
     public const string StartedOverFrom = "startedOverFrom";
 
-    private static readonly string[] MarkerKeys = [NodeId, FlowId, FlowVersion, Key, Round, ReadsReview, StartedOverFrom];
+    // The task's coordination record and wake-up marks belong to the execution that wrote them, so a claim drops them with that execution's
+    // markers.
+    private static readonly string[] MarkerKeys = [NodeId, FlowId, FlowVersion, Key, Round, ReadsReview, StartedOverFrom, ItemData.CoordinationKey, ItemData.CoordinatorSeenKey, ItemData.CoordinatorWakesKey, ItemData.CoordinatorEntryWakesKey];
 
     private const int TitleMax = 120;
     private const string CustomPrefix = "XT";

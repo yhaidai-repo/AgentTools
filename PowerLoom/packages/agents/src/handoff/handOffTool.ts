@@ -12,7 +12,8 @@ import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { TaskCreationLimits } from "../taskCreation/models/TaskCreationLimits";
 import type { TaskTarget } from "../taskCreation/models/TaskTarget";
 import { loopProblems, type LoopGuard } from "../taskCreation/loopProblems";
-import { noteCreatedTask } from "../taskCreation/noteCreatedTask";
+import { noteCheckedTask } from "../taskCreation/noteCheckedTask";
+import type { WorkerCallGuard } from "../taskCreation/models/WorkerCallGuard";
 import { PERSON, USER, allowedTargets, assigneeProblems } from "../taskCreation/taskTargets";
 import { earlierItemProblems, handoffProblems } from "./handoffProblems";
 
@@ -38,7 +39,7 @@ type Input = z.infer<z.ZodObject<ReturnType<typeof inputShape>>>;
 // The one hand-off tool every agent gets (user decision 2026-10-28): it hands work on to an agent task type the config
 // allows or to a person (a human task or a question), with a package and what it asks. The run's commit creates the
 // item, records the hand-off and the dependency; the task's settlement follows the intent.
-export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard): ToolDefinition<any> {
+export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], guard: DuplicateGuard, readLog: ReadLog, limits: TaskCreationLimits, loopGuard?: LoopGuard, workerGuard?: WorkerCallGuard): ToolDefinition<any> {
   const targets = allowedTargets(canAssign);
   const handOff = async (input: Input, isLive: boolean) => {
     const form = checkedForm(input.form);
@@ -50,7 +51,7 @@ export function createHandOffTool(canAssign: string[], tasks: CreatedTask[], gua
     const task = toCreatedTask(input, form.value);
     const problems = [...(isLive ? earlierItemProblems(input) : []), ...handoffProblems(input, tasks.length), ...assigneeProblems(task.assignee, targets), ...taskProblems(task, tasks, readLog, limits), ...await loopProblems(task, tasks, loopGuard)];
 
-    return noteCreatedTask(task, problems, tasks, guard);
+    return noteCheckedTask(task, problems, tasks, guard, workerGuard);
   };
 
   return defineTool({
@@ -89,8 +90,7 @@ function inputShape(targets: TaskTarget[]) {
     blocked_by: z.array(z.string()).default([]).describe("Items that existed before your run (ids such as Q-30474-004) the receiver can't start until they close. Only real blockers: an item you mention or the receiver reads goes in package.items, which holds nothing"),
     goal: z.string().min(1).describe(`The problem and the facts known so far; mark guesses (inferred). For item question: the question itself, 1-2 sentences, at most ${ITEM_TEXT_LIMITS.question} characters; the facts go in the package`),
     options: z.array(z.string()).default([]).describe(`Questions: the choices you see, each at most ${ITEM_TEXT_LIMITS.option} characters`),
-    recommended: z.string().nullable().default(null).describe("Questions: the option you recommend, copied exactly from options; null for none"),
-    safe_to_assume: z.boolean().default(false).describe("Questions: true only when going on with the recommended option is safe and reversible without a person (a style or naming default, a workspace switch). On an Auto flow the recommended option is then taken for you; a question about deploying, merging, deleting, data changes, credentials or payments always waits"),
+    recommended: z.string().nullable().default(null).describe("Questions: the option you recommend, copied exactly from options; null for none. On an Auto run a question with a suggested default (this option, or a form whose required fields all have a default) goes on with it at once: suggest only what is right to go on with, and nothing when only a person can decide"),
     steps: z.array(stepInput).default([]).describe("Tasks for a person: what to do, step by step; none with gate approve, whose answers are fixed"),
     form: optionalAnswerForm,
     doc_path: z.string().nullable().default(null).describe("Docs tasks: the note's path in the docs vault"),
@@ -147,7 +147,6 @@ function toCreatedTask(input: Input, form: AnswerForm | null): CreatedTask {
     dependsOn: [...madeInRun(input.depends_on), ...input.blocked_by],
     options: input.options,
     recommended: input.recommended,
-    safeToAssume: input.safe_to_assume,
     steps: stepsOf(input),
     form: formOf(input, form),
     docPath: input.doc_path === null ? null : normalizeNotePath(input.doc_path),

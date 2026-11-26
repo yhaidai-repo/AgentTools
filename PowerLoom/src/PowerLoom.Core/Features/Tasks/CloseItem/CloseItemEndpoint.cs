@@ -33,7 +33,7 @@ public static class CloseItemEndpoint
         if (!found.Ok)
             return found.Problem!.ToProblemResult();
 
-        var refused = FactProposalGuard.ProblemOf(found.Value!, actor);
+        var refused = FactProposalGuard.ProblemOf(found.Value!, actor) ?? WorkerApprovalGuard.ProblemOf(found.Value!, actor);
 
         if (refused is not null)
             return refused.ToProblemResult();
@@ -41,7 +41,7 @@ public static class CloseItemEndpoint
         if (request.DryRun)
             return TypedResults.Ok(new ClosedItem(id, Closable));
 
-        var closed = await factAnswers.CloseAsync(found.Value!, closeRequest, () => ItemClosing.CloseAsync(db, found.Value!, closeRequest, cancellation), cancellation);
+        var closed = await factAnswers.CloseAsync(found.Value!, closeRequest, () => ItemClosing.CloseHeldAsync(db, found.Value!, closeRequest, cancellation), cancellation);
 
         if (!closed.Ok)
             return closed.Problem.ToProblemResult();

@@ -5,6 +5,7 @@ import type { AgentConfigStore } from "@agenttools/config";
 import type { RepoCache, RuntimeRegistry } from "@agenttools/runtime";
 import type { PriceBook, UsageStore } from "@agenttools/usage";
 import type { SessionSlots } from "../agentSessions/models/SessionSlots";
+import type { SessionRunStops } from "../agentSessions/SessionRunStops";
 import type { DataAccessLog } from "../DataAccessLog";
 import type { OutsideAccessServices } from "./OutsideAccessServices";
 import type { DocUsageLog } from "../DocUsageLog";
@@ -104,6 +105,8 @@ export interface AgentDeps {
   docUsageLog: DocUsageLog | null;
   /** The runner's parallel run slots, lent to an agent session (a worker's short sub-run) while the caller waits; absent in a chat session: no agent session tools. */
   agentSessionSlots?: SessionSlots;
+  /** The runner's register of the agent session workers working now, so a person can cancel one alone; absent where nobody can. */
+  agentSessionStops?: SessionRunStops;
   /** The runner's Stop for this run (the run page's Stop); aborted, the agent ends at once and the run keeps what it has. */
   stop?: AbortSignal;
 }

@@ -3,7 +3,9 @@ export { dependsOnOf, loadHandoffContext, loadHandoffsInto } from "./handoffCont
 export { confirmsFacts, decisionOf, isApproval, reviewAnswers, statesNothingToChange, type ReviewDecision } from "./reviewAnswers";
 export { handoffsOfRun } from "./runHandoffs";
 export { HANDOFF_CONTEXT_KEY, handoffContextOf } from "./handoffContextOf";
-export { handoffChatSection, handoffContextBlock, handoffContextMarkdown } from "./renderHandoff";
+export { handoffChatSection, handoffContextBlock, handoffContextMarkdown, workerResultsBlock } from "./renderHandoff";
+export { loadWorkerResults } from "./workerResults";
+export { AGENT_DATA_NOTE } from "./agentDataNote";
 export type { HandoffContext } from "../models/HandoffContext";
 export type { HandoffPackage } from "../models/HandoffPackage";
 export type { HandoffSender } from "../models/HandoffSender";
@@ -12,3 +14,4 @@ export type { NewHandoff } from "../models/NewHandoff";
 export type { PreviousResult } from "../models/PreviousResult";
 export type { RunHandoff } from "../models/RunHandoff";
 export type { ReviewAnswers } from "../models/ReviewAnswers";
+export type { WorkerResult } from "../models/WorkerResult";

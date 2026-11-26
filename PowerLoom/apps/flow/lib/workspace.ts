@@ -1,4 +1,5 @@
 import type { Connection, MarkerType } from "@xyflow/react";
+import type { FlowKind } from "@powerloom/core/src/models/FlowKind";
 import type { CanvasNode } from "@/models/CanvasNode";
 import { DEFAULT_TITLE, fromSavedDefinition, newNodeId, toSavedDefinition, type EdgeKind, type FlowEdge, type FlowNode, type SavedDefinition } from "@/models/FlowDefinition";
 import type { FlowAgent } from "@/models/FlowAgent";
@@ -72,8 +73,10 @@ export function frameSize(children: readonly { position: Point }[]): Size {
 
 // No drag handle: React Flow draws the grab cursor over the whole frame, so the whole frame (and the header on it) moves the pipeline.
 // The cards are nodes of their own, drawn over the frame, so a drag that starts on one moves the card.
-function groupNode(pipelineId: string, position: Point): PipelineNode {
-  return { id: pipelineId, type: PIPELINE_TYPE, position, data: { pipelineId }, deletable: false, selectable: false, draggable: true, zIndex: 0 };
+function groupNode(pipelineId: string, position: Point, kind?: FlowKind): PipelineNode {
+  const data = kind === undefined ? { pipelineId } : { pipelineId, kind };
+
+  return { id: pipelineId, type: PIPELINE_TYPE, position, data, deletable: false, selectable: false, draggable: true, zIndex: 0 };
 }
 
 function asChild(node: FlowNode, pipelineId: string): FlowNode {
@@ -109,7 +112,7 @@ export function openPipeline(source: PipelineSource, position: Point, agents: Re
   const children = nodes.map((node) => asChild({ ...node, position: shifted(node.position, origin, -1) }, source.id));
   const anchors = new Map(source.definition.nodes.map((node, index): [string, NodeAnchor] => [node.id, { local: children[index].position, definition: node.position }]));
 
-  return { group: groupNode(source.id, position), children, edges, frame: { origin, anchors } };
+  return { group: groupNode(source.id, position, source.definition.kind), children, edges, frame: { origin, anchors } };
 }
 
 /**
@@ -152,7 +155,12 @@ function definitionPosition(child: FlowNode, pipelineId: string, frame: Pipeline
 export function pipelineDefinition(pipelineId: string, nodes: readonly CanvasNode[], edges: readonly FlowEdge[], frame: PipelineFrame): SavedDefinition {
   const children = childrenOf(nodes, pipelineId).map((child) => ({ ...child, position: definitionPosition(child, pipelineId, frame) }));
 
-  return toSavedDefinition(children, edgesOf(edges, pipelineId), canvasPrefix(pipelineId));
+  return toSavedDefinition(children, edgesOf(edges, pipelineId), canvasPrefix(pipelineId), savedKindOf(nodes, pipelineId));
+}
+
+/** The kind the pipeline's flow is saved with; undefined for a fixed flow saved without one. */
+export function savedKindOf(nodes: readonly CanvasNode[], pipelineId: string): FlowKind | undefined {
+  return nodes.filter(isPipeline).find((group) => group.id === pipelineId)?.data.kind;
 }
 
 /** After a save the saved positions are the exact ones: each node's place in the frame is paired with the position that was sent. */
@@ -189,7 +197,7 @@ export function revertPipeline(
   const opened = openPipeline({ id: pipelineId, name: saved.name, definition: saved.definition, position: null }, position, agents);
   const others = withoutPipeline(nodes, edges, pipelineId);
 
-  return { nodes: [...others.nodes, { ...group, position }, ...opened.children], edges: [...others.edges, ...opened.edges], frame: opened.frame };
+  return { nodes: [...others.nodes, { ...group, data: opened.group.data, position }, ...opened.children], edges: [...others.edges, ...opened.edges], frame: opened.frame };
 }
 
 /** Every pipeline's frame as drawn: its corner and its size, a collapsed one as high as its header. */
@@ -310,7 +318,7 @@ export function renamePipeline(nodes: readonly CanvasNode[], edges: readonly Flo
 
 function renamedNode(node: CanvasNode, from: string, to: string, rename: (id: string) => string): CanvasNode {
   if (isPipeline(node)) {
-    return node.id === from ? { ...node, id: to, data: { pipelineId: to } } : node;
+    return node.id === from ? { ...node, id: to, data: { ...node.data, pipelineId: to } } : node;
   }
 
   return node.parentId === from ? { ...node, id: rename(node.id), parentId: to } : node;
@@ -320,9 +328,20 @@ export function withoutPipeline(nodes: readonly CanvasNode[], edges: readonly Fl
   return { nodes: nodes.filter((node) => pipelineOf(node) !== pipelineId), edges: edges.filter((edge) => !edge.id.startsWith(canvasPrefix(pipelineId))) };
 }
 
-/** A new edge between two nodes of one pipeline; null across pipelines, onto itself or when the two are already joined. */
+/** Whether the card is the entry of an orchestrated flow, which nothing calls: no connection may lead into it. */
+export function isOrchestratedEntry(nodes: readonly CanvasNode[], nodeId: string): boolean {
+  const node = nodes.find((candidate) => candidate.id === nodeId);
+
+  if (!node || isPipeline(node) || node.data.entry !== true) {
+    return false;
+  }
+
+  return savedKindOf(nodes, node.parentId ?? "") === "orchestrated";
+}
+
+/** A new edge between two nodes of one pipeline; null across pipelines, onto itself, into an orchestrated flow's entry or when the two are already joined. */
 export function connectEdge(pipelineId: string, connection: Connection, nodes: readonly CanvasNode[], edges: readonly FlowEdge[]): FlowEdge | null {
-  if (!connection.source || !connection.target || connection.source === connection.target) {
+  if (!connection.source || !connection.target || connection.source === connection.target || isOrchestratedEntry(nodes, connection.target)) {
     return null;
   }
 

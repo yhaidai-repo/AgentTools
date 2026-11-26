@@ -160,6 +160,49 @@ describe("start_agent with wait", () => {
   });
 });
 
+describe("the user's Cancel of one worker", () => {
+  it("stops that session alone: the waiting caller reads what the worker had, and its run carries on", async () => {
+    const worker = gate(false);
+    const { sessions, runner, slots } = setup({ reports: worker.reports });
+    const waiting = sessions.start("reviewer", "q", true);
+
+    await new Promise((resolve) => setImmediate(resolve));
+    runner.requests[0].cancel();
+    worker.release(answered({ outcome: "aborted" }));
+
+    const outcome = await waiting;
+    const reply = replyOf(outcome);
+
+    assert.equal(runner.requests[0].signal.aborted, true);
+    assert.deepEqual([reply.stoppedBy, reply.isCancelled], ["the user's Cancel", true]);
+    assert.match(sessionText(outcome).text, /The user cancelled it, so session-1 is stopped\./);
+    assert.doesNotMatch(sessionText(outcome).text, /Continue with send_to_agent/);
+    assert.equal(statusOf(sessions.status("session-1")).state, "stopped");
+    assert.match(failureOf(await sessions.sendTo("session-1", "go on", true)).reason, /was stopped/);
+    assert.equal(slots.released, 1);
+  });
+
+  it("says the user cancelled a worker that had no answer yet, and leaves the other sessions working", async () => {
+    const worker = gate(false);
+    const { sessions, runner } = setup({ reports: worker.reports, slots: 2 });
+
+    await sessions.start("reviewer", "first", false);
+    await sessions.start("reviewer", "second", false);
+    runner.requests[0].cancel();
+    worker.release(answered({ outcome: "aborted", reply: null }));
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const first = statusOf(sessions.status("session-1"));
+
+    assert.equal(first.state, "stopped");
+    assert.ok(first.latest && !first.latest.ok);
+    assert.deepEqual([first.latest.failure.kind, first.latest.failure.reason], ["cancelled", "the user cancelled reviewer"]);
+    assert.match(sessionText({ ok: false, failure: first.latest.failure }).text, /Don't start that work again unless the user asks/);
+    assert.equal(statusOf(sessions.status("session-2")).state, "running");
+    assert.equal(runner.requests[1].signal.aborted, false);
+  });
+});
+
 describe("send_to_agent", () => {
   it("continues the same worker's conversation with the next message, again and again", async () => {
     const { sessions, runner } = setup({ reports: async (request) => answered({ runId: 100 + runner.requests.length, conversationId: `conv-${runner.requests.length}`, reply: { status: "complete", body: `answer to ${request.message}`, data: null, evidence: [], waitingFor: [] } }) });

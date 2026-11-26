@@ -7,6 +7,7 @@ import { withEstimateFirst } from "../estimate/withEstimateFirst";
 import type { ReadLog } from "../evidence/ReadLog";
 import type { TaskContext } from "../models/TaskContext";
 import { buildPbiMessage } from "../refinement/pbiMessage";
+import { approvalOfTask } from "../questions/autoAnswer";
 import { withPagesRead } from "../relevantPages";
 import { confluencePagesReadInRun, docsReadInRun } from "../stage";
 import type { RunWriter } from "../toolset/models/RunWriter";
@@ -62,7 +63,7 @@ export class RefinementWriter implements RunWriter {
 
     const { deps } = target;
     const pages = withPagesRead(this.draft.pages, await confluencePagesReadInRun(deps, target.runId), "Read by Better Refinement while refining.");
-    const extra = { agent: target.agentId, docsRead: await docsReadInRun(deps, target.runId), documented: await documentedRepos(deps.docsRoot), docsVault: deps.docsVaultName, stoppedEarly: target.stoppedEarly };
+    const extra = { agent: target.agentId, docsRead: await docsReadInRun(deps, target.runId), documented: await documentedRepos(deps.docsRoot), docsVault: deps.docsVaultName, stoppedEarly: target.stoppedEarly, approval: approvalOfTask(target.task.data) };
     const task = { id: target.task.id, pbiId: requirePbiId(target.task), vault: target.task.vault };
     const outputs = [...(target.taskStep?.outputs ?? []), ...refinementOutputs(task, target.runId, { refinement: this.draft.refinement, pages }, { tasks: target.tasks, taskIds: target.taskIds }, extra)];
     const committed = await commitRunOutputs(deps.powerloomUrl, target.runId, { rootRunId: target.rootRunId, stepKey: "refinement" }, outputs);

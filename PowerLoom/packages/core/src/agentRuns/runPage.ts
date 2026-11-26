@@ -1,5 +1,6 @@
 import type { UsageStore } from "@agenttools/usage";
 import type { PowerLoomDb } from "@powerloom/db";
+import { runCoordinationRecordOf } from "../coordination/coordinationRecord";
 import type { RunPageData } from "../models/RunPageData";
 import { loadConversationFacts } from "./conversationChain";
 import { loadRun, loadRunUsage } from "./runDetail";
@@ -30,5 +31,6 @@ export async function loadRunPage(db: PowerLoomDb, usage: UsageStore, runId: num
     captures: await loadRunCaptures(db, run.id),
     reports: await loadRunFailureReports(db, run.id),
     agentSessions: await loadRunAgentSessions(db, usage, run.id),
+    coordination: runCoordinationRecordOf(task?.data, run.id),
   };
 }

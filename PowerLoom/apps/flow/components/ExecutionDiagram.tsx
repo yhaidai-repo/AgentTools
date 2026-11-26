@@ -3,6 +3,7 @@
 import { agentColorOf } from "@powerloom/ui";
 import { useId } from "react";
 import { gatesBesideCards, gatesOnLines } from "@/lib/executionMarkers";
+import { isUncalledWorker } from "@/lib/orchestratedSteps";
 import type { ExecutionView } from "@/lib/views";
 import type { DiagramLayout } from "@/models/DiagramLayout";
 import type { StepAgents } from "@/models/StepAgents";
@@ -10,7 +11,8 @@ import { GateMarker } from "./GateMarker";
 import { resultHrefOf } from "@/lib/resultLinks";
 import { StepCard } from "./StepCard";
 
-// An execution's steps on its card, left to right in the order the flow runs them (its layout from lib/executionDiagram), the
+// An execution's steps on its card, left to right in the order the flow runs them, or an orchestrated flow's entry and then the agents
+// it may call (its layout from lib/executionDiagram), the
 // connectors drawn behind the cards in one inline SVG of the same size: routed as on the canvas (lib/diagramRoutes): solid
 // when required, dashed when optional, a loop's closing call as its arc with the loop's chip. While it runs, the gates a step waits behind sit on its connections (lib/executionMarkers gatesOnLines), or beside
 // its dots when no connection can carry them.
@@ -36,6 +38,7 @@ export function ExecutionDiagram({ view, layout, agents }: { view: ExecutionView
             color={agentColorOf(agents.colors, card.agentId)}
             gateBeside={besideCards.get(card.nodeId)}
             resultHref={resultHrefOf(view, card.nodeId)}
+            isUncalled={isUncalledWorker(view.definition, { nodeId: card.nodeId, itemId: steps.get(card.nodeId)?.itemId ?? null })}
           />
         ))}
       </div>

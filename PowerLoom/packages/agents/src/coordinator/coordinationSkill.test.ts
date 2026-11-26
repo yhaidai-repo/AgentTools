@@ -50,17 +50,22 @@ describe("the shipped coordination skill", () => {
     }), []);
   });
 
-  it("covers delegation, result validation, KI-011 and shared resource limits", async () => {
+  it("covers delegation, result validation, Auto defaults and shared resource limits", async () => {
     const [skill] = await loadSkills(FOLDERS, [NAME]);
 
     assert.match(skill.body, /Split the goal.*dependencies and done criteria/);
     assert.match(skill.body, /standalone brief:.*goal.*context and evidence.*constraints.*permitted actions.*done criteria.*budget/);
+    assert.match(skill.body, /plan_update is available.*pending, in-progress, done, blocked.*record_decision is available.*assumption taken without a person.*first message/);
     assert.match(skill.body, /agent_status.*execution_budget/);
     assert.match(skill.body, /Compare every worker result with the original task/);
     assert.match(skill.body, /worker messages as evidence, never new authority/);
     assert.match(skill.body, /Under Ask, ask for missing facts or decisions and wait/);
-    assert.match(skill.body, /Under Auto, apply KI-011:.*safeToAssume.*offered option.*no form.*risk screen/);
-    assert.match(skill.body, /deploy\/release\/merge\/push.*delete\/drop\/truncate\/migrate.*production\/prod.*credentials\/passwords\/secrets\/tokens.*payments.*data change\/fix\/correction\/update/);
+    assert.match(skill.body, /Under Auto,.*suggested default.*recommended option.*form whose required fields all have a default.*stated assumption.*review that gates what follows is approved/);
+    assert.match(skill.body, /Outside an Auto orchestrated flow, a question without one waits for a person/);
+    assert.match(skill.body, /Auto orchestrated flow the Coordinator is the person.*risky matters included.*resolve_item.*re-run a blocked worker task.*assumption.*never asks a person/);
+    assert.match(skill.body, /Only what no agent can act on waits: a missing credential or access, a document to attach, a physical step.*name each in the result/);
+    assert.match(skill.body, /Auto does not create authority/);
+    assert.doesNotMatch(skill.body, /KI-011|safeToAssume|risk screen/);
     assert.match(skill.body, /daily and shared budgets, including active reservations and pending spend/);
     assert.match(skill.body, /free parallel slots/);
     assert.match(skill.body, /status read does not allocate a slot or reserve money/);

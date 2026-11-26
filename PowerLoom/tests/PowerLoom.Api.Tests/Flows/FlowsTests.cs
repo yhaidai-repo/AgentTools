@@ -276,16 +276,16 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         var running = await host.Host.PostJson(new RunFlowInput(PowerLoomHost.Vault, NewTaskOn(AdoId, "Plan before the switch")), $"/api/flows/{looped!.Id}/run").Receive<FlowExecutionView>();
         var orchestrated = Orchestrated(
             [Agent("build", Builder, "implementation"), Agent("review", Builder, "review"), Entry(Agent("plan", Planner, "planning"))],
-            [Edge("e2", "plan", "build", "optional") with { MaxCalls = 3, Mode = FlowWorkerModes.Task, Approval = "ask" }, Edge("e4", "plan", "review"), Edge("e5", "build", "review", "optional")]);
+            [Edge("e2", "plan", "build", "optional") with { MaxCalls = 3, Mode = FlowWorkerModes.Task }, Edge("e4", "plan", "review"), Edge("e5", "build", "review", "optional")]);
         var switched = await host.Host.PutJson(Input(looped.Id, "Looped then orchestrated", orchestrated), "/api/flows").Receive<SavedFlow>();
         using var row = JsonDocument.Parse((await LoadFlowAsync(looped.Id)).Definition);
         var cancelled = await host.Host.PostJson(new { }, $"/api/flow-executions/{running!.Id}/cancel").Receive<FlowExecutionView>();
         var permission = switched!.Definition.Edges[0];
 
         Assert.Equal((2, FlowKinds.Orchestrated), (switched.Version, switched.Definition.Kind));
-        Assert.Equal(((int?)3, FlowWorkerModes.Task, "ask"), (permission.MaxCalls, permission.Mode, permission.Approval));
+        Assert.Equal(((int?)3, FlowWorkerModes.Task), (permission.MaxCalls, permission.Mode));
         Assert.False(row.RootElement.TryGetProperty("loops", out _));
-        Assert.Equal(["entry", "maxCalls", "mode", "approval"], NewFieldsOf(row.RootElement));
+        Assert.Equal(["entry", "maxCalls", "mode"], NewFieldsOf(row.RootElement));
         Assert.Equal((1, (string?)null, "e3"), (cancelled!.FlowVersion, cancelled.Definition.Kind, Assert.Single(cancelled.Definition.Loops!).ClosingEdge));
         Assert.All(cancelled.Definition.Nodes, node => Assert.Null(node.Entry));
 
@@ -307,7 +307,7 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Equal((1, 2, 2), (first.Version, second!.Version, secondRow.Version));
         Assert.All(new[] { first.Definition, second.Definition, FlowJson.Parse(firstRow.Definition), FlowJson.Parse(secondRow.Definition) }, read => Assert.Equal(Canonical(definition), Canonical(read)));
         Assert.Equal(["e1", "e2", "e3", "e4"], second.Definition.Edges.Select(edge => edge.Id));
-        Assert.Equal(["entry", "maxCalls", "mode", "approval", "maxCalls", "mode", "approval", "maxCalls", "mode", "approval"], NewFieldsOf(stored.RootElement));
+        Assert.Equal(["entry", "maxCalls", "mode", "maxCalls", "mode", "maxCalls", "mode"], NewFieldsOf(stored.RootElement));
 
         await DeleteAsync(first.Id);
     }
@@ -321,7 +321,7 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
         var other = await host.Host.PutJson(Input(null, "Another flow"), "/api/flows").Receive<SavedFlow>();
         var before = await LoadFlowAsync(saved!.Id);
         var twoEntries = Permissions() with { Nodes = Permissions().Nodes.Select(Entry).ToList() };
-        var noCalls = Permissions() with { Edges = [Limited(Edge("e1", "coordinate", "build", "optional"), 0, FlowWorkerModes.Live, "ask")] };
+        var noCalls = Permissions() with { Edges = [Limited(Edge("e1", "coordinate", "build", "optional"), 0, FlowWorkerModes.Live)] };
         var unknownMode = Permissions() with { Edges = [Edge("e1", "coordinate", "build", "optional") with { Mode = "batch" }] };
         var unconfigured = Permissions() with { Nodes = [.. Permissions().Nodes.SkipLast(1), Entry(Agent("coordinate", "nobody", "planning"))] };
 
@@ -367,17 +367,17 @@ public sealed class FlowsTests(PowerLoomHost host) : IAsyncLifetime
 
     private static FlowDefinitionInput AsFixed(FlowDefinitionInput definition) => definition with { Kind = FlowKinds.Fixed };
 
-    // The entry (the Coordinator) last on the canvas; a live and a task edge with their own call limits and approvals, a second task edge
-    // with the same limits as the first, and one edge that leaves every limit to its default (5 calls, a live session, the flow's approval).
+    // The entry (the Coordinator) last on the canvas; a live and a task edge with their own call limits, a second task edge with the same
+    // limits as the first, and one edge that leaves every limit to its default (5 calls, a live session).
     private static FlowDefinitionInput Permissions()
     {
         List<FlowNodeInput> nodes = [Agent("build", Builder, "implementation"), Agent("review", Builder, "review"), Agent("check", Builder, "review"), Entry(Agent("coordinate", Planner, "planning"))];
-        List<FlowEdgeInput> edges = [Limited(Edge("e1", "coordinate", "build", "optional"), 1, FlowWorkerModes.Live, "ask"), Limited(Edge("e2", "coordinate", "review", "optional"), 7, FlowWorkerModes.Task, "auto"), Limited(Edge("e3", "coordinate", "check", "optional"), 7, FlowWorkerModes.Task, "auto"), Edge("e4", "coordinate", "build")];
+        List<FlowEdgeInput> edges = [Limited(Edge("e1", "coordinate", "build", "optional"), 1, FlowWorkerModes.Live), Limited(Edge("e2", "coordinate", "review", "optional"), 7, FlowWorkerModes.Task), Limited(Edge("e3", "coordinate", "check", "optional"), 7, FlowWorkerModes.Task), Edge("e4", "coordinate", "build")];
 
         return Orchestrated(nodes, edges);
     }
 
-    private static FlowEdgeInput Limited(FlowEdgeInput edge, int maxCalls, string mode, string approval) => edge with { MaxCalls = maxCalls, Mode = mode, Approval = approval };
+    private static FlowEdgeInput Limited(FlowEdgeInput edge, int maxCalls, string mode) => edge with { MaxCalls = maxCalls, Mode = mode };
 
     // One comparable text for a definition, whichever answer or row it was read from: the stored form (FlowJson).
     private static string Canonical(FlowDefinitionInput definition) => FlowJson.Serialize(definition);

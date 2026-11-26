@@ -2,6 +2,7 @@ import { formatDuration } from "@powerloom/ui";
 import type { CardTone } from "@/models/CardTone";
 import type { RunDotsView } from "@/models/RunDotsView";
 import type { StepCardLook } from "@/models/StepCardLook";
+import { uncalledWorkerWords } from "./orchestratedSteps";
 import { stepTone } from "./stepLooks";
 import type { ExecutionView, RunView } from "./views";
 
@@ -26,13 +27,17 @@ const DIMMED_TONES: readonly CardTone[] = ["pending", "open", "skipped"];
 // A step whose output waits for a person's approval is where the execution stands, so it reads so and is not dimmed.
 const APPROVAL_WORDS = "waits for approval";
 
-/** A step card's look from its step's status (undefined while the step has no task yet), its runs and whether its output waits for approval. */
-export function stepCardLook(stepStatus: string | undefined, executionStatus: ExecutionView["status"], runs: readonly RunView[], awaitsApproval = false): StepCardLook {
+/**
+ * A step card's look from its step's status (undefined while the step has no task yet), its runs, whether its output waits for approval
+ * and whether it is a worker of an orchestrated flow without a task.
+ */
+export function stepCardLook(stepStatus: string | undefined, executionStatus: ExecutionView["status"], runs: readonly RunView[], awaitsApproval = false, isUncalled = false): StepCardLook {
   const tone = stepCardTone(stepStatus, executionStatus);
   const waitsForApproval = awaitsApproval && executionStatus === "running";
   const words = waitsForApproval ? APPROVAL_WORDS : STEP_WORDS[tone];
+  const line = isUncalled ? uncalledWorkerWords(executionStatus) : stepLine(words, runs);
 
-  return { tone, line: stepLine(words, runs), dimmed: !waitsForApproval && !isWhereItStands(tone, runs) && DIMMED_TONES.includes(tone) };
+  return { tone, line, dimmed: !waitsForApproval && !isWhereItStands(tone, runs) && DIMMED_TONES.includes(tone) };
 }
 
 /** A cancelled step of an execution that was not cancelled failed it; what an execution that is over left unstarted did not happen. */

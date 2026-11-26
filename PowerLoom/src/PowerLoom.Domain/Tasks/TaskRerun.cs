@@ -27,7 +27,7 @@ public static class TaskRerun
     // Open again after a failed run (an attempt counted) or held with a reason (a rate limit, a check that failed).
     private static bool HasFailed(LocalItem item) => item.Status == ItemStatus.Open && (item.Attempts > 0 || item.HeldBy != EmptyHeldBy);
 
-    public static async Task<Outcome<string>> RerunAsync(PowerLoomDbContext db, int? adoId, string itemId, bool startOver, CancellationToken cancellation)
+    public static async Task<Outcome<string>> RerunAsync(PowerLoomDbContext db, int? adoId, string itemId, bool startOver, CancellationToken cancellation, string actor = Actor)
     {
         var task = await ItemScope.FindAsync(db, adoId, itemId, cancellation);
 
@@ -37,7 +37,7 @@ public static class TaskRerun
         if (await IsInFinishedExecutionAsync(db, task, cancellation))
             return Outcome<string>.Failure(Problem.Conflict($"{itemId} belongs to flow execution {task.FlowExecutionId}, which is finished: re-run that execution (its Re-run reopens the step), or start a flow on the task."));
 
-        await ReopenAsync(db, task, startOver, cancellation);
+        await ReopenAsync(db, task, startOver, cancellation, actor);
 
         return Outcome<string>.Success(task.Id);
     }
@@ -58,14 +58,17 @@ public static class TaskRerun
         return Problem.Conflict($"{itemId} isn't a finished, cancelled or failed agent task of {ItemScope.PbiLabel(adoId)}.");
     }
 
-    // The reopening itself, for a task the caller has found and checked (a flow execution's re-run reopens a cancelled one too).
-    public static async Task ReopenAsync(PowerLoomDbContext db, LocalItem task, bool startOver, CancellationToken cancellation)
+    // The reopening itself, for a task the caller has found and checked (a flow execution's re-run reopens a cancelled one too). What an
+    // Auto flow's wake-up noted about it goes, and with an execution's entry what it noted about the execution's items (CoordinatorMarks).
+    public static async Task ReopenAsync(PowerLoomDbContext db, LocalItem task, bool startOver, CancellationToken cancellation, string actor = Actor)
     {
         task.Attempts = 0;
         task.HeldBy = EmptyHeldBy;
         task.HandedOnAt = null;
         task.StartOver = startOver;
+        task.Data = CoordinatorMarks.WithoutOwn(task.Data);
 
-        await ItemStatusChange.SetAsync(db, task, ItemStatus.Open, Actor, null, cancellation);
+        await ItemStatusChange.SetAsync(db, task, ItemStatus.Open, actor, null, cancellation);
+        await CoordinatorMarks.ForgetOfEntryAsync(db, task, cancellation);
     }
 }

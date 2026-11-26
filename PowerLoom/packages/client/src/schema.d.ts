@@ -1332,6 +1332,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{runId}/coordinator/open-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_runs_runId_coordinator_open_items
+         * @description POST_api_runs_runId_coordinator_open_items
+         */
+        post: operations["POST_api_runs_runId_coordinator_open_items"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{runId}/coordinator/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_runs_runId_coordinator_resolve
+         * @description POST_api_runs_runId_coordinator_resolve
+         */
+        post: operations["POST_api_runs_runId_coordinator_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/drafts": {
         parameters: {
             query?: never;
@@ -1986,6 +2026,26 @@ export interface paths {
          */
         put: operations["PUT_api_agent_runs_runId_tool_calls"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{runId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_runs_runId_stop
+         * @description POST_api_runs_runId_stop
+         */
+        post: operations["POST_api_runs_runId_stop"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3450,6 +3510,30 @@ export interface components {
             /** Format: int32 */
             statusCode?: null | number;
         };
+        CoordinatorOpenItem: {
+            id: string;
+            kind: string;
+            title: string;
+            status: string;
+            raisedBy: string;
+            personOnly: null | string;
+        };
+        CoordinatorOpenItems: {
+            items: components["schemas"]["CoordinatorOpenItem"][];
+        };
+        CoordinatorResolveRequest: {
+            itemId: string;
+            action: string;
+            why: string;
+            answer?: null | string;
+            answers?: null | {
+                [key: string]: unknown;
+            };
+        };
+        CoordinatorResolved: {
+            itemId: string;
+            status: string;
+        };
         CreatePbiRequest: {
             vault: null | string;
             title: string;
@@ -3630,7 +3714,6 @@ export interface components {
             /** Format: int32 */
             maxCalls?: null | number;
             mode?: null | string;
-            approval?: null | string;
         };
         FlowExecutionView: {
             id: string;
@@ -4411,6 +4494,10 @@ export interface components {
         };
         /** @enum {unknown} */
         StateLevel: "ok" | "degraded" | "failed";
+        StoppedSessionRun: {
+            /** Format: int64 */
+            runId: number;
+        };
         StoppedTask: {
             taskId: string;
         };
@@ -6623,6 +6710,54 @@ export interface operations {
             };
         };
     };
+    POST_api_runs_runId_coordinator_open_items: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoordinatorOpenItems"];
+                };
+            };
+        };
+    };
+    POST_api_runs_runId_coordinator_resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoordinatorResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoordinatorResolved"];
+                };
+            };
+        };
+    };
     POST_api_vaults_vault_drafts: {
         parameters: {
             query?: never;
@@ -7724,6 +7859,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ToolCallsSaved"];
+                };
+            };
+        };
+    };
+    POST_api_runs_runId_stop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoppedSessionRun"];
                 };
             };
         };

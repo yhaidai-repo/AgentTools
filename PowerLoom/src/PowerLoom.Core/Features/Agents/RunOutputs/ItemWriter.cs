@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Domain.Tasks;
+using PowerLoom.Domain.Tasks.Forms;
 using PowerLoom.Features.Agents.RunOutputs.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
@@ -11,7 +12,7 @@ using PowerLoom.Persistence.Items;
 namespace PowerLoom.Features.Agents.RunOutputs;
 
 // Writes one item of a run's commit: numbered by PowerLoom, placed in its flow step when it has one, its hand-off recorded with it,
-// and a question on Auto answered with its recommendation (through the item status path, so the hand-off that carries it closes too).
+// and an item of an Auto run answered with its suggested default (through the item status path, so the hand-off that carries it closes too).
 public static class ItemWriter
 {
     private static readonly KebabCaseNameTranslator Labels = new();
@@ -86,7 +87,8 @@ public static class ItemWriter
         var data = JsonNode.Parse(item.Data ?? "{}")!.AsObject();
         var earlier = data["dependsOn"]?.AsArray().Select(node => node!.GetValue<string>()) ?? [];
 
-        data["dependsOn"] = JsonSerializer.SerializeToNode(earlier.Concat(waits).Distinct());
+        // A call that joins the task may name it, as one it depends on: waiting for itself, it would never start.
+        data["dependsOn"] = JsonSerializer.SerializeToNode(earlier.Concat(waits).Where(id => id != item.Id).Distinct());
         item.Data = data.ToJsonString();
         await db.SaveChangesAsync(cancellation);
     }
@@ -99,9 +101,22 @@ public static class ItemWriter
         var data = JsonNode.Parse(item.Data ?? "{}")!.AsObject();
 
         ItemPlacement.Merged(data, answer.Data);
-        (item.Data, item.Resolution) = (data.ToJsonString(), answer.Resolution);
-        await ItemStatusChange.SetAsync(context.Db, item, ItemStatus.Answered, "auto", context.RunId, cancellation);
+        item.Data = data.ToJsonString();
+        item.Resolution = AutoResolutionOf(item.Data, answer);
+        await ItemStatusChange.SetAsync(context.Db, item, AutoStatusOf(item.Kind), "auto", context.RunId, cancellation);
     }
+
+    // A form's answer reads like a person's (HandoffGates reads a review's decision from it); an item without a form keeps the run's line.
+    private static string? AutoResolutionOf(string data, ItemAutoAnswer answer)
+    {
+        if (!AnswerForms.Has(data))
+            return answer.Resolution;
+
+        return FormAnswerText.Resolution(AnswerForms.Read(data).Value!, ItemAnswers.Read(data)!);
+    }
+
+    // A person finishes a human task and answers a question.
+    private static ItemStatus AutoStatusOf(string kind) => kind == ItemKinds.Human ? ItemStatus.Done : ItemStatus.Answered;
 
     private static async Task<bool> KeyExistsAsync(PowerLoomDbContext db, ItemSpec spec, CancellationToken cancellation)
     {

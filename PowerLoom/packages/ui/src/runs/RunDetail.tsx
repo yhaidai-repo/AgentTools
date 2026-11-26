@@ -4,6 +4,7 @@ import { MAIN_SESSION_ID } from "@powerloom/core/src/agentRuns/runSessions";
 import type { ReactNode } from "react";
 import { AutoRefresh } from "../components/AutoRefresh";
 import { Panel } from "../components/Panel";
+import { CoordinationRecordLists } from "./CoordinationRecordLists";
 import { runEndPanel } from "../lib/runOutcomes";
 import { outputProducers } from "../lib/sessionLooks";
 import type { AgentColorSource } from "../models/AgentColorSource";
@@ -56,6 +57,7 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
           {endPanel && <section className={`panel run-end-panel${endPanel.tone ? ` tone-${endPanel.tone}` : ""}`}><h3>{endPanel.title} <small>{run.outcome}</small></h3><p className="panel-body">{run.error ?? "no message"}</p></section>}
           <Panel title="Outputs"><RunOutputs outputs={data.outputs} producers={hasSubSessions ? outputProducers(sessions, run.outputs ?? []) : {}} hrefs={hrefs} noteHref={noteHref} /></Panel>
           <RunAgentSessions agentSessions={data.agentSessions} hrefs={hrefs} />
+          {data.coordination && <Panel title="Plan and decisions"><CoordinationRecordLists record={data.coordination} hrefs={hrefs} /></Panel>}
           <RunCaptures captures={data.captures} />
           <RunFailureReports reports={data.reports} />
           <details className="panel fold-panel">

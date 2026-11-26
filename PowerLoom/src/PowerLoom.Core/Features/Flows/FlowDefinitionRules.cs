@@ -117,7 +117,7 @@ public static class FlowDefinitionRules
         return null;
     }
 
-    // An edge's limits, each checked when it is given (left out, its default applies): at least one call, a known mode and approval.
+    // An edge's limits, each checked when it is given (left out, its default applies): at least one call and a known mode.
     private static Problem? EdgeSettingsProblem(FlowDefinitionInput definition)
     {
         return definition.Edges.Select(EdgeSettingProblem).FirstOrDefault(problem => problem is not null);
@@ -130,12 +130,7 @@ public static class FlowDefinitionRules
             return Problem.Invalid($"Edge \"{edge.Id}\": maxCalls is at least 1.");
         }
 
-        if (edge.Mode is not (null or FlowWorkerModes.Live or FlowWorkerModes.Task))
-        {
-            return Problem.Invalid($"Edge \"{edge.Id}\": mode \"{edge.Mode}\" isn't \"{FlowWorkerModes.Live}\" or \"{FlowWorkerModes.Task}\".");
-        }
-
-        return edge.Approval is null || RunConfigs.IsApproval(edge.Approval) ? null : Problem.Invalid($"Edge \"{edge.Id}\": approval \"{edge.Approval}\" isn't \"{RunConfigs.Ask}\" or \"{RunConfigs.Auto}\".");
+        return edge.Mode is null or FlowWorkerModes.Live or FlowWorkerModes.Task ? null : Problem.Invalid($"Edge \"{edge.Id}\": mode \"{edge.Mode}\" isn't \"{FlowWorkerModes.Live}\" or \"{FlowWorkerModes.Task}\".");
     }
 
     // The edges of a fixed flow (a definition without a kind included) are the order of its nodes, so the order rules apply; the edges

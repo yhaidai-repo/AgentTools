@@ -3,6 +3,7 @@ using System.Text.Json;
 using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PowerLoom.Domain.Tasks;
 using PowerLoom.Features.Agents.RunOutputs.Handlers;
 using PowerLoom.Features.Agents.RunOutputs.Models;
 using PowerLoom.Persistence;
@@ -76,6 +77,31 @@ public sealed class ItemsOutputTests(PowerLoomHost host)
         Assert.Equal(1, await CountAsync($"select count(*) from status_history where entity_id = '{ids[0]}' and to_status = 'answered' and actor = 'auto'"));
     }
 
+    [Fact]
+    public async Task A_review_approved_on_auto_is_done_with_the_decision_its_gate_reads_and_a_dependent_task_may_start()
+    {
+        var (runId, parent) = await SeedAsync(780097);
+        var form = new { fields = new object[] { new { id = "decision", label = "Review the plan", kind = "select", options = new[] { "Approve", "Request changes" }, required = true }, new { id = "facts", label = "Check the facts", kind = "select", options = new[] { "OK", "Correct" } } } };
+        var review = Agent("new:1", 780097, parent, "human", "HT", []) with
+        {
+            Assignee = "human",
+            Data = Element(new { form }),
+            Handoff = new ItemHandoffSpec(parent, "planner", "human", "review", "approve", "The plan", Element(new { results = Array.Empty<string>(), items = Array.Empty<string>(), notes = Array.Empty<string>() })),
+            AutoAnswer = new ItemAutoAnswer("Auto: took the suggested default", Element(new { answer = new { values = new { decision = "Approve", facts = "OK" }, comment = "Auto: took the suggested default", by = "auto" } })),
+        };
+        var build = Agent("new:2", 780097, parent, "planning", "DT", ["new:1"]);
+
+        var ids = IdsOf(await PostAsync(runId, Step(runId, "review", Items(review, build))));
+        var item = await LoadAsync(ids[0]);
+        var dependent = await LoadAsync(ids[1]);
+        var refusals = await DbAsync(db => HandoffGates.RefusalsAsync(db, dependent, CancellationToken.None));
+
+        Assert.Equal(ItemStatus.Done, item.Status);
+        Assert.Equal("### 1. Review the plan\n\nApprove\n\n### 2. Check the facts\n\nOK\n\n### Note\n\nAuto: took the suggested default", item.Resolution);
+        Assert.Equal("closed", await TextAsync($"select status from handoff where to_item_id = '{ids[0]}'"));
+        Assert.Empty(refusals);
+    }
+
     [Theory]
     [InlineData(780091, "open", false)]
     [InlineData(780092, "done", false)]
@@ -140,6 +166,22 @@ public sealed class ItemsOutputTests(PowerLoomHost host)
         Assert.Equal(1, await CountAsync("select count(*) from local_item where pbi_id = 780004 and kind = 'planning'"));
         Assert.Equal(1, await CountAsync($"select count(*) from handoff where to_item_id = '{created[0]}'"));
         Assert.Contains(created[0], joined.Lines);
+    }
+
+    // A call that joins the node's task may name that task by alias, as one it depends on or one that asked: waiting for itself, it
+    // would never start.
+    [Fact]
+    public async Task A_task_that_a_later_call_joins_never_waits_for_itself()
+    {
+        var (runId, parent) = await SeedAsync(780096);
+        var node = Agent("new:1", 780096, parent, "planning", "DT", []) with { Waits = [], Flow = FlowOf("self-node-key", [], null) };
+        var joiner = node with { Alias = "new:2", Waits = ["new:1", parent] };
+        var asked = new RunOutput("item-dependencies", Element(new { itemIds = new[] { "new:2" }, add = new[] { "new:1" } }));
+
+        var created = IdsOf(await PostAsync(runId, Step(runId, "tasks", Items(node, joiner), asked)));
+
+        Assert.Equal(created[0], created[1]);
+        Assert.Equal([parent], DependsOn(await LoadAsync(created[0])));
     }
 
     [Fact]

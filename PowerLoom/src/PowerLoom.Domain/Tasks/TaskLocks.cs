@@ -15,6 +15,13 @@ public static class TaskLocks
         return rows.SingleOrDefault();
     }
 
+    // Holds the row of an item already read until the transaction ends, then reads it again: what another writer did meanwhile shows.
+    public static async Task LockAndReloadAsync(PowerLoomDbContext db, LocalItem item, CancellationToken cancellation)
+    {
+        await db.Database.ExecuteSqlAsync($"select 1 from local_item where id = {item.Id} for update", cancellation);
+        await db.Entry(item).ReloadAsync(cancellation);
+    }
+
     // False when the call names a run and a later run of the task exists: the task was handed out again, so the call is stale.
     public static async Task<bool> IsLatestRunAsync(PowerLoomDbContext db, string taskId, long? runId, CancellationToken cancellation)
     {

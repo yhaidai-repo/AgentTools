@@ -15,6 +15,7 @@ import type { StartedRun } from "./models/StartedRun";
 import type { WorkerRunReport } from "./models/WorkerRunReport";
 import { settleWithin } from "./settleWithin";
 import { waitUpTo } from "./waitUpTo";
+import { WorkerAllowance } from "./WorkerAllowance";
 
 /** How long a worker may overrun its time before the caller stops waiting and the worker is told to stop. */
 export const SESSION_GRACE_MS = 30_000;
@@ -32,7 +33,7 @@ const STOPPED_BY: Record<string, string> = {
 // gets its write_result inside the call (or, past maxWaitMs, the session id and "still running"), without it a session id
 // at once while the worker keeps running (agent_status reads it, stop_agent ends it). send_to_agent continues the same
 // worker's conversation, one message at a time. Whatever goes wrong comes back as a result saying so, never as a hang or a
-// throw. A session, its counted message and its state are taken before the first await, so concurrent calls can't collide.
+// throw, also when the user cancels one worker. A session, its counted message and its state are taken before the first await, so concurrent calls can't collide.
 // A worker's slot and cost are settled when its run really ends, also after a timeout or a stop. The counts and the
 // sessions live as long as the caller's run.
 export class AgentSessions {
@@ -41,6 +42,7 @@ export class AgentSessions {
   private numbered = 0;
   private readonly graceMs: number;
   private readonly maxWaitMs: number;
+  private readonly allowance: WorkerAllowance;
 
   constructor(
     private readonly caller: SessionCaller,
@@ -51,9 +53,14 @@ export class AgentSessions {
   ) {
     this.graceMs = options.graceMs ?? SESSION_GRACE_MS;
     this.maxWaitMs = options.maxWaitMs ?? Infinity;
+    this.allowance = new WorkerAllowance(caller.agent.canStartAgents ?? [], caller.flowRules ?? null);
   }
 
   async start(workerId: string, message: string, wait: boolean): Promise<SessionOutcome> {
+    if (this.allowance.needsApproval(workerId)) {
+      return this.askUser(workerId, message);
+    }
+
     const refusal = this.reserve(workerId);
 
     if (refusal) {
@@ -74,6 +81,10 @@ export class AgentSessions {
 
     if (problem) {
       return refused("refused", problem, sessionId);
+    }
+
+    if (this.allowance.needsApproval(session.worker)) {
+      return this.askUser(session.worker, message);
     }
 
     const refusal = this.reserve(session.worker);
@@ -116,17 +127,33 @@ export class AgentSessions {
     await waitUpTo(Promise.all(open.map((session) => session.settled)), this.graceMs);
   }
 
-  private stopSession(session: AgentSession): void {
+  private stopSession(session: AgentSession, reason = "stopped by the agent that started it"): void {
     session.state = "stopped";
-    session.abort?.abort("stopped by the agent that started it");
+    session.abort?.abort(reason);
+  }
+
+  private cancelByUser(session: AgentSession): void {
+    session.isCancelled = true;
+    this.stopSession(session, "cancelled by the user");
+  }
+
+  // Nothing is sent or counted: the user is asked, and a later run of the task may send it.
+  private async askUser(workerId: string, message: string): Promise<SessionOutcome> {
+    if (this.caller.stop?.aborted) {
+      return refused("refused", "the run is being stopped", null);
+    }
+
+    const reason = await this.caller.askApproval!(workerId, message);
+
+    return refused("approval", `"${workerId}" can't be started yet: ${reason}`, null);
   }
 
   // The checks that need no await, and the message counted at once: two calls together can't both pass the last one.
   private reserve(workerId: string): SessionOutcome | null {
-    const allowed = this.caller.agent.canStartAgents ?? [];
+    const disallowed = this.allowance.refusalFor(workerId);
 
-    if (!allowed.includes(workerId)) {
-      return refused("refused", `"${workerId}" is not an agent you may start (your Config allows: ${allowed.join(", ") || "none"})`, null);
+    if (disallowed) {
+      return refused(disallowed.kind, disallowed.reason, null);
     }
 
     if (this.caller.stop?.aborted) {
@@ -142,6 +169,7 @@ export class AgentSessions {
     }
 
     this.calls += 1;
+    this.allowance.count(workerId);
 
     return null;
   }
@@ -185,6 +213,7 @@ export class AgentSessions {
   // `previous` is null for a session this message would have started: it is taken back.
   private giveBack(session: AgentSession, previous: SessionState | null, kind: SessionFailureKind, reason: string): SessionOutcome {
     this.calls -= 1;
+    this.allowance.giveBack(session.worker);
 
     if (previous === null) {
       this.sessions.delete(session.sessionId);
@@ -208,7 +237,8 @@ export class AgentSessions {
     const abort = session.abort!;
     const signal = this.caller.stop ? AbortSignal.any([abort.signal, this.caller.stop]) : abort.signal;
     const continues = session.lastRunId === null ? null : { ...session };
-    const run = this.runner.run({ worker, message, parentRunId: this.caller.runId, continues, limits, signal }).catch((error: unknown): WorkerRunReport => ({ started: false, reason: `${worker.id} could not be run: ${error instanceof Error ? error.message : String(error)}` }));
+    const cancel = () => this.cancelByUser(session);
+    const run = this.runner.run({ worker, message, parentRunId: this.caller.runId, continues, limits, signal, cancel }).catch((error: unknown): WorkerRunReport => ({ started: false, reason: `${worker.id} could not be run: ${error instanceof Error ? error.message : String(error)}` }));
 
     session.settled = run.then((report) => this.runEnded(session, report, slot));
 
@@ -261,17 +291,40 @@ function answerOf(worker: AgentDefinition, session: AgentSession, report: Worker
 }
 
 function replyOf(worker: AgentDefinition, session: AgentSession, report: StartedRun): SessionAnswer {
-  const stoppedBy = report.outcome === "success" ? null : (STOPPED_BY[report.outcome] ?? report.outcome);
   const reply = report.reply!;
 
-  return { ok: true, reply: { sessionId: session.sessionId, runId: report.runId, worker: worker.id, status: reply.status, body: reply.body, costUsd: report.costUsd, stoppedBy } };
+  return { ok: true, reply: { sessionId: session.sessionId, runId: report.runId, worker: worker.id, status: reply.status, body: reply.body, costUsd: report.costUsd, stoppedBy: stoppedByOf(session, report), isCancelled: session.isCancelled } };
+}
+
+// What ended a worker that still answered; null for one that finished by itself.
+function stoppedByOf(session: AgentSession, report: StartedRun): string | null {
+  if (report.outcome === "success") {
+    return null;
+  }
+
+  return session.isCancelled ? "the user's Cancel" : (STOPPED_BY[report.outcome] ?? report.outcome);
 }
 
 function unansweredOf(worker: AgentDefinition, session: AgentSession, report: StartedRun): SessionAnswer {
-  const isTimeout = report.outcome === "timeout";
-  const reason = isTimeout ? `${worker.id} ran out of time` : `${worker.id}'s run ended as ${report.outcome}${report.error ? `: ${report.error}` : ""}`;
+  const kind = unansweredKindOf(session, report);
 
-  return { ok: false, failure: { kind: isTimeout ? "timed-out" : "failed", reason, sessionId: session.sessionId, runId: report.runId, costUsd: report.costUsd } };
+  return { ok: false, failure: { kind, reason: unansweredReasonOf(worker, kind, report), sessionId: session.sessionId, runId: report.runId, costUsd: report.costUsd } };
+}
+
+function unansweredKindOf(session: AgentSession, report: StartedRun): SessionFailureKind {
+  if (session.isCancelled) {
+    return "cancelled";
+  }
+
+  return report.outcome === "timeout" ? "timed-out" : "failed";
+}
+
+function unansweredReasonOf(worker: AgentDefinition, kind: SessionFailureKind, report: StartedRun): string {
+  if (kind === "cancelled") {
+    return `the user cancelled ${worker.id}`;
+  }
+
+  return kind === "timed-out" ? `${worker.id} ran out of time` : `${worker.id}'s run ended as ${report.outcome}${report.error ? `: ${report.error}` : ""}`;
 }
 
 function statusOf(session: AgentSession): SessionStatus {

@@ -48,6 +48,7 @@ export { NO_LIVE_RUNS, liveRunsOf } from "./liveRuns";
 export type { SessionSlot } from "./agentSessions/models/SessionSlot";
 export type { SessionSlots } from "./agentSessions/models/SessionSlots";
 export type { ParallelSlotStatus } from "./agentSessions/models/ParallelSlotStatus";
+export { SessionRunStops } from "./agentSessions/SessionRunStops";
 export { MissingGitIdentityError } from "./gitIdentity/MissingGitIdentityError";
 export { isMissingGitIdentity } from "./gitIdentity/gitIdentityProblem";
 export type { LiveRuns } from "./liveRuns";

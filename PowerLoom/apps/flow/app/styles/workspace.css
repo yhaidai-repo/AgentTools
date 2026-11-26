@@ -408,6 +408,43 @@
   visibility: hidden;
 }
 
+/* An orchestrated flow's entry (components/EntryMark): its tag always shows; another card's "set entry" shows with the
+   remove button, and takes no room until then, so names are not cut short at rest. */
+.agent-node-entry,
+.node-set-entry {
+  flex: none;
+  padding: 0 6px;
+  font-size: 10px;
+  line-height: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 999px;
+}
+
+.agent-node-entry {
+  color: var(--accent);
+}
+
+.node-set-entry {
+  display: none;
+  color: var(--muted);
+  background: transparent;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.react-flow__node:hover .node-set-entry,
+.react-flow__node.selected .node-set-entry,
+.agent-node:focus-within .node-set-entry {
+  display: inline-block;
+}
+
+.node-set-entry:hover,
+.node-set-entry:focus-visible {
+  color: var(--text);
+  filter: none;
+  box-shadow: none;
+}
+
 .agent-node-paused {
   display: inline-block;
   flex: none;

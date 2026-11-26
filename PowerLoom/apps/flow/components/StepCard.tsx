@@ -26,15 +26,17 @@ interface StepCardProps {
   gateBeside?: string;
   /** The step's result on the execution page; left out while it has none. */
   resultHref?: string;
+  /** A worker of an orchestrated flow without a task: an agent the entry may call. */
+  isUncalled?: boolean;
 }
 
 // One step of an execution's diagram, in the agent card look the Flows canvas shares (agent-card.css): the agent's name in
 // its colour and its runs as dots, no status words (user decision 2026-11-11): the status and time are the card's tooltip.
 // A held step adds a hollow dot (the reason on hover), a blocked one an amber "!" (its reasons on hover); what it waits for from a
 // person is on its connections, or beside its dots when none can carry it. A click opens the step's task once it has one.
-export function StepCard({ card, step, runs, executionStatus, label, color, gateBeside, resultHref }: StepCardProps) {
+export function StepCard({ card, step, runs, executionStatus, label, color, gateBeside, resultHref, isUncalled }: StepCardProps) {
   const router = useRouter();
-  const look = stepCardLook(step?.status, executionStatus, runs, step?.awaitsApproval !== undefined);
+  const look = stepCardLook(step?.status, executionStatus, runs, step?.awaitsApproval !== undefined, isUncalled);
   const blocked = blockedReasonsOf(step);
   const taskUrl = step?.taskUrl ?? null;
   const style = { left: card.x, top: card.y, width: CARD_WIDTH, height: CARD_HEIGHT, "--agent-color": color } as CSSProperties;

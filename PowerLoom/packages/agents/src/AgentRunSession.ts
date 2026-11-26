@@ -214,7 +214,7 @@ export class AgentRunSession {
     await this.phase("resume", { from: previous.id, conversation: previous.conversationId, draftSaved: before.committed, replayed: replay.replayed, restoredReads: replay.restored, failed: replay.failed });
 
     return {
-      firstMessage: [continuationMessage(previous, before, input.limits, input.perRunBudgetUsd, replay), newFiles].filter(Boolean).join("\n\n"),
+      firstMessage: [continuationMessage(previous, before, input.limits, input.perRunBudgetUsd, replay), input.keptWithTask, newFiles].filter(Boolean).join("\n\n"),
       conversation: { id, continues: previous.conversationId },
     };
   }

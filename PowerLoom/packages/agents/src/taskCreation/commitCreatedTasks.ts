@@ -1,4 +1,4 @@
-import { ANY_AGENT, HANDOFF_CONTEXT_KEY, handoffContextMarkdown, renderHumanTaskBody, type AnswerForm, type HumanTaskData, type NewHandoff } from "@powerloom/core";
+import { ANY_AGENT, APPROVE_OPTION, HANDOFF_CONTEXT_KEY, handoffContextMarkdown, renderHumanTaskBody, type AnswerForm, type HumanTaskData, type NewHandoff, type WorkerApprovalMark } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { and, count, eq, isNotNull, like } from "drizzle-orm";
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
@@ -8,6 +8,8 @@ import type { RunStep } from "../outputs/models/RunStep";
 import { answerSpecOf } from "../questions/autoAnswer";
 import type { ActualizeTaskData } from "../techWriter/models/ActualizeTaskData";
 import { normalizeNotePath, notePathProblem } from "../techWriter/notePaths";
+import { inheritedApproval } from "./inheritedApproval";
+import { isApprovalReview } from "./isApprovalReview";
 import { flowData, flowExecutionIdOf, inheritedRound } from "./taskFlowData";
 import { flowSpecOf, placementKindOf, type FlowPlacementPlan } from "./flowPlacement";
 import type { CreatedTask } from "./models/CreatedTask";
@@ -116,11 +118,11 @@ async function itemOfTask(db: PowerLoomDb, context: TaskCommitContext, task: Cre
 
 function agentTaskItem(context: TaskCommitContext, task: CreatedTask, target: TaskTarget, plan: FlowPlacementPlan, alias: string): ItemSpecInput {
   const placed = placementKindOf(plan) !== "free";
-  const data = { ...decisionData(task), ...reposData(context), ...flowData(context), ...(placed ? {} : { ...inheritedRound(context), dependsOn: task.dependsOn }), depth: context.depth + 1 };
+  const data = { ...decisionData(task), ...reposData(context), ...flowData(context), ...inheritedApproval(context), ...(placed ? {} : { ...inheritedRound(context), dependsOn: task.dependsOn }), depth: context.depth + 1 };
 
   return {
     alias, prefix: target.prefix, pbiId: context.pbiId, kind: target.kind, vault: vaultOf(context), parentId: context.parentTaskId, flowExecutionId: flowExecutionIdOf(context), title: task.title, status: "open", assignee: ANY_AGENT,
-    body: bodyWithDoneWhen(task.goal, task.doneWhen), data, output: true, createdByRun: true, waits: placed ? waitsOf(task, context) : null, flow: plan.spec, handoff: handoffOf(context, task), autoAnswer: null,
+    body: bodyWithDoneWhen(task.goal, task.doneWhen), data, output: true, createdByRun: true, waits: placed ? waitsOf(task, context, plan) : null, flow: plan.spec, handoff: handoffOf(context, task), autoAnswer: null,
   };
 }
 
@@ -151,14 +153,22 @@ function docsTaskItem(context: TaskCommitContext, task: CreatedTask, target: Tas
 
   return {
     alias, prefix: "WT", pbiId: null, kind: target.kind, vault: context.docsVault, parentId: context.parentTaskId, flowExecutionId: flowExecutionIdOf(context), title: task.title, status: "open", assignee: ANY_AGENT, body: bodyWithDoneWhen(task.goal, task.doneWhen),
-    data: { ...actualize, ...decisionData(task), ...flowData(context), ...(placed ? {} : inheritedRound(context)) }, output: true, createdByRun: true, waits: placed ? waitsOf(task, context) : null, flow: plan.spec, handoff: handoffOf(context, task), autoAnswer: null,
+    data: { ...actualize, ...decisionData(task), ...flowData(context), ...inheritedApproval(context), ...(placed ? {} : inheritedRound(context)) }, output: true, createdByRun: true, waits: placed ? waitsOf(task, context, plan) : null, flow: plan.spec, handoff: handoffOf(context, task), autoAnswer: null,
   };
 }
 
 function userTaskItem(context: TaskCommitContext, task: CreatedTask, alias: string): ItemSpecInput {
   const human = { why: task.reason, solves: task.goal, steps: task.steps };
 
-  return humanItem(context, { title: task.title, body: humanTaskBodyOf(task, human), data: { ...human, ...formData(task), ...handoffContextData(context, task), ...decisionData(task) }, alias, handoff: handoffOf(context, task) });
+  const item = humanItem(context, { title: task.title, body: humanTaskBodyOf(task, human), data: { ...human, ...formData(task), ...handoffContextData(context, task), ...decisionData(task) }, alias, handoff: handoffOf(context, task) });
+
+  return { ...item, autoAnswer: reviewAnswerOf(context, task) };
+}
+
+// An Auto run needs nobody's approval, so a review that gates what follows is approved at once. Any other task for a person is an
+// action only they can take, so it waits.
+function reviewAnswerOf(context: TaskCommitContext, task: CreatedTask): object | null {
+  return isApprovalReview(task) ? answerSpecOf(context.approval ?? "ask", { options: [], recommended: APPROVE_OPTION, form: task.form }) : null;
 }
 
 /** A task for a person, under the creating task and inside its flow execution, if it has one. */
@@ -178,12 +188,10 @@ export async function insertHumanTask(powerloomUrl: string, step: RunStep, conte
 }
 
 function questionItem(context: TaskCommitContext, task: CreatedTask, alias: string): ItemSpecInput {
-  const data = { why: task.reason, options: task.options, ...recommendedData(task), ...formData(task), ...handoffContextData(context, task), ...decisionData(task), ...flowData(context), ...inheritedRound(context) };
-  const answer = answerSpecOf(context.approval ?? "ask", { ...task, text: task.screenText === false ? undefined : [task.title, task.goal, task.reason].join(" ") });
-
+  const data = { why: task.reason, options: task.options, ...recommendedData(task), ...formData(task), ...handoffContextData(context, task), ...workerApprovalData(task), ...decisionData(task), ...flowData(context), ...inheritedRound(context) };
   return {
     alias, prefix: "Q", pbiId: context.pbiId, kind: "question", vault: vaultOf(context), parentId: context.parentTaskId, flowExecutionId: flowExecutionIdOf(context), title: task.title, status: "open", assignee: USER_ASSIGNEE, body: task.goal, data, output: true, createdByRun: true,
-    handoff: handoffOf(context, task), autoAnswer: answer,
+    handoff: handoffOf(context, task), autoAnswer: answerSpecOf(context.approval ?? "ask", task),
   };
 }
 
@@ -195,6 +203,10 @@ function vaultOf(context: TaskCommitContext): string | null {
 // The form a person answers with, kept in the item's data next to its steps or options.
 function formData(task: CreatedTask): { form?: AnswerForm } {
   return task.form ? { form: task.form } : {};
+}
+
+function workerApprovalData(task: CreatedTask): { workerApproval?: WorkerApprovalMark } {
+  return task.workerApproval ? { workerApproval: task.workerApproval } : {};
 }
 
 function humanTaskBodyOf(task: CreatedTask, human: HumanTaskData): string {
@@ -246,9 +258,12 @@ function reposData(context: TaskCommitContext): { repos?: string[] } {
   return context.pbiId === null ? { repos: context.repos ?? [] } : {};
 }
 
-// What the task waits for besides what its placement adds: its own dependencies and the sender it joins (a sender that only asks is waiting for the task itself).
-function waitsOf(task: CreatedTask, context: TaskCommitContext): string[] {
-  return [...new Set([...task.dependsOn, ...(task.handoff && task.handoff.intent !== "ask" ? [context.parentTaskId] : [])])];
+// What the task waits for besides what its placement adds: its own dependencies and the sender it joins (a sender that only asks is
+// waiting for the task itself, as an orchestrated flow's entry is for every task it calls a worker with).
+function waitsOf(task: CreatedTask, context: TaskCommitContext, plan: FlowPlacementPlan): string[] {
+  const joinsSender = task.handoff !== null && task.handoff.intent !== "ask" && !plan.isWorkerCall;
+
+  return [...new Set([...task.dependsOn, ...(joinsSender ? [context.parentTaskId] : [])])];
 }
 
 // Agent tasks that agents created on the PBI so far: the per-PBI cap counts them across runs.

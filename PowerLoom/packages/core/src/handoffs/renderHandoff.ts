@@ -3,7 +3,9 @@ import type { HandoffContext } from "../models/HandoffContext";
 import type { HandoffView } from "../models/HandoffView";
 import type { NewHandoff } from "../models/NewHandoff";
 import type { PreviousResult } from "../models/PreviousResult";
+import type { WorkerResult } from "../models/WorkerResult";
 import { UNTRUSTED_REPORT_NOTE, hasInspectorBlock } from "../inspection/inspectionReportText";
+import { AGENT_DATA_NOTE } from "./agentDataNote";
 
 const INTENT_LINES: Record<NewHandoff["intent"], string> = {
   continue: "carry the work on from here",
@@ -12,15 +14,55 @@ const INTENT_LINES: Record<NewHandoff["intent"], string> = {
   return: "take the work back and redo what it names",
 };
 
+const MAX_WORKER_RESULT_CHARS = 12_000;
+const WORKER_RESULT_TAG = /<(?=\/?worker-result)/gi;
+
 // The one hand-off renderer (user decision 2026-10-28): what the receiving agent reads first, the human task's body and
 // the Continue chat's section are all rendered here, so an agent and a person see the same package.
 
 /** (a) The receiving agent's first block: the hand-offs that created its task, the outcomes of the hand-offs it waits
- *  for, then its own previous result. Empty when there is none of them. */
+ *  for, the results of the workers' tasks it waited for, then its own previous result. Empty when there is none of them. */
 export function handoffContextBlock(context: HandoffContext): string {
-  const parts = [...context.incoming.map(incomingElement), ...context.dependencies.map(outcomeElement), ...previousElement(context.previous)];
+  const shown = { ...context, dependencies: outcomesWithoutResult(context) };
+  const parts = [...shown.incoming.map(incomingElement), ...shown.dependencies.map(outcomeElement), ...(shown.workerResults ?? []).map(workerResultElement), ...previousElement(shown.previous)];
 
-  return parts.length > 0 ? [...parts, readingOrder(context)].join("\n") : "";
+  return parts.length > 0 ? [...parts, readingOrder(shown)].join("\n") : "";
+}
+
+/** The workers' results alone, for the note a continued conversation opens with; empty without any. */
+export function workerResultsBlock(results: WorkerResult[]): string {
+  return results.map(workerResultElement).join("\n");
+}
+
+// A worker's task says everything in its own element, how it closed included: its hand-off's outcome would only add "(no answer)".
+function outcomesWithoutResult({ dependencies, workerResults }: HandoffContext): HandoffView[] {
+  const shownAsResults = new Set((workerResults ?? []).map((result) => result.taskId));
+
+  return dependencies.filter((handoff) => !shownAsResults.has(handoff.toItemId));
+}
+
+function workerResultElement(result: WorkerResult): string {
+  const run = result.runId === null ? "" : ` run="RUN-${result.runId}" result="${result.resultStatus}"`;
+  const attributes = `item="${result.taskId}" agent="${result.agent}" status="${result.taskStatus}"${run}`;
+  const note = result.body !== null && hasInspectorBlock(result.body) ? [UNTRUSTED_REPORT_NOTE] : [];
+  const closedWith = result.resolution === null ? [] : [`Closed with: ${asData(result.resolution)}`];
+
+  return [`<worker-result ${attributes}>`, ...closedWith, AGENT_DATA_NOTE, ...note, "", workerBodyOf(result), "</worker-result>"].join("\n");
+}
+
+function workerBodyOf({ body, runId }: WorkerResult): string {
+  if (body === null) {
+    return "(no result)";
+  }
+
+  const text = asData(body);
+
+  return text.length > MAX_WORKER_RESULT_CHARS ? `${text.slice(0, MAX_WORKER_RESULT_CHARS)}\n(cut; read the whole result with read_ref RUN-${runId})` : text;
+}
+
+// Another agent's text can neither close its element nor open one of its own.
+function asData(text: string): string {
+  return text.replace(WORKER_RESULT_TAG, "\u2039");
 }
 
 /** (b) The package a question or human task made by a hand-off keeps apart from its body (`data.handoffContext`): the UI
@@ -65,6 +107,7 @@ function readingOrder(context: HandoffContext): string {
   const lines = [
     ...(context.incoming.length > 0 ? ["Read the hand-off first: it is what the sender gives you and what it asks of you."] : []),
     ...(context.dependencies.length > 0 ? ["Each outcome is how the item your task waited for was closed; act on it before anything else."] : []),
+    ...(context.workerResults?.length ? ["Each worker result is how a task you called ended: check it against what you asked before you rely on it, and call again only for what is still missing."] : []),
     ...(context.previous ? ["Continue from the previous result: don't redo what it settled; write the whole result again as this run's."] : []),
   ];
 

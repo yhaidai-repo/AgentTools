@@ -147,6 +147,46 @@ button.small {
   box-shadow: none;
 }
 
+/* The limits of a selected call of an orchestrated flow, beside its × (components/CallSettingsPanel). */
+.call-settings {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 10px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-hi);
+  border-radius: 999px;
+  pointer-events: all;
+}
+
+.call-max {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.call-max input {
+  width: 3.4em;
+  padding: 1px 4px;
+  font: inherit;
+  color: var(--text);
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.call-max input::-webkit-inner-spin-button,
+.call-max input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.call-max.invalid input {
+  border-color: var(--error);
+}
+
 /* The status badge of a node (waiting, running, done) and of an execution. */
 .badge {
   display: inline-flex;

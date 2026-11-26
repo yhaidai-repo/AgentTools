@@ -1,0 +1,183 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { flowDefinitionSchema } from "@powerloom/core/src/models/FlowDefinition";
+import type { FlowAgent } from "@/models/FlowAgent";
+import type { SavedDefinition } from "@/models/FlowDefinition";
+import { withEdgeKindToggled, withEdgeLabels } from "./edgeKind";
+import { NO_SETTINGS } from "./flowSettings";
+import { workspaceLoops } from "./loopChips";
+import { edgeRole, nodesById, withEntry, withKind } from "./orchestration";
+import {
+  agentNode,
+  childrenOf,
+  connectEdge,
+  FIRST_NODE_SPOT,
+  flattenPipelines,
+  isDirty,
+  isOrchestratedEntry,
+  newPipeline,
+  openPipelines,
+  pipelineDefinition,
+  renamePipeline,
+  revertPipeline,
+  snapshotOf,
+} from "./workspace";
+
+const agents = new Map([
+  ["coordinator", { label: "Coordinator", handles: ["coordination"] }],
+  ["builder", { label: "Builder", handles: ["implementation"] }],
+]);
+
+// The entry calls two workers (one edge with every limit, one with none); the workers call each other in a circle, which grants nothing.
+const orchestrated: SavedDefinition = {
+  kind: "orchestrated",
+  nodes: [
+    { id: "lead", type: "agent", agent: "coordinator", kind: "coordination", title: "Lead", runs: 1, position: { x: 40, y: 80 }, entry: true },
+    { id: "first", type: "agent", agent: "builder", kind: "implementation", title: "First", runs: 1, position: { x: 320, y: 40 } },
+    { id: "second", type: "agent", agent: "builder", kind: "implementation", title: "Second", runs: 1, position: { x: 320, y: 160 }, entry: false },
+  ],
+  edges: [
+    { id: "e1", from: "lead", to: "first", kind: "required", maxCalls: 2, mode: "task" },
+    { id: "e2", from: "lead", to: "second", kind: "optional" },
+    { id: "e3", from: "first", to: "second", kind: "optional" },
+    { id: "e4", from: "second", to: "first", kind: "optional" },
+  ],
+};
+
+const fixed: SavedDefinition = { nodes: orchestrated.nodes.slice(0, 2).map(({ entry: _unmarked, ...node }) => node), edges: [{ id: "e1", from: "lead", to: "first", kind: "required" }] };
+
+function workspaceOf(definition: SavedDefinition) {
+  const opened = openPipelines([{ id: "FL-1", name: "F", definition, position: null }], agents);
+  const { nodes, edges } = flattenPipelines(opened);
+  const frame = opened[0].frame;
+
+  return { nodes, edges, frame, definition: pipelineDefinition("FL-1", nodes, edges, frame) };
+}
+
+describe("an orchestrated flow on the canvas", () => {
+  it("is saved as it was loaded: its kind, its entry and each connection's limits, and no loops", () => {
+    const { definition } = workspaceOf(orchestrated);
+
+    assert.deepEqual(definition, orchestrated);
+    assert.deepEqual(flowDefinitionSchema.parse(definition), orchestrated);
+  });
+
+  it("keeps them through a discard of changes", () => {
+    const { nodes, edges, frame, definition } = workspaceOf(orchestrated);
+    const changed = withKind(withEntry(nodes, "FL-1", "FL-1/first"), "FL-1", "fixed");
+    const reverted = revertPipeline(changed, edges.slice(1), "FL-1", snapshotOf("F", definition, NO_SETTINGS), frame, agents);
+
+    assert.deepEqual(pipelineDefinition("FL-1", reverted.nodes, reverted.edges, reverted.frame), definition);
+  });
+
+  it("keeps them when a draft takes its saved flow's id", () => {
+    const { nodes, edges, frame } = workspaceOf(orchestrated);
+    const renamed = renamePipeline(nodes, edges, "FL-1", "FL-2");
+
+    assert.deepEqual(pipelineDefinition("FL-2", renamed.nodes, renamed.edges, frame), orchestrated);
+  });
+
+  it("has no loops, though its workers call each other in a circle", () => {
+    // One way into the circle and an optional call back: what a fixed flow draws a loop chip for.
+    const circled = orchestrated.edges.filter((edge) => edge.id !== "e2").map((edge) => (edge.id === "e3" ? { ...edge, kind: "required" as const } : edge));
+    const { nodes, edges } = workspaceOf({ ...orchestrated, edges: circled });
+    const loops = workspaceLoops(nodes, edges, new Set());
+
+    assert.deepEqual(loops.chips, []);
+    assert.equal(loops.closingEdgeIds.size, 0);
+    assert.equal(workspaceLoops(withKind(nodes, "FL-1", "fixed"), edges, new Set()).chips.length, 1);
+  });
+});
+
+describe("a pipeline's kind", () => {
+  it("leaves a fixed flow saved without one as it is", () => {
+    const { nodes, definition } = workspaceOf(fixed);
+
+    assert.equal("kind" in definition, false);
+    assert.deepEqual(withKind(nodes, "FL-1", "fixed"), nodes);
+  });
+
+  it("keeps a saved fixed word when Fixed is chosen again", () => {
+    const { nodes, edges, frame } = workspaceOf({ ...fixed, kind: "fixed" });
+
+    assert.equal(pipelineDefinition("FL-1", withKind(nodes, "FL-1", "fixed"), edges, frame).kind, "fixed");
+  });
+
+  it("makes the flow unsaved when switched, and saved again when switched back", () => {
+    const { nodes, edges, frame, definition } = workspaceOf(fixed);
+    const saved = snapshotOf("F", definition, NO_SETTINGS);
+    const switched = withKind(nodes, "FL-1", "orchestrated");
+    const dirtyOf = (changed: typeof nodes) => isDirty(saved, "F", pipelineDefinition("FL-1", changed, edges, frame), NO_SETTINGS);
+
+    assert.equal(pipelineDefinition("FL-1", switched, edges, frame).kind, "orchestrated");
+    assert.equal(dirtyOf(switched), true);
+    assert.equal(dirtyOf(withKind(switched, "FL-1", "fixed")), false);
+  });
+});
+
+describe("an orchestrated flow's entry", () => {
+  it("moves to the card that is marked, so exactly one carries it", () => {
+    const { nodes, edges, frame } = workspaceOf(orchestrated);
+    const definition = pipelineDefinition("FL-1", withEntry(nodes, "FL-1", "FL-1/first"), edges, frame);
+
+    assert.deepEqual(definition.nodes.map((node) => node.entry), [undefined, true, undefined]);
+  });
+
+  it("is refused by the save until a card is marked", () => {
+    const { nodes, edges, frame } = workspaceOf(fixed);
+    const unmarked = withKind(nodes, "FL-1", "orchestrated");
+
+    assert.equal(flowDefinitionSchema.safeParse(pipelineDefinition("FL-1", unmarked, edges, frame)).success, false);
+    assert.equal(flowDefinitionSchema.safeParse(pipelineDefinition("FL-1", withEntry(unmarked, "FL-1", "FL-1/lead"), edges, frame)).success, true);
+  });
+
+  it("takes no connection into it, while a fixed flow's marked card does", () => {
+    const { nodes } = workspaceOf(orchestrated);
+    const back = { source: "FL-1/first", target: "FL-1/lead", sourceHandle: null, targetHandle: null };
+
+    assert.equal(isOrchestratedEntry(nodes, "FL-1/lead"), true);
+    assert.equal(isOrchestratedEntry(nodes, "FL-1/first"), false);
+    assert.equal(connectEdge("FL-1", back, nodes, []), null);
+    assert.notEqual(connectEdge("FL-1", back, withKind(nodes, "FL-1", "fixed"), []), null);
+  });
+});
+
+describe("an orchestrated flow's connections", () => {
+  it("are calls out of the entry and mean nothing elsewhere; a fixed flow's are its order", () => {
+    const { nodes } = workspaceOf(orchestrated);
+    const lookup = nodesById(nodes);
+
+    assert.equal(edgeRole("FL-1/lead", lookup), "call");
+    assert.equal(edgeRole("FL-1/first", lookup), "idle");
+    assert.equal(edgeRole("FL-1/lead", nodesById(withKind(nodes, "FL-1", "fixed"))), "order");
+  });
+
+  it("have no required or optional to switch", () => {
+    const { nodes, edges } = workspaceOf(orchestrated);
+
+    assert.deepEqual(withEdgeKindToggled(edges, "FL-1/e1", nodes), edges);
+    assert.equal(withEdgeKindToggled(edges, "FL-1/e1", withKind(nodes, "FL-1", "fixed"))[0].data?.kind, "optional");
+  });
+
+  it("are named to a screen reader as calls, or as having no effect", () => {
+    const { nodes, edges } = workspaceOf(orchestrated);
+    const labels = withEdgeLabels(edges, nodes).map((edge) => edge.ariaLabel);
+
+    assert.equal(labels[0], "Call from Coordinator to Builder, select to set its limits");
+    assert.equal(labels[2], "Connection from Builder to Builder with no effect: only the entry's connections are calls");
+  });
+});
+
+describe("an agent with its own task type", () => {
+  const coordinator: FlowAgent = { id: "coordinator", label: "Coordinator", description: "", enabled: true, handles: ["coordination"], canAssign: [] };
+
+  it("is added as a node of that type, which a save accepts", () => {
+    const draft = newPipeline("draft-1", { x: 0, y: 0 });
+    const nodes = [draft.group, agentNode("draft-1", coordinator, FIRST_NODE_SPOT)];
+    const marked = withEntry(withKind(nodes, "draft-1", "orchestrated"), "draft-1", childrenOf(nodes, "draft-1")[0].id);
+    const definition = pipelineDefinition("draft-1", marked, [], draft.frame);
+
+    assert.equal(definition.nodes[0].kind, "coordination");
+    assert.equal(flowDefinitionSchema.safeParse(definition).success, true);
+  });
+});

@@ -37,6 +37,36 @@ const looping: FlowDefinition = {
   loops: [{ closingEdge: "e2" }],
 };
 
+// The entry may call scout (optional) and build (required): neither is a step the execution waits for.
+const orchestrated: FlowDefinition = {
+  kind: "orchestrated",
+  nodes: [
+    { id: "coordinate", type: "agent", agent: "coordinator", kind: "coordination", title: "Coordinate", position: { x: 1, y: 0 }, entry: true },
+    { id: "build", type: "agent", agent: "builder", kind: "implementation", title: "Build", position: { x: 2, y: 0 } },
+    { id: "scout", type: "agent", agent: "scout", kind: "research", title: "Research", position: { x: 2, y: 1 } },
+  ],
+  edges: [
+    { id: "e1", from: "coordinate", to: "build", kind: "required", mode: "task" },
+    { id: "e2", from: "coordinate", to: "scout", kind: "optional" },
+  ],
+};
+
+describe("flowStepsOf in an orchestrated flow", () => {
+  const entry = task("CT-1", "coordination", "in-progress", { flowExecutionId: "FX-001", flowNodeId: "coordinate", key: "FX-001:coordinate" });
+
+  it("skips a worker without a task while the execution runs, and attributes none to it through an edge", () => {
+    const unkeyed = task("RT-1", "research", "open", { flowExecutionId: "FX-001" }, { parentId: "CT-1" });
+
+    assert.deepEqual(flowStepsOf("FX-001", "running", orchestrated, [entry, unkeyed]).map((step) => [step.nodeId, step.itemId, step.status]), [["coordinate", "CT-1", "in-progress"], ["build", null, "skipped"], ["scout", null, "skipped"]]);
+  });
+
+  it("shows a worker's task once the entry made it, and the entry as pending until it has one", () => {
+    const built = task("XT-1", "implementation", "open", { flowExecutionId: "FX-001", flowNodeId: "build", key: "FX-001:build" });
+
+    assert.deepEqual(flowStepsOf("FX-001", "running", orchestrated, [built]).map((step) => [step.nodeId, step.status]), [["coordinate", "pending"], ["build", "open"], ["scout", "skipped"]]);
+  });
+});
+
 describe("flowStepsOf in a loop", () => {
   it("shows the latest round's task of each loop node, with its round", () => {
     const tasks = [

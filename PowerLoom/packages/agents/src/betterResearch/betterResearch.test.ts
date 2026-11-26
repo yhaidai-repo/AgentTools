@@ -94,7 +94,7 @@ describe("better-research prompt", () => {
   it("starts with the shared framework and records both versions", async () => {
     const prompt = await loadPrompt("better-research", { team: "Catalog" });
 
-    assert.equal(prompt.version, "v8+framework.v16");
+    assert.equal(prompt.version, "v8+framework.v17");
     assert.match(prompt.text, /^## How you work/);
     assert.match(prompt.text, /You are Better Research of the Catalog team/);
   });

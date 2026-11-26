@@ -1,3 +1,4 @@
+import type { FlowKind } from "@powerloom/core/src/models/FlowKind";
 import type { FlowSettings } from "./FlowSettings";
 import type { RunningExecution } from "./RunningExecution";
 
@@ -6,6 +7,7 @@ export interface PipelineView {
   id: string;
   name: string;
   settings: FlowSettings;
+  kind: FlowKind;
   /** How many other saved flows of the vault have the same trigger: each event starts a paid run per flow. */
   sharedTrigger: number;
   saved: boolean;

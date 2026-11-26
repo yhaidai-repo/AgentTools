@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using PowerLoom.Contracts;
+using PowerLoom.Domain.Tasks;
 using PowerLoom.Domain.Tasks.Models;
 using PowerLoom.Features.Docs.Facts.Models;
 using PowerLoom.Features.Docs.Records;
@@ -26,16 +27,16 @@ public sealed class FactProposalAnswers(PowerLoomDbContext db, IVaultCapture cap
     private const string Savepoint = "close";
 
     // Closes the item with `close`; a register choice on a proposal writes the record first, once.
-    public async Task<Outcome<ItemStatus>> CloseAsync(LocalItem item, CloseItemRequest request, Func<Task<ItemStatus>> close, CancellationToken cancellation)
+    public async Task<Outcome<ItemStatus>> CloseAsync(LocalItem item, CloseItemRequest request, Func<Task<Outcome<ItemStatus>>> close, CancellationToken cancellation)
     {
         var kind = ChosenKindOf(item, request);
 
         if (kind is null)
-            return Outcome<ItemStatus>.Success(await close());
+            return await close();
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 
-        await LockAsync(item, cancellation);
+        await TaskLocks.LockAndReloadAsync(db, item, cancellation);
 
         if (item.Status is not (ItemStatus.Open or ItemStatus.InProgress))
             return Outcome<ItemStatus>.Failure(Problem.Conflict($"{item.Id} is already {item.Status.ToString().ToLowerInvariant()}."));
@@ -45,12 +46,14 @@ public sealed class FactProposalAnswers(PowerLoomDbContext db, IVaultCapture cap
         if (!written.Ok)
             return Outcome<ItemStatus>.Failure(written.Problem);
 
-        var status = await CloseKeepingFactAsync(transaction, close, cancellation);
+        var closed = await CloseKeepingFactAsync(transaction, close, cancellation);
 
-        await NoteWrittenAsync(item, written.Value, cancellation);
+        if (closed.Ok)
+            await NoteWrittenAsync(item, written.Value, cancellation);
+
         await transaction.CommitAsync(cancellation);
 
-        return Outcome<ItemStatus>.Success(status);
+        return closed;
     }
 
     private static string? ChosenKindOf(LocalItem item, CloseItemRequest request)
@@ -58,13 +61,6 @@ public sealed class FactProposalAnswers(PowerLoomDbContext db, IVaultCapture cap
         var isAnswer = item.Kind == ItemKinds.Question && request.Decision == CloseDecision.Answer && FactProposalItem.ProposalOf(item.Data) is not null;
 
         return isAnswer ? FactProposalItem.ChoiceOf(request.Answers) : null;
-    }
-
-    // Holds the row until the transaction ends, then reads it again: what another answer did meanwhile (the status, the written id) shows.
-    private async Task LockAsync(LocalItem item, CancellationToken cancellation)
-    {
-        await db.Database.ExecuteSqlInterpolatedAsync($"select 1 from local_item where id = {item.Id} for update", cancellation);
-        await db.Entry(item).ReloadAsync(cancellation);
     }
 
     // The record is written once per question: a question that holds its record's id (an earlier choice whose close failed) is not written again.
@@ -91,7 +87,7 @@ public sealed class FactProposalAnswers(PowerLoomDbContext db, IVaultCapture cap
     }
 
     // A close that fails after the write is undone, but not the written id: the transaction ends with the id kept.
-    private static async Task<ItemStatus> CloseKeepingFactAsync(IDbContextTransaction transaction, Func<Task<ItemStatus>> close, CancellationToken cancellation)
+    private static async Task<Outcome<ItemStatus>> CloseKeepingFactAsync(IDbContextTransaction transaction, Func<Task<Outcome<ItemStatus>>> close, CancellationToken cancellation)
     {
         await transaction.CreateSavepointAsync(Savepoint, cancellation);
 

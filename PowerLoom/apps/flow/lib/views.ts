@@ -69,6 +69,8 @@ export interface ExecutionView {
   attention: ExecutionAttention;
   /** The title of the item attention.waitingForItemId names, for the card's header; null or left out without one. */
   waitingTitle?: string | null;
+  /** Changes when one of the execution's agent sessions or items does (core's readCoordinationSignature); read for the execution page alone. */
+  coordinationSignature?: string | null;
 }
 
 export function executionViewOf(execution: FlowExecution, flowName: string, runs: readonly FlowExecutionRun[] = [], bugs: readonly FlowExecutionBug[] = []): ExecutionView {

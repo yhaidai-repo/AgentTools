@@ -7,12 +7,12 @@ namespace PowerLoom.Features.Flows.Models;
 // maximum rounds of each closed circle of calls (FlowLoops): a save fills in the loops it finds and keeps the maximum a caller gave.
 // `Kind` is the flow's kind (FlowKinds): fixed when left out, with the edges as above, or orchestrated, where the edges are what its one
 // entry node (`Entry` true, the Coordinator) may call, whatever their required/optional word. Each such edge carries its limits:
-// `MaxCalls` (messages per Coordinator run, follow-ups included), `Mode` (FlowWorkerModes) and `Approval`; left out, 5, a live
-// session and the flow's approval (ask on either one wins).
+// `MaxCalls` (live: messages per Coordinator run; task: tasks per execution) and `Mode` (FlowWorkerModes); left out, 5 and a live
+// session. Whether a person approves the calls is the flow's mode alone; an `approval` an edge was saved with is not read.
 public sealed record FlowDefinitionInput(List<FlowNodeInput> Nodes, List<FlowEdgeInput> Edges, string? Approval = null, List<FlowLoopInput>? Loops = null, string? Kind = null);
 
 public sealed record FlowNodeInput(string Id, string Type, string? Agent, string? Kind, string? Title, int? Runs, FlowPosition Position, string? Approval = null, bool? Entry = null);
 
 public sealed record FlowPosition(double X, double Y);
 
-public sealed record FlowEdgeInput(string Id, string From, string To, string Kind, int? MaxCalls = null, string? Mode = null, string? Approval = null);
+public sealed record FlowEdgeInput(string Id, string From, string To, string Kind, int? MaxCalls = null, string? Mode = null);

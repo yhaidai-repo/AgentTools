@@ -37,23 +37,51 @@ public static class ItemClosing
         if (item is null || !IsClosableByPerson(item))
             return Outcome<LocalItem>.Failure(Problem.NotFound($"{request.ItemId} is not a question, human task, finding or agent task of {ItemScope.PbiLabel(request.AdoId)}."));
 
-        var problem = AgentStages.IsAgentTask(item.Assignee) ? AgentTaskProblemOf(item, request) : await ProblemOfAsync(db, item, request, cancellation);
+        var problem = await CloseProblemAsync(db, item, request, cancellation);
 
         return problem is null ? Outcome<LocalItem>.Success(item) : Outcome<LocalItem>.Failure(problem);
     }
 
-    // Closes an item checked by FindClosableAsync; the new status.
-    public static async Task<ItemStatus> CloseAsync(PowerLoomDbContext db, LocalItem item, CloseItemRequest request, CancellationToken cancellation)
+    // Why the item can't be closed so, or null: the checks of FindClosableAsync for an item its caller found itself (the Coordinator, CoordinatorResolution).
+    public static Task<Problem?> CloseProblemAsync(PowerLoomDbContext db, LocalItem item, CloseItemRequest request, CancellationToken cancellation)
+    {
+        return AgentStages.IsAgentTask(item.Assignee) ? Task.FromResult(AgentTaskProblemOf(item, request)) : ProblemOfAsync(db, item, request, cancellation);
+    }
+
+    // A person's close of an item found by FindClosableAsync: under the row's lock it is checked again, so of two who close it at once (the
+    // Coordinator holds the same lock, CoordinatorResolution) only the first succeeds. Joins the caller's transaction when it has one.
+    public static async Task<Outcome<ItemStatus>> CloseHeldAsync(PowerLoomDbContext db, LocalItem item, CloseItemRequest request, CancellationToken cancellation)
+    {
+        await using var ownTransaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellation) : null;
+
+        await TaskLocks.LockAndReloadAsync(db, item, cancellation);
+
+        var problem = await CloseProblemAsync(db, item, request, cancellation);
+
+        if (problem is not null)
+            return Outcome<ItemStatus>.Failure(problem);
+
+        var status = await CloseAsync(db, item, request, cancellation);
+
+        if (ownTransaction is not null)
+            await ownTransaction.CommitAsync(cancellation);
+
+        return Outcome<ItemStatus>.Success(status);
+    }
+
+    // Closes an item checked by FindClosableAsync; the new status. `actor` is who closed it in its status history, `answeredBy` in its
+    // stored answer (the actor when left out).
+    public static async Task<ItemStatus> CloseAsync(PowerLoomDbContext db, LocalItem item, CloseItemRequest request, CancellationToken cancellation, string actor = Actor, string? answeredBy = null)
     {
         var status = AgentStages.IsAgentTask(item.Assignee) ? ItemStatus.Cancelled : Decisions[item.Kind][request.Decision];
 
         item.Resolution = request.Resolution;
 
         if (status is ItemStatus.Answered or ItemStatus.Done)
-            StoreFormAnswer(item, request);
+            StoreFormAnswer(item, request, answeredBy ?? actor);
 
         await RepoConfirmation.ApplyAsync(db, item, request, cancellation);
-        await ItemStatusChange.SetAsync(db, item, status, Actor, null, cancellation);
+        await ItemStatusChange.SetAsync(db, item, status, actor, null, cancellation);
 
         return status;
     }
@@ -96,7 +124,7 @@ public static class ItemClosing
         if (!AnswerForms.Has(item.Data))
             return request.Answers is { Count: > 0 } ? Problem.Invalid($"{item.Id} has no form to answer; give the answer as text.") : TextAnswerProblemOf(request);
 
-        return FormAnswerOf(item, request).Problem;
+        return FormAnswerOf(item, request, Actor).Problem;
     }
 
     private static Problem? TextAnswerProblemOf(CloseItemRequest request)
@@ -107,7 +135,7 @@ public static class ItemClosing
     }
 
     // Checks the answers against the item's form again (the form was checked when the item was created, but the row is the truth).
-    private static Outcome<FormAnswer> FormAnswerOf(LocalItem item, CloseItemRequest request)
+    private static Outcome<FormAnswer> FormAnswerOf(LocalItem item, CloseItemRequest request, string actor)
     {
         var form = AnswerForms.Read(item.Data);
 
@@ -119,17 +147,17 @@ public static class ItemClosing
         if (request.Decision == CloseDecision.Answer && FormAnswerChecker.IsEmpty(answers, request.Resolution) && !request.HasAttachment)
             return Outcome<FormAnswer>.Failure(Problem.Invalid("Answer a field, write a comment or attach a file."));
 
-        return FormAnswerChecker.Check(form.Value, answers, request.Resolution, Actor, DateTime.UtcNow);
+        return FormAnswerChecker.Check(form.Value, answers, request.Resolution, actor, DateTime.UtcNow);
     }
 
     // Stores the checked answer next to the form and writes the resolution the other readers know from it.
-    private static void StoreFormAnswer(LocalItem item, CloseItemRequest request)
+    private static void StoreFormAnswer(LocalItem item, CloseItemRequest request, string actor)
     {
         if (!AnswerForms.Has(item.Data))
             return;
 
         var form = AnswerForms.Read(item.Data).Value!;
-        var answer = FormAnswerOf(item, request).Value!;
+        var answer = FormAnswerOf(item, request, actor).Value!;
 
         ItemAnswers.Store(item, answer);
         item.Resolution = FormAnswerText.Resolution(form, answer);

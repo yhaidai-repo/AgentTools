@@ -1,11 +1,13 @@
 import { ResultBlock, agentColorOf, formatDuration, LocalTime, type AgentColorSource } from "@powerloom/ui";
 import type { CSSProperties } from "react";
-import type { ResultVersion } from "@powerloom/core";
-import { versionKey } from "@powerloom/core";
+import type { ResultVersion, TaskCoordinationRecord } from "@powerloom/core";
+import { readExecutionCoordinationRecords, versionKey } from "@powerloom/core";
+import type { FlowDefinition } from "@powerloom/core/src/models/FlowDefinition";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { loadExecutionCoordination } from "@/lib/executionCoordination";
 import { loadExecutionResults, type TaskResults } from "@/lib/executionResults";
+import { loadExecutionWorkers } from "@/lib/executionWorkers";
 import { loadResult } from "@/lib/itemPage";
 import { estimateText, shownResultOf } from "@/lib/runResult";
 import { areAllRunVersions, selectedRun, versionOfRun } from "@/lib/runTabs";
@@ -13,6 +15,7 @@ import { taskHrefs } from "@/lib/taskHrefs";
 import { getUsageStore } from "@/lib/usage";
 import { resultAnchor } from "@/lib/webUrl";
 import type { RunView } from "@/lib/views";
+import type { CoordinationWorker } from "@/models/CoordinationWorker";
 import type { ExecutionCoordinationGroup } from "@/models/ExecutionCoordinationGroup";
 import { ExecutionCoordination } from "./ExecutionCoordination";
 import { RunTabs } from "./RunTabs";
@@ -21,22 +24,24 @@ import { RunTabs } from "./RunTabs";
 // runs as tabs with their outcomes (the selected one's result is shown, the newest by default), and what they wrote as
 // markdown, every result with its versions (the same blocks as the task page; the run tabs replace the version picker when
 // every version is a run's). A task whose runs wrote nothing shows why: its error, the names of its outputs, or that it
-// is still running. Below them, Coordination: the agent sessions of every run (ExecutionCoordination).
-export async function ExecutionResults({ executionId, runs, chosen, agentColors }: { executionId: string; runs: RunView[]; chosen: string | undefined; agentColors: readonly AgentColorSource[] }) {
-  const [tasks, coordination] = await Promise.all([loadExecutionResults(runs), loadExecutionCoordination(getDb(), getUsageStore(), runs)]);
+// is still running. Below them, Coordination: the workers, the tasks' checklists and decisions, and the agent sessions of every run
+// (ExecutionCoordination).
+export async function ExecutionResults({ executionId, definition, runs, chosen, agentColors }: { executionId: string; definition: FlowDefinition; runs: RunView[]; chosen: string | undefined; agentColors: readonly AgentColorSource[] }) {
+  const [tasks, coordination, records] = await Promise.all([loadExecutionResults(runs), loadExecutionCoordination(getDb(), getUsageStore(), runs), readExecutionCoordinationRecords(getDb(), executionId)]);
+  const workers = await loadExecutionWorkers(getDb(), executionId, definition, coordination);
 
-  return <ExecutionResultsContent executionId={executionId} tasks={tasks} coordination={coordination} chosen={chosen} agentColors={agentColors} />;
+  return <ExecutionResultsContent executionId={executionId} tasks={tasks} workers={workers} records={records} coordination={coordination} chosen={chosen} agentColors={agentColors} />;
 }
 
-// What ExecutionResults draws once its tasks and coordination are loaded: Results, then Coordination.
-export function ExecutionResultsContent({ executionId, tasks, coordination, chosen, agentColors }: { executionId: string; tasks: TaskResults[]; coordination: ExecutionCoordinationGroup[]; chosen: string | undefined; agentColors: readonly AgentColorSource[] }) {
+// What ExecutionResults draws once its tasks, workers, records and coordination are loaded: Results, then Coordination.
+export function ExecutionResultsContent({ executionId, tasks, workers, records, coordination, chosen, agentColors }: { executionId: string; tasks: TaskResults[]; workers: CoordinationWorker[]; records: TaskCoordinationRecord[]; coordination: ExecutionCoordinationGroup[]; chosen: string | undefined; agentColors: readonly AgentColorSource[] }) {
   return (
     <>
       <section className="exec-section">
         <h2>Results</h2>
         {tasks.length === 0 ? <p className="faint">No run yet.</p> : tasks.map((task) => <TaskResultsCard key={task.taskId} task={task} executionId={executionId} chosen={chosen} agentColors={agentColors} />)}
       </section>
-      <ExecutionCoordination groups={coordination} agentColors={agentColors} />
+      <ExecutionCoordination executionId={executionId} workers={workers} records={records} groups={coordination} agentColors={agentColors} />
     </>
   );
 }

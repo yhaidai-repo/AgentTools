@@ -84,6 +84,7 @@ export { formatAge, formatBytes, formatDuration, formatEstimatedRuns, formatShar
 export { pagingOf } from "./lib/paging";
 export { toneClass } from "./lib/tone";
 
+export { CoordinationRecordLists } from "./runs/CoordinationRecordLists";
 export { OutcomePills } from "./runs/OutcomePills";
 export { RerunForm } from "./runs/RerunForm";
 export { RerunTaskButton } from "./runs/RerunTaskButton";

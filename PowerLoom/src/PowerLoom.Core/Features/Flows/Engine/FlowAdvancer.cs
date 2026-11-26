@@ -198,14 +198,15 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
         return db.Database.ExecuteSqlAsync($"insert into handoff (from_task_id, from_agent, from_run_id, to_kind, to_item_id, intent, gate, body, refs, status) values ({fromTaskId}, {fromAgent}, {fromRunId}, 'agent', {toTaskId}, {Continue}, 'none', {body}, {refs}::jsonb, 'open')", cancellation);
     }
 
-    // Cancelled on the first node task a person cancelled, dismissed or deleted (user decision 2026-11-17, KI-013: a person's
-    // choice is not a failure); done once every node that can have a task has one
+    // Cancelled on the first step's task a person cancelled, dismissed or deleted (user decision 2026-11-17, KI-013: a person's
+    // choice is not a failure); done once every step that can have a task has one
     // in Done and nothing created inside the execution is open. A node the engine never creates (optional-only) counts
     // as skipped unless an agent created its task; what agents created inside the execution must close, in any way,
-    // before the execution is done (assumption).
+    // before the execution is done (assumption). A worker of an orchestrated flow is no step (FlowGraph.StepNodes): only the
+    // entry decides, so a worker never called, or a worker's task a person cancelled, neither holds nor cancels the execution.
     private void Settle(FlowExecution execution, FlowGraph graph, FlowExecutionTasks tasks, List<LocalItem> created)
     {
-        var failed = graph.AgentNodes.Select(node => tasks.Of(node.Id)).FirstOrDefault(task => task is not null && tasks.IsEngineTask(task) && Failing.Contains(task.Status));
+        var failed = graph.StepNodes.Select(node => tasks.Of(node.Id)).FirstOrDefault(task => task is not null && tasks.IsEngineTask(task) && Failing.Contains(task.Status));
 
         if (failed is not null)
         {
@@ -217,11 +218,19 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
         if (created.Count > 0)
             return;
 
-        var nodesDone = graph.AgentNodes.All(node => graph.IsOptionalOnly(node.Id) || tasks.Of(node.Id)?.Status == ItemStatus.Done);
-        var nothingOpen = tasks.All.All(task => FlowExecutionTasks.IsClosed(task.Status));
+        var nodesDone = graph.StepNodes.All(node => graph.IsOptionalOnly(node.Id) || tasks.Of(node.Id)?.Status == ItemStatus.Done);
+        var nothingOpen = tasks.All.Where(task => !IsFollowUpForPerson(graph, task)).All(task => FlowExecutionTasks.IsClosed(task.Status));
 
         if (nodesDone && nothingOpen)
             Finish(execution, FlowStatuses.Done, null);
+    }
+
+    // An Auto orchestrated execution is done once its entry's task is Done and none of its agent tasks is open (user decision 2026-11-26):
+    // its Coordinator resolved what an agent can, and what is still open for a person (a credential, review and push) waits on no agent
+    // task of it any more. It stays open for the person and the entry's result names it.
+    private static bool IsFollowUpForPerson(FlowGraph graph, LocalItem task)
+    {
+        return graph.Kind == FlowKinds.Orchestrated && graph.Approval == RunConfigs.Auto && task.Assignee == HumanTasks.Assignee;
     }
 
     private void Finish(FlowExecution execution, string status, string? error)
