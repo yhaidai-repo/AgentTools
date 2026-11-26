@@ -150,6 +150,7 @@ services:
       # Legacy Grafana URL/port values keep existing installations on the same local address.
       TELEMETRY_URL: ${TELEMETRY_URL:-${GRAFANA_URL:-http://127.0.0.1:${TELEMETRY_PORT:-${GRAFANA_PORT:-3200}}}}
       SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json  # Configuration → Agents → Sandbox lists its images
+      BROWSER_RECORDINGS: /recordings  # the run and task pages play and link a run's browser recordings (KI-030)
     ports:
       - "127.0.0.1:${WEB_PORT:-3100}:3000"
     volumes:
@@ -159,6 +160,7 @@ services:
       - ${SKILLS_PATH:?set in .env}:/skills:ro
       - ./skills:/app/PowerLoom/skills:ro  # PowerLoom writes the skills now
       - ../DevSecrets/skills:/app/DevSecrets/skills:ro  # DevSecrets tool skills (dev-local-run), read-only
+      - browser-recordings:/recordings:ro  # read-only: the web app serves only a run's own folder; the browser service writes it
     depends_on:
       powerloom:
         condition: service_healthy

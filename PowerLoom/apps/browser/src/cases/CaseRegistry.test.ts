@@ -54,6 +54,29 @@ describe("CaseRegistry", () => {
     assert.equal(registry.list().length, 0);
   });
 
+  test("an open case reports the one viewport every case has, for the video's size", async () => {
+    const registry = new CaseRegistry(testConfig(47_961), fakeMcps().start);
+    const opened = await registry.open(REQUEST);
+
+    assert.deepEqual(opened.ok && opened.value.viewport, { width: 1440, height: 900 });
+    await registry.closeAll();
+  });
+
+  test("a close that drops screenshots removes the images and keeps the video and the trace", async () => {
+    const config = testConfig(47_971);
+    const registry = new CaseRegistry(config, fakeMcps().start);
+    const folder = join(config.recordingsRoot, "powerloom-run-7", "login");
+
+    await registry.open(REQUEST);
+    await mkdir(join(folder, "shots"), { recursive: true });
+    await Promise.all(["video.webm", "trace.zip", "form.png", "shots/after.jpeg"].map((file) => writeFile(join(folder, file), "x")));
+
+    const closed = await registry.close(REQUEST.owner, false);
+    const kept = closed.ok ? closed.value.artifacts.map((file) => file.slice(file.lastIndexOf("/") + 1)) : [];
+
+    assert.deepEqual(kept, ["trace.zip", "video.webm"]);
+  });
+
   test("typing answers with the typed value replaced", async () => {
     const registry = new CaseRegistry(testConfig(47_931), fakeMcps().start);
 

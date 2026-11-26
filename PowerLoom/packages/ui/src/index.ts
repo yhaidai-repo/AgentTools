@@ -90,6 +90,7 @@ export { RerunForm } from "./runs/RerunForm";
 export { RerunTaskButton } from "./runs/RerunTaskButton";
 export { RunAgentSessions } from "./runs/RunAgentSessions";
 export { RunDetail } from "./runs/RunDetail";
+export { TaskRecordings } from "./tasks/TaskRecordings";
 export { RunRerun } from "./runs/RunRerun";
 export { RunsTable } from "./runs/RunsTable";
 export { StopTaskButton } from "./runs/StopTaskButton";

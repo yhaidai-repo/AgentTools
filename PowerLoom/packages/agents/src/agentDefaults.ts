@@ -7,6 +7,7 @@ import { CHAT_AGENT_ID } from "./chat/models/ChatPrincipal";
 import { READ_REPOS_INTEGRATION } from "./repos/openRepos";
 import { DEVHUB_INTEGRATION } from "./devHubTools";
 import { BROWSER_INTEGRATION } from "./browser/browserToolset";
+import { RECORDING_OPTIONS } from "./browser/recordingSettings";
 import { SANDBOX_FILES_INTEGRATION, SANDBOX_INTEGRATION } from "./sandbox/sandboxTools";
 import { INSPECTION_REPORT_INTEGRATION } from "./inspection/InspectionWriter";
 import { ONLY_GRANTED_INTEGRATION } from "./toolset/onlyGranted";
@@ -509,7 +510,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: true, [BROWSER_INTEGRATION]: true, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [REPORT_BUGS_INTEGRATION]: true, [AUTOTEST_INTEGRATION]: true, [READ_PC_CHECKOUTS_INTEGRATION]: false } },
     skills: ["powerloom-autotest-checklist"],
     options: { batchSize: 1, maxFailures: 3, maxDepth: 3, maxTasksPerRun: 8, maxTasksPerPbi: 20, repoRefreshMinutes: 30 },
-    optionSpecs: withToolsetOptions(BETTER_RESEARCH_OPTIONS),
+    optionSpecs: withToolsetOptions([...BETTER_RESEARCH_OPTIONS, ...RECORDING_OPTIONS]),
     integrationSpecs: INTEGRATIONS,
     canAssign: ["research", "refinement"],
     handles: ["test"],

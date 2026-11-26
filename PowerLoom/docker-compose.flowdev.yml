@@ -32,6 +32,10 @@ services:
     environment:
       Browser__OwnerPrefix: ${POWERLOOM_OWNER_PREFIX:-flowdev-}
 
+  web:
+    environment:
+      POWERLOOM_OWNER_PREFIX: ${POWERLOOM_OWNER_PREFIX:-flowdev-}  # a run's recordings folder carries the prefix
+
   sandbox:
     environment:
       POWERLOOM_OWNER_PREFIX: ${POWERLOOM_OWNER_PREFIX:-flowdev-}

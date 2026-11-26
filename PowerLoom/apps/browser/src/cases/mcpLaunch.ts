@@ -11,8 +11,9 @@ const PROXY_USER = "case";
 export function mcpArguments(launch: McpLaunch): string[] {
   const secrets = launch.secretsFile ? ["--secrets", launch.secretsFile] : [];
   const address = `127.0.0.1:${launch.port}`;
+  const viewport = `${launch.viewport.width}x${launch.viewport.height}`;
 
-  return [launch.cli, "--browser", "chromium", "--headless", "--host", "127.0.0.1", "--port", String(launch.port), "--allowed-hosts", address, "--output-dir", launch.folder, "--isolated", "--caps", CAPABILITIES, "--ignore-https-errors", "--config", launch.configFile, ...secrets];
+  return [launch.cli, "--browser", "chromium", "--headless", "--host", "127.0.0.1", "--port", String(launch.port), "--allowed-hosts", address, "--output-dir", launch.folder, "--isolated", "--viewport-size", viewport, "--caps", CAPABILITIES, "--ignore-https-errors", "--config", launch.configFile, ...secrets];
 }
 
 // The part of the MCP's config the CLI can't carry: the proxy with the case's signed pass.

@@ -58,3 +58,22 @@ describe("the Coordinator tools switch", () => {
     assert.equal(undeclared.ok, false);
   });
 });
+
+describe("a choice option", () => {
+  const screenshots = { key: "recordScreenshots", label: "Screenshots", description: "", min: 0, max: 2, default: 2, choices: [{ value: 0, label: "Off" }, { value: 2, label: "Always" }] };
+
+  it("takes only its listed values, even inside its range", () => {
+    const listed = [0, 2].map((value) => validateAgent(agentWith({ optionSpecs: [screenshots], options: { recordScreenshots: value } })));
+    const unlisted = validateAgent(agentWith({ optionSpecs: [screenshots], options: { recordScreenshots: 1 } }));
+
+    assert.deepEqual(listed.map((result) => result.ok), [true, true]);
+    assert.ok(!unlisted.ok);
+    assert.match(unlisted.errors[0], /must be one of 0, 2/);
+  });
+
+  it("needs at least two choices", () => {
+    const single = { ...screenshots, choices: [{ value: 0, label: "Off" }] };
+
+    assert.equal(validateAgent(agentWith({ optionSpecs: [single] })).ok, false);
+  });
+});

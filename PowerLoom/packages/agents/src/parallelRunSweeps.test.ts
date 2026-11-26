@@ -15,7 +15,7 @@ function browserOf(owners: string[]) {
   const closes: string[] = [];
 
   const client = {
-    listCases: async () => ({ ok: true as const, value: owners.map((owner) => ({ owner, case: "login", runId: null, startedAt: "", expiresAt: "", mcpSessionKnown: true })) }),
+    listCases: async () => ({ ok: true as const, value: owners.map((owner) => ({ owner, case: "login", runId: null, startedAt: "", expiresAt: "", mcpSessionKnown: true, viewport: { width: 1440, height: 900 } })) }),
     closeCase: async (owner: string) => {
       closes.push(owner);
 

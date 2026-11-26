@@ -47,7 +47,6 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolHints>> = {
   "browser_network_requests": { readOnly: true },
   "browser_open": { readOnly: false },
   "browser_press_key": { readOnly: false },
-  "browser_resize": { readOnly: false },
   "browser_resume": { readOnly: false },
   "browser_saveSettings": { readOnly: false },
   "browser_select_option": { readOnly: false },

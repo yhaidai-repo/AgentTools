@@ -11,7 +11,7 @@ import type { OpenCase } from "../models/OpenCase";
 import type { OpenCaseRequest } from "../models/OpenCaseRequest";
 import type { Outcome } from "../models/Outcome";
 import type { TypeRequest } from "../models/TypeRequest";
-import { filesUnder, removeCaseSettings, writeCaseSettings, zipTrace } from "./caseFiles";
+import { filesUnder, removeCaseSettings, removeScreenshots, writeCaseSettings, zipTrace } from "./caseFiles";
 import { McpSession } from "./McpSession";
 import { PortPool } from "./PortPool";
 
@@ -88,14 +88,15 @@ export class CaseRegistry {
     return { ok: true, value: { ...answer, text: answer.text.split(request.text).join(REDACTED) } };
   }
 
-  async close(owner: string): Promise<Outcome<ClosedCase>> {
+  // The agent's recording settings may drop the case's screenshots (KI-031); a case the service closes itself keeps them.
+  async close(owner: string, keepScreenshots = true): Promise<Outcome<ClosedCase>> {
     const open = this.cases.get(owner);
 
     if (!open) {
       return noCase(owner);
     }
 
-    return { ok: true, value: await this.finish(open) };
+    return { ok: true, value: await this.finish(open, keepScreenshots) };
   }
 
   async closeIdle(): Promise<string[]> {
@@ -138,7 +139,7 @@ export class CaseRegistry {
 
     await mkdir(folder, { recursive: true });
 
-    const mcp = await this.startMcp({ cli: this.config.mcpCli, port, folder, configFile: settings.configFile, secretsFile: settings.secretsFile });
+    const mcp = await this.startMcp({ cli: this.config.mcpCli, port, folder, configFile: settings.configFile, secretsFile: settings.secretsFile, viewport: this.config.viewport });
     const startedAt = this.now();
 
     return { owner: request.owner, case: request.case, runId: request.runId, folder, settingsDir: settings.dir, port, process: mcp, session: new McpSession(port), startedAt, lastCallAt: startedAt };
@@ -146,7 +147,7 @@ export class CaseRegistry {
 
   // The recordings are written when the MCP stops them and closes the browser, so that comes before the stop; a case the
   // agent never drove (no session) has nothing to stop.
-  private async finish(open: OpenCase): Promise<ClosedCase> {
+  private async finish(open: OpenCase, keepScreenshots = true): Promise<ClosedCase> {
     this.cases.delete(open.owner);
     await stopRecordings(open);
     await open.process.stop();
@@ -154,11 +155,15 @@ export class CaseRegistry {
     await zipTrace(open.folder);
     await removeCaseSettings(open.settingsDir);
 
+    if (!keepScreenshots) {
+      await removeScreenshots(open.folder);
+    }
+
     return { case: open.case, artifacts: await filesUnder(open.folder) };
   }
 
   private statusOf(open: OpenCase): CaseStatus {
-    return { owner: open.owner, case: open.case, runId: open.runId, startedAt: open.startedAt.toISOString(), expiresAt: this.expiresAt(open).toISOString(), mcpSessionKnown: open.session.sessionId !== null };
+    return { owner: open.owner, case: open.case, runId: open.runId, startedAt: open.startedAt.toISOString(), expiresAt: this.expiresAt(open).toISOString(), mcpSessionKnown: open.session.sessionId !== null, viewport: this.config.viewport };
   }
 
   private expiresAt(open: OpenCase): Date {

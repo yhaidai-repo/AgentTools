@@ -23,6 +23,19 @@ export async function vaultRunIds(db: PowerLoomDb, from: Date, vault: string): P
   return new Set(rows.map((row) => String(row.id)));
 }
 
+// Whether the run is the vault's: a page or a file of a run of another vault is not found.
+export async function isRunInVault(db: PowerLoomDb, runId: number, vault: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: agentRun.id })
+    .from(agentRun)
+    .leftJoin(localItem, sql`${localItem.id} = ${agentRun.itemId}`)
+    .leftJoin(workItem, sql`${workItem.adoId} = ${agentRun.pbiId}`)
+    .where(and(eq(agentRun.id, runId), runInVault(vault)))
+    .limit(1);
+
+  return rows.length > 0;
+}
+
 // The newest runs of one agent in the vault, with how each ended.
 export async function latestVaultRunsOfAgent(db: PowerLoomDb, vault: string, agentId: string, limit: number): Promise<{ id: number; startedAt: Date; outcome: string }[]> {
   return db

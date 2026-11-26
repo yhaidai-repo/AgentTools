@@ -16,4 +16,6 @@ export interface ItemParts {
   continueAction?: ReactNode;
   /** The web app's run watcher, which refreshes the page once when a run starts or ends. */
   watch?: ReactNode;
+  /** The web app's links to the browser recordings of the task's runs (TaskRecordings); only that app can read them. */
+  recordings?: ReactNode;
 }
