@@ -6,7 +6,25 @@ const REPOS_COLUMN = "repos";
 // The project's repository as its index note names it (`repo: D:/Projects/POS` or `repo: D:/Projects/AgentTools (folder PowerLoom/)`);
 // the folder name is the repo's name in the catalog. Null when the project has no index or no repo.
 export async function projectRepoName(docsRoot: string, project: string): Promise<string | null> {
-  const index = await readFile(join(docsRoot, project, `${project}-index.md`), "utf8").catch(() => null);
+  return repoNameOf(await readIndex(docsRoot, project));
+}
+
+// The `source_branch:` of the project whose index names this repo (compared ignoring case), or null when no project's index names it or sets
+// one: step 4 of the powerloom-create-branch skill's Base rule.
+export async function repoSourceBranch(docsRoot: string, repoName: string): Promise<string | null> {
+  const entries = await readdir(docsRoot, { withFileTypes: true }).catch(() => []);
+  const projects = entries.filter((entry) => entry.isDirectory() && !entry.name.startsWith(".")).map((entry) => entry.name);
+  const indexes = await Promise.all(projects.map((project) => readIndex(docsRoot, project)));
+  const index = indexes.find((text) => repoNameOf(text)?.toLowerCase() === repoName.toLowerCase());
+
+  return index?.match(/^source_branch:\s*(\S+)\s*$/m)?.[1]?.replace(/["']/g, "") || null;
+}
+
+function readIndex(docsRoot: string, project: string): Promise<string | null> {
+  return readFile(join(docsRoot, project, `${project}-index.md`), "utf8").catch(() => null);
+}
+
+function repoNameOf(index: string | null): string | null {
   const repoLine = index?.match(/^repo:\s*(.+)$/m)?.[1];
   const path = repoLine?.replace(/\(folder[^)]*\)/, "").trim().replace(/["']/g, "").replace(/[\\/]+$/, "");
 

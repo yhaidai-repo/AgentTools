@@ -12,10 +12,14 @@ import type { RunWriter } from "../toolset/models/RunWriter";
 import type { SharedRunState } from "../toolset/models/SharedRunState";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
+import type { WriterRunContext } from "../toolset/models/WriterRunContext";
 import type { WriterWorkspace } from "../toolset/models/WriterWorkspace";
+import { askBaseBranch } from "../work/askBaseBranch";
+import { workBaseBranch } from "../work/repoBaseBranch";
+import type { WorkHold } from "../work/models/WorkHold";
 import { loadWorkTarget, workOwnerOf } from "../work/loadWorkTarget";
 import { workRepo } from "../work/workRepo";
-import { workContentHash, workSubject, workVault } from "../work/workTarget";
+import { workContentHash, workHold, workSubject, workVault } from "../work/workTarget";
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
 import { workStopRefusal } from "../work/workStop";
 import { IMPLEMENT_TASK_TYPE, planOutputs } from "./commitPlan";
@@ -60,6 +64,8 @@ export class PlanWriter implements RunWriter {
   private config: RunConfig = DEFAULT_RUN_CONFIG;
   private hasEarlierPlan = false;
   private tasks: readonly CreatedTask[] = [];
+  private baseQuestionId: string | null = null;
+  private hold: WorkHold | null = null;
 
   constructor(private readonly context: TaskContext, private readonly folderAt: (worktree: string) => PlanningFolder = (worktree) => new WorktreePlanningFolder(worktree, inspectorFor(context.deps))) {}
 
@@ -69,10 +75,13 @@ export class PlanWriter implements RunWriter {
     return createPlanTools(this.draft, () => this.runFolder(), (content) => this.coverageNotes(content));
   }
 
-  async contextBlocks(task: ItemRow): Promise<string[]> {
-    const { context, workspace, subject, repo, commands } = await this.prepare(task);
+  async contextBlocks(task: ItemRow, run?: WriterRunContext): Promise<string[]> {
+    const { context, workspace, hold, subject, repo, commands } = await this.prepare(task);
 
-    return [context, workspaceBlock(workspace, subject), repoCommandsBlock(repo?.name ?? null, commands), runConfigBlock(this.config)];
+    this.hold = hold;
+    this.baseQuestionId = run && hold?.kind === "base-question" ? await askBaseBranch(this.context.deps, task, run.runId, hold.reason) : null;
+
+    return [context, workspaceBlock(workspace, subject, hold, this.baseQuestionId), repoCommandsBlock(repo?.name ?? null, commands), runConfigBlock(this.config)];
   }
 
   async workspace(task: ItemRow): Promise<WriterWorkspace | null> {
@@ -105,6 +114,14 @@ export class PlanWriter implements RunWriter {
   // without a plan, the questions that stop it hold the task. A re-run that plans nothing new stands on the plan an
   // earlier run of this task stored, and doesn't owe what that run already handed off.
   settlement(): WriterSettlement | null {
+    if (this.baseQuestionId) {
+      return { kind: "waits", ids: [this.baseQuestionId], reason: "It waits for the hot-fix's base branch" };
+    }
+
+    if (this.hold?.kind === "pull-request") {
+      return { kind: "blocked", reason: this.hold.reason };
+    }
+
     if (!this.draft.plan && !this.hasEarlierPlan) {
       return this.outcome.hasAsked ? null : { kind: "missing", output: "a plan (write_plan) or the questions that stop it (hand_off to a person, intent ask)" };
     }
@@ -152,9 +169,10 @@ export class PlanWriter implements RunWriter {
     const repo = await workRepo(deps.db, target, task);
     const vault = workVault(target);
     const commands = repo ? repoCommands(await readRepoCommandSettings(deps.db, vault), repo) : NO_COMMANDS;
-    const workspace = repo ? workWorkspace(repo, target, planningSeed(context, commands, this.context.agent.model.provider)) : null;
+    const hold = repo ? workHold(target, repo.catalogName ?? repo.name) : null;
+    const workspace = repo && !hold ? workWorkspace(repo, target, planningSeed(context, commands, this.context.agent.model.provider), await workBaseBranch(deps, target, repo)) : null;
 
-    return { context, workspace, contentHash: workContentHash(target), subject: workSubject(target), repo, vault, commands };
+    return { context, workspace, hold, contentHash: workContentHash(target), subject: workSubject(target), repo, vault, commands };
   }
 
   // What the configured commands of the plan's repo leave out of the plan (KI-020), for the plan's assumptions; nothing for a writer that never prepared.

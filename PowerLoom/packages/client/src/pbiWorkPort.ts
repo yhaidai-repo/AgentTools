@@ -52,8 +52,8 @@ export function pbiWorkPort(powerloom: PowerLoomClient): PbiWorkPort {
 
       return data ? { ok: true, value: data } : powerloomFailure(error, response);
     },
-    async savePbiWorkBranch(adoId, branch) {
-      const { data, error, response } = await powerloom.PUT("/api/pbis/{adoId}/work-branch", { params: { path: { adoId } }, body: { branch } });
+    async savePbiWorkBranch(adoId, branch, base) {
+      const { data, error, response } = await powerloom.PUT("/api/pbis/{adoId}/work-branch", { params: { path: { adoId } }, body: { branch, base } });
 
       return data ? { ok: true, value: data } : powerloomFailure(error, response);
     },

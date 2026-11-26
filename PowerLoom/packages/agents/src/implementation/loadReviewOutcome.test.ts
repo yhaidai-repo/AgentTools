@@ -12,7 +12,7 @@ const APPROVED = "### 1. Review the plan and decide\n\n`approve`\n\n### 2. Check
 
 const ROOT = { id: "TT-001", vault: "personal", title: "Export orders", body: "As CSV", data: { doneWhen: "One row per order" } } as unknown as ItemRow;
 const TASK_TARGET: WorkTarget = { kind: "task", root: ROOT };
-const PBI_TARGET: WorkTarget = { kind: "pbi", pbi: { adoId: 7, parentId: null, vault: "demo", contentHash: "pbi-hash" } as unknown as typeof workItem.$inferSelect, branch: "powerloom/pbi-7" };
+const PBI_TARGET: WorkTarget = { kind: "pbi", pbi: { adoId: 7, parentId: null, vault: "demo", contentHash: "pbi-hash" } as unknown as typeof workItem.$inferSelect, branch: "powerloom/pbi-7", base: null, baseQuestion: null, pullRequests: [] };
 const IMPLEMENTATION_TASK = { id: "XT-004", data: { dependsOn: ["HT-002"] } } as unknown as ItemRow;
 
 const reviewRow = {

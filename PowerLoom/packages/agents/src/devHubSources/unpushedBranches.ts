@@ -1,10 +1,11 @@
-import { latestBuild } from "@powerloom/core";
 import { localItem } from "@powerloom/db";
 import { eq } from "drizzle-orm";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 import type { RepoSource } from "../models/RepoSource";
 import { agentRepos, pbiRepoSources, type CatalogRepoRef } from "../repos/agentRepos";
+import { pbiBaseBranch } from "../work/pbiBaseBranch";
+import { repoBaseBranch } from "../work/repoBaseBranch";
 import { repoNamesOf } from "../work/workRepo";
 import type { UnpushedBranch } from "./models/UnpushedBranch";
 
@@ -52,9 +53,7 @@ async function unpushedIn(deps: AgentDeps, context: OutsideAccessContext, repo: 
   return { repo, branch, sha: resolved.commit, base: await baseBranchOf(deps, context, repo) };
 }
 
-// The base the latest build of the PBI was made from, else the repo's default branch (as the branch review reads it).
-async function baseBranchOf(deps: AgentDeps, context: OutsideAccessContext, repo: CatalogRepoRef): Promise<string> {
-  const build = context.pbiId === null ? null : await latestBuild(deps.db, context.pbiId);
-
-  return build?.build.baseBranch || repo.defaultBranch;
+// The PBI's base, as the branch review reads it (pbiBaseBranch); the repo's base without a PBI.
+function baseBranchOf(deps: AgentDeps, context: OutsideAccessContext, repo: CatalogRepoRef): Promise<string> {
+  return context.pbiId === null ? repoBaseBranch(deps, repo) : pbiBaseBranch(deps, context.pbiId, repo);
 }

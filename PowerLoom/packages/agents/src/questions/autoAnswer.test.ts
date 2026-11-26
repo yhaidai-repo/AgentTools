@@ -6,6 +6,7 @@ import { createdTaskOutputs } from "../taskCreation/commitCreatedTasks";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { TaskCommitContext } from "../taskCreation/models/TaskCommitContext";
 import { answerSpecOf, approvalOfTask, assumptionText } from "./autoAnswer";
+import { BASE_QUESTION_FORM } from "./baseBranchQuestion";
 import { suggestedDefaultOf } from "./suggestedDefault";
 
 const OPTIONS = ["Enable the planning workspace", "Leave it off"];
@@ -95,6 +96,13 @@ describe("answerSpecOf", () => {
 
   it("answers nothing when approval is ask", () => {
     assert.equal(answerSpecOf("ask", { options: OPTIONS, recommended: OPTIONS[0] }), null);
+  });
+
+  it("leaves a hot-fix's base-branch question for a person on Auto, even with defaults filled in", () => {
+    const fields = BASE_QUESTION_FORM.fields.map((formField) => ({ ...formField, default: "release/26-7" }));
+
+    assert.equal(answerSpecOf("auto", { options: [], form: { fields } }), null);
+    assert.equal(answerSpecOf("auto", { options: [], form: BASE_QUESTION_FORM }), null);
   });
 
   it("reads the approval from the task's run config, ask when it has none", () => {

@@ -1,11 +1,14 @@
 import { buildCommandsOf, readRepoCommandSettings } from "@powerloom/core";
 import type { BuildCommands, PowerLoomDb, localItem } from "@powerloom/db";
+import type { AgentDeps } from "../models/AgentDeps";
 import { workWorkspace } from "../planning/planningWorkspace";
+import { workBaseBranch } from "../work/repoBaseBranch";
 import type { CatalogRepoRef } from "../repos/agentRepos";
+import type { WorkHold } from "../work/models/WorkHold";
 import type { WorkSubject } from "../work/models/WorkSubject";
 import type { WorkTarget } from "../work/models/WorkTarget";
 import { workRepo } from "../work/workRepo";
-import { workSubject, workVault } from "../work/workTarget";
+import { workHold, workSubject, workVault } from "../work/workTarget";
 import { implementationModels, implementationSeed } from "./implementationSeed";
 import { loadReviewOutcome } from "./loadReviewOutcome";
 import type { PreparedImplementation } from "./models/PreparedImplementation";
@@ -16,24 +19,32 @@ type ItemRow = typeof localItem.$inferSelect;
 const NO_COMMANDS: BuildCommands = { build: null, test: null };
 
 // What an implementation run works from: the review outcome first; only an approved plan gets the work branch's worktree
-// (the one planning used), seeded with the run's models and the repo's build and test commands.
-export async function prepareImplementation(db: PowerLoomDb, task: ItemRow, target: WorkTarget, provider: string): Promise<PreparedImplementation> {
+// (the one planning used), seeded with the run's models and the repo's build and test commands. A hot-fix whose base nobody said
+// gets none (built on the repo's base it would carry commits the release lacks), nor a PBI whose pull request is on another branch.
+export async function prepareImplementation(deps: Pick<AgentDeps, "db" | "docsRoot" | "repoCache">, task: ItemRow, target: WorkTarget, provider: string): Promise<PreparedImplementation> {
+  const { db } = deps;
   const subject = workSubject(target);
   const outcome = await loadReviewOutcome(db, task, target);
 
   if (outcome.kind !== "approved") {
-    return { subject, outcome, workspace: null, commands: NO_COMMANDS };
+    return { subject, outcome, workspace: null, commands: NO_COMMANDS, hold: null };
   }
 
   const repo = await workRepo(db, target, task);
 
   if (!repo) {
-    return { subject, outcome: noRepo(subject), workspace: null, commands: NO_COMMANDS };
+    return { subject, outcome: noRepo(subject), workspace: null, commands: NO_COMMANDS, hold: null };
+  }
+
+  const hold = workHold(target, repo.catalogName ?? repo.name);
+
+  if (hold) {
+    return { subject, outcome: heldOutcome(hold), workspace: null, commands: NO_COMMANDS, hold };
   }
 
   const commands = repoCommands(await readRepoCommandSettings(db, workVault(target)), repo);
 
-  return { subject, outcome, workspace: workWorkspace(repo, target, implementationSeed(implementationModels(task.data, provider), commands, provider)), commands };
+  return { subject, outcome, workspace: workWorkspace(repo, target, implementationSeed(implementationModels(task.data, provider), commands, provider), await workBaseBranch(deps, target, repo)), commands, hold: null };
 }
 
 // The repo's commands by its catalogue name (the name agents give may differ in case).
@@ -45,4 +56,12 @@ function noRepo(subject: WorkSubject): ReviewOutcome {
   const fix = subject === "PBI" ? "confirm its repo" : "name an enabled repo in its repos";
 
   return { kind: "blocked", reason: `The ${subject} has no enabled repo to build in: ${fix}, then Re-run.` };
+}
+
+function heldOutcome(hold: WorkHold): ReviewOutcome {
+  if (hold.kind === "pull-request") {
+    return { kind: "blocked", reason: hold.reason };
+  }
+
+  return { kind: "blocked", reason: `The work branch has no base: ${hold.reason} PowerLoom asks a person for it, and the task waits for the answer.` };
 }

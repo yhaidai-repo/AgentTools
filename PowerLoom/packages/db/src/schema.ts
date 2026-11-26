@@ -142,6 +142,8 @@ export const workItem = pgTable("work_item", {
   parentId: integer("parent_id").references((): AnyPgColumn => workItem.adoId),
   workBranch: text("work_branch"), // the branch planning and implementation use for it, stored on first use so a changed parent never moves it
   branchType: text("branch_type"), // the type folder its branch is named with (feature, improvement, bugfix); null: bugfix for a Bug, feature otherwise
+  workBaseBranch: text("work_base_branch"), // the branch its work branch starts from when the item says so (a hot-fix's answered base); null: the repo's base
+  workBaseAt: ts("work_base_at"), // when that base was decided (an answer or a person's setting), so a later one replaces it
   // App data, never written by sync. Refinement replaces the list until the user saves it (skills_edited_at set).
   skills: jsonb("skills").$type<PbiSkill[]>().notNull().default([]),
   skillsEditedAt: ts("skills_edited_at"),

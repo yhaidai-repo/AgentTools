@@ -2655,6 +2655,14 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("vault_path");
 
+                    b.Property<DateTime?>("WorkBaseAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("work_base_at");
+
+                    b.Property<string>("WorkBaseBranch")
+                        .HasColumnType("text")
+                        .HasColumnName("work_base_branch");
+
                     b.Property<string>("WorkBranch")
                         .HasColumnType("text")
                         .HasColumnName("work_branch");

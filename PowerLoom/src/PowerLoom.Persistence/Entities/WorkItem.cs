@@ -74,6 +74,12 @@ public partial class WorkItem
     // The type folder its work branch is named with (feature, improvement, bugfix); null: bugfix for a Bug, feature otherwise.
     public string? BranchType { get; set; }
 
+    // The branch its work branch starts from, when the item says so (a hot-fix's answered base); null: the repo's base branch.
+    public string? WorkBaseBranch { get; set; }
+
+    // When the base was decided (an answer or a person's setting), so a later one replaces it.
+    public DateTime? WorkBaseAt { get; set; }
+
     public PipelineStatus PipelineStatus { get; set; }
 
     // The user closed it in PowerLoom (user decision 2026-10-16): the sync keeps it closed, whatever its ADO state, until

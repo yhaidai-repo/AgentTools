@@ -78,6 +78,7 @@ function fieldLines(row: WorkItemRow): string[] {
     `Assigned to: ${row.assignedTo ?? "-"}`,
     `Tags: ${row.tags ?? "-"}`,
     `Work branch: ${row.workBranch ?? "-"}`,
+    `Work branch base: ${row.workBaseBranch ?? "- (the repo's base branch)"}`,
   ];
 }
 

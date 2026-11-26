@@ -10593,6 +10593,12 @@
               "null",
               "string"
             ]
+          },
+          "base": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -12286,6 +12292,12 @@
         "properties": {
           "branch": {
             "type": "string"
+          },
+          "base": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -12495,7 +12507,8 @@
           "adoId",
           "branch",
           "previousBranch",
-          "movedChildren"
+          "movedChildren",
+          "base"
         ],
         "type": "object",
         "properties": {
@@ -12518,6 +12531,12 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          "base": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13707,7 +13726,8 @@
         "required": [
           "adoId",
           "changed",
-          "branchType"
+          "branchType",
+          "base"
         ],
         "type": "object",
         "properties": {
@@ -13722,6 +13742,12 @@
             }
           },
           "branchType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "base": {
             "type": [
               "null",
               "string"

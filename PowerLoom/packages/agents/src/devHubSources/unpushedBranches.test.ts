@@ -25,7 +25,7 @@ function depsResolving(resolved: Record<string, { commit: string; note?: string 
     },
   };
 
-  return { db: fakeDb(builds), repoCache: { refs } } as unknown as AgentDeps;
+  return { db: fakeDb(builds), repoCache: { refs, remoteHasBranch: async () => false } } as unknown as AgentDeps;
 }
 
 describe("unpushedAmong", () => {

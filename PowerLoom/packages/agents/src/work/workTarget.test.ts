@@ -3,13 +3,14 @@ import { describe, it } from "node:test";
 import { contentHash } from "@powerloom/core";
 import type { localItem, workItem } from "@powerloom/db";
 import type { CatalogRepoRef } from "../repos/agentRepos";
+import type { PullRequestSource } from "./models/PullRequestSource";
 import type { WorkTarget } from "./models/WorkTarget";
 import { firstNamed, repoNamesOf, taskRepoSource } from "./workRepo";
-import { workBranch, workContentHash, workOwner, workSubject, workVault } from "./workTarget";
+import { workHold, workBranch, workContentHash, workOwner, workSubject, workVault } from "./workTarget";
 
 type ItemRow = typeof localItem.$inferSelect;
 
-const pbiTarget = (overrides: Record<string, unknown> = {}, branch = "powerloom/pbi-41"): WorkTarget => ({ kind: "pbi", pbi: { adoId: 41, parentId: null, vault: "work", contentHash: "pbi-hash", ...overrides } as unknown as typeof workItem.$inferSelect, branch });
+const pbiTarget = (overrides: Record<string, unknown> = {}, branch = "powerloom/pbi-41", base: string | null = null, baseQuestion: string | null = null, pullRequests: PullRequestSource[] = []): WorkTarget => ({ kind: "pbi", pbi: { adoId: 41, parentId: null, vault: "work", contentHash: "pbi-hash", ...overrides } as unknown as typeof workItem.$inferSelect, branch, base, baseQuestion, pullRequests });
 const taskOf = (overrides: Record<string, unknown> = {}) => ({ id: "TT-001", vault: "personal", title: "Export orders", body: "As CSV", data: { doneWhen: "One row per order" }, ...overrides }) as unknown as ItemRow;
 const taskTarget = (overrides: Record<string, unknown> = {}): WorkTarget => ({ kind: "task", root: taskOf(overrides) });
 const repo = (catalogName: string): CatalogRepoRef => ({ catalogName, name: catalogName.replaceAll(" ", "-"), remoteUrl: `https://example.invalid/${catalogName}`, defaultBranch: "main" });
@@ -22,6 +23,31 @@ describe("the branch of the work", () => {
 
   it("is the root task's for a task, so planning and implementation share it", () => {
     assert.equal(workBranch(taskTarget()), "powerloom/task-TT-001");
+  });
+});
+
+describe("what holds the work branch", () => {
+  it("is nothing for a normal PBI and for a task", () => {
+    assert.equal(workHold(pbiTarget(), "PVS"), null);
+    assert.equal(workHold(taskTarget(), "PVS"), null);
+  });
+
+  it("is a question for a person when nobody said a hot-fix's base", () => {
+    assert.deepEqual(workHold(pbiTarget({}, "bugfix/41-fix", null, "Ask which release."), "PVS"), { kind: "base-question", reason: "Ask which release." });
+  });
+
+  it("waits for the pull request's branch before anything else when the PBI's pull request in the repo comes from another branch", () => {
+    const target = pbiTarget({}, "feature/41-fix", null, "Ask which release.", [{ id: 6491, repoName: "PVS", branch: "feature/41-Fix" }]);
+
+    assert.equal(workHold(target, "pvs")?.kind, "pull-request");
+    assert.match(workHold(target, "pvs")!.reason, /PR 6491 from feature\/41-Fix/);
+  });
+
+  it("goes on when the work branch is the pull request's, or the pull request is in another repo", () => {
+    const pullRequests = [{ id: 6491, repoName: "PVS", branch: "feature/41-Fix" }];
+
+    assert.equal(workHold(pbiTarget({}, "feature/41-Fix", null, null, pullRequests), "PVS"), null);
+    assert.equal(workHold(pbiTarget({}, "feature/41-fix", null, null, pullRequests), "VAPI"), null);
   });
 });
 

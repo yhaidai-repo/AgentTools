@@ -3,4 +3,5 @@ export interface UpdatedPbi {
   adoId: number;
   changed: string[];
   branchType: string | null;
+  base: string | null;
 }

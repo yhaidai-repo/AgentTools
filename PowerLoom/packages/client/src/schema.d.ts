@@ -3971,6 +3971,7 @@ export interface components {
         };
         PbiPatch: {
             branchType?: null | string;
+            base?: null | string;
         };
         PbiSyncSettingsRequest: {
             enabled: boolean;
@@ -4362,6 +4363,7 @@ export interface components {
         };
         SaveWorkBranchRequest: {
             branch: string;
+            base?: null | string;
         };
         SavedConfluence: {
             enabled: boolean;
@@ -4423,6 +4425,7 @@ export interface components {
             branch: string;
             previousBranch: null | string;
             movedChildren: number[];
+            base: null | string;
         };
         ScheduleInput: {
             /** Format: int32 */
@@ -4719,6 +4722,7 @@ export interface components {
             adoId: number;
             changed: string[];
             branchType: null | string;
+            base: null | string;
         };
         VaultStatus: {
             name: string;

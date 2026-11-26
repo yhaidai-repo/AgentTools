@@ -5,10 +5,10 @@ import { runCommand } from "./runCommand";
 import { savePbiBranchCommand } from "./savePbiBranchCommand";
 
 function recording(sent: string[], refusal: string | null = null): CommandContext {
-  const savePbiWorkBranch = async (adoId: number, branch: string) => {
-    sent.push(branch);
+  const savePbiWorkBranch = async (adoId: number, branch: string, base: string | null) => {
+    sent.push(base === null ? branch : `${branch} from ${base}`);
 
-    return refusal ? { ok: false, error: refusal } : { ok: true, value: { adoId, branch, previousBranch: null, movedChildren: [] } };
+    return refusal ? { ok: false, error: refusal } : { ok: true, value: { adoId, branch, previousBranch: null, movedChildren: [], base } };
   };
 
   return { actor: "human", db: null, powerloom: { savePbiWorkBranch } } as unknown as CommandContext;
@@ -22,6 +22,15 @@ describe("pbi_saveBranch", () => {
 
     assert.deepEqual(sent, ["feature/12345-short-title"]);
     assert.equal(saved.ok, true);
+  });
+
+  it("sends the base the user gave, an empty one to clear it, and none to keep it", async () => {
+    const sent: string[] = [];
+
+    await runCommand(savePbiBranchCommand, recording(sent), { adoId: 12345, branch: "bugfix/12345-x", base: " Production/7.267 " });
+    await runCommand(savePbiBranchCommand, recording(sent), { adoId: 12345, branch: "bugfix/12345-x", base: "" });
+
+    assert.deepEqual(sent, ["bugfix/12345-x from Production/7.267", "bugfix/12345-x from "]);
   });
 
   it("refuses an empty name without calling PowerLoom and passes PowerLoom's refusal on", async () => {

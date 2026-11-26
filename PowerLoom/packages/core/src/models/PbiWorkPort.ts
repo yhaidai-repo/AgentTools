@@ -29,5 +29,5 @@ export interface PbiWorkPort {
   // Changes only the PBI fields the patch has.
   updatePbi(adoId: number, patch: PbiPatch): Promise<Outcome<UpdatedPbi>>;
   // Sets the PBI's work branch; its child items on the earlier branch move with it.
-  savePbiWorkBranch(adoId: number, branch: string): Promise<Outcome<SavedWorkBranch>>;
+  savePbiWorkBranch(adoId: number, branch: string, base: string | null): Promise<Outcome<SavedWorkBranch>>;
 }

@@ -130,6 +130,16 @@ class FakeRepos implements WorkspaceRepos {
 
   followFails: string | null = null;
   remoteBranches: string[] = [];
+  fetchedBases: string[] = [];
+  basedOn = true;
+
+  async fetchBase(entry: RepoRef, base: string): Promise<void> {
+    this.fetchedBases.push(`${entry.name} ${base} before ${this.calls.filter((call) => call.startsWith("open ") || call.startsWith("control-files ")).length} opens`);
+  }
+
+  async isBasedOn(): Promise<boolean> {
+    return this.basedOn;
+  }
 
   async hasRemoteBranch(entry: RepoRef, branch: string): Promise<boolean> {
     this.calls.push(`remote? ${entry.name} ${branch}`);
@@ -199,6 +209,34 @@ function runOn(runId: string, branch: string): AgentRequest {
 }
 
 describe("WorkspaceResolver", () => {
+  it("fetches the base before it opens the branch or checks control files against it, also for a branch that already exists", async () => {
+    const repos = new FakeRepos();
+
+    repos.remoteBranches = ["feature/123-totals"];
+
+    await resolver(repos, new FakeGsd()).resolve(workspaceRequest(true));
+
+    assert.deepEqual(repos.fetchedBases, ["app develop before 0 opens"]);
+    assert.ok(repos.calls.some((call) => call.startsWith("control-files ")));
+  });
+
+  it("goes on with a warning when the kept worktree was cut from another base", async () => {
+    const repos = new FakeRepos();
+    const warnings: string[] = [];
+    const warn = console.warn;
+
+    repos.basedOn = false;
+    console.warn = (message: string) => warnings.push(message);
+
+    try {
+      await new WorkspaceResolver(repos, new FakeGsd(), { worktreeRoot: ROOT, gsdCore: null, identities, sandboxPrep: new FakePrep() }, { current: null }, { current: null }).resolve(workspaceRequest(false));
+    } finally {
+      console.warn = warn;
+    }
+
+    assert.match(warnings.join("\n"), /doesn't contain origin\/develop: it was cut from another base/);
+  });
+
   it("releases the hold of a hand-over task that is closed before the branch is opened", async () => {
     const repos = new FakeRepos();
     const path = join(ROOT, "app", "feature-123-totals");

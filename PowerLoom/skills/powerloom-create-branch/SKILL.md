@@ -12,10 +12,17 @@ said so in words. One work item, one branch: reuse before you create.
 A run that writes code gets its branch from PowerLoom before it starts. The runner opens one worktree per repo and branch,
 kept between runs: for a PBI and all its child items, the branch stored on the PBI at its first run (by default
 `<type>/<top id>-<short-description>` from the top item: `bugfix` for a Bug, `feature` otherwise; older PBIs keep the
-`powerloom/pbi-<top id>` they started with); for a task without a PBI, `powerloom/task-<root id>`. It starts from the repo's base branch
-the first time.
+`powerloom/pbi-<top id>` they started with); for a task without a PBI, `powerloom/task-<root id>`. The first time it starts from the
+base the **Base** rule (step 1) gives; PowerLoom applies that rule in code (`WorkBases`) and stores the base on the PBI
+(`Work branch base:` in `read_ref`), so planning, implementation and review all use the same one. The runner fetches that base
+before each run and refuses one the remote doesn't have.
 
 - Your run's instructions name it (`Branch: <branch> (from <base>)`) and your working folder is its worktree: work there.
+- A hot-fix whose base nobody said gets no worktree: PowerLoom asks a person for it (one question per PBI) and the task waits for
+  the answer; your instructions say so. Plan or build nothing, ask nothing more about the base, end blocked, and never take a base
+  as an assumption, also on Auto.
+- A PBI whose active pull request in your repo comes from another branch gets no worktree either: end blocked with the reason your
+  instructions give, so a person sets the work branch to the pull request's source branch.
 - Don't make, switch or rename branches, and don't add worktrees: the next run on the item opens this branch again, and
   work on any other branch is lost to it.
 - The worktree shell refuses `push`, `fetch`, `pull` and paths outside the worktree by design; don't look for a way around it.
@@ -31,12 +38,32 @@ branch yet.
 | Repo | The repo the request names, else the current folder's git root. A PowerLoom repo: its name in PowerLoom's repo catalogue (`<repo>`). Not a git repo, or unclear → **ask**. |
 | Work item | `PBI-<id>`, `TASK-<id>`, a bare id, `#<id> <title>`, or a link to an item a sync source brought in. Resolve it in PowerLoom first (below). PowerLoom unreachable, or the item isn't in it → go on with the item as given and say so. |
 | Type | The type folder. Given in the request, or by the repo's own rules (a contributing guide, an agent instructions file) → use it. Else ask, offering the defaults `feature`, `bugfix`, `improvement`. Never guess it from the title. |
-| Pattern | The request's or the repo's branch pattern, else `<type>/<id>-<short-description>`. |
-| Base | Given in the request → use it. Else the base branch set for the repo in PowerLoom's repo catalogue (PowerLoom's settings list it per repo; empty means not set). Else the remote's default: `git -C <repo> symbolic-ref --short refs/remotes/origin/HEAD` (without `origin/`). Nothing found → **ask**. Never assume a branch name. |
+| Pattern | The request's or the repo's branch pattern, else the **Name** rule below. |
+| Base | The **Base** rule below. Never assume a branch name. |
 
-`<short-description>`: three to six words that say what the work is, joined with `-`, not the full title. Drop other ids and
-filler, keep the case, letters, digits and `-` only (`A&B` → `AB`; no `,` `#` `&`). `#<id> <title>` →
-`<type>/<id>-<Short-title-words>`. Check the result: `git check-ref-format --branch "<branch>"`.
+**Base**, first match wins:
+1. Given by the person (e.g. `release/26-6`) → use it. For PowerLoom's runs to use it too, set it on the PBI with `pbi_saveBranch` or
+   `pbi_update` (`base`; empty clears it) after the person's yes.
+2. The PBI says it: the base decided last on the top item or any item under it, by a person's `pbi_saveBranch` / `pbi_update` or by the
+   newest answered question's `baseBranch` answer (`Work branch base:` shows it). A later answer replaces an earlier base; a setting makes
+   earlier answers stop counting. Only the `baseBranch` answer counts: a free-text answer such as "do it from the production branch" names
+   no branch. A base its Azure DevOps repo doesn't have is refused when set and asked again when answered.
+3. A hot-fix (tag `hot-fix` or `hotfix`, any case, on the item or any of its parents) with no base from 1–2 → **ask** which branch it is
+   built from and that release's DB script folder; never assume, also on Auto approval. PowerLoom's runs ask it themselves: one blocking
+   question per PBI with the fields `baseBranch` and `scriptFolder`, no recommended option, no defaults.
+4. `source_branch:` in the index (`<key>-index`) of the vault project whose `repo:` names the repo (its folder name, any case).
+5. `origin/development` if the remote has it, else `origin/main`.
+
+**Name**: `<type>/<id>-<short-description>`. The type is `feature`, `improvement` or `bugfix` (lowercase); the id is the top item's.
+`<short-description>`: the first five words of the title, at most 40 characters, joined with `-`, in their own case. Spaces, `-`, `_`,
+`/`, `.`, `:`, `;` and `|` split words; any other character that isn't a letter or digit is dropped (`R&B` → `RB`, `customer's` →
+`customers`). Left out: the item's own id, ids marked with `#` (`#30255`), and the filler words a, an, the, and, or, of, to, for, in,
+on, at, with, by, from, as, is, be (a title made only of them keeps them). Other numbers stay (`Release 2026`). A title with nothing
+left gives `work`. `#26885 Transactions management feature` → `feature/26885-Transactions-management-feature`;
+`#36973 DC Medicaid R&B restore, move #30255 logic` → `feature/36973-DC-Medicaid-RB-restore-move`.
+
+The same **Base** and **Name** rules are kept in the installed `create-branch` skill (and in its code: `WorkBases`, `repoBaseBranch`, `WorkBranchNames`); change them together.
+Check the result: `git check-ref-format --branch "<branch>"`.
 
 ## 2. Resolve the work item in PowerLoom
 Use `read_ref` (agents) or `ref_read` (the PowerLoom MCP server in a chat).
@@ -47,7 +74,8 @@ Use `read_ref` (agents) or `ref_read` (the PowerLoom MCP server in a chat).
 2. A task: `read_ref TASK-<id>`. It has no `Work branch:` line. A task of a PBI works on that PBI (go to step 1). A task
    without one works on its root task (follow `parent` up): build the name from the root task (`<root id>-<root title>`)
    and say that PowerLoom's own runs on it use `powerloom/task-<root id>`.
-3. `Work branch:` (PBIs only) is the branch PowerLoom stored at an item's first planning or implementation run. The item's
+3. `Work branch:` (PBIs only) is the branch PowerLoom stored at an item's first planning or implementation run, `Work branch base:`
+   the base it starts from (`-`: the repo's base). Read the `Tags:` line and the answered questions too, for the **Base** rule. The item's
    own line wins (it stays when the item gets another parent later), then the top item's.
    - Set, and the branch is in this repo (step 3 finds it locally or on the remote) → reuse it, don't make a new name.
    - Set, but found nowhere: a run's branch lives only in the runner's worktree and is never pushed. Build the normal name

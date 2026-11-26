@@ -1,7 +1,8 @@
-import { latestBuild } from "@powerloom/core";
 import { workItem, type PowerLoomDb, type localItem } from "@powerloom/db";
 import { eq } from "drizzle-orm";
+import type { AgentDeps } from "../models/AgentDeps";
 import { agentRepos, pbiRepoSources, type CatalogRepoRef } from "../repos/agentRepos";
+import { pbiBaseBranch } from "../work/pbiBaseBranch";
 import { firstNamed, repoNamesOf } from "../work/workRepo";
 import type { BranchReviewPlaceResult } from "./models/BranchReviewPlaceResult";
 
@@ -10,8 +11,9 @@ type ItemRow = typeof localItem.$inferSelect;
 export const NO_WORK_BRANCH = "The review can't start: this task names no pull request and its PBI has no work branch yet. Build the PBI first, or queue the review from a pull request, then Re-run.";
 
 // The work branch of the task's PBI as the PBI stores it (read only: a review never names a branch), in the repo the task carries or else the
-// PBI's first enabled one. The base is the one the latest build was made from, else the repo's default branch. Fails closed with the reason.
-export async function branchReviewPlaceOf(db: PowerLoomDb, task: ItemRow): Promise<BranchReviewPlaceResult> {
+// PBI's first enabled one. The base is the PBI's (pbiBaseBranch). Fails closed with the reason.
+export async function branchReviewPlaceOf(deps: Pick<AgentDeps, "db" | "docsRoot" | "repoCache">, task: ItemRow): Promise<BranchReviewPlaceResult> {
+  const { db } = deps;
   const branch = task.pbiId === null ? null : await storedWorkBranch(db, task.pbiId);
   const repo = branch === null ? null : await reviewedRepo(db, task);
 
@@ -19,7 +21,7 @@ export async function branchReviewPlaceOf(db: PowerLoomDb, task: ItemRow): Promi
     return { place: null, problem: NO_WORK_BRANCH };
   }
 
-  return { place: { vault: task.vault, pbiId: task.pbiId, repo, branch, base: await baseBranchOf(db, task.pbiId, repo) }, problem: null };
+  return { place: { vault: task.vault, pbiId: task.pbiId, repo, branch, base: await pbiBaseBranch(deps, task.pbiId, repo) }, problem: null };
 }
 
 async function storedWorkBranch(db: PowerLoomDb, adoId: number): Promise<string | null> {
@@ -36,10 +38,4 @@ async function reviewedRepo(db: PowerLoomDb, task: ItemRow): Promise<CatalogRepo
   }
 
   return (await agentRepos(db, await pbiRepoSources(db, task.pbiId!)))[0] ?? null;
-}
-
-async function baseBranchOf(db: PowerLoomDb, adoId: number, repo: CatalogRepoRef): Promise<string> {
-  const build = await latestBuild(db, adoId);
-
-  return build?.build.baseBranch || repo.defaultBranch;
 }

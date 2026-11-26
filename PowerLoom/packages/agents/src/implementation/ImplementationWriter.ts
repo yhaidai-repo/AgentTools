@@ -9,7 +9,9 @@ import type { RunWriter } from "../toolset/models/RunWriter";
 import type { SharedRunState } from "../toolset/models/SharedRunState";
 import type { WriterSettlement } from "../toolset/models/WriterSettlement";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
+import type { WriterRunContext } from "../toolset/models/WriterRunContext";
 import type { WriterWorkspace } from "../toolset/models/WriterWorkspace";
+import { askBaseBranch } from "../work/askBaseBranch";
 import { loadWorkTarget, workOwnerOf } from "../work/loadWorkTarget";
 import { workStopRefusal } from "../work/workStop";
 import { settlementBlocker } from "./buildGate";
@@ -48,6 +50,7 @@ export class ImplementationWriter implements RunWriter {
   private outcome: ReviewOutcome | null = null;
   private handoffs: ImplementationHandoffs = { hasPlanning: false, handOverId: null };
   private tasks: readonly CreatedTask[] = [];
+  private baseQuestionId: string | null = null;
 
   constructor(
     private readonly context: TaskContext,
@@ -73,8 +76,12 @@ export class ImplementationWriter implements RunWriter {
     return createImplementationTools(this.draft, () => this.buildTarget());
   }
 
-  async contextBlocks(task: ItemRow): Promise<string[]> {
-    return [implementationBlock(await this.prepare(task))];
+  async contextBlocks(task: ItemRow, run?: WriterRunContext): Promise<string[]> {
+    const prepared = await this.prepare(task);
+
+    this.baseQuestionId = run && prepared.hold?.kind === "base-question" ? await askBaseBranch(this.context.deps, task, run.runId, prepared.hold.reason) : null;
+
+    return [implementationBlock(prepared)];
   }
 
   // Only an approved plan gets the worktree, so a run that hands back or stops can't touch the code.
@@ -102,6 +109,10 @@ export class ImplementationWriter implements RunWriter {
   // Approved: the build and its hand-over, blocked when no plan got done or a configured build never passed (pilot runs
   // 4464-4486 closed unbuilt hand-overs as done); changes: the planning task; never approved: blocked for a person.
   settlement(): WriterSettlement | null {
+    if (this.baseQuestionId) {
+      return { kind: "waits", ids: [this.baseQuestionId], reason: "It waits for the hot-fix's base branch" };
+    }
+
     if (this.outcome?.kind === "blocked") {
       return { kind: "blocked", reason: this.outcome.reason };
     }
@@ -177,7 +188,7 @@ export class ImplementationWriter implements RunWriter {
 }
 
 async function prepareFromDb(context: TaskContext, task: ItemRow): Promise<PreparedImplementation> {
-  return prepareImplementation(context.deps.db, task, await loadWorkTarget(context.deps, task), context.agent.model.provider);
+  return prepareImplementation(context.deps, task, await loadWorkTarget(context.deps, task), context.agent.model.provider);
 }
 
 // The run's planning task (the changes handed back) and its person's hand-over task.

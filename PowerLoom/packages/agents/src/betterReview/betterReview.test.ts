@@ -359,17 +359,18 @@ function setupOf(options: SetupOptions = {}): Setup {
     update: (table: unknown) => ({ set: (values: unknown) => ({ where: async () => { if (table === localItem) setup.updates.push(values); } }) }),
   };
   const repoCache = {
+    remoteHasBranch: async () => false,
     acquire: async (repos: { name: string }[]) => { setup.acquired.push(repos.map((entry) => entry.name)); if (options.acquireError) throw new Error(options.acquireError); return {}; },
     release: (repos: { name: string }[]) => { setup.released.push(repos.map((entry) => entry.name)); },
     refs: {
       resolve: async (folder: string, ref: string) => {
         setup.resolved.push([folder, ref]);
 
-        if ((options.missingBranch && ref === "feature/7-orders") || (options.missingBase && ref === "develop")) {
+        if ((options.missingBranch && ref === "feature/7-orders") || (options.missingBase && ref === "main")) {
           throw new Error(`couldn't find remote ref ${ref}\nmore`);
         }
 
-        return ref === "develop" ? { ref, commit: BASE_SHA } : { ref, commit: BRANCH_SHA, note: "local, not pushed" };
+        return ref === "main" ? { ref, commit: BASE_SHA } : { ref, commit: BRANCH_SHA, note: "local, not pushed" };
       },
     },
   };
@@ -448,7 +449,7 @@ describe("BetterReviewWriter inputProblem", () => {
     const noBase = setupOf({ missingBase: true });
     const noClone = setupOf({ acquireError: "clone failed" });
 
-    assert.match((await new BetterReviewWriter(noBase.context, noBase.powerloom.fetcher).inputProblem(flowReview())) ?? "", /base branch develop can't be read from Orders: couldn't find remote ref develop/);
+    assert.match((await new BetterReviewWriter(noBase.context, noBase.powerloom.fetcher).inputProblem(flowReview())) ?? "", /base branch main can't be read from Orders: couldn't find remote ref main/);
     assert.match((await new BetterReviewWriter(noClone.context, noClone.powerloom.fetcher).inputProblem(flowReview())) ?? "", /Orders can't be fetched: clone failed/);
     assert.deepEqual([noBase.powerloom.steps, noClone.powerloom.steps], [[], []]);
   });
@@ -462,7 +463,7 @@ describe("BetterReviewWriter inputProblem", () => {
       runId: 0,
       rootRunId: null,
       stepKey: null,
-      outputs: [{ kind: "branch-review", payload: { taskId: "XT-011", vault: "work", repo: "Orders", branch: "feature/7-orders", branchHead: BRANCH_SHA, base: "develop", baseHead: BASE_SHA, pbiId: 7 } }],
+      outputs: [{ kind: "branch-review", payload: { taskId: "XT-011", vault: "work", repo: "Orders", branch: "feature/7-orders", branchHead: BRANCH_SHA, base: "main", baseHead: BASE_SHA, pbiId: 7 } }],
     }]);
     assert.deepEqual([setup.acquired, setup.released], [[["Orders"]], [["Orders"]]]);
   });

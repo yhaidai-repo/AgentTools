@@ -291,6 +291,27 @@ function writerOverPlans(rows: unknown[]): ImplementationWriter {
   return new ImplementationWriter({ deps: { db: planDb(rows) } } as unknown as TaskContext);
 }
 
+describe("ImplementationWriter on a hot-fix whose base nobody said", () => {
+  it("asks a person for the base from code and the task waits for that question, building nothing", async () => {
+    const asking = fakePowerLoom({ results: [{ ids: ["Q-7-004"], created: [true] }] });
+    const db = { select: () => ({ from: () => ({ where: async () => [] }) }) } as unknown as PowerLoomDb;
+    const held: PreparedImplementation = { ...BLOCKED, outcome: { kind: "blocked", reason: "The work branch has no base." }, hold: { kind: "base-question", reason: "PBI-7 is a hot-fix." } };
+    const writer = new ImplementationWriter({ deps: { db, powerloomUrl: "http://powerloom.test" } } as unknown as TaskContext, () => SOURCE, async () => held);
+
+    globalThis.fetch = asking.fetcher;
+
+    try {
+      await writer.contextBlocks(TASK, { runId: 12 } as never);
+    } finally {
+      globalThis.fetch = powerloom.fetcher;
+    }
+
+    assert.equal(asking.steps.length, 1);
+    assert.deepEqual(writer.settlement(), { kind: "waits", ids: ["Q-7-004"], reason: "It waits for the hot-fix's base branch" });
+    assert.equal(await writer.workspace(TASK), null);
+  });
+});
+
 describe("ImplementationWriter inputProblem", () => {
   it("blocks a task that builds nothing: no PBI and no task it came from, before a run starts", async () => {
     const problem = await writerOverPlans([]).inputProblem({ id: "XT-001", pbiId: null, parentId: null } as never);
