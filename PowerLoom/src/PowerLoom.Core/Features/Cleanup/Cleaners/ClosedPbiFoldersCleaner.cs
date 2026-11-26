@@ -64,7 +64,7 @@ public sealed class ClosedPbiFoldersCleaner(PowerLoomDbContext db, BacklogFiles 
 
         var due = closed
             .Select(pbi => new ClosedPbi(pbi.AdoId, pbi.VaultPath!, closedAt.TryGetValue(pbi.AdoId.ToString(), out var at) ? at : pbi.AdoChangedAt))
-            .Where(pbi => IsTopLevel(pbi.VaultPath) && pbi.ClosedAt is not null && pbi.ClosedAt < cutoff.UtcDateTime && Directory.Exists(files.PathOf(vault, BacklogTree.FolderOf(pbi.VaultPath))))
+            .Where(pbi => IsTopLevel(pbi.VaultPath) && pbi.ClosedAt is not null && pbi.ClosedAt < cutoff.UtcDateTime && HasFolderOrRefusal(vault, BacklogTree.FolderOf(pbi.VaultPath)))
             .OrderBy(pbi => pbi.AdoId)
             .ToList();
 
@@ -81,6 +81,14 @@ public sealed class ClosedPbiFoldersCleaner(PowerLoomDbContext db, BacklogFiles 
         return due.Where(pbi => !open.Contains(pbi.AdoId)).ToList();
     }
 
+    // A refused folder stays due, so the report names it.
+    private bool HasFolderOrRefusal(string vault, string folder)
+    {
+        var found = files.Find(vault, folder);
+
+        return !found.Ok || Directory.Exists(found.Value);
+    }
+
     private async Task<IReadOnlyList<CleanupAction>> TrashAsync(CleanupContext context, ClosedPbi pbi, CancellationToken cancellation)
     {
         var family = await WithNestedChildrenAsync(pbi, cancellation);
@@ -93,10 +101,29 @@ public sealed class ClosedPbiFoldersCleaner(PowerLoomDbContext db, BacklogFiles 
         paths.AddRange(family.Select(member => BacklogPaths.ChatNotePath(ChatKind, member.AdoId.ToString())));
         paths.AddRange(await ReviewNotesAsync(context.Vault, family.Select(member => member.AdoId).ToHashSet(), cancellation));
 
-        if (!context.DryRun)
-            await SaveUserNotesAsync(context.Vault, family, cancellation);
+        List<string> present;
 
-        return paths.Where(Exists(context.Vault)).Select(path => Trash(context, path)).ToList();
+        // Nothing has moved yet, so a refused path stops this PBI alone and no move goes unreported.
+        try
+        {
+            present = await SaveNotesAndFindPresentAsync(context, family, paths, cancellation);
+        }
+        catch (UnauthorizedAccessException error)
+        {
+            return [CleanupAction.Failed(StoreName, BacklogTree.FolderOf(pbi.VaultPath), 0, error.Message)];
+        }
+
+        return present.Select(path => Trash(context, path)).ToList();
+    }
+
+    private async Task<List<string>> SaveNotesAndFindPresentAsync(CleanupContext context, List<ClosedPbi> family, List<string> paths, CancellationToken cancellation)
+    {
+        if (!context.DryRun)
+        {
+            await SaveUserNotesAsync(context.Vault, family, cancellation);
+        }
+
+        return paths.Where(Exists(context.Vault)).ToList();
     }
 
     private async Task<bool> HoldsOtherWorkAsync(string vault, ClosedPbi pbi, List<ClosedPbi> family, CancellationToken cancellation)
@@ -150,14 +177,18 @@ public sealed class ClosedPbiFoldersCleaner(PowerLoomDbContext db, BacklogFiles 
 
     private CleanupAction Trash(CleanupContext context, string path)
     {
-        var absolute = files.PathOf(context.Vault, path);
-        var bytes = Directory.Exists(absolute) ? StaleFiles.SizeOf(absolute) : new FileInfo(absolute).Length;
+        var bytes = 0L;
 
-        if (context.DryRun)
-            return CleanupAction.Planned(StoreName, path, bytes);
-
+        // Each path reports its own failure, so the paths already moved stay in the report.
         try
         {
+            bytes = BytesAt(context.Vault, path);
+
+            if (context.DryRun)
+            {
+                return CleanupAction.Planned(StoreName, path, bytes);
+            }
+
             files.MoveToTrash(context.Vault, path);
 
             return CleanupAction.Removed(StoreName, path, bytes);
@@ -166,5 +197,12 @@ public sealed class ClosedPbiFoldersCleaner(PowerLoomDbContext db, BacklogFiles 
         {
             return CleanupAction.Failed(StoreName, path, bytes, error.Message);
         }
+    }
+
+    private long BytesAt(string vault, string path)
+    {
+        var absolute = files.PathOf(vault, path);
+
+        return Directory.Exists(absolute) ? StaleFiles.SizeOf(absolute) : new FileInfo(absolute).Length;
     }
 }

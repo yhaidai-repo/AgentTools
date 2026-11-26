@@ -25,7 +25,7 @@ export { WORKTREE_SHELL_RULE } from "./adapters/claude/worktreeShellRule";
 export { createRepoTools } from "./repos/repoTools";
 export { defineTool } from "./defineTool";
 export { createDocTools } from "./tools/docTools";
-export { resolveInside } from "./tools/safePath";
+export { isGitMetadata, resolveInside } from "./tools/safePath";
 export { loadSkills } from "./skills/loadSkills";
 export { listSkills } from "./skills/listSkills";
 export { createListSkillsTool } from "./skills/listSkillsTool";

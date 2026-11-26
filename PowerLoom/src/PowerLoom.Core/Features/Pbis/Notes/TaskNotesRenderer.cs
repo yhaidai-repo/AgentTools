@@ -51,7 +51,11 @@ public sealed class TaskNotesRenderer(PowerLoomDbContext db, BacklogFiles files,
 
         var noteTemplates = await templates.LoadAsync(item.Vault, cancellation);
 
-        await WriteNoteAsync(item, noteTemplates, note.Value, cancellation);
+        if (!await WriteNoteAsync(item, noteTemplates, note.Value, cancellation))
+        {
+            return;
+        }
+
         await WriteResultsAsync(item, noteTemplates, note.Value, cancellation);
         await WriteFilesAsync(item, BacklogTree.TaskFolder(note.Value), cancellation);
     }
@@ -68,14 +72,48 @@ public sealed class TaskNotesRenderer(PowerLoomDbContext db, BacklogFiles files,
         item.VaultPath = null;
     }
 
-    private async Task WriteNoteAsync(LocalItem item, NoteTemplateSet noteTemplates, string path, CancellationToken cancellation)
+    // False when the task's row was deleted while it was being rendered: nothing of it is left to render.
+    private async Task<bool> WriteNoteAsync(LocalItem item, NoteTemplateSet noteTemplates, string path, CancellationToken cancellation)
     {
         var links = await VaultAttachments.LinksOfItemAsync(db, item.Id, cancellation);
         var note = new ItemNote(item.Id, item.Kind, 0, item.ParentId, item.Title, Labels.TranslateMemberName(item.Status.ToString()), item.Assignee, item.Body, NoteJson.Element(item.Data), item.Resolution, links, item.CreatedByRun, item.CreatedAt, item.UpdatedAt);
 
         await files.WriteNoteAsync(item.Vault, path, notesSection => ItemNoteRenderer.Render(noteTemplates, note, notesSection), cancellation);
         item.VaultPath = path;
-        await db.SaveChangesAsync(cancellation);
+
+        return await TrySavePathAsync(item, path, cancellation);
+    }
+
+    private async Task<bool> TrySavePathAsync(LocalItem item, string path, CancellationToken cancellation)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellation);
+
+            return true;
+        }
+        catch (DbUpdateConcurrencyException error)
+        {
+            logger.LogWarning(error, "task {ItemId} deleted while it was rendered: removing its note {Path}", item.Id, path);
+            RemoveOrphanedNote(item.Vault, item.Id, path);
+
+            // Left tracked, the next save of this message (Wolverine's transaction saves too) would fail the same way.
+            db.Entry(item).State = EntityState.Detached;
+
+            return false;
+        }
+    }
+
+    private void RemoveOrphanedNote(string vault, string itemId, string path)
+    {
+        try
+        {
+            files.Remove(vault, path);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(error, "task {ItemId}: the note {Path} of the deleted task could not be removed", itemId, path);
+        }
     }
 
     private async Task WriteResultsAsync(LocalItem item, NoteTemplateSet noteTemplates, string notePath, CancellationToken cancellation)

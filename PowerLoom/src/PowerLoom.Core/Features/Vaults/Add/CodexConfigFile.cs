@@ -1,8 +1,9 @@
+using Microsoft.Extensions.Options;
+using PowerLoom.Infrastructure.Mcp;
+using PowerLoom.Infrastructure.Vaults;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Microsoft.Extensions.Options;
-using PowerLoom.Infrastructure.Mcp;
 
 namespace PowerLoom.Features.Vaults.Add;
 
@@ -16,7 +17,7 @@ public sealed class CodexConfigFile(IOptions<McpOptions> options)
         if (!options.Value.IsConfigured)
             return false;
 
-        var path = Path.Combine(root, ".codex", "config.toml");
+        var path = ContainedPath.Of(root, FileName);
         var bytes = File.Exists(path) ? await File.ReadAllBytesAsync(path, cancellation) : [];
         var hasBom = bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble);
         var text = Encoding.UTF8.GetString(hasBom ? bytes.AsSpan(Encoding.UTF8.Preamble.Length) : bytes);
@@ -26,6 +27,7 @@ public sealed class CodexConfigFile(IOptions<McpOptions> options)
             return false;
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        ContainedPath.RequireContained(root, FileName);
         await File.WriteAllTextAsync(path, replacement, new UTF8Encoding(hasBom), cancellation);
 
         return true;
