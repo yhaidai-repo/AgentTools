@@ -5,7 +5,7 @@ import { toReviewRead } from "./reviewReads";
 
 it("closed reviews stay closed with historical unresolved comments without approving them", () => {
   for (const status of ["open", "answered"] as const) {
-    const row: any = { pr: { sourceRef: "refs/heads/a", targetRef: "refs/heads/main" }, review: { status: "closed", summaryMd: "Ready to merge" }, comments: { open: status === "open" ? 1 : 0, answered: status === "answered" ? 1 : 0, total: 1 }, allComments: [], tasks: [], runs: [] };
+    const row: any = { pr: { sourceRef: "refs/heads/a", targetRef: "refs/heads/main" }, review: { status: "closed", summaryMd: "Ready to merge" }, comments: { open: status === "open" ? 1 : 0, answered: status === "answered" ? 1 : 0, total: 1 }, allComments: [], linkedWorkItems: [], tasks: [], runs: [] };
     assert.equal(isReviewClosed(row), true);
     assert.equal(matchesReviewStatus(row, "active"), false);
     assert.equal(matchesReviewStatus(row, "closed"), true);

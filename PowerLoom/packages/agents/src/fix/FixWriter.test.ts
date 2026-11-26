@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { PgDialect } from "drizzle-orm/pg-core";
-import { pullRequest, reviewComment, type localItem } from "@powerloom/db";
+import { pullRequest, reviewComment, workItem, type localItem } from "@powerloom/db";
 import { AGENT_DEFAULTS } from "../agentDefaults";
 import type { TaskContext } from "../models/TaskContext";
 import { grantedWriters } from "../toolset/AgentToolset";
@@ -26,12 +26,12 @@ const COMMENTS = [
 // The where conditions of the comment reads, to check what the run asks the database for.
 const CONDITIONS: unknown[] = [];
 
-const PLACE = { prId: 6322, prTitle: "Archive", commentIds: ["RC-6322-001"], workspace: { repo: { name: "Orders", remoteUrl: "x", defaultBranch: "main" }, branch: "feature/archive", baseBranch: "feature/archive", gsd: false } };
+const PLACE = { prId: 6322, prTitle: "Archive", entryIds: ["RC-6322-001"], workspace: { repo: { name: "Orders", remoteUrl: "x", defaultBranch: "main" }, branch: "feature/archive", baseBranch: "feature/archive", gsd: false } };
 
-function contextOf(options: { pr?: typeof PR | null; repos?: unknown[]; fetchError?: string; acquireError?: string; comments?: unknown[] } = {}): { context: TaskContext; calls: RepoCalls } {
+function contextOf(options: { pr?: typeof PR | null; repos?: unknown[]; fetchError?: string; acquireError?: string; comments?: unknown[]; workItems?: unknown[] } = {}): { context: TaskContext; calls: RepoCalls } {
   const calls: RepoCalls = { acquired: [], resolved: [], released: [] };
   const pr = options.pr === undefined ? PR : options.pr;
-  const rowsOf = (table: unknown) => (table === pullRequest ? (pr ? [pr] : []) : table === reviewComment ? (options.comments ?? COMMENTS) : (options.repos ?? [REPO]));
+  const rowsOf = (table: unknown) => (table === pullRequest ? (pr ? [pr] : []) : table === reviewComment ? (options.comments ?? COMMENTS) : table === workItem ? (options.workItems ?? []) : (options.repos ?? [REPO]));
   const db = { select: () => ({ from: (table: unknown) => ({ where: (condition?: unknown) => { if (table === reviewComment) CONDITIONS.push(condition); return Object.assign(Promise.resolve(rowsOf(table)), { orderBy: async () => rowsOf(table) }); } }) }) };
   const repoCache = {
     acquire: async (repos: { name: string }[]) => { calls.acquired.push(repos.map((repo) => repo.name)); if (options.acquireError) throw new Error(options.acquireError); return {}; },
@@ -59,7 +59,7 @@ describe("a fix task's place", () => {
     const [block] = await writer.contextBlocks(TASK);
 
     assert.match(block, /Branch: feature\/archive \(the PR's source branch, as it is on the remote\); commit locally only, never push\./);
-    assert.match(block, /one commit for the task, never one per comment, .*no Co-Authored-By trailer/);
+    assert.match(block, /one commit for the task, never one per comment or work item, .*no Co-Authored-By trailer/);
     assert.match(block, /Comments \(2\), each with its place, the issue and the person's answer:/);
     assert.match(block, /RC-6322-001 · major · src\/Archive\.cs L12-14\nIssue: Filter in SQL\.\nNot in memory\.\nAnswer: Agreed, fix it\./);
     assert.match(block, /RC-6322-002 · nit · src\/Archive\.cs L30-30\nIssue: Rename `x`\.\nAnswer: none/);
@@ -99,7 +99,7 @@ describe("a fix task's place", () => {
 
 describe("a fix task's note", () => {
   it("names the review and its comments by the marker on its last line, and nothing for a note without one", () => {
-    assert.deepEqual(fixNoteOf(NOTE), { prId: 6322, commentIds: ["RC-6322-001", "RC-6322-002"] });
+    assert.deepEqual(fixNoteOf(NOTE), { prId: 6322, entryIds: ["RC-6322-001", "RC-6322-002"] });
     assert.deepEqual(fixNoteOf(`${NOTE}\nComment text: <!-- review-fix pr=1 comments=RC-1-001 -->\n${NOTE.split("\n").at(-1)}`)?.prId, 6322);
     assert.equal(fixNoteOf("Fix it."), null);
     assert.equal(fixNoteOf(null), null);
@@ -112,7 +112,7 @@ describe("a fix task's note", () => {
   it("gives the run every comment in full, however many, so the result can answer each id; one the review lost is named", () => {
     const ids = Array.from({ length: 60 }, (_, index) => `RC-6322-${String(index + 1).padStart(3, "0")}`);
     const many = ids.map((id) => ({ id, status: "open", filePath: "src/A.cs", startLine: 1, endLine: 1, severity: "minor", bodyMd: `Issue of ${id} ${"long ".repeat(200)}`, answerMd: `Answer to ${id}` }));
-    const block = fixBlock({ ...PLACE, commentIds: [...ids, "RC-6322-999"] }, many);
+    const block = fixBlock({ ...PLACE, entryIds: [...ids, "RC-6322-999"] }, many);
 
     ids.forEach((id) => assert.ok(block.includes(`${id} · minor · src/A.cs L1-1\nIssue: Issue of ${id} ${"long ".repeat(200)}\nAnswer: Answer to ${id}`)));
     assert.match(block, /RC-6322-999 · no longer in the review: report it not fixed, saying so/);
@@ -121,7 +121,7 @@ describe("a fix task's note", () => {
 
   it("labels a comment the review settled since the task was made, and cuts a text past the cap so the block stays bounded", () => {
     const settled = { ...COMMENTS[0], status: "withdrawn", bodyMd: "z".repeat(FIX_TEXT_CAP + 500), answerMd: "a".repeat(FIX_TEXT_CAP) };
-    const block = fixBlock({ ...PLACE, commentIds: ["RC-6322-001", "RC-6322-002"] }, [settled, COMMENTS[1]]);
+    const block = fixBlock({ ...PLACE, entryIds: ["RC-6322-001", "RC-6322-002"] }, [settled, COMMENTS[1]]);
 
     assert.match(block, /RC-6322-001 · major · src\/Archive\.cs L12-14 · withdrawn since the task was made: report it not fixed, saying so\n/);
     assert.ok(block.includes(`Issue: ${"z".repeat(FIX_TEXT_CAP)}…\n`));
@@ -143,7 +143,7 @@ describe("a fix task's note", () => {
 
     const gone = new FixWriter(contextOf({ comments: [] }).context);
 
-    assert.match((await gone.inputProblem(TASK)) ?? "", /^None of the task's comments is in the review any more, so there is nothing to fix\.$/);
+    assert.match((await gone.inputProblem(TASK)) ?? "", /^None of the task's comments is in the review, and none of its work items is in PowerLoom, so there is nothing to fix\.$/);
     assert.equal(await gone.workspace(TASK), null);
   });
 
@@ -153,6 +153,37 @@ describe("a fix task's note", () => {
     await writer.inputProblem(TASK);
 
     assert.match((await writer.contextBlocks(TASK))[0], /RC-6322-001 · major[^]*RC-6322-002 · nit/);
+  });
+});
+
+describe("a fix task's linked work items", () => {
+  const linkedNote = "<!-- review-fix pr=6322 comments=RC-6322-001,WI-26301,WI-26302,WI-26303 -->";
+  const task = { ...TASK, body: linkedNote } as ItemRow;
+  const bug = { adoId: 26301, type: "Bug", title: "Archive crashes", adoState: "New", pipelineStatus: "new", descriptionMd: "Press archive.\n\n#### Repro steps\n\nTwice.", acceptanceCriteriaMd: "It archives." };
+  const closed = { adoId: 26302, type: "Task", title: "[BUG] Old", adoState: "Done", pipelineStatus: "closed", descriptionMd: null, acceptanceCriteriaMd: null };
+
+  it("are in the run's block with their title and description with the repro steps, one closed or gone since labelled", async () => {
+    const writer = new FixWriter(contextOf({ comments: [COMMENTS[0]], workItems: [closed, bug] }).context);
+
+    assert.equal(await writer.inputProblem(task), null);
+
+    const [block] = await writer.contextBlocks(task);
+
+    assert.match(block, /Comments \(1\)[^]*Work items linked in the pull request's comments \(3\)/);
+    assert.match(block, /WI-26301 · Bug · New\nTitle: Archive crashes\nDescription: Press archive\.\n\n#### Repro steps\n\nTwice\.\nAcceptance criteria: It archives\./);
+    assert.match(block, /WI-26302 · Task · Done · closed since the task was made: report it not fixed, saying so\nTitle: \[BUG\] Old\nDescription: none/);
+    assert.match(block, /WI-26303 · no longer in PowerLoom: report it not fixed, saying so/);
+  });
+
+  it("are enough for a task with no comment left, and the result reports each one", async () => {
+    const writer = new FixWriter(contextOf({ comments: [], workItems: [bug] }).context);
+
+    assert.equal(await writer.inputProblem({ ...task, body: "<!-- review-fix pr=6322 comments=WI-26301 -->" } as ItemRow), null);
+
+    const saved = await writer.tools(null as never)[0].handler({ summary: "Guards the archive.", comments: [{ comment_id: "WI-26301", status: "fixed", reason: "commit abc" }] });
+
+    assert.equal(saved.isError, undefined);
+    assert.deepEqual(await writer.commit({} as never), ["WI-26301 fixed: commit abc"]);
   });
 });
 
@@ -184,7 +215,7 @@ describe("write_fix_result", () => {
     const fixed = (id: string) => ({ comment_id: id, status: "fixed" as const, reason: "done" });
 
     assert.match((await tool.handler({ summary: "s", comments: [fixed("RC-6322-001")] })).text, /no answer for RC-6322-002/);
-    assert.match((await tool.handler({ summary: "s", comments: [fixed("RC-6322-001"), fixed("RC-6322-002"), fixed("RC-1-001")] })).text, /RC-1-001 isn't a comment of this task/);
+    assert.match((await tool.handler({ summary: "s", comments: [fixed("RC-6322-001"), fixed("RC-6322-002"), fixed("RC-1-001")] })).text, /RC-1-001 isn't a comment or work item of this task/);
     assert.match((await tool.handler({ summary: "s", comments: [fixed("RC-6322-001"), fixed("RC-6322-001"), fixed("RC-6322-002")] })).text, /RC-6322-001 answered twice/);
     assert.match(writer.completionProblem() ?? "", /write_fix_result/);
   });

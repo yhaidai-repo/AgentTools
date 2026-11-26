@@ -13,14 +13,16 @@ public static class Bugs
     public const string BatchKind = "batch";
     public const string ExecutionKind = "execution";
     public const string BeforeNesting = "before-nesting";
+    public const string FixAllKind = "fix-all";
 
     // The bugs still to hand to their parents (all, or one parent's): not closed, and not handed over at the appearance they have.
-    // A text edit changes nothing. A bug a flow execution handles (reported by one of its tasks) is never listed again.
+    // A text edit changes nothing. A bug a flow execution handles (reported by one of its tasks), or one a pull request comment brought in
+    // for the review's fix task (user decision 2026-11-24), is never listed.
     public static async Task<List<BugToPrepare>> ToPrepareAsync(PowerLoomDbContext db, int? parentId, CancellationToken cancellation)
     {
         return await db.Bugs.AsNoTracking()
             .Where(bug => bug.WorkItem.PipelineStatus != PipelineStatus.Closed && (parentId == null || bug.PbiId == parentId))
-            .Where(bug => bug.HandledKind == null || (bug.HandledKind != ExecutionKind && bug.HandledAppearance < bug.Appearance))
+            .Where(bug => bug.HandledKind == null || (bug.HandledKind != ExecutionKind && bug.HandledKind != FixAllKind && bug.HandledAppearance < bug.Appearance))
             .OrderBy(bug => bug.PbiId).ThenBy(bug => bug.WorkItemId)
             .Select(bug => new BugToPrepare(bug.WorkItemId, bug.WorkItem.Vault, bug.PbiId, bug.WorkItem.Title, bug.WorkItem.DescriptionMd ?? "", bug.Appearance))
             .ToListAsync(cancellation);
@@ -72,9 +74,16 @@ public static class Bugs
         bug.HandledAt = DateTime.UtcNow;
     }
 
+    private static void MarkForFixAll(Bug bug)
+    {
+        bug.HandledKind = FixAllKind;
+        bug.HandledAppearance = bug.Appearance;
+        bug.HandledAt = DateTime.UtcNow;
+    }
+
     // Records a child work item as a bug of its parent, with the parent's status at that moment and what it is linked to when known.
     // A bug already recorded keeps its first record.
-    public static async Task RecordAsync(PowerLoomDbContext db, int workItemId, int pbiId, BugSource source, string reportedBy, BugOrigin? origin, CancellationToken cancellation, bool alreadyHandedOver = false)
+    public static async Task RecordAsync(PowerLoomDbContext db, int workItemId, int pbiId, BugSource source, string reportedBy, BugOrigin? origin, CancellationToken cancellation, bool alreadyHandedOver = false, bool forFixAll = false)
     {
         if (await db.Bugs.AnyAsync(bug => bug.WorkItemId == workItemId, cancellation))
             return;
@@ -85,6 +94,11 @@ public static class Bugs
 
         if (alreadyHandedOver)
             MarkHandedOver(bug);
+
+        if (forFixAll)
+        {
+            MarkForFixAll(bug);
+        }
 
         db.Bugs.Add(bug);
 

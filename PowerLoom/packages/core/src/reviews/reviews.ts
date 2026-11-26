@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { ReviewDetail } from "../models/ReviewDetail";
 import type { ReviewRow } from "../models/ReviewRow";
 import type { ReviewState } from "../models/ReviewState";
+import { loadFixableWorkItems } from "./linkedWorkItems";
 
 const STATE_BY_TASK_STATUS: Record<string, ReviewState> = { open: "queued", "in-progress": "reviewing", done: "reviewed", blocked: "failed" };
 
@@ -38,7 +39,7 @@ export async function loadReviewDetail(db: PowerLoomDb, usage: UsageStore, prId:
 
   // The detail's gate and its displayed comments use the same read; don't retain counts from the earlier row query.
   const counts = { open: allComments.filter(comment => comment.status === "open").length, answered: allComments.filter(comment => comment.status === "answered").length, total: allComments.filter(comment => comment.status !== "withdrawn").length };
-  return { ...toReviewRow({ ...row, ...counts }), allComments, tasks, runs: await withUsage(usage, runs) };
+  return { ...toReviewRow({ ...row, ...counts }), allComments, linkedWorkItems: await loadFixableWorkItems(db, vault, prId), tasks, runs: await withUsage(usage, runs) };
 }
 
 // Every run of the PR's review tasks, whichever review agent took them, with its tokens and cost once it ended (a run

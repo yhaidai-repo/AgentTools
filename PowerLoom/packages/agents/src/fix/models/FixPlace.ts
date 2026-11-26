@@ -4,6 +4,6 @@ import type { AgentWorkspace } from "@agenttools/runtime";
 export interface FixPlace {
   prId: number;
   prTitle: string;
-  commentIds: string[];
+  entryIds: string[];
   workspace: AgentWorkspace;
 }

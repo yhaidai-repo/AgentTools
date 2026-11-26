@@ -5,5 +5,5 @@ export interface OpenFixTask {
   title: string;
   status: "open" | "in-progress" | "blocked";
   /** The comments the task carries, from the marker on its note's last line. */
-  commentIds: string[];
+  entryIds: string[];
 }

@@ -38,7 +38,7 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host)
         Assert.DoesNotContain($"RC-{Pr}-003", body);
         Assert.DoesNotContain($"RC-{Pr}-004", body);
         Assert.DoesNotContain($"RC-{Pr}-005", body);
-        Assert.Equal([$"RC-{Pr}-001", $"RC-{Pr}-002"], ReviewFixNote.CommentIdsIn(task.Body));
+        Assert.Equal([$"RC-{Pr}-001", $"RC-{Pr}-002"], ReviewFixNote.IdsIn(task.Body));
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host)
         var second = await CreateAsync(Pr + 10);
 
         Assert.Equal([$"RC-{Pr + 10}-006"], second.Comments);
-        Assert.Equal([$"RC-{Pr + 10}-001", $"RC-{Pr + 10}-002"], second.Skipped.Select(skipped => skipped.CommentId));
+        Assert.Equal([$"RC-{Pr + 10}-001", $"RC-{Pr + 10}-002"], second.Skipped.Select(skipped => skipped.Id));
         Assert.All(second.Skipped, skipped => Assert.Equal(first.TaskId, skipped.TaskId));
 
         var refused = await TryCreateAsync(Pr + 10);
@@ -111,7 +111,7 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host)
         Assert.Equal(Enumerable.Range(10, 9).Select(number => $"RC-{Pr + 40}-{number:000}"), second.Comments);
         Assert.Equal(12, second.LeftOut.Count);
         Assert.Empty(first.Skipped);
-        Assert.Equal(first.Comments, ReviewFixNote.CommentIdsIn(note));
+        Assert.Equal(first.Comments, ReviewFixNote.IdsIn(note));
         Assert.DoesNotContain($"RC-{Pr + 40}-010", note);
         Assert.InRange(note.Length, 1, 3_000);
     }
@@ -127,7 +127,7 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host)
         var note = (await LoadAsync(made.TaskId)).Body!;
 
         Assert.Equal((272, 128), (made.Comments.Count, made.LeftOut.Count));
-        Assert.Equal(made.Comments, ReviewFixNote.CommentIdsIn(note));
+        Assert.Equal(made.Comments, ReviewFixNote.IdsIn(note));
         Assert.DoesNotContain("xxxxxxxxxx", note);
         Assert.InRange(note.Length, 1, 10_000);
     }
@@ -143,7 +143,7 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host)
         var elsewhere = await TryCreateAsync(Pr + 51, "another-vault");
 
         Assert.Contains("links no PBI that PowerLoom has", noPbi.Problem!.Detail);
-        Assert.Contains("has no open comments to fix", nothing.Problem!.Detail);
+        Assert.Contains("has no open comments to fix and no open work items linked", nothing.Problem!.Detail);
         Assert.Contains("isn't a pull request of vault another-vault", elsewhere.Problem!.Detail);
         Assert.Empty(await FixTasksOfAsync(Pr + 50));
         Assert.Empty(await FixTasksOfAsync(Pr + 51));
@@ -163,6 +163,78 @@ public sealed class ReviewFixTaskTests(PowerLoomHost host)
 
         Assert.Equal((Pbi, 2), (made!.PbiId, made.Comments.Count));
         Assert.Contains("isn't a pull request of vault another-vault", await refused.ReadAsTextAsync());
+    }
+
+    [Fact]
+    public async Task The_open_work_items_the_comments_link_go_into_the_task_next_to_the_comments_and_closed_ones_are_left_out()
+    {
+        const int first = Pbi + 100;
+
+        await SeedReviewAsync(Pr + 70, [Pbi]);
+        await SeedLinkedAsync(Pr + 70, first, "New");
+        await SeedLinkedAsync(Pr + 70, first + 1, "To Do");
+        await SeedLinkedAsync(Pr + 70, first + 2, "Done", PipelineStatus.Closed);
+        await SeedLinkedAsync(Pr + 70, first + 3, "Resolved");
+        await SeedLinkedAsync(Pr + 70, first + 4, "Active", PipelineStatus.Closed);
+        await LinkAsync(Pr + 70, first, thread: 2);
+
+        var made = await CreateAsync(Pr + 70);
+        var task = await LoadAsync(made.TaskId);
+        var body = task.Body!.Replace("\r\n", "\n");
+
+        Assert.Equal([first, first + 1], made.WorkItems);
+        Assert.Equal(2, made.Comments.Count);
+        Assert.Equal("Fix 2 review comments and 2 linked work items of PR 73072: Archive expired orders", task.Title);
+        Assert.Contains($"Linked work items (2): WI-{first}, WI-{first + 1}", body);
+        Assert.Equal([$"RC-{Pr + 70}-001", $"RC-{Pr + 70}-002", $"WI-{first}", $"WI-{first + 1}"], ReviewFixNote.IdsIn(task.Body));
+    }
+
+    [Fact]
+    public async Task Linked_work_items_alone_make_a_task_and_one_an_open_fix_task_of_any_review_has_is_left_out()
+    {
+        const int item = Pbi + 200;
+
+        await SeedReviewAsync(Pr + 80, [Pbi], comments: false);
+        await SeedReviewAsync(Pr + 81, [Pbi], comments: false);
+        await SeedLinkedAsync(Pr + 80, item, "New");
+        await LinkAsync(Pr + 81, item);
+
+        var made = await CreateAsync(Pr + 80);
+        var task = await LoadAsync(made.TaskId);
+        var refused = await TryCreateAsync(Pr + 81);
+
+        Assert.Equal([item], made.WorkItems);
+        Assert.Empty(made.Comments);
+        Assert.Equal("Fix 1 linked work item of PR 73082: Archive expired orders", task.Title);
+        Assert.StartsWith("Fix the work items linked in the comments of PR 73082", task.Body);
+        Assert.DoesNotContain("Comments (", task.Body);
+        Assert.Contains($"Every open comment and linked work item of pull request {Pr + 81} is in an open fix task already ({made.TaskId}).", refused.Problem!.Detail);
+
+        await SetStatusAsync(made.TaskId, ItemStatus.Done);
+
+        Assert.Equal([item], (await CreateAsync(Pr + 81)).WorkItems);
+    }
+
+    private async Task SeedLinkedAsync(int prId, int adoId, string adoState, PipelineStatus status = PipelineStatus.New)
+    {
+        using (var scope = host.Host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+            db.WorkItems.Add(new WorkItem { AdoId = adoId, Vault = PowerLoomHost.Vault, ParentId = Pbi, Type = "Task", Title = $"[BUG] {adoId}", DescriptionMd = "Steps", AcceptanceCriteriaMd = "Works", AdoState = adoState, Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = status, SyncedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        await LinkAsync(prId, adoId);
+    }
+
+    private async Task LinkAsync(int prId, int adoId, int thread = 1)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        db.PrCommentWorkItems.Add(new PrCommentWorkItem { PrId = prId, ThreadId = thread, CommentId = 1, WorkItemId = adoId, PbiId = Pbi });
+        await db.SaveChangesAsync();
     }
 
     private async Task<ReviewFixResult> CreateAsync(int prId)

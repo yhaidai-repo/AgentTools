@@ -1,5 +1,5 @@
-using System.Text.RegularExpressions;
 using PowerLoom.Features.Reviews.FixTask.Models;
+using System.Text.RegularExpressions;
 
 namespace PowerLoom.Features.Reviews.FixTask;
 
@@ -11,23 +11,43 @@ public static partial class ReviewFixNote
 {
     public static string MarkerLikeOf(int prId) => $"%<!-- review-fix pr={prId} %";
 
-    public static string Build(ReviewFixPullRequest pr, IReadOnlyList<string> commentIds)
+    // `ids` are the task's review comment ids and linked work item ids (ReviewFixItemIds).
+    public static string Build(ReviewFixPullRequest pr, IReadOnlyList<string> ids)
     {
-        var ids = string.Join(", ", commentIds);
+        var comments = ids.Where(id => !ReviewFixItemIds.IsWorkItem(id)).ToList();
+        var workItems = ids.Where(ReviewFixItemIds.IsWorkItem).ToList();
 
         return string.Join("\n",
-            $"Fix the open review comments of PR {pr.Id} \"{pr.Title}\" (repo {pr.RepoName}).",
-            $"Branch: {BranchName(pr.SourceRef)} (the PR's source branch; its target is {BranchName(pr.TargetRef)}).",
-            "Change that branch so each comment is resolved. Where the person's answer says not to fix it, follow the answer and leave the code. Say in your result what you did for each comment id.",
-            $"Each comment's place, issue and answer are in the run's fix-task block, and on the review page of PR {pr.Id}.",
-            "",
-            $"Comments ({commentIds.Count}): {ids}",
-            "",
-            $"<!-- review-fix pr={pr.Id} comments={string.Join(",", commentIds)} -->");
+            [
+                $"Fix {SubjectOf(comments.Count, workItems.Count)} of PR {pr.Id} \"{pr.Title}\" (repo {pr.RepoName}).",
+                $"Branch: {BranchName(pr.SourceRef)} (the PR's source branch; its target is {BranchName(pr.TargetRef)}).",
+                "Change that branch so each id listed below is resolved. Where the person's answer says not to fix a comment, follow the answer and leave the code. Say in your result what you did for each id.",
+                $"The run's fix-task block has each comment's place, issue and answer, and each work item's title and description; the review page of PR {pr.Id} shows them too.",
+                "",
+                .. Listed("Comments", comments),
+                .. Listed("Linked work items", workItems),
+                "",
+                $"<!-- review-fix pr={pr.Id} comments={string.Join(",", ids)} -->",
+            ]);
     }
 
-    // The comment ids in the note's last marker: a comment whose own text looks like one changes nothing.
-    public static IReadOnlyList<string> CommentIdsIn(string? note)
+    private static string SubjectOf(int comments, int workItems)
+    {
+        if (workItems == 0)
+        {
+            return "the open review comments";
+        }
+
+        return comments == 0 ? "the work items linked in the comments" : "the open review comments and the work items linked in the comments";
+    }
+
+    private static string[] Listed(string name, List<string> ids)
+    {
+        return ids.Count == 0 ? [] : [$"{name} ({ids.Count}): {string.Join(", ", ids)}"];
+    }
+
+    // The ids in the note's last marker: a comment whose own text looks like one changes nothing.
+    public static IReadOnlyList<string> IdsIn(string? note)
     {
         var last = MarkerPattern().Matches(note ?? "").LastOrDefault();
 
