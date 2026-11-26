@@ -10,7 +10,8 @@ public static partial class FormLimits
     public const int MinOptions = 2;
     public const int MaxOptions = 20;
     public const int MaxButtons = 6;
-    public const int MaxOption = 80;
+    // A question's options (at most 100 characters, ITEM_TEXT_LIMITS) become its form's controls (KI-027).
+    public const int MaxOption = 100;
     public const int MaxCommentChars = 4000;
 
     // Pasted query results and logs are text answers (a human task's steps), so a text answer may be long.

@@ -2,6 +2,7 @@ import { formOf } from "@powerloom/core/src/answerForms/formOf";
 import { isHumanTaskData } from "@powerloom/core/src/humanTasks";
 import type { ItemDetail } from "@powerloom/core/src/models/ItemDetail";
 import { hasOwnForm } from "../lib/hasOwnForm";
+import { recommendedOf } from "../lib/recommendedOf";
 import type { FormAction } from "../models/FormAction";
 import type { TaskHrefs } from "../models/TaskHrefs";
 import { CloseItemForm } from "./CloseItemForm";
@@ -26,7 +27,7 @@ export function InlineItem({ item, hrefs, close, accept }: InlineItemProps) {
   return (
     <div className="inline-item">
       <ItemContent item={item} hrefs={hrefs} editable={false} />
-      <CloseItemForm action={close} adoId={item.pbiId} itemId={item.id} kind={item.kind} accept={accept} steps={steps} stepViews={steps.map((step, index) => <StepView key={index} step={step} hrefs={hrefs} />)} form={form} />
+      <CloseItemForm action={close} adoId={item.pbiId} itemId={item.id} kind={item.kind} accept={accept} steps={steps} stepViews={steps.map((step, index) => <StepView key={index} step={step} hrefs={hrefs} />)} form={form} recommended={recommendedOf(item.data)} />
     </div>
   );
 }

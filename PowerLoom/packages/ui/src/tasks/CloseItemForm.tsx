@@ -34,9 +34,11 @@ interface CloseItemFormProps {
   steps?: HumanTaskStep[];
   stepViews?: ReactNode[];
   form?: AnswerForm | null;
+  /** The question's recommended option, marked on its controls. */
+  recommended?: string | null;
 }
 
-export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, steps = [], stepViews = [], form = null }: CloseItemFormProps) {
+export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, steps = [], stepViews = [], form = null, recommended = null }: CloseItemFormProps) {
   const [result, action, isPending] = useActionState<ActionResult | null, FormData>(closeItem, null);
   const buttonsField = form?.fields.find((field) => field.kind === "buttons");
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -59,10 +61,10 @@ export function CloseItemForm({ action: closeItem, adoId, itemId, kind, accept, 
       <input type="hidden" name="adoId" value={adoId ?? ""} />
       <input type="hidden" name="itemId" value={itemId} />
       {form && stepViews.length > 0 && <ol className="human-steps">{stepViews.map((view, index) => <li key={index}>{view}</li>)}</ol>}
-      {form ? <AnswerFormFields form={form} problems={problems} /> : <StepAnswers steps={steps} stepViews={stepViews} kind={kind} />}
+      {form ? <AnswerFormFields form={form} problems={problems} recommended={recommended} /> : <StepAnswers steps={steps} stepViews={stepViews} kind={kind} />}
       <FileInput name="file" accept={accept} />
       <div className="actions">
-        {buttonsField && <AnswerButtons field={buttonsField} disabled={isPending} />}
+        {buttonsField && <AnswerButtons field={buttonsField} disabled={isPending} recommended={recommended} />}
         {BUTTONS[kind]?.filter((button) => !(buttonsField && !button.secondary)).map((button) => (
           <button key={button.decision} type="submit" name="decision" value={button.decision} disabled={isPending} formNoValidate={button.secondary} className={button.secondary ? "secondary" : undefined}>
             {button.label}
