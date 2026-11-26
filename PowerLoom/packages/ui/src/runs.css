@@ -425,8 +425,9 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 1000px) {
-  .run-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/* The run page stacks its columns: the outputs and other panels first, the trace below, both as wide as the trace's column was (the 1192px
+   content width less the 360px side column and the 14px gap) and centred in the page. Two classes outrank the two-column .pbi-columns. */
+.pbi-columns.run-columns {
+  grid-template-columns: minmax(0, 818px);
+  justify-content: center;
 }

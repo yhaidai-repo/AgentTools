@@ -35,9 +35,9 @@ interface RunDetailProps {
   noteHref?: (vault: string, path: string) => string | null;
 }
 
-// One run, like the other detail pages (user decision 2026-10-18): its header, the trace in the main column, and its
-// outputs, failure and first message beside it. A run whose agent started sub-agents shows its trace by session (user
-// decision 2026-10-28); one without looks as before.
+// One run, the same page in every app (KI-025): its header, then its outputs, failure and first message, and the trace
+// below them in one centred column (user's change, first made in Flow 2026-11-21). A run whose agent started sub-agents
+// shows its trace by session (user decision 2026-10-28); one without looks as before.
 export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, noteHref }: RunDetailProps) {
   const { run, task, usage, trace, sessions, conversation } = data;
   const hasSubSessions = sessions.sessions.length > 1;
@@ -50,9 +50,6 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
       <AutoRefresh active={run.outcome === "running"} />
       <RunHeader run={run} task={task} usage={usage} palette={palette} crumbs={crumbs} hrefs={hrefs} conversation={conversation} rerun={rerun} />
       <div className="pbi-columns run-columns">
-        <Panel title={<span>Trace <small>{trace.length} events</small></span>}>
-          {hasSubSessions ? <SessionTraceView runId={run.id} sessions={sessions.sessions} events={isLarge ? mainEvents(sessions) : sessions.events} complete={!isLarge} continues={continues} loadRunEvents={loadRunEvents} /> : <TraceView events={trace} />}
-        </Panel>
         <div>
           {endPanel && <section className={`panel run-end-panel${endPanel.tone ? ` tone-${endPanel.tone}` : ""}`}><h3>{endPanel.title} <small>{run.outcome}</small></h3><p className="panel-body">{run.error ?? "no message"}</p></section>}
           <Panel title="Outputs"><RunOutputs outputs={data.outputs} producers={hasSubSessions ? outputProducers(sessions, run.outputs ?? []) : {}} hrefs={hrefs} noteHref={noteHref} /></Panel>
@@ -65,6 +62,9 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
             <pre className="run-input">{run.input ?? "–"}</pre>
           </details>
         </div>
+        <Panel title={<span>Trace <small>{trace.length} events</small></span>}>
+          {hasSubSessions ? <SessionTraceView runId={run.id} sessions={sessions.sessions} events={isLarge ? mainEvents(sessions) : sessions.events} complete={!isLarge} continues={continues} loadRunEvents={loadRunEvents} /> : <TraceView events={trace} />}
+        </Panel>
       </div>
     </>
   );

@@ -494,14 +494,3 @@ div.problems {
 .run-result:target {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--agent-color, var(--accent)) 45%, transparent), 0 0 18px color-mix(in srgb, var(--agent-color, var(--accent)) 18%, transparent);
 }
-
-/* The run page stacks its columns: the outputs and other panels first, the trace below, both as wide as the trace's column was (the 1192px
-   content width less the 360px side column and the 14px gap) and centred in the page. */
-.run-stacked .run-columns {
-  grid-template-columns: minmax(0, 818px);
-  justify-content: center;
-}
-
-.run-stacked .run-columns > :first-child {
-  order: 2;
-}

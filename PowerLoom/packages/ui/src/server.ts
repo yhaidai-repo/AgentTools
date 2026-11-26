@@ -3,3 +3,7 @@
 export { ContinueChat } from "./server/ContinueChat";
 export { freeVaultFolders } from "./server/freeVaultFolders";
 export { vaultsRootText } from "./server/vaultsRootText";
+export { loadRunEventsIn } from "./server/loadRunEventsIn";
+export { rerunSelectedRuns } from "./server/rerunSelectedRuns";
+export { runExportResponse } from "./server/runExportResponse";
+export type { RerunTask } from "./models/RerunTask";
