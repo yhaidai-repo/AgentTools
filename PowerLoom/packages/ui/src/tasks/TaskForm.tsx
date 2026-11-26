@@ -46,6 +46,7 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
   const readsRepos = (WITHOUT_PBI_READ_REPOS.includes(type) || customTypes.includes(type)) && pbi.trim() === "";
   const isEditing = values.scheduleId !== null;
   const isScheduled = isEditing || cron.trim() !== "";
+  const namesPcCheckout = !isScheduled && type !== "docs";
   const isFixedType = fixedType !== undefined;
   const shownTypes = isFixedType ? [fixedType] : types;
 
@@ -77,6 +78,7 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
                 {shownTypes.map((name) => <button key={name} type="button" className={name === type ? "on" : undefined} aria-disabled={isFixedType || undefined} onClick={() => setType(name)}>{actionLabel(name)}</button>)}
               </div>
               {pbiHint && <Field label="PBI" hint={pbiHint}><input name="pbi" value={pbi} onChange={(event) => setPbi(event.target.value)} placeholder="id or Azure DevOps link" /></Field>}
+              {namesPcCheckout && <Field label="PC checkout (optional)" hint="a checkout under the repos folder; Better Review and Autotest read it read-only"><input name="pcCheckout" defaultValue={shown.pcCheckout ?? ""} placeholder="D:\Projects\Repo\.claude\worktrees\branch" /></Field>}
             </div>
           )}
           sideBottom={(

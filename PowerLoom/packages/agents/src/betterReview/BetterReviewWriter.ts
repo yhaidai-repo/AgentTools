@@ -21,6 +21,8 @@ import { createBetterReviewTools } from "./betterReviewTools";
 import { commitBetterReview } from "./commitBetterReview";
 import { loadBetterReviewContext } from "./loadBetterReviewContext";
 import { readLocalBranchesGranted } from "./readLocalBranchesGrant";
+import { pcBranchReaderOf, pcCheckoutRefusal } from "../pcCheckouts/pcBranchReader";
+import { readPcCheckoutsGranted } from "../pcCheckouts/readPcCheckoutsGrant";
 import { isRunnerReview, namesPullRequest, reviewTaskDataOf } from "./reviewTaskData";
 import { startBranchReview } from "./startBranchReview";
 import type { BetterReviewRun } from "./models/BetterReviewRun";
@@ -61,16 +63,27 @@ export class BetterReviewWriter implements RunWriter {
   // A review is of a pull request the task names (data.prId, set when a PR is queued). A task with none, a flow's review of a PBI, reviews the
   // PBI's work branch in the runner's clone when the agent may read unpushed branches: the task then names the branch review it made.
   async inputProblem(task: ItemRow): Promise<string | null> {
+    const pcRefusal = pcCheckoutRefusal(this.context, task, "review");
+
+    if (pcRefusal !== null) {
+      return pcRefusal;
+    }
+
     if (namesPullRequest(task)) {
       return this.runnerReviewProblem(task);
     }
 
-    return readLocalBranchesGranted(this.context.agent) ? startBranchReview(this.context, task, this.fetcher) : NO_PULL_REQUEST;
+    return this.readsLocalChanges() ? startBranchReview(this.context, task, this.fetcher) : NO_PULL_REQUEST;
+  }
+
+  // Either grant lets a review read a branch PowerLoom has not pushed: its own clone's (Read unpushed branches), or a PC checkout's (Read PC checkouts).
+  private readsLocalChanges(): boolean {
+    return readLocalBranchesGranted(this.context.agent) || readPcCheckoutsGranted(this.context.agent);
   }
 
   // A task that names a runner review (made by an earlier run) reads a branch only PowerLoom has: that stays behind the grant.
   private async runnerReviewProblem(task: ItemRow): Promise<string | null> {
-    if (readLocalBranchesGranted(this.context.agent)) {
+    if (this.readsLocalChanges()) {
       return null;
     }
 
@@ -110,7 +123,7 @@ export class BetterReviewWriter implements RunWriter {
       research: this.run.context.research.map((item) => item.taskId),
     });
 
-    const pinned = await pinRunnerBranch(deps.repoCache, repo, pr);
+    const pinned = await pinRunnerBranch(deps.repoCache, repo, pr, pcBranchReaderOf(this.context, task, repo, `run:${run.runId}`));
 
     this.run.checkout = await checkoutPullRequest(this.context, run.runId, repo, pinned.pr);
     await run.session.phase("checkout", { commit: this.run.checkout.sourceCommit, mergeBase: this.run.checkout.mergeBase, note: pinned.note ?? undefined });

@@ -23,6 +23,7 @@ export function newTaskFromForm(form: FormData) {
     repos: form.getAll("repos").map(String).filter(Boolean),
     demonstration: guideInputs(form),
     model: formText(form, "model"),
+    pcCheckout: formText(form, "pcCheckout"),
   };
 }
 
@@ -48,6 +49,7 @@ export function submittedTaskValues(form: FormData): TaskFormValues {
     enabled: form.get("enabled") === "on",
     approval: formApproval(form),
     model: text("model"),
+    pcCheckout: text("pcCheckout"),
   };
 }
 

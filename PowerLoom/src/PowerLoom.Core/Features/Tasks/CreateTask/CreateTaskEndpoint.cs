@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.Options;
 using PowerLoom.Contracts;
-using PowerLoom.Features.Flows;
 using PowerLoom.Domain.Tasks;
+using PowerLoom.Features.Flows;
 using PowerLoom.Features.Tasks.CreateTask.Models;
+using PowerLoom.Infrastructure.ChatLaunch;
 using PowerLoom.Infrastructure.Http;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Vaults;
@@ -18,12 +20,12 @@ public static class CreateTaskEndpoint
     private const string DefaultActor = "human";
 
     [WolverinePost("/api/tasks")]
-    public static async Task<Results<Ok<CreatedTask>, ProblemHttpResult>> Post(CreateTaskRequest request, TaskCreation creation, PowerLoomDbContext db, IMessageBus bus, CancellationToken cancellation)
+    public static async Task<Results<Ok<CreatedTask>, ProblemHttpResult>> Post(CreateTaskRequest request, TaskCreation creation, PowerLoomDbContext db, IMessageBus bus, IOptions<ChatOptions> chat, CancellationToken cancellation)
     {
         if (!await db.VaultExistsAsync(request.Vault, cancellation))
             return Problem.NotFound($"{request.Vault} isn't a vault.").ToProblemResult();
 
-        var task = await NewTaskOfAsync(request, db, cancellation);
+        var task = await NewTaskOfAsync(request, chat.Value.ReposRoot, db, cancellation);
 
         if (!task.Ok)
             return task.Problem.ToProblemResult();
@@ -43,9 +45,9 @@ public static class CreateTaskEndpoint
         return TypedResults.Ok(created.Value);
     }
 
-    private static async Task<Outcome<NewTask>> NewTaskOfAsync(CreateTaskRequest request, PowerLoomDbContext db, CancellationToken cancellation)
+    private static async Task<Outcome<NewTask>> NewTaskOfAsync(CreateTaskRequest request, string reposRoot, PowerLoomDbContext db, CancellationToken cancellation)
     {
-        var task = NewTaskOf(request);
+        var task = NewTaskOf(request, reposRoot);
 
         return task.Ok ? await HeldForFlowAsync(request, task.Value, db, cancellation) : task;
     }
@@ -60,7 +62,7 @@ public static class CreateTaskEndpoint
         return hold.Ok ? Outcome<NewTask>.Success(task with { HeldFor = hold.Value }) : Outcome<NewTask>.Failure(hold.Problem);
     }
 
-    private static Outcome<NewTask> NewTaskOf(CreateTaskRequest request)
+    private static Outcome<NewTask> NewTaskOf(CreateTaskRequest request, string reposRoot)
     {
         var pbiProblem = OptionalPbi.Parse(request.Pbi, out var pbiId);
 
@@ -72,7 +74,14 @@ public static class CreateTaskEndpoint
         if (modelProblem is not null)
             return Outcome<NewTask>.Failure(Problem.Invalid(modelProblem));
 
-        return Outcome<NewTask>.Success(new NewTask(request.Vault, (request.Type ?? "").Trim(), request.Title ?? "", request.Description ?? "", pbiId, request.Repos ?? [], RunConfig: request.RunConfig, CreatedBy: CreatedByOf(request), RunModel: RunModels.Of(request.Model, request.Effort)));
+        var checkoutProblem = PcCheckouts.ProblemOf(request.PcCheckout, reposRoot);
+
+        if (checkoutProblem is not null)
+        {
+            return Outcome<NewTask>.Failure(Problem.Invalid(checkoutProblem));
+        }
+
+        return Outcome<NewTask>.Success(new NewTask(request.Vault, (request.Type ?? "").Trim(), request.Title ?? "", request.Description ?? "", pbiId, request.Repos ?? [], RunConfig: request.RunConfig, CreatedBy: CreatedByOf(request), RunModel: RunModels.Of(request.Model, request.Effort), PcCheckout: PcCheckouts.Of(request.PcCheckout)));
     }
 
     // The task form acts as "human"; any other actor (a chat, an agent) made the task through task_create.

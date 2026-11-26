@@ -51,7 +51,15 @@ export function depsEnvFromProcess(azureTokenUrl: string): DepsEnv {
     captureHome: process.env.VAULT_CAPTURE_HOME,
     sandbox: sandboxEnv(),
     browser: serviceEnv("BROWSER_URL", "BROWSER_TOKEN"),
+    pcCheckouts: pcCheckoutsEnv(),
   };
+}
+
+// The repos folder as the PC names it and where this container mounts it read-only; Read PC checkouts reads nothing without it.
+function pcCheckoutsEnv(): DepsEnv["pcCheckouts"] {
+  const hostRoot = process.env.REPOS_HOST_ROOT?.trim();
+
+  return hostRoot ? { folder: { hostRoot, mount: process.env.REPOS_MOUNT?.trim() || "/repos" }, userGitConfig: process.env.GIT_IDENTITY_CONFIG?.trim() || null } : null;
 }
 
 // The sandbox service is the host's, not a vault's: both variables set, or no sandbox tools.

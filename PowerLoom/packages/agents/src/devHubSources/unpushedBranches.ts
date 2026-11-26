@@ -53,7 +53,7 @@ async function unpushedIn(deps: AgentDeps, context: OutsideAccessContext, repo: 
 }
 
 // The base the latest build of the PBI was made from, else the repo's default branch (as the branch review reads it).
-async function baseBranchOf(deps: AgentDeps, context: OutsideAccessContext, repo: CatalogRepoRef): Promise<string> {
+export async function baseBranchOf(deps: AgentDeps, context: OutsideAccessContext, repo: CatalogRepoRef): Promise<string> {
   const build = context.pbiId === null ? null : await latestBuild(deps.db, context.pbiId);
 
   return build?.build.baseBranch || repo.defaultBranch;

@@ -27,6 +27,7 @@ import { WRITE_REFINEMENT_INTEGRATION } from "./betterRefinement/RefinementWrite
 import { BETTER_REVIEW_INTEGRATION } from "./betterReview/BetterReviewWriter";
 import { REVIEW_CHECKS_INTEGRATION } from "./reviewChecks/reviewChecksGrant";
 import { READ_LOCAL_BRANCHES_INTEGRATION } from "./betterReview/readLocalBranchesGrant";
+import { READ_PC_CHECKOUTS_INTEGRATION } from "./pcCheckouts/readPcCheckoutsGrant";
 import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
 import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesTool";
@@ -445,7 +446,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     model: { provider: "anthropic", model: "claude-opus-5-5" },
     limits: { maxTurns: 80, timeoutMinutes: 30 },
     budgets: { perRunUsd: 4, dailyUsd: 20 },
-    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [BETTER_REVIEW_INTEGRATION]: true, [REVIEW_CHECKS_INTEGRATION]: false, [READ_LOCAL_BRANCHES_INTEGRATION]: false, [READ_CODE_RULES_INTEGRATION]: true } },
+    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: false, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [BETTER_REVIEW_INTEGRATION]: true, [REVIEW_CHECKS_INTEGRATION]: false, [READ_LOCAL_BRANCHES_INTEGRATION]: false, [READ_PC_CHECKOUTS_INTEGRATION]: false, [READ_CODE_RULES_INTEGRATION]: true } },
     skills: ["powerloom-code-review"],
     options: { batchSize: 3, maxFailures: 2, maxDiffLines: 3000, checkCommandTimeoutMinutes: 5, checkTotalMinutes: 12, maxCheckFindings: 30, maxCheckFiles: 200, maxDepth: 2, maxTasksPerRun: 3, maxTasksPerPbi: 15, repoRefreshMinutes: 30 },
     optionSpecs: withToolsetOptions(BETTER_REVIEW_OPTIONS),
@@ -505,7 +506,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     limits: { maxTurns: 120, timeoutMinutes: 45 },
     budgets: { perRunUsd: 10, dailyUsd: 20 },
     // DevHub (the stack), the browser and the ADO test cases are its job (user decisions 2026-10-20, 2026-10-30).
-    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: true, [BROWSER_INTEGRATION]: true, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [REPORT_BUGS_INTEGRATION]: true, [AUTOTEST_INTEGRATION]: true } },
+    capabilities: { webAccess: false, integrations: { [READ_REPOS_INTEGRATION]: true, [CONFLUENCE_INTEGRATION]: false, [READ_SQL_INTEGRATION]: false, ...AZURE_INTEGRATIONS, [DEVHUB_INTEGRATION]: true, [BROWSER_INTEGRATION]: true, [ADO_INTEGRATION]: true, [ESTIMATE_INTEGRATION]: false, [REPORT_BUGS_INTEGRATION]: true, [AUTOTEST_INTEGRATION]: true, [READ_PC_CHECKOUTS_INTEGRATION]: false } },
     skills: ["powerloom-autotest-checklist"],
     options: { batchSize: 1, maxFailures: 3, maxDepth: 3, maxTasksPerRun: 8, maxTasksPerPbi: 20, repoRefreshMinutes: 30 },
     optionSpecs: withToolsetOptions(BETTER_RESEARCH_OPTIONS),

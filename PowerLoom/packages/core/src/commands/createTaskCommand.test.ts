@@ -182,3 +182,44 @@ describe("task_create with a model", () => {
     assert.equal(sent.length, 1);
   });
 });
+
+describe("task_create with a PC checkout", () => {
+  function recording(sent: { pcCheckout?: unknown }[]): CommandContext {
+    const created = async (value: { pcCheckout?: unknown }) => {
+      sent.push(value);
+
+      return { ok: true, value: { id: "DT-1", pbiId: null, name: "Plan", cron: "0 7 * * 1", enabled: true } };
+    };
+
+    return { actor: "human", db: null, powerloom: { createTask: created, saveSchedule: created } } as unknown as CommandContext;
+  }
+
+  const plain = { vault: "work", type: "planning", title: "Plan the export", description: "As CSV" };
+  const checkout = "D:\\Projects\\Repo\\.claude\\worktrees\\feature-x";
+
+  it("sends the checkout trimmed, and none for a plain task", async () => {
+    const sent: { pcCheckout?: unknown }[] = [];
+
+    await runCommand(createTaskCommand, recording(sent), { ...plain, pcCheckout: ` ${checkout} ` });
+    await runCommand(createTaskCommand, recording(sent), plain);
+
+    assert.deepEqual(sent.map((value) => value.pcCheckout), [checkout, null]);
+  });
+
+  it("refuses a checkout on a schedule, sending nothing", async () => {
+    const sent: { pcCheckout?: unknown }[] = [];
+
+    const scheduled = await runCommand(createTaskCommand, recording(sent), { ...plain, cron: "0 7 * * 1", pcCheckout: checkout });
+
+    assert.equal(scheduled.ok, false);
+    assert.match(scheduled.ok ? "" : scheduled.error, /A PC checkout belongs to a task created now/);
+    assert.equal(sent.length, 0);
+  });
+
+  it("tells MCP clients to ask the user for it", () => {
+    const schema = JSON.stringify(z.toJSONSchema(createTaskCommand.input, { io: "input" }));
+
+    assert.match(schema, /Read PC checkouts/);
+    assert.match(schema, /Never invent it: ask the user/);
+  });
+});

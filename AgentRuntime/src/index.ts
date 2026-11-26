@@ -103,5 +103,8 @@ export type { RepoCacheOptions } from "./models/RepoCacheOptions";
 export type { RepoToolOptions } from "./models/RepoToolOptions";
 export type { RepoRefReader } from "./models/RepoRefReader";
 export type { RepoBundle } from "./models/RepoBundle";
+export type { PcWorkTree } from "./models/PcWorkTree";
+export type { SnapshotScreen } from "./models/SnapshotScreen";
+export type { WorktreeSnapshot } from "./models/WorktreeSnapshot";
 export type { ResolvedRef } from "./models/ResolvedRef";
 export type { RepoProgress } from "./models/RepoProgress";

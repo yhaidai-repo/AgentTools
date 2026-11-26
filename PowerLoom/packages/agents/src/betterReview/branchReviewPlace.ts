@@ -9,10 +9,11 @@ type ItemRow = typeof localItem.$inferSelect;
 
 export const NO_WORK_BRANCH = "The review can't start: this task names no pull request and its PBI has no work branch yet. Build the PBI first, or queue the review from a pull request, then Re-run.";
 
-// The work branch of the task's PBI as the PBI stores it (read only: a review never names a branch), in the repo the task carries or else the
-// PBI's first enabled one. The base is the one the latest build was made from, else the repo's default branch. Fails closed with the reason.
-export async function branchReviewPlaceOf(db: PowerLoomDb, task: ItemRow): Promise<BranchReviewPlaceResult> {
-  const branch = task.pbiId === null ? null : await storedWorkBranch(db, task.pbiId);
+// The work branch of the task's PBI as the PBI stores it (read only: a review never names a branch), else `fallbackBranch` (the branch of the PC checkout
+// the task names), in the repo the task carries or else the PBI's first enabled one. The base is the one the latest build was made from, else the repo's
+// default branch. Fails closed with the reason.
+export async function branchReviewPlaceOf(db: PowerLoomDb, task: ItemRow, fallbackBranch: string | null = null): Promise<BranchReviewPlaceResult> {
+  const branch = task.pbiId === null ? null : (await storedWorkBranch(db, task.pbiId)) ?? fallbackBranch;
   const repo = branch === null ? null : await reviewedRepo(db, task);
 
   if (task.pbiId === null || branch === null || repo === null) {
