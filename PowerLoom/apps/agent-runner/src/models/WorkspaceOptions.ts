@@ -1,4 +1,4 @@
-import type { AgentRequest, FileHost, RepoRef } from "@agenttools/runtime";
+import type { AgentRequest, FileHost, RepoRef, SquashOutcome, SquashRequest } from "@agenttools/runtime";
 import type { OpenHandOvers } from "./OpenHandOvers";
 import type { RunBranchHandOver } from "./RunBranchHandOver";
 import type { RunShellHost } from "./RunShellHost";
@@ -26,4 +26,9 @@ export interface WorkspaceOptions {
   settleEarlierRuns?: (repo: RepoRef, branch: string, runId: string) => Promise<string[]>;
   /** Which of the hand-over tasks are still being worked on, to release the hold of a closed one. Without it, a hold is never released here. */
   openHandOvers?: OpenHandOvers;
+  /** Folds the commits the run made on the worktree's branch into its one hand-over commit, once the branch is in the shared clone (squashBranch).
+   *  Without it, the commits stay as the run made them. */
+  squash?: (worktree: string, request: SquashRequest) => Promise<SquashOutcome>;
+  /** The tip of the worktree's branch (branchTip): where a run on the shared clone starts, which its squash folds from. */
+  branchTip?: (worktree: string, branch: string) => Promise<string | null>;
 }

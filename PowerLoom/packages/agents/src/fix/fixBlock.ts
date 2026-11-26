@@ -16,7 +16,7 @@ export function fixBlock(place: FixPlace, comments: FixComment[]): string {
     `Branch: ${place.workspace.branch} (the PR's source branch, as it is on the remote); commit locally only, never push.`,
     `Comments (${place.commentIds.length}), each with its place, the issue and the person's answer:`,
     ...entriesOf(place, comments),
-    "There is no plan and no GSD here: read each comment, change the code, build and test as the repo does, and commit locally once the whole task is fixed (one commit for the task, never one per comment, a clear message naming the comment ids, no Co-Authored-By trailer).",
+    "There is no plan and no GSD here: read each comment, change the code, build and test as the repo does, and commit locally once the whole task is fixed (one commit for the task, never one per comment, no Co-Authored-By trailer). When the run ends, PowerLoom folds the run's commits into one commit `#<id> <commit_summary>` (the summary you give write_fix_result): don't squash, amend or reset the branch yourself.",
     "Where the person's answer says not to fix a comment, don't: report it not fixed with that reason. A comment you can't fix is reported not fixed with why, never skipped.",
     "Restore before the first build: sandbox_open, then sandbox_restore for this repo; a restore or build failure is a blocker to report (write_result, status blocked, with the exact error), never a reason to leave code unbuilt.",
     "Your working folder is this branch's worktree.",

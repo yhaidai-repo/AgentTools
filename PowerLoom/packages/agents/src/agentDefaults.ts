@@ -394,14 +394,14 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     waitFor: ["humanItems", "linkedDocuments", "drafts", "otherAgentTasks"],
   },
   // Wave 3 (user decisions 2026-10-28/29): takes the `implement` task the planning agent hands on behind its review. It reads
-  // the review first; an approved plan is executed by GSD on the PBI branch in the run's worktree (one local commit per
-  // task, never pushed, no ship step), checked with verify-work, and handed to a person to review, push and open the pull
+  // the review first; an approved plan is executed by GSD on the PBI branch in the run's worktree (its commits folded into
+  // one `#<id> <summary>` commit when the run ends, never pushed, no ship step), checked with verify-work, and handed to a person to review, push and open the pull
   // request. Opus 5.5 at effort high orchestrates; executors and verifiers get their models per run from
   // .planning/config.json (implementationSeed). Builds and tests run in the sandbox, hence its grant.
   {
     id: "implementation",
     label: "Implementation",
-    description: "Builds the approved plan of one PBI, or of a task without a PBI, with GSD on the work's branch: executes each phase wave by wave with one local commit per task, verifies the work, and hands the branch with a ready pull request description to a person to review, push and open the PR. Review changes go back to planning.",
+    description: "Builds the approved plan of one PBI, or of a task without a PBI, with GSD on the work's branch: executes each phase wave by wave, verifies the work, and hands the branch, its commits folded into one `#<id> <summary>` commit, with a ready pull request description to a person to review, push and open the PR. Review changes go back to planning.",
     enabled: true,
     schedule: "15 */2 * * *",
     model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" },
