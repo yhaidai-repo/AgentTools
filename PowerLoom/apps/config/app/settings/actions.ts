@@ -74,9 +74,10 @@ export async function saveCleanupSettingsAction(_previous: ActionResult | null, 
       failedRunBrowserArtefactDays: Number(field(form, "failedRunBrowserArtefactDays")),
       sqlSnapshotDays: Number(field(form, "sqlSnapshotDays")),
       sqlAutoBackupDays: Number(field(form, "sqlAutoBackupDays")),
+      storageLimitMb: Number(field(form, "storageLimitMb")),
     },
   });
-  const result = powerloomResult(saved, dryRun ? "Saved. The next cleanup only reports what would go." : "Saved. The next cleanup deletes what is past its buffer.");
+  const result = powerloomResult(saved, dryRun ? "Saved. The next cleanup only reports what would go." : "Saved. The next cleanup deletes what is past its keep period.");
 
   revalidatePath("/", "layout");
 

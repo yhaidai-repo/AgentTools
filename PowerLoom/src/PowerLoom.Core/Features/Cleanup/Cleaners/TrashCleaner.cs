@@ -8,7 +8,7 @@ namespace PowerLoom.Features.Cleanup.Cleaners;
 
 // The two `.trash/` folders of a vault: the docs vault's (the vault review's removals) and its backlog's (closed PBI
 // folders). A trashed file older than the buffer goes for good.
-public sealed class TrashCleaner(VaultRoots roots, BacklogFiles backlog) : IArtefactCleaner
+public sealed class TrashCleaner(VaultRoots roots, BacklogFiles backlog) : IArtefactCleaner, IStorageArea
 {
     public const string StoreName = "trash";
 
@@ -21,12 +21,28 @@ public sealed class TrashCleaner(VaultRoots roots, BacklogFiles backlog) : IArte
         if (cutoff is null)
             return Task.FromResult(CleanerResult.Off);
 
-        var vaultTrash = ContainedPath.Find(roots.RootOf(context.Vault), TrashFolder.FolderName);
-        var backlogTrash = backlog.Find(context.Vault, BacklogFiles.TrashFolderName);
-        var actions = Clean("vault", vaultTrash, cutoff.Value, context.DryRun).Concat(Clean("backlog", backlogTrash, cutoff.Value, context.DryRun)).ToList();
+        var actions = TrashFolders(context.Vault).SelectMany(trash => Clean(trash.Label, trash.Folder, cutoff.Value, context.DryRun)).ToList();
 
         return Task.FromResult(new CleanerResult(actions));
     }
+
+    public Task<AreaSize> MeasureAsync(string vault, CancellationToken cancellation)
+    {
+        var sizes = TrashFolders(vault).Select(trash => MeasureFolder(trash.Label, trash.Folder)).ToList();
+        var refusals = sizes.Select(size => size.Note).OfType<string>().ToList();
+        var note = refusals.Count == 0 ? null : string.Join("; ", refusals);
+
+        return Task.FromResult(new AreaSize(sizes.Sum(size => size.Bytes), note));
+    }
+
+    private IReadOnlyList<(string Label, Outcome<string> Folder)> TrashFolders(string vault) =>
+    [
+        ("vault", ContainedPath.Find(roots.RootOf(vault), TrashFolder.FolderName)),
+        ("backlog", backlog.Find(vault, BacklogFiles.TrashFolderName)),
+    ];
+
+    private static AreaSize MeasureFolder(string label, Outcome<string> trash) =>
+        trash.Ok ? new AreaSize(StaleFiles.SizeOf(trash.Value)) : AreaSize.Unknown($"{label}/.trash: {trash.Problem.Detail}");
 
     private static IEnumerable<CleanupAction> Clean(string label, Outcome<string> trash, DateTimeOffset cutoff, bool dryRun)
     {

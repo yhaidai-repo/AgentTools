@@ -1860,6 +1860,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vaults/{vault}/cleanup/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET_api_vaults_vault_cleanup_usage
+         * @description GET_api_vaults_vault_cleanup_usage
+         */
+        get: operations["GET_api_vaults_vault_cleanup_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/cleanup/run": {
         parameters: {
             query?: never;
@@ -3367,6 +3387,7 @@ export interface components {
             dryRun: boolean;
             stores: components["schemas"]["CleanupStoreReport"][];
             errors: string[];
+            trigger?: components["schemas"]["CleanupTrigger"];
             /** Format: int64 */
             bytes?: number;
             /** Format: int32 */
@@ -3392,6 +3413,8 @@ export interface components {
             sqlSnapshotDays?: number;
             /** Format: int32 */
             sqlAutoBackupDays?: number;
+            /** Format: int32 */
+            storageLimitMb?: number;
         };
         CleanupStatus: {
             vault: string;
@@ -3419,6 +3442,11 @@ export interface components {
             /** Format: int32 */
             ageDays: null | number;
         };
+        /**
+         * @default schedule
+         * @enum {unknown}
+         */
+        CleanupTrigger: "schedule" | "manual" | "storage-limit";
         /** @enum {unknown} */
         CloseDecision: "answer" | "dismiss" | "done" | "cancel";
         CloseRegisterRecordRequest: {
@@ -4268,6 +4296,11 @@ export interface components {
             sqlAutoBackupDays: number;
             /** Format: int32 */
             failedRunEventDays: number;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            storageLimitMb: number;
         };
         SaveCodexLoginFileRequest: {
             authJson: null | string;
@@ -4505,6 +4538,22 @@ export interface components {
         };
         StoppedTask: {
             taskId: string;
+        };
+        StorageAreaUsage: {
+            store: string;
+            /** Format: int64 */
+            bytes: number;
+            note: null | string;
+        };
+        StorageUsage: {
+            /** Format: date-time */
+            measuredAt: string;
+            areas: components["schemas"]["StorageAreaUsage"][];
+            /** Format: int64 */
+            limitBytes: number;
+            /** Format: int64 */
+            bytes?: number;
+            isOverLimit?: boolean;
         };
         StoredAttachments: {
             ids: number[];
@@ -7591,6 +7640,44 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
+            };
+        };
+    };
+    GET_api_vaults_vault_cleanup_usage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageUsage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -24,6 +24,10 @@ public static class CleanupEndpoints
         return new CleanupStatus(vault, settings.DryRun, await store.ReadReportAsync(vault, cancellation));
     }
 
+    // Measured on every call (folder sizes, database rows, the browser and sandbox services' lists), for the storage chart.
+    [WolverineGet("/api/vaults/{vault}/cleanup/usage")]
+    public static Task<StorageUsage> GetUsage(string vault, StorageMeter meter, CancellationToken cancellation) => meter.MeasureAsync(vault, cancellation);
+
     [WolverinePut("/api/vaults/{vault}/cleanup")]
     public static async Task<Results<Ok<CleanupSettings>, ProblemHttpResult>> Put(string vault, SaveCleanupSettingsRequest request, CleanupSettingsStore store, CancellationToken cancellation)
     {
@@ -43,7 +47,7 @@ public static class CleanupEndpoints
     [WolverinePost("/api/vaults/{vault}/cleanup/run")]
     public static async Task<Accepted> Run(string vault, IMessageBus bus)
     {
-        await bus.PublishAsync(new CleanUpArtefacts(vault));
+        await bus.PublishAsync(new CleanUpArtefacts(vault, CleanupTrigger.Manual));
 
         return TypedResults.Accepted($"/api/vaults/{vault}/cleanup");
     }
@@ -59,6 +63,9 @@ public static class CleanupEndpoints
 
         if (days.Any(value => value < 0))
             return Problem.Invalid("Retention days are whole numbers; 0 switches a store's cleanup off.");
+
+        if (request.StorageLimitMb < 0)
+            return Problem.Invalid("The storage limit is a whole number of MB; 0 means no limit.");
 
         if (request.FailedRunBrowserArtefactDays < request.BrowserArtefactDays)
             return Problem.Invalid("A failed run's recordings are kept at least as long as the others.");
@@ -78,5 +85,6 @@ public static class CleanupEndpoints
         FailedRunBrowserArtefactDays = request.FailedRunBrowserArtefactDays,
         SqlSnapshotDays = request.SqlSnapshotDays,
         SqlAutoBackupDays = request.SqlAutoBackupDays,
+        StorageLimitMb = request.StorageLimitMb,
     };
 }

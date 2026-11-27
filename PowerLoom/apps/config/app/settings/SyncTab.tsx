@@ -1,6 +1,7 @@
 import { loadSprintChoices } from "@powerloom/ado";
 import { readCleanupSettings, readCurrentSprint, readGitHubCheckStatus, readImportSettings, readPullRequestSettings, readSyncSettings, readVault, type AdoSettings, type GitHubSettings, type RepoRow } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
+import { readCleanupUsage } from "@/lib/cleanupUsage";
 import { loadMail } from "@/lib/mailSettings";
 import { CleanupSettingsForm } from "./CleanupSettingsForm";
 import { ImportSettingsForm } from "./ImportSettingsForm";
@@ -17,7 +18,7 @@ export async function SyncTab({ db, current, ado, github, repos }: { db: PowerLo
     <>
       {ado ? <AdoSyncs db={db} current={current} ado={ado} /> : <p className="quiet-line">PBI sync and mail sync need the Azure DevOps integration: set it up on the Integrations page.</p>}
       {ado || github ? <PullRequestsCard db={db} current={current} ado={ado} github={github} repos={repos} /> : <p className="quiet-line">Pull requests need Azure DevOps or GitHub: set one up on the Integrations page.</p>}
-      <CleanupSettingsForm key={`cleanup-${current}`} settings={await readCleanupSettings(db, current)} />
+      <CleanupSettingsForm key={`cleanup-${current}`} settings={await readCleanupSettings(db, current)} usage={readCleanupUsage(current)} />
       <RetentionCard />
     </>
   );

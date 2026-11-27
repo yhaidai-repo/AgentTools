@@ -84,6 +84,20 @@ export { formatAge, formatBytes, formatDuration, formatEstimatedRuns, formatShar
 export { pagingOf } from "./lib/paging";
 export { toneClass } from "./lib/tone";
 
+export { DonutChart } from "./components/DonutChart";
+export { CLEANUP_AREAS, areaLabelOf, areaSizeOf, shareText } from "./lib/cleanupAreas";
+export { CLEANUP_PRESETS, keepChoices, presetOf, withPeriod } from "./lib/cleanupPeriods";
+export { isOverStorageLimit, storageLimitChoices, storageNowText } from "./lib/storageLimit";
+export type { CleanupArea } from "./models/CleanupArea";
+export type { CleanupAreaSize } from "./models/CleanupAreaSize";
+export type { CleanupPeriod } from "./models/CleanupPeriod";
+export type { CleanupPeriodField } from "./models/CleanupPeriodField";
+export type { CleanupPeriods } from "./models/CleanupPeriods";
+export type { CleanupPreset } from "./models/CleanupPreset";
+export type { DonutSlice } from "./models/DonutSlice";
+export type { NumberChoice } from "./models/NumberChoice";
+export type { StoreSize } from "./models/StoreSize";
+
 export { CoordinationRecordLists } from "./runs/CoordinationRecordLists";
 export { OutcomePills } from "./runs/OutcomePills";
 export { RerunForm } from "./runs/RerunForm";

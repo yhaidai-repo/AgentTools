@@ -23,6 +23,8 @@ public static class SqlIntegrationSetup
         builder.Services.AddSingleton<ISandboxSqlBackups, HttpSandboxSqlBackups>();
         builder.Services.AddScoped<IArtefactCleaner, SqlSnapshotsCleaner>();
         builder.Services.AddScoped<IArtefactCleaner, SqlBackupsCleaner>();
+        builder.Services.AddScoped<IStorageArea, SqlSnapshotsCleaner>();
+        builder.Services.AddScoped<IStorageArea, SqlBackupsCleaner>();
         builder.Services.AddSingleton<ISqlConnectionTester, RunnerSqlConnectionTester>();
 
         return builder;

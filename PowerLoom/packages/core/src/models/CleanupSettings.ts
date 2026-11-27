@@ -10,4 +10,6 @@ export interface CleanupSettings {
   failedRunBrowserArtefactDays: number;
   sqlSnapshotDays: number;
   sqlAutoBackupDays: number;
+  // Past this much storage (MB) the cleanup starts without waiting for 03:00; 0 = no limit.
+  storageLimitMb: number;
 }

@@ -3,6 +3,7 @@ using PowerLoom.Domain.Pbis;
 using PowerLoom.Features.Cleanup.Models;
 using PowerLoom.Features.Pbis.Notes;
 using PowerLoom.Infrastructure.Backlog;
+using PowerLoom.Infrastructure.Vaults;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.PullRequests;
@@ -17,7 +18,7 @@ namespace PowerLoom.Features.Cleanup.Cleaners;
 // again, and nothing is trashed while the backlog folder may not be mounted.
 // The user's `## Notes` live only in the
 // note file (UserNotesFile), so they are saved into work_item first; everything else is in the database already.
-public sealed class ClosedPbiFoldersCleaner(PowerLoomDbContext db, BacklogFiles files, PbiNoteWriter notes, BacklogRootCheck root, ILogger<ClosedPbiFoldersCleaner> logger) : IArtefactCleaner
+public sealed class ClosedPbiFoldersCleaner(PowerLoomDbContext db, BacklogFiles files, PbiNoteWriter notes, BacklogRootCheck root, ILogger<ClosedPbiFoldersCleaner> logger) : IArtefactCleaner, IStorageArea
 {
     public const string StoreName = "closed-pbis";
     private const string ChatKind = "pbi";
@@ -46,6 +47,18 @@ public sealed class ClosedPbiFoldersCleaner(PowerLoomDbContext db, BacklogFiles 
 
         return new CleanerResult(actions);
     }
+
+    // The vault's whole backlog; its `.trash/` is the trash store's.
+    public Task<AreaSize> MeasureAsync(string vault, CancellationToken cancellation)
+    {
+        var root = files.RootOf(vault);
+        var bytes = FolderTree.Files(root).Where(path => !IsTrashed(root, path)).Sum(path => new FileInfo(path).Length);
+
+        return Task.FromResult(new AreaSize(bytes));
+    }
+
+    private static bool IsTrashed(string root, string path) =>
+        Path.GetRelativePath(root, path).StartsWith($"{BacklogFiles.TrashFolderName}{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
 
     // Closed or done since before the cutoff (the last status change to it, or ADO's change date for a PBI imported
     // closed), with a folder still in the backlog.

@@ -16,6 +16,7 @@ import { settingsMarks } from "@/lib/settingsMarks";
 import "@powerloom/ui/chrome-controls.css";
 import "@powerloom/ui/chrome-panels.css";
 import "@powerloom/ui/chrome-lists.css";
+import "@powerloom/ui/chrome-text.css";
 import "@powerloom/ui/app-base.css";
 import "@powerloom/ui/app-shell.css";
 import "@powerloom/ui/activity.css";
@@ -23,6 +24,7 @@ import "@powerloom/ui/vault-switch.css";
 import "@powerloom/ui/form-fields.css";
 import "@powerloom/ui/page-controls.css";
 import "./styles/settings.css";
+import "./styles/cleanup.css";
 
 export const metadata: Metadata = {
   title: "PowerLoom Configuration",

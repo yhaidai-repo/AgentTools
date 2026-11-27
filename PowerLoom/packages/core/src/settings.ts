@@ -69,6 +69,7 @@ const DEFAULT_CLEANUP_SETTINGS: CleanupSettings = {
   failedRunBrowserArtefactDays: 60,
   sqlSnapshotDays: 30,
   sqlAutoBackupDays: 30,
+  storageLimitMb: 0,
 };
 
 const DEFAULT_PULL_REQUEST_SETTINGS: PullRequestSettings = {
