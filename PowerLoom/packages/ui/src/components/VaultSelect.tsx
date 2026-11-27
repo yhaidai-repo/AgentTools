@@ -1,21 +1,29 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, useState, useTransition } from "react";
 import { COOKIE_MAX_AGE_SECONDS, VAULT_COOKIE } from "../lib/vaultCookie";
 import { vaultInitials } from "../lib/vaultInitials";
 import { VAULTS_DIALOG_ID, openVaultsDialog } from "../lib/vaultsDialog";
 import { Dropdown } from "./Dropdown";
+import { VaultSwitchLoader } from "./VaultSwitchLoader";
 
 // The global vault choice (user decision 2026-10-05): every page shows the selected vault's data. It sits at the right
 // end of the top menu as a switcher (user decision 2026-10-18); its last entry opens the Vaults dialog (user decision
 // 2026-10-06), rendered here once for every page. Shared by the three apps (they all read one cookie on 127.0.0.1).
 export function VaultSelect({ vaults, current, dialog }: { vaults: string[]; current: string | null; dialog: ReactNode }) {
   const router = useRouter();
+  const [target, setTarget] = useState<string | null>(null);
+  const [isSwitching, startSwitch] = useTransition();
 
   function choose(vault: string): void {
+    if (vault === current) {
+      return;
+    }
+
+    setTarget(vault);
     selectVault(vault);
-    router.refresh();
+    startSwitch(() => router.refresh());
   }
 
   return (
@@ -27,6 +35,7 @@ export function VaultSelect({ vaults, current, dialog }: { vaults: string[]; cur
         <button type="button" className="menu-item plain" role="menuitem" onClick={openVaultsDialog}>{vaults.length === 0 ? "Add a vault…" : "Manage vaults…"}</button>
       </Dropdown>
       <dialog id={VAULTS_DIALOG_ID} className="modal vaults-dialog">{dialog}</dialog>
+      {isSwitching && target && <VaultSwitchLoader vault={target} />}
     </>
   );
 }

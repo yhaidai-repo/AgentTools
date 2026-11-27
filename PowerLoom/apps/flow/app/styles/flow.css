@@ -1,6 +1,14 @@
 /* Flow's own pages: the workspace (React Flow's theme, nodes, edges; the pipelines are in workspace.css, the canvas in canvas.css, the
    agent panel in palette.css) and the executions list. */
 
+/* Flow's logo colours (app/icon.svg) for the shared PowerLoom mark of the vault-switch loader. */
+:root {
+  --mark-body: #34d399;
+  --mark-stem: #5eead4;
+  --mark-light: #ccfbf1;
+  --mark-shade: #1f9e74;
+}
+
 .empty {
   padding: 40px 20px;
   text-align: center;

@@ -92,13 +92,23 @@ function markPressedButtonBusy(): void {
     return;
   }
 
-  lastPress.button.dataset.busy = "true";
-  busyButtons.add(lastPress.button);
+  markBusy(lastPress.button);
+}
+
+function markBusy(button: HTMLButtonElement): void {
+  button.dataset.busy = "true";
+  button.setAttribute("aria-busy", "true");
+  busyButtons.add(button);
 }
 
 function clearBusyButtons(): void {
-  busyButtons.forEach((button) => delete button.dataset.busy);
+  busyButtons.forEach(clearBusyMark);
   busyButtons.clear();
+}
+
+function clearBusyMark(button: HTMLButtonElement): void {
+  delete button.dataset.busy;
+  button.removeAttribute("aria-busy");
 }
 
 function notify(): void {

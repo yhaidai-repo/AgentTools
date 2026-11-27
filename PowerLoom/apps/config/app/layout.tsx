@@ -20,6 +20,7 @@ import "@powerloom/ui/chrome-text.css";
 import "@powerloom/ui/app-base.css";
 import "@powerloom/ui/app-shell.css";
 import "@powerloom/ui/activity.css";
+import "@powerloom/ui/brand-loader.css";
 import "@powerloom/ui/vault-switch.css";
 import "@powerloom/ui/form-fields.css";
 import "@powerloom/ui/page-controls.css";

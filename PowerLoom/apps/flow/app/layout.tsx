@@ -23,6 +23,7 @@ import "@xyflow/react/dist/style.css";
 import "@powerloom/ui/app-base.css";
 import "@powerloom/ui/app-shell.css";
 import "@powerloom/ui/activity.css";
+import "@powerloom/ui/brand-loader.css";
 import "@powerloom/ui/form-fields.css";
 import "@powerloom/ui/page-controls.css";
 import "./styles/flow.css";

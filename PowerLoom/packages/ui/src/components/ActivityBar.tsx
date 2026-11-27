@@ -2,12 +2,15 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
-import { Loom } from "./Loom";
 import { actionsInFlight, installActivityTracking, subscribeToActions } from "../lib/activityTracker";
 
 const NAVIGATION_TIMEOUT_MS = 15000;
+// The delay before the bar fades in (--motion-fast in activity.css): shorter work was never seen, so it gets no finish.
+const APPEAR_MS = 200;
+// Long enough for the bar to run to the end and fade out (see the "finishing" rules in activity.css).
+const FINISH_MS = 600;
 
-// The PowerLoom loader (a small mark) at the top of the window while the server works: after a click on a link until the new page is there, and
+// A thin line at the top of the window while the server works: after a click on a link until the new page is there, and
 // while a server action runs. The button that started an action shows its own spinner (see [data-busy] in activity.css).
 export function ActivityBar() {
   return (
@@ -21,9 +24,41 @@ function ActivityLine() {
   const isNavigating = useNavigationStarted();
   const isActing = useSyncExternalStore(subscribeToActions, () => actionsInFlight() > 0, () => false);
 
+  const state = useBarState(isNavigating || isActing);
+
   useEffect(installActivityTracking, []);
 
-  return isNavigating || isActing ? <div className="activity-loom" role="status" aria-label="Loading"><Loom size={26} /></div> : null;
+  if (state === "idle") {
+    return null;
+  }
+
+  return (
+    <div className="activity-bar" data-state={state} role="progressbar" aria-label="Loading">
+      <span className="activity-fill" />
+    </div>
+  );
+}
+
+// "working" while the server works, then "finishing" while the bar runs to the end. The state is derived while
+// rendering, so the bar stays mounted between the two and its width continues from where it was.
+function useBarState(isWorking: boolean): "idle" | "working" | "finishing" {
+  const [wasSeen, setWasSeen] = useState(false);
+
+  useEffect(() => {
+    if (!isWorking) {
+      return runAfter(FINISH_MS, () => setWasSeen(false));
+    }
+
+    setWasSeen(false);
+
+    return runAfter(APPEAR_MS, () => setWasSeen(true));
+  }, [isWorking]);
+
+  if (isWorking) {
+    return "working";
+  }
+
+  return wasSeen ? "finishing" : "idle";
 }
 
 // True from the click on an internal link until the address (path or query) has changed, or the wait ran out.
@@ -57,7 +92,12 @@ function stopAfterTimeout(isNavigating: boolean, stop: () => void): (() => void)
     return undefined;
   }
 
-  const timer = setTimeout(stop, NAVIGATION_TIMEOUT_MS);
+  return runAfter(NAVIGATION_TIMEOUT_MS, stop);
+}
+
+// Returns the effect clean-up that cancels the action while it still waits.
+function runAfter(milliseconds: number, action: () => void): () => void {
+  const timer = setTimeout(action, milliseconds);
 
   return () => clearTimeout(timer);
 }

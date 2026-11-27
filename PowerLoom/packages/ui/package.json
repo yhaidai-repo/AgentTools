@@ -27,6 +27,7 @@
     "./page-controls.css": "./src/page-controls.css",
     "./vault-switch.css": "./src/vault-switch.css",
     "./activity.css": "./src/activity.css",
+    "./brand-loader.css": "./src/brand-loader.css",
     "./recordings.css": "./src/recordings.css"
   },
   "dependencies": {

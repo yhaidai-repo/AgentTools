@@ -19,6 +19,7 @@ import "./globals.css";
 import "@powerloom/ui/page-controls.css";
 import "@powerloom/ui/app-shell.css";
 import "@powerloom/ui/activity.css";
+import "@powerloom/ui/brand-loader.css";
 import "./styles/shell.css";
 import "./styles/panels.css";
 import "./styles/dashboard.css";

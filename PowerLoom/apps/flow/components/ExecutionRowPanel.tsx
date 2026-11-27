@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loom } from "@powerloom/ui";
 import { fetchExecution } from "@/lib/fetchExecution";
 import type { ExecutionView } from "@/lib/views";
 import type { StepAgents } from "@/models/StepAgents";
@@ -50,7 +49,7 @@ export function ExecutionRowPanel({ executionId, isRunning, agents }: ExecutionR
 
   return (
     <div className="execution-row-panel">
-      {view === null && !isMissing && <div className="execution-row-loading"><Loom size={28} /></div>}
+      {view === null && !isMissing && <div className="execution-row-loading" role="status" aria-label="Loading"><span className="loading-ring" /></div>}
       {isMissing && view === null && <p className="faint">This execution could not be read.</p>}
       {view !== null && <ExecutionSteps view={view} agents={agents} framed={false} />}
     </div>
