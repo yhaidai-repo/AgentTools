@@ -19,6 +19,7 @@ using PowerLoom.Features.Status;
 using PowerLoom.Features.Status.Performance;
 using PowerLoom.Features.Flows;
 using PowerLoom.Features.Reviews;
+using PowerLoom.Features.Schedule;
 using PowerLoom.Features.Tasks;
 using PowerLoom.Features.Vaults;
 using PowerLoom.Infrastructure.Backlog;
@@ -79,6 +80,7 @@ public static class PowerLoomSetup
         builder.Services.AddWebSearchFeature();
         builder.Services.AddSandboxFeature();
         builder.Services.AddStatusFeature();
+        builder.Services.AddScheduleFeature();
         builder.Services.AddOpenApi(options => options.AddOpenValueDictionaries());
 
         return builder;

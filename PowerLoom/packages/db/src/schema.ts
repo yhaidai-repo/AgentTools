@@ -446,6 +446,39 @@ export const taskEstimate = pgTable("task_estimate", {
   check("task_estimate_complexity_ck", sql`${t.complexity} between 1 and 5`),
 ]);
 
+// A vault's saved schedule (the forecast PowerLoom computed and saved): one slot per stretch of a stage's agent or user time,
+// of a PBI or of a task without one. Written only by PowerLoom. Created by the EF migration ScheduleSlots.
+export const scheduleSlot = pgTable("schedule_slot", {
+  id: serial("id").primaryKey(),
+  vault: text("vault").notNull().references(() => vault.name, { onDelete: "cascade" }),
+  pbiId: integer("pbi_id").references(() => workItem.adoId, { onDelete: "cascade" }),
+  taskId: text("task_id").references(() => localItem.id, { onDelete: "cascade" }),
+  stage: text("stage").notNull(),
+  kind: text("kind").notNull(), // agent | user
+  startsAt: ts("starts_at").notNull(),
+  endsAt: ts("ends_at").notNull(),
+  boundStartsAt: ts("bound_starts_at").notNull(),
+  boundEndsAt: ts("bound_ends_at").notNull(),
+  locked: boolean("locked").notNull().default(false),
+  savedAt: ts("saved_at").notNull(),
+}, (t) => [
+  index("schedule_slot_vault_idx").on(t.vault),
+  index("schedule_slot_pbi_idx").on(t.pbiId),
+  index("schedule_slot_task_idx").on(t.taskId),
+  check("schedule_slot_item_ck", sql`(${t.pbiId} is null) <> (${t.taskId} is null)`),
+  check("schedule_slot_kind_ck", sql`${t.kind} in ('agent', 'user')`),
+]);
+
+// Every save that changed a vault's schedule, with the calibration ratios it was computed with.
+export const scheduleSave = pgTable("schedule_save", {
+  id: serial("id").primaryKey(),
+  vault: text("vault").notNull().references(() => vault.name, { onDelete: "cascade" }),
+  savedAt: ts("saved_at").notNull(),
+  actor: text("actor").notNull(),
+  runId: bigint("run_id", { mode: "number" }).references(() => agentRun.id, { onDelete: "set null" }),
+  ratios: jsonb("ratios").notNull(),
+}, (t) => [index("schedule_save_vault_idx").on(t.vault, t.savedAt)]);
+
 // Daily sprint snapshot for burndown.
 
 export const sprintSnapshot = pgTable("sprint_snapshot", {

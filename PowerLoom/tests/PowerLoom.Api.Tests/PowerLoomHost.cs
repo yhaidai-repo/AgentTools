@@ -111,6 +111,8 @@ public sealed class PowerLoomHost : IAsyncLifetime
     {
         services.AddSingleton<IStartupFilter>(new ServiceTokenForTests());
         services.AddSingleton<ProbeLog>();
+        services.AddSingleton<TestClock>();
+        services.AddSingleton<TimeProvider>(provider => provider.GetRequiredService<TestClock>());
         services.AddSingleton<FakeVaultCapture>();
         services.AddSingleton<FakeAdoClientFactory>();
         services.AddSingleton<FakeLocalBranches>();

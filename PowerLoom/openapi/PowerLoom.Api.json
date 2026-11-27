@@ -1704,6 +1704,153 @@
         }
       }
     },
+    "/api/vaults/{vault}/schedule": {
+      "get": {
+        "tags": [
+          "PowerLoom.Features.Schedule.ScheduleEndpoints"
+        ],
+        "summary": "GET_api_vaults_vault_schedule",
+        "description": "GET_api_vaults_vault_schedule",
+        "operationId": "GET_api_vaults_vault_schedule",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSchedule"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "PowerLoom.Features.Schedule.ScheduleEndpoints"
+        ],
+        "summary": "PUT_api_vaults_vault_schedule",
+        "description": "PUT_api_vaults_vault_schedule",
+        "operationId": "PUT_api_vaults_vault_schedule",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveScheduleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleForecast"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/schedule/forecast": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Schedule.ScheduleEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_schedule_forecast",
+        "description": "POST_api_vaults_vault_schedule_forecast",
+        "operationId": "POST_api_vaults_vault_schedule_forecast",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForecastRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleForecast"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/sandbox": {
       "get": {
         "tags": [
@@ -8156,6 +8303,33 @@
           }
         }
       },
+      "CalibrationRatio": {
+        "required": [
+          "p50",
+          "p80",
+          "calibrated"
+        ],
+        "type": "object",
+        "properties": {
+          "p50": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "p80": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "calibrated": {
+            "type": "boolean"
+          }
+        }
+      },
       "CaptureDraftRequest": {
         "required": [
           "project",
@@ -10163,6 +10337,34 @@
           }
         }
       },
+      "ForecastRequest": {
+        "required": [
+          "stages",
+          "userTotal",
+          "locks"
+        ],
+        "type": "object",
+        "properties": {
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageRatio"
+            }
+          },
+          "userTotal": {
+            "$ref": "#/components/schemas/CalibrationRatio"
+          },
+          "locks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SlotLock"
+            }
+          }
+        }
+      },
       "GitHubCheck": {
         "required": [
           "ok",
@@ -10273,6 +10475,96 @@
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/IFormFile"
+        }
+      },
+      "ItemChange": {
+        "required": [
+          "pbiId",
+          "taskId",
+          "saved",
+          "forecast"
+        ],
+        "type": "object",
+        "properties": {
+          "pbiId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "taskId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "saved": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ItemDates"
+              }
+            ]
+          },
+          "forecast": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ItemDates"
+              }
+            ]
+          }
+        }
+      },
+      "ItemDates": {
+        "required": [
+          "pbiId",
+          "taskId",
+          "implementationStart",
+          "result",
+          "boundImplementationStart",
+          "boundResult",
+          "late"
+        ],
+        "type": "object",
+        "properties": {
+          "pbiId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "taskId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "implementationStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "boundImplementationStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "boundResult": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "late": {
+            "type": "boolean"
+          }
         }
       },
       "ItemStatus": {
@@ -10932,6 +11224,60 @@
           "observedMinutes": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "PlannedSlot": {
+        "required": [
+          "pbiId",
+          "taskId",
+          "stage",
+          "kind",
+          "startsAt",
+          "endsAt",
+          "boundStartsAt",
+          "boundEndsAt",
+          "locked"
+        ],
+        "type": "object",
+        "properties": {
+          "pbiId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "taskId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stage": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "boundStartsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "boundEndsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "locked": {
+            "type": "boolean"
           }
         }
       },
@@ -12446,6 +12792,46 @@
           }
         }
       },
+      "SaveScheduleRequest": {
+        "required": [
+          "actor",
+          "runId",
+          "stages",
+          "userTotal",
+          "locks"
+        ],
+        "type": "object",
+        "properties": {
+          "actor": {
+            "type": "string"
+          },
+          "runId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageRatio"
+            }
+          },
+          "userTotal": {
+            "$ref": "#/components/schemas/CalibrationRatio"
+          },
+          "locks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SlotLock"
+            }
+          }
+        }
+      },
       "SaveSkillRequest": {
         "required": [
           "content",
@@ -12835,6 +13221,72 @@
           }
         }
       },
+      "ScheduleDiff": {
+        "required": [
+          "addedSlots",
+          "removedSlots",
+          "changedItems"
+        ],
+        "type": "object",
+        "properties": {
+          "addedSlots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedSlot"
+            }
+          },
+          "removedSlots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedSlot"
+            }
+          },
+          "changedItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemChange"
+            }
+          }
+        }
+      },
+      "ScheduleForecast": {
+        "required": [
+          "slots",
+          "items",
+          "diff",
+          "lanes",
+          "capacitySource",
+          "saved"
+        ],
+        "type": "object",
+        "properties": {
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedSlot"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemDates"
+            }
+          },
+          "diff": {
+            "$ref": "#/components/schemas/ScheduleDiff"
+          },
+          "lanes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "capacitySource": {
+            "type": "string"
+          },
+          "saved": {
+            "type": "boolean"
+          }
+        }
+      },
       "ScheduleInput": {
         "required": [
           "id",
@@ -13017,6 +13469,46 @@
           }
         }
       },
+      "SlotLock": {
+        "required": [
+          "pbiId",
+          "taskId",
+          "stage",
+          "kind",
+          "startsAt",
+          "endsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "pbiId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "taskId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stage": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "SourceSettingsRequest": {
         "required": [
           "enabled",
@@ -13086,6 +13578,37 @@
               "integer"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "StageRatio": {
+        "required": [
+          "stage",
+          "p50",
+          "p80",
+          "calibrated"
+        ],
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string"
+          },
+          "p50": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "p80": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "calibrated": {
+            "type": "boolean"
           }
         }
       },
@@ -14310,6 +14833,9 @@
     },
     {
       "name": "PowerLoom.Features.Skills.SkillsEndpoints"
+    },
+    {
+      "name": "PowerLoom.Features.Schedule.ScheduleEndpoints"
     },
     {
       "name": "PowerLoom.Features.Sandbox.SandboxEndpoints"
