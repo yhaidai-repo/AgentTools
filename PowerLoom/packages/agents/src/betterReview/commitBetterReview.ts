@@ -4,7 +4,7 @@ import { movedLocalRepoHead } from "../review/localRepoHead";
 import type { AgentDeps } from "../models/AgentDeps";
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
 import type { RunOutput } from "../outputs/models/RunOutput";
-import type { RunStep } from "../outputs/models/RunStep";
+import type { RunStep } from "@powerloom/core";
 import type { BetterReviewRun } from "./models/BetterReviewRun";
 import type { BetterReviewSummary } from "./models/BetterReviewSummary";
 import type { ReviewerNote } from "./models/ReviewerNote";

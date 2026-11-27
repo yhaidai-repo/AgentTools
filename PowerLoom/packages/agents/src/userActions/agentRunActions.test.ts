@@ -90,7 +90,8 @@ describe("a write user action in an agent run", () => {
     await tool.handler({ id: 7 }, { callId: "toolu_2", progress: () => {} });
 
     assert.deepEqual(given.map((context) => context.idempotencyKey), ["1:toolu_1:0", "1:toolu_1:1", "1:toolu_2:0", "1:toolu_2:1"]);
-    assert.deepEqual([given[0]!.actor, given[0]!.runId, given[0]!.sessionVault], ["agent:planning", "1", "demo"]);
+    assert.deepEqual([given[0]!.actor, given[0]!.run?.runId, given[0]!.sessionVault], ["agent:planning", 1, "demo"]);
+    assert.deepEqual([given[0]!.run?.agent.id, given[0]!.run?.task.id, given[0]!.run?.access.taskId], ["planning", "T-7-001", "T-7-001"]);
   });
 
   it("keys a call the runtime names no id for, as Codex's, with an id of its own", async (test) => {

@@ -1,6 +1,6 @@
 import type { AgentDeps } from "../../models/AgentDeps";
 import type { DevHubAccess } from "../../models/DevHubAccess";
-import type { OutsideAccessContext } from "../../models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import type { SourcesImport } from "./SourcesImport";
 import type { SourcesPlan } from "./SourcesPlan";
 import type { UnpushedBranch } from "./UnpushedBranch";

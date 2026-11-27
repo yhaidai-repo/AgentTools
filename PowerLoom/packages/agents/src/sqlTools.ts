@@ -1,11 +1,9 @@
 import type { AgentDefinition } from "@agenttools/config";
 import type { ToolDefinition } from "@agenttools/runtime";
-import { sqlTarget, type SqlConnectionSettings } from "@powerloom/core";
+import { sqlTarget, type SqlConnectionSettings, type OutsideAccessContext, type OutsideResource } from "@powerloom/core";
 import { sqlRowsText, type SqlAnswer, type SqlFailure } from "@powerloom/sql";
 import { z } from "zod";
 import type { AgentDeps } from "./models/AgentDeps";
-import type { OutsideAccessContext } from "./models/OutsideAccessContext";
-import type { OutsideResource } from "./models/OutsideResource";
 import type { OutsideToolResult } from "./models/OutsideToolResult";
 import type { SqlAccess } from "./models/SqlAccess";
 import { defineOutsideTool } from "./outsideAccess";

@@ -1,8 +1,7 @@
 import type { AgentDefinition } from "@agenttools/config";
 import type { ToolDefinition } from "@agenttools/runtime";
-import { readEffectiveOperations, readLocalSqlSettings } from "@powerloom/core";
+import { readEffectiveOperations, readLocalSqlSettings, type OutsideAccessContext } from "@powerloom/core";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 import { isGranted } from "../sqlTools";
 import { backupTool, resetTool, restoreTool } from "./backupTools";
 import { claimTool, releaseTool } from "./claimTools";

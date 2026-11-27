@@ -5,7 +5,7 @@ import type { DevHubClient } from "@powerloom/devhub";
 import type { DataAccessLog } from "./DataAccessLog";
 import { DEVHUB_INTEGRATION, createDevHubTools, stackOwner } from "./devHubTools";
 import type { AgentDeps } from "./models/AgentDeps";
-import type { DataAccessEntry } from "./models/DataAccessEntry";
+import type { DataAccessEntry } from "@powerloom/core";
 
 const context = { vault: "work-projects", agentId: "tester", runId: 7, owner: "powerloom-run-7", taskId: "AT-1-001", pbiId: 1 };
 

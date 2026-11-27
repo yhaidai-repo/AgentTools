@@ -1,5 +1,5 @@
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
-import type { RunStep } from "../outputs/models/RunStep";
+import type { RunStep } from "@powerloom/core";
 import type { EstimateDraft } from "./models/EstimateDraft";
 
 type EstimateTarget = { pbiId: number | null; taskId: string; runId: number; agent: string };

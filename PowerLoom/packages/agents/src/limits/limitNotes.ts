@@ -5,10 +5,19 @@ import type { RunUse } from "./models/RunUse";
 // result survives it whole.
 const WRITE_NOW_SHARE = 0.8;
 
+// The line withNote appends to a result.
+const APPENDED_NOTE = /\n\[turns: about \d+ of \d+[^\n]*$/;
+
+type Restore = NonNullable<ToolDefinition<any>["restore"]>;
+
 // Every tool result ends with what the run has used of its turns and budget. Agents use their limits well only when they
 // can see them (budget-aware tool use, BATS 2025); before, runs ran out of turns without a saved answer.
 export function withLimitNotes(tools: ToolDefinition<any>[], use: () => RunUse, resultTool: string): ToolDefinition<any>[] {
-  return tools.map((tool) => ({ ...tool, handler: async (input: Record<string, unknown>, call?: ToolCallContext) => withNote(await tool.handler(input, call), use(), resultTool) }));
+  return tools.map((tool) => ({
+    ...tool,
+    handler: async (input: Record<string, unknown>, call?: ToolCallContext) => withNote(await tool.handler(input, call), use(), resultTool),
+    ...(tool.restore ? { restore: withoutNote(tool.restore) } : {}),
+  }));
 }
 
 export function limitNote(use: RunUse, resultTool: string): string {
@@ -18,6 +27,12 @@ export function limitNote(use: RunUse, resultTool: string): string {
   const note = `[${[`turns: about ${use.turns} of ${use.maxTurns}`, ...budget].join("; ")}]`;
 
   return Math.max(turnShare, budgetShare) >= WRITE_NOW_SHARE ? `${note} Write your result now with ${resultTool} (status partial if you aren't done); the run stops at its limit.` : note;
+}
+
+// A continued run restores from a result as its conversation kept it, note included. Without the note, what a tool ended
+// its own result with (a read's source id) is at the end again.
+function withoutNote(restore: Restore): Restore {
+  return (input, output) => restore(input, output.replace(APPENDED_NOTE, ""));
 }
 
 function withNote(result: ToolResult, use: RunUse, resultTool: string): ToolResult {

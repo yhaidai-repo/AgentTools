@@ -1,4 +1,4 @@
-import type { Evidence } from "../../models/Evidence";
+import type { Evidence } from "@powerloom/core";
 
 // One write_result call: what the run produced, in the shape every agent's result shares (user decision 2026-10-22).
 export interface ResultDraft {

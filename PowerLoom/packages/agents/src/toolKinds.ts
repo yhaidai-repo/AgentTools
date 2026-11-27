@@ -1,7 +1,6 @@
-import { ACTIONS } from "@powerloom/core";
+import { ACTIONS, type OutsideResource } from "@powerloom/core";
 import type { DataAccessKind } from "@powerloom/db";
 import { actionToolName } from "./actionTool";
-import type { OutsideResource } from "./models/OutsideResource";
 
 // Optional: how a known tool's call reads in the log (its kind, the resource and the request from its input). A tool
 // not listed here is still logged: kind `other`, the tool's name as the resource, its input as the request. New tools

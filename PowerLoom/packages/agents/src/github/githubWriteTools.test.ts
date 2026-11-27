@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import type { AgentDefinition } from "@agenttools/config";
 import { RepoCache } from "@agenttools/runtime";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { DataAccessEntry } from "../models/DataAccessEntry";
+import type { DataAccessEntry } from "@powerloom/core";
 import { createGitHubWriteTools } from "./githubWriteTools";
 import { GitHubWorkspace } from "./GitHubWorkspace";
 

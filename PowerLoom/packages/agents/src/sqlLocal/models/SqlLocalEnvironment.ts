@@ -1,5 +1,5 @@
 import type { AgentDeps } from "../../models/AgentDeps";
-import type { OutsideAccessContext } from "../../models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import type { SandboxAccess } from "../../sandbox/models/SandboxAccess";
 import type { SqlLocalOptions } from "./SqlLocalOptions";
 

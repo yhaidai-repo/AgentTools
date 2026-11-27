@@ -5,7 +5,7 @@ import type { BrowserClient, McpEndpoint } from "@powerloom/browser";
 import type { DevHubClient } from "@powerloom/devhub";
 import type { DataAccessLog } from "../DataAccessLog";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { DataAccessEntry } from "../models/DataAccessEntry";
+import type { DataAccessEntry } from "@powerloom/core";
 import type { DevHubAccess } from "../models/DevHubAccess";
 import { createBrowserTools } from "./browserTools";
 import type { McpCallResult } from "./models/McpCallResult";

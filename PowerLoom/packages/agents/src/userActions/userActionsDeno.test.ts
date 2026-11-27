@@ -114,7 +114,7 @@ describe("a vault's user action, built and run for real", { skip: NEEDS_DENO }, 
   it("writes from an agent run through the run's PowerLoom, as the agent", async () => {
     const added: unknown[] = [];
     const powerloom = { addRegisterRecord: async (vault: string) => (added.push(vault), { ok: true, value: "KI-001" }) };
-    const context = { actor: "agent:planning", runId: "1", sessionVault: "vault", powerloom } as unknown as ActionContext;
+    const context = { actor: "agent:planning", run: { runId: 1 }, sessionVault: "vault", powerloom } as unknown as ActionContext;
     const action = (await registry.actionsFor("vault")).find((candidate) => candidate.name === "issue-add")!;
 
     const outcome = await runAction(action, context, {});

@@ -1,6 +1,6 @@
 import { AdoRequestError } from "@powerloom/ado";
 import type { AdoAccess } from "../models/AdoAccess";
-import type { OutsideResource } from "../models/OutsideResource";
+import type { OutsideResource } from "@powerloom/core";
 import type { OutsideToolResult } from "../models/OutsideToolResult";
 
 // One result is cut here so a long work item or thread list can't fill the agent's context.

@@ -1,11 +1,10 @@
 import type { AgentDefinition } from "@agenttools/config";
 import type { ToolDefinition } from "@agenttools/runtime";
 import type { AzureMcpAnswer, AzureMcpServer, AzureMcpTool } from "@powerloom/azure";
-import type { AzureResourceSettings } from "@powerloom/core";
+import type { AzureResourceSettings, OutsideAccessContext } from "@powerloom/core";
 import { z } from "zod";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { AzureAccess } from "../models/AzureAccess";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 import type { OutsideToolResult } from "../models/OutsideToolResult";
 import { defineOutsideTool } from "../outsideAccess";
 import { AZURE_ACCESS_INTEGRATION, READ_COSMOS_INTEGRATION } from "./azureIntegrations";

@@ -1,7 +1,7 @@
 import type { AgentDefinition } from "@agenttools/config";
 import { createLocalSqlTools } from "./localSqlTools";
 import type { AgentDeps } from "./models/AgentDeps";
-import type { OutsideAccessContext } from "./models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import { createSqlLocalTools } from "./sqlLocal/sqlLocalTools";
 import { SQL_LOCAL_ADMIN_INTEGRATION } from "./sqlLocal/sqlLocalIntegration";
 import { createSqlSnapshotTools } from "./sqlSnapshot/sqlSnapshotTools";

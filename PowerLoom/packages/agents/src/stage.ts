@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { BudgetGuard } from "@agenttools/usage";
 import type { AgentDeps } from "./models/AgentDeps";
 import type { StageSkills } from "./models/StageSkills";
-import type { OutsideAccessContext } from "./models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import { stackOwner } from "./devHubTools";
 import { conversationTrace } from "./resume/conversationTrace";
 

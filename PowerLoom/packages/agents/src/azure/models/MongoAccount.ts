@@ -1,6 +1,6 @@
 import type { MongoReader } from "@powerloom/mongo";
 import type { MongoConnectionAnswer } from "./MongoConnectionAnswer";
-import type { OutsideResource } from "../../models/OutsideResource";
+import type { OutsideResource } from "@powerloom/core";
 
 // One server a Mongo tool may read, whichever list it comes from: a Read Azure account (read with its stored or fetched
 // connection string) or a Local Mongo connection (its stored string, after the host check).

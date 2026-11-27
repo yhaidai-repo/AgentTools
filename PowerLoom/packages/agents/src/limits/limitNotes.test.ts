@@ -11,6 +11,25 @@ describe("limit notes", () => {
     assert.match(limitNote({ turns: 1, maxTurns: 60, spentUsd: 1.7, budgetUsd: 2 }, "write_result"), /85%\] Write your result now/);
   });
 
+  it("are taken off the result a tool's restore gets, also the one asking for the result", () => {
+    const outputs: string[] = [];
+    const use = { turns: 9, maxTurns: 10, spentUsd: 1.7, budgetUsd: 2 };
+    const tool = defineTool({ name: "read_file", description: "t", input: {}, handler: async () => ({ text: "" }), restore: (_input, output) => void outputs.push(output) });
+    const [noted] = withLimitNotes([tool], () => use, "write_result");
+
+    noted.restore!({}, `1: x\n\n[source S1]\n${limitNote(use, "write_result")}`);
+    noted.restore!({}, "[turns: about 1 of 10] is the file's first line\nand its last");
+
+    assert.deepEqual(outputs, ["1: x\n\n[source S1]", "[turns: about 1 of 10] is the file's first line\nand its last"]);
+  });
+
+  it("give a tool that restores nothing no restore", () => {
+    const tool = defineTool({ name: "read_file", description: "t", input: {}, handler: async () => ({ text: "" }) });
+    const [noted] = withLimitNotes([tool], () => ({ turns: 1, maxTurns: 10, spentUsd: 0, budgetUsd: 0 }), "write_result");
+
+    assert.equal(noted.restore, undefined);
+  });
+
   it("leave the budget out when the agent has none", () => {
     assert.equal(limitNote({ turns: 3, maxTurns: 40, spentUsd: 4, budgetUsd: 0 }, "write_result"), "[turns: about 3 of 40]");
   });

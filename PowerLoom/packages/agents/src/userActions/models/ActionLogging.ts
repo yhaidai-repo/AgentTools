@@ -1,5 +1,5 @@
 import type { DataAccessLog } from "../../DataAccessLog";
-import type { OutsideAccessContext } from "../../models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 
 /** Where a user action's calls are logged, and who they are logged as. */
 export interface ActionLogging {

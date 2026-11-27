@@ -378,6 +378,16 @@ export type { WorkBranchType } from "./models/WorkBranchType";
 // Continue with an agent (model agnostic).
 export type { Action } from "./models/Action";
 export type { ActionContext } from "./models/ActionContext";
+export type { ActionAgentRun } from "./models/ActionAgentRun";
+export type { ActionImage } from "./models/ActionImage";
+export type { ReadLogHook } from "./models/ReadLogHook";
+export type { RunStep } from "./models/RunStep";
+export type { Evidence } from "./models/Evidence";
+export type { OutsideAccessContext } from "./models/OutsideAccessContext";
+export type { OutsideAccessServices } from "./models/OutsideAccessServices";
+export type { OutsideResource } from "./models/OutsideResource";
+export type { AccessRequest } from "./models/AccessRequest";
+export type { DataAccessEntry } from "./models/DataAccessEntry";
 export type { SkillCatalog } from "./models/SkillCatalog";
 export type { ChatTarget } from "./models/ChatTarget";
 export type { ChatLaunch } from "./models/ChatLaunch";

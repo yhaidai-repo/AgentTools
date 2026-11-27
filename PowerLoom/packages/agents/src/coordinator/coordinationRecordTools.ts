@@ -1,11 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { AgentDefinition } from "@agenttools/config";
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
-import { COORDINATION_LIMITS, COORDINATION_PLAN_STATES, type CoordinationPlanItem } from "@powerloom/core";
+import { COORDINATION_LIMITS, COORDINATION_PLAN_STATES, type CoordinationPlanItem, type RunStep } from "@powerloom/core";
 import { z } from "zod";
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
 import type { RunOutput } from "../outputs/models/RunOutput";
-import type { RunStep } from "../outputs/models/RunStep";
 import { hasCoordinatorTools } from "./coordinatorTools";
 import type { CoordinationRecordTarget } from "./models/CoordinationRecordTarget";
 

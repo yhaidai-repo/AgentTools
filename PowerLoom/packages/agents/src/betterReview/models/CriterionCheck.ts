@@ -1,4 +1,4 @@
-import type { Evidence } from "../../models/Evidence";
+import type { Evidence } from "@powerloom/core";
 
 // One acceptance criterion of a linked PBI, checked against the change.
 export interface CriterionCheck {

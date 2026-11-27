@@ -1,4 +1,4 @@
-import type { Evidence } from "../../models/Evidence";
+import type { Evidence } from "@powerloom/core";
 
 // A repo the work touches; evidence from the code proves it, none means the pick is unverified.
 export interface RepoPick {

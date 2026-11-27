@@ -7,7 +7,7 @@ import type { PriceBook, UsageStore } from "@agenttools/usage";
 import type { SessionSlots } from "../agentSessions/models/SessionSlots";
 import type { SessionRunStops } from "../agentSessions/SessionRunStops";
 import type { DataAccessLog } from "../DataAccessLog";
-import type { OutsideAccessServices } from "./OutsideAccessServices";
+import type { OutsideAccessServices } from "@powerloom/core";
 import type { DocUsageLog } from "../DocUsageLog";
 import type { CaptureRules } from "./CaptureRules";
 import type { DocsVault } from "./DocsVault";

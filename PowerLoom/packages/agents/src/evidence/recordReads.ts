@@ -5,12 +5,15 @@ const SOURCE_SUFFIX = /\n\n\[source (S\d+)\]$/;
 
 // Wraps reading tools so each successful result is logged and ends with its source id. Pass reading tools only: a
 // writing tool's own input in the log would let its evidence cite itself. A continued run restores the earlier reads
-// under their ids, so evidence citing them still checks.
+// under their ids, so evidence citing them still checks, and then a tool restores what it keeps itself.
 export function recordReads(tools: ToolDefinition<any>[], log: ReadLog): ToolDefinition<any>[] {
   return tools.map((tool) => ({
     ...tool,
     handler: async (input: Record<string, unknown>, call?: ToolCallContext) => withSource(await tool.handler(input, call), input, log, tool.name),
-    restore: (input: unknown, output: string) => restoreSource(input, output, log, tool.name),
+    restore: (input: unknown, output: string) => {
+      restoreSource(input, output, log, tool.name);
+      tool.restore?.(input, output);
+    },
   }));
 }
 

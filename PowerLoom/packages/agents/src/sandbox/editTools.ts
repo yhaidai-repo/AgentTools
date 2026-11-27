@@ -3,7 +3,7 @@ import type { ToolDefinition } from "@agenttools/runtime";
 import type { FileChange } from "@powerloom/sandbox";
 import { z } from "zod";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import { defineOutsideTool } from "../outsideAccess";
 import type { RunSandbox } from "./models/RunSandbox";
 import type { SandboxAccess } from "./models/SandboxAccess";

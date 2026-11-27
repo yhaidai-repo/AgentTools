@@ -3,7 +3,7 @@ import { z } from "zod";
 import { evidenceInput, resultStatusInput } from "../evidence/evidenceInput";
 import { evidenceProblems } from "../evidence/evidenceProblems";
 import type { ReadLog } from "../evidence/ReadLog";
-import type { Evidence } from "../models/Evidence";
+import type { Evidence } from "@powerloom/core";
 import { relevantPageProblems, relevantPagesInput } from "../relevantPages";
 import type { BetterResearchDraft } from "./models/BetterResearchDraft";
 import type { BetterResearchResult } from "./models/BetterResearchResult";

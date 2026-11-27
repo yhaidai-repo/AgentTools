@@ -1,4 +1,4 @@
-import type { Evidence } from "../models/Evidence";
+import type { Evidence } from "@powerloom/core";
 import type { ReadLog } from "./ReadLog";
 
 // Each problem is written for the agent, so it can fix the evidence and call the tool again.

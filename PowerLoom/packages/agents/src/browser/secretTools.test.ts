@@ -4,7 +4,7 @@ import type { BrowserClient, HttpRequestInput } from "@powerloom/browser";
 import type { DevHubClient } from "@powerloom/devhub";
 import type { DataAccessLog } from "../DataAccessLog";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { DataAccessEntry } from "../models/DataAccessEntry";
+import type { DataAccessEntry } from "@powerloom/core";
 import { createSecretTools } from "./secretTools";
 
 const context = { vault: "work-projects", agentId: "autotest", runId: 7, owner: "powerloom-run-7", taskId: "TT-1-001", pbiId: 1 };

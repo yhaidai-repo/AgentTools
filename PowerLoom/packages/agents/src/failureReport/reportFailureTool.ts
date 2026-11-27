@@ -1,10 +1,9 @@
-import type { NewFailureReport } from "@powerloom/core";
+import type { NewFailureReport, OutsideAccessContext } from "@powerloom/core";
 import { FAILURE_IMPACTS, FAILURE_KINDS, FAILURE_WORKAROUNDS } from "@powerloom/db";
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { z } from "zod";
 import { FailureReportRun, MAX_REPORTS_PER_RUN } from "./FailureReportRun";
 import type { FailureReportStore } from "./models/FailureReportStore";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 
 const MAX_SAW_CHARS = 400;
 const MAX_INSTEAD_CHARS = 300;

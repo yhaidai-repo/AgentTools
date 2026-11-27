@@ -1,7 +1,7 @@
 import type { localItem } from "@powerloom/db";
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
 import type { RunOutput } from "../outputs/models/RunOutput";
-import type { RunStep } from "../outputs/models/RunStep";
+import type { RunStep } from "@powerloom/core";
 import { pagesOutput } from "../relevantPages";
 import type { ResearchResultOutput } from "../research/models/ResearchResultOutput";
 import type { RelevantPage } from "../models/RelevantPage";

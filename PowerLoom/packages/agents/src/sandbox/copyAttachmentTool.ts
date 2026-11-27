@@ -1,8 +1,7 @@
-import { attachmentRef } from "@powerloom/core";
+import { attachmentRef, type OutsideAccessContext } from "@powerloom/core";
 import { COPIED_FILES_DIR, MAX_COPIED_FILE_BYTES, copiedNameFor, copiedNameRefusal } from "@powerloom/sandbox";
 import { z } from "zod";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 import { defineOutsideTool } from "../outsideAccess";
 import type { AttachmentSource } from "./models/AttachmentSource";
 import type { SandboxAccess } from "./models/SandboxAccess";

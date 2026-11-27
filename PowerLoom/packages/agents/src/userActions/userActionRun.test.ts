@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ActionCall, ActionHost, ActionRun, ActionScript } from "@powerloom/actions";
-import { runAction, type ActionContext } from "@powerloom/core";
+import { runAction, type ActionAgentRun, type ActionContext } from "@powerloom/core";
 import type { DevHubAccess } from "../models/DevHubAccess";
 import { devHubActionSecrets } from "./devHubActionSecrets";
 import type { ActionProcessFactory } from "./models/ActionProcessFactory";
@@ -40,7 +40,7 @@ describe("a user action's call", () => {
   });
 
   it("names the agent run that makes it", async () => {
-    const run = await runOf({ ...skillsContext, actor: "agent", runId: "41" });
+    const run = await runOf({ ...skillsContext, actor: "agent", run: { runId: 41 } as ActionAgentRun });
 
     assert.deepEqual(run.call?.context, { actor: "agent", vault: "work", runId: "41" });
   });

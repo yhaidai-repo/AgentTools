@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { AgentDefinition } from "@agenttools/config";
-import type { AzureResourceSettings, LocalMongoConnectionSettings } from "@powerloom/core";
+import type { AzureResourceSettings, LocalMongoConnectionSettings, DataAccessEntry } from "@powerloom/core";
 import { LocalMongoHostGate } from "@powerloom/mongo";
 import type { DataAccessLog } from "../DataAccessLog";
 import { LOCAL_MONGO_INTEGRATION } from "../localMongo/localMongoIntegration";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { DataAccessEntry } from "../models/DataAccessEntry";
 import { READ_MONGO_INTEGRATION } from "./azureIntegrations";
 import { createMongoTools } from "./mongoTools";
 

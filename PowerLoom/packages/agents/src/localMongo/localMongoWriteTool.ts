@@ -4,7 +4,7 @@ import { DEFAULT_MONGO_WRITE_LIMITS, mongoExecutionText, type MongoOperation, ty
 import { z } from "zod";
 import type { AgentDeps } from "../models/AgentDeps";
 import type { LocalMongoAccess } from "../models/LocalMongoAccess";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import type { OutsideToolResult } from "../models/OutsideToolResult";
 import { defineOutsideTool } from "../outsideAccess";
 import { isGranted } from "../sqlTools";

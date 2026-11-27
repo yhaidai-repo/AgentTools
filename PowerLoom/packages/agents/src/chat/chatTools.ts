@@ -1,6 +1,6 @@
 import type { AgentDefinition } from "@agenttools/config";
 import type { ToolDefinition } from "@agenttools/runtime";
-import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, type ActionContext, type UserAction } from "@powerloom/core";
+import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, type ActionContext, type UserAction, type OutsideAccessContext } from "@powerloom/core";
 import { ADO_INTEGRATION, createAdoTools } from "../ado/adoTools";
 import { createChatAttachmentTool } from "../attachmentTools";
 import { createAzureTools } from "../azure/azureTools";
@@ -12,7 +12,6 @@ import { CONFLUENCE_INTEGRATION, createConfluenceTools } from "../confluenceTool
 import { BROWSER_INTEGRATION, createBrowserToolset } from "../browser/browserToolset";
 import { chatOwner, createDevHubTools, DEVHUB_INTEGRATION } from "../devHubTools";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 import { listReposTool } from "../refinement/refinementTools";
 import { sqlGroups } from "../sqlGroups";
 import { createGitHubReadTools, GITHUB_READ_INTEGRATION } from "../github/githubReadTools";

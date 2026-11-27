@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, it, mock } from "node:test";
 import { AccessRequests } from "./AccessRequests";
-import type { OutsideAccessContext } from "./models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import { fakeTaskStatusApi } from "./tasks/fakeTaskStatusApi";
 
 const context: OutsideAccessContext = { vault: "demo", taskId: "AT-demo", pbiId: null, runId: 1, agentId: "synthetic", owner: "powerloom-run-1" };

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { TEST_CASES, adoFailure, adoResource } from "../ado/adoToolResults";
 import type { AdoAccess } from "../models/AdoAccess";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import type { OutsideToolResult } from "../models/OutsideToolResult";
 import type { TestCaseRecord } from "../models/TestCaseRecord";
 import { defineOutsideTool } from "../outsideAccess";

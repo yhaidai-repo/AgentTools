@@ -2,7 +2,7 @@ import type { AgentDefinition } from "@agenttools/config";
 import type { ToolDefinition } from "@agenttools/runtime";
 import { DEVHUB_INTEGRATION } from "../devHubTools";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import { createBrowserTools } from "./browserTools";
 import { recordingSettingsOf } from "./recordingSettings";
 import { createSecretTools } from "./secretTools";

@@ -1,6 +1,5 @@
 import type { AgentEvent, ToolDefinition } from "@agenttools/runtime";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
-import type { OfferedTool } from "@powerloom/core";
+import type { ActionAgentRun, OfferedTool, OutsideAccessContext } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { ADO_INTEGRATION, createAdoTools } from "../ado/adoTools";
 import type { AgentRunSession } from "../AgentRunSession";
@@ -55,7 +54,8 @@ import { createGitHubReadTools, GITHUB_READ_INTEGRATION } from "../github/github
 import { createGitHubWriteTools, GITHUB_WRITE_INTEGRATION } from "../github/githubWriteTools";
 import { GitHubWorkspace } from "../github/GitHubWorkspace";
 import { createGoogleDriveTools, GOOGLE_DRIVE_INTEGRATION } from "../googleDrive/googleDriveTools";
-import { createAgentDocTools, dailyGuard, outsideAccessContext } from "../stage";
+import { createAgentDocTools, dailyGuard } from "../stage";
+import { actionAgentRunOf } from "../actionAgentRunOf";
 import { createCoordinationRecordTools } from "../coordinator/coordinationRecordTools";
 import { COORDINATOR_TOOLS_INTEGRATION, createCoordinatorTools } from "../coordinator/coordinatorTools";
 import type { CoordinatorSources } from "../coordinator/models/CoordinatorSources";
@@ -240,8 +240,9 @@ export class AgentToolset {
     this.log = new ReadLog(firstMessage);
 
     const { agent } = this.context;
-    const reading = withOnlyGranted(agent, this.readingGroups(), RESULT_TOOL);
-    const writing = withOnlyGranted(agent, [{ source: SKILLS_SOURCE, tools: this.context.skills.tools }, ...this.writingGroups(this.log)], RESULT_TOOL);
+    const run = actionAgentRunOf(this.context, this.session, this.task, this.log);
+    const reading = withOnlyGranted(agent, this.readingGroups(run), RESULT_TOOL);
+    const writing = withOnlyGranted(agent, [{ source: SKILLS_SOURCE, tools: this.context.skills.tools }, ...this.writingGroups(this.log, run)], RESULT_TOOL);
 
     this.offer = offeredTools([...reading, ...writing]);
 
@@ -399,14 +400,14 @@ export class AgentToolset {
     return demonstrationTools(tools, this.task.body ?? "", guideWriter.capture, access.owner, deps.browser?.client ?? null);
   }
 
-  private readingGroups(): ToolGroup[] {
+  private readingGroups(run: ActionAgentRun): ToolGroup[] {
     const { deps, agent } = this.context;
-    const access = outsideAccessContext(agent.id, this.session.runId, this.task);
+    const { access } = run;
 
     return [
       { source: EVERY_AGENT, tools: createAgentDocTools(deps, agent.id, runRef(this.session.runId), this.input.docsRoot) },
       { source: grantSource(agent, READ_REPOS_INTEGRATION), tools: this.input.repos.tools },
-      { source: EVERY_AGENT, tools: [...this.catalogTools(), ...this.pbiTools(), ...createReadRefTools(deps.db, deps.vaultRoot)] },
+      { source: EVERY_AGENT, tools: [...this.catalogTools(), ...this.pbiTools(), ...createReadRefTools(deps.db, deps.vaultRoot, run)] },
       { source: grantSource(agent, CONFLUENCE_INTEGRATION), tools: createConfluenceTools(deps, agent, access) },
       { source: grantSource(agent, READ_CODE_RULES_INTEGRATION), tools: createReadCodeRulesTools(agent, this.input.docsRoot ?? deps.docsRoot, repoCatalogNames(this.input.repos.repos)) },
       ...sqlGroups(deps, agent, access),
@@ -422,22 +423,22 @@ export class AgentToolset {
       { source: EVERY_AGENT, tools: createFetchDocumentTools(this.webDocuments, this.webPages) },
       { source: grantSource(agent, POWERLOOM_WEB_INTEGRATION), tools: [...createReadWebPageTools(agent, this.webPages), ...createWebSearchTools(deps, agent, access)] },
       { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinatorTools(agent, () => this.coordinatorSources()) },
-      { source: CUSTOM_ACTIONS_SOURCE, tools: this.userActionTools(readsWithoutAsking) },
+      { source: CUSTOM_ACTIONS_SOURCE, tools: this.userActionTools(run, readsWithoutAsking) },
     ];
   }
 
   // The granted user actions of the ones wanted, as the run calls them.
-  private userActionTools(isWanted: (action: UserAction) => boolean): ToolDefinition<any>[] {
+  private userActionTools(run: ActionAgentRun, isWanted: (action: UserAction) => boolean): ToolDefinition<any>[] {
     const { deps, agent } = this.context;
-    const context = runUserActionContext(this.context, this.task, this.session.runId, this.actionApprover);
-    const logging = { log: deps.accessLog, access: outsideAccessContext(agent.id, this.session.runId, this.task) };
+    const context = runUserActionContext(deps, run, this.actionApprover);
+    const logging = { log: deps.accessLog, access: run.access };
 
     return grantedActionTools(deps.config, agent, this.task.vault, this.userActions.filter(isWanted), context, logging);
   }
 
   // An agent session's answer is read-only work, and its task row is never written: nothing there writes or asks a person.
-  private writingActionTools(): ToolDefinition<any>[] {
-    return this.input.isAgentSession ? [] : this.userActionTools((action) => !readsWithoutAsking(action));
+  private writingActionTools(run: ActionAgentRun): ToolDefinition<any>[] {
+    return this.input.isAgentSession ? [] : this.userActionTools(run, (action) => !readsWithoutAsking(action));
   }
 
   // What execution_budget reads, built only for an agent its Config grants it: the agent's and the shared daily budgets over
@@ -457,7 +458,7 @@ export class AgentToolset {
     return this.task.pbiId === null ? [] : [createAttachmentTool(this.context.deps.db, this.task.pbiId)];
   }
 
-  private writingGroups(log: ReadLog): ToolGroup[] {
+  private writingGroups(log: ReadLog, run: ActionAgentRun): ToolGroup[] {
     const { deps, agent } = this.context;
     const assignable = assignableTypes(runConfigOf(this.task.data), agent.canAssign);
     const hasCreateTask = assignable.length > 0;
@@ -472,13 +473,13 @@ export class AgentToolset {
       { source: AGENT_SESSION_SOURCE, tools: this.sessions ? createSessionTools(this.sessions.calls, this.sessions.workers) : [] },
       { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, deps.powerloomUrl, this.webDocuments) },
       { source: EVERY_AGENT, tools: [createProposeFactTool(deps.powerloomUrl, this.task, this.session.runId)] },
-      { source: EVERY_AGENT, tools: [createReportFailureTool(new DbFailureReportStore(deps.db), outsideAccessContext(agent.id, this.session.runId, this.task), this.failureReports)] },
+      { source: EVERY_AGENT, tools: [createReportFailureTool(new DbFailureReportStore(deps.db), run.access, this.failureReports)] },
       { source: EVERY_AGENT, tools: deps.captureRules && this.task.pbiId !== null ? [createVaultCaptureTool(this.captures, deps.captureRules)] : [] },
       { source: grantSource(agent, ESTIMATE_INTEGRATION), tools: createEstimateTools(this.estimate) },
       { source: grantSource(agent, REPORT_BUGS_INTEGRATION), tools: createReportBugTools(this.context, this.task, this.session.runId, log) },
       { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinationRecordTools(agent, () => ({ powerloomUrl: deps.powerloomUrl, runId: this.session.runId })) },
       { source: AUTO_COORDINATION_SOURCE, tools: this.autoCoordination ? [createResolveItemTool(this.autoCoordination.target)] : [] },
-      { source: CUSTOM_ACTIONS_SOURCE, tools: this.writingActionTools() },
+      { source: CUSTOM_ACTIONS_SOURCE, tools: this.writingActionTools(run) },
     ];
     // A writer's tool with a shared tool's name gives way to it.
     const own = this.writers.map((writer) => ({ source: grantSource(agent, writer.integration), tools: ownTools(writer.tools(log, { estimate: this.estimate, tasks: this.tasks }), toolsOf(shared)) }));

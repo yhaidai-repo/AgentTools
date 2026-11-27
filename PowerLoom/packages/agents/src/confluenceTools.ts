@@ -3,8 +3,7 @@ import type { ToolDefinition } from "@agenttools/runtime";
 import { htmlToMarkdown } from "@powerloom/vault";
 import { z } from "zod";
 import type { AgentDeps } from "./models/AgentDeps";
-import type { OutsideAccessContext } from "./models/OutsideAccessContext";
-import type { OutsideResource } from "./models/OutsideResource";
+import type { OutsideAccessContext, OutsideResource } from "@powerloom/core";
 import type { OutsideToolResult } from "./models/OutsideToolResult";
 import { defineOutsideTool } from "./outsideAccess";
 

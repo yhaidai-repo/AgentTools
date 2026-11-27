@@ -4,7 +4,7 @@ import { sqlExecutionText, type SqlExecuteAnswer } from "@powerloom/sql";
 import { z } from "zod";
 import type { AgentDeps } from "./models/AgentDeps";
 import type { LocalSqlAccess } from "./models/LocalSqlAccess";
-import type { OutsideAccessContext } from "./models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import type { OutsideToolResult } from "./models/OutsideToolResult";
 import { defineOutsideTool } from "./outsideAccess";
 import { connectionString, databaseInput, failureResult, isGranted, LOCAL_SQL_INTEGRATION, resourceOf } from "./sqlTools";

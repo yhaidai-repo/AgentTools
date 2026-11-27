@@ -1,7 +1,7 @@
 import { createPowerLoomClient, problemDetail } from "@powerloom/client";
 import type { CommittedOutputs } from "./models/CommittedOutputs";
 import type { RunOutput } from "./models/RunOutput";
-import type { RunStep } from "./models/RunStep";
+import type { RunStep } from "@powerloom/core";
 
 // The one way a run's commit reaches the database (single write API): PowerLoom applies the step's outputs in one transaction
 // and journals it, so a retried step writes nothing twice. `step` is null for the outputs that replace what they write (a PBI's

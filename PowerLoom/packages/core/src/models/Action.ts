@@ -21,5 +21,12 @@ export interface Action<I, O> {
   /** The action takes its person's yes itself (`ActionContext.takePersonsYes`), once what it runs has started; any other
    *  action's yes is taken just before it runs. */
   takesPersonsYes?: boolean;
+  /** The answer's `images` (ActionImage[]) are shown to an agent as images, and left out of the answer's text. */
+  showsImages?: boolean;
+  /** The answer is the content itself (a file, a command's output), so an agent's adapter must not rewrite words in it. */
+  verbatim?: boolean;
+  /** Rebuilds what an earlier call left in memory when a continued run goes through its conversation again: the action
+   *  doesn't run. `output` is the answer's text as the conversation kept it; a recorded read's ends with its source id. */
+  restore?(context: ActionContext, input: I, output: string): void;
   run(context: ActionContext, input: I): Promise<Outcome<O>>;
 }

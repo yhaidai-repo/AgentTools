@@ -1,10 +1,9 @@
-import { MAX_PBI_SKILLS, pbiSkillProblems } from "@powerloom/core";
+import { MAX_PBI_SKILLS, pbiSkillProblems, type Evidence } from "@powerloom/core";
 import { defineTool } from "@agenttools/runtime";
 import { z } from "zod";
 import { evidenceInput, optionalEvidenceInput } from "../evidence/evidenceInput";
 import { evidenceProblems } from "../evidence/evidenceProblems";
 import type { ReadLog } from "../evidence/ReadLog";
-import type { Evidence } from "../models/Evidence";
 import { relevantPageProblems, relevantPagesInput } from "../relevantPages";
 import type { RefinementOutput } from "../refinement/models/RefinementOutput";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
