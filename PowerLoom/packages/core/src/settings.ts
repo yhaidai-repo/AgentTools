@@ -5,7 +5,10 @@ import type { CleanupSettings } from "./models/CleanupSettings";
 import type { ConfluenceStatus } from "./models/ConfluenceStatus";
 import type { ImportRunStatus } from "./models/ImportRunStatus";
 import type { ImportSettings } from "./models/ImportSettings";
+import type { DevHubInstallation } from "./models/DevHubInstallation";
 import type { DevHubSettings } from "./models/DevHubSettings";
+import type { DevHubView } from "./models/DevHubView";
+import type { StoredDevHubSettings } from "./models/StoredDevHubSettings";
 import type { GitHubCheckStatus } from "./models/GitHubCheckStatus";
 import type { GitHubSettings } from "./models/GitHubSettings";
 import type { GoogleDriveSettings } from "./models/GoogleDriveSettings";
@@ -182,10 +185,57 @@ export async function readLocalMongoSettings(db: PowerLoomDb, vault: string): Pr
   return { enabled: stored?.enabled ?? false, connections: stored?.connections ?? [] };
 }
 
-export async function readDevHubSettings(db: PowerLoomDb, vault: string): Promise<DevHubSettings> {
-  const stored = await readValue<Partial<DevHubSettings>>(db, vaultSettingKey(vault, DEVHUB_KEY));
+/** What applies to the vault: its own settings over the DevHub installed with PowerLoom, if any. */
+export async function readDevHubSettings(db: PowerLoomDb, vault: string, env: Readonly<Record<string, string | undefined>> = process.env): Promise<DevHubSettings> {
+  return effectiveDevHubSettings(await readStoredDevHubSettings(db, vault), devHubInstallation(env));
+}
 
-  return { enabled: stored?.enabled ?? false, url: stored?.url || DEFAULT_DEVHUB_URL, token: stored?.token ?? "", buildUnpushedBranches: stored?.buildUnpushedBranches === true };
+export async function readDevHubView(db: PowerLoomDb, vault: string, env: Readonly<Record<string, string | undefined>> = process.env): Promise<DevHubView> {
+  const stored = await readStoredDevHubSettings(db, vault);
+  const installation = devHubInstallation(env);
+  const { token, ...settings } = effectiveDevHubSettings(stored, installation);
+  const usesInstallation = usesDevHubInstallation(stored, settings.url, installation);
+
+  return {
+    ...settings,
+    hasToken: usesInstallation || token.length > 0,
+    ownUrl: stored?.url ?? "",
+    hasOwnToken: !!stored?.token,
+    installationUrl: installation?.url ?? null,
+    usesInstallation,
+  };
+}
+
+// install.ps1's devhub choice writes both into .env. The Configuration app is told only that there is a token
+// (DEVHUB_TOKEN_SET, docker-compose.yml): it shows the default and never calls DevHub.
+function devHubInstallation(env: Readonly<Record<string, string | undefined>>): DevHubInstallation | null {
+  const url = withoutTrailingSlashes(env.DEVHUB_URL?.trim() ?? "");
+  const token = env.DEVHUB_TOKEN?.trim() ?? "";
+  const hasToken = token.length > 0 || env.DEVHUB_TOKEN_SET === "true";
+
+  return url && hasToken ? { url, token } : null;
+}
+
+function readStoredDevHubSettings(db: PowerLoomDb, vault: string): Promise<StoredDevHubSettings | null> {
+  return readValue<StoredDevHubSettings>(db, vaultSettingKey(vault, DEVHUB_KEY));
+}
+
+// The one place the installation's default applies here (the backend's DevHubInstallationOptions.Apply follows the same
+// rules): a vault's own URL and token win, and DevHub is on unless the vault switched it off.
+function effectiveDevHubSettings(stored: StoredDevHubSettings | null, installation: DevHubInstallation | null): DevHubSettings {
+  const url = stored?.url || installation?.url || DEFAULT_DEVHUB_URL;
+  const token = installation && usesDevHubInstallation(stored, url, installation) ? installation.token : (stored?.token ?? "");
+
+  return { enabled: stored?.enabled ?? installation !== null, url, token, buildUnpushedBranches: stored?.buildUnpushedBranches === true };
+}
+
+// The installation's token goes to the installation's DevHub only, never to another address a vault names.
+function usesDevHubInstallation(stored: StoredDevHubSettings | null, url: string, installation: DevHubInstallation | null): boolean {
+  return installation !== null && !stored?.token && withoutTrailingSlashes(url) === installation.url;
+}
+
+function withoutTrailingSlashes(url: string): string {
+  return url.replace(/\/+$/, "");
 }
 
 export async function readGitHubSettings(db: PowerLoomDb, vault: string): Promise<GitHubSettings> {

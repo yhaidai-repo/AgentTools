@@ -33,13 +33,15 @@ public sealed partial class DevSecretsFiles
 
     private string ProjectDirectory => projectDirectory ?? options.Value.ProjectDir;
 
-    public JsonObject ReadManifest() => ReadLenient(ManifestPath);
+    public bool HasProject => !string.IsNullOrWhiteSpace(ProjectDirectory);
+
+    public JsonObject ReadManifest() => HasProject ? ReadLenient(ManifestPath) : [];
 
     // The manifest's resources: what the UI calls apps.
     public JsonObject ReadServices() => ResourcesOf(ReadManifest());
 
     // A project without configuration projects needs no map.json (the AppHost reads it the same way).
-    public JsonObject ReadMap() => File.Exists(MapPath) ? ReadLenient(MapPath) : [];
+    public JsonObject ReadMap() => HasProject && File.Exists(MapPath) ? ReadLenient(MapPath) : [];
 
     // The UI writes both files as plain JSON: a file with comments or trailing commas (which the AppHost and the scripts
     // accept) would lose them silently, so a change is refused until the file is edited by hand.

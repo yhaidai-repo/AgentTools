@@ -213,12 +213,13 @@ async function testSqlConnection(body: { name: string | null; connectionString: 
 }
 
 // DevHub (user decision 2026-10-13), kept by PowerLoom: the vault's switch, DevHub's URL and token; an empty
-// token keeps the saved one. Each agent's own switch is on its Config page.
+// token keeps the saved one, and `useInstallation` forgets both for the DevHub installed with PowerLoom. Each agent's own
+// switch is on its Config page.
 export async function saveDevHubAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const enabled = isEnabled(form);
   const saved = await powerloom.PUT("/api/vaults/{vault}/devhub", {
     params: { path: { vault: await requireVault() } },
-    body: { enabled, url: field(form, "url") || null, token: field(form, "token") || null, buildUnpushedBranches: form.get("buildUnpushedBranches") === "on" },
+    body: { enabled, url: field(form, "url") || null, token: field(form, "token") || null, buildUnpushedBranches: form.get("buildUnpushedBranches") === "on", useInstallation: form.get("useInstallation") === "on" },
   });
   const result = powerloomResult(saved, enabled ? "Saved. Agents with DevHub switched on may start this vault's services on this PC." : "Saved. DevHub is off: no agent starts services for this vault.");
 

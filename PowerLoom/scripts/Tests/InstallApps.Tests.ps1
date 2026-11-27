@@ -77,7 +77,7 @@ Describe 'The checklist' {
         $selection.Names | Should -Be $Expected
     }
 
-    It 'refuses a number that is not on the list' -ForEach @(@{ Answer = '8' }, @{ Answer = '0' }, @{ Answer = '1,x' }, @{ Answer = '99999999999' }) {
+    It 'refuses a number that is not on the list' -ForEach @(@{ Answer = '9' }, @{ Answer = '0' }, @{ Answer = '1,x' }, @{ Answer = '99999999999' }) {
         (Resolve-ChecklistAnswer $Answer $current).Problem | Should -BeLike 'Not on the list*'
     }
 
@@ -94,11 +94,11 @@ Describe 'The checklist' {
         $lines[1] | Should -Match '\[ \] 1  management'
         $lines[2] | Should -Match '\[x\] 2  flow'
         $lines[5] | Should -Match '\[x\] 5  sandbox'
-        $lines.Count | Should -Be 8
+        $lines.Count | Should -Be 9
     }
 
     It 'asks again until the answer is valid' {
-        $script:answers = [Collections.Generic.Queue[string]]::new([string[]]@('9', '5', '2,3'))
+        $script:answers = [Collections.Generic.Queue[string]]::new([string[]]@('10', '5', '2,3'))
         Mock Read-Host { $script:answers.Dequeue() }
         Mock Write-Host {}
 

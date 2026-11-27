@@ -17,7 +17,7 @@ if (ManifestLocation.ValidateOnly(builder.Configuration))
     return;
 }
 
-var valuesFolder = ManifestLocation.ValuesFolder(builder.Configuration) ?? Path.Combine(loaded.Directory, "values");
+var valuesFolder = ManifestLocation.ValuesFolder(builder.Configuration, System.Environment.GetEnvironmentVariable);
 
 builder.AddManifest(
     loaded,

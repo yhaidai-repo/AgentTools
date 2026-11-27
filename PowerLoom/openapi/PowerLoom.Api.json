@@ -11948,6 +11948,10 @@
           "buildUnpushedBranches": {
             "type": "boolean",
             "default": false
+          },
+          "useInstallation": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

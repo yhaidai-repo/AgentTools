@@ -7,7 +7,7 @@
     Files of the project, in <values>/projects/<key> (no secrets):
       manifest.json        runnable services: projects, how to run them
       map.json             per project: config key -> value name, or a call to an app
-    Secret values, outside git (D:/Projects/dev-secrets or $env:DEV_SECRETS_VALUES_DIR), one file per environment:
+    Secret values, outside git in your dev-secrets store folder (DEV_SECRETS_VALUES_DIR), one file per environment:
       values.<env>.json    named values (dev, local, ...); "$extends" lets a file list only what differs
 
     Calls in map.json read the app's link, a named value:

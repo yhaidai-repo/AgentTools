@@ -39,6 +39,7 @@ export type { LocalMongoConnectionSettings } from "./models/LocalMongoConnection
 export type { RepoCommandSettings } from "./models/RepoCommandSettings";
 export type { ReadAzureSettings } from "./models/ReadAzureSettings";
 export type { DevHubSettings } from "./models/DevHubSettings";
+export type { DevHubView } from "./models/DevHubView";
 export type { WebSearchSettings } from "./models/WebSearchSettings";
 export type { SandboxSettings } from "./models/SandboxSettings";
 export type { GitHubSettings } from "./models/GitHubSettings";

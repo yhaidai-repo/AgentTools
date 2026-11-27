@@ -4,7 +4,8 @@
 # the code when it starts. Each vault added here gets the vault review schedule (daily, 06:00 UTC) from Add vault.
 #
 #   pwsh scripts/install.ps1 -Vaults <folder>/<vault>[,<folder>/<other vault>] [-ReposRoot <folder>] [-SkillsPath <folder>]
-#       [-Apps management,flow,config,mcp,sandbox,browser,observability] [-ClaudeToken <token>] [-ConnectCodex]
+#       [-Apps management,flow,config,mcp,sandbox,browser,observability,devhub] [-DevSecretsStore <folder>]
+#       [-AllowStoreInReposRoot] [-AllowDevHubRestart] [-ClaudeToken <token>] [-ConnectCodex]
 #       [-ChatApp claude-desktop|codex-desktop] [-SkipProviders]
 #
 # No path is assumed: every one comes from a parameter or from where this repository was cloned.
@@ -19,6 +20,13 @@
 #   app. Without it a numbered checklist asks, with the current choice marked (an .env from before the choice means every
 #   app). The choice is saved as COMPOSE_PROFILES in .env before the stack starts; run this script again to change it (the
 #   containers of apps you drop are removed, the data stays). An option also gets its .env values (address, generated tokens).
+#   devhub runs on this PC, not in Docker (user decision 2026-11-27): it is built, started and registered as a scheduled
+#   task that starts it hidden at logon, and .env gets its address and token, PowerLoom's default DevHub. Leaving it out
+#   on a later run stops it and removes the task; its dev-secrets store stays. A rerun leaves an unchanged, running
+#   DevHub alone; when it must restart while stacks run, the script asks first (-AllowDevHubRestart: no question).
+# -DevSecretsStore: DevHub's store (secrets and projects, outside git). Default: the store that exists, else the script
+#   asks where to create an empty one, outside the repos folder the containers mount. A store inside that folder needs a
+#   yes (-AllowStoreInReposRoot: no question), since agents can read it there.
 # AI providers are optional here (user request 2026-10-24): once PowerLoom answers, Set-AiProviders.ps1 asks for the
 #   Claude token (-ClaudeToken or $env:CLAUDE_CODE_OAUTH_TOKEN skip the question), offers to connect Codex with a device
 #   code (-ConnectCodex) and the chat app (-ChatApp). Enter skips each; -SkipProviders skips the step. Settings -> AI
@@ -28,6 +36,9 @@ param(
     [string]$ReposRoot,
     [string]$SkillsPath,
     [string[]]$Apps,
+    [string]$DevSecretsStore,
+    [switch]$AllowStoreInReposRoot,
+    [switch]$AllowDevHubRestart,
     [string]$ClaudeToken,
     [switch]$ConnectCodex,
     [ValidateSet("claude-desktop", "codex-desktop")][string]$ChatApp,
@@ -37,6 +48,7 @@ param(
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "Deployment.Apps.ps1")
 . (Join-Path $PSScriptRoot "Deployment.AppContainers.ps1")
+. (Join-Path $PSScriptRoot "Deployment.DevHub.ps1")
 
 $PowerLoomRoot = Split-Path -Parent $PSScriptRoot
 $AgentToolsRoot = Split-Path -Parent $PowerLoomRoot
@@ -264,6 +276,8 @@ function Select-Apps {
 
     Save-AppChoice $names
     Write-Host "Installing: $($names -join ', ')."
+
+    return $names
 }
 
 function Stop-UninstalledApps {
@@ -331,7 +345,7 @@ function Start-Stack {
 }
 
 # The API migrates the database at start; vaults can be added once it answers.
-function Wait-Api([string]$api) {
+function Wait-Api([string]$api, [string]$failure = "PowerLoom's API didn't answer at $api/health; see docker compose logs powerloom.") {
     $attempt = 0
 
     do {
@@ -344,7 +358,7 @@ function Wait-Api([string]$api) {
         Start-Sleep -Seconds 5
     } while ($attempt -lt $HealthAttempts)
 
-    throw "PowerLoom's API didn't answer at $api/health; see docker compose logs powerloom."
+    throw $failure
 }
 
 function Test-Api([string]$api) {
@@ -448,6 +462,17 @@ function Show-OptionSteps([string[]]$installed) {
     if ("browser" -in $installed) {
         Write-Host "  Browser: switch it on per vault (README: Browser for agents)."
     }
+
+    if ("devhub" -in $installed) {
+        Show-DevHubSteps
+    }
+}
+
+function Show-DevHubSteps {
+    $port = ([uri](Read-EnvValue "DEVHUB_URL")).Port
+
+    Write-Host "  DevHub: http://127.0.0.1:$port. Add a project: $(Read-EnvValue 'DEVHUB_STORE')/projects/<key>/manifest.json, then restart DevHub."
+    Write-Host "          Agents still need their DevHub switch (Configuration -> per agent)."
 }
 
 function Show-ConfigurationSteps([string[]]$installed) {
@@ -480,7 +505,8 @@ New-EnvFile
 Initialize-ServiceToken $EnvFile
 & (Join-Path $PSScriptRoot 'Set-DesktopChatHistory.ps1')
 Assert-VaultsRoot
-Select-Apps
+$ChosenApps = Select-Apps
+Set-DevHubInstallation -Names $ChosenApps -EnvFile $EnvFile -RequestedStore $DevSecretsStore -RepoRoot $AgentToolsRoot -StoreInReposRootAllowed $AllowStoreInReposRoot -RestartAllowed $AllowDevHubRestart
 New-HostFolders
 New-ExternalVolumes
 Stop-UninstalledApps

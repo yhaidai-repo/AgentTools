@@ -31,7 +31,7 @@ $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/StaleArtefacts.Selection.ps1"
 
 if (-not $Repos) {
-    $Repos = Get-CleanupRepos $ValuesDir
+    $Repos = Get-CleanupRepos (Get-ValuesDir)
 }
 
 $now = [datetime]::UtcNow
@@ -109,7 +109,7 @@ function Remove-WorktreeCandidate([object] $Candidate) {
     git -C $repo worktree prune
 }
 
-$logs = Get-StaleLogs $StackDir $now $LogDays
+$logs = Get-StaleLogs (Get-StackDir) $now $LogDays
 $recordings = Get-StaleRecordings $recordingsDir $meetingsInbox $now $RecordingDays $UntouchedRecordingDays
 $worktrees = Select-Worktrees @($Repos | ForEach-Object { Get-WorktreeState (Join-Path $ReposRoot $_) }) $now $WorktreeClosedDays
 $scratch = Get-StaleScratch $scratchRoot $now $ScratchDays

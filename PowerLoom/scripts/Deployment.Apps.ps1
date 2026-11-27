@@ -1,11 +1,13 @@
 # The apps PowerLoom installs (user decision 2026-11-08), shared by install.ps1 and deploy-web.ps1. The API, the database and
 # the agent-runner are always installed. Each app is a compose profile (and a service); the optional extras are profiles
 # too. The choice is COMPOSE_PROFILES in .env. An .env from before the choice names no app, which means every app.
+# A host choice runs on this PC instead of in Docker: no profile, installed while .env marks it so.
 
 # Kind app: a profile and the service it starts (UrlVariable: the .env variable holding its address for the other apps' links;
 # set but empty = not installed, unset = the local address). Kind option: a profile that also needs .env values (Address is
 # what AddressVariable holds when it is on, Secrets are generated; Services are the ones it starts that the deploy recreates with the
-# runner, in that order, and Build the one built from its own Dockerfile: Deployment.OptionServices.ps1).
+# runner, in that order, and Build the one built from its own Dockerfile: Deployment.OptionServices.ps1). Kind host:
+# installed on this PC (Deployment.DevHub.ps1); MarkerVariable is true while it is.
 function Get-InstallChoices {
     return @(
         [pscustomobject]@{ Name = 'management'; Kind = 'app'; Path = ''; Service = 'web'; UrlVariable = 'WEB_URL'; PortVariable = 'WEB_PORT'; DefaultPort = 3100; Title = 'Management: dashboard, backlog, tasks, reviews, agents' }
@@ -15,6 +17,7 @@ function Get-InstallChoices {
         [pscustomobject]@{ Name = 'sandbox'; Kind = 'option'; Services = @('sandbox-egress', 'sandbox'); AddressVariable = 'SANDBOX_URL'; Address = 'http://sandbox:3300'; Secrets = @('SANDBOX_TOKEN', 'SANDBOX_PROXY_SECRET'); Title = 'Sandbox: coding runs build and test in isolated containers' }
         [pscustomobject]@{ Name = 'browser'; Kind = 'option'; Services = @('browser-egress', 'browser'); Build = 'browser'; AddressVariable = 'BROWSER_URL'; Address = 'http://browser:3400'; Secrets = @('BROWSER_TOKEN', 'BROWSER_PROXY_SECRET'); Title = 'Browser: a recorded headless browser for agents' }
         [pscustomobject]@{ Name = 'observability'; Kind = 'option'; AddressVariable = 'OTEL_EXPORTER_OTLP_ENDPOINT'; Address = 'http://telemetry:4317'; Secrets = @(); Title = 'Observability: logs, metrics and traces in the Aspire Dashboard' }
+        [pscustomobject]@{ Name = 'devhub'; Kind = 'host'; MarkerVariable = 'DEVHUB_INSTALLED'; Title = 'DevHub: agents run local app stacks, on this PC (starts at logon)' }
     )
 }
 
@@ -117,17 +120,25 @@ function Add-LegacyAppProfiles([string]$Text) {
     return Set-EnvLine $Text "COMPOSE_PROFILES" ((@(Get-ChoiceNames 'app') + $profiles) -join ",")
 }
 
-# What the .env installs: the apps and options of COMPOSE_PROFILES, in the checklist's order.
+# What the .env installs: the apps and options of COMPOSE_PROFILES and the host choices, in the checklist's order.
 function Get-InstalledChoices([string]$Text) {
-    $profiles = Get-ProfileList (Add-LegacyAppProfiles $Text)
+    $profiles = @(Get-ProfileList (Add-LegacyAppProfiles $Text) | Where-Object { $_ -notin (Get-ChoiceNames 'host') })
+    $installed = $profiles + @(Get-InstalledHostChoices $Text)
 
-    return @(Get-ChoiceNames | Where-Object { $_ -in $profiles })
+    return @(Get-ChoiceNames | Where-Object { $_ -in $installed })
+}
+
+function Get-InstalledHostChoices([string]$Text) {
+    $hosts = Get-InstallChoices | Where-Object { $_.Kind -eq 'host' }
+
+    return @($hosts | Where-Object { (Get-EnvLineValue $Text $_.MarkerVariable) -eq 'true' } | ForEach-Object { $_.Name })
 }
 
 # The chosen names first, then the profiles the installer doesn't know (kept as they are).
 function Set-ChosenProfiles([string]$Text, [string[]]$Names) {
     $others = @(Get-ProfileList $Text | Where-Object { $_ -notin (Get-ChoiceNames) })
-    $profiles = @(Get-ChoiceNames | Where-Object { $_ -in $Names }) + $others
+    $chosen = @(Get-ChoiceNames | Where-Object { $_ -in $Names -and $_ -notin (Get-ChoiceNames 'host') })
+    $profiles = $chosen + $others
 
     return Set-EnvLine $Text "COMPOSE_PROFILES" ($profiles -join ",")
 }

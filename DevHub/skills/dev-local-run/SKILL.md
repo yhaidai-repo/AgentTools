@@ -1,13 +1,14 @@
 ---
 name: dev-local-run
-description: Configure the services of a project for a local run on this machine, or run them, with the DevHub tool (D:/Projects/AgentTools/DevHub, project files and values in D:/Projects/dev-secrets). Writes the services' .NET user secrets and routes their calls to the other services run locally and to remote dev instances for everything else. Use when the user asks to configure, prepare, set up or start a project or service for local run or debugging, to run several services locally together, to point one service at a local or remote instance of another, to switch to local or remote infrastructure, or to add a secret, key, project or service to the store.
+description: Configure the services of a project for a local run on this machine, or run them, with the DevHub tool (D:/Projects/AgentTools/DevHub, project files and values in your dev-secrets store folder, DEV_SECRETS_VALUES_DIR). Writes the services' .NET user secrets and routes their calls to the other services run locally and to remote dev instances for everything else. Use when the user asks to configure, prepare, set up or start a project or service for local run or debugging, to run several services locally together, to point one service at a local or remote instance of another, to switch to local or remote infrastructure, or to add a secret, key, project or service to the store.
 ---
 
 # Configure a local run
 
 Tool: `D:/Projects/AgentTools/DevHub` (scripts, hooks, the AppHost, `README.md`; in the AgentTools git repo, no secrets).
-Project folder: `D:/Projects/dev-secrets/projects/<key>/`: `manifest.json` (the services: what each starts, ports, readiness, dependencies, hooks), `map.json` (config key → value name, or a call to a service) and the project's own notes `dev-local-run.md`. Scripts take the project from `DEV_SECRETS_PROJECT`, or the only folder there.
-Values: `D:/Projects/dev-secrets/values.*.json` (outside git; never copy them into AgentTools). Read the tool's `README.md` when something here is not enough.
+Store: your dev-secrets store folder (`DEV_SECRETS_VALUES_DIR`, written `<store>` below). When it is not set, say so and stop: never guess a folder.
+Project folder: `<store>/projects/<key>/`: `manifest.json` (the services: what each starts, ports, readiness, dependencies, hooks), `map.json` (config key → value name, or a call to a service) and the project's own notes `dev-local-run.md`. Scripts take the project from `DEV_SECRETS_PROJECT`, or the only folder there.
+Values: `<store>/values.*.json` (outside git; never copy them into AgentTools). Read the tool's `README.md` when something here is not enough.
 Never print, copy into chat or commit a secret value. Show key names, value names, hosts only.
 
 **Read the project's `dev-local-run.md` first**: it names the services, their local URLs, how requests map to them and the project's setup traps.
@@ -35,8 +36,8 @@ If the script reports problems, it wrote nothing: fix the store (step 4) or tell
 When the services must actually run (a test, a check, "start X and Y"), run the project's AppHost with its manifest (the engine DevHub uses). A shell call may start a new process, so run the `DEVHUB_*` lines and `aspire start` in one call:
 
 ```powershell
-$env:DEVHUB_MANIFEST   = "D:/Projects/dev-secrets/projects/<key>/manifest.json"
-$env:DEVHUB_VALUES_DIR = "D:/Projects/dev-secrets"
+$env:DEVHUB_MANIFEST   = "$env:DEV_SECRETS_VALUES_DIR/projects/<key>/manifest.json"
+$env:DEVHUB_VALUES_DIR = $env:DEV_SECRETS_VALUES_DIR
 aspire start --apphost D:/Projects/AgentTools/DevHub/DevHub.AppHost --non-interactive --nologo
 ```
 
@@ -75,7 +76,7 @@ Tell the user, in a few lines:
 
 ## 4. Change the store
 
-- New secret: add the value to `D:/Projects/dev-secrets/values.dev.json` (and `values.local.json` when it differs locally), then `"<config key>": "<value name>"` under the project in `map.json`.
+- New secret: add the value to `<store>/values.dev.json` (and `values.local.json` when it differs locally), then `"<config key>": "<value name>"` under the project in `map.json`.
 - New call to another service: map its URL and key settings to `@<service>.url` and `@<service>.key`; the links `<service>-url` / `-key` live in `values.local.json` (local) and `values.dev.json` (dev).
 - New project: needs a `UserSecretsId` (in the project, else add a conditional block to `D:/Projects/Directory.Build.props`; never edit the tracked `.csproj` for this), an entry in `map.json` (`<repo>/<path to csproj>`) and in the service's `configProjects` in `manifest.json`.
 - New service: add a resource to `manifest.json` (`type` dotnet, `repo`, `path`, `launchProfile`, `configProjects`, `health`; see `DevHub.AppHost/README.md`); its links go to `values.local.json` (`<service>-url`, `<service>-key` when its launch settings or AppHost need one) and `values.dev.json`.

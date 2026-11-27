@@ -32,8 +32,8 @@ function Read-RequestedWorkers() {
 }
 
 function Save-RestoreState([hashtable] $Prepared) {
-    New-Item -ItemType Directory -Force -Path $StackDir | Out-Null
-    $Prepared | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $StackDir "worker-config-$Resource.json") -Encoding utf8NoBOM
+    New-Item -ItemType Directory -Force -Path (Get-StackDir) | Out-Null
+    $Prepared | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path (Get-StackDir) "worker-config-$Resource.json") -Encoding utf8NoBOM
 }
 
 $prepared = Prepare-WorkerConfigs $Project $LaunchProfile (Read-RequestedWorkers)

@@ -49,6 +49,11 @@ public sealed partial class ConfigEditor(DevSecretsFiles files, ScriptCheck chec
 
     private async Task<HubResult> ChangeLockedAsync(Func<JsonObject, JsonObject, HubResult?> change, CancellationToken cancellationToken)
     {
+        if (!files.HasProject)
+        {
+            return HubResult.Conflict(options.Value.NoProjectYet);
+        }
+
         if (files.CommentsRefusal() is { } commentsRefusal)
         {
             return HubResult.Conflict(commentsRefusal);

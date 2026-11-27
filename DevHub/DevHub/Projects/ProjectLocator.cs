@@ -11,7 +11,8 @@ public sealed partial class ProjectLocator(IOptions<DevHubOptions> options, Stac
 {
     private const string ProjectsFolder = "projects";
 
-    public string DefaultKey => Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.Value.ProjectDir))).ToLowerInvariant();
+    // Empty while there is no default project.
+    public string DefaultKey => options.Value.HasProject ? Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.Value.ProjectDir))).ToLowerInvariant() : "";
 
     // Every project there is: the default one and the folders of <values>/projects with a manifest.
     public IEnumerable<string> Keys()
@@ -21,19 +22,30 @@ public sealed partial class ProjectLocator(IOptions<DevHubOptions> options, Stac
             ? Directory.GetDirectories(projects).Select(folder => Path.GetFileName(folder)).Where(IsProject)
             : [];
 
-        return others.Select(key => key.ToLowerInvariant()).Prepend(DefaultKey).Distinct();
+        var keys = others.Select(key => key.ToLowerInvariant());
+
+        return options.Value.HasProject ? keys.Prepend(DefaultKey).Distinct() : keys;
     }
 
     public HubResult<ProjectContext> Find(string? project)
     {
         if (string.IsNullOrWhiteSpace(project) || string.Equals(project, DefaultKey, StringComparison.OrdinalIgnoreCase))
-            return HubResult<ProjectContext>.Ok(new ProjectContext(DefaultKey, options.Value.ProjectDir, folders.StackDir));
+            return FindDefault();
 
         // The key becomes part of folder paths.
         if (!ProjectKey().IsMatch(project))
             return HubResult<ProjectContext>.From(HubResult.Invalid($"Invalid project: {project}"));
 
         return FindOther(project.ToLowerInvariant());
+    }
+
+    // A conflict, not "not found": a caller asking for a branch or a log reads 404 as "that one doesn't exist".
+    private HubResult<ProjectContext> FindDefault()
+    {
+        if (!options.Value.HasProject)
+            return HubResult<ProjectContext>.From(HubResult.Conflict(options.Value.NoProjectYet));
+
+        return HubResult<ProjectContext>.Ok(new ProjectContext(DefaultKey, options.Value.ProjectDir, folders.StackDir));
     }
 
     private HubResult<ProjectContext> FindOther(string key)

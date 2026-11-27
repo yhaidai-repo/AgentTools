@@ -13,7 +13,7 @@ $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/../DevSecrets.Common.ps1"
 . "$PSScriptRoot/../LocalStack.WorkerConfig.ps1"
 
-$statePath = Join-Path $StackDir "worker-config-$Resource.json"
+$statePath = Join-Path (Get-StackDir) "worker-config-$Resource.json"
 
 if (-not (Test-Path -LiteralPath $statePath)) {
     Write-Host "No worker configuration to restore for $Resource."

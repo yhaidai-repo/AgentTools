@@ -20,7 +20,7 @@ dotnet run --project DevHub/DevHub.AppHost --no-build -- --manifest <file> --val
 |---|---|
 | `--manifest`, `DEVHUB_MANIFEST` | The manifest file. |
 | `--values-env`, `DEVHUB_ENV` | The values environment (`values.<name>.json`); else the manifest's `defaultEnvironment`, else `local`. |
-| `--values-dir`, `DEVHUB_VALUES_DIR` | The folder of the values files (outside every repo). |
+| `--values-dir`, `DEVHUB_VALUES_DIR`, `DEV_SECRETS_VALUES_DIR` | The folder of the values files (outside every repo): your dev-secrets store. No default; without it the AppHost refuses to start. |
 | `--config`, `DEVHUB_CONFIG` | A JSON file with one object per resource: `{"host": {"workers": {...}, "environment": {"NAME": "value"}}}`. `environment` joins the resource's environment; hooks get the object as `DEVHUB_RESOURCE_CONFIG`. |
 | `--tool-dir`, `DEVHUB_TOOL_DIR` | The folder `{toolDir}` stands for in hooks and mounts (default: the folder above this project). |
 | `--repos`, `DEVHUB_REPOS` | A JSON object of repo name to folder that replaces the manifest's for this run (`{"orders": "D:/orders-wt/feature/x"}`). A repo the project doesn't have is refused. |

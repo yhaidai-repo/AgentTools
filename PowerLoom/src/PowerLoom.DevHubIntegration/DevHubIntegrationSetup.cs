@@ -11,6 +11,7 @@ public static class DevHubIntegrationSetup
 {
     public static WebApplicationBuilder AddDevHubIntegration(this WebApplicationBuilder builder)
     {
+        builder.Services.AddOptions<DevHubInstallationOptions>().BindConfiguration(DevHubInstallationOptions.Section);
         builder.Services.AddScoped<DevHubSettingsStore>();
         builder.Services.AddScoped<DevHubConnection>();
         builder.Services.AddSingleton<IDevHubTester, RunnerDevHubTester>();

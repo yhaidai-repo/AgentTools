@@ -1,4 +1,4 @@
-import { readDevHubSettings } from "@powerloom/core";
+import { readDevHubView } from "@powerloom/core";
 import { DevHubForm } from "@/app/settings/DevHubForm";
 import { NoVault } from "@/components/NoVault";
 import { currentVault } from "@/lib/currentVault";
@@ -14,7 +14,5 @@ export default async function DevHubPage() {
     return <NoVault title="DevHub" />;
   }
 
-  const devHub = await readDevHubSettings(getDb(), current);
-
-  return <DevHubForm key={`stack-${current}`} values={{ enabled: devHub.enabled, url: devHub.url, hasToken: devHub.token.length > 0, buildUnpushedBranches: devHub.buildUnpushedBranches }} />;
+  return <DevHubForm key={`stack-${current}`} values={await readDevHubView(getDb(), current)} />;
 }
