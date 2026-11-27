@@ -36,7 +36,7 @@ function withoutGrant(agent: AgentDefinition): AgentDefinition {
 
 function toolsetOf(agent: AgentDefinition, data: object = {}): AgentToolset {
   const db = { execute: async () => ({ rows: [] }) };
-  const context = { agent, deps: { ado: null, powerloomUrl: "http://powerloom.test", docsVaultName: "docs", vaultRoot: "D:/vault/backlog", docsRoot: "D:/vault/docs", db, outside: {}, skillFolders: async () => [] }, skills: { tools: [] } } as unknown as TaskContext;
+  const context = { agent, deps: { ado: null, powerloomUrl: "http://powerloom.test", docsVaultName: "docs", vaultRoot: "D:/vault/backlog", docsRoot: "D:/vault/docs", db, outside: {}, skillFolders: async () => [] }, skills: { tools: [], skills: [] } } as unknown as TaskContext;
   const task = { id: "RT-001", kind: "refinement", pbiId: 7, vault: "work", data } as ItemRow;
   const input = { repos: noRepos(), writers: [], depth: 1 };
 
