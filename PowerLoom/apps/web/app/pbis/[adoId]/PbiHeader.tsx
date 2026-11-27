@@ -1,5 +1,5 @@
 import { readAdoSettings, workItemUrl } from "@powerloom/core";
-import { InFlowTags, PbiFact } from "@powerloom/ui";
+import { InFlowTags, PbiFact, PlannedDates } from "@powerloom/ui";
 import Link from "next/link";
 import { AdoTag } from "@/components/AdoTag";
 import { ContinueChat } from "@/components/ContinueChat";
@@ -44,6 +44,7 @@ export async function PbiHeader({ detail, stations, changedAt }: { detail: PbiDe
         </div>
       </div>
       <Facts detail={detail} changedAt={changedAt} />
+      <PlannedDates plan={detail.planned} />
       <Stats detail={detail} />
       {running && <RunningStrip run={running} itemHref={`/pbis/${pbi.adoId}/items/${running.itemId}`} />}
       <PipelineMetro stations={stations} status={pbi.pipelineStatus} running={running !== null} />

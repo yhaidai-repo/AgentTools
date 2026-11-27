@@ -505,3 +505,6 @@ export type { GuideGateStep } from "./demonstrations/models/GuideGateStep";
 export * from "./demonstrations/zip";
 export * from "./demonstrations/markdown";
 export { obsidianDocsLink, obsidianLink, vaultHostPath, vaultsHostRoot } from "./obsidian";
+export { readPbiPlan, readTaskPlan } from "./savedSchedule/itemPlan";
+export type { ItemPlan } from "./models/ItemPlan";
+export type { PlannedDates } from "./models/PlannedDates";
