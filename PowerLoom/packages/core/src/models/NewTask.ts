@@ -12,6 +12,8 @@ export interface NewTask {
   repos: string[];
   /** What the run may create and whether it waits for approval (`data.runConfig`); left out: the defaults. */
   runConfig?: RunConfigInput | null;
+  /** The task's place in the dispatch order, 1 (highest) to 5; left out: none. */
+  priority?: number | null;
   /** The model its runs use instead of the agent's (`data.runModel`, a catalog model); left out: the agent's. */
   model?: string | null;
   /** The effort with `model`; left out: the agent's own on the same provider. */

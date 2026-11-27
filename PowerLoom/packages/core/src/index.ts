@@ -323,6 +323,7 @@ export type { CloseItemInput } from "./models/CloseItemInput";
 export { rerunTaskAction } from "./actions/rerunTaskAction";
 export { stopTaskAction } from "./actions/stopTaskAction";
 export { editTaskAction } from "./actions/editTaskAction";
+export { setTaskPriorityAction } from "./actions/setTaskPriorityAction";
 export { removeTaskDependencyAction } from "./actions/removeTaskDependencyAction";
 export { answerReviewCommentAction } from "./actions/answerReviewCommentAction";
 export { createWwwRecordAction } from "./actions/createWwwRecordAction";

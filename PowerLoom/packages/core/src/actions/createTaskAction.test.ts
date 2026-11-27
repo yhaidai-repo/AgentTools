@@ -72,6 +72,33 @@ describe("task_create with a run config", () => {
   });
 });
 
+describe("task_create with a priority", () => {
+  const plain = { vault: "work", type: "planning", title: "Plan the export", description: "As CSV" };
+
+  it("sends the priority the caller sets and none otherwise", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const context = recordingContext(sent as never);
+
+    await runAction(createTaskAction, context, { ...plain, priority: 1 });
+    await runAction(createTaskAction, context, plain);
+
+    assert.deepEqual(sent.map((task) => task.priority), [1, null]);
+  });
+
+  it("refuses a priority outside 1 to 5 and one on a schedule, creating nothing", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const context = recordingContext(sent as never);
+
+    const tooHigh = await runAction(createTaskAction, context, { ...plain, priority: 0 });
+    const tooLow = await runAction(createTaskAction, context, { ...plain, priority: 6 });
+    const scheduled = await runAction(createTaskAction, context, { ...plain, priority: 2, cron: "0 7 * * 1" });
+
+    assert.deepEqual([tooHigh.ok, tooLow.ok, scheduled.ok], [false, false, false]);
+    assert.match(scheduled.ok ? "" : scheduled.error, /priority belongs to a task created now/);
+    assert.equal(sent.length, 0);
+  });
+});
+
 describe("a task's text without acceptance criteria", () => {
   const plain = { vault: "work", type: "planning", title: "Plan the export", description: "As CSV" };
 

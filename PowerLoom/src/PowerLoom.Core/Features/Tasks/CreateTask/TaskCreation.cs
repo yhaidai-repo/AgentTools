@@ -70,7 +70,7 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
 
         var id = await NextIdAsync(task, type, cancellation);
 
-        db.LocalItems.Add(new LocalItem { Id = id, Kind = type.Kind, PbiId = task.PbiId, Vault = task.Vault, Title = task.Title.Trim(), Status = StatusOf(task), Assignee = AssigneeOf(task), Body = task.Description.Trim(), Data = DataOf(task, type), HeldBy = HeldByOf(task) });
+        db.LocalItems.Add(new LocalItem { Id = id, Kind = type.Kind, PbiId = task.PbiId, Vault = task.Vault, Title = task.Title.Trim(), Status = StatusOf(task), Assignee = AssigneeOf(task), Body = task.Description.Trim(), Data = DataOf(task, type), HeldBy = HeldByOf(task), Priority = (short?)task.Priority });
         await db.SaveChangesAsync(cancellation);
 
         return Outcome<CreatedTask>.Success(new CreatedTask(id, task.PbiId));
@@ -122,6 +122,7 @@ public sealed class TaskCreation(PowerLoomDbContext db, CustomTaskTypes customTy
         return LengthProblem("Title", task.Title, TitleMax)
             ?? LengthProblem("Description", task.Description, TextMaxOf(type.Kind))
             ?? RunConfigProblem(task)
+            ?? TaskPriorities.ProblemOf(task.Priority)
             ?? PbiProblem(task, type);
     }
 

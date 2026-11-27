@@ -11,7 +11,7 @@ public partial class LocalItemConfiguration : IEntityTypeConfiguration<LocalItem
     {
         entity.HasKey(e => e.Id).HasName("local_item_pkey");
 
-        entity.ToTable("local_item");
+        entity.ToTable("local_item", table => table.HasCheckConstraint("local_item_priority_ck", "priority >= 1 AND priority <= 5"));
 
         entity.HasIndex(e => new { e.Kind, e.Status }, "local_item_kind_status_idx");
 
@@ -41,6 +41,7 @@ public partial class LocalItemConfiguration : IEntityTypeConfiguration<LocalItem
             .HasColumnName("held_by");
         entity.Property(e => e.ParentId).HasColumnName("parent_id");
         entity.Property(e => e.PbiId).HasColumnName("pbi_id");
+        entity.Property(e => e.Priority).HasColumnName("priority");
         entity.Property(e => e.Resolution).HasColumnName("resolution");
         entity.Property(e => e.StartOver)
             .HasDefaultValue(false)

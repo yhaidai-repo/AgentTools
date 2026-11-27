@@ -11,11 +11,11 @@ import { loadAgentLabel } from "@/lib/agents";
 import { currentVault } from "@/lib/currentVault";
 import { loadItemPage, loadResult } from "@/lib/itemPage";
 import { taskHrefs } from "@/lib/taskHrefs";
-import { attachTaskFiles, closeItem, editTaskAction, saveTaskNotes, submitFindingAction } from "../actions";
+import { attachTaskFiles, closeItem, editTaskAction, saveTaskNotes, setTaskPriority, submitFindingAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
-const ACTIONS: ItemActions = { close: closeItem, edit: editTaskAction, saveNotes: saveTaskNotes, attach: attachTaskFiles, submitFinding: submitFindingAction };
+const ACTIONS: ItemActions = { close: closeItem, edit: editTaskAction, setPriority: setTaskPriority, saveNotes: saveTaskNotes, attach: attachTaskFiles, submitFinding: submitFindingAction };
 
 const PARTS: ItemParts = { RerunButton: RerunTaskButton, CancelButton: CancelTaskButton, DeleteButton: DeleteItemButton, accept: ACCEPT_ANY_FILE };
 

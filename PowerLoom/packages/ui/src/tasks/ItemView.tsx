@@ -2,7 +2,7 @@ import type { AgentResult } from "@powerloom/core/src/models/AgentResult";
 import type { FindingData } from "@powerloom/core/src/models/FindingData";
 import { attachmentRef } from "@powerloom/core/src/attachmentIds";
 import { showsHandoff } from "@powerloom/core/src/tasks/showsHandoff";
-import { isEditableTask } from "@powerloom/core/src/rerunTask";
+import { isEditableTask, takesPriority } from "@powerloom/core/src/rerunTask";
 import { isHumanTaskData } from "@powerloom/core/src/humanTasks";
 import { formOf } from "@powerloom/core/src/answerForms/formOf";
 import { hasOwnForm } from "../lib/hasOwnForm";
@@ -25,6 +25,7 @@ import { ItemContent } from "./ItemContent";
 import { ItemHeader } from "./ItemHeader";
 import { TaskEstimateSection } from "./TaskEstimateSection";
 import { TaskNotesForm } from "./TaskNotesForm";
+import { TaskPriorityForm } from "./TaskPriorityForm";
 import { TaskResultSets } from "./TaskResultSets";
 import { HrefLink } from "../components/HrefLink";
 
@@ -53,6 +54,7 @@ export function ItemView({ page, chosen, hrefs, actions, parts, loadResult }: It
       <ItemHeader page={page} hrefs={hrefs} parts={parts} />
       {item.status === "deleted" && <p className="result-error">Deleted: hidden everywhere; agents won&apos;t create it again.</p>}
       <EditTask item={item} hrefs={hrefs} action={actions.edit} />
+      <TaskPriority item={item} hrefs={hrefs} action={actions.setPriority} />
       {showsHandoff(item) && <HandoffSection text={page.handoff} hrefs={hrefs} />}
       <ItemContent item={item} hrefs={hrefs} editable={isEditableTask(item)} />
       <TaskNotes item={item} hrefs={hrefs} action={actions.saveNotes} />
@@ -76,6 +78,14 @@ function EditTask({ item, hrefs, action }: { item: Item; hrefs: TaskHrefs; actio
   }
 
   return <EditTaskForm action={action} adoId={item.pbiId} itemId={item.id} path={hrefs.task(item)} text={{ title: item.title, description: item.body ?? "" }} />;
+}
+
+function TaskPriority({ item, hrefs, action }: { item: Item; hrefs: TaskHrefs; action: ItemActions["setPriority"] }) {
+  if (!takesPriority(item)) {
+    return null;
+  }
+
+  return <TaskPriorityForm action={action} adoId={item.pbiId} itemId={item.id} path={hrefs.task(item)} priority={item.priority} />;
 }
 
 // A test task's own notes (user decision 2026-10-21): editable at any time, read by the agent on every run.

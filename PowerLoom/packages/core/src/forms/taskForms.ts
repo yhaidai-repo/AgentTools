@@ -1,6 +1,7 @@
 import { editTaskAction } from "../actions/editTaskAction";
 import { runAction } from "../actions/runAction";
 import { saveTaskNotesAction } from "../actions/saveTaskNotesAction";
+import { setTaskPriorityAction } from "../actions/setTaskPriorityAction";
 import type { ActionMessage } from "../models/ActionMessage";
 import type { ActionContext } from "../models/ActionContext";
 import { formAdoId, formText, readUploads } from "./formFields";
@@ -29,6 +30,18 @@ export async function editTaskFromForm(context: ActionContext, form: FormData): 
   });
 
   return edited.ok ? { ok: true, message: "Saved. Re-run the task for an agent to work on the new text." } : { ok: false, message: edited.error };
+}
+
+// The priority select on an agent task's page; "None" clears it.
+export async function setTaskPriorityFromForm(context: ActionContext, form: FormData): Promise<ActionMessage> {
+  const chosen = formText(form, "priority");
+  const saved = await runAction(setTaskPriorityAction, context, { itemId: String(form.get("itemId") ?? ""), priority: chosen ? Number(chosen) : null });
+
+  if (!saved.ok) {
+    return { ok: false, message: saved.error };
+  }
+
+  return { ok: true, message: saved.value.priority === null ? "Priority cleared." : `Priority ${saved.value.priority} saved.` };
 }
 
 // A test task's own notes (user decision 2026-10-21): the Autotest agent reads them on every run. `loaded` is what the

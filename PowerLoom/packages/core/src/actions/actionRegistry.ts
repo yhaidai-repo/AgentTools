@@ -29,6 +29,7 @@ import { reportBugAction } from "./reportBugAction";
 import { rerunTaskAction } from "./rerunTaskAction";
 import { stopTaskAction } from "./stopTaskAction";
 import { editTaskAction } from "./editTaskAction";
+import { setTaskPriorityAction } from "./setTaskPriorityAction";
 import { removeTaskDependencyAction } from "./removeTaskDependencyAction";
 import { savePbiReposAction } from "./savePbiReposAction";
 import { updatePbiAction } from "./updatePbiAction";
@@ -157,6 +158,7 @@ export const ACTIONS: readonly Action<any, any>[] = [
   rerunTaskAction,
   stopTaskAction,
   editTaskAction,
+  setTaskPriorityAction,
   removeTaskDependencyAction,
   answerReviewCommentAction,
   createWwwRecordAction,

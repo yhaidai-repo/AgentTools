@@ -56,6 +56,7 @@ export const BUILT_IN_ACCESS: Readonly<Record<string, BuiltInAccess>> = {
   "task.rerun": BY_ITEM,
   "task.stop": BY_ITEM,
   "task.edit": BY_ITEM,
+  "task.setPriority": BY_ITEM,
   "task.removeDependency": BY_ITEM,
   "item.close": BY_ITEM,
   "item.delete": BY_ITEM,

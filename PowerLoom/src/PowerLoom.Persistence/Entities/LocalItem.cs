@@ -43,6 +43,8 @@ public partial class LocalItem
 
     public bool StartOver { get; set; }
 
+    public short? Priority { get; set; }
+
     public string Vault { get; set; } = null!;
 
     public string Kind { get; set; } = null!;

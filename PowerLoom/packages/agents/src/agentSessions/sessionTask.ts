@@ -18,6 +18,7 @@ export function sessionTask(origin: SessionOrigin, worker: string, message: stri
     parentId: null,
     title: `Agent session with ${origin.askerLabel}`,
     status: "in-progress",
+    priority: null,
     assignee: `agent:${worker}`,
     body: message,
     data: null,

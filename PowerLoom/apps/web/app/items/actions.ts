@@ -1,6 +1,6 @@
 "use server";
 
-import { attachTaskFilesFromForm, closeItemAction, closeItemFromForm, deleteItemAction, editTaskFromForm, formAdoId, rerunTaskAction, saveTaskNotesFromForm, stopTaskAction, submitFindingFromForm } from "@powerloom/core";
+import { attachTaskFilesFromForm, closeItemAction, closeItemFromForm, deleteItemAction, editTaskFromForm, formAdoId, rerunTaskAction, saveTaskNotesFromForm, setTaskPriorityFromForm, stopTaskAction, submitFindingFromForm } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { afterItemChange } from "@/lib/afterItemChange";
@@ -104,6 +104,18 @@ export async function editTaskAction(_previous: ActionResult | null, form: FormD
   }
 
   return edited;
+}
+
+// The priority select on an agent task's page.
+export async function setTaskPriority(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const saved = await setTaskPriorityFromForm(webActionContext(), form);
+
+  if (saved.ok) {
+    revalidateItemPages(formAdoId(form));
+    revalidatePath(String(form.get("path") ?? "/tasks"));
+  }
+
+  return saved;
 }
 
 // A test task's own notes (user decision 2026-10-21): the Autotest agent reads them on every run. `loaded` is what the

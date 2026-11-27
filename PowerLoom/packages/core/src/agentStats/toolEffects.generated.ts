@@ -275,6 +275,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolHints>> = {
   "task_list": { readOnly: true },
   "task_removeDependency": { readOnly: false },
   "task_rerun": { readOnly: false },
+  "task_setPriority": { readOnly: false },
   "task_stop": { readOnly: false },
   "telemetry_logs": { readOnly: true },
   "testcase_list": { readOnly: true },

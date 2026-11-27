@@ -4,7 +4,7 @@ export { answersFromForm } from "./humanTaskAnswers";
 export { NEW_TASK_VALUES, filesNotAttachedMessage, formApproval, newTaskFromForm, submittedTaskValues } from "./newTaskForm";
 export { agentModelByType } from "./agentModelByType";
 export { modelPickerOf } from "./modelPicker";
-export { attachTaskFilesFromForm, editTaskFromForm, saveTaskNotesFromForm } from "./taskForms";
+export { attachTaskFilesFromForm, editTaskFromForm, saveTaskNotesFromForm, setTaskPriorityFromForm } from "./taskForms";
 export { actOnSelectedTasksFromForm } from "./taskListForm";
 export { uploadTaskFiles } from "./uploadTaskFiles";
 export { uploadsProblem } from "./uploadsProblem";

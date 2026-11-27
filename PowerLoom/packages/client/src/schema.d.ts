@@ -256,6 +256,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{id}/priority": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * PUT_api_tasks_id_priority
+         * @description PUT_api_tasks_id_priority
+         */
+        put: operations["PUT_api_tasks_id_priority"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/task-schedules": {
         parameters: {
             query?: never;
@@ -3657,6 +3677,8 @@ export interface components {
             model?: null | string;
             effort?: null | string;
             pcCheckout?: null | string;
+            /** Format: int32 */
+            priority?: null | number;
         };
         CreateWwwRecordRequest: {
             title: string;
@@ -4106,6 +4128,13 @@ export interface components {
             queued: number[];
             unknown: number[];
             closed: number[];
+        };
+        PrioritizedTask: {
+            id: string;
+            /** Format: int32 */
+            pbiId: null | number;
+            /** Format: int32 */
+            priority: null | number;
         };
         ProblemDetails: {
             type?: null | string;
@@ -4559,6 +4588,10 @@ export interface components {
         SetHostPortRequest: {
             /** Format: int32 */
             hostPort: null | number;
+        };
+        SetTaskPriorityRequest: {
+            /** Format: int32 */
+            priority: null | number;
         };
         /** @enum {unknown} */
         SettleKind: "wait" | "release" | "budget";
@@ -5344,6 +5377,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettledTask"];
+                };
+            };
+        };
+    };
+    PUT_api_tasks_id_priority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTaskPriorityRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrioritizedTask"];
                 };
             };
         };

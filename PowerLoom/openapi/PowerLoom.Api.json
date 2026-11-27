@@ -641,6 +641,48 @@
         }
       }
     },
+    "/api/tasks/{id}/priority": {
+      "put": {
+        "tags": [
+          "PowerLoom.Features.Tasks.SetPriority.SetTaskPriorityEndpoint"
+        ],
+        "summary": "PUT_api_tasks_id_priority",
+        "description": "PUT_api_tasks_id_priority",
+        "operationId": "PUT_api_tasks_id_priority",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTaskPriorityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrioritizedTask"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/task-schedules": {
       "put": {
         "tags": [
@@ -9204,6 +9246,13 @@
               "null",
               "string"
             ]
+          },
+          "priority": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -11039,6 +11088,33 @@
               "type": "integer",
               "format": "int32"
             }
+          }
+        }
+      },
+      "PrioritizedTask": {
+        "required": [
+          "id",
+          "pbiId",
+          "priority"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "pbiId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "priority": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -12970,6 +13046,21 @@
           }
         }
       },
+      "SetTaskPriorityRequest": {
+        "required": [
+          "priority"
+        ],
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "SettleKind": {
         "enum": [
           "wait",
@@ -14278,6 +14369,9 @@
     },
     {
       "name": "PowerLoom.Features.Tasks.SettleTask.SettleTaskEndpoint"
+    },
+    {
+      "name": "PowerLoom.Features.Tasks.SetPriority.SetTaskPriorityEndpoint"
     },
     {
       "name": "PowerLoom.Features.Tasks.Schedules.SchedulesEndpoints"

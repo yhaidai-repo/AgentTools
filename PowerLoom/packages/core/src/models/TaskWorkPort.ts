@@ -19,6 +19,8 @@ export interface TaskWorkPort {
   saveTaskNotes(itemId: string, text: string, loadedText: string): Promise<Outcome<string>>;
   // An agent task's title and description, while it isn't running; its id.
   editTask(edit: TaskEdit): Promise<Outcome<string>>;
+  // An agent task's priority (null clears it), while it is still to do; its id.
+  setTaskPriority(itemId: string, priority: number | null): Promise<Outcome<string>>;
   // Takes one item off what a task waits for (a person's call); what it still depends on and its status.
   removeTaskDependency(adoId: number | null, itemId: string, dependencyId: string): Promise<Outcome<RemovedTaskDependency>>;
   // Stores files on a task that is still to do (and on its PBI, when it has one); their refs (ATT-nnn).

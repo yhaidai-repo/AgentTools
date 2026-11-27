@@ -13,7 +13,7 @@ const databaseUrl = process.env.POWERLOOM_ACCESS_TEST_DATABASE_URL;
 
 const TABLES = [
   "create table work_item(ado_id integer primary key, vault text not null, vault_path text)",
-  "create table local_item(id text primary key, vault text not null, vault_path text, flow_execution_id text, data jsonb)",
+  "create table local_item(id text primary key, vault text not null, vault_path text, flow_execution_id text, data jsonb, priority smallint)",
   "create table attachment(id serial primary key, pbi_id integer, item_id text, vault_path text)",
   "create table run_result(id serial primary key, run_id bigint, task_id text, pbi_id integer)",
   "create table flow_execution(id text primary key, vault text not null, flow_id text not null, pbi_id integer)",

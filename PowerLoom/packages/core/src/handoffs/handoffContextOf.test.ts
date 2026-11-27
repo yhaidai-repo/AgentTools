@@ -45,7 +45,7 @@ describe("showsHandoff", () => {
 
 describe("read_ref of a question made by a hand-off", () => {
   it("returns the package in full in its data, next to the short body", () => {
-    const row: TaskRefRow = { id: "Q-1", kind: "question", status: "open", title: "Archive?", pbiId: 7, parentId: "PT-1", body: "Archive after 7 or 30 days?", resolution: null, data: { why: "w", options: ["7 days"], handoffContext: PACKAGE }, createdAt: new Date(0), closedAt: null, attachments: [], results: [] };
+    const row: TaskRefRow = { id: "Q-1", kind: "question", status: "open", priority: null, title: "Archive?", pbiId: 7, parentId: "PT-1", body: "Archive after 7 or 30 days?", resolution: null, data: { why: "w", options: ["7 days"], handoffContext: PACKAGE }, createdAt: new Date(0), closedAt: null, attachments: [], results: [] };
 
     const view = taskView(row) as { body: string; data: { handoffContext: string } };
 

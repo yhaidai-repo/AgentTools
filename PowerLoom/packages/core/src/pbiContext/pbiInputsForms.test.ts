@@ -22,7 +22,7 @@ async function withTables(test: (db: PowerLoomDb) => Promise<void>): Promise<voi
 
   try {
     await admin.query(`create schema ${namespace}`);
-    await pool.query("create table local_item(id text primary key, pbi_id integer, kind text not null, status text not null, title text not null, body text, resolution text, data jsonb)");
+    await pool.query("create table local_item(id text primary key, priority smallint, pbi_id integer, kind text not null, status text not null, title text not null, body text, resolution text, data jsonb)");
     await pool.query("create table attachment(id serial primary key, pbi_id integer, item_id text, file_name text, source_url text, text text)");
     await pool.query(
       "insert into local_item(id, pbi_id, kind, status, title, body, resolution, data) values ($1,7,'question','open','Q1','Is the plan right?',null,$2), ($3,7,'question','answered','Q2','Which env?','### 1. Approve the plan?\n\nchanges',$4), ($5,7,'finding','open','F1','A gap',null,$6), ($7,7,'finding','open','F2','Another gap',null,$8), ($9,7,'human','done','H1','Check the log','### 1. Read the log\n\nall green',$10)",

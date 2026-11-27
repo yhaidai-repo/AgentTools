@@ -6,7 +6,7 @@ import { getAgentConfig } from "@/lib/agentConfig";
 import { loadResult } from "@/lib/resultContent";
 import { listRunRecordings } from "@/lib/runRecordings";
 import { taskHrefs } from "@/lib/taskHrefs";
-import { attachTaskFiles, closeItem, editTaskAction, saveTaskNotes, submitFindingAction } from "./actions";
+import { attachTaskFiles, closeItem, editTaskAction, saveTaskNotes, setTaskPriority, submitFindingAction } from "./actions";
 import { CancelTaskButton } from "./CancelTaskButton";
 import { ContinueItem } from "./ContinueItem";
 import { DeleteItemButton } from "./DeleteItemButton";
@@ -15,7 +15,7 @@ import { RerunTaskButton } from "./RerunTaskButton";
 // The task kinds whose agents record the browser (autotest, demonstration); the page reads the volume only for them.
 const RECORDING_KINDS = new Set(["test", "demonstration"]);
 
-const ACTIONS: ItemActions = { close: closeItem, edit: editTaskAction, saveNotes: saveTaskNotes, attach: attachTaskFiles, submitFinding: submitFindingAction };
+const ACTIONS: ItemActions = { close: closeItem, edit: editTaskAction, setPriority: setTaskPriority, saveNotes: saveTaskNotes, attach: attachTaskFiles, submitFinding: submitFindingAction };
 
 // One item's page in the web app: the shared view with this app's actions, buttons and links, its chat launcher and the
 // watcher that refreshes the page once when a run starts or ends.

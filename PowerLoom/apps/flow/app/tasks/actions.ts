@@ -1,6 +1,6 @@
 "use server";
 
-import { attachTaskFilesFromForm, closeItemAction, closeItemFromForm, deleteItemAction, editTaskFromForm, saveTaskNotesFromForm, submitFindingFromForm } from "@powerloom/core";
+import { attachTaskFilesFromForm, closeItemAction, closeItemFromForm, deleteItemAction, editTaskFromForm, saveTaskNotesFromForm, setTaskPriorityFromForm, submitFindingFromForm } from "@powerloom/core";
 import type { ActionResult } from "@powerloom/ui";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -22,6 +22,11 @@ export async function submitFindingAction(_previous: ActionResult | null, form: 
 // Edit on an agent task's page: its title and description, while it isn't running.
 export async function editTaskAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   return changed(await editTaskFromForm(flowActionContext(), form));
+}
+
+// The priority select on an agent task's page.
+export async function setTaskPriority(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return changed(await setTaskPriorityFromForm(flowActionContext(), form));
 }
 
 // A test task's own notes; the save is refused when the notes changed since the page showed them.

@@ -20,7 +20,7 @@ const ERRORS_SINCE_MS = 14 * 24 * 60 * 60 * 1000;
 export const getTaskAction: Action<GetTaskInput, ItemDetail & { errors: LogEntryView[] }> = {
   name: "task.get",
   effect: "read",
-  description: "Read one task, question or finding by its id: its body and data (held-by reasons, resolution, answers), its uploads (without bytes), the findings it raised, its runs with their outputs, and the errors logged about it (e.g. a failure before a run could start). Pass a run's id to run_get for its trace.",
+  description: "Read one task, question or finding by its id: its priority, body and data (held-by reasons, resolution, answers), its uploads (without bytes), the findings it raised, its runs with their outputs, and the errors logged about it (e.g. a failure before a run could start). Pass a run's id to run_get for its trace.",
   input,
   async run(context, input) {
     const detail = await loadItemDetail(context.db, input.id);
