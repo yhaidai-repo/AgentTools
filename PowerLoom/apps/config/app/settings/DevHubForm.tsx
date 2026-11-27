@@ -7,7 +7,7 @@ import type { DevHubValues } from "@/models/DevHubValues";
 import { saveDevHubAction, testDevHubAction } from "./actions";
 
 // DevHub (user decision 2026-10-13): agents start chains of this vault's services on this PC through DevHub
-// (DevSecrets). The token is written, never shown again; an empty token field keeps the saved one. Once one is saved, the
+// (DevHub). The token is written, never shown again; an empty token field keeps the saved one. Once one is saved, the
 // card links to DevHub's own UI (user request 2026-10-14).
 export function DevHubForm({ values }: { values: DevHubValues }) {
   const [saveResult, saveAction, isSaving] = useActionState<ActionResult | null, FormData>(saveDevHubAction, null);
@@ -17,7 +17,7 @@ export function DevHubForm({ values }: { values: DevHubValues }) {
     <KeptForm action={saveAction} actions={{ test: testAction }} clearOn={saveResult} className="panel settings-card">
       <SettingsHead title="DevHub" description="Agents with DevHub switched on may start, inspect and stop this vault's services on this PC. One stack at a time; a run's stack stops when the run ends. Service logs go to the model provider." enabled={values.enabled} />
       <div className="settings-body">
-        <p className="hint">Runs on Windows: <code>D:/Projects/AgentTools/DevSecrets/Start-DevHub.ps1</code></p>
+        <p className="hint">Runs on Windows: <code>D:/Projects/AgentTools/DevHub/Start-DevHub.ps1</code></p>
         <div className="field-grid">
           <label className="field"><span>DevHub URL<small>as the agent-runner reaches it</small></span><input name="url" defaultValue={values.url} placeholder="http://host.docker.internal:47811" /></label>
           <label className="field"><span>Token<small>the dev-secrets value dev-hub-token{values.hasToken ? " · set; type a new one to replace it" : ""}</small></span><input name="token" type="password" autoComplete="new-password" placeholder={values.hasToken ? "•••••••• unchanged" : ""} /></label>

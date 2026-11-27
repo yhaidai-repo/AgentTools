@@ -40,7 +40,7 @@ const GOOGLE_DRIVE_KEY = "googleDrive";
 // "localStack": the stored key from before the rename to DevHub (2026-10-14): saved settings keep working.
 const DEVHUB_KEY = "localStack";
 const REPO_COMMANDS_KEY = "repoCommands";
-// DevHub on the Windows host, as Docker containers reach it (DevSecrets Start-DevHub.ps1).
+// DevHub on the Windows host, as Docker containers reach it (DevHub/Start-DevHub.ps1).
 export const DEFAULT_DEVHUB_URL = "http://host.docker.internal:47811";
 // Written by the agent-runner (the user's sign-in for App Insights): the account the page shows, and the MSAL cache.
 export const AZURE_USER_KEY = "azureUser";

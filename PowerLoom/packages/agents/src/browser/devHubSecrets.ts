@@ -1,7 +1,7 @@
 import type { DevHubAccess } from "../models/DevHubAccess";
 import { placeholderNames } from "./secretPlaceholders";
 
-export const SECRETS_NEED_DEVHUB = "Secrets need DevHub: they stay in DevHub on the host (DevSecrets). Switch on the vault's DevHub (Settings → DevHub) and start it on the host; until then type no secret.";
+export const SECRETS_NEED_DEVHUB = "Secrets need DevHub: they stay in DevHub on the host. Switch on the vault's DevHub (Settings → DevHub) and start it on the host; until then type no secret.";
 
 export type SecretValues = { ok: true; values: Map<string, string> } | { ok: false; message: string; denied: boolean };
 

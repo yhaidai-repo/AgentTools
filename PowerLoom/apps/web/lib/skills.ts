@@ -33,8 +33,8 @@ function hostPathOf(path: string): string {
     return `${process.env.SKILLS_PATH ?? "SKILLS_PATH in .env"} (your personal skills, also used by Claude Code)`;
   }
 
-  if (path === "/app/DevSecrets/skills") {
-    return `${repo}/DevSecrets/skills (DevSecrets tool skills, in the AgentTools repo)`;
+  if (path === "/app/DevHub/skills") {
+    return `${repo}/DevHub/skills (DevHub tool skills, in the AgentTools repo)`;
   }
 
   if (path === POWERLOOM_SKILLS_FOLDER) {

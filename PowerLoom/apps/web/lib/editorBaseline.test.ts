@@ -7,7 +7,7 @@ import { it } from "node:test";
 it("all three editors preserve text/baseline pairs across conflict, failure, save and restore", { skip: process.env.POWERLOOM_BROWSER_TESTS !== "1" }, async () => {
   const require = createRequire(import.meta.url);
   const { build } = require("esbuild");
-  const { chromium } = require("../../../../DevSecrets/DevHub/playwright-mcp/node_modules/playwright");
+  const { chromium } = require("../../../../DevHub/DevHub/playwright-mcp/node_modules/playwright");
   const root = fileURLToPath(new URL("../", import.meta.url));
   const bundle = await build({
     stdin: { contents: `import React from 'react'; import {createRoot} from 'react-dom/client';

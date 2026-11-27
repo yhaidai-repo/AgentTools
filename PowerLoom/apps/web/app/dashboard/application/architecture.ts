@@ -47,7 +47,7 @@ const topLevel: SchemeNode[] = [
   node("mongo", "Mongo", "external", undefined, "Cosmos DB for MongoDB, and servers by connection string (Read Azure)", 1.5, 1),
   node("sql-server", "SQL Server", "external", undefined, "Read SQL connections, read only", 4.5, 1),
   node("azure", "Azure", "external", undefined, "App Insights, logs, metrics, Service Bus, Cosmos DB, with your sign-in (Read Azure)", 3.5, 0),
-  node("devhub", "DevHub", "external", undefined, "DevSecrets: services on the Windows host", 1.5, 0),
+  node("devhub", "DevHub", "external", undefined, "DevHub: services on the Windows host", 1.5, 0),
 ];
 
 const aiProviders: SchemeNode[] = [
