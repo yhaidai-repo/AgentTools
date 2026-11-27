@@ -1,3 +1,4 @@
+import { redactPasswords } from "@powerloom/core";
 import { toMarkdownTable } from "@powerloom/sql";
 import { z } from "zod";
 import type { OutsideToolResult } from "../models/OutsideToolResult";
@@ -5,7 +6,6 @@ import { journalRows } from "./journalQuery";
 import type { JournalRow } from "./models/JournalRow";
 import type { SqlLocalEnvironment } from "./models/SqlLocalEnvironment";
 import { actorOf } from "./activityGuard";
-import { redactPasswords } from "./redactPasswords";
 import { defineSqlLocalTool } from "./sqlLocalTool";
 
 interface JournalInput {

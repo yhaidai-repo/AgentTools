@@ -150,6 +150,11 @@ public sealed class MailConnection(MailSettingsStore settings, MailStateStore st
         if (request.ImapPort is < 1 or > 65535)
             return Problem.Invalid("The IMAP port is a number from 1 to 65535.");
 
+        var smtp = SmtpProblem(request);
+
+        if (smtp is not null)
+            return smtp;
+
         var saved = existing is { Kind: MailboxKinds.Imap } && existing.ImapPassword.Length > 0;
 
         if (!string.IsNullOrWhiteSpace(request.ImapPassword))
@@ -161,11 +166,31 @@ public sealed class MailConnection(MailSettingsStore settings, MailStateStore st
         return MovesToAnotherServer(request, existing!) ? Problem.Invalid("The IMAP host, port or user changed: enter the app password again. The saved one is never sent to another server or account.") : null;
     }
 
+    private static Problem? SmtpProblem(SaveMailboxRequest request)
+    {
+        if (request.SmtpPort is < 1 or > 65535)
+            return Problem.Invalid("The SMTP port is a number from 1 to 65535.");
+
+        if (request.SmtpSecurity is not null && !SmtpSecurities.All.Contains(request.SmtpSecurity))
+            return Problem.Invalid($"SMTP security \"{request.SmtpSecurity}\" isn't one of: {string.Join(", ", SmtpSecurities.All)}.");
+
+        return null;
+    }
+
     private static bool MovesToAnotherServer(SaveMailboxRequest request, MailboxConnection saved)
     {
         return !string.Equals(request.ImapHost!.Trim(), saved.ImapHost, StringComparison.OrdinalIgnoreCase)
             || !string.Equals(request.ImapUser!.Trim(), saved.ImapUser, StringComparison.Ordinal)
-            || (request.ImapPort ?? 993) != saved.ImapPort;
+            || (request.ImapPort ?? 993) != saved.ImapPort
+            || SendsToAnotherSmtpServer(request, saved);
+    }
+
+    // The app password also goes to the SMTP server: a new one needs it entered again.
+    private static bool SendsToAnotherSmtpServer(SaveMailboxRequest request, MailboxConnection saved)
+    {
+        var host = request.SmtpHost?.Trim() ?? "";
+
+        return host.Length > 0 && (!string.Equals(host, saved.SmtpHost, StringComparison.OrdinalIgnoreCase) || (request.SmtpPort ?? saved.SmtpPort) != saved.SmtpPort);
     }
 
     // A changed kind starts clean: a Gmail token means nothing to an IMAP mailbox.
@@ -200,6 +225,15 @@ public sealed class MailConnection(MailSettingsStore settings, MailStateStore st
         mailbox.DmarcAuthservId = request.DmarcAuthservId is null ? mailbox.DmarcAuthservId : request.DmarcAuthservId.Trim();
         mailbox.ImapPassword = KeptOr(mailbox.ImapPassword, request.ImapPassword);
         mailbox.Account = mailbox.ImapUser;
+        ApplySmtp(mailbox, request);
+    }
+
+    // Left out = the saved SMTP settings stay; an empty host turns sending off.
+    private static void ApplySmtp(MailboxConnection mailbox, SaveMailboxRequest request)
+    {
+        mailbox.SmtpHost = request.SmtpHost is null ? mailbox.SmtpHost : request.SmtpHost.Trim();
+        mailbox.SmtpPort = request.SmtpPort ?? mailbox.SmtpPort;
+        mailbox.SmtpSecurity = request.SmtpSecurity ?? mailbox.SmtpSecurity;
     }
 
     private static void Reset(MailboxConnection mailbox)
@@ -209,6 +243,9 @@ public sealed class MailConnection(MailSettingsStore settings, MailStateStore st
         mailbox.ImapHost = "";
         mailbox.ImapUser = "";
         mailbox.ImapPassword = "";
+        mailbox.SmtpHost = "";
+        mailbox.SmtpPort = SmtpSecurities.DefaultPort;
+        mailbox.SmtpSecurity = SmtpSecurities.Tls;
     }
 
     private static string KeptOr(string saved, string? entered) => string.IsNullOrWhiteSpace(entered) ? saved : entered.Trim();
@@ -220,6 +257,6 @@ public sealed class MailConnection(MailSettingsStore settings, MailStateStore st
 
     private static MailboxSummary MailboxSummaryOf(MailboxConnection mailbox, MailboxState? state, int parked)
     {
-        return new MailboxSummary(mailbox.Id, mailbox.Name, mailbox.Kind, mailbox.Enabled, mailbox.Folder, mailbox.Account, mailbox.IsConnected, mailbox.ImapHost, mailbox.ImapPort, mailbox.ImapSsl, mailbox.ImapUser, mailbox.ImapPassword.Length > 0, mailbox.LinkJobSubjects, mailbox.DmarcAuthservId, state?.LastRunAt, state?.LastError, state?.LastHandled ?? 0, state?.LastFailed ?? 0, parked);
+        return new MailboxSummary(mailbox.Id, mailbox.Name, mailbox.Kind, mailbox.Enabled, mailbox.Folder, mailbox.Account, mailbox.IsConnected, mailbox.ImapHost, mailbox.ImapPort, mailbox.ImapSsl, mailbox.ImapUser, mailbox.ImapPassword.Length > 0, mailbox.SmtpHost, mailbox.SmtpPort, mailbox.SmtpSecurity, mailbox.CanSend(), mailbox.LinkJobSubjects, mailbox.DmarcAuthservId, state?.LastRunAt, state?.LastError, state?.LastHandled ?? 0, state?.LastFailed ?? 0, parked);
     }
 }

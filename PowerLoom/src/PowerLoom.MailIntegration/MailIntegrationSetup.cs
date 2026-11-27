@@ -1,9 +1,11 @@
 using Microsoft.Extensions.Options;
 using PowerLoom.Contracts;
+using PowerLoom.Features.Cleanup;
 using PowerLoom.Infrastructure.Scheduling;
 using PowerLoom.MailIntegration.Client;
 using PowerLoom.MailIntegration.Client.Imap;
 using PowerLoom.MailIntegration.Features.Connection;
+using PowerLoom.MailIntegration.Features.Reports;
 using PowerLoom.MailIntegration.Features.Senders;
 using PowerLoom.MailIntegration.Features.Sync;
 using PowerLoom.MailIntegration.Features.Trusted;
@@ -36,6 +38,14 @@ public static class MailIntegrationSetup
         builder.Services.AddOptions<ReportAddressOptions>().BindConfiguration(ReportAddressOptions.Section);
         builder.Services.AddScoped<TrustedAddresses>();
         builder.Services.AddScoped<MailSenders>();
+        builder.Services.AddSingleton<IMailSender, MailKitMailSender>();
+        builder.Services.AddScoped<TrustedSends>();
+        builder.Services.AddScoped<TestMails>();
+        builder.Services.AddScoped<ProblemReportRoutes>();
+        builder.Services.AddScoped<ProblemReportBuilds>();
+        builder.Services.AddScoped<ProblemReportDrafts>();
+        builder.Services.AddScoped<ProblemReportSending>();
+        builder.Services.AddScoped<IArtefactCleaner, SentProblemReportDraftsCleaner>();
         builder.Services.AddScoped<MailHandling>();
         builder.Services.AddScoped<MailboxSync>();
         builder.Services.AddScoped<MailSync>();

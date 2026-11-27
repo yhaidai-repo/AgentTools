@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using PowerLoom.Contracts;
 using PowerLoom.Infrastructure.Http;
 using PowerLoom.Infrastructure.Vaults;
+using PowerLoom.MailIntegration.Client.Models;
 using PowerLoom.MailIntegration.Features.Connection.Models;
+using PowerLoom.MailIntegration.Features.Senders;
 using PowerLoom.Persistence;
 using Wolverine.Http;
 
@@ -50,6 +52,12 @@ public static class MailEndpoints
         var checkedMailbox = await connection.TestAsync(vault, id, cancellation);
 
         return checkedMailbox.Ok ? TypedResults.Ok(checkedMailbox.Value) : checkedMailbox.Problem.ToProblemResult();
+    }
+
+    [WolverinePost("/api/vaults/{vault}/mail/mailboxes/{id}/test-mail")]
+    public static async Task<Results<Ok<MailServerCheck>, ProblemHttpResult>> TestMail(string vault, string id, [FromServices] TestMails testMails, CancellationToken cancellation)
+    {
+        return (await testMails.SendAsync(vault, id, cancellation)).ToResult();
     }
 
     [WolverinePost("/api/vaults/{vault}/mail/mailboxes/{id}/authorize")]

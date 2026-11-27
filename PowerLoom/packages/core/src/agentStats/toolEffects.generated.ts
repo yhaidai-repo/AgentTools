@@ -166,6 +166,8 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolHints>> = {
   "pbi_userNotes_get": { readOnly: true },
   "performance_read": { readOnly: true },
   "plan_update": { readOnly: false, destructive: false },
+  "problem_report": { readOnly: false },
+  "problem_send": { destructive: true },
   "pullRequests_sync": { readOnly: false },
   "query_work_items": { readOnly: true },
   "read_attachment": { readOnly: true },

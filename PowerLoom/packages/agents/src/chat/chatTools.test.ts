@@ -228,6 +228,15 @@ describe("a chat session's tools", () => {
     assert.deepEqual(inputs.filter((keys) => keys.includes("vault")), []);
   });
 
+  it("offer the problem report, drafted for the session's vault, and its send", () => {
+    const tools = sessionTools();
+    const named = (name: string) => tools.find((candidate) => candidate.name === name)!;
+
+    assert.equal("vault" in named("problem_report").input, false);
+    assert.deepEqual(Object.keys(named("problem_send").input), ["draftId"]);
+    assert.equal(named("problem_send").annotations?.destructive, true);
+  });
+
   it("captures the MCP session automatically and keeps a supplied actual chat id for record writes", async () => {
     const writes: any[] = [];
     const powerloom = { addRegisterRecord: async (vault: string, record: unknown) => (writes.push({ vault, record }), { ok: true, value: "KI-001" }), createWwwRecord: async (record: unknown) => (writes.push(record), { ok: true, value: 1 }) };

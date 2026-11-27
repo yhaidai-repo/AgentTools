@@ -7366,6 +7366,118 @@
         }
       }
     },
+    "/api/problem-reports/drafts": {
+      "post": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Reports.ProblemReportEndpoints"
+        ],
+        "summary": "POST_api_problem_reports_drafts",
+        "description": "POST_api_problem_reports_drafts",
+        "operationId": "POST_api_problem_reports_drafts",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "required": [
+                  "files"
+                ],
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "report": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "files": {
+                        "$ref": "#/components/schemas/IFormFileCollection"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "files"
+                ],
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "report": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "files": {
+                        "$ref": "#/components/schemas/IFormFileCollection"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemReportDraftSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/problem-reports/{id}/send": {
+      "post": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Reports.ProblemReportEndpoints"
+        ],
+        "summary": "POST_api_problem_reports_id_send",
+        "description": "POST_api_problem_reports_id_send",
+        "operationId": "POST_api_problem_reports_id_send",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailServerCheck"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/mail": {
       "get": {
         "tags": [
@@ -7595,6 +7707,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MailboxCheck"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/mail/mailboxes/{id}/test-mail": {
+      "post": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Connection.MailEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_mail_mailboxes_id_test_mail",
+        "description": "POST_api_vaults_vault_mail_mailboxes_id_test_mail",
+        "operationId": "POST_api_vaults_vault_mail_mailboxes_id_test_mail",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailServerCheck"
                 }
               }
             }
@@ -10859,6 +11021,21 @@
           }
         }
       },
+      "MailServerCheck": {
+        "required": [
+          "ok",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
       "MailSummary": {
         "required": [
           "oAuth",
@@ -10939,6 +11116,10 @@
           "imapSsl",
           "imapUser",
           "hasImapPassword",
+          "smtpHost",
+          "smtpPort",
+          "smtpSecurity",
+          "canSend",
           "linkJobSubjects",
           "dmarcAuthservId",
           "lastRunAt",
@@ -10984,6 +11165,19 @@
             "type": "string"
           },
           "hasImapPassword": {
+            "type": "boolean"
+          },
+          "smtpHost": {
+            "type": "string"
+          },
+          "smtpPort": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "smtpSecurity": {
+            "type": "string"
+          },
+          "canSend": {
             "type": "boolean"
           },
           "linkJobSubjects": {
@@ -11555,6 +11749,58 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ProblemReportDraftSummary": {
+        "required": [
+          "id",
+          "to",
+          "subject",
+          "text",
+          "files",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "to": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemReportFileSummary"
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ProblemReportFileSummary": {
+        "required": [
+          "name",
+          "size"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -12915,6 +13161,25 @@
             }
           },
           "dmarcAuthservId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "smtpHost": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "smtpPort": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "smtpSecurity": {
             "type": [
               "null",
               "string"
@@ -15222,6 +15487,9 @@
     },
     {
       "name": "PowerLoom.MailIntegration.Features.Senders.MailSendersEndpoints"
+    },
+    {
+      "name": "PowerLoom.MailIntegration.Features.Reports.ProblemReportEndpoints"
     },
     {
       "name": "PowerLoom.MailIntegration.Features.Connection.MailEndpoints"

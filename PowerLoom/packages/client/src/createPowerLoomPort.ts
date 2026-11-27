@@ -9,6 +9,7 @@ import { captureWorkPort } from "./captureWorkPort";
 import { codeRulesWorkPort } from "./codeRulesWorkPort";
 import { pbiWorkPort } from "./pbiWorkPort";
 import { powerloomFailure, problemDetail } from "./powerloomFailure";
+import { problemReportPort } from "./problemReportPort";
 import { reviewWorkPort } from "./reviewWorkPort";
 import { taskWorkPort } from "./taskWorkPort";
 import { vaultWorkPort } from "./vaultWorkPort";
@@ -25,6 +26,7 @@ export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
     ...agentWorkPort(powerloom),
     ...diagnosticsPort(powerloom),
     ...flowWorkPort(powerloom),
+    ...problemReportPort(powerloom),
     // PowerLoom answers 202 when the record is queued; anything else is an unexpected failure of the change.
     async addRecord(kind, sourceId) {
       const { response, error } = await powerloom.POST("/api/records", { body: { kind, sourceId } });

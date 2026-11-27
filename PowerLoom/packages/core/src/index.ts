@@ -363,6 +363,14 @@ export type { RefReadResult } from "./models/RefReadResult";
 export type { PbiReference } from "./models/PbiReference";
 export { reportBugAction } from "./actions/reportBugAction";
 export { reportFailureAction } from "./actions/reportFailureAction";
+export { reportProblemAction } from "./actions/reportProblemAction";
+export { sendProblemReportAction } from "./actions/sendProblemReportAction";
+export { redactPasswords } from "./redaction/redactPasswords";
+export { redactSecrets } from "./redaction/redactSecrets";
+export type { ProblemReportPort } from "./models/ProblemReportPort";
+export type { ProblemReportContent } from "./models/ProblemReportContent";
+export type { ProblemReportDraft } from "./models/ProblemReportDraft";
+export type { ProblemReportDelivery } from "./models/ProblemReportDelivery";
 export { getVaultRegistersAction } from "./actions/getVaultRegistersAction";
 // Bugs and child items (user decision 2026-10-09).
 export { BUG_MARKER, isMarkedBug } from "./bugs/bugRule";

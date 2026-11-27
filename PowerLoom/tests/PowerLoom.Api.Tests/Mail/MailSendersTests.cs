@@ -8,7 +8,8 @@ using PowerLoom.Persistence.Settings;
 
 namespace PowerLoom.Api.Tests.Mail;
 
-// The default send mailbox: until mailboxes can send (piece F2), no connected mailbox is a sender, so there is no default to choose.
+// The default send mailbox: only an IMAP mailbox with an SMTP host is a sender (see MailSmtpSettingsTests), so Gmail and IMAP mailboxes without one give
+// no default to choose.
 [Collection(PowerLoomCollection.Name)]
 public sealed class MailSendersTests(PowerLoomHost host) : IAsyncLifetime
 {

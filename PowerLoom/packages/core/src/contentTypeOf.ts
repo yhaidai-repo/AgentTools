@@ -7,6 +7,7 @@ const CONTENT_TYPES: Record<string, string> = {
   ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   ".txt": "text/plain",
+  ".log": "text/plain",
   ".md": "text/markdown",
   ".csv": "text/csv",
   ".json": "application/json",

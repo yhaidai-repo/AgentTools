@@ -91,6 +91,19 @@ again: the saved one is never sent to another server or account. The connection 
 993, the default) or **STARTTLS that must succeed** (untick TLS); there is no plain-text option, and a server that offers no TLS is
 refused, so the password is never sent in the clear. The folder is opened read-only: nothing is marked read, moved or deleted.
 
+#### Sending (SMTP)
+An IMAP mailbox with an **SMTP host** can also send PowerLoom's own mail (problem reports): SMTP host, port (465 by default) and
+security (`tls`, or `starttls` that must succeed, never plain text), saved with the mailbox (`PUT /api/vaults/{vault}/mail/mailboxes`).
+It signs in with the IMAP user and app password, so a new SMTP host needs the app password entered again. A mailbox with an SMTP
+host is a *sender* (`GET /api/mail/senders`); the only one is the default, several need a choice (`PUT /api/mail/default`).
+`POST /api/vaults/{vault}/mail/mailboxes/{id}/test-mail` sends one test mail to the mailbox's own address and nowhere else. PowerLoom's
+own mail goes only to a trusted address (the report address from `.env` is always one). Problem reports:
+`POST /api/problem-reports/drafts` (multipart: `report` JSON and up to 5 `files`, png, jpeg, text/plain or application/json, 20 MB in
+all) stores a draft and answers with the mail as it would go; `POST /api/problem-reports/{id}/send` sends that draft once from the
+default sender to `PROBLEM_REPORT_ADDRESS`, with `report.json` and the files attached and the header `X-PowerLoom-Report: 1`. A draft
+can be sent for 1 hour, at most 5 reports go per UTC day, and the vault's artefact cleanup removes unsent drafts after 24 hours (in a
+dry run, the default, it only lists them).
+
 ### Gmail and Microsoft 365: the OAuth apps
 Each install registers its own apps. Enter their client id and secret in Configuration's integration settings (API:
 `PUT /api/vaults/{vault}/mail/oauth`); the secrets are stored like the other integration secrets and never shown again.

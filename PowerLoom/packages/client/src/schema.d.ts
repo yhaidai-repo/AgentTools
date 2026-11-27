@@ -3192,6 +3192,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/problem-reports/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_problem_reports_drafts
+         * @description POST_api_problem_reports_drafts
+         */
+        post: operations["POST_api_problem_reports_drafts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problem-reports/{id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_problem_reports_id_send
+         * @description POST_api_problem_reports_id_send
+         */
+        post: operations["POST_api_problem_reports_id_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/mail": {
         parameters: {
             query?: never;
@@ -3286,6 +3326,26 @@ export interface paths {
          * @description POST_api_vaults_vault_mail_mailboxes_id_test
          */
         post: operations["POST_api_vaults_vault_mail_mailboxes_id_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/mail/mailboxes/{id}/test-mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_mail_mailboxes_id_test_mail
+         * @description POST_api_vaults_vault_mail_mailboxes_id_test_mail
+         */
+        post: operations["POST_api_vaults_vault_mail_mailboxes_id_test_mail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4097,6 +4157,10 @@ export interface components {
             needsChoice: boolean;
             senders: components["schemas"]["MailSenderRow"][];
         };
+        MailServerCheck: {
+            ok: boolean;
+            detail: string;
+        };
         MailSummary: {
             oAuth: components["schemas"]["MailOAuthSummary"];
             mailboxes: components["schemas"]["MailboxSummary"][];
@@ -4126,6 +4190,11 @@ export interface components {
             imapSsl: boolean;
             imapUser: string;
             hasImapPassword: boolean;
+            smtpHost: string;
+            /** Format: int32 */
+            smtpPort: number;
+            smtpSecurity: string;
+            canSend: boolean;
             linkJobSubjects: string[];
             dmarcAuthservId: string;
             /** Format: date-time */
@@ -4277,6 +4346,21 @@ export interface components {
             status?: null | number;
             detail?: null | string;
             instance?: null | string;
+        };
+        ProblemReportDraftSummary: {
+            /** Format: uuid */
+            id: string;
+            to: string;
+            subject: string;
+            text: string;
+            files: components["schemas"]["ProblemReportFileSummary"][];
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        ProblemReportFileSummary: {
+            name: string;
+            /** Format: int32 */
+            size: number;
         };
         PromoteCodeRulesRequest: {
             category: string;
@@ -4595,6 +4679,10 @@ export interface components {
             imapPassword: null | string;
             linkJobSubjects?: null | string[];
             dmarcAuthservId?: null | string;
+            smtpHost?: null | string;
+            /** Format: int32 */
+            smtpPort?: null | number;
+            smtpSecurity?: null | string;
         };
         SaveReposRequest: {
             repos: string[];
@@ -10176,6 +10264,61 @@ export interface operations {
             };
         };
     };
+    POST_api_problem_reports_drafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    report?: string;
+                } & {
+                    files: components["schemas"]["IFormFileCollection"];
+                };
+                "multipart/form-data": {
+                    report?: string;
+                } & {
+                    files: components["schemas"]["IFormFileCollection"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemReportDraftSummary"];
+                };
+            };
+        };
+    };
+    POST_api_problem_reports_id_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailServerCheck"];
+                };
+            };
+        };
+    };
     GET_api_vaults_vault_mail: {
         parameters: {
             query?: never;
@@ -10328,6 +10471,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MailboxCheck"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_mail_mailboxes_id_test_mail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailServerCheck"];
                 };
             };
             /** @description Bad Request */

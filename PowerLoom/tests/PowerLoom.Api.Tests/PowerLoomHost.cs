@@ -124,6 +124,8 @@ public sealed class PowerLoomHost : IAsyncLifetime
         services.AddSingleton<IGoogleApi>(provider => provider.GetRequiredService<FakeGoogleApi>());
         services.AddSingleton<FakeMailboxReaders>();
         services.AddSingleton<IMailboxReaders>(provider => provider.GetRequiredService<FakeMailboxReaders>());
+        services.AddSingleton<FakeMailSender>();
+        services.AddSingleton<IMailSender>(provider => provider.GetRequiredService<FakeMailSender>());
         services.AddSingleton<FakeConfluenceClientFactory>();
         services.AddSingleton<IConfluenceClientFactory>(provider => provider.GetRequiredService<FakeConfluenceClientFactory>());
         services.AddSingleton<IVaultCapture>(provider => provider.GetRequiredService<FakeVaultCapture>());

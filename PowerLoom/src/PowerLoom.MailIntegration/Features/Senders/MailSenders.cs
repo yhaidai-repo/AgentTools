@@ -10,6 +10,9 @@ namespace PowerLoom.MailIntegration.Features.Senders;
 // the user chose once several can. A chosen mailbox that was removed or can no longer send doesn't count.
 public sealed class MailSenders(MailSettingsStore settings, PowerLoomDbContext db)
 {
+    private const string NoSender = "No mailbox can send mail: give an IMAP mailbox an SMTP server in a vault's Settings → Mail.";
+    private const string SeveralSenders = "Several mailboxes can send mail: choose the default one in Settings → Mail.";
+
     public async Task<MailSendersSummary> SummaryAsync(CancellationToken cancellation)
     {
         var senders = await SendersAsync(cancellation);
@@ -17,6 +20,18 @@ public sealed class MailSenders(MailSettingsStore settings, PowerLoomDbContext d
         var defaultSender = DefaultOf(senders, chosen);
 
         return new MailSendersSummary(defaultSender, defaultSender is null && senders.Count > 1, senders);
+    }
+
+    public async Task<Outcome<MailboxConnection>> DefaultMailboxAsync(CancellationToken cancellation)
+    {
+        var summary = await SummaryAsync(cancellation);
+
+        if (summary.Default is null)
+            return Outcome<MailboxConnection>.Failure(Problem.Conflict(summary.NeedsChoice ? SeveralSenders : NoSender));
+
+        var mailbox = (await settings.ReadAsync(summary.Default.Vault, cancellation)).Mailboxes.Single(entry => entry.Id == summary.Default.MailboxId);
+
+        return Outcome<MailboxConnection>.Success(mailbox);
     }
 
     public async Task<Outcome<MailSendersSummary>> ChooseAsync(SetMailDefaultRequest request, CancellationToken cancellation)

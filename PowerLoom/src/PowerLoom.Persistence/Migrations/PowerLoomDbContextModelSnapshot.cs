@@ -2201,6 +2201,98 @@ namespace PowerLoom.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.SentProblemReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("actor");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("text")
+                        .HasColumnName("error");
+
+                    b.Property<string>("MailText")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("mail_text");
+
+                    b.Property<string>("ReportJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("report_json");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("title");
+
+                    b.Property<string>("Vault")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("vault");
+
+                    b.HasKey("Id")
+                        .HasName("sent_problem_report_pkey");
+
+                    b.HasIndex("Status", "SentAt")
+                        .HasDatabaseName("sent_problem_report_status_idx");
+
+                    b.ToTable("sent_problem_report", (string)null);
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.SentProblemReportFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("media_type");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("report_id");
+
+                    b.HasKey("Id")
+                        .HasName("sent_problem_report_file_pkey");
+
+                    b.ToTable("sent_problem_report_file", (string)null);
+                });
+
             modelBuilder.Entity("PowerLoom.Persistence.Entities.SkillRevision", b =>
                 {
                     b.Property<int>("Id")
@@ -3554,6 +3646,26 @@ namespace PowerLoom.Persistence.Migrations
                     b.Navigation("VaultNavigation");
                 });
 
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.SentProblemReport", b =>
+                {
+                    b.HasOne("PowerLoom.Persistence.Entities.Vault", null)
+                        .WithMany()
+                        .HasForeignKey("Vault")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("sent_problem_report_vault_fk");
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.SentProblemReportFile", b =>
+                {
+                    b.HasOne("PowerLoom.Persistence.Entities.SentProblemReport", null)
+                        .WithMany("Files")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("sent_problem_report_file_report_id_fk");
+                });
+
             modelBuilder.Entity("PowerLoom.Persistence.Entities.StatusHistory", b =>
                 {
                     b.HasOne("PowerLoom.Persistence.Entities.AgentRun", "Run")
@@ -3713,6 +3825,11 @@ namespace PowerLoom.Persistence.Migrations
             modelBuilder.Entity("PowerLoom.Persistence.Entities.Repo", b =>
                 {
                     b.Navigation("PbiRepos");
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.SentProblemReport", b =>
+                {
+                    b.Navigation("Files");
                 });
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.Vault", b =>

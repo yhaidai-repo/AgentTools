@@ -47,11 +47,19 @@ public sealed class MailboxConnection
     // An app password, never the account's own. Never shown.
     public string ImapPassword { get; set; } = "";
 
+    // IMAP only: the SMTP server PowerLoom's own mail goes through, signed in with the IMAP user and app password. Empty host = this mailbox
+    // doesn't send.
+    public string SmtpHost { get; set; } = "";
+
+    public int SmtpPort { get; set; } = SmtpSecurities.DefaultPort;
+
+    // SmtpSecurities.Tls (port 465) or StartTls (port 587), never plain text.
+    public string SmtpSecurity { get; set; } = SmtpSecurities.Tls;
+
     public bool IsConnected => MailboxKinds.IsOAuth(Kind) ? RefreshToken.Length > 0 : ImapHost.Length > 0 && ImapUser.Length > 0 && ImapPassword.Length > 0;
 
-    // Whether PowerLoom's own mail can go from this mailbox: IMAP with an SMTP host set, or Gmail with sending allowed (its own gmail.send
-    // consent). The sending settings come with piece F2 of the problem-reports port; until then no mailbox can send.
-    public bool CanSend() => false;
+    // Whether PowerLoom's own mail can go from this mailbox: IMAP with an SMTP host set (Gmail "Allow sending" is not built yet).
+    public bool CanSend() => Kind == MailboxKinds.Imap && IsConnected && SmtpHost.Length > 0;
 
     // What the sync's cursor belongs to: a changed kind, account, server or folder starts the mailbox over, as on its first run.
     [JsonIgnore]

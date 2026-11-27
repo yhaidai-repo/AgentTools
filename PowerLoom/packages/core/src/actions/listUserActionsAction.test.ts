@@ -67,7 +67,8 @@ describe("actions_list", () => {
 });
 
 describe("the built-in actions", () => {
-  it("declare nothing and need no person's yes: they run inside PowerLoom", () => {
-    assert.deepEqual(ACTIONS.filter((action) => action.declares !== undefined || action.needsPersonYes !== undefined).map((action) => action.name), []);
+  it("declare nothing and need no person's yes, but the mail that leaves PowerLoom: they run inside it", () => {
+    assert.deepEqual(ACTIONS.filter((action) => action.declares !== undefined).map((action) => action.name), []);
+    assert.deepEqual(ACTIONS.filter((action) => action.needsPersonYes !== undefined).map((action) => action.name), ["problem.send"]);
   });
 });

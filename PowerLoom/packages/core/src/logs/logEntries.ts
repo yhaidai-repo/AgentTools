@@ -1,5 +1,5 @@
 import { logEntry, type PowerLoomDb } from "@powerloom/db";
-import { and, desc, eq, gte, ilike, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { LogEntryQuery } from "../models/LogEntryQuery";
 import type { LogEntryRow } from "../models/LogEntryRow";
 import type { NewLogEntry } from "../models/NewLogEntry";
@@ -40,7 +40,12 @@ function conditionsOf(query: LogEntryQuery): SQL[] {
     query.runId ? eq(logEntry.runId, query.runId) : null,
     query.taskId ? eq(logEntry.taskId, query.taskId) : null,
     query.search ? ilike(logEntry.message, `%${query.search}%`) : null,
+    query.vault ? inVaultOrNone(query.vault) : null,
   ];
 
   return [gte(logEntry.lastAt, query.since), ...optional.filter((condition): condition is SQL => condition !== null)];
+}
+
+function inVaultOrNone(vault: string): SQL {
+  return or(eq(logEntry.vault, vault), isNull(logEntry.vault))!;
 }
