@@ -151,7 +151,6 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolHints>> = {
   "pbi_confluenceLoad": { readOnly: false },
   "pbi_create": { readOnly: false },
   "pbi_delete": { destructive: true },
-  "pbi_finish": { destructive: true },
   "pbi_get": { readOnly: true },
   "pbi_importNow": { readOnly: false },
   "pbi_list": { readOnly: true },

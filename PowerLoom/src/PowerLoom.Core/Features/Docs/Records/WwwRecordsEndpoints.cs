@@ -12,8 +12,8 @@ using System.Text.Json;
 
 namespace PowerLoom.Features.Docs.Records;
 
-// A What-went-wrong record from a chat or the web (www_create): stored here, then appended to the vault's www-log.md like
-// the Finish dialog's (user decision 2026-10-26: PowerLoom's own tables are written through its API only).
+// A What-went-wrong record from a chat or the web (www_create): stored here, then appended to the vault's www-log.md
+// (user decision 2026-10-26: PowerLoom's own tables are written through its API only).
 public static class WwwRecordsEndpoints
 {
     private static readonly string[] Kinds = ["complaint", "notice"];

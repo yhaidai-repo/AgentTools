@@ -2,7 +2,6 @@ import type { ChatLaunch } from "./ChatLaunch";
 import type { ChatDestination } from "./ChatDestination";
 import type { CloseItemRequest } from "./CloseItemRequest";
 import type { CreatePbiInput } from "./CreatePbiInput";
-import type { PbiFeedback } from "./PbiFeedback";
 import type { PbiSkillChoices } from "./PbiSkillChoices";
 import type { ItemStatus } from "./ItemStatus";
 import type { ReportBugInput } from "./ReportBugInput";
@@ -57,8 +56,6 @@ export interface PowerLoomPort extends PbiWorkPort, TaskWorkPort, ReviewWorkPort
   deleteReview(prId: number): Promise<Outcome<string>>;
   // A PBI created in PowerLoom (a child of parentId goes to the parent's vault).
   createPbi(input: CreatePbiInput, actor: string): Promise<Outcome<{ adoId: number }>>;
-  // Finishes a PBI with the user's feedback; the WWW record id when something went wrong.
-  finishPbi(feedback: PbiFeedback, actor: string): Promise<Outcome<{ message: string; wwwRecordId: number | null }>>;
   // The user's repo list for a PBI; the number saved.
   savePbiRepos(adoId: number, repos: string[]): Promise<Outcome<number>>;
   // The user's skill list for a PBI; the number saved.

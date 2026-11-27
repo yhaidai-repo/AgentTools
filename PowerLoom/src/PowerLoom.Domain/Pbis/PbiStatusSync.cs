@@ -13,8 +13,8 @@ namespace PowerLoom.Domain.Pbis;
 // recalculates the bugs it lists in one go (RecalculateBugsOfBatchesAsync).
 public static class PbiStatusSync
 {
-    // Set by sync (new, stale, closed) or by the user (prepare; Finish → done), never derived; development only by its
-    // test stage (user decision 2026-10-21).
+    // Set by sync (new, stale, closed), by the user (prepare) or by a flow's end (done), never derived; development only by
+    // its test stage (user decision 2026-10-21).
     private static readonly PipelineStatus[] Fixed = [PipelineStatus.New, PipelineStatus.Development, PipelineStatus.Done, PipelineStatus.Stale, PipelineStatus.Closed];
 
     private const string RecentBatches = "1 day";

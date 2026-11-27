@@ -28,7 +28,6 @@ export const BUILT_IN_ACCESS: Readonly<Record<string, BuiltInAccess>> = {
   "pbi.create": without("parentId"),
   "pbi.sync": STARTS_WORK,
   "pbi.importNow": STARTS_WORK,
-  "pbi.finish": BY_PBI,
   "pbi.delete": BY_PBI,
   "pbi.close": BY_PBI,
   "pbi.reopen": BY_PBI,

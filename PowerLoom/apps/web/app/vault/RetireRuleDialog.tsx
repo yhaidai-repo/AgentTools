@@ -39,7 +39,7 @@ export function RetireRuleDialog({ rule, replacements, onDone, onCancel }: Retir
 
   return (
     <dialog ref={dialog} className="modal" onCancel={onCancel}>
-      <form method="dialog" className="finish-form code-rule-form" onSubmit={onSubmit}>
+      <form method="dialog" className="dialog-form code-rule-form" onSubmit={onSubmit}>
         <h2>Retire {rule.id}?</h2>
         <p className="muted">{rule.title}</p>
         <label>

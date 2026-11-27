@@ -1088,26 +1088,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/pbis/{adoId}/finish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * POST_api_pbis_adoId_finish
-         * @description POST_api_pbis_adoId_finish
-         */
-        post: operations["POST_api_pbis_adoId_finish"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/pbis": {
         parameters: {
             query?: never;
@@ -3778,21 +3758,6 @@ export interface components {
         FactSettings: {
             /** Format: int32 */
             recheckDays?: number;
-        };
-        FinishRequest: {
-            /** Format: int32 */
-            rating: number;
-            /** Format: double */
-            effortHours: number;
-            whatWentWrong: null | string;
-            fault: null | string;
-            actor: null | string;
-            context?: null | components["schemas"]["RecordWorkContext"];
-        };
-        FinishedPbi: {
-            message: string;
-            /** Format: int32 */
-            wwwRecordId: null | number;
         };
         FlowDefinitionInput: {
             nodes: components["schemas"]["FlowNodeInput"][];
@@ -6527,32 +6492,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreparedPbis"];
-                };
-            };
-        };
-    };
-    POST_api_pbis_adoId_finish: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adoId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FinishRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FinishedPbi"];
                 };
             };
         };
