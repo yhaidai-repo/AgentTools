@@ -133,7 +133,6 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolHints>> = {
   "list_repos": { readOnly: true },
   "list_secret_names": { readOnly: true },
   "list_services": { readOnly: true },
-  "list_skills": { readOnly: true },
   "list_stale_notes": { readOnly: true },
   "list_unlinked_notes": { readOnly: true },
   "logs_read": { readOnly: true },

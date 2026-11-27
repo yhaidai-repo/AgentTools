@@ -29,7 +29,7 @@ const AGENT = {
 
 // What the worker is told about its use after a tool call, through the real toolset.
 async function noteAfterWriteResult(runLimits?: { maxTurns: number; budgetUsd: number }): Promise<string> {
-  const context = { agent: AGENT, deps: { docsRoot: "docs", vaultRoot: "docs", db: dbAnswering([]), captureRules: null }, skills: { tools: [] } } as unknown as TaskContext;
+  const context = { agent: AGENT, deps: { docsRoot: "docs", vaultRoot: "docs", db: dbAnswering([]), captureRules: null }, skills: { skills: [] } } as unknown as TaskContext;
   const task = { id: "agent-session-of-run-7", kind: "agent-session", vault: "work", pbiId: null, data: null } as unknown as ItemRow;
   const session = { runId: 1, spentUsd: 0.1 } as unknown as AgentRunSession;
   const toolset = await AgentToolset.open(context, session, task, { repos: noRepos(), guard: DuplicateGuard.none(), depth: 1, writers: [], isAgentSession: runLimits !== undefined, runLimits });

@@ -8,7 +8,7 @@ import type { DuplicateGuard } from "../DuplicateGuard";
 import type { RefinementDraft } from "./models/RefinementDraft";
 
 // Pipeline tools of the refinement agent. They only fill the draft; nothing is written until the run succeeds.
-// `availableSkills`: the skills it may recommend for the PBI (what list_skills shows).
+// `availableSkills`: the skills it may recommend for the PBI (what skill_list shows).
 // list_repos, which write_refinement's repos come from, is one of the shared tools every agent has.
 export function createRefinementTools(draft: RefinementDraft, pbiMessage: string, availableSkills: string[], guard: DuplicateGuard): ToolDefinition<any>[] {
   return [getPbiTool(pbiMessage), writeRefinementTool(draft, availableSkills), createResearchTaskTool(draft, guard), createQuestionTool(draft, guard)];
@@ -60,7 +60,7 @@ function writeRefinementTool(draft: RefinementDraft, availableSkills: string[]) 
       repos: z.array(z.object({ name: z.string(), reason: z.string() })).describe("Repos from list_repos the work likely touches"),
       assumptions: z.array(z.string()).describe("Assumptions you made"),
       relevant_docs: z.array(z.object({ path: z.string(), why: z.string() })).describe("Docs (paths as the docs tools show them) research and design should read, and why"),
-      skills: z.array(z.object({ name: z.string(), reason: z.string() })).default([]).describe(`Up to ${MAX_PBI_SKILLS} skills from list_skills that help the later agents on this PBI, each with why; none is fine`),
+      skills: z.array(z.object({ name: z.string(), reason: z.string() })).default([]).describe(`Up to ${MAX_PBI_SKILLS} skills from skill_list that help the later agents on this PBI, each with why; none is fine`),
       relevant_pages: relevantPagesInput,
     },
     handler: async (input) => {

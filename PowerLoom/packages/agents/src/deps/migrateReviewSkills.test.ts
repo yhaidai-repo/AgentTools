@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { AgentDefinition } from "@agenttools/config";
 import { AGENT_DEFAULTS } from "../agentDefaults";
 import type { AgentDeps } from "../models/AgentDeps";
+import { readLoadedSkill } from "../skills/readLoadedSkill";
 import { loadStageSkills } from "../stage";
 import { migrateReviewSkills } from "./migrateReviewSkills";
 
@@ -53,11 +54,9 @@ it("lets an older legacy-only configuration load the redirect's canonical instru
   const agent = { ...storedAgent(), skills: ["powerloom-better-review"] };
   const deps = { skillFolders: async () => [fileURLToPath(new URL("../../../../skills", import.meta.url))] } as AgentDeps;
   const loaded = await loadStageSkills(deps, agent, null);
-  const tool = loaded.tools.find(tool => tool.name === "use_skill")!;
 
-  const alias = await tool.handler({ name: "powerloom-better-review" });
-  const canonical = await tool.handler({ name: "powerloom-code-review" });
-  assert.notEqual(alias.isError, true);
-  assert.notEqual(canonical.isError, true);
-  assert.match(canonical.text, /# Code review/);
+  const alias = readLoadedSkill(loaded.skills, "powerloom-better-review");
+  const canonical = readLoadedSkill(loaded.skills, "powerloom-code-review");
+  assert.equal(alias.ok, true);
+  assert.match(canonical.ok ? canonical.value.text : canonical.error, /# Code review/);
 });

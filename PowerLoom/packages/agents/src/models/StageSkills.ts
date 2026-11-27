@@ -1,8 +1,7 @@
-import type { SkillInfo, ToolDefinition } from "@agenttools/runtime";
+import type { SkillInfo } from "@agenttools/runtime";
 
 export interface StageSkills {
   skills: SkillInfo[];
-  tools: ToolDefinition<any>[];
   promptSection: string;
   /** Names from the agent's config. */
   configured: string[];

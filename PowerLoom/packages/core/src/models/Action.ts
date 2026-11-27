@@ -13,6 +13,9 @@ export interface Action<I, O> {
   input: z.ZodType<I>;
   /** The description and input a run's agent gets in place of the two above; left out when a run's call is the same. */
   inRun?: ActionRunForm<I>;
+  /** The description and input as one session offers it, when they depend on what the session was granted (the SQL
+   *  connections it may name); undefined where the published two apply. */
+  sessionForm?(context: ActionContext): ActionRunForm<I> | undefined;
   /** What the command does to PowerLoom; a plain write when left out (see ActionEffect). */
   effect?: ActionEffect;
   /** A person says yes before it runs; not needed when left out. */

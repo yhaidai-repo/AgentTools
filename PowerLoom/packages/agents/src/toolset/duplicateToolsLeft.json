@@ -1,4 +1,4 @@
 {
   "comment": "How many run tools still double an action (duplicateTools.test.ts). Each A8 piece lowers it; raising it needs a reviewer's yes.",
-  "left": 10
+  "left": 2
 }

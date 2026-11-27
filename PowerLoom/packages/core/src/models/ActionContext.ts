@@ -9,6 +9,8 @@ import type { Outcome } from "./Outcome";
 import type { PersonApprover } from "./PersonApprover";
 import type { PowerLoomPort } from "./PowerLoomPort";
 import type { SkillCatalog } from "./SkillCatalog";
+import type { SqlGrant } from "./SqlGrant";
+import type { TestCaseGrant } from "./TestCaseGrant";
 import type { UserActionCatalog } from "./UserActionCatalog";
 
 // What every command runs with. Each caller (the web today, an MCP server later) supplies its own adapters.
@@ -37,6 +39,10 @@ export interface ActionContext {
   secrets?: ActionSecrets;
   /** Asks the person before an action that needs their yes; absent where nobody can be asked, and then it doesn't run. */
   approver?: PersonApprover;
+  /** The SQL connections the caller's grant lets it read; absent where it has none, and then the SQL readers refuse. */
+  sql?: SqlGrant;
+  /** Azure DevOps Test Cases as the caller's grant reads them; absent where it has none. */
+  testCases?: TestCaseGrant;
   /** The agent run that makes the call; absent for a person and a chat. */
   run?: ActionAgentRun;
   /** The same run, set only on a call its agent makes through the action's run form (`Action.inRun`): the action keeps

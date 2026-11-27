@@ -36,8 +36,6 @@ const TOOL_KINDS: Record<string, ToolKind> = {
   // Codex's own live search, as its events name it.
   web_search: nativeSearch,
   WebFetch: web,
-  use_skill: { kind: "skills", resource: (input) => text(input.name) || "skill" },
-  list_skills: { kind: "skills", resource: () => "skills" },
   git_diff: repo,
   fetch_document: web,
   read_web_page: web,
