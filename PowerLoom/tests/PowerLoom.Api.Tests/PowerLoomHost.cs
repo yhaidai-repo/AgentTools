@@ -172,6 +172,10 @@ public sealed class PowerLoomHost : IAsyncLifetime
         Directory.CreateDirectory(Path.Combine(home, "code-rules"));
         File.WriteAllText(Path.Combine(home, "code-rules", "_report-template.md"), "# Report template for {{vaultName}}\n");
 
+        Directory.CreateDirectory(Path.Combine(home, "actions", "echo-pbi"));
+        File.WriteAllText(Path.Combine(home, "actions", "echo-pbi", "action.json"), "{}\n");
+        File.WriteAllText(Path.Combine(home, "actions", "echo-pbi", "index.ts"), "export {};\n");
+
         return home;
     }
 

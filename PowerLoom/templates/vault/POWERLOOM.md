@@ -109,6 +109,13 @@ When you finish investigating a bug in an implementation produced using PowerLoo
 - Call `www_create` and report its returned identifier. If recording fails or the log write is still pending, say so;
   keep the investigation findings available and do not claim the WWW record was written successfully.
 
+## Your own actions
+This vault can add its own tools: a folder `actions/<name>/` with a manifest `action.json` and a TypeScript entry.
+`actions_list` builds them and shows each one with what it declares, or why it failed to build. One is a tool here
+(`custom_<name>`) only after a person grants it to the chat agent on its Config page (Custom actions); you can't grant it.
+A new or changed one needs a new chat. Before you write or change an action, read `PowerLoom/docs/actions.md` in the
+AgentTools repository; `actions/echo-pbi/` is the example, in vaults added since it exists.
+
 ## Reading SQL
 The vault's Read SQL connections (Configuration → Data → Read SQL), with the agents' guards: one `SELECT` or `WITH`, rolled back,
 at most 200 rows. Every read goes to the data access log.

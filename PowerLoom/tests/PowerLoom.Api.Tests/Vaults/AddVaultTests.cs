@@ -21,7 +21,7 @@ public sealed class AddVaultTests(PowerLoomHost host)
 
         Assert.Equal("notes-vault", added!.Vault);
         Assert.Equal(["draft/", ".usage/", ".obsidian/"], added.Created.Take(3));
-        Assert.Equal([".codex/config.toml", ".mcp.json", "AGENTS.md", "POWERLOOM.md", "code-rules/_report-template.md"], added.Created.Skip(3).Order(StringComparer.Ordinal));
+        Assert.Equal([".codex/config.toml", ".mcp.json", "AGENTS.md", "POWERLOOM.md", "actions/echo-pbi/action.json", "actions/echo-pbi/index.ts", "code-rules/_report-template.md"], added.Created.Skip(3).Order(StringComparer.Ordinal));
         Assert.Contains($"vault at {PowerLoomHost.HostRoot}/notes-vault", agents);
         Assert.DoesNotContain("{{", agents);
         Assert.Contains("\"X-PowerLoom-Vault\": \"notes-vault\"", await File.ReadAllTextAsync(Path.Combine(root, ".mcp.json")));
@@ -68,6 +68,16 @@ public sealed class AddVaultTests(PowerLoomHost host)
         Assert.False(changedAgain);
         Assert.Equal($"# PowerLoom tools for {PowerLoomHost.HostRoot}/{PowerLoomHost.Vault}", (await File.ReadAllTextAsync(tools)).TrimEnd());
         Assert.Equal("the user's rules", await File.ReadAllTextAsync(agents));
+    }
+
+    [Fact]
+    public async Task A_start_never_gives_a_connected_vault_the_example_action()
+    {
+        var initializer = host.Host.Services.GetRequiredService<VaultInitializer>();
+
+        await initializer.RefreshOwnedFilesAsync(PowerLoomHost.Vault, CancellationToken.None);
+
+        Assert.False(Directory.Exists(Path.Combine(host.VaultRoot, "actions", "echo-pbi")));
     }
 
     // A fresh install reviews its vaults as the user's PC does (user decision 2026-10-24).

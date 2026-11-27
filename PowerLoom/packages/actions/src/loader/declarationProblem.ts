@@ -34,7 +34,7 @@ function readProblem(name: string, lookup: ActionLookup): string | null {
     return `"reads" lists "${name}", which isn't a built-in action.`;
   }
 
-  return effect === "read" ? null : `"reads" lists "${name}", a ${effect} action: it belongs under "writes".`;
+  return notCallableProblem(name, lookup) ?? (effect === "read" ? null : `"reads" lists "${name}", a ${effect} action: it belongs under "writes".`);
 }
 
 function writeProblem(name: string, lookup: ActionLookup): string | null {
@@ -44,7 +44,14 @@ function writeProblem(name: string, lookup: ActionLookup): string | null {
     return `"writes" lists "${name}", which isn't a built-in action.`;
   }
 
-  return effect === "read" ? `"writes" lists "${name}", a read action: it belongs under "reads".` : null;
+  return notCallableProblem(name, lookup) ?? (effect === "read" ? `"writes" lists "${name}", a read action: it belongs under "reads".` : null);
+}
+
+// Refused here too, so an action doesn't load and then fail at its first call.
+function notCallableProblem(name: string, lookup: ActionLookup): string | null {
+  const reason = lookup.refusalOf(name);
+
+  return reason === null ? null : `"${name}" isn't callable from user actions: ${reason}.`;
 }
 
 // The effect is what people and the MCP read-only annotation are told, so it may not promise less than the writes do.

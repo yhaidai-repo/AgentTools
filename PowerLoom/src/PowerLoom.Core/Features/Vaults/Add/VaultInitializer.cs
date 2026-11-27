@@ -20,6 +20,10 @@ public sealed class VaultInitializer(VaultRoots roots, IOptions<VaultOptions> op
     // It is skipped when the template folder has no such file.
     private static readonly string[] OwnedFolderFiles = ["code-rules/_report-template.md"];
 
+    // The example user action (docs/actions.md): a vault gets it when it is added and it is the user's from then on, so a start
+    // never rewrites it or brings it back.
+    private static readonly string[] ExampleActionFiles = ["actions/echo-pbi/action.json", "actions/echo-pbi/index.ts"];
+
     public async Task<IReadOnlyList<string>> PrepareAsync(string vault, CancellationToken cancellation)
     {
         var root = roots.RootOf(vault);
@@ -31,7 +35,7 @@ public sealed class VaultInitializer(VaultRoots roots, IOptions<VaultOptions> op
         foreach (var template in Directory.EnumerateFiles(options.Value.TemplateHome).Select(Path.GetFileName))
             created.AddRange(await CreateFromTemplateAsync(root, template!, vault, cancellation));
 
-        foreach (var file in OwnedFolderFiles.Where(file => !File.Exists(Path.Combine(root, file))))
+        foreach (var file in OwnedFolderFiles.Concat(ExampleActionFiles).Where(file => !File.Exists(Path.Combine(root, file))))
             created.AddRange(await RefreshFolderFileAsync(root, file, vault, cancellation) ? [file] : []);
 
         if (await mcp.EnsureAsync(root, vault, cancellation))

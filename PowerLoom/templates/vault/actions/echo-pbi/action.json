@@ -1,0 +1,13 @@
+{
+  "name": "echo-pbi",
+  "version": "1.0.0",
+  "description": "An example action: answers the title and pipeline status of one PBI of this vault.",
+  "entry": "index.ts",
+  "effect": "read",
+  "needsPersonYes": false,
+  "reads": ["pbi.list"],
+  "writes": [],
+  "hosts": [],
+  "secrets": [],
+  "timeoutSeconds": 30
+}
