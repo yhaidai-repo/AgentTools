@@ -17,11 +17,11 @@ describe("shownResultOf", () => {
 
 describe("estimateText", () => {
   it("writes the human hours and the agent hours when there are some, at most one decimal", () => {
-    assert.equal(estimateText({ of: "task", humanHours: 4, agentHours: 1.25 }), "Estimate 4 h, agent 1.3 h");
-    assert.equal(estimateText({ of: "task", humanHours: 2.5, agentHours: null }), "Estimate 2.5 h");
+    assert.equal(estimateText({ of: "task", humanHours: 4, agentHours: 1.25, userHours: null }), "Estimate 4 h, agent 1.3 h");
+    assert.equal(estimateText({ of: "task", humanHours: 2.5, agentHours: null, userHours: null }), "Estimate 2.5 h");
   });
 
   it("says when it is the PBI's estimate", () => {
-    assert.equal(estimateText({ of: "pbi", humanHours: 8, agentHours: 3 }), "PBI estimate 8 h, agent 3 h");
+    assert.equal(estimateText({ of: "pbi", humanHours: 8, agentHours: 3, userHours: null }), "PBI estimate 8 h, agent 3 h");
   });
 });

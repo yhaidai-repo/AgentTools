@@ -4,4 +4,6 @@ export interface FlowRunEstimate {
   humanHours: number;
   /** Null when the agent gave no agent estimate (a human-only one). */
   agentHours: number | null;
+  /** The user's own time; null for an estimate without stages. */
+  userHours: number | null;
 }

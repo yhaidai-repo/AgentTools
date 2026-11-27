@@ -20,6 +20,10 @@ public partial class PbiEstimateConfiguration : IEntityTypeConfiguration<PbiEsti
         entity.Property(e => e.Agent).HasColumnName("agent");
         entity.Property(e => e.HumanHours).HasColumnName("human_hours");
         entity.Property(e => e.AgentHours).HasColumnName("agent_hours");
+        entity.Property(e => e.UserHours).HasColumnName("user_hours");
+        entity.Property(e => e.Stages)
+            .HasColumnType("jsonb")
+            .HasColumnName("stages");
         entity.Property(e => e.Complexity).HasColumnName("complexity");
         entity.Property(e => e.Confidence).HasColumnName("confidence");
         entity.Property(e => e.Basis).HasColumnName("basis");

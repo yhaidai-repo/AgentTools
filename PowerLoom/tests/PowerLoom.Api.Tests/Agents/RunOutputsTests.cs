@@ -4,6 +4,8 @@ using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Features.Agents.RunOutputs.Models;
+using PowerLoom.Features.Pbis.Notes;
+using PowerLoom.Features.Pbis.Notes.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
@@ -114,6 +116,27 @@ public sealed class RunOutputsTests(PowerLoomHost host)
         Assert.Equal(2, await CountAsync($"select count(*) from planning_snapshot where pbi_id = {adoId}"));
         Assert.Equal(2, await CountAsync($"select plan_version from implementation_snapshot where pbi_id = {adoId}"));
         Assert.Equal(6m, (await DbAsync(db => db.PbiEstimates.SingleAsync(row => row.PbiId == adoId))).HumanHours);
+    }
+
+    [Fact]
+    public async Task An_estimate_keeps_its_stages_and_one_without_them_stores_none()
+    {
+        const int adoId = 770090;
+        var runId = await SeedRunAsync(adoId);
+        var stages = new[] { new { stage = "implement", agentHours = 2.5, userHours = 0.5 } };
+        var staged = Output("estimate", new { pbiId = adoId, taskId = $"RT-{adoId}-001", agent = "planning", humanHours = 6, agentHours = 2.5, userHours = 0.5, stages, complexity = 3, confidence = "high", basis = "staged" });
+        var plain = Output("estimate", new { pbiId = adoId, taskId = $"RT-{adoId}-001", agent = "planning", humanHours = 6, agentHours = 2, complexity = 3, confidence = "high", basis = "plain" });
+
+        await PostAsync(runId, Step(runId, "estimates", staged, plain));
+
+        var rows = await DbAsync(db => db.PbiEstimates.Where(row => row.PbiId == adoId).ToListAsync());
+        var withStages = rows.Single(row => row.Basis == "staged");
+        var without = rows.Single(row => row.Basis == "plain");
+
+        Assert.Equal(0.5m, withStages.UserHours);
+        Assert.Equal([new EstimateStage("implement", 2.5m, 0.5m)], NoteJson.List<EstimateStage>(withStages.Stages));
+        Assert.Null(without.UserHours);
+        Assert.Null(without.Stages);
     }
 
     [Fact]

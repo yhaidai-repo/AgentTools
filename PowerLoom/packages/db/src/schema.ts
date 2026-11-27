@@ -8,6 +8,7 @@ import type { DesignAlternative } from "./models/DesignAlternative";
 import type { DesignPlanStep } from "./models/DesignPlanStep";
 import type { DesignRisk } from "./models/DesignRisk";
 import type { DesignTest } from "./models/DesignTest";
+import type { EstimateStage } from "./models/EstimateStage";
 import type { PbiConfluencePage } from "./models/PbiConfluencePage";
 import type { PbiImportResult } from "./models/PbiImportResult";
 import type { PbiSkill } from "./models/PbiSkill";
@@ -412,6 +413,8 @@ export const pbiEstimate = pgTable("pbi_estimate", {
   agent: text("agent").notNull(), // the agent id, e.g. better-refinement
   humanHours: numeric("human_hours").notNull(),
   agentHours: numeric("agent_hours"),
+  userHours: numeric("user_hours"),
+  stages: jsonb("stages").$type<EstimateStage[]>(),
   complexity: smallint("complexity"),
   confidence: text("confidence"), // high | medium | low
   basis: text("basis").notNull(),
@@ -430,6 +433,8 @@ export const taskEstimate = pgTable("task_estimate", {
   agent: text("agent").notNull(),
   humanHours: numeric("human_hours").notNull(),
   agentHours: numeric("agent_hours"),
+  userHours: numeric("user_hours"),
+  stages: jsonb("stages").$type<EstimateStage[]>(),
   complexity: smallint("complexity"),
   confidence: text("confidence"), // high | medium | low
   basis: text("basis").notNull(),

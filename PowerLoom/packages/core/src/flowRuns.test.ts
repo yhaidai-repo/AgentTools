@@ -20,8 +20,8 @@ it("reads the runs of an execution's tasks with the result each wrote, the resul
     await admin.query(`create schema ${namespace}`);
     await pool.query("create table local_item(id text primary key, pbi_id integer, kind text not null, title text not null, body text, flow_execution_id text, data jsonb, created_at timestamptz not null default now())");
     await pool.query("create table agent_run(id bigserial primary key, stage text not null, item_id text, outcome text not null, error text, started_at timestamptz not null default now(), ended_at timestamptz, outputs jsonb)");
-    await pool.query("create table task_estimate(id serial primary key, task_id text not null, human_hours numeric not null, agent_hours numeric, created_at timestamptz not null default now())");
-    await pool.query("create table pbi_estimate(id serial primary key, pbi_id integer not null, human_hours numeric not null, agent_hours numeric, created_at timestamptz not null default now())");
+    await pool.query("create table task_estimate(id serial primary key, task_id text not null, human_hours numeric not null, agent_hours numeric, user_hours numeric, created_at timestamptz not null default now())");
+    await pool.query("create table pbi_estimate(id serial primary key, pbi_id integer not null, human_hours numeric not null, agent_hours numeric, user_hours numeric, created_at timestamptz not null default now())");
     await pool.query("create table run_result(id serial primary key, run_id bigint, status text not null, body text not null)");
     await pool.query(`insert into local_item(id, pbi_id, kind, title, body, flow_execution_id, data, created_at) values
       ('T-1', null, 'planning', 'Plan it', null, 'FX-1', '{"flowNodeId":"plan","key":"FX-1:plan"}', '2026-01-01'),
@@ -37,7 +37,7 @@ it("reads the runs of an execution's tasks with the result each wrote, the resul
       (4, 'planning', 'T-3', 'success', null, '2026-01-04 10:00', null, '[]')`);
     await pool.query("update local_item set pbi_id = 7 where id = 'T-2'");
     await pool.query(`insert into task_estimate(task_id, human_hours, agent_hours, created_at) values ('T-1', 6, 2, '2026-01-01 10:01'), ('T-1', 4.5, null, '2026-01-01 10:04')`);
-    await pool.query(`insert into pbi_estimate(pbi_id, human_hours, agent_hours, created_at) values (7, 20, 8, '2026-01-01'), (7, 16, 5, '2026-01-02 10:02')`);
+    await pool.query(`insert into pbi_estimate(pbi_id, human_hours, agent_hours, user_hours, created_at) values (7, 20, 8, null, '2026-01-01'), (7, 16, 5, 1.5, '2026-01-02 10:02')`);
     await pool.query("insert into run_result(run_id, status, body) values (1, 'complete', 'The plan.')");
     const db = drizzle(pool) as unknown as PowerLoomDb;
 
@@ -50,7 +50,7 @@ it("reads the runs of an execution's tasks with the result each wrote, the resul
     assert.deepEqual(runs.map((run) => run.resultItemsBody), [null, "Found two options.\n\nSecond finding.", null]);
     assert.deepEqual(runs.map((run) => run.outputs), [["PBI-7-planning v2", "T-2"], ["RT-1", "RT-2", "HT-1"], []]);
     assert.equal(runs[2].error, "boom");
-    assert.deepEqual(runs.map((run) => run.estimate), [{ of: "task", humanHours: 4.5, agentHours: null }, { of: "pbi", humanHours: 16, agentHours: 5 }, { of: "task", humanHours: 4.5, agentHours: null }]);
+    assert.deepEqual(runs.map((run) => run.estimate), [{ of: "task", humanHours: 4.5, agentHours: null, userHours: null }, { of: "pbi", humanHours: 16, agentHours: 5, userHours: 1.5 }, { of: "task", humanHours: 4.5, agentHours: null, userHours: null }]);
     assert.equal((await readFlowExecutionRuns(db, "FX-2"))[0].estimate, null);
   } finally {
     await pool.end();

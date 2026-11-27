@@ -17,6 +17,19 @@ public sealed class DesignNoteRendererTests
     }
 
     [Fact]
+    public void An_estimate_with_stages_lists_them_in_the_design_note_and_the_estimate_line()
+    {
+        var estimate = new EstimateNote("planning", null, 12m, 3m, null, null, "two services change", [new EstimateStage("implement", 2.5m, 0.5m), new EstimateStage("review", 0.5m, 1m)], 1.5m);
+
+        var design = DesignNoteRenderer.Render(Note(estimate), "");
+        var line = PbiEstimates.Text(estimate);
+
+        Assert.Contains("| Human h | Agent h | You h | Complexity | Confidence |\n|---|---|---|---|---|\n| 12 | 3 | 1.5 | –/5 | – |", design);
+        Assert.Contains("Basis: two services change\n\n- implement: 2.5 h agent / 0.5 h you\n- review: 0.5 h agent / 1 h you", design);
+        Assert.Equal("12 h human, 3 h agent, 1.5 h you (planning): two services change\n\n- implement: 2.5 h agent / 0.5 h you\n- review: 0.5 h agent / 1 h you", line);
+    }
+
+    [Fact]
     public void A_design_that_skipped_estimating_points_at_the_pbi_note()
     {
         var text = DesignNoteRenderer.Render(Note(null), "");

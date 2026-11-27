@@ -16,9 +16,9 @@ const resultItemsBody = sql<string | null>`(
 
 // The task's latest estimate: its own when it has no PBI, else its PBI's.
 const latestEstimate = sql<FlowRunEstimate | null>`coalesce(
-  (select jsonb_build_object('of', 'task', 'humanHours', task_est.human_hours, 'agentHours', task_est.agent_hours)
+  (select jsonb_build_object('of', 'task', 'humanHours', task_est.human_hours, 'agentHours', task_est.agent_hours, 'userHours', task_est.user_hours)
    from task_estimate as task_est where task_est.task_id = ${localItem.id} order by task_est.created_at desc, task_est.id desc limit 1),
-  (select jsonb_build_object('of', 'pbi', 'humanHours', pbi_est.human_hours, 'agentHours', pbi_est.agent_hours)
+  (select jsonb_build_object('of', 'pbi', 'humanHours', pbi_est.human_hours, 'agentHours', pbi_est.agent_hours, 'userHours', pbi_est.user_hours)
    from pbi_estimate as pbi_est where pbi_est.pbi_id = ${localItem.pbiId} order by pbi_est.created_at desc, pbi_est.id desc limit 1)
 )`;
 

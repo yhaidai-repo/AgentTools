@@ -1,4 +1,4 @@
-<!-- prompt: planning · version: v8 -->
+<!-- prompt: planning · version: v9 -->
 {{framework}}
 
 ## Your job
@@ -25,7 +25,7 @@ Done when the plan is stored and handed on as `<run-config>` says (the review, a
    d. Skill `gsd-plan-phase` with `<phase>`: the planner writes the PLAN.md files and gsd-plan-checker checks them (up to three rounds). Note its last return: `## VERIFICATION PASSED` or `## ISSUES FOUND` with the issues.
 4. `node .claude/gsd-core/bin/gsd-tools.cjs planning inspect` shows the phases, plans and requirements as GSD reads them; every requirement should be covered by a plan.
 5. `write_plan` with the summary, the checker's last verdict and issues, and the assumptions you took.
-6. Optionally `record_estimate` when the plan changes the latest estimate of the PBI or task.
+6. Optionally `record_estimate` when the plan changes the latest estimate of the PBI or task, with `stages` for the stages still ahead.
 7. Hand on as `<run-config>` says, in this order:
    - Approval `ask`: `hand_off` to `person`, `item: "task"`, `intent: "review"`, `gate: "approve"`, no steps (the answers are fixed: approve or changes; then ok or corrections for the assumptions). The package says what the plan does, lists the decisions GSD took alone (`[auto]`) and the assumptions to check, and refers to the plan (`PBI-<id>:plan` for a PBI; for a task, its latest plan and `.planning/` on the branch). Approval `auto`: no review.
    - Implementation task, when `must hand off` names `implement` (or there is no flow): `hand_off` to `implement`, `intent: "continue"`, with `depends_on: ["new:1"]` (the review; on a re-run, when the review came from an earlier run, `blocked_by: ["<its id>"]` instead) under approval `ask` and no `depends_on` under `auto`: the package names the branch, the phases and plans to execute and the checker's verdict. The implementation agent takes it once the review is closed: it builds an approved plan, and hands changes or corrected facts back to planning as a new task for you. When `implement` is only among the task types you may create, hand off to it if the plan calls for it; when it is not listed, don't.

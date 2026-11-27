@@ -1391,6 +1391,14 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("run_id");
 
+                    b.Property<string>("Stages")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("stages");
+
+                    b.Property<decimal?>("UserHours")
+                        .HasColumnType("numeric")
+                        .HasColumnName("user_hours");
+
                     b.HasKey("Id")
                         .HasName("pbi_estimate_pkey");
 
@@ -2237,10 +2245,18 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("run_id");
 
+                    b.Property<string>("Stages")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("stages");
+
                     b.Property<string>("TaskId")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("task_id");
+
+                    b.Property<decimal?>("UserHours")
+                        .HasColumnType("numeric")
+                        .HasColumnName("user_hours");
 
                     b.HasKey("Id")
                         .HasName("task_estimate_pkey");

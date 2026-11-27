@@ -6,6 +6,7 @@ import type { PowerLoomDb } from "./models/PowerLoomDb";
 export * from "./schema";
 export type { PowerLoomDb } from "./models/PowerLoomDb";
 export type { PbiSkill } from "./models/PbiSkill";
+export type { EstimateStage } from "./models/EstimateStage";
 export type { VaultFeatures } from "./models/VaultFeatures";
 export type { PbiConfluencePage } from "./models/PbiConfluencePage";
 export type { PbiImportResult } from "./models/PbiImportResult";

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PowerLoom.Contracts;
 using PowerLoom.Features.Agents.RunOutputs.Models;
+using PowerLoom.Features.Pbis.Notes;
 using PowerLoom.Persistence.Entities;
 
 namespace PowerLoom.Features.Agents.RunOutputs.Handlers;
@@ -24,10 +25,12 @@ public sealed class EstimateOutputHandler : IRunOutputHandler
         if (!exists)
             return Outcome<AppliedOutput>.Failure(Problem.NotFound(estimate.PbiId is null ? $"{estimate.TaskId} doesn't exist." : $"PBI-{estimate.PbiId} isn't in PowerLoom."));
 
+        var stages = estimate.Stages is null ? null : NoteJson.Serialize(estimate.Stages);
+
         if (estimate.PbiId is { } pbiId)
-            context.Db.PbiEstimates.Add(new PbiEstimate { PbiId = pbiId, RunId = context.RunId, Agent = estimate.Agent, HumanHours = estimate.HumanHours, AgentHours = estimate.AgentHours, Complexity = estimate.Complexity, Confidence = estimate.Confidence, Basis = estimate.Basis });
+            context.Db.PbiEstimates.Add(new PbiEstimate { PbiId = pbiId, RunId = context.RunId, Agent = estimate.Agent, HumanHours = estimate.HumanHours, AgentHours = estimate.AgentHours, UserHours = estimate.UserHours, Stages = stages, Complexity = estimate.Complexity, Confidence = estimate.Confidence, Basis = estimate.Basis });
         else
-            context.Db.TaskEstimates.Add(new TaskEstimate { TaskId = estimate.TaskId, RunId = context.RunId, Agent = estimate.Agent, HumanHours = estimate.HumanHours, AgentHours = estimate.AgentHours, Complexity = estimate.Complexity, Confidence = estimate.Confidence, Basis = estimate.Basis });
+            context.Db.TaskEstimates.Add(new TaskEstimate { TaskId = estimate.TaskId, RunId = context.RunId, Agent = estimate.Agent, HumanHours = estimate.HumanHours, AgentHours = estimate.AgentHours, UserHours = estimate.UserHours, Stages = stages, Complexity = estimate.Complexity, Confidence = estimate.Confidence, Basis = estimate.Basis });
 
         await context.Db.SaveChangesAsync(cancellation);
 

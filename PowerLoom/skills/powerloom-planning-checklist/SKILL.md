@@ -44,9 +44,11 @@ description: "How the PowerLoom planning agent plans a PBI or a task with GSD: a
 - Then, when you create the next step, the implementation hand-off to `implement` with `depends_on: ["new:1"]` under approval `ask` (none under `auto`): the implementation agent reads the review's answers; changes or corrections come back as a new planning task.
 
 ## Estimates
-- Given with `record_estimate`, always both values; optional for planning (skip it when the latest estimate of the PBI or task still holds).
-- Human h: a developer who knows the stack, without an agent, incl. tests and review fixes.
-- Agent h: an agent executing the plan, incl. running tests; excluding waiting for review.
+- Given with `record_estimate`, always `human_hours` and `stages`; optional for planning (skip it when the latest estimate of the PBI or task still holds).
+- Human h: a developer who knows the stack, alone, without an agent, incl. tests and review fixes; kept for comparison.
+- Stages: one entry for each stage still ahead (refinement, research, planning, implement, test, review, docs, demonstration); their sums are the agent and user totals.
+- Agent h of a stage: an agent working it, incl. running tests; excluding waiting for review.
+- User h of a stage: the user's own time in it: answering its questions, reviewing its plan or code, fixing.
 - Complexity: 1 trivial, 2 small and local, 3 several files or one contract, 4 several components or a migration, 5 cross-system or unclear.
 - Confidence: high = every task verified in code; medium = some tasks inferred; low = key parts assumed.
 - Basis: the 2–3 things that drive the numbers.
