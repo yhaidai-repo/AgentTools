@@ -1,5 +1,5 @@
-// A finished PBI's estimates against the effort the user gave when finishing it, all in hours. An estimate is null when
-// its source has none for the PBI.
+// A PBI's estimates against the effort the user reported on it, all in hours. An estimate is null when its source has
+// none for the PBI.
 export interface PbiEstimate {
   pbiId: number;
   title: string;
@@ -11,7 +11,7 @@ export interface PbiEstimate {
   agentHours: number | null;
   /** The agent that gave the latest estimate. */
   estimatedBy: string | null;
-  /** The user's own time on the PBI, from its latest finish. */
+  /** The user's own time on the PBI: its answered time questions summed, else its latest finish. */
   actualHours: number;
-  finishedAt: Date;
+  reportedAt: Date;
 }

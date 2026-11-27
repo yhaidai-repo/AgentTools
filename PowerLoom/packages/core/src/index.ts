@@ -343,6 +343,14 @@ export { attachmentsBlock, itemsBlock, loadTaskAttachments, loadTaskTreeInputs }
 export { relatedBlock } from "./pbiContext/relatedBlock";
 export { estimateText, latestPbiEstimate, latestRunEstimate } from "./pbiEstimates";
 export { latestTaskEstimate } from "./taskEstimates";
+export { getEstimateCalibrationAction } from "./actions/getEstimateCalibrationAction";
+export { estimateCalibration } from "./estimates/estimateCalibration";
+export { ESTIMATE_STAGES } from "./estimates/estimateStages";
+export { MIN_CALIBRATION_POINTS } from "./estimates/ratioFigures";
+export { reportedEffort } from "./estimates/reportedEffort";
+export type { CalibrationFigures } from "./models/CalibrationFigures";
+export type { EstimateCalibration } from "./models/EstimateCalibration";
+export type { StageCalibration } from "./models/StageCalibration";
 export { latestPlan, latestPlanOf, planById, planLines } from "./planning/latestPlan";
 export type { PlanVersion } from "./models/PlanVersion";
 export { buildById, buildLines, latestBuild, latestBuildOf } from "./implementation/latestBuild";

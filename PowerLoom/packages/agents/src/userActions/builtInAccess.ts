@@ -97,6 +97,7 @@ export const BUILT_IN_ACCESS: Readonly<Record<string, BuiltInAccess>> = {
   "run.events": BY_RUN,
   "tool.calls": without("run"),
   "usage.summary": OWN_VAULT,
+  "estimates.calibration": OWN_VAULT,
   "access.list": OWN_VAULT,
   "failure.reports": OWN_VAULT,
   "failure.report": without("pbiId"),
