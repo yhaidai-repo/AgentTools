@@ -72,6 +72,10 @@ public partial class PowerLoomDbContext : DbContext
 
     public virtual DbSet<StatusHistory> StatusHistories { get; set; }
 
+    public virtual DbSet<ScheduleSave> ScheduleSaves { get; set; }
+
+    public virtual DbSet<ScheduleSlot> ScheduleSlots { get; set; }
+
     public virtual DbSet<TaskEstimate> TaskEstimates { get; set; }
 
     public virtual DbSet<TaskSchedule> TaskSchedules { get; set; }

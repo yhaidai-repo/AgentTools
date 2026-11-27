@@ -756,6 +756,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vaults/{vault}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET_api_vaults_vault_schedule
+         * @description GET_api_vaults_vault_schedule
+         */
+        get: operations["GET_api_vaults_vault_schedule"];
+        /**
+         * PUT_api_vaults_vault_schedule
+         * @description PUT_api_vaults_vault_schedule
+         */
+        put: operations["PUT_api_vaults_vault_schedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/schedule/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_schedule_forecast
+         * @description POST_api_vaults_vault_schedule_forecast
+         */
+        post: operations["POST_api_vaults_vault_schedule_forecast"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/sandbox": {
         parameters: {
             query?: never;
@@ -3397,6 +3441,13 @@ export interface components {
             spentTodayUsd: number;
             agents: components["schemas"]["AgentBudget"][];
         };
+        CalibrationRatio: {
+            /** Format: double */
+            p50: null | number;
+            /** Format: double */
+            p80: null | number;
+            calibrated: boolean;
+        };
         CaptureDraftRequest: {
             project: string;
             name: string;
@@ -3885,6 +3936,11 @@ export interface components {
             repos?: null | string[];
             approval?: null | string;
         };
+        ForecastRequest: {
+            stages: components["schemas"]["StageRatio"][];
+            userTotal: components["schemas"]["CalibrationRatio"];
+            locks: null | components["schemas"]["SlotLock"][];
+        };
         GitHubCheck: {
             ok: boolean;
             message: string;
@@ -3914,6 +3970,27 @@ export interface components {
         /** Format: binary */
         IFormFile: string;
         IFormFileCollection: components["schemas"]["IFormFile"][];
+        ItemChange: {
+            /** Format: int32 */
+            pbiId: null | number;
+            taskId: null | string;
+            saved: null | components["schemas"]["ItemDates"];
+            forecast: null | components["schemas"]["ItemDates"];
+        };
+        ItemDates: {
+            /** Format: int32 */
+            pbiId: null | number;
+            taskId: null | string;
+            /** Format: date-time */
+            implementationStart: string;
+            /** Format: date-time */
+            result: string;
+            /** Format: date-time */
+            boundImplementationStart: string;
+            /** Format: date-time */
+            boundResult: string;
+            late: boolean;
+        };
         /** @enum {unknown} */
         ItemStatus: "open" | "in-progress" | "done" | "blocked" | "cancelled" | "answered" | "dismissed" | "draft" | "final" | "superseded" | "deleted";
         JsonElement: unknown;
@@ -4085,6 +4162,22 @@ export interface components {
             workingSetBytes: null | number;
             /** Format: int32 */
             observedMinutes: number;
+        };
+        PlannedSlot: {
+            /** Format: int32 */
+            pbiId: null | number;
+            taskId: null | string;
+            stage: string;
+            kind: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: date-time */
+            boundStartsAt: string;
+            /** Format: date-time */
+            boundEndsAt: string;
+            locked: boolean;
         };
         PrepareRequest: {
             adoIds: number[];
@@ -4434,6 +4527,14 @@ export interface components {
             packageHosts: null | string[];
             image: null | string;
         };
+        SaveScheduleRequest: {
+            actor: string;
+            /** Format: int64 */
+            runId: null | number;
+            stages: components["schemas"]["StageRatio"][];
+            userTotal: components["schemas"]["CalibrationRatio"];
+            locks: null | components["schemas"]["SlotLock"][];
+        };
         SaveSkillRequest: {
             content: string;
             hash: string;
@@ -4531,6 +4632,20 @@ export interface components {
             movedChildren: number[];
             base: null | string;
         };
+        ScheduleDiff: {
+            addedSlots: components["schemas"]["PlannedSlot"][];
+            removedSlots: components["schemas"]["PlannedSlot"][];
+            changedItems: components["schemas"]["ItemChange"][];
+        };
+        ScheduleForecast: {
+            slots: components["schemas"]["PlannedSlot"][];
+            items: components["schemas"]["ItemDates"][];
+            diff: components["schemas"]["ScheduleDiff"];
+            /** Format: int32 */
+            lanes: number;
+            capacitySource: string;
+            saved: boolean;
+        };
         ScheduleInput: {
             /** Format: int32 */
             id: null | number;
@@ -4574,6 +4689,17 @@ export interface components {
             name: string;
             reason: string;
         };
+        SlotLock: {
+            /** Format: int32 */
+            pbiId: null | number;
+            taskId: null | string;
+            stage: string;
+            kind: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+        };
         SourceSettingsRequest: {
             enabled: boolean;
             cron: string;
@@ -4592,6 +4718,14 @@ export interface components {
             enabled: boolean;
             /** Format: int32 */
             hostPort?: null | number;
+        };
+        StageRatio: {
+            stage: string;
+            /** Format: double */
+            p50: null | number;
+            /** Format: double */
+            p80: null | number;
+            calibrated: boolean;
         };
         StaleFactFinding: {
             impact: string;
@@ -6007,6 +6141,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedSkill"];
+                };
+            };
+        };
+    };
+    GET_api_vaults_vault_schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSchedule"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PUT_api_vaults_vault_schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleForecast"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_schedule_forecast: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForecastRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleForecast"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

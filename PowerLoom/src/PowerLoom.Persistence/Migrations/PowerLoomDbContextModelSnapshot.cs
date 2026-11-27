@@ -2086,6 +2086,121 @@ namespace PowerLoom.Persistence.Migrations
                     b.ToTable("run_tool_call", (string)null);
                 });
 
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.ScheduleSave", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseSerialColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("actor");
+
+                    b.Property<string>("Ratios")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("ratios");
+
+                    b.Property<long?>("RunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("run_id");
+
+                    b.Property<DateTime>("SavedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("saved_at");
+
+                    b.Property<string>("Vault")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("vault");
+
+                    b.HasKey("Id")
+                        .HasName("schedule_save_pkey");
+
+                    b.HasIndex(new[] { "Vault", "SavedAt" }, "schedule_save_vault_idx");
+
+                    b.ToTable("schedule_save", (string)null);
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.ScheduleSlot", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseSerialColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("BoundEndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bound_ends_at");
+
+                    b.Property<DateTime>("BoundStartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bound_starts_at");
+
+                    b.Property<DateTime>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<bool>("Locked")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("locked");
+
+                    b.Property<int?>("PbiId")
+                        .HasColumnType("integer")
+                        .HasColumnName("pbi_id");
+
+                    b.Property<DateTime>("SavedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("saved_at");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("stage");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("TaskId")
+                        .HasColumnType("text")
+                        .HasColumnName("task_id");
+
+                    b.Property<string>("Vault")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("vault");
+
+                    b.HasKey("Id")
+                        .HasName("schedule_slot_pkey");
+
+                    b.HasIndex(new[] { "PbiId" }, "schedule_slot_pbi_idx");
+
+                    b.HasIndex(new[] { "TaskId" }, "schedule_slot_task_idx");
+
+                    b.HasIndex(new[] { "Vault" }, "schedule_slot_vault_idx");
+
+                    b.ToTable("schedule_slot", null, t =>
+                        {
+                            t.HasCheckConstraint("schedule_slot_item_ck", "(pbi_id is null) <> (task_id is null)");
+
+                            t.HasCheckConstraint("schedule_slot_kind_ck", "kind in ('agent', 'user')");
+                        });
+                });
+
             modelBuilder.Entity("PowerLoom.Persistence.Entities.SkillRevision", b =>
                 {
                     b.Property<int>("Id")
@@ -3387,6 +3502,54 @@ namespace PowerLoom.Persistence.Migrations
                         .HasForeignKey("Vault")
                         .IsRequired()
                         .HasConstraintName("run_tool_call_vault_vault_name_fk");
+
+                    b.Navigation("VaultNavigation");
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.ScheduleSave", b =>
+                {
+                    b.HasOne("PowerLoom.Persistence.Entities.AgentRun", "Run")
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("schedule_save_run_id_agent_run_id_fk");
+
+                    b.HasOne("PowerLoom.Persistence.Entities.Vault", "VaultNavigation")
+                        .WithMany()
+                        .HasForeignKey("Vault")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("schedule_save_vault_vault_name_fk");
+
+                    b.Navigation("Run");
+
+                    b.Navigation("VaultNavigation");
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.ScheduleSlot", b =>
+                {
+                    b.HasOne("PowerLoom.Persistence.Entities.WorkItem", "Pbi")
+                        .WithMany()
+                        .HasForeignKey("PbiId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("schedule_slot_pbi_id_work_item_ado_id_fk");
+
+                    b.HasOne("PowerLoom.Persistence.Entities.LocalItem", "Task")
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("schedule_slot_task_id_local_item_id_fk");
+
+                    b.HasOne("PowerLoom.Persistence.Entities.Vault", "VaultNavigation")
+                        .WithMany()
+                        .HasForeignKey("Vault")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("schedule_slot_vault_vault_name_fk");
+
+                    b.Navigation("Pbi");
+
+                    b.Navigation("Task");
 
                     b.Navigation("VaultNavigation");
                 });
