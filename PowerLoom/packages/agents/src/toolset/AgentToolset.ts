@@ -26,7 +26,7 @@ import { DEVHUB_INTEGRATION, createDevHubTools } from "../devHubTools";
 import { BROWSER_INTEGRATION, createBrowserToolset } from "../browser/browserToolset";
 import { createSandboxTools, sandboxGrantOf } from "../sandbox/sandboxTools";
 import { DuplicateGuard } from "../DuplicateGuard";
-import { commitEstimate } from "../estimate/commitEstimate";
+import { commitPendingEstimate } from "../estimate/commitPendingEstimate";
 import { createEstimateTools, ESTIMATE_INTEGRATION, offersEstimate } from "../estimate/estimateTool";
 import { REPORT_BUGS_INTEGRATION } from "../reportBug/reportBugsIntegration";
 import { RunEstimate } from "../estimate/RunEstimate";
@@ -102,6 +102,9 @@ import { createSessionTools } from "../agentSessions/sessionTools";
 import type { FlowWorkers } from "../flowWorkers/FlowWorkers";
 import { openFlowWorkers } from "../flowWorkers/openFlowWorkers";
 import { grantedActionTools } from "../userActions/grantedActionTools";
+import { SCHEDULE_INTEGRATION } from "../workSchedule/scheduleIntegration";
+import { schedulePromptSections } from "../workSchedule/schedulePromptSections";
+import { createSchedulePlanTools, createScheduleReadTools } from "../workSchedule/scheduleTools";
 import { readsWithoutAsking } from "../userActions/readsWithoutAsking";
 import { RunActionApprover } from "../userActions/approvals/RunActionApprover";
 import { runUserActionContext } from "../userActions/runUserActionContext";
@@ -307,7 +310,7 @@ export class AgentToolset {
     const resultOutput = await commitResult(deps.powerloomUrl, { rootRunId: root, stepKey: "result" }, { runId, taskId: this.task.id, pbiId: this.task.pbiId, agent: this.context.agent.id }, this.result.latest);
 
     await addRunOutputs(deps.db, runId, [...writerIds, ...taskIds, ...captureIds, ...(resultOutput ? [resultOutput] : [])]);
-    await commitEstimate(deps.powerloomUrl, { rootRunId: root, stepKey: "estimate" }, { pbiId: this.task.pbiId, taskId: this.task.id, runId, agent: this.context.agent.id }, this.estimate.latest);
+    await this.writeEstimate(runId, root);
 
     return { taskIds, captureIds };
   }
@@ -323,6 +326,12 @@ export class AgentToolset {
 
     this.calledWorkerTasks = [...new Set([...this.flowWorkers.workerTasksOf(tasks, taskIds), ...stillOpen])];
     this.closedCalls = this.flowWorkers.closedSinceStart(stillOpen);
+  }
+
+  private async writeEstimate(runId: number, rootRunId: number): Promise<void> {
+    const target = { pbiId: this.task.pbiId, taskId: this.task.id, runId, agent: this.context.agent.id };
+
+    await commitPendingEstimate(this.context.deps.powerloomUrl, rootRunId, target, this.estimate);
   }
 
   private async commitTaskStep(deps: TaskContext["deps"], runId: number, root: number, outputs: RunOutput[]): Promise<string[]> {
@@ -362,11 +371,11 @@ export class AgentToolset {
     return this.userActions.length === 0 ? "" : this.actionApprover.decidedBlock(this.userActions);
   }
 
-  /** What the granted writers add to the instructions (a vault's rules). */
+  /** What the granted writers add to the instructions (a vault's rules), then what the grants without a writer add. */
   async promptSections(): Promise<string[]> {
     const sections = await Promise.all(this.writers.map((writer) => writer.promptSections?.(this.task) ?? []));
 
-    return sections.flat();
+    return [...sections.flat(), ...schedulePromptSections(this.context.agent)];
   }
 
   // One writer after the other: each may read what the one before wrote.
@@ -418,6 +427,7 @@ export class AgentToolset {
       { source: grantSource(agent, BROWSER_INTEGRATION), tools: this.demonstrationScoped(createBrowserToolset(deps, agent, access), access) },
       { source: grantSource(agent, sandboxGrantOf(agent) ?? "sandbox"), tools: createSandboxTools(deps, agent, access, this.input.repos, createAttachmentSource(deps.db, { pbiId: this.task.pbiId, itemId: this.task.id })) },
       { source: grantSource(agent, ADO_INTEGRATION), tools: createAdoTools(deps, agent, access) },
+      { source: grantSource(agent, SCHEDULE_INTEGRATION), tools: createScheduleReadTools(agent, this.scheduleActionContext(run)) },
       { source: EVERY_AGENT, tools: createFetchDocumentTools(this.webDocuments, this.webPages) },
       { source: grantSource(agent, POWERLOOM_WEB_INTEGRATION), tools: [...createReadWebPageTools(agent, this.webPages), ...createWebSearchTools(deps, agent, access)] },
       { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinatorTools(agent, () => this.coordinatorSources()) },
@@ -435,6 +445,17 @@ export class AgentToolset {
     const { deps } = this.context;
 
     return runActionContext(deps, run, basename(this.input.docsRoot ?? deps.docsRoot));
+  }
+
+  // The schedule's actions plan the vault of the run's task.
+  private scheduleActionContext(run: ActionAgentRun): ActionContext {
+    return runActionContext(this.context.deps, run, this.task.vault);
+  }
+
+  private schedulePlanTools(run: ActionAgentRun): ToolDefinition<any>[] {
+    const root = this.session.commitRootRunId ?? this.session.runId;
+
+    return createSchedulePlanTools(this.context.agent, this.scheduleActionContext(run), () => this.writeEstimate(this.session.runId, root));
   }
 
   // The granted user actions of the ones wanted, as the run calls them.
@@ -487,6 +508,7 @@ export class AgentToolset {
       { source: EVERY_AGENT, tools: [actionToolOf(reportFailureAction, actionContext)] },
       { source: EVERY_AGENT, tools: deps.captureRules && this.task.pbiId !== null ? [createVaultCaptureTool(this.captures, deps.captureRules)] : [] },
       { source: grantSource(agent, ESTIMATE_INTEGRATION), tools: createEstimateTools(this.estimate) },
+      { source: grantSource(agent, SCHEDULE_INTEGRATION), tools: this.schedulePlanTools(run) },
       { source: grantSource(agent, REPORT_BUGS_INTEGRATION), tools: this.grantedBuiltIn(REPORT_BUGS_INTEGRATION, reportBugAction, actionContext) },
       { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinationRecordTools(agent, () => ({ powerloomUrl: deps.powerloomUrl, runId: this.session.runId })) },
       { source: AUTO_COORDINATION_SOURCE, tools: this.autoCoordination ? [createResolveItemTool(this.autoCoordination.target)] : [] },

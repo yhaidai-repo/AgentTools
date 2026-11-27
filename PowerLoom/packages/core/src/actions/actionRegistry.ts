@@ -121,6 +121,9 @@ import { closeRegisterRecordAction } from "./closeRegisterRecordAction";
 import { proposeFactAction } from "./proposeFactAction";
 import { saveFactSettingsAction } from "./saveFactSettingsAction";
 import { saveWorkHoursSettingsAction } from "./saveWorkHoursSettingsAction";
+import { readWorkScheduleAction } from "./readWorkScheduleAction";
+import { forecastWorkScheduleAction } from "./forecastWorkScheduleAction";
+import { saveWorkScheduleAction } from "./saveWorkScheduleAction";
 import { saveFlowAction } from "./saveFlowAction";
 import { deleteFlowAction } from "./deleteFlowAction";
 import { moveFlowAction } from "./moveFlowAction";
@@ -222,6 +225,7 @@ export const ACTIONS: readonly Action<any, any>[] = [
   proposeFactAction,
   saveFactSettingsAction,
   saveWorkHoursSettingsAction,
+  saveWorkScheduleAction,
   addCodeRuleAction,
   updateCodeRuleAction,
   retireCodeRuleAction,
@@ -255,6 +259,8 @@ export const ACTIONS: readonly Action<any, any>[] = [
   getFrameworkAction,
   getUsageSummaryAction,
   getEstimateCalibrationAction,
+  readWorkScheduleAction,
+  forecastWorkScheduleAction,
   listDataAccessAction,
   listFailureReportsAction,
   listToolCallsAction,

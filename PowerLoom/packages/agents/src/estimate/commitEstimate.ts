@@ -1,8 +1,7 @@
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
 import type { RunStep } from "@powerloom/core";
 import type { EstimateDraft } from "./models/EstimateDraft";
-
-type EstimateTarget = { pbiId: number | null; taskId: string; runId: number; agent: string };
+import type { EstimateTarget } from "./models/EstimateTarget";
 
 // Writes the run's estimate, when it recorded one, as a new row: earlier estimates stay as history. A task with a PBI
 // estimates the PBI; one without estimates the task. PowerLoom writes it and adds its line to the run's outputs.

@@ -90,5 +90,5 @@ it("retains actual plan/review writer outputs together with tasks, captures, res
   assert.deepEqual(outputs, ["earlier recording", "HT-7-001", "CAP-1", "plan v1", "RC-7-001", "result: complete", "PBI-7 estimate"]);
   assert.equal(inserted.filter(entry => entry.table === vaultCapture).length, 1);
   assert.equal(inserted.some(entry => entry.table === localItem), false);
-  assert.deepEqual(applied, ["tasks", "plan", "review", "result", "estimate"]);
+  assert.deepEqual(applied.map((step) => step.split(":")[0]), ["tasks", "plan", "review", "result", "estimate"]);
 });
