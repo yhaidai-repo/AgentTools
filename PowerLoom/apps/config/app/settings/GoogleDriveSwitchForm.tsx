@@ -14,7 +14,7 @@ export function GoogleDriveSwitchForm({ values }: { values: GoogleDriveValues })
   return (
     <form action={action}>
       <input type="hidden" name="clientId" value={values.clientId} />
-      <SettingsHead key={String(values.enabled)} title="Google Drive" description="Agents with Google Drive switched on may search and read files in the folders below, and nothing else of the Drive. Read-only: the sign-in only allows reading." enabled={values.enabled} onToggle={(event) => event.currentTarget.form?.requestSubmit()} />
+      <SettingsHead key={String(values.enabled)} title="Google Drive" description="Agents with Google Drive switched on may search and read files in the folders below, and nothing else of the Drive. Read-only: the sign-in allows only reading Drive." enabled={values.enabled} onToggle={(event) => event.currentTarget.form?.requestSubmit()} />
       {result && !result.ok && <p className="settings-body"><ResultLine result={result} /></p>}
     </form>
   );

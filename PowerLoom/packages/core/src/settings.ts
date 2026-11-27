@@ -262,7 +262,7 @@ export function isGitHubActive(settings: GitHubSettings): boolean {
 export async function readGoogleDriveSettings(db: PowerLoomDb, vault: string): Promise<GoogleDriveSettings> {
   const stored = await readValue<Partial<GoogleDriveSettings>>(db, vaultSettingKey(vault, GOOGLE_DRIVE_KEY));
 
-  return { enabled: stored?.enabled ?? false, clientId: stored?.clientId ?? "", clientSecret: stored?.clientSecret ?? "", refreshToken: stored?.refreshToken ?? "", account: stored?.account ?? "", folders: stored?.folders ?? [] };
+  return { enabled: stored?.enabled ?? false, clientId: stored?.clientId ?? "", clientSecret: stored?.clientSecret ?? "", refreshToken: stored?.refreshToken ?? "", account: stored?.account ?? "", grantedScopes: stored?.grantedScopes ?? [], folders: stored?.folders ?? [] };
 }
 
 // Agents read Drive only while it is on, someone signed in and at least one folder is chosen.

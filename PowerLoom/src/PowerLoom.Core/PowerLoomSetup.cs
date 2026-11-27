@@ -18,6 +18,7 @@ using PowerLoom.Features.Skills;
 using PowerLoom.Features.Status;
 using PowerLoom.Features.Status.Performance;
 using PowerLoom.Features.Flows;
+using PowerLoom.Features.GoogleCalendar;
 using PowerLoom.Features.Reviews;
 using PowerLoom.Features.Schedule;
 using PowerLoom.Features.Tasks;
@@ -81,6 +82,7 @@ public static class PowerLoomSetup
         builder.Services.AddSandboxFeature();
         builder.Services.AddStatusFeature();
         builder.Services.AddScheduleFeature();
+        builder.Services.AddGoogleCalendarFeature();
         builder.Services.AddOpenApi(options => options.AddOpenValueDictionaries());
 
         return builder;

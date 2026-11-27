@@ -5,7 +5,7 @@ import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { browserOriginOf, GOOGLE_SIGN_IN_COOKIE, GOOGLE_SIGN_IN_PATH, googleAuthUrl, newPendingSignIn, redirectUriOf, settingsUrlWith } from "@/lib/googleSignIn";
 
-// "Sign in with Google": off to Google's consent page with the vault's OAuth client.
+// "Sign in with Google" (Drive and Calendar): off to Google's consent page with the vault's OAuth client.
 export async function GET(request: Request) {
   const vault = await currentVault();
   const settings = vault ? await readGoogleDriveSettings(getDb(), vault) : null;

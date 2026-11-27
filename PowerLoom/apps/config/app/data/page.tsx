@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 type SearchParams = Promise<{ drive?: string }>;
 
-// What agents may read for the vault (databases, Google Drive); ?drive= carries the line on how the Google sign-in went.
+// What agents may read for the vault (databases, Google Drive and its Google account); ?drive= carries the line on how the Google sign-in went.
 export default async function DataPage({ searchParams }: { searchParams: SearchParams }) {
   const db = getDb();
   const current = await currentVault();

@@ -14,7 +14,7 @@ export async function saveGoogleDriveAction(_previous: ActionResult | null, form
 
   revalidatePath("/", "layout");
 
-  return powerloomResult(saved, body.enabled ? "Saved. Sign in with Google, then add the folders agents may read." : "Saved. Google Drive is off: no agent reads it.");
+  return powerloomResult(saved, "Saved.");
 }
 
 export async function signOutGoogleDriveAction(): Promise<ActionResult> {
@@ -22,7 +22,7 @@ export async function signOutGoogleDriveAction(): Promise<ActionResult> {
 
   revalidatePath("/", "layout");
 
-  return powerloomResult(signedOut, "Signed out: agents read no Drive file until someone signs in again.");
+  return powerloomResult(signedOut, "Signed out: PowerLoom reaches neither Drive nor Calendar until someone signs in again.");
 }
 
 export async function addDriveFolderAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {

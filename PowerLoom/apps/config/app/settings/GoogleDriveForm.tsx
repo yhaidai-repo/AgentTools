@@ -20,8 +20,8 @@ export function GoogleDriveForm({ values }: { values: GoogleDriveValues }) {
           <details className="hint">
             <summary>Create the OAuth client (once)</summary>
             <ol>
-              <li>Google Cloud console: a project, then APIs &amp; Services → enable the Google Drive API.</li>
-              <li>OAuth consent screen: External, your account as a test user; then publish it (In production). In testing, Google ends the sign-in after 7 days.</li>
+              <li>Google Cloud console: a project, then APIs &amp; Services → enable the Google Drive API and the Google Calendar API.</li>
+              <li>OAuth consent screen: External, your account as a test user; then publish it (In production).</li>
               <li>Credentials → Create credentials → OAuth client ID → Desktop app; copy its client ID and secret here.</li>
             </ol>
           </details>
@@ -29,6 +29,7 @@ export function GoogleDriveForm({ values }: { values: GoogleDriveValues }) {
             <label className="field"><span>Client ID<small>…apps.googleusercontent.com</small></span><input name="clientId" defaultValue={values.clientId} autoComplete="off" /></label>
             <label className="field"><span>Client secret<small>{values.hasClientSecret ? "set; type a new one to replace it" : "GOCSPX-…"}</small></span><input name="clientSecret" type="password" autoComplete="new-password" placeholder={values.hasClientSecret ? "•••••••• unchanged" : ""} /></label>
           </div>
+          <p className="hint">While the OAuth consent screen is in Testing, Google may end the sign-in after 7 days: publish it (In production).</p>
         </OAuthClientSection>
       </div>
     </KeptForm>

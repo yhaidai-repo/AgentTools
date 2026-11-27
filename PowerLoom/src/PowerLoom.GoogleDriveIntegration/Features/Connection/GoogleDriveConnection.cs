@@ -4,10 +4,11 @@ using PowerLoom.GoogleDriveIntegration.Client;
 using PowerLoom.GoogleDriveIntegration.Client.Models;
 using PowerLoom.GoogleDriveIntegration.Features.Connection.Models;
 using PowerLoom.GoogleDriveIntegration.Settings;
+using PowerLoom.Infrastructure.Google;
 
 namespace PowerLoom.GoogleDriveIntegration.Features.Connection;
 
-// Configuration → Data → Google Drive (user decision 2026-10-25): the vault's switch and OAuth client, the sign-in
+// Configuration → Data → Google account (user decision 2026-10-25): Drive's switch and OAuth client, the sign-in
 // (traded here, so the secret and the token never reach the browser), and the folders agents may read, each checked
 // against Drive when added.
 public sealed partial class GoogleDriveConnection(GoogleDriveSettingsStore store, IGoogleApi google)
@@ -28,8 +29,9 @@ public sealed partial class GoogleDriveConnection(GoogleDriveSettingsStore store
             return Outcome<GoogleDriveSettings>.Failure(Problem.Invalid(NoClient));
 
         // A sign-in belongs to its client: another client needs a new one.
-        settings.RefreshToken = changed ? "" : settings.RefreshToken;
-        settings.Account = changed ? "" : settings.Account;
+        if (changed)
+            ForgetSignIn(settings);
+
         await store.SaveAsync(vault, settings, cancellation);
 
         return Outcome<GoogleDriveSettings>.Success(settings);
@@ -48,6 +50,7 @@ public sealed partial class GoogleDriveConnection(GoogleDriveSettingsStore store
 
             settings.RefreshToken = signIn.RefreshToken;
             settings.Account = signIn.Account;
+            settings.GrantedScopes = [.. signIn.GrantedScopes];
         }
         catch (GoogleRequestException error)
         {
@@ -63,8 +66,7 @@ public sealed partial class GoogleDriveConnection(GoogleDriveSettingsStore store
     {
         var settings = await store.ReadAsync(vault, cancellation);
 
-        settings.RefreshToken = "";
-        settings.Account = "";
+        ForgetSignIn(settings);
         await store.SaveAsync(vault, settings, cancellation);
 
         return settings;
@@ -134,6 +136,13 @@ public sealed partial class GoogleDriveConnection(GoogleDriveSettingsStore store
         {
             return Outcome<DriveItem>.Failure(Problem.Invalid(error.Message));
         }
+    }
+
+    private static void ForgetSignIn(GoogleDriveSettings settings)
+    {
+        settings.RefreshToken = "";
+        settings.Account = "";
+        settings.GrantedScopes = [];
     }
 
     private static GoogleClient ClientOf(GoogleDriveSettings settings) => new(settings.ClientId, settings.ClientSecret);

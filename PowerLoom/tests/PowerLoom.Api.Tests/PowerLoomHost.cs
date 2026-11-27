@@ -9,6 +9,7 @@ using JasperFx.CommandLine;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.AdoIntegration.Client;
+using PowerLoom.Features.GoogleCalendar;
 using PowerLoom.GitHubIntegration.Client;
 using PowerLoom.GoogleDriveIntegration.Client;
 using PowerLoom.Api.Tests.Mail;
@@ -122,6 +123,8 @@ public sealed class PowerLoomHost : IAsyncLifetime
         services.AddSingleton<IGitHubClientFactory>(provider => provider.GetRequiredService<FakeGitHubClientFactory>());
         services.AddSingleton<FakeGoogleApi>();
         services.AddSingleton<IGoogleApi>(provider => provider.GetRequiredService<FakeGoogleApi>());
+        services.AddSingleton<FakeCalendarApi>();
+        services.AddSingleton<ICalendarApi>(provider => provider.GetRequiredService<FakeCalendarApi>());
         services.AddSingleton<FakeMailboxReaders>();
         services.AddSingleton<IMailboxReaders>(provider => provider.GetRequiredService<FakeMailboxReaders>());
         services.AddSingleton<FakeConfluenceClientFactory>();
