@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { ActionLoader, type VaultActions } from "@powerloom/actions";
 import { ACTIONS, listUserActionsAction, runAction, type ActionContext } from "@powerloom/core";
-import { builtInEffectOf } from "./builtInEffectOf";
+import { builtInLookup } from "./builtInLookup";
 import { loadedEcho, loaderOf } from "./testing/loadedEcho";
 import { vaultsFolder } from "./testing/vaultsFolder";
 import { VaultActionRegistry } from "./VaultActionRegistry";
@@ -195,7 +195,7 @@ describe("a vault whose actions are still being built", () => {
 
 // The real loader: these manifests are refused before anything is built, so no Deno is needed.
 describe("a user action's name and declaration", () => {
-  const realRegistry = () => new VaultActionRegistry(vaults.db, new ActionLoader({ effectOf: builtInEffectOf }, { cacheFolder: join(vaults.root, "cache") }));
+  const realRegistry = () => new VaultActionRegistry(vaults.db, new ActionLoader(builtInLookup, { cacheFolder: join(vaults.root, "cache") }));
 
   it("can't be a built-in's: the loader refuses it", async () => {
     await addManifest("pbi.read");
@@ -211,12 +211,21 @@ describe("a user action's name and declaration", () => {
   });
 
   it("may only read built-ins that read", async () => {
-    await addManifest("echo", { reads: ["pbi.delete", "pbi.unknown"] });
+    await addManifest("echo", { reads: ["vault.trashDelete", "pbi.unknown"] });
 
     const listed = await listedBy(realRegistry());
 
     assert.ok(listed.ok);
-    assert.match(listed.value.errors[0].error, /"pbi\.delete", a destructive action/);
+    assert.match(listed.value.errors[0].error, /"vault\.trashDelete", a destructive action/);
     assert.match(listed.value.errors[0].error, /"pbi\.unknown", which isn't a built-in action/);
+  });
+
+  it("may not name a built-in user actions can't call", async () => {
+    await addManifest("echo", { reads: ["pbi.read"] });
+
+    const listed = await listedBy(realRegistry());
+
+    assert.ok(listed.ok);
+    assert.match(listed.value.errors[0].error, /"pbi\.read" isn't callable from user actions: it is addressed by a PBI/);
   });
 });

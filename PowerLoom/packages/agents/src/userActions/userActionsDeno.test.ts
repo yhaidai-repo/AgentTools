@@ -12,7 +12,7 @@ import { AGENT_DEFAULTS } from "../agentDefaults";
 import { chatSessionTools } from "../chat/chatTools";
 import { CHAT_AGENT_ID } from "../chat/models/ChatPrincipal";
 import { depsOf } from "../toolset/catalog/standIns";
-import { builtInEffectOf } from "./builtInEffectOf";
+import { builtInLookup } from "./builtInLookup";
 import { VaultActionRegistry } from "./VaultActionRegistry";
 
 const SCRIPT = `
@@ -28,14 +28,14 @@ defineAction({
 });
 `;
 
-// Calls a built-in an id addresses, which its manifest declares and the host still refuses.
+// Sets an id on a built-in its manifest declares, which the host still refuses.
 const BY_ID_SCRIPT = `
 import { defineAction, z } from "@powerloom/action-sdk";
 
 defineAction({
   input: z.object({}),
   async run(context) {
-    return { ok: true, value: await context.call("pbi.read", { ref: "7" }) };
+    return { ok: true, value: await context.call("pbi.create", { type: "Bug", title: "Wrong total", parentId: 7 }) };
   },
 });
 `;
@@ -69,12 +69,12 @@ describe("a vault's user action, built and run for real", { skip: NEEDS_DENO }, 
     priorVaultsDir = process.env.VAULTS_DIR;
     process.env.VAULTS_DIR = fixture.root;
     await fixture.add("skill-echo", { manifest: { reads: ["skill.list"], secrets: ["api-key"] }, files: { "main.ts": SCRIPT } });
-    await fixture.add("pbi-peek", { manifest: { reads: ["pbi.read"] }, files: { "main.ts": BY_ID_SCRIPT } });
+    await fixture.add("pbi-child", { manifest: { effect: "write", reads: [], writes: ["pbi.create"] }, files: { "main.ts": BY_ID_SCRIPT } });
     await fixture.add("issue-add", { manifest: { effect: "write", reads: [], writes: ["register.add"] }, files: { "main.ts": WRITE_SCRIPT } });
 
     const builds = { cacheFolder: join(fixture.root, "builds"), denoCache: process.env.POWERLOOM_DENO_CACHE || TEST_DENO_CACHE };
 
-    registry = new VaultActionRegistry(db, new ActionLoader({ effectOf: builtInEffectOf }, builds));
+    registry = new VaultActionRegistry(db, new ActionLoader(builtInLookup, builds));
   });
   after(async () => {
     if (priorVaultsDir === undefined) {
@@ -91,23 +91,23 @@ describe("a vault's user action, built and run for real", { skip: NEEDS_DENO }, 
 
     assert.ok(listed.ok);
     assert.deepEqual(listed.value.errors, []);
-    assert.deepEqual(listed.value.actions.map((action) => action.name).sort(), ["issue-add", "pbi-peek", "skill-echo"]);
+    assert.deepEqual(listed.value.actions.map((action) => action.name).sort(), ["issue-add", "pbi-child", "skill-echo"]);
   });
 
-  it("is a chat's tool once granted, and is refused the built-in an id addresses", async () => {
+  it("is a chat's tool once granted, and is refused an id that can point outside its vault", async () => {
     const loaded = await registry.of("vault");
 
     assert.ok(loaded.ok);
 
-    const action = loaded.value.actions.find((candidate) => candidate.name === "pbi-peek")!;
+    const action = loaded.value.actions.find((candidate) => candidate.name === "pbi-child")!;
     const key = actionGrantKey("vault", action.name);
     const chat = AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!;
     const granted = { ...chat, capabilities: { ...chat.capabilities, integrations: { ...chat.capabilities.integrations, [key]: true }, actionGrants: { [key]: declarationOf(listedUserAction(action)) } } };
     const { tools } = chatSessionTools(depsOf({ config: { get: async () => granted } }), granted, { vault: "vault", client: "test", sessionId: "s1" }, { actor: "chat:test" } as ActionContext, loaded.value.actions);
 
-    const result = await tools.find((tool) => tool.name === "custom_pbi-peek")!.handler({});
+    const result = await tools.find((tool) => tool.name === "custom_pbi-child")!.handler({});
 
-    assert.match(result.text, /A user action can't run \\"pbi\.read\\": it is addressed by a PBI/);
+    assert.match(result.text, /A user action can't set \\"parentId\\" on \\"pbi\.create\\"/);
     assert.equal(tools.some((tool) => tool.name === "custom_skill-echo"), false);
   });
 

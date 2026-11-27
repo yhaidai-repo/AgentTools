@@ -21,7 +21,7 @@ agents, a TypeScript agent runner and a Next.js web UI. Design and status: the `
 | `apps/flow` | the Flow app, a Next.js agent-workflow canvas ([README](apps/flow/README.md)) |
 | `packages/*` | the TypeScript libraries the apps share (`db`, `core`, `agents`, `notes`, `ado`, `confluence`, `attachments`, `vault`, `ui`) |
 | `skills/` | PowerLoom's own skills for agents (`powerloom-*`) |
-| `templates/vault` | root files of a new vault (Settings → Add vault) |
+| `templates/vault` | root files of a new vault and the example action under `actions/` (Settings → Add vault) |
 | `scripts/` | backup and restore, schema tooling |
 
 The npm workspace root is the repository root (`AgentTools`) (with `AgentConfig`, `AgentRuntime`, `AgentUsage`); `Dockerfile.apps`
@@ -458,6 +458,10 @@ npm run powerloom:dev:web          # needs DATABASE_URL, POWERLOOM_URL in env
 
 ## Code rules
 The vault keeps the team's code rules in `code-rules/` (a note per repo with `RV-nnn` rules, `global.md` with `GR-nnn`; categories, optional Do/Don't examples). Better Review writes them and drafts replies to other reviewers, `read_code_rules` / `codeRules_read` read them, `review_createFixTask` makes one task for a review's open comments, and the startup moves the old `review-rules/` notes over. See [Code rules](docs/code-rules.md).
+
+## Your own actions
+A vault adds its own tools in `actions/<name>/` (a manifest and a TypeScript entry, run with Deno, off until granted).
+See [User actions](docs/actions.md).
 
 ## Demonstration
 See [Demonstration agent](docs/demonstrations.md) for local/remote tasks, screenshots, portable Confluence handoffs and rollout.

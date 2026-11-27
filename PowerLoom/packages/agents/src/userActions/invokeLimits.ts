@@ -1,5 +1,6 @@
 import type { Action } from "@powerloom/core";
 import { BUILT_IN_ACCESS } from "./builtInAccess";
+import { builtInRefusalOf } from "./builtInRefusalOf";
 
 /** Why a user action may not invoke this built-in with this input for this caller, or null. */
 export function invokeRefusal(action: Action<unknown, unknown>, input: unknown): string | null {
@@ -19,15 +20,13 @@ export function pinnedToVault(action: Action<unknown, unknown>, input: unknown, 
 }
 
 function accessRefusal(name: string, input: unknown): string | null {
-  const access = Object.hasOwn(BUILT_IN_ACCESS, name) ? BUILT_IN_ACCESS[name] : null;
+  const reason = builtInRefusalOf(name);
 
-  if (!access) {
-    return `A user action can't run "${name}": it isn't listed for user actions.`;
+  if (reason !== null) {
+    return `A user action can't run "${name}": ${reason}.`;
   }
 
-  if (access.kind === "refused") {
-    return `A user action can't run "${name}": ${access.reason}.`;
-  }
+  const access = BUILT_IN_ACCESS[name];
 
   return access.kind === "ownVault" ? inputRefusal(name, access.withoutInputs ?? [], input) : null;
 }

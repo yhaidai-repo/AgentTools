@@ -130,6 +130,17 @@ describe("a manifest the loader refuses", () => {
     assert.match(error, /"writes" lists "constructor", which isn't a built-in action/);
   });
 
+  for (const [list, name, effect] of [["reads", "pbi.read", "read"], ["writes", "pbi.update", "write"]] as const) {
+    it(`lists under "${list}" a built-in user actions may not call`, async () => {
+      await fixture.add("echo", { manifest: { effect, reads: [], writes: [], [list]: [name] } });
+
+      const { actions, errors } = await fixture.loader({}, builtIns({}, { [name]: "it is addressed by a PBI" })).load(fixture.vault);
+
+      assert.deepEqual(actions, []);
+      assert.deepEqual(errors, [{ name: "echo", error: `"${name}" isn't callable from user actions: it is addressed by a PBI.` }]);
+    });
+  }
+
   for (const host of ["localhost", "web:3000", "host.docker.internal", "127.0.0.1", "192.168.1.5", "*.example.com", "example.com,evil.com"]) {
     it(`declares the host "${host}"`, async () => {
       assert.match(await errorOf({ hosts: [host] }), /internal host|isn't a host name/);
