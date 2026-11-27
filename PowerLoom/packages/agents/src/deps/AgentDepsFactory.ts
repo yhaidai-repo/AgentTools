@@ -37,6 +37,7 @@ import { feedCredentialOf, feedHostsOf, readPackageFeeds } from "../sandbox/pack
 import { repoGitAuth } from "./env";
 import { SearchThrottle } from "../webSearch/SearchThrottle";
 import { SearxngClient } from "../webSearch/SearxngClient";
+import { openVaultActionRegistry } from "../userActions/openVaultActionRegistry";
 import type { DepsEnv } from "./models/DepsEnv";
 import { disableRetiredAgents } from "./retiredAgents";
 import { migrateReviewSkills } from "./migrateReviewSkills";
@@ -95,6 +96,7 @@ export class AgentDepsFactory {
       skillFolders: () => skillFoldersOf(db, env.skillFolders, env.userSkillsRoot),
       repoCacheRoot: env.repoCacheRoot,
       pcCheckouts: env.pcCheckouts,
+      userActions: openVaultActionRegistry(db, env.actionBuilds),
       captureRules,
       vaults: { root: env.vaultsRoot, writer: (vault: string) => docsVaultOf(`${env.vaultsRoot}/${vault}`, vault, env.powerloomUrl) },
       accessLog: new DataAccessLog(db),

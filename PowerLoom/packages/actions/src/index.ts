@@ -1,8 +1,8 @@
 export { ActionProcess } from "./ActionProcess";
 export { hostProblem } from "./hostProblem";
+export { within } from "./within";
 export type { ActionRunOptions } from "./models/ActionRunOptions";
 export type { ActionCall } from "./models/ActionCall";
-export type { ActionDeclares } from "./models/ActionDeclares";
 export type { ActionHost } from "./models/ActionHost";
 export type { ActionProcessOptions } from "./models/ActionProcessOptions";
 export type { ActionRun } from "./models/ActionRun";

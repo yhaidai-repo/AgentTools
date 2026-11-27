@@ -13,6 +13,7 @@
     "@agenttools/runtime": "*",
     "@agenttools/usage": "*",
     "@openai/codex": "0.164.0",
+    "@powerloom/actions": "*",
     "@powerloom/ado": "*",
     "@powerloom/attachments": "*",
     "@powerloom/browser": "*",

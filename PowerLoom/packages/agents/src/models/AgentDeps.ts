@@ -32,6 +32,7 @@ import type { SandboxAccess } from "../sandbox/models/SandboxAccess";
 import type { WebSearchAccess } from "../webSearch/models/WebSearchAccess";
 import type { PcCheckoutsHost } from "../pcCheckouts/models/PcCheckoutsHost";
 import type { WorktreeLeases } from "../WorktreeLeases";
+import type { VaultActionRegistry } from "../userActions/VaultActionRegistry";
 
 export interface AgentDeps {
   db: PowerLoomDb;
@@ -52,6 +53,8 @@ export interface AgentDeps {
   repoCache: RepoCache;
   /** VaultCapture rules; null when the module is not available (then agents get no vault_capture tool). */
   captureRules: CaptureRules | null;
+  /** The vaults' user actions, loaded when a chat session opens (no run uses them yet); null or absent where the host builds none. */
+  userActions?: VaultActionRegistry | null;
   repoCacheRoot: string;
   /** The PC's repos folder, read-only, for Read PC checkouts (REPOS_HOST_ROOT and its mount); null or absent where it isn't set: no checkout on the PC is read. */
   pcCheckouts?: PcCheckoutsHost | null;

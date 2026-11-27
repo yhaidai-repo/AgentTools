@@ -79,8 +79,7 @@ export async function runToolsOf(agent: AgentDefinition, kind: string): Promise<
 }
 
 /** The run's toolset with its tools made; `input` overrides what the run gives it (an agent session: no writers, isAgentSession). */
-export async function runToolsetOf(agent: AgentDefinition, kind: string, input: Partial<Parameters<typeof AgentToolset.open>[3]> = {}): Promise<AgentToolset> {
-  const deps = depsOf();
+export async function runToolsetOf(agent: AgentDefinition, kind: string, input: Partial<Parameters<typeof AgentToolset.open>[3]> = {}, deps = depsOf()): Promise<AgentToolset> {
   const context = { agent, deps, global: globalOf(), skills: await loadStageSkills(deps, { ...agent, skills: [] }, null) } as unknown as TaskContext;
   const task = { id: "T-7-001", kind, pbiId: 7, vault: "demo", title: "Task", body: "", data: {} } as unknown as ItemRow;
   const toolset = await AgentToolset.open(context, { runId: 1, spentUsd: 0 } as unknown as AgentRunSession, task, { repos: await openedRepos(agent), guard: DuplicateGuard.none(), depth: 1, writers: preparedWriters(context, task), ...input });

@@ -55,7 +55,15 @@ export function depsEnvFromProcess(azureTokenUrl: string): DepsEnv {
     sandbox: sandboxEnv(),
     browser: serviceEnv("BROWSER_URL", "BROWSER_TOKEN"),
     pcCheckouts: pcCheckoutsEnv(),
+    actionBuilds: actionBuildsEnv(),
   };
+}
+
+function actionBuildsEnv(): DepsEnv["actionBuilds"] {
+  const cacheFolder = process.env.POWERLOOM_ACTION_BUILDS?.trim();
+  const denoCache = process.env.POWERLOOM_DENO_CACHE?.trim();
+
+  return cacheFolder ? { cacheFolder, ...(denoCache ? { denoCache } : {}) } : null;
 }
 
 // The repos folder as the PC names it and where this container mounts it read-only; Read PC checkouts reads nothing without it.

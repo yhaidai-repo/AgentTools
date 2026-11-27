@@ -1,5 +1,5 @@
 import type { InvokeMessage } from "@powerloom/action-sdk/protocol";
-import type { ActionDeclares } from "./models/ActionDeclares";
+import type { ActionDeclares } from "@powerloom/core/src/models/ActionDeclares";
 import type { ActionHost } from "./models/ActionHost";
 import type { Redactor } from "./Redactor";
 import type { ScriptLog } from "./ScriptLog";

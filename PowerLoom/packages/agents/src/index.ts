@@ -67,6 +67,8 @@ export { chatSessionTools, chatTools } from "./chat/chatTools";
 export { recordToolOffer } from "./toolset/recordToolOffer";
 export { CHAT_AGENT_ID } from "./chat/models/ChatPrincipal";
 export { actionToolName, actionTools } from "./actionTool";
+export { VaultActionRegistry } from "./userActions/VaultActionRegistry";
+export { devHubActionSecrets } from "./userActions/devHubActionSecrets";
 export type { AgentDeps } from "./models/AgentDeps";
 export type { AgentRunInfo } from "./models/AgentRunInfo";
 export type { AgentRunInput } from "./models/AgentRunInput";

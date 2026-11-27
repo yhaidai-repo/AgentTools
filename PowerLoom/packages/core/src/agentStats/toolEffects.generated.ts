@@ -3,6 +3,7 @@ import type { ToolHints } from "../models/ToolHints";
 
 export const TOOL_EFFECTS: Readonly<Record<string, ToolHints>> = {
   "access_list": { readOnly: true },
+  "actions_list": { readOnly: true },
   "add_guide_image": { readOnly: false },
   "add_review_comment": { readOnly: false },
   "agent_clearLimit": { readOnly: false },

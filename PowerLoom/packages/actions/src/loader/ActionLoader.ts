@@ -46,14 +46,18 @@ export class ActionLoader {
     this.loadTimeoutSeconds = options.loadTimeoutSeconds ?? LOAD_TIMEOUT_SECONDS;
   }
 
-  /** Every action of the vault, loaded or with the reason it can't be; a broken action doesn't stop the others. */
-  async load(vaultFolder: string): Promise<VaultActions> {
+  /**
+   * Every action of the vault, loaded or with the reason it can't be; a broken action doesn't stop the others.
+   * `progress` gets what is done so far after each action.
+   */
+  async load(vaultFolder: string, progress: (soFar: VaultActions) => void = () => {}): Promise<VaultActions> {
     const vault: VaultActions = { actions: [], errors: [] };
     const deno = this.deno.within(new Deadline(this.loadTimeoutSeconds));
 
     // One at a time: each build starts several Deno processes.
     for (const folder of await actionFolders(vaultFolder)) {
       addTo(vault, folder.name, await this.attempt(folder, deno));
+      progress({ actions: [...vault.actions], errors: [...vault.errors] });
     }
 
     return vault;

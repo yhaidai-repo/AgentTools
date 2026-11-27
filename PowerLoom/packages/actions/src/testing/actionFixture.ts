@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ActionHost } from "../models/ActionHost";
 import type { ActionRun } from "../models/ActionRun";
-import type { ActionDeclares } from "../models/ActionDeclares";
+import type { ActionDeclares } from "@powerloom/core/src/models/ActionDeclares";
 import type { ActionFixture } from "./models/ActionFixture";
 import type { StubRun } from "./models/StubRun";
 import { LocalHostsActionProcess } from "./LocalHostsActionProcess";

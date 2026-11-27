@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { CHAT_AGENT_ID, chatOwner, chatSessionTools, closeOwnedBrowser, recordToolOffer, stopOwnedStack, type AgentDeps } from "@powerloom/agents";
+import { CHAT_AGENT_ID, chatOwner, chatSessionTools, closeOwnedBrowser, devHubActionSecrets, recordToolOffer, stopOwnedStack, type AgentDeps } from "@powerloom/agents";
 import type { ActionContext } from "@powerloom/core";
 import type { ChatHost } from "./models/ChatHost";
 import type { ChatSession } from "./models/ChatSession";
@@ -67,7 +67,8 @@ export class ChatSessions {
 
     try {
       await openBrowserOwner(this.host.db, chatOwner(id), vault);
-      const tools = chatSessionTools(deps, await this.chatAgent(deps), { vault, client, sessionId: id }, this.actionContext(client));
+      deps.userActions?.preload(vault);
+      const tools = chatSessionTools(deps, await this.chatAgent(deps), { vault, client, sessionId: id }, this.actionContext(client, deps));
 
       registerTools(server, tools.tools);
       await recordToolOffer(this.host.db, vault, CHAT_AGENT_ID, tools.offered);
@@ -137,9 +138,14 @@ export class ChatSessions {
   }
 
   // The commands run as the chat (status_history actor `chat:<client>`), writing through PowerLoom like the web.
-  private actionContext(client: string): ActionContext {
-    return { db: this.host.db, actor: `chat:${client}`, powerloom: this.host.powerloom, skills: this.host.skills, backlogMount: this.host.backlogMount, agents: this.host.agents, usage: this.host.usage, hostFolders: this.host.hostFolders };
+  private actionContext(client: string, deps: AgentDeps): ActionContext {
+    return { db: this.host.db, actor: `chat:${client}`, powerloom: this.host.powerloom, skills: this.host.skills, backlogMount: this.host.backlogMount, agents: this.host.agents, usage: this.host.usage, hostFolders: this.host.hostFolders, ...userActionPorts(deps) };
   }
+}
+
+// What actions.list loads the user actions with, and where a user action's call would read its secrets.
+function userActionPorts({ userActions, devHub }: AgentDeps): Pick<ActionContext, "userActions" | "secrets"> {
+  return { ...(userActions ? { userActions } : {}), ...(devHub ? { secrets: devHubActionSecrets(devHub) } : {}) };
 }
 
 async function stopDevHubOfSession(session: ChatSession): Promise<void> {

@@ -2,9 +2,11 @@ import type { RecordWorkContext } from "@powerloom/vault";
 import type { AgentConfigStore } from "@agenttools/config";
 import type { UsageStore } from "@agenttools/usage";
 import type { PowerLoomDb } from "@powerloom/db";
+import type { ActionSecrets } from "./ActionSecrets";
 import type { HostFolder } from "./HostFolder";
 import type { PowerLoomPort } from "./PowerLoomPort";
 import type { SkillCatalog } from "./SkillCatalog";
+import type { UserActionCatalog } from "./UserActionCatalog";
 
 // What every command runs with. Each caller (the web today, an MCP server later) supplies its own adapters.
 export interface ActionContext {
@@ -26,4 +28,12 @@ export interface ActionContext {
   hostFolders?: HostFolder[];
   /** The names of every tool the host serves this caller besides the commands (the agents' readers: sql_*, logs_read, start_stack, …); failure.report accepts them as PowerLoom's tools. Filled once the session's tools are built. */
   servedTools?: ReadonlySet<string>;
+  /** The vaults' user actions, for actions.list; absent where the caller loads none (the web). */
+  userActions?: UserActionCatalog;
+  /** What a user action's call gets its secrets and redaction values from: the caller's vault's DevHub; absent where it is off. */
+  secrets?: ActionSecrets;
+  /** The agent run that makes the call; absent for a person and a chat. */
+  runId?: string;
+  /** Set for a built-in a user action invoked: aborts when that action's call fails, and the built-in stops then, as far as it can. */
+  signal?: AbortSignal;
 }
