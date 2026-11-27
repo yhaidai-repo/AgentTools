@@ -1728,7 +1728,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SavedSchedule"
+                  "$ref": "#/components/schemas/SavedWorkSchedule"
                 }
               }
             }
@@ -1834,6 +1834,58 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ScheduleForecast"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/schedule/proposals": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Schedule.ScheduleEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_schedule_proposals",
+        "description": "POST_api_vaults_vault_schedule_proposals",
+        "operationId": "POST_api_vaults_vault_schedule_proposals",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveScheduleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposedSchedule"
                 }
               }
             }
@@ -11555,6 +11607,24 @@
           }
         }
       },
+      "ProposedSchedule": {
+        "required": [
+          "forecast",
+          "itemId"
+        ],
+        "type": "object",
+        "properties": {
+          "forecast": {
+            "$ref": "#/components/schemas/ScheduleForecast"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ProviderSource": {
         "enum": [
           "settings",
@@ -13218,6 +13288,35 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "SavedWorkSchedule": {
+        "required": [
+          "savedAt",
+          "slots",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "savedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedSlot"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemDates"
+            }
           }
         }
       },

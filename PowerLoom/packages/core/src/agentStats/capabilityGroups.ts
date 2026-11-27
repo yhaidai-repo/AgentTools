@@ -54,7 +54,7 @@ const NAMES_BEFORE_SOURCE: [string, CapabilityKey][] = [...words("custom", USER_
 const NAME_WORDS: [string, CapabilityKey][] = [
   ...words("sandbox", "run_command"),
   ...words("workItems", "request_document"),
-  ...words("tasks", "task", "flow", "hand_off", "create_task", "create_research_task", "create_question", "request", "run", "schedule", "result", "write_result", "write_plan", "write_implementation", "write_refinement", "write_fix_result"),
+  ...words("tasks", "task", "flow", "hand_off", "create_task", "create_research_task", "create_question", "request", "run", "schedule", "workSchedule", "result", "write_result", "write_plan", "write_implementation", "write_refinement", "write_fix_result"),
   ...words("vault", "powerloom_vault", "vault", "register", "fact", "doc", "read_doc", "read_code_rules", "search_vault", "read_note", "write_note", "list_notes", "list_links", "list_backlinks", "list_invalid_links", "list_stale_notes", "list_unlinked_notes", "fix_link", "keep_record", "close_record", "list_register", "list_open_records", "write_demonstration", "write_support_guide", "add_guide_image", "approve_guide_image", "render_demonstration_gif", "record_finding", "finding", "www", "codeRules"),
   ...words("confluence", "read_confluence_page", "search_confluence"),
   ...words("drive", "drive"),

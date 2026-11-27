@@ -8,7 +8,7 @@ import { loadTaskContext, startDecision } from "./runAgentTask";
 
 type ItemRow = typeof localItem.$inferSelect;
 
-const agent = { id: "research", label: "Research", enabled: true, prompt: "Research.", promptVersion: 1, skills: [], model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" }, budgets: { dailyUsd: 5, perRunUsd: 1 }, options: {} } as unknown as AgentDefinition;
+const agent = { id: "research", label: "Research", enabled: true, prompt: "Research.", promptVersion: 1, skills: [], capabilities: { integrations: {} }, model: { provider: "anthropic", model: "claude-opus-5-5", effort: "high" }, budgets: { dailyUsd: 5, perRunUsd: 1 }, options: {} } as unknown as AgentDefinition;
 
 function depsFor(global = fakeConfig().saved.global) {
   const config = { get: async () => agent, getGlobal: async () => global };

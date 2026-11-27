@@ -9,7 +9,7 @@ namespace PowerLoom.Features.Schedule;
 // The saved schedule of a vault (`schedule_slot`, `schedule_save`).
 public sealed class ScheduleStore(PowerLoomDbContext db)
 {
-    public async Task<SavedSchedule> ReadAsync(string vault, ScheduleContext context, CancellationToken cancellation)
+    public async Task<SavedWorkSchedule> ReadAsync(string vault, ScheduleContext context, CancellationToken cancellation)
     {
         var savedAt = await db.ScheduleSaves.Where(save => save.Vault == vault).MaxAsync(save => (DateTime?)save.SavedAt, cancellation);
         var rows = await db.ScheduleSlots.AsNoTracking()
@@ -24,7 +24,7 @@ public sealed class ScheduleStore(PowerLoomDbContext db)
         var sprintPbis = rows.Where(row => row.InCurrentSprint).Select(row => row.Slot.PbiId).OfType<int>().ToHashSet();
         var deadline = new SprintDeadline(context.SprintFinish, context.WorkHours.TimeZone, sprintPbis);
 
-        return new SavedSchedule(savedAt, slots, ItemDatesRules.Of(slots, deadline));
+        return new SavedWorkSchedule(savedAt, slots, ItemDatesRules.Of(slots, deadline));
     }
 
     // Two saves of one vault take turns until the surrounding transaction ends, so each compares with what the other wrote.

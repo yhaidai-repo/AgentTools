@@ -4,7 +4,7 @@ namespace PowerLoom.Features.Schedule;
 
 public static class ScheduleDiffer
 {
-    public static ScheduleDiff Between(SavedSchedule saved, Forecast forecast)
+    public static ScheduleDiff Between(SavedWorkSchedule saved, Forecast forecast)
     {
         var added = forecast.Slots.Except(saved.Slots).ToList();
         var removed = saved.Slots.Except(forecast.Slots).ToList();

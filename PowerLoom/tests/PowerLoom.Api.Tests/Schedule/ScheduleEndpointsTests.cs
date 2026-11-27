@@ -51,7 +51,7 @@ public sealed class ScheduleEndpointsTests(PowerLoomHost host) : IAsyncLifetime
     public async System.Threading.Tasks.Task A_forecast_plans_the_open_work_and_writes_nothing()
     {
         var forecast = await ForecastAsync(Request);
-        var saved = await host.Host.GetAsJson<SavedSchedule>(Path);
+        var saved = await host.Host.GetAsJson<SavedWorkSchedule>(Path);
 
         // The PBI in the current sprint goes first; its planning task is done, so only implement is left.
         Assert.Equal(
@@ -71,7 +71,7 @@ public sealed class ScheduleEndpointsTests(PowerLoomHost host) : IAsyncLifetime
 
         Clock.HeldAt = new DateTimeOffset(FridayMorning.AddSeconds(-30));
         var second = await SaveAsync(null);
-        var saved = await host.Host.GetAsJson<SavedSchedule>(Path);
+        var saved = await host.Host.GetAsJson<SavedWorkSchedule>(Path);
 
         Assert.Equal((true, false), (first.Saved, second.Saved));
         Assert.Empty(second.Diff.AddedSlots);
@@ -92,7 +92,7 @@ public sealed class ScheduleEndpointsTests(PowerLoomHost host) : IAsyncLifetime
         await SaveAsync([slot]);
         Clock.HeldAt = new DateTimeOffset(Utc(27, 12));
         var later = await SaveAsync(null);
-        var saved = await host.Host.GetAsJson<SavedSchedule>(Path);
+        var saved = await host.Host.GetAsJson<SavedWorkSchedule>(Path);
 
         var locked = Assert.Single(saved!.Slots, entry => entry.Locked);
         Assert.Equal((Utc(30, 13), Utc(30, 14)), (locked.StartsAt, locked.EndsAt));

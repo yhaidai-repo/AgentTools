@@ -800,6 +800,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vaults/{vault}/schedule/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_schedule_proposals
+         * @description POST_api_vaults_vault_schedule_proposals
+         */
+        post: operations["POST_api_vaults_vault_schedule_proposals"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/sandbox": {
         parameters: {
             query?: never;
@@ -4237,6 +4257,10 @@ export interface components {
             itemId: string;
             existing: boolean;
         };
+        ProposedSchedule: {
+            forecast: components["schemas"]["ScheduleForecast"];
+            itemId: null | string;
+        };
         /** @enum {unknown} */
         ProviderSource: "settings" | "env" | null;
         ProviderStatus: {
@@ -4631,6 +4655,12 @@ export interface components {
             previousBranch: null | string;
             movedChildren: number[];
             base: null | string;
+        };
+        SavedWorkSchedule: {
+            /** Format: date-time */
+            savedAt: null | string;
+            slots: components["schemas"]["PlannedSlot"][];
+            items: components["schemas"]["ItemDates"][];
         };
         ScheduleDiff: {
             addedSlots: components["schemas"]["PlannedSlot"][];
@@ -6162,7 +6192,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SavedSchedule"];
+                    "application/json": components["schemas"]["SavedWorkSchedule"];
                 };
             };
             /** @description Bad Request */
@@ -6240,6 +6270,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScheduleForecast"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_schedule_proposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposedSchedule"];
                 };
             };
             /** @description Bad Request */

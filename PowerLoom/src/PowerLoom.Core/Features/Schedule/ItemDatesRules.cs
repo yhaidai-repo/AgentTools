@@ -1,4 +1,3 @@
-using NodaTime;
 using PowerLoom.Features.Schedule.Models;
 
 namespace PowerLoom.Features.Schedule;
@@ -45,9 +44,6 @@ public static class ItemDatesRules
         if (item.PbiId is not { } pbi || !deadline.SprintPbis.Contains(pbi))
             return false;
 
-        var zone = DateTimeZoneProviders.Tzdb[deadline.TimeZone];
-        var day = Instant.FromDateTimeUtc(result).InZone(zone).Date.ToDateOnly();
-
-        return deadline.Finish is { } finish && day > finish;
+        return deadline.Finish is { } finish && LocalDays.Of(result, deadline.TimeZone) > finish;
     }
 }

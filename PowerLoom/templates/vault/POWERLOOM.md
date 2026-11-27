@@ -211,6 +211,7 @@ The vault keeps the team's code rules in `code-rules/`: one note per repo (`code
 | `vault_capture` | saves verified facts this vault lacks as a draft in draft/, for a person to verify and merge (always this chat's vault) |
 | `register_add`, `register_close` | records an open question, a known issue or a fact (with the user's yes already in this chat) in a project's register; closes a record the user settled, or retires a fact (always this chat's vault) |
 | `fact_saveSettings` | sets the vault's default re-check period for facts, in days (90 unless set); the vault review leaves a fact alone for that long |
+| `workSchedule_save` | replaces the vault's saved work schedule (the planned dates of its PBIs and tasks) with a new forecast (always this chat's vault) |
 | `workHours_saveSettings` | sets the vault's work hours: time zone, working days, start and end of the day (Monday to Friday, 09:00–17:00 UTC unless set); all four are replaced (always this chat's vault) |
 | `fact_propose` | proposes a claim to the user: a question with Add as fact, Add as known issue, Add as open question and Reject buttons, and the record is written only after a register button (always this chat's vault) |
 | `sql_execute` | changes a Local SQL database (a SQL Server on this PC) with a T-SQL script in one transaction; `dryRun` shows the effect first and rolls it back |
