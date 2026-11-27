@@ -25,7 +25,8 @@ agents, a TypeScript agent runner and a Next.js web UI. Design and status: the `
 | `scripts/` | backup and restore, schema tooling |
 
 The npm workspace root is the repository root (`AgentTools`) (with `AgentConfig`, `AgentRuntime`, `AgentUsage`); `Dockerfile.apps`
-builds the TypeScript image from there (with git, PowerShell 7 and Deno), `Dockerfile` the backend from this folder.
+builds the TypeScript image from there (with git, PowerShell 7, and Deno with the esbuild its `deno bundle` needs, in
+`POWERLOOM_DENO_CACHE`), `Dockerfile` the backend from this folder.
 
 ## Run
 First installation on a Windows PC with Docker Desktop: `pwsh scripts/install.ps1 -Vaults <vault path>,…` (full paths in one parent folder; optional `-ReposRoot`, `-SkillsPath`, `-Apps`) (`.env`, folders,

@@ -24,6 +24,12 @@ COPY --from=deno /usr/local/lib/ /opt/deno/lib/
 RUN printf '%s\n' '#!/bin/sh' 'exec /opt/deno/lib/ld-linux-x86-64.so.2 --library-path /opt/deno/lib /opt/deno/deno "$@"' > /usr/local/bin/deno \
  && chmod 755 /usr/local/bin/deno \
  && deno --version
+# `deno bundle`, which builds an action, downloads esbuild on first use: bundling an empty module fetches it into this
+# DENO_DIR now, so that a build needs no network. Callers give the path to the action loader as its `denoCache`.
+ENV POWERLOOM_DENO_CACHE=/opt/deno/cache
+RUN mkdir /tmp/esbuild && cd /tmp/esbuild && echo 'export {};' > main.ts \
+ && DENO_DIR="$POWERLOOM_DENO_CACHE" DENO_NO_UPDATE_CHECK=1 deno bundle --output out.js main.ts \
+ && chmod -R a+rX "$POWERLOOM_DENO_CACHE" && rm -rf /tmp/esbuild
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY AgentConfig/package.json AgentConfig/
@@ -31,6 +37,8 @@ COPY AgentRuntime/package.json AgentRuntime/
 COPY AgentUsage/package.json AgentUsage/
 COPY PowerLoom/packages/db/package.json PowerLoom/packages/db/
 COPY PowerLoom/packages/core/package.json PowerLoom/packages/core/
+COPY PowerLoom/packages/action-sdk/package.json PowerLoom/packages/action-sdk/
+COPY PowerLoom/packages/actions/package.json PowerLoom/packages/actions/
 COPY PowerLoom/packages/ado/package.json PowerLoom/packages/ado/
 COPY PowerLoom/packages/confluence/package.json PowerLoom/packages/confluence/
 COPY PowerLoom/packages/sql/package.json PowerLoom/packages/sql/
