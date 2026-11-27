@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatDuration, formatEstimatedRuns, formatUsd, formatUsdCell } from "./format";
+import { formatBytes, formatDuration, formatEstimatedRuns, formatUsd, formatUsdCell } from "./format";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -27,6 +27,15 @@ describe("formatDuration", () => {
   it("rounds to the nearest second before choosing the units", () => {
     assert.equal(formatDuration(HOUR - 400), "1h 0m");
     assert.equal(formatDuration(0), "0s");
+  });
+});
+
+describe("formatBytes", () => {
+  it("uses the largest unit a size reaches", () => {
+    assert.equal(formatBytes(512), "512 B");
+    assert.equal(formatBytes(2048), "2 KB");
+    assert.equal(formatBytes(1.5 * 1024 * 1024), "1.5 MB");
+    assert.equal(formatBytes(1.2 * 1024 * 1024 * 1024), "1.2 GB");
   });
 });
 

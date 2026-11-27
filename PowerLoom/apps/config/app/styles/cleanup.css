@@ -1,0 +1,235 @@
+/* Sync → Artefact cleanup: presets, the donut beside a row per area, then what a cleanup does and the limit. */
+.cleanup-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.cleanup-presets .pill-switch {
+  margin-bottom: 0;
+}
+
+.cleanup-areas {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.cleanup-areas ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.donut {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.donut svg {
+  width: 168px;
+  height: 168px;
+}
+
+.donut figcaption {
+  font-size: 12px;
+  text-align: center;
+  color: var(--faint);
+}
+
+.donut-empty,
+.donut-slice {
+  fill: none;
+}
+
+.donut-empty {
+  stroke: var(--border-hi);
+}
+
+.donut-slice {
+  transition: filter var(--motion-fast);
+}
+
+.donut-slice:hover {
+  filter: brightness(1.25);
+}
+
+.donut-total {
+  font-size: 20px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--text);
+}
+
+.cleanup-area {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.cleanup-area:last-child {
+  border-bottom: none;
+}
+
+.cleanup-area-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.cleanup-swatch {
+  flex: none;
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.cleanup-area-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.cleanup-area-note {
+  margin: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: var(--faint);
+}
+
+p.cleanup-area-note {
+  padding: 2px 0 0 16px;
+}
+
+.cleanup-area-size,
+.cleanup-area-share {
+  font-variant-numeric: tabular-nums;
+}
+
+.cleanup-area-share {
+  min-width: 40px;
+  text-align: right;
+  color: var(--faint);
+}
+
+.cleanup-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 4px 0 0 16px;
+}
+
+.cleanup-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.cleanup-period select {
+  padding: 3px 8px;
+}
+
+.cleanup-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  align-items: start;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.cleanup-mode {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.cleanup-mode legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.cleanup-mode label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cleanup-mode input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.cleanup-mode small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.cleanup-limit-now,
+.cleanup-limit-warning {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+
+.cleanup-limit-warning {
+  margin-top: 4px;
+  color: var(--warn);
+}
+
+@media (max-width: 640px) {
+  .cleanup-areas,
+  .cleanup-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Preview: what a cleanup would take, store by store. */
+.cleanup-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.cleanup-store > summary {
+  cursor: pointer;
+}
+
+.cleanup-store span {
+  color: var(--faint);
+}
+
+.cleanup-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 0 0 0 18px;
+  font-size: 12px;
+}
+
+.cleanup-targets li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cleanup-targets code {
+  overflow-wrap: anywhere;
+}

@@ -11,11 +11,13 @@ namespace PowerLoom.DevHubIntegration.Features.BrowserArtefacts;
 // A run's browser recordings (video, trace, screenshots) past the buffer; a run whose test report has a failed case or
 // that reported a bug keeps them longer. The browser service lists the owners and deletes; unset or silent, nothing
 // happens until the next day. The test report (verdicts, cases, file names) stays in the database.
-public sealed class BrowserArtefactsCleaner(PowerLoomDbContext db, IBrowserArtefacts artefacts, IOptions<BrowserServiceOptions> options) : IArtefactCleaner
+public sealed class BrowserArtefactsCleaner(PowerLoomDbContext db, IBrowserArtefacts artefacts, IOptions<BrowserServiceOptions> options) : IArtefactCleaner, IStorageArea
 {
     public const string StoreName = "browser-artefacts";
     private const string RunOwnerPrefix = "powerloom-run-";
     private const string ChatOwnerPrefix = "powerloom-chat-";
+    private const string NotConfigured = "the browser service isn't set (BROWSER_URL, BROWSER_TOKEN)";
+    private const string NoAnswer = "the browser service didn't answer";
 
     public string Store => StoreName;
 
@@ -30,14 +32,53 @@ public sealed class BrowserArtefactsCleaner(PowerLoomDbContext db, IBrowserArtef
             return CleanerResult.Off;
 
         if (!artefacts.IsConfigured)
-            return CleanerResult.Skipped("the browser service isn't set (BROWSER_URL, BROWSER_TOKEN)");
+            return CleanerResult.Skipped(NotConfigured);
 
         var owners = await artefacts.ListOwnersAsync(cancellation);
 
         if (owners is null)
-            return CleanerResult.Skipped("the browser service didn't answer; tried again tomorrow");
+            return CleanerResult.Skipped($"{NoAnswer}; tried again tomorrow");
 
         return new CleanerResult(await CleanOwnersAsync(context, owners, cancellation));
+    }
+
+    // Only the recordings of the vault's runs and chats; an owner PowerLoom doesn't know belongs to no vault.
+    public async Task<AreaSize> MeasureAsync(string vault, CancellationToken cancellation)
+    {
+        if (!artefacts.IsConfigured)
+            return AreaSize.Unknown(NotConfigured);
+
+        var owners = await artefacts.ListOwnersAsync(cancellation);
+
+        if (owners is null)
+            return AreaSize.Unknown(NoAnswer);
+
+        return new AreaSize(await BytesOfVaultAsync(vault, owners, cancellation));
+    }
+
+    private async Task<long> BytesOfVaultAsync(string vault, IReadOnlyList<OwnerArtefacts> owners, CancellationToken cancellation)
+    {
+        var runs = await RunIdsOfVaultAsync(vault, owners, cancellation);
+        var chats = await ChatOwnersOfVaultAsync(vault, owners, cancellation);
+
+        return owners.Where(owner => chats.Contains(owner.Owner) || (RunIdOf(owner.Owner) is { } runId && runs.Contains(runId))).Sum(owner => owner.Bytes);
+    }
+
+    private async Task<HashSet<long>> RunIdsOfVaultAsync(string vault, IReadOnlyList<OwnerArtefacts> owners, CancellationToken cancellation)
+    {
+        var listed = owners.Select(owner => RunIdOf(owner.Owner)).OfType<long>().ToList();
+
+        return await db.AgentRuns.AsNoTracking()
+            .Where(run => listed.Contains(run.Id) && (run.Pbi != null ? run.Pbi.Vault : run.Item != null ? run.Item.Vault : "") == vault)
+            .Select(run => run.Id)
+            .ToHashSetAsync(cancellation);
+    }
+
+    private async Task<HashSet<string>> ChatOwnersOfVaultAsync(string vault, IReadOnlyList<OwnerArtefacts> owners, CancellationToken cancellation)
+    {
+        var listed = owners.Select(owner => owner.Owner).Where(IsChatOwner).ToArray();
+
+        return await db.Database.SqlQuery<string>($"select owner as \"Value\" from chat_browser_owner where vault = {vault} and owner = any({listed})").ToHashSetAsync(cancellation);
     }
 
     private async Task<List<CleanupAction>> CleanOwnersAsync(CleanupContext context, IReadOnlyList<OwnerArtefacts> owners, CancellationToken cancellation)
@@ -48,7 +89,7 @@ public sealed class BrowserArtefactsCleaner(PowerLoomDbContext db, IBrowserArtef
         {
             var due = RunIdOf(owner.Owner) is { } runId
                 ? await IsDueAsync(context, owner, runId, cancellation)
-                : owner.Owner.StartsWith(ChatPrefix, StringComparison.Ordinal) && await ChatIsDueAsync(context, owner, cancellation);
+                : IsChatOwner(owner.Owner) && await ChatIsDueAsync(context, owner, cancellation);
 
             if (due)
                 actions.Add(await DeleteAsync(context, owner, cancellation));
@@ -108,10 +149,12 @@ public sealed class BrowserArtefactsCleaner(PowerLoomDbContext db, IBrowserArtef
         var deleted = await artefacts.DeleteOwnerAsync(owner.Owner, context.DryRun, cancellation);
 
         if (deleted is null)
-            return CleanupAction.Failed(StoreName, owner.Owner, owner.Bytes, "the browser service didn't answer");
+            return CleanupAction.Failed(StoreName, owner.Owner, owner.Bytes, NoAnswer);
 
         return context.DryRun ? CleanupAction.Planned(StoreName, owner.Owner, deleted.Bytes) : CleanupAction.Removed(StoreName, owner.Owner, deleted.Bytes);
     }
+
+    private bool IsChatOwner(string owner) => owner.StartsWith(ChatPrefix, StringComparison.Ordinal);
 
     private long? RunIdOf(string owner)
     {

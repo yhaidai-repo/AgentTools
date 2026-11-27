@@ -1,3 +1,4 @@
+using PowerLoom.Contracts;
 using PowerLoom.Features.Cleanup;
 using PowerLoom.Features.Cleanup.Cleaners;
 using PowerLoom.Features.Cleanup.Models;
@@ -9,7 +10,7 @@ namespace PowerLoom.SqlIntegration.Features.LocalSql.Cleaners;
 // Export folders `.sql-snapshots/<name>/<UTC stamp>/` of the vault's folder past the buffer, by the stamp in the folder's
 // name. The newest export of every name stays, and so does the one `latest.json` names. The folders are deleted for
 // good, not moved to the trash.
-public sealed class SqlSnapshotsCleaner(VaultRoots roots) : IArtefactCleaner
+public sealed class SqlSnapshotsCleaner(VaultRoots roots) : IArtefactCleaner, IStorageArea
 {
     public const string StoreName = "sql-snapshots";
 
@@ -22,11 +23,21 @@ public sealed class SqlSnapshotsCleaner(VaultRoots roots) : IArtefactCleaner
         if (cutoff is null)
             return Task.FromResult(CleanerResult.Off);
 
-        var root = ContainedPath.Find(roots.RootOf(context.Vault), SqlSnapshotExports.RootFolder);
+        var root = SnapshotsOf(context.Vault);
         var actions = root.Ok ? CleanRoot(context, root.Value, cutoff.Value) : [CleanupAction.Failed(StoreName, SqlSnapshotExports.RootFolder, 0, root.Problem.Detail)];
 
         return Task.FromResult(new CleanerResult(actions));
     }
+
+    public Task<AreaSize> MeasureAsync(string vault, CancellationToken cancellation)
+    {
+        var root = SnapshotsOf(vault);
+        var size = root.Ok ? new AreaSize(StaleFiles.SizeOf(root.Value)) : AreaSize.Unknown($"{SqlSnapshotExports.RootFolder}: {root.Problem.Detail}");
+
+        return Task.FromResult(size);
+    }
+
+    private Outcome<string> SnapshotsOf(string vault) => ContainedPath.Find(roots.RootOf(vault), SqlSnapshotExports.RootFolder);
 
     private static List<CleanupAction> CleanRoot(CleanupContext context, string root, DateTimeOffset cutoff) =>
         SqlSnapshotExports.NameFolders(root).SelectMany(nameFolder => CleanName(context, nameFolder, cutoff)).ToList();

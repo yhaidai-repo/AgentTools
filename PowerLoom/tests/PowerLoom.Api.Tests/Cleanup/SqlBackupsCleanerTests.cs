@@ -251,13 +251,72 @@ public sealed class SqlBackupsCleanerTests
         Assert.DoesNotContain(service.Requests, request => request.Method == HttpMethod.Post || request.Method == HttpMethod.Put);
     }
 
+    [Fact]
+    public async Task The_storage_is_every_complete_backup_of_every_kind_of_the_vaults_own_instances()
+    {
+        var service = new FakeSandbox { InstancesBody = """[{"vault":"docs","name":"one"},{"vault":"docs","name":"two"},{"vault":"other","name":"three"}]""" };
+
+        service.Backups("one", Backup("auto-new", "auto", "shop", 1, 1), Backup("manual", "manual", "shop", 60, 20), Backup("template", "template", "shop", 90, 300));
+        service.BackupsJson("two", $$"""[{{Backup("auto-old", "auto", "shop", 60, 4000)}},{"id":"no-date","kind":"auto","database":"shop","sizeBytes":50000}]""");
+        service.Backups("three", Backup("auto-theirs", "auto", "shop", 60, 600000));
+
+        var size = await MeasureAsync(service);
+
+        Assert.Equal(new AreaSize(4321), size);
+        Assert.All(service.Requests, request => Assert.Equal(HttpMethod.Get, request.Method));
+    }
+
+    [Fact]
+    public async Task An_instance_whose_backups_cannot_be_read_leaves_a_note_and_the_others_still_count()
+    {
+        var service = new FakeSandbox();
+
+        service.BackupsStatus["one"] = HttpStatusCode.InternalServerError;
+        service.Backups("two", Backup("auto-old", "auto", "shop", 60));
+
+        var size = await MeasureAsync(service);
+
+        Assert.Equal(new AreaSize(1024, "1 instance(s) didn't answer"), size);
+    }
+
+    [Fact]
+    public async Task The_storage_of_a_service_that_is_not_configured_is_unknown_and_it_is_not_called()
+    {
+        var service = new FakeSandbox();
+
+        var size = await MeasureAsync(service, url: "");
+
+        Assert.Empty(service.Requests);
+        Assert.Equal(0, size.Bytes);
+        Assert.Contains("sandbox service isn't set", size.Note);
+    }
+
+    [Fact]
+    public async Task The_storage_of_a_service_that_is_down_is_unknown()
+    {
+        var service = new FakeSandbox { Failure = new HttpRequestException("connection refused") };
+
+        var size = await MeasureAsync(service);
+
+        Assert.Equal(AreaSize.Unknown("the sandbox service didn't answer"), size);
+    }
+
     private static Task<CleanerResult> CleanAsync(FakeSandbox service, CleanupSettings? settings = null, bool preview = false, string url = "http://sandbox:3000", string token = "token")
+    {
+        var context = new CleanupContext(Vault, settings ?? new CleanupSettings { DryRun = false, SqlAutoBackupDays = 30 }, Now, preview);
+
+        return CleanerOf(service, url, token).CleanAsync(context, CancellationToken.None);
+    }
+
+    private static Task<AreaSize> MeasureAsync(FakeSandbox service, string url = "http://sandbox:3000") =>
+        CleanerOf(service, url, "token").MeasureAsync(Vault, CancellationToken.None);
+
+    private static SqlBackupsCleaner CleanerOf(FakeSandbox service, string url, string token)
     {
         var options = Options.Create(new SandboxServiceOptions { Url = url, Token = token });
         var backups = new HttpSandboxSqlBackups(new FakeClients(service), options, NullLogger<HttpSandboxSqlBackups>.Instance);
-        var context = new CleanupContext(Vault, settings ?? new CleanupSettings { DryRun = false, SqlAutoBackupDays = 30 }, Now, preview);
 
-        return new SqlBackupsCleaner(backups).CleanAsync(context, CancellationToken.None);
+        return new SqlBackupsCleaner(backups);
     }
 
     private static string Backup(string id, string kind, string database, int daysOld, long sizeBytes = 1024) =>

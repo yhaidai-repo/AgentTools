@@ -4347,6 +4347,51 @@
         }
       }
     },
+    "/api/vaults/{vault}/cleanup/usage": {
+      "get": {
+        "tags": [
+          "PowerLoom.Features.Cleanup.CleanupEndpoints"
+        ],
+        "summary": "GET_api_vaults_vault_cleanup_usage",
+        "description": "GET_api_vaults_vault_cleanup_usage",
+        "operationId": "GET_api_vaults_vault_cleanup_usage",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageUsage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/cleanup/run": {
       "post": {
         "tags": [
@@ -8251,6 +8296,9 @@
               "type": "string"
             }
           },
+          "trigger": {
+            "$ref": "#/components/schemas/CleanupTrigger"
+          },
           "bytes": {
             "type": "integer",
             "format": "int64"
@@ -8300,6 +8348,10 @@
             "format": "int32"
           },
           "sqlAutoBackupDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "storageLimitMb": {
             "type": "integer",
             "format": "int32"
           }
@@ -8396,6 +8448,14 @@
             "format": "int32"
           }
         }
+      },
+      "CleanupTrigger": {
+        "enum": [
+          "schedule",
+          "manual",
+          "storage-limit"
+        ],
+        "default": "schedule"
       },
       "CloseDecision": {
         "enum": [
@@ -11996,6 +12056,11 @@
           "failedRunEventDays": {
             "type": "integer",
             "format": "int32"
+          },
+          "storageLimitMb": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -13010,6 +13075,60 @@
         "properties": {
           "taskId": {
             "type": "string"
+          }
+        }
+      },
+      "StorageAreaUsage": {
+        "required": [
+          "store",
+          "bytes",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "store": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StorageUsage": {
+        "required": [
+          "measuredAt",
+          "areas",
+          "limitBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "measuredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorageAreaUsage"
+            }
+          },
+          "limitBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "isOverLimit": {
+            "type": "boolean"
           }
         }
       },

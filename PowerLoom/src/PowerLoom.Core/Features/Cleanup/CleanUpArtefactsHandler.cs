@@ -9,7 +9,7 @@ public static class CleanUpArtefactsHandler
     {
         var watch = Stopwatch.StartNew();
         var run = await job.RunAsync(message.Vault, preview: false, cancellation);
-        var report = run.Report;
+        var report = run.Report with { Trigger = message.Trigger };
 
         await log.WriteAsync(message.Vault, report.RanAt, run.Actions, (int)watch.ElapsedMilliseconds, cancellation);
         await store.SaveReportAsync(message.Vault, report, cancellation);

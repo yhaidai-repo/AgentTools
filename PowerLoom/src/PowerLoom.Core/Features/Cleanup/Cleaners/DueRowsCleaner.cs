@@ -4,9 +4,17 @@ namespace PowerLoom.Features.Cleanup.Cleaners;
 
 // A store of database rows past a retention buffer: a dry run reports what is due, a real run deletes it. The
 // vault's dry-run setting decides (the context), never the cleaner.
-public abstract class DueRowsCleaner : IArtefactCleaner
+public abstract class DueRowsCleaner : IArtefactCleaner, IStorageArea
 {
     public abstract string Store { get; }
+
+    // The cutoff a day ahead takes every row recorded so far, whatever the clock of the one who wrote it says.
+    public async Task<AreaSize> MeasureAsync(string vault, CancellationToken cancellation)
+    {
+        var recorded = await MeasureAsync(vault, DateTimeOffset.UtcNow.AddDays(1), cancellation);
+
+        return new AreaSize(recorded.Bytes);
+    }
 
     public async Task<CleanerResult> CleanAsync(CleanupContext context, CancellationToken cancellation)
     {

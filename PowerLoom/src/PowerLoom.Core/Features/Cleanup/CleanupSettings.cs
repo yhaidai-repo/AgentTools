@@ -34,4 +34,7 @@ public sealed class CleanupSettings
     // Automatic backups of the vault's local SQL Server containers (the sandbox service takes them before a restore);
     // the newest backup of each database stays. Containers and volumes are never removed.
     public int SqlAutoBackupDays { get; set; } = 30;
+
+    // Past this much storage in the stores above (MB), the cleanup starts without waiting for 03:00; 0 = no limit.
+    public int StorageLimitMb { get; set; }
 }

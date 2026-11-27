@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using PowerLoom.DevHubIntegration.Features.BrowserArtefacts;
@@ -5,12 +6,16 @@ using PowerLoom.DevHubIntegration.Features.BrowserArtefacts.Models;
 using PowerLoom.Features.Cleanup;
 using PowerLoom.Features.Cleanup.Models;
 using PowerLoom.Persistence;
+using PowerLoom.Persistence.Entities;
+using PowerLoom.Persistence.Enums;
 
 namespace PowerLoom.Api.Tests.Cleanup;
 
 [Collection(PowerLoomCollection.Name)]
 public sealed class BrowserArtefactsOwnerPrefixTests(PowerLoomHost host)
 {
+    private const int MeasuredPbi = 68102;
+
     [Theory]
     [InlineData("", "powerloom-run-")]
     [InlineData("flowdev-", "flowdev-powerloom-run-")]
@@ -32,6 +37,44 @@ public sealed class BrowserArtefactsOwnerPrefixTests(PowerLoomHost host)
 
         Assert.Equal([owned], result.Actions.Select(action => action.Target));
         Assert.Equal([owned], artefacts.Deletes);
+    }
+
+    [Theory]
+    [InlineData("", 0)]
+    [InlineData("flowdev-", 1)]
+    public async Task Only_the_recordings_of_the_stacks_own_prefix_count_as_the_vaults_storage(string ownerPrefix, int ownStack)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+        var now = DateTime.UtcNow;
+        var run = new AgentRun { PbiId = MeasuredPbi, Stage = "research", Outcome = RunOutcome.Success, StartedAt = now, EndedAt = now };
+        var chat = $"powerloom-chat-prefix-{Guid.NewGuid():N}";
+        string[] chats = [chat, "flowdev-" + chat];
+
+        db.WorkItems.Add(new WorkItem { AdoId = MeasuredPbi, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = "prefix", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.Development, SyncedAt = now, AdoChangedAt = now });
+        db.AgentRuns.Add(run);
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlAsync($"insert into chat_browser_owner (owner, vault, expires_at) values ({chats[0]}, {PowerLoomHost.Vault}, {now}), ({chats[1]}, {PowerLoomHost.Vault}, {now})");
+
+        try
+        {
+            var artefacts = new FixtureArtefacts();
+
+            artefacts.Owners.AddRange([new OwnerArtefacts($"powerloom-run-{run.Id}", 1, now), new OwnerArtefacts($"flowdev-powerloom-run-{run.Id}", 20, now)]);
+            artefacts.Owners.AddRange([new OwnerArtefacts(chats[0], 300, now), new OwnerArtefacts(chats[1], 4000, now)]);
+
+            var cleaner = new BrowserArtefactsCleaner(db, artefacts, Options.Create(new BrowserServiceOptions { OwnerPrefix = ownerPrefix }));
+            var size = await cleaner.MeasureAsync(PowerLoomHost.Vault, CancellationToken.None);
+
+            Assert.Equal(new AreaSize(ownStack == 0 ? 301 : 4020), size);
+            Assert.Empty(artefacts.Deletes);
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlAsync($"delete from chat_browser_owner where owner = any({chats})");
+            await db.AgentRuns.Where(row => row.PbiId == MeasuredPbi).ExecuteDeleteAsync();
+            await db.WorkItems.Where(row => row.AdoId == MeasuredPbi).ExecuteDeleteAsync();
+        }
     }
 
     private sealed class FixtureArtefacts : IBrowserArtefacts

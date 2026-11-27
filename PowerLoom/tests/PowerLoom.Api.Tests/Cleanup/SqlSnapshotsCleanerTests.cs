@@ -239,6 +239,48 @@ public sealed class SqlSnapshotsCleanerTests : IDisposable
         Assert.True(Directory.Exists(theirs));
     }
 
+    [Fact]
+    public async Task The_storage_is_every_file_of_the_vaults_snapshot_folder_however_old()
+    {
+        Export("shop", Now.AddDays(-1));
+
+        var old = Export("shop", Now.AddDays(-60), "02-data/001-dbo.orders.sql");
+
+        WritePointer("shop", old);
+        Export("shop", Now.AddDays(-60), vault: "other");
+
+        var pointerBytes = new FileInfo(Path.Combine(NameFolder("shop"), "latest.json")).Length;
+
+        var size = await MeasureAsync();
+
+        Assert.Equal(new AreaSize(2 + 2 + pointerBytes), size);
+        Assert.True(Directory.Exists(old));
+    }
+
+    [Fact]
+    public async Task A_vault_without_exports_takes_no_storage()
+    {
+        Directory.CreateDirectory(Path.Combine(vaults, Vault));
+
+        var size = await MeasureAsync();
+
+        Assert.Equal(new AreaSize(0), size);
+    }
+
+    [Fact]
+    public async Task A_snapshot_folder_that_links_out_of_the_vault_is_not_measured_and_says_why()
+    {
+        var outside = Path.Combine(vaults, "outside");
+
+        MakeFolder(Path.Combine(outside, "shop"));
+        LinkFixture.LinkFolder(Path.Combine(vaults, Vault, ".sql-snapshots"), outside);
+
+        var size = await MeasureAsync();
+
+        Assert.Equal(0, size.Bytes);
+        Assert.StartsWith(".sql-snapshots: ", size.Note);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(vaults))
@@ -250,7 +292,9 @@ public sealed class SqlSnapshotsCleanerTests : IDisposable
     private Task<CleanerResult> CleanAsync() =>
         new SqlSnapshotsCleaner(Roots()).CleanAsync(ContextOf(new CleanupSettings { DryRun = false, SqlSnapshotDays = 30 }), CancellationToken.None);
 
-    private VaultRoots Roots() => new(Options.Create(new VaultOptions { Root = vaults }));
+    private Task<AreaSize> MeasureAsync() => new SqlSnapshotsCleaner(Roots()).MeasureAsync(Vault, CancellationToken.None);
+
+    private VaultRoots Roots() =>new(Options.Create(new VaultOptions { Root = vaults }));
 
     private static CleanupContext ContextOf(CleanupSettings settings, bool preview = false) => new(Vault, settings, Now, preview);
 

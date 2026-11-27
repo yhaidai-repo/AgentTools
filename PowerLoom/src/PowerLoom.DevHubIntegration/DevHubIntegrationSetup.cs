@@ -20,6 +20,7 @@ public static class DevHubIntegrationSetup
         builder.Services.AddHttpClient(HttpBrowserArtefacts.HttpClientName);
         builder.Services.AddSingleton<IBrowserArtefacts, HttpBrowserArtefacts>();
         builder.Services.AddScoped<IArtefactCleaner, BrowserArtefactsCleaner>();
+        builder.Services.AddScoped<IStorageArea, BrowserArtefactsCleaner>();
 
         return builder;
     }
