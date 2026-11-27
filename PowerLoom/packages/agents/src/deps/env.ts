@@ -47,6 +47,7 @@ export function depsEnvFromProcess(azureTokenUrl: string): DepsEnv {
     gitRetry: gitRetryFromEnv(),
     docsExclude: docsExclude(),
     skillFolders: skillFolders(),
+    userSkillsRoot: process.env.USER_SKILLS_ROOT?.trim() || null,
     powerloomUrl: requireEnv("POWERLOOM_URL").replace(/\/+$/, ""),
     azureTokenUrl,
     azureTokenSecret: randomBytes(32).toString("hex"),

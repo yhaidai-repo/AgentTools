@@ -652,6 +652,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/skills/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_skills_upload
+         * @description POST_api_skills_upload
+         */
+        post: operations["POST_api_skills_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/skills/{name}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_skills_name_remove
+         * @description POST_api_skills_name_remove
+         */
+        post: operations["POST_api_skills_name_remove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/skills/{name}/revisions/{id}/restore": {
         parameters: {
             query?: never;
@@ -3577,6 +3617,8 @@ export interface components {
         CreateSkillRequest: {
             name: string;
             content: string;
+            /** @default false */
+            inUserFolder: boolean;
         };
         CreateTaskRequest: {
             vault: string;
@@ -4133,10 +4175,17 @@ export interface components {
         RemoveLinkRequest: {
             url: string;
         };
+        RemoveSkillRequest: {
+            hash: string;
+        };
         RemovedDependency: {
             id: string;
             dependsOn: string[];
             status: string;
+        };
+        RemovedSkill: {
+            name: string;
+            trashedTo: string;
         };
         RemovedVault: {
             vault: string;
@@ -4774,6 +4823,10 @@ export interface components {
             changed: string[];
             branchType: null | string;
             base: null | string;
+        };
+        UploadedSkills: {
+            names: string[];
+            folder: string;
         };
         VaultStatus: {
             name: string;
@@ -5739,6 +5792,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedSkill"];
+                };
+            };
+        };
+    };
+    POST_api_skills_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    replace?: boolean;
+                } & {
+                    files: components["schemas"]["IFormFileCollection"];
+                };
+                "multipart/form-data": {
+                    replace?: boolean;
+                } & {
+                    files: components["schemas"]["IFormFileCollection"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadedSkills"];
+                };
+            };
+        };
+    };
+    POST_api_skills_name_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveSkillRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemovedSkill"];
                 };
             };
         };

@@ -29,7 +29,7 @@ builds the TypeScript image from there (with git, PowerShell 7, and Deno with th
 `POWERLOOM_DENO_CACHE`), `Dockerfile` the backend from this folder.
 
 ## Run
-First installation on a Windows PC with Docker Desktop: `pwsh scripts/install.ps1 -Vaults <vault path>,…` (full paths in one parent folder; optional `-ReposRoot`, `-SkillsPath`, `-Apps`) (`.env`, folders,
+First installation on a Windows PC with Docker Desktop: `pwsh scripts/install.ps1 -Vaults <vault path>,…` (full paths in one parent folder; optional `-ReposRoot`, `-SkillsPath`, `-Apps`; without `-SkillsPath` it asks for your skills folder) (`.env`, folders,
 database volume, stack, vaults with their vault review schedule; safe to run again). Its last step,
 `scripts/Set-AiProviders.ps1`, optionally sets the AI providers through the API: the Claude token, Connect Codex, the
 chat app (`-ClaudeToken`, `-ConnectCodex`, `-ChatApp`, `-SkipProviders`; run it alone any time; a connected provider is
@@ -247,6 +247,31 @@ always published, and an event no flow listens to is only recorded.
 ## Service token
 
 The API refuses every write without `POWERLOOM_SERVICE_TOKEN` (generated into `.env` by `install.ps1` and `deploy-web.ps1`) as `Authorization: Bearer`; reads and `/health` stay open. Operator access, the rollout switch and the deploy steps: [docs/service-token.md](docs/service-token.md).
+
+## Skills
+A skill is a folder `<name>/SKILL.md` whose frontmatter `description:` agents choose it by; the files it links go in the
+same folder. The optional `metadata:` → `category:` groups it in the Agents page's Skills tab (by folder, then category).
+
+| Folder | In the containers | PowerLoom |
+|---|---|---|
+| `skills/` (PowerLoom's own) | `/app/PowerLoom/skills` | edits |
+| your skills root, `SKILLS_PATH` in `.env` | `/skills` | edits, takes uploads |
+| `../DevHub/skills` | `/app/DevHub/skills` | views only |
+
+- They are searched in that order; of two skills with one name the first folder's wins.
+- **Configuration → Agents → Skill folders** (one setting for the whole PowerLoom; MCP tool `skill_folders_save`): which
+  folders under your skills root are searched, in what order, and which one takes uploads and your new skills. "Add
+  folder" offers the root and the folders up to three levels down that hold skills. Until it is saved, the root itself
+  is the one folder. A change counts without a restart; another `SKILLS_PATH` needs the containers recreated, as does
+  an install from before the API could write it.
+- **Upload** (Skills tab): a `.zip`, a folder or loose files, into the upload folder. Every folder with a `SKILL.md` is
+  one skill; a `SKILL.md` at the upload's root takes its `name:`. At most 300 files, 5 MB each and 20 MB in all, of the
+  text, script, image and PDF types agents read; a link or a path leaving its skill's folder refuses the whole upload.
+  A name another folder has is refused; one the upload folder has is replaced only with **Replace**.
+- **Remove** and Replace move the old folder to `.trash/<name>-<time>` inside its skill folder, where nothing loads it
+  and you can move it back. A skill an agent uses, or one PowerLoom ships, can't be removed.
+- Every save, replace and removal first keeps the old `SKILL.md` in the database (table `skill_revision`); a skill's
+  page restores its earlier versions. Other files have no revisions: only a trashed folder has their old state.
 
 ## Backups
 - `backup` service: one `pg_dump` at start, then daily at `BACKUP_CRON` (UTC) into `BACKUP_PATH` (default `./backups`, the same disk as

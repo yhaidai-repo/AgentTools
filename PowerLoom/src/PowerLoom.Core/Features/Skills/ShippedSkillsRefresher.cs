@@ -25,7 +25,7 @@ public sealed class ShippedSkillsRefresher(PowerLoomDbContext db, SkillFiles fil
         var changed = shipped.Where(skill => !IsApplied(setting, skill)).ToList();
 
         foreach (var skill in changed)
-            setting.Skills[skill.Name] = await ApplyAsync(skill, cancellation);
+            setting.Skills[skill.Name] = await ApplyAsync(skill, setting.Skills.GetValueOrDefault(skill.Name), cancellation);
 
         var movedAny = await MoveRenamedAsync(setting, shipped, cancellation);
         if (changed.Count == 0 && !movedAny)
@@ -70,10 +70,34 @@ public sealed class ShippedSkillsRefresher(PowerLoomDbContext db, SkillFiles fil
 
     private static bool IsApplied(ShippedSkillsSetting setting, ShippedSkillFile skill)
     {
-        return setting.Skills.TryGetValue(skill.Name, out var record) && record.Hash == SkillEditing.ContentHash(skill.Content);
+        return setting.Skills.TryGetValue(skill.Name, out var record)
+            && HasShippedText(record, skill)
+            && skill.SupportingFiles.All(file => HasShippedFile(record, file));
     }
 
-    private async Task<ShippedSkillRecord> ApplyAsync(ShippedSkillFile skill, CancellationToken cancellation)
+    private static bool HasShippedText(ShippedSkillRecord record, ShippedSkillFile skill)
+    {
+        return record.Hash == SkillEditing.ContentHash(skill.Content);
+    }
+
+    private static bool HasShippedFile(ShippedSkillRecord record, SkillPackageFile file)
+    {
+        return record.Files?.GetValueOrDefault(file.Path) == SkillEditing.ContentHash(file.Bytes);
+    }
+
+    // Only the text or file whose shipped version changed is written, so an edit of the others stays. A file the image no
+    // longer ships is left on disk.
+    private async Task<ShippedSkillRecord> ApplyAsync(ShippedSkillFile skill, ShippedSkillRecord? previous, CancellationToken cancellation)
+    {
+        var isTextApplied = previous is not null && HasShippedText(previous, skill);
+        var record = isTextApplied ? previous! : await ApplyTextAsync(skill, cancellation);
+
+        await WriteChangedFilesAsync(skill, previous, cancellation);
+
+        return record with { Files = FileHashes(skill) };
+    }
+
+    private async Task<ShippedSkillRecord> ApplyTextAsync(ShippedSkillFile skill, CancellationToken cancellation)
     {
         var current = await files.ReadOwnAsync(skill.Name, cancellation);
         var record = new ShippedSkillRecord(SkillEditing.ContentHash(skill.Content), DateTime.UtcNow, null);
@@ -83,10 +107,26 @@ public sealed class ShippedSkillsRefresher(PowerLoomDbContext db, SkillFiles fil
 
         var revisionId = current is null ? (int?)null : await KeepEditAsync(skill.Name, current, cancellation);
 
-        await files.WriteShippedAsync(skill, cancellation);
+        await files.WriteShippedAsync(skill.Name, skill.Content, cancellation);
         logger.LogInformation("skills: {Name} takes the shipped text{Kept}", skill.Name, revisionId is null ? "" : $"; the edited text is revision {revisionId}");
 
         return record with { ReplacedRevisionId = revisionId };
+    }
+
+    private async Task WriteChangedFilesAsync(ShippedSkillFile skill, ShippedSkillRecord? previous, CancellationToken cancellation)
+    {
+        var changed = skill.SupportingFiles.Where(file => previous is null || !HasShippedFile(previous, file)).ToList();
+
+        foreach (var file in changed)
+            await files.WriteShippedFileAsync(skill.Name, file, cancellation);
+
+        if (changed.Count > 0)
+            logger.LogInformation("skills: {Name} takes the shipped files {Files}", skill.Name, string.Join(", ", changed.Select(file => file.Path)));
+    }
+
+    private static Dictionary<string, string> FileHashes(ShippedSkillFile skill)
+    {
+        return skill.SupportingFiles.ToDictionary(file => file.Path, file => SkillEditing.ContentHash(file.Bytes));
     }
 
     private async Task<int> KeepEditAsync(string name, string content, CancellationToken cancellation)

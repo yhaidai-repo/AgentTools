@@ -51,7 +51,7 @@ it("keeps a custom prompt's legacy skill and grants the canonical skill its redi
 
 it("lets an older legacy-only configuration load the redirect's canonical instructions", async () => {
   const agent = { ...storedAgent(), skills: ["powerloom-better-review"] };
-  const deps = { skillFolders: [fileURLToPath(new URL("../../../../skills", import.meta.url))] } as AgentDeps;
+  const deps = { skillFolders: async () => [fileURLToPath(new URL("../../../../skills", import.meta.url))] } as AgentDeps;
   const loaded = await loadStageSkills(deps, agent, null);
   const tool = loaded.tools.find(tool => tool.name === "use_skill")!;
 

@@ -14,7 +14,7 @@ it("skill creation emits metadata that the actual runtime discovers and loads", 
   t.after(() => rm(root, { recursive: true, force: true }));
   let writes = 0;
   const context = {
-    skills: skillCatalogOf([root], root),
+    skills: skillCatalogOf(async () => [root], (folder) => folder === root),
     powerloom: { createSkill: async (name: string, content: string) => {
       writes++;
       await mkdir(join(root, name));
@@ -36,6 +36,6 @@ it("skill creation emits metadata that the actual runtime discovers and loads", 
     assert.equal((await runAction(createSkillAction, context, input)).ok, false);
   }
   assert.equal(writes, descriptions.length);
-  const readOnly = { ...context, skills: skillCatalogOf([root], null) };
+  const readOnly = { ...context, skills: skillCatalogOf(async () => [root], () => false) };
   assert.equal((await runAction(createSkillAction, readOnly, { name: "created-0", description: descriptions[0], body: "## Checklist\n- Check ordinary code changes.", reuseIfUnchanged: true })).ok, false);
 });

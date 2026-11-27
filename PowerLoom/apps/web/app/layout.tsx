@@ -34,6 +34,7 @@ import "@powerloom/ui/recordings.css";
 import "./styles/agents.css";
 import "./styles/tools.css";
 import "@powerloom/ui/results.css";
+import "./styles/skills.css";
 
 export const metadata: Metadata = {
   title: "PowerLoom Management",

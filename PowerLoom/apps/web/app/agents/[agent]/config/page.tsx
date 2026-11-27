@@ -62,7 +62,7 @@ export default async function AgentConfigPage({ params }: { params: Promise<{ ag
         promptVersions={(await loadPromptVersions(agent.id)).map((row) => ({ version: row.version, text: row.text, createdAt: row.createdAt }))}
         catalog={connectedModels(modelCatalog(), await loadAiProviders())}
         skills={await loadSkillCatalog()}
-        skillFolders={skillFolders()}
+        skillFolders={await skillFolders()}
         blockerKinds={BLOCKER_KINDS}
         taskTypes={await taskTypeChoices()}
         startable={agents.filter((other) => other.id !== agent.id).map((other) => ({ id: other.id, label: other.label }))}

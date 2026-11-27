@@ -5,6 +5,7 @@ export const AGENTS_TABS = [
   { key: "overview", label: "Overview" },
   { key: "runs", label: "Runs" },
   { key: "tools", label: "Tools" },
+  { key: "skills", label: "Skills" },
 ] as const;
 
 export type AgentsTab = (typeof AGENTS_TABS)[number]["key"];

@@ -12,6 +12,8 @@ import { saveAgentsGlobalAction } from "./saveAgentsGlobalAction";
 import { saveFrameworkAction } from "./saveFrameworkAction";
 import { saveSkillAction } from "./saveSkillAction";
 import { restoreSkillAction } from "./restoreSkillAction";
+import { removeSkillAction } from "./removeSkillAction";
+import { saveSkillFoldersAction } from "./saveSkillFoldersAction";
 import { createSkillAction } from "./createSkillAction";
 import { createWwwRecordAction } from "./createWwwRecordAction";
 import { createPbiAction } from "./createPbiAction";
@@ -168,6 +170,8 @@ export const ACTIONS: readonly Action<any, any>[] = [
   saveFrameworkAction,
   saveSkillAction,
   restoreSkillAction,
+  removeSkillAction,
+  saveSkillFoldersAction,
   sqlQueryAction,
   sqlDescribeAction,
   sqlDatabasesAction,

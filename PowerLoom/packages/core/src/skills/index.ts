@@ -2,6 +2,9 @@
 export { contentHash } from "./contentHash";
 export { loadRevisions } from "./skillRevisions";
 export { loadShippedSkill, SHIPPED_SKILLS_KEY } from "./shippedSkill";
+export { DEFAULT_SKILL_FOLDER_SETTING, isWritableSkillFolder, readSkillFolderSetting, resolveSkillFolders, saveSkillFolderSetting, SKILL_FOLDERS_KEY, skillFolderSettingProblem, skillFoldersOf, userFolderPath } from "./skillFolderSetting";
+export type { SkillFolderSetting } from "../models/SkillFolderSetting";
+export type { SkillFolderEntry } from "../models/SkillFolderEntry";
 export type { ShippedSkill } from "../models/ShippedSkill";
 export { listSkillsAction } from "../actions/listSkillsAction";
 export { getSkillAction } from "../actions/getSkillAction";

@@ -72,6 +72,7 @@ services:
       DOCS_EXCLUDE: ${DOCS_EXCLUDE:-}  # folders of a vault hidden from agents
       BACKLOG_MOUNT: /vault
       SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevHub/skills
+      USER_SKILLS_ROOT: /skills  # searched as the folders Configuration → Agents → Skill folders switches on
       VAULT_CAPTURE_HOME: /app/VaultCapture
       VAULTS_DIR: /vaults
       VAULTS_EXCLUDE: ${VAULTS_EXCLUDE:-powerloom-backlog}
@@ -143,6 +144,7 @@ services:
       CONFIG_URL: ${CONFIG_URL-http://127.0.0.1:${CONFIG_PORT:-3130}}  # the Configuration app as the browser sees it: the header link and the redirect of the old /settings
       MCP_URL: ${MCP_URL-http://127.0.0.1:${MCP_PORT:-3110}/mcp}  # empty: the MCP server isn't installed, the dashboard shows it so instead of asking it
       COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}  # what is installed: the not-installed page's install command keeps it
+      USER_SKILLS_ROOT: /skills  # same as agent-runner
       SKILLS_PATH: ${SKILLS_PATH}
       VAULTS_DIR: /vaults  # the Vault page reads the selected vault's notes and its VaultUsage log (the Configuration app adds vaults from its own mount)
       # "Continue with Claude": PC paths in the claude:// link; the chat opens in the vaults root and adds the repos.
@@ -217,6 +219,8 @@ services:
       CONTINUE_FOLDER: ${VAULTS_ROOT:?set in .env}  # the vaults root as the PC sees it, shown in the Vaults dialog
       REPOS_ROOT: ${REPOS_ROOT:-}
       SANDBOX_IMAGES: /app/PowerLoom/sandbox-images.json  # Configuration → Agents → Sandbox lists its images
+      USER_SKILLS_ROOT: /skills  # Configuration → Agents → Skill folders lists the folders under it that hold skills
+      SKILLS_PATH: ${SKILLS_PATH}  # … and shows it as the PC names it
       WEB_URL: ${WEB_URL-http://127.0.0.1:${WEB_PORT:-3100}}  # the Management app (web) as the browser sees it: the header link
       FLOW_URL: ${FLOW_URL-http://127.0.0.1:${FLOW_PORT:-3120}}  # the Flow app as the browser sees it: the header link
       COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}  # what is installed: the not-installed page's install command keeps it
@@ -231,6 +235,7 @@ services:
       - "127.0.0.1:${CONFIG_PORT:-3130}:3000"
     volumes:
       - ${VAULTS_ROOT:?set in .env}:/vaults:ro
+      - ${SKILLS_PATH:?set in .env}:/skills:ro
     depends_on:
       powerloom:
         condition: service_healthy
@@ -263,6 +268,7 @@ services:
       DOCS_EXCLUDE: ${DOCS_EXCLUDE:-}
       BACKLOG_MOUNT: /vault
       SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevHub/skills
+      USER_SKILLS_ROOT: /skills  # searched as the folders Configuration → Agents → Skill folders switches on
       VAULT_CAPTURE_HOME: /app/VaultCapture
       VAULTS_DIR: /vaults
       VAULTS_EXCLUDE: ${VAULTS_EXCLUDE:-powerloom-backlog}
@@ -479,7 +485,8 @@ services:
       Skills__Folders__0: /app/PowerLoom/skills  # the skill folders in the agent-runner's order (SKILL_FOLDERS)
       Skills__Folders__1: /skills
       Skills__Folders__2: /app/DevHub/skills
-      Skills__Editable: /app/PowerLoom/skills  # the Skills page edits PowerLoom's own skills only (user decision 2026-10-01); each save keeps the old version in the DB
+      Skills__Editable: /app/PowerLoom/skills  # PowerLoom's own skills: written here, as are the user's (DevHub's are view-only, user decision 2026-11-27); each save keeps the old version in the DB
+      Skills__UserRoot: /skills  # the user's skills root: searched as the folders Configuration → Agents switches on, takes uploads
       Chat__Launcher: ${CONTINUE_LAUNCHER:-claude-desktop}  # the chat app while Settings → AI providers has none chosen
       Chat__ReposRoot: ${REPOS_ROOT:-}  # PC paths for the chat links: the repos
       Chat__BacklogHostRoot: ${VAULT_PATH:?set in .env}  # … PowerLoom's backlog vault
@@ -511,7 +518,7 @@ services:
       - ./templates/vault:/app/templates/vault:ro
       - ${REPOS_ROOT:?set in .env}:/repos:ro
       - ./skills:/app/PowerLoom/skills  # writable: the Skills page's saves
-      - ${SKILLS_PATH:?set in .env}:/skills:ro
+      - ${SKILLS_PATH:?set in .env}:/skills  # writable: uploads, new skills, edits and removals of the user's skills
       - ../DevHub/skills:/app/DevHub/skills:ro
       # Desktop histories only; the desktop login files and the runner's agent homes are not mounted here.
       # Set-DesktopChatHistory.ps1 discovers these paths on the PC and creates empty fallbacks for missing apps.

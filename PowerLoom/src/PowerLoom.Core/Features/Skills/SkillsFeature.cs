@@ -7,8 +7,10 @@ public static class SkillsFeature
     public static IServiceCollection AddSkillsFeature(this IServiceCollection services)
     {
         services.AddOptions<SkillsOptions>().BindConfiguration(SkillsOptions.Section);
-        services.AddSingleton<SkillFiles>();
+        services.AddScoped<SkillFolders>();
+        services.AddScoped<SkillFiles>();
         services.AddScoped<SkillEditing>();
+        services.AddScoped<SkillUploading>();
         services.AddScoped<ShippedSkillsRefresher>();
         services.AddHostedService<ShippedSkillsRefresh>();
 

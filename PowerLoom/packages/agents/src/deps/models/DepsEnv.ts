@@ -12,7 +12,10 @@ export interface DepsEnv {
   /** GIT_RETRY_ATTEMPTS and GIT_RETRY_FIRST_DELAY_SECONDS: how the repo caches try a git command that reaches the remote again on a transient network failure. */
   gitRetry: GitRetryPolicy;
   docsExclude: string[];
+  /** SKILL_FOLDERS: the folders searched for skills, in order, one of them the user's root. */
   skillFolders: string[];
+  /** USER_SKILLS_ROOT: the user's mounted skills root; the folders Settings switches on take its place in that order. */
+  userSkillsRoot: string | null;
   powerloomUrl: string;
   /** Where the `az` shim asks for Azure tokens: this host's own /azure/token route. */
   azureTokenUrl: string;

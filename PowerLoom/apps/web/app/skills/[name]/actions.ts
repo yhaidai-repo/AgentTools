@@ -1,7 +1,8 @@
 "use server";
 
-import { restoreSkillAction, saveSkillAction, type Outcome, type SavedSkill } from "@powerloom/core";
+import { removeSkillAction, restoreSkillAction, saveSkillAction, type Outcome, type SavedSkill } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { runWebAction } from "@/lib/actionContext";
 import type { ActionResult } from "@/models/ActionResult";
 
@@ -20,6 +21,18 @@ export async function restoreRevision(_previous: ActionResult | null, form: Form
   const restored = await runWebAction(restoreSkillAction, { name, revisionId: Number(form.get("revisionId")), hash: String(form.get("hash")) });
 
   return finish(name, restored, (skill) => (skill.restoredFrom ? `Restored the version from ${skill.restoredFrom.slice(0, 16).replace("T", " ")} UTC.` : "Restored."));
+}
+
+// The skill's page is gone with it, so the Skills tab opens.
+export async function removeSkill(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const removed = await runWebAction(removeSkillAction, { name: String(form.get("name")), hash: String(form.get("hash")) });
+
+  if (!removed.ok) {
+    return { ok: false, message: removed.error };
+  }
+
+  revalidatePath("/agents");
+  redirect("/agents?tab=skills");
 }
 
 function finish(name: string, outcome: Outcome<SavedSkill>, done: (skill: SavedSkill) => string): ActionResult {

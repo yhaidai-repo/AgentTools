@@ -1,6 +1,6 @@
 import { AdoClient } from "@powerloom/ado";
 import { AzureMcpServer, CosmosConnectionStrings, ServiceBusPeeker, type AzureMcpStart, type AzureUserLogin } from "@powerloom/azure";
-import { RETIRED_AGENT_IDS, confluenceProblem, isAdoActive, isGitHubActive, isGoogleDriveReady, isWebSearchReady, readAdoSettings, readBrowserSettings, readAzureUserAccount, readDevHubSettings, readEffectiveConfluence, readGitHubSettings, readGoogleDriveSettings, readLocalMongoSettings, readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings, readSandboxSettings, readWebSearchSettings, trustedSite, usableLocalConnections, usableLocalMongoConnections, vaultBacklogRoot } from "@powerloom/core";
+import { RETIRED_AGENT_IDS, confluenceProblem, isAdoActive, isGitHubActive, isGoogleDriveReady, isWebSearchReady, readAdoSettings, readBrowserSettings, readAzureUserAccount, readDevHubSettings, readEffectiveConfluence, readGitHubSettings, readGoogleDriveSettings, readLocalMongoSettings, readLocalSqlSettings, readReadAzureSettings, readReadSqlSettings, readSandboxSettings, readWebSearchSettings, skillFoldersOf, trustedSite, usableLocalConnections, usableLocalMongoConnections, vaultBacklogRoot } from "@powerloom/core";
 import { ConfluenceClient } from "@powerloom/confluence";
 import type { PowerLoomDb } from "@powerloom/db";
 import { BrowserClient } from "@powerloom/browser";
@@ -92,7 +92,7 @@ export class AgentDepsFactory {
       usageStore: this.usageStore,
       prices: new PriceBook(),
       docsExclude: env.docsExclude,
-      skillFolders: env.skillFolders,
+      skillFolders: () => skillFoldersOf(db, env.skillFolders, env.userSkillsRoot),
       repoCacheRoot: env.repoCacheRoot,
       pcCheckouts: env.pcCheckouts,
       captureRules,

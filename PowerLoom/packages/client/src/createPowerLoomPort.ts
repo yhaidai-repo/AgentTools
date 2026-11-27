@@ -4,6 +4,7 @@ import type { components } from "./schema";
 import { agentWorkPort } from "./agentWorkPort";
 import { diagnosticsPort } from "./diagnosticsPort";
 import { flowWorkPort } from "./flowWorkPort";
+import { filesForm } from "./filesForm";
 import { captureWorkPort } from "./captureWorkPort";
 import { codeRulesWorkPort } from "./codeRulesWorkPort";
 import { pbiWorkPort } from "./pbiWorkPort";
@@ -127,10 +128,24 @@ export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
 
       return data ? { ok: true, value: data.saved } : powerloomFailure(error, response);
     },
-    async createSkill(name, content) {
-      const { data, error, response } = await powerloom.POST("/api/skills", { body: { name, content } });
+    async createSkill(name, content, inUserFolder) {
+      const { data, error, response } = await powerloom.POST("/api/skills", { body: { name, content, inUserFolder: inUserFolder === true } });
 
       return data ? { ok: true, value: data.name } : powerloomFailure(error, response);
+    },
+    async uploadSkills(files, replace) {
+      const form = filesForm(files);
+
+      form.append("replace", String(replace));
+
+      const { data, error, response } = await powerloom.POST("/api/skills/upload", { body: form as never, bodySerializer: (body) => body as unknown as FormData });
+
+      return data ? { ok: true, value: data } : powerloomFailure(error, response);
+    },
+    async removeSkill(name, hash) {
+      const { data, error, response } = await powerloom.POST("/api/skills/{name}/remove", { params: { path: { name } }, body: { hash } });
+
+      return data ? { ok: true, value: data } : powerloomFailure(error, response);
     },
     async saveSkill(name, content, hash) {
       const { data, error, response } = await powerloom.PUT("/api/skills/{name}", { params: { path: { name } }, body: { content, hash } });

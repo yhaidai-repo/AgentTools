@@ -12,7 +12,8 @@
 #   becomes VAULTS_ROOT, and PowerLoom's own backlog vault is created next to them. A missing folder is created from
 #   PowerLoom's templates (your notes aren't copied).
 # -ReposRoot: the folder with the code repos agents may read; default: the folder this repository was cloned into.
-# -SkillsPath: extra skills agents may load; default: Claude Code's skills folder if there is one, else an empty
+# -SkillsPath: your skills folder: agents load its skills, uploads and edits from PowerLoom go there. Asked for when
+#   neither this nor .env names it; Enter takes Claude Code's skills folder if there is one, else an empty
 #   PowerLoom/local-skills.
 # -Apps: what to install besides the always installed API, database and agent-runner (user decision 2026-11-08): the apps
 #   management (web), flow, config (Configuration) and mcp, and the options sandbox, browser and observability; at least one
@@ -113,10 +114,20 @@ function Get-ReposRoot {
 }
 
 function Get-SkillsPath {
-    if ($SkillsPath) {
-        return ConvertTo-MountPath $SkillsPath "The skills folder can't be a whole drive (PowerLoom mounts it into its containers): pass -SkillsPath <folder>."
-    }
+    $path = $SkillsPath ? $SkillsPath : (Read-SkillsPath)
 
+    return ConvertTo-MountPath $path "The skills folder can't be a whole drive (PowerLoom mounts it into its containers): pass -SkillsPath <folder>."
+}
+
+function Read-SkillsPath {
+    $default = Get-DefaultSkillsPath
+    # Explorer's "Copy as path" puts the path in quotes.
+    $answer = "$(Read-Host "Skills folder (agents load its skills; uploads and edits go there) [$default]")".Trim().Trim('"')
+
+    return $answer ? $answer : $default
+}
+
+function Get-DefaultSkillsPath {
     if (Test-Path $ClaudeSkills) {
         return ConvertTo-HostPath $ClaudeSkills
     }
@@ -152,6 +163,22 @@ function New-EnvFile {
 
 function Read-EnvValue([string]$key) {
     return Get-EnvLineValue (Get-Content -Raw $EnvFile) $key
+}
+
+# Compose requires SKILLS_PATH: an .env without it gets it added, its other lines stay.
+function Add-MissingSkillsPath {
+    if (Read-EnvValue "SKILLS_PATH") {
+        return
+    }
+
+    $text = Get-Content -Raw $EnvFile
+
+    if ($text -notmatch "(?m)^SKILLS_PATH=") {
+        $newline = $text.Contains("`r`n") ? "`r`n" : "`n"
+        $text = "$($text.TrimEnd())${newline}SKILLS_PATH=$newline"
+    }
+
+    Set-Content -Path $EnvFile -Value (Set-EnvValues -Text $text -Values @{ SKILLS_PATH = Get-SkillsPath }) -NoNewline
 }
 
 # -Apps checked before anything runs; $null when it wasn't given (the checklist asks later).
@@ -481,6 +508,7 @@ Initialize-ServiceToken $EnvFile
 & (Join-Path $PSScriptRoot 'Set-DesktopChatHistory.ps1')
 Assert-VaultsRoot
 Select-Apps
+Add-MissingSkillsPath
 New-HostFolders
 New-ExternalVolumes
 Stop-UninstalledApps

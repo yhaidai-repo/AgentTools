@@ -13,7 +13,7 @@ const agent = { id: "research", label: "Research", enabled: true, prompt: "Resea
 function depsFor(global = fakeConfig().saved.global) {
   const config = { get: async () => agent, getGlobal: async () => global };
 
-  return depsOf({ db: fakeDb([]).db, config, skillFolders: [] });
+  return depsOf({ db: fakeDb([]).db, config, skillFolders: async () => [] });
 }
 
 function taskWith(data: unknown): ItemRow {

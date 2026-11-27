@@ -14,7 +14,7 @@ const ADO_TOOLS = ["read_work_item", "query_work_items", "list_pull_requests", "
 
 function toolNamesOf(agentId: string, ado: unknown, pbiId: number | null): string[] {
   const agent = AGENT_DEFAULTS.find((definition) => definition.id === agentId)!;
-  const context = { agent, deps: { ado, docsVaultName: "demo", vaultRoot: "D:/vault/backlog", docsRoot: "D:/vault/docs", db: {}, outside: {}, skillFolders: [] }, skills: { tools: [] } } as unknown as TaskContext;
+  const context = { agent, deps: { ado, docsVaultName: "demo", vaultRoot: "D:/vault/backlog", docsRoot: "D:/vault/docs", db: {}, outside: {}, skillFolders: async () => [] }, skills: { tools: [] } } as unknown as TaskContext;
   const task = { id: "TT-001", kind: "test", pbiId, vault: "demo", data: {} } as ItemRow;
   const input = { repos: noRepos(), writers: [], depth: 1 };
   const toolset = Reflect.construct(AgentToolset, [context, { runId: 1 }, task, input, null, DuplicateGuard.none(), { depth: 1 }]) as AgentToolset;

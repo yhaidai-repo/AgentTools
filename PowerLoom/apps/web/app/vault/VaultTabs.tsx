@@ -3,6 +3,7 @@ import Link from "next/link";
 export const VAULT_TABS = [
   { key: "usage", label: "Usage" },
   { key: "maintenance", label: "Maintenance" },
+  { key: "rules", label: "Code rules" },
 ] as const;
 
 export type VaultTab = (typeof VAULT_TABS)[number]["key"];

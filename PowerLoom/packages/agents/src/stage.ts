@@ -21,13 +21,14 @@ export function dailyGuard(deps: AgentDeps, agent: AgentDefinition, global: Agen
 // A task without a PBI gets only the configured ones.
 export async function loadStageSkills(deps: AgentDeps, agent: AgentDefinition, pbiId: number | null): Promise<StageSkills> {
   const [pbi] = pbiId === null ? [] : await deps.db.select({ skills: workItem.skills }).from(workItem).where(eq(workItem.adoId, pbiId));
-  const available = (await listSkills(deps.skillFolders)).skills.map((skill) => skill.name);
+  const folders = await deps.skillFolders();
+  const available = (await listSkills(folders)).skills.map((skill) => skill.name);
   const pbiNames = (pbi?.skills ?? []).map((skill) => skill.name).filter((name) => !agent.skills.includes(name));
   const fromPbi = pbiNames.filter((name) => available.includes(name));
   const names = [...agent.skills, ...fromPbi];
   // Older agent configurations or PBI recommendations may still name the compatibility skill.
   if (names.includes("powerloom-better-review") && !names.includes("powerloom-code-review")) names.push("powerloom-code-review");
-  const skills = await loadSkills(deps.skillFolders, names);
+  const skills = await loadSkills(folders, names);
 
   return {
     skills,

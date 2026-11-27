@@ -51,7 +51,7 @@ export class RefinementWriter implements RunWriter {
     const { deps } = this.context;
     const [row] = await deps.db.select().from(workItem).where(eq(workItem.adoId, requirePbiId(task)));
 
-    this.recommendable = (await listSkills(deps.skillFolders)).skills.map((skill) => skill.name).filter(isRecommendableSkill);
+    this.recommendable = (await listSkills(await deps.skillFolders())).skills.map((skill) => skill.name).filter(isRecommendableSkill);
 
     return row ? [await buildPbiMessage(deps.db, deps.vaultRoot, row)] : [];
   }

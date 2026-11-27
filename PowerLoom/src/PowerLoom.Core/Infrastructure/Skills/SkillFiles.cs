@@ -1,21 +1,24 @@
-using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using PowerLoom.Infrastructure.Skills.Models;
 
 namespace PowerLoom.Infrastructure.Skills;
 
 // The skills as the agent-runner reads them (the AgentRuntime module's skillFiles): `<folder>/<name>/SKILL.md`.
-public sealed partial class SkillFiles(IOptions<SkillsOptions> options)
+public sealed class SkillFiles(SkillFolders folders, IOptions<SkillsOptions> options)
 {
-    private const string FileName = "SKILL.md";
+    private const string FileName = SkillContent.FileName;
+
+    // A removed skill's folder is moved here, inside the folder it was in: agents and Claude Code only look one level
+    // down for `<name>/SKILL.md`, so nothing loads it, and it can be moved back.
+    public const string TrashFolder = ".trash";
 
     // The SKILL.md the runner would load, or null when no folder has the skill (or the name isn't a skill name).
     public async Task<SkillFile?> ReadAsync(string name, CancellationToken cancellation)
     {
-        if (!SkillName().IsMatch(name))
+        if (!SkillContent.IsSkillName(name))
             return null;
 
-        foreach (var folder in options.Value.Folders)
+        foreach (var folder in await folders.SearchOrderAsync(cancellation))
         {
             var path = Path.Combine(folder, name, FileName);
 
@@ -27,21 +30,22 @@ public sealed partial class SkillFiles(IOptions<SkillsOptions> options)
     }
 
     // Every skill the folders offer (a folder with a SKILL.md), as the agents may load them.
-    public IReadOnlySet<string> Names()
+    public async Task<IReadOnlySet<string>> NamesAsync(CancellationToken cancellation)
     {
-        return options.Value.Folders.Where(Directory.Exists)
+        var searched = await folders.SearchOrderAsync(cancellation);
+
+        return searched.Where(Directory.Exists)
             .SelectMany(folder => Directory.EnumerateDirectories(folder).Where(skill => File.Exists(Path.Combine(skill, FileName))).Select(Path.GetFileName))
-            .Where(name => name is not null)
-            .Select(name => name!)
+            .OfType<string>()
             .ToHashSet();
     }
 
-    public bool IsEditable(string folder) => options.Value.Editable.Length > 0 && folder == options.Value.Editable;
+    public bool IsEditable(string folder) => folders.IsWritable(folder);
 
-    // Rewrites an existing skill only (no new skills, user decision 2026-10-01). Returns why it was refused, or null.
+    // Rewrites an existing skill's SKILL.md. Returns why it was refused, or null.
     public async Task<string?> WriteAsync(SkillFile file, string content, CancellationToken cancellation)
     {
-        var problem = ContentProblem(content);
+        var problem = SkillContent.Problem(content);
 
         if (problem is not null)
             return problem;
@@ -52,12 +56,18 @@ public sealed partial class SkillFiles(IOptions<SkillsOptions> options)
     }
 
     // A shipped skill's text in PowerLoom's own folder, as the start's refresh puts it there; creates a skill new to it.
-    public async Task WriteShippedAsync(ShippedSkillFile shipped, CancellationToken cancellation)
+    public async Task WriteShippedAsync(string name, string content, CancellationToken cancellation)
     {
-        var folder = Path.Combine(options.Value.Editable, shipped.Name);
+        var folder = Path.Combine(options.Value.Editable, name);
 
         Directory.CreateDirectory(folder);
-        await File.WriteAllTextAsync(Path.Combine(folder, FileName), shipped.Content, cancellation);
+        await File.WriteAllTextAsync(Path.Combine(folder, FileName), content, cancellation);
+    }
+
+    // One shipped file beside a skill's SKILL.md (e.g. a guideline it links), in PowerLoom's own folder.
+    public async Task WriteShippedFileAsync(string name, SkillPackageFile file, CancellationToken cancellation)
+    {
+        await WriteFileAsync(Path.Combine(options.Value.Editable, name), file, cancellation);
     }
 
     // The editable folder's text of a skill, or null when that folder doesn't have it.
@@ -73,7 +83,7 @@ public sealed partial class SkillFiles(IOptions<SkillsOptions> options)
     {
         var folder = Path.Combine(options.Value.Editable, name);
 
-        if (SkillName().IsMatch(name) && Directory.Exists(folder))
+        if (SkillContent.IsSkillName(name) && Directory.Exists(folder))
             Directory.Delete(folder, recursive: true);
     }
 
@@ -83,57 +93,87 @@ public sealed partial class SkillFiles(IOptions<SkillsOptions> options)
         if (options.Value.Shipped.Length == 0 || options.Value.Editable.Length == 0 || !Directory.Exists(options.Value.Shipped))
             return [];
 
-        var files = Directory.EnumerateDirectories(options.Value.Shipped).Select(skill => Path.Combine(skill, FileName)).Where(File.Exists);
-        var shipped = await Task.WhenAll(files.Select(async path => new ShippedSkillFile(Path.GetFileName(Path.GetDirectoryName(path)!), await File.ReadAllTextAsync(path, cancellation))));
+        var skills = Directory.EnumerateDirectories(options.Value.Shipped).Where(skill => File.Exists(Path.Combine(skill, FileName)));
+        var shipped = await Task.WhenAll(skills.Select(skill => ReadShippedAsync(skill, cancellation)));
 
         return shipped.OrderBy(skill => skill.Name, StringComparer.Ordinal).ToList();
     }
 
-    // A new skill of PowerLoom's own (user decision 2026-10-23: created with a new agent) in the editable folder; refused
-    // when a folder already has the name, so an existing skill is never shadowed. Returns why it was refused, or null.
-    public async Task<string?> CreateAsync(string name, string content, CancellationToken cancellation)
+    // A new skill in a writable folder (PowerLoom's own unless one is given); refused when a folder already has the
+    // name, so an existing skill is never shadowed. Returns why it was refused, or null.
+    public async Task<string?> CreateAsync(string name, string content, string? folder, CancellationToken cancellation)
     {
-        if (!SkillName().IsMatch(name))
-            return "A skill name is lower-case letters, digits and dashes.";
-
-        if (options.Value.Editable.Length == 0)
-            return "PowerLoom has no folder of its own for skills (Skills:Editable).";
-
-        if (await ReadAsync(name, cancellation) is not null)
-            return $"A skill named {name} exists already.";
-
-        var problem = ContentProblem(content);
+        var target = folder ?? options.Value.Editable;
+        var problem = await CreateProblemAsync(name, target, cancellation) ?? SkillContent.Problem(content);
 
         if (problem is not null)
             return problem;
 
-        var folder = Path.Combine(options.Value.Editable, name);
-
-        Directory.CreateDirectory(folder);
-        await File.WriteAllTextAsync(Path.Combine(folder, FileName), content, cancellation);
+        Directory.CreateDirectory(Path.Combine(target, name));
+        await File.WriteAllTextAsync(Path.Combine(target, name, FileName), content, cancellation);
 
         return null;
     }
 
-    // Agents see a skill by its frontmatter description, so it must stay.
-    private static string? ContentProblem(string content)
+    // Writes an uploaded skill into a writable folder; a skill already there moves to the trash first.
+    public async Task WritePackageAsync(string folder, SkillPackage package, CancellationToken cancellation)
     {
-        if (!content.StartsWith("---", StringComparison.Ordinal))
-            return "SKILL.md must start with its frontmatter (---).";
+        var skillFolder = Path.Combine(folder, package.Name);
 
-        var frontmatter = Frontmatter().Match(content);
-        var hasDescription = frontmatter.Success && DescriptionField().IsMatch(frontmatter.Groups[1].Value);
+        if (Directory.Exists(skillFolder))
+            MoveToTrash(folder, package.Name);
 
-        return hasDescription ? null : "The frontmatter needs a description: line; agents choose skills by it.";
+        Directory.CreateDirectory(skillFolder);
+        await File.WriteAllTextAsync(Path.Combine(skillFolder, FileName), package.Content, cancellation);
+
+        foreach (var file in package.SupportingFiles)
+            await WriteFileAsync(skillFolder, file, cancellation);
     }
 
-    // A skill name is a folder name; anything else (e.g. "../x") could leave the skill folders.
-    [GeneratedRegex("^[a-z0-9][a-z0-9-]*$")]
-    private static partial Regex SkillName();
+    // Moves a skill's whole folder into its folder's trash; returns where it went.
+    public string MoveToTrash(string folder, string name)
+    {
+        var trash = Path.Combine(folder, TrashFolder);
+        var target = Path.Combine(trash, $"{name}-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}");
 
-    [GeneratedRegex(@"^---\r?\n([\s\S]*?)\r?\n---")]
-    private static partial Regex Frontmatter();
+        Directory.CreateDirectory(trash);
+        Directory.Move(Path.Combine(folder, name), target);
 
-    [GeneratedRegex(@"^description:\s*(.+)$", RegexOptions.Multiline)]
-    private static partial Regex DescriptionField();
+        return target;
+    }
+
+    private async Task<string?> CreateProblemAsync(string name, string target, CancellationToken cancellation)
+    {
+        if (!SkillContent.IsSkillName(name))
+            return "A skill name is lower-case letters, digits and dashes.";
+
+        if (target.Length == 0 || !folders.IsWritable(target))
+            return "PowerLoom can't write that skill folder.";
+
+        return await ReadAsync(name, cancellation) is null ? null : $"A skill named {name} exists already.";
+    }
+
+    private static async Task<ShippedSkillFile> ReadShippedAsync(string skillFolder, CancellationToken cancellation)
+    {
+        var content = await File.ReadAllTextAsync(Path.Combine(skillFolder, FileName), cancellation);
+        var supporting = Directory.EnumerateFiles(skillFolder, "*", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(skillFolder, path).Replace('\\', '/'))
+            .Where(path => path != FileName)
+            .Order(StringComparer.Ordinal);
+        var files = new List<SkillPackageFile>();
+
+        foreach (var path in supporting)
+            files.Add(new SkillPackageFile(path, await File.ReadAllBytesAsync(Path.Combine(skillFolder, path), cancellation)));
+
+        return new ShippedSkillFile(Path.GetFileName(skillFolder), content, files);
+    }
+
+    // The package paths were checked when it was read (SkillPackages), so each stays inside the skill's folder.
+    private static async Task WriteFileAsync(string skillFolder, SkillPackageFile file, CancellationToken cancellation)
+    {
+        var path = Path.Combine(skillFolder, file.Path);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllBytesAsync(path, file.Bytes, cancellation);
+    }
 }

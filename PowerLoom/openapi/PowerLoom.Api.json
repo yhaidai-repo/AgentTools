@@ -1395,6 +1395,127 @@
         }
       }
     },
+    "/api/skills/upload": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Skills.SkillsEndpoints"
+        ],
+        "summary": "POST_api_skills_upload",
+        "description": "POST_api_skills_upload",
+        "operationId": "POST_api_skills_upload",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "required": [
+                  "files"
+                ],
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "replace": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "files": {
+                        "$ref": "#/components/schemas/IFormFileCollection"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "files"
+                ],
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "replace": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "files": {
+                        "$ref": "#/components/schemas/IFormFileCollection"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedSkills"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/skills/{name}/remove": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Skills.SkillsEndpoints"
+        ],
+        "summary": "POST_api_skills_name_remove",
+        "description": "POST_api_skills_name_remove",
+        "operationId": "POST_api_skills_name_remove",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveSkillRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovedSkill"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/skills/{name}/revisions/{id}/restore": {
       "post": {
         "tags": [
@@ -8903,6 +9024,10 @@
           },
           "content": {
             "type": "string"
+          },
+          "inUserFolder": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -11232,6 +11357,17 @@
           }
         }
       },
+      "RemoveSkillRequest": {
+        "required": [
+          "hash"
+        ],
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string"
+          }
+        }
+      },
       "RemovedDependency": {
         "required": [
           "id",
@@ -11250,6 +11386,21 @@
             }
           },
           "status": {
+            "type": "string"
+          }
+        }
+      },
+      "RemovedSkill": {
+        "required": [
+          "name",
+          "trashedTo"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "trashedTo": {
             "type": "string"
           }
         }
@@ -13885,6 +14036,24 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "UploadedSkills": {
+        "required": [
+          "names",
+          "folder"
+        ],
+        "type": "object",
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "folder": {
+            "type": "string"
           }
         }
       },

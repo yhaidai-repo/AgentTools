@@ -31,7 +31,7 @@ describe("the shipped coordination skill", () => {
       capabilities: { ...PLANNING.capabilities, integrations: { coordinatorTools: false } },
     };
     const before = structuredClone(agent);
-    const deps = { skillFolders: FOLDERS } as AgentDeps;
+    const deps = { skillFolders: async () => FOLDERS } as AgentDeps;
     const selected = await loadStageSkills(deps, agent, null);
     const unselected = await loadStageSkills(deps, { ...agent, skills: [] }, null);
     const useSkill = selected.tools.find((tool) => tool.name === "use_skill");
