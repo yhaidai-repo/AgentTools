@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using PowerLoom.DevHubIntegration.Features.LocalBranches.Models;
 using PowerLoom.DevHubIntegration.Settings;
+using PowerLoom.DevHubIntegration.Settings.Models;
 using PowerLoom.Infrastructure.LocalBranches;
 using PowerLoom.Infrastructure.LocalBranches.Models;
 
@@ -15,7 +16,7 @@ public sealed class DevHubLocalBranches(DevHubSettingsStore store) : ILocalBranc
 
     public async Task<LocalBranchLookup> FindAsync(string vault, string repo, string branch, CancellationToken cancellation)
     {
-        var settings = await store.ReadAsync(vault, cancellation);
+        var settings = await store.ReadEffectiveAsync(vault, cancellation);
 
         if (!settings.Enabled || string.IsNullOrWhiteSpace(settings.Token))
             return LocalBranchLookup.Unreachable($"DevHub is off for {vault} (Settings → DevHub), so branches on this PC can't be seen.");
@@ -30,7 +31,7 @@ public sealed class DevHubLocalBranches(DevHubSettingsStore store) : ILocalBranc
         }
     }
 
-    private static async Task<LocalBranchLookup> AskAsync(DevHubSettings settings, string repo, string branch, CancellationToken cancellation)
+    private static async Task<LocalBranchLookup> AskAsync(EffectiveDevHubSettings settings, string repo, string branch, CancellationToken cancellation)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{settings.Url.TrimEnd('/')}/repos/branch?repo={Uri.EscapeDataString(repo)}&branch={Uri.EscapeDataString(branch)}");
 

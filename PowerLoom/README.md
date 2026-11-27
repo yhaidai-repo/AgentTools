@@ -29,7 +29,7 @@ builds the TypeScript image from there (with git, PowerShell 7, and Deno with th
 `POWERLOOM_DENO_CACHE`), `Dockerfile` the backend from this folder.
 
 ## Run
-First installation on a Windows PC with Docker Desktop: `pwsh scripts/install.ps1 -Vaults <vault path>,…` (full paths in one parent folder; optional `-ReposRoot`, `-SkillsPath`, `-Apps`; without `-SkillsPath` it asks for your skills folder) (`.env`, folders,
+First installation on a Windows PC with Docker Desktop: `pwsh scripts/install.ps1 -Vaults <vault path>,…` (full paths in one parent folder; optional `-ReposRoot`, `-SkillsPath`, `-Apps`, `-DevSecretsStore`; without `-SkillsPath` it asks for your skills folder) (`.env`, folders,
 database volume, stack, vaults with their vault review schedule; safe to run again). Its last step,
 `scripts/Set-AiProviders.ps1`, optionally sets the AI providers through the API: the Claude token, Connect Codex, the
 chat app (`-ClaudeToken`, `-ConnectCodex`, `-ChatApp`, `-SkipProviders`; run it alone any time; a connected provider is
@@ -42,7 +42,8 @@ docker compose up -d --build
 ```
 - Management UI (web): http://localhost:3100 (`WEB_PORT`); Flow: http://127.0.0.1:3120 (`FLOW_PORT`); Configuration (Settings, vaults): http://127.0.0.1:3130/settings (`CONFIG_PORT`); backend: http://127.0.0.1:5180 (`POWERLOOM_PORT`, `/health`, `/openapi/v1.json`). Those are the apps installed by default; the next section says how to choose.
 - Choosing what to install (user decision 2026-11-08): the API (`powerloom`), the database and the agent-runner are always
-  installed. Everything else is a compose profile, saved as `COMPOSE_PROFILES` in `.env`:
+  installed. Everything else is a compose profile, saved as `COMPOSE_PROFILES` in `.env`, except DevHub, which runs on
+  the PC:
 
   | Profile | Installs |
   |---|---|
@@ -51,9 +52,10 @@ docker compose up -d --build
   | `config` | the Configuration app |
   | `mcp` | the MCP server |
   | `sandbox`, `browser`, `observability` | the optional services below (README: Sandbox for coding runs, Browser for agents) |
+  | `devhub` (no profile) | DevHub on this PC (below: DevHub) |
 
   `scripts/install.ps1` asks with a numbered checklist, the current choice marked (Enter keeps it, `1,3` installs the first
-  and third), or takes `-Apps management,flow,config,mcp,sandbox,browser,observability` and does not ask. At least one of the
+  and third), or takes `-Apps management,flow,config,mcp,sandbox,browser,observability,devhub` and does not ask. At least one of the
   four apps is required (a headless install is `-Apps mcp`). It saves the choice before the stack starts, fills in the `.env`
   values an option needs when it is chosen (address, generated tokens), and removes the containers of apps you dropped; run
   it again to change the choice (the data stays: one database). The installed apps' addresses are shown at the end, and
@@ -66,6 +68,22 @@ docker compose up -d --build
   link to each other with; the installer sets one empty for an app that isn't installed, which hides that app's header link
   (and Management's old `/settings` address then shows a short note instead of redirecting). The flow dev stack
   (`docker-compose.flowdev.yml`, `.env.flowdev.example`) keeps every app.
+- DevHub (`devhub`, user decision 2026-11-27; the tool is `../DevHub`, README there): needs the .NET SDK. `install.ps1`
+  builds it, registers the scheduled task `PowerLoom DevHub` (current user, at logon, no window) and starts it through
+  that task. Its dev-secrets store is `-DevSecretsStore`, else the one that exists (`DEV_SECRETS_VALUES_DIR`, the last
+  run's, or a `dev-secrets` folder beside the repository), else a new empty one at a folder it asks for; it sets
+  `DEV_SECRETS_VALUES_DIR` for your account to that store, which DevHub and its scripts need (they have no default folder;
+  removing `devhub` keeps the variable); a new store's access is limited to you, SYSTEM and Administrators; a store
+  inside the repos folder, which the containers mount, is used only after you type `yes` or pass
+  `-AllowStoreInReposRoot` (better: move it outside); the default is outside the repos folder the
+  containers mount (`<repository's grandparent>/dev-secrets`, else `~/.powerloom/dev-secrets`). It writes `DEVHUB_URL`,
+  `DEVHUB_TOKEN` and `DEVHUB_STORE` into `.env`. The address and token are PowerLoom's default DevHub: a vault that saved
+  no URL or token of its own uses them, with DevHub on unless the vault switched it off; Configuration → DevHub overrides
+  or switches it off per vault, and agents still need their DevHub switch. `DEVHUB_INSTALLED` marks the installer's
+  DevHub (a URL and token written by hand are a default too, and stay). A rerun with `devhub` leaves an unchanged, running
+  DevHub alone; when its task, store, token or sources changed it rebuilds and restarts it, asking first while stacks run
+  (`-AllowDevHubRestart`: no question). A run without it stops DevHub, removes the task and the `.env` default, and keeps
+  the store.
 - `scripts/deploy-web.ps1` rebuilds the shared app image and recreates only the installed apps' containers (`-WithApi` and
   `-WithRunner` as before), and removes the containers of apps that are no longer installed. `-WithRunner` also rebuilds and
   recreates the sandbox, its egress proxy, the browser and its egress proxy (they run the app image, or the browser's own),

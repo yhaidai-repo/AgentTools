@@ -41,7 +41,7 @@ function Resolve-ProjectFolder() {
 
     $folder = Get-StoreDir
 
-    if (-not (Test-Path -LiteralPath $folder -PathType Container)) {
+    if (-not $folder -or -not (Test-Path -LiteralPath $folder -PathType Container)) {
         throw "Project folder not found: $folder (check DEV_SECRETS_PROJECT)."
     }
 

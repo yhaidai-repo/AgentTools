@@ -27,11 +27,11 @@ $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/../LocalStack.Identity.ps1"
 
 function Get-IdentityPath() {
-    return Join-Path $StackDir "identity-$Resource.json"
+    return Join-Path (Get-StackDir) "identity-$Resource.json"
 }
 
 function Save-Identity($Identity) {
-    New-Item -ItemType Directory -Force -Path $StackDir | Out-Null
+    New-Item -ItemType Directory -Force -Path (Get-StackDir) | Out-Null
     $Identity | ConvertTo-Json | Set-Content -LiteralPath (Get-IdentityPath) -Encoding utf8NoBOM
     Write-Host "Source identity of $Resource recorded ($($Identity.repo))."
 }

@@ -46,6 +46,9 @@ public sealed class StackService(
 
     public HubResult<IReadOnlyList<ServiceInfo>> GetServices(string? project)
     {
+        if (string.IsNullOrWhiteSpace(project) && !options.Value.HasProject)
+            return HubResult<IReadOnlyList<ServiceInfo>>.Ok([]);
+
         var found = stacks.Find(project);
 
         if (!found.IsSuccess)

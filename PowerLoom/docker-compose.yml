@@ -99,6 +99,9 @@ services:
       # The agents' browser (the `browser` profile, docs/browser-service.md): both set, or agents get no browser tools.
       BROWSER_URL: ${BROWSER_URL:-}
       BROWSER_TOKEN: ${BROWSER_TOKEN:-}
+      # The DevHub installed with PowerLoom (scripts/install.ps1, devhub): the default of a vault without its own; empty = none.
+      DEVHUB_URL: ${DEVHUB_URL:-}
+      DEVHUB_TOKEN: ${DEVHUB_TOKEN:-}
       # GSD for coding runs: `@opengsd/gsd-core` 1.19.0 as the container sees it, e.g. under /repos; empty = no GSD workspace
       GSD_CORE_DIR: ${GSD_CORE_DIR:-}
     volumes:
@@ -148,6 +151,7 @@ services:
       MCP_URL: ${MCP_URL-http://127.0.0.1:${MCP_PORT:-3110}/mcp}  # empty: the MCP server isn't installed, the dashboard shows it so instead of asking it
       COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}  # what is installed: the not-installed page's install command keeps it
       USER_SKILLS_ROOT: /skills  # same as agent-runner
+      DEVHUB_INSTALLED: ${DEVHUB_INSTALLED:-}  # … DevHub too, which is no profile
       SKILLS_PATH: ${SKILLS_PATH}
       VAULTS_DIR: /vaults  # the Vault page reads the selected vault's notes and its VaultUsage log (the Configuration app adds vaults from its own mount)
       # "Continue with Claude": PC paths in the claude:// link; the chat opens in the vaults root and adds the repos.
@@ -193,6 +197,7 @@ services:
       WEB_URL: ${WEB_URL-http://127.0.0.1:${WEB_PORT:-3100}}  # the Management app (web) as the browser sees it: task, run, agent and PBI links
       CONFIG_URL: ${CONFIG_URL-http://127.0.0.1:${CONFIG_PORT:-3130}}  # the Configuration app as the browser sees it: the header link
       COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}  # what is installed: the not-installed page's install command keeps it
+      DEVHUB_INSTALLED: ${DEVHUB_INSTALLED:-}  # … DevHub too, which is no profile
       VAULTS_DIR: /vaults  # the Vaults dialog offers the folders of the vaults root
       CONTINUE_FOLDER: ${VAULTS_ROOT:?set in .env}  # the vaults root as the PC sees it, shown in the Vaults dialog
     ports:
@@ -227,6 +232,11 @@ services:
       WEB_URL: ${WEB_URL-http://127.0.0.1:${WEB_PORT:-3100}}  # the Management app (web) as the browser sees it: the header link
       FLOW_URL: ${FLOW_URL-http://127.0.0.1:${FLOW_PORT:-3120}}  # the Flow app as the browser sees it: the header link
       COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}  # what is installed: the not-installed page's install command keeps it
+      # PowerLoom's default DevHub: Configuration -> DevHub shows which vaults use it. The page only needs its address and
+      # whether there is a token, never the token.
+      DEVHUB_URL: ${DEVHUB_URL:-}
+      DEVHUB_TOKEN_SET: ${DEVHUB_TOKEN:+true}
+      DEVHUB_INSTALLED: ${DEVHUB_INSTALLED:-}  # the not-installed page's install command keeps DevHub
       # The defaults of the Configuration app's Agents, Sync and Data pages (parallel runs, log retention, Local SQL memory, MCP idle minutes)
       # while nothing is saved there; the services read the saved value when they need it, so a change needs no restart.
       RUNNER_MAX_PARALLEL_RUNS: ${RUNNER_MAX_PARALLEL_RUNS:-}
@@ -283,6 +293,8 @@ services:
       # A chat's browser tools, as the agent-runner's (the `browser` profile).
       BROWSER_URL: ${BROWSER_URL:-}
       BROWSER_TOKEN: ${BROWSER_TOKEN:-}
+      DEVHUB_URL: ${DEVHUB_URL:-}  # the DevHub installed with PowerLoom, as the agent-runner's
+      DEVHUB_TOKEN: ${DEVHUB_TOKEN:-}
       # The Local SQL tools (sql_local_*) reach the sandbox service that starts the SQL containers (the `sandbox` profile).
       SANDBOX_URL: ${SANDBOX_URL:-}
       SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}
@@ -510,6 +522,9 @@ services:
       # The sandbox service lists the SQL containers it started: a Local SQL connection may point at those by name.
       Sandbox__Url: ${SANDBOX_URL:-}
       Sandbox__Token: ${SANDBOX_TOKEN:-}
+      # The DevHub installed with PowerLoom: the default of a vault without its own (Configuration -> DevHub); empty = none.
+      DevHub__Url: ${DEVHUB_URL:-}
+      DevHub__Token: ${DEVHUB_TOKEN:-}
       # The daily cleanup's log retention while nothing is saved in Configuration → Sync (the same defaults the apps show).
       TOOL_CALL_RETENTION_DAYS: ${TOOL_CALL_RETENTION_DAYS:-}
       DATA_ACCESS_RETENTION_DAYS: ${DATA_ACCESS_RETENTION_DAYS:-}

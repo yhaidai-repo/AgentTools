@@ -11,8 +11,8 @@ using Microsoft.Extensions.Options;
 
 namespace DevHub.AppHost.Tests.Support;
 
-// DevHub's stack services over two temporary projects ("shop", the default, and "other"), a real git checkout, the fake
-// Aspire CLI and the repository's own scripts. Nothing is started.
+// DevHub's stack services over two temporary projects ("shop", the default, and "other"), or over a new store with none,
+// a real git checkout, the fake Aspire CLI and the repository's own scripts. Nothing is started.
 internal sealed class StackHarness : IDisposable
 {
     public const string Secret = "s3cret-value-1234";
@@ -38,16 +38,13 @@ internal sealed class StackHarness : IDisposable
 
     private readonly ServiceProvider _services;
 
-    public StackHarness()
+    public StackHarness(bool hasProjects = true)
     {
         Environment.SetEnvironmentVariable("LOCAL_STACK_DIR", null);
 
         var valuesDir = Path.Combine(Git.Root, "values");
-        var projectDir = Path.Combine(valuesDir, "projects", "shop");
+        var projectDir = hasProjects ? WriteProjects(valuesDir) : "";
 
-        Write(Path.Combine(projectDir, "manifest.json"), ShopManifest);
-        Write(Path.Combine(projectDir, "map.json"), $"{{ \"repos\": {{ \"shop\": \"{Slashed(Git.HostRepo)}\", \"tools\": \"{Slashed(Tools.HostRepo)}\" }} }}");
-        Write(Path.Combine(valuesDir, "projects", "other", "manifest.json"), OtherManifest);
         Write(Path.Combine(valuesDir, "values.dev.json"), $"{{ \"api-key\": \"{Secret}\" }}");
         Write(Path.Combine(valuesDir, "values.local.json"), "{ \"$extends\": \"dev\", \"api-url\": \"https://localhost:6101\" }");
         Options = new DevHubOptions
@@ -113,6 +110,17 @@ internal sealed class StackHarness : IDisposable
     }
 
     public async Task<StackStatus> StatusAsync(string? project = null) => (await Stacks.GetStatusAsync(project, CancellationToken.None)).Value!;
+
+    private string WriteProjects(string valuesDir)
+    {
+        var projectDir = Path.Combine(valuesDir, "projects", "shop");
+
+        Write(Path.Combine(projectDir, "manifest.json"), ShopManifest);
+        Write(Path.Combine(projectDir, "map.json"), $"{{ \"repos\": {{ \"shop\": \"{Slashed(Git.HostRepo)}\", \"tools\": \"{Slashed(Tools.HostRepo)}\" }} }}");
+        Write(Path.Combine(valuesDir, "projects", "other", "manifest.json"), OtherManifest);
+
+        return projectDir;
+    }
 
     private ServiceProvider Build(DevHubOptions options)
     {

@@ -4374,6 +4374,8 @@ export interface components {
             token: null | string;
             /** @default false */
             buildUnpushedBranches: boolean;
+            /** @default false */
+            useInstallation: boolean;
         };
         SaveGitHubRequest: {
             enabled: boolean;

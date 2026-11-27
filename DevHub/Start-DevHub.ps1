@@ -7,6 +7,10 @@
     Listens on 127.0.0.1 only; containers reach it as http://host.docker.internal:<port>.
     Every call except /health needs "Authorization: Bearer <token>", the dev-secrets value "dev-hub-token"
     (created on the first run; never printed).
+    -Store names your dev-secrets store folder; without it DEV_SECRETS_VALUES_DIR does (PowerLoom's installer sets it).
+    There is no default folder. A store without a project is fine: DevHub runs and says how to add the first one.
+    -Log (the scheduled task): everything goes to <stack folder>/service/devhub.log, and a DevHub that fails is started
+    again a few times.
     A stack stops when its time is up (ttlMinutes, default 60) and when DevHub stops (Ctrl+C).
 
     GET    /services                    runnable services
@@ -24,52 +28,47 @@
 #>
 [CmdletBinding()]
 param(
-    [int] $Port = 47811
+    [int] $Port,
+
+    [string] $Store,
+
+    [switch] $Log
 )
 
 $ErrorActionPreference = "Stop"
 
-. "$PSScriptRoot/DevSecrets.Common.ps1"
-
-$TokenValue = "dev-hub-token"
-$TokenBytes = 32
-
-function New-Token() {
-    return [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes($TokenBytes)).ToLowerInvariant()
+# Set before the shared scripts are loaded: they resolve the store from it.
+if ($Store) {
+    $env:DEV_SECRETS_VALUES_DIR = $Store
 }
 
-function Add-TokenValue([string] $ValuesPath) {
-    $values = Read-JsonFile $ValuesPath
-    $values[$TokenValue] = New-Token
-    $sorted = [ordered]@{}
+. "$PSScriptRoot/DevHub.Host.ps1"
 
-    $values.Keys | Sort-Object | ForEach-Object { $sorted[$_] = $values[$_] }
-    $sorted | ConvertTo-Json | Set-Content -LiteralPath $ValuesPath -Encoding utf8NoBOM
-    Write-Host "Created the dev-secrets value '$TokenValue' (give it to PowerLoom; not printed here)."
+if (-not $Port) {
+    $Port = $DevHubDefaultPort
 }
 
-function Get-HubToken() {
-    $valuesPath = Join-Path $ValuesDir "values.dev.json"
+$store = Get-ValuesDir
 
-    if (-not (Read-JsonFile $valuesPath).ContainsKey($TokenValue)) {
-        Add-TokenValue $valuesPath
-    }
+if ($Log) {
+    $logFile = Get-DevHubLogPath (Get-StackDir)
+    $startScript = $PSCommandPath
 
-    return (Read-JsonFile $valuesPath)[$TokenValue]
+    Reset-DevHubLog $logFile
+    exit (Invoke-WithRestarts { Invoke-LoggedStart $startScript @{ Port = $Port; Store = $store } $logFile } $DevHubStartAttempts $DevHubRestartPauseSeconds)
 }
 
-$env:DevHub__Token = Get-HubToken
+$env:DevHub__Token = Get-HubToken $store
 $env:DevHub__ScriptsDir = $PSScriptRoot
 $env:DevHub__ProjectDir = Get-StoreDir
 # The scripts DevHub runs inherit this: they must read the project DevHub reads, not resolve it again.
 $env:DEV_SECRETS_STORE_DIR = $env:DevHub__ProjectDir
-$env:DevHub__ValuesDir = $ValuesDir
+$env:DevHub__ValuesDir = $store
 $env:ASPNETCORE_URLS = "http://127.0.0.1:$Port"
 
 Write-Host "DevHub on http://127.0.0.1:$Port (containers: http://host.docker.internal:$Port). Ctrl+C stops it and its stack."
-$project = Join-Path $PSScriptRoot "DevHub/DevHub.csproj"
 
-dotnet build $project -c Release --nologo -v quiet
-if ($LASTEXITCODE -ne 0) { throw "DevHub build failed" }
+Build-DevHub
 
-dotnet run --project $project -c Release --no-build
+dotnet run --project $DevHubProject -c Release --no-build
+exit $LASTEXITCODE

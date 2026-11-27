@@ -16,7 +16,7 @@ function Get-ValuesChain([string] $Name) {
     $next = $Name
 
     do {
-        $fileValues = Read-JsonFile (Join-Path $ValuesDir "values.$next.json")
+        $fileValues = Read-JsonFile (Join-Path (Get-ValuesDir) "values.$next.json")
         $chain.Insert(0, $fileValues)
         $next = $fileValues['$extends']
     } while ($next -and $chain.Count -lt $MaxExtendsDepth)

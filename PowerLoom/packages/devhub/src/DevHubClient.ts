@@ -13,7 +13,7 @@ import type { StartStackRequest } from "./models/StartStackRequest";
 const REQUEST_TIMEOUT_MS = 90_000;
 // An import sends a bundle of a branch's commits and DevHub checks it out into its own clone.
 const IMPORT_TIMEOUT_MS = 10 * 60_000;
-const DEVHUB_SCRIPT = "D:/Projects/AgentTools/DevHub/Start-DevHub.ps1";
+const HOW_TO_START = 'Someone has to start it on the host: the scheduled task "PowerLoom DevHub" where the installer set it up (its log: stack/service/devhub.log in the dev-secrets store), else DevHub/Start-DevHub.ps1 of the AgentTools repo.';
 
 // DevHub on the Windows host: it runs a project's local stack in an Aspire AppHost for agents,
 // which can't run it from Docker, and hands out the dev secrets PowerLoom's browser types or fills in. Every call
@@ -125,7 +125,7 @@ export class DevHubClient {
     const response = await this.send(method, path, body, timeoutMs);
 
     if (response instanceof Error) {
-      return { ok: false, message: `DevHub at ${this.url} doesn't answer (${response.message}). Someone has to start ${DEVHUB_SCRIPT} on the host.`, denied: false };
+      return { ok: false, message: `DevHub at ${this.url} doesn't answer (${response.message}). ${HOW_TO_START}`, denied: false };
     }
 
     return answerOf<T>(response);

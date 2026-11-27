@@ -96,9 +96,28 @@ Describe 'Get-StoreDir' {
         Get-StoreDir | Should -Be (Join-Path (Join-Path $script:values 'projects') 'only')
     }
 
-    It 'asks to name the project when there are several or none' {
-        { Get-StoreDir } | Should -Throw '*DEV_SECRETS_PROJECT*'
+    It 'has no project folder while the store has no project' {
+        Get-StoreDir | Should -BeNullOrEmpty
 
+        New-Item -ItemType Directory -Force -Path (Join-Path $script:values 'projects') | Out-Null
+
+        Get-StoreDir | Should -BeNullOrEmpty
+    }
+
+    It 'says how to add the first project when a script needs one' {
+        { Read-Manifest } | Should -Throw '*No project set up yet*manifest.json*'
+        { Read-Store } | Should -Throw '*No project set up yet*'
+    }
+
+    It 'takes the first project as soon as its folder appears' {
+        Get-StoreDir | Should -BeNullOrEmpty
+
+        New-Item -ItemType Directory -Force -Path (Join-Path $script:values 'projects' 'first') | Out-Null
+
+        Get-StoreDir | Should -Be (Join-Path (Join-Path $script:values 'projects') 'first')
+    }
+
+    It 'asks to name the project when there are several' {
         foreach ($name in 'one', 'two') {
             New-Item -ItemType Directory -Force -Path (Join-Path $script:values 'projects' $name) | Out-Null
         }

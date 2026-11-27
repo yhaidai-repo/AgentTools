@@ -105,7 +105,8 @@ describe("DevHubClient", () => {
     const answer = await new DevHubClient("http://devhub:1", "secret", failing).services();
 
     assert.equal(answer.ok, false);
-    assert.match(!answer.ok ? answer.message : "", /Start-DevHub\.ps1/);
+    assert.match(!answer.ok ? answer.message : "", /scheduled task "PowerLoom DevHub".*stack\/service\/devhub\.log.*DevHub\/Start-DevHub\.ps1/);
+    assert.doesNotMatch(!answer.ok ? answer.message : "", /\bD:\/Projects/);
   });
 
   it("escapes the owner in the stop call", async () => {

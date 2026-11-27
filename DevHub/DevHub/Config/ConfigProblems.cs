@@ -1,13 +1,18 @@
 using DevSecrets.DevHub.Models;
+using Microsoft.Extensions.Options;
 
 namespace DevSecrets.DevHub.Config;
 
 // What is wrong with the configuration. Errors come from the scripts themselves (Use-DevSecrets.ps1 -All -Check, once per
 // values file), so the UI shows exactly what a start would refuse; warnings are the UI's own: loose ends that work.
-public sealed class ConfigProblems(ScriptCheck check, DevSecretsFiles files, ConfigCatalog catalog)
+public sealed class ConfigProblems(ScriptCheck check, DevSecretsFiles files, ConfigCatalog catalog, IOptions<DevHubOptions> options)
 {
     public async Task<IReadOnlyList<ConfigProblem>> FindAsync(CancellationToken cancellationToken)
     {
+        // The scripts check a project's files: without a project there is nothing to run them on.
+        if (!files.HasProject)
+            return [new ConfigProblem("warning", "manifest.json", options.Value.NoProjectYet)];
+
         var errors = new List<ConfigProblem>();
 
         foreach (var file in files.ValuesFileNames())

@@ -13,7 +13,8 @@ public sealed class DevHubOptions
     // The default project's folder with manifest.json and map.json (<values>/projects/<key>, outside git).
     public string ProjectDir { get; set; } = "";
 
-    // Where the secret values live (values.<name>.json, outside git): DEV_SECRETS_VALUES_DIR or D:/Projects/dev-secrets.
+    // The dev-secrets store, where the secret values live (values.<name>.json, outside git): DEV_SECRETS_VALUES_DIR, which
+    // Start-DevHub.ps1 passes on. No default.
     public string ValuesDir { get; set; } = "";
 
     // The folder the checkouts a start may name must be in; empty = the parent folders of the project's mapped checkouts.
@@ -46,4 +47,17 @@ public sealed class DevHubOptions
 
     // A stopped stack frees its ports a few seconds after the stop returns.
     public int PortReleaseSeconds { get; set; } = 10;
+
+    public bool HasValuesDir => !string.IsNullOrWhiteSpace(ValuesDir);
+
+    // What DevHub starts with: a configured store that holds the dev values (a missing store is refused on its own).
+    public bool CanStartWithValuesDir => !HasValuesDir || File.Exists(Path.Combine(ValuesDir, "values.dev.json"));
+
+    // A new store has no project folder yet: DevHub runs, and every call that needs a project says how to add the first.
+    public bool HasProject => !string.IsNullOrWhiteSpace(ProjectDir);
+
+    // What DevHub starts with: no default project, or one that has its manifest.
+    public bool CanStartWithProjectDir => !HasProject || File.Exists(Path.Combine(ProjectDir, "manifest.json"));
+
+    public string NoProjectYet => $"No project set up yet; add one under {ValuesDir.TrimEnd('/', '\\')}/projects/<key>/manifest.json and restart DevHub.";
 }

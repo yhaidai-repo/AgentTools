@@ -2,13 +2,15 @@
 
 Configures and runs a project's local stack on this machine: the DevHub service and its UI, one generic Aspire AppHost, and the secrets and hook scripts around them.
 
-This folder (in the AgentTools repo) holds no secrets and nothing of one project. Both live outside git in `D:/Projects/dev-secrets` (override with `DEV_SECRETS_VALUES_DIR`); `.gitignore` here blocks `values.*.json`.
+This folder (in the AgentTools repo) holds no secrets and nothing of one project. Both live outside git in your dev-secrets store folder, written `<store>` below; `.gitignore` here blocks `values.*.json`.
+
+**The store folder always comes from configuration**: the environment variable `DEV_SECRETS_VALUES_DIR` (PowerLoom's installer sets it for your account from the store you choose or already have), `Start-DevHub.ps1 -Store`, or for the AppHost `--values-dir` / `DEVHUB_VALUES_DIR`. There is no default folder: without one DevHub and the scripts stop and say so.
 
 | File | What it holds |
 |---|---|
-| `D:/Projects/dev-secrets/projects/<key>/manifest.json` | The project's resources: what each one starts (type, repo, path, ports, readiness, `dependsOn`, switchable targets, hooks), the projects whose settings it gets (`configProjects`), whether it consumes the bus (`consumesBus`). No links: those are values. See "Manifest and AppHost". |
-| `D:/Projects/dev-secrets/projects/<key>/map.json` | Beside the manifest. Repos, and per project: config key → value name, or a call to an app (`@orders.url`). |
-| `D:/Projects/dev-secrets/values.<environment>.json` | One file per **environment** (user decision 2026-10-14): `values.dev.json` (Azure dev: connection strings, keys, every app's links `<app>-url`, `-key`, `-user`, `-connection`), `values.local.json` (`"$extends": "dev"`; every app's local links, e.g. `orders-url = https://localhost:7001`, plus local infrastructure overrides). A further file adds an environment. |
+| `<store>/projects/<key>/manifest.json` | The project's resources: what each one starts (type, repo, path, ports, readiness, `dependsOn`, switchable targets, hooks), the projects whose settings it gets (`configProjects`), whether it consumes the bus (`consumesBus`). No links: those are values. See "Manifest and AppHost". |
+| `<store>/projects/<key>/map.json` | Beside the manifest. Repos, and per project: config key → value name, or a call to an app (`@orders.url`). |
+| `<store>/values.<environment>.json` | One file per **environment** (user decision 2026-10-14): `values.dev.json` (Azure dev: connection strings, keys, every app's links `<app>-url`, `-key`, `-user`, `-connection`), `values.local.json` (`"$extends": "dev"`; every app's local links, e.g. `orders-url = https://localhost:7001`, plus local infrastructure overrides). A further file adds an environment. |
 | `Use-DevSecrets.ps1` | Writes the secrets and routing of the services you run locally into their .NET user secrets. |
 | `DevHub.AppHost/`, `DevHub.AppHost.Tests/`, `samples/` | The generic Aspire AppHost that runs a project from its manifest, its tests, and a small sample project to try it on. |
 | `hooks/` | Steps a manifest can name (Deno cache, npm install, worker configuration, source identity); thin wrappers over the `LocalStack.*.ps1` and `DevSecrets.*.ps1` functions. |
@@ -19,7 +21,7 @@ This folder (in the AgentTools repo) holds no secrets and nothing of one project
 
 ## Project folder
 
-Everything of one project is in `D:/Projects/dev-secrets/projects/<key>/`:
+Everything of one project is in `<store>/projects/<key>/`:
 
 | File | What it is |
 |---|---|
@@ -32,7 +34,7 @@ Everything of one project is in `D:/Projects/dev-secrets/projects/<key>/`:
 
 ## Manifest and AppHost
 
-Which project a script or DevHub reads: `DEV_SECRETS_PROJECT` names a folder of `D:/Projects/dev-secrets/projects`; with exactly one folder there it is taken. `DEV_SECRETS_STORE_DIR` points at a folder with a candidate `manifest.json` and `map.json` (DevHub's UI checks a change on a copy that way).
+Which project a script or DevHub reads: `DEV_SECRETS_PROJECT` names a folder of `<store>/projects`; with exactly one folder there it is taken. `DEV_SECRETS_STORE_DIR` points at a folder with a candidate `manifest.json` and `map.json` (DevHub's UI checks a change on a copy that way).
 
 `DevHub.AppHost` is one generic Aspire AppHost (Aspire pinned at 13.5.3): it names no service and runs a project from its manifest alone. Resources start by hand, with fixed ports and no proxy; how to run it is under "Start a local stack".
 
@@ -59,8 +61,8 @@ Then restart the AppHosts / services.
 DevHub starts, watches and stops stacks (below). By hand, run the project's AppHost with the same manifest (the `DEVHUB_*` lines and `aspire start` in the same PowerShell session or call):
 
 ```powershell
-$env:DEVHUB_MANIFEST   = "D:/Projects/dev-secrets/projects/<key>/manifest.json"
-$env:DEVHUB_VALUES_DIR = "D:/Projects/dev-secrets"
+$env:DEVHUB_MANIFEST   = "$env:DEV_SECRETS_VALUES_DIR/projects/<key>/manifest.json"
+$env:DEVHUB_VALUES_DIR = $env:DEV_SECRETS_VALUES_DIR
 
 aspire start --apphost D:/Projects/AgentTools/DevHub/DevHub.AppHost --non-interactive --nologo
 aspire resource <service> start --apphost D:/Projects/AgentTools/DevHub/DevHub.AppHost    # one call per service
@@ -102,15 +104,24 @@ Open `http://127.0.0.1:47811/` while DevHub runs (`Start-DevHub.ps1`); sign in w
 Changes to apps and dependencies are made on a copy, checked by `Use-DevSecrets.ps1 -Check` on that copy (`DEV_SECRETS_STORE_DIR`) for every values file, and written only when they add no error; the files stay formatted as in git (apps and projects sorted, settings sorted case-insensitively). An app others call, or a project an app starts, can't be deleted. Secret changes:
 
 - A delete is refused while a project, script or hook (`reads`) reads the value (an override in `values.local.json` may go: the dev value takes over). `dev-hub-token` is read-only here.
-- Every write first keeps the old file in `D:/Projects/dev-secrets/backups/` (the newest 20 per file); keys are written sorted.
+- Every write first keeps the old file in `<store>/backups/` (the newest 20 per file); keys are written sorted.
 
 `GET /config/apps|dependencies|secrets|problems`, `GET|PUT|DELETE /config/secrets/{file}/{name}`, `PUT|DELETE /config/apps/{name}`, `PUT /config/projects`, `DELETE /config/projects?project=`, `PUT /config/settings`, `DELETE /config/settings?project=&key=` (token required).
 
 ## DevHub (for PowerLoom)
 
 ```powershell
-./Start-DevHub.ps1            # foreground; Ctrl+C stops DevHub and its stack
+./Start-DevHub.ps1            # foreground, the store of DEV_SECRETS_VALUES_DIR; Ctrl+C stops DevHub and its stack
+./Start-DevHub.ps1 -Store <folder>    # another dev-secrets store
 ```
+
+PowerLoom's installer can run it instead (`PowerLoom/scripts/install.ps1` with `devhub` in `-Apps`): a scheduled task, `PowerLoom DevHub`, starts it without a window at logon. Its output goes to `<store>/stack/service/devhub.log` (one earlier log beside it; logs can hold secrets), and a start that fails is tried again three times, a minute apart. To restart it, for example after adding the first project (its stacks stop first):
+
+```powershell
+./Restart-DevHub.ps1
+```
+
+A store with no project folder is fine: DevHub runs, `GET /services` answers an empty list, and the other stack calls answer 409 with where to add `projects/<key>/manifest.json`. With two or more project folders set `DEV_SECRETS_PROJECT` (for the task: as a user environment variable).
 
 PowerLoom's agents run in Docker and cannot run anything on this machine; DevHub runs one AppHost per project for them. The stack calls (start, stop, one service, switch, projects, checkouts) are described in `DevHub.AppHost/README.md`, "Run by DevHub".
 
