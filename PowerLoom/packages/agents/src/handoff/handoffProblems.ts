@@ -8,7 +8,7 @@ const EARLIER_ITEM_ID = /^[A-Z]{1,3}-\d+(-\d+)?$/;
 const NEW_TASK = /^new:(\d+)$/;
 const HAND_OFF_ADVICE = "Shorten it: keep the point and move the background into the package.";
 
-// What only a hand-off can get wrong; the task fields are checked as create_task checks them. A gate is a person's
+// What only a hand-off can get wrong; the task fields are checked as task_create checks them. A gate is a person's
 // decision, so only a person's item carries one, and approve has fixed answers the backend reads.
 export function handoffProblems(request: HandoffRequest, createdInRun: number): string[] {
   return [...gateProblems(request), reviewProblem(request), formProblem(request), ...questionProblems(request), ...refProblems(request, createdInRun), ...blockedByProblems(request)].filter((problem): problem is string => problem !== null);

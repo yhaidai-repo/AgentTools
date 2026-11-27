@@ -19,7 +19,9 @@ A grant is checked again at every call.
 - Only a person answers: chats, agents and the Coordinator can't, and no run output can write the question answered.
 
 ## Repeats
-- Resuming a run repeats no action call: action tools are never replayed (`replayOnResume`).
+- Resuming a run repeats no action call except `task.create` and `vault.capture`, which replay their staged writes, and
+  `bug.report`, which counts its reports again (the same report answers with the bug it made). A user action's tool is
+  never replayed (`replayOnResume`).
 - Each built-in a run's call invokes gets an idempotency key, `<runId>:<tool call id>:<n>` (`n` from 0; Codex names no
   call id, so a random one stands for it).
 - **No endpoint honours the key yet.** A call in flight when a run crashes may have written already, and the model may

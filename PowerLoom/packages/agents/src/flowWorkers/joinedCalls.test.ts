@@ -6,7 +6,7 @@ import { drizzle } from "drizzle-orm/pg-proxy";
 import type { DuplicateGuard } from "../DuplicateGuard";
 import { ReadLog } from "../evidence/ReadLog";
 import { createHandOffTool } from "../handoff/handOffTool";
-import { createTaskTool } from "../taskCreation/createTaskTool";
+import { taskCreateToolOf } from "../testing/taskCreateToolOf";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import { agentOf, coordinatorContext, flowTaskOf, orchestrated, orchestratedDb } from "./fakeOrchestratedFlow";
 import { openFlowWorkers } from "./openFlowWorkers";
@@ -27,7 +27,7 @@ function handOffInputFor(title: string, dependsOn: string[] = []) {
   return { ...inputFor(title, dependsOn), to: "planner", item: "task", intent: "continue", gate: "none", package: { body: "What I found", results: [], items: [], notes: [] }, options: [], recommended: null, steps: [], form: null, blocked_by: [] };
 }
 
-// The Coordinator's create_task and hand_off in one run, with the planner's node holding the given task, or none yet.
+// The Coordinator's task_create and hand_off in one run, with the planner's node holding the given task, or none yet.
 async function taskRun(nodeTasks: Record<string, unknown>[] = []) {
   const definition = orchestrated(EDGES) as unknown as FlowDefinition;
   const flow = (await openFlowWorkers(coordinatorContext(orchestratedDb(definition, [], nodeTasks)), flowTaskOf(), 7))!;
@@ -35,14 +35,14 @@ async function taskRun(nodeTasks: Record<string, unknown>[] = []) {
   const assignable = assignableTypes(runConfigOf({ runConfig }), agentOf("coordinator").canAssign);
   const tasks: CreatedTask[] = [];
   const readLog = new ReadLog("PBI 12: orders past their expiry stay open");
-  const create = createTaskTool(assignable, tasks, NO_DUPLICATES, readLog, LIMITS, undefined, flow);
+  const create = taskCreateToolOf(assignable, tasks, NO_DUPLICATES, readLog, LIMITS, undefined, flow);
   const handOff = createHandOffTool(assignable, tasks, NO_DUPLICATES, readLog, LIMITS, undefined, flow);
 
   return { tasks, create: (input: object) => create.handler(input as never), handOff: (input: object) => handOff.handler(input as never) };
 }
 
 describe("a further call to a worker of an orchestrated flow", () => {
-  it("says the run's first call makes the task, and a later create_task adds nothing to it", async () => {
+  it("says the run's first call makes the task, and a later task_create adds nothing to it", async () => {
     const run = await taskRun();
 
     const first = await run.create(inputFor("Plan the fix"));

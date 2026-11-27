@@ -9,7 +9,7 @@ function tool(name: string): ToolDefinition<any> {
 
 describe("ownTools", () => {
   it("drops an own tool a shared tool already has the name of", () => {
-    const kept = ownTools([tool("write_plan"), tool("create_task"), tool("create_question")], [tool("read_file"), tool("create_task")]);
+    const kept = ownTools([tool("write_plan"), tool("task_create"), tool("create_question")], [tool("read_file"), tool("task_create")]);
 
     assert.deepEqual(kept.map((item) => item.name), ["write_plan", "create_question"]);
   });

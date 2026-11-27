@@ -199,7 +199,7 @@ export { runCleanupAction } from "./actions/runCleanupAction";
 export { replayDeadLetterAction } from "./actions/replayDeadLetterAction";
 export { discardDeadLetterAction } from "./actions/discardDeadLetterAction";
 export { getSettingsAction } from "./actions/getSettingsAction";
-export { captureDraftAction } from "./actions/captureDraftAction";
+export { captureDraftAction, captureFields } from "./actions/captureDraftAction";
 export { addRegisterRecordAction } from "./actions/addRegisterRecordAction";
 export { closeRegisterRecordAction } from "./actions/closeRegisterRecordAction";
 export { factProposalHelp, proposeFactAction } from "./actions/proposeFactAction";

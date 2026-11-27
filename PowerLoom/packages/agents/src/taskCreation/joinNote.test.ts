@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { DuplicateGuard } from "../DuplicateGuard";
 import { ReadLog } from "../evidence/ReadLog";
 import { createHandOffTool } from "../handoff/handOffTool";
-import { createTaskTool } from "./createTaskTool";
+import { taskCreateToolOf } from "../testing/taskCreateToolOf";
 import { joinedOpenTaskOf } from "./flowCalls";
 import { joinNote } from "./joinNote";
 import type { CreatedTask } from "./models/CreatedTask";
@@ -63,11 +63,11 @@ describe("joinNote", () => {
 });
 
 describe("the tools' answers when a model can't apply", () => {
-  it("add the note to a noted create_task and hand_off that chose a model, and to none that didn't", async () => {
+  it("add the note to a noted task_create and hand_off that chose a model, and to none that didn't", async () => {
     const created: CreatedTask[] = [];
     const handed: CreatedTask[] = [];
     const joinGuard = async () => "XT-9";
-    const createTool = createTaskTool(["research"], created, noDuplicates, new ReadLog("PBI 1"), LIMITS, undefined, undefined, joinGuard);
+    const createTool = taskCreateToolOf(["research"], created, noDuplicates, new ReadLog("PBI 1"), LIMITS, undefined, undefined, joinGuard);
     const handOffTool = createHandOffTool(["research"], handed, noDuplicates, new ReadLog("PBI 1"), LIMITS, undefined, undefined, joinGuard);
 
     const withModel = await createTool.handler(z.object(createTool.input).parse(create({ model: "claude-haiku-5-5" })));

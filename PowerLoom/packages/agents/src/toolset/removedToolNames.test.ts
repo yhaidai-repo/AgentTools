@@ -6,11 +6,12 @@ import { fileURLToPath } from "node:url";
 import type { ToolDefinition } from "@agenttools/runtime";
 import { z } from "zod";
 import { AGENT_DEFAULTS } from "../agentDefaults";
+import { FORMER_TOOL_NAMES } from "../resume/formerToolNames";
 import { everyTool } from "./catalog/everyTool";
 
 // The run tools an action replaced (A8, user decision 2026-11-27: no aliases). Text an agent reads that still names one
 // sends it to a tool it doesn't have. Each A8 piece adds the names it removes.
-const REMOVED = ["list_register", "list_skills", "read_code_rules", "read_pbi", "read_ref", "report_bug", "report_failure", "use_skill"];
+const REMOVED = ["create_task", "list_register", "list_skills", "read_code_rules", "read_pbi", "read_ref", "report_bug", "report_failure", "use_skill"];
 const REMOVED_NAME = new RegExp(`(?<![A-Za-z0-9_])(${REMOVED.join("|")})(?![A-Za-z0-9_])`);
 
 const POWERLOOM_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -46,6 +47,13 @@ describe("a removed run tool", () => {
     const naming = (await everyTool()).filter((tool) => REMOVED_NAME.test(textOf(tool))).map((tool) => tool.name);
 
     assert.deepEqual(naming, []);
+  });
+
+  it("replays only as a tool that still exists", async () => {
+    const names = new Set((await everyTool()).map((tool) => tool.name));
+    const unknown = [...FORMER_TOOL_NAMES].filter(([former, current]) => !REMOVED.includes(former) || !names.has(current));
+
+    assert.deepEqual(unknown, []);
   });
 
   it("is named by no grant's description", () => {

@@ -10,7 +10,7 @@ import { decideSettlement, type Settlement, type SettlementInput } from "../gene
 import { createHandOffTool } from "../handoff/handOffTool";
 import { noRepos } from "../repos/openRepos";
 import { createdTaskOutputs } from "../taskCreation/commitCreatedTasks";
-import { createTaskTool } from "../taskCreation/createTaskTool";
+import { taskCreateToolOf } from "../testing/taskCreateToolOf";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import { AgentToolset } from "../toolset/AgentToolset";
 import { approvalRow, coordinatorContext, flowTaskOf, orchestrated, orchestratedDb } from "./fakeOrchestratedFlow";
@@ -44,7 +44,7 @@ async function taskRun(edges: Record<string, unknown>[] = TASK_EDGE, stored = { 
   const assignable = assignableTypes(runConfigOf({ runConfig: flowRunConfigOf(definition, definition.nodes[0]) }), []);
   const tasks: CreatedTask[] = [];
   const readLog = new ReadLog("PBI 12: orders past their expiry stay open");
-  const create = createTaskTool(assignable, tasks, NO_DUPLICATES, readLog, LIMITS, undefined, flow);
+  const create = taskCreateToolOf(assignable, tasks, NO_DUPLICATES, readLog, LIMITS, undefined, flow);
   const handOff = createHandOffTool(assignable, tasks, NO_DUPLICATES, readLog, LIMITS, undefined, flow);
 
   return { db, flow, tasks, create: (input: object) => create.handler(input as never), handOff: (input: object) => handOff.handler(input as never) };
@@ -57,7 +57,7 @@ function settlementOf(overrides: Partial<SettlementInput>): Settlement {
 describe("how an entry's run that called a worker's task ends", () => {
   const waiting = { kind: "wait", ids: ["XT-12-002"], reason: "Waiting for the agents it called" };
 
-  it("waits on the called task after a hand-off that carries the work on, and after a create_task with a complete result", () => {
+  it("waits on the called task after a hand-off that carries the work on, and after a task_create with a complete result", () => {
     const handedOn = settlementOf({ workerTasks: ["XT-12-002"], handoffs: [{ intent: "continue", toItemId: "XT-12-002" }] });
     const created = settlementOf({ workerTasks: ["XT-12-002"] });
 

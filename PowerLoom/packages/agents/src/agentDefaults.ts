@@ -52,7 +52,7 @@ function batchSizeOption(unit: string): AgentOptionSpec {
 
 
 
-// The caps on create_task (chaining v2), shared by every agent that has it.
+// The caps on task_create (chaining v2), shared by every agent that has it.
 const TASK_CREATION_OPTIONS: AgentOptionSpec[] = [
   {
     key: "maxDepth",
@@ -77,7 +77,7 @@ const TASK_CREATION_OPTIONS: AgentOptionSpec[] = [
   },
 ];
 
-// What the shared toolset reads on every agent (user decision 2026-10-14): create_task's caps and open_repo's.
+// What the shared toolset reads on every agent (user decision 2026-10-14): task_create's caps and open_repo's.
 const TOOLSET_OPTIONS: AgentOptionSpec[] = [
   ...TASK_CREATION_OPTIONS,
   {
@@ -438,7 +438,7 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     waitFor: [],
   },
   // Off until the user turns it on (assumption, 2026-10-02): the first pull-requests run queues a review for every open PR.
-  // Azure DevOps (read) is on so it reads the other reviewers' threads; create_task hands open questions to research.
+  // Azure DevOps (read) is on so it reads the other reviewers' threads; task_create hands open questions to research.
   {
     id: "better-review",
     label: "Better Review",

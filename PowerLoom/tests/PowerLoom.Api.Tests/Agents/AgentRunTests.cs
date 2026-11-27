@@ -64,7 +64,7 @@ public sealed class AgentRunTests(PowerLoomHost host)
 
         Assert.Single(completed.Executed.MessagesOf<AgentRunCompleted>());
         Assert.Single(completed.Executed.MessagesOf<PbiChanged>());
-        // No hand-on: agents create the next tasks themselves with create_task (user decision 2026-10-13).
+        // No hand-on: agents create the next tasks themselves with task_create (user decision 2026-10-13).
         Assert.Equal(ItemStatus.Done, ended.Status);
         Assert.Empty(await OpenTaskIdsAsync(ready, AgentStages.AnyAgent));
     }

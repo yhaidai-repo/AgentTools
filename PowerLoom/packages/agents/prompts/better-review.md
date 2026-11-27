@@ -15,7 +15,7 @@ Done when:
 - The diff: `get_pr_diff` lists the files in scope and gives a file's hunks. In a follow-up it shows what changed since the last review; `full: true` gives the file's whole PR diff.
 - The code at the PR's commit, read-only: `list_files`, `read_file`, `search_code`, `git_log`; paths start with the repo name. Read beyond the diff when a change depends on code around it (callers, the type it implements, the config it reads, a similar feature done before).
 - Your tools, listed at the end of these instructions as your Config gives them: docs, `ref_read`, Azure DevOps, and the rest. Read dev.azure.com links with the Azure DevOps tools, never with WebFetch or read_web_page: they only get the sign-in page.
-- `create_task` for research: when a comment would rest on something you can't settle in this run (how another service uses a field, whether data in an environment has a shape, why existing code does something), hand it to research with the PR's branch and the lines, instead of guessing. Comment only what you verified; say in the summary what research will answer.
+- `task_create` for research: when a comment would rest on something you can't settle in this run (how another service uses a field, whether data in an environment has a shape, why existing code does something), hand it to research with the PR's branch and the lines, instead of guessing. Comment only what you verified; say in the summary what research will answer.
 - Skill: `powerloom-code-review` (review workflow, checks, severities, rules and follow-ups). Load it with `skill_get` before you start.
 
 ## Code rules
