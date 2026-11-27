@@ -25,6 +25,9 @@ export class ReportDeskWriter implements RunWriter {
 
   private readonly draft: ReportDeskDraft = { proposal: null, reply: null };
 
+  // Tests replace PowerLoom's API with a fake.
+  constructor(private readonly fetcher?: typeof fetch) {}
+
   commitDraft(): unknown {
     return this.draft;
   }
@@ -56,11 +59,9 @@ export class ReportDeskWriter implements RunWriter {
       return [];
     }
 
-    const isSaved = await commitReportDesk(target.deps.db, reportId, target.task.id, proposal, reply);
+    const commit = { powerloomUrl: target.deps.powerloomUrl, runId: target.runId, rootRunId: target.rootRunId, reportId, taskId: target.task.id };
 
-    if (!isSaved) {
-      console.warn(`report desk ${target.task.id}: report ${reportId} no longer waits for this task's proposal; left unchanged`);
-    }
+    await commitReportDesk(commit, proposal, reply, this.fetcher);
 
     return [];
   }

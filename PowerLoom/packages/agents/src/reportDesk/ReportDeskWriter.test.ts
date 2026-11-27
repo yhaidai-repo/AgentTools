@@ -1,8 +1,5 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { receivedProblemReport } from "@powerloom/db";
-import type { SQL } from "drizzle-orm";
-import { PgDialect } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import type { WriterTarget } from "../toolset/models/WriterTarget";
 import { ReportDeskWriter } from "./ReportDeskWriter";
@@ -31,31 +28,28 @@ async function call(writer: ReportDeskWriter, name: string, input: unknown) {
   return tool.handler(parsed.data);
 }
 
-function spyDb(changedRows: number) {
-  const writes: { table: unknown; changes: unknown; where: { sql: string; params: unknown[] } }[] = [];
-  const db = {
-    update: (table: unknown) => ({
-      set: (changes: unknown) => ({
-        where: (condition: SQL) => ({
-          returning: async () => {
-            writes.push({ table, changes, where: new PgDialect().sqlToQuery(condition) });
+// Stands in for PowerLoom's run outputs endpoint: records what was posted and answers with `status`.
+function fakeApi(status = 200) {
+  const posts: { url: string; body: unknown }[] = [];
+  const fetcher = (async (input: Request | string | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init);
 
-            return Array.from({ length: changedRows }, () => ({ id: REPORT_ID }));
-          },
-        }),
-      }),
-    }),
-  };
+    posts.push({ url: request.url, body: await request.json() });
 
-  return { db, writes };
+    const answer = status === 200 ? { replayed: false, results: [], lines: [] } : { title: "Refused", status, detail: "refused" };
+
+    return new Response(JSON.stringify(answer), { status, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+
+  return { fetcher, posts };
 }
 
-function targetOf(db: unknown, data: unknown = { reportId: REPORT_ID }): WriterTarget {
-  return { deps: { db }, task: { id: "PR-004", data }, runId: 7, agentId: "report-desk" } as unknown as WriterTarget;
+function targetOf(data: unknown = { reportId: REPORT_ID }): WriterTarget {
+  return { deps: { powerloomUrl: "http://powerloom.test" }, task: { id: "PR-004", data }, runId: 7, rootRunId: 3, agentId: "report-desk" } as unknown as WriterTarget;
 }
 
-async function drafted(): Promise<ReportDeskWriter> {
-  const writer = new ReportDeskWriter();
+async function drafted(fetcher?: typeof fetch): Promise<ReportDeskWriter> {
+  const writer = new ReportDeskWriter(fetcher);
 
   await call(writer, "propose_record", ISSUE);
   await call(writer, "draft_reply", { text: "Thank you, we will record it." });
@@ -186,40 +180,39 @@ describe("ReportDeskWriter", () => {
     assert.equal(writer.completionProblem(), null);
   });
 
-  it("puts the proposal and reply on its task's report, only while that report is received", async () => {
-    const { db, writes } = spyDb(1);
-    const writer = await drafted();
+  it("sends the proposal and reply as its run's report-proposal output for its task's report", async () => {
+    const { fetcher, posts } = fakeApi();
+    const writer = await drafted(fetcher);
 
-    assert.deepEqual(await writer.commit(targetOf(db)), []);
-    assert.equal(writes.length, 1);
-    assert.equal(writes[0].table, receivedProblemReport);
-    assert.deepEqual(writes[0].changes, { proposal: { ...ISSUE, default: [], options: [] }, replyText: "Thank you, we will record it.", status: "proposed" });
-    assert.equal(writes[0].where.sql, '("received_problem_report"."id" = $1 and "received_problem_report"."task_id" = $2 and "received_problem_report"."status" = $3)');
-    assert.deepEqual(writes[0].where.params, [REPORT_ID, "PR-004", "received"]);
+    assert.deepEqual(await writer.commit(targetOf()), []);
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0].url, "http://powerloom.test/api/runs/7/outputs");
+    assert.deepEqual(posts[0].body, {
+      rootRunId: 3,
+      stepKey: "report-desk",
+      outputs: [{ kind: "report-proposal", payload: { reportId: REPORT_ID, taskId: "PR-004", proposal: { ...ISSUE, default: [], options: [] }, reply: "Thank you, we will record it." } }],
+    });
   });
 
-  it("ends without an error when the report no longer waits for it", async (t) => {
-    const warn = t.mock.method(console, "warn", () => {});
-    const writer = await drafted();
+  it("fails the commit when PowerLoom refuses the output", async () => {
+    const { fetcher } = fakeApi(400);
+    const writer = await drafted(fetcher);
 
-    await writer.commit(targetOf(spyDb(0).db));
-
-    assert.equal(warn.mock.callCount(), 1);
-    assert.equal(writer.settlement(), null);
+    await assert.rejects(writer.commit(targetOf()), /PowerLoom refused the run outputs \(report-proposal\)/);
   });
 
-  it("writes nothing with one output missing or no report named", async () => {
-    const { db, writes } = spyDb(1);
-    const onlyProposal = new ReportDeskWriter();
-    const onlyReply = new ReportDeskWriter();
+  it("sends nothing with one output missing or no report named", async () => {
+    const { fetcher, posts } = fakeApi();
+    const onlyProposal = new ReportDeskWriter(fetcher);
+    const onlyReply = new ReportDeskWriter(fetcher);
 
     await call(onlyProposal, "propose_record", ISSUE);
     await call(onlyReply, "draft_reply", { text: "Thanks." });
 
-    await onlyProposal.commit(targetOf(db));
-    await onlyReply.commit(targetOf(db));
-    await (await drafted()).commit(targetOf(db, {}));
+    await onlyProposal.commit(targetOf());
+    await onlyReply.commit(targetOf());
+    await (await drafted(fetcher)).commit(targetOf({}));
 
-    assert.equal(writes.length, 0);
+    assert.equal(posts.length, 0);
   });
 });

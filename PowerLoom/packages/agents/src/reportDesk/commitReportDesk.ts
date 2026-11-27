@@ -1,16 +1,14 @@
-import { receivedProblemReport, type PowerLoomDb } from "@powerloom/db";
-import { and, eq } from "drizzle-orm";
+import { commitRunOutputs } from "../outputs/commitRunOutputs";
 import type { ReportProposal } from "./models/ReportProposal";
+import type { ReportDeskCommit } from "./models/ReportDeskCommit";
 
-// Only a report still waiting for its proposal changes: the author may have approved or dismissed it while the run
-// worked. And only through the report's own task: another task naming the report must not replace what is on it.
-// Returns whether the report took the proposal.
-export async function commitReportDesk(db: PowerLoomDb, reportId: string, taskId: string, proposal: ReportProposal, reply: string): Promise<boolean> {
-  const changed = await db
-    .update(receivedProblemReport)
-    .set({ proposal, replyText: reply, status: "proposed" })
-    .where(and(eq(receivedProblemReport.id, reportId), eq(receivedProblemReport.taskId, taskId), eq(receivedProblemReport.status, "received")))
-    .returning({ id: receivedProblemReport.id });
+export const REPORT_PROPOSAL_OUTPUT = "report-proposal";
+export const REPORT_DESK_STEP = "report-desk";
 
-  return changed.length > 0;
+// The run's proposal and reply go to PowerLoom as one run output (single write API); PowerLoom puts them on the report only
+// while it still waits for them, through the report's own task.
+export async function commitReportDesk(commit: ReportDeskCommit, proposal: ReportProposal, reply: string, fetcher?: typeof fetch): Promise<void> {
+  const output = { kind: REPORT_PROPOSAL_OUTPUT, payload: { reportId: commit.reportId, taskId: commit.taskId, proposal, reply } };
+
+  await commitRunOutputs(commit.powerloomUrl, commit.runId, { rootRunId: commit.rootRunId, stepKey: REPORT_DESK_STEP }, [output], fetcher);
 }

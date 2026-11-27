@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using PowerLoom.Contracts;
+using PowerLoom.Features.Agents.RunOutputs;
 using PowerLoom.Features.Cleanup;
 using PowerLoom.Features.Flows.Mail;
 using PowerLoom.Infrastructure.Scheduling;
@@ -52,6 +53,7 @@ public static class MailIntegrationSetup
         builder.Services.AddScoped<ReceivedReportRecords>();
         builder.Services.AddScoped<ReportMailCheck>();
         builder.Services.AddScoped<IMailTaskIntake, ProblemReportIntake>();
+        builder.Services.AddScoped<IRunOutputHandler, ReportProposalOutputHandler>();
         builder.Services.AddScoped<ReceivedReportQueries>();
         builder.Services.AddScoped<ProblemReportRecordSettings>();
         builder.Services.AddScoped<ReportRecordWriting>();

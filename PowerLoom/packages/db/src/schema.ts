@@ -999,15 +999,6 @@ export const wwwRecord = pgTable("www_record", {
   createdAt: createdAt(),
 });
 
-// A problem report a flow's Report desk node received (the backend's table): only the columns the report desk's write uses are mapped.
-export const receivedProblemReport = pgTable("received_problem_report", {
-  id: uuid("id").primaryKey(),
-  status: text("status").notNull(), // refused | received | proposed | approved | dismissed
-  taskId: text("task_id"),
-  proposal: jsonb("proposal"),
-  replyText: text("reply_text"),
-});
-
 export const guideAsset = pgTable("guide_asset", {
   id: uuid("id").primaryKey(),
   taskId: text("task_id").notNull().references(() => localItem.id, { onDelete: "restrict" }),
