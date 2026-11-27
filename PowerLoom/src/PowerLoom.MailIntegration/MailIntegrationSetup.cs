@@ -4,7 +4,9 @@ using PowerLoom.Infrastructure.Scheduling;
 using PowerLoom.MailIntegration.Client;
 using PowerLoom.MailIntegration.Client.Imap;
 using PowerLoom.MailIntegration.Features.Connection;
+using PowerLoom.MailIntegration.Features.Senders;
 using PowerLoom.MailIntegration.Features.Sync;
+using PowerLoom.MailIntegration.Features.Trusted;
 using PowerLoom.MailIntegration.Settings;
 using Wolverine;
 
@@ -31,6 +33,9 @@ public static class MailIntegrationSetup
         builder.Services.AddScoped<MailSignIn>();
         builder.Services.AddScoped<MailLedger>();
         builder.Services.AddScoped<MailTriggerFlows>();
+        builder.Services.AddOptions<ReportAddressOptions>().BindConfiguration(ReportAddressOptions.Section);
+        builder.Services.AddScoped<TrustedAddresses>();
+        builder.Services.AddScoped<MailSenders>();
         builder.Services.AddScoped<MailHandling>();
         builder.Services.AddScoped<MailboxSync>();
         builder.Services.AddScoped<MailSync>();

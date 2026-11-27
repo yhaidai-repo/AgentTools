@@ -30,6 +30,7 @@ public sealed class MailTriggerTests(PowerLoomHost host) : IAsyncLifetime
         var both = await _kit.SaveFlowAsync("By domain and subject", new MailTriggerFilter("vendor.test", "overdue"));
         var elsewhere = await _kit.SaveFlowAsync("Other domain", new MailTriggerFilter("other.test", null));
 
+        await _kit.TrustAsync("billing@vendor.test", "ops@sub.vendor.test", "x@other.test");
         await _kit.SyncAsync();
         mailbox.Add("Invoice 7", "billing@vendor.test", "pay", DateTimeOffset.UtcNow);
         mailbox.Add("Invoice overdue", "ops@sub.vendor.test", "pay now", DateTimeOffset.UtcNow);
@@ -49,6 +50,7 @@ public sealed class MailTriggerTests(PowerLoomHost host) : IAsyncLifetime
         var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Gmail);
         var flow = await _kit.SaveFlowAsync("Dedupe", new MailTriggerFilter(null, "alert"));
 
+        await _kit.TrustAsync("monitor@vendor.test");
         await _kit.SyncAsync();
         mailbox.Add("Disk alert", "monitor@vendor.test", "full", DateTimeOffset.UtcNow);
         await _kit.SyncAsync();
@@ -67,6 +69,7 @@ public sealed class MailTriggerTests(PowerLoomHost host) : IAsyncLifetime
         var (_, mailbox) = await _kit.ConnectAsync(MailboxKinds.Microsoft365);
         var flow = await _kit.SaveFlowAsync("Mail task", new MailTriggerFilter("vendor.test", "quarterly"));
 
+        await _kit.TrustAsync("billing@vendor.test");
         await _kit.SyncAsync();
 
         var mail = mailbox.Add("Quarterly invoice", "billing@vendor.test", "Please pay 120 EUR.", DateTimeOffset.UtcNow, null, ("notes.txt", "text/plain", Encoding.UTF8.GetBytes("remember the PO number")), ("scan.zip", "application/zip", [0x50, 0x4B, 0x03, 0x04, 0x00, 0x01]), ("empty.log", "text/plain", []));
@@ -101,13 +104,12 @@ public sealed class MailTriggerTests(PowerLoomHost host) : IAsyncLifetime
         var strict = await _kit.SaveFlowAsync("Strict", new MailTriggerFilter("vendor.test", null, true));
         var open = await _kit.SaveFlowAsync("Open", new MailTriggerFilter("vendor.test", null));
 
+        await _kit.TrustAsync("billing@vendor.test");
         await _kit.SyncAsync();
         mailbox.AuthenticationResults = "mx.google.com; spf=pass; dmarc=pass header.from=vendor.test";
         mailbox.Add("Genuine", "billing@vendor.test", "a", DateTimeOffset.UtcNow);
-        mailbox.AuthenticationResults = "mx.google.com; spf=fail; dmarc=fail header.from=vendor.test";
-        mailbox.Add("Forged", "billing@vendor.test", "b", DateTimeOffset.UtcNow);
-        mailbox.AuthenticationResults = null;
-        mailbox.Add("Unchecked", "billing@vendor.test", "c", DateTimeOffset.UtcNow);
+        mailbox.AuthenticationResults = "mx.google.com; dkim=pass header.i=@vendor.test header.s=s1; spf=pass; dmarc=none header.from=vendor.test";
+        mailbox.Add("Signed only", "billing@vendor.test", "b", DateTimeOffset.UtcNow);
         await _kit.SyncAsync();
 
         var strictTasks = await Task.WhenAll((await _kit.ExecutionsAsync(strict)).Select(execution => TaskAsync(execution.ItemId!)));
@@ -115,8 +117,61 @@ public sealed class MailTriggerTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal(["Genuine"], strictTasks.Select(task => task.Title));
         Assert.Contains("Sender check (DMARC): pass.", openTasks["Genuine"].Body);
-        Assert.Contains("Sender check (DMARC): fail; the From address may be forged.", openTasks["Forged"].Body);
-        Assert.Contains("Sender check (DMARC): unknown; the From address may be forged.", openTasks["Unchecked"].Body);
+        Assert.Contains("Sender check (DMARC): none; the From address may be forged.", openTasks["Signed only"].Body);
+    }
+
+    [Fact]
+    public async Task A_trusted_sender_the_provider_verified_starts_the_flow()
+    {
+        var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Imap);
+        var flow = await _kit.SaveFlowAsync("Gate", new MailTriggerFilter(null, "gate"));
+
+        await _kit.TrustAsync("Friend@Vendor.test");
+        await _kit.SyncAsync();
+        mailbox.Add("gate open", "friend@vendor.test", "x", DateTimeOffset.UtcNow);
+        await _kit.SyncAsync();
+
+        var row = Assert.Single(await _kit.MessagesAsync(connection.Id));
+
+        Assert.Single(await _kit.ExecutionsAsync(flow));
+        Assert.Equal((MailStatuses.Handled, true), (row.Status, row.Eml is not null));
+    }
+
+    // Every New mail flow fires only for a trusted sender verified by the mailbox's provider; a refused mail is handled like one no
+    // flow matched: settled, not kept, no event.
+    [Fact]
+    public async Task A_mail_from_a_sender_that_is_not_trusted_starts_no_flow_even_when_verified()
+    {
+        var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Imap);
+        var flow = await _kit.SaveFlowAsync("Gate", new MailTriggerFilter("vendor.test", null));
+
+        await _kit.TrustAsync("friend@vendor.test");
+        await _kit.SyncAsync();
+        mailbox.Add("Hello", "stranger@vendor.test", "x", DateTimeOffset.UtcNow);
+        await _kit.SyncAsync();
+
+        await AssertStartedNothingAsync(connection.Id, flow);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("imap.test; spf=pass smtp.mailfrom=vendor.test; dkim=none; dmarc=fail header.from=vendor.test")]
+    [InlineData("imap.test; dkim=pass header.d=bulk.example; dmarc=none header.from=vendor.test")]
+    [InlineData("relay.example; dkim=pass header.d=vendor.test; dmarc=pass header.from=vendor.test")]
+    [InlineData("imap.test; spf=softfail smtp.mailfrom=vendor.test; dmarc=fail header.from=vendor.test\nimap.test; dkim=pass header.d=vendor.test; dmarc=pass header.from=vendor.test")]
+    public async Task A_mail_from_a_trusted_sender_the_provider_did_not_verify_starts_no_flow(string? authenticationResults)
+    {
+        var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Imap);
+        var flow = await _kit.SaveFlowAsync("Gate", new MailTriggerFilter("vendor.test", null));
+
+        await _kit.TrustAsync("friend@vendor.test");
+        await _kit.SyncAsync();
+        mailbox.ProviderAuthservId = null;
+        mailbox.AuthenticationResults = authenticationResults;
+        mailbox.Add("Hello", "friend@vendor.test", "x", DateTimeOffset.UtcNow);
+        await _kit.SyncAsync();
+
+        await AssertStartedNothingAsync(connection.Id, flow);
     }
 
     [Fact]
@@ -145,6 +200,7 @@ public sealed class MailTriggerTests(PowerLoomHost host) : IAsyncLifetime
             await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().Database.ExecuteSqlAsync($"update flow set trigger_filter = {shape}::jsonb where id = {broken}");
         }
 
+        await _kit.TrustAsync("monitor@vendor.test");
         await _kit.SyncAsync();
         mailbox.Add("Disk alert", "monitor@vendor.test", "full", DateTimeOffset.UtcNow);
         await _kit.SyncAsync();
@@ -159,6 +215,7 @@ public sealed class MailTriggerTests(PowerLoomHost host) : IAsyncLifetime
         var (_, mailbox) = await _kit.ConnectAsync(MailboxKinds.Gmail);
         var flow = await _kit.SaveFlowAsync("Two mails", new MailTriggerFilter(null, "ticket"));
 
+        await _kit.TrustAsync("a@vendor.test", "b@vendor.test");
         await _kit.SyncAsync();
         mailbox.Add("Ticket 1", "a@vendor.test", "one", DateTimeOffset.UtcNow);
         mailbox.Add("Ticket 2", "b@vendor.test", "two", DateTimeOffset.UtcNow);
@@ -177,6 +234,7 @@ public sealed class MailTriggerTests(PowerLoomHost host) : IAsyncLifetime
         var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Imap);
 
         await _kit.SaveFlowAsync("Keeps", new MailTriggerFilter(null, "keep me"));
+        await _kit.TrustAsync("a@vendor.test");
         await _kit.SyncAsync();
         mailbox.Add("keep me please", "a@vendor.test", "x", DateTimeOffset.UtcNow);
         mailbox.Add("something else", "a@vendor.test", "y", DateTimeOffset.UtcNow);
@@ -185,6 +243,15 @@ public sealed class MailTriggerTests(PowerLoomHost host) : IAsyncLifetime
         var rows = await _kit.MessagesAsync(connection.Id);
 
         Assert.Equal([true, false], rows.OrderBy(row => row.Subject == "keep me please" ? 0 : 1).Select(row => row.Eml is not null));
+    }
+
+    private async Task AssertStartedNothingAsync(string mailboxId, string flow)
+    {
+        var row = Assert.Single(await _kit.MessagesAsync(mailboxId));
+
+        Assert.Empty(await _kit.ExecutionsAsync(flow));
+        Assert.Empty(await _kit.EventsAsync());
+        Assert.Equal((MailStatuses.Handled, null, null), (row.Status, row.Eml, row.Error));
     }
 
     private async Task<int[]> CountsAsync(params string[] flows)

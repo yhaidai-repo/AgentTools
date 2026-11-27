@@ -7254,6 +7254,118 @@
         }
       }
     },
+    "/api/mail/trusted": {
+      "get": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Trusted.TrustedAddressesEndpoints"
+        ],
+        "summary": "GET_api_mail_trusted",
+        "description": "GET_api_mail_trusted",
+        "operationId": "GET_api_mail_trusted",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustedAddressesSummary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Trusted.TrustedAddressesEndpoints"
+        ],
+        "summary": "PUT_api_mail_trusted",
+        "description": "PUT_api_mail_trusted",
+        "operationId": "PUT_api_mail_trusted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTrustedAddressesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustedAddressesSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mail/senders": {
+      "get": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Senders.MailSendersEndpoints"
+        ],
+        "summary": "GET_api_mail_senders",
+        "description": "GET_api_mail_senders",
+        "operationId": "GET_api_mail_senders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSendersSummary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/mail/default": {
+      "put": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Senders.MailSendersEndpoints"
+        ],
+        "summary": "PUT_api_mail_default",
+        "description": "PUT_api_mail_default",
+        "operationId": "PUT_api_mail_default",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMailDefaultRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSendersSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/mail": {
       "get": {
         "tags": [
@@ -10691,6 +10803,62 @@
           }
         }
       },
+      "MailSenderRow": {
+        "required": [
+          "vault",
+          "mailboxId",
+          "name",
+          "kind",
+          "account"
+        ],
+        "type": "object",
+        "properties": {
+          "vault": {
+            "type": "string"
+          },
+          "mailboxId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "account": {
+            "type": "string"
+          }
+        }
+      },
+      "MailSendersSummary": {
+        "required": [
+          "default",
+          "needsChoice",
+          "senders"
+        ],
+        "type": "object",
+        "properties": {
+          "default": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MailSenderRow"
+              }
+            ]
+          },
+          "needsChoice": {
+            "type": "boolean"
+          },
+          "senders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailSenderRow"
+            }
+          }
+        }
+      },
       "MailSummary": {
         "required": [
           "oAuth",
@@ -12910,6 +13078,23 @@
           }
         }
       },
+      "SaveTrustedAddressesRequest": {
+        "required": [
+          "addresses"
+        ],
+        "type": "object",
+        "properties": {
+          "addresses": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "SaveUserNotesRequest": {
         "required": [
           "text",
@@ -13385,6 +13570,27 @@
               "integer"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "SetMailDefaultRequest": {
+        "required": [
+          "vault",
+          "mailboxId"
+        ],
+        "type": "object",
+        "properties": {
+          "vault": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mailboxId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -14516,6 +14722,27 @@
           }
         }
       },
+      "TrustedAddressesSummary": {
+        "required": [
+          "addresses",
+          "reportAddress"
+        ],
+        "type": "object",
+        "properties": {
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reportAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "UncheckFactRequest": {
         "required": [
           "path",
@@ -14989,6 +15216,12 @@
     },
     {
       "name": "PowerLoom.GoogleDriveIntegration.Features.Connection.GoogleDriveEndpoints"
+    },
+    {
+      "name": "PowerLoom.MailIntegration.Features.Trusted.TrustedAddressesEndpoints"
+    },
+    {
+      "name": "PowerLoom.MailIntegration.Features.Senders.MailSendersEndpoints"
     },
     {
       "name": "PowerLoom.MailIntegration.Features.Connection.MailEndpoints"

@@ -6,6 +6,7 @@ using PowerLoom.MailIntegration;
 using PowerLoom.MailIntegration.Client;
 using PowerLoom.MailIntegration.Features.Connection;
 using PowerLoom.MailIntegration.Features.Sync;
+using PowerLoom.MailIntegration.Features.Trusted;
 using PowerLoom.MailIntegration.Settings;
 using PowerLoom.Persistence;
 
@@ -33,6 +34,7 @@ public sealed class MailSyncTests(PowerLoomHost host) : IAsyncLifetime
         var (connection, mailbox) = await _kit.ConnectAsync(kind);
         var flow = await _kit.SaveFlowAsync($"First run {kind}", new MailTriggerFilter(null, "invoice"));
 
+        await _kit.TrustAsync("billing@vendor.test");
         mailbox.Add("Invoice from yesterday", "billing@vendor.test", "old", DateTimeOffset.UtcNow.AddMinutes(-10));
         await _kit.SyncAsync();
 
@@ -59,6 +61,7 @@ public sealed class MailSyncTests(PowerLoomHost host) : IAsyncLifetime
         var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Imap);
         var flow = await _kit.SaveFlowAsync("Once", new MailTriggerFilter(null, "report"));
 
+        await _kit.TrustAsync("ops@vendor.test");
         await _kit.SyncAsync();
         mailbox.Add("Monthly report", "ops@vendor.test", "numbers", DateTimeOffset.UtcNow);
         await _kit.SyncAsync();
@@ -341,7 +344,7 @@ public sealed class MailSyncTests(PowerLoomHost host) : IAsyncLifetime
 
         using var scope = host.Host.Services.CreateScope();
         var services = scope.ServiceProvider;
-        var handling = new MailHandling(services.GetRequiredService<MailLedger>(), services.GetRequiredService<PowerLoom.Features.Flows.SyncTriggerPublisher>(), counting, NullLogger<MailHandling>.Instance);
+        var handling = new MailHandling(services.GetRequiredService<MailLedger>(), services.GetRequiredService<PowerLoom.Features.Flows.SyncTriggerPublisher>(), counting, services.GetRequiredService<TrustedAddresses>(), NullLogger<MailHandling>.Instance);
         var boxSync = new MailboxSync(services.GetRequiredService<IMailboxReaders>(), services.GetRequiredService<MailLedger>(), handling, Options.Create(new MailOptions()), NullLogger<MailboxSync>.Instance);
         var sync = new MailSync(services.GetRequiredService<MailSettingsStore>(), services.GetRequiredService<MailStateStore>(), services.GetRequiredService<PowerLoom.Features.ImportSources.ImportSettingsStore>(), services.GetRequiredService<MailTriggerFlows>(), boxSync, services.GetRequiredService<MailLedger>(), counting, Options.Create(new MailOptions()), TimeProvider.System, NullLogger<MailSync>.Instance);
 
@@ -373,7 +376,7 @@ public sealed class MailSyncTests(PowerLoomHost host) : IAsyncLifetime
 
         using var scope = host.Host.Services.CreateScope();
         var services = scope.ServiceProvider;
-        var handling = new MailHandling(services.GetRequiredService<MailLedger>(), services.GetRequiredService<PowerLoom.Features.Flows.SyncTriggerPublisher>(), counting, NullLogger<MailHandling>.Instance);
+        var handling = new MailHandling(services.GetRequiredService<MailLedger>(), services.GetRequiredService<PowerLoom.Features.Flows.SyncTriggerPublisher>(), counting, services.GetRequiredService<TrustedAddresses>(), NullLogger<MailHandling>.Instance);
         var sync = new MailboxSync(services.GetRequiredService<IMailboxReaders>(), services.GetRequiredService<MailLedger>(), handling, Options.Create(new MailOptions { RunDeadlineSeconds = 1, MailTimeoutSeconds = 60 }), NullLogger<MailboxSync>.Instance);
         var state = (await _kit.StateAsync(connection.Id))!;
 

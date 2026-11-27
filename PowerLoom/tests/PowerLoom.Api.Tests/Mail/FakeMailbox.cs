@@ -1,3 +1,4 @@
+using MimeKit;
 using PowerLoom.MailIntegration.Client;
 using PowerLoom.MailIntegration.Client.Models;
 using PowerLoom.MailIntegration.Settings;
@@ -23,6 +24,10 @@ public sealed class FakeMailbox(string kind) : IMailboxReader
 
     // The Authentication-Results header the next added mails carry.
     public string? AuthenticationResults { get; set; }
+
+    // While no AuthenticationResults is set: the authserv-id under which the mailbox's provider vouches for each added mail's From domain
+    // (DMARC and DKIM pass); null = the mails carry no Authentication-Results header.
+    public string? ProviderAuthservId { get; set; }
 
     // Subjects whose fetch fails.
     public HashSet<string> FailingSubjects { get; } = [];
@@ -53,9 +58,16 @@ public sealed class FakeMailbox(string kind) : IMailboxReader
         };
         var mail = new MailRef(id, $"fetch-{number}", received, ReportedSizes.TryGetValue(subject, out var size) ? size : null);
 
-        _mails.Add((mail, TestEml.Build(subject, from, text, html, AuthenticationResults, attachments)));
+        _mails.Add((mail, TestEml.Build(subject, from, text, html, AuthenticationResults ?? ProviderPassFor(from), attachments)));
 
         return mail;
+    }
+
+    private string? ProviderPassFor(string from)
+    {
+        var domain = MailboxAddress.Parse(from).Domain;
+
+        return ProviderAuthservId is null ? null : $"{ProviderAuthservId}; dkim=pass header.d={domain}; spf=pass smtp.mailfrom={domain}; dmarc=pass header.from={domain}";
     }
 
     public byte[] EmlOf(MailRef mail) => _mails.Single(entry => entry.Ref.MessageId == mail.MessageId).Eml;

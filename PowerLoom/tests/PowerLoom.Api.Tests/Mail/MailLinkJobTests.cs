@@ -118,6 +118,7 @@ public sealed class MailLinkJobTests(PowerLoomHost host) : IAsyncLifetime
         if (listIsEmpty)
             await _kit.ChangeMailboxAsync(connection.Id, entry => entry.LinkJobSubjects = []);
 
+        await _kit.TrustAsync("pat@vendor.test");
         await _kit.SyncAsync();
         mailbox.Add(subject + " link", "pat@vendor.test", "text", DateTimeOffset.UtcNow, $"""<a href="https://dev.azure.com/org/proj/_workitems/edit/{LinkedPbi}">PBI</a>""");
         await _kit.SyncAsync();

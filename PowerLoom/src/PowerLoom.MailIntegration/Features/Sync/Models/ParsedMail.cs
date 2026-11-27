@@ -7,12 +7,8 @@ namespace PowerLoom.MailIntegration.Features.Sync.Models;
 // (DmarcVerdict). The From address can be forged; the verdict is the only evidence there is, and it is only as good as the receiving server.
 public sealed record ParsedMail(string Subject, string From, string? Html, string? Text, string Dmarc)
 {
-    public static ParsedMail Of(byte[] eml, MailboxConnection mailbox)
+    public static ParsedMail Of(MimeMessage message, MailboxConnection mailbox)
     {
-        using var stream = new MemoryStream(eml);
-
-        var message = MimeMessage.Load(stream);
-
         return new ParsedMail(message.Subject?.Trim() ?? "", message.From.Mailboxes.FirstOrDefault()?.Address ?? "", NullIfBlank(message.HtmlBody), NullIfBlank(message.TextBody), DmarcVerdict.Of(message, mailbox));
     }
 

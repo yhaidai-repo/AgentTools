@@ -3128,6 +3128,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mail/trusted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET_api_mail_trusted
+         * @description GET_api_mail_trusted
+         */
+        get: operations["GET_api_mail_trusted"];
+        /**
+         * PUT_api_mail_trusted
+         * @description PUT_api_mail_trusted
+         */
+        put: operations["PUT_api_mail_trusted"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mail/senders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET_api_mail_senders
+         * @description GET_api_mail_senders
+         */
+        get: operations["GET_api_mail_senders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mail/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * PUT_api_mail_default
+         * @description PUT_api_mail_default
+         */
+        put: operations["PUT_api_mail_default"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/mail": {
         parameters: {
             query?: never;
@@ -4021,6 +4085,18 @@ export interface components {
             hasMicrosoftSecret: boolean;
             microsoftTenant: string;
         };
+        MailSenderRow: {
+            vault: string;
+            mailboxId: string;
+            name: string;
+            kind: string;
+            account: string;
+        };
+        MailSendersSummary: {
+            default: null | components["schemas"]["MailSenderRow"];
+            needsChoice: boolean;
+            senders: components["schemas"]["MailSenderRow"][];
+        };
         MailSummary: {
             oAuth: components["schemas"]["MailOAuthSummary"];
             mailboxes: components["schemas"]["MailboxSummary"][];
@@ -4551,6 +4627,9 @@ export interface components {
             agentId: null | string;
             calls: null | components["schemas"]["ToolCallEntry"][];
         };
+        SaveTrustedAddressesRequest: {
+            addresses: null | string[];
+        };
         SaveUserNotesRequest: {
             text: string;
             loadedText: string;
@@ -4668,6 +4747,10 @@ export interface components {
         SetHostPortRequest: {
             /** Format: int32 */
             hostPort: null | number;
+        };
+        SetMailDefaultRequest: {
+            vault: null | string;
+            mailboxId: null | string;
         };
         SetTaskPriorityRequest: {
             /** Format: int32 */
@@ -4954,6 +5037,10 @@ export interface components {
         };
         TrashPathRequest: {
             path: string;
+        };
+        TrustedAddressesSummary: {
+            addresses: string[];
+            reportAddress: null | string;
         };
         UncheckFactRequest: {
             path: string;
@@ -9983,6 +10070,108 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GET_api_mail_trusted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustedAddressesSummary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PUT_api_mail_trusted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTrustedAddressesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustedAddressesSummary"];
+                };
+            };
+        };
+    };
+    GET_api_mail_senders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSendersSummary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PUT_api_mail_default: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMailDefaultRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSendersSummary"];
                 };
             };
         };

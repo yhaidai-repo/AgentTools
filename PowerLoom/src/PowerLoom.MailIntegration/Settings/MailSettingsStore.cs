@@ -17,6 +17,18 @@ public sealed class MailSettingsStore(PowerLoomDbContext db)
 
     public async Task<MailSettings> ReadAsync(string vault, CancellationToken cancellation) => await VaultSettings.ReadAsync<MailSettings>(db, vault, StoredKey, cancellation) ?? new MailSettings();
 
+    // The mail settings of every vault that has some and wasn't removed, by vault name, in one query.
+    public async Task<List<VaultMailSettings>> OfAllVaultsAsync(CancellationToken cancellation)
+    {
+        var rows = await db.Vaults.AsNoTracking()
+            .Where(vault => vault.RemovedAt == null)
+            .Join(db.Configs.AsNoTracking(), vault => "vault:" + vault.Name + ":" + StoredKey, config => config.Key, (vault, config) => new { vault.Name, config.Value })
+            .OrderBy(row => row.Name)
+            .ToListAsync(cancellation);
+
+        return rows.Select(row => new VaultMailSettings(row.Name, JsonSerializer.Deserialize<MailSettings>(row.Value, Json) ?? new MailSettings())).ToList();
+    }
+
     /// <summary>Applies <paramref name="change"/> to the current settings; it says whether they were changed (<c>Save</c>). Runs again on a concurrent change.</summary>
     public async Task<T> UpdateAsync<T>(string vault, Func<MailSettings, (T Result, bool Save)> change, CancellationToken cancellation)
     {

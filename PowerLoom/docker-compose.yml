@@ -496,6 +496,7 @@ services:
       Backlog__Root: /vault  # PowerLoom's backlog vault: the chat notes are written here
       Import__InboxRoot: /import-inbox  # the meetings import's files (tools/audio-capture)
       Mail__PublicBaseUrl: ${MAIL_PUBLIC_BASE_URL:-}  # where the browser reaches this API; the OAuth redirect URI of the Gmail and Microsoft 365 sign-in is this + /api/mail/oauth/callback (docs/mail-sync.md)
+      ProblemReports__Address: ${PROBLEM_REPORT_ADDRESS:-}  # problem reports go only here; always a trusted mail address
       Confluence__Email: ${CONFLUENCE_EMAIL:-}  # the fallback account of a vault with no Confluence settings of its own (they are per vault)
       Confluence__ApiToken: ${CONFLUENCE_API_TOKEN:-}
       Confluence__Site: ${CONFLUENCE_SITE:-}

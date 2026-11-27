@@ -5,18 +5,24 @@ using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.Contracts;
 using PowerLoom.Features.Flows.Models;
 using PowerLoom.MailIntegration.Features.Sync;
+using PowerLoom.MailIntegration.Features.Trusted;
+using PowerLoom.MailIntegration.Features.Trusted.Models;
 using PowerLoom.MailIntegration.Settings;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
+using PowerLoom.Persistence.Settings;
 using Wolverine.Tracking;
 
 namespace PowerLoom.Api.Tests.Mail;
 
 // What the mail tests share: the vault's mailboxes (fake ones), flows with the New mail trigger, a tracked mail sync run, and a clean-up
-// that leaves the test vault as it was.
+// that leaves the test vault as it was. The fake mailboxes' provider verifies every sender's domain unless a test says otherwise, so a
+// New mail flow fires once its sender is trusted (TrustAsync).
 internal sealed class MailTestKit(PowerLoomHost host)
 {
     public const string Agent = "mail-planner";
+
+    public const string ImapAuthservId = "imap.test";
 
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
@@ -39,13 +45,33 @@ internal sealed class MailTestKit(PowerLoomHost host)
         using var scope = host.Host.Services.CreateScope();
         var store = scope.ServiceProvider.GetRequiredService<MailSettingsStore>();
         var settings = await store.ReadAsync(PowerLoomHost.Vault, CancellationToken.None);
-        var connection = new MailboxConnection { Id = $"mbx-{Guid.NewGuid():N}"[..12], Name = name ?? $"{kind} box", Kind = kind, Folder = folder ?? "", Account = "me@mailbox.test", RefreshToken = "refresh", ImapHost = "imap.test", ImapUser = "me", ImapPassword = "app-password" };
+        var connection = new MailboxConnection { Id = $"mbx-{Guid.NewGuid():N}"[..12], Name = name ?? $"{kind} box", Kind = kind, Folder = folder ?? "", Account = "me@mailbox.test", RefreshToken = "refresh", ImapHost = "imap.test", ImapUser = "me", ImapPassword = "app-password", DmarcAuthservId = ImapAuthservId };
 
         settings.Mailboxes.Add(connection);
         await store.SaveAsync(PowerLoomHost.Vault, settings, CancellationToken.None);
         _mailboxes.Add(connection.Id);
 
-        return (connection, Readers.MailboxOf(connection));
+        var mailbox = Readers.MailboxOf(connection);
+
+        mailbox.ProviderAuthservId = AuthservIdOf(kind);
+
+        return (connection, mailbox);
+    }
+
+    // The authserv-id each kind's provider writes into its Authentication-Results header (MailProviders.TrustsAuthservId).
+    private static string AuthservIdOf(string kind) => kind switch
+    {
+        MailboxKinds.Gmail => "mx.google.com",
+        MailboxKinds.Microsoft365 => "mail.protection.outlook.com",
+        _ => ImapAuthservId,
+    };
+
+    // The senders a New mail flow may fire for (every flow fires only for a trusted sender).
+    public async Task TrustAsync(params string[] senders)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        await scope.ServiceProvider.GetRequiredService<TrustedAddresses>().SaveAsync(new SaveTrustedAddressesRequest(senders), CancellationToken.None);
     }
 
     public async Task<string> SaveFlowAsync(string name, MailTriggerFilter? filter)
@@ -135,6 +161,7 @@ internal sealed class MailTestKit(PowerLoomHost host)
         await db.Flows.Where(flow => _flows.Contains(flow.Id)).ExecuteDeleteAsync();
         await db.MailMessages.Where(row => _mailboxes.Contains(row.MailboxId)).ExecuteDeleteAsync();
         await scope.ServiceProvider.GetRequiredService<MailSettingsStore>().SaveAsync(PowerLoomHost.Vault, new MailSettings(), CancellationToken.None);
+        await GlobalSettings.DeleteAsync(db, TrustedAddressesSetting.Key, CancellationToken.None);
 
         foreach (var mailbox in _mailboxes)
         {

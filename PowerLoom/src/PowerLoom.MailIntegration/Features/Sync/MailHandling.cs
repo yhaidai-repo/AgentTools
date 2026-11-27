@@ -1,9 +1,11 @@
+using MimeKit;
 using PowerLoom.Contracts;
 using PowerLoom.Contracts.Imports;
 using PowerLoom.Features.Flows;
 using PowerLoom.MailIntegration.Client;
 using PowerLoom.MailIntegration.Client.Models;
 using PowerLoom.MailIntegration.Features.Sync.Models;
+using PowerLoom.MailIntegration.Features.Trusted;
 using PowerLoom.MailIntegration.Settings;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
@@ -14,12 +16,13 @@ namespace PowerLoom.MailIntegration.Features.Sync;
 // half-handled mail repeats nothing:
 //   1. the mail is fetched (up to the size cap; a mail over it is set aside, not failed);
 //   2. the New mail events: one per matching flow, de-duplicated by mailbox, message id and flow (the event's subject key), with the mail
-//      kept for the flow's task (`mail_message.eml`) before the event goes out;
+//      kept for the flow's task (`mail_message.eml`) before the event goes out; only for a trusted sender the mailbox's provider verified
+//      (TrustedAddresses.CheckInboundAsync), else the mail is handled like one no flow matched;
 //   3. the link job, only for a mail whose subject the mailbox lists (LinkJobSubjects) and that may name a work item: ADO work item links
 //      in the mail sync those PBIs and raise New PBI (IMailLinkJob). The New mail filters of the flows are separate from it.
 // The expected failures (the mailbox refusing the fetch, the link job failing in a way a retry can fix) come back as a problem; ADO not
 // being configured is not a failure. Unexpected exceptions are the caller's to record.
-public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher triggers, IMailLinkJob linkJob, ILogger<MailHandling> logger)
+public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher triggers, IMailLinkJob linkJob, TrustedAddresses trusted, ILogger<MailHandling> logger)
 {
     private const string ImportSource = "mail";
 
@@ -46,10 +49,11 @@ public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher trigger
 
     private async Task<Outcome<bool>> HandleFetchedAsync(string vault, MailboxConnection mailbox, MailRef mail, MailMessage row, byte[] eml, IReadOnlyList<MailTriggerFlow> flows, CancellationToken cancellation)
     {
-        var parsed = ParsedMail.Of(eml, mailbox);
+        var message = MessageOf(eml);
+        var parsed = ParsedMail.Of(message, mailbox);
 
         await ledger.DescribeAsync(row, parsed, cancellation);
-        await RaiseEventsAsync(vault, mailbox, mail, parsed, row, eml, flows, cancellation);
+        await RaiseEventsAsync(vault, mailbox, mail, message, parsed, row, eml, flows, cancellation);
 
         var linked = await RunLinkJobAsync(vault, mailbox, mail, parsed, cancellation);
 
@@ -86,11 +90,21 @@ public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher trigger
         }
     }
 
-    private async Task RaiseEventsAsync(string vault, MailboxConnection mailbox, MailRef mail, ParsedMail parsed, MailMessage row, byte[] eml, IReadOnlyList<MailTriggerFlow> flows, CancellationToken cancellation)
+    private static MimeMessage MessageOf(byte[] eml)
+    {
+        using var stream = new MemoryStream(eml);
+
+        return MimeMessage.Load(stream);
+    }
+
+    private async Task RaiseEventsAsync(string vault, MailboxConnection mailbox, MailRef mail, MimeMessage message, ParsedMail parsed, MailMessage row, byte[] eml, IReadOnlyList<MailTriggerFlow> flows, CancellationToken cancellation)
     {
         var matching = MailTriggerFlows.Matching(flows, mailbox.Id, parsed);
 
         if (matching.Count == 0)
+            return;
+
+        if (!await SenderIsTrustedAsync(vault, mailbox, mail, message, cancellation))
             return;
 
         await ledger.KeepCopyAsync(row, eml, cancellation);
@@ -100,6 +114,17 @@ public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher trigger
 
         logger.LogInformation("mail {MessageId} in {Mailbox}: {Matched} flow(s) match, {Published} event(s) published", mail.MessageId, mailbox.Name, matching.Count, published.Count);
         logger.LogDebug("mail {MessageId} is about {Subject}", mail.MessageId, parsed.Subject);
+    }
+
+    // Every New mail flow fires only for a trusted sender the mailbox's provider verified (user decision 2026-11-28), whatever its filter.
+    private async Task<bool> SenderIsTrustedAsync(string vault, MailboxConnection mailbox, MailRef mail, MimeMessage message, CancellationToken cancellation)
+    {
+        var trust = await trusted.CheckInboundAsync(message, mailbox, cancellation);
+
+        if (!trust.Trusted)
+            logger.LogInformation("mail {MessageId} in {Mailbox} of {Vault} starts no flow: {Reason}", mail.MessageId, mailbox.Name, vault, trust.Reason);
+
+        return trust.Trusted;
     }
 
     private static SyncTriggerRaised EventOf(string vault, MailboxConnection mailbox, MailRef mail, ParsedMail parsed, MailTriggerFlow flow)
