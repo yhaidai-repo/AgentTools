@@ -69,7 +69,7 @@ describe("the built-ins a user action may invoke", () => {
   });
 
   it("refuses what changes settings or security controls, starts unwatched work, or clears the vault", () => {
-    const controls = ["browser.saveSettings", "sandbox.saveSettings", "sandbox.savePackageFeed", "sandbox.removePackageFeed", "sensitive.saveSettings", "fact.saveSettings", "repo.enable", "repo.addLocal", "repo.remove", "repo.saveCommands", "review.addLocal"];
+    const controls = ["browser.saveSettings", "sandbox.saveSettings", "sandbox.savePackageFeed", "sandbox.removePackageFeed", "sensitive.saveSettings", "fact.saveSettings", "workHours.saveSettings", "repo.enable", "repo.addLocal", "repo.remove", "repo.saveCommands", "review.addLocal"];
     const work = ["task.create", "schedule.save", "flow.save", "pbi.sync", "pbi.importNow", "pullRequests.sync", "vault.capture", "review.add"];
     const rules = ["codeRules.add", "codeRules.update", "codeRules.retire", "codeRules.promote"];
 
