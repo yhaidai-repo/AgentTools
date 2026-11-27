@@ -520,3 +520,6 @@ export type { WorkScheduleRequest } from "./models/WorkScheduleRequest";
 export type { WorkScheduleSaveRequest } from "./models/WorkScheduleSaveRequest";
 export type { WorkScheduleSlot } from "./models/WorkScheduleSlot";
 export type { WorkScheduleSlotKind } from "./models/WorkScheduleSlotKind";
+export { readPbiPlan, readTaskPlan } from "./savedSchedule/itemPlan";
+export type { ItemPlan } from "./models/ItemPlan";
+export type { PlannedDates } from "./models/PlannedDates";

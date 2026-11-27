@@ -23,6 +23,7 @@ import { HandoffSection } from "./HandoffSection";
 import { StepView } from "./HumanTaskContent";
 import { ItemContent } from "./ItemContent";
 import { ItemHeader } from "./ItemHeader";
+import { PlannedDatesSection } from "./PlannedDatesSection";
 import { TaskEstimateSection } from "./TaskEstimateSection";
 import { TaskNotesForm } from "./TaskNotesForm";
 import { TaskPriorityForm } from "./TaskPriorityForm";
@@ -61,6 +62,7 @@ export function ItemView({ page, chosen, hrefs, actions, parts, loadResult }: It
       <TaskFiles detail={detail} hrefs={hrefs} parts={parts} action={actions.attach} />
       <AgentResult item={item} />
       <TaskEstimateSection estimate={detail.estimate} />
+      <PlannedDatesSection plan={page.planned} />
       <DocsResult detail={detail} hrefs={hrefs} />
       <TaskResultSets page={page} chosen={chosen} hrefs={hrefs} loadResult={loadResult} />
       {parts.recordings}

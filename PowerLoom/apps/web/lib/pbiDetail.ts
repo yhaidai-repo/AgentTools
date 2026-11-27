@@ -1,5 +1,5 @@
 import { agentRun, attachment, design, localItem, refinement, vaultCapture, workItem } from "@powerloom/db";
-import { ATTACHMENT_SUMMARY_COLUMNS, flowExecutionIds, latestPbiEstimate, latestPlan, loadItemDetail as loadItemDetailOf, loadItemPage as loadItemPageOf, pbiRepoEntries, readBug, readChildItems } from "@powerloom/core";
+import { ATTACHMENT_SUMMARY_COLUMNS, flowExecutionIds, latestPbiEstimate, latestPlan, loadItemDetail as loadItemDetailOf, loadItemPage as loadItemPageOf, pbiRepoEntries, readBug, readChildItems, readPbiPlan } from "@powerloom/core";
 import { and, desc, eq, getTableColumns, ne } from "drizzle-orm";
 import { loadRunTotals } from "./agentTotals";
 import { getDb } from "./db";
@@ -21,12 +21,13 @@ export async function loadPbiDetail(adoId: number) {
   const [latestDesign] = await db.select().from(design).where(eq(design.pbiId, adoId)).orderBy(desc(design.version)).limit(1);
   const plan = await latestPlan(db, adoId);
   const estimate = await latestPbiEstimate(db, adoId);
+  const planned = await readPbiPlan(db, pbi.vault, adoId);
   const drafts = await db.select().from(vaultCapture).where(eq(vaultCapture.pbiId, adoId)).orderBy(vaultCapture.id);
   const repos = await pbiRepoEntries(db, adoId);
   const relations = await loadRelations(adoId, pbi.parentId);
   const usage = await loadRunTotals(runs);
 
-  return { pbi, items, attachments, runs, usage, drafts, repos, refinement: latestRefinement ?? null, plan, design: latestDesign ?? null, estimate, ...relations };
+  return { pbi, items, attachments, runs, usage, drafts, repos, refinement: latestRefinement ?? null, plan, design: latestDesign ?? null, estimate, planned, ...relations };
 }
 
 // Where the PBI sits (user decision 2026-10-09): its parent and bug record when it is a child, its child items.

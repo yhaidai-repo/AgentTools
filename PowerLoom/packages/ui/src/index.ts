@@ -183,3 +183,4 @@ export { TaskNotesForm } from "./tasks/TaskNotesForm";
 export { TaskListView } from "./tasks/TaskListView";
 export { TaskSelectionForm } from "./tasks/TaskSelectionForm";
 export { TaskTable } from "./tasks/TaskTable";
+export { PlannedDates } from "./schedule/PlannedDates";
