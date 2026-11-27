@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { getFrameworkCommand, type CommandContext } from "@powerloom/core";
-import { createCommandTool } from "./commandTool";
+import { getFrameworkAction, type ActionContext } from "@powerloom/core";
+import { createActionTool } from "./actionTool";
 
 // loadPromptVersions' query: select().from().where().orderBy() resolves to the saved versions.
 function dbWith(rows: { version: number; text: string; createdAt: Date }[]) {
@@ -15,8 +15,8 @@ describe("agent_framework as a chat tool", () => {
     const context = {
       db: dbWith([{ version: 2, text: "## Ours v2", createdAt: new Date("2026-10-25T10:00:00Z") }]),
       agents: { getGlobal: async () => ({ paused: false, pausedUntil: null, dailyBudgetUsd: 10, framework: "## Ours v2", frameworkVersion: 2 }) },
-    } as unknown as CommandContext;
-    const tool = createCommandTool("agent_framework", getFrameworkCommand, context);
+    } as unknown as ActionContext;
+    const tool = createActionTool("agent_framework", getFrameworkAction, context);
 
     const result = await tool.handler({});
     const shown = JSON.parse(result.text);

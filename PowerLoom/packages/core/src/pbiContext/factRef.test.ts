@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { PowerLoomDb } from "@powerloom/db";
-import { readRefCommand } from "../commands/readRefCommand";
-import type { CommandContext } from "../models/CommandContext";
+import { readRefAction } from "../actions/readRefAction";
+import type { ActionContext } from "../models/ActionContext";
 import { factsBlock } from "./factsBlock";
 import { readRef } from "./readRef";
 import { parseRef } from "./refParser";
@@ -111,8 +111,8 @@ describe("the FACT reference", () => {
 
   it("is read by ref.read inside the vault of the session", async () => {
     await withVaults(async (db) => {
-      const inSession = await readRefCommand.run({ db, backlogMount: "", sessionVault: "work" } as CommandContext, { ref: "pos/FACT-12" });
-      const outsideSession = await readRefCommand.run({ db, backlogMount: "", sessionVault: "other" } as CommandContext, { ref: "pos/FACT-12" });
+      const inSession = await readRefAction.run({ db, backlogMount: "", sessionVault: "work" } as ActionContext, { ref: "pos/FACT-12" });
+      const outsideSession = await readRefAction.run({ db, backlogMount: "", sessionVault: "other" } as ActionContext, { ref: "pos/FACT-12" });
 
       assert.equal(inSession.ok, true);
       assert.deepEqual(inSession.ok ? [inSession.value.file, inSession.value.text.split("\n")[0]] : [], [null, "# FACT-012 (pos): Orders are archived after 30 days"]);

@@ -3,9 +3,9 @@
 import type { AgentDefinition, AgentOptionValue } from "@agenttools/config";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createAgentCommand, createSkillCommand, deleteAgentCommand, newAgentTemplate, prepareAgentCreation, prepareAgentUpdate, providerOfModel, updateAgentCommand, type UpdateAgentInput } from "@powerloom/core";
+import { createAgentAction, createSkillAction, deleteAgentAction, newAgentTemplate, prepareAgentCreation, prepareAgentUpdate, providerOfModel, updateAgentAction, type UpdateAgentInput } from "@powerloom/core";
 import { getAgentConfig } from "@/lib/agentConfig";
-import { runWebCommand } from "@/lib/commandContext";
+import { runWebAction } from "@/lib/actionContext";
 import type { ActionResult } from "@/models/ActionResult";
 
 // The Config page's save runs agent.update (the command a chat uses too): the whole form, prompt versioning and
@@ -21,7 +21,7 @@ export async function saveAgentAction(_previous: ActionResult | null, form: Form
   const input = updateInputFromForm(form, current);
   const skillName = text(form, "newSkillName");
   input.skills = [...new Set([...(input.skills ?? []), ...(skillName ? [skillName] : [])])];
-  const checked = await runWebCommand({ ...updateAgentCommand, run: (context, parsed) => prepareAgentUpdate(context, parsed, skillName) }, input);
+  const checked = await runWebAction({ ...updateAgentAction, run: (context, parsed) => prepareAgentUpdate(context, parsed, skillName) }, input);
   if (!checked.ok) return { ok: false, message: checked.error };
 
   const skill = await createNewSkill(form);
@@ -31,7 +31,7 @@ export async function saveAgentAction(_previous: ActionResult | null, form: Form
   }
 
   let saved;
-  try { saved = await runWebCommand(updateAgentCommand, input); }
+  try { saved = await runWebAction(updateAgentAction, input); }
   catch (error) { return saveRefusal(error instanceof Error ? error.message : String(error), skill); }
 
   if (!saved.ok) {
@@ -47,7 +47,7 @@ export async function saveAgentAction(_previous: ActionResult | null, form: Form
 // The colour picker on the agent's page saves at once, apart from the form: only the colour changes (agent.update), and
 // null is Auto, the colour of its position in the list.
 export async function saveAgentColorAction(agentId: string, color: string | null): Promise<ActionResult> {
-  const saved = await runWebCommand(updateAgentCommand, { id: agentId, color });
+  const saved = await runWebAction(updateAgentAction, { id: agentId, color });
 
   if (!saved.ok) {
     return { ok: false, message: saved.error };
@@ -61,7 +61,7 @@ export async function saveAgentColorAction(agentId: string, color: string | null
 
 // A new agent (user decision 2026-10-23; the Config form itself since 2026-10-24): the whole form on the template's
 // defaults, a skill written with it, through agent.create. It runs on the generic executor.
-export async function createAgentAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+export async function createAgentServerAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const template = await newAgentTemplate(getAgentConfig(), text(form, "id"));
   const agent = readAgentForm(form, template);
   const skillName = text(form, "newSkillName");
@@ -83,12 +83,12 @@ export async function createAgentAction(_previous: ActionResult | null, form: Fo
     enabled: agent.enabled,
     options: numberOptions(agent),
   };
-  const checked = await runWebCommand({ ...createAgentCommand, run: (context, parsed) => prepareAgentCreation(context, parsed, skillName) }, input);
+  const checked = await runWebAction({ ...createAgentAction, run: (context, parsed) => prepareAgentCreation(context, parsed, skillName) }, input);
   if (!checked.ok) return { ok: false, message: checked.error };
   const skill = await createNewSkill(form);
   if (skill && !skill.ok) return skill;
   let created;
-  try { created = await runWebCommand(createAgentCommand, input); }
+  try { created = await runWebAction(createAgentAction, input); }
   catch (error) { return saveRefusal(error instanceof Error ? error.message : String(error), skill); }
 
   if (!created.ok) {
@@ -107,7 +107,7 @@ async function createNewSkill(form: FormData): Promise<ActionResult | null> {
     return null;
   }
 
-  const created = await runWebCommand(createSkillCommand, {
+  const created = await runWebAction(createSkillAction, {
     name,
     description: text(form, "newSkillDescription") || `Skill of the agent ${text(form, "id")}.`,
     body: text(form, "newSkillContent"),
@@ -121,8 +121,8 @@ function saveRefusal(message: string, skill: ActionResult | null): ActionResult 
   return { ok: false, message: `${message}${skill?.ok ? ` Skill ${skill.message} is saved; retrying will reuse it if unchanged.` : ""}` };
 }
 
-export async function deleteAgentAction(id: string): Promise<ActionResult> {
-  const deleted = await runWebCommand(deleteAgentCommand, { id });
+export async function deleteAgentServerAction(id: string): Promise<ActionResult> {
+  const deleted = await runWebAction(deleteAgentAction, { id });
 
   if (!deleted.ok) {
     return { ok: false, message: deleted.error };

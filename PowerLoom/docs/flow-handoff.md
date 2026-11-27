@@ -7,7 +7,7 @@ continue without them.
 
 ## Goal
 Split PowerLoom into three apps, each its own compose service with its own header and links to the others, all writing
-through the one write API (commands → `PowerLoomPort` → .NET endpoints):
+through the one write API (actions → `PowerLoomPort` → .NET endpoints):
 - **Flow** (new, first): N8N-like canvas. A flow is a reusable workflow of agent nodes with **required** and
   **optional** edges, run for a PBI or a task. An execution is the group of ordinary tasks it creates, one per node.
 - **Configuration**: today's Settings and vault configuration.
@@ -58,7 +58,7 @@ Nothing is deployed. The compose image was never rebuilt from these branches and
 - **API**: `PUT /api/flows`, `DELETE /api/flows/{id}` (409 while an execution runs), `POST /api/flows/{id}/run`
   (`{vault, target: {kind: "pbi", pbiId} | {kind: "task", itemId}}`), `POST /api/flow-executions/{id}/cancel`,
   `POST /api/flow-executions/{id}/rerun` (`{vault, nodeIds?, startOver?}`) and `.../start-over` (`{vault, cancelRunning?}`, answers the new
-  execution). Commands: `flow.save|delete|run|cancel|rerun|startOver|list|get|executions|execution`. Ids `FL-nnn`, `FX-nnn` (global).
+  execution). Actions: `flow.save|delete|run|cancel|rerun|startOver|list|get|executions|execution`. Ids `FL-nnn`, `FX-nnn` (global).
 - **Engine** (`src/PowerLoom.Core/Features/Flows/Engine/`, `FlowAdvancer`): run creates the tasks of nodes without
   incoming edges, and nothing else. A node's calls (its outgoing required and optional edges) are the run parameter of its
   tasks: `data.runConfig.createTasks` lists them (and the kinds it may hand back to) and replaces the agent's `canAssign`
@@ -83,7 +83,7 @@ Nothing is deployed. The compose image was never rebuilt from these branches and
   it is now, and ends the old one in the same transaction (waiting tasks cancelled, a running step stopped, its bugs moved to the new
   execution; `flow_execution.started_over_from` records it, `trigger_event_id` is not inherited); a task target is copied the way the
   engine makes a node's task (`data.startedOverFrom` names the old execution), a running execution needs `cancelRunning`. A cancelled
-  execution places no hand-offs (`commitCreatedTasks`). Both start paid agent runs: the commands say to ask first.
+  execution places no hand-offs (`commitCreatedTasks`). Both start paid agent runs: the actions say to ask first.
 - **Loops** (2026-11-11; `FlowLoops.cs` / `packages/core/src/flowLoops.ts`): calls that form a closed circle are a loop. A save finds
   every loop from the edges and writes `definition.loops: [{nodes, entry, closingEdge, max}]`; a caller only gives `max` (found by
   the closing edge's id; 3 when left out, 1 to 20), and a save that sends no `loops` keeps each loop's stored `max`. A definition
@@ -102,7 +102,7 @@ Nothing is deployed. The compose image was never rebuilt from these branches and
   execution read (`FlowExecutionView.Loops`, `FlowExecution.loops`, `flow_execution`) takes them from the keyed node tasks:
   `round` (0 before the first), `max`, and `stopReason` once every task of the loop is Done (`limit-reached` when that was the
   last round, `exited` before it).
-- **Flow app** (`apps/flow`, see its README): reads through drizzle (`@powerloom/core`), writes through the commands;
+- **Flow app** (`apps/flow`, see its README): reads through drizzle (`@powerloom/core`), writes through the actions;
   vault from the web's cookie `powerloom_vault` (shared on `127.0.0.1`); pages `/`, `/flows/new`, `/flows/<id>`,
   `/executions`, `/executions/<id>`; shows a notice instead of failing when the flow tables are missing.
 - **Parallel runs** (other branch): runner slots by task id, `/health` lists `runningTasks` and `maxParallelRuns`,

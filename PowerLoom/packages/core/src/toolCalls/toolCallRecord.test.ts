@@ -3,8 +3,8 @@ import { after, before, describe, it } from "node:test";
 import { createDb, type PowerLoomDb } from "@powerloom/db";
 import { sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
-import type { CommandContext } from "../models/CommandContext";
-import { listToolCallsCommand } from "../commands/listToolCallsCommand";
+import type { ActionContext } from "../models/ActionContext";
+import { listToolCallsAction } from "../actions/listToolCallsAction";
 import { loadToolCalls, loadToolFailureCounts } from "./toolCallRecord";
 
 // Against a real Postgres (opt-in: POWERLOOM_TEST_PG_URL names an empty throwaway database): the table is the migration's, the queries the ones the Tools tab and
@@ -47,7 +47,7 @@ describe("the tool call queries' shape", () => {
 describe("the tool call record on a real Postgres", { skip: !url }, () => {
   let db: PowerLoomDb;
   let close: () => Promise<void>;
-  const context = () => ({ db, actor: "claude-code" }) as unknown as CommandContext;
+  const context = () => ({ db, actor: "claude-code" }) as unknown as ActionContext;
   const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * MINUTE);
 
   before(async () => {
@@ -107,7 +107,7 @@ describe("the tool call record on a real Postgres", { skip: !url }, () => {
   });
 
   it("the tool_calls command answers the per-tool counts and the latest calls with a run reference", async () => {
-    const outcome = await listToolCallsCommand.run(context(), listToolCallsCommand.input.parse({ vault: VAULT, period: "30d", outcome: "error", limit: 2 }));
+    const outcome = await listToolCallsAction.run(context(), listToolCallsAction.input.parse({ vault: VAULT, period: "30d", outcome: "error", limit: 2 }));
 
     assert.equal(outcome.ok, true);
 

@@ -1,9 +1,9 @@
 "use server";
 
-import { adoIntegrationProblem, closePbiCommand, createPbiCommand, planPbisCommand, preparePbisCommand, finishPbiCommand, importNowCommand, reopenPbiCommand, savePbiReposCommand, readSyncSettings, saveSyncSettings, syncPbisCommand, uploadsProblem, type Outcome, type PbiFeedback } from "@powerloom/core";
+import { adoIntegrationProblem, closePbiAction, createPbiAction, planPbisAction, preparePbisAction, finishPbiAction, importNowAction, reopenPbiAction, savePbiReposAction, readSyncSettings, saveSyncSettings, syncPbisAction, uploadsProblem, type Outcome, type PbiFeedback } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { runWebCommand, uploadAttachments, webCommandContext } from "@/lib/commandContext";
+import { runWebAction, uploadAttachments, webActionContext } from "@/lib/actionContext";
 import { requireVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { powerloom, powerloomResult } from "@/lib/powerloom";
@@ -25,7 +25,7 @@ export async function syncNow(_previous: ActionResult | null, form: FormData): P
   revalidatePath("/pbis");
 
   // PowerLoom runs one vault's syncs one after the other.
-  return messageResult(await runWebCommand(syncPbisCommand, { vault, pbi: null }));
+  return messageResult(await runWebAction(syncPbisAction, { vault, pbi: null }));
 }
 
 async function saveSyncSprint(vault: string, sprint: string): Promise<void> {
@@ -40,26 +40,26 @@ async function saveSyncSprint(vault: string, sprint: string): Promise<void> {
 export async function prepareSelected(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const adoIds = selectedIds(form);
 
-  return adoIds.length === 0 ? { ok: false, message: "Select at least one PBI." } : startPbis(preparePbisCommand, adoIds);
+  return adoIds.length === 0 ? { ok: false, message: "Select at least one PBI." } : startPbis(preparePbisAction, adoIds);
 }
 
 // Start's menu (user request 2026-10-29): the selected PBIs go to the planning agent instead of refinement.
 export async function planSelected(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const adoIds = selectedIds(form);
 
-  return adoIds.length === 0 ? { ok: false, message: "Select at least one PBI." } : startPbis(planPbisCommand, adoIds);
+  return adoIds.length === 0 ? { ok: false, message: "Select at least one PBI." } : startPbis(planPbisAction, adoIds);
 }
 
 // The PBI page's Prepare (user decision 2026-10-06: the Backlog's actions on the PBI too).
 export async function preparePbiAction(adoId: number): Promise<ActionResult> {
-  return startPbi(preparePbisCommand, adoId);
+  return startPbi(preparePbisAction, adoId);
 }
 
 export async function planPbiAction(adoId: number): Promise<ActionResult> {
-  return startPbi(planPbisCommand, adoId);
+  return startPbi(planPbisAction, adoId);
 }
 
-async function startPbi(command: typeof preparePbisCommand, adoId: number): Promise<ActionResult> {
+async function startPbi(command: typeof preparePbisAction, adoId: number): Promise<ActionResult> {
   const result = await startPbis(command, [adoId]);
 
   revalidatePath(`/pbis/${adoId}`);
@@ -67,8 +67,8 @@ async function startPbi(command: typeof preparePbisCommand, adoId: number): Prom
   return result;
 }
 
-async function startPbis(command: typeof preparePbisCommand, adoIds: number[]): Promise<ActionResult> {
-  const started = await runWebCommand(command, { adoIds });
+async function startPbis(command: typeof preparePbisAction, adoIds: number[]): Promise<ActionResult> {
+  const started = await runWebAction(command, { adoIds });
 
   if (!started.ok) {
     return { ok: false, message: started.error };
@@ -105,12 +105,12 @@ async function changeSelected(form: FormData, path: "/api/pbis/close" | "/api/pb
 }
 
 // The PBI page's Close and Reopen.
-export async function closePbiAction(adoId: number): Promise<ActionResult> {
-  return pageResult(adoId, await runWebCommand(closePbiCommand, { adoId }));
+export async function closePbiServerAction(adoId: number): Promise<ActionResult> {
+  return pageResult(adoId, await runWebAction(closePbiAction, { adoId }));
 }
 
-export async function reopenPbiAction(adoId: number): Promise<ActionResult> {
-  return pageResult(adoId, await runWebCommand(reopenPbiCommand, { adoId }));
+export async function reopenPbiServerAction(adoId: number): Promise<ActionResult> {
+  return pageResult(adoId, await runWebAction(reopenPbiAction, { adoId }));
 }
 
 function pageResult(adoId: number, outcome: Outcome<{ message: string }>): ActionResult {
@@ -146,14 +146,14 @@ export async function deleteSelected(_previous: ActionResult | null, form: FormD
 }
 
 // A PBI created in PowerLoom (user decision 2026-10-06); the page opens on it. A file the backend would refuse creates nothing.
-export async function createPbiAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const refused = await uploadsProblem(webCommandContext(), await readUploads(form, "files"));
+export async function createPbiServerAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const refused = await uploadsProblem(webActionContext(), await readUploads(form, "files"));
 
   if (refused !== null) {
     return { ok: false, message: refused };
   }
 
-  const created = await runWebCommand(createPbiCommand, {
+  const created = await runWebAction(createPbiAction, {
     vault: await requireVault(),
     title: formText(form, "title") ?? "",
     type: formText(form, "type") ?? "Product Backlog Item",
@@ -183,7 +183,7 @@ async function saveNewPbiRepos(adoId: number, form: FormData): Promise<string[]>
     return [];
   }
 
-  const saved = await runWebCommand(savePbiReposCommand, { adoId, repos });
+  const saved = await runWebAction(savePbiReposAction, { adoId, repos });
 
   return saved.ok ? [] : [saved.error];
 }
@@ -214,12 +214,12 @@ export async function syncOnePbi(_previous: ActionResult | null, form: FormData)
     return { ok: false, message: "Enter a PBI or Task id, or its Azure DevOps link." };
   }
 
-  return messageResult(await runWebCommand(syncPbisCommand, { vault: await requireVault(), pbi }));
+  return messageResult(await runWebAction(syncPbisAction, { vault: await requireVault(), pbi }));
 }
 
 // PowerLoom reads the import sources; one vault's syncs run one after the other.
 export async function importNow(): Promise<ActionResult> {
-  return messageResult(await runWebCommand(importNowCommand, { vault: await requireVault() }));
+  return messageResult(await runWebAction(importNowAction, { vault: await requireVault() }));
 }
 
 // Deletes in PowerLoom only, through PowerLoom (it removes the PBI's notes too). Refused while an agent runs on it.
@@ -240,8 +240,8 @@ export async function deletePbiAction(adoId: number): Promise<ActionResult> {
 
 // The Finish dialog, once per PBI (user decision 2026-10-05): done in PowerLoom only (ADO is never written), with the user's
 // rating of the agents, the hours spent and, optionally, what went wrong (a WWW record in the docs vault's log).
-export async function finishPbiAction(feedback: PbiFeedback): Promise<ActionResult> {
-  const finished = await runWebCommand(finishPbiCommand, feedback);
+export async function finishPbiServerAction(feedback: PbiFeedback): Promise<ActionResult> {
+  const finished = await runWebAction(finishPbiAction, feedback);
 
   revalidatePath("/pbis", "layout");
 

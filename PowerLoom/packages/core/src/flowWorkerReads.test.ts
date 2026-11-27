@@ -3,10 +3,9 @@ import { describe, it } from "node:test";
 import type { PowerLoomDb } from "@powerloom/db";
 import type { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
-import { cancelFlowWorkerCommand } from "./commands/cancelFlowWorkerCommand";
-import { runCommand } from "./commands/runCommand";
+import { cancelFlowWorker } from "./cancelFlowWorker";
 import { isExecutionSessionRun, readFlowWorkerTasks } from "./flowWorkerReads";
-import type { CommandContext } from "./models/CommandContext";
+import type { ActionContext } from "./models/ActionContext";
 import type { FlowDefinition } from "./models/FlowDefinition";
 import type { PowerLoomPort } from "./models/PowerLoomPort";
 
@@ -49,7 +48,7 @@ function contextOf(db: PowerLoomDb) {
     stopTask: async (itemId: string) => { stops.push(`task ${itemId}`); return { ok: true, value: itemId }; },
   } as unknown as PowerLoomPort;
 
-  return { context: { db, powerloom } as CommandContext, stops };
+  return { context: { db, powerloom } as ActionContext, stops };
 }
 
 function queryOf(condition: SQL) {
@@ -87,10 +86,10 @@ describe("isExecutionSessionRun", () => {
   });
 });
 
-describe("cancelFlowWorkerCommand", () => {
+describe("cancelFlowWorker", () => {
   it("stops an agent session's worker run of the execution, and no task", async () => {
     const { context, stops } = contextOf(recordingDb([{ id: 12 }]).db);
-    const outcome = await runCommand(cancelFlowWorkerCommand, context, { executionId: "FX-1", worker: { kind: "session", runId: 12 } });
+    const outcome = await cancelFlowWorker(context, { executionId: "FX-1", worker: { kind: "session", runId: 12 } });
 
     assert.deepEqual(outcome, { ok: true, value: { kind: "session", runId: 12 } });
     assert.deepEqual(stops, ["session 12"]);
@@ -99,8 +98,8 @@ describe("cancelFlowWorkerCommand", () => {
   it("refuses a run or a task that is no worker of the execution, and stops nothing", async () => {
     const run = contextOf(recordingDb([]).db);
     const task = contextOf(recordingDb(SNAPSHOT, []).db);
-    const refusedRun = await runCommand(cancelFlowWorkerCommand, run.context, { executionId: "FX-1", worker: { kind: "session", runId: 99 } });
-    const refusedTask = await runCommand(cancelFlowWorkerCommand, task.context, { executionId: "FX-1", worker: { kind: "task", taskId: "CT-1" } });
+    const refusedRun = await cancelFlowWorker(run.context, { executionId: "FX-1", worker: { kind: "session", runId: 99 } });
+    const refusedTask = await cancelFlowWorker(task.context, { executionId: "FX-1", worker: { kind: "task", taskId: "CT-1" } });
 
     assert.deepEqual(refusedRun, { ok: false, error: "RUN-99 isn't a worker of FX-1." });
     assert.deepEqual(refusedTask, { ok: false, error: "CT-1 isn't a worker of FX-1." });

@@ -1,6 +1,6 @@
-import { COMMANDS } from "@powerloom/core";
+import { ACTIONS } from "@powerloom/core";
 import type { DataAccessKind } from "@powerloom/db";
-import { commandToolName } from "./commandTool";
+import { actionToolName } from "./actionTool";
 import type { OutsideResource } from "./models/OutsideResource";
 
 // Optional: how a known tool's call reads in the log (its kind, the resource and the request from its input). A tool
@@ -47,7 +47,7 @@ const TOOL_KINDS: Record<string, ToolKind> = {
   save_document_notes: web,
   report_failure: internal,
   plan_update: internal,
-  // PowerLoom's commands that read the vault or the skills, as chats call them over MCP; every other command is
+  // PowerLoom's actions that read the vault or the skills, as chats call them over MCP; every other action is
   // PowerLoom's own (see commandKindOf).
   vault_notes: docs,
   vault_usage: docs,
@@ -60,13 +60,13 @@ const TOOL_KINDS: Record<string, ToolKind> = {
   skill_get: skill,
 };
 
-// Every PowerLoom command as its tool is named (ref_read, agent_create, …): a chat's calls over MCP and an agent's
-// command tools read as PowerLoom's own, not as `other`.
-const COMMAND_TOOLS = new Set(COMMANDS.map((command) => commandToolName(command.name)));
+// Every PowerLoom action as its tool is named (ref_read, agent_create, …): a chat's calls over MCP and an agent's
+// action tools read as PowerLoom's own, not as `other`.
+const ACTION_TOOLS = new Set(ACTIONS.map((action) => actionToolName(action.name)));
 
 // Where and what, for any tool call: the entry's answer, or the defaults.
 export function classifyToolCall(name: string, input: unknown): OutsideResource & { request: string } {
-  const entry = TOOL_KINDS[name] ?? (COMMAND_TOOLS.has(name) ? internal : internalOrOther(name));
+  const entry = TOOL_KINDS[name] ?? (ACTION_TOOLS.has(name) ? internal : internalOrOther(name));
   const fields = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const request = entry.request ? entry.request(fields) : JSON.stringify(fields);
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { readLogsCommand } from "../commands/readLogsCommand";
+import { readLogsAction } from "../actions/readLogsAction";
 import { logEntryView } from "./logEntryView";
 
 describe("logs_read", () => {
@@ -12,8 +12,8 @@ describe("logs_read", () => {
   });
 
   it("reads the last 24 hours by default and at most the 14 days the log keeps", () => {
-    assert.equal(readLogsCommand.input.parse({}).hours, 24);
-    assert.equal(readLogsCommand.input.safeParse({ hours: 24 * 15 }).success, false);
-    assert.equal(readLogsCommand.input.safeParse({ service: "web" }).success, false);
+    assert.equal(readLogsAction.input.parse({}).hours, 24);
+    assert.equal(readLogsAction.input.safeParse({ hours: 24 * 15 }).success, false);
+    assert.equal(readLogsAction.input.safeParse({ service: "web" }).success, false);
   });
 });

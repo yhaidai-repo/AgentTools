@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { confirmDialog, noticeDialog } from "@powerloom/ui";
-import { closePbiAction, reopenPbiAction } from "../actions";
+import { closePbiServerAction, reopenPbiServerAction } from "../actions";
 
 // Close keeps the PBI for the agents to read (unlike Delete); Reopen brings back one the user closed. A PBI closed in
 // ADO shows neither: it follows ADO. In the header's ⋯ menu it is a menu entry, and a refusal shows as an alert (the
@@ -22,11 +22,11 @@ export function ClosePbiButton({ adoId, closedByUser, isClosed, inMenu = false }
       return;
     }
 
-    startTransition(async () => report(messageOf(await closePbiAction(adoId))));
+    startTransition(async () => report(messageOf(await closePbiServerAction(adoId))));
   }
 
   function onReopen() {
-    startTransition(async () => report(messageOf(await reopenPbiAction(adoId))));
+    startTransition(async () => report(messageOf(await reopenPbiServerAction(adoId))));
   }
 
   function report(problem: string | null) {

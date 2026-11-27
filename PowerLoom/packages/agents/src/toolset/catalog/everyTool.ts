@@ -1,6 +1,6 @@
 import type { AgentDefinition } from "@agenttools/config";
 import type { ToolDefinition } from "@agenttools/runtime";
-import type { CommandContext } from "@powerloom/core";
+import type { ActionContext } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
 import { AGENT_DEFAULTS } from "../../agentDefaults";
 import type { AgentRunSession } from "../../AgentRunSession";
@@ -50,7 +50,7 @@ export function fixRunTools(): Promise<ToolDefinition<any>[]> {
 export function chatTools(): ToolDefinition<any>[] {
   const agent = everyIntegrationOn(defaultAgent(CHAT_AGENT_ID));
 
-  return chatSessionTools(depsOf(), agent, { vault: "work", client: "catalog", sessionId: "s1" }, {} as CommandContext).tools;
+  return chatSessionTools(depsOf(), agent, { vault: "work", client: "catalog", sessionId: "s1" }, {} as ActionContext).tools;
 }
 
 export function webDocumentTools(): ToolDefinition<any>[] {

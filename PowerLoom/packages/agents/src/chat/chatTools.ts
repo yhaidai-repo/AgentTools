@@ -1,11 +1,11 @@
 import type { AgentDefinition } from "@agenttools/config";
 import type { ToolDefinition } from "@agenttools/runtime";
-import { EVERY_AGENT, type CommandContext, type OfferedTool } from "@powerloom/core";
+import { EVERY_AGENT, type ActionContext, type OfferedTool } from "@powerloom/core";
 import { ADO_INTEGRATION, createAdoTools } from "../ado/adoTools";
 import { createChatAttachmentTool } from "../attachmentTools";
 import { createAzureTools } from "../azure/azureTools";
 import { mongoGroups } from "../azure/mongoGroups";
-import { commandTools } from "../commandTool";
+import { actionTools } from "../actionTool";
 import { chatTestCaseTools } from "../testCases/testCaseTools";
 import { CONFLUENCE_INTEGRATION, createConfluenceTools } from "../confluenceTools";
 import { BROWSER_INTEGRATION, createBrowserToolset } from "../browser/browserToolset";
@@ -18,25 +18,25 @@ import { createGitHubReadTools, GITHUB_READ_INTEGRATION } from "../github/github
 import { createGoogleDriveTools, GOOGLE_DRIVE_INTEGRATION } from "../googleDrive/googleDriveTools";
 import { createAgentDocTools } from "../stage";
 import type { ToolGroup } from "../toolset/models/ToolGroup";
-import { COMMANDS_SOURCE, grantSource, offeredTools, READ_AZURE_SOURCE, toolsOf } from "../toolset/toolSources";
+import { ACTIONS_SOURCE, grantSource, offeredTools, READ_AZURE_SOURCE, toolsOf } from "../toolset/toolSources";
 import { withChatLogging } from "./chatToolLogging";
 import type { ChatPrincipal } from "./models/ChatPrincipal";
 
 // The tools a chat gets through the MCP server (design powerloom-mcp, 2026-10-23): the agents' reading tools, built by
 // the same builders with the `chat` agent's grants, plus every PowerLoom command (ref_read, item_close, …). Outside
 // reads are logged like an agent's; a denied read raises an access request, without a task to re-run.
-export function chatTools(deps: AgentDeps, agent: AgentDefinition, principal: ChatPrincipal, commands: CommandContext): ToolDefinition<any>[] {
+export function chatTools(deps: AgentDeps, agent: AgentDefinition, principal: ChatPrincipal, commands: ActionContext): ToolDefinition<any>[] {
   return chatSessionTools(deps, agent, principal, commands).tools;
 }
 
 /** A chat session's tools, and what gave each (for the Tools tab). */
-export function chatSessionTools(deps: AgentDeps, agent: AgentDefinition, principal: ChatPrincipal, commands: CommandContext): { tools: ToolDefinition<any>[]; offered: OfferedTool[] } {
+export function chatSessionTools(deps: AgentDeps, agent: AgentDefinition, principal: ChatPrincipal, commands: ActionContext): { tools: ToolDefinition<any>[]; offered: OfferedTool[] } {
   const access: OutsideAccessContext = { vault: principal.vault, agentId: agent.id, runId: null, owner: chatOwner(principal.sessionId), taskId: null, pbiId: null };
   const readers = readingGroups(deps, agent, access, `CHAT-${principal.sessionId}`);
   const sessionVault = (command: { name: string }) => (WRITES_INTO_SESSION_VAULT.has(command.name) ? { vault: principal.vault } : {});
   const servedTools = new Set<string>();
   const context = { ...commands, sessionVault: principal.vault, servedTools, recordContext: { ...commands.recordContext, sessionId: principal.sessionId } };
-  const groups = [...readers, { source: COMMANDS_SOURCE, tools: withoutTaken(commandTools(context, sessionVault), toolsOf(readers)) }];
+  const groups = [...readers, { source: ACTIONS_SOURCE, tools: withoutTaken(actionTools(context, sessionVault), toolsOf(readers)) }];
   const tools = withChatLogging(toolsOf(groups), deps.accessLog, access);
 
   tools.forEach((tool) => servedTools.add(tool.name));

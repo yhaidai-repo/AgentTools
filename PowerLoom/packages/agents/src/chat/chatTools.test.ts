@@ -2,19 +2,19 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import type { AgentDefinition } from "@agenttools/config";
-import { COMMANDS, type CommandContext } from "@powerloom/core";
+import { ACTIONS, type ActionContext } from "@powerloom/core";
 import type { SqlReader, SqlWriter } from "@powerloom/sql";
 import { ADO_INTEGRATION } from "../ado/adoTools";
 import { AGENT_DEFAULTS } from "../agentDefaults";
-import { commandToolName } from "../commandTool";
+import { actionToolName } from "../actionTool";
 import { DEVHUB_INTEGRATION } from "../devHubTools";
-import { commandTools } from "../commandTool";
+import { actionTools } from "../actionTool";
 import type { AgentDeps } from "../models/AgentDeps";
 import { isOutsideTool } from "../outsideAccess";
 import { LOCAL_MONGO_INTEGRATION } from "../localMongo/localMongoIntegration";
 import { LOCAL_SQL_INTEGRATION } from "../sqlTools";
 import { classifyToolCall } from "../toolKinds";
-import { COMMANDS_SOURCE } from "../toolset/toolSources";
+import { ACTIONS_SOURCE } from "../toolset/toolSources";
 import { chatSessionTools, chatTools } from "./chatTools";
 import { CHAT_AGENT_ID } from "./models/ChatPrincipal";
 
@@ -23,7 +23,7 @@ import { CHAT_AGENT_ID } from "./models/ChatPrincipal";
 const ASK_OR_CONFIRM = /\b(ask|confirm|show|offer)\w*\b/i;
 const POWERLOOM_MD = new URL("../../../../templates/vault/POWERLOOM.md", import.meta.url);
 
-// Deps with every reader that can share a command's name switched on (Read SQL: sql_query, sql_describe, sql_databases).
+// Deps with every reader that can share an action's name switched on (Read SQL: sql_query, sql_describe, sql_databases).
 function fakeDeps(): AgentDeps {
   const log = { record: async () => {} };
   const connection = { name: "pos", server: "sql01", database: "Pos", connectionString: "Server=sql01", enabled: true };
@@ -56,22 +56,22 @@ function withLocalMongo(agent: AgentDefinition): AgentDefinition {
   return { ...agent, capabilities: { ...agent.capabilities, integrations: { ...agent.capabilities.integrations, [LOCAL_MONGO_INTEGRATION]: true } } };
 }
 
-function sessionTools(commands = {} as CommandContext) {
+function sessionTools(actions = {} as ActionContext) {
   const chat = withLocalMongo(withLocalSql(AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!));
 
-  return chatTools(fakeDeps(), chat, { vault: "work", client: "test", sessionId: "s1" }, commands);
+  return chatTools(fakeDeps(), chat, { vault: "work", client: "test", sessionId: "s1" }, actions);
 }
 
 describe("a chat session's tools", () => {
-  it("never falls back to generic SQL commands when the grant or session access is off", () => {
+  it("never falls back to generic SQL actions when the grant or session access is off", () => {
     const base = AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!;
     const denied = { ...base, capabilities: { ...base.capabilities, integrations: { ...base.capabilities.integrations, readSql: false } } };
     for (const [deps, agent] of [[fakeDeps(), denied], [{ ...fakeDeps(), sql: null }, base], [{ ...fakeDeps(), sql: { reader: {}, connections: [] } }, base]] as const) {
-      const result = chatSessionTools(deps as AgentDeps, agent, { vault: "vault-A", client: "test", sessionId: "s1" }, {} as CommandContext);
+      const result = chatSessionTools(deps as AgentDeps, agent, { vault: "vault-A", client: "test", sessionId: "s1" }, {} as ActionContext);
       assert.deepEqual(result.tools.filter((tool) => tool.name.startsWith("sql_")).map((tool) => tool.name), []);
       assert.deepEqual(result.offered.filter((tool) => tool.name.startsWith("sql_")), []);
     }
-    assert.deepEqual(commandTools({} as CommandContext).filter((tool) => tool.name.startsWith("sql_")).map((tool) => tool.name).sort(), ["sql_databases", "sql_describe", "sql_query"]);
+    assert.deepEqual(actionTools({} as ActionContext).filter((tool) => tool.name.startsWith("sql_")).map((tool) => tool.name).sort(), ["sql_databases", "sql_describe", "sql_query"]);
   });
 
   it("binds all granted SQL readers to the session connections even if a caller supplies another vault", async () => {
@@ -84,7 +84,7 @@ describe("a chat session's tools", () => {
       listDatabases: async (...args: unknown[]) => (calls.push(args), answer),
     } as unknown as SqlReader;
     const chat = AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!;
-    const { tools, offered } = chatSessionTools(deps, chat, { vault: "vault-A", client: "test", sessionId: "s1" }, {} as CommandContext);
+    const { tools, offered } = chatSessionTools(deps, chat, { vault: "vault-A", client: "test", sessionId: "s1" }, {} as ActionContext);
     const sql = tools.filter((tool) => tool.name.startsWith("sql_"));
     assert.deepEqual(sql.map((tool) => tool.name).sort(), ["sql_databases", "sql_describe", "sql_query"]);
     for (const tool of sql) {
@@ -99,8 +99,8 @@ describe("a chat session's tools", () => {
     const base = AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!;
     const principal = { vault: "work", client: "test", sessionId: "s1" };
 
-    const off = chatSessionTools(fakeDeps(), base, principal, {} as CommandContext);
-    const on = chatSessionTools(fakeDeps(), withLocalSql(base), principal, {} as CommandContext);
+    const off = chatSessionTools(fakeDeps(), base, principal, {} as ActionContext);
+    const on = chatSessionTools(fakeDeps(), withLocalSql(base), principal, {} as ActionContext);
     const execute = on.tools.find((tool) => tool.name === "sql_execute");
 
     assert.equal(off.tools.some((tool) => tool.name === "sql_execute"), false);
@@ -116,8 +116,8 @@ describe("a chat session's tools", () => {
     const principal = { vault: "work", client: "test", sessionId: "s1" };
     const granted = withLocalMongo(base);
 
-    const off = chatSessionTools(fakeDeps(), base, principal, {} as CommandContext);
-    const on = chatSessionTools(fakeDeps(), granted, principal, {} as CommandContext);
+    const off = chatSessionTools(fakeDeps(), base, principal, {} as ActionContext);
+    const on = chatSessionTools(fakeDeps(), granted, principal, {} as ActionContext);
     const write = on.tools.find((tool) => tool.name === "mongo_write");
 
     assert.equal(off.tools.some((tool) => tool.name === "mongo_write"), false);
@@ -140,18 +140,18 @@ describe("a chat session's tools", () => {
 
   it("are offered to the Tools tab each once, with what gave it", () => {
     const chat = AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!;
-    const { tools, offered } = chatSessionTools(fakeDeps(), chat, { vault: "work", client: "test", sessionId: "s1" }, {} as CommandContext);
+    const { tools, offered } = chatSessionTools(fakeDeps(), chat, { vault: "work", client: "test", sessionId: "s1" }, {} as ActionContext);
     const sourceOf = (name: string) => offered.find((tool) => tool.name === name)?.source;
 
     assert.deepEqual(offered.map((tool) => tool.name), tools.map((tool) => tool.name));
-    assert.equal(sourceOf("ref_read"), COMMANDS_SOURCE);
+    assert.equal(sourceOf("ref_read"), ACTIONS_SOURCE);
     assert.equal(sourceOf("list_repos"), "Every agent");
     assert.equal(sourceOf("sql_query"), "Read SQL (SQL Server)");
   });
 
   it("log every call under a kind the Tools tab names (none as Other)", () => {
     const chat = AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!;
-    const { offered } = chatSessionTools(fakeDeps(), chat, { vault: "work", client: "test", sessionId: "s1" }, {} as CommandContext);
+    const { offered } = chatSessionTools(fakeDeps(), chat, { vault: "work", client: "test", sessionId: "s1" }, {} as ActionContext);
     const other = offered.filter((tool) => !isOutsideTool(tool.name) && classifyToolCall(tool.name, {}).kind === "other");
 
     assert.deepEqual(other.map((tool) => tool.name), []);
@@ -161,21 +161,21 @@ describe("a chat session's tools", () => {
     const base = AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!;
     const chat = { ...base, capabilities: { ...base.capabilities, integrations: { ...base.capabilities.integrations, [DEVHUB_INTEGRATION]: true, [ADO_INTEGRATION]: true } } };
     const deps = { ...fakeDeps(), devHub: { client: {} }, browser: { client: {}, url: "http://browser:3400", allowedOrigins: [] }, ado: { client: {} } } as unknown as AgentDeps;
-    const readOnly = new Map(chatTools(deps, chat, { vault: "work", client: "test", sessionId: "s1" }, {} as CommandContext).map((tool) => [tool.name, tool.annotations?.readOnly]));
+    const readOnly = new Map(chatTools(deps, chat, { vault: "work", client: "test", sessionId: "s1" }, {} as ActionContext).map((tool) => [tool.name, tool.annotations?.readOnly]));
 
     assert.deepEqual(["browser_click", "browser_type", "browser_fill_form", "browser_open", "browser_type_secret", "start_stack", "read_test_cases"].map((name) => [name, readOnly.get(name)]).filter(([, value]) => value !== false), []);
-    assert.equal(chatTools(deps, chat, { vault: "work", client: "test", sessionId: "s1" }, {} as CommandContext).find((tool) => tool.name === "http_request")?.annotations?.destructive, true);
+    assert.equal(chatTools(deps, chat, { vault: "work", client: "test", sessionId: "s1" }, {} as ActionContext).find((tool) => tool.name === "http_request")?.annotations?.destructive, true);
     assert.deepEqual(["browser_snapshot", "list_services", "stack_logs", "list_secret_names", "sql_query", "list_repos"].map((name) => [name, readOnly.get(name)]).filter(([, value]) => value !== true), []);
   });
 
-  it("include every command, the session's own reader standing in for one of the same name", () => {
+  it("include every action, the session's own reader standing in for one of the same name", () => {
     const names = new Set(sessionTools().map((tool) => tool.name));
 
-    assert.deepEqual(COMMANDS.map((command) => commandToolName(command.name)).filter((name) => !names.has(name)), []);
+    assert.deepEqual(ACTIONS.map((action) => actionToolName(action.name)).filter((name) => !names.has(name)), []);
   });
 
-  it("say for every changing command what to ask, confirm or show the user first", () => {
-    const silent = COMMANDS.filter((command) => command.effect !== "read" && !ASK_OR_CONFIRM.test(command.description)).map((command) => command.name);
+  it("say for every changing action what to ask, confirm or show the user first", () => {
+    const silent = ACTIONS.filter((action) => action.effect !== "read" && !ASK_OR_CONFIRM.test(action.description)).map((action) => action.name);
 
     assert.deepEqual(silent, []);
   });
@@ -190,7 +190,7 @@ describe("a chat session's tools", () => {
   it("write notes into the session's vault only, whatever vault the call names", async () => {
     const vaults: string[] = [];
     const powerloom = { addRegisterRecord: async (vault: string) => (vaults.push(vault), { ok: true, value: "KI-001" }) };
-    const tool = sessionTools({ powerloom } as unknown as CommandContext).find((candidate) => candidate.name === "register_add")!;
+    const tool = sessionTools({ powerloom } as unknown as ActionContext).find((candidate) => candidate.name === "register_add")!;
 
     const result = await tool.handler({ vault: "other", project: "pos", kind: "issues", title: "Wrong total", text: "Sums twice." });
     const inputs = ["vault_capture", "register_add", "register_close", "fact_propose", "fact_saveSettings"].map((name) => Object.keys(sessionTools().find((candidate) => candidate.name === name)!.input));
@@ -206,7 +206,7 @@ describe("a chat session's tools", () => {
       select: () => ({ from: () => ({ where: () => ({ limit: async () => [] }) }) }),
       insert: () => ({ values: (report: { tool: string }) => ({ returning: async () => (inserted.push(report), [{ id: inserted.length }]) }) }),
     };
-    const report = sessionTools({ db, actor: "claude-code" } as unknown as CommandContext).find((candidate) => candidate.name === "failure_report")!;
+    const report = sessionTools({ db, actor: "claude-code" } as unknown as ActionContext).find((candidate) => candidate.name === "failure_report")!;
     const failure = { kind: "tool_error", saw: "the call was refused", workaround: "continued_without", impact: "weaker_evidence" };
 
     const executed = await report.handler({ ...failure, tool: "sql_execute" });
@@ -231,7 +231,7 @@ describe("a chat session's tools", () => {
   it("captures the MCP session automatically and keeps a supplied actual chat id for record writes", async () => {
     const writes: any[] = [];
     const powerloom = { addRegisterRecord: async (vault: string, record: unknown) => (writes.push({ vault, record }), { ok: true, value: "KI-001" }), createWwwRecord: async (record: unknown) => (writes.push(record), { ok: true, value: 1 }) };
-    const tools = sessionTools({ powerloom } as unknown as CommandContext);
+    const tools = sessionTools({ powerloom } as unknown as ActionContext);
     const result = await tools.find((tool) => tool.name === "register_add")!.handler({ project: "pos", kind: "issues", title: "Wrong total", text: "Sums twice", context: { chatId: "codex-123", sessionId: "wrong-session" } });
     assert.notEqual(result.isError, true);
     assert.deepEqual(writes[0].record.context, { chatId: "codex-123", sessionId: "s1" });
@@ -239,17 +239,17 @@ describe("a chat session's tools", () => {
   });
 
   it("name other tools as the session sees them, with _ (vault_registers, not vault.registers)", () => {
-    const dotted = COMMANDS.map((command) => command.name).filter((name) => name.includes("."));
+    const dotted = ACTIONS.map((action) => action.name).filter((name) => name.includes("."));
     const pattern = new RegExp(`(?<![\\w.])(${dotted.map((name) => name.replace(/\./g, "\\.")).join("|")})(?!\\w)`);
-    const texts = (command: (typeof COMMANDS)[number]) => [command.description, ...Object.values((command.input as unknown as { shape: Record<string, { description?: string }> }).shape).map((field) => field.description ?? "")];
-    const named = COMMANDS.flatMap((command) => texts(command).filter((text) => pattern.test(text)).map((text) => `${command.name}: ${pattern.exec(text)?.[1]}`));
+    const texts = (action: (typeof ACTIONS)[number]) => [action.description, ...Object.values((action.input as unknown as { shape: Record<string, { description?: string }> }).shape).map((field) => field.description ?? "")];
+    const named = ACTIONS.flatMap((action) => texts(action).filter((text) => pattern.test(text)).map((text) => `${action.name}: ${pattern.exec(text)?.[1]}`));
 
     assert.deepEqual(named, []);
   });
 
   it("that change PowerLoom are all in POWERLOOM.md's list of tools to ask first about", async () => {
     const text = await readFile(POWERLOOM_MD, "utf8");
-    const unlisted = COMMANDS.filter((command) => command.effect !== "read").map((command) => commandToolName(command.name)).filter((name) => !text.includes(`\`${name}\``));
+    const unlisted = ACTIONS.filter((action) => action.effect !== "read").map((action) => actionToolName(action.name)).filter((name) => !text.includes(`\`${name}\``));
 
     assert.deepEqual(unlisted, []);
   });
@@ -258,8 +258,8 @@ describe("a chat session's tools", () => {
 const FLOW_TOOLS = ["flow_save", "flow_move", "flow_delete", "flow_run", "flow_cancel", "flow_rerun", "flow_startOver", "flow_list", "flow_get", "flow_executions", "flow_execution"];
 const SCOPE_INPUTS = ["flowId", "executionId"];
 
-function flowCommands() {
-  return COMMANDS.filter((command) => command.name.startsWith("flow."));
+function flowActions() {
+  return ACTIONS.filter((action) => action.name.startsWith("flow."));
 }
 
 function sessionToolByName(name: string) {
@@ -267,18 +267,18 @@ function sessionToolByName(name: string) {
 }
 
 describe("a chat session's Flow tools", () => {
-  it("are every flow command, each registered and in the MCP tool list", () => {
+  it("are every flow action, each registered and in the MCP tool list", () => {
     const names = new Set(sessionTools().map((tool) => tool.name));
 
-    assert.deepEqual(flowCommands().map((command) => commandToolName(command.name)).sort(), [...FLOW_TOOLS].sort());
+    assert.deepEqual(flowActions().map((action) => actionToolName(action.name)).sort(), [...FLOW_TOOLS].sort());
     assert.deepEqual(FLOW_TOOLS.filter((name) => !names.has(name)), []);
   });
 
   it("mark the readers read-only and the writers not", () => {
-    const readOnly = (command: (typeof COMMANDS)[number]) => sessionToolByName(commandToolName(command.name)).annotations?.readOnly === true;
+    const readOnly = (action: (typeof ACTIONS)[number]) => sessionToolByName(actionToolName(action.name)).annotations?.readOnly === true;
 
-    assert.deepEqual(flowCommands().filter((command) => (command.effect === "read") !== readOnly(command)).map((command) => command.name), []);
-    assert.deepEqual(flowCommands().filter((command) => command.effect === "read").map((command) => command.name).sort(), ["flow.execution", "flow.executions", "flow.get", "flow.list"]);
+    assert.deepEqual(flowActions().filter((action) => (action.effect === "read") !== readOnly(action)).map((action) => action.name), []);
+    assert.deepEqual(flowActions().filter((action) => action.effect === "read").map((action) => action.name).sort(), ["flow.execution", "flow.executions", "flow.get", "flow.list"]);
   });
 
   it("say in every writer's description what to ask, confirm, show or offer first", () => {

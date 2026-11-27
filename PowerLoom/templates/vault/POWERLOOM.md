@@ -3,7 +3,7 @@
 
 PowerLoom keeps the PBIs of this vault ({{vaultPath}}), what its agents found, and the user's own notes. A chat reaches
 it through the `powerloom` MCP server this vault lists, in `.mcp.json` for Claude Code and in `.codex/config.toml` for
-Codex (PowerLoom writes both entries): every PowerLoom command is a tool there, named with `_` (`ref_read`,
+Codex (PowerLoom writes both entries): every PowerLoom action is a tool there, named with `_` (`ref_read`,
 `item_close`), next to the readers the agents have (vault docs, Read SQL, Read Azure, Azure DevOps, the whole system:
 `task_list`, `run_get`, `agent_list`, `settings_get`, …). Why something failed: `run_events` for a run's own steps,
 `logs_read` for what the services logged (a task that failed before its run started, a dispatch or sync that broke).

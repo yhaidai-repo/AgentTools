@@ -1,9 +1,9 @@
 "use server";
 
-import { createTaskCommand, filesNotAttachedMessage, formApproval, newTaskFromForm, saveScheduleCommand, submittedTaskValues, uploadsProblem, uploadTaskFiles } from "@powerloom/core";
+import { createTaskAction, filesNotAttachedMessage, formApproval, newTaskFromForm, saveScheduleAction, submittedTaskValues, uploadsProblem, uploadTaskFiles } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
-import { runWebCommand, webCommandContext } from "@/lib/commandContext";
+import { runWebAction, webActionContext } from "@/lib/actionContext";
 import { requireVault } from "@/lib/currentVault";
 import { formText, readUploads } from "@/lib/formFields";
 import { itemPath } from "@/lib/items";
@@ -31,20 +31,20 @@ function errorText(error: unknown): string {
 // one it refuses anyway leaves the task as created: the message says so, so the user attaches it on its page instead.
 async function createTask(form: FormData): Promise<ActionResult> {
   const files = await readUploads(form, "file");
-  const refused = await uploadsProblem(webCommandContext(), files);
+  const refused = await uploadsProblem(webActionContext(), files);
 
   if (refused !== null) {
     return { ok: false, message: refused };
   }
 
-  const created = await runWebCommand(createTaskCommand, { ...newTaskFromForm(form), vault: await requireVault(), runConfig: { approval: formApproval(form) }, cron: null });
+  const created = await runWebAction(createTaskAction, { ...newTaskFromForm(form), vault: await requireVault(), runConfig: { approval: formApproval(form) }, cron: null });
 
   if (!created.ok || created.value.taskId === null) {
     return { ok: false, message: created.ok ? created.value.message : created.error };
   }
 
   const taskId = created.value.taskId;
-  const attached = await uploadTaskFiles(webCommandContext(), taskId, files);
+  const attached = await uploadTaskFiles(webActionContext(), taskId, files);
 
   revalidatePath("/tasks");
 
@@ -59,7 +59,7 @@ async function createTask(form: FormData): Promise<ActionResult> {
 async function saveSchedule(form: FormData): Promise<ActionResult> {
   const id = formText(form, "scheduleId") === null ? null : Number(formText(form, "scheduleId"));
   const task = newTaskFromForm(form);
-  const saved = await runWebCommand(saveScheduleCommand, { id, vault: await requireVault(), name: task.title, cron: formText(form, "cron") ?? "", enabled: form.get("enabled") === "on", type: task.type, description: task.description, pbi: task.pbi, repos: task.repos, demonstration: task.demonstration });
+  const saved = await runWebAction(saveScheduleAction, { id, vault: await requireVault(), name: task.title, cron: formText(form, "cron") ?? "", enabled: form.get("enabled") === "on", type: task.type, description: task.description, pbi: task.pbi, repos: task.repos, demonstration: task.demonstration });
 
   if (!saved.ok) {
     return { ok: false, message: saved.error };

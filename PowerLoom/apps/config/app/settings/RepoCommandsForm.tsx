@@ -5,12 +5,12 @@ import type { BuildCommands } from "@powerloom/db";
 import { useActionState } from "react";
 import { KeptForm, ResultLine } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
-import { saveRepoCommandsAction } from "./actions";
+import { saveRepoCommandsServerAction } from "./actions";
 
 // A repo's build and test commands for the vault's coding runs (the implementation agent's GSD runs them in the sandbox).
 // Folded under the row until wanted; the summary shows what is saved. Each is one command or `cd <folder> && <command>`.
 export function RepoCommandsForm({ repo, commands, checks, checksText }: { repo: string; commands: BuildCommands; checks: RepoCheck[]; checksText: string }) {
-  const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveRepoCommandsAction, null);
+  const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveRepoCommandsServerAction, null);
 
   return (
     <details className="resource-commands">

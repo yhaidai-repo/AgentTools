@@ -1,13 +1,13 @@
 import { localItem } from "@powerloom/db";
 import { and, eq } from "drizzle-orm";
-import { closeItemCommand } from "../commands/closeItemCommand";
-import { runCommand } from "../commands/runCommand";
-import { submitFindingCommand } from "../commands/submitFindingCommand";
+import { closeItemAction } from "../actions/closeItemAction";
+import { runAction } from "../actions/runAction";
+import { submitFindingAction } from "../actions/submitFindingAction";
 import { linkedUrlOf } from "../humanItems";
 import { itemOfPbi } from "../itemScope";
 import type { ActionMessage } from "../models/ActionMessage";
 import type { CloseDecision, CloseItemRequest } from "../models/CloseItemRequest";
-import type { CommandContext } from "../models/CommandContext";
+import type { ActionContext } from "../models/ActionContext";
 import type { SubmitFindingRequest } from "../models/SubmitFindingRequest";
 import { formAdoId, formLines, formText, readUploads } from "./formFields";
 import { answersForDecision } from "./humanTaskAnswers";
@@ -16,7 +16,7 @@ type UploadedFiles = Awaited<ReturnType<typeof readUploads>>;
 
 // Answer / dismiss a question or finding, finish / cancel a human task. Attached files (several, chosen, pasted or dropped)
 // are stored first, and only if the item can be closed (PowerLoom's dry run).
-export async function closeItemFromForm(context: CommandContext, form: FormData): Promise<ActionMessage> {
+export async function closeItemFromForm(context: ActionContext, form: FormData): Promise<ActionMessage> {
   const files = await readUploads(form, "file");
   const [item] = await context.db.select().from(localItem).where(and(eq(localItem.id, String(form.get("itemId"))), itemOfPbi(formAdoId(form))));
   const request = readCloseRequest(form, files.length > 0, item?.kind);
@@ -32,15 +32,15 @@ export async function closeItemFromForm(context: CommandContext, form: FormData)
     return { ok: false, message: uploadProblem };
   }
 
-  const closed = await runCommand(closeItemCommand, context, { ...request, comment: null, answers: answersForDecision(item, form, request.decision) });
+  const closed = await runAction(closeItemAction, context, { ...request, comment: null, answers: answersForDecision(item, form, request.decision) });
 
   return closed.ok ? { ok: true, message: `${request.itemId} ${closed.value.status}.` } : { ok: false, message: closed.error };
 }
 
 // "Submit to vault": PowerLoom adds the record to the project's register and closes the finding.
-export async function submitFindingFromForm(context: CommandContext, form: FormData): Promise<ActionMessage> {
+export async function submitFindingFromForm(context: ActionContext, form: FormData): Promise<ActionMessage> {
   const request = readSubmitRequest(form);
-  const submitted = await runCommand(submitFindingCommand, context, request);
+  const submitted = await runAction(submitFindingAction, context, request);
 
   if (!submitted.ok) {
     return { ok: false, message: submitted.error };
@@ -50,7 +50,7 @@ export async function submitFindingFromForm(context: CommandContext, form: FormD
 }
 
 // An item of a PBI stores its files on the PBI; an item without one keeps them on itself.
-async function storeItemFiles(context: CommandContext, files: UploadedFiles, request: CloseItemRequest, sourceUrl: string | null): Promise<string | null> {
+async function storeItemFiles(context: ActionContext, files: UploadedFiles, request: CloseItemRequest, sourceUrl: string | null): Promise<string | null> {
   const stored = request.adoId === null
     ? await context.powerloom.attachToTask(request.itemId, files)
     : await context.powerloom.attachToPbi(request.adoId, files, { itemId: request.itemId, sourceUrl });

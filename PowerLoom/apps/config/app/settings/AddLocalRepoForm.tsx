@@ -3,11 +3,11 @@
 import { useActionState } from "react";
 import { ResultLine, KeptForm } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
-import { addLocalRepoAction } from "./actions";
+import { addLocalRepoServerAction } from "./actions";
 
 // Folded until wanted (user decision 2026-10-18): a git checkout's folder name inside the repos root.
 export function AddLocalRepoForm({ reposRoot }: { reposRoot: string | null }) {
-  const [result, action, isAdding] = useActionState<ActionResult | null, FormData>(addLocalRepoAction, null);
+  const [result, action, isAdding] = useActionState<ActionResult | null, FormData>(addLocalRepoServerAction, null);
 
   return (
     <details className="add-form">

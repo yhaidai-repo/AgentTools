@@ -5,7 +5,7 @@ import { confirmDialog } from "@powerloom/ui";
 import { useActionState, useState, useTransition } from "react";
 import { Dropdown } from "@/components/Dropdown";
 import type { ActionResult } from "@/models/ActionResult";
-import { closeReviewAction, deleteReview } from "../actions";
+import { closeReviewServerAction, deleteReview } from "../actions";
 import { KeptForm } from "@/components/KeptForm";
 
 // The header's ⋯ menu (user decision 2026-10-18): Close asks for an optional reason in a small form under the actions
@@ -49,7 +49,7 @@ export function ReviewMoreActions({ prId, isClosed }: { prId: number; isClosed: 
 
 // Local only: Azure DevOps isn't told (user decision 2026-10-02); starting a review reopens it.
 function CloseForm({ prId, onCancel }: { prId: number; onCancel: () => void }) {
-  const [result, action, isPending] = useActionState<ActionResult | null, FormData>(closeReviewAction, null);
+  const [result, action, isPending] = useActionState<ActionResult | null, FormData>(closeReviewServerAction, null);
 
   return (
     <KeptForm action={action} clearOn={result} className="close-review-form">

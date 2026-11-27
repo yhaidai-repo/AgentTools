@@ -4,7 +4,7 @@ import { useEdgesState, useNodesState, type Connection, type NodeChange } from "
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flowKindOf, type FlowKind } from "@powerloom/core/src/models/FlowKind";
 import { confirmDialog, noticeDialog } from "@powerloom/ui";
-import { deleteFlowAction, moveFlowAction, saveFlowAction } from "@/app/actions";
+import { deleteFlowServerAction, moveFlowServerAction, saveFlowServerAction } from "@/app/actions";
 import { NO_SETTINGS, sharedTriggerCount } from "@/lib/flowSettings";
 import { withEdgeKindToggled } from "@/lib/edgeKind";
 import { freeSpot } from "@/lib/nodePlacement";
@@ -98,7 +98,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
 
   const persistPosition = async (id: string, position: Point) => {
     try {
-      const outcome = await moveFlowAction(id, position);
+      const outcome = await moveFlowServerAction(id, position);
 
       if (!outcome.ok) {
         void noticeDialog(`The new place was not saved: ${outcome.error}`);
@@ -158,7 +158,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
 
     patch(id, { busy: true, problems: [] });
 
-    const outcome = await saveFlowAction({ id: isNew ? null : id, name, definition, settings: pipelines[id].settings, position: isNew ? flowPositionById(id) : undefined });
+    const outcome = await saveFlowServerAction({ id: isNew ? null : id, name, definition, settings: pipelines[id].settings, position: isNew ? flowPositionById(id) : undefined });
 
     if (!outcome.ok) {
       showSaveRefusal(id, outcome.error);
@@ -224,7 +224,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
 
     patch(id, { busy: true, problems: [] });
 
-    const outcome = await deleteFlowAction(id);
+    const outcome = await deleteFlowServerAction(id);
 
     if (outcome.ok) {
       drop(id);

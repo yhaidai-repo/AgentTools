@@ -32,7 +32,7 @@ the vault switch; Configuration shows that vault and adds and removes vaults. Ma
 `http://127.0.0.1:3130`); `/settings` and its sub-paths on Management redirect to the same path here.
 
 ## Writes
-Every change goes through PowerLoom: the settings endpoints (`powerloom.PUT …`, `lib/powerloom.ts`) or a command run with
-`lib/commandContext.ts` (`runConfigCommand`: repositories, cleanup, sandbox, browser, sensitive data, vaults, the shared
+Every change goes through PowerLoom: the settings endpoints (`powerloom.PUT …`, `lib/powerloom.ts`) or an action run with
+`lib/actionContext.ts` (`runConfigAction`: repositories, cleanup, sandbox, browser, sensitive data, vaults, the shared
 agent settings). The Google OAuth client is a Desktop app, so its loopback redirect accepts this app's address
 (`/settings/google-drive/callback` on port 3130 or 3180).

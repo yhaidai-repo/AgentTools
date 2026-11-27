@@ -5,7 +5,7 @@ import { noticeDialog } from "@powerloom/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import { runFlowAction } from "@/app/actions";
+import { runFlowServerAction } from "@/app/actions";
 import { runPicks } from "@/lib/runPicks";
 import type { RunTargets } from "@/lib/targets";
 import type { PopoverAnchor } from "@/models/PopoverAnchor";
@@ -32,7 +32,7 @@ export function RunPopover({ flowId, anchor, onClose }: { flowId: string; anchor
   const start = async (target: FlowTarget) => {
     setBusy(true);
 
-    const outcome = await runFlowAction(flowId, target);
+    const outcome = await runFlowServerAction(flowId, target);
 
     if (!outcome.ok) {
       setBusy(false);

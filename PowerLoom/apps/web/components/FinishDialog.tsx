@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
-import { finishPbiAction } from "@/app/pbis/actions";
+import { finishPbiServerAction } from "@/app/pbis/actions";
 import type { PbiToFinish } from "@/models/PbiToFinish";
 
 const RATINGS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -68,7 +68,7 @@ function FinishForm({ pbi, step, onFinished, onSkip, onCancel }: FinishFormProps
     }
 
     startTransition(async () => {
-      const result = await finishPbiAction({ adoId: pbi.adoId, rating, effortHours: Number(effort), whatWentWrong: whatWentWrong.trim() || null, fault });
+      const result = await finishPbiServerAction({ adoId: pbi.adoId, rating, effortHours: Number(effort), whatWentWrong: whatWentWrong.trim() || null, fault });
 
       setError(result.ok ? null : result.message);
 
