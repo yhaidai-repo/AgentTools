@@ -13,9 +13,9 @@ import type { StartStackRequest } from "./models/StartStackRequest";
 const REQUEST_TIMEOUT_MS = 90_000;
 // An import sends a bundle of a branch's commits and DevHub checks it out into its own clone.
 const IMPORT_TIMEOUT_MS = 10 * 60_000;
-const DEVHUB_SCRIPT = "D:/Projects/AgentTools/DevSecrets/Start-DevHub.ps1";
+const DEVHUB_SCRIPT = "D:/Projects/AgentTools/DevHub/Start-DevHub.ps1";
 
-// DevHub on the Windows host (DevSecrets DevHub): it runs a project's local stack in an Aspire AppHost for agents,
+// DevHub on the Windows host: it runs a project's local stack in an Aspire AppHost for agents,
 // which can't run it from Docker, and hands out the dev secrets PowerLoom's browser types or fills in. Every call
 // carries the vault's token. `project`: the DevHub project the stack calls are about; none = DevHub's default one.
 export class DevHubClient {
