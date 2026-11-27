@@ -1,8 +1,10 @@
+using System.Globalization;
 using PowerLoom.Persistence.Runs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.AdoIntegration.Client.Models;
 using PowerLoom.AdoIntegration.Features.SyncPbis;
+using PowerLoom.AdoIntegration.Features.SyncPbis.Models;
 using PowerLoom.AdoIntegration.Features.SyncRepositories;
 using PowerLoom.AdoIntegration.Settings;
 using PowerLoom.Api.Tests.Probes;
@@ -11,6 +13,7 @@ using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
 using PowerLoom.Persistence.Items;
+using PowerLoom.Persistence.Settings;
 using Wolverine;
 using Wolverine.Tracking;
 
@@ -43,6 +46,33 @@ public sealed class SyncPbisTests(PowerLoomHost host)
         finally
         {
             await ForgetSnapshotsAsync(51090);
+        }
+    }
+
+    [Theory]
+    [InlineData("2026-11-16T00:00:00Z", "2026-11-27T00:00:00Z", "2026-11-16", "2026-11-27")]
+    [InlineData(null, null, null, null)]
+    public async Task The_sprint_sync_stores_the_current_sprints_dates(string? adoStart, string? adoFinish, string? start, string? finish)
+    {
+        await ConfigureAsync();
+        var ado = host.Host.Services.GetRequiredService<FakeAdoClientFactory>().Client;
+        var original = ado.CurrentSprint!;
+
+        ado.QueryResult = [];
+        ado.WorkItems = [];
+        ado.CurrentSprint = original with { StartDate = adoStart, FinishDate = adoFinish };
+
+        try
+        {
+            await Sync(null);
+
+            var stored = await LoadSprintDatesAsync();
+
+            Assert.Equal(new CurrentSprintDates("proj\\Sprint 7", ToDate(start), ToDate(finish)), stored);
+        }
+        finally
+        {
+            ado.CurrentSprint = original;
         }
     }
 
@@ -328,6 +358,16 @@ public sealed class SyncPbisTests(PowerLoomHost host)
         Assert.Equal(PipelineStatus.New, (await LoadAsync(adoId)).PipelineStatus);
         // The file attached in ADO is the PBI's attachment, without Prepare.
         Assert.Equal([(attached, "LS*2120~")], await AttachmentsAsync(adoId));
+    }
+
+    private static DateOnly? ToDate(string? date) => date is null ? null : DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private async Task<CurrentSprintDates?> LoadSprintDatesAsync()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        return await VaultSettings.ReadAsync<CurrentSprintDates>(db, PowerLoomHost.Vault, "currentSprintDates", CancellationToken.None);
     }
 
     private async Task<List<(string?, string?)>> AttachmentsAsync(int adoId)

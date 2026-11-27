@@ -1,4 +1,6 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using PowerLoom.AdoIntegration.Features.SyncPbis.Models;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Settings;
@@ -11,6 +13,7 @@ public sealed class SyncBookkeeping(PowerLoomDbContext db)
 {
     private const string CursorKey = "syncCursor";
     private const string CurrentSprintKey = "currentSprint";
+    private const string CurrentSprintDatesKey = "currentSprintDates";
 
     public async Task<int> ReadCursorAsync(string vault, CancellationToken cancellation)
     {
@@ -22,6 +25,13 @@ public sealed class SyncBookkeeping(PowerLoomDbContext db)
     public Task SaveCursorAsync(string vault, int cursor, CancellationToken cancellation) => VaultSettings.SaveAsync(db, vault, CursorKey, cursor, cancellation);
 
     public Task SaveCurrentSprintAsync(string vault, string iterationPath, CancellationToken cancellation) => VaultSettings.SaveAsync(db, vault, CurrentSprintKey, iterationPath, cancellation);
+
+    public Task SaveCurrentSprintDatesAsync(string vault, string iterationPath, string? startDate, string? finishDate, CancellationToken cancellation)
+    {
+        var dates = new CurrentSprintDates(iterationPath, ToDate(startDate), ToDate(finishDate));
+
+        return VaultSettings.SaveAsync(db, vault, CurrentSprintDatesKey, dates, cancellation);
+    }
 
     public async Task<HashSet<int>> DeletedPbiIdsAsync(CancellationToken cancellation) => (await db.DeletedPbis.Select(row => row.AdoId).ToListAsync(cancellation)).ToHashSet();
 
@@ -43,6 +53,17 @@ public sealed class SyncBookkeeping(PowerLoomDbContext db)
 
         await CarryMovedOutAsync(iterationPath, takenOn, items.Select(item => item.AdoId).ToHashSet(), existing, cancellation);
         await db.SaveChangesAsync(cancellation);
+    }
+
+    // ADO sends a sprint's day as midnight UTC: the UTC day is the sprint's date wherever the server runs.
+    private static DateOnly? ToDate(string? adoTimestamp)
+    {
+        if (adoTimestamp is null)
+            return null;
+
+        var timestamp = DateTimeOffset.Parse(adoTimestamp, CultureInfo.InvariantCulture);
+
+        return DateOnly.FromDateTime(timestamp.UtcDateTime);
     }
 
     private void Snapshot(SprintSnapshot? row, WorkItem item, string iterationPath, DateOnly takenOn, IReadOnlyDictionary<int, decimal> childEffort)
