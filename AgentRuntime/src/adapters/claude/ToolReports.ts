@@ -23,7 +23,7 @@ export class ToolReports {
       return SILENT;
     }
 
-    return { progress: (detail) => this.pending.push({ type: "tool_progress", callId, name, elapsedMs: Date.now() - startedAt, detail }) };
+    return { callId, progress: (detail) => this.pending.push({ type: "tool_progress", callId, name, elapsedMs: Date.now() - startedAt, detail }) };
   }
 
   drain(): ToolProgressBody[] {

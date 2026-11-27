@@ -69,6 +69,8 @@ export { CHAT_AGENT_ID } from "./chat/models/ChatPrincipal";
 export { actionToolName, actionTools } from "./actionTool";
 export { VaultActionRegistry } from "./userActions/VaultActionRegistry";
 export { devHubActionSecrets } from "./userActions/devHubActionSecrets";
+export { ChatActionApprover } from "./userActions/approvals/ChatActionApprover";
+export { declarationLines } from "./userActions/declarationLines";
 export { userActionsOfChat } from "./userActions/userActionsToOffer";
 export type { ChatToolset } from "./chat/models/ChatToolset";
 export type { AgentDeps } from "./models/AgentDeps";

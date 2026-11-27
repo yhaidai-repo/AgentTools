@@ -13,7 +13,7 @@ import { runAction } from "./runAction";
 const DECLARES = { reads: ["pbi.read"], writes: ["pbi.update"], hosts: ["example.com"], secrets: ["api-key"] };
 
 function userAction(changes: Partial<UserAction> = {}): UserAction {
-  return { name: "echo", version: "1.2.0", description: "Echoes.", input: z.object({}), effect: "read", run: async () => ({ ok: true, value: null }), ...changes };
+  return { name: "echo", version: "1.2.0", buildKey: "build", description: "Echoes.", input: z.object({}), effect: "read", run: async () => ({ ok: true, value: null }), ...changes };
 }
 
 function contextLoading(answer: Outcome<VaultUserActions>, asked: [string, number][] = []): ActionContext {

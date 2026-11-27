@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Action } from "../models/Action";
+import type { ActionContext } from "../models/ActionContext";
 import { vaultInput } from "./inputs";
 import { mapOutcome } from "./mapOutcome";
 import type { RecordWorkContext } from "@powerloom/vault";
@@ -7,6 +8,11 @@ import { recordContextFields, recordContextInput } from "./recordContext";
 
 // The person who settles a record in a chat, as the record's Decision line names them.
 const DECIDED_BY = "the user in a chat";
+
+// A run's call (a granted user action's) is the agent's own decision: the line names the agent and its run.
+function decidedByOf({ actor, runId }: ActionContext): string {
+  return runId ? `${actor} (RUN-${runId})` : DECIDED_BY;
+}
 
 // close_record for a chat (stage 5, MCPQ-008): written at once, the way the vault review closes one.
 export const closeRegisterRecordAction: Action<{ vault: string; path: string; id: string; status: "fixed" | "resolved" | "duplicate" | "retired"; duplicateOf: { path: string; id: string } | null; decision: string; context?: RecordWorkContext }, { path: string; id: string; status: string }> = {
@@ -25,6 +31,6 @@ export const closeRegisterRecordAction: Action<{ vault: string; path: string; id
   async run(context, input) {
     const { vault, ...closing } = input;
 
-    return mapOutcome(await context.powerloom.closeRegisterRecord(vault, { ...closing, ...recordContextFields(context, input.context), decidedBy: DECIDED_BY }), (closed) => closed);
+    return mapOutcome(await context.powerloom.closeRegisterRecord(vault, { ...closing, ...recordContextFields(context, input.context), decidedBy: decidedByOf(context) }), (closed) => closed);
   },
 };

@@ -1,4 +1,4 @@
-import { ITEM_TEXT_LIMITS, WORKER_APPROVE_OPTION, WORKER_REJECT_OPTION, workerApprovalForm } from "@powerloom/core";
+import { ITEM_TEXT_LIMITS, PERMISSION_APPROVE_OPTION, PERMISSION_REJECT_OPTION, permissionForm } from "@powerloom/core";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { HandoffDraft } from "../taskCreation/models/HandoffDraft";
 import { USER } from "../taskCreation/taskTargets";
@@ -17,8 +17,8 @@ export function workerApprovalTask(question: WorkerApprovalQuestion): CreatedTas
     goal: `May ${question.askerLabel} send work to ${worker} in this flow run?`.slice(0, ITEM_TEXT_LIMITS.question),
     doneWhen: "Approve or Reject is chosen", outOfScope: null, effort: "lookup",
     reason: `This flow asks you first. It wants to send: ${oneLineOf(question.message)}`.slice(0, ITEM_TEXT_LIMITS.why),
-    evidence: [], blocking: true, dependsOn: [], options: [WORKER_APPROVE_OPTION, WORKER_REJECT_OPTION], recommended: null,
-    steps: [], form: workerApprovalForm(), docPath: null,
+    evidence: [], blocking: true, dependsOn: [], options: [PERMISSION_APPROVE_OPTION, PERMISSION_REJECT_OPTION], recommended: null,
+    steps: [], form: permissionForm(), docPath: null,
     handoff: handoffOf(question, worker),
     workerApproval: question.mark,
   };

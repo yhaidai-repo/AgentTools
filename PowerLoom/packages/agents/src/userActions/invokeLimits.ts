@@ -1,9 +1,9 @@
-import type { Action, ActionContext } from "@powerloom/core";
+import type { Action } from "@powerloom/core";
 import { BUILT_IN_ACCESS } from "./builtInAccess";
 
 /** Why a user action may not invoke this built-in with this input for this caller, or null. */
-export function invokeRefusal(action: Action<unknown, unknown>, context: ActionContext, input: unknown): string | null {
-  return accessRefusal(action.name, input) ?? agentWriteRefusal(action, context);
+export function invokeRefusal(action: Action<unknown, unknown>, input: unknown): string | null {
+  return accessRefusal(action.name, input);
 }
 
 /** The input with every vault it names, and the one the built-in takes, set to the user action's own. */
@@ -36,11 +36,6 @@ function inputRefusal(name: string, withoutInputs: readonly string[], input: unk
   const set = isRecord(input) ? withoutInputs.find((field) => input[field] !== undefined && input[field] !== null) : undefined;
 
   return set === undefined ? null : `A user action can't set "${set}" on "${name}": it can point outside the action's vault.`;
-}
-
-// Some actions write through the database itself, so a run's missing PowerLoom port alone doesn't stop them.
-function agentWriteRefusal({ name, effect }: Action<unknown, unknown>, { actor }: ActionContext): string | null {
-  return actor === "agent" && effect !== "read" ? `A user action can't run "${name}" in an agent run: it writes, and runs may only read until A6.` : null;
 }
 
 function withVaultsSet(value: unknown, vault: string): unknown {

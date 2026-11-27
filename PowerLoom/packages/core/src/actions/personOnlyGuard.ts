@@ -15,13 +15,14 @@ export async function personOnlyRefusal(context: ActionContext, itemId: string):
   const [item] = await context.db.select({ data: localItem.data }).from(localItem).where(eq(localItem.id, itemId));
   const data = item?.data as ItemData | null;
 
-  return buildApprovalRefusal(data, itemId) ?? factProposalRefusal(data, itemId) ?? workerApprovalRefusal(data, itemId);
+  return buildApprovalRefusal(data, itemId) ?? factProposalRefusal(data, itemId) ?? workerApprovalRefusal(data, itemId) ?? actionApprovalRefusal(data, itemId);
 }
 
 interface ItemData {
   accessRequest?: { kind?: string; resource?: string };
   fact?: unknown;
   workerApproval?: unknown;
+  actionApproval?: unknown;
 }
 
 function buildApprovalRefusal(data: ItemData | null, itemId: string): string | null {
@@ -38,4 +39,9 @@ function factProposalRefusal(data: ItemData | null, itemId: string): string | nu
 /** A flow's question whether its entry may call a worker (data.workerApproval) is a person's own decision: an agent's approval would be its own permission. */
 function workerApprovalRefusal(data: ItemData | null, itemId: string): string | null {
   return data?.workerApproval ? `${itemId} approves what a flow's agent may do: only a person can answer or dismiss it, on its page.` : null;
+}
+
+/** Whether an action that needs a person's yes may run (data.actionApproval) is answered by a person: whoever asked can't give it themselves. */
+function actionApprovalRefusal(data: ItemData | null, itemId: string): string | null {
+  return data?.actionApproval ? `${itemId} approves a call of an action that needs a person's yes: only a person can answer or dismiss it, on its page.` : null;
 }

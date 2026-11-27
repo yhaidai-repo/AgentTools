@@ -114,7 +114,7 @@ loads and is not read.
 - Only code reads it, from `data.workerApproval` (execution, node, worker; no agent tool takes data keys) and the stored
   form answer `data.answer` (`by: "human"`, `decision: "Approve"`). A title, a look-alike form or an answer's text counts
   for nothing. It has no suggested default, so only a person answers it. Chats and agents can't answer or dismiss it
-  (`personOnlyRefusal`, `WorkerApprovalGuard`), and a run's outputs can't write it answered (`AnsweredWorkerApprovals`).
+  (`personOnlyRefusal`, `PermissionApprovalGuard`), and a run's outputs can't write it answered (`AnsweredPermissionApprovals`).
 - A run stopped early (turns, time, Stop) ends blocked as any other: the question stands, and a Re-run reads its answer.
 
 ## Auto runs: what goes on without a person (user decision 2026-11-26)
@@ -178,7 +178,8 @@ tool, with no Config switch, source "Coordinator of an Auto flow" (also on Only 
 
 **What still waits for a person** (`CoordinatorPersonOnly`; `resolve_item` refuses it, the open-items list marks it
 `person-only`): access or a credential a tool was refused for, a document to attach (`data.url`), a fact proposal (knowledge
-acceptance, holds nothing), and a worker approval (never asked on Auto). A person's task for a physical step (review and push,
+acceptance, holds nothing), a worker approval (never asked on Auto), and the approval of a user action's call
+([user actions in runs](actions/runs.md)). A person's task for a physical step (review and push,
 git identity) has no marker: the prompt and skill tell the Coordinator to leave it. Such a wait never stalls the rest: the item
 is seen once, the other workers go on, and the Coordinator's result names what is left.
 
@@ -192,8 +193,9 @@ entry's result names them. The entry's task is not Done while a worker task it c
 - The approval of a build of an unpushed branch (`UnpushedBuildApprovals`, `isBuildApproved`): the Coordinator may approve it
   for a task of its own execution. `isBuildApproved` counts a close by a person, or by `coordinator:<execution>` when the asking
   task belongs to that execution, so the approval never counts for another execution, vault task or chat.
-- Not passed: the worker approval (`WorkerApprovalGuard`, `AnsweredWorkerApprovals`; an Auto flow never asks one), fact
-  proposals (left to the user), and a run's outputs still can't write an approval answered.
+- Not passed: the worker approval (`PermissionApprovalGuard`, `AnsweredPermissionApprovals`; an Auto flow never asks one),
+  the approval of a user action's call (the same guards), fact proposals (left to the user), and a run's outputs still
+  can't write an approval answered.
 
 **Caps** (`CoordinatorCaps`, counted from the entry task's resolved decisions, which belong to the execution): 20 answers and
 dismissals per execution; 5 answers to items one task raised (a worker that still asks after that is asking the same thing: its
@@ -248,6 +250,7 @@ a stop still leaves its partial answer. It has:
   GitHub (write), Local SQL (both), estimates, bug reports (`BLOCKED_IN_SESSION`). Reading grants (repositories,
   Confluence, Read SQL, Azure DevOps, GitHub read, web, docs, `read_ref`) stay. The Inspector stage lifts the sandbox
   rule for its own preset.
+- of its granted user actions, only the reads that need no person's yes.
 
 ## What is recorded
 Each message is a run of its own: `agent_run.stage` is the worker, `parent_run_id` the caller's run, and every message

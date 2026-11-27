@@ -1,5 +1,6 @@
 import { callNodeFor, flowApprovalOf, permissionsOf } from "@powerloom/core";
 import { sessionRulesOf } from "../agentSessions/flowSessionRules";
+import { inTurns } from "../inTurns";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { NodeTaskSlot } from "../taskCreation/models/NodeTaskSlot";
 import type { WorkerCallGuard } from "../taskCreation/models/WorkerCallGuard";
@@ -16,7 +17,8 @@ import { workerRuleOf } from "./workerRuleOf";
 // What one run of a task in an orchestrated flow may do with its workers, in live sessions and through tasks, and the approvals it
 // asks for. The user's answers are read once, when the run begins: an approval counts from the task's next run.
 export class FlowWorkers implements WorkerCallGuard {
-  private lastTurn: Promise<unknown> = Promise.resolve();
+  /** One task call is checked and noted at a time, so calls made together can't all pass the last allowed one. */
+  readonly inTurn = inTurns();
 
   constructor(
     private readonly callerId: string,
@@ -61,15 +63,6 @@ export class FlowWorkers implements WorkerCallGuard {
     const questionId = await this.desk.request({ workerId, message });
 
     return questionId === null ? NOBODY_ASKED_REASON : waitingReason(questionId);
-  }
-
-  /** One task call is checked and noted at a time, so calls made together can't all pass the last allowed one. */
-  inTurn<T>(call: () => Promise<T>): Promise<T> {
-    const turn = this.lastTurn.then(call);
-
-    this.lastTurn = turn.catch(() => undefined);
-
-    return turn;
   }
 
   /** Why a task must not be created now for the worker it is for, or null. `noted`: what the run noted before. */

@@ -21,6 +21,12 @@ const ask = (toItemId: string): RunHandoff => ({ intent: "ask", toItemId });
 const carryOn = (toItemId: string, intent: RunHandoff["intent"] = "continue"): RunHandoff => ({ intent, toItemId });
 
 describe("decideSettlement", () => {
+  it("holds the task for a question that approves an action's call, whatever else the run did", () => {
+    const settled = decideSettlement(input({ result: result("complete"), handoffs: [carryOn("DT-1-002"), ask("Q-1-001")], actionApprovalWaits: ["Q-1-001"] }));
+
+    assert.deepEqual(settled, { kind: "wait", ids: ["Q-1-001"], reason: "Waiting for your approval of an action it wants to run" });
+  });
+
   it("ends a complete run with every promised output done", () => {
     assert.deepEqual(decideSettlement(input({})), { kind: "done" });
   });

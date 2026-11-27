@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { ACTIONS, actionToolName, runAction, type Action, type ActionContext, type PowerLoomPort } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
-import { defineTool, type ToolAnnotations, type ToolDefinition } from "@agenttools/runtime";
+import { defineTool, type ToolAnnotations, type ToolCallContext, type ToolDefinition } from "@agenttools/runtime";
 import type { z } from "zod";
 
-// Agents run read actions only: an action that reaches PowerLoom from an agent is a bug, so it fails loudly.
+// A run's reading context (read_ref, read_pbi) has no PowerLoom port: an action that reaches PowerLoom through it is a bug,
+// so it fails loudly. A granted user action's call gets a context of its own (runUserActionContext).
 const NO_POWERLOOM = new Proxy({}, { get: (_target, name) => () => Promise.reject(new Error(`agents can't run PowerLoom's ${String(name)}`)) }) as PowerLoomPort;
 
 // A PowerLoom action as a tool (user decision 2026-10-13): one contract for the agents and for the chats, which run
@@ -17,8 +19,8 @@ export function createActionTool<I>(name: string, action: Action<I, unknown>, co
     description: action.description,
     input: Object.fromEntries(Object.entries(shape).filter(([key]) => !(key in fixed))),
     annotations: annotationsOf(action),
-    handler: async (input) => {
-      const outcome = await runAction(action, context, { ...input, ...fixed });
+    handler: async (input, call) => {
+      const outcome = await runAction(action, contextOfCall(context, call), { ...input, ...fixed });
 
       return outcome.ok ? { text: resultText(outcome.value) } : { text: outcome.error, isError: true };
     },
@@ -34,6 +36,11 @@ export { actionToolName };
 
 export function agentActionContext(db: PowerLoomDb, backlogMount: string, sessionVault?: string): ActionContext {
   return { db, actor: "agent", powerloom: NO_POWERLOOM, skills: { names: async () => [] }, backlogMount, ...(sessionVault ? { sessionVault } : {}) };
+}
+
+// A run's call gets its own key. Codex names no call id to a tool, so such a call gets a random one.
+function contextOfCall(context: ActionContext, call?: ToolCallContext): ActionContext {
+  return context.runId ? { ...context, idempotencyKey: `${context.runId}:${call?.callId ?? randomUUID()}` } : context;
 }
 
 // The action's effect as the hints a client gates on; a plain write says so too, so the Tools tab can mark it as writing.

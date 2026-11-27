@@ -1,61 +1,23 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { actionGrantKey, type AgentDefinition } from "@agenttools/config";
-import type { ActionCall, ActionHost, LoadedAction } from "@powerloom/actions";
-import { ACTIONS, declarationOf, listedUserAction, runAction, type ActionContext, type UserAction, type VaultUserActions } from "@powerloom/core";
-import { AGENT_DEFAULTS } from "../agentDefaults";
+import type { AgentDefinition } from "@agenttools/config";
+import type { LoadedAction } from "@powerloom/actions";
+import { ACTIONS, type ActionContext, type UserAction, type VaultUserActions } from "@powerloom/core";
 import { chatSessionTools } from "../chat/chatTools";
 import { CHAT_AGENT_ID } from "../chat/models/ChatPrincipal";
 import { runToolsetOf } from "../toolset/catalog/everyTool";
 import { depsOf } from "../toolset/catalog/standIns";
+import { actionOf, agentOf, granting, loadingDeps, storing } from "./testing/grantedUserAction";
 import { loadedEcho, loaderOf } from "./testing/loadedEcho";
+import type { Ran } from "./testing/models/Ran";
 import { vaultsFolder } from "./testing/vaultsFolder";
-import { userActionOf } from "./userActionOf";
 import { userActionsOfChat, userActionsOfRun } from "./userActionsToOffer";
 import { VaultActionRegistry } from "./VaultActionRegistry";
 
 const TOOL = "custom_user-echo";
 
-interface Ran {
-  host: ActionHost;
-  call: ActionCall;
-}
-
-// A loaded action as the registry offers it, its process a stub that keeps what each call was given.
-function actionOf(vault: string, changes: Partial<LoadedAction["manifest"]> = {}, ran: Ran[] = []): UserAction {
-  const action = userActionOf(vault, loadedEcho({ name: "user-echo", ...changes }), (host) => ({
-    run: async (_script, call) => (ran.push({ host, call }), { outcome: { ok: true, value: "echoed" }, log: "", stderr: "" }),
-  }));
-
-  assert.ok(action.ok);
-
-  return action.value;
-}
-
-function agentOf(id: string): AgentDefinition {
-  return AGENT_DEFAULTS.find((agent) => agent.id === id)!;
-}
-
-// The agent as a person's grant of the action leaves it, as the action declared itself then.
-function granting(agent: AgentDefinition, vault: string, action: UserAction): AgentDefinition {
-  const key = actionGrantKey(vault, action.name);
-
-  return { ...agent, capabilities: { ...agent.capabilities, integrations: { ...agent.capabilities.integrations, [key]: true }, actionGrants: { [key]: declarationOf(listedUserAction(action)) } } };
-}
-
-// The agent as it is stored when a tool is called.
-function storing(stored: () => AgentDefinition | null) {
-  return { config: { get: async () => stored() } };
-}
-
 function chatOf(agent: AgentDefinition, loaded: UserAction[], vault = "work", commands: Partial<ActionContext> = {}, stored: () => AgentDefinition | null = () => agent) {
   return chatSessionTools(depsOf(storing(stored)), agent, { vault, client: "test", sessionId: "s1" }, { actor: "chat:test", ...commands } as ActionContext, loaded);
-}
-
-function loadingDeps(loaded: UserAction[], more: Record<string, unknown> = {}) {
-  const ready = async () => ({ ok: true as const, value: { actions: loaded, errors: [] } });
-
-  return depsOf({ userActions: { of: ready, within: ready, preload: () => {} }, ...more });
 }
 
 async function runToolsOf(agent: AgentDefinition, loaded: UserAction[], more: Record<string, unknown> = {}) {
@@ -110,13 +72,13 @@ describe("a granted user action in a chat", () => {
     const action = actionOf("work", { needsPersonYes: true }, ran);
     const chat = granting(agentOf(CHAT_AGENT_ID), "work", action);
     const toolOf = (commands: Partial<ActionContext>) => chatOf(chat, [action], "work", commands).tools.find((candidate) => candidate.name === TOOL)!;
-    const asked = toolOf({ approver: { askToRun: async () => ({ ok: true, value: undefined }) } });
+    const asked = toolOf({ approver: { askToRun: async () => ({ ok: true, value: { take: async () => ({ ok: true, value: undefined }) } }) } });
 
     const unasked = await toolOf({}).handler({ id: 7 });
     const approved = await asked.handler({ id: 7 });
 
     assert.deepEqual(asked.annotations, { readOnly: false });
-    assert.match(unasked.text, /needs your yes; this chat can't ask/);
+    assert.match(unasked.text, /needs a person's yes, and this caller can't ask for it/);
     assert.deepEqual([unasked.isError, approved.isError ?? false, ran.length], [true, false, 1]);
   });
 
@@ -180,29 +142,29 @@ describe("a granted user action in an agent run", () => {
 
     assert.equal(result.isError ?? false, false);
     assert.deepEqual(toolset.offered.filter((offer) => offer.name === TOOL).map((offer) => offer.source), ["Custom actions"]);
-    assert.deepEqual(ran[0]!.call.context, { actor: "agent", vault: "demo", runId: "1" });
+    assert.deepEqual(ran[0]!.call.context, { actor: "agent:planning", vault: "demo", runId: "1" });
     assert.deepEqual(await ran[0]!.host.secretValue("api-key"), { ok: true, value: "s3cret" });
   });
 
-  it("is not offered when it writes or needs a person's yes, until A6", async () => {
+  it("is offered when it writes or needs a person's yes, and never in an agent session", async () => {
     for (const changes of [{ effect: "write" as const }, { effect: "destructive" as const }, { needsPersonYes: true }]) {
       const action = actionOf("demo", changes);
-      const { tools } = await runToolsOf(granting(agentOf("planning"), "demo", action), [action]);
+      const agent = granting(agentOf("planning"), "demo", action);
+      const run = await runToolsOf(agent, [action]);
+      const session = await runToolsetOf(agent, "planning", { isAgentSession: true, writers: [] }, loadingDeps([action], storing(() => agent)));
 
-      assert.equal(tools.some((tool) => tool.name === TOOL), false, JSON.stringify(changes));
+      assert.equal(run.tools.filter((tool) => tool.name === TOOL).length, 1, JSON.stringify(changes));
+      assert.equal(session.tools("first message").some((tool) => tool.name === TOOL), false, JSON.stringify(changes));
     }
   });
 
-  it("is refused without a process when a run calls one that writes or needs a person's yes", async () => {
-    for (const changes of [{ effect: "write" as const }, { needsPersonYes: true }]) {
-      const ran: Ran[] = [];
+  it("is still offered in an agent session when it only reads", async () => {
+    const action = actionOf("demo");
+    const agent = granting(agentOf("planning"), "demo", action);
 
-      const outcome = await runAction(actionOf("demo", changes, ran), { actor: "agent" } as ActionContext, { id: 7 });
+    const session = await runToolsetOf(agent, "planning", { isAgentSession: true, writers: [] }, loadingDeps([action], storing(() => agent)));
 
-      assert.equal(outcome.ok, false, JSON.stringify(changes));
-      assert.match(outcome.ok ? "" : outcome.error, /agent run/);
-      assert.deepEqual(ran, []);
-    }
+    assert.equal(session.tools("first message").some((tool) => tool.name === TOOL), true);
   });
 });
 

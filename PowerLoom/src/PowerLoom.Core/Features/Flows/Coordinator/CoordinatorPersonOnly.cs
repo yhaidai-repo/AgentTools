@@ -10,8 +10,9 @@ namespace PowerLoom.Features.Flows.Coordinator;
 // What no agent can act on, so it stays for a person whatever the flow's mode (user decision 2026-11-26): access or a credential a tool was
 // refused for, and a document to attach. The approval of a build of an unpushed branch is a decision, not a credential: the Coordinator
 // may give it, and only for its own execution (packages/agents isBuildApproved reads the close's actor). A proposal for a fact, known issue
-// or open question is the user's acceptance of knowledge and holds no work; a flow's worker approval is never asked on Auto. Both stay
-// with a person. So does the question for a hot-fix's base branch (KI-024): taking a default there builds the work on a guessed release.
+// or open question is the user's acceptance of knowledge and holds no work; a flow's worker approval is never asked on Auto, and an
+// action that needs a person's yes needs it on Auto too. All stay with a person. So does the question for a hot-fix's base branch
+// (KI-024): taking a default there builds the work on a guessed release.
 public static class CoordinatorPersonOnly
 {
     private const string AccessRequestKey = "accessRequest";
@@ -24,6 +25,9 @@ public static class CoordinatorPersonOnly
 
         if (ItemData.Has(item.Data, ItemData.WorkerApprovalKey))
             return "it asks a person to approve a flow's worker, which only an Ask flow does: only a person answers it";
+
+        if (ItemData.Has(item.Data, ItemData.ActionApprovalKey))
+            return "it asks a person's yes for a call of an action that needs it: only a person answers it";
 
         if (IsAccessRequest(item))
             return "it asks for access or a credential a tool was refused for: only a person can give it";

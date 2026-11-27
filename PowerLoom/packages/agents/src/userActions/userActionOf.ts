@@ -1,12 +1,11 @@
 import type { LoadedAction } from "@powerloom/actions";
-import type { Action, ActionContext, Outcome, UserAction } from "@powerloom/core";
+import type { ActionContext, Outcome, UserAction } from "@powerloom/core";
 import { ContextActionHost } from "./ContextActionHost";
 import { inputSchemaOf } from "./inputSchemaOf";
 import type { ActionProcessFactory } from "./models/ActionProcessFactory";
-import { runsInAgentRuns } from "./runsInAgentRuns";
 
 // A loaded user action on the one Action contract: each call is a process of its own, hosted by that call's context.
-export function userActionOf(vault: string, { manifest, inputSchema, script }: LoadedAction, processOf: ActionProcessFactory): Outcome<UserAction> {
+export function userActionOf(vault: string, { manifest, inputSchema, script, buildKey }: LoadedAction, processOf: ActionProcessFactory): Outcome<UserAction> {
   const input = inputSchemaOf(inputSchema);
 
   if (!input.ok) {
@@ -21,9 +20,11 @@ export function userActionOf(vault: string, { manifest, inputSchema, script }: L
     input: input.value,
     ...(effect === "write" ? {} : { effect }),
     needsPersonYes,
+    takesPersonsYes: true,
     declares: script.declares,
+    buildKey,
     run: async (context, callInput) => {
-      const refusal = callRefusal(vault, action, context);
+      const refusal = callRefusal(vault, name, context);
 
       // Refused before a process starts, so it gets neither the session's secrets nor a built-in.
       if (refusal !== null) {
@@ -31,7 +32,7 @@ export function userActionOf(vault: string, { manifest, inputSchema, script }: L
       }
 
       const call = { input: callInput, context: { actor: context.actor, vault, runId: context.runId ?? null } };
-      const { outcome } = await processOf(new ContextActionHost(context)).run(script, call);
+      const { outcome } = await processOf(new ContextActionHost(context)).run(script, call, { onStarted: () => onStarted(context) });
 
       return outcome;
     },
@@ -40,14 +41,17 @@ export function userActionOf(vault: string, { manifest, inputSchema, script }: L
   return { ok: true, value: action };
 }
 
-function callRefusal(vault: string, action: Action<unknown, unknown>, { actor, sessionVault }: ActionContext): string | null {
-  if (sessionVault && sessionVault !== vault) {
-    return `"${action.name}" is an action of vault ${vault}: a session of vault ${sessionVault} can't run it.`;
+// The script's process runs and has not got the call: the person's yes is taken now, and a call that goes on has started.
+async function onStarted({ takePersonsYes, onScriptStarted }: ActionContext): Promise<Outcome<void>> {
+  const taken: Outcome<void> = (await takePersonsYes?.()) ?? { ok: true, value: undefined };
+
+  if (taken.ok) {
+    onScriptStarted?.();
   }
 
-  if (actor === "agent" && !runsInAgentRuns(action)) {
-    return `"${action.name}" can't run in an agent run: runs may only call reads that need no person's yes, until A6.`;
-  }
+  return taken;
+}
 
-  return null;
+function callRefusal(vault: string, name: string, { sessionVault }: ActionContext): string | null {
+  return sessionVault && sessionVault !== vault ? `"${name}" is an action of vault ${vault}: a session of vault ${sessionVault} can't run it.` : null;
 }

@@ -142,6 +142,31 @@ public sealed class ItemsOutputTests(PowerLoomHost host)
         await DbAsync(db => db.Database.ExecuteSqlAsync($"update local_item set status = 'dismissed' where id = any({opened})"));
     }
 
+    // What the TypeScript hosts send for a user action's approval (packages/agents userActions/approvals): a chat's question without a
+    // run or a step, and the one use of an answer, taken as a step of run 0 that writes nothing and is "replayed" ever after.
+    [Fact]
+    public async Task A_chats_approval_question_needs_no_run_and_the_use_of_its_answer_is_taken_once()
+    {
+        var question = new
+        {
+            prefix = "Q", pbiId = (int?)null, kind = "question", vault = PowerLoomHost.Vault, parentId = (string?)null, title = "Approve the action publish", status = "open", assignee = "human",
+            body = "May the chat run it?", data = new { actionApproval = new { action = "publish", requester = "chat:claude-code" } }, output = false, createdByRun = false,
+        };
+        var asked = new RunOutput("items", Element(new { executionId = (string?)null, items = new[] { question } }));
+        var use = new RunOutput("items", Element(new { executionId = (string?)null, items = Array.Empty<object>() }));
+
+        var id = Assert.Single(IdsOf(await PostAsync(0, new RunOutputsRequest(null, null, [asked]))));
+        var step = new RunOutputsRequest(0, $"action-approval-use:{id}", [use]);
+        var first = await PostAsync(0, step);
+        var again = await PostAsync(0, step);
+
+        Assert.Equal((ItemStatus.Open, null), ((await LoadAsync(id)).Status, (await LoadAsync(id)).ParentId));
+        Assert.Equal((false, true), (first.Replayed, again.Replayed));
+        Assert.Equal(1, await CountAsync($"select count(*) from agent_commit_step where root_run_id = 0 and step_key = 'action-approval-use:{id}'"));
+
+        await DbAsync(db => db.LocalItems.Where(row => row.Id == id).ExecuteDeleteAsync());
+    }
+
     [Fact]
     public async Task A_task_for_a_flow_node_is_made_once_and_the_next_hand_off_joins_it_waiting_for_the_sender_too()
     {

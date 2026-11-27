@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import type { Outcome } from "@powerloom/action-sdk/protocol";
 import { DeclaredCalls } from "./DeclaredCalls";
@@ -41,7 +42,7 @@ export class ActionProcess {
     }
 
     const redactor = new Redactor([...(await this.host.redactionValues()), ...Object.values(secrets.value)]);
-    const prepared = { script, call, secrets: secrets.value, redactor, maxInvokes: options.maxInvokes ?? MAX_INVOKES };
+    const prepared = { script, call, secrets: secrets.value, redactor, maxInvokes: options.maxInvokes ?? MAX_INVOKES, onStarted: options.onStarted };
 
     return withScriptFolder(this.options.tempRoot ?? tmpdir(), (folder) => this.runIn(folder, prepared));
   }
@@ -68,7 +69,7 @@ export class ActionProcess {
     return answer.ok ? { ok: true, value: [name, answer.value] } : { ok: false, error: `Secret "${name}": ${answer.error}` };
   }
 
-  private async runIn(folder: ScriptFolder, { script, call, secrets, redactor, maxInvokes }: PreparedCall): Promise<ActionRun> {
+  private async runIn(folder: ScriptFolder, { script, call, secrets, redactor, maxInvokes, onStarted }: PreparedCall): Promise<ActionRun> {
     const args = denoArguments(script, this.options.maxHeapMegabytes);
     const deno = await ScriptProcess.start(this.options.denoPath ?? "deno", args, folder);
     const log = new ScriptLog();
@@ -78,13 +79,29 @@ export class ActionProcess {
     let outcome: Outcome<unknown>;
 
     try {
-      outcome = await withinTimeLimit(script.timeoutSeconds, conversation.hold(call, secrets));
+      const start = await startOf(script, onStarted);
+
+      outcome = start.ok ? await withinTimeLimit(script.timeoutSeconds, conversation.hold(call, secrets)) : start;
     } finally {
       await end(deno, calls);
     }
 
     return redactedRun(redactor, namingInterrupted(outcome, calls.interrupted), log.text(), deno);
   }
+}
+
+// The process runs but has no call yet. Deno starts without its script too, so a build that is gone is told apart here,
+// before the caller takes the call as started.
+async function startOf(script: ActionScript, onStarted: ActionRunOptions["onStarted"]): Promise<Outcome<void>> {
+  if (!(await isFile(script.bundlePath))) {
+    return { ok: false, error: "The action's built script is gone: load the vault's actions again (actions_list), then call it again." };
+  }
+
+  return (await onStarted?.()) ?? { ok: true, value: undefined };
+}
+
+async function isFile(path: string): Promise<boolean> {
+  return stat(path).then((found) => found.isFile(), () => false);
 }
 
 async function end(deno: ScriptProcess, calls: DeclaredCalls): Promise<void> {

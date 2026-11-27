@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { CHAT_AGENT_ID, chatOwner, chatSessionTools, closeOwnedBrowser, devHubActionSecrets, recordToolOffer, stopOwnedStack, userActionsOfChat, type AgentDeps, type ChatToolset } from "@powerloom/agents";
+import { CHAT_AGENT_ID, ChatActionApprover, chatOwner, chatSessionTools, closeOwnedBrowser, devHubActionSecrets, recordToolOffer, stopOwnedStack, userActionsOfChat, type AgentDeps, type ChatToolset } from "@powerloom/agents";
 import type { ActionContext, UserAction } from "@powerloom/core";
 import { elicitationApprover } from "./elicitationApprover";
 import type { ChatHost } from "./models/ChatHost";
@@ -70,7 +70,9 @@ export class ChatSessions {
       await openBrowserOwner(this.host.db, chatOwner(id), vault);
       const agent = await this.chatAgent(deps);
       const userActions = await userActionsOfChat(deps.userActions, agent, vault);
-      const context = { ...this.actionContext(client, deps), approver: elicitationApprover(server.server) };
+      const commands = this.actionContext(client, deps);
+      const asksInPowerLoom = new ChatActionApprover(this.host.db, deps.powerloomUrl, { actor: commands.actor, vault, chatSessionId: id });
+      const context = { ...commands, approver: elicitationApprover(server.server, asksInPowerLoom) };
       const tools = chatSessionTools(deps, agent, { vault, client, sessionId: id }, context, userActions.loaded);
 
       registerTools(server, tools.tools);
