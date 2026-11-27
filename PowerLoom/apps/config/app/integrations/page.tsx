@@ -2,12 +2,14 @@ import { readAdoSettings, readAzureUserAccount, readConfluenceView, readGitHubSe
 import { AdoIntegrationForm } from "@/app/settings/AdoIntegrationForm";
 import { ConfluenceForm } from "@/app/settings/ConfluenceForm";
 import { GitHubForm } from "@/app/settings/GitHubForm";
+import { DefaultSenderCard } from "@/app/settings/DefaultSenderCard";
 import { MailCard } from "@/app/settings/MailCard";
 import { ReadAzurePanel } from "@/app/settings/ReadAzurePanel";
+import { TrustedAddressesCard } from "@/app/settings/TrustedAddressesCard";
 import { NoVault } from "@/components/NoVault";
 import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
-import { loadMail } from "@/lib/mailSettings";
+import { loadMail, loadSenders, loadTrusted } from "@/lib/mailSettings";
 import type { AdoIntegrationValues } from "@/models/AdoIntegrationValues";
 import type { AzureResourceRow } from "@/models/AzureResourceRow";
 import type { GitHubValues } from "@/models/GitHubValues";
@@ -29,6 +31,8 @@ export default async function IntegrationsPage() {
   const github = await readGitHubSettings(db, current);
   const confluence = await readConfluenceView(db, current);
   const mail = await loadMail(current);
+  const trusted = await loadTrusted();
+  const senders = await loadSenders();
   const azure = await readReadAzureSettings(db, current);
 
   return (
@@ -37,6 +41,8 @@ export default async function IntegrationsPage() {
       <ReadAzurePanel key={`azure-${current}`} enabledKinds={azure.enabledKinds} account={await readAzureUserAccount(db, current)} subscription={azure.subscription} resources={azureResourceRows(azure)} />
       <ConfluenceForm key={`confluence-${current}-${confluence.usesFallback}`} values={confluence} />
       <MailCard key={`mail-${current}`} values={mail} />
+      <TrustedAddressesCard trusted={trusted} />
+      <DefaultSenderCard senders={senders} />
       <GitHubForm key={`github-${current}-${github.owner}-${github.login}`} values={gitHubValues(github)} />
     </>
   );

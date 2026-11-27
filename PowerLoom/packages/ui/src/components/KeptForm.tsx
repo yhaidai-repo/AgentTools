@@ -1,8 +1,11 @@
 "use client";
 
-import { startTransition, useEffect, useRef, type FormHTMLAttributes, type RefObject, type SubmitEvent } from "react";
+import { startTransition, useEffect, useRef, type FormHTMLAttributes, type KeyboardEvent, type RefObject, type SubmitEvent } from "react";
 
 type FormAction = (data: FormData) => void;
+
+// Inputs where Enter doesn't submit a form on its own.
+const NON_TEXT_INPUTS = new Set(["checkbox", "radio", "button", "submit", "reset", "file", "color", "range"]);
 
 interface KeptFormProps extends Omit<FormHTMLAttributes<HTMLFormElement>, "action"> {
   /** useActionState's dispatch, or any function of the form's data: what a submit runs. */
@@ -19,7 +22,7 @@ interface KeptFormProps extends Omit<FormHTMLAttributes<HTMLFormElement>, "actio
 // doesn't reset after; useActionState's pending state still works, since the action runs in a transition. The form's
 // own onSubmit runs first and may still cancel the submit (inline checks, confirms). `action` stays on the form, so a
 // submit before hydration behaves as before.
-export function KeptForm({ action, actions = {}, clearOn, onSubmit, ref, ...props }: KeptFormProps) {
+export function KeptForm({ action, actions = {}, clearOn, onSubmit, onKeyDown, ref, ...props }: KeptFormProps) {
   const own = useRef<HTMLFormElement>(null);
   const form = ref ?? own;
 
@@ -44,5 +47,24 @@ export function KeptForm({ action, actions = {}, clearOn, onSubmit, ref, ...prop
     startTransition(() => chosen(data));
   }
 
-  return <form ref={form} action={action} onSubmit={submit} {...props} />;
+  // The browser submits Enter in a field with the form's first button, which may be Remove or Test: a submit without a
+  // button runs the form's own action instead.
+  function submitOwnActionOnEnter(event: KeyboardEvent<HTMLFormElement>) {
+    onKeyDown?.(event);
+
+    if (event.defaultPrevented || !isEnterInTextField(event)) {
+      return;
+    }
+
+    event.preventDefault();
+    event.currentTarget.requestSubmit();
+  }
+
+  return <form ref={form} action={action} onSubmit={submit} onKeyDown={submitOwnActionOnEnter} {...props} />;
+}
+
+function isEnterInTextField(event: KeyboardEvent<HTMLFormElement>): boolean {
+  const target = event.target;
+
+  return event.key === "Enter" && !event.nativeEvent.isComposing && target instanceof HTMLInputElement && !NON_TEXT_INPUTS.has(target.type);
 }

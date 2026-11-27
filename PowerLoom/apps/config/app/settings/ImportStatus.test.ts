@@ -6,7 +6,7 @@ import type { MailboxValues } from "@/lib/mailSettings";
 import { ImportStatus } from "./ImportStatus";
 
 function mailbox(changes: Partial<MailboxValues>): MailboxValues {
-  return { id: "mbx-1", name: "Work", kind: "imap", enabled: true, folder: "", account: "pat", isConnected: true, imapHost: "imap.example.com", imapPort: 993, imapSsl: true, imapUser: "pat", hasImapPassword: true, linkJobSubjects: [], dmarcAuthservId: "", lastRunAt: new Date().toISOString(), lastError: null, lastHandled: 0, lastFailed: 0, parked: 0, ...changes };
+  return { id: "mbx-1", name: "Work", kind: "imap", enabled: true, folder: "", account: "pat", isConnected: true, imapHost: "imap.example.com", imapPort: 993, imapSsl: true, imapUser: "pat", hasImapPassword: true, smtpHost: "", smtpPort: 465, smtpSecurity: "tls", canSend: false, linkJobSubjects: [], dmarcAuthservId: "", lastRunAt: new Date().toISOString(), lastError: null, lastHandled: 0, lastFailed: 0, parked: 0, ...changes };
 }
 
 function render(mailboxes: MailboxValues[] | null): string {

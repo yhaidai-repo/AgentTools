@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PowerLoomClient } from "@powerloom/client";
-import { loadMail } from "./mailSettings";
+import { loadMail, loadSenders, loadTrusted } from "./mailSettings";
 
 describe("Integrations → Mail's data", () => {
   it("reads the vault's mail summary, and null while PowerLoom can't answer", async () => {
@@ -14,5 +14,17 @@ describe("Integrations → Mail's data", () => {
     assert.deepEqual(asked, [["/api/vaults/{vault}/mail", { params: { path: { vault: "work" } } }]]);
     assert.equal(await loadMail("work", down), null);
     assert.equal(await loadMail("work", { GET: async () => { throw new TypeError("fetch failed"); } } as unknown as PowerLoomClient), null);
+  });
+});
+
+describe("the whole PowerLoom's mail settings", () => {
+  it("reads the trusted addresses and the senders, and null while PowerLoom can't answer", async () => {
+    const trusted = { addresses: ["a@x.com"], reportAddress: null };
+    const senders = { default: null, needsChoice: false, senders: [] };
+    const answering = { GET: async (url: string) => ({ data: url === "/api/mail/trusted" ? trusted : senders }) } as unknown as PowerLoomClient;
+    const down = { GET: async () => { throw new TypeError("fetch failed"); } } as unknown as PowerLoomClient;
+
+    assert.deepEqual([await loadTrusted(answering), await loadSenders(answering)], [trusted, senders]);
+    assert.deepEqual([await loadTrusted(down), await loadSenders(down)], [null, null]);
   });
 });

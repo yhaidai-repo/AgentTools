@@ -5,7 +5,7 @@ import { ResultLine, confirmDialog } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
 import { isOAuthKind } from "@/lib/mailKinds";
 import type { MailboxValues } from "@/lib/mailSettings";
-import { disconnectMailboxAction, testMailboxAction } from "./mailActions";
+import { disconnectMailboxAction, sendTestMailAction, testMailboxAction } from "./mailActions";
 import { MailboxForm } from "./MailboxForm";
 import { MailboxStatus } from "./MailboxStatus";
 
@@ -16,6 +16,7 @@ export function MailboxRow({ mailbox }: { mailbox: MailboxValues }) {
   const [answer, setAnswer] = useState<ActionResult | null>(null);
 
   const test = () => startTransition(async () => setAnswer(await testMailboxAction(mailbox.id)));
+  const testMail = () => startTransition(async () => setAnswer(await sendTestMailAction(mailbox.id)));
   const disconnect = () => startTransition(async () => {
     if (await confirmDialog({ message: `Disconnect ${mailbox.name}? PowerLoom forgets its sign-in and sync position; the mailbox itself is not touched. Flows whose New mail filter names it will stop matching.`, confirmLabel: "Disconnect", isDanger: true })) {
       setAnswer(await disconnectMailboxAction(mailbox.id));
@@ -30,6 +31,7 @@ export function MailboxRow({ mailbox }: { mailbox: MailboxValues }) {
       <span className="resource-actions">
         {isOAuthKind(mailbox.kind) && <SignInForm mailbox={mailbox} />}
         <button type="button" className="secondary small" disabled={isPending} onClick={test}>{isPending ? "…" : "Test"}</button>
+        {mailbox.canSend && <button type="button" className="secondary small" disabled={isPending} onClick={testMail}>Send test mail</button>}
         <button type="button" className="danger small" disabled={isPending} onClick={disconnect}>Disconnect</button>
       </span>
       {answer && <span className="resource-result"><ResultLine result={answer} /></span>}

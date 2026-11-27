@@ -5,6 +5,7 @@ import { KeptForm, ResultLine } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
 import type { MailboxValues } from "@/lib/mailSettings";
 import { saveMailboxAction } from "./mailActions";
+import { SmtpFields } from "./SmtpFields";
 
 const DEFAULT_LINK_JOB_SUBJECTS = ["Backlog Refinement", "Sprint Planning"];
 
@@ -40,9 +41,10 @@ function ImapFields({ mailbox }: { mailbox?: MailboxValues }) {
       <label className="field"><span>IMAP host</span><input name="imapHost" defaultValue={mailbox?.imapHost} placeholder="imap.example.com" autoComplete="off" required /></label>
       <label className="field"><span>Port</span><input name="imapPort" type="number" min={1} max={65535} defaultValue={mailbox?.imapPort ?? 993} required /></label>
       <label className="field"><span>User</span><input name="imapUser" defaultValue={mailbox?.imapUser} autoComplete="off" required /></label>
-      <label className="field"><span>App password<small>{mailbox?.hasImapPassword ? "set; needed again if the host, port or user changes" : "an app password, not the account's own"}</small></span><input name="imapPassword" type="password" autoComplete="new-password" placeholder={mailbox?.hasImapPassword ? "•••••••• unchanged" : ""} required={!mailbox?.hasImapPassword} /></label>
+      <label className="field"><span>App password<small>{mailbox?.hasImapPassword ? "set; needed again if the host, port or user, or the SMTP host or port, changes" : "an app password, not the account's own"}</small></span><input name="imapPassword" type="password" autoComplete="new-password" placeholder={mailbox?.hasImapPassword ? "•••••••• unchanged" : ""} required={!mailbox?.hasImapPassword} /></label>
       <label className="field"><span>Server name in Authentication-Results<small>only for &quot;require DMARC pass&quot;; empty = no verdict</small></span><input name="dmarcAuthservId" defaultValue={mailbox?.dmarcAuthservId} autoComplete="off" /></label>
       <label className="inline mail-tls"><input type="checkbox" name="imapSsl" defaultChecked={mailbox?.imapSsl ?? true} />TLS from the first byte (port 993); unticked = STARTTLS, which must succeed</label>
+      <SmtpFields mailbox={mailbox} />
     </>
   );
 }

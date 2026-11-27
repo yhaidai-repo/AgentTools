@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PowerLoomClient } from "@powerloom/client";
-import { disconnectMailbox, mailOAuthBody, mailboxBody, saveMailOAuth, saveMailbox, testMailbox } from "./mailApi";
+import { disconnectMailbox, mailOAuthBody, mailboxBody, saveDefaultSender, saveMailOAuth, saveMailbox, saveTrusted, sendTestMail, testMailbox } from "./mailApi";
+import { senderValue } from "./mailSender";
 
 interface Call {
   method: string;
@@ -50,9 +51,9 @@ describe("the OAuth apps form", () => {
 
 describe("the mailbox form", () => {
   it("reads an IMAP mailbox: the port defaults to 993, TLS is the ticked box, subjects are one per line, an empty password stays null", () => {
-    const body = mailboxBody(form({ name: " Work ", kind: "imap", folder: "INBOX.Orders", imapHost: "imap.example.com", imapPort: "", imapUser: "pat", imapPassword: "", dmarcAuthservId: "mx.example.com", linkJobSubjects: " Backlog Refinement \n\n Sprint Planning ", imapSsl: "on" }));
+    const body = mailboxBody(form({ name: " Work ", kind: "imap", folder: "INBOX.Orders", imapHost: "imap.example.com", imapPort: "", imapUser: "pat", imapPassword: "", dmarcAuthservId: "mx.example.com", smtpHost: " smtp.example.com ", smtpPort: "", smtpSecurity: "starttls", linkJobSubjects: " Backlog Refinement \n\n Sprint Planning ", imapSsl: "on" }));
 
-    assert.deepEqual(body, { id: null, name: "Work", kind: "imap", enabled: true, folder: "INBOX.Orders", imapHost: "imap.example.com", imapPort: 993, imapSsl: true, imapUser: "pat", imapPassword: null, dmarcAuthservId: "mx.example.com", linkJobSubjects: ["Backlog Refinement", "Sprint Planning"] });
+    assert.deepEqual(body, { id: null, name: "Work", kind: "imap", enabled: true, folder: "INBOX.Orders", imapHost: "imap.example.com", imapPort: 993, imapSsl: true, imapUser: "pat", imapPassword: null, dmarcAuthservId: "mx.example.com", smtpHost: "smtp.example.com", smtpPort: 465, smtpSecurity: "starttls", linkJobSubjects: ["Backlog Refinement", "Sprint Planning"] });
   });
 
   it("keeps a mailbox's id and its off switch, and an unticked TLS box means STARTTLS", () => {
@@ -90,5 +91,34 @@ describe("testing and disconnecting a mailbox", () => {
     assert.deepEqual([calls[0].method, calls[0].url, calls[0].options.params?.path], ["DELETE", "/api/vaults/{vault}/mail/mailboxes/{id}", { vault: "work", id: "mbx-1" }]);
     assert.equal(removed.ok, true);
     assert.match(removed.message, /sync position and the mails it recorded are gone/);
+  });
+});
+
+describe("sending", () => {
+  it("sends a test mail for the mailbox and shows the server's answer, or its refusal", async () => {
+    const calls: Call[] = [];
+    const worked = await sendTestMail("work", "mbx-1", answering(calls, { data: { ok: true, detail: "Sent to pat@example.com." } }));
+    const refused = await sendTestMail("work", "mbx-1", answering([], { error: { detail: "No SMTP host." }, status: 400 }));
+
+    assert.deepEqual([calls[0].method, calls[0].url, calls[0].options.params?.path], ["POST", "/api/vaults/{vault}/mail/mailboxes/{id}/test-mail", { vault: "work", id: "mbx-1" }]);
+    assert.deepEqual([worked, refused], [{ ok: true, message: "Sent to pat@example.com." }, { ok: false, message: "No SMTP host." }]);
+  });
+
+  it("saves the trusted addresses one per line and shows a bad entry's message", async () => {
+    const calls: Call[] = [];
+    const saved = await saveTrusted(form({ addresses: " a@x.com \n\nb@x.com " }), answering(calls, { data: {} }));
+    const refused = await saveTrusted(form({ addresses: "nope" }), answering([], { error: { detail: "nope is not an address." }, status: 400 }));
+
+    assert.deepEqual([calls[0].method, calls[0].url, calls[0].options.body], ["PUT", "/api/mail/trusted", { addresses: ["a@x.com", "b@x.com"] }]);
+    assert.deepEqual([saved.ok, refused], [true, { ok: false, message: "nope is not an address." }]);
+  });
+
+  it("saves the chosen default mailbox, and asks for a choice when none is made", async () => {
+    const calls: Call[] = [];
+    const saved = await saveDefaultSender(form({ sender: senderValue({ vault: "work", mailboxId: "mbx-1" }) }), answering(calls, { data: {} }));
+    const none = await saveDefaultSender(form({ sender: "" }), answering(calls, { data: {} }));
+
+    assert.deepEqual([calls.length, calls[0].method, calls[0].url, calls[0].options.body], [1, "PUT", "/api/mail/default", { vault: "work", mailboxId: "mbx-1" }]);
+    assert.deepEqual([saved.ok, none], [true, { ok: false, message: "Choose a mailbox." }]);
   });
 });
