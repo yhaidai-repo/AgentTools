@@ -8,9 +8,9 @@ export const TOOL_SORTS: { key: ToolSort; label: string }[] = [
   { key: "name", label: "Name" },
 ];
 
-// Shown after the sorted groups, in this order, and only when they hold a tool: the owned tools are a different kind
-// from the capabilities, and Other is what is left.
-const TRAILING: CapabilityKey[] = ["actions", "other"];
+// Shown after the sorted groups, in this order, and only when they hold a tool: the vaults' own actions and the owned
+// tools are a different kind from the capabilities, and Other is what is left.
+const TRAILING: CapabilityKey[] = ["custom", "actions", "other"];
 
 type Ranked = { name: string; calls: number };
 
@@ -25,7 +25,7 @@ export function toolSortOf(value: string | undefined): ToolSort {
 }
 
 /** The capability groups with their tools, both in the chosen order (groups by their total calls). Groups with equal
- *  calls keep their own order; Actions and Other come last, each only when it holds a tool. */
+ *  calls keep their own order; Custom actions, Actions and Other come last, each only when it holds a tool. */
 export function capabilityTools(rows: ToolCatalogRow[], sort: ToolSort, actions: OwnedAction[]): CapabilityTools[] {
   const groups = CAPABILITY_GROUPS.map((group) => toolsOfGroup(group, rows, sort, actions));
   const sorted = groups.filter((group) => !TRAILING.includes(group.key)).sort(ORDERS[sort]);

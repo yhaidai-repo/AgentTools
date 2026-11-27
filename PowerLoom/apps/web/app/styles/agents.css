@@ -375,6 +375,62 @@ tr:hover .row-action,
   color: var(--muted);
 }
 
+/* The vaults' user actions: what each declares sits under its switch. */
+:where(.ui-views) .custom-vault h4 {
+  margin: 10px 0 4px;
+  font-size: 13px;
+}
+
+:where(.ui-views) .custom-vault h4 small {
+  font-weight: 400;
+  color: var(--faint);
+}
+
+:where(.ui-views) .custom-action {
+  padding: 4px 0;
+}
+
+:where(.ui-views) .custom-version {
+  font-size: 12px;
+  color: var(--faint);
+}
+
+:where(.ui-views) .custom-changed {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--warn);
+}
+
+:where(.ui-views) .custom-declares {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 0 44px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+:where(.ui-views) .custom-declares div {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 8px;
+}
+
+:where(.ui-views) .custom-declares dt {
+  color: var(--faint);
+}
+
+:where(.ui-views) .custom-declares dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+:where(.ui-views) .custom-error {
+  margin: 4px 0;
+  font-size: 12px;
+  color: var(--error);
+  overflow-wrap: anywhere;
+}
+
 .hero-description {
   max-width: 760px;
   margin: 6px 0 0;

@@ -34,7 +34,7 @@ describe("actions_list", () => {
     const outcome = await runAction(listUserActionsAction, contextLoading({ ok: true, value: { actions: [writer], errors } }, asked), { vault: "work" });
 
     assert.deepEqual(asked, [["work", 5_000]]);
-    assert.deepEqual(outcome, { ok: true, value: { actions: [{ name: "sync", version: "1.2.0", effect: "write", declares: DECLARES, needsPersonYes: true }], errors } });
+    assert.deepEqual(outcome, { ok: true, value: { actions: [{ name: "sync", version: "1.2.0", description: "Echoes.", effect: "write", declares: DECLARES, needsPersonYes: true }], errors } });
   });
 
   it("says that actions are still being built", async () => {

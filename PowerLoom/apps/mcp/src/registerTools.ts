@@ -1,5 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { RequestId } from "@modelcontextprotocol/sdk/types.js";
 import type { ToolDefinition, ToolImage } from "@agenttools/runtime";
+import { toolCallRequest } from "./toolCallRequest";
 
 type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 
@@ -14,9 +16,9 @@ export function registerTools(server: McpServer, tools: ToolDefinition<any>[]): 
 function registerTool(server: McpServer, tool: ToolDefinition<any>): void {
   const annotations = { readOnlyHint: tool.annotations?.readOnly ?? false, destructiveHint: tool.annotations?.destructive ?? false };
 
-  server.registerTool(tool.name, { description: tool.description, inputSchema: tool.input, annotations }, async (input: unknown) => {
+  server.registerTool(tool.name, { description: tool.description, inputSchema: tool.input, annotations }, async (input: unknown, { requestId }: { requestId: RequestId }) => {
     try {
-      const result = await tool.handler(input as never);
+      const result = await toolCallRequest.run(requestId, () => tool.handler(input as never));
 
       return { content: [text(result.text), ...imageBlocks(result.images)], isError: result.isError ?? false };
     } catch (error) {

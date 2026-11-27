@@ -1,9 +1,11 @@
 import { ActionProcess, within, type ActionLoader, type VaultActions } from "@powerloom/actions";
 import { ACTIONS, mountedVaultRoot, type Action, type Outcome, type UserActionCatalog, type VaultUserActions } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
+import type { ActionListingRecorder } from "./models/ActionListingRecorder";
 import type { ActionProcessFactory } from "./models/ActionProcessFactory";
 import type { VaultLoad } from "./models/VaultLoad";
 import { partlyLoaded } from "./partlyLoaded";
+import { recordVaultActionListing } from "./recordVaultActionListing";
 import { userActionOf } from "./userActionOf";
 
 // The actions per vault: the built-ins and the user actions in the vault's mounted actions/ folder, built into one cache.
@@ -15,6 +17,7 @@ export class VaultActionRegistry implements UserActionCatalog {
     private readonly db: PowerLoomDb,
     private readonly loader: Pick<ActionLoader, "load">,
     private readonly processOf: ActionProcessFactory = (host) => new ActionProcess(host),
+    private readonly record: ActionListingRecorder = (vault, loaded) => recordVaultActionListing(db, vault, loaded),
   ) {}
 
   /** The built-ins and the vault's loaded user actions; the loader refuses a user action named like a built-in. */
@@ -61,6 +64,16 @@ export class VaultActionRegistry implements UserActionCatalog {
   }
 
   private async load(vault: string, progress: (soFar: VaultActions) => void): Promise<Outcome<VaultUserActions>> {
+    const loaded = await this.loadFolder(vault, progress);
+
+    if (loaded.ok) {
+      await this.record(vault, loaded.value);
+    }
+
+    return loaded;
+  }
+
+  private async loadFolder(vault: string, progress: (soFar: VaultActions) => void): Promise<Outcome<VaultUserActions>> {
     try {
       const root = await mountedVaultRoot(vault, this.db);
 

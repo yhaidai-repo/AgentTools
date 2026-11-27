@@ -59,6 +59,38 @@ describe("the Coordinator tools switch", () => {
   });
 });
 
+describe("a user action's grant", () => {
+  const key = "action:work/echo";
+  const capabilities = (integrations: Record<string, boolean>, actionGrants?: Record<string, string>) => agentWith({ capabilities: { webAccess: false, integrations, actionGrants } });
+
+  it("makes its key accepted, though the host declares no integration for it, and is kept", () => {
+    const checked = validateAgent(capabilities({ [key]: true }, { [key]: "declaration" }));
+
+    assert.ok(checked.ok);
+    assert.deepEqual(checked.value.capabilities.actionGrants, { [key]: "declaration" });
+  });
+
+  it("is what a user action's switch needs: one without it, or under another shape of key, is refused", () => {
+    const refused = [
+      capabilities({ [key]: true }),
+      capabilities({ [key]: true }, { "action:work/other": "declaration" }),
+      capabilities({ echo: true }, { echo: "declaration" }),
+      capabilities({}, { "action:echo": "declaration" }),
+    ];
+
+    assert.deepEqual(refused.map((agent) => validateAgent(agent).ok), [false, false, false, false]);
+  });
+
+  it("stays when a system agent is refreshed from the code", () => {
+    const stored = { capabilities: { webAccess: false, integrations: { [key]: true, retired: true }, actionGrants: { [key]: "declaration" } } };
+
+    const refreshed = mergeWithDefaults(stored, agentWith());
+
+    assert.deepEqual(refreshed.capabilities.integrations, { [key]: true });
+    assert.deepEqual(refreshed.capabilities.actionGrants, { [key]: "declaration" });
+  });
+});
+
 describe("a choice option", () => {
   const screenshots = { key: "recordScreenshots", label: "Screenshots", description: "", min: 0, max: 2, default: 2, choices: [{ value: 0, label: "Off" }, { value: 2, label: "Always" }] };
 

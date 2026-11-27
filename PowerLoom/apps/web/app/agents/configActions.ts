@@ -3,9 +3,11 @@
 import type { AgentDefinition, AgentOptionValue } from "@agenttools/config";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createAgentAction, createSkillAction, deleteAgentAction, newAgentTemplate, prepareAgentCreation, prepareAgentUpdate, providerOfModel, updateAgentAction, type UpdateAgentInput } from "@powerloom/core";
+import { createAgentAction, createSkillAction, deleteAgentAction, newAgentTemplate, newGrantProblems, prepareAgentCreation, prepareAgentUpdate, providerOfModel, readVaultActionListings, saveAgentUpdate, updateAgentAction, withActionGrantChoices, type AgentAmendment, type Outcome, type UpdateAgentInput } from "@powerloom/core";
+import { actionGrantChoices } from "@/lib/actionGrantForm";
 import { getAgentConfig } from "@/lib/agentConfig";
 import { runWebAction } from "@/lib/actionContext";
+import { getDb } from "@/lib/db";
 import type { ActionResult } from "@/models/ActionResult";
 
 // The Config page's save runs agent.update (the command a chat uses too): the whole form, prompt versioning and
@@ -21,7 +23,13 @@ export async function saveAgentAction(_previous: ActionResult | null, form: Form
   const input = updateInputFromForm(form, current);
   const skillName = text(form, "newSkillName");
   input.skills = [...new Set([...(input.skills ?? []), ...(skillName ? [skillName] : [])])];
-  const checked = await runWebAction({ ...updateAgentAction, run: (context, parsed) => prepareAgentUpdate(context, parsed, skillName) }, input);
+  const grants = await actionGrantAmendment(form, current);
+
+  if (!grants.ok) {
+    return { ok: false, message: grants.error };
+  }
+
+  const checked = await runWebAction({ ...updateAgentAction, run: (context, parsed) => prepareAgentUpdate(context, parsed, skillName, grants.value) }, input);
   if (!checked.ok) return { ok: false, message: checked.error };
 
   const skill = await createNewSkill(form);
@@ -31,7 +39,7 @@ export async function saveAgentAction(_previous: ActionResult | null, form: Form
   }
 
   let saved;
-  try { saved = await runWebAction(updateAgentAction, input); }
+  try { saved = await runWebAction({ ...updateAgentAction, run: (context, parsed) => saveAgentUpdate(context, parsed, grants.value) }, input); }
   catch (error) { return saveRefusal(error instanceof Error ? error.message : String(error), skill); }
 
   if (!saved.ok) {
@@ -42,6 +50,20 @@ export async function saveAgentAction(_previous: ActionResult | null, form: Form
   revalidatePath(`/agents/${saved.value.id}/config`);
 
   return { ok: true, message: `${current.label} saved. The agent-runner applies it right away.` };
+}
+
+// The form's switches on user actions, saved with the rest of it. Only a person grants one, so the grants aren't an
+// input of agent.update, which chats call too.
+async function actionGrantAmendment(form: FormData, current: AgentDefinition): Promise<Outcome<AgentAmendment>> {
+  const choices = actionGrantChoices(form);
+  const listings = choices.length > 0 ? await readVaultActionListings(getDb()) : [];
+  const problems = newGrantProblems(choices, listings, current.capabilities);
+
+  if (problems.length > 0) {
+    return { ok: false, error: problems.join(" ") };
+  }
+
+  return { ok: true, value: (agent) => ({ ...agent, capabilities: withActionGrantChoices(agent.capabilities, choices) }) };
 }
 
 // The colour picker on the agent's page saves at once, apart from the form: only the colour changes (agent.update), and

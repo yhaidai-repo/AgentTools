@@ -1,6 +1,7 @@
 import type { AgentDefinition } from "./models/AgentDefinition";
 import type { AgentsGlobal } from "./models/AgentsGlobal";
 import type { SystemAgentRefresh } from "./models/SystemAgentRefresh";
+import { actionSwitches } from "./actionGrants";
 import { codeOwnedFields, replacedFields, shippedFieldsOf } from "./shippedFields";
 
 // A system agent's stored copy merged with the code: the user's settings come from the stored copy, the code-owned
@@ -50,7 +51,8 @@ function userSettings(stored: Partial<AgentDefinition>, defaults: AgentDefinitio
     capabilities: {
       ...defaults.capabilities,
       webAccess: stored.capabilities?.webAccess ?? defaults.capabilities.webAccess,
-      integrations: Object.fromEntries(Object.entries(integrations).filter(([key]) => offered.has(key))),
+      integrations: { ...Object.fromEntries(Object.entries(integrations).filter(([key]) => offered.has(key))), ...actionSwitches(stored.capabilities) },
+      ...(stored.capabilities?.actionGrants ? { actionGrants: stored.capabilities.actionGrants } : {}),
     },
     options: Object.fromEntries(Object.entries(options).filter(([key]) => declared.has(key))),
     optionSpecs: defaults.optionSpecs,
@@ -90,7 +92,7 @@ function withSwitches(agent: AgentDefinition, specs: AgentDefinition["integratio
   return {
     ...agent,
     integrationSpecs: specs,
-    capabilities: { ...agent.capabilities, integrations: Object.fromEntries(Object.entries(integrations).filter(([key]) => offered.has(key))) },
+    capabilities: { ...agent.capabilities, integrations: { ...Object.fromEntries(Object.entries(integrations).filter(([key]) => offered.has(key))), ...actionSwitches(agent.capabilities) } },
   };
 }
 

@@ -38,6 +38,15 @@ describe("capabilityTools", () => {
     assert.deepEqual([...toolOwners(rows, actions)], [["write_refinement", "Better Refinement"]]);
   });
 
+  it("groups the user actions on their own, after the sorted groups and before Actions and Other, only when there are any", () => {
+    const rows = [...ROWS, row("custom_echo", "Custom actions", 40), row("settings_get", "PowerLoom commands", 9)];
+
+    const groups = capabilityTools(rows, "most", []);
+
+    assert.deepEqual(groups.slice(-2).map((group) => [group.name, group.tools.map((tool) => tool.name).join(",")]), [["Custom actions", "custom_echo"], ["Other", "settings_get"]]);
+    assert.equal(capabilityTools(ROWS, "most", []).some((group) => group.key === "custom"), false);
+  });
+
   it("shows Other last when a tool fits no group", () => {
     const groups = capabilityTools([...ROWS, row("settings_get", "PowerLoom commands", 9)], "most", []);
 

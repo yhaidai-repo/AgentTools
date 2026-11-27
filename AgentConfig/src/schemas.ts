@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ACTION_GRANT_KEY, hasActionGrant } from "./actionGrants";
 import type { AgentDefinition } from "./models/AgentDefinition";
 import type { AgentOptionSpec } from "./models/AgentOptionSpec";
 import type { AgentOptionValue } from "./models/AgentOptionValue";
@@ -33,6 +34,7 @@ export const agentDefinitionSchema = z.object({
   capabilities: z.object({
     webAccess: z.boolean(),
     integrations: z.record(z.string(), z.boolean()).default({}),
+    actionGrants: z.record(z.string().regex(ACTION_GRANT_KEY, "a user action's key: action:<vault>/<name>"), z.string().min(1)).optional(),
     readCode: z.boolean().optional(),
     editCode: z.boolean().optional(),
     shell: z.boolean().optional(),
@@ -107,7 +109,7 @@ function checkIntegrations(agent: Pick<AgentDefinition, "capabilities" | "integr
   const declared = new Set(agent.integrationSpecs.map((spec) => spec.key));
 
   Object.keys(agent.capabilities.integrations)
-    .filter((key) => !declared.has(key))
+    .filter((key) => !declared.has(key) && !hasActionGrant(agent.capabilities, key))
     .forEach((key) => context.addIssue({ code: "custom", path: ["capabilities", "integrations", key], message: "unknown integration: the host doesn't offer it" }));
 }
 

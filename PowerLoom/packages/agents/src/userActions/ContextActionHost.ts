@@ -21,7 +21,7 @@ export class ContextActionHost implements ActionHost {
       return { ok: false, error: `There is no built-in action "${actionName}".` };
     }
 
-    const refusal = invokeRefusal(action, this.context);
+    const refusal = invokeRefusal(action, this.context, input);
 
     if (refusal !== null) {
       return { ok: false, error: refusal };

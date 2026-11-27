@@ -37,8 +37,9 @@ export function agentActionContext(db: PowerLoomDb, backlogMount: string, sessio
 }
 
 // The action's effect as the hints a client gates on; a plain write says so too, so the Tools tab can mark it as writing.
+// One that needs a person's yes is never marked read-only: a client runs those without asking.
 function annotationsOf(action: Action<unknown, unknown>): ToolAnnotations {
-  if (action.effect === "read") {
+  if (action.effect === "read" && !action.needsPersonYes) {
     return { readOnly: true };
   }
 

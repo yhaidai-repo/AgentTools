@@ -1,2 +1,2 @@
 /** A bounded unit of what PowerLoom's tools can do, as the Tools tab groups them. */
-export type CapabilityKey = "code" | "vault" | "confluence" | "drive" | "data" | "azure" | "browser" | "workItems" | "azureDevOps" | "github" | "sandbox" | "devhub" | "tasks" | "diagnostics" | "actions" | "other";
+export type CapabilityKey = "code" | "vault" | "confluence" | "drive" | "data" | "azure" | "browser" | "workItems" | "azureDevOps" | "github" | "sandbox" | "devhub" | "tasks" | "diagnostics" | "custom" | "actions" | "other";

@@ -234,7 +234,7 @@ describe("MCP session resource lifetime", { timeout: 15_000 }, () => {
     await mkdir(join(vaults, "test"));
     const db = { select: () => ({ from: () => ({ where: async () => [{ name: "test", removedAt: null }] }) }) } as unknown as PowerLoomDb;
     const logged = mock.method(console, "error", () => {});
-    const userActions = new VaultActionRegistry(db, { load: async () => Promise.reject(new Error("synthetic build failure")) });
+    const userActions = new VaultActionRegistry(db, { load: async () => Promise.reject(new Error("synthetic build failure")) }, undefined, async () => {});
     const f = await fixture(undefined, { userActions });
     try {
       const response = await f.initialize();

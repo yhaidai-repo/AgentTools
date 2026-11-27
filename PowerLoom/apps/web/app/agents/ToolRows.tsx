@@ -47,7 +47,7 @@ function ToolRow({ tool, owner, connections, palette }: { tool: ToolCatalogRow; 
         <span className="tool-calls">{tool.calls > 0 ? <StackedBar parts={outcomeParts(tool)} /> : <span className="num muted">0</span>}</span>
         <span className="tool-agents"><AgentDots agents={tool.callers} palette={palette} /></span>
       </summary>
-      <ToolDetail parameters={tool.parameters} connections={connections} />
+      <ToolDetail source={tool.source} parameters={tool.parameters} connections={connections} />
     </details>
   );
 }

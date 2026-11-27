@@ -3,6 +3,7 @@ export { isPaused, mergeWithDefaults, refreshSystemAgent, sharedSpecs } from "./
 export { activeProviderLimits, providerAccountName, providerLimitOf, withProviderLimit } from "./providerLimits";
 export { CODE_OWNED_FIELDS, shippedFieldsOf } from "./shippedFields";
 export { isRemovable } from "./removable";
+export { actionGrantKey, actionSwitches, hasActionGrant } from "./actionGrants";
 export { modelCatalog } from "./catalog";
 export { MODEL_ROLES, roleModel } from "./modelRoles";
 export { PostgresAgentConfigStore } from "./stores/PostgresAgentConfigStore";

@@ -10,6 +10,7 @@ export { CHAT_HOLDER, EVERY_AGENT, isOfferedToChats, SEEN_IN_CALLS_ONLY, toolCat
 export { loadToolCallCounts, loadToolConnectionCounts } from "./toolCalls";
 export { CAPABILITY_GROUPS, capabilityOf } from "./capabilityGroups";
 export { actionOf, ownedActions } from "./ownedActions";
+export { CUSTOM_ACTIONS_SOURCE, POWERLOOM_ACTIONS_SOURCE, toolSourceLabel } from "./toolSourceNames";
 export type { RunCounts } from "../models/RunCounts";
 export type { AgentTotals } from "../models/AgentTotals";
 export type { BudgetLevel } from "../models/BudgetLevel";

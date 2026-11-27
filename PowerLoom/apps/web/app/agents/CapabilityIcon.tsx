@@ -16,6 +16,7 @@ const PATHS: Record<CapabilityKey, string> = {
   devhub: "M2 2.5h12v4.5H2zM2 9h12v4.5H2zM4.5 4.75h.01M4.5 11.25h.01",
   tasks: "M2 8h9M8 5l3 3-3 3M13.5 3v10",
   diagnostics: "M1.5 8h3l2-4.5 3 9 2-4.5h3",
+  custom: "M2 2.5h12v11H2zM5 6l-1.5 2L5 10M11 6l1.5 2L11 10M8.75 5.5l-1.5 5",
   actions: "M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z",
   other: "M3.5 8h.01M8 8h.01M12.5 8h.01",
 };
