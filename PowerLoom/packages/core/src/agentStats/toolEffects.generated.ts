@@ -292,6 +292,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolHints>> = {
   "vault_trashDelete": { destructive: true },
   "vault_trashRestore": { readOnly: false },
   "vault_usage": { readOnly: true },
+  "workHours_saveSettings": { readOnly: false },
   "write_demonstration": { readOnly: false },
   "write_file": { readOnly: false },
   "write_fix_result": { readOnly: false },

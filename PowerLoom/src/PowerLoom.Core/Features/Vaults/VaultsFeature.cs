@@ -1,6 +1,7 @@
 using PowerLoom.Features.Vaults.Add;
 using PowerLoom.Features.Vaults.Notes;
 using PowerLoom.Features.Vaults.Trash;
+using PowerLoom.Features.Vaults.WorkHours;
 
 namespace PowerLoom.Features.Vaults;
 
@@ -15,6 +16,7 @@ public static class VaultsFeature
         services.AddSingleton<CodexConfigFile>();
         services.AddSingleton<VaultInitializer>();
         services.AddScoped<VaultReviewSchedule>();
+        services.AddScoped<WorkHoursSettingsStore>();
         // After the database migrator (registered first): it reads the connected vaults.
         services.AddHostedService<OwnedFilesRefresher>();
 

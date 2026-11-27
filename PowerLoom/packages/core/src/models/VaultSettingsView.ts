@@ -11,6 +11,7 @@ import type { PullRequestSettings } from "./PullRequestSettings";
 import type { SandboxSettingsView } from "./SandboxSettingsView";
 import type { SensitiveType } from "./SensitiveType";
 import type { SyncSettings } from "./SyncSettings";
+import type { WorkHours } from "./WorkHours";
 
 // A vault's Settings as a chat may read them (open decision MCPQ-007: reads only): every switch and choice, never a
 // secret (no ADO token, connection string, DevHub token or sign-in cache), only whether one is saved.
@@ -26,6 +27,8 @@ export interface VaultSettingsView {
   browser: BrowserSettings;
   /** The default days until a fact is re-checked (fact_saveSettings); null while none is saved. */
   facts: FactSettings;
+  /** The vault's working time (workHours_saveSettings); the default while none is saved. */
+  workHours: WorkHours;
   sensitive: { globalTypes: SensitiveType[]; additionalTypes: SensitiveType[] };
   readSql: { enabled: boolean; connections: { name: string; server: string; database: string; enabled: boolean }[] };
   localSql: { enabled: boolean; connections: { name: string; server: string; database: string; enabled: boolean; hostPort?: number | null }[] };

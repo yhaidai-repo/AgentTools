@@ -60,6 +60,101 @@
         }
       }
     },
+    "/api/vaults/{vault}/work-hours": {
+      "get": {
+        "tags": [
+          "PowerLoom.Features.Vaults.WorkHours.WorkHoursEndpoints"
+        ],
+        "summary": "GET_api_vaults_vault_work_hours",
+        "description": "GET_api_vaults_vault_work_hours",
+        "operationId": "GET_api_vaults_vault_work_hours",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkHoursSettings"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "PowerLoom.Features.Vaults.WorkHours.WorkHoursEndpoints"
+        ],
+        "summary": "PUT_api_vaults_vault_work_hours",
+        "description": "PUT_api_vaults_vault_work_hours",
+        "operationId": "PUT_api_vaults_vault_work_hours",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkHoursSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkHoursSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/trash": {
       "get": {
         "tags": [
@@ -14132,12 +14227,36 @@
             "format": "int32"
           }
         }
+      },
+      "WorkHoursSettings": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          }
+        }
       }
     }
   },
   "tags": [
     {
       "name": "PowerLoom.Features.WebSearch.WebSearchEndpoints"
+    },
+    {
+      "name": "PowerLoom.Features.Vaults.WorkHours.WorkHoursEndpoints"
     },
     {
       "name": "PowerLoom.Features.Vaults.Trash.TrashEndpoints"

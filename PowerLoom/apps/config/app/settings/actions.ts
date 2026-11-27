@@ -1,6 +1,6 @@
 "use server";
 
-import { addLocalRepoAction, enableRepoAction, removeRepoAction, parseChecksText, runCleanupAction, saveRepoCommandsAction, saveBrowserSettingsAction, saveSandboxSettingsAction, syncPullRequestsAction } from "@powerloom/core";
+import { addLocalRepoAction, enableRepoAction, removeRepoAction, parseChecksText, runCleanupAction, saveRepoCommandsAction, saveBrowserSettingsAction, saveSandboxSettingsAction, saveWorkHoursSettingsAction, syncPullRequestsAction } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { runConfigAction } from "@/lib/actionContext";
 import { savedCommandsMessage } from "./savedCommandsMessage";
@@ -443,6 +443,16 @@ export async function saveBrowserAction(_previous: ActionResult | null, form: Fo
   }
 
   return { ok: true, message: enabled ? "Saved. Agents with the browser switched on reach these origins from their next case." : "Saved. The browser is off: no agent of this vault gets it." };
+}
+
+// Configuration → Sync → Work hours of the vault. The same command as the MCP tool workHours_saveSettings.
+export async function saveWorkHoursAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const days = form.getAll("days").map(Number);
+  const saved = await runConfigAction(saveWorkHoursSettingsAction, { vault: await requireVault(), timeZone: field(form, "timeZone"), days, start: field(form, "start"), end: field(form, "end") });
+
+  revalidatePath("/", "layout");
+
+  return saved.ok ? { ok: true, message: "Saved the work hours." } : { ok: false, message: saved.error };
 }
 
 // The app chats open in: "Continue with …" and "Configure with …" follow it.
