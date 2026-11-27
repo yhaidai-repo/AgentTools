@@ -277,7 +277,7 @@ function Stop-UninstalledApps {
     }
 }
 
-# The compose file mounts these host folders; Docker would create missing ones owned by root. DevSecrets (DevHub) isn't
+# The compose file mounts these host folders; Docker would create missing ones owned by root. DevHub isn't
 # part of this repository, so its skills folder stays empty.
 function New-HostFolders {
     $folders = @(
@@ -285,7 +285,7 @@ function New-HostFolders {
         (Read-EnvValue "VAULT_PATH"),
         (Read-EnvValue "SKILLS_PATH"),
         (Read-EnvValue "REPOS_ROOT"),
-        (Join-Path $AgentToolsRoot "DevSecrets/skills"),
+        (Join-Path $AgentToolsRoot "DevHub/skills"),
         (Join-Path $PowerLoomRoot "backups"),
         (Join-Path $PowerLoomRoot "import-inbox"),
         (Join-Path $PowerLoomRoot "agent-homes/codex")

@@ -71,7 +71,7 @@ services:
       GIT_RETRY_FIRST_DELAY_SECONDS: ${GIT_RETRY_FIRST_DELAY_SECONDS:-}
       DOCS_EXCLUDE: ${DOCS_EXCLUDE:-}  # folders of a vault hidden from agents
       BACKLOG_MOUNT: /vault
-      SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevSecrets/skills
+      SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevHub/skills
       VAULT_CAPTURE_HOME: /app/VaultCapture
       VAULTS_DIR: /vaults
       VAULTS_EXCLUDE: ${VAULTS_EXCLUDE:-powerloom-backlog}
@@ -105,7 +105,7 @@ services:
       - ${VAULTS_ROOT:?set in .env}:/vaults
       - ${SKILLS_PATH:?set in .env}:/skills:ro
       - ./skills:/app/PowerLoom/skills:ro  # from the repo, so skill edits apply without a rebuild
-      - ../DevSecrets/skills:/app/DevSecrets/skills:ro  # DevSecrets tool skills (dev-local-run), read-only
+      - ../DevHub/skills:/app/DevHub/skills:ro  # DevHub tool skills (dev-local-run), read-only
       - repo-cache:/repo-cache
       - agent-sessions:/agent-sessions
       - ./agent-homes/codex:/codex-home  # git-ignored; the install script creates it
@@ -138,7 +138,7 @@ services:
       VAULT_PATH: ${VAULT_PATH}
       BACKLOG_MOUNT: /vault  # read-only here: "Continue with Claude" waits for the handoff note
       IMPORT_INBOX_PATH: ${IMPORT_INBOX_PATH:-./import-inbox}  # shown in Settings; only PowerLoom reads the folder
-      SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevSecrets/skills  # same as agent-runner, to list the skills an agent may use
+      SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevHub/skills  # same as agent-runner, to list the skills an agent may use
       FLOW_URL: ${FLOW_URL-http://127.0.0.1:${FLOW_PORT:-3120}}  # the Flow app as the browser sees it: the header link and the flow tag on a task
       CONFIG_URL: ${CONFIG_URL-http://127.0.0.1:${CONFIG_PORT:-3130}}  # the Configuration app as the browser sees it: the header link and the redirect of the old /settings
       MCP_URL: ${MCP_URL-http://127.0.0.1:${MCP_PORT:-3110}/mcp}  # empty: the MCP server isn't installed, the dashboard shows it so instead of asking it
@@ -167,7 +167,7 @@ services:
       - ${REPOS_ROOT:?set in .env}:/repos:ro
       - ${SKILLS_PATH:?set in .env}:/skills:ro
       - ./skills:/app/PowerLoom/skills:ro  # PowerLoom writes the skills now
-      - ../DevSecrets/skills:/app/DevSecrets/skills:ro  # DevSecrets tool skills (dev-local-run), read-only
+      - ../DevHub/skills:/app/DevHub/skills:ro  # DevHub tool skills (dev-local-run), read-only
       - browser-recordings:/recordings:ro  # read-only: the web app serves only a run's own folder; the browser service writes it
     depends_on:
       powerloom:
@@ -262,7 +262,7 @@ services:
       GIT_RETRY_FIRST_DELAY_SECONDS: ${GIT_RETRY_FIRST_DELAY_SECONDS:-}
       DOCS_EXCLUDE: ${DOCS_EXCLUDE:-}
       BACKLOG_MOUNT: /vault
-      SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevSecrets/skills
+      SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevHub/skills
       VAULT_CAPTURE_HOME: /app/VaultCapture
       VAULTS_DIR: /vaults
       VAULTS_EXCLUDE: ${VAULTS_EXCLUDE:-powerloom-backlog}
@@ -289,7 +289,7 @@ services:
       - ${VAULTS_ROOT:?set in .env}:/vaults
       - ${SKILLS_PATH:?set in .env}:/skills:ro
       - ./skills:/app/PowerLoom/skills:ro
-      - ../DevSecrets/skills:/app/DevSecrets/skills:ro
+      - ../DevHub/skills:/app/DevHub/skills:ro
       - repo-cache:/repo-cache
       - ${REPOS_ROOT:?set in .env}:/repos:ro
     networks: [default, browser-egress]  # reaches the browser service
@@ -478,7 +478,7 @@ services:
       Repos__Mount: /repos  # Settings → Repositories checks a local repo's folder here
       Skills__Folders__0: /app/PowerLoom/skills  # the skill folders in the agent-runner's order (SKILL_FOLDERS)
       Skills__Folders__1: /skills
-      Skills__Folders__2: /app/DevSecrets/skills
+      Skills__Folders__2: /app/DevHub/skills
       Skills__Editable: /app/PowerLoom/skills  # the Skills page edits PowerLoom's own skills only (user decision 2026-10-01); each save keeps the old version in the DB
       Chat__Launcher: ${CONTINUE_LAUNCHER:-claude-desktop}  # the chat app while Settings → AI providers has none chosen
       Chat__ReposRoot: ${REPOS_ROOT:-}  # PC paths for the chat links: the repos
@@ -512,7 +512,7 @@ services:
       - ${REPOS_ROOT:?set in .env}:/repos:ro
       - ./skills:/app/PowerLoom/skills  # writable: the Skills page's saves
       - ${SKILLS_PATH:?set in .env}:/skills:ro
-      - ../DevSecrets/skills:/app/DevSecrets/skills:ro
+      - ../DevHub/skills:/app/DevHub/skills:ro
       # Desktop histories only; the desktop login files and the runner's agent homes are not mounted here.
       # Set-DesktopChatHistory.ps1 discovers these paths on the PC and creates empty fallbacks for missing apps.
       - ${CODEX_DESKTOP_SESSIONS_PATH:-./desktop-chats/codex/sessions}:/desktop-chats/codex/sessions:ro

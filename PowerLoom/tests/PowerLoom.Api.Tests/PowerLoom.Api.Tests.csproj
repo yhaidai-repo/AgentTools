@@ -21,8 +21,8 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="Microsoft.AspNetCore.Http" />
-    <Compile Include="../../../DevSecrets/DevHub/Models/HubResult.cs" Link="DevHubHost/HubResult.cs" />
-    <Compile Include="../../../DevSecrets/DevHub/Models/HubResultOfT.cs" Link="DevHubHost/HubResultOfT.cs" />
+    <Compile Include="../../../DevHub/DevHub/Models/HubResult.cs" Link="DevHubHost/HubResult.cs" />
+    <Compile Include="../../../DevHub/DevHub/Models/HubResultOfT.cs" Link="DevHubHost/HubResultOfT.cs" />
   </ItemGroup>
 
 </Project>
