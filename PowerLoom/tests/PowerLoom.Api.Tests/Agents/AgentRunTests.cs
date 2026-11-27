@@ -10,6 +10,7 @@ using PowerLoom.Features.Agents.Dispatch;
 using PowerLoom.Features.Agents.Dispatch.Models;
 using PowerLoom.Infrastructure.Runner.Models;
 using PowerLoom.Infrastructure.Scheduling;
+using PowerLoom.Domain.Tasks;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
 using PowerLoom.Persistence.Enums;
@@ -47,6 +48,7 @@ public sealed class AgentRunTests(PowerLoomHost host)
         Assert.Equal((ItemStatus.Open, $"[\"Waiting for you: Q-{waiting}-001\"]"), (held.Status, held.HeldBy));
         Assert.Equal((ItemStatus.InProgress, "[]"), (started.Status, started.HeldBy));
         Assert.Equal(PipelineStatus.InProgress, (await LoadPbiAsync(ready)).PipelineStatus);
+        Assert.Equal(TaskClaims.PersonStartActor, await StartActorAsync(started.Id));
 
         // Busy once, then accepted: the retry is a delayed message, polled from the database.
         await WaitUntilAsync(() => runner.Requests.Count(request => request.TaskId == started.Id) == 2);
@@ -259,6 +261,13 @@ public sealed class AgentRunTests(PowerLoomHost host)
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
 
         await db.LocalItems.Where(item => item.Id == taskId).ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, status));
+    }
+
+    private async Task<string> StartActorAsync(string taskId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>().StatusHistories.AsNoTracking().Where(row => row.EntityId == taskId && row.ToStatus == "in-progress").OrderByDescending(row => row.Id).Select(row => row.Actor).FirstAsync();
     }
 
     private async Task<LocalItem> LoadTaskAsync(string id)

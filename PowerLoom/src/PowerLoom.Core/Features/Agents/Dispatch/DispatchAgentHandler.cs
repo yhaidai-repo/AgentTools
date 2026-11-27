@@ -122,7 +122,7 @@ public static class DispatchAgentHandler
             return;
         }
 
-        var isStarted = await TryStartAsync(db, bus, global, agent, task, sagaLiveSince, logger, cancellation);
+        var isStarted = await TryStartAsync(db, bus, global, agent, task, TaskClaims.PersonStartActor, sagaLiveSince, logger, cancellation);
 
         logger.LogInformation("dispatch {Agent}: {Task} {Result}", agent.Id, task.Id, isStarted ? "started" : "not started");
     }
@@ -139,7 +139,7 @@ public static class DispatchAgentHandler
         {
             var page = await OpenAgentTasks.ListAsync(db, agent.Id, agent.Handles, sagaLiveSince, explicitRun, seen, PageSize, cancellation);
 
-            started += await StartPageAsync(db, bus, global, agent, page, batch - started, sagaLiveSince, logger, cancellation);
+            started += await StartPageAsync(db, bus, global, agent, page, batch - started, ClaimActorOf(explicitRun), sagaLiveSince, logger, cancellation);
             seen.AddRange(page.Select(task => task.Id));
             isLastPage = page.Count < PageSize;
         }
@@ -147,12 +147,14 @@ public static class DispatchAgentHandler
         return started;
     }
 
-    private static async Task<int> StartPageAsync(PowerLoomDbContext db, IMessageBus bus, AgentsGlobal global, AgentSummary agent, List<LocalItem> page, int room, DateTime sagaLiveSince, ILogger<DispatchAgent> logger, CancellationToken cancellation)
+    private static string ClaimActorOf(bool explicitRun) => explicitRun ? TaskClaims.PersonStartActor : Actor;
+
+    private static async Task<int> StartPageAsync(PowerLoomDbContext db, IMessageBus bus, AgentsGlobal global, AgentSummary agent, List<LocalItem> page, int room, string claimActor, DateTime sagaLiveSince, ILogger<DispatchAgent> logger, CancellationToken cancellation)
     {
         var started = 0;
 
         foreach (var task in page.TakeWhile(_ => started < room))
-            started += await TryStartAsync(db, bus, global, agent, task, sagaLiveSince, logger, cancellation) ? 1 : 0;
+            started += await TryStartAsync(db, bus, global, agent, task, claimActor, sagaLiveSince, logger, cancellation) ? 1 : 0;
 
         return started;
     }
@@ -181,7 +183,7 @@ public static class DispatchAgentHandler
     // (user decision 2026-10-02): a page still missing is fetched before the checks, and a valid task's pages are
     // brought to their current version. A task a hand-off gate refused (a review asked for changes or was cancelled) is
     // blocked with the gate's reasons first: waiting would never release it.
-    private static async Task<bool> TryStartAsync(PowerLoomDbContext db, IMessageBus bus, AgentsGlobal global, AgentSummary agent, LocalItem task, DateTime sagaLiveSince, ILogger<DispatchAgent> logger, CancellationToken cancellation)
+    private static async Task<bool> TryStartAsync(PowerLoomDbContext db, IMessageBus bus, AgentsGlobal global, AgentSummary agent, LocalItem task, string claimActor, DateTime sagaLiveSince, ILogger<DispatchAgent> logger, CancellationToken cancellation)
     {
         var refusals = await HandoffGates.RefusalsAsync(db, task, cancellation);
 
@@ -215,7 +217,7 @@ public static class DispatchAgentHandler
 
         await StaleAgentRunSagas.DeleteAsync(db, task.Id, sagaLiveSince, logger, cancellation);
 
-        if (!await TaskClaims.ClaimAsync(db, task.Id, Actor, cancellation))
+        if (!await TaskClaims.ClaimAsync(db, task.Id, claimActor, cancellation))
             return false;
 
         await CoordinatorWake.RecordAsync(db, task.Id, wakeUp, cancellation);

@@ -107,7 +107,9 @@ public sealed class FlowExecutionTasks
         return counts.ToDictionary(row => row.Id, row => row.Count);
     }
 
-    public static bool IsClosed(ItemStatus status) => status is ItemStatus.Done or ItemStatus.Cancelled or ItemStatus.Answered or ItemStatus.Dismissed or ItemStatus.Deleted;
+    public static readonly ItemStatus[] ClosedStatuses = [ItemStatus.Done, ItemStatus.Cancelled, ItemStatus.Answered, ItemStatus.Dismissed, ItemStatus.Deleted];
+
+    public static bool IsClosed(ItemStatus status) => ClosedStatuses.Contains(status);
 
     private static string? KeyOf(LocalItem task) => ItemData.StringOf(task.Data, FlowTaskData.Key);
 }

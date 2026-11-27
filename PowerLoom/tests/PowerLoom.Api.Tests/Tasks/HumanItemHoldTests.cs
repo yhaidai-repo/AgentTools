@@ -61,6 +61,14 @@ public sealed class HumanItemHoldTests(PowerLoomHost host)
     }
 
     [Fact]
+    public async Task A_time_question_does_not_hold()
+    {
+        var reasons = await ReasonsWithAsync(68408, ItemKinds.Human, """{"timeSpent":{"executionId":null,"pbiId":68408,"taskId":null}}""");
+
+        Assert.Empty(reasons);
+    }
+
+    [Fact]
     public async Task A_finding_does_not_hold()
     {
         var reasons = await ReasonsWithAsync(68407, ItemKinds.Finding, null);

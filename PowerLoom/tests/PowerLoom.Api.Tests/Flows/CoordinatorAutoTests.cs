@@ -276,6 +276,29 @@ public sealed class CoordinatorAutoTests(PowerLoomHost host) : IAsyncLifetime
     }
 
 
+    [Fact]
+    public async Task An_open_follow_up_delays_the_PBIs_done_and_the_time_question_until_it_is_closed()
+    {
+        const int adoId = 70621;
+        var started = await StartAsync();
+        var followUp = await SeedItemAsync(started, started.EntryId, ItemKinds.Human, """{"why":"Review the branch and push it"}""");
+
+        await SetTargetPbiAsync(started.EntryId, adoId);
+        await SeedWorkerTaskAsync(started, ItemStatus.Done);
+        await SetStatusAsync(started.EntryId, ItemStatus.Done);
+
+        Assert.Equal(FlowStatuses.Done, (await AdvanceAsync(started.ExecutionId)).Status);
+
+        var whileOpen = (await PbiStatusAsync(adoId), (await TimeQuestionsAsync(started.ExecutionId)).Count);
+
+        await host.Host.PostJson(new CloseRequest(null, CloseDecision.Done, "Pushed", false), $"/api/items/{followUp}/close").Receive<ClosedItem>();
+        await AdvanceAsync(started.ExecutionId);
+
+        Assert.Equal((PipelineStatus.New, 0), whileOpen);
+        Assert.Equal(PipelineStatus.Done, await PbiStatusAsync(adoId));
+        Assert.Equal(adoId, Assert.Single(await TimeQuestionsAsync(started.ExecutionId)).PbiId);
+    }
+
     // An item counts as seen only by a run that is still going or that succeeded: any other end wakes the entry for it again.
     [Theory]
     [InlineData(RunOutcome.Success, false)]
@@ -577,6 +600,29 @@ public sealed class CoordinatorAutoTests(PowerLoomHost host) : IAsyncLifetime
         await scope.Db.SaveChangesAsync();
 
         return id;
+    }
+
+    private async Task SetTargetPbiAsync(string taskId, int adoId)
+    {
+        await using var scope = await ScopeAsync();
+
+        scope.Db.WorkItems.Add(new WorkItem { AdoId = adoId, Vault = PowerLoomHost.Vault, Type = "Product Backlog Item", Title = $"Follow-up PBI {adoId}", AdoState = "New", Rev = 1, ContentHash = "h", Skills = "[]", ConfluencePages = "[]", PipelineStatus = PipelineStatus.New, SyncedAt = DateTime.UtcNow });
+        await scope.Db.SaveChangesAsync();
+        await scope.Db.LocalItems.Where(item => item.Id == taskId).ExecuteUpdateAsync(set => set.SetProperty(item => item.PbiId, adoId));
+    }
+
+    private async Task<PipelineStatus> PbiStatusAsync(int adoId)
+    {
+        await using var scope = await ScopeAsync();
+
+        return (await scope.Db.WorkItems.AsNoTracking().SingleAsync(row => row.AdoId == adoId)).PipelineStatus;
+    }
+
+    private async Task<List<LocalItem>> TimeQuestionsAsync(string executionId)
+    {
+        await using var scope = await ScopeAsync();
+
+        return await scope.Db.LocalItems.FromSql($"select * from local_item where data->'timeSpent'->>'executionId' = {executionId}").AsNoTracking().ToListAsync();
     }
 
     private Task<string> SeedQuestionAsync(CoordinatorTestRun started, string raisedBy) => SeedItemAsync(started, raisedBy, ItemKinds.Question, """{"options":["7 days","30 days"]}""");

@@ -91,10 +91,11 @@ public static class TaskValidation
 
     // Findings are vault upkeep for the user, not PBI work, so they hold no agent (user decision 2026-10-02). Neither do fact
     // proposals (vault upkeep too) nor questions marked `blocking: false` (user decision 2026-11-20); a question without the mark holds.
+    // A time question (`data.timeSpent`) asks about finished work, so it holds none.
     private static async Task<List<string>> OpenHumanItemsAsync(PowerLoomDbContext db, int pbiId, string? waivedExecution, CancellationToken cancellation)
     {
         var ids = await db.Database
-            .SqlQuery<string>($"select id as \"Value\" from local_item where pbi_id = {pbiId} and assignee = {HumanTasks.Assignee} and kind <> {ItemKinds.Finding} and status in ('open', 'in-progress') and not (kind = {ItemKinds.Question} and (data->{ItemData.FactProposalKey} is not null or coalesce(data->'blocking' = 'false'::jsonb, false))) and ({waivedExecution}::text is null or flow_execution_id is distinct from {waivedExecution}) order by id")
+            .SqlQuery<string>($"select id as \"Value\" from local_item where pbi_id = {pbiId} and assignee = {HumanTasks.Assignee} and kind <> {ItemKinds.Finding} and status in ('open', 'in-progress') and data->'timeSpent' is null and not (kind = {ItemKinds.Question} and (data->{ItemData.FactProposalKey} is not null or coalesce(data->'blocking' = 'false'::jsonb, false))) and ({waivedExecution}::text is null or flow_execution_id is distinct from {waivedExecution}) order by id")
             .ToListAsync(cancellation);
 
         return ids.Count > 0 ? [$"Waiting for you: {string.Join(", ", ids)}"] : [];
