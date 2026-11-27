@@ -19,6 +19,9 @@ public static class TaskClaims
 
     private static readonly KebabCaseNameTranslator Labels = new();
 
+    // The claim's actor when a person started the run (Run now), which the run itself doesn't record.
+    public const string PersonStartActor = "run-now";
+
     public static async Task<bool> ClaimAsync(PowerLoomDbContext db, string taskId, string actor, CancellationToken cancellation)
     {
         var now = DateTime.UtcNow;

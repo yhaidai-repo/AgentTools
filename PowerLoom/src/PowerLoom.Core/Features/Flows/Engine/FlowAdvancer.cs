@@ -71,7 +71,12 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
 
             if (execution is null || execution.Status != FlowStatuses.Running)
             {
+                var completed = execution?.Status == FlowStatuses.Done ? await CompleteLateAsync(execution, cancellation) : null;
+
                 await transaction.CommitAsync(cancellation);
+
+                if (completed is not null)
+                    await PbiChanges.PublishAsync(db, bus, completed, Actor, cancellation);
 
                 return new FlowAdvanceResult(executionId, execution?.Status, [], execution);
             }
@@ -89,6 +94,10 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
             toDispatch = AgentsToDispatch(tasks, created).ToList();
             Settle(execution, graph, tasks, created);
             await db.SaveChangesAsync(cancellation);
+
+            if (execution.Status == FlowStatuses.Done)
+                await FlowCompletion.ApplyAsync(db, execution, pbiId, cancellation);
+
             await transaction.CommitAsync(cancellation);
         }
 
@@ -101,6 +110,14 @@ public sealed class FlowAdvancer(PowerLoomDbContext db, IMessageBus bus, ILogger
         logger.LogInformation("flow {Execution}: {Status}, created {Created}", executionId, execution.Status, created.Count == 0 ? "nothing" : string.Join(", ", created.Select(task => task.Id)));
 
         return new FlowAdvanceResult(executionId, execution.Status, created.Select(task => task.Id).ToList(), execution);
+    }
+
+    // The PBI of a done execution this call completed (its last open item closed after it ended), otherwise null.
+    private async Task<int?> CompleteLateAsync(FlowExecution execution, CancellationToken cancellation)
+    {
+        var pbiId = await TargetPbiIdAsync(db, execution, cancellation);
+
+        return await FlowCompletion.ApplyLateAsync(db, execution, pbiId, cancellation) ? pbiId : null;
     }
 
     // The PBI the execution's tasks belong to: the target PBI, or the target task's (a task without one gives none).

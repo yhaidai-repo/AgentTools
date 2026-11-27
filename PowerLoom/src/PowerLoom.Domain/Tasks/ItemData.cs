@@ -40,6 +40,7 @@ public static class ItemData
     public const string CreatedByUser = "user";
     public const string CreatedBySchedule = "schedule";
     public const string CreatedByAgent = "agent";
+    public const string ScheduleId = "scheduleId";
 
     public static bool Has(string? data, string property)
     {

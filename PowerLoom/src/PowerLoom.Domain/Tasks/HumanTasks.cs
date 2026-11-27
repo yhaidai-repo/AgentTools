@@ -24,8 +24,8 @@ public static class HumanTasks
         if (formProblem is not null)
             throw new ArgumentException(formProblem.Detail, nameof(task));
 
-        var id = await ItemIds.NextAsync(db, Prefix, task.AdoId, cancellation);
-        var vault = await db.WorkItems.AsNoTracking().Where(row => row.AdoId == task.AdoId).Select(row => row.Vault).SingleAsync(cancellation);
+        var id = await NextIdAsync(db, task.AdoId, cancellation);
+        var vault = await VaultOfAsync(db, task, cancellation);
 
         db.LocalItems.Add(new LocalItem
         {
@@ -45,5 +45,18 @@ public static class HumanTasks
         await db.SaveChangesAsync(cancellation);
 
         return id;
+    }
+
+    private static Task<string> NextIdAsync(PowerLoomDbContext db, int? adoId, CancellationToken cancellation)
+    {
+        return adoId is null ? ItemIds.NextGlobalAsync(db, Prefix, cancellation) : ItemIds.NextAsync(db, Prefix, adoId.Value, cancellation);
+    }
+
+    private static async Task<string> VaultOfAsync(PowerLoomDbContext db, NewHumanTask task, CancellationToken cancellation)
+    {
+        if (task.AdoId is null)
+            return task.Vault ?? throw new ArgumentException("A task without a PBI needs its vault.", nameof(task));
+
+        return await db.WorkItems.AsNoTracking().Where(row => row.AdoId == task.AdoId).Select(row => row.Vault).SingleAsync(cancellation);
     }
 }
