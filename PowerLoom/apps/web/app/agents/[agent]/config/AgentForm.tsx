@@ -11,6 +11,8 @@ import { SwitchField } from "@/components/SwitchField";
 import type { ActionResult } from "@/models/ActionResult";
 import type { SkillFolder } from "@/models/SkillFolder";
 import type { SessionChoice } from "@/models/SessionChoice";
+import type { CustomActionVault } from "@/models/CustomActionVault";
+import { CustomActionsSection } from "./CustomActionsSection";
 import type { TaskTypeChoices } from "@/models/TaskTypeChoices";
 import { createAgentServerAction, saveAgentAction } from "../../configActions";
 import { IdentitySection } from "./IdentitySection";
@@ -46,13 +48,15 @@ interface AgentFormProps {
   promptVersions: PromptVersion[];
   /** The New agent page: the same form on the template's defaults, with an id to type and Create instead of Save. */
   isNew?: boolean;
+  /** The vaults' user actions with this agent's grants; none on the New agent page, which creates no grant. */
+  customActions?: CustomActionVault[];
 }
 
 // Generic: renders any agent definition (its declared options included), so new agents need no UI changes. Laid out
 // like New PBI (user decision 2026-10-18): who it is, how it runs, its limits and access on the left; its place in the
 // pipeline, prompt, skills and options on the right; Save in a bar that stays on screen. The New agent page is the same
 // form on the template's defaults (user decision 2026-10-24).
-export function AgentForm({ agent, catalog, skills, skillFolders, blockerKinds, taskTypes, startable = [], spentTodayUsd, estimatedRuns, removable, promptFile, promptVersions, isNew = false }: AgentFormProps) {
+export function AgentForm({ agent, catalog, skills, skillFolders, blockerKinds, taskTypes, startable = [], spentTodayUsd, estimatedRuns, removable, promptFile, promptVersions, isNew = false, customActions }: AgentFormProps) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(isNew ? createAgentServerAction : saveAgentAction, null);
 
   return (
@@ -63,6 +67,7 @@ export function AgentForm({ agent, catalog, skills, skillFolders, blockerKinds, 
           <RunSection agent={agent} catalog={catalog} />
           <LimitsSection agent={agent} spentTodayUsd={spentTodayUsd} estimatedRuns={estimatedRuns} />
           <AccessSection agent={agent} />
+          {customActions && <CustomActionsSection vaults={customActions} />}
         </div>
         <div>
           <ShippedNoteLine note={agent.shipped?.note} />

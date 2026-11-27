@@ -13,7 +13,10 @@ export async function vaultsFolder(...vaults: string[]) {
 
   return {
     root,
-    db: { select: () => ({ from: () => ({ where: async () => [{ name: vaults[0], removedAt: null }] }) }) } as unknown as PowerLoomDb,
+    db: {
+      select: () => ({ from: () => ({ where: async () => [{ name: vaults[0], removedAt: null }] }) }),
+      insert: () => ({ values: () => ({ onConflictDoUpdate: async () => {} }) }),
+    } as unknown as PowerLoomDb,
     remove: async () => {
       restoreVaultsDir(prior);
       await rm(root, { recursive: true, force: true });

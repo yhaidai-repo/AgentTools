@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { capabilityOf } from "./capabilityGroups";
+import { toolSourceLabel } from "./toolSourceNames";
 import { EVERY_AGENT, SEEN_IN_CALLS_ONLY } from "./toolCatalog";
 
 const ACTIONS_SOURCE = "PowerLoom commands";
@@ -114,6 +115,15 @@ describe("capabilityOf", () => {
     assert.equal(capabilityOf({ name: "write_refinement", source: "Write refinements" }, actions), "actions");
     assert.equal(capabilityOf({ name: "fix_link", source: "writeRefinement" }, actions), "actions");
     assert.equal(capabilityOf({ name: "write_refinement", source: "Write refinements" }), "tasks");
+  });
+
+  it("puts a user action's tool in custom actions, whatever its name says, also when only seen in calls", () => {
+    assert.equal(capabilityOf({ name: "custom_sql-report", source: "Custom actions" }), "custom");
+    assert.equal(capabilityOf({ name: "custom_task_sync", source: SEEN_IN_CALLS_ONLY }), "custom");
+  });
+
+  it("names the built-ins' source as PowerLoom actions on the pages, keeping the stored value", () => {
+    assert.deepEqual([ACTIONS_SOURCE, toolSourceLabel(ACTIONS_SOURCE), toolSourceLabel("Custom actions")], ["PowerLoom commands", "PowerLoom actions", "Custom actions"]);
   });
 
   it("puts a tool that fits no group in other", () => {

@@ -24,6 +24,16 @@ describe("refreshUserAgents", () => {
     assert.deepEqual(refreshed.capabilities.integrations, { readRepos: true, readGoogleDrive: false });
   });
 
+  it("keeps an agent's granted user actions, which no spec declares", () => {
+    const held = agent("my-agent", "user", { readRepos: true, "action:work/echo": true });
+    held.capabilities.actionGrants = { "action:work/echo": "declaration" };
+
+    const [refreshed] = refreshUserAgents([held], [agent("research", "builtin", {})]);
+
+    assert.deepEqual(refreshed.capabilities.integrations, { readRepos: true, readGoogleDrive: false, "action:work/echo": true });
+    assert.deepEqual(refreshed.capabilities.actionGrants, { "action:work/echo": "declaration" });
+  });
+
   it("leaves the built-in agents to their own defaults", () => {
     assert.deepEqual(refreshUserAgents([agent("research", "builtin", {})], [agent("research", "builtin", {})]), []);
   });

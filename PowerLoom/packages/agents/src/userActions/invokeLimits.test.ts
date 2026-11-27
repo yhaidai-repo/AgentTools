@@ -3,6 +3,7 @@ import { describe, it, mock } from "node:test";
 import type { ActionHost } from "@powerloom/actions";
 import { findAction, runAction, type ActionContext } from "@powerloom/core";
 import { ContextActionHost } from "./ContextActionHost";
+import { pinnedToVault } from "./invokeLimits";
 import { loadedEcho } from "./testing/loadedEcho";
 import { userActionOf } from "./userActionOf";
 
@@ -59,12 +60,10 @@ describe("a built-in a user action invokes", () => {
     assert.deepEqual(seen, ["work", "work"]);
   });
 
-  it("gets it for a vault named deeper in the input too", async () => {
-    const { seen, context } = writes();
+  it("gets it for a vault named deeper in the input too", () => {
+    const pinned = pinnedToVault(findAction("chat.open")!, { target: { kind: "vault", vault: "other" } }, "work");
 
-    await invoke(context, "chat.open", { target: { kind: "vault", vault: "other" } });
-
-    assert.deepEqual(seen, [{ kind: "vault", vault: "work" }]);
+    assert.deepEqual(pinned, { target: { kind: "vault", vault: "work" } });
   });
 
   it("runs as the caller inside that vault, with the call's signal", async () => {
@@ -99,16 +98,24 @@ describe("a built-in a user action invokes", () => {
   });
 
   it("is never actions.list", async () => {
-    assert.equal(await refusalOf(writes().context, "actions.list", { vault: "work" }), 'A user action can\'t run "actions.list".');
+    assert.equal(await refusalOf(writes().context, "actions.list", { vault: "work" }), 'A user action can\'t run "actions.list": it builds the vault\'s actions.');
   });
 
-  it("may only read in an agent run, settings written through the database included", async () => {
+  it("isn't run when an id addresses it, so nothing of another vault is written", async () => {
+    const { seen, context } = writes();
+
+    assert.match(await refusalOf(context, "chat.open", { target: { kind: "item", itemId: "Q-1" } }), /addressed by a PBI, item or review id/);
+    assert.match(await refusalOf(context, "register.add", { ...RECORD, context: { taskId: "RT-1" } }), /can't set "context"/);
+    assert.deepEqual(seen, []);
+  });
+
+  it("may only read in an agent run, the writes it may call elsewhere included", async () => {
     const { seen, context } = writes();
     const agent = { ...context, actor: "agent" };
 
     assert.match(await refusalOf(agent, "register.add", RECORD), /runs may only read until A6/);
-    assert.match(await refusalOf(agent, "operations.saveSettings"), /runs may only read until A6/);
-    assert.match(await refusalOf(agent, "vault.remove"), /runs may only read until A6/);
+    assert.match(await refusalOf(agent, "failure.report"), /runs may only read until A6/);
+    assert.match(await refusalOf(agent, "vault.trashDelete"), /runs may only read until A6/);
     assert.deepEqual(seen, []);
     assert.deepEqual(await invoke({ ...agent, skills: { names: async () => [], summaries: async () => [] } }, "skill.list"), { ok: true, value: [] });
   });

@@ -1,6 +1,7 @@
 import type { CapabilityGroup } from "../models/CapabilityGroup";
 import type { CapabilityKey } from "../models/CapabilityKey";
 import type { OwnedAction } from "../models/OwnedAction";
+import { USER_ACTION_TOOL_PREFIX } from "../userActions/userActionToolName";
 import { actionOf } from "./ownedActions";
 
 // The Tools tab's capability groups in their own order (user decision 2026-11-11; "Diagnostics", "Azure" and the vault,
@@ -20,6 +21,7 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
   { key: "devhub", name: "DevHub", purpose: "Start, check and stop local service stacks through DevHub, and its secret names." },
   { key: "tasks", name: "Tasks and flows", purpose: "Create, hand off and follow tasks and flows." },
   { key: "diagnostics", name: "Diagnostics", purpose: "Read PowerLoom's own logs, traces and performance, and report its failures." },
+  { key: "custom", name: "Custom actions", purpose: "The vaults' own actions, offered where an agent's Config grants them." },
   { key: "actions", name: "Actions", purpose: "Tools that belong to one agent's work; always on for that agent" },
   { key: "other", name: "Other", purpose: "Tools that fit no group." },
 ];
@@ -42,8 +44,9 @@ const SOURCE_RULES: [RegExp, CapabilityKey][] = [
 ];
 
 // Tools whose service differs from the grant that gives them go by name, whatever their source: the Read Azure source
-// gives the Mongo tools, which go with the other databases, and the browser grant lists DevHub's secret names.
-const NAMES_BEFORE_SOURCE: [string, CapabilityKey][] = [...words("data", "mongo"), ...words("devhub", "list_secret_names")];
+// gives the Mongo tools, which go with the other databases, and the browser grant lists DevHub's secret names. A user
+// action's tool carries its prefix, so it keeps its group when it is only seen in calls.
+const NAMES_BEFORE_SOURCE: [string, CapabilityKey][] = [...words("custom", USER_ACTION_TOOL_PREFIX), ...words("data", "mongo"), ...words("devhub", "list_secret_names")];
 
 // The sources that give many kinds of tools (every agent, the PowerLoom actions, a writer grant): their tools go by
 // name, the first group whose word starts the name. An action's tool is its name with "_" for "." (task.create →

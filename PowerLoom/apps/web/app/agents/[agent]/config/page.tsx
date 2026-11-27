@@ -1,4 +1,6 @@
-import { BLOCKER_KINDS } from "@powerloom/core";
+import { BLOCKER_KINDS, readVaultActionListings } from "@powerloom/core";
+import { customActionVaults } from "@/lib/customActions";
+import { getDb } from "@/lib/db";
 import { taskTypeChoices } from "@/lib/taskTypes";
 import { isPaused, isRemovable, modelCatalog } from "@agenttools/config";
 import { readPromptFile } from "@/lib/promptFiles";
@@ -68,6 +70,7 @@ export default async function AgentConfigPage({ params }: { params: Promise<{ ag
         startable={agents.filter((other) => other.id !== agent.id).map((other) => ({ id: other.id, label: other.label }))}
         spentTodayUsd={spend.costUsd}
         estimatedRuns={spend.estimatedRuns}
+        customActions={customActionVaults(await readVaultActionListings(getDb()), agent.capabilities)}
       />
     </>
   );

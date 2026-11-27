@@ -12,6 +12,7 @@ import * as core from "@powerloom/core";
 import type { AgentDefinition } from "@agenttools/config";
 import { JsonlUsageStore, type UsageRecord } from "@agenttools/usage";
 import { getUsageSummaryAction } from "../../../packages/core/src/actions/getUsageSummaryAction";
+import { actionGrantChoices } from "./actionGrantForm";
 
 const require = createRequire(import.meta.url);
 class Redirect extends Error {}
@@ -70,7 +71,7 @@ it("schedule edits with empty or invalid cron preserve fields and never create i
   assert.deepEqual(calls.slice(2), ["task.create", "schedule.save", "schedule.save"]);
 });
 
-async function agentFixture(existing = false, builtins: AgentDefinition[] = []) {
+async function agentFixture(existing = false, builtins: AgentDefinition[] = [], listings: core.VaultActionListing[] = []) {
   const definitions = new Map<string, AgentDefinition>(builtins.map((agent) => [agent.id, agent]));
   const history = new Map<number, { version: number; text: string }>();
   const skills = new Map<string, string>();
@@ -96,8 +97,9 @@ async function agentFixture(existing = false, builtins: AgentDefinition[] = []) 
     } }, db: { select: () => ({ from: () => ({ where: () => ({ orderBy: () => ({ limit: async () => [...history.values()].sort((a, b) => b.version - a.version).slice(0, 1) }) }) }) }) },
   } as unknown as core.ActionContext;
   const actions = await source("../app/agents/configActions.ts", {
-    "@powerloom/core": core, "next/cache": { revalidatePath() {} }, "next/navigation": { redirect() { throw new Redirect(); }, unstable_rethrow(error: unknown) { if (error instanceof Redirect) throw error; } },
+    "@powerloom/core": { ...core, readVaultActionListings: async () => listings }, "next/cache": { revalidatePath() {} }, "next/navigation": { redirect() { throw new Redirect(); }, unstable_rethrow(error: unknown) { if (error instanceof Redirect) throw error; } },
     "@/lib/agentConfig": { getAgentConfig: () => agents }, "@/lib/actionContext": { runWebAction: (command: any, input: unknown) => core.runAction(command, context, input) },
+    "@/lib/actionGrantForm": { actionGrantChoices }, "@/lib/db": { getDb: () => context.db },
   });
   const values = { id: template.id, label: "Synthetic agent", prompt, handles: ["research"], model: template.model.model, maxTurns: "10", timeoutMinutes: "5", perRunUsd: "1", dailyUsd: "5", newSkillName: "synthetic-skill", newSkillDescription: "Use when: reviewing ordinary changes", newSkillContent: "## Checklist\n- Check ordinary code changes carefully." };
   return { actions, values, skills, definitions, writes: () => ({ skillWrites, agentWrites }), failNextSave: () => { failSave = true; }, loseSkillResponse: () => { loseResponse = true; } };

@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
+import { actionGrantKey } from "@agenttools/config";
 import { ActionLoader } from "@powerloom/actions";
-import { listUserActionsAction, runAction, type ActionContext } from "@powerloom/core";
+import { declarationOf, listedUserAction, listUserActionsAction, runAction, type ActionContext } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import type { VaultFixture } from "../../../actions/src/loader/testing/models/VaultFixture";
 import { TEST_DENO_CACHE, vaultFixture } from "../../../actions/src/loader/testing/vaultFixture";
 import { NEEDS_DENO } from "../../../actions/src/testing/denoVersion";
+import { AGENT_DEFAULTS } from "../agentDefaults";
+import { chatSessionTools } from "../chat/chatTools";
+import { CHAT_AGENT_ID } from "../chat/models/ChatPrincipal";
+import { depsOf } from "../toolset/catalog/standIns";
 import { builtInEffectOf } from "./builtInEffectOf";
 import { VaultActionRegistry } from "./VaultActionRegistry";
 
@@ -23,7 +28,22 @@ defineAction({
 });
 `;
 
-const db = { select: () => ({ from: () => ({ where: async () => [{ name: "vault", removedAt: null }] }) }) } as unknown as PowerLoomDb;
+// Calls a built-in an id addresses, which its manifest declares and the host still refuses.
+const BY_ID_SCRIPT = `
+import { defineAction, z } from "@powerloom/action-sdk";
+
+defineAction({
+  input: z.object({}),
+  async run(context) {
+    return { ok: true, value: await context.call("pbi.read", { ref: "7" }) };
+  },
+});
+`;
+
+const db = {
+  select: () => ({ from: () => ({ where: async () => [{ name: "vault", removedAt: null }] }) }),
+  insert: () => ({ values: () => ({ onConflictDoUpdate: async () => {} }) }),
+} as unknown as PowerLoomDb;
 
 describe("a vault's user action, built and run for real", { skip: NEEDS_DENO }, () => {
   let fixture: VaultFixture;
@@ -35,6 +55,7 @@ describe("a vault's user action, built and run for real", { skip: NEEDS_DENO }, 
     priorVaultsDir = process.env.VAULTS_DIR;
     process.env.VAULTS_DIR = fixture.root;
     await fixture.add("skill-echo", { manifest: { reads: ["skill.list"], secrets: ["api-key"] }, files: { "main.ts": SCRIPT } });
+    await fixture.add("pbi-peek", { manifest: { reads: ["pbi.read"] }, files: { "main.ts": BY_ID_SCRIPT } });
 
     const builds = { cacheFolder: join(fixture.root, "builds"), denoCache: process.env.POWERLOOM_DENO_CACHE || TEST_DENO_CACHE };
 
@@ -55,7 +76,24 @@ describe("a vault's user action, built and run for real", { skip: NEEDS_DENO }, 
 
     assert.ok(listed.ok);
     assert.deepEqual(listed.value.errors, []);
-    assert.deepEqual(listed.value.actions.map((action) => action.name), ["skill-echo"]);
+    assert.deepEqual(listed.value.actions.map((action) => action.name).sort(), ["pbi-peek", "skill-echo"]);
+  });
+
+  it("is a chat's tool once granted, and is refused the built-in an id addresses", async () => {
+    const loaded = await registry.of("vault");
+
+    assert.ok(loaded.ok);
+
+    const action = loaded.value.actions.find((candidate) => candidate.name === "pbi-peek")!;
+    const key = actionGrantKey("vault", action.name);
+    const chat = AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!;
+    const granted = { ...chat, capabilities: { ...chat.capabilities, integrations: { ...chat.capabilities.integrations, [key]: true }, actionGrants: { [key]: declarationOf(listedUserAction(action)) } } };
+    const { tools } = chatSessionTools(depsOf({ config: { get: async () => granted } }), granted, { vault: "vault", client: "test", sessionId: "s1" }, { actor: "chat:test" } as ActionContext, loaded.value.actions);
+
+    const result = await tools.find((tool) => tool.name === "custom_pbi-peek")!.handler({});
+
+    assert.match(result.text, /A user action can't run \\"pbi\.read\\": it is addressed by a PBI/);
+    assert.equal(tools.some((tool) => tool.name === "custom_skill-echo"), false);
   });
 
   it("runs with the caller's context, reads a built-in and has its secret redacted", async () => {

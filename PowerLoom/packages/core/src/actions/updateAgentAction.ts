@@ -1,4 +1,4 @@
-import { agentColorSchema, validateAgent, type AgentDefinition } from "@agenttools/config";
+import { actionSwitches, agentColorSchema, validateAgent, type AgentDefinition } from "@agenttools/config";
 import { z } from "zod";
 import { AGENT_DESCRIPTION_MAX } from "../agents/agentText";
 import { TASK_TYPE_PATTERN } from "../tasks/customTaskTypes";
@@ -9,6 +9,7 @@ import { withModelProvider } from "../agents/modelProvider";
 import { serializeAgentEdit } from "../agents/serializeAgentEdit";
 import type { Action } from "../models/Action";
 import type { ActionContext } from "../models/ActionContext";
+import type { AgentAmendment } from "../models/AgentAmendment";
 import type { Outcome } from "../models/Outcome";
 import type { UpdateAgentInput } from "../models/UpdateAgentInput";
 
@@ -44,26 +45,29 @@ export const updateAgentAction: Action<UpdateAgentInput, { id: string; promptVer
   name: "agent.update",
   description: "Change an existing agent's Config: label, description, enabled, colour (#rrggbb, or null for the colour of its position), cron schedule, model, limits, budgets, web access, grants (integration keys), skills, options, task types it takes or hands on, what it waits for, and its prompt (every edit is a new stored version; the shipped file's text puts it back on the file). Only the fields given change. Read it with agent_get first. Change only what the user asked for and show the new values before calling, as the Config page's form does.",
   input,
-  async run(context, input) {
-    const agents = context.agents;
-
-    if (!agents) {
-      return { ok: false, error: "Agents can't be changed from here (no agent store)." };
-    }
-
-    return serializeAgentEdit(agents, input.id, async () => {
-      for (let attempt = 0; attempt < 8; attempt++) {
-        const result = await update(context, input);
-        if (result !== null) return result;
-      }
-      return { ok: false as const, error: "The agent changed repeatedly while saving; read it again and retry." };
-    });
-  },
+  run: (context, input) => saveAgentUpdate(context, input),
 };
 
+/** agent.update's save, with a caller's amendment (the Config page's grants of user actions) in the same checked write. */
+export async function saveAgentUpdate(context: ActionContext, input: UpdateAgentInput, amend?: AgentAmendment) {
+  const agents = context.agents;
+
+  if (!agents) {
+    return { ok: false as const, error: "Agents can't be changed from here (no agent store)." };
+  }
+
+  return serializeAgentEdit(agents, input.id, async () => {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const result = await update(context, input, amend);
+      if (result !== null) return result;
+    }
+    return { ok: false as const, error: "The agent changed repeatedly while saving; read it again and retry." };
+  });
+}
+
 // A conflicting save retries the patch against the latest definition, preserving fields this call did not edit.
-async function update(context: ActionContext, input: UpdateAgentInput) {
-  const prepared = await prepareAgentUpdate(context, input);
+async function update(context: ActionContext, input: UpdateAgentInput, amend?: AgentAmendment) {
+  const prepared = await prepareAgentUpdate(context, input, undefined, amend);
   if (!prepared.ok) return prepared;
   const { current, next } = prepared.value;
   const saved = await save(context, current, next);
@@ -73,7 +77,7 @@ async function update(context: ActionContext, input: UpdateAgentInput) {
 }
 
 // No history reservation or definition write until the combined form has validated both parts.
-export async function prepareAgentUpdate(context: ActionContext, input: UpdateAgentInput, pendingSkill?: string): Promise<Outcome<{ current: AgentDefinition; next: AgentDefinition }>> {
+export async function prepareAgentUpdate(context: ActionContext, input: UpdateAgentInput, pendingSkill?: string, amend: AgentAmendment = (agent) => agent): Promise<Outcome<{ current: AgentDefinition; next: AgentDefinition }>> {
   const current = await context.agents?.get(input.id);
   if (!current) {
     return { ok: false as const, error: `No agent ${input.id} (agent.list names them).` };
@@ -85,7 +89,7 @@ export async function prepareAgentUpdate(context: ActionContext, input: UpdateAg
     return { ok: false as const, error: problems.join(" ") };
   }
 
-  const checked = validateAgent(await withPromptVersion(applyChanges(current, input), current));
+  const checked = validateAgent(await withPromptVersion(amend(applyChanges(current, input)), current));
 
   if (!checked.ok) {
     return { ok: false as const, error: checked.errors.join("; ") };
@@ -111,9 +115,9 @@ async function inputProblems(context: ActionContext, current: AgentDefinition, i
   ];
 }
 
-// The fields given replace the current ones; grants rewrite every declared integration switch; options merge.
+// The fields given replace the current ones; options merge.
 function applyChanges(current: AgentDefinition, input: UpdateAgentInput): AgentDefinition {
-  const integrations = input.grants === undefined ? current.capabilities.integrations : Object.fromEntries((current.integrationSpecs ?? []).map((spec) => [spec.key, spec.owner !== undefined || input.grants!.includes(spec.key)]));
+  const integrations = input.grants === undefined ? current.capabilities.integrations : integrationsGranted(current, input.grants);
 
   return {
     ...current,
@@ -134,6 +138,13 @@ function applyChanges(current: AgentDefinition, input: UpdateAgentInput): AgentD
     waitFor: input.waitFor ?? current.waitFor,
     prompt: input.prompt ?? current.prompt ?? "",
   };
+}
+
+// Grants rewrite every declared integration switch. The user actions' stay: only a person grants one, on the Config page.
+function integrationsGranted(current: AgentDefinition, grants: string[]): Record<string, boolean> {
+  const declared = (current.integrationSpecs ?? []).map((spec) => [spec.key, spec.owner !== undefined || grants.includes(spec.key)]);
+
+  return { ...Object.fromEntries(declared), ...actionSwitches(current.capabilities) };
 }
 
 // A colour given is set, null clears it (Auto), and none given keeps the current one.

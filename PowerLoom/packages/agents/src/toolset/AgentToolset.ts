@@ -59,7 +59,7 @@ import { createAgentDocTools, dailyGuard, outsideAccessContext } from "../stage"
 import { createCoordinationRecordTools } from "../coordinator/coordinationRecordTools";
 import { COORDINATOR_TOOLS_INTEGRATION, createCoordinatorTools } from "../coordinator/coordinatorTools";
 import type { CoordinatorSources } from "../coordinator/models/CoordinatorSources";
-import { EVERY_AGENT, assignableTypes, flowMarkersOf, runConfigOf, runModelOf, runRef, type RunHandoff } from "@powerloom/core";
+import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, assignableTypes, flowMarkersOf, runConfigOf, runModelOf, runRef, type RunHandoff, type UserAction } from "@powerloom/core";
 import { addRunOutputs } from "../tasks/runOutputs";
 import { closedItemsOf } from "../tasks/waiting";
 import { commitStep } from "../tasks/commitStep";
@@ -101,6 +101,10 @@ import { openAgentSessions } from "../agentSessions/openAgentSessions";
 import { createSessionTools } from "../agentSessions/sessionTools";
 import type { FlowWorkers } from "../flowWorkers/FlowWorkers";
 import { openFlowWorkers } from "../flowWorkers/openFlowWorkers";
+import { grantedActionTools } from "../userActions/grantedActionTools";
+import { runsInAgentRuns } from "../userActions/runsInAgentRuns";
+import { runUserActionContext } from "../userActions/runUserActionContext";
+import { userActionsOfRun } from "../userActions/userActionsToOffer";
 
 type ItemRow = typeof localItem.$inferSelect;
 
@@ -148,6 +152,8 @@ export class AgentToolset {
     private readonly flowWorkers: FlowWorkers | null,
     /** What the run resolves in a person's place when it is the Coordinator of an Auto orchestrated flow; null for any other run. */
     private readonly autoCoordination: AutoCoordination | null,
+    /** The user actions of the task's vault, loaded when the agent is granted one there. */
+    private readonly userActions: UserAction[] = [],
   ) {
     this.tasks = input.tasks ?? [];
     this.captures = input.captures ?? [];
@@ -178,7 +184,9 @@ export class AgentToolset {
     const sessions = await openAgentSessions(context, session, task, input, flowWorkers);
     const autoCoordination = flowWorkers?.isAutoEntry ? await AutoCoordination.open(context.deps.db, { powerloomUrl: context.deps.powerloomUrl, runId: session.runId }, flowWorkers.executionId) : null;
 
-    return new AgentToolset(context, session, task, input, webDocuments, guard, limits, sessions, flowWorkers, autoCoordination);
+    const userActions = await userActionsOfRun(context.deps.userActions, context.agent, task.vault);
+
+    return new AgentToolset(context, session, task, input, webDocuments, guard, limits, sessions, flowWorkers, autoCoordination, userActions);
   }
 
   /** The first message's block of what waits in an Auto orchestrated execution for its Coordinator; empty for any other run. */
@@ -389,7 +397,16 @@ export class AgentToolset {
       { source: EVERY_AGENT, tools: createFetchDocumentTools(this.webDocuments, this.webPages) },
       { source: grantSource(agent, POWERLOOM_WEB_INTEGRATION), tools: [...createReadWebPageTools(agent, this.webPages), ...createWebSearchTools(deps, agent, access)] },
       { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinatorTools(agent, () => this.coordinatorSources()) },
+      { source: CUSTOM_ACTIONS_SOURCE, tools: this.userActionTools() },
     ];
+  }
+
+  // The granted user actions a run may call: the others wait for A6.
+  private userActionTools(): ToolDefinition<any>[] {
+    const { deps, agent } = this.context;
+    const callable = this.userActions.filter(runsInAgentRuns);
+
+    return grantedActionTools(deps.config, agent, this.task.vault, callable, runUserActionContext(deps, this.task.vault, this.session.runId));
   }
 
   // What execution_budget reads, built only for an agent its Config grants it: the agent's and the shared daily budgets over

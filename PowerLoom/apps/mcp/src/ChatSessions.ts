@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { CHAT_AGENT_ID, chatOwner, chatSessionTools, closeOwnedBrowser, devHubActionSecrets, recordToolOffer, stopOwnedStack, type AgentDeps } from "@powerloom/agents";
-import type { ActionContext } from "@powerloom/core";
+import { CHAT_AGENT_ID, chatOwner, chatSessionTools, closeOwnedBrowser, devHubActionSecrets, recordToolOffer, stopOwnedStack, userActionsOfChat, type AgentDeps, type ChatToolset } from "@powerloom/agents";
+import type { ActionContext, UserAction } from "@powerloom/core";
+import { elicitationApprover } from "./elicitationApprover";
 import type { ChatHost } from "./models/ChatHost";
 import type { ChatSession } from "./models/ChatSession";
 import { registerTools } from "./registerTools";
@@ -67,14 +68,20 @@ export class ChatSessions {
 
     try {
       await openBrowserOwner(this.host.db, chatOwner(id), vault);
-      deps.userActions?.preload(vault);
-      const tools = chatSessionTools(deps, await this.chatAgent(deps), { vault, client, sessionId: id }, this.actionContext(client, deps));
+      const agent = await this.chatAgent(deps);
+      const userActions = await userActionsOfChat(deps.userActions, agent, vault);
+      const context = { ...this.actionContext(client, deps), approver: elicitationApprover(server.server) };
+      const tools = chatSessionTools(deps, agent, { vault, client, sessionId: id }, context, userActions.loaded);
 
       registerTools(server, tools.tools);
       await recordToolOffer(this.host.db, vault, CHAT_AGENT_ID, tools.offered);
       if (!this.allocated.has(id)) throw new Error("MCP session is closed");
       transport.onclose = () => void this.close(session);
       await server.connect(transport);
+
+      if (userActions.whenBuilt) {
+        void this.addWhenBuilt(session, tools, userActions.whenBuilt);
+      }
     } catch (error) {
       await this.close(session);
       throw error;
@@ -83,6 +90,23 @@ export class ChatSessions {
     console.log(`session ${id} for ${client} on ${vault}`);
 
     return session;
+  }
+
+  // A build slower than the opening's wait ends later: its granted actions join the open session, and the server tells
+  // the client its tool list changed.
+  private async addWhenBuilt(session: ChatSession, opened: ChatToolset, whenBuilt: Promise<UserAction[]>): Promise<void> {
+    try {
+      const added = opened.addUserActions(await whenBuilt);
+
+      if (!this.allocated.has(session.id) || added.tools.length === 0) {
+        return;
+      }
+
+      registerTools(session.server, added.tools);
+      await recordToolOffer(this.host.db, session.vault, CHAT_AGENT_ID, [...opened.offered, ...added.offered]);
+    } catch (error) {
+      console.error(`session ${session.id}: adding the user actions built after it opened failed:`, error);
+    }
   }
 
   async closeIdle(maxIdleMs: number): Promise<void> {
@@ -143,7 +167,7 @@ export class ChatSessions {
   }
 }
 
-// What actions.list loads the user actions with, and where a user action's call would read its secrets.
+// What actions.list loads the user actions with, and where a user action's call reads its secrets.
 function userActionPorts({ userActions, devHub }: AgentDeps): Pick<ActionContext, "userActions" | "secrets"> {
   return { ...(userActions ? { userActions } : {}), ...(devHub ? { secrets: devHubActionSecrets(devHub) } : {}) };
 }

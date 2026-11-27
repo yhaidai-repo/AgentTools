@@ -11,7 +11,7 @@ const REQUIRED = Object.keys(echoManifest("echo"));
 const BAD_FIELDS: [string, unknown][] = [
   ["name", "Echo"],
   ["name", "echo_pbi"],
-  ["name", "a".repeat(65)],
+  ["name", "a".repeat(42)],
   ["version", ""],
   ["version", 2],
   ["description", "   "],
@@ -68,6 +68,10 @@ describe("a manifest the loader refuses", () => {
       assert.match(await errorOf({ [field]: value }), new RegExp(`action\\.json: "${field}(\\.0)?": `));
     });
   }
+
+  it("says why a name may only be that long", async () => {
+    assert.match(await errorOf({ name: "a".repeat(42) }), /at most 41 characters: its tool is custom_<name>, and with the prefix a chat adds \(mcp__powerloom__\) a tool name may have 64/);
+  });
 
   it("has a field of its own", async () => {
     assert.match(await errorOf({ host: ["example.com"] }), /Unrecognized key: "host"/);

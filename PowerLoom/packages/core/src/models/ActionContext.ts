@@ -4,6 +4,7 @@ import type { UsageStore } from "@agenttools/usage";
 import type { PowerLoomDb } from "@powerloom/db";
 import type { ActionSecrets } from "./ActionSecrets";
 import type { HostFolder } from "./HostFolder";
+import type { PersonApprover } from "./PersonApprover";
 import type { PowerLoomPort } from "./PowerLoomPort";
 import type { SkillCatalog } from "./SkillCatalog";
 import type { UserActionCatalog } from "./UserActionCatalog";
@@ -32,6 +33,8 @@ export interface ActionContext {
   userActions?: UserActionCatalog;
   /** What a user action's call gets its secrets and redaction values from: the caller's vault's DevHub; absent where it is off. */
   secrets?: ActionSecrets;
+  /** Asks the person before an action that needs their yes; absent where nobody can be asked, and then it doesn't run. */
+  approver?: PersonApprover;
   /** The agent run that makes the call; absent for a person and a chat. */
   runId?: string;
   /** Set for a built-in a user action invoked: aborts when that action's call fails, and the built-in stops then, as far as it can. */

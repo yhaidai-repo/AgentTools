@@ -1,9 +1,10 @@
-import type { ToolConnectionCount, ToolParameter } from "@powerloom/core";
+import { toolSourceLabel, type ToolConnectionCount, type ToolParameter } from "@powerloom/core";
 
-// Under an opened tool: what a caller gives it, and the connections it reached in the period.
-export function ToolDetail({ parameters, connections }: { parameters: ToolParameter[] | null; connections: ToolConnectionCount[] }) {
+// Under an opened tool: what gives it, what a caller gives it, and the connections it reached in the period.
+export function ToolDetail({ source, parameters, connections }: { source: string; parameters: ToolParameter[] | null; connections: ToolConnectionCount[] }) {
   return (
     <div className="tool-detail">
+      <p className="hint">Given by: {toolSourceLabel(source)}</p>
       <h4>Parameters</h4>
       <ParameterList parameters={parameters} />
       {connections.length > 0 && <ConnectionList connections={connections} />}

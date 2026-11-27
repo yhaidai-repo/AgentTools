@@ -66,7 +66,7 @@ describe("a user action's call", () => {
     const call = { actor: "chat:claude", vault: "work", runId: null };
     const signal = new AbortController().signal;
 
-    assert.equal((await host!.invoke("pbi.read", { id: "x" }, call, signal)).ok, false);
+    assert.equal((await host!.invoke("skill.get", { name: 7 }, call, signal)).ok, false);
     assert.deepEqual(await host!.invoke("nothing.here", {}, call, signal), { ok: false, error: 'There is no built-in action "nothing.here".' });
   });
 
