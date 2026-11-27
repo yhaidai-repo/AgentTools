@@ -22,6 +22,11 @@ export class DenoTool {
     return new DenoTool(this.denoPath, this.buildCache, this.timeoutSeconds, deadline);
   }
 
+  /** False once the load's deadline has passed. */
+  get hasTimeLeft(): boolean {
+    return this.deadline.remainingMilliseconds > 0;
+  }
+
   /** The command's stdout, or why it failed. It gets none of PowerLoom's environment. */
   async run(args: string[], cwd: string, denoCache = this.buildCache): Promise<BuildStep<string>> {
     const stepMilliseconds = this.timeoutSeconds * 1000;

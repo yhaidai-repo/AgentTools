@@ -26,4 +26,6 @@ export interface DepsEnv {
   browser: { url: string; token: string } | null;
   /** REPOS_HOST_ROOT (the PC's repos folder), REPOS_MOUNT (default /repos) and GIT_IDENTITY_CONFIG; null while REPOS_HOST_ROOT is not set = no checkout on the PC is read. */
   pcCheckouts: PcCheckoutsHost | null;
+  /** POWERLOOM_ACTION_BUILDS (where user actions are built, a volume) and the image's POWERLOOM_DENO_CACHE, which holds the bundler; null while no builds folder is set = no user actions are loaded. */
+  actionBuilds: { cacheFolder: string; denoCache?: string } | null;
 }

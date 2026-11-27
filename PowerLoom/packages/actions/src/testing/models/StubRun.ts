@@ -1,4 +1,4 @@
-import type { ActionDeclares } from "../../models/ActionDeclares";
+import type { ActionDeclares } from "@powerloom/core/src/models/ActionDeclares";
 
 export interface StubRun {
   declares?: Partial<ActionDeclares>;

@@ -5,6 +5,11 @@ import type { Outcome } from "../models/Outcome";
 
 // Every caller goes through here, so input is validated the same way wherever it comes from (a form, an MCP tool call).
 export async function runAction<I, O>(command: Action<I, O>, context: ActionContext, input: unknown): Promise<Outcome<O>> {
+  // Nothing asks a person yet, so no caller may run such an action.
+  if (command.needsPersonYes) {
+    return { ok: false, error: `${command.name} needs a person's yes; approval comes with A6.` };
+  }
+
   const parsed = command.input.safeParse(input);
 
   if (!parsed.success) {

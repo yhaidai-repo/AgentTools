@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { request as httpRequest, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it, mock } from "node:test";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { AGENT_DEFAULTS, CHAT_AGENT_ID } from "@powerloom/agents";
+import { AGENT_DEFAULTS, CHAT_AGENT_ID, VaultActionRegistry } from "@powerloom/agents";
 import type { AzureUserLogin } from "@powerloom/azure";
+import type { PowerLoomDb } from "@powerloom/db";
 import { ChatSessions } from "./ChatSessions";
 import { McpHttpServer } from "./McpHttpServer";
 import type { ChatHost } from "./models/ChatHost";
@@ -20,7 +24,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-async function fixture(config: () => Promise<typeof chat | undefined> = async () => chat) {
+async function fixture(config: () => Promise<typeof chat | undefined> = async () => chat, moreDeps: Record<string, unknown> = {}) {
   let allocations = 0;
   let cleanups = 0;
   const cleaned = deferred<void>();
@@ -29,6 +33,7 @@ async function fixture(config: () => Promise<typeof chat | undefined> = async ()
     db: {}, docsRoot: "/unused", docsExclude: [], docUsageLog: null,
     accessLog: log, outside: { log }, sql: null, confluence: { client: null, site: null, problem: null }, azure: null, devHub: null, ado: null,
     config: { get: config },
+    ...moreDeps,
   };
   const host = {
     db: { execute: async () => undefined, insert: () => ({ values: () => ({ onConflictDoUpdate: async () => {} }) }) },
@@ -209,6 +214,49 @@ describe("MCP session resource lifetime", { timeout: 15_000 }, () => {
       await f.sessions.closeAll();
       assert.equal(f.cleanups(), 1);
     } finally { await f.close(); }
+  });
+
+  it("opens a session without waiting for the vault's user actions to load", async () => {
+    const asked: string[] = [];
+    const f = await fixture(undefined, { userActions: { preload: (vault: string) => asked.push(vault), of: () => new Promise(() => {}) } });
+    try {
+      const response = await f.initialize();
+      await response.text();
+      assert.equal(response.status, 200);
+      assert.deepEqual(asked, ["test"]);
+    } finally { await f.close(); }
+  });
+
+  it("keeps a session usable when loading the user actions fails, and shows why in actions_list, for its own vault only", async () => {
+    const vaults = await mkdtemp(join(tmpdir(), "mcp-user-actions-"));
+    const priorVaultsDir = process.env.VAULTS_DIR;
+    process.env.VAULTS_DIR = vaults;
+    await mkdir(join(vaults, "test"));
+    const db = { select: () => ({ from: () => ({ where: async () => [{ name: "test", removedAt: null }] }) }) } as unknown as PowerLoomDb;
+    const logged = mock.method(console, "error", () => {});
+    const userActions = new VaultActionRegistry(db, { load: async () => Promise.reject(new Error("synthetic build failure")) });
+    const f = await fixture(undefined, { userActions });
+    try {
+      const response = await f.initialize();
+      await response.text();
+      assert.equal(response.status, 200);
+      const headers = { ...HEADERS, "mcp-session-id": response.headers.get("mcp-session-id")!, "mcp-protocol-version": "2025-03-26" };
+      const call = { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "actions_list", arguments: { vault: "another" } } };
+      const listed = await fetch(f.url, { method: "POST", headers, body: JSON.stringify(call) });
+      const text = await listed.text();
+      assert.equal(listed.status, 200);
+      assert.match(text, /synthetic build failure/);
+      assert.match(text, /"isError":false/);
+    } finally {
+      await f.close();
+      logged.mock.restore();
+      if (priorVaultsDir === undefined) {
+        delete process.env.VAULTS_DIR;
+      } else {
+        process.env.VAULTS_DIR = priorVaultsDir;
+      }
+      await rm(vaults, { recursive: true, force: true });
+    }
   });
 
   it("keeps successful sessions usable, then closes them once", async () => {

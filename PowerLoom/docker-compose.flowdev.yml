@@ -58,6 +58,8 @@ volumes:
     name: ${REPO_CACHE_VOLUME:-powerloom-flowdev_repo-cache}
   telemetry-data:
     name: powerloom-flowdev_telemetry-data
+  action-builds:
+    name: powerloom-flowdev_action-builds
   agent-sessions:
     name: powerloom-flowdev_agent-sessions
   browser-recordings:

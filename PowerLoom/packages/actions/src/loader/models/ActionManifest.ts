@@ -1,4 +1,4 @@
-import type { ActionDeclares } from "../../models/ActionDeclares";
+import type { ActionDeclares } from "@powerloom/core/src/models/ActionDeclares";
 import type { CalledActionEffect } from "../../models/CalledActionEffect";
 
 /** What an action's `action.json` says. */

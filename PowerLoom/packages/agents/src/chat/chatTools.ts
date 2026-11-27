@@ -4,6 +4,7 @@ import { EVERY_AGENT, type ActionContext, type OfferedTool } from "@powerloom/co
 import { ADO_INTEGRATION, createAdoTools } from "../ado/adoTools";
 import { createChatAttachmentTool } from "../attachmentTools";
 import { createAzureTools } from "../azure/azureTools";
+import { SESSION_SQL_TOOLS, WRITES_INTO_SESSION_VAULT } from "../sessionActionLimits";
 import { mongoGroups } from "../azure/mongoGroups";
 import { actionTools } from "../actionTool";
 import { chatTestCaseTools } from "../testCases/testCaseTools";
@@ -43,14 +44,6 @@ export function chatSessionTools(deps: AgentDeps, agent: AgentDefinition, princi
 
   return { tools, offered: offeredTools(groups) };
 }
-
-// The capture tools (stage 5) write the notes of the chat's own vault, and the code rules tools read and change them: the session's vault,
-// never one the chat names, so a chat in one vault can't write into or read the notes of another.
-const WRITES_INTO_SESSION_VAULT = new Set(["vault.capture", "register.add", "register.close", "fact.propose", "fact.saveSettings", "www.create", "failure.report", "codeRules.read", "codeRules.check", "codeRules.add", "codeRules.update", "codeRules.retire", "codeRules.promote"]);
-
-// Generic SQL commands accept a caller-selected vault and have no session grant. Never offer them in a chat,
-// including when the grant-checked readers are absent. Other callers retain the generic command contracts.
-const SESSION_SQL_TOOLS = new Set(["sql_query", "sql_describe", "sql_databases"]);
 
 function withoutTaken(commands: ToolDefinition<any>[], readers: ToolDefinition<any>[]): ToolDefinition<any>[] {
   const taken = new Set([...SESSION_SQL_TOOLS, ...readers.map((tool) => tool.name)]);

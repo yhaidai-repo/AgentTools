@@ -128,6 +128,7 @@ import { listFlowsAction } from "./listFlowsAction";
 import { getFlowAction } from "./getFlowAction";
 import { listFlowExecutionsAction } from "./listFlowExecutionsAction";
 import { getFlowExecutionAction } from "./getFlowExecutionAction";
+import { listUserActionsAction } from "./listUserActionsAction";
 
 // Every action with a contract (user decision 2026-10-05): what an MCP server lists as tools. Web actions and later
 // callers run them through runAction, so each change happens in one place. The user's own notes on a PBI are the user's area
@@ -268,6 +269,7 @@ export const ACTIONS: readonly Action<any, any>[] = [
   listVaultTrashAction,
   listSkillsAction,
   getSkillAction,
+  listUserActionsAction,
 ];
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- see ACTIONS
