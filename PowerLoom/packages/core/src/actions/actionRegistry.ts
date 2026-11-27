@@ -119,6 +119,7 @@ import { addRegisterRecordAction } from "./addRegisterRecordAction";
 import { closeRegisterRecordAction } from "./closeRegisterRecordAction";
 import { proposeFactAction } from "./proposeFactAction";
 import { saveFactSettingsAction } from "./saveFactSettingsAction";
+import { saveWorkHoursSettingsAction } from "./saveWorkHoursSettingsAction";
 import { saveFlowAction } from "./saveFlowAction";
 import { deleteFlowAction } from "./deleteFlowAction";
 import { moveFlowAction } from "./moveFlowAction";
@@ -219,6 +220,7 @@ export const ACTIONS: readonly Action<any, any>[] = [
   closeRegisterRecordAction,
   proposeFactAction,
   saveFactSettingsAction,
+  saveWorkHoursSettingsAction,
   addCodeRuleAction,
   updateCodeRuleAction,
   retireCodeRuleAction,

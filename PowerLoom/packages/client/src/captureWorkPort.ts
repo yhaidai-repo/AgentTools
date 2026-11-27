@@ -1,6 +1,7 @@
-import type { CaptureWorkPort } from "@powerloom/core";
+import type { CaptureWorkPort, WorkHours } from "@powerloom/core";
 import type { PowerLoomClient } from "./createPowerLoomClient";
 import { powerloomFailure } from "./powerloomFailure";
+import type { components } from "./schema";
 
 export function captureWorkPort(powerloom: PowerLoomClient): CaptureWorkPort {
   return {
@@ -24,6 +25,11 @@ export function captureWorkPort(powerloom: PowerLoomClient): CaptureWorkPort {
 
       return data ? { ok: true, value: { recheckDays: data.recheckDays ?? settings.recheckDays } } : powerloomFailure(error, response);
     },
+    async saveWorkHours(vault, hours) {
+      const { data, error, response } = await powerloom.PUT("/api/vaults/{vault}/work-hours", { params: { path: { vault } }, body: hours });
+
+      return data ? { ok: true, value: workHoursOf(data, hours) } : powerloomFailure(error, response);
+    },
     async proposeFact(vault, proposal) {
       const { data, error, response } = await powerloom.POST("/api/vaults/{vault}/fact-proposals", { params: { path: { vault } }, body: proposal });
 
@@ -35,4 +41,9 @@ export function captureWorkPort(powerloom: PowerLoomClient): CaptureWorkPort {
       return data ? { ok: true, value: data } : powerloomFailure(error, response);
     },
   };
+}
+
+// The OpenAPI document marks every property optional; PowerLoom answers all of them.
+function workHoursOf(saved: components["schemas"]["WorkHoursSettings"], sent: WorkHours): WorkHours {
+  return { timeZone: saved.timeZone ?? sent.timeZone, days: saved.days ?? sent.days, start: saved.start ?? sent.start, end: saved.end ?? sent.end };
 }

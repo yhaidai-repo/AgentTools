@@ -16,6 +16,7 @@ import { readSensitiveSettings } from "./sensitiveData";
 import { adoView, azureView, sqlView } from "./settingsViews";
 import { readAdoSettings, readAzureUserAccount, readCleanupSettings, readDevHubSettings, readGitHubSettings, readGoogleDriveSettings, readImportSettings, readLocalMongoSettings, readLocalSqlSettings, readPullRequestSettings, readReadAzureSettings, readReadSqlSettings, readRepoCommandSettings, readSandboxSettings, readSyncSettings } from "./settings";
 import { readVault } from "./vaults";
+import { readWorkHours } from "./workHours";
 
 // What the Settings page shows for a vault, without its secrets (settings.get).
 export async function readVaultSettingsView(db: PowerLoomDb, vault: string): Promise<VaultSettingsView> {
@@ -45,6 +46,7 @@ export async function readVaultSettingsView(db: PowerLoomDb, vault: string): Pro
     confluence: await readConfluenceView(db, vault),
     cleanup: await readCleanupSettings(db, vault),
     facts: await readFactSettings(db, vault),
+    workHours: await readWorkHours(db, vault),
     operations,
   };
 }
