@@ -14,7 +14,7 @@ kept between runs: for a PBI and all its child items, the branch stored on the P
 `<type>/<top id>-<short-description>` from the top item: `bugfix` for a Bug, `feature` otherwise; older PBIs keep the
 `powerloom/pbi-<top id>` they started with); for a task without a PBI, `powerloom/task-<root id>`. The first time it starts from the
 base the **Base** rule (step 1) gives; PowerLoom applies that rule in code (`WorkBases`) and stores the base on the PBI
-(`Work branch base:` in `read_ref`), so planning, implementation and review all use the same one. The runner fetches that base
+(`Work branch base:` in `ref_read`), so planning, implementation and review all use the same one. The runner fetches that base
 before each run and refuses one the remote doesn't have.
 
 - Your run's instructions name it (`Branch: <branch> (from <base>)`) and your working folder is its worktree: work there.
@@ -66,12 +66,12 @@ The same **Base** and **Name** rules are kept in the installed `create-branch` s
 Check the result: `git check-ref-format --branch "<branch>"`.
 
 ## 2. Resolve the work item in PowerLoom
-Use `read_ref` (agents) or `ref_read` (the PowerLoom MCP server in a chat).
+Use `ref_read`: a run's tool, or the PowerLoom MCP server's in a chat.
 
-1. `read_ref PBI-<id>`. A child item names its parent (`<parent-pbi id="<parent id>">`, and `PBI-<parent id>` among the
+1. `ref_read PBI-<id>`. A child item names its parent (`<parent-pbi id="<parent id>">`, and `PBI-<parent id>` among the
    related references) and is worked on the parent's branch. Read the parent the same way, up to the item with no parent:
    that top item is the one the branch belongs to, at any depth.
-2. A task: `read_ref TASK-<id>`. It has no `Work branch:` line. A task of a PBI works on that PBI (go to step 1). A task
+2. A task: `ref_read TASK-<id>`. It has no `Work branch:` line. A task of a PBI works on that PBI (go to step 1). A task
    without one works on its root task (follow `parent` up): build the name from the root task (`<root id>-<root title>`)
    and say that PowerLoom's own runs on it use `powerloom/task-<root id>`.
 3. `Work branch:` (PBIs only) is the branch PowerLoom stored at an item's first planning or implementation run, `Work branch base:`

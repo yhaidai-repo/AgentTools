@@ -34,7 +34,7 @@ function vaultsDb(): PowerLoomDb {
   return { select: () => ({ from: () => ({ where: () => Object.assign(Promise.resolve([names[1]]), { orderBy: async () => names }) }) }) } as unknown as PowerLoomDb;
 }
 
-describe("read_ref and its alias read_pbi", () => {
+describe("a run's ref_read and its alias pbi_read", () => {
   it("read the facts of the run's vault only, the alias as the tool does", async () => {
     await withVaults(async (backlogRootOf) => {
       for (const create of [createReadRefTool, createReadPbiTool]) {

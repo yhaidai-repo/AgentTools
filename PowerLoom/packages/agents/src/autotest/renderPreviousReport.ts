@@ -6,7 +6,7 @@ import type { TestReport } from "./models/TestReport";
 const VERDICTS: CaseResult["verdict"][] = ["pass", "fail", "blocked", "not_run"];
 
 // The previous report as the next run continues from it: the plan to execute, the verdicts to keep and the cases
-// still to run, each blocked one with the item that blocks it. Compact: the full report stays one read_ref away.
+// still to run, each blocked one with the item that blocks it. Compact: the full report stays one ref_read away.
 export function previousReportBlock(previous: PreviousReport): string {
   const { id, report } = previous;
 

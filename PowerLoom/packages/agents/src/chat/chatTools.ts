@@ -62,8 +62,7 @@ function withoutTaken(commands: ToolDefinition<any>[], readers: ToolDefinition<a
   return commands.filter((tool) => !taken.has(tool.name));
 }
 
-// read_ref is left out: the chat has the same command as ref_read. The tools a run binds to its task's PBI
-// (read_attachment, read_test_cases) take the PBI as an argument here.
+// The tools a run binds to its task's PBI (read_attachment, read_test_cases) take the PBI as an argument here.
 function readingGroups(deps: AgentDeps, agent: AgentDefinition, access: OutsideAccessContext, session: string): ToolGroup[] {
   return [
     { source: EVERY_AGENT, tools: [...createAgentDocTools(deps, agent.id, session), listReposTool(deps.db, access.vault), createChatAttachmentTool(deps.db)] },

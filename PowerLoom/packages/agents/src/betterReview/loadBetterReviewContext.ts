@@ -20,7 +20,7 @@ import type { CodeRules } from "./models/CodeRules";
 type PullRequestRow = typeof pullRequest.$inferSelect;
 
 // A PBI's whole context can be long (answers, related items); a PR linking many PBIs gets the first ones in full and the
-// rest as summaries, which read_ref opens.
+// rest as summaries, which ref_read opens.
 const MAX_FULL_PBIS = 3;
 const MAX_PBI_CHARS = 15_000;
 
@@ -118,5 +118,5 @@ async function loadPrevious(db: PowerLoomDb, prId: number): Promise<BetterReview
 }
 
 function clip(text: string): string {
-  return text.length > MAX_PBI_CHARS ? `${text.slice(0, MAX_PBI_CHARS)}\n… (cut; read_ref gives the rest)` : text;
+  return text.length > MAX_PBI_CHARS ? `${text.slice(0, MAX_PBI_CHARS)}\n… (cut; ref_read gives the rest)` : text;
 }

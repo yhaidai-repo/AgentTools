@@ -18,7 +18,7 @@ import { GITHUB_READ_INTEGRATION } from "./github/githubReadTools";
 import { GOOGLE_DRIVE_INTEGRATION } from "./googleDrive/googleDriveTools";
 import { POWERLOOM_WEB_INTEGRATION } from "./webSearch/powerloomWebIntegration";
 import { ESTIMATE_INTEGRATION } from "./estimate/estimateTool";
-import { REPORT_BUGS_INTEGRATION } from "./reportBug/reportBugTool";
+import { REPORT_BUGS_INTEGRATION } from "./reportBug/reportBugsIntegration";
 import { RESEARCH_RESULT_INTEGRATION } from "./betterResearch/ResearchResultWriter";
 import { WRITE_NOTES_INTEGRATION } from "./techWriter/TechWriterWriter";
 import { VAULT_REVIEW_INTEGRATION } from "./vaultReview/VaultReviewWriter";
@@ -31,7 +31,7 @@ import { READ_LOCAL_BRANCHES_INTEGRATION } from "./betterReview/readLocalBranche
 import { READ_PC_CHECKOUTS_INTEGRATION } from "./pcCheckouts/readPcCheckoutsGrant";
 import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
-import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesTool";
+import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesIntegration";
 import { INTEGRATIONS } from "./agentIntegrationSpecs";
 
 // PowerLoom's agents with the values the user approved; AgentConfig keeps what clients saved and only fills gaps.

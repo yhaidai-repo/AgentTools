@@ -1,4 +1,4 @@
-import type { ChatTarget, CloseItemRequest, CreatePbiInput, DeadLetter, ItemStatus, Outcome, PbiSkillChoices, PowerLoomPort, ReportBugInput, SystemStatus } from "@powerloom/core";
+import type { BugReportOrigin, ChatTarget, CloseItemRequest, CreatePbiInput, DeadLetter, ItemStatus, Outcome, PbiSkillChoices, PowerLoomPort, ReportBugInput, SystemStatus } from "@powerloom/core";
 import type { PowerLoomClient } from "./createPowerLoomClient";
 import type { components } from "./schema";
 import { agentWorkPort } from "./agentWorkPort";
@@ -89,8 +89,8 @@ export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
 
       return data ? { ok: true, value: data.itemId } : powerloomFailure(error, response);
     },
-    async reportBug(input: ReportBugInput, actor: string) {
-      const { data, error, response } = await powerloom.POST("/api/bugs", { body: { parent: input.parent, title: input.title, descriptionMd: input.descriptionMd, priority: input.priority, actor, reportingTaskId: input.taskId ?? null } });
+    async reportBug(input: ReportBugInput, actor: string, origin?: BugReportOrigin) {
+      const { data, error, response } = await powerloom.POST("/api/bugs", { body: { parent: input.parent, title: input.title, descriptionMd: input.descriptionMd, priority: input.priority, actor, reportingTaskId: input.taskId ?? null, ...origin } });
 
       return data ? { ok: true, value: data } : powerloomFailure(error, response);
     },

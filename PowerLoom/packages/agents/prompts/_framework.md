@@ -106,7 +106,7 @@ most one. Every form also has an optional comment. A question with two or more o
 decision: without a form of your own, its options become buttons (a select over six) with the
 recommended one marked.
 The answers come back as `label → value` lines, with the comment, under the item in
-`<existing-items>` and in `read_ref`; an item still open lists its `Form:`. Read them there
+`<existing-items>` and in `ref_read`; an item still open lists its `Form:`. Read them there
 and do not ask again.
 
 ## Facts
@@ -125,7 +125,7 @@ from, a contract between services. Skip any the project's facts already hold (`r
 `<project-facts>` pointer), and propose each with `fact_propose`.
 
 ## When something fails
-Call `report_failure` once for each failure that changed what you did: a search that gave
+Call `failure_report` once for each failure that changed what you did: a search that gave
 nothing it should have, or named engines that did not respond; a page you could not read;
 a tool error a retry did not fix; access you lack; or a fallback you used (say which, in
 `instead`). One call per cause, not per attempt.

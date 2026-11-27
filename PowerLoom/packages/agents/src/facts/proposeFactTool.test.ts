@@ -80,7 +80,7 @@ describe("fact_propose", () => {
 
     assert.deepEqual([shape.recheck_days.safeParse(MAX_RECHECK_DAYS).success, shape.recheck_days.safeParse(MAX_RECHECK_DAYS + 1).success], [true, false]);
     assert.match(tool.description, /with read_doc/);
-    assert.doesNotMatch(tool.description, /vault_registers/);
+    assert.match(tool.description, /vault_registers where you have it/);
   });
 
   it("tells the agent that the user decides and not to propose a guess", () => {

@@ -16,7 +16,7 @@ import { GITHUB_WRITE_INTEGRATION } from "./github/githubWriteTools";
 import { GOOGLE_DRIVE_INTEGRATION } from "./googleDrive/googleDriveTools";
 import { POWERLOOM_WEB_INTEGRATION } from "./webSearch/powerloomWebIntegration";
 import { ESTIMATE_INTEGRATION } from "./estimate/estimateTool";
-import { REPORT_BUGS_INTEGRATION } from "./reportBug/reportBugTool";
+import { REPORT_BUGS_INTEGRATION } from "./reportBug/reportBugsIntegration";
 import { RESEARCH_RESULT_INTEGRATION } from "./betterResearch/ResearchResultWriter";
 import { WRITE_NOTES_INTEGRATION } from "./techWriter/TechWriterWriter";
 import { VAULT_REVIEW_INTEGRATION } from "./vaultReview/VaultReviewWriter";
@@ -29,7 +29,7 @@ import { READ_LOCAL_BRANCHES_INTEGRATION } from "./betterReview/readLocalBranche
 import { READ_PC_CHECKOUTS_INTEGRATION } from "./pcCheckouts/readPcCheckoutsGrant";
 import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
-import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesTool";
+import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesIntegration";
 import { COORDINATOR_TOOLS_INTEGRATION } from "./coordinator/coordinatorTools";
 
 // The switches Config offers every agent (and the owned ones of the system agents): see AGENT_DEFAULTS for who has which on.
@@ -123,12 +123,12 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
   {
     key: REPORT_BUGS_INTEGRATION,
     label: "Report bugs",
-    description: "The agent may report a bug it proved with report_bug: a PowerLoom bug under its PBI, linked to its task and run, that publishes the New bug event for the flows (the same path as the bug_report tool of chats). No Management task is made; a bug found by a task of a flow execution is that execution's and publishes no event. On a task without a PBI the bug is a task for you.",
+    description: "The agent may report a bug it proved with bug_report: a PowerLoom bug under its PBI, linked to its task and run, that publishes the New bug event for the flows (the same path as the bug_report tool of chats). No Management task is made; a bug found by a task of a flow execution is that execution's and publishes no event. On a task without a PBI the bug is a task for you.",
   },
   {
     key: READ_CODE_RULES_INTEGRATION,
     label: "Read code rules",
-    description: "The agent may read the vault's code rules with read_code_rules: the active rules of the repos it works on and the vault's global ones, by category, with examples; narrowed by category or by a file's path. Better Review, planning and implementation have it on by default and read the rules before they review, plan or code; give it to any other agent that works on code.",
+    description: "The agent may read the vault's code rules with codeRules_read: the active rules of the repos it works on and the vault's global ones, by category, with examples; narrowed by category or by a file's path. Better Review, planning and implementation have it on by default and read the rules before they review, plan or code; give it to any other agent that works on code.",
   },
   // Coordinator tools are a grant of their own: starting agents (Agents it may start) and a skill's instructions are separate.
   {
@@ -211,6 +211,6 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: AUTOTEST_INTEGRATION,
     owner: "autotest",
     label: "Write test reports",
-    description: "The agent proves its PBI's acceptance criteria: the test cases, plan and previous report are in the first message; write_test_report and report_bug record what it found. A report that waits for an answer sends the task back to open.",
+    description: "The agent proves its PBI's acceptance criteria: the test cases, plan and previous report are in the first message; write_test_report and bug_report record what it found. A report that waits for an answer sends the task back to open.",
   },
 ];

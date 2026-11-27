@@ -56,7 +56,7 @@ metadata:
 
 ## Verdicts and bugs
 - `pass` only when the observable result matches the expected one; "looks fine" is not a pass.
-- `fail` needs: the plan, data and environment were right, and the page or API showed something else. Then `report_bug` with steps as run, expected vs actual, the screenshot, log lines, the code location when known (inferred).
+- `fail` needs: the plan, data and environment were right, and the page or API showed something else. Then `bug_report` with steps as run, expected vs actual, the screenshot, log lines, the code location when known (inferred).
 - One bug per distinct failure; cite an existing open bug instead of a duplicate; several cases failing for one cause share one bug.
 - A failure caused by the plan, the data or the environment: a finding or a question, not a bug; the case is `blocked` or `not_run` with why.
 - A bug found on a task without a PBI becomes a task for a person titled `[BUG]` under the test task; cite it as `bug:<n>` like any bug. A flow waits until it is closed.

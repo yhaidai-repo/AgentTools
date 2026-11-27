@@ -44,10 +44,10 @@ describe("the bugs to retest", () => {
     assert.match(block, /- PBI-31002 \(To Do\): \[BUG\] Invoice counts trial lookups\n  Steps: none written/);
   });
 
-  it("cuts long steps and points to read_ref", () => {
+  it("cuts long steps and points to ref_read", () => {
     const block = childBugsBlock([{ ...bugs[0], steps: "x".repeat(2000) }]);
 
-    assert.match(block, /x{1500} … \[cut, read_ref for the rest\]/);
+    assert.match(block, /x{1500} … \[cut, ref_read for the rest\]/);
   });
 
   it("are in the first message after the PBI, and absent when the PBI has none", () => {

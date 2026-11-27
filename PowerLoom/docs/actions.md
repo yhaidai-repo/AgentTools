@@ -99,6 +99,9 @@ allowed, everything else is refused, as is a built-in the list doesn't name. A m
 `reads` or `writes` doesn't load: `"<name>" isn't callable from user actions: <why>.` A `without` input is refused
 when the script sets it.
 
+A built-in a script calls answers as it does in a chat, in an agent run too: the rules a run's agent has for its own
+calls (what `failure.report`, `codeRules.read` or `vault.registers` take and answer) don't apply to a script.
+
 | Refused | Why |
 |---|---|
 | Addressed by a PBI, item, task, review, flow, run or schedule id (`pbi.read`, `task.get`, …) | The id can be another vault's. Use a list of your vault and pick the row, as `echo-pbi` does with `pbi.list` |

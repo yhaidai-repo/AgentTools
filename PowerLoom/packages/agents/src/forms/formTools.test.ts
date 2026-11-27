@@ -25,7 +25,7 @@ async function sentFindingItems(findings: FindingDraft[]) {
 describe("the tools that create an item for a person take a form", () => {
   it("record_finding keeps the form on the finding, and stores it in the item's data", async () => {
     const findings: FindingDraft[] = [];
-    const tool = createFindingTools({} as never, findings).find((entry) => entry.name === "record_finding")!;
+    const tool = createFindingTools(findings).find((entry) => entry.name === "record_finding")!;
     const input = z.object(tool.input).parse({ type: "question", project: "shop", title: "Archive after how long?", text: "The spec says soon.", impact: "The job has no cut-off.", suggested_action: "Pick a number of days.", evidence: ["PBI-1"], options: ["7 days", "30 days"], form: FORM });
 
     const noted = await tool.handler(input);
@@ -39,7 +39,7 @@ describe("the tools that create an item for a person take a form", () => {
 
   it("record_finding without a form stores none, and a malformed one is refused", async () => {
     const findings: FindingDraft[] = [];
-    const tool = createFindingTools({} as never, findings).find((entry) => entry.name === "record_finding")!;
+    const tool = createFindingTools(findings).find((entry) => entry.name === "record_finding")!;
     const plain = z.object(tool.input).parse({ type: "issue", project: "shop", title: "Defect", text: "It breaks.", impact: "Orders stay open.", suggested_action: "Fix the filter." });
 
     const noted = await tool.handler(plain);

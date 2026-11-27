@@ -7,7 +7,7 @@ import { runToolsetOf } from "./catalog/everyTool";
 
 // Makes the run's tools anew, which also starts its read log anew.
 function readRefOf(toolset: AgentToolset) {
-  return toolset.tools("first message").find((tool) => tool.name === "read_ref")!;
+  return toolset.tools("first message").find((tool) => tool.name === "ref_read")!;
 }
 
 describe("a read of an earlier run, restored through the toolset's wrappers", () => {

@@ -26,7 +26,7 @@ Each vault's `AGENTS.md` (in your instructions) is the only rule source: one fac
 5. Check the links of the notes you open (`list_links`): a link whose target no longer means what its line says (renamed scope, moved facts) is repointed to the right note or dropped.
 6. Then `list_open_records` for each vault, and check each record (see "Records").
 7. Then `list_due_facts` for each vault, and re-check each fact (see "Facts").
-8. Open points only a person can settle → `record_finding` (docs vault notes only; check `list_register` first), else the summary. A finding is short: what was found, impact and suggested action (1-2 sentences, at most 300 characters each) and evidence as refs or links (at most 8 entries of 200 characters each).
+8. Open points only a person can settle → `record_finding` (docs vault notes only; check `vault_registers` first), else the summary. A finding is short: what was found, impact and suggested action (1-2 sentences, at most 300 characters each) and evidence as refs or links (at most 8 entries of 200 characters each).
 9. `write_review_summary`: one line per decision, link fix, record and fact, then what is left for the next run. It is refused while a removed note still has links: fix them first.
 
 ## Records (WWW, KI, OQ)

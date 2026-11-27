@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { ActionContext } from "./ActionContext";
 import type { ActionDeclares } from "./ActionDeclares";
 import type { ActionEffect } from "./ActionEffect";
+import type { ActionRunForm } from "./ActionRunForm";
 import type { Outcome } from "./Outcome";
 
 // One user action with a contract: a stable name, a description and a validated input. The web's actions and the MCP
@@ -10,6 +11,8 @@ export interface Action<I, O> {
   name: string;
   description: string;
   input: z.ZodType<I>;
+  /** The description and input a run's agent gets in place of the two above; left out when a run's call is the same. */
+  inRun?: ActionRunForm<I>;
   /** What the command does to PowerLoom; a plain write when left out (see ActionEffect). */
   effect?: ActionEffect;
   /** A person says yes before it runs; not needed when left out. */
@@ -28,5 +31,8 @@ export interface Action<I, O> {
   /** Rebuilds what an earlier call left in memory when a continued run goes through its conversation again: the action
    *  doesn't run. `output` is the answer's text as the conversation kept it; a recorded read's ends with its source id. */
   restore?(context: ActionContext, input: I, output: string): void;
+  /** A continued run whose earlier draft wasn't saved runs the action again with the earlier inputs, to rebuild what
+   *  the run keeps in memory; only for an action whose repeat writes nothing twice. */
+  replayOnResume?: boolean;
   run(context: ActionContext, input: I): Promise<Outcome<O>>;
 }

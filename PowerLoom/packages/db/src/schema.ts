@@ -659,7 +659,7 @@ export const runToolCall = pgTable("run_tool_call", {
 ]);
 
 // What an agent (or a chat, origin "chat") reported about a failure it met: the agent's view, beside the data access
-// log's facts. Written at once by report_failure; purged with the data access log.
+// log's facts. Written at once by failure_report; purged with the data access log.
 export const runFailureReport = pgTable("run_failure_report", {
   id: serial("id").primaryKey(),
   vault: vaultName(),

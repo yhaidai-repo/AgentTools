@@ -1,7 +1,8 @@
 import { MAX_PBI_SKILLS, pbiSkillProblems, type Evidence } from "@powerloom/core";
 import { defineTool } from "@agenttools/runtime";
 import { z } from "zod";
-import { evidenceInput, optionalEvidenceInput } from "../evidence/evidenceInput";
+import { evidenceInput } from "@powerloom/core";
+import { optionalEvidenceInput } from "../evidence/evidenceInput";
 import { evidenceProblems } from "../evidence/evidenceProblems";
 import type { ReadLog } from "../evidence/ReadLog";
 import { relevantPageProblems, relevantPagesInput } from "../relevantPages";

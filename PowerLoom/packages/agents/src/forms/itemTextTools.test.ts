@@ -25,7 +25,7 @@ function questionTool(draft: RefinementDraft) {
 }
 
 function findingTool(findings: FindingDraft[]) {
-  return createFindingTools({} as never, findings).find((entry) => entry.name === "record_finding")!;
+  return createFindingTools(findings).find((entry) => entry.name === "record_finding")!;
 }
 
 const SHORT_QUESTION = { question: "Archive after 7 or 30 days?", why: "The job needs a cut-off.", options: ["7 days", "30 days"], recommended: "30 days" };

@@ -18,7 +18,7 @@ type WorkItemRow = typeof workItem.$inferSelect;
 
 export const AUTOTEST_INTEGRATION = "writeTestReports";
 
-// Autotest's tool as a granted writer (stage 2b, 2026-10-23): write_test_report (its bugs go through the shared report_bug of the Config's
+// Autotest's tool as a granted writer (stage 2b, 2026-10-23): write_test_report (its bugs go through the shared bug_report of the Config's
 // grant, user decision 2026-11-11); the first message
 // carries the PBI's test cases, its plan and refinement and the previous report, or, for a task without a PBI, the task
 // and the previous report. The report (TR) is written once the run succeeds; a report that waits for an

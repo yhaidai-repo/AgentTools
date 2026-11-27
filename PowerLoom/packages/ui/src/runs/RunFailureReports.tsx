@@ -4,7 +4,7 @@ import { Panel } from "../components/Panel";
 
 const SERIOUS: FailureImpact[] = ["gap_in_result", "blocked"];
 
-// What the agent says went wrong in this run and what it did about it (report_failure). A claim by the agent: the data
+// What the agent says went wrong in this run and what it did about it (failure_report). A claim by the agent: the data
 // access log shows the failed calls themselves.
 export function RunFailureReports({ reports }: { reports: RunFailureReportView[] }) {
   if (reports.length === 0) {

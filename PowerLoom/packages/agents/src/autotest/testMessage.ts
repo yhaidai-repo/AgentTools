@@ -22,7 +22,7 @@ const RUNNER_BRANCH = "The branch is only in PowerLoom's runner (an unpushed Pow
 type TaskData = { goal?: string; depth?: number; reason?: string; outOfScope?: string | null; pullRequestId?: number; branch?: string; repo?: string; dependsOn?: string[]; userNotes?: string };
 
 // The first message: the test task, the PBI with everything attached to it, the task's latest report when it has
-// one, and the repos. The refinement (test data), the plan (its tests) and the test cases are one read_ref /
+// one, and the repos. The refinement (test data), the plan (its tests) and the test cases are one ref_read /
 // read_test_cases call away, named here.
 export async function buildTestMessage(db: PowerLoomDb, vaultRoot: string, task: ItemRow, pbi: WorkItemRow, repos: RepoAccess): Promise<string> {
   const pbiMessage = (await buildPbiMessage(db, vaultRoot, pbi)).replace(/^Refine this PBI\.\n\n/, "");
@@ -120,7 +120,7 @@ function taskWhereToLook(): string {
     "<where-to-look>",
     "- The task above: what it asks is what you prove; there is no PBI.",
     "- The hand-offs and items above: the result of the step before you, and answers to earlier questions.",
-    "- read_ref(\"TR-<id>\"): an earlier report in full, when the previous-report block above isn't enough.",
+    "- ref_read(\"TR-<id>\"): an earlier report in full, when the previous-report block above isn't enough.",
     "</where-to-look>",
   ].join("\n");
 }
@@ -128,11 +128,11 @@ function taskWhereToLook(): string {
 function whereToLook(pbiId: number): string {
   return [
     "<where-to-look>",
-    `- read_test_cases: the Azure DevOps test cases of PBI-${pbiId} (then read_ref("TC-<id>") for one in full).`,
-    `- read_ref("PBI-${pbiId}:refinement"): the refinement, with the test data it found or asked for.`,
-    `- read_ref("PBI-${pbiId}:plan"): the plan, its requirements coverage and the tests of its plans.`,
+    `- read_test_cases: the Azure DevOps test cases of PBI-${pbiId} (then ref_read("TC-<id>") for one in full).`,
+    `- ref_read("PBI-${pbiId}:refinement"): the refinement, with the test data it found or asked for.`,
+    `- ref_read("PBI-${pbiId}:plan"): the plan, its requirements coverage and the tests of its plans.`,
     "- The items above: answers to earlier questions, including an approval of an earlier plan.",
-    "- read_ref(\"TR-<id>\"): an earlier report in full, when the previous-report block above isn't enough.",
+    "- ref_read(\"TR-<id>\"): an earlier report in full, when the previous-report block above isn't enough.",
     "</where-to-look>",
   ].join("\n");
 }

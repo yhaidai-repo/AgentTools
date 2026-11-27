@@ -33,7 +33,7 @@ export function relatedBlock(references: PbiReference[], repos: string[]): strin
   const lines = references.map((entry) => `- ${entry.ref} (${entry.kind}, ${entry.status}): ${entry.title}`);
   const body = lines.length > 0 ? lines : ["none"];
 
-  return ["<pbi-related>", "Everything else this PBI has. Read any of it in full by its ref (agents: read_ref; Claude chats: the ref.read command).", ...body, ...repos, "</pbi-related>"].join("\n");
+  return ["<pbi-related>", "Everything else this PBI has. Read any of it in full by its ref with ref_read.", ...body, ...repos, "</pbi-related>"].join("\n");
 }
 
 // The PBI's repos, as one line under the references (names only: the repo tools read the code).
