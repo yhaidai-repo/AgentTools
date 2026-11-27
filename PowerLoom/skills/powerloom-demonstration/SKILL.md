@@ -1,6 +1,8 @@
 ---
 name: powerloom-demonstration
 description: Use when documenting a user or support workflow from a local DevHub stack or remote URL; plan observations, inspect screenshots and prepare a portable publication package.
+metadata:
+  category: testing
 ---
 
 # Demonstration authoring

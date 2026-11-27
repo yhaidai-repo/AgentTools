@@ -1,6 +1,8 @@
 ---
 name: powerloom-documentation
 description: How to write a vault note other people and agents can rely on - who reads it, what goes first, how to show rather than tell, and how to keep it consistent with the notes around it. Use when writing or merging any note in a docs vault.
+metadata:
+  category: docs
 ---
 # Writing vault notes that stay useful
 

@@ -11,6 +11,7 @@ import { ClearLimitButton, PauseSwitch, ResumeButton } from "./AgentControls";
 import { AGENTS_TABS, AgentsTabs, DEFAULT_AGENTS_TAB } from "./AgentsTabs";
 import { OverviewTab } from "./OverviewTab";
 import { RunsTab } from "./RunsTab";
+import { SkillsTab } from "./SkillsTab";
 import { ToolsTab } from "./ToolsTab";
 import { GRID_REFRESH_MS } from "@/lib/gridRefresh";
 
@@ -45,6 +46,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Searc
       {tab === "overview" && <OverviewTab vault={vault} params={params} tabs={tabs} paused={isPaused(global)} />}
       {tab === "runs" && <RunsTab vault={vault} params={params} tabs={tabs} />}
       {tab === "tools" && <ToolsTab vault={vault} params={params} tabs={tabs} />}
+      {tab === "skills" && <SkillsTab vault={vault} params={params} tabs={tabs} />}
     </>
   );
 }

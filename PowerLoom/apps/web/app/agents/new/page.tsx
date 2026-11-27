@@ -24,7 +24,7 @@ export default async function NewAgentPage() {
         promptVersions={[]}
         catalog={connectedModels(modelCatalog(), await loadAiProviders())}
         skills={await loadSkillCatalog()}
-        skillFolders={skillFolders()}
+        skillFolders={await skillFolders()}
         blockerKinds={BLOCKER_KINDS}
         taskTypes={await taskTypeChoices()}
         spentTodayUsd={0}

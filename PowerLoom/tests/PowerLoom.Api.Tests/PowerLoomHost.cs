@@ -85,7 +85,9 @@ public sealed class PowerLoomHost : IAsyncLifetime
         Environment.SetEnvironmentVariable("Import__InboxRoot", ImportRoot);
         Environment.SetEnvironmentVariable("Repos__Mount", ReposRoot);
         Environment.SetEnvironmentVariable("Skills__Folders__0", Path.Combine(SkillsRoot, "own"));
-        Environment.SetEnvironmentVariable("Skills__Folders__1", Path.Combine(SkillsRoot, "other"));
+        Environment.SetEnvironmentVariable("Skills__Folders__1", Path.Combine(SkillsRoot, "user"));
+        Environment.SetEnvironmentVariable("Skills__Folders__2", Path.Combine(SkillsRoot, "other"));
+        Environment.SetEnvironmentVariable("Skills__UserRoot", Path.Combine(SkillsRoot, "user"));
         Environment.SetEnvironmentVariable("Skills__Editable", Path.Combine(SkillsRoot, "own"));
         Environment.SetEnvironmentVariable("Chat__ReposRoot", "D:/pc/repos");
         Environment.SetEnvironmentVariable("Chat__BacklogHostRoot", "D:/pc/powerloom-backlog");

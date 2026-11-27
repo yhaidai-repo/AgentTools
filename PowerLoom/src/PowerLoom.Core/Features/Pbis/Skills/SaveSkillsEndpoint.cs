@@ -22,7 +22,7 @@ public static class SaveSkillsEndpoint
     public static async Task<Results<Ok<SavedSkills>, ProblemHttpResult>> Put(int adoId, SaveSkillsRequest request, PowerLoomDbContext db, SkillFiles files, IMessageBus bus, CancellationToken cancellation)
     {
         var choices = request.Skills.Select(skill => new SkillChoice(skill.Name.Trim(), skill.Reason?.Trim() ?? "")).Where(skill => skill.Name.Length > 0).ToList();
-        var problems = PbiSkills.Problems(choices.Select(skill => skill.Name).ToList(), files.Names());
+        var problems = PbiSkills.Problems(choices.Select(skill => skill.Name).ToList(), await files.NamesAsync(cancellation));
 
         if (problems.Count > 0)
             return Problem.Invalid($"Not saved: {string.Join("; ", problems)}.").ToProblemResult();

@@ -2,7 +2,7 @@
 import { BrowserClient } from "@powerloom/browser";
 import { AGENT_DEFAULTS, AgentDepsFactory, GLOBAL_DEFAULTS, closeOrphanedChatBrowser, createAzureUserLogin, depsEnvFromProcess, devHubsOfVaults, requireEnv, stopOrphanedChatStack } from "@powerloom/agents";
 import { createPowerLoomClient, createPowerLoomPort } from "@powerloom/client";
-import { captureConsoleErrors, readEffectiveOperations, readVaults, type HostFolder } from "@powerloom/core";
+import { captureConsoleErrors, isWritableSkillFolder, readEffectiveOperations, readVaults, skillFoldersOf, type HostFolder } from "@powerloom/core";
 import { createDb } from "@powerloom/db";
 import { RuntimeRegistry } from "@agenttools/runtime";
 import { skillCatalogOf } from "@agenttools/runtime/skills";
@@ -36,8 +36,8 @@ const sessions = new ChatSessions({
   agents: deps.config,
   usage: deps.usageStore,
   hostFolders: hostFolders(),
-  // PowerLoom's own skills folder is the first one (SKILL_FOLDERS), the only one the commands may edit.
-  skills: skillCatalogOf(env.skillFolders, env.skillFolders[0] ?? null),
+  // PowerLoom's own skills folder is the first one (SKILL_FOLDERS); the commands also edit the user's folders.
+  skills: skillCatalogOf(() => skillFoldersOf(db, env.skillFolders, env.userSkillsRoot), (folder) => isWritableSkillFolder(folder, env.skillFolders[0] ?? null, env.userSkillsRoot)),
 });
 const server = new McpHttpServer({ token, sessions, azureLogin, azureTokenSecret: env.azureTokenSecret, vaults: async () => (await readVaults(db)).map((vault) => vault.name) });
 deps.warmUpAzure((await readVaults(db)).map((vault) => vault.name));

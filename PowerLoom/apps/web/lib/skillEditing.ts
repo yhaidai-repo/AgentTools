@@ -1,13 +1,13 @@
 import { loadRevisions as loadRevisionsOf, loadShippedSkill as loadShippedSkillOf, type ShippedSkill, type SkillRevision } from "@powerloom/core";
 import { readSkill, type SkillFile } from "@agenttools/runtime/skills";
 import { getDb } from "./db";
-import { skillFolders } from "./skills";
+import { skillFolderPaths } from "./skills";
 
 // The hash a save passes back lives in core's skills domain, shared with skill.get.
 export { contentHash } from "@powerloom/core";
 
-export function loadSkillFile(name: string): Promise<SkillFile | null> {
-  return readSkill(skillFolders().map((folder) => folder.path), name);
+export async function loadSkillFile(name: string): Promise<SkillFile | null> {
+  return readSkill(await skillFolderPaths(), name);
 }
 
 // The versions saves replaced (core's loadRevisions with the web's database).

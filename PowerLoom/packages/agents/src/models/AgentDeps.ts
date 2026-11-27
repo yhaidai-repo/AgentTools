@@ -47,8 +47,8 @@ export interface AgentDeps {
   docsExclude: string[];
   /** The run's vault's rendered backlog: agents read the PBI note from it. */
   vaultRoot: string;
-  /** Folders searched for skills, first match wins. */
-  skillFolders: string[];
+  /** Folders searched for skills, first match wins; read per use, so a change in Settings applies to the next run. */
+  skillFolders: () => Promise<string[]>;
   repoCache: RepoCache;
   /** VaultCapture rules; null when the module is not available (then agents get no vault_capture tool). */
   captureRules: CaptureRules | null;

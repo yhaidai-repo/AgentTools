@@ -1,4 +1,4 @@
-import { DEFAULT_GLOBAL_SENSITIVE_TYPES, FRAMEWORK_ID, LOCKED_SENSITIVE_TYPE, SENSITIVE_TYPES, readBrowserSettings, readGlobalSensitiveTypes, readSensitiveSettings, type SensitiveType } from "@powerloom/core";
+import { DEFAULT_GLOBAL_SENSITIVE_TYPES, FRAMEWORK_ID, LOCKED_SENSITIVE_TYPE, SENSITIVE_TYPES, readBrowserSettings, readGlobalSensitiveTypes, readSensitiveSettings, readSkillFolderSetting, type SensitiveType } from "@powerloom/core";
 import { appHref } from "@powerloom/ui";
 import { BrowserForm } from "@/app/settings/BrowserForm";
 import { FrameworkForm } from "@/app/settings/FrameworkForm";
@@ -6,6 +6,7 @@ import { GlobalAgentForm } from "@/app/settings/GlobalAgentForm";
 import { CapacityCard } from "@/app/settings/OperationsCards";
 import { SandboxForm } from "@/app/settings/SandboxForm";
 import { SensitiveDataForm } from "@/app/settings/SensitiveDataForm";
+import { SkillFoldersForm } from "@/app/settings/SkillFoldersForm";
 import { WebSearchForm } from "@/app/settings/WebSearchForm";
 import { getAgentConfig } from "@/lib/agentConfig";
 import { managementUrl } from "@/lib/appUrls";
@@ -15,6 +16,8 @@ import { getDb } from "@/lib/db";
 import { readPromptFile } from "@/lib/promptFiles";
 import { loadPromptVersions } from "@/lib/promptVersions";
 import { loadImageOptions, loadSandbox } from "@/lib/sandboxSettings";
+import { skillFolderChoices } from "@/lib/skillFolderChoices";
+import { userSkillsHostRoot, userSkillsRoot } from "@/lib/userSkills";
 import { loadWebSearch } from "@/lib/webSearch";
 
 export const dynamic = "force-dynamic";
@@ -39,9 +42,19 @@ export default async function AgentsPage() {
         replacedAt={global.frameworkReplacedAt}
       />
       <WebSearchForm setting={await loadWebSearch()} />
+      <SkillFoldersCard />
       {current && <VaultToolCards current={current} />}
     </>
   );
+}
+
+// The folders of the user's skills root agents search, for the whole PowerLoom (user decision 2026-11-27).
+async function SkillFoldersCard() {
+  const root = userSkillsRoot();
+  const choices = root ? await skillFolderChoices(root) : [];
+  const setting = await readSkillFolderSetting(getDb());
+
+  return <SkillFoldersForm hostRoot={root ? userSkillsHostRoot() : null} setting={setting} choices={choices} />;
 }
 
 // The selected vault's tool settings: the sandbox and the browser agents run in, and the data types hidden from the model.

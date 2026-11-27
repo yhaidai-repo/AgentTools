@@ -1,0 +1,239 @@
+/* Skills: the Agents page's Skills tab, adding a skill, and a skill's highlighted SKILL.md. */
+
+.skills-table .col-agents { width: 130px; }
+.skills-table .col-loads { width: 110px; }
+.skills-table .col-tokens,
+.skill-files-table .col-tokens { width: 90px; }
+.skill-files-table .col-size { width: 90px; }
+
+/* The category tag beside a one-line description. */
+.skill-facts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.skill-facts .note-path {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-sans);
+}
+
+.skill-last-load {
+  display: block;
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.add-skills {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.add-skills > .actions {
+  justify-content: flex-end;
+}
+
+.add-skills .add-skill-form {
+  display: grid;
+  gap: 10px;
+  max-width: none;
+}
+
+.add-skill-form textarea {
+  width: 100%;
+  font: 12.5px var(--font-mono);
+}
+
+.skill-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 22px 16px;
+  border: 1px dashed var(--border-hi);
+  border-radius: var(--radius-sm);
+}
+
+.chosen-files {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+}
+
+/* The SKILL.md view. Its three loading levels keep one colour each, in the legend and on the lines. */
+.skill-sheet,
+.skill-legend,
+.skill-code {
+  --level-frontmatter: var(--accent-2);
+  --level-body: var(--ok);
+  --level-link: var(--series-2);
+}
+
+.skill-sheet {
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.skill-form {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.skill-form .skill-sheet {
+  margin-bottom: 0;
+}
+
+.skill-sheet-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 10px 16px;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--border);
+}
+
+.skill-problem-count {
+  display: inline-flex;
+  gap: 12px;
+}
+
+.skill-severity.error { color: var(--error); }
+.skill-severity.warning { color: var(--warn); }
+.skill-severity.info { color: var(--muted); }
+
+.skill-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skill-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.skill-legend li::before {
+  content: "";
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--level-frontmatter);
+}
+
+.skill-legend li.level-body::before {
+  background: var(--level-body);
+}
+
+.skill-legend li.level-link::before {
+  width: 14px;
+  height: 2px;
+  background: var(--level-link);
+}
+
+.skill-legend small {
+  color: var(--faint);
+}
+
+/* CodeMirror styles itself with two classes, so these name .skill-code too. */
+.skill-code .cm-editor {
+  font-size: 12.5px;
+}
+
+.skill-code .cm-editor.cm-focused {
+  outline: none;
+}
+
+.skill-code .cm-scroller {
+  max-height: 72vh;
+  overflow: auto;
+  font-family: var(--font-mono);
+  line-height: 1.6;
+}
+
+.skill-code .cm-content {
+  caret-color: var(--text);
+}
+
+.skill-code .cm-cursor {
+  border-left-color: var(--text);
+}
+
+.skill-code .cm-gutters {
+  color: var(--faint);
+  background: transparent;
+  border-right: 1px solid var(--border);
+}
+
+.skill-code .cm-gutter-lint {
+  width: 1.6em;
+}
+
+/* The problems are marked in the gutter and labelled after the line; no point inside the text. */
+.skill-code .cm-lintPoint {
+  display: none;
+}
+
+.skill-code .cm-line {
+  padding-left: 12px;
+}
+
+.skill-code .cm-frontmatter-line {
+  box-shadow: inset 3px 0 0 var(--level-frontmatter);
+  background: color-mix(in srgb, var(--level-frontmatter) 6%, transparent);
+}
+
+.skill-code .cm-body-line {
+  box-shadow: inset 3px 0 0 var(--level-body);
+}
+
+.skill-code .cm-skill-link,
+.skill-code .cm-skill-link * {
+  text-decoration: underline 2px var(--level-link);
+  text-underline-offset: 3px;
+}
+
+.skill-code .cm-foldPlaceholder {
+  padding: 0 6px;
+  color: var(--muted);
+  background: var(--surface-hi);
+  border-color: var(--border-hi);
+}
+
+.skill-code .cm-tooltip {
+  color: var(--text);
+  background: var(--surface-solid);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-sm);
+}
+
+.skill-problem-label {
+  margin-left: 12px;
+  padding: 0 8px;
+  font: 11px var(--font-sans);
+  white-space: nowrap;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 999px;
+  user-select: none;
+}
+
+.skill-problem-label.error {
+  color: var(--error);
+}
+
+.skill-problem-label.warning {
+  color: var(--warn);
+}
+
+.skill-problem-label.info {
+  color: var(--muted);
+}

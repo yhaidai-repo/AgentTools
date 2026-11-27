@@ -53,7 +53,7 @@ export function depsOf(overrides: Record<string, unknown> = {}): any {
     repoCacheRoot: "/cache",
     powerloomUrl: "http://powerloom",
     docsExclude: [],
-    skillFolders: [],
+    skillFolders: async () => [],
     sql: { reader: anything(), connections: [connection] },
     azure: azureOf(),
     captureRules: { guidance: ["One fact per bullet"], draft: { namePattern: "^[a-z-]+$", notePathPattern: "^draft/", maxLines: 40 } },

@@ -11,6 +11,9 @@ import type { ChatTarget } from "./ChatTarget";
 import type { DeadLetter } from "./DeadLetter";
 import type { Outcome } from "./Outcome";
 import type { SavedSkill } from "./SavedSkill";
+import type { AttachmentFile } from "./AttachmentFile";
+import type { RemovedSkill } from "./RemovedSkill";
+import type { UploadedSkills } from "./UploadedSkills";
 import type { SystemStatus } from "./SystemStatus";
 import type { AgentWorkPort } from "./AgentWorkPort";
 import type { CaptureWorkPort } from "./CaptureWorkPort";
@@ -61,8 +64,13 @@ export interface PowerLoomPort extends PbiWorkPort, TaskWorkPort, ReviewWorkPort
   // The user's skill list for a PBI; the number saved.
   savePbiSkills(choices: PbiSkillChoices): Promise<Outcome<number>>;
 
-  // A new skill of PowerLoom's own: `<name>/SKILL.md` in its skills folder (user decision 2026-10-23).
-  createSkill(name: string, content: string): Promise<Outcome<string>>;
+  // A new skill: `<name>/SKILL.md` in PowerLoom's own folder (user decision 2026-10-23), or in the user's upload folder.
+  createSkill(name: string, content: string, inUserFolder?: boolean): Promise<Outcome<string>>;
+  // Skills from a .zip, a folder or loose files (each file's name is its path in the upload) into the user's upload
+  // folder; `replace` overwrites a skill that folder has (its old version goes to the trash).
+  uploadSkills(files: AttachmentFile[], replace: boolean): Promise<Outcome<UploadedSkills>>;
+  // Moves a skill's folder to its folder's trash; `hash` is the SKILL.md the caller read.
+  removeSkill(name: string, hash: string): Promise<Outcome<RemovedSkill>>;
   // Rewrites one of PowerLoom's own skills; `hash` is the content the caller read (a stale one is refused), the
   // replaced text becomes a revision.
   saveSkill(name: string, content: string, hash: string): Promise<Outcome<SavedSkill>>;

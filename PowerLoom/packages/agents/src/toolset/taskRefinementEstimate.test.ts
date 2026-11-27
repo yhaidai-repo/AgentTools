@@ -15,7 +15,7 @@ const RESULT = { status: "complete", body: "Refined.", evidence: [] };
 
 function toolsetOf(agentId: string, kind: string, pbiId: number | null): AgentToolset {
   const agent = AGENT_DEFAULTS.find((definition) => definition.id === agentId)!;
-  const context = { agent, deps: { ado: null, docsVaultName: "demo", vaultRoot: "D:/vault/backlog", docsRoot: "D:/vault/docs", db: {}, outside: {}, skillFolders: [] }, skills: { tools: [] } } as unknown as TaskContext;
+  const context = { agent, deps: { ado: null, docsVaultName: "demo", vaultRoot: "D:/vault/backlog", docsRoot: "D:/vault/docs", db: {}, outside: {}, skillFolders: async () => [] }, skills: { tools: [] } } as unknown as TaskContext;
   const task = { id: "RT-001", kind, pbiId, vault: "demo", data: {} } as ItemRow;
   const input = { repos: noRepos(), writers: [], depth: 1 };
 

@@ -14,6 +14,8 @@ export const createSkillAction: Action<CreateSkillInput, { name: string }> = {
     description: z.string().trim().min(10).max(400).describe("The one line agents choose the skill by: what it is for and when to load it"),
     body: z.string().trim().min(20).describe("The skill's Markdown body: checklists, rules, examples"),
     reuseIfUnchanged: z.boolean().optional().describe("True to answer ok, not an error, when the skill exists with exactly this content"),
+    inUserFolder: z.boolean().optional().describe("Create it in the user's skills folder instead of PowerLoom's own"),
+    category: z.string().trim().regex(SKILL_NAME, "lower-case letters, digits and dashes").max(40).optional().describe("The Skills tab group (frontmatter metadata.category), e.g. engineering"),
   }),
   async run(context, input) {
     const names = await context.skills.names();
@@ -29,7 +31,7 @@ export const createSkillAction: Action<CreateSkillInput, { name: string }> = {
       return { ok: false, error: `A skill named ${input.name} exists already; edit it on its page instead.` };
     }
 
-    const created = await context.powerloom.createSkill(input.name, content);
+    const created = await context.powerloom.createSkill(input.name, content, input.inUserFolder === true);
     // A failed response may follow a successful publication or a concurrent identical retry.
     if (!created.ok && await unchanged()) return { ok: true, value: { name: input.name } };
 
@@ -38,5 +40,7 @@ export const createSkillAction: Action<CreateSkillInput, { name: string }> = {
 };
 
 function skillFile(input: CreateSkillInput): string {
-  return ["---", `name: ${JSON.stringify(input.name)}`, `description: ${JSON.stringify(input.description.replace(/[\r\n]+/g, " "))}`, "---", "", input.body.replace(/\r\n/g, "\n"), ""].join("\n");
+  const category = input.category ? ["metadata:", `  category: ${input.category}`] : [];
+
+  return ["---", `name: ${JSON.stringify(input.name)}`, `description: ${JSON.stringify(input.description.replace(/[\r\n]+/g, " "))}`, ...category, "---", "", input.body.replace(/\r\n/g, "\n"), ""].join("\n");
 }

@@ -210,7 +210,8 @@ The vault keeps the team's code rules in `code-rules/`: one note per repo (`code
 | `www_create` | adds a What-went-wrong record |
 | `failure_report` | records a failure of a PowerLoom tool, or of the server, that you could not work around (the one tool here you call without asking first: say in one line what you reported) |
 | `agent_create`, `agent_update`, `agent_delete`, `agent_run`, `agent_pause`, `agent_clearLimit`, `agent_saveGlobal`, `agent_saveFramework` | creates, changes or deletes an agent, runs one now, pauses or resumes them all (resuming also ends every provider usage-limit hold), ends one provider's usage-limit hold, sets the shared daily budget, replaces the shared framework |
-| `skill_create`, `skill_save`, `skill_restore` | creates a skill, rewrites one of PowerLoom's own skills, puts a revision of one back |
+| `skill_create`, `skill_save`, `skill_restore`, `skill_remove` | creates a skill, rewrites a skill in PowerLoom's or your skills folder, puts a revision of one back, moves one to its folder's .trash |
+| `skill_folders_save` | sets which folders of your skills root agents search, their order, and where uploads go |
 | `deadletter_replay`, `deadletter_discard` | runs a message PowerLoom gave up on again, or drops it for good |
 | `chat_open` | opens a Continue chat or a vault's setup chat |
 

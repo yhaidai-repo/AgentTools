@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { SkillCatalog, SkillSummary } from "@agenttools/runtime/skills";
 import { Dropdown } from "@/components/Dropdown";
@@ -82,7 +83,7 @@ function SkillFolders({ catalog, folders }: { catalog: SkillCatalog; folders: Sk
         ))}
       </ol>
       <p className="hint">
-        PowerLoom edits existing skills of its own folder only. To add a skill, create <code>&lt;folder&gt;/&lt;skill-name&gt;/SKILL.md</code> with a <code>description:</code> line in its frontmatter, then reload this page.
+        PowerLoom edits its own skills and yours; DevHub&apos;s are view only. Add a skill on <Link href="/agents?tab=skills">Agents → Skills</Link> (New skill or Upload), or create <code>&lt;folder&gt;/&lt;skill-name&gt;/SKILL.md</code> with a <code>description:</code> line in its frontmatter, then reload this page.
         When two folders have a skill of the same name, the first folder wins.
       </p>
     </details>

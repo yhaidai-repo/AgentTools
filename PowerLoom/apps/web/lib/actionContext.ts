@@ -1,4 +1,4 @@
-import { runAction, type Action, type ActionContext, type Outcome } from "@powerloom/core";
+import { runAction, type Action, type ActionContext, type Outcome, type UploadedSkills } from "@powerloom/core";
 import { createPowerLoomPort } from "@powerloom/client";
 import type { UploadedFile } from "@powerloom/attachments";
 import { getAgentConfig } from "./agentConfig";
@@ -6,7 +6,7 @@ import { backlogMount } from "./backlogMount";
 import { getDb } from "./db";
 import { powerloom } from "./powerloom";
 import { skillCatalogOf } from "@agenttools/runtime/skills";
-import { editableSkillFolder, skillFolders } from "./skills";
+import { isEditableSkillFolder, skillFolderPaths } from "./skills";
 import { getUsageStore } from "./usage";
 
 // Every web action runs its change as a command (user decision 2026-10-05), so the web and the MCP server
@@ -22,11 +22,17 @@ export function webActionContext(): ActionContext {
     db: getDb(),
     actor: "human",
     powerloom: powerloomPort,
-    skills: skillCatalogOf(skillFolders().map((folder) => folder.path), editableSkillFolder()),
+    skills: skillCatalogOf(skillFolderPaths, isEditableSkillFolder),
     backlogMount: backlogMount(),
     agents: getAgentConfig(),
     usage: getUsageStore(),
   };
+}
+
+// Skills from the Skills tab (a .zip, a folder or loose files; each file's name is its path in the upload) into the
+// user's upload folder; `replace` overwrites a skill that folder has.
+export function uploadSkills(files: UploadedFile[], replace: boolean): Promise<Outcome<UploadedSkills>> {
+  return powerloomPort.uploadSkills(files, replace);
 }
 
 // Uploads for a PBI (several at once; none is stored when one can't be used), optionally for the item they answer and
