@@ -6,6 +6,7 @@ import { DEVHUB_INTEGRATION } from "./devHubTools";
 import { BROWSER_INTEGRATION } from "./browser/browserToolset";
 import { SANDBOX_FILES_INTEGRATION, SANDBOX_INTEGRATION } from "./sandbox/sandboxTools";
 import { INSPECTION_REPORT_INTEGRATION } from "./inspection/InspectionWriter";
+import { REPORT_DESK_INTEGRATION } from "./reportDesk/ReportDeskWriter";
 import { ONLY_GRANTED_INTEGRATION } from "./toolset/onlyGranted";
 import { ADO_INTEGRATION } from "./ado/adoTools";
 import { LOCAL_MONGO_SPEC } from "./localMongo/localMongoIntegration";
@@ -206,6 +207,12 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     owner: "inspector",
     label: "Write inspection reports",
     description: "write_result takes a fixed report form (file name and sha256, detected type, a capped contents list, a verdict of Looks safe, Suspicious, Dangerous or Can't tell, counts, at most 5 short evidence lines and a one-line summary) and refuses anything that does not fit. Readers get the report as untrusted data.",
+  },
+  {
+    key: REPORT_DESK_INTEGRATION,
+    owner: "report-desk",
+    label: "Draft report proposals and replies",
+    description: "The agent answers its problem-report task with propose_record (a known issue, open question or What-went-wrong record, a duplicate, or none) and draft_reply (the mail to the reporter). Both stay on the received report for you to approve; nothing is written to the vault or sent.",
   },
   {
     key: AUTOTEST_INTEGRATION,

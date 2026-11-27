@@ -87,6 +87,7 @@ import type { ToolGroup } from "./models/ToolGroup";
 import type { RunWriter } from "./models/RunWriter";
 import type { ResultFormat } from "../result/models/ResultFormat";
 import { withOnlyGranted } from "./onlyGranted";
+import { REPORT_DESK_INTEGRATION, ReportDeskWriter } from "../reportDesk/ReportDeskWriter";
 import { INSPECTION_REPORT_INTEGRATION, InspectionWriter, resultFormatOf } from "../inspection/InspectionWriter";
 import type { WriterSettlement } from "./models/WriterSettlement";
 import type { WriterTarget } from "./models/WriterTarget";
@@ -403,9 +404,9 @@ export class AgentToolset {
     const { access } = run;
 
     return [
-      { source: EVERY_AGENT, tools: createAgentDocTools(deps, agent.id, runRef(this.session.runId), this.input.docsRoot) },
+      this.everyAgent(createAgentDocTools(deps, agent.id, runRef(this.session.runId), this.input.docsRoot)),
       { source: grantSource(agent, READ_REPOS_INTEGRATION), tools: this.input.repos.tools },
-      { source: EVERY_AGENT, tools: [...this.catalogTools(), ...this.pbiTools(), ...createReadRefTools(deps.db, deps.vaultRoot, run)] },
+      this.everyAgent([...this.catalogTools(), ...this.pbiTools(), ...createReadRefTools(deps.db, deps.vaultRoot, run)]),
       { source: grantSource(agent, CONFLUENCE_INTEGRATION), tools: createConfluenceTools(deps, agent, access) },
       { source: grantSource(agent, READ_CODE_RULES_INTEGRATION), tools: this.grantedBuiltIn(READ_CODE_RULES_INTEGRATION, readCodeRulesAction, this.docsActionContext(run)) },
       ...sqlGroups(deps, agent, access),
@@ -418,7 +419,7 @@ export class AgentToolset {
       { source: grantSource(agent, BROWSER_INTEGRATION), tools: this.demonstrationScoped(createBrowserToolset(deps, agent, access), access) },
       { source: grantSource(agent, sandboxGrantOf(agent) ?? "sandbox"), tools: createSandboxTools(deps, agent, access, this.input.repos, createAttachmentSource(deps.db, { pbiId: this.task.pbiId, itemId: this.task.id })) },
       { source: grantSource(agent, ADO_INTEGRATION), tools: createAdoTools(deps, agent, access) },
-      { source: EVERY_AGENT, tools: createFetchDocumentTools(this.webDocuments, this.webPages) },
+      this.everyAgent(createFetchDocumentTools(this.webDocuments, this.webPages)),
       { source: grantSource(agent, POWERLOOM_WEB_INTEGRATION), tools: [...createReadWebPageTools(agent, this.webPages), ...createWebSearchTools(deps, agent, access)] },
       { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinatorTools(agent, () => this.coordinatorSources()) },
       { source: CUSTOM_ACTIONS_SOURCE, tools: this.userActionTools(run, readsWithoutAsking) },
@@ -479,13 +480,13 @@ export class AgentToolset {
     const actionContext = this.docsActionContext(run);
 
     const shared = [
-      { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard)] },
+      this.everyAgent([createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard)]),
       { source: HAND_ON_SOURCE, tools: hasCreateTask ? [createTaskTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard)] : [] },
       { source: AGENT_SESSION_SOURCE, tools: this.sessions ? createSessionTools(this.sessions.calls, this.sessions.workers) : [] },
-      { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, deps.powerloomUrl, this.webDocuments) },
-      { source: EVERY_AGENT, tools: [createProposeFactTool(deps.powerloomUrl, this.task, this.session.runId)] },
-      { source: EVERY_AGENT, tools: [actionToolOf(reportFailureAction, actionContext)] },
-      { source: EVERY_AGENT, tools: deps.captureRules && this.task.pbiId !== null ? [createVaultCaptureTool(this.captures, deps.captureRules)] : [] },
+      this.everyAgent(createWebDocumentTools(deps.db, deps.powerloomUrl, this.webDocuments)),
+      this.everyAgent([createProposeFactTool(deps.powerloomUrl, this.task, this.session.runId)]),
+      this.everyAgent([actionToolOf(reportFailureAction, actionContext)]),
+      this.everyAgent(deps.captureRules && this.task.pbiId !== null ? [createVaultCaptureTool(this.captures, deps.captureRules)] : []),
       { source: grantSource(agent, ESTIMATE_INTEGRATION), tools: createEstimateTools(this.estimate) },
       { source: grantSource(agent, REPORT_BUGS_INTEGRATION), tools: this.grantedBuiltIn(REPORT_BUGS_INTEGRATION, reportBugAction, actionContext) },
       { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinationRecordTools(agent, () => ({ powerloomUrl: deps.powerloomUrl, runId: this.session.runId })) },
@@ -495,7 +496,16 @@ export class AgentToolset {
     // A writer's tool with a shared tool's name gives way to it.
     const own = this.writers.map((writer) => ({ source: grantSource(agent, writer.integration), tools: ownTools(this.writerTools(writer, log, actionContext), toolsOf(shared)) }));
 
-    return [...shared, ...own, { source: EVERY_AGENT, tools: [this.resultTool(log)] }];
+    return [...shared, ...own, this.everyAgent([this.resultTool(log)])];
+  }
+
+  // The tools every agent gets, less those a granted writer leaves out (RunWriter.sharedTools).
+  private everyAgent(tools: ToolDefinition<any>[]): ToolGroup {
+    return { source: EVERY_AGENT, tools: tools.filter((tool) => this.isKeptByWriters(tool.name)) };
+  }
+
+  private isKeptByWriters(name: string): boolean {
+    return this.writers.every((writer) => writer.sharedTools?.().includes(name) ?? true);
   }
 
   // The writer's own tools, then the actions its grant also gives.
@@ -551,5 +561,6 @@ export function grantedWriters(context: TaskContext, task: ItemRow): RunWriter[]
     ...(integrations[AUTOTEST_INTEGRATION] === true ? [new AutotestWriter(context)] : []),
     ...(integrations[DEMONSTRATION_INTEGRATION] === true ? [new DemonstrationWriter(context)] : []),
     ...(integrations[INSPECTION_REPORT_INTEGRATION] === true ? [new InspectionWriter()] : []),
+    ...(integrations[REPORT_DESK_INTEGRATION] === true ? [new ReportDeskWriter()] : []),
   ];
 }

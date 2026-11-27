@@ -56,7 +56,7 @@ public sealed class ProblemReportDraftTests(PowerLoomHost host) : IAsyncLifetime
         Assert.Contains("Workaround\nReload the page.", draft.Text);
         Assert.Contains("- errors: 2 item(s)", draft.Text);
         Assert.Contains("- status: database, runner", draft.Text);
-        Assert.Contains("_ProblemReports, built ", draft.Text);
+        Assert.Contains($"{await setup.LatestMigrationAsync()}, built ", draft.Text);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class ProblemReportDraftTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal(1, root.GetProperty("schemaVersion").GetInt32());
         Assert.Equal(draft.Id, root.GetProperty("reportId").GetGuid());
-        Assert.EndsWith("_ProblemReports", build.GetProperty("migration").GetString());
+        Assert.Equal(await setup.LatestMigrationAsync(), build.GetProperty("migration").GetString());
         Assert.InRange(build.GetProperty("builtAt").GetDateTime(), DateTime.UtcNow.AddDays(-1), DateTime.UtcNow);
         Assert.Equal("agent-misbehaviour", root.GetProperty("report").GetProperty("kind").GetString());
         Assert.Equal(2, root.GetProperty("report").GetProperty("diagnostics").GetProperty("errors").GetArrayLength());

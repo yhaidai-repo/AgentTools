@@ -33,6 +33,7 @@ import { DEMONSTRATION_INTEGRATION } from "./demonstration/DemonstrationWriter";
 import { AUTOTEST_INTEGRATION } from "./autotest/AutotestWriter";
 import { READ_CODE_RULES_INTEGRATION } from "./codeRules/readCodeRulesIntegration";
 import { INTEGRATIONS } from "./agentIntegrationSpecs";
+import { REPORT_DESK_AGENT } from "./reportDesk/reportDeskAgent";
 
 // PowerLoom's agents with the values the user approved; AgentConfig keeps what clients saved and only fills gaps.
 export const GLOBAL_DEFAULTS: AgentsGlobal = { paused: false, pausedUntil: null, dailyBudgetUsd: 10 };
@@ -134,6 +135,17 @@ function withToolsetOptions(specs: AgentOptionSpec[]): AgentOptionSpec[] {
 
   return [...specs, ...TOOLSET_OPTIONS.filter((spec) => !declared.has(spec.key))];
 }
+
+const REPORT_DESK_OPTIONS: AgentOptionSpec[] = [
+  batchSizeOption("Reports"),
+  {
+    key: "maxFailures",
+    label: "Failures before blocking a report's task",
+    description: "After this many failed runs, the report's task is set to blocked and no longer picked.",
+    min: 1,
+    max: 10,
+  },
+];
 
 const BETTER_RESEARCH_OPTIONS: AgentOptionSpec[] = [
   batchSizeOption("Tasks"),
@@ -555,6 +567,10 @@ AGENT_DEFAULTS.push({
   handles: [],
   waitFor: [],
 });
+
+// Takes the problem-report tasks a flow's Report desk node gets from the mail it received (the backend checks and stores the report first). The report is outside text, so it gets the
+// docs vault's reading tools and its two outputs only: no web, no repositories, no other agent. Off until the user turns it on; nothing schedules it, a flow starts it.
+AGENT_DEFAULTS.push({ ...REPORT_DESK_AGENT, optionSpecs: withToolsetOptions(REPORT_DESK_OPTIONS), integrationSpecs: INTEGRATIONS });
 
 // The shipped Coordinator (coordinator plan, stage 3b): both coordination grants (the Coordinator tools and the powerloom-coordination skill) and a
 // list of read-only workers it may start, and no code, sandbox, browser or database write tools. After the first start it is an ordinary agent:

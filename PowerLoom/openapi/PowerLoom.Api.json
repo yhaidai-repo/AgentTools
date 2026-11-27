@@ -7478,6 +7478,235 @@
         }
       }
     },
+    "/api/problem-reports/received": {
+      "get": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Inbox.Review.ReceivedReportEndpoints"
+        ],
+        "summary": "GET_api_problem_reports_received",
+        "description": "GET_api_problem_reports_received",
+        "operationId": "GET_api_problem_reports_received",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReceivedReportSummary"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/problem-reports/received/{id}": {
+      "get": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Inbox.Review.ReceivedReportEndpoints"
+        ],
+        "summary": "GET_api_problem_reports_received_id",
+        "description": "GET_api_problem_reports_received_id",
+        "operationId": "GET_api_problem_reports_received_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivedReportDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/problem-reports/received/{id}/files/{fileId}": {
+      "get": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Inbox.Review.ReceivedReportEndpoints"
+        ],
+        "summary": "GET_api_problem_reports_received_id_files_fileId",
+        "description": "GET_api_problem_reports_received_id_files_fileId",
+        "operationId": "GET_api_problem_reports_received_id_files_fileId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/problem-reports/received/{id}/approve": {
+      "post": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Inbox.Review.ReceivedReportEndpoints"
+        ],
+        "summary": "POST_api_problem_reports_received_id_approve",
+        "description": "POST_api_problem_reports_received_id_approve",
+        "operationId": "POST_api_problem_reports_received_id_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovedReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/problem-reports/received/{id}/dismiss": {
+      "post": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Inbox.Review.ReceivedReportEndpoints"
+        ],
+        "summary": "POST_api_problem_reports_received_id_dismiss",
+        "description": "POST_api_problem_reports_received_id_dismiss",
+        "operationId": "POST_api_problem_reports_received_id_dismiss",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/problem-reports/record-settings": {
+      "get": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Inbox.Review.ReportRecordSettingsEndpoints"
+        ],
+        "summary": "GET_api_problem_reports_record_settings",
+        "description": "GET_api_problem_reports_record_settings",
+        "operationId": "GET_api_problem_reports_record_settings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemReportRecordsSetting"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Inbox.Review.ReportRecordSettingsEndpoints"
+        ],
+        "summary": "PUT_api_problem_reports_record_settings",
+        "description": "PUT_api_problem_reports_record_settings",
+        "operationId": "PUT_api_problem_reports_record_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRecordSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemReportRecordsSetting"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/mail": {
       "get": {
         "tags": [
@@ -8441,6 +8670,55 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "ApproveReportRequest": {
+        "required": [
+          "record"
+        ],
+        "type": "object",
+        "properties": {
+          "record": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReportProposal"
+              }
+            ]
+          },
+          "reply": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ApprovedReport": {
+        "required": [
+          "recordRef",
+          "replied",
+          "replyError"
+        ],
+        "type": "object",
+        "properties": {
+          "recordRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "replied": {
+            "type": "boolean"
+          },
+          "replyError": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -11804,6 +12082,14 @@
           }
         }
       },
+      "ProblemReportRecordsSetting": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
       "PromoteCodeRulesRequest": {
         "required": [
           "category",
@@ -12033,6 +12319,232 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "ReceivedReportDetail": {
+        "required": [
+          "id",
+          "reference",
+          "sender",
+          "subject",
+          "status",
+          "receivedAt",
+          "reason",
+          "report",
+          "files",
+          "proposal",
+          "replyText",
+          "taskId",
+          "recordRef",
+          "repliedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "sender": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "report": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReceivedReportFields"
+              }
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceivedReportFileSummary"
+            }
+          },
+          "proposal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReportProposal"
+              }
+            ]
+          },
+          "replyText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "taskId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recordRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "repliedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "ReceivedReportFields": {
+        "required": [
+          "vault",
+          "actor",
+          "title",
+          "kind",
+          "component",
+          "severity",
+          "frequency",
+          "whatIDid",
+          "expected",
+          "actual",
+          "steps",
+          "workaround",
+          "diagnostics",
+          "buildMigration",
+          "builtAt"
+        ],
+        "type": "object",
+        "properties": {
+          "vault": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "component": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "frequency": {
+            "type": "string"
+          },
+          "whatIDid": {
+            "type": "string"
+          },
+          "expected": {
+            "type": "string"
+          },
+          "actual": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "workaround": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "diagnostics": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "buildMigration": {
+            "type": "string"
+          },
+          "builtAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ReceivedReportFileSummary": {
+        "required": [
+          "id",
+          "name",
+          "size"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ReceivedReportSummary": {
+        "required": [
+          "id",
+          "reference",
+          "sender",
+          "title",
+          "status",
+          "receivedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "sender": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -12309,6 +12821,77 @@
               "integer"
             ],
             "format": "int64"
+          }
+        }
+      },
+      "ReportProposal": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "default": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "options": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "fault": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "planned": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "happened": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "duplicateOf": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13180,6 +13763,20 @@
             "format": "int32"
           },
           "smtpSecurity": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SaveRecordSettingsRequest": {
+        "required": [
+          "project"
+        ],
+        "type": "object",
+        "properties": {
+          "project": {
             "type": [
               "null",
               "string"
@@ -15490,6 +16087,12 @@
     },
     {
       "name": "PowerLoom.MailIntegration.Features.Reports.ProblemReportEndpoints"
+    },
+    {
+      "name": "PowerLoom.MailIntegration.Features.Inbox.Review.ReceivedReportEndpoints"
+    },
+    {
+      "name": "PowerLoom.MailIntegration.Features.Inbox.Review.ReportRecordSettingsEndpoints"
     },
     {
       "name": "PowerLoom.MailIntegration.Features.Connection.MailEndpoints"

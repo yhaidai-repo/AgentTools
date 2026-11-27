@@ -44,6 +44,17 @@ public sealed class ProblemReportSmtpTests
         Assert.Null(message.Headers["X-PowerLoom-Report"]);
     }
 
+    [Theory]
+    [InlineData("report-1@sender.example", "<report-1@sender.example>")]
+    [InlineData(null, null)]
+    public async Task A_reply_carries_the_threading_headers_of_the_mail_it_answers(string? inReplyTo, string? header)
+    {
+        var message = await DeliverAsync(new OutgoingMail("reporter@sender.example", "Re: Report", "Thanks.") { InReplyTo = inReplyTo });
+
+        Assert.Equal(header, message.Headers["In-Reply-To"]);
+        Assert.Equal(header, message.Headers["References"]);
+    }
+
     private static SentProblemReport Report()
     {
         return new SentProblemReport

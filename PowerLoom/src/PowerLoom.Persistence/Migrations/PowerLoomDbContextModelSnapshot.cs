@@ -1712,6 +1712,116 @@ namespace PowerLoom.Persistence.Migrations
                     b.ToTable("pull_request", (string)null);
                 });
 
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.ReceivedProblemReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("MessageId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("message_id");
+
+                    b.Property<string>("Proposal")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("proposal");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("RecordRef")
+                        .HasColumnType("text")
+                        .HasColumnName("record_ref");
+
+                    b.Property<DateTime?>("RepliedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("replied_at");
+
+                    b.Property<string>("ReplyText")
+                        .HasColumnType("text")
+                        .HasColumnName("reply_text");
+
+                    b.Property<string>("ReportJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("report_json");
+
+                    b.Property<string>("Sender")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sender");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("subject");
+
+                    b.Property<string>("TaskId")
+                        .HasColumnType("text")
+                        .HasColumnName("task_id");
+
+                    b.HasKey("Id")
+                        .HasName("received_problem_report_pkey");
+
+                    b.HasIndex("MessageId")
+                        .IsUnique()
+                        .HasDatabaseName("received_problem_report_message_id_key");
+
+                    b.ToTable("received_problem_report", (string)null);
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.ReceivedProblemReportFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("media_type");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("report_id");
+
+                    b.HasKey("Id")
+                        .HasName("received_problem_report_file_pkey");
+
+                    b.HasIndex("ReportId")
+                        .HasDatabaseName("received_problem_report_file_report_id_idx");
+
+                    b.ToTable("received_problem_report_file", (string)null);
+                });
+
             modelBuilder.Entity("PowerLoom.Persistence.Entities.Refinement", b =>
                 {
                     b.Property<int>("Id")
@@ -3513,6 +3623,16 @@ namespace PowerLoom.Persistence.Migrations
                     b.Navigation("VaultNavigation");
                 });
 
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.ReceivedProblemReportFile", b =>
+                {
+                    b.HasOne("PowerLoom.Persistence.Entities.ReceivedProblemReport", null)
+                        .WithMany("Files")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("received_problem_report_file_report_id_fk");
+                });
+
             modelBuilder.Entity("PowerLoom.Persistence.Entities.Refinement", b =>
                 {
                     b.HasOne("PowerLoom.Persistence.Entities.WorkItem", "Pbi")
@@ -3820,6 +3940,11 @@ namespace PowerLoom.Persistence.Migrations
                     b.Navigation("CodeReview");
 
                     b.Navigation("ReviewComments");
+                });
+
+            modelBuilder.Entity("PowerLoom.Persistence.Entities.ReceivedProblemReport", b =>
+                {
+                    b.Navigation("Files");
                 });
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.Repo", b =>

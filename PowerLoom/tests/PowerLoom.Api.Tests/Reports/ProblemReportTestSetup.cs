@@ -66,6 +66,14 @@ internal sealed class ProblemReportTestSetup(PowerLoomHost host)
         return await client.PostAsync(SendPath(id), null);
     }
 
+    // The build a report names is the latest migration the database has, whichever feature added it last.
+    public async Task<string> LatestMigrationAsync()
+    {
+        var applied = await WithDbAsync(async db => (await db.Database.GetAppliedMigrationsAsync()).ToList());
+
+        return applied[^1];
+    }
+
     public Task<List<SentProblemReport>> StoredAsync()
     {
         return WithDbAsync(db => db.Set<SentProblemReport>().AsNoTracking().Include(report => report.Files).OrderBy(report => report.Id).ToListAsync());

@@ -23,7 +23,7 @@ namespace PowerLoom.Features.Flows;
 // node's task, so it must be assigned to an agent, worked on by none and in no active execution (open, blocked, done or cancelled: the claim reopens it); a new task is made for the run and goes the
 // same way (user, 2026-11-06). A sync event on a PBI (New PBI, New bug) makes that first task itself, on the PBI: the PBI is
 // PowerLoom's own work item, so nothing here asks for Azure DevOps. A new draft makes a docs task for that draft (no PBI), a mail its own task.
-public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreation, MailTaskAttachments mailFiles)
+public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreation, MailTaskAttachments mailFiles, MailTaskIntakes intakes)
 {
     private static readonly KebabCaseNameTranslator Labels = new();
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -71,16 +71,29 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
     }
 
     // A mail's task: its title is the mail's subject, its description starts with it and says what is attached, and the mail (.eml) and its
-    // attachments are the task's files. It has no PBI, so no other execution holds it.
+    // attachments are the task's files. It has no PBI, so no other execution holds it. The intake of the node's task kind, when there is
+    // one, reads the mail first and gives the task its title, description and data (a refused mail's task is blocked at the claim).
     private async Task<string> CreateMailTaskAsync(Flow flow, FlowNodeInput node, SyncTriggerMail mail, CancellationToken cancellation)
     {
         var files = await mailFiles.ReadAsync(flow.Vault, mail, cancellation);
-        var copy = new TaskCopy(MailTaskText.TitleOf(mail), MailTaskText.DescriptionOf(mail, files), null, [], FlowTaskData.CreatedBy);
-        var taskId = await CreateFirstTaskAsync(flow, copy, node, null, cancellation);
+        var intake = intakes.Of(node.Kind!);
+        var received = intake is null ? null : await intake.ReceiveAsync(flow.Vault, mail, files, cancellation);
+        var taskId = await CreateFirstTaskAsync(flow, MailTaskCopyOf(mail, files, received), node, null, cancellation);
 
         await mailFiles.AttachAsync(taskId, files, cancellation);
 
+        if (intake is not null && received is not null)
+            await intake.LinkAsync(received.RecordKey, taskId, cancellation);
+
         return taskId;
+    }
+
+    private static TaskCopy MailTaskCopyOf(SyncTriggerMail mail, MailTaskFiles files, MailTaskIntake? received)
+    {
+        if (received is null)
+            return new TaskCopy(MailTaskText.TitleOf(mail), MailTaskText.DescriptionOf(mail, files), null, [], FlowTaskData.CreatedBy);
+
+        return new TaskCopy(received.Title, received.Description, null, [], FlowTaskData.CreatedBy, received.Data);
     }
 
     // One conditional update, as TaskClaims.ClaimAsync hands a task out: only an agent task nobody works on (open, blocked, done
@@ -115,6 +128,7 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
             return await ClaimProblemAsync(taskId, cancellation);
 
         await ReloadIfTrackedAsync(taskId, cancellation);
+        await MailTaskRefusals.BlockIfRefusedAsync(db, taskId, cancellation);
 
         return null;
     }

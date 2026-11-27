@@ -3232,6 +3232,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/problem-reports/received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET_api_problem_reports_received
+         * @description GET_api_problem_reports_received
+         */
+        get: operations["GET_api_problem_reports_received"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problem-reports/received/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET_api_problem_reports_received_id
+         * @description GET_api_problem_reports_received_id
+         */
+        get: operations["GET_api_problem_reports_received_id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problem-reports/received/{id}/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET_api_problem_reports_received_id_files_fileId
+         * @description GET_api_problem_reports_received_id_files_fileId
+         */
+        get: operations["GET_api_problem_reports_received_id_files_fileId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problem-reports/received/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_problem_reports_received_id_approve
+         * @description POST_api_problem_reports_received_id_approve
+         */
+        post: operations["POST_api_problem_reports_received_id_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problem-reports/received/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_problem_reports_received_id_dismiss
+         * @description POST_api_problem_reports_received_id_dismiss
+         */
+        post: operations["POST_api_problem_reports_received_id_dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problem-reports/record-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET_api_problem_reports_record_settings
+         * @description GET_api_problem_reports_record_settings
+         */
+        get: operations["GET_api_problem_reports_record_settings"];
+        /**
+         * PUT_api_problem_reports_record_settings
+         * @description PUT_api_problem_reports_record_settings
+         */
+        put: operations["PUT_api_problem_reports_record_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/mail": {
         parameters: {
             query?: never;
@@ -3530,6 +3654,15 @@ export interface components {
         AppendedCodeRules: {
             path: string;
             ids: string[];
+        };
+        ApproveReportRequest: {
+            record: null | components["schemas"]["ReportProposal"];
+            reply?: null | string;
+        };
+        ApprovedReport: {
+            recordRef: null | string;
+            replied: boolean;
+            replyError: null | string;
         };
         Attention: {
             component: string;
@@ -4362,6 +4495,9 @@ export interface components {
             /** Format: int32 */
             size: number;
         };
+        ProblemReportRecordsSetting: {
+            project?: string;
+        };
         PromoteCodeRulesRequest: {
             category: string;
             rule: string;
@@ -4411,6 +4547,60 @@ export interface components {
             /** Format: int32 */
             maxPullRequestsPerRun: number;
             repos: null | string[];
+        };
+        ReceivedReportDetail: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            sender: string;
+            subject: string;
+            status: string;
+            /** Format: date-time */
+            receivedAt: string;
+            reason: null | string;
+            report: null | components["schemas"]["ReceivedReportFields"];
+            files: components["schemas"]["ReceivedReportFileSummary"][];
+            proposal: null | components["schemas"]["ReportProposal"];
+            replyText: null | string;
+            taskId: null | string;
+            recordRef: null | string;
+            /** Format: date-time */
+            repliedAt: null | string;
+        };
+        ReceivedReportFields: {
+            vault: string;
+            actor: string;
+            title: string;
+            kind: string;
+            component: string;
+            severity: string;
+            frequency: string;
+            whatIDid: string;
+            expected: string;
+            actual: string;
+            steps: string[];
+            workaround: null | string;
+            diagnostics: components["schemas"]["JsonElement"];
+            buildMigration: string;
+            /** Format: date-time */
+            builtAt: string;
+        };
+        ReceivedReportFileSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            size: number;
+        };
+        ReceivedReportSummary: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            sender: string;
+            title: string;
+            status: string;
+            /** Format: date-time */
+            receivedAt: string;
         };
         /** @enum {unknown} */
         RecordKind: "www" | "open-question" | "known-issue";
@@ -4477,6 +4667,18 @@ export interface components {
             reportingTaskId?: null | string;
             /** Format: int64 */
             reportingRunId?: null | number;
+        };
+        ReportProposal: {
+            type: string;
+            title?: null | string;
+            text?: null | string;
+            default?: null | string[];
+            options?: null | string[];
+            fault?: null | string;
+            planned?: null | string;
+            happened?: null | string;
+            duplicateOf?: null | string;
+            reason?: null | string;
         };
         ReportedBug: {
             /** Format: int32 */
@@ -4683,6 +4885,9 @@ export interface components {
             /** Format: int32 */
             smtpPort?: null | number;
             smtpSecurity?: null | string;
+        };
+        SaveRecordSettingsRequest: {
+            project: null | string;
         };
         SaveReposRequest: {
             repos: string[];
@@ -10315,6 +10520,175 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MailServerCheck"];
+                };
+            };
+        };
+    };
+    GET_api_problem_reports_received: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivedReportSummary"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GET_api_problem_reports_received_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivedReportDetail"];
+                };
+            };
+        };
+    };
+    GET_api_problem_reports_received_id_files_fileId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    POST_api_problem_reports_received_id_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveReportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovedReport"];
+                };
+            };
+        };
+    };
+    POST_api_problem_reports_received_id_dismiss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GET_api_problem_reports_record_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemReportRecordsSetting"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PUT_api_problem_reports_record_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRecordSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemReportRecordsSetting"];
                 };
             };
         };
