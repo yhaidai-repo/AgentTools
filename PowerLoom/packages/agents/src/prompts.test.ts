@@ -41,7 +41,7 @@ describe("loadPrompt", () => {
   it("gives the planning prompt the framework, GSD's steps and the gated review hand-off", async () => {
     const prompt = await loadPrompt("planning", { team: "Catalog" });
 
-    assert.match(prompt.version, /^v8\+framework\./);
+    assert.match(prompt.version, /^v9\+framework\./);
     assert.match(prompt.text, /How you work/);
     assert.match(prompt.text, /gsd-discuss-phase` with `<phase> --auto`/);
     assert.match(prompt.text, /PowerLoom refuses `gsd-plan-phase` and GSD's sub-agents/);

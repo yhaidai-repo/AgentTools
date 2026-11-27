@@ -29,6 +29,22 @@ public sealed class PbiEstimatesTests(PowerLoomHost host)
     }
 
     [Fact]
+    public async Task The_refinement_region_shows_the_user_hours_and_stages_of_the_latest_estimate()
+    {
+        const int adoId = 69009;
+        using var scope = host.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
+
+        await SeedAsync(db, adoId);
+        db.PbiEstimates.Add(new PbiEstimate { PbiId = adoId, Agent = "planning", HumanHours = 12m, AgentHours = 2m, UserHours = 1.5m, Stages = """[{"stage":"implement","agentHours":2,"userHours":1.5}]""", Basis = "staged", CreatedAt = new DateTime(2026, 10, 3, 0, 0, 0, DateTimeKind.Utc) });
+        await db.SaveChangesAsync();
+
+        var regions = await PipelineRegions.BuildAsync(db, adoId, CancellationToken.None);
+
+        Assert.Contains("Estimate: 12 h human, 2 h agent, 1.5 h you (planning): staged\n\n- implement: 2 h agent / 1.5 h you", regions["refinement"]);
+    }
+
+    [Fact]
     public async Task Deleting_the_pbi_deletes_its_estimates()
     {
         const int adoId = 69002;

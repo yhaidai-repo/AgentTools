@@ -23,11 +23,12 @@ export async function latestRunEstimate(db: PowerLoomDb, runIds: number[]): Prom
   return row ?? null;
 }
 
-// One line, e.g. "12 h human, 3 h agent (planning, RUN-41)". A refinement estimate from before record_estimate has no agent
-// hours.
+// One line, e.g. "12 h human, 3 h agent, you 1 h (planning, RUN-41)". A refinement estimate from before record_estimate has no
+// agent hours, one without stages no user hours.
 export function estimateText(row: EstimateRow): string {
   const agentHours = row.agentHours === null ? "agent h not given" : `${Number(row.agentHours)} h agent`;
+  const userHours = row.userHours === null ? "" : `, you ${Number(row.userHours)} h`;
   const source = row.runId === null ? row.agent : `${row.agent}, RUN-${row.runId}`;
 
-  return `${Number(row.humanHours)} h human, ${agentHours} (${source})`;
+  return `${Number(row.humanHours)} h human, ${agentHours}${userHours} (${source})`;
 }

@@ -17,5 +17,5 @@ export async function commitEstimate(powerloomUrl: string, step: RunStep, target
 function estimateOutput(target: EstimateTarget, estimate: EstimateDraft) {
   const { pbiId, taskId, agent } = target;
 
-  return { kind: "estimate", payload: { pbiId, taskId, agent, humanHours: estimate.humanHours, agentHours: estimate.agentHours, complexity: estimate.complexity, confidence: estimate.confidence, basis: estimate.basis } };
+  return { kind: "estimate", payload: { pbiId, taskId, agent, humanHours: estimate.humanHours, agentHours: estimate.agentHours, userHours: estimate.userHours, stages: estimate.stages, complexity: estimate.complexity, confidence: estimate.confidence, basis: estimate.basis } };
 }

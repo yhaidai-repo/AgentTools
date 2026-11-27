@@ -31,6 +31,10 @@ function estimateInput(overrides: Record<string, unknown> = {}) {
   return { human_hours: 6, agent_hours: 1.5, basis: "one report column; the premise check may add a data fix", ...overrides };
 }
 
+function stage(name: string, agentHours = 1, userHours = 0.5) {
+  return { stage: name, agent_hours: agentHours, user_hours: userHours };
+}
+
 describe("offersEstimate", () => {
   it("offers record_estimate only to an agent whose Config grants it, with or without a PBI", () => {
     assert.equal(offersEstimate(agentWith(true)), true);
@@ -52,15 +56,47 @@ describe("createEstimateTools", () => {
 });
 
 describe("record_estimate", () => {
-  it("requires both values and a basis, each positive", () => {
+  it("requires human hours and a basis, each value positive", () => {
     const input = z.object(offeredTool().tool.input);
 
     assert.equal(input.safeParse(estimateInput()).success, true);
-    assert.equal(input.safeParse(estimateInput({ agent_hours: undefined })).success, false);
+    assert.equal(input.safeParse(estimateInput({ agent_hours: undefined, stages: [stage("implement")] })).success, true);
     assert.equal(input.safeParse(estimateInput({ human_hours: undefined })).success, false);
     assert.equal(input.safeParse(estimateInput({ basis: "" })).success, false);
     assert.equal(input.safeParse(estimateInput({ human_hours: 0 })).success, false);
     assert.equal(input.safeParse(estimateInput({ agent_hours: -1 })).success, false);
+  });
+
+  it("takes each stage once, with hours of zero or more", () => {
+    const input = z.object(offeredTool().tool.input);
+
+    assert.equal(input.safeParse(estimateInput({ stages: [stage("implement", 0, 0), stage("review")] })).success, true);
+    assert.equal(input.safeParse(estimateInput({ stages: [] })).success, false);
+    assert.equal(input.safeParse(estimateInput({ stages: [stage("implement"), stage("implement")] })).success, false);
+    assert.equal(input.safeParse(estimateInput({ stages: [stage("deploy")] })).success, false);
+    assert.equal(input.safeParse(estimateInput({ stages: [stage("implement", -1)] })).success, false);
+    assert.equal(input.safeParse(estimateInput({ stages: [stage("implement", 1, -1)] })).success, false);
+    assert.equal(input.safeParse(estimateInput({ stages: [{ stage: "implement", agent_hours: 1 }] })).success, false);
+  });
+
+  it("refuses a call with neither stages nor agent hours", async () => {
+    const { estimate, tool } = offeredTool();
+
+    const result = await tool.handler(estimateInput({ agent_hours: undefined }));
+
+    assert.equal(result.isError, true);
+    assert.match(result.text, /give stages .* or agent_hours/);
+    assert.equal(estimate.latest, null);
+  });
+
+  it("sums the stages into the agent and user totals, over agent_hours", async () => {
+    const { estimate, tool } = offeredTool();
+
+    const result = await tool.handler(estimateInput({ agent_hours: 99, stages: [stage("implement", 0.1, 0.5), stage("test", 0.2, 0), stage("review", 1, 0.25)] }));
+
+    assert.equal(result.text, "Estimate recorded: 6 h human, 1.3 h agent, 0.75 h you.");
+    assert.deepEqual({ agent: estimate.latest?.agentHours, user: estimate.latest?.userHours }, { agent: 1.3, user: 0.75 });
+    assert.deepEqual(estimate.latest?.stages?.[0], { stage: "implement", agentHours: 0.1, userHours: 0.5 });
   });
 
   it("takes complexity 1–5 and a confidence as options", () => {
@@ -71,13 +107,13 @@ describe("record_estimate", () => {
     assert.equal(input.safeParse(estimateInput({ confidence: "sure" })).success, false);
   });
 
-  it("records both values, and nulls for the options left out", async () => {
+  it("records a call without stages as before, with nulls for what is left out", async () => {
     const { estimate, tool } = offeredTool();
 
     const result = await tool.handler(estimateInput());
 
     assert.equal(result.text, "Estimate recorded: 6 h human, 1.5 h agent.");
-    assert.deepEqual(estimate.latest, { humanHours: 6, agentHours: 1.5, complexity: null, confidence: null, basis: "one report column; the premise check may add a data fix" });
+    assert.deepEqual(estimate.latest, { humanHours: 6, agentHours: 1.5, userHours: null, stages: null, complexity: null, confidence: null, basis: "one report column; the premise check may add a data fix" });
   });
 
   it("replaces the run's estimate on a second call", async () => {
@@ -109,10 +145,16 @@ describe("hasRefinementOutput", () => {
 
 describe("estimateText", () => {
   it("shows both values and who gave them, for read_ref's reference line", () => {
-    const row = { id: 1, pbiId: PBI, runId: 41, agent: "planning", humanHours: "12", agentHours: "3.5", complexity: 3, confidence: "medium", basis: "two services", createdAt: new Date() } as typeof pbiEstimate.$inferSelect;
+    const row = { id: 1, pbiId: PBI, runId: 41, agent: "planning", humanHours: "12", agentHours: "3.5", userHours: null, stages: null, complexity: 3, confidence: "medium", basis: "two services", createdAt: new Date() } as typeof pbiEstimate.$inferSelect;
 
     assert.equal(estimateText(row), "12 h human, 3.5 h agent (planning, RUN-41)");
     assert.equal(estimateText({ ...row, agent: "refinement", agentHours: null, runId: null }), "12 h human, agent h not given (refinement)");
+  });
+
+  it("adds the user's hours of an estimate with stages", () => {
+    const row = { id: 1, pbiId: PBI, runId: 41, agent: "planning", humanHours: "12", agentHours: "3.5", userHours: "1.5" } as typeof pbiEstimate.$inferSelect;
+
+    assert.equal(estimateText(row), "12 h human, 3.5 h agent, you 1.5 h (planning, RUN-41)");
   });
 });
 

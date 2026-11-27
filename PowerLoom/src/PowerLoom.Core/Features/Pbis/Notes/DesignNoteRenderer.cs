@@ -55,14 +55,30 @@ public static class DesignNoteRenderer
         if (estimate is null)
             return "Not estimated in this run: the PBI note shows the PBI's latest estimate.";
 
-        return string.Join("\n",
+        var table = string.Join("\n",
         [
-            "| Human h | Agent h | Complexity | Confidence |",
-            "|---|---|---|---|",
-            $"| {PbiEstimates.Number(estimate.HumanHours)} | {Number(estimate.AgentHours)} | {estimate.Complexity?.ToString() ?? NoteText.Empty}/5 | {estimate.Confidence ?? NoteText.Empty} |",
+            .. EstimateRows(estimate),
             "",
             $"Basis: {(string.IsNullOrEmpty(estimate.Basis) ? NoteText.Empty : estimate.Basis)}",
         ]);
+
+        return estimate.Stages is { Count: > 0 } ? $"{table}\n\n{PbiEstimates.StageList(estimate.Stages)}" : table;
+    }
+
+    // The "You h" column appears only for an estimate that has user hours.
+    private static string[] EstimateRows(EstimateNote estimate)
+    {
+        var hasUserHours = estimate.UserHours is not null;
+        var userHeader = hasUserHours ? " You h |" : "";
+        var userRule = hasUserHours ? "---|" : "";
+        var userCell = hasUserHours ? $" {Number(estimate.UserHours)} |" : "";
+
+        return
+        [
+            $"| Human h | Agent h |{userHeader} Complexity | Confidence |",
+            $"|---|---|{userRule}---|---|",
+            $"| {PbiEstimates.Number(estimate.HumanHours)} | {Number(estimate.AgentHours)} |{userCell} {estimate.Complexity?.ToString() ?? NoteText.Empty}/5 | {estimate.Confidence ?? NoteText.Empty} |",
+        ];
     }
 
     private static string PlanTable(DesignNote note)

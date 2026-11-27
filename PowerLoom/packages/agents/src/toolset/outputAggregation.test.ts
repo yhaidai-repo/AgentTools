@@ -81,7 +81,7 @@ it("retains actual plan/review writer outputs together with tasks, captures, res
   toolset.tasks.push({ assignee: "user", kind: "human", title: "Synthetic", goal: "Synthetic", reason: "Synthetic", doneWhen: "Done", outOfScope: "", steps: [], evidence: [], dependsOn: [], blocking: true } as any);
   toolset.captures.push({ name: "demo-synthetic", project: "demo", title: "Synthetic", target: "demo", captured: ["Synthetic"], assumptions: [], toFill: [] });
   toolset.result.record({ status: "complete", body: "Synthetic", data: null, evidence: [], waitingFor: [] });
-  toolset.estimate.record({ humanHours: 2, agentHours: 1, complexity: 1, confidence: "high", basis: "Synthetic" });
+  toolset.estimate.record({ humanHours: 2, agentHours: 1, userHours: null, stages: null, complexity: 1, confidence: "high", basis: "Synthetic" });
   await assert.rejects(toolset.commit(1), /review commit failure/);
   assert.ok(outputs.includes("plan v1"));
   assert.ok(!outputs.includes("RC-7-001"));

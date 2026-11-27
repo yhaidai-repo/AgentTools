@@ -1,6 +1,7 @@
 import { design, refinement, workItem, type PowerLoomDb } from "@powerloom/db";
 import { desc, eq } from "drizzle-orm";
 import type { ParsedRef } from "../models/ParsedRef";
+import { estimateStageLine } from "../estimateStageLine";
 import { latestPbiEstimate } from "../pbiEstimates";
 import { latestBuild } from "../implementation/latestBuild";
 import { latestPlan } from "../planning/latestPlan";
@@ -33,7 +34,7 @@ const VERSION_READERS: Record<string, (db: PowerLoomDb, adoId: number) => Promis
   plan: latestPlanView,
   build: latestBuildView,
   design: latestDesign,
-  estimate: latestPbiEstimate,
+  estimate: latestEstimateView,
 };
 
 // The estimate columns are history (pbi_estimate holds the estimates since 2026-10-18): left out, so nobody reads a stale one.
@@ -47,6 +48,16 @@ async function latestRefinement(db: PowerLoomDb, adoId: number): Promise<object 
   const { estHours: _hours, estimateBasis: _basis, ...rest } = row;
 
   return rest;
+}
+
+async function latestEstimateView(db: PowerLoomDb, adoId: number): Promise<object | null> {
+  const latest = await latestPbiEstimate(db, adoId);
+
+  if (!latest?.stages) {
+    return latest;
+  }
+
+  return { ...latest, stages: latest.stages.map(estimateStageLine) };
 }
 
 async function latestPlanView(db: PowerLoomDb, adoId: number): Promise<object | null> {

@@ -19,6 +19,12 @@ public partial class PbiEstimate
     // Null only for refinement estimates from before record_estimate (backfilled history).
     public decimal? AgentHours { get; set; }
 
+    // The user's own time over the stages; null for an estimate without stages.
+    public decimal? UserHours { get; set; }
+
+    // jsonb: the stages still ahead, each with agent and user hours.
+    public string? Stages { get; set; }
+
     public short? Complexity { get; set; }
 
     public string? Confidence { get; set; }
