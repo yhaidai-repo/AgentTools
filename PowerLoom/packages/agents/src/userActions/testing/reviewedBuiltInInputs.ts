@@ -14,6 +14,7 @@ export const REVIEWED_INPUTS: Record<string, string[]> = {
   "run.list": ["agent", "limit", "outcome", "period", "vault"],
   "tool.calls": ["agent", "limit", "outcome", "period", "tool", "vault"],
   "usage.summary": ["period", "vault"],
+  "estimates.calibration": ["vault"],
   "access.list": ["agent", "kind", "limit", "period", "vault"],
   "failure.reports": ["agent", "limit", "period", "vault"],
   "failure.report": ["impact", "instead", "kind", "saw", "target", "tool", "vault", "workaround"],

@@ -8,7 +8,7 @@ import type { PbiEstimate } from "@/models/PbiEstimate";
 
 const CHART_PBIS = 12;
 
-// The finished PBIs' Original Estimate and the latest agent estimate against the effort the user gave at finish (user
+// The PBIs' Original Estimate and the latest agent estimate against the effort the user reported (user
 // requests 2026-10-16 and 2026-10-18): the totals over the PBIs that had an estimate, the latest ones as a chart (the
 // agents' estimate for a developer only, user request 2026-10-18), and both agent values per PBI in the table.
 export function EstimateSection({ estimates }: { estimates: PbiEstimate[] }) {
@@ -30,9 +30,9 @@ export function EstimateSection({ estimates }: { estimates: PbiEstimate[] }) {
   return (
     <>
       <div className="band">
-        <StatTile label="Finished PBIs" value={String(estimates.length)} note={`${estimated.length} with an Original Estimate`} />
+        <StatTile label="PBIs with effort" value={String(estimates.length)} note={`${estimated.length} with an Original Estimate`} />
         <StatTile label="Estimated" value={`${formatEffortHours(originalTotal)} h`} note={`for those ${estimated.length} PBIs`} />
-        <StatTile label="Your effort" value={`${formatEffortHours(actualTotal)} h`} note="given when finishing them" />
+        <StatTile label="Your effort" value={`${formatEffortHours(actualTotal)} h`} note="the hours you reported" />
         <StatTile label="Effort / estimate" value={ratio === null ? "–" : formatPercent(ratio)} note="under 100% is faster than estimated" tone={ratio !== null && ratio <= 1 ? "good" : "plain"} />
       </div>
       <div className="grid two gap-top">
@@ -53,7 +53,7 @@ function EstimateTable({ estimates }: { estimates: PbiEstimate[] }) {
             <th className="num" title="Your Tasks' Original Estimate in ADO">Original</th>
             <th className="num" title="The latest agent estimate for a developer without an agent">Human</th>
             <th className="num" title="The latest agent estimate for an agent implementing it">Agent</th>
-            <th className="num" title="Your effort, given when finishing the PBI">Effort</th>
+            <th className="num" title="The hours you reported on the PBI">Effort</th>
           </tr>
         </thead>
         <tbody>

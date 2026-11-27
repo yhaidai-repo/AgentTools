@@ -74,6 +74,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolHints>> = {
   "drive_read": { readOnly: true },
   "drive_search": { readOnly: true },
   "edit_file": { readOnly: false },
+  "estimates_calibration": { readOnly: true },
   "exec_command": { readOnly: false },
   "execution_budget": { readOnly: true, destructive: false },
   "fact_holds": { readOnly: false },

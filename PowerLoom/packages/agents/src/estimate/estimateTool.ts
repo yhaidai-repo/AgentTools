@@ -1,5 +1,6 @@
 import type { AgentDefinition } from "@agenttools/config";
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
+import { ESTIMATE_STAGES } from "@powerloom/core";
 import { z } from "zod";
 import type { EstimateDraft } from "./models/EstimateDraft";
 import type { EstimateStage } from "./models/EstimateStage";
@@ -9,7 +10,7 @@ type Input = z.infer<z.ZodObject<typeof INPUT>>;
 
 export const ESTIMATE_INTEGRATION = "estimate";
 export const ESTIMATE_TOOL = "record_estimate";
-export const ESTIMATE_STAGES = ["refinement", "research", "planning", "implement", "test", "review", "docs", "demonstration"] as const;
+export { ESTIMATE_STAGES };
 
 const STAGE = z.object({
   stage: z.enum(ESTIMATE_STAGES),

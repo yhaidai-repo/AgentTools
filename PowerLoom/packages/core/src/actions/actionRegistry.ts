@@ -56,6 +56,7 @@ import { getAgentAction } from "./getAgentAction";
 import { getAgentsGlobalAction } from "./getAgentsGlobalAction";
 import { getFrameworkAction } from "./getFrameworkAction";
 import { getUsageSummaryAction } from "./getUsageSummaryAction";
+import { getEstimateCalibrationAction } from "./getEstimateCalibrationAction";
 import { listDataAccessAction } from "./listDataAccessAction";
 import { listDeadLettersAction } from "./listDeadLettersAction";
 import { getStatusAction } from "./getStatusAction";
@@ -253,6 +254,7 @@ export const ACTIONS: readonly Action<any, any>[] = [
   getAgentsGlobalAction,
   getFrameworkAction,
   getUsageSummaryAction,
+  getEstimateCalibrationAction,
   listDataAccessAction,
   listFailureReportsAction,
   listToolCallsAction,
