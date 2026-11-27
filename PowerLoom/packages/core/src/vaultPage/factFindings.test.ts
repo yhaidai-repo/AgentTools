@@ -31,7 +31,7 @@ describe("the findings of stale facts", () => {
 
     try {
       await admin.query(`create schema ${namespace}`);
-      await pool.query("create table local_item(id text primary key, kind text not null, status text not null default 'open', pbi_id integer, vault text not null, data jsonb, created_at timestamptz not null default now())");
+      await pool.query("create table local_item(id text primary key, priority smallint, kind text not null, status text not null default 'open', pbi_id integer, vault text not null, data jsonb, created_at timestamptz not null default now())");
       await pool.query(`insert into local_item(id, kind, pbi_id, vault, data, created_at) values
         ('F-1', 'finding', null, 'work', '{"fact":{"path":"shop/shop-facts.md","id":"FACT-001"}}', '2026-11-01'),
         ('F-2', 'finding', 7, 'work', '{"fact":{"path":"shop/shop-facts.md","id":"FACT-001"}}', '2026-11-10'),

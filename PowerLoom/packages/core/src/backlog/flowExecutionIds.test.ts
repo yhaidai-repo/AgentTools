@@ -20,7 +20,7 @@ it("lists, in the query of each PBI, the running flow executions that have tasks
   try {
     await admin.query(`create schema ${namespace}`);
     await pool.query("create table work_item(ado_id integer primary key)");
-    await pool.query("create table local_item(id text primary key, pbi_id integer, status text not null, flow_execution_id text, data jsonb)");
+    await pool.query("create table local_item(id text primary key, priority smallint, pbi_id integer, status text not null, flow_execution_id text, data jsonb)");
     await pool.query("create table flow_execution(id text primary key, status text not null)");
     await pool.query("insert into flow_execution(id, status) values ('FX-2', 'running'), ('FX-10', 'running'), ('FX-1', 'done'), ('FX-9', 'running'), ('FX-3', 'running'), ('FX-4', 'failed'), ('FX-5', 'cancelled')");
     await pool.query("insert into work_item(ado_id) values (1), (2), (3)");

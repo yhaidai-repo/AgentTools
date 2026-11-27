@@ -20,7 +20,7 @@ it("finds the review's open fix tasks, oldest first, by the PR in their note, an
 
   try {
     await admin.query(`create schema ${namespace}`);
-    await pool.query("create table local_item(id text primary key, kind text not null, pbi_id integer, title text not null, status text not null, vault text not null, body text, created_at timestamptz not null default now())");
+    await pool.query("create table local_item(id text primary key, priority smallint, kind text not null, pbi_id integer, title text not null, status text not null, vault text not null, body text, created_at timestamptz not null default now())");
 
     const insert = "insert into local_item(id, kind, pbi_id, title, status, vault, body, created_at) values ($1, $2, 7, $3, $4, $5, $6, $7::timestamptz)";
     const rows: [string, string, string, string, string, string, string][] = [

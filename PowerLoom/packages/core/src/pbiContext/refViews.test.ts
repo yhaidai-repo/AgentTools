@@ -30,6 +30,7 @@ const TASK: TaskRefRow = {
   id: "DT-7-002",
   kind: "implementation",
   status: "done",
+  priority: null,
   title: "Archive expired orders",
   pbiId: 7,
   parentId: "PT-7-001",
@@ -93,6 +94,13 @@ describe("runView", () => {
 });
 
 describe("taskView", () => {
+  it("shows the task's own priority, null when it has none", () => {
+    const prioritized = taskView({ ...TASK, priority: 2 }) as Record<string, unknown>;
+    const plain = taskView(TASK) as Record<string, unknown>;
+
+    assert.deepEqual([prioritized.priority, plain.priority], [2, null]);
+  });
+
   it("shows the task's action, PBI, parent, files and the refs of its results", () => {
     const view = taskView(TASK) as Record<string, unknown>;
 

@@ -30,5 +30,16 @@ const EDITABLE: string[] = ["open", "blocked", "done"];
 
 // Edit on an agent task (user decision 2026-10-26): its text, whenever no run works on it (TaskEdit decides).
 export function isEditableTask(item: ItemRow): boolean {
-  return agentIdOf(item.assignee) !== null && item.kind !== "research-result" && EDITABLE.includes(item.status);
+  return isAgentTask(item) && EDITABLE.includes(item.status);
+}
+
+const STILL_TO_DO: string[] = ["open", "in-progress", "blocked"];
+
+// A priority is set on an agent task that is still to do, running too (TaskPrioritySetting decides).
+export function takesPriority(item: ItemRow): boolean {
+  return isAgentTask(item) && STILL_TO_DO.includes(item.status);
+}
+
+function isAgentTask(item: ItemRow): boolean {
+  return agentIdOf(item.assignee) !== null && item.kind !== "research-result";
 }

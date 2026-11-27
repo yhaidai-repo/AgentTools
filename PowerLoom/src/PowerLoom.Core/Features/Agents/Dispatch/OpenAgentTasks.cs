@@ -11,8 +11,8 @@ using PowerLoom.Persistence.Items;
 namespace PowerLoom.Features.Agents.Dispatch;
 
 // An agent's open tasks in the order they are started: the tasks a person started first (Create and run, a flow run started by
-// hand, a fix task), so a free runner slot never goes to a scheduled agent's task ahead of them; then a vault's current sprint,
-// then ADO backlog order, then age. Its tasks are the ones pinned to it and the ones for any agent of a kind it handles (user decision 2026-10-13);
+// hand, a fix task), so a free runner slot never goes to a scheduled agent's task ahead of them; then the tasks with a priority of
+// their own (1 first), then a vault's current sprint, then ADO backlog order, then age. Its tasks are the ones pinned to it and the ones for any agent of a kind it handles (user decision 2026-10-13);
 // tasks without a PBI too (a chat draft's tech-writer task). The tasks a person starts by hand (the fix task) are listed only for
 // a person's run: the schedule never picks them.
 public static class OpenAgentTasks
@@ -35,6 +35,8 @@ public static class OpenAgentTasks
         return await OpenTasks(db, agentId, handles, sagaLiveSince, explicitRun).AsNoTracking()
             .Where(task => !except.Contains(task.Id))
             .OrderByDescending(task => byHand.Contains(task.Kind) || (task.Data != null && EF.Functions.JsonContains(task.Data, StartedByPersonData) && !EF.Functions.JsonExists(task.Data, ScheduleIdKey)))
+            .ThenBy(task => task.Priority == null)
+            .ThenBy(task => task.Priority)
             .ThenByDescending(task => task.Pbi != null && task.Pbi.IterationPath != null && sprints.Contains(task.Pbi.IterationPath))
             .ThenBy(task => task.Pbi == null || task.Pbi.BacklogPriority == null)
             .ThenBy(task => task.Pbi!.BacklogPriority)

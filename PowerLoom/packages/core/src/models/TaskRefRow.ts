@@ -3,6 +3,7 @@ export interface TaskRefRow {
   id: string;
   kind: string;
   status: string;
+  priority: number | null;
   title: string;
   pbiId: number | null;
   parentId: string | null;

@@ -82,7 +82,7 @@ describe("the built-ins a user action may invoke", () => {
   });
 
   it("refuses what an item, task, PBI, review, flow or run id addresses, saying why", () => {
-    for (const name of ["item.close", "task.get", "pbi.read", "review.get", "flow.run", "run.events", "ref.read", "schedule.tick"]) {
+    for (const name of ["item.close", "task.get", "task.setPriority", "pbi.read", "review.get", "flow.run", "run.events", "ref.read", "schedule.tick"]) {
       assert.match(refusalOf(name), new RegExp(`can't run "${name.replace(".", "\\.")}": it is addressed by .*another vault's`), name);
     }
   });

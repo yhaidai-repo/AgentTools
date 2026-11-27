@@ -39,6 +39,11 @@ export function taskWorkPort(powerloom: PowerLoomClient): TaskWorkPort {
 
       return data ? { ok: true, value: data.id } : powerloomFailure(error, response);
     },
+    async setTaskPriority(itemId, priority) {
+      const { data, error, response } = await powerloom.PUT("/api/tasks/{id}/priority", { params: { path: { id: itemId } }, body: { priority } });
+
+      return data ? { ok: true, value: data.id } : powerloomFailure(error, response);
+    },
     async removeTaskDependency(adoId, itemId, dependencyId) {
       const { data, error, response } = await powerloom.DELETE("/api/tasks/{id}/dependencies/{dependencyId}", { params: { path: { id: itemId, dependencyId } }, body: { adoId } });
 

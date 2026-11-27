@@ -236,6 +236,7 @@ export const localItem = pgTable("local_item", {
   handedOnAt: ts("handed_on_at"), // when the worker created the next agent's task after this one succeeded
   attempts: integer("attempts").notNull().default(0),
   startOver: boolean("start_over").notNull().default(false), // the next run starts a fresh conversation instead of continuing the last one
+  priority: smallint("priority"), // the task's own place in the dispatch order, 1 (highest) to 5
   createdByRun: bigint("created_by_run", { mode: "number" }).references((): AnyPgColumn => agentRun.id),
   vaultPath: text("vault_path"),
   vault: vaultName(), // the PBI's vault (a database trigger copies it on insert); for an item without a PBI, the vault it is about
@@ -248,6 +249,7 @@ export const localItem = pgTable("local_item", {
   index("local_item_flow_execution_idx").on(t.flowExecutionId).where(sql`${t.flowExecutionId} IS NOT NULL`),
   // App-generated items are unique per subject (data.key); see core itemKeys.
   uniqueIndex("local_item_pbi_key_uq").on(t.pbiId, sql`(${t.data}->>'key')`).where(sql`${t.data}->>'key' IS NOT NULL`),
+  check("local_item_priority_ck", sql`${t.priority} between 1 and 5`),
 ]);
 
 // One hand-off from an agent's task to the next agent or a person (user decision 2026-10-28): the item it created, what it

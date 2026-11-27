@@ -6,6 +6,8 @@ export interface ItemActions {
   close: FormAction;
   /** Edit an agent task's title and description. */
   edit: FormAction;
+  /** Set or clear an agent task's priority. */
+  setPriority: FormAction;
   /** Save a test task's own notes. */
   saveNotes: FormAction;
   /** Attach files to an agent task that is still to do. */

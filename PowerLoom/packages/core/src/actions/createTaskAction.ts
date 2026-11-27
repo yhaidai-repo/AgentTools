@@ -8,6 +8,7 @@ import type { RunModelEffort } from "../models/RunModelEffort";
 import { vaultInput } from "./inputs";
 import { mapOutcome } from "./mapOutcome";
 import { taskFields } from "./taskFields";
+import { taskPriority } from "./taskPriority";
 
 interface CreateTaskInput {
   vault: string;
@@ -21,6 +22,7 @@ interface CreateTaskInput {
   model: string | null;
   effort: RunModelEffort | null;
   pcCheckout: string | null;
+  priority: number | null;
   cron: string | null;
   enabled: boolean;
   flowId: string | null;
@@ -44,6 +46,7 @@ export const createTaskAction: Action<CreateTaskInput, CreatedTaskOrSchedule> = 
     model: z.string().trim().min(1).nullable().default(null).describe("Optional, a task now only: the model its runs use instead of the agent's own, one of the catalog's (Claude or Codex, any agent). Leave it out to use the agent's model"),
     effort: z.enum(RUN_MODEL_EFFORTS).nullable().default(null).describe("Optional, with model: low, medium, high, xhigh or max; left out, the agent's own effort only when the model is the agent's own, else the SDK's default"),
     pcCheckout: z.string().trim().min(1).nullable().default(null).describe("Optional, a task now only: the Windows path of a checkout on this PC under the repos folder (a main checkout or a git worktree, e.g. D:\\Projects\\Repo\\.claude\\worktrees\\branch), whose branch and uncommitted edits Better Review and Autotest read read-only when the agent's Config ticks \"Read PC checkouts\". Never invent it: ask the user. Leave it out otherwise"),
+    priority: taskPriority.nullable().default(null).describe("Optional, a task now only: 1 (highest) to 5; agents start tasks with a priority before tasks without one. Never invent it. Leave it out for none"),
     cron: z.string().trim().min(1).nullable().default(null).describe("Optional cron, e.g. 0 7 * * 1: a schedule instead of one task now"),
     enabled: z.boolean().default(true).describe("A schedule's switch (off: only schedule_tick creates its task)"),
     flowId: z.string().trim().min(1).nullable().default(null).describe("A task now only: the flow started for it next (flow_run with its id); the task goes to that flow's first agent and waits, blocked, until the flow starts"),
@@ -61,6 +64,10 @@ export const createTaskAction: Action<CreateTaskInput, CreatedTaskOrSchedule> = 
 
     if (input.cron !== null && input.pcCheckout !== null) {
       return { ok: false, error: "A PC checkout belongs to a task created now; a schedule's tasks name none." } as const;
+    }
+
+    if (input.cron !== null && input.priority !== null) {
+      return { ok: false, error: "A priority belongs to a task created now; a schedule's tasks take none yet." } as const;
     }
 
     const problem = modelProblem(input);
@@ -84,7 +91,7 @@ function modelProblem(input: CreateTaskInput): string | null {
 }
 
 async function createTask(context: ActionContext, input: CreateTaskInput) {
-  const created = await context.powerloom.createTask({ vault: input.vault, type: input.type, title: input.title, description: input.description, pbi: input.pbi, repos: input.repos, runConfig: input.runConfig, model: input.model, effort: input.effort, pcCheckout: input.pcCheckout, flowId: input.flowId }, context.actor);
+  const created = await context.powerloom.createTask({ vault: input.vault, type: input.type, title: input.title, description: input.description, pbi: input.pbi, repos: input.repos, runConfig: input.runConfig, model: input.model, effort: input.effort, pcCheckout: input.pcCheckout, flowId: input.flowId, priority: input.priority }, context.actor);
 
   return mapOutcome(created, (task): CreatedTaskOrSchedule => ({ taskId: task.id, pbiId: task.pbiId, scheduleId: null, message: `${task.id} created; an agent taking ${input.type} tasks picks it up.` }));
 }

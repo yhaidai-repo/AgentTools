@@ -108,6 +108,18 @@ public sealed class OpenAgentTasksPagingTests(PowerLoomHost host) : IAsyncLifeti
         Assert.Equal([$"{Prefix}schedule", $"{Prefix}agent", $"{Prefix}legacy-schedule"], await ListAsync([.. firstPage, .. secondPage], take: 10));
     }
 
+    [Fact]
+    public async Task A_task_with_its_own_priority_starts_before_those_without_one_and_a_person_started_task_still_first()
+    {
+        await SeedAgentAsync();
+        await SeedTasksAsync([Task($"{Prefix}none-old", minutesOld: 500), Task($"{Prefix}low", minutesOld: 400, priority: 5), Task($"{Prefix}high-new", minutesOld: 100, priority: 1), Task($"{Prefix}high-old", minutesOld: 200, priority: 1), Task($"{Prefix}none-new", minutesOld: 50), Task($"{Prefix}user-none", minutesOld: 300, createdBy: "user"), Task($"{Prefix}user-prio", minutesOld: 10, createdBy: "user", priority: 3)]);
+
+        var firstPage = await ListAsync([], take: 3);
+
+        Assert.Equal([$"{Prefix}user-prio", $"{Prefix}user-none", $"{Prefix}high-old"], firstPage);
+        Assert.Equal([$"{Prefix}high-new", $"{Prefix}low", $"{Prefix}none-old", $"{Prefix}none-new"], await ListAsync(firstPage, take: 10));
+    }
+
     // Start on a fix task (a person's start of one named task) runs it and nothing else of the agent: the research tasks stay open though
     // they are older and valid. A task the agent doesn't take (done, or someone else's) starts nothing.
     [Fact]
@@ -151,9 +163,10 @@ public sealed class OpenAgentTasksPagingTests(PowerLoomHost host) : IAsyncLifeti
         return tasks.Select(task => task.Id).ToList();
     }
 
-    private static LocalItem Task(string id, int minutesOld, bool needsWeb = false, ItemStatus status = ItemStatus.Open, string kind = ItemKinds.Research, string? createdBy = null, int? scheduleId = null) => new()
+    private static LocalItem Task(string id, int minutesOld, bool needsWeb = false, ItemStatus status = ItemStatus.Open, string kind = ItemKinds.Research, string? createdBy = null, int? scheduleId = null, short? priority = null) => new()
     {
         Id = id,
+        Priority = priority,
         Kind = kind,
         Vault = PowerLoomHost.Vault,
         Title = id,

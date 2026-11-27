@@ -1136,6 +1136,10 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("pbi_id");
 
+                    b.Property<short?>("Priority")
+                        .HasColumnType("smallint")
+                        .HasColumnName("priority");
+
                     b.Property<string>("Resolution")
                         .HasColumnType("text")
                         .HasColumnName("resolution");
@@ -1180,7 +1184,10 @@ namespace PowerLoom.Persistence.Migrations
 
                     b.HasIndex(new[] { "PbiId", "Status" }, "local_item_pbi_status_idx");
 
-                    b.ToTable("local_item", (string)null);
+                    b.ToTable("local_item", null, t =>
+                        {
+                            t.HasCheckConstraint("local_item_priority_ck", "priority >= 1 AND priority <= 5");
+                        });
                 });
 
             modelBuilder.Entity("PowerLoom.Persistence.Entities.LogEntry", b =>

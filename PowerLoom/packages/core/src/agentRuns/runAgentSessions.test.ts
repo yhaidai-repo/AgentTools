@@ -21,7 +21,7 @@ const REFUNDS_ANSWER = ["Refunds differ", "", "They keep 60 days."].join("\n");
 
 async function seed(pool: Pool): Promise<void> {
   await pool.query("create table work_item(ado_id integer primary key, vault text not null)");
-  await pool.query("create table local_item(id text primary key, vault text not null)");
+  await pool.query("create table local_item(id text primary key, priority smallint, vault text not null)");
   await pool.query("create table agent_run(id bigint primary key, stage text not null, pbi_id integer, item_id text, parent_run_id bigint references agent_run(id) on delete cascade, continues_run_id bigint, outcome text not null default 'running', error text, input text)");
   await pool.query("create table run_result(id serial primary key, run_id bigint unique, status text not null, body text not null)");
   await pool.query("insert into work_item(ado_id, vault) values (5, 'alpha')");

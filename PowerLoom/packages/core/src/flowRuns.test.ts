@@ -18,7 +18,7 @@ it("reads the runs of an execution's tasks with the result each wrote, the resul
 
   try {
     await admin.query(`create schema ${namespace}`);
-    await pool.query("create table local_item(id text primary key, pbi_id integer, kind text not null, title text not null, body text, flow_execution_id text, data jsonb, created_at timestamptz not null default now())");
+    await pool.query("create table local_item(id text primary key, priority smallint, pbi_id integer, kind text not null, title text not null, body text, flow_execution_id text, data jsonb, created_at timestamptz not null default now())");
     await pool.query("create table agent_run(id bigserial primary key, stage text not null, item_id text, outcome text not null, error text, started_at timestamptz not null default now(), ended_at timestamptz, outputs jsonb)");
     await pool.query("create table task_estimate(id serial primary key, task_id text not null, human_hours numeric not null, agent_hours numeric, user_hours numeric, created_at timestamptz not null default now())");
     await pool.query("create table pbi_estimate(id serial primary key, pbi_id integer not null, human_hours numeric not null, agent_hours numeric, user_hours numeric, created_at timestamptz not null default now())");

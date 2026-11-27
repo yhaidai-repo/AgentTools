@@ -22,7 +22,7 @@ it("walks tasks up and down without looping on a parent cycle, the start never i
 
   try {
     await admin.query(`create schema ${namespace}`);
-    await pool.query("create table local_item(id text primary key, parent_id text)");
+    await pool.query("create table local_item(id text primary key, priority smallint, parent_id text)");
     await pool.query(`insert into local_item(id, parent_id) values
       ('TT-001', null), ('TT-002', 'TT-001'), ('TT-003', 'TT-002'),
       ('LT-001', 'LT-002'), ('LT-002', 'LT-001'), ('LT-003', 'LT-001'), ('LT-009', 'LT-009')`);
