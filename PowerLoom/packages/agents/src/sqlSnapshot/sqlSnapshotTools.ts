@@ -3,7 +3,7 @@ import type { ToolDefinition } from "@agenttools/runtime";
 import { exportSnapshot, generateSchemaScripts, planReport, planSnapshot, schemaFingerprint, SnapshotSource, snapshotFiles, type SnapshotManifest } from "@powerloom/sql";
 import { z } from "zod";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import type { OutsideToolResult } from "../models/OutsideToolResult";
 import { defineOutsideTool } from "../outsideAccess";
 import { SQL_LOCAL_ADMIN_INTEGRATION } from "../sqlLocal/sqlLocalIntegration";

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { AdoRequestError, TESTED_BY_RELATION, type AdoClient } from "@powerloom/ado";
 import type { DataAccessLog } from "../DataAccessLog";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { DataAccessEntry } from "../models/DataAccessEntry";
+import type { DataAccessEntry } from "@powerloom/core";
 import { fetchTestCases } from "./fetchTestCases";
 import { stepsMarkdown } from "./testCaseMarkdown";
 import { testCaseTools } from "./testCaseTools";

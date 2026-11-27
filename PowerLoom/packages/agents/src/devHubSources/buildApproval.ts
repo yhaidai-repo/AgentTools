@@ -1,7 +1,6 @@
-import { isApproval, reviewAnswers } from "@powerloom/core";
+import { isApproval, reviewAnswers, type OutsideResource } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import type { OutsideResource } from "../models/OutsideResource";
 
 export const APPROVE_BUILD = "Approve";
 export const REFUSE_BUILD = "Don't build";

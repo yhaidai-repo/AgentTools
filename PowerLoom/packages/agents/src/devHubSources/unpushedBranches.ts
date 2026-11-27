@@ -1,7 +1,7 @@
 import { localItem } from "@powerloom/db";
 import { eq } from "drizzle-orm";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import type { RepoSource } from "../models/RepoSource";
 import { agentRepos, pbiRepoSources, type CatalogRepoRef } from "../repos/agentRepos";
 import { pbiBaseBranch } from "../work/pbiBaseBranch";

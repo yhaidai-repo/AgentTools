@@ -7,7 +7,7 @@ import type { AgentDefinition } from "@agenttools/config";
 import type { CommandResult, SandboxClient } from "@powerloom/sandbox";
 import type { DataAccessLog } from "../DataAccessLog";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { DataAccessEntry } from "../models/DataAccessEntry";
+import type { DataAccessEntry } from "@powerloom/core";
 import type { RepoAccess } from "../models/RepoAccess";
 import type { RunBuildLog } from "./models/RunBuildLog";
 import type { RunShellRouteSlot } from "./models/RunShellRouteSlot";

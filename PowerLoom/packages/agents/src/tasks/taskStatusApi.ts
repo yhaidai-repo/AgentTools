@@ -3,7 +3,7 @@ import type { EndTaskInput } from "./models/EndTaskInput";
 import type { SettleTaskInput } from "./models/SettleTaskInput";
 import type { TaskEndResult } from "./models/TaskEndResult";
 import type { AccessRequestInput } from "../models/AccessRequestInput";
-import type { AccessRequest } from "../models/AccessRequest";
+import type { AccessRequest } from "@powerloom/core";
 
 // The one way a task's status, hold, attempts and dependencies change from the runner (single write API, stage 2): PowerLoom's
 // endpoints write them with their status_history row (the runner as the actor, with the run), and a repeated call writes nothing

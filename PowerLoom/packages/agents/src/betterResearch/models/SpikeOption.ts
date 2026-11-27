@@ -1,4 +1,4 @@
-import type { Evidence } from "../../models/Evidence";
+import type { Evidence } from "@powerloom/core";
 
 // One option a spike or investigation found; the next step chooses, research doesn't.
 export interface SpikeOption {

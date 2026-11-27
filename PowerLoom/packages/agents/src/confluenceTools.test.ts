@@ -6,7 +6,7 @@ import { AGENT_DEFAULTS } from "./agentDefaults";
 import { CONFLUENCE_INTEGRATION, createConfluenceTools } from "./confluenceTools";
 import type { AgentDeps } from "./models/AgentDeps";
 import type { ConfluenceAccess } from "./models/ConfluenceAccess";
-import type { OutsideAccessContext } from "./models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 
 const OFF = "Confluence is off for work: switch it on in Configuration → Integrations.";
 const CONTEXT: OutsideAccessContext = { vault: "work", agentId: "chat", runId: null, owner: "powerloom-chat-s1", taskId: null, pbiId: null };

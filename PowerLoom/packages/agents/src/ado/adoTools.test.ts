@@ -4,7 +4,7 @@ import type { AgentDefinition } from "@agenttools/config";
 import { AdoRequestError, type AdoClient, type AdoPrThread, type AdoPullRequest } from "@powerloom/ado";
 import type { DataAccessLog } from "../DataAccessLog";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { DataAccessEntry } from "../models/DataAccessEntry";
+import type { DataAccessEntry } from "@powerloom/core";
 import { ADO_INTEGRATION, createAdoTools } from "./adoTools";
 
 const context = { vault: "work-projects", agentId: "better-research", runId: 1275, owner: "powerloom-run-1275", taskId: "GT-002", pbiId: 36973 };

@@ -3,7 +3,7 @@ import type { ToolDefinition } from "@agenttools/runtime";
 import { COPIED_FILES_DIR, type CommandResult } from "@powerloom/sandbox";
 import { z } from "zod";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import type { RepoAccess } from "../models/RepoAccess";
 import type { OutsideToolResult } from "../models/OutsideToolResult";
 import { defineOutsideTool } from "../outsideAccess";

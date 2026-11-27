@@ -10,8 +10,8 @@ import { recordContextFields, recordContextInput } from "./recordContext";
 const DECIDED_BY = "the user in a chat";
 
 // A run's call (a granted user action's) is the agent's own decision: the line names the agent and its run.
-function decidedByOf({ actor, runId }: ActionContext): string {
-  return runId ? `${actor} (RUN-${runId})` : DECIDED_BY;
+function decidedByOf({ actor, run }: ActionContext): string {
+  return run ? `${actor} (RUN-${run.runId})` : DECIDED_BY;
 }
 
 // close_record for a chat (stage 5, MCPQ-008): written at once, the way the vault review closes one.

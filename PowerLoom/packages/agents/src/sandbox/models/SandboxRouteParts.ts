@@ -1,6 +1,5 @@
 import type { ToolDefinition } from "@agenttools/runtime";
-import type { OutsideAccessContext } from "../../models/OutsideAccessContext";
-import type { OutsideAccessServices } from "../../models/OutsideAccessServices";
+import type { OutsideAccessContext, OutsideAccessServices } from "@powerloom/core";
 import type { RunSandboxHandle } from "../RunSandboxHandle";
 import type { RunBuildLog } from "./RunBuildLog";
 import type { RunSandbox } from "./RunSandbox";

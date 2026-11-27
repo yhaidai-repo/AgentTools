@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
 import type { ActionHost } from "@powerloom/actions";
-import { findAction, runAction, type ActionContext } from "@powerloom/core";
+import { findAction, runAction, type ActionContext, type ActionAgentRun } from "@powerloom/core";
 import { ContextActionHost } from "./ContextActionHost";
 import { pinnedToVault } from "./invokeLimits";
 import { loadedEcho } from "./testing/loadedEcho";
@@ -111,7 +111,7 @@ describe("a built-in a user action invokes", () => {
 
   it("is held to the same list in an agent run: an allowed write goes through, a refused one doesn't", async () => {
     const { seen, context } = writes();
-    const agent = { ...context, actor: "agent:planning", runId: "1" };
+    const agent = { ...context, actor: "agent:planning", run: { runId: 1 } as ActionAgentRun };
 
     const outcome = await invoke(agent, "register.add", RECORD);
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { AgentDefinition } from "@agenttools/config";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { DataAccessEntry } from "../models/DataAccessEntry";
+import type { DataAccessEntry } from "@powerloom/core";
 import { GitHubApiError } from "./GitHubApiError";
 import { createGitHubReadTools } from "./githubReadTools";
 

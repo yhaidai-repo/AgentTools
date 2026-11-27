@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { AgentDefinition } from "@agenttools/config";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { DataAccessEntry } from "../models/DataAccessEntry";
+import type { DataAccessEntry } from "@powerloom/core";
 import { createSqlSnapshotTools } from "./sqlSnapshotTools";
 
 const context = { vault: "demo-vault", agentId: "research", runId: 7, owner: "powerloom-run-7", taskId: "AT-1-001", pbiId: 1 };

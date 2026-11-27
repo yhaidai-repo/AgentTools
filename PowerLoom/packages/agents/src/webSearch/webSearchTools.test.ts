@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { AgentDefinition } from "@agenttools/config";
-import type { WebSearchSettings } from "@powerloom/core";
+import type { WebSearchSettings, DataAccessEntry } from "@powerloom/core";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { DataAccessEntry } from "../models/DataAccessEntry";
 import type { WebSearchAnswer } from "./models/WebSearchAnswer";
 import type { WebSearchClient } from "./models/WebSearchClient";
 import type { WebSearchRequest } from "./models/WebSearchRequest";

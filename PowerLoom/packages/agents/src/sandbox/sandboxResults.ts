@@ -1,5 +1,5 @@
 import type { SandboxAnswer } from "@powerloom/sandbox";
-import type { OutsideResource } from "../models/OutsideResource";
+import type { OutsideResource } from "@powerloom/core";
 import type { OutsideToolResult } from "../models/OutsideToolResult";
 import type { RunSandbox } from "./models/RunSandbox";
 import type { SandboxAccess } from "./models/SandboxAccess";

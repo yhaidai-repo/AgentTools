@@ -2,6 +2,7 @@ import type { RecordWorkContext } from "@powerloom/vault";
 import type { AgentConfigStore } from "@agenttools/config";
 import type { UsageStore } from "@agenttools/usage";
 import type { PowerLoomDb } from "@powerloom/db";
+import type { ActionAgentRun } from "./ActionAgentRun";
 import type { ActionSecrets } from "./ActionSecrets";
 import type { HostFolder } from "./HostFolder";
 import type { Outcome } from "./Outcome";
@@ -37,7 +38,7 @@ export interface ActionContext {
   /** Asks the person before an action that needs their yes; absent where nobody can be asked, and then it doesn't run. */
   approver?: PersonApprover;
   /** The agent run that makes the call; absent for a person and a chat. */
-  runId?: string;
+  run?: ActionAgentRun;
   /** For an endpoint that takes one, in a run only: `<runId>:<tool call id>` for a tool call, with `:<n>` added for the
    *  n-th built-in that call's user action invokes (from 0). No endpoint honours it yet. */
   idempotencyKey?: string;

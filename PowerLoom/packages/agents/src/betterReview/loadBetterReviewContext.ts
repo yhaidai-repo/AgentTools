@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { GLOBAL_CODE_RULES_PATH, backlogMountOf, buildPbiContext, codeRulesPath, readCodeRuleFiles } from "@powerloom/core";
+import { GLOBAL_CODE_RULES_PATH, backlogMountOf, buildPbiContext, codeRulesPath, readCodeRuleFiles, type OutsideAccessContext } from "@powerloom/core";
 import { codeReview, localItem, workItem, type PowerLoomDb, type pullRequest } from "@powerloom/db";
 import type { RepoRef } from "@agenttools/runtime";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -10,7 +10,6 @@ import { withoutSystemComments } from "../ado/pullRequestMarkdown";
 import { loadReviewContext } from "../review/loadReviewContext";
 import { GITHUB_ORIGIN, LOCAL_REPO_ORIGIN, RUNNER_ORIGIN } from "../review/localRepoHead";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 import type { TaskContext } from "../models/TaskContext";
 import type { BetterReviewContext } from "./models/BetterReviewContext";
 import type { OtherReviews } from "./models/OtherReviews";

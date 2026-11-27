@@ -1,8 +1,5 @@
-import { decisionForm, renderHumanTaskBody, type HumanTaskData } from "@powerloom/core";
+import { decisionForm, renderHumanTaskBody, type HumanTaskData, type AccessRequest, type OutsideAccessContext, type OutsideResource } from "@powerloom/core";
 import { requestAccessVia } from "./tasks/taskStatusApi";
-import type { AccessRequest } from "./models/AccessRequest";
-import type { OutsideAccessContext } from "./models/OutsideAccessContext";
-import type { OutsideResource } from "./models/OutsideResource";
 
 type ItemData = { accessRequest?: { kind: string; resource: string; agentTaskId: string | null } };
 

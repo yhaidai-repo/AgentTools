@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import type { AgentDefinition } from "@agenttools/config";
 import type { SqlAnswer, SqlReader } from "@powerloom/sql";
 import type { AgentDeps } from "./models/AgentDeps";
-import type { DataAccessEntry } from "./models/DataAccessEntry";
+import type { DataAccessEntry } from "@powerloom/core";
 import { createSqlTools } from "./sqlTools";
 
 const context = { vault: "work-projects", agentId: "research", runId: 42, owner: "powerloom-run-42", taskId: "AT-1-001", pbiId: 1 };

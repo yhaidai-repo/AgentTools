@@ -3,7 +3,7 @@ import { FIELD, type AdoClient } from "@powerloom/ado";
 import { z } from "zod";
 import type { AdoAccess } from "../models/AdoAccess";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import type { OutsideToolResult } from "../models/OutsideToolResult";
 import { defineOutsideTool } from "../outsideAccess";
 import { WORK_ITEMS, adoFailure, adoResource, limitedResult } from "./adoToolResults";

@@ -1,6 +1,6 @@
 import type { AgentEvent } from "@agenttools/runtime";
 import type { DataAccessLog } from "./DataAccessLog";
-import type { OutsideAccessContext } from "./models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import { isOutsideTool } from "./outsideAccess";
 import { scrubSecrets } from "./secrets/secretPatterns";
 import { classifyToolCall } from "./toolKinds";

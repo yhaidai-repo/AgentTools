@@ -4,7 +4,7 @@ import type { AgentDefinition } from "@agenttools/config";
 import type { SqlAnswer, SqlExecuteAnswer, SqlReader, SqlWriter } from "@powerloom/sql";
 import { createLocalSqlTools } from "./localSqlTools";
 import type { AgentDeps } from "./models/AgentDeps";
-import type { DataAccessEntry } from "./models/DataAccessEntry";
+import type { DataAccessEntry } from "@powerloom/core";
 import { sqlGroups } from "./sqlGroups";
 import { createSqlTools } from "./sqlTools";
 

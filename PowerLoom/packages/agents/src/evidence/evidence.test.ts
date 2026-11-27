@@ -100,3 +100,16 @@ describe("evidenceProblems", () => {
     assert.deepEqual(problems, []);
   });
 });
+
+describe("a recorded read in a continued run", () => {
+  it("then lets a tool restore what it keeps itself, after the read is back", () => {
+    const restored: unknown[] = [];
+    const log = new ReadLog("Task");
+    const reader = defineTool({ name: "read_file", description: "test", input: {}, handler: async () => ({ text: "1: x" }), restore: (input, output) => void restored.push([input, output, log.find("S1") !== undefined]) });
+    const [tool] = recordReads([reader], log);
+
+    tool.restore!({ path: "a" }, "1: x\n\n[source S1]");
+
+    assert.deepEqual(restored, [[{ path: "a" }, "1: x\n\n[source S1]", true]]);
+  });
+});

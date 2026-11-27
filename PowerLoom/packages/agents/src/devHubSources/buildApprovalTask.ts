@@ -1,6 +1,5 @@
-import { decisionForm, renderHumanTaskBody, type HumanTaskData } from "@powerloom/core";
+import { decisionForm, renderHumanTaskBody, type HumanTaskData, type OutsideAccessContext } from "@powerloom/core";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
 import { requestAccessVia } from "../tasks/taskStatusApi";
 import { APPROVE_BUILD, REFUSE_BUILD, buildResource } from "./buildApproval";
 import type { BuildApprovalSubject } from "./models/BuildApprovalSubject";

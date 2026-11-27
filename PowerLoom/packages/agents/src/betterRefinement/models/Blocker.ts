@@ -1,4 +1,4 @@
-import type { Evidence } from "../../models/Evidence";
+import type { Evidence } from "@powerloom/core";
 
 // What stops development, and the task that resolves it (an item id; `new:<n>` until the run's commit).
 export interface Blocker {

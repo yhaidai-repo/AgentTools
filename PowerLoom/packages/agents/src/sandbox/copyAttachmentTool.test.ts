@@ -6,7 +6,7 @@ import type { CommandRequest, CopiedFile, OpenSandboxRequest, SandboxClient } fr
 import { MAX_COPIED_FILE_BYTES } from "@powerloom/sandbox";
 import type { DataAccessLog } from "../DataAccessLog";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { DataAccessEntry } from "../models/DataAccessEntry";
+import type { DataAccessEntry } from "@powerloom/core";
 import type { RepoAccess } from "../models/RepoAccess";
 import type { AttachedFile, AttachmentFetch, AttachmentSource } from "./models/AttachmentSource";
 import type { RunWorktreeSlot } from "./models/RunWorktreeSlot";

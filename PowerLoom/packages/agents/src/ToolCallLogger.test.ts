@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import type { AgentEvent } from "@agenttools/runtime";
 import { z } from "zod";
 import type { DataAccessLog } from "./DataAccessLog";
-import type { DataAccessEntry } from "./models/DataAccessEntry";
+import type { DataAccessEntry } from "@powerloom/core";
 import { defineOutsideTool } from "./outsideAccess";
 import { ToolCallLogger } from "./ToolCallLogger";
 

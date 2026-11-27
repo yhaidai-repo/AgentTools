@@ -31,7 +31,8 @@ export function userActionOf(vault: string, { manifest, inputSchema, script, bui
         return { ok: false, error: refusal };
       }
 
-      const call = { input: callInput, context: { actor: context.actor, vault, runId: context.runId ?? null } };
+      const runId = context.run ? String(context.run.runId) : null;
+      const call = { input: callInput, context: { actor: context.actor, vault, runId } };
       const { outcome } = await processOf(new ContextActionHost(context)).run(script, call, { onStarted: () => onStarted(context) });
 
       return outcome;

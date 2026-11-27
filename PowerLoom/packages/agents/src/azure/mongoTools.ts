@@ -3,7 +3,7 @@ import type { ToolDefinition } from "@agenttools/runtime";
 import type { MongoAnswer, MongoReader } from "@powerloom/mongo";
 import { z } from "zod";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import type { OutsideToolResult } from "../models/OutsideToolResult";
 import { defineOutsideTool } from "../outsideAccess";
 import { mongoAccountsOf } from "./mongoAccounts";

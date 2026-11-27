@@ -1,10 +1,8 @@
 import type { DataAccessOutcome } from "@powerloom/db";
 import { defineTool, type ToolAnnotations, type ToolCallContext, type ToolDefinition } from "@agenttools/runtime";
 import type { z } from "zod";
-import type { OutsideAccessServices } from "./models/OutsideAccessServices";
-import type { OutsideAccessContext } from "./models/OutsideAccessContext";
+import type { OutsideAccessServices, OutsideAccessContext, OutsideResource } from "@powerloom/core";
 import type { OutsideCall } from "./models/OutsideCall";
-import type { OutsideResource } from "./models/OutsideResource";
 import type { OutsideToolResult } from "./models/OutsideToolResult";
 
 // A thrown error's text in the log, cut short.

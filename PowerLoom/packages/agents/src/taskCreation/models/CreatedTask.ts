@@ -1,5 +1,4 @@
-import type { ActionApprovalMark, AnswerForm, HumanTaskStep, RunModel, WorkerApprovalMark } from "@powerloom/core";
-import type { Evidence } from "../../models/Evidence";
+import type { ActionApprovalMark, AnswerForm, HumanTaskStep, RunModel, WorkerApprovalMark, Evidence } from "@powerloom/core";
 import type { HandoffDraft } from "./HandoffDraft";
 import type { TaskEffort } from "./TaskEffort";
 

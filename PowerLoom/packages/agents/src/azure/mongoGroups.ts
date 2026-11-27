@@ -1,6 +1,6 @@
 import type { AgentDefinition } from "@agenttools/config";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import { LOCAL_MONGO_INTEGRATION } from "../localMongo/localMongoIntegration";
 import type { ToolGroup } from "../toolset/models/ToolGroup";
 import { grantSource, READ_AZURE_SOURCE } from "../toolset/toolSources";

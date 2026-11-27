@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { z } from "zod";
 import type { PowerLoomDb } from "@powerloom/db";
 import { DataAccessLog } from "./DataAccessLog";
-import type { DataAccessEntry } from "./models/DataAccessEntry";
+import type { DataAccessEntry } from "@powerloom/core";
 import { defineOutsideTool, outcomeOf } from "./outsideAccess";
 
 const context = { vault: "work-projects", agentId: "research", runId: 42, owner: "powerloom-run-42", taskId: "AT-1-001", pbiId: 1 };

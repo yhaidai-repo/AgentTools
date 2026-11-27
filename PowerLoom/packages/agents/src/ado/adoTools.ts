@@ -1,7 +1,7 @@
 import type { AgentDefinition } from "@agenttools/config";
 import type { ToolDefinition } from "@agenttools/runtime";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import { testCaseTools } from "../testCases/testCaseTools";
 import { pullRequestTools } from "./pullRequestTools";
 import { workItemTools } from "./workItemTools";

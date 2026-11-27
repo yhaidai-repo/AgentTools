@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { AgentDefinition } from "@agenttools/config";
-import type { LocalMongoConnectionSettings } from "@powerloom/core";
+import type { LocalMongoConnectionSettings, DataAccessEntry } from "@powerloom/core";
 import { LocalMongoHostGate, MongoWriter, type MongoOperation, type MongoWriteAnswer } from "@powerloom/mongo";
 import type { DataAccessLog } from "../DataAccessLog";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { DataAccessEntry } from "../models/DataAccessEntry";
 import { LOCAL_MONGO_INTEGRATION } from "./localMongoIntegration";
 import { createLocalMongoWriteTools } from "./localMongoWriteTool";
 

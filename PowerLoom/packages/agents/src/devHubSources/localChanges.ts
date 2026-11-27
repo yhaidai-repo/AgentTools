@@ -2,7 +2,7 @@ import type { ResolvedRef } from "@agenttools/runtime";
 import { localItem } from "@powerloom/db";
 import { eq } from "drizzle-orm";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "../models/OutsideAccessContext";
+import type { OutsideAccessContext } from "@powerloom/core";
 import { readBranchSource } from "../pcCheckouts/branchSource";
 import type { BranchSource } from "../pcCheckouts/models/BranchSource";
 import { taskPcCheckout } from "../pcCheckouts/taskPcCheckout";

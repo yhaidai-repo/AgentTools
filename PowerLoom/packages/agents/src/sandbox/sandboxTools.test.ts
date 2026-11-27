@@ -7,7 +7,7 @@ import type { AgentDefinition } from "@agenttools/config";
 import type { SandboxClient } from "@powerloom/sandbox";
 import type { DataAccessLog } from "../DataAccessLog";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { DataAccessEntry } from "../models/DataAccessEntry";
+import type { DataAccessEntry } from "@powerloom/core";
 import type { RepoAccess } from "../models/RepoAccess";
 import type { RunWorktree } from "./models/RunWorktree";
 import type { RunWorktreeSlot } from "./models/RunWorktreeSlot";

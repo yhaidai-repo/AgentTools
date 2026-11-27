@@ -1,7 +1,7 @@
 import type { localItem, workItem } from "@powerloom/db";
 import type { AgentDeps } from "../models/AgentDeps";
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
-import type { RunStep } from "../outputs/models/RunStep";
+import type { RunStep } from "@powerloom/core";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { TestReport } from "./models/TestReport";
 import { renderTestReport, resolveNewIds } from "./renderTestReport";

@@ -1,7 +1,7 @@
 import type { ToolAnnotations, ToolDefinition } from "@agenttools/runtime";
 import type { z } from "zod";
 import { fallbackHostOf } from "./instanceHost";
-import type { OutsideResource } from "../models/OutsideResource";
+import type { OutsideResource } from "@powerloom/core";
 import type { OutsideToolResult } from "../models/OutsideToolResult";
 import { defineOutsideTool } from "../outsideAccess";
 import type { SqlLocalEnvironment } from "./models/SqlLocalEnvironment";
