@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { CreatedTask } from "./models/CreatedTask";
 import type { TaskCommitContext } from "./models/TaskCommitContext";
 
-/** The model fields create_task and hand_off share: a coordinator sets the child's model by the work's complexity, or leaves them out to inherit. */
+/** The model fields task_create and hand_off share: a coordinator sets the child's model by the work's complexity, or leaves them out to inherit. */
 export const runModelInput = {
   model: z.string().nullable().default(null).describe("The child's model, one of the catalog's ids, picked from how complex its work is (a cheaper model for simple, mechanical work, the strongest for hard work), as your skill or prompt says. Leave it out (null) to inherit; your choice stays with this child"),
   model_effort: runModelSchema.shape.effort.nullable().default(null).describe("With model: the child's reasoning effort; leave it out for the default"),

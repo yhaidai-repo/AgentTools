@@ -63,7 +63,7 @@ Nothing is deployed. The compose image was never rebuilt from these branches and
   incoming edges, and nothing else. A node's calls (its outgoing required and optional edges) are the run parameter of its
   tasks: `data.runConfig.createTasks` lists them (and the kinds it may hand back to) and replaces the agent's `canAssign`
   (a task without a run config still uses `canAssign`); `mustHandOff` lists the required ones, which the agent must hand
-  off to itself (`hand_off`, `intent continue`). A hand-off (or `create_task`) to a kind the creating node calls creates
+  off to itself (`hand_off`, `intent continue`). A hand-off (or `task_create`) to a kind the creating node calls creates
   that node's task (key `<FX>:<node>`, pinned `agent:<id>`, run config of the node, waiting for the sender and for the
   node's other required predecessors), or, when the node already has an open task, joins it with another `handoff` row
   and dependency, so a node waits for all its predecessors (`packages/agents` `commitCreatedTasks`, `flowCalls`). A run
@@ -94,7 +94,7 @@ Nothing is deployed. The compose image was never rebuilt from these branches and
   out inside it). A **round** is one pass through the loop; `max` is the passes in total (max 3: the loop runs at most 3 times, so 2 hand-backs; the third is refused). Round 1 keeps
   today's key `<FX>:<node>`; round n of a loop node is the task `<FX>:<node>:r<n>`, with `data.flowRound = n` (a task a loop
   node's agent creates inherits it, a human task or question too). The call that closes the loop makes round n+1 (`callRound`); past
-  `max` the `hand_off` / `create_task` tools answer with that error (`loopRefusalOf`, also for a helper task the decider created, and for
+  `max` the `hand_off` / `task_create` tools answer with that error (`loopRefusalOf`, also for a helper task the decider created, and for
   a hand-back and a hand-on out of the loop in one run: the second is refused) and `placementOf` throws it again at commit,
   writing nothing. A re-run of a done execution may name a loop's deciding step only (the loop resumes there). The task that stands for a node is its latest round's (`FlowExecutionTasks.ByNode`), so
   Settle, steps and re-run work on the current round. In the last round the decider's run config loses the entry's kind and says

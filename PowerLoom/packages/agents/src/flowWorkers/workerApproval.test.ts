@@ -7,7 +7,7 @@ import type { DuplicateGuard } from "../DuplicateGuard";
 import { ReadLog } from "../evidence/ReadLog";
 import { createHandOffTool } from "../handoff/handOffTool";
 import { createdTaskOutputs } from "../taskCreation/commitCreatedTasks";
-import { createTaskTool } from "../taskCreation/createTaskTool";
+import { taskCreateToolOf } from "../testing/taskCreateToolOf";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import { agentOf, approvalRow, coordinatorContext, flowTaskOf, orchestrated, orchestratedDb } from "./fakeOrchestratedFlow";
 import { fakeOutputsApi } from "./fakeOutputsApi";
@@ -29,7 +29,7 @@ function inputFor(assignee: string, title: string) {
   };
 }
 
-// The Coordinator's create_task and hand_off in one run of its flow task, bound as the toolset binds them: the task types are the
+// The Coordinator's task_create and hand_off in one run of its flow task, bound as the toolset binds them: the task types are the
 // ones its edges give (its own Config creates none).
 async function taskRun(edges: Record<string, unknown>[], approval: "ask" | "auto" = "auto", approvals: Record<string, unknown>[] = []) {
   const definition = orchestrated(edges, approval) as unknown as FlowDefinition;
@@ -38,7 +38,7 @@ async function taskRun(edges: Record<string, unknown>[], approval: "ask" | "auto
   const assignable = assignableTypes(runConfigOf({ runConfig }), agentOf("coordinator").canAssign);
   const tasks: CreatedTask[] = [];
   const readLog = new ReadLog(FIRST_MESSAGE);
-  const create = createTaskTool(assignable, tasks, NO_DUPLICATES, readLog, LIMITS, undefined, flow);
+  const create = taskCreateToolOf(assignable, tasks, NO_DUPLICATES, readLog, LIMITS, undefined, flow);
   const handOff = createHandOffTool(assignable, tasks, NO_DUPLICATES, readLog, LIMITS, undefined, flow);
 
   return { flow, tasks, assignable, create: (input: object) => create.handler(input as never), handOff: (input: object) => handOff.handler(input as never) };
@@ -54,7 +54,7 @@ describe("task-mode workers of an orchestrated flow", () => {
     assert.deepEqual(run.assignable, ["planner"]);
     assert.equal(created.isError, undefined);
     assert.equal(live.isError, true);
-    assert.match(live.text, /isn't a task type this run may create/);
+    assert.match(live.text, /^assignee: .*"planner"/);
     assert.deepEqual(run.tasks.map((task) => task.assignee), ["planner"]);
   });
 
@@ -66,7 +66,7 @@ describe("task-mode workers of an orchestrated flow", () => {
     assert.deepEqual([options.maxTasksPerRun, options.maxTasksPerPbi], [5, 15]);
   });
 
-  it("stops at the edges' calls in one run, create_task and hand_off together", async () => {
+  it("stops at the edges' calls in one run, task_create and hand_off together", async () => {
     const run = await taskRun([{ to: "plan", mode: "task", maxCalls: 2 }]);
 
     await run.create(inputFor("planner", "Plan the fix"));

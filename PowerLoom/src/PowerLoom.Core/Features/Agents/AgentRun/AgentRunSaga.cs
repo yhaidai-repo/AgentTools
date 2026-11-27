@@ -99,7 +99,7 @@ public sealed class AgentRunSaga : Saga
 
     public async Task<OutgoingMessages> Handle(AgentRunCompleted message, PowerLoomDbContext db, IMessageBus bus, FlowAdvancer flows, AgentConfigReader agents, ILogger<AgentRunSaga> logger, CancellationToken cancellation)
     {
-        // No hand-on: agents create the next tasks themselves (create_task; user decision 2026-10-13). A task of a flow
+        // No hand-on: agents create the next tasks themselves (task_create; user decision 2026-10-13). A task of a flow
         // execution is the exception: the flow engine creates what the flow says follows it (PowerLoom Flow phase 2).
         logger.LogInformation("run {Task}: {Agent} ended with {Outcome}{Error}", Id, AgentId, message.Outcome, message.Error is null ? "" : $" ({message.Error})");
         await PbiChanges.PublishItemAsync(db, bus, PbiId, Id, Actor, cancellation);

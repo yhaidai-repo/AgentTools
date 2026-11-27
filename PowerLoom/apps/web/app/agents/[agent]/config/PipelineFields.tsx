@@ -19,7 +19,7 @@ export function PipelineFields({ agent, blockerKinds, taskTypes, startable }: { 
         <input name="newTaskType" pattern="[a-z][a-z0-9-]*" placeholder="A new type of its own, e.g. security-review" aria-label="New task type" />
       </div>
       <div className="field">
-        <span>Can create tasks of type<small>gives it create_task, so it decides what comes next; you can always get one</small></span>
+        <span>Can create tasks of type<small>gives it task_create, so it decides what comes next; you can always get one</small></span>
         <TypeChips name="canAssign" types={taskTypes.creatable} checked={agent.canAssign} />
       </div>
       {startable.length > 0 && <AgentSessionsField agent={agent} startable={startable} />}

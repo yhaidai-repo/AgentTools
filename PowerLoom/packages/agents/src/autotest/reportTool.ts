@@ -44,7 +44,7 @@ const INPUT = {
     bug: z.string().optional().describe("For a failed case: the id bug_report answered with, or an existing bug id. For a case that retests a PBI bug: that bug's 'PBI-<id>', whatever the verdict (pass = fixed)"),
   })).default([]).describe("One entry per case you ran or could not run; empty while nothing ran yet"),
   ado_edits: z.array(z.string()).default([]).describe("Azure DevOps test cases to update by hand, one line each with the decision it follows; never a task"),
-  next_reason: z.string().min(1).describe("Why the tasks you created with create_task are needed, or why no next step is"),
+  next_reason: z.string().min(1).describe("Why the tasks you created with task_create are needed, or why no next step is"),
 };
 
 // The Autotest agent's report. Each call replaces the previous one, so the agent writes early and refines it.

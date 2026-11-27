@@ -68,7 +68,7 @@ export function classifyToolCall(name: string, input: unknown): OutsideResource 
 
 // PowerLoom's own tools write or read its database (write_*, create_*, record_*, …); anything unknown is `other`.
 function internalOrOther(name: string): ToolKind {
-  return /^(write_|create_|record_|request_|close_|keep_|fix_|add_|update_|get_pbi|read_attachment|read_note|list_|search_vault|vault_capture)/.test(name) ? internal : { kind: "other" };
+  return /^(write_|create_|record_|request_|close_|keep_|fix_|add_|update_|get_pbi|read_attachment|read_note|list_|search_vault)/.test(name) ? internal : { kind: "other" };
 }
 
 function hostOf(url: string): string {

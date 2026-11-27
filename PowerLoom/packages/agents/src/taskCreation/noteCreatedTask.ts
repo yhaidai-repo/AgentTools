@@ -6,7 +6,7 @@ import { USER, targetOf } from "./taskTargets";
 
 type ToolText = { text: string; isError?: boolean };
 
-// Notes a checked task for the run's commit, unless it has problems or repeats one already on the PBI; create_task and
+// Notes a checked task for the run's commit, unless it has problems or repeats one already on the PBI; task_create and
 // hand_off share the run's list, so `new:<n>` counts both. A call that joins the one open task of a flow's node (`slot`) is noted
 // too, so `new:<n>` names that task, and is told what of it is kept. `note` is added to the answer of a call that makes its own task.
 export function noteCreatedTask(task: CreatedTask, problems: string[], tasks: CreatedTask[], guard: DuplicateGuard, slot: NodeTaskSlot | null = null, note: string | null = null): ToolText {

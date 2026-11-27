@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { getVaultRegistersAction, readCodeRulesAction, readPbiAction, readRefAction, reportBugAction, reportFailureAction, type Action } from "@powerloom/core";
+import { captureDraftAction, createTaskAction, getVaultRegistersAction, readCodeRulesAction, readPbiAction, readRefAction, reportBugAction, reportFailureAction, type Action } from "@powerloom/core";
 import { z } from "zod";
 import { actionToolName } from "../actionTool";
 import { WRITES_INTO_SESSION_VAULT } from "../sessionActionLimits";
 import { chatTools } from "./catalog/everyTool";
 
-const SHARED_WITH_RUNS: Action<any, unknown>[] = [readRefAction, readPbiAction, readCodeRulesAction, getVaultRegistersAction, reportBugAction, reportFailureAction];
+const SHARED_WITH_RUNS: Action<any, unknown>[] = [readRefAction, readPbiAction, readCodeRulesAction, getVaultRegistersAction, reportBugAction, reportFailureAction, createTaskAction, captureDraftAction];
 
 function publishedInput(action: Action<any, unknown>): string[] {
   const names = Object.keys((action.input as unknown as z.ZodObject<z.ZodRawShape>).shape);

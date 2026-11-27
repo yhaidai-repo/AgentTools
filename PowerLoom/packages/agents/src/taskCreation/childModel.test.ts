@@ -6,7 +6,7 @@ import type { DuplicateGuard } from "../DuplicateGuard";
 import { ReadLog } from "../evidence/ReadLog";
 import { createHandOffTool } from "../handoff/handOffTool";
 import { fakeFlowDb, itemsOf } from "./fakeFlowDb";
-import { createTaskTool } from "./createTaskTool";
+import { taskCreateToolOf } from "../testing/taskCreateToolOf";
 import type { CreatedTask } from "./models/CreatedTask";
 import type { TaskCommitContext } from "./models/TaskCommitContext";
 import type { TaskCreationLimits } from "./models/TaskCreationLimits";
@@ -48,7 +48,7 @@ function handOff(overrides: Record<string, unknown> = {}) {
 function createTool() {
   const tasks: CreatedTask[] = [];
 
-  return { tasks, tool: createTaskTool(["research", "docs"], tasks, noDuplicates, new ReadLog("PBI 34881: expired orders stay open"), LIMITS) };
+  return { tasks, tool: taskCreateToolOf(["research", "docs"], tasks, noDuplicates, new ReadLog("PBI 34881: expired orders stay open"), LIMITS) };
 }
 
 function handOffTool() {
@@ -134,7 +134,7 @@ describe("a child task's model, as the items it is committed as", () => {
   });
 });
 
-describe("create_task and hand_off with a model", () => {
+describe("task_create and hand_off with a model", () => {
   it("note the model and effort a coordinator chose on the child, and none when it leaves them out", async () => {
     const created = createTool();
     const handed = handOffTool();

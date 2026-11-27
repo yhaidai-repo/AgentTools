@@ -1,10 +1,11 @@
+import { captureFields } from "@powerloom/core";
 import { vaultCapture, type PowerLoomDb } from "@powerloom/db";
-import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import type { CaptureDraft } from "./models/CaptureDraft";
 import type { CaptureRules } from "./models/CaptureRules";
+import type { StagedCall } from "./models/StagedCall";
 
 const RULES_FILE = "vault-rules.json";
 const SECTION_OVERHEAD_LINES = 14;
@@ -18,41 +19,37 @@ export async function loadCaptureRules(moduleHome: string | undefined): Promise<
   return JSON.parse(await readFile(join(moduleHome, RULES_FILE), "utf8")) as CaptureRules;
 }
 
-// vault_capture: the agent's request is checked here against the module's rules (so it can fix it at once),
-// kept in memory, stored only if the run succeeds, and saved by the worker through the VaultCapture module.
-export function createVaultCaptureTool(captures: CaptureDraft[], rules: CaptureRules): ToolDefinition<any> {
-  return defineTool({
-    name: "vault_capture",
-    annotations: { readOnly: false },
+// A run's call of vault.capture: the agent's request is checked here against the module's rules (so it can fix it at
+// once), kept in memory, stored only if the run succeeds, and saved by the worker through the VaultCapture module.
+export function stagedVaultCapture(captures: CaptureDraft[], rules: CaptureRules): StagedCall<CaptureDraft> {
+  return {
     description: [
       "Save durable facts about the system that you verified in this run and the docs vault lacks. They become an unverified draft note in the docs vault's draft/ folder, for a person to verify and merge.",
       "Rules of the docs vault (enforced):",
       ...rules.guidance.map((rule) => `- ${rule}`),
       "Use the same name again to add bullets to your earlier draft on that topic.",
     ].join("\n"),
-    input: {
-      name: z.string().describe("Note name: kebab-case, starting with the project key, e.g. 'shop-order-returns-delta'"),
-      title: z.string().min(1),
-      project: z.string().min(1).describe("Docs vault project key (top-level folder with a <key>-index note), e.g. shop or crm"),
-      target: z.string().min(1).describe("Where the facts belong once verified: '[[note]]' or a folder like 'shop/orders'"),
-      captured: z.array(z.string()).min(1).describe("One fact per bullet; cite symbols, not line numbers; [[note]] links, never .md paths"),
-      assumptions: z.array(z.string()).default([]),
-      to_fill: z.array(z.string()).default([]).describe("What still needs checking"),
-    },
-    handler: async (input) => {
-      const draft: CaptureDraft = { name: input.name, title: input.title, project: input.project, target: input.target, captured: input.captured, assumptions: input.assumptions, toFill: input.to_fill };
+    input: z.object(captureFields),
+    earlierInput: withCurrentFields,
+    note: async (draft) => {
       const problems = checkCapture(draft, rules);
 
       if (problems.length > 0) {
-        return { text: `Not saved, fix and retry: ${problems.join(" ")}`, isError: true };
+        return { ok: false, error: `Not saved, fix and retry: ${problems.join(" ")}` };
       }
 
       captures.push(draft);
 
-      return { text: `Capture "${draft.name}" noted; saved to draft/ if the run succeeds.` };
+      return { ok: true, value: { text: `Capture "${draft.name}" noted; saved to draft/ if the run succeeds.` } };
     },
-    replayOnResume: true,
-  });
+  };
+}
+
+// A call recorded before the run took the action's fields says to_fill.
+function withCurrentFields(input: unknown): unknown {
+  const { to_fill: toFill, ...fields } = input as { to_fill?: unknown };
+
+  return { toFill, ...fields };
 }
 
 export async function commitCaptures(db: PowerLoomDb, runId: number, pbiId: number, itemId: string | null, captures: CaptureDraft[]): Promise<string[]> {

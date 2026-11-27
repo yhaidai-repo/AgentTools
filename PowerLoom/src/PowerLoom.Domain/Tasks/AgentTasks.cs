@@ -6,7 +6,7 @@ using PowerLoom.Persistence.Enums;
 
 namespace PowerLoom.Domain.Tasks;
 
-// Pipeline tasks on a PBI (prepare creates the refinement task; agents create the rest with create_task).
+// Pipeline tasks on a PBI (prepare creates the refinement task; agents create the rest with task_create).
 public static class AgentTasks
 {
     private const int TitleMax = 120;

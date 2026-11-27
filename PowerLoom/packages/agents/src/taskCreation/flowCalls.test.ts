@@ -98,7 +98,7 @@ describe("a hand-off inside a flow execution", () => {
     assert.equal(decideSettlement({ outcome: "success", result: null, handoffs: [{ intent: "ask", toItemId: "Q-7-001" }] as never, openWaitingFor: [], writers: [] }).kind, "wait");
   });
 
-  it("sends no hand-off row for a run that used create_task, which has none (PowerLoom joins with the goal as the package)", async () => {
+  it("sends no hand-off row for a run that used task_create, which has none (PowerLoom joins with the goal as the package)", async () => {
     const { db } = fakeFlowDb({ definition });
 
     const [item] = await itemsOf(db, contextOf("right", "RT-7-002"), [handOff("implement", { handoff: null })]);

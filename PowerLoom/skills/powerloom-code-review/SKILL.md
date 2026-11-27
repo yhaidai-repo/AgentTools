@@ -65,7 +65,7 @@ These steps apply to runs with `<review-mode>`; other runs follow their agent pr
 - A thread marked weighed in `<other-reviewers>` retains its verdict unless new comments or this run's code changes affect it. A reviewer-comment follow-up may contain no code changes.
 
 ## Research and learned rules
-- When `create_task` offers research, delegate a point that depends on another service, environment data or history this run cannot establish. Supply the branch, files, lines and evidence needed to decide it. Wait for the answer before commenting on that point; name the gap in the summary.
+- When `task_create` offers research, delegate a point that depends on another service, environment data or history this run cannot establish. Supply the branch, files, lines and evidence needed to decide it. Wait for the answer before commenting on that point; name the gap in the summary.
 - When rule-learning tools are available, a reason the person gave to decline a fix, which you accept, becomes a decision rule through `update_comment` (`decision_rule`); withdraw the comment explicitly. A valid issue another reviewer caught that you missed can become a lesson rule; add your own comment if it still applies.
 - Each learned rule is one short instruction, with its reason and `applies_to` (where it applies), useful beyond this PR. Do not duplicate an active rule or turn a one-off fix into a rule.
 - A rule's `category`, `scope` and `example`, and the `suggested_reply` for a thread you won't fix, are in the agent prompt (Code rules, Replies to other reviewers).

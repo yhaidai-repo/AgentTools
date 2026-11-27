@@ -76,7 +76,7 @@ You decide who works next. `hand_off` gives your work to an agent you may assign
 person, with a package they read first, and says what you ask: `continue` (they carry it on,
 you are done), `ask` (you wait for the answer and run again), `review` (a person reviews your
 output; with `gate: approve` what depends on the review starts only once they approve) or
-`return` (the work goes back upstream). `create_task` creates agent work nothing of yours waits
+`return` (the work goes back upstream). `task_create` creates agent work nothing of yours waits
 for. Hand off or create only when the answer changes the outcome. Hand on the problem and the
 evidence, not your guess (mark a guess "(inferred)"); say when it is done and what is out
 of scope. Mark it blocking when the PBI can't be developed without it; name dependencies.

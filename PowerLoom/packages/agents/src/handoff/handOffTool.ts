@@ -7,7 +7,7 @@ import type { ReadLog } from "../evidence/ReadLog";
 import { checkedForm } from "../forms/checkedForm";
 import { stepInput } from "../humanTasks/humanTaskTool";
 import { normalizeNotePath } from "../techWriter/notePaths";
-import { MODEL_ADVICE, taskFieldsInput, taskProblems } from "../taskCreation/createTaskTool";
+import { MODEL_ADVICE, taskFieldsInput, taskProblems } from "../taskCreation/taskCallRules";
 import type { JoinGuard } from "../taskCreation/joinNote";
 import { chosenRunModel, runModelProblems } from "../taskCreation/runModelData";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";

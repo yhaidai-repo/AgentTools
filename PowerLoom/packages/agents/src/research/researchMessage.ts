@@ -98,7 +98,7 @@ type TaskData = {
   dependsOn?: string[];
 };
 
-// What a task created with create_task (chaining v2) adds: its scope, effort, why it was created and on what evidence.
+// What a task created with task_create (chaining v2) adds: its scope, effort, why it was created and on what evidence.
 function createdTaskLines(data: TaskData): string[] {
   if (!data.reason) {
     return [];

@@ -34,7 +34,7 @@ function mustHandOffLine(config: RunConfig): string {
 
 function createLine(config: RunConfig): string {
   if (config.createTasks === null) {
-    return "the task types your Config allows (hand_off, create_task). A person can always be asked.";
+    return "the task types your Config allows (hand_off, task_create). A person can always be asked.";
   }
 
   return config.createTasks.length === 0 ? "no task type. A person can always be asked." : `${config.createTasks.join(", ")}. A person can always be asked.`;

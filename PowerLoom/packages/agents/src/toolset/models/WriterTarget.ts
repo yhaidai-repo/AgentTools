@@ -14,7 +14,7 @@ export interface WriterTarget {
   /** The run whose commit this is (the run itself unless the commit resumes an earlier run's): the key of the commit's journal. */
   rootRunId: number;
   agentId: string;
-  /** The tasks create_task and hand_off made in this run, already written, and their ids in the same order. */
+  /** The tasks task_create and hand_off made in this run, already written, and their ids in the same order. */
   tasks: CreatedTask[];
   taskIds: string[];
   /** The run's hand_off calls among them: what each asked of which item. Only the tool's hand-offs: one a writer makes

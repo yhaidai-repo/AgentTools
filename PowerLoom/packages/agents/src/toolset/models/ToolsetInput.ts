@@ -5,7 +5,7 @@ import type { RunWriter } from "./RunWriter";
 import type { CreatedTask } from "../../taskCreation/models/CreatedTask";
 
 // What a runner hands the shared toolset: the repos it opened and, when its own draft keeps them, the arrays the
-// create_task, hand_off and vault_capture tools fill (then the runner commits them with its draft).
+// task_create, hand_off and vault_capture tools fill (then the runner commits them with its draft).
 export interface ToolsetInput {
   repos: RepoAccess;
   /** The vault root the docs tools read; the docs vault unless the task works on another vault (actualize). */

@@ -52,12 +52,12 @@ import { GitHubWorkspace } from "../github/GitHubWorkspace";
 import { createGoogleDriveTools, GOOGLE_DRIVE_INTEGRATION } from "../googleDrive/googleDriveTools";
 import { createAgentDocTools, dailyGuard } from "../stage";
 import { actionAgentRunOf } from "../actionAgentRunOf";
-import { actionToolOf } from "../actionTool";
+import { actionToolOf, stagedActionToolOf } from "../actionTool";
 import { runActionContext } from "../runActionContext";
 import { createCoordinationRecordTools } from "../coordinator/coordinationRecordTools";
 import { COORDINATOR_TOOLS_INTEGRATION, createCoordinatorTools } from "../coordinator/coordinatorTools";
 import type { CoordinatorSources } from "../coordinator/models/CoordinatorSources";
-import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, assignableTypes, flowMarkersOf, getSkillAction, proposeFactAction, readCodeRulesAction, reportBugAction, reportFailureAction, runConfigOf, runModelOf, runRef, type RunHandoff, type UserAction } from "@powerloom/core";
+import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, assignableTypes, captureDraftAction, createTaskAction, flowMarkersOf, getSkillAction, proposeFactAction, readCodeRulesAction, reportBugAction, reportFailureAction, runConfigOf, runModelOf, runRef, type RunHandoff, type UserAction } from "@powerloom/core";
 import { basename } from "node:path";
 import { addRunOutputs } from "../tasks/runOutputs";
 import { closedItemsOf } from "../tasks/waiting";
@@ -65,14 +65,14 @@ import { commitStep } from "../tasks/commitStep";
 import { askedDependencyOutputs, createdTaskOutputs, idsOf, taskAlias } from "../taskCreation/commitCreatedTasks";
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
 import type { RunOutput } from "../outputs/models/RunOutput";
-import { createTaskTool } from "../taskCreation/createTaskTool";
+import { stagedTaskCreation } from "../taskCreation/stagedTaskCreation";
 import { createHandOffTool } from "../handoff/handOffTool";
 import { joinedOpenTaskOf, loopRefusalOf } from "../taskCreation/flowCalls";
 import type { JoinGuard } from "../taskCreation/joinNote";
 import type { LoopGuard } from "../taskCreation/loopProblems";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
 import type { TaskCreationLimits } from "../taskCreation/models/TaskCreationLimits";
-import { commitCaptures, createVaultCaptureTool } from "../vaultCapture";
+import { commitCaptures, stagedVaultCapture } from "../vaultCapture";
 import { createFetchDocumentTools } from "../webDocuments/fetchDocumentTool";
 import type { WebDocumentRun } from "../webDocuments/models/WebDocumentRun";
 import { createWebDocumentTools } from "../webDocuments/webDocumentTools";
@@ -114,9 +114,9 @@ type ItemRow = typeof localItem.$inferSelect;
 // The tools every agent gets from its Config alone (user decision 2026-10-14: the user gives any agent any tool, no
 // runner decides on its own): docs, the repos it opened plus the vault's catalog, its PBI, every integration switched
 // on, the PBI's web pages, vault drafts, record_estimate when granted, hand_off to a person or the task types it may
-// create, create_task for those task types, and write_result for what the run produced. A runner adds only its own result tools. Reads are recorded, so create_task's
+// create, task_create for those task types, and write_result for what the run produced. A runner adds only its own result tools. Reads are recorded, so task_create's
 // evidence can cite them in every agent.
-// What the task's run config (data.runConfig) allows narrows the task types hand_off and create_task name; a person can
+// What the task's run config (data.runConfig) allows narrows the task types hand_off and task_create name; a person can
 // always be asked. A task without one leaves them as its agent's Config has them.
 export class AgentToolset {
   readonly tasks: CreatedTask[];
@@ -500,12 +500,12 @@ export class AgentToolset {
 
     const shared = [
       { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard)] },
-      { source: HAND_ON_SOURCE, tools: hasCreateTask ? [createTaskTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard)] : [] },
+      { source: HAND_ON_SOURCE, tools: hasCreateTask ? [stagedActionToolOf(createTaskAction, actionContext, stagedTaskCreation(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard))] : [] },
       { source: AGENT_SESSION_SOURCE, tools: this.sessions ? createSessionTools(this.sessions.calls, this.sessions.workers) : [] },
       { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, deps.powerloomUrl, this.webDocuments) },
       { source: EVERY_AGENT, tools: [actionToolOf(proposeFactAction, actionContext)] },
       { source: EVERY_AGENT, tools: [actionToolOf(reportFailureAction, actionContext)] },
-      { source: EVERY_AGENT, tools: deps.captureRules && this.task.pbiId !== null ? [createVaultCaptureTool(this.captures, deps.captureRules)] : [] },
+      { source: EVERY_AGENT, tools: this.captureTools(actionContext) },
       { source: grantSource(agent, ESTIMATE_INTEGRATION), tools: createEstimateTools(this.estimate) },
       { source: grantSource(agent, SCHEDULE_INTEGRATION), tools: this.schedulePlanTools(run) },
       { source: grantSource(agent, REPORT_BUGS_INTEGRATION), tools: this.grantedBuiltIn(REPORT_BUGS_INTEGRATION, reportBugAction, actionContext) },
@@ -517,6 +517,13 @@ export class AgentToolset {
     const own = this.writers.map((writer) => ({ source: grantSource(agent, writer.integration), tools: ownTools(this.writerTools(writer, log, actionContext), toolsOf(shared)) }));
 
     return [{ source: SKILLS_SOURCE, tools: this.skillTools(actionContext) }, ...shared, ...own, { source: EVERY_AGENT, tools: [this.resultTool(log)] }];
+  }
+
+  // A draft is saved under the task's PBI, so a task without one gets no tool for it.
+  private captureTools(context: ActionContext): ToolDefinition<any>[] {
+    const { captureRules } = this.context.deps;
+
+    return captureRules && this.task.pbiId !== null ? [stagedActionToolOf(captureDraftAction, context, stagedVaultCapture(this.captures, captureRules))] : [];
   }
 
   // A run without a skill to load gets no tool for it.

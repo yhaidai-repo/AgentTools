@@ -22,12 +22,8 @@ const KNOWN_DUPLICATES: Record<string, string> = {
   use_skill: "skill_get",
 };
 
-// The ones the runs still have. A8.2-A8.4 take their names out, lowering duplicateToolsLeft.json with them, until none
-// are left; a name is never added.
-const STILL_TO_REMOVE = [
-  "create_task",
-  "vault_capture",
-];
+// The ones the runs still have: none since A8.4, and a name is never added.
+const STILL_TO_REMOVE: string[] = [];
 
 const DUPLICATE_KEYS = new Set([...ACTIONS.map((action) => actionToolName(action.name)), ...Object.keys(KNOWN_DUPLICATES)].map(jobKey));
 

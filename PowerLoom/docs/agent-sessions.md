@@ -74,13 +74,13 @@ worker node has no edges, so its run may message nobody. A fixed flow keeps the 
 - The entry's task (its run config, set by the flow) may create the task kinds of its task-mode workers and no others,
   whatever its agent's "may hand on" list says; each task is pinned to the node's agent. A worker's task creates nothing,
   also a later one made after the node's first task closed.
-- `create_task` and `hand_off` together make at most the edges' `maxCalls` tasks for a worker in one **flow execution**,
+- `task_create` and `hand_off` together make at most the edges' `maxCalls` tasks for a worker in one **flow execution**,
   over all runs of the entry's task. Counted when a call is made: the tasks the entry's task has already made for the
   worker's node in the execution, whatever became of them (deleted ones too), plus the run's own calls so far, joined ones
   included. A run that resumes an unfinished commit doesn't count what that commit wrote. The agent's own task caps
   (`maxDepth`, `maxTasksPerRun`, `maxTasksPerPbi`) apply too.
 - While the node's task is still open, a further call joins it instead of making another task (as in a fixed flow): a
-  `hand_off` adds its package (a run of the task already going doesn't see it), a `create_task` adds nothing of its
+  `hand_off` adds its package (a run of the task already going doesn't see it), a `task_create` adds nothing of its
   message. What either one `depends_on` is added to the task's waits. The tool result says so, naming the joined task
   (or `new:<n>` of the run's earlier call). Once the node's task is closed, each call makes a task of its own.
 
@@ -102,7 +102,7 @@ worker node has no edges, so its run may message nobody. A fixed flow keeps the 
 The flow's mode alone decides. An edge has no approval setting; an `approval` stored on an edge by an earlier version still
 loads and is not read.
 - **Auto flow:** every edge's calls are usable at once and no approval question exists.
-- **Ask flow:** the first `start_agent`, `send_to_agent`, `create_task` or `hand_off` to a worker sends and creates
+- **Ask flow:** the first `start_agent`, `send_to_agent`, `task_create` or `hand_off` to a worker sends and creates
   nothing. The runner writes a question at once, naming the worker, with what would be sent as its Context and the buttons
   Approve and Reject. The call says to stop that piece of work, and the task waits on the question and runs again once it
   is closed.
