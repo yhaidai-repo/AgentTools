@@ -50,7 +50,7 @@ const INPUT = {
   })).describe("What stops development now; each one resolved by a task"),
   assumptions: z.array(z.string()).describe("Assumptions you made, each marked (assumption)"),
   relevant_docs: z.array(z.object({ path: z.string(), why: z.string() })).describe("Docs research and design should read, and why"),
-  skills: z.array(z.object({ name: z.string(), reason: z.string() })).default([]).describe(`Up to ${MAX_PBI_SKILLS} skills from list_skills that help the later agents on this PBI, each with why`),
+  skills: z.array(z.object({ name: z.string(), reason: z.string() })).default([]).describe(`Up to ${MAX_PBI_SKILLS} skills from skill_list that help the later agents on this PBI, each with why`),
   relevant_pages: relevantPagesInput,
   status: z.enum(["complete", "partial", "blocked"]).describe("complete: developable or every gap has a task; partial: what you have so far; blocked: something stops you, named in blockers"),
   next_reason: z.string().min(1).describe("Why the tasks you created are needed, or why none is"),

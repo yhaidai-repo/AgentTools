@@ -22,7 +22,7 @@ export function SkillsField({ agentId, selected, catalog, folders }: SkillsField
 
   return (
     <section className="panel config-section">
-      <h3>Skills <small>it reads a skill&apos;s full text only when it calls use_skill</small></h3>
+      <h3>Skills <small>it reads a skill&apos;s full text only when it calls skill_get</small></h3>
       <div className="chip-list">
         {names.map((name) => (
           <ChosenSkill

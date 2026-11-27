@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { listSkills, loadSkills } from "@agenttools/runtime";
 import { AGENT_DEFAULTS } from "../agentDefaults";
 import type { AgentDeps } from "../models/AgentDeps";
+import { readLoadedSkill } from "../skills/readLoadedSkill";
 import { loadStageSkills } from "../stage";
 import { createCoordinatorTools } from "./coordinatorTools";
 
@@ -23,7 +24,7 @@ describe("the shipped coordination skill", () => {
     assert.match(skill.body, /# Coordinating work in PowerLoom/);
   });
 
-  it("uses the existing selected-skill prompt and use_skill path without changing grants", async () => {
+  it("uses the existing selected-skill prompt and skill_get path without changing grants", async () => {
     const agent = {
       ...PLANNING,
       skills: [NAME],
@@ -34,15 +35,12 @@ describe("the shipped coordination skill", () => {
     const deps = { skillFolders: async () => FOLDERS } as AgentDeps;
     const selected = await loadStageSkills(deps, agent, null);
     const unselected = await loadStageSkills(deps, { ...agent, skills: [] }, null);
-    const useSkill = selected.tools.find((tool) => tool.name === "use_skill");
-    const loaded = await useSkill!.handler({ skill: NAME }) as { text: string };
+    const loaded = readLoadedSkill(selected.skills, NAME);
 
     assert.deepEqual(selected.configured, [NAME]);
     assert.match(selected.promptSection, /powerloom-coordination/);
-    assert.ok(useSkill);
-    assert.match(loaded.text, /standalone brief/);
+    assert.match(loaded.ok ? loaded.value.text : loaded.error, /standalone brief/);
     assert.equal(unselected.promptSection, "");
-    assert.deepEqual(unselected.tools, []);
     assert.deepEqual(unselected.skills, []);
     assert.deepEqual(agent, before);
     assert.deepEqual(createCoordinatorTools(agent, () => {

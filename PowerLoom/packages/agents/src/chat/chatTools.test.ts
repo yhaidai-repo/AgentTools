@@ -56,10 +56,16 @@ function withLocalMongo(agent: AgentDefinition): AgentDefinition {
   return { ...agent, capabilities: { ...agent.capabilities, integrations: { ...agent.capabilities.integrations, [LOCAL_MONGO_INTEGRATION]: true } } };
 }
 
-function sessionTools(actions = {} as ActionContext) {
-  const chat = withLocalMongo(withLocalSql(AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!));
+// And Azure DevOps, whose read_test_cases a chat has only with its grant.
+function withAdo(agent: AgentDefinition): AgentDefinition {
+  return { ...agent, capabilities: { ...agent.capabilities, integrations: { ...agent.capabilities.integrations, [ADO_INTEGRATION]: true } } };
+}
 
-  return chatTools(fakeDeps(), chat, { vault: "work", client: "test", sessionId: "s1" }, actions);
+function sessionTools(actions = {} as ActionContext) {
+  const chat = withAdo(withLocalMongo(withLocalSql(AGENT_DEFAULTS.find((agent) => agent.id === CHAT_AGENT_ID)!)));
+  const deps = { ...fakeDeps(), ado: { client: {}, orgUrl: "https://dev.azure.com/org" } } as unknown as AgentDeps;
+
+  return chatTools(deps, chat, { vault: "work", client: "test", sessionId: "s1" }, actions);
 }
 
 describe("a chat session's tools", () => {

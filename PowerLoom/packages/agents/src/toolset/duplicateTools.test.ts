@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
-import { createSkillTools, defineTool, type ToolDefinition } from "@agenttools/runtime";
+import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { ACTIONS, actionToolName, readRefAction, type ActionContext } from "@powerloom/core";
 import { actionOfTool, createActionTool } from "../actionTool";
 import { createSessionTools } from "../agentSessions/sessionTools";
 import { createResolveItemTool } from "../coordinator/resolveItemTool";
-import { fixRunTools, planningRunTools, webDocumentTools } from "./catalog/everyTool";
+import { agentOf } from "../userActions/testing/grantedUserAction";
+import { fixRunTools, planningRunTools, runToolsOf, webDocumentTools } from "./catalog/everyTool";
 import { anything } from "./catalog/standIns";
 
 // A8 (user decision 2026-11-27): one job is one Action with one name, never a run tool beside it.
@@ -25,26 +26,24 @@ const KNOWN_DUPLICATES: Record<string, string> = {
 // are left; a name is never added.
 const STILL_TO_REMOVE = [
   "create_task",
-  "fact_propose",
-  "list_skills",
-  "read_attachment",
-  "read_test_cases",
-  "sql_databases",
-  "sql_describe",
-  "sql_query",
-  "use_skill",
   "vault_capture",
 ];
 
 const DUPLICATE_KEYS = new Set([...ACTIONS.map((action) => actionToolName(action.name)), ...Object.keys(KNOWN_DUPLICATES)].map(jobKey));
 
-// Every tool a run can be given: the toolset's, the web document tools, and those a run gets only with skills, with
-// agents it may start or as the Coordinator of an Auto flow.
+// Every tool a run can be given: the toolset's (also with a skill to load), the web document tools, and those a run
+// gets only with agents it may start or as the Coordinator of an Auto flow.
 async function everyRunTool(): Promise<ToolDefinition<any>[]> {
-  const skills = createSkillTools([{ name: "csv-export", description: "Export CSV", body: "# CSV export" }]);
+  const skills = await runToolsWithSkill();
   const sessions = createSessionTools(anything(), [{ id: "planning", label: "Planning", description: "Plans." }]);
 
   return [...(await planningRunTools()), ...(await fixRunTools()), ...webDocumentTools(), ...skills, ...sessions, createResolveItemTool(anything())];
+}
+
+async function runToolsWithSkill(): Promise<ToolDefinition<any>[]> {
+  const loaded = [{ name: "csv-export", description: "Export CSV", body: "# CSV export" }];
+
+  return runToolsOf(agentOf("planning"), "planning", loaded);
 }
 
 /** The names of the tools that double an action: made of an action's words, or of a known pair's, without being it. */

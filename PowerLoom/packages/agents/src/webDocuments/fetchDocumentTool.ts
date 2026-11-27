@@ -1,7 +1,7 @@
 import { documentUrl } from "@powerloom/core";
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { z } from "zod";
-import { PAGE_CHARS, textPage } from "../textPages";
+import { PAGE_CHARS, textPage } from "@powerloom/core";
 import type { WebDocumentRun } from "./models/WebDocumentRun";
 import type { WebPageTexts } from "./WebPageTexts";
 

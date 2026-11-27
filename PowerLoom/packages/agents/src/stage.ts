@@ -1,6 +1,6 @@
 import type { AgentDefinition, AgentsGlobal } from "@agenttools/config";
 import { workItem } from "@powerloom/db";
-import { createDocTools, createSkillTools, listSkills, loadSkills, skillsPromptSection, type ToolDefinition } from "@agenttools/runtime";
+import { createDocTools, listSkills, loadSkills, type ToolDefinition } from "@agenttools/runtime";
 import { eq } from "drizzle-orm";
 import { BudgetGuard } from "@agenttools/usage";
 import type { AgentDeps } from "./models/AgentDeps";
@@ -9,6 +9,7 @@ import type { OutsideAccessContext } from "@powerloom/core";
 import { stackOwner } from "./devHubTools";
 import { conversationTrace } from "./resume/conversationTrace";
 import { grantedSkillsOf } from "./grants/grantedSkillsOf";
+import { skillsPromptSection } from "./skills/skillsPromptSection";
 
 // Pieces every agent shares: daily budgets, skills, docs read.
 export function dailyGuard(deps: AgentDeps, agent: AgentDefinition, global: AgentsGlobal): BudgetGuard {
@@ -34,7 +35,6 @@ export async function loadStageSkills(deps: AgentDeps, agent: AgentDefinition, p
 
   return {
     skills,
-    tools: createSkillTools(skills),
     promptSection: skillsPromptSection(skills),
     configured: agent.skills,
     fromPbi,

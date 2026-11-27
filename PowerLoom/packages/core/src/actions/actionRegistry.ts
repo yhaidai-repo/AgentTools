@@ -37,6 +37,8 @@ import { savePbiSkillsAction } from "./savePbiSkillsAction";
 import { sqlDatabasesAction } from "./sqlDatabasesAction";
 import { sqlDescribeAction } from "./sqlDescribeAction";
 import { sqlQueryAction } from "./sqlQueryAction";
+import { readAttachmentAction } from "./readAttachmentAction";
+import { readTestCasesAction } from "./readTestCasesAction";
 import { submitFindingAction } from "./submitFindingAction";
 import { listPbisAction } from "./listPbisAction";
 import { listTasksAction } from "./listTasksAction";
@@ -181,6 +183,8 @@ export const ACTIONS: readonly Action<any, any>[] = [
   sqlQueryAction,
   sqlDescribeAction,
   sqlDatabasesAction,
+  readAttachmentAction,
+  readTestCasesAction,
   preparePbisAction,
   planPbisAction,
   syncPbisAction,

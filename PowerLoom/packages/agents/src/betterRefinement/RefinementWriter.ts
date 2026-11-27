@@ -1,6 +1,6 @@
-import { isRecommendableSkill, requirePbiId } from "@powerloom/core";
+import { isRecommendableSkill, listSkillsAction, requirePbiId } from "@powerloom/core";
 import { localItem, workItem } from "@powerloom/db";
-import { createListSkillsTool, listSkills, type ToolDefinition } from "@agenttools/runtime";
+import { listSkills, type ToolDefinition } from "@agenttools/runtime";
 import { eq } from "drizzle-orm";
 import { documentedRepos } from "../docsRepos";
 import { withEstimateFirst } from "../estimate/withEstimateFirst";
@@ -30,6 +30,7 @@ export const WRITE_REFINEMENT_INTEGRATION = "writeRefinement";
 export class RefinementWriter implements RunWriter {
   readonly integration = WRITE_REFINEMENT_INTEGRATION;
   readonly savesWithTasks = true;
+  readonly actions = [listSkillsAction];
   commitDraft(): unknown { return this.draft; }
 
   private readonly draft: BetterRefinementDraft = { refinement: null, captures: [], pages: [] };
@@ -42,9 +43,7 @@ export class RefinementWriter implements RunWriter {
       throw new Error("the refinement writer lists the skills with its first-message blocks before its tools");
     }
 
-    const { deps } = this.context;
-
-    return [createListSkillsTool(deps.skillFolders, isRecommendableSkill), withEstimateFirst(createRefinementTool(this.draft, log, this.recommendable, shared.tasks), shared.estimate)];
+    return [withEstimateFirst(createRefinementTool(this.draft, log, this.recommendable, shared.tasks), shared.estimate)];
   }
 
   async contextBlocks(task: ItemRow): Promise<string[]> {

@@ -6,12 +6,14 @@ import type { ItemRow } from "./models/ItemRow";
 import type { RepoAccess } from "./models/RepoAccess";
 import type { TaskContext } from "./models/TaskContext";
 import { repoCatalogNames } from "./repos/agentRepos";
+import { runSkillsOf } from "./skills/runSkillsOf";
 import { outsideAccessContext } from "./stage";
 import { insertHumanTask } from "./taskCreation/commitCreatedTasks";
 import type { TaskCommitContext } from "./taskCreation/models/TaskCommitContext";
 
 /** The run part of the ActionContext of a run's action calls: every such context takes it from here. */
-export function actionAgentRunOf({ deps, agent }: TaskContext, session: Pick<AgentRunSession, "runId" | "commitRootRunId">, task: ItemRow, log: ReadLog, repos: Pick<RepoAccess, "repos">): ActionAgentRun {
+export function actionAgentRunOf(context: TaskContext, session: Pick<AgentRunSession, "runId" | "commitRootRunId">, task: ItemRow, log: ReadLog, repos: Pick<RepoAccess, "repos">): ActionAgentRun {
+  const { deps, agent } = context;
   const { runId, commitRootRunId: rootRunId } = session;
   const stepOf = (stepKey: string): RunStep => ({ rootRunId, stepKey });
 
@@ -24,6 +26,7 @@ export function actionAgentRunOf({ deps, agent }: TaskContext, session: Pick<Age
     access: outsideAccessContext(agent.id, runId, task),
     outside: deps.outside,
     reads: { evidenceProblems: (evidence) => evidenceProblems(evidence, log) },
+    skills: runSkillsOf(deps, () => context.skills.skills),
     openedRepos: () => repoCatalogNames(repos.repos),
     bugReports: new BugReportRun(),
     failureReports: new FailureReportRun(),

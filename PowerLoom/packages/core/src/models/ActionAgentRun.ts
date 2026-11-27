@@ -6,6 +6,7 @@ import type { OutsideAccessContext } from "./OutsideAccessContext";
 import type { OutsideAccessServices } from "./OutsideAccessServices";
 import type { ReadLogHook } from "./ReadLogHook";
 import type { RunHumanTask } from "./RunHumanTask";
+import type { RunSkills } from "./RunSkills";
 import type { RunStep } from "./RunStep";
 
 // The agent run an action is called in, with what an action needs of it; a person's call and a chat's have none.
@@ -21,6 +22,7 @@ export interface ActionAgentRun {
   access: OutsideAccessContext;
   outside: OutsideAccessServices;
   reads: ReadLogHook;
+  skills: RunSkills;
   /** The catalog names of the repos the run has open now. */
   openedRepos(): string[];
   /** What the run has reported so far, for its caps and one failure report per cause. */

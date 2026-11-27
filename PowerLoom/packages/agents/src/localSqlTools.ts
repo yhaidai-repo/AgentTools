@@ -4,10 +4,10 @@ import { sqlExecutionText, type SqlExecuteAnswer } from "@powerloom/sql";
 import { z } from "zod";
 import type { AgentDeps } from "./models/AgentDeps";
 import type { LocalSqlAccess } from "./models/LocalSqlAccess";
-import type { OutsideAccessContext } from "@powerloom/core";
+import { sqlDatabaseInput, type OutsideAccessContext } from "@powerloom/core";
 import type { OutsideToolResult } from "./models/OutsideToolResult";
 import { defineOutsideTool } from "./outsideAccess";
-import { connectionString, databaseInput, failureResult, isGranted, LOCAL_SQL_INTEGRATION, resourceOf } from "./sqlTools";
+import { connectionString, failureResult, isGranted, LOCAL_SQL_INTEGRATION, resourceOf } from "./sqlTools";
 
 // The Local SQL write tool (user decision 2026-11-06), for an agent with the integration switched on in its Config while
 // its vault's Local SQL is on with at least one enabled connection. It changes only a SQL Server on this PC: SqlWriter
@@ -32,7 +32,7 @@ function executeTool(deps: AgentDeps, context: OutsideAccessContext, access: Loc
     description: "Change a LOCAL SQL Server database (Local SQL: only a server on this PC): run a T-SQL script, in one transaction that commits at the end or is rolled back whole when any statement fails. Several statements, batches separated by a GO line, EXEC and DDL are fine; don't write BEGIN TRAN, COMMIT or ROLLBACK. Set dryRun to run the script and roll it back, to see the rows affected first. No row limit on writes; a result set shows at most 200 rows. A server that isn't on this PC is refused. In a chat, say what the script will change and get the user's go-ahead first (a dry run shows it).",
     input: {
       connection,
-      database: databaseInput,
+      database: sqlDatabaseInput,
       sql: z.string().min(1).describe("The script, e.g. UPDATE dbo.Account SET Active = 0 WHERE LastSeen < '2025-01-01'; SELECT @@ROWCOUNT AS Deactivated"),
       dryRun: z.boolean().optional().describe("true = run everything, report it, then roll it back: nothing changes. Default false = commit."),
     },

@@ -113,8 +113,8 @@ and do not ask again.
 A fact is a short claim proven right, kept in a project's facts register (`<key>/<key>-facts.md`, `FACT-nnn`). A
 Current fact is trusted knowledge: use it instead of checking it again; a Stale fact is in doubt, check it first. You
 cannot write a fact. When you prove something worth keeping, in a source you read, call `fact_propose` with the project,
-the claim in one line, where you checked it (`checked_in`) and, for something that changes often, a shorter
-`recheck_days`; the user decides, and only an accepted proposal is recorded. A defect, bug or risk you found is not a
+the claim in one line, where you checked it (`checkedIn`) and, for something that changes often, a shorter
+`recheckDays`; the user decides, and only an accepted proposal is recorded. A defect, bug or risk you found is not a
 fact: propose it with `kind: known-issue`, and an unresolved decision with `kind: open-question`; the user picks the
 register. If you already reported it as a finding or a bug, do not propose it. Propose what you proved, never a guess, a
 plan or a task's status.

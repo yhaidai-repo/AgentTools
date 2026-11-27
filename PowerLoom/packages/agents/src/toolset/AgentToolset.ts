@@ -39,7 +39,6 @@ import { recordReads } from "../evidence/recordReads";
 import type { CaptureDraft } from "../models/CaptureDraft";
 import type { TaskContext } from "../models/TaskContext";
 import { createReadRefTools } from "../pbiContext/readRefTool";
-import { createProposeFactTool } from "../facts/proposeFactTool";
 import { commitResult } from "../result/commitResult";
 import { createResultTool, RESULT_TOOL } from "../result/resultTool";
 import { RunResult } from "../result/RunResult";
@@ -58,7 +57,7 @@ import { runActionContext } from "../runActionContext";
 import { createCoordinationRecordTools } from "../coordinator/coordinationRecordTools";
 import { COORDINATOR_TOOLS_INTEGRATION, createCoordinatorTools } from "../coordinator/coordinatorTools";
 import type { CoordinatorSources } from "../coordinator/models/CoordinatorSources";
-import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, assignableTypes, flowMarkersOf, readCodeRulesAction, reportBugAction, reportFailureAction, runConfigOf, runModelOf, runRef, type RunHandoff, type UserAction } from "@powerloom/core";
+import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, assignableTypes, flowMarkersOf, getSkillAction, proposeFactAction, readCodeRulesAction, reportBugAction, reportFailureAction, runConfigOf, runModelOf, runRef, type RunHandoff, type UserAction } from "@powerloom/core";
 import { basename } from "node:path";
 import { addRunOutputs } from "../tasks/runOutputs";
 import { closedItemsOf } from "../tasks/waiting";
@@ -243,7 +242,7 @@ export class AgentToolset {
     const { agent } = this.context;
     const run = actionAgentRunOf(this.context, this.session, this.task, this.log, this.input.repos);
     const reading = withOnlyGranted(agent, this.readingGroups(run), RESULT_TOOL);
-    const writing = withOnlyGranted(agent, [{ source: SKILLS_SOURCE, tools: this.context.skills.tools }, ...this.writingGroups(this.log, run)], RESULT_TOOL);
+    const writing = withOnlyGranted(agent, this.writingGroups(this.log, run), RESULT_TOOL);
 
     this.offer = offeredTools([...reading, ...writing]);
 
@@ -504,7 +503,7 @@ export class AgentToolset {
       { source: HAND_ON_SOURCE, tools: hasCreateTask ? [createTaskTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard)] : [] },
       { source: AGENT_SESSION_SOURCE, tools: this.sessions ? createSessionTools(this.sessions.calls, this.sessions.workers) : [] },
       { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, deps.powerloomUrl, this.webDocuments) },
-      { source: EVERY_AGENT, tools: [createProposeFactTool(deps.powerloomUrl, this.task, this.session.runId)] },
+      { source: EVERY_AGENT, tools: [actionToolOf(proposeFactAction, actionContext)] },
       { source: EVERY_AGENT, tools: [actionToolOf(reportFailureAction, actionContext)] },
       { source: EVERY_AGENT, tools: deps.captureRules && this.task.pbiId !== null ? [createVaultCaptureTool(this.captures, deps.captureRules)] : [] },
       { source: grantSource(agent, ESTIMATE_INTEGRATION), tools: createEstimateTools(this.estimate) },
@@ -517,7 +516,12 @@ export class AgentToolset {
     // A writer's tool with a shared tool's name gives way to it.
     const own = this.writers.map((writer) => ({ source: grantSource(agent, writer.integration), tools: ownTools(this.writerTools(writer, log, actionContext), toolsOf(shared)) }));
 
-    return [...shared, ...own, { source: EVERY_AGENT, tools: [this.resultTool(log)] }];
+    return [{ source: SKILLS_SOURCE, tools: this.skillTools(actionContext) }, ...shared, ...own, { source: EVERY_AGENT, tools: [this.resultTool(log)] }];
+  }
+
+  // A run without a skill to load gets no tool for it.
+  private skillTools(context: ActionContext): ToolDefinition<any>[] {
+    return this.context.skills.skills.length === 0 ? [] : [actionToolOf(getSkillAction, context)];
   }
 
   // The writer's own tools, then the actions its grant also gives.

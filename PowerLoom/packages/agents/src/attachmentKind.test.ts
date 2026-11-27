@@ -39,6 +39,6 @@ describe("read_attachment on a file with no text", () => {
     const missing = await createTaskAttachmentTool(dbOf([]), "GT-003").handler({ id: "ATT-2", offset: 0 } as never);
 
     assert.ok(withText.text.startsWith("hello"));
-    assert.equal(missing.isError, true);
+    assert.deepEqual([missing.isError, missing.text], [true, "No attachment ATT-2 on GT-003."]);
   });
 });
