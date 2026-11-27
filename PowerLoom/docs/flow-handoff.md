@@ -126,7 +126,7 @@ agents should work on several tasks in parallel; triggers later.
   budget reservation is the agent's `perRunUsd`, kept in the runner process.
 
 ## Open points
-- "Project" clashes with the docs-vault project folder (`PbiDocsProject`, `data.project`): pick the name.
+- "Project" clashes with the docs-vault project folder (`data.project`): pick the name.
 - Does a node choose the task kind (built this way) or should the agent imply it?
 - Required edge on Done only (built) or also on other closes?
 - `otherAgentTasks` in an agent's `waitFor` serialises parallel branches of a flow on one PBI.

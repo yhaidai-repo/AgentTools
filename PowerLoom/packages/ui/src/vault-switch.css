@@ -1,4 +1,4 @@
-/* The Finish dialog: rating, effort and what went wrong, one PBI at a time. */
+/* A dialog over the page. */
 dialog.modal {
   width: min(560px, calc(100vw - 32px));
   padding: 20px;

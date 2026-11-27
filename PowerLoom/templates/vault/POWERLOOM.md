@@ -47,8 +47,8 @@ letting a session inherit your model. The user didn't have to say "delegate". A 
 implementation agents (`agent_run`, `flow_run`) takes its model from the agent's settings and needs none of this.
 
 ## Working on a PBI
-When creating or closing a WWW/KI/OQ maintenance record (`www_create`, `register_add`, `register_close`,
-`finding_submit`, or feedback through `pbi_finish`), include `context` with the known `pbiId`, `taskId` and actual
+When creating or closing a WWW/KI/OQ maintenance record (`www_create`, `register_add`, `register_close` or
+`finding_submit`), include `context` with the known `pbiId`, `taskId` and actual
 `chatId`. Omit unknown ids. The MCP session is captured automatically as the fallback when no actual chat id is known.
 Preserve existing `Created in` and `Updated in` lines when editing a register note.
 
@@ -186,7 +186,7 @@ The vault keeps the team's code rules in `code-rules/`: one note per repo (`code
 | `finding_submit` | records a finding in a project's register (open question or known issue) and closes it |
 | `review_add`, `review_addLocal`, `review_queue`, `review_close`, `review_delete`, `review_answerComment`, `pullRequests_sync` | adds a review (of an Azure DevOps branch, or of a local repo's branch without Azure DevOps), starts, closes or deletes (from PowerLoom only) one, answers a comment, checks for new pull requests |
 | `review_createFixTask` | creates one fix task (the Fix action) for all of a review's open comments and the open work items (task, bug, PBI) the PR's comments link: it belongs to a PBI the PR links and works on the PR's source branch (a worktree, local commits only, never pushed, no plan), and its note names the branch and the ids (the run's `<fix-task>` block lists each comment in full: id, file and line, the issue, your answer; and each work item `WI-<id>`: type, title, description and repro steps); withdrawn and fixed comments, closed and finished work items and ones an open fix task has are left out. The task's result says for each comment and work item whether it was fixed and why. Create it only when the user asks; start it only when the user asks, with `agent_run` and its `taskId`. Answer the comments first, then show the user the list (`review_get`: `allComments` and `linkedWorkItems`) and ask |
-| `pbi_create`, `pbi_delete`, `pbi_finish`, `pbi_close`, `pbi_reopen` | creates, deletes, finishes, closes or reopens a PBI in PowerLoom |
+| `pbi_create`, `pbi_delete`, `pbi_close`, `pbi_reopen` | creates, deletes, closes or reopens a PBI in PowerLoom |
 | `pbi_prepare`, `pbi_plan`, `pbi_sync`, `pbi_importNow` | prepares PBIs for refinement or for planning, syncs from Azure DevOps, reads the connected mailboxes now |
 | `pbi_saveRepos`, `pbi_saveSkills`, `pbi_attach` | sets a PBI's repos or skills; attaches a file by its path on this PC (the user's own notes are theirs: read them, the PBI page saves them) |
 | `pbi_confluenceLink_add`, `pbi_confluenceLink_remove`, `pbi_confluenceLoad` | links or unlinks a Confluence page, loads a linked page |

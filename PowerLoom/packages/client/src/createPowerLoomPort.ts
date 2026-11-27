@@ -1,4 +1,4 @@
-import type { ChatTarget, CloseItemRequest, CreatePbiInput, DeadLetter, ItemStatus, Outcome, PbiFeedback, PbiSkillChoices, PowerLoomPort, ReportBugInput, SystemStatus } from "@powerloom/core";
+import type { ChatTarget, CloseItemRequest, CreatePbiInput, DeadLetter, ItemStatus, Outcome, PbiSkillChoices, PowerLoomPort, ReportBugInput, SystemStatus } from "@powerloom/core";
 import type { PowerLoomClient } from "./createPowerLoomClient";
 import type { components } from "./schema";
 import { agentWorkPort } from "./agentWorkPort";
@@ -112,11 +112,6 @@ export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
       const { data, error, response } = await powerloom.POST("/api/pbis", { body: { vault: input.vault ?? null, title: input.title, type: input.type, priority: input.priority, descriptionMd: input.descriptionMd, acceptanceCriteriaMd: input.acceptanceCriteriaMd, parentId: input.parentId, actor } });
 
       return data ? { ok: true, value: { adoId: data.adoId } } : powerloomFailure(error, response);
-    },
-    async finishPbi(feedback: PbiFeedback, actor: string) {
-      const { data, error, response } = await powerloom.POST("/api/pbis/{adoId}/finish", { params: { path: { adoId: feedback.adoId } }, body: { rating: feedback.rating, effortHours: feedback.effortHours, whatWentWrong: feedback.whatWentWrong, fault: feedback.fault, actor, ...(feedback.context ? { context: feedback.context } : {}) } });
-
-      return data ? { ok: true, value: { message: data.message, wwwRecordId: data.wwwRecordId } } : powerloomFailure(error, response);
     },
     async savePbiRepos(adoId, repos) {
       const { data, error, response } = await powerloom.PUT("/api/pbis/{adoId}/repos", { params: { path: { adoId } }, body: { repos } });

@@ -2458,49 +2458,6 @@
         }
       }
     },
-    "/api/pbis/{adoId}/finish": {
-      "post": {
-        "tags": [
-          "PowerLoom.Features.Pbis.Finish.FinishEndpoint"
-        ],
-        "summary": "POST_api_pbis_adoId_finish",
-        "description": "POST_api_pbis_adoId_finish",
-        "operationId": "POST_api_pbis_adoId_finish",
-        "parameters": [
-          {
-            "name": "adoId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FinishRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FinishedPbi"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/pbis": {
       "delete": {
         "tags": [
@@ -9681,73 +9638,6 @@
           }
         }
       },
-      "FinishRequest": {
-        "required": [
-          "rating",
-          "effortHours",
-          "whatWentWrong",
-          "fault",
-          "actor"
-        ],
-        "type": "object",
-        "properties": {
-          "rating": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "effortHours": {
-            "type": "number",
-            "format": "double"
-          },
-          "whatWentWrong": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "fault": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "actor": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "context": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/RecordWorkContext"
-              }
-            ]
-          }
-        }
-      },
-      "FinishedPbi": {
-        "required": [
-          "message",
-          "wwwRecordId"
-        ],
-        "type": "object",
-        "properties": {
-          "message": {
-            "type": "string"
-          },
-          "wwwRecordId": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
-          }
-        }
-      },
       "FlowDefinitionInput": {
         "required": [
           "nodes",
@@ -14362,9 +14252,6 @@
     },
     {
       "name": "PowerLoom.Features.Pbis.Prepare.PrepareEndpoint"
-    },
-    {
-      "name": "PowerLoom.Features.Pbis.Finish.FinishEndpoint"
     },
     {
       "name": "PowerLoom.Features.Pbis.Delete.DeleteEndpoint"

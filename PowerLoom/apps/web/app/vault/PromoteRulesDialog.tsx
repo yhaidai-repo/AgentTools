@@ -45,7 +45,7 @@ export function PromoteRulesDialog({ rules, categories, onDone, onCancel }: Prom
 
   return (
     <dialog ref={dialog} className="modal" onCancel={onCancel}>
-      <form method="dialog" className="finish-form code-rule-form" onSubmit={onSubmit}>
+      <form method="dialog" className="dialog-form code-rule-form" onSubmit={onSubmit}>
         <h2>Make one global rule from {rules.length} repo {rules.length === 1 ? "rule" : "rules"}</h2>
         <label>
           Global rule

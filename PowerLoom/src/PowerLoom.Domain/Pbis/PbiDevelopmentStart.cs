@@ -6,7 +6,7 @@ using PowerLoom.Persistence.Items;
 namespace PowerLoom.Domain.Pbis;
 
 // Opening the chat that implements a PBI starts its development (user decision 2026-10-19), from any status before it.
-// A PBI that is over keeps its status: only Finish, Close and the ADO sync move it there.
+// A PBI that is over keeps its status: only a flow's end, Close and the ADO sync move it there.
 public static class PbiDevelopmentStart
 {
     private static readonly PipelineStatus[] Kept = [PipelineStatus.Development, PipelineStatus.Done, PipelineStatus.Closed];

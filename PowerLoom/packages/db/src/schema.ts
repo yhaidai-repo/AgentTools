@@ -930,7 +930,8 @@ export const fixTaskWorkItem = pgTable("fix_task_work_item", {
   index("fix_task_work_item_item_idx").on(t.workItemId),
 ]);
 
-// Finishing a PBI (user decision 2026-10-05): how the agents did and what it cost the user; one row per finish.
+// History of the removed Finish survey (user decision 2026-11-27): how the agents did and what it cost the user; nothing
+// writes new rows.
 export const pbiFeedback = pgTable("pbi_feedback", {
   id: serial("id").primaryKey(),
   pbiId: integer("pbi_id").notNull().references(() => workItem.adoId),

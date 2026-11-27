@@ -19,7 +19,6 @@ import { createWwwRecordAction } from "./createWwwRecordAction";
 import { createPbiAction } from "./createPbiAction";
 import { deletePbiAction } from "./deletePbiAction";
 import { deleteReviewAction } from "./deleteReviewAction";
-import { finishPbiAction } from "./finishPbiAction";
 import { getPbiAction } from "./getPbiAction";
 import { readPbiAction } from "./readPbiAction";
 import { readRefAction } from "./readRefAction";
@@ -138,7 +137,6 @@ import { listUserActionsAction } from "./listUserActionsAction";
 // (user decision 2026-11-18): agents read them with the PBI's context, and only the PBI page saves them (savePbiUserNotesAction).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a list of actions with different input and output types
 export const ACTIONS: readonly Action<any, any>[] = [
-  finishPbiAction,
   deletePbiAction,
   closePbiAction,
   reopenPbiAction,

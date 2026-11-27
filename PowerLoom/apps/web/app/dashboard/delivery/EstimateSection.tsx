@@ -13,7 +13,7 @@ const CHART_PBIS = 12;
 // agents' estimate for a developer only, user request 2026-10-18), and both agent values per PBI in the table.
 export function EstimateSection({ estimates }: { estimates: PbiEstimate[] }) {
   if (estimates.length === 0) {
-    return <Panel><p className="empty">No finished PBIs yet: finishing a PBI asks for your effort.</p></Panel>;
+    return <Panel><p className="empty">No PBIs with your effort recorded yet.</p></Panel>;
   }
 
   const estimated = estimates.filter(hasOriginal);

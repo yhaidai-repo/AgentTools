@@ -1,6 +1,6 @@
 "use server";
 
-import { adoIntegrationProblem, closePbiAction, createPbiAction, planPbisAction, preparePbisAction, finishPbiAction, importNowAction, reopenPbiAction, savePbiReposAction, readSyncSettings, saveSyncSettings, syncPbisAction, uploadsProblem, type Outcome, type PbiFeedback } from "@powerloom/core";
+import { adoIntegrationProblem, closePbiAction, createPbiAction, planPbisAction, preparePbisAction, importNowAction, reopenPbiAction, savePbiReposAction, readSyncSettings, saveSyncSettings, syncPbisAction, uploadsProblem, type Outcome } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { runWebAction, uploadAttachments, webActionContext } from "@/lib/actionContext";
@@ -236,18 +236,4 @@ export async function deletePbiAction(adoId: number): Promise<ActionResult> {
 
   revalidatePath("/pbis");
   redirect("/pbis");
-}
-
-// The Finish dialog, once per PBI (user decision 2026-10-05): done in PowerLoom only (ADO is never written), with the user's
-// rating of the agents, the hours spent and, optionally, what went wrong (a WWW record in the docs vault's log).
-export async function finishPbiServerAction(feedback: PbiFeedback): Promise<ActionResult> {
-  const finished = await runWebAction(finishPbiAction, feedback);
-
-  revalidatePath("/pbis", "layout");
-
-  if (!finished.ok) {
-    return { ok: false, message: finished.error };
-  }
-
-  return { ok: true, message: finished.value.wwwRecordId === null ? finished.value.message : `${finished.value.message} What went wrong is logged in the WWW log.` };
 }

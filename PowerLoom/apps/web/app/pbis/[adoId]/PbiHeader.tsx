@@ -1,4 +1,4 @@
-import { isFinishable, readAdoSettings, workItemUrl } from "@powerloom/core";
+import { readAdoSettings, workItemUrl } from "@powerloom/core";
 import { InFlowTags, PbiFact } from "@powerloom/ui";
 import Link from "next/link";
 import { AdoTag } from "@/components/AdoTag";
@@ -18,7 +18,6 @@ import { personName } from "@/lib/personName";
 import { sprintName } from "@/lib/sprintProgress";
 import type { MetroStation } from "@/models/MetroStation";
 import { ContextSize } from "./ContextSize";
-import { FinishPbiButton } from "./FinishPbiButton";
 import { MoreActions } from "./MoreActions";
 import { PipelineMetro } from "./PipelineMetro";
 import { PreparePbiButton } from "./PreparePbiButton";
@@ -41,7 +40,6 @@ export async function PbiHeader({ detail, stations, changedAt }: { detail: PbiDe
         <div className="hero-actions">
           <Continue detail={detail} />
           <PreparePbiButton adoId={pbi.adoId} />
-          {isFinishable(pbi.pipelineStatus) && <FinishPbiButton adoId={pbi.adoId} title={pbi.title} />}
           <MoreActions adoId={pbi.adoId} closedByUser={pbi.closedByUser} isClosed={pbi.pipelineStatus === "closed"} />
         </div>
       </div>
