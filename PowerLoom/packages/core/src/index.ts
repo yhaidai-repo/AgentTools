@@ -4,6 +4,7 @@ export * from "./repos";
 export type { RepoRow } from "./models/RepoRow";
 export type { Vault } from "./models/Vault";
 export * from "./currentSprint";
+export type { CurrentSprintDates } from "./models/CurrentSprintDates";
 export * from "./periods";
 // Stage 2 of the powerloom-mcp design: the pages' reads, shared with the read commands.
 export * from "./backlog";

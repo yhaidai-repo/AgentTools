@@ -25,6 +25,7 @@ public sealed class SprintSync(PowerLoomDbContext db, WorkItemStore store, SyncB
         if (scope.Sprint.TimeFrame == "current")
         {
             await bookkeeping.SaveCurrentSprintAsync(vault, scope.Sprint.Path, cancellation);
+            await bookkeeping.SaveCurrentSprintDatesAsync(vault, scope.Sprint.Path, scope.Sprint.StartDate, scope.Sprint.FinishDate, cancellation);
             await bookkeeping.SnapshotSprintAsync(scope.Sprint.Path, scope.ChildEffort, cancellation);
         }
 
