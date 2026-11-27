@@ -17,7 +17,7 @@
 
     Mapped keys are overwritten in each project's user secrets; other keys (e.g. Aspire's) are kept.
     The first write saves the old file as secrets.json.bak. Values are never printed.
-    Start-LocalStack.ps1 uses the same resolution but passes the values as environment variables.
+    DevHub.AppHost resolves the same settings but passes the values as environment variables.
 
 .EXAMPLE
     ./Use-DevSecrets.ps1 -Local signals

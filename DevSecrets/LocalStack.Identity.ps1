@@ -1,10 +1,4 @@
 # Source fingerprints captured before build. No source text or secret values leave this function.
-function Get-StackBuildRoots([hashtable] $Roots, [string[]] $Names) {
-    $selected = @{}
-    foreach ($name in $Names) { $selected[$name] = $Roots[$name] }
-    return $selected
-}
-
 function Get-StackBuildIdentity([hashtable] $Roots, [string] $ExpectedBranch) {
     $identity = [ordered]@{}
     foreach ($name in @($Roots.Keys | Sort-Object)) {

@@ -71,7 +71,7 @@ Top level: `project`, `defaultEnvironment`, `repos` (repo name to folder, relati
 | `mounts` | Container bind mounts `{"source", "target", "readOnly"}`; `{toolDir}` and `{manifestDir}` are replaced. |
 | `build` | dotnet: `true` by default. The project is built once, one at a time, before it starts (parallel builds of shared libraries collide). |
 
-What runs when a resource starts, in this order (`StartPlan`): the paths exist (a missing repo or project stops only that resource, with a message), `requiresEnv` holds, the `beforeBuild` hooks, the build, the `beforeStart` hooks. The old runner patched, built, then started; so does this.
+What runs when a resource starts, in this order (`StartPlan`): the paths exist (a missing repo or project stops only that resource, with a message), `requiresEnv` holds, the `beforeBuild` hooks, the build, the `beforeStart` hooks.
 | `targets` | Switchable dependency: `{"catalog": {"default": "local", "common": {...}, "options": {"local": {...}, "dev": {...}}}}`. Two or more options give a `switch-<dependency>` command that restarts only that resource. Targets from `map.json` are added; the manifest wins. |
 | `hooks` | `beforeBuild` (patch the source, record which source it is), `beforeStart` (after the build: what needs the build output, the identity check), `afterStart` (once ready), `afterStop`: hook names, or `{"name": ..., "path": ...}`. |
 

@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 
 namespace DevSecrets.DevHub;
 
-// Runs the DevSecrets PowerShell scripts; they stay the single source of truth for starting and stopping stacks.
+// Runs the DevSecrets PowerShell scripts: the store check and the steps shared with the AppHost's hooks.
 public sealed class ScriptRunner(IOptions<DevHubOptions> options)
 {
     public Process StartScript(string script, IEnumerable<string> arguments, Action<string> onLine, IReadOnlyDictionary<string, string>? environment = null)

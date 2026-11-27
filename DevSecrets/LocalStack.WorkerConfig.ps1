@@ -98,14 +98,6 @@ function Restore-WorkerConfigs([hashtable] $Prepared) {
     $Prepared.published = $false
 }
 
-# Single-service callers retain the same interface and receive restoration metadata.
-function Write-WorkerConfigs([string] $ProjectPath, [string] $LaunchProfile, [hashtable] $Workers) {
-    $prepared = Prepare-WorkerConfigs $ProjectPath $LaunchProfile $Workers
-    try { Publish-WorkerConfigs $prepared }
-    catch { Restore-WorkerConfigs $prepared; throw }
-    return $prepared
-}
-
 # The host reads its workerConfigs files from the content root, which is the working directory of `dotnet run`: the
 # project's source folder. Pointing it at the build output makes the host read the file written there.
 function Get-ContentRootEnvironment([string] $OutputDir) {

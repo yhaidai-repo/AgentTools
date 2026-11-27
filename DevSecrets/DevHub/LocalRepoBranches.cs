@@ -30,7 +30,7 @@ public sealed partial class LocalRepoBranches(DevSecretsFiles files)
         return HubResult<LocalBranch>.Ok(new LocalBranch(repo, branch, head));
     }
 
-    // The checkout of a repo by its map.json key or folder name; the key is the name the stack scripts know it by.
+    // The checkout of a repo by its map.json key or folder name.
     public RepoCheckout? FindCheckout(string repo)
     {
         var repos = files.ReadMap()["repos"]?.AsObject() ?? [];

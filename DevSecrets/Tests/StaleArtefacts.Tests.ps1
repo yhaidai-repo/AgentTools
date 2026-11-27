@@ -26,21 +26,29 @@ Describe 'Get-StaleLogs' {
 
         New-File (Join-Path $script:stack 'pvs-api.log') 10
         New-File (Join-Path $script:stack 'pvs-web.log') 2
-        New-File (Join-Path $script:stack 'stack.json') 10
+        New-File (Join-Path $script:stack 'projects' 'other' 'api.log') 10
     }
 
-    It 'takes only logs older than the buffer while the stack is stopped' {
-        $logs = Get-StaleLogs $script:stack $false $script:Now 7
+    It 'takes only logs older than the buffer, in every project of a stopped stack' {
+        $logs = Get-StaleLogs $script:stack $script:Now 7
 
-        $logs.Count | Should -Be 1
-        $logs[0].Path | Should -Be (Join-Path $script:stack 'pvs-api.log')
+        $logs.Path | Sort-Object | Should -Be @(
+            (Join-Path $script:stack 'projects' 'other' 'api.log'),
+            (Join-Path $script:stack 'pvs-api.log'))
     }
 
-    It 'takes nothing while the stack runs' {
-        (Get-StaleLogs $script:stack $true $script:Now 7).Count | Should -Be 0
+    It 'takes nothing of a project whose stack runs' {
+        New-File (Join-Path $script:stack 'devhub-desired.json') 10
+
+        $logs = Get-StaleLogs $script:stack $script:Now 7
+
+        $logs.Path | Should -Be (Join-Path $script:stack 'projects' 'other' 'api.log')
+    }
+
+    It 'takes nothing when there is no stack folder' {
+        Get-StaleLogs (Join-Path $TestDrive 'missing') $script:Now 7 | Should -BeNullOrEmpty
     }
 }
-
 Describe 'Get-StaleRecordings' {
     BeforeEach {
         $script:recordings = Join-Path $TestDrive ([guid]::NewGuid().Guid)

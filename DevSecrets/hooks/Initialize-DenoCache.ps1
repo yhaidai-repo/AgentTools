@@ -14,6 +14,6 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-. "$PSScriptRoot/../LocalStack.Worktree.ps1"
+. "$PSScriptRoot/../LocalStack.Dependencies.ps1"
 
 Initialize-DenoCache $Path

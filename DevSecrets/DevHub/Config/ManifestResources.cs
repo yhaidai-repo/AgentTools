@@ -3,8 +3,7 @@ using DevSecrets.DevHub.Models;
 
 namespace DevSecrets.DevHub.Config;
 
-// The resources of the project's manifest.json as the UI and the agents' catalog see them ("apps"). A resource is
-// runnable by the stack scripts when it is a dotnet project with a path or a container.
+// The resources of the project's manifest.json as the UI and the agents' catalog see them ("apps").
 public static class ManifestResources
 {
     public const string DotnetType = "dotnet";

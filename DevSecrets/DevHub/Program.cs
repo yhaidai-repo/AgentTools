@@ -14,7 +14,7 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = ar
 builder.Services.AddOptions<DevHubOptions>()
     .BindConfiguration(DevHubOptions.Section)
     .Validate(o => o.Token.Length >= 32, "DevHub:Token must have at least 32 characters (start DevHub with Start-DevHub.ps1).")
-    .Validate(o => File.Exists(Path.Combine(o.ScriptsDir, "Start-LocalStack.ps1")), "DevHub:ScriptsDir must be the DevSecrets folder.")
+    .Validate(o => File.Exists(Path.Combine(o.ScriptsDir, "Use-DevSecrets.ps1")), "DevHub:ScriptsDir must be the DevSecrets folder.")
     .Validate(o => File.Exists(Path.Combine(o.ScriptsDir, "DevHub.AppHost", AppHostFolder.ProjectFileName)), "DevHub:ScriptsDir must hold the DevHub.AppHost project.")
     .Validate(o => File.Exists(Path.Combine(o.ProjectDir, "manifest.json")), "DevHub:ProjectDir must hold the project's manifest.json (start DevHub with Start-DevHub.ps1).")
     .Validate(o => File.Exists(Path.Combine(o.ValuesDir, "values.dev.json")), "DevHub:ValuesDir must hold values.dev.json.")

@@ -1,6 +1,5 @@
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/../LocalStack.Identity.ps1"
-. "$PSScriptRoot/../LocalStack.Worktree.ps1"
 
 $testRoot = Join-Path ([IO.Path]::GetTempPath()) ("guide-identity-test-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $testRoot | Out-Null
@@ -11,8 +10,7 @@ try {
     & git -C $testRoot -c user.name=GuideTests -c user.email=tests@example.invalid commit -m fixture --quiet --no-gpg-sign
     if ($LASTEXITCODE -ne 0) { throw "Fixture commit failed" }
 
-    $selected = Get-StackBuildRoots @{ needed = $testRoot; unavailable = "Z:/missing-unrelated-repo" } @("needed")
-    if ($selected.Count -ne 1 -or -not $selected.ContainsKey("needed")) { throw "Unrelated repos must not enter fingerprints" }
+    $selected = @{ needed = $testRoot }
     $before = Get-StackBuildIdentity $selected "main"
     Set-Content -LiteralPath (Join-Path $testRoot "source.txt") -Value "version two"
     $changed = Get-StackBuildIdentity $selected "main"
@@ -24,16 +22,7 @@ try {
     try { Get-StackBuildIdentity $selected "missing-branch" | Out-Null } catch { $refused = $true }
     if (-not $refused) { throw "Actual branch mismatch must be refused" }
 
-    # Keep missing-branch tests offline and independent of the machine's repo catalogue.
-    function Get-WorktreeOfBranch { return $null }
-    function Test-LocalBranch { return $false }
-    function Test-RemoteBranch { return $false }
-    $refused = $false
-    try { Resolve-BranchRoot $testRoot "missing-branch" $true | Out-Null } catch { $refused = $true }
-    if (-not $refused) { throw "Strict resolution fell back to main" }
-    $fallback = Resolve-BranchRoot $testRoot "missing-branch" $false
-    if ($fallback -ne $testRoot) { throw "Legacy fallback behavior changed" }
-    Write-Output "PASS: selected repos, tracked/untracked source changes, exact branch, strict failure and legacy fallback"
+    Write-Output "PASS: tracked/untracked source changes and exact branch"
 } finally {
     $resolved = [IO.Path]::GetFullPath($testRoot)
     $tempPrefix = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar

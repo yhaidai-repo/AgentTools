@@ -33,7 +33,7 @@ The `manifest.json` is the source of truth; re-read it if the table seems out of
 - "Configure Signals for a local run" → `-Local signals` (all dependencies remote).
 - "Run Signals and Verifications locally" → `-Local signals,verifications` (Signals calls the local Verifications API).
 - "Portal against my local Signals" → `-Local pvs-web,signals`.
-- "Use local database/storage/bus" → add `-Values local`; check that `values.local.json` has the overrides, else ask for them. Environments are `values.<env>.json`: `dev` (default), `local`.
+- "Use local database" → `-Values local-db` (`values.local-db.json`: the local database values). `-Values local` holds local links, Redis and RabbitMQ names, no database. Local storage or bus → check that the values file has the override, else ask for it. Environments are `values.<env>.json`: `dev` (default), `local`, `local-db`.
 - A service name you can't map → ask; don't guess.
 
 ## 2. Run
@@ -48,15 +48,38 @@ If the script reports problems, it wrote nothing: fix the store (step 4) or tell
 
 ### Run the services, not only configure them
 
-When the services must actually run (a test, a check, "start X and Y"):
+When the services must actually run (a test, a check, "start X and Y"), run the project's AppHost with its manifest (the engine DevHub uses). A shell call may start a new process, so run the `DEVHUB_*` lines and `aspire start` in one call:
 
 ```powershell
-D:/Projects/AgentTools/DevSecrets/Start-LocalStack.ps1 -Services <services> [-Branch <branch>]
-D:/Projects/AgentTools/DevSecrets/Get-LocalStack.ps1 -Json
-D:/Projects/AgentTools/DevSecrets/Stop-LocalStack.ps1
+$env:DEVHUB_MANIFEST   = "D:/Projects/dev-secrets/projects/<key>/manifest.json"
+$env:DEVHUB_VALUES_DIR = "D:/Projects/dev-secrets"
+aspire start --apphost D:/Projects/AgentTools/DevSecrets/DevHub.AppHost --non-interactive --nologo
 ```
 
-It returns when every service is ready (or stops everything and prints the failing logs). Config goes in as environment variables, so this does not touch user secrets; the patches, Deno cache and worktree are handled. Always stop the stack when done. PVS services need the VPN. Read the README's "Start a local stack" before changing this.
+Then start each service, once per service (its dependencies start with it):
+
+```powershell
+aspire resource <service> start --apphost D:/Projects/AgentTools/DevSecrets/DevHub.AppHost
+```
+
+Status, logs and stop:
+
+```powershell
+& "D:/Projects/AgentTools/DevSecrets/DevHub.AppHost/Scripts/state.ps1" -AppHost D:/Projects/AgentTools/DevSecrets/DevHub.AppHost -Name <service>,<service>
+aspire logs <service> --tail 200 --apphost D:/Projects/AgentTools/DevSecrets/DevHub.AppHost
+aspire resource <service> stop --apphost D:/Projects/AgentTools/DevSecrets/DevHub.AppHost    # every started service, dependencies included
+aspire stop --apphost D:/Projects/AgentTools/DevSecrets/DevHub.AppHost
+```
+
+- `aspire resource … start` does not mean ready: repeat the status call until each service is running and healthy, and read the log of one that fails. A failure leaves the others running.
+- Only the named services and their dependencies run; there is no services filter for `aspire start`.
+- Values environment: set `$env:DEVHUB_ENV` in the `aspire start` call (`local` = local links, Redis and RabbitMQ; `local-db` = local database, `values.local-db.json`); without it the manifest's `defaultEnvironment` (PVS: `dev`).
+- Branch: the AppHost creates no worktree and switches no branch. Point it at an existing checkout or worktree: `$env:DEVHUB_REPOS = '{"<repo>": "<folder>"}'` in the `aspire start` call.
+- Background workers (`pvs-background` runs none by default): `$env:DEVHUB_CONFIG` = a JSON file such as `{"pvs-background": {"workers": {"<Worker>": {"RunAtStart": true}}}}`.
+- If the AppHost ended before `pvs-background` was stopped, its workers file stays replaced: run `D:/Projects/AgentTools/DevSecrets/hooks/Restore-WorkerConfig.ps1 -Resource pvs-background`.
+- Don't run a project by hand while DevHub runs it (fixed ports). Don't paste the dashboard link `aspire start` prints or logs: they can hold secrets.
+
+Config goes in as environment variables, so this does not touch user secrets; the manifest's hooks handle the patches and Deno cache. Always stop the services and the AppHost when done. PVS services need the VPN. Read the README's "Start a local stack" before changing this.
 
 ## 3. Finish
 

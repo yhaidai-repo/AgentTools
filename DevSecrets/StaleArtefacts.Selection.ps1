@@ -27,15 +27,25 @@ function New-Candidate([string] $Path, [long] $Bytes, [string] $Reason, [bool] $
     return [pscustomobject]@{ Path = $Path; Bytes = $Bytes; Reason = $Reason; Remove = $Remove }
 }
 
-# Service logs of a stopped stack, older than the buffer (they are rewritten on the next start and can hold secrets).
-function Get-StaleLogs([string] $StackDir, [bool] $StackRunning, [datetime] $Now, [int] $Days) {
-    if ($StackRunning -or -not (Test-Path -LiteralPath $StackDir)) {
-        return @()
-    }
+# DevHub keeps a stack's desired state in its folder from the start to the stop.
+function Test-StackRunning([string] $Folder) {
+    return Test-Path -LiteralPath (Join-Path $Folder "devhub-desired.json")
+}
 
+# The default project's stack folder and every other project's below projects/.
+function Get-StackFolders([string] $StackDir) {
+    $projects = @(Get-ChildItem -LiteralPath (Join-Path $StackDir "projects") -Directory -ErrorAction SilentlyContinue)
+
+    return @($StackDir) + @($projects | ForEach-Object FullName) | Where-Object { Test-Path -LiteralPath $_ }
+}
+
+# Service logs of stopped stacks, older than the buffer (they are rewritten on the next stop and can hold secrets).
+function Get-StaleLogs([string] $StackDir, [datetime] $Now, [int] $Days) {
     $cutoff = $Now.AddDays(-$Days)
+    $stopped = @(Get-StackFolders $StackDir | Where-Object { -not (Test-StackRunning $_) })
+    $logs = @($stopped | ForEach-Object { Get-ChildItem -LiteralPath $_ -File -Filter "*.log" })
 
-    return @(Get-ChildItem -LiteralPath $StackDir -File -Filter "*.log" | Where-Object { $_.LastWriteTimeUtc -lt $cutoff } |
+    return @($logs | Where-Object { $_.LastWriteTimeUtc -lt $cutoff } |
         ForEach-Object { New-Candidate $_.FullName $_.Length "stack stopped, log older than $Days d" })
 }
 
