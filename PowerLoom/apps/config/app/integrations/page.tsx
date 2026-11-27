@@ -5,11 +5,13 @@ import { GitHubForm } from "@/app/settings/GitHubForm";
 import { DefaultSenderCard } from "@/app/settings/DefaultSenderCard";
 import { MailCard } from "@/app/settings/MailCard";
 import { ReadAzurePanel } from "@/app/settings/ReadAzurePanel";
+import { RecordsProjectCard } from "@/app/settings/RecordsProjectCard";
 import { TrustedAddressesCard } from "@/app/settings/TrustedAddressesCard";
 import { NoVault } from "@/components/NoVault";
 import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { loadMail, loadSenders, loadTrusted } from "@/lib/mailSettings";
+import { loadRecordsProject } from "@/lib/recordsProject";
 import type { AdoIntegrationValues } from "@/models/AdoIntegrationValues";
 import type { AzureResourceRow } from "@/models/AzureResourceRow";
 import type { GitHubValues } from "@/models/GitHubValues";
@@ -33,6 +35,7 @@ export default async function IntegrationsPage() {
   const mail = await loadMail(current);
   const trusted = await loadTrusted();
   const senders = await loadSenders();
+  const recordsProject = await loadRecordsProject();
   const azure = await readReadAzureSettings(db, current);
 
   return (
@@ -42,6 +45,7 @@ export default async function IntegrationsPage() {
       <ConfluenceForm key={`confluence-${current}-${confluence.usesFallback}`} values={confluence} />
       <MailCard key={`mail-${current}`} values={mail} />
       <TrustedAddressesCard trusted={trusted} />
+      <RecordsProjectCard project={recordsProject} />
       <DefaultSenderCard senders={senders} />
       <GitHubForm key={`github-${current}-${github.owner}-${github.login}`} values={gitHubValues(github)} />
     </>
