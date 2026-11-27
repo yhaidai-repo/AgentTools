@@ -1,24 +1,24 @@
 "use server";
 
-import { addLocalReviewCommand, addReviewCommand, answerReviewCommentCommand, closeReviewCommand, createReviewFixTaskCommand, deleteReviewCommand, loadOpenFixTasks, queueReviewCommand, runAgentCommand, syncPullRequestsCommand } from "@powerloom/core";
+import { addLocalReviewAction, addReviewAction, answerReviewCommentAction, closeReviewAction, createReviewFixTaskAction, deleteReviewAction, loadOpenFixTasks, queueReviewAction, runAgentAction, syncPullRequestsAction } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { getAgentConfig } from "@/lib/agentConfig";
 import { requireVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { fixAgentOf } from "@/lib/fixAgent";
-import { runWebCommand } from "@/lib/commandContext";
+import { runWebAction } from "@/lib/actionContext";
 import { formText } from "@/lib/formFields";
 import type { ActionResult } from "@/models/ActionResult";
 import { messageResult } from "@/lib/messageResult";
 
 // PowerLoom checks the vault's pull requests; one vault's checks run one after the other.
 export async function checkPullRequestsNow(): Promise<ActionResult> {
-  return messageResult(await runWebCommand(syncPullRequestsCommand, { vault: await requireVault() }));
+  return messageResult(await runWebAction(syncPullRequestsAction, { vault: await requireVault() }));
 }
 
 // The answer feeds the agent's next run on this PR (user decision 2026-10-02). An empty answer takes it back.
 export async function answerComment(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const answered = await runWebCommand(answerReviewCommentCommand, { commentId: String(form.get("commentId") ?? ""), answer: formText(form, "answer") });
+  const answered = await runWebAction(answerReviewCommentAction, { commentId: String(form.get("commentId") ?? ""), answer: formText(form, "answer") });
 
   if (!answered.ok) {
     return { ok: false, message: answered.error };
@@ -30,9 +30,9 @@ export async function answerComment(_previous: ActionResult | null, form: FormDa
 }
 
 // Local only: ADO isn't told (user decision 2026-10-02). Rerun reopens it.
-export async function closeReviewAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+export async function closeReviewServerAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const prId = Number(form.get("prId"));
-  const result = messageResult(await runWebCommand(closeReviewCommand, { prId, reason: formText(form, "reason") }));
+  const result = messageResult(await runWebAction(closeReviewAction, { prId, reason: formText(form, "reason") }));
 
   revalidatePath(`/reviews/${prId}`);
   revalidatePath("/reviews");
@@ -47,7 +47,7 @@ export async function queueSelected(_previous: ActionResult | null, form: FormDa
 
 // Add review (user decision 2026-10-21): the active PR of the branch, or a branch review without one.
 export async function addReview(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const added = await runWebCommand(addReviewCommand, { vault: await requireVault(), repo: formText(form, "repo") ?? "", branch: formText(form, "branch") ?? "", targetBranch: formText(form, "targetBranch"), pbi: formText(form, "pbi") });
+  const added = await runWebAction(addReviewAction, { vault: await requireVault(), repo: formText(form, "repo") ?? "", branch: formText(form, "branch") ?? "", targetBranch: formText(form, "targetBranch"), pbi: formText(form, "pbi") });
 
   revalidatePath("/reviews");
 
@@ -56,7 +56,7 @@ export async function addReview(_previous: ActionResult | null, form: FormData):
 
 // Add local review (user decision 2026-10-25): a branch of a local repo against a base, without Azure DevOps.
 export async function addLocalReview(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const added = await runWebCommand(addLocalReviewCommand, { vault: await requireVault(), repo: formText(form, "repo") ?? "", branch: formText(form, "branch") ?? "", baseBranch: formText(form, "baseBranch"), pbi: formText(form, "pbi") });
+  const added = await runWebAction(addLocalReviewAction, { vault: await requireVault(), repo: formText(form, "repo") ?? "", branch: formText(form, "branch") ?? "", baseBranch: formText(form, "baseBranch"), pbi: formText(form, "pbi") });
 
   revalidatePath("/reviews");
 
@@ -86,7 +86,7 @@ async function forSelected(form: FormData, done: string, act: (prId: number) => 
 
 // The review page's Close (no reason) and Delete (user decision 2026-10-06: the same actions on the grid and the review page).
 export async function closeReview(prId: number): Promise<ActionResult> {
-  const result = messageResult(await runWebCommand(closeReviewCommand, { prId, reason: null }));
+  const result = messageResult(await runWebAction(closeReviewAction, { prId, reason: null }));
 
   revalidatePath("/reviews");
 
@@ -94,7 +94,7 @@ export async function closeReview(prId: number): Promise<ActionResult> {
 }
 
 export async function deleteReview(prId: number): Promise<ActionResult> {
-  const deleted = await runWebCommand(deleteReviewCommand, { prId });
+  const deleted = await runWebAction(deleteReviewAction, { prId });
 
   revalidatePath("/reviews");
 
@@ -105,7 +105,7 @@ export async function deleteReview(prId: number): Promise<ActionResult> {
 // answers included. The task goes to the pool; every enabled agent taking review tasks is started now (same as its
 // schedule or "Run now"), and one of them claims it.
 export async function queueReview(prId: number): Promise<ActionResult> {
-  const queued = await runWebCommand(queueReviewCommand, { prId });
+  const queued = await runWebAction(queueReviewAction, { prId });
 
   revalidatePath(`/reviews/${prId}`);
   revalidatePath("/reviews");
@@ -116,7 +116,7 @@ export async function queueReview(prId: number): Promise<ActionResult> {
 // One task for all of the review's open comments (user decision 2026-11-14): made by the user's click and started by the
 // user too; PowerLoom's API picks the PR's source branch, there is no choice.
 export async function createFixTask(prId: number): Promise<ActionResult> {
-  const created = await runWebCommand(createReviewFixTaskCommand, { vault: await requireVault(), prId });
+  const created = await runWebAction(createReviewFixTaskAction, { vault: await requireVault(), prId });
 
   revalidatePath(`/reviews/${prId}`);
 
@@ -138,7 +138,7 @@ export async function startFixTask(prId: number, taskId: string): Promise<Action
     return { ok: false, message: "No agent takes fix tasks." };
   }
 
-  const started = await runWebCommand(runAgentCommand, { id: agent.id, taskId });
+  const started = await runWebAction(runAgentAction, { id: agent.id, taskId });
 
   revalidatePath(`/reviews/${prId}`);
 

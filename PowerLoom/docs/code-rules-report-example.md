@@ -21,8 +21,8 @@ No rule has a finding in the code the change wrote. Three other rules had hits t
 ### GR-007 Braces on every branch, and JavaScript always has them
 Every branch of an `if` has braces; in TypeScript a one-line `if` with no braces is not allowed.
 
-- `packages/core/src/commands/codeRulesCommands.test.ts:68`: an `if` with its body on the same line and no braces. **Fix:** put the body in braces on its own lines. **Existing** code.
-- `packages/core/src/commands/codeRulesCommands.test.ts:69`: the `else` of the same chain has no braces either. **Fix:** same, so the whole chain has braces. **Existing** code.
+- `packages/core/src/actions/codeRulesActions.test.ts:68`: an `if` with its body on the same line and no braces. **Fix:** put the body in braces on its own lines. **Existing** code.
+- `packages/core/src/actions/codeRulesActions.test.ts:69`: the `else` of the same chain has no braces either. **Fix:** same, so the whole chain has braces. **Existing** code.
 
 Both lines are in the test helper that restores an environment variable. They were not touched by the change, so they are reported and left as they are.
 

@@ -11,8 +11,8 @@ import { currentVault } from "@/lib/currentVault";
 import { getDb } from "@/lib/db";
 import { listFlows } from "@/lib/flows";
 import { flowAgentOf, flowsForNewTask, newTaskChoiceOf } from "@/lib/newTask";
-import { createTaskAction, createTaskAndRunAction } from "./actions";
-import { createPbiAction } from "./pbiActions";
+import { createTaskServerAction, createTaskAndRunAction } from "./actions";
+import { createPbiServerAction } from "./pbiActions";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +44,7 @@ export default async function NewItemPage({ searchParams }: { searchParams: Prom
 }
 
 function NewPbi({ vault }: { vault: string }) {
-  return <NewPbiForm action={createPbiAction} accept={ACCEPT_ANY_FILE} cancelHref="/tasks" withParent note={<>Creates a PowerLoom PBI in <b>{vault}</b></>} />;
+  return <NewPbiForm action={createPbiServerAction} accept={ACCEPT_ANY_FILE} cancelHref="/tasks" withParent note={<>Creates a PowerLoom PBI in <b>{vault}</b></>} />;
 }
 
 async function NewTask({ vault, flowId }: { vault: string; flowId: string }) {
@@ -66,7 +66,7 @@ async function NewTask({ vault, flowId }: { vault: string; flowId: string }) {
       <NewTaskFlowSelect flowId={flowId} flows={flows.map(({ id, name }) => ({ id, name }))} />
       <TaskForm
         key={flowId}
-        action={choice.kind === "flow" ? createTaskAndRunAction.bind(null, choice.flowId) : createTaskAction}
+        action={choice.kind === "flow" ? createTaskAndRunAction.bind(null, choice.flowId) : createTaskServerAction}
         values={{ ...NEW_TASK_VALUES, type: flowType ?? NEW_TASK_VALUES.type }}
         types={flowType ? [flowType] : [...USER_TASK_TYPES, ...custom]}
         fixedType={flowType}

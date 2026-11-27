@@ -66,7 +66,7 @@ export { adoAuthHeader, depsEnvFromProcess, docsExclude, repoGitAuth, requireEnv
 export { chatSessionTools, chatTools } from "./chat/chatTools";
 export { recordToolOffer } from "./toolset/recordToolOffer";
 export { CHAT_AGENT_ID } from "./chat/models/ChatPrincipal";
-export { commandToolName, commandTools } from "./commandTool";
+export { actionToolName, actionTools } from "./actionTool";
 export type { AgentDeps } from "./models/AgentDeps";
 export type { AgentRunInfo } from "./models/AgentRunInfo";
 export type { AgentRunInput } from "./models/AgentRunInput";

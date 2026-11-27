@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { chatLauncherState } from "@powerloom/client";
 import { ActivityBar, AppHeader, VaultsDialog } from "@powerloom/ui";
 import { freeVaultFolders, vaultsRootText } from "@powerloom/ui/server";
-import { openChatAction } from "@/app/chat/actions";
-import { addVaultAction, removeVaultAction } from "@/app/vaults/actions";
+import { openChatServerAction } from "@/app/chat/actions";
+import { addVaultServerAction, removeVaultServerAction } from "@/app/vaults/actions";
 import { EnvLine } from "@/components/EnvLine";
 import { NavLinks } from "@/components/NavLinks";
 import { VaultButton } from "@/components/VaultButton";
@@ -51,7 +51,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           homeHref="/integrations"
           appName="Configuration"
           nav={<NavLinks marks={marks} managementUrl={managementUrl()} flowUrl={flowUrl()} />}
-          vaultSwitch={<VaultButton current={current} dialog={<VaultsDialog vaults={vaults} vaultsRoot={vaultsRootText()} freeFolders={await freeVaultFolders(vaults)} launcher={await chatLauncherState(powerloom)} addVault={addVaultAction} removeVault={removeVaultAction} openChat={openChatAction} />} />}
+          vaultSwitch={<VaultButton current={current} dialog={<VaultsDialog vaults={vaults} vaultsRoot={vaultsRootText()} freeFolders={await freeVaultFolders(vaults)} launcher={await chatLauncherState(powerloom)} addVault={addVaultServerAction} removeVault={removeVaultServerAction} openChat={openChatServerAction} />} />}
         />
         <main>
           {children}

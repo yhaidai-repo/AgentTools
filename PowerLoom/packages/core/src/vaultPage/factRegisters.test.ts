@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { PowerLoomDb } from "@powerloom/db";
 import { VaultIndex } from "@powerloom/vault";
-import { getVaultRegistersCommand } from "../commands/getVaultRegistersCommand";
-import type { CommandContext } from "../models/CommandContext";
+import { getVaultRegistersAction } from "../actions/getVaultRegistersAction";
+import type { ActionContext } from "../models/ActionContext";
 import { candidateCount, reviewCandidates, vaultReviewOptions } from "../vaultReview";
 import { isDue, readDueFacts } from "./dueFacts";
 import { factRows } from "./registerRows";
@@ -125,7 +125,7 @@ describe("vault_registers", () => {
       }
 
       const db = { select: () => ({ from: () => ({ where: async () => [{ name: "work", removedAt: null }] }) }) } as unknown as PowerLoomDb;
-      const outcome = await getVaultRegistersCommand.run({ db } as CommandContext, { vault: "work", kind, openOnly });
+      const outcome = await getVaultRegistersAction.run({ db } as ActionContext, { vault: "work", kind, openOnly });
 
       assert.equal(outcome.ok, true);
 

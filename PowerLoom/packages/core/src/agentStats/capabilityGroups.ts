@@ -45,8 +45,8 @@ const SOURCE_RULES: [RegExp, CapabilityKey][] = [
 // gives the Mongo tools, which go with the other databases, and the browser grant lists DevHub's secret names.
 const NAMES_BEFORE_SOURCE: [string, CapabilityKey][] = [...words("data", "mongo"), ...words("devhub", "list_secret_names")];
 
-// The sources that give many kinds of tools (every agent, the PowerLoom commands, a writer grant): their tools go by
-// name, the first group whose word starts the name. A command's tool is its name with "_" for "." (task.create →
+// The sources that give many kinds of tools (every agent, the PowerLoom actions, a writer grant): their tools go by
+// name, the first group whose word starts the name. An action's tool is its name with "_" for "." (task.create →
 // task_create). run_command and request_document come before the tasks' "run" and "request".
 const NAME_WORDS: [string, CapabilityKey][] = [
   ...words("sandbox", "run_command"),

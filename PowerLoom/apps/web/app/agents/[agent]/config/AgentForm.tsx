@@ -12,7 +12,7 @@ import type { ActionResult } from "@/models/ActionResult";
 import type { SkillFolder } from "@/models/SkillFolder";
 import type { SessionChoice } from "@/models/SessionChoice";
 import type { TaskTypeChoices } from "@/models/TaskTypeChoices";
-import { createAgentAction, saveAgentAction } from "../../configActions";
+import { createAgentServerAction, saveAgentAction } from "../../configActions";
 import { IdentitySection } from "./IdentitySection";
 import { NewSkillFields } from "./NewSkillFields";
 import { OptionsFields } from "./OptionsFields";
@@ -53,7 +53,7 @@ interface AgentFormProps {
 // pipeline, prompt, skills and options on the right; Save in a bar that stays on screen. The New agent page is the same
 // form on the template's defaults (user decision 2026-10-24).
 export function AgentForm({ agent, catalog, skills, skillFolders, blockerKinds, taskTypes, startable = [], spentTodayUsd, estimatedRuns, removable, promptFile, promptVersions, isNew = false }: AgentFormProps) {
-  const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(isNew ? createAgentAction : saveAgentAction, null);
+  const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(isNew ? createAgentServerAction : saveAgentAction, null);
 
   return (
     <KeptForm action={action} className="new-pbi agent-form">

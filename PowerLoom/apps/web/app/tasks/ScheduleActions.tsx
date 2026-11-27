@@ -3,7 +3,7 @@
 import type { FormEvent } from "react";
 import { useFormStatus } from "react-dom";
 import { confirmedSubmit } from "@/lib/confirmSubmit";
-import { createNowAction, deleteScheduleAction } from "./schedules/actions";
+import { createNowAction, deleteScheduleServerAction } from "./schedules/actions";
 
 // "Run now" runs the schedule at once: it creates one task of the list below (what happened shows in Last tick); "Delete" asks first.
 export function ScheduleActions({ id, name }: { id: number; name: string }) {
@@ -13,7 +13,7 @@ export function ScheduleActions({ id, name }: { id: number; name: string }) {
         <input type="hidden" name="id" value={id} />
         <CreateNowButton />
       </form>
-      <form action={deleteScheduleAction} onSubmit={(event) => confirmDelete(event, name)}>
+      <form action={deleteScheduleServerAction} onSubmit={(event) => confirmDelete(event, name)}>
         <input type="hidden" name="id" value={id} />
         <button type="submit" className="danger small">Delete</button>
       </form>

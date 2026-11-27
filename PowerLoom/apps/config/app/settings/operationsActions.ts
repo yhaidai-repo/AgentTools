@@ -1,16 +1,16 @@
 "use server";
 
-import { saveOperationsSettingsCommand } from "@powerloom/core";
+import { saveOperationsSettingsAction } from "@powerloom/core";
 import type { ActionResult } from "@powerloom/ui";
 import { revalidatePath } from "next/cache";
-import { runConfigCommand } from "@/lib/commandContext";
+import { runConfigAction } from "@/lib/actionContext";
 
 const NUMBER_FIELDS = ["maxParallelRuns", "toolCallRetentionDays", "dataAccessRetentionDays", "unattributedRunEventDays", "sqlLocalMemoryMb", "mcpIdleMinutes", "providerLimitFallbackMinutes"];
 
 // The global operational settings (parallel runs, log retention, Local SQL memory, MCP idle minutes): each card
 // posts only its own fields, and an empty one puts the .env default back.
 export async function saveOperationsAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const saved = await runConfigCommand(saveOperationsSettingsCommand, operationsInput(form));
+  const saved = await runConfigAction(saveOperationsSettingsAction, operationsInput(form));
 
   if (!saved.ok) {
     return { ok: false, message: saved.error };

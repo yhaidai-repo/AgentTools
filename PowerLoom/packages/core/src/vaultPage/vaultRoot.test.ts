@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { it } from "node:test";
 import { listTrash, readUsageEvents } from "@powerloom/vault";
 import type { PowerLoomDb } from "@powerloom/db";
-import { getVaultRegistersCommand } from "../commands/getVaultRegistersCommand";
-import { vaultInput } from "../commands/inputs";
-import type { CommandContext } from "../models/CommandContext";
+import { getVaultRegistersAction } from "../actions/getVaultRegistersAction";
+import { vaultInput } from "../actions/inputs";
+import type { ActionContext } from "../models/ActionContext";
 import { mountedVaultRoot, vaultRootOf } from "./vaultRoot";
 import { readVaultRegisters } from "./vaultRegisters";
 import { listVaultNotes } from "./vaultNotes";
@@ -30,7 +30,7 @@ it("S3-01 refuses traversal, inactive vaults and junction escapes before reading
     for (const name of ["../outside", "..\\outside", "D:/outside", ".", "..", "inside/../outside"]) {
       assert.equal(vaultInput.safeParse(name).success, false, name);
       assert.equal(vaultRootOf(name), null);
-      assert.equal((await getVaultRegistersCommand.run({ db: dbWithVault(true) } as CommandContext, { vault: name, kind: "all", openOnly: false })).ok, false);
+      assert.equal((await getVaultRegistersAction.run({ db: dbWithVault(true) } as ActionContext, { vault: name, kind: "all", openOnly: false })).ok, false);
     }
     assert.equal((await mountedVaultRoot("inside", dbWithVault(false))).ok, false);
     assert.equal((await mountedVaultRoot("inside", dbWithVault(true))).ok, true);

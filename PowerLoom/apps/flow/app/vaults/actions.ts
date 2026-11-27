@@ -1,14 +1,14 @@
 "use server";
 
-import { addVaultCommand, removeVaultCommand } from "@powerloom/core";
+import { addVaultAction, removeVaultAction } from "@powerloom/core";
 import { addVaultResultOf, messageResult } from "@powerloom/ui";
 import type { ActionResult, AddVaultResult } from "@powerloom/ui";
 import { revalidatePath } from "next/cache";
-import { runFlowCommand } from "@/lib/commandContext";
+import { runFlowAction } from "@/lib/actionContext";
 
 // PowerLoom adds the vault and prepares its folder and files (PowerLoom's templates); the page waits for it.
-export async function addVaultAction(_previous: AddVaultResult | null, form: FormData): Promise<AddVaultResult> {
-  const added = await runFlowCommand(addVaultCommand, { folder: String(form.get("folder") ?? "") });
+export async function addVaultServerAction(_previous: AddVaultResult | null, form: FormData): Promise<AddVaultResult> {
+  const added = await runFlowAction(addVaultAction, { folder: String(form.get("folder") ?? "") });
 
   revalidatePath("/", "layout");
 
@@ -16,8 +16,8 @@ export async function addVaultAction(_previous: AddVaultResult | null, form: For
 }
 
 // PowerLoom forgets the vault (its folder and history stay) and stops its schedules.
-export async function removeVaultAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const removed = await runFlowCommand(removeVaultCommand, { vault: String(form.get("vault") ?? "") });
+export async function removeVaultServerAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const removed = await runFlowAction(removeVaultAction, { vault: String(form.get("vault") ?? "") });
 
   revalidatePath("/", "layout");
 

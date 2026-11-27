@@ -188,7 +188,7 @@ entry's result names them. The entry's task is not Done while a worker task it c
 
 **Guards the Coordinator passes, only in its own Auto execution:**
 - `personOnlyRefusal` / the item close endpoint's actor check: not touched; the Coordinator never uses `/api/items/{id}/close`
-  or a chat command, only its own endpoint with its own scope check.
+  or a chat action, only its own endpoint with its own scope check.
 - The approval of a build of an unpushed branch (`UnpushedBuildApprovals`, `isBuildApproved`): the Coordinator may approve it
   for a task of its own execution. `isBuildApproved` counts a close by a person, or by `coordinator:<execution>` when the asking
   task belongs to that execution, so the approval never counts for another execution, vault task or chat.
@@ -221,8 +221,8 @@ runs keep failing.
   blocked or running: it is closed as cancelled (`POST /api/items/{id}/close`), a run in progress being stopped first
   (`POST /api/tasks/{id}/stop`) and the close sent only once that run has ended the task, within 45 seconds; past that the
   page says to press Cancel again. The execution goes on, and the entry's task, which waits for it, runs again. A run that
-  finished before the stop reached it stays done. Only the execution's own workers (`flow.cancelWorker`, the Flow app's
-  command, no chat tool).
+  finished before the stop reached it stays done. Only the execution's own workers (`cancelFlowWorker`, the Flow app's
+  function, no chat tool).
 
 ## Records kept with the task: decisions and checklist
 Part of the "Coordinator tools" grant, for any agent that has it (not only the Coordinator, not only in a flow).

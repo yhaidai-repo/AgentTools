@@ -1,8 +1,8 @@
 "use server";
 
-import { addLocalRepoCommand, enableRepoCommand, removeRepoCommand, parseChecksText, runCleanupCommand, saveRepoCommandsCommand, saveBrowserSettingsCommand, saveSandboxSettingsCommand, syncPullRequestsCommand } from "@powerloom/core";
+import { addLocalRepoAction, enableRepoAction, removeRepoAction, parseChecksText, runCleanupAction, saveRepoCommandsAction, saveBrowserSettingsAction, saveSandboxSettingsAction, syncPullRequestsAction } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
-import { runConfigCommand } from "@/lib/commandContext";
+import { runConfigAction } from "@/lib/actionContext";
 import { savedCommandsMessage } from "./savedCommandsMessage";
 import { requireVault } from "@/lib/currentVault";
 import { field, isEnabled } from "@/lib/formFields";
@@ -84,15 +84,15 @@ export async function saveCleanupSettingsAction(_previous: ActionResult | null, 
 }
 
 // Starts the vault's cleanup now (with the saved settings); the report lands on the dashboard's Application tab.
-export async function runCleanupAction(_previous: ActionResult | null, _form: FormData): Promise<ActionResult> {
-  const started = await runConfigCommand(runCleanupCommand, { vault: await requireVault() });
+export async function runCleanupServerAction(_previous: ActionResult | null, _form: FormData): Promise<ActionResult> {
+  const started = await runConfigAction(runCleanupAction, { vault: await requireVault() });
 
   return messageResult(started);
 }
 
 // Lists what a cleanup would take now, whatever the Dry run switch says; nothing is deleted.
 export async function previewCleanupAction(_previous: CleanupPreviewState | null, _form: FormData): Promise<CleanupPreviewState> {
-  const previewed = await runConfigCommand(runCleanupCommand, { vault: await requireVault(), preview: true });
+  const previewed = await runConfigAction(runCleanupAction, { vault: await requireVault(), preview: true });
 
   if (!previewed.ok) {
     return { ok: false, message: previewed.error, report: null };
@@ -132,12 +132,12 @@ export async function testConnection(_previous: ActionResult | null, form: FormD
 
 // Repository configuration (user decision 2026-10-06), kept by PowerLoom.
 export async function setRepoEnabledAction(id: string, enabled: boolean): Promise<void> {
-  await runConfigCommand(enableRepoCommand, { vault: await requireVault(), id, enabled });
+  await runConfigAction(enableRepoAction, { vault: await requireVault(), id, enabled });
   revalidatePath("/", "layout");
 }
 
-export async function addLocalRepoAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const added = await runConfigCommand(addLocalRepoCommand, { vault: await requireVault(), name: field(form, "name") });
+export async function addLocalRepoServerAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const added = await runConfigAction(addLocalRepoAction, { vault: await requireVault(), name: field(form, "name") });
 
   revalidatePath("/", "layout");
 
@@ -145,12 +145,12 @@ export async function addLocalRepoAction(_previous: ActionResult | null, form: F
 }
 
 export async function removeLocalRepoAction(id: string): Promise<void> {
-  await runConfigCommand(removeRepoCommand, { vault: await requireVault(), id });
+  await runConfigAction(removeRepoAction, { vault: await requireVault(), id });
   revalidatePath("/", "layout");
 }
 
 // A repo's build, test and review check commands; empty fields clear them.
-export async function saveRepoCommandsAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+export async function saveRepoCommandsServerAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const parsed = parseChecksText(String(form.get("checks") ?? ""));
 
   if ("error" in parsed) {
@@ -158,7 +158,7 @@ export async function saveRepoCommandsAction(_previous: ActionResult | null, for
   }
 
   const input = { vault: await requireVault(), repo: field(form, "repo"), build: field(form, "build"), test: field(form, "test"), checks: parsed.checks };
-  const saved = await runConfigCommand(saveRepoCommandsCommand, input);
+  const saved = await runConfigAction(saveRepoCommandsAction, input);
 
   revalidatePath("/", "layout");
 
@@ -288,7 +288,7 @@ export async function testGitHubAction(_previous: ActionResult | null, form: For
 
 // Settings → Sync → Pull requests → Check now: Azure DevOps and GitHub, whichever the vault has (as on Reviews).
 export async function checkPullRequestsAction(): Promise<ActionResult> {
-  const checked = messageResult(await runConfigCommand(syncPullRequestsCommand, { vault: await requireVault() }));
+  const checked = messageResult(await runConfigAction(syncPullRequestsAction, { vault: await requireVault() }));
 
   revalidatePath("/", "layout");
 
@@ -420,7 +420,7 @@ export async function saveWebSearchAction(_previous: ActionResult | null, form: 
 // the MCP tool sandbox_saveSettings, so the hosts are checked in one place.
 export async function saveSandboxAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const packageHosts = field(form, "packageHosts").split(/[\s,]+/);
-  const saved = await runConfigCommand(saveSandboxSettingsCommand, { vault: await requireVault(), packageHosts, image: field(form, "image") });
+  const saved = await runConfigAction(saveSandboxSettingsAction, { vault: await requireVault(), packageHosts, image: field(form, "image") });
 
   revalidatePath("/", "layout");
 
@@ -432,7 +432,7 @@ export async function saveSandboxAction(_previous: ActionResult | null, form: Fo
 export async function saveBrowserAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const enabled = isEnabled(form);
   const allowedOrigins = field(form, "allowedOrigins").split(/[\s,]+/);
-  const saved = await runConfigCommand(saveBrowserSettingsCommand, { vault: await requireVault(), enabled, allowedOrigins });
+  const saved = await runConfigAction(saveBrowserSettingsAction, { vault: await requireVault(), enabled, allowedOrigins });
 
   revalidatePath("/", "layout");
 

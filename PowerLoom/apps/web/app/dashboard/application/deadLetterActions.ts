@@ -1,13 +1,13 @@
 "use server";
 
-import { discardDeadLetterCommand, replayDeadLetterCommand } from "@powerloom/core";
+import { discardDeadLetterAction, replayDeadLetterAction } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
-import { runWebCommand } from "@/lib/commandContext";
+import { runWebAction } from "@/lib/actionContext";
 import type { ActionResult } from "@/models/ActionResult";
 
 // A dead letter put back on its queue, or dropped for good; refresh the dashboard's queue and health counts.
 export async function replayDeadLetter(id: string): Promise<ActionResult> {
-  const replayed = await runWebCommand(replayDeadLetterCommand, { id });
+  const replayed = await runWebAction(replayDeadLetterAction, { id });
 
   revalidatePath("/dashboard");
 
@@ -15,7 +15,7 @@ export async function replayDeadLetter(id: string): Promise<ActionResult> {
 }
 
 export async function discardDeadLetter(id: string): Promise<ActionResult> {
-  const discarded = await runWebCommand(discardDeadLetterCommand, { id });
+  const discarded = await runWebAction(discardDeadLetterAction, { id });
 
   revalidatePath("/dashboard");
 

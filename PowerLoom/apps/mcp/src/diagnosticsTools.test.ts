@@ -6,8 +6,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createPowerLoomClient, createPowerLoomPort } from "@powerloom/client";
-import { commandTools } from "@powerloom/agents";
-import type { CommandContext } from "@powerloom/core";
+import { actionTools } from "@powerloom/agents";
+import type { ActionContext } from "@powerloom/core";
 import { registerTools } from "./registerTools";
 
 const TRACE = "1234567890abcdef1234567890abcdef";
@@ -31,9 +31,9 @@ async function fixture() {
   await once(http, "listening");
   const address = http.address();
   assert.ok(address && typeof address !== "string");
-  const context = { powerloom: createPowerLoomPort(createPowerLoomClient(`http://127.0.0.1:${address.port}`)) } as CommandContext;
+  const context = { powerloom: createPowerLoomPort(createPowerLoomClient(`http://127.0.0.1:${address.port}`)) } as ActionContext;
   const server = new McpServer({ name: "inspection-test", version: "1" });
-  registerTools(server, commandTools(context));
+  registerTools(server, actionTools(context));
   const client = new Client({ name: "inspection-client", version: "1" });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);

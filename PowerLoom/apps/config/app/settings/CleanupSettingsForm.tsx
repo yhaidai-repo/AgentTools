@@ -5,7 +5,7 @@ import type { CleanupSettings } from "@powerloom/core";
 import { ResultLine, SettingsHead, SwitchField, KeptForm } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
 import type { CleanupPreviewState } from "@/models/CleanupPreviewState";
-import { previewCleanupAction, runCleanupAction, saveCleanupSettingsAction } from "./actions";
+import { previewCleanupAction, runCleanupServerAction, saveCleanupSettingsAction } from "./actions";
 import { CleanupPreview } from "./CleanupPreview";
 
 interface CleanupSettingsFormProps {
@@ -31,7 +31,7 @@ const DAY_FIELDS: { name: keyof CleanupSettings; label: string; hint: string }[]
 // whatever Dry run says. Containers and volumes of local SQL servers are never removed.
 export function CleanupSettingsForm({ settings }: CleanupSettingsFormProps) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveCleanupSettingsAction, null);
-  const [runResult, run, isRunning] = useActionState<ActionResult | null, FormData>(runCleanupAction, null);
+  const [runResult, run, isRunning] = useActionState<ActionResult | null, FormData>(runCleanupServerAction, null);
   const [preview, previewRun, isPreviewing] = useActionState<CleanupPreviewState | null, FormData>(previewCleanupAction, null);
 
   return (

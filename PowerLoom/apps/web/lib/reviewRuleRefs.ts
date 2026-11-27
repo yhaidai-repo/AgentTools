@@ -1,5 +1,5 @@
-import { citedRuleIds, readCodeRulesCommand, scopeOfId, type CodeRulesRead } from "@powerloom/core";
-import { runWebCommand } from "./commandContext";
+import { citedRuleIds, readCodeRulesAction, scopeOfId, type CodeRulesRead } from "@powerloom/core";
+import { runWebAction } from "./actionContext";
 import type { BetterReviewDetails } from "@/models/BetterReviewDetails";
 import type { RuleRef } from "@/models/RuleRef";
 
@@ -48,7 +48,7 @@ export async function loadCitedRuleRefs(vault: string, repo: string, better: Bet
     return [];
   }
 
-  const read = await runWebCommand(readCodeRulesCommand, { vault, repos: [repo] });
+  const read = await runWebAction(readCodeRulesAction, { vault, repos: [repo] });
 
   return citedRuleRefs(better, cited, read.ok ? read.value.rules : []);
 }

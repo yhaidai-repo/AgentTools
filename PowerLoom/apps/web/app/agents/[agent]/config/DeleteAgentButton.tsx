@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { confirmDialog } from "@powerloom/ui";
-import { deleteAgentAction } from "../../configActions";
+import { deleteAgentServerAction } from "../../configActions";
 
 // Only for agents created in the UI; the ones shipped in code come back on the next start anyway. Its runs and the tasks
 // pinned to it stay; open tasks of the types it handled go to the other agents that handle them.
@@ -18,7 +18,7 @@ export function DeleteAgentButton({ agentId, label }: { agentId: string; label: 
     }
 
     startTransition(async () => {
-      const result = await deleteAgentAction(agentId);
+      const result = await deleteAgentServerAction(agentId);
 
       setMessage(result.ok ? null : result.message);
     });

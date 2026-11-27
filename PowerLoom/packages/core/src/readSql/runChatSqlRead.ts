@@ -2,7 +2,7 @@ import type { DataAccessOutcome } from "@powerloom/db";
 import { SqlReader, sqlRowsText, type SqlAnswer, type SqlRowsText } from "@powerloom/sql";
 import { recordDataAccess } from "../dataAccessLog";
 import type { ChatSqlRead } from "../models/ChatSqlRead";
-import type { CommandContext } from "../models/CommandContext";
+import type { ActionContext } from "../models/ActionContext";
 import type { DataAccessRow } from "../models/DataAccessRow";
 import type { Outcome } from "../models/Outcome";
 import type { SqlConnectionSettings } from "../models/SqlConnectionSettings";
@@ -13,7 +13,7 @@ const reader = new SqlReader();
 
 // A chat's SQL read (user decision 2026-10-16): the agents' reader with its read-only guards and caps, gated by the
 // vault's Read SQL, and logged like an agent's call but without a run.
-export async function runChatSqlRead(context: CommandContext, read: ChatSqlRead): Promise<Outcome<SqlRowsText>> {
+export async function runChatSqlRead(context: ActionContext, read: ChatSqlRead): Promise<Outcome<SqlRowsText>> {
   const connection = await enabledSqlConnection(context.db, read.vault, read.connection);
 
   if (!connection.ok) {
@@ -33,7 +33,7 @@ function outcomeOf(answer: SqlAnswer): Outcome<SqlRowsText> {
   return answer.ok ? { ok: true, value: sqlRowsText(answer.rows) } : { ok: false, error: answer.message };
 }
 
-function requestRow(context: CommandContext, read: ChatSqlRead, connection: SqlConnectionSettings, startedAt: Date): Omit<DataAccessRow, "outcome"> {
+function requestRow(context: ActionContext, read: ChatSqlRead, connection: SqlConnectionSettings, startedAt: Date): Omit<DataAccessRow, "outcome"> {
   return {
     vault: read.vault,
     agentId: context.actor,

@@ -1,10 +1,10 @@
 "use server";
 
-import { createTaskCommand, newTaskFromForm, readUploads, submittedTaskValues, uploadsProblem, uploadTaskFiles, type Outcome } from "@powerloom/core";
+import { createTaskAction, newTaskFromForm, readUploads, submittedTaskValues, uploadsProblem, uploadTaskFiles, type Outcome } from "@powerloom/core";
 import type { TaskActionResult } from "@powerloom/ui";
 import { redirect } from "next/navigation";
-import { runFlowAction } from "@/app/actions";
-import { flowCommandContext, runFlowCommand } from "@/lib/commandContext";
+import { runFlowServerAction } from "@/app/actions";
+import { flowActionContext, runFlowAction } from "@/lib/actionContext";
 import { createAndRun, createTaskWithFiles } from "@/lib/createAndRun";
 import { requireVault } from "@/lib/currentVault";
 import { executionUrl, taskUrl } from "@/lib/webUrl";
@@ -25,7 +25,7 @@ export async function createTaskAndRunAction(flowId: string, _previous: TaskActi
 }
 
 // Flow's New task without a flow: a plain task, run later from a flow's Run popover; its page opens.
-export async function createTaskAction(_previous: TaskActionResult | null, form: FormData): Promise<TaskActionResult> {
+export async function createTaskServerAction(_previous: TaskActionResult | null, form: FormData): Promise<TaskActionResult> {
   const created = await createTaskWithFiles(stepsOf(form, null), await readUploads(form, "file"));
 
   if (!created.ok) {
@@ -38,15 +38,15 @@ export async function createTaskAction(_previous: TaskActionResult | null, form:
 // With a flow, the task goes to its first agent, blocked until that flow starts: only the flow's claim opens it.
 function stepsOf(form: FormData, flowId: string | null): NewTaskSteps {
   return {
-    checkFiles: (files) => uploadsProblem(flowCommandContext(), files),
+    checkFiles: (files) => uploadsProblem(flowActionContext(), files),
     createTask: () => createTask(form, flowId),
     attachFiles: (taskId, files) => attachFiles(taskId, files),
-    runFlow: (taskId) => runFlowAction(flowId ?? "", { kind: "task", itemId: taskId }),
+    runFlow: (taskId) => runFlowServerAction(flowId ?? "", { kind: "task", itemId: taskId }),
   };
 }
 
 async function createTask(form: FormData, flowId: string | null): Promise<Outcome<string>> {
-  const created = await runFlowCommand(createTaskCommand, { ...newTaskFromForm(form), vault: await requireVault(), runConfig: null, cron: null, flowId });
+  const created = await runFlowAction(createTaskAction, { ...newTaskFromForm(form), vault: await requireVault(), runConfig: null, cron: null, flowId });
 
   if (!created.ok) {
     return created;
@@ -56,7 +56,7 @@ async function createTask(form: FormData, flowId: string | null): Promise<Outcom
 }
 
 async function attachFiles(taskId: string, files: Upload[]): Promise<string | null> {
-  const attached = await uploadTaskFiles(flowCommandContext(), taskId, files);
+  const attached = await uploadTaskFiles(flowActionContext(), taskId, files);
 
   return attached.ok ? null : attached.error;
 }

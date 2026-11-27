@@ -16,7 +16,7 @@ creates, one per agent node. Design and plan: the vault notes `powerloom-flow-de
 | Variable | Default | Used for |
 |---|---|---|
 | `DATABASE_URL` | – (required) | every read: flows, executions, agents, the vaults, the Run popover's PBIs and tasks |
-| `POWERLOOM_URL` | – (required for writes) | the flow commands (`flow.save`, `flow.move`, `flow.delete`, `flow.run`, `flow.cancel`, `flow.rerun`, `flow.startOver`) through `@powerloom/client` |
+| `POWERLOOM_URL` | – (required for writes) | the flow actions (`flow.save`, `flow.move`, `flow.delete`, `flow.run`, `flow.cancel`, `flow.rerun`, `flow.startOver`) through `@powerloom/client` |
 | `WEB_URL` | `http://127.0.0.1:3100` | the links into the web app (Management): header (Management ↗), task, agent and PBI pages (runs open in Flow) |
 | `CONFIG_URL` | `http://127.0.0.1:3130` | the header's Configuration ↗ link |
 | `FLOW_AGENTS_STUB` | unset | `1` serves a fixed agent palette instead of `agent_config.agent` (a PC without the stack; reads of flows still need the DB) |
@@ -30,7 +30,7 @@ tag on a task of an execution (`local_item.flow_execution_id`).
   `agent_config.agent` (`lib/agents.ts`); the Run popover's PBIs and open tasks from `work_item` and `local_item`
   (`lib/targets.ts`). The vault is the web's cookie `powerloom_vault` (shared on 127.0.0.1), else the first vault
   (`lib/currentVault.ts`); the header has the shared vault switch (`VaultSelect` from `@powerloom/ui`, which writes that cookie), adding and removing vaults is in the Configuration app.
-- **Writes** are commands run through PowerLoom's API (`lib/commandContext.ts`, like web's `runWebCommand`), from
+- **Writes** are actions run through PowerLoom's API (`lib/actionContext.ts`, like web's `runWebAction`), from
   server actions in `app/actions.ts`: Save → `flow.save` (PowerLoom validates the definition, also each node's kind
   against its agent's `handles`, and bumps the version; problems show inline), moving a pipeline → `flow.move` (only
   `flow.position`: no version bump, the saved time stays), Delete → `flow.delete` (refused while an execution runs),

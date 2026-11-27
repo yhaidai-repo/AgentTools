@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import * as core from "@powerloom/core";
 import type { AgentDefinition } from "@agenttools/config";
 import { JsonlUsageStore, type UsageRecord } from "@agenttools/usage";
-import { getUsageSummaryCommand } from "../../../packages/core/src/commands/getUsageSummaryCommand";
+import { getUsageSummaryAction } from "../../../packages/core/src/actions/getUsageSummaryAction";
 
 const require = createRequire(import.meta.url);
 class Redirect extends Error {}
@@ -38,7 +38,7 @@ it("schedule edits with empty or invalid cron preserve fields and never create i
     "@powerloom/core": core, "next/cache": { revalidatePath() {} }, "next/navigation": { redirect() { throw new Redirect(); }, unstable_rethrow(error: unknown) { if (error instanceof Redirect) throw error; } },
     "@/lib/currentVault": { requireVault: async () => "synthetic" }, "@/lib/formFields": { formText: (data: FormData, key: string) => String(data.get(key) ?? "").trim() || null, readUploads: async () => [] },
     "@/lib/items": { itemPath: () => "/tasks/task-1" },
-    "@/lib/commandContext": { webCommandContext: () => ({}), runWebCommand: async (command: core.Command<unknown, unknown>, input: any) => {
+    "@/lib/actionContext": { webActionContext: () => ({}), runWebAction: async (command: core.Action<unknown, unknown>, input: any) => {
       calls.push(command.name);
       const parsed = command.input.safeParse(input);
       if (!parsed.success) return { ok: false, error: "Cron is required." };
@@ -94,10 +94,10 @@ async function agentFixture(existing = false, builtins: AgentDefinition[] = []) 
       skillWrites++; skills.set(name, content);
       return loseResponse ? { ok: false, error: "response lost" } : { ok: true, value: name };
     } }, db: { select: () => ({ from: () => ({ where: () => ({ orderBy: () => ({ limit: async () => [...history.values()].sort((a, b) => b.version - a.version).slice(0, 1) }) }) }) }) },
-  } as unknown as core.CommandContext;
+  } as unknown as core.ActionContext;
   const actions = await source("../app/agents/configActions.ts", {
     "@powerloom/core": core, "next/cache": { revalidatePath() {} }, "next/navigation": { redirect() { throw new Redirect(); }, unstable_rethrow(error: unknown) { if (error instanceof Redirect) throw error; } },
-    "@/lib/agentConfig": { getAgentConfig: () => agents }, "@/lib/commandContext": { runWebCommand: (command: any, input: unknown) => core.runCommand(command, context, input) },
+    "@/lib/agentConfig": { getAgentConfig: () => agents }, "@/lib/actionContext": { runWebAction: (command: any, input: unknown) => core.runAction(command, context, input) },
   });
   const values = { id: template.id, label: "Synthetic agent", prompt, handles: ["research"], model: template.model.model, maxTurns: "10", timeoutMinutes: "5", perRunUsd: "1", dailyUsd: "5", newSkillName: "synthetic-skill", newSkillDescription: "Use when: reviewing ordinary changes", newSkillContent: "## Checklist\n- Check ordinary code changes carefully." };
   return { actions, values, skills, definitions, writes: () => ({ skillWrites, agentWrites }), failNextSave: () => { failSave = true; }, loseSkillResponse: () => { loseResponse = true; } };
@@ -128,7 +128,7 @@ it("the web New task form sends the chosen model to task_create, and none for th
     "@powerloom/core": core, "next/cache": { revalidatePath() {} }, "next/navigation": { redirect() { throw new Redirect(); }, unstable_rethrow(error: unknown) { if (error instanceof Redirect) throw error; } },
     "@/lib/currentVault": { requireVault: async () => "synthetic" }, "@/lib/formFields": { formText: (data: FormData, key: string) => String(data.get(key) ?? "").trim() || null, readUploads: async () => [] },
     "@/lib/items": { itemPath: () => "/tasks/task-1" },
-    "@/lib/commandContext": { webCommandContext: () => ({}), runWebCommand: async (command: core.Command<unknown, unknown>, input: any) => {
+    "@/lib/actionContext": { webActionContext: () => ({}), runWebAction: async (command: core.Action<unknown, unknown>, input: any) => {
       sent.push(command.input.parse(input));
       return { ok: true, value: { taskId: "task-1", pbiId: null } };
     } },
@@ -149,7 +149,7 @@ it("the web New task form sends the typed PC checkout to task_create, and none f
     "@powerloom/core": core, "next/cache": { revalidatePath() {} }, "next/navigation": { redirect() { throw new Redirect(); }, unstable_rethrow(error: unknown) { if (error instanceof Redirect) throw error; } },
     "@/lib/currentVault": { requireVault: async () => "synthetic" }, "@/lib/formFields": { formText: (data: FormData, key: string) => String(data.get(key) ?? "").trim() || null, readUploads: async () => [] },
     "@/lib/items": { itemPath: () => "/tasks/task-1" },
-    "@/lib/commandContext": { webCommandContext: () => ({}), runWebCommand: async (command: core.Command<unknown, unknown>, input: any) => {
+    "@/lib/actionContext": { webActionContext: () => ({}), runWebAction: async (command: core.Action<unknown, unknown>, input: any) => {
       sent.push(command.input.parse(input));
 
       return { ok: true, value: { taskId: "task-1", pbiId: null } };
@@ -180,7 +180,7 @@ it("the task form offers the PC checkout field for a task now of an agent type, 
 
 it("create and update preflight reject invalid agent input before creating a skill", async () => {
   const created = await agentFixture();
-  assert.equal((await created.actions.createAgentAction(null, form({ ...created.values, prompt: "short" }))).ok, false);
+  assert.equal((await created.actions.createAgentServerAction(null, form({ ...created.values, prompt: "short" }))).ok, false);
   assert.deepEqual(created.writes(), { skillWrites: 0, agentWrites: 0 });
   const updated = await agentFixture(true);
   assert.equal((await updated.actions.saveAgentAction(null, form({ ...updated.values, maxTurns: "0" }))).ok, false);
@@ -191,7 +191,7 @@ it("create and update preflight reject invalid agent input before creating a ski
 for (const existing of [false, true]) it(`combined ${existing ? "update" : "create"} recovers after skill publication and a later save failure`, async () => {
   const f = await agentFixture(existing);
   f.failNextSave();
-  const action = existing ? f.actions.saveAgentAction : f.actions.createAgentAction;
+  const action = existing ? f.actions.saveAgentAction : f.actions.createAgentServerAction;
   const refusal = await action(null, form(f.values));
   assert.equal(refusal.ok, false);
   assert.match(refusal.message, /synthetic save failed.*retrying will reuse/);
@@ -206,9 +206,9 @@ for (const existing of [false, true]) it(`combined ${existing ? "update" : "crea
 it("a changed skill after a partial save refuses retry without overwriting unrelated content", async () => {
   const f = await agentFixture();
   f.failNextSave();
-  await f.actions.createAgentAction(null, form(f.values));
+  await f.actions.createAgentServerAction(null, form(f.values));
   f.skills.set("synthetic-skill", "Unrelated changed skill content");
-  const result = await f.actions.createAgentAction(null, form(f.values));
+  const result = await f.actions.createAgentServerAction(null, form(f.values));
   assert.equal(result.ok, false);
   assert.match(result.message, /exists already/);
   assert.equal(f.skills.get("synthetic-skill"), "Unrelated changed skill content");
@@ -218,7 +218,7 @@ it("a changed skill after a partial save refuses retry without overwriting unrel
 it("a lost skill-publication response reuses the persisted identical result", async () => {
   const f = await agentFixture();
   f.loseSkillResponse();
-  await assert.rejects(f.actions.createAgentAction(null, form(f.values)), Redirect);
+  await assert.rejects(f.actions.createAgentServerAction(null, form(f.values)), Redirect);
   assert.deepEqual(f.writes(), { skillWrites: 1, agentWrites: 1 });
 });
 
@@ -232,11 +232,11 @@ for (const ownedCount of [1, 5001]) it(`web and shared read totals keep ${ownedC
   await writeFile(join(folder, "usage.jsonl"), records.map((row) => JSON.stringify(row)).join("\n"));
   const usage = new JsonlUsageStore(folder);
   const builder: any = { from() { return this; }, leftJoin() { return this; }, where() { return this; }, groupBy: async () => [], then(resolve: (value: unknown) => unknown) { return Promise.resolve(ids.map((id) => ({ id: Number(id) }))).then(resolve); } };
-  const db = { select: () => builder, execute: async () => ({ rows: [] }) } as unknown as core.CommandContext["db"];
+  const db = { select: () => builder, execute: async () => ({ rows: [] }) } as unknown as core.ActionContext["db"];
   const expected = { runs: ownedCount, tokens: ownedCount * 100, costUsd: ownedCount * 5, durationMs: ownedCount * 1000, accountingComplete: false };
   assert.deepEqual(await core.loadRunTotals(usage, ids.map((id) => ({ id: Number(id), startedAt: from }))), expected);
   assert.deepEqual((await core.loadAgentTotals(db, usage, from, "synthetic")).get("worker"), expected);
-  const summary = await core.runCommand(getUsageSummaryCommand, { db, usage } as unknown as core.CommandContext, { vault: "synthetic", period: "1h" });
+  const summary = await core.runAction(getUsageSummaryAction, { db, usage } as unknown as core.ActionContext, { vault: "synthetic", period: "1h" });
   assert.ok(summary.ok);
   assert.deepEqual(summary.value.total, expected);
   const activity = await source("./agentActivity.ts", {
@@ -278,7 +278,7 @@ async function firstSave(f: Awaited<ReturnType<typeof agentFixture>>, existing: 
     return;
   }
 
-  await assert.rejects(f.actions.createAgentAction(null, form(values)), Redirect);
+  await assert.rejects(f.actions.createAgentServerAction(null, form(values)), Redirect);
 }
 
 // The stored agent after each of two identical Config saves.

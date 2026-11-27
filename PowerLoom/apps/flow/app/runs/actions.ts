@@ -1,14 +1,14 @@
 "use server";
 
-import { rerunTaskCommand, stopTaskCommand } from "@powerloom/core";
+import { rerunTaskAction, stopTaskAction } from "@powerloom/core";
 import type { ActionResult } from "@powerloom/ui";
 import { rerunSelectedRuns } from "@powerloom/ui/server";
 import { revalidatePath } from "next/cache";
-import { runFlowCommand } from "@/lib/commandContext";
+import { runFlowAction } from "@/lib/actionContext";
 import { getDb } from "@/lib/db";
 
 export async function rerunSelected(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const result = await rerunSelectedRuns(getDb(), form, (adoId, itemId) => runFlowCommand(rerunTaskCommand, { adoId, itemId }));
+  const result = await rerunSelectedRuns(getDb(), form, (adoId, itemId) => runFlowAction(rerunTaskAction, { adoId, itemId }));
 
   revalidatePath("/", "layout");
 
@@ -16,8 +16,8 @@ export async function rerunSelected(_previous: ActionResult | null, form: FormDa
 }
 
 // Re-run on a run's task: Re-run continues the last run's conversation when it didn't succeed, Start over begins afresh.
-export async function rerunTaskAction(adoId: number | null, itemId: string, startOver: boolean): Promise<ActionResult> {
-  const reopened = await runFlowCommand(rerunTaskCommand, { adoId, itemId, startOver });
+export async function rerunTaskServerAction(adoId: number | null, itemId: string, startOver: boolean): Promise<ActionResult> {
+  const reopened = await runFlowAction(rerunTaskAction, { adoId, itemId, startOver });
 
   if (!reopened.ok) {
     return { ok: false, message: reopened.error };
@@ -31,8 +31,8 @@ export async function rerunTaskAction(adoId: number | null, itemId: string, star
 }
 
 // Stop on a running run: the runner ends the agent at once; the run keeps what it has and blocks its task.
-export async function stopTaskAction(_adoId: number | null, itemId: string): Promise<ActionResult> {
-  const stopped = await runFlowCommand(stopTaskCommand, { itemId });
+export async function stopTaskServerAction(_adoId: number | null, itemId: string): Promise<ActionResult> {
+  const stopped = await runFlowAction(stopTaskAction, { itemId });
 
   if (!stopped.ok) {
     return { ok: false, message: stopped.error };

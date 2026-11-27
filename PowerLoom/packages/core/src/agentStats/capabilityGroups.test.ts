@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { capabilityOf } from "./capabilityGroups";
 import { EVERY_AGENT, SEEN_IN_CALLS_ONLY } from "./toolCatalog";
 
-const COMMANDS = "PowerLoom commands";
+const ACTIONS_SOURCE = "PowerLoom commands";
 
 describe("capabilityOf", () => {
   it("groups a grant's tools by the grant's label", () => {
@@ -34,25 +34,25 @@ describe("capabilityOf", () => {
     assert.equal(capabilityOf({ name: "bug_report", source: "Report bugs" }), "workItems");
   });
 
-  it("splits PowerLoom's own commands by name", () => {
-    assert.equal(capabilityOf({ name: "task_create", source: COMMANDS }), "tasks");
-    assert.equal(capabilityOf({ name: "task_edit", source: COMMANDS }), "tasks");
-    assert.equal(capabilityOf({ name: "flow_run", source: COMMANDS }), "tasks");
-    assert.equal(capabilityOf({ name: "vault_notes", source: COMMANDS }), "vault");
-    assert.equal(capabilityOf({ name: "register_add", source: COMMANDS }), "vault");
-    assert.equal(capabilityOf({ name: "fact_propose", source: COMMANDS }), "vault");
-    assert.equal(capabilityOf({ name: "finding_submit", source: COMMANDS }), "vault");
-    assert.equal(capabilityOf({ name: "www_create", source: COMMANDS }), "vault");
-    assert.equal(capabilityOf({ name: "failure_reports", source: COMMANDS }), "diagnostics");
-    assert.equal(capabilityOf({ name: "bug_report", source: COMMANDS }), "workItems");
-    assert.equal(capabilityOf({ name: "sandbox_save_settings", source: COMMANDS }), "sandbox");
-    assert.equal(capabilityOf({ name: "pbi_read", source: COMMANDS }), "workItems");
-    assert.equal(capabilityOf({ name: "pbi_get", source: COMMANDS }), "workItems");
-    assert.equal(capabilityOf({ name: "item_close", source: COMMANDS }), "workItems");
-    assert.equal(capabilityOf({ name: "testcase_list", source: COMMANDS }), "workItems");
-    assert.equal(capabilityOf({ name: "ref_read", source: COMMANDS }), "workItems");
-    assert.equal(capabilityOf({ name: "codeRules_read", source: COMMANDS }), "vault");
-    assert.equal(capabilityOf({ name: "pullRequests_sync", source: COMMANDS }), "code");
+  it("splits PowerLoom's own actions by name", () => {
+    assert.equal(capabilityOf({ name: "task_create", source: ACTIONS_SOURCE }), "tasks");
+    assert.equal(capabilityOf({ name: "task_edit", source: ACTIONS_SOURCE }), "tasks");
+    assert.equal(capabilityOf({ name: "flow_run", source: ACTIONS_SOURCE }), "tasks");
+    assert.equal(capabilityOf({ name: "vault_notes", source: ACTIONS_SOURCE }), "vault");
+    assert.equal(capabilityOf({ name: "register_add", source: ACTIONS_SOURCE }), "vault");
+    assert.equal(capabilityOf({ name: "fact_propose", source: ACTIONS_SOURCE }), "vault");
+    assert.equal(capabilityOf({ name: "finding_submit", source: ACTIONS_SOURCE }), "vault");
+    assert.equal(capabilityOf({ name: "www_create", source: ACTIONS_SOURCE }), "vault");
+    assert.equal(capabilityOf({ name: "failure_reports", source: ACTIONS_SOURCE }), "diagnostics");
+    assert.equal(capabilityOf({ name: "bug_report", source: ACTIONS_SOURCE }), "workItems");
+    assert.equal(capabilityOf({ name: "sandbox_save_settings", source: ACTIONS_SOURCE }), "sandbox");
+    assert.equal(capabilityOf({ name: "pbi_read", source: ACTIONS_SOURCE }), "workItems");
+    assert.equal(capabilityOf({ name: "pbi_get", source: ACTIONS_SOURCE }), "workItems");
+    assert.equal(capabilityOf({ name: "item_close", source: ACTIONS_SOURCE }), "workItems");
+    assert.equal(capabilityOf({ name: "testcase_list", source: ACTIONS_SOURCE }), "workItems");
+    assert.equal(capabilityOf({ name: "ref_read", source: ACTIONS_SOURCE }), "workItems");
+    assert.equal(capabilityOf({ name: "codeRules_read", source: ACTIONS_SOURCE }), "vault");
+    assert.equal(capabilityOf({ name: "pullRequests_sync", source: ACTIONS_SOURCE }), "code");
   });
 
   it("groups the tools every agent has by name", () => {
@@ -100,12 +100,12 @@ describe("capabilityOf", () => {
   });
 
   it("puts PowerLoom's own logs, traces and performance in diagnostics, not data", () => {
-    assert.equal(capabilityOf({ name: "performance_read", source: COMMANDS }), "diagnostics");
-    assert.equal(capabilityOf({ name: "telemetry_logs", source: COMMANDS }), "diagnostics");
-    assert.equal(capabilityOf({ name: "traces_list", source: COMMANDS }), "diagnostics");
-    assert.equal(capabilityOf({ name: "trace_get", source: COMMANDS }), "diagnostics");
+    assert.equal(capabilityOf({ name: "performance_read", source: ACTIONS_SOURCE }), "diagnostics");
+    assert.equal(capabilityOf({ name: "telemetry_logs", source: ACTIONS_SOURCE }), "diagnostics");
+    assert.equal(capabilityOf({ name: "traces_list", source: ACTIONS_SOURCE }), "diagnostics");
+    assert.equal(capabilityOf({ name: "trace_get", source: ACTIONS_SOURCE }), "diagnostics");
     assert.equal(capabilityOf({ name: "logs_read", source: SEEN_IN_CALLS_ONLY }), "diagnostics");
-    assert.equal(capabilityOf({ name: "run_events", source: COMMANDS }), "tasks");
+    assert.equal(capabilityOf({ name: "run_events", source: ACTIONS_SOURCE }), "tasks");
   });
 
   it("puts every tool of an owned grant in actions, whatever its name says", () => {
@@ -117,7 +117,7 @@ describe("capabilityOf", () => {
   });
 
   it("puts a tool that fits no group in other", () => {
-    assert.equal(capabilityOf({ name: "settings_get", source: COMMANDS }), "other");
+    assert.equal(capabilityOf({ name: "settings_get", source: ACTIONS_SOURCE }), "other");
     assert.equal(capabilityOf({ name: "repository_lookup", source: "Skills" }), "other");
   });
 });

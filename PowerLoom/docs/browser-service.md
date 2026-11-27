@@ -71,7 +71,7 @@ An origin is `http(s)://host[:port]`, no path; `*.` before a domain allows its s
 
 - Web: the Browser form in Configuration → Agents → Browser.
 - MCP: `settings_get` shows `browser: { enabled, allowedOrigins }`; `browser_saveSettings` (the `browser.saveSettings`
-  command) changes it, ask-first (`templates/vault/POWERLOOM.md`).
+  action) changes it, ask-first (`templates/vault/POWERLOOM.md`).
 - An agent gets the browser tools when the vault's Browser integration is on, the runner has `BROWSER_URL` and
   `BROWSER_TOKEN`, and the agent's Config has the Browser switch (`browser`) or, for agents saved before this change,
   the DevHub switch (`localStack`) on.
@@ -96,7 +96,7 @@ are never written to the logs, the data access log or the agent's context.
 
 `packages/browser` (`@powerloom/browser`): `BrowserClient` and its models. A package of its own, like
 `packages/devhub` and `packages/sandbox`, because it is one service's client used by the agents, the runner and the
-MCP server; `packages/core` holds settings and commands, not clients of services. `packages/devhub` keeps the stack
+MCP server; `packages/core` holds settings and actions, not clients of services. `packages/devhub` keeps the stack
 and secrets calls only.
 
 ## Compose wiring

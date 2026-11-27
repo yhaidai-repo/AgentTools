@@ -1,14 +1,14 @@
 "use server";
 
-import { clearProviderLimitCommand, pauseAgentsCommand, runAgentCommand } from "@powerloom/core";
+import { clearProviderLimitAction, pauseAgentsAction, runAgentAction } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
-import { runWebCommand } from "@/lib/commandContext";
+import { runWebAction } from "@/lib/actionContext";
 import type { ActionResult } from "@/models/ActionResult";
 import { messageResult } from "@/lib/messageResult";
 
 // Kill switch through agent.pause (the command a chat uses too); resuming also clears a pause until a set time and the provider usage-limit holds.
 export async function setAgentsPaused(paused: boolean): Promise<ActionResult> {
-  const changed = await runWebCommand(pauseAgentsCommand, { paused });
+  const changed = await runWebAction(pauseAgentsAction, { paused });
 
   if (!changed.ok) {
     return { ok: false, message: changed.error };
@@ -21,7 +21,7 @@ export async function setAgentsPaused(paused: boolean): Promise<ActionResult> {
 
 // Clear on a provider's usage-limit banner (agent.clearLimit): only that provider's hold ends, a pause of all agents stays.
 export async function clearProviderLimit(provider: string): Promise<ActionResult> {
-  const cleared = await runWebCommand(clearProviderLimitCommand, { provider });
+  const cleared = await runWebAction(clearProviderLimitAction, { provider });
 
   if (!cleared.ok) {
     return { ok: false, message: cleared.error };
@@ -34,7 +34,7 @@ export async function clearProviderLimit(provider: string): Promise<ActionResult
 
 // Same as the agent's schedule: PowerLoom validates the agent's open tasks and starts the valid ones.
 export async function runAgentNow(agentId: string): Promise<ActionResult> {
-  const dispatched = await runWebCommand(runAgentCommand, { id: agentId });
+  const dispatched = await runWebAction(runAgentAction, { id: agentId });
 
   return messageResult(dispatched);
 }
