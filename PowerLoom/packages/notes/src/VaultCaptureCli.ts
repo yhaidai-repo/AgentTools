@@ -5,12 +5,11 @@ import type { CaptureResult } from "./models/CaptureResult";
 import type { CliOutput } from "./models/CliOutput";
 import type { CliResult } from "./models/CliResult";
 import type { NewRegisterRecord } from "./models/NewRegisterRecord";
-import type { RegisterRecord } from "./models/RegisterRecord";
 
 const TIMEOUT_MS = 60_000;
 
 // The user's VaultCapture module (PowerShell CLI), which owns the docs vault's draft rules. The drafts scan is
-// PowerLoom's; the runner captures drafts and reads registers through it.
+// PowerLoom's; the runner captures drafts and adds register records through it.
 export class VaultCaptureCli {
   private constructor(
     private readonly moduleHome: string,
@@ -36,11 +35,6 @@ export class VaultCaptureCli {
     return output.ok ? (output.json as CaptureResult) : { ok: false, mode: "rejected", path: null, errors: [output.error] };
   }
 
-  async listRegister(project: string, kind: NewRegisterRecord["kind"]): Promise<RegisterRecord[]> {
-    const result = await this.query(["register", "-Vault", this.vaultName, "-Project", project, "-Kind", kind]);
-
-    return result.ok ? (result.records as RegisterRecord[] | null) ?? [] : failQuery("register", result);
-  }
 
   // Invalid input (unknown project, missing title) comes back as errors; the new record's id otherwise.
   async addRegisterRecord(record: NewRegisterRecord): Promise<Outcome<string>> {
@@ -91,7 +85,3 @@ function parseOutput(stdout: string, stderr: string, code: number | null): CliOu
   }
 }
 
-// A listing that fails is unexpected (missing module, unreadable vault) and fails the job.
-function failQuery(command: string, result: CliResult): never {
-  throw new Error(`VaultCapture ${command} failed: ${result.errors.join("; ")}`);
-}

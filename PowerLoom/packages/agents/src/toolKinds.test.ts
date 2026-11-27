@@ -8,17 +8,13 @@ describe("classifyToolCall", () => {
     assert.equal(classifyToolCall("ref_read", {}).kind, "internal");
   });
 
-  it("reads the agents' read_ref as PowerLoom's own", () => {
-    assert.equal(classifyToolCall("read_ref", { ref: "RUN-12" }).kind, "internal");
-  });
-
-  it("reads the deprecated read_pbi and pbi_read as PowerLoom's own", () => {
-    assert.equal(classifyToolCall("read_pbi", { ref: "PBI-7" }).kind, "internal");
+  it("reads the deprecated pbi_read as PowerLoom's own", () => {
     assert.equal(classifyToolCall("pbi_read", { ref: "PBI-7" }).kind, "internal");
   });
 
-  it("reads report_failure as PowerLoom's own, though report_ is no write prefix", () => {
-    assert.equal(classifyToolCall("report_failure", { kind: "tool_error" }).kind, "internal");
+  it("reads a bug and a failure report as PowerLoom's own, though report_ is no write prefix", () => {
+    assert.equal(classifyToolCall("bug_report", { title: "t" }).kind, "internal");
+    assert.equal(classifyToolCall("failure_report", { kind: "tool_error" }).kind, "internal");
   });
 
   it("reads the commands on the vault as docs and the ones on skills as skills", () => {

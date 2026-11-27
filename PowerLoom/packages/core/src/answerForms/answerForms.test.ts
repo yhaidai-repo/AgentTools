@@ -123,7 +123,7 @@ describe("what the next run reads", () => {
     ].join("\n"));
   });
 
-  it("shows the answers as {label: value} with who and when for read_ref", () => {
+  it("shows the answers as {label: value} with who and when for ref_read", () => {
     assert.deepEqual(answersViewOf(data), {
       answers: { "Approve the plan?": "changes", Environment: "stage", Teams: "a, b", Notify: "yes", Why: "line one\nline two", Days: "2.5" },
       comment: "See above",
@@ -156,7 +156,7 @@ describe("labels", () => {
     assert.ok(labels.every((label) => label.length <= 120));
   });
 
-  it("keeps the answers of two steps apart in the view read_ref shows", () => {
+  it("keeps the answers of two steps apart in the view ref_read shows", () => {
     const data = { steps: [{ action: "Run it" }, { action: "Run it" }], answer: { values: { step1: "a", step2: "b" }, comment: null, by: "human", at: "t" } };
 
     assert.deepEqual(answersViewOf(data)?.answers, { "Run it": "a", "Run it (2)": "b" });

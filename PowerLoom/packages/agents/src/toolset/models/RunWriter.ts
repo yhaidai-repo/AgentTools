@@ -1,4 +1,5 @@
 import type { ToolDefinition } from "@agenttools/runtime";
+import type { Action } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
 import type { ReadLog } from "../../evidence/ReadLog";
 import type { RepoSource } from "../../models/RepoSource";
@@ -18,6 +19,8 @@ export interface RunWriter {
   /** The writer's save and the tasks the run created commit as one: a save that fails takes the tasks back (a refinement never ends half done, KI-017). */
   readonly savesWithTasks?: boolean;
   tools(log: ReadLog, shared: SharedRunState): ToolDefinition<any>[];
+  /** The built-in actions the grant also gives; the toolset offers them as the run calls them, in the docs vault. */
+  readonly actions?: Action<any, unknown>[];
   /** A form this grant puts on write_result: its data is checked against it and the stored body is made from it. */
   readonly resultFormat?: ResultFormat;
   commit(target: WriterTarget): Promise<string[]>;

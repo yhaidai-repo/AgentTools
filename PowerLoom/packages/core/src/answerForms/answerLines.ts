@@ -6,7 +6,7 @@ import type { FormField } from "../models/FormField";
 export const COMMENT_LABEL = "Comment";
 
 // The answers of a form as `label → value` lines, then the comment: what the next run reads in the PBI context and in
-// `read_ref` (PowerLoom's FormAnswerText.Lines writes the same for the note).
+// `ref_read` (PowerLoom's FormAnswerText.Lines writes the same for the note).
 export function answerLines(form: AnswerForm, answer: FormAnswer): string[] {
   const lines = form.fields.filter((field) => field.id in answer.values).map((field) => line(field.label, displayValue(field, answer.values[field.id])));
 

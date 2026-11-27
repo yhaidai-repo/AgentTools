@@ -4,8 +4,8 @@ import type { RefReadResult } from "../models/RefReadResult";
 import { refFile } from "../pbiContext/refFiles";
 import { readRef } from "../pbiContext/readRef";
 
-// One tool for agents (read_ref) and chats (ref_read on the MCP server) alike (user decisions 2026-10-13, plan AB): one
-// reference scheme, read the same way everywhere.
+// One tool, ref_read, for agents and chats alike (user decisions 2026-10-13, plan AB): one reference scheme, read the
+// same way everywhere.
 export const readRefAction: Action<{ ref: string }, RefReadResult> = {
   name: "ref.read",
   effect: "read",

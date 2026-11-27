@@ -11,7 +11,7 @@ export function loadRunCaptures(db: PowerLoomDb, runId: number): Promise<RunCapt
     .where(eq(vaultCapture.runId, runId));
 }
 
-// What the agent says went wrong in this run and what it did about it (report_failure), oldest first.
+// What the agent says went wrong in this run and what it did about it (failure_report), oldest first.
 export function loadRunFailureReports(db: PowerLoomDb, runId: number): Promise<RunFailureReportView[]> {
   return db
     .select({ id: runFailureReport.id, tool: runFailureReport.tool, target: runFailureReport.target, saw: runFailureReport.saw, kind: runFailureReport.kind, workaround: runFailureReport.workaround, instead: runFailureReport.instead, impact: runFailureReport.impact })

@@ -1,7 +1,7 @@
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { z } from "zod";
 import type { DuplicateGuard } from "../DuplicateGuard";
-import { evidenceInput } from "../evidence/evidenceInput";
+import { evidenceInput } from "@powerloom/core";
 import { evidenceProblems } from "../evidence/evidenceProblems";
 import type { ReadLog } from "../evidence/ReadLog";
 import { missingQueryProblem, reasonInput } from "../humanTasks/humanTaskTool";

@@ -4,8 +4,8 @@ import type { PowerLoomDb } from "@powerloom/db";
 import { defineTool, type ToolAnnotations, type ToolCallContext, type ToolDefinition, type ToolResult } from "@agenttools/runtime";
 import type { z } from "zod";
 
-// A run's reading context (read_ref, read_pbi) has no PowerLoom port: an action that reaches PowerLoom through it is a bug,
-// so it fails loudly. A granted user action's call gets a context of its own (runUserActionContext).
+// A context without a PowerLoom port (a run's references, withPbiContext's): an action that reaches PowerLoom through it is
+// a bug, so it fails loudly. A run's other action calls get a port (runActionContext).
 const NO_POWERLOOM = new Proxy({}, { get: (_target, name) => () => Promise.reject(new Error(`agents can't run PowerLoom's ${String(name)}`)) }) as PowerLoomPort;
 
 // Set on the tools createActionTool makes; a wrapper that copies a tool keeps it.
@@ -15,23 +15,31 @@ const ACTION_OF_TOOL = Symbol("action of a tool");
 // the same action through the MCP server. `fixed` inputs aren't the caller's to choose: they leave the tool's input
 // and are set on every call (a chat's vault for the tools that write into it).
 export function createActionTool<I>(name: string, action: Action<I, unknown>, context: ActionContext, fixed: Record<string, unknown> = {}): ToolDefinition<any> {
-  const shape = (action.input as unknown as z.ZodObject<z.ZodRawShape>).shape;
+  const offered = offeredIn(context, action);
+  const calling = callingContextOf(context, action);
+  const shape = (offered.input as unknown as z.ZodObject<z.ZodRawShape>).shape;
 
   const tool = defineTool({
     name,
-    description: action.description,
+    description: offered.description,
     input: Object.fromEntries(Object.entries(shape).filter(([key]) => !(key in fixed))),
-    annotations: annotationsOf(action),
-    ...(action.verbatim ? { verbatim: true } : {}),
-    ...(action.restore ? { restore: restoreOf(action, context, fixed) } : {}),
+    annotations: annotationsOf(offered),
+    ...(offered.verbatim ? { verbatim: true } : {}),
+    ...(offered.restore ? { restore: restoreOf(offered, calling, fixed) } : {}),
+    ...(offered.replayOnResume ? { replayOnResume: true } : {}),
     handler: async (input, call) => {
-      const outcome = await runAction(action, contextOfCall(context, call), { ...input, ...fixed });
+      const outcome = await runAction(offered, contextOfCall(calling, call), { ...input, ...fixed });
 
-      return outcome.ok ? answerOf(action as Action<unknown, unknown>, outcome.value) : { text: outcome.error, isError: true };
+      return outcome.ok ? answerOf(offered as Action<unknown, unknown>, outcome.value) : { text: outcome.error, isError: true };
     },
   });
 
   return Object.assign(tool, { [ACTION_OF_TOOL]: action });
+}
+
+/** The action's tool under the action's own name, as agents and chats know it (`ref.read` → `ref_read`). */
+export function actionToolOf<I>(action: Action<I, unknown>, context: ActionContext): ToolDefinition<any> {
+  return createActionTool(actionToolName(action.name), action, context);
 }
 
 /** The action a tool runs, for a tool createActionTool made; undefined for a tool written by itself. */
@@ -39,7 +47,7 @@ export function actionOfTool(tool: ToolDefinition<any>): Action<unknown, unknown
   return (tool as { [ACTION_OF_TOOL]?: Action<unknown, unknown> })[ACTION_OF_TOOL];
 }
 
-/** Every action as a tool, named for a tool catalogue (`ref.read` → `ref_read`); `fixedOf` gives an action's fixed inputs. */
+/** Every action as a tool under its own name, for a tool catalogue; `fixedOf` gives an action's fixed inputs. */
 export function actionTools(context: ActionContext, fixedOf: (action: Action<unknown, unknown>) => Record<string, unknown> = () => ({})): ToolDefinition<any>[] {
   return ACTIONS.map((action) => createActionTool(actionToolName(action.name), action, context, fixedOf(action)));
 }
@@ -48,6 +56,17 @@ export { actionToolName };
 
 export function agentActionContext(db: PowerLoomDb, backlogMount: string, sessionVault?: string): ActionContext {
   return { db, actor: "agent", powerloom: NO_POWERLOOM, skills: { names: async () => [] }, backlogMount, ...(sessionVault ? { sessionVault } : {}) };
+}
+
+// A run's agent gets the action's run form, when it has one.
+function offeredIn<I>(context: ActionContext, action: Action<I, unknown>): Action<I, unknown> {
+  return context.run && action.inRun ? { ...action, ...action.inRun } : action;
+}
+
+// Only a call through the run form is marked as the agent's own: a user action's tool has none, so the built-ins its
+// script invokes with this context don't get the run's rules.
+function callingContextOf<I>(context: ActionContext, action: Action<I, unknown>): ActionContext {
+  return context.run && action.inRun ? { ...context, callingRun: context.run } : context;
 }
 
 // A run's call gets its own key. Codex names no call id to a tool, so such a call gets a random one.

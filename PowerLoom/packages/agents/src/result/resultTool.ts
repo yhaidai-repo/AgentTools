@@ -63,7 +63,7 @@ function existingRefs(waitingFor: string[]): string[] {
 }
 
 function closedWaitProblems(closed: ClosedItem[]): string[] {
-  return closed.map((item) => `waiting_for ${item.id} is ${item.status} already, so there is nothing to wait for: read it with read_ref and go on, or leave it out`);
+  return closed.map((item) => `waiting_for ${item.id} is ${item.status} already, so there is nothing to wait for: read it with ref_read and go on, or leave it out`);
 }
 
 function summaryProblems(input: Input): string[] {

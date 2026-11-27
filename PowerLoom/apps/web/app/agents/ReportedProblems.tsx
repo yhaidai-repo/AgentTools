@@ -4,7 +4,7 @@ import { AgentDots } from "@/components/AgentDots";
 import { Panel } from "@/components/Panel";
 import { TimeAgo } from "@/components/TimeAgo";
 
-// What agents and chats reported about failures (report_failure, failure_report): the same cause in many runs is the
+// What agents and chats reported about failures (failure_report): the same cause in many runs is the
 // top row, under labelled columns (cause, tool, target, counts). Their claims; the calls themselves are in the list above.
 export function ReportedProblems({ groups, palette }: { groups: FailureReportGroup[]; palette: AgentColorSource[] }) {
   return (

@@ -4,6 +4,7 @@ import type { CloseItemRequest } from "./CloseItemRequest";
 import type { CreatePbiInput } from "./CreatePbiInput";
 import type { PbiSkillChoices } from "./PbiSkillChoices";
 import type { ItemStatus } from "./ItemStatus";
+import type { BugReportOrigin } from "./BugReportOrigin";
 import type { ReportBugInput } from "./ReportBugInput";
 import type { ReportedBug } from "./ReportedBug";
 import type { ChatTarget } from "./ChatTarget";
@@ -49,7 +50,7 @@ export interface PowerLoomPort extends PbiWorkPort, TaskWorkPort, ReviewWorkPort
   // Soft-deletes a question or task.
   deleteItem(adoId: number | null, itemId: string): Promise<Outcome<string>>;
   // Files a bug under a PBI as a PowerLoom work item of type Bug and publishes the New bug event (no Management task).
-  reportBug(input: ReportBugInput, actor: string): Promise<Outcome<ReportedBug>>;
+  reportBug(input: ReportBugInput, actor: string, origin?: BugReportOrigin): Promise<Outcome<ReportedBug>>;
   // Answers a code-review comment (an empty answer takes it back); the comment's pull request.
   answerReviewComment(commentId: string, answer: string | null): Promise<Outcome<{ prId: number; answered: boolean }>>;
   // Deletes a pull request's review from PowerLoom; the deleted PR's title.

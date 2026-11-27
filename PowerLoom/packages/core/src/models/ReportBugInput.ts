@@ -3,7 +3,8 @@ export interface ReportBugInput {
   parent: string;
   title: string;
   descriptionMd: string | null;
-  priority: number;
+  /** Null: PowerLoom's default. */
+  priority: number | null;
   /** The task of the run that found the bug; a task of a flow execution means the flow handles the bug. */
   taskId?: string | null;
 }

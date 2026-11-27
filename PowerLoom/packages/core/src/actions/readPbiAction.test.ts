@@ -16,5 +16,5 @@ it("answers pbi.read exactly as ref.read, under a description that names it depr
   assert.equal(readPbiAction.run, readRefAction.run);
   assert.equal(readPbiAction.input, readRefAction.input);
   assert.equal(readPbiAction.effect, "read");
-  assert.match(readPbiAction.description, /^Deprecated alias of read_ref/);
+  assert.match(readPbiAction.description, /^Deprecated alias of ref_read/);
 });

@@ -39,12 +39,9 @@ const TOOL_KINDS: Record<string, ToolKind> = {
   use_skill: { kind: "skills", resource: (input) => text(input.name) || "skill" },
   list_skills: { kind: "skills", resource: () => "skills" },
   git_diff: repo,
-  read_ref: internal,
-  read_pbi: internal,
   fetch_document: web,
   read_web_page: web,
   save_document_notes: web,
-  report_failure: internal,
   plan_update: internal,
   // PowerLoom's actions that read the vault or the skills, as chats call them over MCP; every other action is
   // PowerLoom's own (see commandKindOf).
@@ -54,7 +51,6 @@ const TOOL_KINDS: Record<string, ToolKind> = {
   vault_trash: docs,
   codeRules_check: docs,
   codeRules_read: docs,
-  read_code_rules: docs,
   skill_list: skill,
   skill_get: skill,
 };

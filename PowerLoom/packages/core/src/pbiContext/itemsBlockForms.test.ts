@@ -22,7 +22,7 @@ describe("<existing-items> with answer forms", () => {
   });
 });
 
-describe("read_ref of an item with a form", () => {
+describe("ref_read of an item with a form", () => {
   const row: TaskRefRow = {
     id: "Q-7-002", kind: "question", status: "answered", priority: null, title: "Plan", pbiId: 7, parentId: null, body: "Is the plan right?", resolution: "### 1. Approve the plan?\n\nchanges",
     data: { form: FORM, answer: { values: { decision: "changes" }, comment: "Not before May", by: "human", at: "2026-11-12T09:00:00Z" } },

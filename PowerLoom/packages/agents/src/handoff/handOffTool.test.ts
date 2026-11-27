@@ -167,9 +167,9 @@ describe("hand_off", () => {
     assert.deepEqual(ids, ["ID-1", "ID-2"]);
     assert.equal(items[0].kind, "human");
     assert.match(items[0].body, /### Step 1: Review "Review the plan for expired orders" and decide/);
-    assert.doesNotMatch(items[0].body, /Handed off by|Read with read_ref/);
+    assert.doesNotMatch(items[0].body, /Handed off by|Read with ref_read/);
     assert.match(items[0].data.handoffContext, /^\*\*Handed off by\*\* PT-1 \(planning, RUN-812\): review the sender's output/);
-    assert.match(items[0].data.handoffContext, /Read with read_ref: Results RUN-812\n\nDocs notes: shop\/orders\/expiry\.md/);
+    assert.match(items[0].data.handoffContext, /Read with ref_read: Results RUN-812\n\nDocs notes: shop\/orders\/expiry\.md/);
     assert.deepEqual(items[1].data.dependsOn, ["new:1"]);
     assert.deepEqual(items.map((item) => item.alias), ["new:1", "new:2"]);
     assert.deepEqual(handoffs.map((row) => [row.fromTaskId, row.fromAgent, row.toKind, row.intent, row.gate]), [

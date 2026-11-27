@@ -17,7 +17,7 @@ export const PBI_TAG = "<pbi>";
 
 // Everything a PBI holds, for every agent run and Claude chat on it (user decision 2026-10-13): its content inline (ADO
 // fields, the note with description and acceptance criteria, the user's own notes) and everything related by
-// reference, read in full with ref.read (read_ref for agents).
+// reference, read in full with ref.read (the tool ref_read).
 export async function buildPbiContext(db: PowerLoomDb, backlogMount: string, row: WorkItemRow): Promise<string> {
   const blocks = await pbiContextBlocks(db, backlogMount, row);
 

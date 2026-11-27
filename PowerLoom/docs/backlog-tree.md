@@ -21,7 +21,7 @@ tasks/<taskId>.md                              a task without a PBI, with <taskI
 `BacklogTree` (C#, `Infrastructure/Backlog`) builds every path; `BacklogLayout` decides its parts from the database (the parent
 chain, the execution a task belongs to); `BacklogRelocator` moves what changed place. The note writers (`PbiNotesRenderer`,
 `TaskNotesRenderer`), the result and attachment writers and the startup move all go through them. The ref resolver
-(`read_ref`, `packages/core` `refFile`) reads the stored paths and names the file a `PBI-`, `TASK-`, `RUN-`, `FX-` or `ATT-`
+(`ref_read`, `packages/core` `refFile`) reads the stored paths and names the file a `PBI-`, `TASK-`, `RUN-`, `FX-` or `ATT-`
 reference is in; `treeFiles.ts` derives a task's run folder from its note path.
 
 - **A slug is stable.** It is made from the title once (accents dropped, `Über` is `uber`; a title with no Latin letters gives

@@ -13,9 +13,10 @@ const OPEN_WWW_STATUS = "open";
 
 // The vault's WWW log and each project's registers (`<key>/<key>-known-issues.md`, `<key>/<key>-open-questions.md`,
 // `<key>/<key>-facts.md`), open records first (a fact is open until retired), then the latest change first. Feature-local
-// question files aren't registers and are left out.
-export async function readVaultRegisters(root: string): Promise<VaultRegisters> {
-  const projects = await projectFolders(root);
+// question files aren't registers and are left out. With `project`, a folder of the vault, only its registers are read;
+// the WWW log is the whole vault's either way.
+export async function readVaultRegisters(root: string, project?: string): Promise<VaultRegisters> {
+  const projects = project === undefined ? await projectFolders(root) : [project];
   const issues = await Promise.all(projects.map((project) => readRegister(root, project, ISSUES_SUFFIX)));
   const questions = await Promise.all(projects.map((project) => readRegister(root, project, QUESTIONS_SUFFIX)));
   const facts = await Promise.all(projects.map((project) => readRegister(root, project, FACTS_SUFFIX)));

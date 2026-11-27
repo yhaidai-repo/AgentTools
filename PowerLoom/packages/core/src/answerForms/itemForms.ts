@@ -1,7 +1,7 @@
 import { answerLines, displayValue, formLines } from "./answerLines";
 import { answerOf, formOf } from "./formOf";
 
-// What an item's answer form and answers look like to a reader that works from the row: `read_ref`, the PBI context.
+// What an item's answer form and answers look like to a reader that works from the row: `ref_read`, the PBI context.
 
 /** The answers as `label → value` lines (and the comment), or null when the item has no form or no stored answer. */
 export function answerTextOf(data: unknown): string | null {

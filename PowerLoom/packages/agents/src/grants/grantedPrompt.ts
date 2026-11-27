@@ -59,7 +59,7 @@ export function notGrantedSection(missing: string[]): string {
   return [
     "## Not in this run",
     `Your Config does not give you: ${names}. Do not look for them and do not work around it.`,
-    "If the task needs one, say so in your result as a limitation (what you could not do and what the Config must grant) and give the status the rest of your work supports. It is not a failure: do not call `report_failure` for it.",
+    "If the task needs one, say so in your result as a limitation (what you could not do and what the Config must grant) and give the status the rest of your work supports. It is not a failure: do not call `failure_report` for it.",
   ].join("\n");
 }
 

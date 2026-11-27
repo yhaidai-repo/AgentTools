@@ -30,7 +30,7 @@ function renderUnresolved(report: TestReport): string {
 }
 
 // `new:<n>` names the n-th task created in the run; after the commit it has an id. Unknown numbers stay as written. Bugs are cited by
-// the id report_bug answered with.
+// the id bug_report answered with.
 export function resolveNewIds(text: string, taskIds: string[]): string {
   return text.replace(/\bnew:(\d+)\b/g, (whole, number: string) => taskIds[Number(number) - 1] ?? whole);
 }

@@ -1,4 +1,5 @@
 import type { ToolDefinition } from "@agenttools/runtime";
+import { getVaultRegistersAction } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -27,6 +28,7 @@ export const WRITE_NOTES_INTEGRATION = "writeNotes";
 // (user decision 2026-10-14): the settlement puts the task back to open, and it runs again with the answers.
 export class TechWriterWriter implements RunWriter {
   readonly integration = WRITE_NOTES_INTEGRATION;
+  readonly actions = [getVaultRegistersAction];
   commitDraft(): unknown { return this.draft; }
 
   private readonly draft: TechWriterDraft = { edits: [], findings: [], home: null, summary: null };
@@ -36,7 +38,7 @@ export class TechWriterWriter implements RunWriter {
   constructor(private readonly deps: AgentDeps) {}
 
   tools(log: ReadLog): ToolDefinition<any>[] {
-    return createTechWriterTools(this.deps, this.draft);
+    return createTechWriterTools(this.draft);
   }
 
   async contextBlocks(task: ItemRow): Promise<string[]> {

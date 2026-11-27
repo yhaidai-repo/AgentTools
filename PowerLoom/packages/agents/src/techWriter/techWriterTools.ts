@@ -1,14 +1,13 @@
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { z } from "zod";
 import { createFindingTools } from "../findingTools";
-import type { AgentDeps } from "../models/AgentDeps";
 import type { TechWriterDraft } from "./models/TechWriterDraft";
 import { hasFrontmatter } from "./noteAuthors";
 import { normalizeNotePath, notePathProblem } from "./notePaths";
 
 // Pipeline tools of the tech-writer. They only fill the draft; nothing is written until the run succeeds.
-export function createTechWriterTools(deps: AgentDeps, draft: TechWriterDraft): ToolDefinition<any>[] {
-  return [writeNoteTool(draft), ...createFindingTools(deps, draft.findings)];
+export function createTechWriterTools(draft: TechWriterDraft): ToolDefinition<any>[] {
+  return [writeNoteTool(draft), ...createFindingTools(draft.findings)];
 }
 
 function writeNoteTool(draft: TechWriterDraft) {

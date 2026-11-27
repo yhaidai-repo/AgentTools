@@ -13,7 +13,6 @@ import type { CaptureRules } from "./CaptureRules";
 import type { DocsVault } from "./DocsVault";
 import type { LocalMongoAccess } from "./LocalMongoAccess";
 import type { LocalSqlAccess } from "./LocalSqlAccess";
-import type { RegisterEntry } from "./RegisterEntry";
 import type { AzureAccess } from "./AzureAccess";
 import type { BrowserAccess } from "./BrowserAccess";
 import type { DevHubAccess } from "./DevHubAccess";
@@ -66,8 +65,6 @@ export interface AgentDeps {
   docsVaultName: string;
   /** Every vault under the vaults root, writable; null where it isn't mounted. */
   vaults: VaultsAccess | null;
-  /** A project's register records (VaultCapture `register`); null where the module isn't available. */
-  listRegister: ((project: string, kind: "questions" | "issues" | "facts") => Promise<RegisterEntry[]>) | null;
   /** The run's vault's Confluence account for agents with the integration on; no client while the vault's Confluence is off or incomplete. */
   confluence: ConfluenceAccess;
   /** Every tool call goes here (user decision 2026-10-13: traceable). */

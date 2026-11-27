@@ -248,7 +248,7 @@ a stop still leaves its partial answer. It has:
   recursion**);
 - none of the grants that write outside the run or hold something a run's end cleans up: Browser, DevHub, Sandbox,
   GitHub (write), Local SQL (both), estimates, bug reports (`BLOCKED_IN_SESSION`). Reading grants (repositories,
-  Confluence, Read SQL, Azure DevOps, GitHub read, web, docs, `read_ref`) stay. The Inspector stage lifts the sandbox
+  Confluence, Read SQL, Azure DevOps, GitHub read, web, docs, `ref_read`) stay. The Inspector stage lifts the sandbox
   rule for its own preset.
 - of its granted user actions, only the reads that need no person's yes.
 

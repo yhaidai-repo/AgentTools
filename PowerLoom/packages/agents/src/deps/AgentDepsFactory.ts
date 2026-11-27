@@ -7,7 +7,6 @@ import { BrowserClient } from "@powerloom/browser";
 import { DevHubClient } from "@powerloom/devhub";
 import { SandboxClient } from "@powerloom/sandbox";
 import { LocalMongoHostGate, MongoReader, MongoSeeder, MongoWriter } from "@powerloom/mongo";
-import { VaultCaptureCli } from "@powerloom/notes";
 import { cachedProvisionedHosts, SqlReader, SqlWriter } from "@powerloom/sql";
 import { docsVaultOf } from "./docsVaultOf";
 import { PostgresAgentConfigStore, type AgentDefinition, type AgentsGlobal } from "@agenttools/config";
@@ -47,7 +46,7 @@ import { withShippedFields, withShippedFramework } from "./shippedDefaults";
 
 const REPO_REFRESH_MINUTES = 30;
 
-type SharedDeps = Omit<AgentDeps, "repoCache" | "docsRoot" | "vaultRoot" | "docsVault" | "docsVaultName" | "listRegister" | "docUsageLog" | "sql" | "localSql" | "localMongo" | "github" | "googleDrive" | "azure" | "devHub" | "browser" | "ado" | "sandbox" | "webSearch" | "confluence">;
+type SharedDeps = Omit<AgentDeps, "repoCache" | "docsRoot" | "vaultRoot" | "docsVault" | "docsVaultName" | "docUsageLog" | "sql" | "localSql" | "localMongo" | "github" | "googleDrive" | "azure" | "devHub" | "browser" | "ado" | "sandbox" | "webSearch" | "confluence">;
 
 // Builds what a run or a chat session needs for one vault (the runner's deps, shared with the MCP server since the
 // powerloom-mcp design, 2026-10-23): the vault's docs and backlog, its repo cache, and every integration the vault has
@@ -140,7 +139,6 @@ export class AgentDepsFactory {
       vaultRoot: vaultBacklogRoot(this.env.backlogMount, vault),
       docsVault: docsVaultOf(root, vault, this.env.powerloomUrl),
       docsVaultName: vault,
-      listRegister: async (project, kind) => (await VaultCaptureCli.forVault(vault, "the tech-writer lists a register")).listRegister(project, kind),
       docUsageLog: new DocUsageLog(`${root}/.usage/usage.jsonl`),
       sql: await this.sqlAccessOf(vault),
       localSql: await this.localSqlAccessOf(vault),

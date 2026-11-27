@@ -17,7 +17,7 @@ function runPart(log = new ReadLog("first message")) {
   const agent = agentOf("planning");
   const session = { runId: 9, commitRootRunId: 4 } as AgentRunSession;
 
-  return { deps, agent, run: actionAgentRunOf({ deps, agent } as TaskContext, session, TASK, log) };
+  return { deps, agent, run: actionAgentRunOf({ deps, agent } as TaskContext, session, TASK, log, { repos: [] }) };
 }
 
 describe("the run part of an action's context", () => {
@@ -56,7 +56,7 @@ describe("a built-in action offered to a run", () => {
 
     const tools = await runToolsOf(agentOf("planning"), "planning");
 
-    for (const name of ["read_ref", "read_pbi"]) {
+    for (const name of ["ref_read", "pbi_read"]) {
       await tools.find((tool) => tool.name === name)!.handler({ ref: "PBI-7" });
     }
 

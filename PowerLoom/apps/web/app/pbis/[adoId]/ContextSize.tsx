@@ -21,7 +21,7 @@ export async function ContextSize({ pbi }: { pbi: PbiDetail["pbi"] }) {
           <tr><th>Total</th><th>{size.chars.toLocaleString("en-US")}</th><th>{formatTokens(size.tokens)}</th><th>100%</th></tr>
         </tbody>
       </table>
-      <p className="muted">Estimated at 4 characters per token. References an agent reads on top (read_ref, attachments) come in addition.</p>
+      <p className="muted">Estimated at 4 characters per token. References an agent reads on top (ref_read, attachments) come in addition.</p>
     </details>
   );
 }

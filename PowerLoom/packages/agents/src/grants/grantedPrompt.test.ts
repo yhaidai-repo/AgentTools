@@ -42,7 +42,7 @@ describe("grantedPrompt", () => {
     assert.match(text, /^Use it\./);
     assert.match(text, /## Not in this run\nYour Config does not give you: `open_repo`/);
     assert.match(text, /as a limitation/);
-    assert.match(text, /not a failure: do not call `report_failure`/);
+    assert.match(text, /not a failure: do not call `failure_report`/);
   });
 
   it("adds nothing when everything the prompt needs is granted", () => {

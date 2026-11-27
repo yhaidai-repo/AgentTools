@@ -47,7 +47,7 @@ value; a left-out field takes its default). The item's `resolution` column also 
 
 - **The note** (`human-task.md`): `label → value` lines under `## Answer`, then the comment, who and when. While the item is open,
   the fields of the form are listed.
-- **`read_ref`** on the item: `form` and `answer` (`{answers: {label: value}, comment, by, at}`).
+- **`ref_read`** on the item: `form` and `answer` (`{answers: {label: value}, comment, by, at}`).
 - **`<existing-items>`** in the PBI context: `Form:` lines while open, `Answer:` with `label → value` lines (and `Comment →`) once
   answered. A finding is listed there when it has a form.
 

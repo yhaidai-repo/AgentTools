@@ -1,4 +1,4 @@
-import { candidateCount, vaultReviewOptions } from "@powerloom/core";
+import { candidateCount, getVaultRegistersAction, vaultReviewOptions } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
 import { listVaults, vaultsExclude } from "@powerloom/vault";
 import type { ToolDefinition } from "@agenttools/runtime";
@@ -30,6 +30,7 @@ export const VAULT_REVIEW_INTEGRATION = "reviewVault";
 // notes, dead links and open records; the decisions, link fixes and record closings are applied once the run succeeds.
 export class VaultReviewWriter implements RunWriter {
   readonly integration = VAULT_REVIEW_INTEGRATION;
+  readonly actions = [getVaultRegistersAction];
   commitDraft(): unknown { return this.draft; }
 
   private readonly draft: VaultReviewDraft = { decisions: [], linkFixes: [], records: [], facts: [], findings: [], summary: null };
@@ -61,7 +62,7 @@ export class VaultReviewWriter implements RunWriter {
       ...createVaultReviewActionTools(scope, this.draft, this.limits),
       ...createVaultReviewRecordTools(scope, this.draft, this.limits),
       ...createVaultReviewFactTools(scope, this.draft, this.limits),
-      ...createFindingTools(this.context.deps, this.draft.findings),
+      ...createFindingTools(this.draft.findings),
     ];
   }
 

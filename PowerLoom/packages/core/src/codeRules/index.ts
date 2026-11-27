@@ -1,5 +1,5 @@
 // The vault's code rules notes (`code-rules/<repo>.md`, `code-rules/global.md`), read here (PowerLoom's API writes them): parsing, the same-rule match the duplicate guard uses and the coding skill's coverage,
-// shared by Better Review's tools, `read_code_rules` and `codeRules.check`.
+// shared by Better Review's tools, `codeRules.read` and `codeRules.check`.
 export { STARTER_CODE_RULE_CATEGORIES } from "./codeRuleCategories";
 export { GENERAL_CATEGORY, GLOBAL_CODE_RULES_PATH, codeRulesPath, parseCodeRules, scopeOfId } from "./codeRuleRegister";
 export { scanLines } from "./codeRuleLines";
@@ -8,6 +8,7 @@ export { matchingCodeRules } from "./codeRuleFilter";
 export { readCodeRuleFiles } from "./readCodeRules";
 export type { ReadNote } from "../models/ReadNote";
 export { renderCodeRules } from "./renderCodeRules";
+export { runCodeRulesText } from "./runCodeRulesText";
 export { findSameCodeRule, findSimilarCodeRule, repeatedGlobalRules, sameRuleGroups } from "./sameCodeRule";
 export { citedRuleIds, skillRuleCoverage } from "./skillRuleCoverage";
 export type { CodeRule } from "../models/CodeRule";

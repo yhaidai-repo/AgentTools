@@ -22,7 +22,7 @@ export function createProposeFactTool(powerloomUrl: string, task: ItemRow, runId
   return defineTool({
     name: PROPOSE_FACT_TOOL,
     annotations: { readOnly: false },
-    description: `Propose a fact for a project's facts register. ${factProposalHelp("the project's facts register with read_doc (<key>/<key>-facts.md; list_register where you have it)")} The user is asked and nothing is written until they pick a register; a proposal still waiting is not asked twice. Answers with the question's id.`,
+    description: `Propose a fact for a project's facts register. ${factProposalHelp("the project's facts register with read_doc (<key>/<key>-facts.md; vault_registers where you have it)")} The user is asked and nothing is written until they pick a register; a proposal still waiting is not asked twice. Answers with the question's id.`,
     input: INPUT,
     handler: async (input) => {
       const context = { ...(task.pbiId === null ? {} : { pbiId: task.pbiId }), taskId: task.id };

@@ -10,7 +10,7 @@ metadata:
 Go through each point. The work is a PBI or a task. The criteria are a PBI's acceptance criteria, also for a task of a PBI; a task has no acceptance criteria of its own, so for a task without a PBI its description says what is wanted (it may end in a "Done when: …" line). A point that fails becomes an acceptance-criteria gap, a research task (answerable from code or docs) or a question (only a person can answer).
 
 ## Where the facts are
-- A PBI: the PBI, its parent, attachments, answers and related PBIs, in the first message or through `read_ref`; Azure DevOps only when your tools list it.
+- A PBI: the PBI, its parent, attachments, answers and related PBIs, in the first message or through `ref_read`; Azure DevOps only when your tools list it.
 - A task without a PBI: the task's description, the result handed off by the step before you, attached files, the docs and the code. It has no PBI, parent or Azure DevOps item: never ask for one, and don't treat their absence as a gap.
 - Never assume a tool you don't have: no Azure DevOps tools means the facts are in the first message, the docs and the code.
 

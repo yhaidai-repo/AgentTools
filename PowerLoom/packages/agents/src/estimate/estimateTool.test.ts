@@ -144,7 +144,7 @@ describe("hasRefinementOutput", () => {
 });
 
 describe("estimateText", () => {
-  it("shows both values and who gave them, for read_ref's reference line", () => {
+  it("shows both values and who gave them, for ref_read's reference line", () => {
     const row = { id: 1, pbiId: PBI, runId: 41, agent: "planning", humanHours: "12", agentHours: "3.5", userHours: null, stages: null, complexity: 3, confidence: "medium", basis: "two services", createdAt: new Date() } as typeof pbiEstimate.$inferSelect;
 
     assert.equal(estimateText(row), "12 h human, 3.5 h agent (planning, RUN-41)");

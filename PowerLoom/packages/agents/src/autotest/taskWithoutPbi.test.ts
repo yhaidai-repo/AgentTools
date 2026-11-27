@@ -79,7 +79,7 @@ describe("AutotestWriter on a task without a PBI", () => {
     await assert.rejects(writerOn(db).contextBlocks({ ...task, pbiId: 36973 }, { runId: 5, repos: noRepos(), session: null as never }), /PBI-36973 of TT-001 isn't in PowerLoom/);
   });
 
-  it("offers write_test_report; report_bug is the shared tool of the Config's grant", () => {
+  it("offers write_test_report; bug_report is the shared tool of the Config's grant", () => {
     const { db } = fixture();
 
     assert.deepEqual(writerOn(db).tools(new ReadLog("S0")).map((tool) => tool.name), ["write_test_report"]);

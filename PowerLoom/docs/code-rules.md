@@ -55,7 +55,7 @@ The notes are written by PowerLoom's API only (the single write API): Better Rev
 
 ## Contradictions
 No code looks for them (user decision, KI-033): word matching can't read meaning. The model that saves a rule (a chat, Better Review or another agent) checks it itself, **before saving**:
-1. Read the active global rules and the affected repos' rules (`codeRules_read` or `read_code_rules`, no category filter: the other side may sit under another category) and each affected repo's coding skill.
+1. Read the active global rules and the affected repos' rules (`codeRules_read`, no category filter: the other side may sit under another category) and each affected repo's coding skill.
 2. Compare their meaning with the new or changed rule.
 3. On a contradiction, show the person both texts and ask which wins instead of saving. By the user's standing policy a project rule (a repo rule, the repo's coding skill or instructions) wins over a global one; the person still decides.
 
@@ -67,8 +67,8 @@ Better Review has nobody to ask during a run: it gives no rule and puts both tex
 `assess_reviewer_comment` takes `suggested_reply`: required for the verdict `disagree`, optional for the others when the thread settles a decision not to fix. It is short, polite, in the person's voice and cites the rule or the code. It is stored on the reviewer note in the review's `details.reviewerNotes` (`suggestedReply`), carried with the verdict while the thread doesn't change. Nothing is posted to Azure DevOps; the review page shows it with a copy button.
 
 ## Reading
-- `read_code_rules` (agent tool): the active rules of the repos the run opened plus the global ones, grouped by category, optionally narrowed by `category` or by the `path` of a file (rules whose "Applies to" names its folders, file or language, and the general ones). It is the shared grant **Read code rules** (key `readCodeRules`), on by default for Better Review, planning and implementation, and switchable for any other agent in Config → Tools. It is not an owned action: an owner is one agent and always on, so it could not be given to others.
-- `codeRules_read` (MCP, read-only): the same for a chat: `repos`, `category`, `path`. Like `codeRules_check` it reads the chat's own vault, whatever vault the call names (the tools take no `vault`).
+- `codeRules_read` in a run (read-only): the active rules of the repos the run opened plus the global ones, as the notes have them, grouped by category, optionally narrowed by `category` or by the `path` of a file (rules whose "Applies to" names its folders, file or language, and the general ones); it takes no `vault` or `repos`. It is the shared grant **Read code rules** (key `readCodeRules`), on by default for Better Review, planning and implementation, and switchable for any other agent in Config → Tools. It is not an owned grant: an owner is one agent and always on, so it could not be given to others.
+- `codeRules_read` in a chat (MCP): the same action: `repos`, `category`, `path`. Like `codeRules_check` it reads the chat's own vault, whatever vault the call names (the tools take no `vault`).
 - `codeRules_check` (MCP, read-only, formerly `reviewRules_check`): duplicates within a note, `repeatsOfGlobal` (an active repo rule that repeats or overlaps an active global rule: the same instruction and applies-to, or a title that close for the same applies-to; each is a duplicate to fix) and a coding skill's coverage. It does not look for contradictions (see Contradictions).
 
 ## Changing rules from a chat (MCP)

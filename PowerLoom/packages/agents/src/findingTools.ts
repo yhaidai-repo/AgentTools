@@ -2,12 +2,11 @@ import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { ITEM_TEXT_LIMITS, findingTextProblems, optionalAnswerForm } from "@powerloom/core";
 import { z } from "zod";
 import { checkedForm } from "./forms/checkedForm";
-import type { AgentDeps } from "./models/AgentDeps";
 import type { FindingDraft } from "./techWriter/models/FindingDraft";
 
-// The tools vault agents (tech-writer, vault review) report findings with: collected in memory, items after a successful run.
-export function createFindingTools(deps: AgentDeps, findings: FindingDraft[]): ToolDefinition<any>[] {
-  return [recordFindingTool(findings), ...(deps.listRegister ? [listRegisterTool(deps.listRegister)] : [])];
+// The tool vault agents (tech-writer, vault review) report findings with: collected in memory, items after a successful run.
+export function createFindingTools(findings: FindingDraft[]): ToolDefinition<any>[] {
+  return [recordFindingTool(findings)];
 }
 
 function recordFindingTool(findings: FindingDraft[]) {
@@ -75,22 +74,4 @@ function findingDraftOf(input: FindingInput): FindingDraft {
     default: input.default ?? [],
     options: input.options ?? [],
   };
-}
-
-function listRegisterTool(listRegister: NonNullable<AgentDeps["listRegister"]>) {
-  return defineTool({
-    name: "list_register",
-    annotations: { readOnly: true },
-    description: "List a project's open questions, known issues or facts (id, title, status), so you don't report or propose what is already recorded.",
-    input: {
-      project: z.string().min(1),
-      kind: z.enum(["questions", "issues", "facts"]),
-    },
-    handler: async (input) => {
-      const records = await listRegister(input.project, input.kind);
-      const lines = records.map((record) => `- ${record.id} (${record.status}): ${record.title}`);
-
-      return { text: lines.join("\n") || "The register has no records." };
-    },
-  });
 }

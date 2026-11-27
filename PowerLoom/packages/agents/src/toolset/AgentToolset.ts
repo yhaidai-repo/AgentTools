@@ -1,5 +1,5 @@
 import type { AgentEvent, ToolDefinition } from "@agenttools/runtime";
-import type { ActionAgentRun, OfferedTool, OutsideAccessContext } from "@powerloom/core";
+import type { Action, ActionAgentRun, ActionContext, OfferedTool, OutsideAccessContext } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { ADO_INTEGRATION, createAdoTools } from "../ado/adoTools";
 import type { AgentRunSession } from "../AgentRunSession";
@@ -19,19 +19,16 @@ import { BETTER_REVIEW_INTEGRATION, BetterReviewWriter } from "../betterReview/B
 import { DEMONSTRATION_INTEGRATION, DemonstrationWriter } from "../demonstration/DemonstrationWriter";
 import { demonstrationTools } from "../demonstration/toolPolicy";
 import { AUTOTEST_INTEGRATION, AutotestWriter } from "../autotest/AutotestWriter";
-import { READ_CODE_RULES_INTEGRATION, createReadCodeRulesTools } from "../codeRules/readCodeRulesTool";
+import { READ_CODE_RULES_INTEGRATION } from "../codeRules/readCodeRulesIntegration";
 import { ownTools } from "./ownTools";
 import { CONFLUENCE_INTEGRATION, createConfluenceTools } from "../confluenceTools";
 import { DEVHUB_INTEGRATION, createDevHubTools } from "../devHubTools";
 import { BROWSER_INTEGRATION, createBrowserToolset } from "../browser/browserToolset";
 import { createSandboxTools, sandboxGrantOf } from "../sandbox/sandboxTools";
 import { DuplicateGuard } from "../DuplicateGuard";
-import { DbFailureReportStore } from "../failureReport/DbFailureReportStore";
-import { FailureReportRun } from "../failureReport/FailureReportRun";
-import { createReportFailureTool } from "../failureReport/reportFailureTool";
 import { commitEstimate } from "../estimate/commitEstimate";
 import { createEstimateTools, ESTIMATE_INTEGRATION, offersEstimate } from "../estimate/estimateTool";
-import { createReportBugTools, REPORT_BUGS_INTEGRATION } from "../reportBug/reportBugTool";
+import { REPORT_BUGS_INTEGRATION } from "../reportBug/reportBugsIntegration";
 import { RunEstimate } from "../estimate/RunEstimate";
 import { withEstimateFirst } from "../estimate/withEstimateFirst";
 import { withLimitNotes } from "../limits/limitNotes";
@@ -56,10 +53,13 @@ import { GitHubWorkspace } from "../github/GitHubWorkspace";
 import { createGoogleDriveTools, GOOGLE_DRIVE_INTEGRATION } from "../googleDrive/googleDriveTools";
 import { createAgentDocTools, dailyGuard } from "../stage";
 import { actionAgentRunOf } from "../actionAgentRunOf";
+import { actionToolOf } from "../actionTool";
+import { runActionContext } from "../runActionContext";
 import { createCoordinationRecordTools } from "../coordinator/coordinationRecordTools";
 import { COORDINATOR_TOOLS_INTEGRATION, createCoordinatorTools } from "../coordinator/coordinatorTools";
 import type { CoordinatorSources } from "../coordinator/models/CoordinatorSources";
-import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, assignableTypes, flowMarkersOf, runConfigOf, runModelOf, runRef, type RunHandoff, type UserAction } from "@powerloom/core";
+import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, assignableTypes, flowMarkersOf, readCodeRulesAction, reportBugAction, reportFailureAction, runConfigOf, runModelOf, runRef, type RunHandoff, type UserAction } from "@powerloom/core";
+import { basename } from "node:path";
 import { addRunOutputs } from "../tasks/runOutputs";
 import { closedItemsOf } from "../tasks/waiting";
 import { commitStep } from "../tasks/commitStep";
@@ -127,8 +127,6 @@ export class AgentToolset {
   readonly meter = new RunMeter();
   /** The output tools the Config grants (write_research_result, …), each committed with commit(). */
   private readonly writers: RunWriter[];
-  /** What report_failure has recorded in this run: its cap and one report per cause. */
-  private readonly failureReports = new FailureReportRun();
   private log: ReadLog | null = null;
   private offer: OfferedTool[] = [];
   /** The run's GitHub working copies while its agent has GitHub (write); removed by cleanUp(). */
@@ -240,7 +238,7 @@ export class AgentToolset {
     this.log = new ReadLog(firstMessage);
 
     const { agent } = this.context;
-    const run = actionAgentRunOf(this.context, this.session, this.task, this.log);
+    const run = actionAgentRunOf(this.context, this.session, this.task, this.log, this.input.repos);
     const reading = withOnlyGranted(agent, this.readingGroups(run), RESULT_TOOL);
     const writing = withOnlyGranted(agent, [{ source: SKILLS_SOURCE, tools: this.context.skills.tools }, ...this.writingGroups(this.log, run)], RESULT_TOOL);
 
@@ -409,7 +407,7 @@ export class AgentToolset {
       { source: grantSource(agent, READ_REPOS_INTEGRATION), tools: this.input.repos.tools },
       { source: EVERY_AGENT, tools: [...this.catalogTools(), ...this.pbiTools(), ...createReadRefTools(deps.db, deps.vaultRoot, run)] },
       { source: grantSource(agent, CONFLUENCE_INTEGRATION), tools: createConfluenceTools(deps, agent, access) },
-      { source: grantSource(agent, READ_CODE_RULES_INTEGRATION), tools: createReadCodeRulesTools(agent, this.input.docsRoot ?? deps.docsRoot, repoCatalogNames(this.input.repos.repos)) },
+      { source: grantSource(agent, READ_CODE_RULES_INTEGRATION), tools: this.grantedBuiltIn(READ_CODE_RULES_INTEGRATION, readCodeRulesAction, this.docsActionContext(run)) },
       ...sqlGroups(deps, agent, access),
       { source: grantSource(agent, GOOGLE_DRIVE_INTEGRATION), tools: createGoogleDriveTools(deps, agent, access) },
       { source: grantSource(agent, GITHUB_READ_INTEGRATION), tools: createGitHubReadTools(deps, agent, access) },
@@ -425,6 +423,18 @@ export class AgentToolset {
       { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinatorTools(agent, () => this.coordinatorSources()) },
       { source: CUSTOM_ACTIONS_SOURCE, tools: this.userActionTools(run, readsWithoutAsking) },
     ];
+  }
+
+  // A built-in action as the run's tool, when the agent's Config grants it.
+  private grantedBuiltIn<I>(integration: string, action: Action<I, unknown>, context: ActionContext): ToolDefinition<any>[] {
+    return this.context.agent.capabilities.integrations?.[integration] === true ? [actionToolOf(action, context)] : [];
+  }
+
+  // The run's action calls in the vault whose docs it reads: the docs vault, unless the task works on another vault.
+  private docsActionContext(run: ActionAgentRun): ActionContext {
+    const { deps } = this.context;
+
+    return runActionContext(deps, run, basename(this.input.docsRoot ?? deps.docsRoot));
   }
 
   // The granted user actions of the ones wanted, as the run calls them.
@@ -466,6 +476,7 @@ export class AgentToolset {
     const loopGuard: LoopGuard = (kind, earlierKinds, isHandOff) => loopRefusalOf(deps.db, flow, kind, earlierKinds, isHandOff);
     const workerGuard = this.flowWorkers ?? undefined;
     const joinGuard: JoinGuard = (kind) => joinedOpenTaskOf(deps.db, flow, kind);
+    const actionContext = this.docsActionContext(run);
 
     const shared = [
       { source: EVERY_AGENT, tools: [createHandOffTool(assignable, this.tasks, this.guard, log, this.limits, loopGuard, workerGuard, joinGuard)] },
@@ -473,18 +484,25 @@ export class AgentToolset {
       { source: AGENT_SESSION_SOURCE, tools: this.sessions ? createSessionTools(this.sessions.calls, this.sessions.workers) : [] },
       { source: EVERY_AGENT, tools: createWebDocumentTools(deps.db, deps.powerloomUrl, this.webDocuments) },
       { source: EVERY_AGENT, tools: [createProposeFactTool(deps.powerloomUrl, this.task, this.session.runId)] },
-      { source: EVERY_AGENT, tools: [createReportFailureTool(new DbFailureReportStore(deps.db), run.access, this.failureReports)] },
+      { source: EVERY_AGENT, tools: [actionToolOf(reportFailureAction, actionContext)] },
       { source: EVERY_AGENT, tools: deps.captureRules && this.task.pbiId !== null ? [createVaultCaptureTool(this.captures, deps.captureRules)] : [] },
       { source: grantSource(agent, ESTIMATE_INTEGRATION), tools: createEstimateTools(this.estimate) },
-      { source: grantSource(agent, REPORT_BUGS_INTEGRATION), tools: createReportBugTools(this.context, this.task, this.session.runId, log) },
+      { source: grantSource(agent, REPORT_BUGS_INTEGRATION), tools: this.grantedBuiltIn(REPORT_BUGS_INTEGRATION, reportBugAction, actionContext) },
       { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinationRecordTools(agent, () => ({ powerloomUrl: deps.powerloomUrl, runId: this.session.runId })) },
       { source: AUTO_COORDINATION_SOURCE, tools: this.autoCoordination ? [createResolveItemTool(this.autoCoordination.target)] : [] },
       { source: CUSTOM_ACTIONS_SOURCE, tools: this.writingActionTools(run) },
     ];
     // A writer's tool with a shared tool's name gives way to it.
-    const own = this.writers.map((writer) => ({ source: grantSource(agent, writer.integration), tools: ownTools(writer.tools(log, { estimate: this.estimate, tasks: this.tasks }), toolsOf(shared)) }));
+    const own = this.writers.map((writer) => ({ source: grantSource(agent, writer.integration), tools: ownTools(this.writerTools(writer, log, actionContext), toolsOf(shared)) }));
 
     return [...shared, ...own, { source: EVERY_AGENT, tools: [this.resultTool(log)] }];
+  }
+
+  // The writer's own tools, then the actions its grant also gives.
+  private writerTools(writer: RunWriter, log: ReadLog, context: ActionContext): ToolDefinition<any>[] {
+    const actions = (writer.actions ?? []).map((action) => actionToolOf(action, context));
+
+    return [...writer.tools(log, { estimate: this.estimate, tasks: this.tasks }), ...actions];
   }
 
   // A refinement of a task without a PBI has no write_refinement to hold it to the estimate, so write_result does.

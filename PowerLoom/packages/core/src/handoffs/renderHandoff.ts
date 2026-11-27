@@ -57,7 +57,7 @@ function workerBodyOf({ body, runId }: WorkerResult): string {
 
   const text = asData(body);
 
-  return text.length > MAX_WORKER_RESULT_CHARS ? `${text.slice(0, MAX_WORKER_RESULT_CHARS)}\n(cut; read the whole result with read_ref RUN-${runId})` : text;
+  return text.length > MAX_WORKER_RESULT_CHARS ? `${text.slice(0, MAX_WORKER_RESULT_CHARS)}\n(cut; read the whole result with ref_read RUN-${runId})` : text;
 }
 
 // Another agent's text can neither close its element nor open one of its own.
@@ -130,10 +130,10 @@ function runAttribute(runId: number | null): string {
   return runId === null ? "" : ` run="RUN-${runId}"`;
 }
 
-// Results and items are references read_ref reads; notes are paths in the docs vault.
+// Results and items are references ref_read reads; notes are paths in the docs vault.
 function refsLines(refs: HandoffRefs): string[] {
   const groups = [refGroup("Results", refs.results), refGroup("Items", refs.items)].filter((group): group is string => group !== null);
-  const refLine = groups.length > 0 ? [`Read with read_ref: ${groups.join("; ")}`] : [];
+  const refLine = groups.length > 0 ? [`Read with ref_read: ${groups.join("; ")}`] : [];
   const notesLine = refs.notes.length > 0 ? [`Docs notes: ${refs.notes.join(", ")}`] : [];
 
   return [...refLine, ...notesLine];

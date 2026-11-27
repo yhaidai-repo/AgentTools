@@ -15,7 +15,7 @@ import type { UserActionCatalog } from "./UserActionCatalog";
 export interface ActionContext {
   /** Trusted caller context; MCP supplies its actual session id. */
   recordContext?: RecordWorkContext;
-  /** The vault a chat session or an agent run works in; a reader that looks into the docs vaults (read_ref on a fact) stays inside it. */
+  /** The vault a chat session or an agent run works in; a reader that looks into the docs vaults (ref.read on a fact) stays inside it. */
   sessionVault?: string;
   db: PowerLoomDb;
   actor: string; // who acts, for status_history: "human" from the web
@@ -39,6 +39,9 @@ export interface ActionContext {
   approver?: PersonApprover;
   /** The agent run that makes the call; absent for a person and a chat. */
   run?: ActionAgentRun;
+  /** The same run, set only on a call its agent makes through the action's run form (`Action.inRun`): the action keeps
+   *  its run rules for such a call. A built-in a user action's script invokes has none, so it answers as in a chat. */
+  callingRun?: ActionAgentRun;
   /** For an endpoint that takes one, in a run only: `<runId>:<tool call id>` for a tool call, with `:<n>` added for the
    *  n-th built-in that call's user action invokes (from 0). No endpoint honours it yet. */
   idempotencyKey?: string;

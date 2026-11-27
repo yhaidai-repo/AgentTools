@@ -186,7 +186,7 @@ for a Stale fact, `**Stale because**`. Ids are never renumbered or deleted. Agen
   (`vault_review_decision`, `record_id` = the fact id) that keeps a fact the review could not check out of its list for the review period (or until the fact's own Updated date moves), so it
   does not fill the cap every run. Facts not yet due are never offered or checked.
   The Vault page's Maintenance tab lists the facts as a fourth register (Facts): id and project, claim, status (Stale ones amber), re-check date and `Checked in` line, and the open finding of a Stale fact as a link (read only while Facts is shown).
-- **Readers.** `readVaultRegisters` returns `facts` as a fourth register, `vault_registers` takes `kind: facts`, `read_ref` reads `FACT-<n>` or
+- **Readers.** `readVaultRegisters` returns `facts` as a fourth register, `vault_registers` takes `kind: facts`, `ref_read` reads `FACT-<n>` or
   `<project>/FACT-<n>` (ids are per project; a chat or run reads its own vault), and a PBI's context has a short `<project-facts>` pointer (project, register
   path, counts; never the facts).
 - Instructions: the framework (`_framework.md`, v11), the vault's `POWERLOOM.md` and the `AGENTS.md` template each have a short paragraph. An existing
@@ -242,8 +242,8 @@ always published, and an event no flow listens to is only recorded.
     (`comments`: thread id, author, file, line, text; `threads`: the thread ids); a comment is never in two events. A comment that
     references a Bug work item (`#id`, `_workitems/edit/id`; not `PR #n`) is the bug's: no `pr.newComment`; the bug (fetched when
     PowerLoom lacks it) is published with the next bug event.
-- **Reported bugs** (`POST /api/bugs`, the one path: the `bug_report` tool of MCP chats, and `report_bug` for agents in runs, granted by the
-  "Report bugs" integration on the agent's Config and on by default for Autotest; it creates the bug at once with the run's task and run, and cites evidence the run read)
+- **Reported bugs** (`POST /api/bugs`, the one path: the `bug_report` tool of MCP chats and of agents in runs; a run's is granted by the
+  "Report bugs" integration on the agent's Config and on by default for Autotest, takes evidence the run read, at most ten a run, and creates the bug at once with the run's task and run)
   are PowerLoom work items of type Bug under the PBI they were found on (a link to a child item files it under the child's parent),
   linked (`bug.reported_task_id`, `bug.reported_run_id`, `bug.handled_execution_id`, `bug.pr_id`) to the reporting task, its run, the flow
   execution and the pull request when known. A report publishes `ado.newBug` at once, in one event with the parent's other bugs not
@@ -457,7 +457,7 @@ npm run powerloom:dev:web          # needs DATABASE_URL, POWERLOOM_URL in env
 - Implementation (wave 3, 2026-10-29): the `implementation` agent takes `implement` tasks (`packages/agents/src/implementation`). It reads the plan review first: approve → GSD executes the plan on the PBI's work branch in its worktree (stored on the PBI at its first run as `<type>/<id>-<short-description>`: `bugfix` for a Bug, `feature` otherwise, a child item's being the top of its parents'; `pbi_get` shows it and its branch type, `pbi_saveBranch` changes the branch and `pbi_update` the type it is first named with) (local commits only, no ship step); changes, corrected facts or a PBI changed since its plan (`planning_snapshot.pbi_content_hash`) → a `design` task with the changes; a cancelled review → blocked. The planning agent marks its implement task `data.readsReview`, so `HandoffGates` lets a review that asked for changes through to it. `write_implementation` stores `implementation_snapshot`; the hand-over human task gets the branch, the worktree and the pull request description, and the worktree is held with `git worktree lock` (reason names the task) until someone unlocks it. A task without a PBI is planned and built the same way on `powerloom/task-<root>`, the root task being the flow execution's target or the top of its parents; its plans and builds are stored under `task_id` (exactly one of `pbi_id` and `task_id` is set), its repo is the first of its `data.repos` in the vault's catalogue, and `pbi_content_hash` then holds a hash of its title, body and `doneWhen`. A task's `data.gsdModels` (`{"executor": "<model id>", "verifier": "<model id>"}`) sets its execution models; the default is Opus 5.5 for both.
 
 ## Code rules
-The vault keeps the team's code rules in `code-rules/` (a note per repo with `RV-nnn` rules, `global.md` with `GR-nnn`; categories, optional Do/Don't examples). Better Review writes them and drafts replies to other reviewers, `read_code_rules` / `codeRules_read` read them, `review_createFixTask` makes one task for a review's open comments, and the startup moves the old `review-rules/` notes over. See [Code rules](docs/code-rules.md).
+The vault keeps the team's code rules in `code-rules/` (a note per repo with `RV-nnn` rules, `global.md` with `GR-nnn`; categories, optional Do/Don't examples). Better Review writes them and drafts replies to other reviewers, `codeRules_read` reads them, `review_createFixTask` makes one task for a review's open comments, and the startup moves the old `review-rules/` notes over. See [Code rules](docs/code-rules.md).
 
 ## Your own actions
 A vault adds its own tools in `actions/<name>/` (a manifest and a TypeScript entry, run with Deno, off until granted).

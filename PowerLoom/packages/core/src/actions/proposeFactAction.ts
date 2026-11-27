@@ -7,8 +7,8 @@ import { FACT_KIND_DESCRIPTION, FACT_PROPOSAL_KINDS } from "../factProposalKinds
 import { oneLineInput, vaultInput } from "./inputs";
 import { recordContextFields, recordContextInput } from "./recordContext";
 
-// What the proposal tools tell their callers; `check` names the way this caller lists a project's facts (a chat has vault_registers,
-// an agent has list_register and read_doc).
+// What the proposal tools tell their callers; `check` names the way this caller lists a project's facts (a chat has
+// vault_registers; an agent has read_doc, and vault_registers where a writer's grant gives it).
 export function factProposalHelp(check: string): string {
   return `A fact is a short claim proven right, in your own words; the user confirms it, so it is only a proposal until then. Propose one only for something you proved (read in the code, run, or found in a vault note), never a guess or a task. A defect, bug or risk you found is not a fact: propose it with kind known-issue (or an unresolved decision with kind open-question), so the user is offered the right register. Check ${check} first so it isn't proposed twice.`;
 }

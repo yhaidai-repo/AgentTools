@@ -37,7 +37,7 @@ export function createTaskAttachmentTool(db: PowerLoomDb, itemId: string): ToolD
 export function createChatAttachmentTool(db: PowerLoomDb): ToolDefinition<any> {
   return defineTool({
     name: "read_attachment",
-    description: `Read a file the user uploaded for a PBI (read_ref lists them as ATT-<n>), as text, ${PAGE_CHARS} characters per call.`,
+    description: `Read a file the user uploaded for a PBI (ref_read lists them as ATT-<n>), as text, ${PAGE_CHARS} characters per call.`,
     input: { pbiId: z.number().int().positive().describe("The PBI's id, e.g. 38519"), ...attachmentInput },
     annotations: { readOnly: true },
     handler: (input) => readAttachment(db, pbiOwner(input.pbiId), input.id, input.offset),

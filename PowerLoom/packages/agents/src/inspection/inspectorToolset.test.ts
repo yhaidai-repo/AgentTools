@@ -21,7 +21,7 @@ describe("the Inspector's whole toolset, through AgentToolset", () => {
     off.capabilities.integrations[ONLY_GRANTED_INTEGRATION] = false;
     const names = await namesOf(off);
 
-    for (const tool of ["read_doc", "read_ref", "hand_off", "fact_propose", "report_failure", "write_result"]) {
+    for (const tool of ["read_doc", "ref_read", "hand_off", "fact_propose", "failure_report", "write_result"]) {
       assert.ok(names.includes(tool), tool);
     }
   });
