@@ -12,11 +12,12 @@ import type { AgentRunSession } from "../AgentRunSession";
 import type { TaskContext } from "../models/TaskContext";
 import { noRepos } from "../repos/openRepos";
 import { AgentToolset } from "./AgentToolset";
+import { dbAnswering } from "./catalog/standIns";
 
 type ItemRow = typeof localItem.$inferSelect;
 
 async function offered(agent: AgentDefinition, docsRoot: string, repoNames: string[]): Promise<{ names: string[]; sources: string[] }> {
-  const context = { agent, deps: { docsRoot, vaultRoot: docsRoot, db: {}, captureRules: null }, skills: { tools: [] } } as unknown as TaskContext;
+  const context = { agent, deps: { docsRoot, vaultRoot: docsRoot, db: dbAnswering([]), captureRules: null }, skills: { tools: [] } } as unknown as TaskContext;
   const task = { id: "DT-1", kind: "planning", vault: "work", pbiId: null, data: null } as unknown as ItemRow;
   const repos = { ...noRepos(), isOn: true, repos: repoNames.map((name) => ({ name, remoteUrl: `https://example.com/${name}.git`, defaultBranch: "main" })) };
   const toolset = await AgentToolset.open(context, { runId: 1 } as unknown as AgentRunSession, task, { repos: repos as never, guard: DuplicateGuard.none(), depth: 1, writers: [] });
