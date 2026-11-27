@@ -6,7 +6,6 @@ $PropsPath = "D:/Projects/Directory.Build.props"
 # Local stack state, logs and generated files (they hold secrets): next to the values, outside git; override with LOCAL_STACK_DIR.
 # Not under %LOCALAPPDATA%: Docker Desktop showed a stale, empty view of a folder created there and mounted right away.
 $StackDir = if ($env:LOCAL_STACK_DIR) { $env:LOCAL_STACK_DIR } else { Join-Path $ValuesDir "stack" }
-$StatePath = Join-Path $StackDir "stack.json"
 
 # The project's manifest.json and map.json (Read-Manifest, Read-Store, Read-Services).
 . "$PSScriptRoot/DevSecrets.Manifest.ps1"
@@ -36,24 +35,4 @@ function Resolve-ProjectPath([hashtable] $Roots, [string] $ProjectKey) {
     $repoName, $relative = $ProjectKey -split '/', 2
 
     return Join-Path $Roots[$repoName] $relative
-}
-
-function Read-StackState() {
-    if (-not (Test-Path -LiteralPath $StatePath)) {
-        return $null
-    }
-
-    return Read-JsonFile $StatePath
-}
-
-function Save-StackState([hashtable] $State) {
-    New-Item -ItemType Directory -Force -Path $StackDir | Out-Null
-    $temporary = Join-Path $StackDir ".stack-$([guid]::NewGuid().ToString('N')).tmp"
-    try {
-        $State | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $temporary -Encoding utf8NoBOM
-        [IO.File]::Move($temporary, $StatePath, $true)
-    }
-    finally {
-        if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Force }
-    }
 }

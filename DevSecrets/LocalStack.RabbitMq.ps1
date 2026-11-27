@@ -1,7 +1,5 @@
-# The local RabbitMQ container of a stack: compose project, static definitions, shovel to Service Bus (dot-sourced).
+# The shovel from a stack's local RabbitMQ to Service Bus (dot-sourced).
 
-$RabbitComposeProject = "devsecrets-rabbitmq"
-$RabbitComposeFile = Join-Path $PSScriptRoot "rabbitmq/compose.yml"
 $RabbitServiceBusValue = "signals-servicebus"
 $RabbitShovelTopicValue = "local-instance"
 $RabbitShovelName = "fw-cloudevents-to-sb"
@@ -47,49 +45,4 @@ function Set-RabbitShovel([string] $ManagementUrl, [hashtable] $Named) {
     }
 
     Invoke-RabbitApi $ManagementUrl "Put" "parameters/shovel/$RabbitVhost/$RabbitShovelName" ($shovel | ConvertTo-Json -Depth 3) | Out-Null
-}
-
-function Get-RabbitShovelState([string] $ManagementUrl) {
-    $shovel = Invoke-RabbitApi $ManagementUrl "Get" "shovels/$RabbitVhost" | Where-Object { $_.name -eq $RabbitShovelName }
-
-    return "$($shovel.state)$(if ($shovel.reason) { " ($($shovel.reason))" })"
-}
-
-function Invoke-RabbitCompose([string[]] $Arguments) {
-    docker compose -p $RabbitComposeProject -f $RabbitComposeFile @Arguments
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "docker compose $($Arguments -join ' ') failed for the local RabbitMQ"
-    }
-}
-
-function Start-LocalRabbitMq([hashtable] $Named, [hashtable] $Service, [hashtable] $State) {
-    $managementUrl = $Service.run.managementUrl
-
-    if (Test-LocalRabbitMqExists) { throw 'Local RabbitMQ already exists; it is not owned by this start attempt.' }
-    $entry = @{ name = 'rabbitmq'; kind = 'compose'; url = $managementUrl }
-    $State.services += $entry
-    Save-StackState $State
-
-    Invoke-RabbitCompose @("up", "-d", "--wait")
-    Set-RabbitShovel $managementUrl $Named
-    Write-Host "Started rabbitmq (management $managementUrl); the shovel connects once Signals has created its topic"
-
-    return $entry
-}
-
-function Test-LocalRabbitMqExists() {
-    $containers = Invoke-RabbitCompose @('ps', '--all', '--quiet')
-    return -not [string]::IsNullOrWhiteSpace(($containers | Out-String))
-}
-
-function Test-LocalRabbitMqRunning() {
-    $containers = docker compose -p $RabbitComposeProject -f $RabbitComposeFile ps -q 2>$null
-
-    return -not [string]::IsNullOrWhiteSpace(($containers | Out-String))
-}
-
-function Stop-LocalRabbitMq() {
-    Invoke-RabbitCompose @("down")
-    Write-Host "Stopped rabbitmq"
 }

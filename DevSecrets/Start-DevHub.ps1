@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
     Runs DevHub: a small HTTP API on this machine through which PowerLoom's agents (in Docker) start,
-    inspect and stop local stacks (Start-/Get-/Stop-LocalStack.ps1).
+    inspect and stop local stacks (one DevHub.AppHost per project).
 
 .DESCRIPTION
     Listens on 127.0.0.1 only; containers reach it as http://host.docker.internal:<port>.

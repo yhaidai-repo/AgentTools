@@ -1,7 +1,7 @@
 # Reads the project's manifest.json (dot-sourced by DevSecrets.Common.ps1).
 #
-# The manifest replaces services.json. The stack scripts of this folder (Start-/Get-/Stop-LocalStack.ps1) still think
-# in the old catalog shape until the AppHost takes over, so Read-Services turns each resource into that shape.
+# The manifest replaces services.json. Use-DevSecrets.ps1 still thinks in the old catalog shape, so Read-Services turns
+# each resource into that shape.
 
 $ManifestFile = "manifest.json"
 $MapFile = "map.json"

@@ -27,19 +27,12 @@ param(
 $ErrorActionPreference = "Stop"
 
 . "$PSScriptRoot/DevSecrets.Common.ps1"
-. "$PSScriptRoot/LocalStack.Process.ps1"
 . "$PSScriptRoot/StaleArtefacts.Selection.ps1"
 
 $now = [datetime]::UtcNow
 $recordingsDir = Join-Path $PSScriptRoot "../PowerLoom/tools/audio-capture/home/recordings"
 $meetingsInbox = Join-Path $PSScriptRoot "../PowerLoom/import-inbox/meetings"
 $scratchRoot = Join-Path $env:LOCALAPPDATA "Temp/claude"
-
-function Test-StackRunning() {
-    $state = Read-StackState
-
-    return $null -ne $state -and @($state.services | Where-Object { Test-EntryAlive $_ }).Count -gt 0
-}
 
 function Get-WorktreeState([string] $RepoRoot) {
     $lines = @(git -C $RepoRoot worktree list --porcelain)
@@ -111,7 +104,7 @@ function Remove-WorktreeCandidate([object] $Candidate) {
     git -C $repo worktree prune
 }
 
-$logs = Get-StaleLogs $StackDir (Test-StackRunning) $now $LogDays
+$logs = Get-StaleLogs $StackDir $now $LogDays
 $recordings = Get-StaleRecordings $recordingsDir $meetingsInbox $now $RecordingDays $UntouchedRecordingDays
 $worktrees = Select-Worktrees @($Repos | ForEach-Object { Get-WorktreeState (Join-Path $ReposRoot $_) }) $now $WorktreeClosedDays
 $scratch = Get-StaleScratch $scratchRoot $now $ScratchDays
