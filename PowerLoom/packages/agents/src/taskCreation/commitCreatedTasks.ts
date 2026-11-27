@@ -1,4 +1,4 @@
-import { ANY_AGENT, APPROVE_OPTION, HANDOFF_CONTEXT_KEY, handoffContextMarkdown, questionFormOf, renderHumanTaskBody, type AnswerForm, type HumanTaskData, type NewHandoff, type WorkerApprovalMark } from "@powerloom/core";
+import { ANY_AGENT, APPROVE_OPTION, HANDOFF_CONTEXT_KEY, handoffContextMarkdown, questionFormOf, renderHumanTaskBody, type AnswerForm, type HumanTaskData, type NewHandoff, type ActionApprovalMark, type WorkerApprovalMark } from "@powerloom/core";
 import { localItem, type PowerLoomDb } from "@powerloom/db";
 import { and, count, eq, isNotNull, like } from "drizzle-orm";
 import { commitRunOutputs } from "../outputs/commitRunOutputs";
@@ -20,7 +20,7 @@ import { bodyWithDoneWhen } from "./taskBody";
 import { USER, targetOf } from "./taskTargets";
 
 const NEW_TASK = /^new:(\d+)$/;
-const USER_ASSIGNEE = "human";
+export const USER_ASSIGNEE = "human";
 
 // The n-th task a commit creates is named `new:<n>` for the tasks after it and for what the run's writers say about it
 // (PowerLoom puts its id there), as the agent wrote it.
@@ -196,7 +196,7 @@ export async function insertHumanTask(powerloomUrl: string, step: RunStep, conte
 // Every question with options is answered with controls (KI-027): one without a form of its own gets its options as one.
 function questionItem(context: TaskCommitContext, created: CreatedTask, alias: string): ItemSpecInput {
   const task = { ...created, form: questionFormOf(created.form, created.options) };
-  const data = { why: task.reason, options: task.options, ...recommendedData(task), ...formData(task), ...handoffContextData(context, task), ...workerApprovalData(task), ...decisionData(task), ...flowData(context), ...inheritedRound(context) };
+  const data = { why: task.reason, options: task.options, ...recommendedData(task), ...formData(task), ...handoffContextData(context, task), ...workerApprovalData(task), ...actionApprovalData(task), ...decisionData(task), ...flowData(context), ...inheritedRound(context) };
 
   return {
     alias, prefix: "Q", pbiId: context.pbiId, kind: "question", vault: vaultOf(context), parentId: context.parentTaskId, flowExecutionId: flowExecutionIdOf(context), title: task.title, status: "open", assignee: USER_ASSIGNEE, body: task.goal, data, output: true, createdByRun: true,
@@ -216,6 +216,10 @@ function formData(task: CreatedTask): { form?: AnswerForm } {
 
 function workerApprovalData(task: CreatedTask): { workerApproval?: WorkerApprovalMark } {
   return task.workerApproval ? { workerApproval: task.workerApproval } : {};
+}
+
+function actionApprovalData(task: CreatedTask): { actionApproval?: ActionApprovalMark } {
+  return task.actionApproval ? { actionApproval: task.actionApproval } : {};
 }
 
 function humanTaskBodyOf(task: CreatedTask, human: HumanTaskData): string {

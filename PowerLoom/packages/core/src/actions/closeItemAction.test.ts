@@ -35,6 +35,19 @@ describe("item_close", () => {
     assert.match(closeItemAction.description, /`comment` is the form's optional free text/);
   });
 
+  it("never lets a chat or an agent answer the question that approves an action's call", async () => {
+    const chain = { from: () => chain, where: async () => [{ data: { actionApproval: { action: "publish" } } }] };
+
+    for (const actor of ["chat:claude-code", "agent:planning"]) {
+      const sent: CloseItemRequest[] = [];
+
+      const closed = await runAction(closeItemAction, { ...recording(sent), actor, db: { select: () => chain } } as unknown as ActionContext, { itemId: "Q-7-001", adoId: 7, decision: "answer", answers: { decision: "Approve" } });
+
+      assert.match(closed.ok ? "" : closed.error, /only a person can answer or dismiss it/);
+      assert.deepEqual(sent, []);
+    }
+  });
+
   describe("a proposal for a fact, known issue or open question", () => {
     function withProposal(actor: string, sent: CloseItemRequest[], actors: (string | undefined)[] = []): ActionContext {
       const chain = { from: () => chain, where: async () => [{ data: { fact: { project: "shop", claim: "A claim" } } }] };

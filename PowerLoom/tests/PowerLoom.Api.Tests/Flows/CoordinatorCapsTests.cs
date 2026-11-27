@@ -63,6 +63,7 @@ public sealed class CoordinatorCapsTests
     [Theory]
     [InlineData("""{"fact":{"kind":"fact"}}""", "only the user accepts knowledge")]
     [InlineData("""{"workerApproval":{"executionId":"FX-1","nodeId":"lead","workerId":"reviewer"}}""", "only a person answers it")]
+    [InlineData("""{"actionApproval":{"action":"publish","vault":"work","inputHash":"abc","requester":"agent:planning"}}""", "a call of an action that needs it")]
     [InlineData("""{"accessRequest":{"kind":"sql","resource":"Orders DB"}}""", "access or a credential")]
     [InlineData("""{"url":"https://example.test/spec.pdf"}""", "a document only a person can attach")]
     [InlineData("""{"form":{"fields":[{"id":"baseBranch","label":"Base","kind":"text","required":true,"default":"release/26-7"}]}}""", "which branch a hot-fix is built from")]

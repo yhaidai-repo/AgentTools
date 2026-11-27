@@ -28,6 +28,8 @@ export interface SettlementInput {
   owedHandoffs?: string[];
   /** The questions that ask the user to approve a flow's worker, which the task waits for. */
   approvalWaits?: string[];
+  /** The questions that ask the user to approve a call of a user action, which the task waits for. */
+  actionApprovalWaits?: string[];
   /** The tasks the run called an orchestrated flow's workers with, which the task waits for. */
   workerTasks?: string[];
   /** The worker tasks that were open when the run began and closed while it ran: named like a closed waiting_for, so with nothing else
@@ -54,7 +56,8 @@ export type Settlement =
 // for a person: nothing would run it again. A required hand-off the run never made (a flow node's required call, user
 // 2026-11-08) is an output the task promised: it is never done without it. An item named to wait for that is closed
 // already never holds or blocks the task: with nothing else to wait for, it is released to run again. A task that asked the
-// user to approve a worker waits for the answer whatever else it did, closed meanwhile or not: only its next run may use it.
+// user to approve a worker or an action's call waits for the answer whatever else it did, closed meanwhile or not: only its
+// next run may use it.
 // So does a task that called a flow's worker with a task: its next run reads and checks what the worker answered.
 export function decideSettlement(input: SettlementInput): Settlement {
   const waits = input.writers.flatMap((writer) => (writer.kind === "waits" ? [writer] : []));
@@ -64,8 +67,9 @@ export function decideSettlement(input: SettlementInput): Settlement {
   const handedOn = input.handoffs.some((handoff) => handoff.intent !== "ask");
   const ownWaits = waits.flatMap((writer) => writer.ids);
   const approvals = input.approvalWaits ?? [];
+  const actionApprovals = input.actionApprovalWaits ?? [];
   const workerTasks = input.workerTasks ?? [];
-  const waitFor = unique([...(waits.length > 0 ? ownWaits : asked), ...approvals, ...workerTasks, ...input.openWaitingFor]);
+  const waitFor = unique([...(waits.length > 0 ? ownWaits : asked), ...approvals, ...actionApprovals, ...workerTasks, ...input.openWaitingFor]);
   const closed = input.closedWaitingFor ?? [];
 
   if (input.outcome === "budget-exceeded") {
@@ -82,6 +86,10 @@ export function decideSettlement(input: SettlementInput): Settlement {
 
   if (approvals.length > 0) {
     return { kind: "wait", ids: waitFor, reason: "Waiting for your approval of an agent it wants to call" };
+  }
+
+  if (actionApprovals.length > 0) {
+    return { kind: "wait", ids: waitFor, reason: "Waiting for your approval of an action it wants to run" };
   }
 
   if (workerTasks.length > 0) {

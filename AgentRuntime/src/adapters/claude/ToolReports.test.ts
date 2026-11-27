@@ -18,6 +18,7 @@ describe("ToolReports", () => {
     ]);
     assert.ok(drained.every((report) => report.type === "tool_progress" && report.elapsedMs >= 0));
     assert.deepEqual(reports.drain(), []);
+    assert.equal(call.callId, "toolu_1");
   });
 
   it("drops the reports of a call without a tool_use id, which no trace line could name", () => {

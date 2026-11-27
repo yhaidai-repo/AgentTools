@@ -1,16 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ACTIONS, effectNameOf, findAction, type ActionContext } from "@powerloom/core";
+import { ACTIONS, effectNameOf, findAction } from "@powerloom/core";
 import { z } from "zod";
 import { BUILT_IN_ACCESS } from "./builtInAccess";
 import { invokeRefusal } from "./invokeLimits";
 import { inputNames } from "./testing/inputNames";
 import { REVIEWED_INPUTS } from "./testing/reviewedBuiltInInputs";
 
-const PERSON = { actor: "chat:claude" } as ActionContext;
-
 function refusalOf(name: string, input: unknown = {}): string {
-  return invokeRefusal(findAction(name)!, PERSON, input) ?? "";
+  return invokeRefusal(findAction(name)!, input) ?? "";
 }
 
 function shapeOf(name: string): string[] {
@@ -104,7 +102,7 @@ describe("the built-ins a user action may invoke", () => {
   it("refuses a built-in nobody listed", () => {
     const unlisted = { ...findAction("skill.list")!, name: "new.thing" };
 
-    assert.equal(invokeRefusal(unlisted, PERSON, {}), 'A user action can\'t run "new.thing": it isn\'t listed for user actions.');
+    assert.equal(invokeRefusal(unlisted, {}), 'A user action can\'t run "new.thing": it isn\'t listed for user actions.');
   });
 });
 

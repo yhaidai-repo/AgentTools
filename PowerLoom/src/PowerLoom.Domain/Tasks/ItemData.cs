@@ -12,6 +12,13 @@ public static class ItemData
     // (packages/core WorkerApprovalMark).
     public const string WorkerApprovalKey = "workerApproval";
 
+    // The question that asks a person whether one call of a user action that needs their yes may run carries what it approves under this
+    // key of its data (packages/core ActionApprovalMark).
+    public const string ActionApprovalKey = "actionApproval";
+
+    // The keys of the questions that ask a person's permission for what an agent or a chat wants to do: whoever asked can't answer them.
+    public static readonly IReadOnlyList<string> PermissionKeys = [WorkerApprovalKey, ActionApprovalKey];
+
     // The checklist and decisions a task keeps for its later runs (CoordinationData).
     public const string CoordinationKey = "coordination";
 
@@ -43,6 +50,8 @@ public static class ItemData
 
         return document.RootElement.TryGetProperty(property, out var value) && value.ValueKind != JsonValueKind.Null;
     }
+
+    public static bool AsksPermission(string? data) => PermissionKeys.Any(key => Has(data, key));
 
     public static bool? BoolOf(string? data, string property)
     {

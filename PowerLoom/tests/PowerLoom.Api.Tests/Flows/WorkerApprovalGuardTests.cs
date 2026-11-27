@@ -7,11 +7,22 @@ using PowerLoom.Persistence.Entities;
 
 namespace PowerLoom.Api.Tests.Flows;
 
-// The two refusals around a flow's worker approval: who may close its question, and what a run's outputs may write as one.
+// The two refusals around a permission question (a flow's worker, a user action's call): who may close its question, and what a run's outputs may write as one.
 public sealed class WorkerApprovalGuardTests
 {
     private const string Question = """{"workerApproval":{"executionId":"FX-1","nodeId":"lead","workerId":"reviewer"}}""";
     private const string AnsweredQuestion = """{"workerApproval":{"executionId":"FX-1","nodeId":"lead","workerId":"reviewer"},"answer":{"values":{"decision":"Approve"},"by":"human"}}""";
+
+    [Fact]
+    public void A_user_actions_approval_is_guarded_like_a_workers()
+    {
+        const string approval = """{"actionApproval":{"action":"publish","vault":"work","inputHash":"abc","requester":"chat:claude-code"}}""";
+
+        Assert.Equal(403, PermissionApprovalGuard.ProblemOf(ItemWith(approval), "chat:claude-code")?.Status);
+        Assert.Null(PermissionApprovalGuard.ProblemOf(ItemWith(approval), FactProposalGuard.Person));
+        Assert.Null(AnsweredPermissionApprovals.ProblemOf([Spec(approval)]));
+        Assert.NotNull(AnsweredPermissionApprovals.ProblemOf([Spec(approval, "answered")]));
+    }
 
     [Theory]
     [InlineData(null)]
@@ -19,7 +30,7 @@ public sealed class WorkerApprovalGuardTests
     [InlineData("agent")]
     public void Only_a_person_closes_a_worker_approval(string? actor)
     {
-        var refused = WorkerApprovalGuard.ProblemOf(ItemWith(Question), actor);
+        var refused = PermissionApprovalGuard.ProblemOf(ItemWith(Question), actor);
 
         Assert.Equal(403, refused?.Status);
     }
@@ -27,16 +38,16 @@ public sealed class WorkerApprovalGuardTests
     [Fact]
     public void A_person_closes_a_worker_approval_and_any_caller_another_item()
     {
-        Assert.Null(WorkerApprovalGuard.ProblemOf(ItemWith(Question), FactProposalGuard.Person));
-        Assert.Null(WorkerApprovalGuard.ProblemOf(ItemWith("""{"why":"A choice","workerApproval":null}"""), "chat:claude"));
-        Assert.Null(WorkerApprovalGuard.ProblemOf(ItemWith(null), null));
+        Assert.Null(PermissionApprovalGuard.ProblemOf(ItemWith(Question), FactProposalGuard.Person));
+        Assert.Null(PermissionApprovalGuard.ProblemOf(ItemWith("""{"why":"A choice","workerApproval":null}"""), "chat:claude"));
+        Assert.Null(PermissionApprovalGuard.ProblemOf(ItemWith(null), null));
     }
 
     [Fact]
     public void A_run_writes_the_question_open_and_unanswered()
     {
-        Assert.Null(AnsweredWorkerApprovals.ProblemOf([Spec(Question)]));
-        Assert.Null(AnsweredWorkerApprovals.ProblemOf([Spec("""{"answer":{"by":"auto"}}""", "answered")]));
+        Assert.Null(AnsweredPermissionApprovals.ProblemOf([Spec(Question)]));
+        Assert.Null(AnsweredPermissionApprovals.ProblemOf([Spec("""{"answer":{"by":"auto"}}""", "answered")]));
     }
 
     [Fact]
@@ -44,9 +55,9 @@ public sealed class WorkerApprovalGuardTests
     {
         var auto = new ItemAutoAnswer("Auto", Json("""{"answer":{"by":"auto"}}"""));
 
-        Assert.NotNull(AnsweredWorkerApprovals.ProblemOf([Spec(AnsweredQuestion)]));
-        Assert.NotNull(AnsweredWorkerApprovals.ProblemOf([Spec(Question, "answered")]));
-        Assert.NotNull(AnsweredWorkerApprovals.ProblemOf([Spec(Question) with { AutoAnswer = auto }]));
+        Assert.NotNull(AnsweredPermissionApprovals.ProblemOf([Spec(AnsweredQuestion)]));
+        Assert.NotNull(AnsweredPermissionApprovals.ProblemOf([Spec(Question, "answered")]));
+        Assert.NotNull(AnsweredPermissionApprovals.ProblemOf([Spec(Question) with { AutoAnswer = auto }]));
     }
 
     private static LocalItem ItemWith(string? data) => new() { Id = "Q-1-001", Data = data };

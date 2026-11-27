@@ -10,11 +10,15 @@ import type { OutsideToolResult } from "./models/OutsideToolResult";
 // A thrown error's text in the log, cut short.
 const MAX_ERROR_CHARS = 300;
 
-// The tools that log themselves here; the run's ToolCallLogger skips them so no call is logged twice.
+// The tools that log themselves; the run's ToolCallLogger and a chat's logging skip them so no call is logged twice.
 const OUTSIDE_TOOLS = new Set<string>();
 
 export function isOutsideTool(name: string): boolean {
   return OUTSIDE_TOOLS.has(name);
+}
+
+export function logsItsOwnCalls(name: string): void {
+  OUTSIDE_TOOLS.add(name);
 }
 
 export interface OutsideTool<TInput extends z.ZodRawShape> {
@@ -34,7 +38,7 @@ export interface OutsideTool<TInput extends z.ZodRawShape> {
 // data access log row with its outcome, and a denied call becomes a human task with the fix plus the agent task's
 // re-run anchor; the tool code only names the resource and the request.
 export function defineOutsideTool<TInput extends z.ZodRawShape>(services: OutsideAccessServices, context: OutsideAccessContext, tool: OutsideTool<TInput>): ToolDefinition<any> {
-  OUTSIDE_TOOLS.add(tool.name);
+  logsItsOwnCalls(tool.name);
 
   return defineTool({
     name: tool.name,

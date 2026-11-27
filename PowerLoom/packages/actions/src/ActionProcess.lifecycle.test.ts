@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
+import type { Outcome } from "@powerloom/action-sdk/protocol";
 import { ActionProcess } from "./ActionProcess";
 import { scriptProblem } from "./scriptProblem";
 import { actionFixture, CALLER, emptyHost, nothingDeclared } from "./testing/actionFixture";
@@ -36,6 +38,43 @@ describe("a script that can't be started", () => {
     const run = await new ActionProcess(emptyHost()).run({ ...script, declares: { ...nothingDeclared(), secrets: ["gone"] } }, CALL);
 
     assert.deepEqual(run.outcome, { ok: false, error: 'Secret "gone": There is no secret "gone".' });
+  });
+
+  // Node stands for Deno here: it starts, and the call is what must not reach it.
+  async function startedWith(bundlePath: (root: string) => Promise<string>, onStarted: () => Promise<Outcome<void>>) {
+    const fixture = await actionFixture();
+    const actions = new ActionProcess(emptyHost(), { denoPath: process.execPath, tempRoot: join(fixture.root, "temp") });
+
+    try {
+      const run = await actions.run({ ...script, bundlePath: await bundlePath(fixture.root) }, CALL, { onStarted });
+
+      return { error: run.outcome.ok ? "" : run.outcome.error, leftBehind: await fixture.leftBehind() };
+    } finally {
+      await fixture.remove();
+    }
+  }
+
+  async function writtenBundle(root: string): Promise<string> {
+    const path = join(root, "bundle.js");
+
+    await writeFile(path, "");
+
+    return path;
+  }
+
+  it("isn't taken as started when its built script is gone", async () => {
+    const asked: string[] = [];
+
+    const run = await startedWith(async (root) => join(root, "gone.js"), async () => (asked.push("started"), { ok: true, value: undefined }));
+
+    assert.match(run.error, /built script is gone/);
+    assert.deepEqual([asked, run.leftBehind], [[], []]);
+  });
+
+  it("ends without the call when the caller refuses at its start", async () => {
+    const run = await startedWith(writtenBundle, async () => ({ ok: false, error: "Not this call." }));
+
+    assert.deepEqual(run, { error: "Not this call.", leftBehind: [] });
   });
 
   it("fails when Deno isn't there", async () => {

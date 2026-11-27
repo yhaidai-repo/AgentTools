@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { assignableTypes, flowRunConfigOf, formOf, runConfigOf, validateForm, workerApprovalForm, type FlowDefinition } from "@powerloom/core";
+import { assignableTypes, flowRunConfigOf, formOf, runConfigOf, validateForm, permissionForm, type FlowDefinition } from "@powerloom/core";
 import { drizzle } from "drizzle-orm/pg-proxy";
 import { AGENT_DEFAULTS } from "../agentDefaults";
 import type { DuplicateGuard } from "../DuplicateGuard";
@@ -178,7 +178,7 @@ describe("the approval question", () => {
 
     assert.equal(item.autoAnswer, null);
     assert.equal(item.status, "open");
-    assert.ok(validateForm(workerApprovalForm()).ok);
+    assert.ok(validateForm(permissionForm()).ok);
   });
 
   it("keeps its limits however long the message is", () => {
@@ -190,7 +190,7 @@ describe("the approval question", () => {
   it("can't be written by an agent: neither tool takes the mark that makes an approval", async () => {
     const tasks: CreatedTask[] = [];
     const tool = createHandOffTool([], tasks, NO_DUPLICATES, new ReadLog(FIRST_MESSAGE), LIMITS);
-    const lookalike = { ...inputFor("planner", "Approve Reviewer for XT-12-001"), to: "person", item: "question", intent: "ask", gate: "none", package: { body: "Approve", results: [], items: [], notes: [] }, options: ["Approve", "Reject"], recommended: null, steps: [], form: workerApprovalForm(), blocked_by: [], workerApproval: MARK, data: { workerApproval: MARK } };
+    const lookalike = { ...inputFor("planner", "Approve Reviewer for XT-12-001"), to: "person", item: "question", intent: "ask", gate: "none", package: { body: "Approve", results: [], items: [], notes: [] }, options: ["Approve", "Reject"], recommended: null, steps: [], form: permissionForm(), blocked_by: [], workerApproval: MARK, data: { workerApproval: MARK } };
 
     const noted = await tool.handler(lookalike as never);
     const [output] = await createdTaskOutputs({} as never, context, tasks);

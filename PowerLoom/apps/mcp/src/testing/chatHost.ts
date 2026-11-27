@@ -1,8 +1,8 @@
 import type { AgentDefinition } from "@agenttools/config";
 import type { ChatHost } from "../models/ChatHost";
 
-/** A chat host whose sessions read the agent from `config` and write to nothing, with the given deps on top. */
-export function chatHost(config: () => Promise<AgentDefinition | undefined>, moreDeps: Record<string, unknown> = {}): ChatHost {
+/** A chat host whose sessions read the agent from `config` and write to nothing, with the given deps and database parts on top. */
+export function chatHost(config: () => Promise<AgentDefinition | undefined>, moreDeps: Record<string, unknown> = {}, moreDb: Record<string, unknown> = {}): ChatHost {
   const log = { record: async () => {} };
   const deps = {
     db: {}, docsRoot: "/unused", docsExclude: [], docUsageLog: null,
@@ -12,7 +12,7 @@ export function chatHost(config: () => Promise<AgentDefinition | undefined>, mor
   };
 
   return {
-    db: { execute: async () => undefined, insert: () => ({ values: () => ({ onConflictDoUpdate: async () => {} }) }) },
+    db: { execute: async () => undefined, insert: () => ({ values: () => ({ onConflictDoUpdate: async () => {} }) }), ...moreDb },
     deps: { forVault: async () => deps, closeAzure: async () => {} },
   } as unknown as ChatHost;
 }

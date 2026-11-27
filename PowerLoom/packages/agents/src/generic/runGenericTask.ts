@@ -74,7 +74,7 @@ export async function runGenericTask(context: TaskContext, task: ItemRow): Promi
 
     // Settled once everything is committed, never by a writer; a failed commit is ended by endTask as a failure.
     if (committed.isDone && run.toolset && (final.outcome === "success" || final.outcome === "budget-exceeded")) {
-      await settleTask(deps, task, final.runId, { outcome: final.outcome, result: run.toolset.result.latest, writers: run.toolset.settlements(), approvalWaits: run.toolset.approvalWaits(), workerTasks: run.toolset.workerTasks(), closedWorkerTasks: run.toolset.closedWorkerTasks() });
+      await settleTask(deps, task, final.runId, { outcome: final.outcome, result: run.toolset.result.latest, writers: run.toolset.settlements(), approvalWaits: run.toolset.approvalWaits(), actionApprovalWaits: run.toolset.actionApprovalWaits(), workerTasks: run.toolset.workerTasks(), closedWorkerTasks: run.toolset.closedWorkerTasks() });
     }
 
     return final;

@@ -16,5 +16,10 @@ export interface Action<I, O> {
   needsPersonYes?: boolean;
   /** What a user action's script may reach; the built-ins, which run inside PowerLoom, leave it out. */
   declares?: ActionDeclares;
+  /** A user action's build key, the hash of its folder's files: a person's yes holds for that code only. Built-ins have none. */
+  buildKey?: string;
+  /** The action takes its person's yes itself (`ActionContext.takePersonsYes`), once what it runs has started; any other
+   *  action's yes is taken just before it runs. */
+  takesPersonsYes?: boolean;
   run(context: ActionContext, input: I): Promise<Outcome<O>>;
 }

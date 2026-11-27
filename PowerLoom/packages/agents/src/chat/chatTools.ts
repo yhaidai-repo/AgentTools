@@ -40,7 +40,7 @@ export function chatSessionTools(deps: AgentDeps, agent: AgentDefinition, princi
   const sessionVault = (command: { name: string }) => (WRITES_INTO_SESSION_VAULT.has(command.name) ? { vault: principal.vault } : {});
   const servedTools = new Set<string>();
   const context = { ...commands, sessionVault: principal.vault, servedTools, recordContext: { ...commands.recordContext, sessionId: principal.sessionId } };
-  const customGroup = (actions: UserAction[]) => ({ source: CUSTOM_ACTIONS_SOURCE, tools: grantedActionTools(deps.config, agent, principal.vault, actions, context) });
+  const customGroup = (actions: UserAction[]) => ({ source: CUSTOM_ACTIONS_SOURCE, tools: grantedActionTools(deps.config, agent, principal.vault, actions, context, { log: deps.accessLog, access }) });
   const serve = (groups: ToolGroup[]): ChatTools => {
     const tools = withChatLogging(toolsOf(groups), deps.accessLog, access);
 

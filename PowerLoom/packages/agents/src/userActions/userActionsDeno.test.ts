@@ -40,6 +40,20 @@ defineAction({
 });
 `;
 
+// Writes through the built-in its manifest declares.
+const WRITE_SCRIPT = `
+import { defineAction, z } from "@powerloom/action-sdk";
+
+defineAction({
+  input: z.object({}),
+  async run(context) {
+    const added = await context.call("register.add", { project: "pos", kind: "issues", title: "Wrong total", text: "Sums twice." });
+
+    return { ok: true, value: { added, actor: context.actor } };
+  },
+});
+`;
+
 const db = {
   select: () => ({ from: () => ({ where: async () => [{ name: "vault", removedAt: null }] }) }),
   insert: () => ({ values: () => ({ onConflictDoUpdate: async () => {} }) }),
@@ -56,6 +70,7 @@ describe("a vault's user action, built and run for real", { skip: NEEDS_DENO }, 
     process.env.VAULTS_DIR = fixture.root;
     await fixture.add("skill-echo", { manifest: { reads: ["skill.list"], secrets: ["api-key"] }, files: { "main.ts": SCRIPT } });
     await fixture.add("pbi-peek", { manifest: { reads: ["pbi.read"] }, files: { "main.ts": BY_ID_SCRIPT } });
+    await fixture.add("issue-add", { manifest: { effect: "write", reads: [], writes: ["register.add"] }, files: { "main.ts": WRITE_SCRIPT } });
 
     const builds = { cacheFolder: join(fixture.root, "builds"), denoCache: process.env.POWERLOOM_DENO_CACHE || TEST_DENO_CACHE };
 
@@ -76,7 +91,7 @@ describe("a vault's user action, built and run for real", { skip: NEEDS_DENO }, 
 
     assert.ok(listed.ok);
     assert.deepEqual(listed.value.errors, []);
-    assert.deepEqual(listed.value.actions.map((action) => action.name).sort(), ["pbi-peek", "skill-echo"]);
+    assert.deepEqual(listed.value.actions.map((action) => action.name).sort(), ["issue-add", "pbi-peek", "skill-echo"]);
   });
 
   it("is a chat's tool once granted, and is refused the built-in an id addresses", async () => {
@@ -94,6 +109,19 @@ describe("a vault's user action, built and run for real", { skip: NEEDS_DENO }, 
 
     assert.match(result.text, /A user action can't run \\"pbi\.read\\": it is addressed by a PBI/);
     assert.equal(tools.some((tool) => tool.name === "custom_skill-echo"), false);
+  });
+
+  it("writes from an agent run through the run's PowerLoom, as the agent", async () => {
+    const added: unknown[] = [];
+    const powerloom = { addRegisterRecord: async (vault: string) => (added.push(vault), { ok: true, value: "KI-001" }) };
+    const context = { actor: "agent:planning", runId: "1", sessionVault: "vault", powerloom } as unknown as ActionContext;
+    const action = (await registry.actionsFor("vault")).find((candidate) => candidate.name === "issue-add")!;
+
+    const outcome = await runAction(action, context, {});
+
+    assert.ok(outcome.ok, outcome.ok ? "" : outcome.error);
+    assert.deepEqual(outcome.value, { added: { ok: true, value: { id: "KI-001" } }, actor: "agent:planning" });
+    assert.deepEqual(added, ["vault"]);
   });
 
   it("runs with the caller's context, reads a built-in and has its secret redacted", async () => {

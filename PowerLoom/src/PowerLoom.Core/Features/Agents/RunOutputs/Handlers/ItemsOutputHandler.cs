@@ -24,7 +24,7 @@ public sealed class ItemsOutputHandler : IRunOutputHandler
         if (!read.Ok)
             return Outcome<AppliedOutput>.Failure(read.Problem);
 
-        var forged = UnpushedBuildApprovals.ProblemOf(read.Value.Items) ?? AnsweredWorkerApprovals.ProblemOf(read.Value.Items);
+        var forged = UnpushedBuildApprovals.ProblemOf(read.Value.Items) ?? AnsweredPermissionApprovals.ProblemOf(read.Value.Items);
 
         if (forged is not null)
             return Outcome<AppliedOutput>.Failure(forged);

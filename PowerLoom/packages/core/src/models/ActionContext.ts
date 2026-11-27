@@ -4,6 +4,7 @@ import type { UsageStore } from "@agenttools/usage";
 import type { PowerLoomDb } from "@powerloom/db";
 import type { ActionSecrets } from "./ActionSecrets";
 import type { HostFolder } from "./HostFolder";
+import type { Outcome } from "./Outcome";
 import type { PersonApprover } from "./PersonApprover";
 import type { PowerLoomPort } from "./PowerLoomPort";
 import type { SkillCatalog } from "./SkillCatalog";
@@ -37,6 +38,13 @@ export interface ActionContext {
   approver?: PersonApprover;
   /** The agent run that makes the call; absent for a person and a chat. */
   runId?: string;
+  /** For an endpoint that takes one, in a run only: `<runId>:<tool call id>` for a tool call, with `:<n>` added for the
+   *  n-th built-in that call's user action invokes (from 0). No endpoint honours it yet. */
+  idempotencyKey?: string;
+  /** Set for an action that takes its person's yes itself: it calls this once what it runs has started. */
+  takePersonsYes?: () => Promise<Outcome<void>>;
+  /** Told when a user action's call goes to its running script: from then on it may reach its hosts. */
+  onScriptStarted?: () => void;
   /** Set for a built-in a user action invoked: aborts when that action's call fails, and the built-in stops then, as far as it can. */
   signal?: AbortSignal;
 }

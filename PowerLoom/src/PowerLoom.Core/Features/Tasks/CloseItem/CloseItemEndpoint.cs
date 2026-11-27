@@ -33,7 +33,7 @@ public static class CloseItemEndpoint
         if (!found.Ok)
             return found.Problem!.ToProblemResult();
 
-        var refused = FactProposalGuard.ProblemOf(found.Value!, actor) ?? WorkerApprovalGuard.ProblemOf(found.Value!, actor);
+        var refused = FactProposalGuard.ProblemOf(found.Value!, actor) ?? PermissionApprovalGuard.ProblemOf(found.Value!, actor);
 
         if (refused is not null)
             return refused.ToProblemResult();

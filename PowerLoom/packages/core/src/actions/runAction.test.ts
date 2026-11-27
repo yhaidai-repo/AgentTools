@@ -4,19 +4,21 @@ import { z } from "zod";
 import type { Action } from "../models/Action";
 import type { ActionContext } from "../models/ActionContext";
 import type { Outcome } from "../models/Outcome";
+import type { PersonsYes } from "../models/PersonsYes";
 import { runAction } from "./runAction";
 
 function counted(changes: Partial<Action<object, string>>, runs: string[] = []): Action<object, string> {
   return { name: "echo", description: "Echoes.", input: z.object({}), run: async () => (runs.push("run"), { ok: true, value: "done" }), ...changes };
 }
 
-function actedBy(actor: string, answer?: Outcome<void>, asked: string[] = []): ActionContext {
+function actedBy(actor: string, answer?: Outcome<PersonsYes>, asked: string[] = []): ActionContext {
   const approver = answer && { askToRun: async (action: { name: string }) => (asked.push(action.name), answer) };
 
   return { actor, ...(approver ? { approver } : {}) } as ActionContext;
 }
 
-const YES: Outcome<void> = { ok: true, value: undefined };
+const DONE: Outcome<void> = { ok: true, value: undefined };
+const YES: Outcome<PersonsYes> = { ok: true, value: { take: async () => DONE } };
 
 describe("an action that needs a person's yes", () => {
   it("runs once the person it asks says yes", async () => {
@@ -30,7 +32,7 @@ describe("an action that needs a person's yes", () => {
 
   it("doesn't run when the person doesn't say yes", async () => {
     const runs: string[] = [];
-    const no: Outcome<void> = { ok: false, error: "echo didn't run: you didn't choose Run." };
+    const no: Outcome<PersonsYes> = { ok: false, error: "echo didn't run: you didn't choose Run." };
 
     const outcome = await runAction(counted({ needsPersonYes: true }, runs), actedBy("chat:claude-code", no), {});
 
@@ -44,19 +46,50 @@ describe("an action that needs a person's yes", () => {
     for (const actor of ["chat:claude-code", "human"]) {
       const outcome = await runAction(counted({ needsPersonYes: true }, runs), actedBy(actor), {});
 
-      assert.deepEqual(outcome, { ok: false, error: "echo needs your yes; this chat can't ask, run it from PowerLoom (approval comes with A6)." }, actor);
+      assert.deepEqual(outcome, { ok: false, error: "echo needs a person's yes, and this caller can't ask for it, so it didn't run." }, actor);
     }
 
     assert.deepEqual(runs, []);
   });
 
-  it("is refused in an agent run, even where something could answer", async () => {
-    const asked: string[] = [];
+  it("asks with the call's input as the action reads it, an agent run's caller too", async () => {
+    const asked: unknown[] = [];
+    const approver = { askToRun: async (_action: unknown, input: unknown) => (asked.push(input), YES) };
+    const action = counted({ needsPersonYes: true, input: z.object({ id: z.number(), mode: z.string().default("full") }) });
 
-    const outcome = await runAction(counted({ needsPersonYes: true }), actedBy("agent", YES, asked), {});
+    await runAction(action, { actor: "agent:planning", approver } as unknown as ActionContext, { id: 7 });
 
-    assert.deepEqual(outcome, { ok: false, error: "echo needs a person's yes; approval in agent runs comes with A6." });
-    assert.deepEqual(asked, []);
+    assert.deepEqual(asked, [{ id: 7, mode: "full" }]);
+  });
+
+  it("takes the yes just before it runs, and doesn't run when the yes can't be taken", async () => {
+    const runs: string[] = [];
+    const gone: Outcome<void> = { ok: false, error: "echo didn't run: another call used the yes." };
+    const yesOf = (taken: Outcome<void>): Outcome<PersonsYes> => ({ ok: true, value: { take: async () => (runs.push("take"), taken) } });
+
+    const ran = await runAction(counted({ needsPersonYes: true }, runs), actedBy("chat:claude-code", yesOf(DONE)), {});
+    const refused = await runAction(counted({ needsPersonYes: true }, runs), actedBy("chat:claude-code", yesOf(gone)), {});
+
+    assert.deepEqual([ran.ok, refused, runs], [true, gone, ["take", "run", "take"]]);
+  });
+
+  it("leaves the yes to an action that takes it itself, once what it runs has started", async () => {
+    const steps: string[] = [];
+    const yes: Outcome<PersonsYes> = { ok: true, value: { take: async () => (steps.push("take"), DONE) } };
+    const action = counted({
+      needsPersonYes: true,
+      takesPersonsYes: true,
+      run: async (context) => {
+        steps.push("start");
+        await context.takePersonsYes!();
+
+        return { ok: true, value: "done" };
+      },
+    });
+
+    await runAction(action, actedBy("chat:claude-code", yes), {});
+
+    assert.deepEqual(steps, ["start", "take"]);
   });
 
   it("asks nobody for a call its input refuses", async () => {

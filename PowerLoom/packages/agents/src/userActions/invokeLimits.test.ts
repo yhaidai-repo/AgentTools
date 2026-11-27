@@ -109,14 +109,15 @@ describe("a built-in a user action invokes", () => {
     assert.deepEqual(seen, []);
   });
 
-  it("may only read in an agent run, the writes it may call elsewhere included", async () => {
+  it("is held to the same list in an agent run: an allowed write goes through, a refused one doesn't", async () => {
     const { seen, context } = writes();
-    const agent = { ...context, actor: "agent" };
+    const agent = { ...context, actor: "agent:planning", runId: "1" };
 
-    assert.match(await refusalOf(agent, "register.add", RECORD), /runs may only read until A6/);
-    assert.match(await refusalOf(agent, "failure.report"), /runs may only read until A6/);
-    assert.match(await refusalOf(agent, "vault.trashDelete"), /runs may only read until A6/);
-    assert.deepEqual(seen, []);
-    assert.deepEqual(await invoke({ ...agent, skills: { names: async () => [], summaries: async () => [] } }, "skill.list"), { ok: true, value: [] });
+    const outcome = await invoke(agent, "register.add", RECORD);
+
+    assert.equal(outcome.ok, true, outcome.ok ? "" : outcome.error);
+    assert.deepEqual(seen, ["work"]);
+    assert.match(await refusalOf(agent, "task.create"), /can't run "task\.create"/);
+    assert.match(await refusalOf(agent, "item.close"), /can't run "item\.close"/);
   });
 });

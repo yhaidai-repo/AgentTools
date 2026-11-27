@@ -102,7 +102,8 @@ import { createSessionTools } from "../agentSessions/sessionTools";
 import type { FlowWorkers } from "../flowWorkers/FlowWorkers";
 import { openFlowWorkers } from "../flowWorkers/openFlowWorkers";
 import { grantedActionTools } from "../userActions/grantedActionTools";
-import { runsInAgentRuns } from "../userActions/runsInAgentRuns";
+import { readsWithoutAsking } from "../userActions/readsWithoutAsking";
+import { RunActionApprover } from "../userActions/approvals/RunActionApprover";
 import { runUserActionContext } from "../userActions/runUserActionContext";
 import { userActionsOfRun } from "../userActions/userActionsToOffer";
 
@@ -135,6 +136,8 @@ export class AgentToolset {
   private readonly committedSettlements = new Map<string, WriterSettlement | null>();
   private calledWorkerTasks: string[] = [];
   private closedCalls: string[] = [];
+  /** Asks the person before a user action that needs their yes. */
+  private readonly actionApprover: RunActionApprover;
   /** The web pages the run read, shared by fetch_document and read_web_page. */
   private readonly webPages = new WebPageTexts();
 
@@ -157,6 +160,7 @@ export class AgentToolset {
   ) {
     this.tasks = input.tasks ?? [];
     this.captures = input.captures ?? [];
+    this.actionApprover = new RunActionApprover(context, task, session.runId);
     this.estimate = new RunEstimate(offersEstimate(context.agent));
     this.writers = input.writers ?? grantedWriters(context, task);
     this.result.useFormat(this.resultFormat());
@@ -186,7 +190,18 @@ export class AgentToolset {
 
     const userActions = await userActionsOfRun(context.deps.userActions, context.agent, task.vault);
 
-    return new AgentToolset(context, session, task, input, webDocuments, guard, limits, sessions, flowWorkers, autoCoordination, userActions);
+    const toolset = new AgentToolset(context, session, task, input, webDocuments, guard, limits, sessions, flowWorkers, autoCoordination, userActions);
+
+    await toolset.holdOpenActionApprovals();
+
+    return toolset;
+  }
+
+  // An agent session's task row is never written, so it asked nothing.
+  private async holdOpenActionApprovals(): Promise<void> {
+    if (!this.input.isAgentSession) {
+      await this.actionApprover.holdOpenQuestions();
+    }
   }
 
   /** The first message's block of what waits in an Auto orchestrated execution for its Coordinator; empty for any other run. */
@@ -197,6 +212,11 @@ export class AgentToolset {
   /** The questions the run's task waits for before it may call a worker of its flow. */
   approvalWaits(): string[] {
     return this.flowWorkers?.approvalWaits() ?? [];
+  }
+
+  /** The questions the run's task waits for before a user action it asked to run may run. */
+  actionApprovalWaits(): string[] {
+    return this.actionApprover.waits();
   }
 
   /** The tasks the committed run called its flow's workers with, which the run's task waits for. */
@@ -330,12 +350,17 @@ export class AgentToolset {
     return this.writers.map((writer) => this.committedSettlements.has(writer.integration) ? this.committedSettlements.get(writer.integration)! : writer.settlement?.() ?? null).filter((settlement): settlement is WriterSettlement => settlement !== null);
   }
 
-  /** What the granted writers add to the first message (a draft, a note to actualize). */
+  /** What the first message gets besides the task: what the granted writers add (a draft, a note to actualize) and what a
+   *  person decided about the user actions the task asked to run. */
   async contextBlocks(): Promise<string[]> {
     const run = { runId: this.session.runId, repos: this.input.repos, session: this.session };
     const blocks = await Promise.all(this.writers.map((writer) => writer.contextBlocks?.(this.task, run) ?? []));
 
-    return blocks.flat();
+    return [...blocks.flat(), await this.decidedActionsBlock()];
+  }
+
+  private async decidedActionsBlock(): Promise<string> {
+    return this.userActions.length === 0 ? "" : this.actionApprover.decidedBlock(this.userActions);
   }
 
   /** What the granted writers add to the instructions (a vault's rules). */
@@ -397,16 +422,22 @@ export class AgentToolset {
       { source: EVERY_AGENT, tools: createFetchDocumentTools(this.webDocuments, this.webPages) },
       { source: grantSource(agent, POWERLOOM_WEB_INTEGRATION), tools: [...createReadWebPageTools(agent, this.webPages), ...createWebSearchTools(deps, agent, access)] },
       { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinatorTools(agent, () => this.coordinatorSources()) },
-      { source: CUSTOM_ACTIONS_SOURCE, tools: this.userActionTools() },
+      { source: CUSTOM_ACTIONS_SOURCE, tools: this.userActionTools(readsWithoutAsking) },
     ];
   }
 
-  // The granted user actions a run may call: the others wait for A6.
-  private userActionTools(): ToolDefinition<any>[] {
+  // The granted user actions of the ones wanted, as the run calls them.
+  private userActionTools(isWanted: (action: UserAction) => boolean): ToolDefinition<any>[] {
     const { deps, agent } = this.context;
-    const callable = this.userActions.filter(runsInAgentRuns);
+    const context = runUserActionContext(this.context, this.task, this.session.runId, this.actionApprover);
+    const logging = { log: deps.accessLog, access: outsideAccessContext(agent.id, this.session.runId, this.task) };
 
-    return grantedActionTools(deps.config, agent, this.task.vault, callable, runUserActionContext(deps, this.task.vault, this.session.runId));
+    return grantedActionTools(deps.config, agent, this.task.vault, this.userActions.filter(isWanted), context, logging);
+  }
+
+  // An agent session's answer is read-only work, and its task row is never written: nothing there writes or asks a person.
+  private writingActionTools(): ToolDefinition<any>[] {
+    return this.input.isAgentSession ? [] : this.userActionTools((action) => !readsWithoutAsking(action));
   }
 
   // What execution_budget reads, built only for an agent its Config grants it: the agent's and the shared daily budgets over
@@ -447,6 +478,7 @@ export class AgentToolset {
       { source: grantSource(agent, REPORT_BUGS_INTEGRATION), tools: createReportBugTools(this.context, this.task, this.session.runId, log) },
       { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinationRecordTools(agent, () => ({ powerloomUrl: deps.powerloomUrl, runId: this.session.runId })) },
       { source: AUTO_COORDINATION_SOURCE, tools: this.autoCoordination ? [createResolveItemTool(this.autoCoordination.target)] : [] },
+      { source: CUSTOM_ACTIONS_SOURCE, tools: this.writingActionTools() },
     ];
     // A writer's tool with a shared tool's name gives way to it.
     const own = this.writers.map((writer) => ({ source: grantSource(agent, writer.integration), tools: ownTools(writer.tools(log, { estimate: this.estimate, tasks: this.tasks }), toolsOf(shared)) }));

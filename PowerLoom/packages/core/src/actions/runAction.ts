@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { Action } from "../models/Action";
 import type { ActionContext } from "../models/ActionContext";
 import type { Outcome } from "../models/Outcome";
+import type { PersonsYes } from "../models/PersonsYes";
 import { nobodyToAsk } from "./nobodyToAsk";
 
 // Every caller goes through here, so input is validated the same way wherever it comes from (a form, an MCP tool call).
@@ -14,22 +15,27 @@ export async function runAction<I, O>(command: Action<I, O>, context: ActionCont
 
   // Asked only for a call that would run, once its input holds.
   if (command.needsPersonYes) {
-    const yes = await personsYes(command, context);
+    const yes = await personsYes(command, context, parsed.data);
 
-    if (!yes.ok) {
-      return yes;
-    }
+    return yes.ok ? runApproved(command, context, parsed.data, yes.value) : yes;
   }
 
   return command.run(context, parsed.data);
 }
 
-async function personsYes<I, O>(command: Action<I, O>, { actor, approver }: ActionContext): Promise<Outcome<void>> {
-  if (actor === "agent") {
-    return { ok: false, error: `${command.name} needs a person's yes; approval in agent runs comes with A6.` };
+async function personsYes<I, O>(command: Action<I, O>, { approver }: ActionContext, input: I): Promise<Outcome<PersonsYes>> {
+  return approver ? approver.askToRun(command as unknown as Action<unknown, unknown>, input) : { ok: false, error: nobodyToAsk(command.name) };
+}
+
+// A user action takes the yes once its script's process runs, so a start that fails doesn't use it up; any other starts at once.
+async function runApproved<I, O>(command: Action<I, O>, context: ActionContext, input: I, yes: PersonsYes): Promise<Outcome<O>> {
+  if (command.takesPersonsYes) {
+    return command.run({ ...context, takePersonsYes: () => yes.take() }, input);
   }
 
-  return approver ? approver.askToRun(command as unknown as Action<unknown, unknown>) : { ok: false, error: nobodyToAsk(command.name) };
+  const taken = await yes.take();
+
+  return taken.ok ? command.run(context, input) : taken;
 }
 
 // The refusal as a person reads it beside a form (run 4528 showed "sandbox.saveSettings: ✖ … → at packageHosts"): a
