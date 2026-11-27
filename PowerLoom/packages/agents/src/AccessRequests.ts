@@ -13,7 +13,7 @@ const FIXES: Record<string, string> = {
   mongo: "Configuration → Integrations → Azure: sign in again with your account, or the account may not list the Cosmos DB for MongoDB account's connection strings: ask an Azure admin for Cosmos DB Account Reader on it. A server added by connection string: its user or password was refused; remove it and add it again with a current read-only user's string.",
   ado: "Settings → Azure DevOps: check that the PAT has Work Items (Read) and Code (Read) and hasn't expired; save a new one if it lacks a scope or has expired.",
   github: "Settings → Repositories → GitHub: the token was refused or lacks a permission. Give it Contents and Pull requests (Read; Read and write for an agent with GitHub (write)) on the repo, or save a new one if it expired.",
-  googleDrive: "Configuration → Data → Google Drive: sign in with Google again (the sign-in expired or was revoked), or the signed-in account may not see the file: share its folder with that account.",
+  googleDrive: "Configuration → Data → Google account: sign in with Google again (the sign-in expired or was revoked), or the signed-in account may not see the file: share its folder with that account.",
 };
 
 // A tool refused for access becomes one human task with the fix (user decision 2026-10-13), written at once, and the agent task

@@ -47,8 +47,14 @@
 }
 
 /* While the feature's switch is off, what it governs dims. */
-.settings-card:has(.settings-head input[name="enabled"]:not(:checked)) .settings-body {
+.settings-card:not(.sectioned-card):has(.settings-head input[name="enabled"]:not(:checked)) .settings-body,
+.card-section:has(.settings-head input[name="enabled"]:not(:checked)) .settings-body {
   opacity: 0.45;
+}
+
+/* A card with several features, each with its own switch (the Google account's Drive and Calendar). */
+.card-section {
+  border-top: 1px solid var(--border);
 }
 
 .settings-foot {

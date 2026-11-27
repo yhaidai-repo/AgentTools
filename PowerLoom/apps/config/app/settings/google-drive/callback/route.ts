@@ -27,7 +27,7 @@ export async function GET(request: Request) {
     body: { code: url.searchParams.get("code") ?? "", codeVerifier: pending.verifier, redirectUri: redirectUriOf(origin) },
   });
 
-  return back(powerloomResult(signedIn, `Signed in as ${signedIn.data?.account ?? "your account"}: add the folders agents may read.`).message);
+  return back(powerloomResult(signedIn, `Signed in as ${signedIn.data?.account ?? "your account"}.`).message);
 }
 
 function pendingOf(cookie: string | undefined): PendingSignIn | null {
