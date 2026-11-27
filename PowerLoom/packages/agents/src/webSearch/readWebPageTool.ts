@@ -2,7 +2,7 @@ import type { AgentDefinition } from "@agenttools/config";
 import { documentUrl } from "@powerloom/core";
 import { defineTool, type ToolDefinition } from "@agenttools/runtime";
 import { z } from "zod";
-import { PAGE_CHARS, textPage } from "../textPages";
+import { PAGE_CHARS, textPage } from "@powerloom/core";
 import type { WebPageTexts } from "../webDocuments/WebPageTexts";
 import { POWERLOOM_WEB_INTEGRATION } from "./powerloomWebIntegration";
 

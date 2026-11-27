@@ -63,7 +63,7 @@ describe("the built-ins a user action may invoke", () => {
   it("writes only these: any other write a script may call needs a decision", () => {
     const writes = allowedNames().filter((name) => effectNameOf(findAction(name)!) !== "read");
 
-    assert.deepEqual(writes.sort(), ["fact.propose", "failure.report", "pbi.create", "register.add", "register.close", "vault.trashDelete", "vault.trashRestore", "www.create"]);
+    assert.deepEqual(writes.sort(), ["fact.propose", "failure.report", "pbi.create", "register.add", "register.close", "vault.trashDelete", "vault.trashRestore", "workSchedule.save", "www.create"]);
   });
 
   it("refuses what changes settings or security controls, starts unwatched work, or clears the vault", () => {

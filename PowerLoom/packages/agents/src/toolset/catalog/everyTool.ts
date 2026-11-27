@@ -1,5 +1,5 @@
 import type { AgentDefinition } from "@agenttools/config";
-import type { ToolDefinition } from "@agenttools/runtime";
+import type { SkillInfo, ToolDefinition } from "@agenttools/runtime";
 import type { ActionContext } from "@powerloom/core";
 import type { localItem } from "@powerloom/db";
 import { AGENT_DEFAULTS } from "../../agentDefaults";
@@ -83,13 +83,14 @@ function withoutIntegration(agent: AgentDefinition, key: string): AgentDefinitio
   return { ...agent, capabilities: { ...agent.capabilities, integrations: { ...agent.capabilities.integrations, [key]: false } } };
 }
 
-export async function runToolsOf(agent: AgentDefinition, kind: string): Promise<ToolDefinition<any>[]> {
-  return (await runToolsetOf(agent, kind)).tools("first message");
+export async function runToolsOf(agent: AgentDefinition, kind: string, skills: SkillInfo[] = []): Promise<ToolDefinition<any>[]> {
+  return (await runToolsetOf(agent, kind, {}, depsOf(), skills)).tools("first message");
 }
 
 /** The run's toolset with its tools made; `input` overrides what the run gives it (an agent session: no writers, isAgentSession). */
-export async function runToolsetOf(agent: AgentDefinition, kind: string, input: Partial<Parameters<typeof AgentToolset.open>[3]> = {}, deps = depsOf()): Promise<AgentToolset> {
-  const context = { agent, deps, global: globalOf(), skills: await loadStageSkills(deps, { ...agent, skills: [] }, null) } as unknown as TaskContext;
+export async function runToolsetOf(agent: AgentDefinition, kind: string, input: Partial<Parameters<typeof AgentToolset.open>[3]> = {}, deps = depsOf(), skills: SkillInfo[] = []): Promise<AgentToolset> {
+  const none = await loadStageSkills(deps, { ...agent, skills: [] }, null);
+  const context = { agent, deps, global: globalOf(), skills: { ...none, skills } } as unknown as TaskContext;
   const task = { id: "T-7-001", kind, pbiId: 7, vault: "demo", title: "Task", body: "", data: {} } as unknown as ItemRow;
   const toolset = await AgentToolset.open(context, { runId: 1, commitRootRunId: 1, spentUsd: 0 } as unknown as AgentRunSession, task, { repos: await openedRepos(agent), guard: DuplicateGuard.none(), depth: 1, writers: preparedWriters(context, task), ...input });
 

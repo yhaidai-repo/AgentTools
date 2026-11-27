@@ -1,27 +1,31 @@
 import type { SqlRowsText } from "@powerloom/sql";
 import { z } from "zod";
 import type { Action } from "../models/Action";
-import { runChatSqlRead } from "../readSql/runChatSqlRead";
-import { sqlConnectionInput, sqlDatabaseInput, sqlVaultInput } from "../readSql/sqlCommandInputs";
+import type { SqlDescribeInput } from "../models/SqlDescribeInput";
+import { grantedSqlForm } from "../readSql/grantedSqlForm";
+import { runGrantedSqlRead } from "../readSql/runGrantedSqlRead";
+import { sqlConnectionInput, sqlDatabaseInput } from "../readSql/sqlReadInputs";
 
-export const sqlDescribeAction: Action<{ vault: string; connection: string; database?: string; table?: string }, SqlRowsText> = {
+const describeInput = (connection: z.ZodType<string>) => z.object({
+  connection,
+  database: sqlDatabaseInput,
+  table: z.string().trim().min(1).optional().describe("A table or view, e.g. dbo.Subscription; leave out to list them all"),
+});
+
+export const sqlDescribeAction: Action<SqlDescribeInput, Pick<SqlRowsText, "text">> = {
   name: "sql.describe",
   effect: "read",
-  description: "List a vault's Read SQL database's tables and views, or, with a table, its columns: type, max length, nullable, primary key and the column a foreign key references. Another database of the server goes in `database`.",
-  input: z.object({
-    vault: sqlVaultInput,
-    connection: sqlConnectionInput,
-    database: sqlDatabaseInput,
-    table: z.string().trim().min(1).optional().describe("A table or view, e.g. dbo.Subscription; leave out to list them all"),
-  }),
+  description: "List a database's tables and views, or, with a table, its columns: type, max length, nullable, primary key and the column a foreign key references.",
+  input: describeInput(sqlConnectionInput),
+  sessionForm: (context) => grantedSqlForm(context, sqlDescribeAction.description, describeInput),
   run(context, input) {
-    const table = input.table;
-    const read = { vault: input.vault, connection: input.connection, database: input.database, tool: "sql.describe" };
+    const { table } = input;
+    const read = { connection: input.connection, database: input.database, tool: "sql_describe" };
 
     if (!table) {
-      return runChatSqlRead(context, { ...read, request: "list tables", read: (reader, target) => reader.listTables(target, input.database) });
+      return runGrantedSqlRead(context, { ...read, request: "list tables", read: (reader, target) => reader.listTables(target, input.database) });
     }
 
-    return runChatSqlRead(context, { ...read, request: `describe ${table}`, read: (reader, target) => reader.describeTable(target, table, input.database) });
+    return runGrantedSqlRead(context, { ...read, request: `describe ${table}`, read: (reader, target) => reader.describeTable(target, table, input.database) });
   },
 };

@@ -8,6 +8,7 @@ import { SANDBOX_INTEGRATION } from "../sandbox/sandboxTools";
 import { LOCAL_MONGO_INTEGRATION } from "../localMongo/localMongoIntegration";
 import { SQL_LOCAL_ADMIN_INTEGRATION } from "../sqlLocal/sqlLocalIntegration";
 import { LOCAL_SQL_INTEGRATION } from "../sqlTools";
+import { SCHEDULE_INTEGRATION } from "../workSchedule/scheduleIntegration";
 
 // Grants a worker keeps for its own tasks but not in an agent session (stage 1: an answer is read-only work). Each of these
 // either changes something outside PowerLoom, or holds something owned by a run (a sandbox, a browser case, a DevHub stack,
@@ -22,6 +23,7 @@ export const BLOCKED_IN_SESSION = [
   SQL_LOCAL_ADMIN_INTEGRATION,
   ESTIMATE_INTEGRATION,
   REPORT_BUGS_INTEGRATION,
+  SCHEDULE_INTEGRATION,
 ];
 
 /** The tools that create work, hand it on or write outside the run: never in an agent session, whatever the worker's Config grants. */

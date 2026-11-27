@@ -8,6 +8,8 @@ public static class ScheduleFeature
         services.AddScoped<CapacityReader>();
         services.AddScoped<ScheduleStore>();
         services.AddScoped<ScheduleService>();
+        services.AddScoped<ScheduleProposals>();
+        services.AddScoped<ScheduleProposalAnswers>();
 
         return services;
     }

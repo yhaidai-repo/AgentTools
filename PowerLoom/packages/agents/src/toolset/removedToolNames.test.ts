@@ -10,7 +10,7 @@ import { everyTool } from "./catalog/everyTool";
 
 // The run tools an action replaced (A8, user decision 2026-11-27: no aliases). Text an agent reads that still names one
 // sends it to a tool it doesn't have. Each A8 piece adds the names it removes.
-const REMOVED = ["list_register", "read_code_rules", "read_pbi", "read_ref", "report_bug", "report_failure"];
+const REMOVED = ["list_register", "list_skills", "read_code_rules", "read_pbi", "read_ref", "report_bug", "report_failure", "use_skill"];
 const REMOVED_NAME = new RegExp(`(?<![A-Za-z0-9_])(${REMOVED.join("|")})(?![A-Za-z0-9_])`);
 
 const POWERLOOM_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));

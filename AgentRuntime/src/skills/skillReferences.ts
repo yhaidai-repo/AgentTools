@@ -2,7 +2,7 @@ import { readFile, realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 
 // Only Markdown files explicitly linked by the loaded SKILL.md, contained in that skill's own folder.
-// Preload approved references; use_skill never becomes a general filesystem reader.
+// Preload approved references; a skill tool never becomes a general filesystem reader.
 export async function skillReferences(skillPath: string, body: string): Promise<{ files: Record<string, string>; unavailable: string[] }> {
   const files: Record<string, string> = {}, unavailable: string[] = [];
   const root = await realpath(dirname(skillPath)).catch(() => null);

@@ -58,9 +58,11 @@ export function agentActionContext(db: PowerLoomDb, backlogMount: string, sessio
   return { db, actor: "agent", powerloom: NO_POWERLOOM, skills: { names: async () => [] }, backlogMount, ...(sessionVault ? { sessionVault } : {}) };
 }
 
-// A run's agent gets the action's run form, when it has one.
+// A session with a form of its own gets that; else a run's agent gets the action's run form, when it has one.
 function offeredIn<I>(context: ActionContext, action: Action<I, unknown>): Action<I, unknown> {
-  return context.run && action.inRun ? { ...action, ...action.inRun } : action;
+  const form = action.sessionForm?.(context) ?? (context.run ? action.inRun : undefined);
+
+  return form ? { ...action, ...form } : action;
 }
 
 // Only a call through the run form is marked as the agent's own: a user action's tool has none, so the built-ins its

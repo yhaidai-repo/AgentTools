@@ -1,98 +1,241 @@
-/* The PowerLoom loader (components/Loom): a small piece of woven cloth whose weft rows light up in turn. Waiting for the
-   server shows it three ways: a small mark at the top of the window (a link followed, an action running), a mark in the button
-   that was pressed, and a centred one in place of a page being built. Each appears only after a short delay, so quick answers
-   don't flash. */
-.loom {
-  display: block;
-}
-
-/* The warp is the still frame of the cloth; each weft row lights up in turn, and where it goes under a warp, the warp shows over it. */
-.loom-warp,
-.loom-under {
-  fill: color-mix(in srgb, var(--accent) 45%, var(--bg, #07080b));
-}
-
-.loom-weft rect:first-child {
-  fill: var(--accent);
-}
-
-.loom-weft {
-  opacity: 0.35;
-  animation: loom-weft calc(var(--motion-base) * 1.6) var(--motion-ease) infinite alternate;
-}
-
-.loom-weft:nth-of-type(2) { animation-delay: calc(var(--motion-base) * -0.4); }
-.loom-weft:nth-of-type(3) { animation-delay: calc(var(--motion-base) * -0.8); }
-.loom-weft:nth-of-type(4) { animation-delay: calc(var(--motion-base) * -1.2); }
-
-@keyframes loom-weft {
-  from { opacity: 0.3; }
-  to { opacity: 1; }
-}
-
-/* The mark at the top of the window while a link is followed or an action runs. */
-.activity-loom {
+/* Waiting for the server: a bar over the window, a ring in the button that was pressed, a skeleton for a page being
+   built. The bar and the ring appear only after a short delay, so quick answers don't flash. */
+.activity-bar {
   position: fixed;
-  top: 10px;
-  left: 50%;
+  top: 0;
+  left: 0;
   z-index: 100;
-  display: grid;
-  place-items: center;
-  padding: 6px 12px;
-  background: var(--surface-solid, var(--surface));
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  transform: translateX(-50%);
+  width: 100%;
+  height: 2px;
   pointer-events: none;
-  animation: fade-in var(--motion-fast) calc(var(--motion-fast) * 2) backwards;
+  animation: fade-in var(--motion-fast) var(--motion-fast) backwards;
 }
 
-/* The pressed button: three small threads in place of a spinner. */
+.activity-bar[data-state="finishing"] {
+  animation: fade-out 0.3s 0.25s forwards;
+}
+
+.activity-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.activity-bar[data-state="working"] .activity-fill {
+  animation: activity-trickle 9s cubic-bezier(0.1, 0.6, 0.2, 1) forwards;
+}
+
+/* Both animations stay listed: the second starts from wherever the first has brought the bar. A transition cannot. */
+.activity-bar[data-state="finishing"] .activity-fill {
+  width: 100%;
+  animation: activity-trickle 9s cubic-bezier(0.1, 0.6, 0.2, 1) forwards, activity-finish 0.25s var(--motion-out) forwards;
+}
+
+@keyframes activity-finish {
+  to { width: 100%; }
+}
+
+/* The server gives no progress, so the bar runs fast at first, slows down and never reaches the end on its own. */
+@keyframes activity-trickle {
+  0% { width: 0; }
+  5% { width: 28%; }
+  30% { width: 62%; }
+  100% { width: 90%; }
+}
+
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+
+/* The label turns invisible instead of being removed, so the button keeps its width and the ring its text colour. It
+   hides only when the ring appears, so a quick action never shows a blank button. */
 button[data-busy] {
+  position: relative;
   pointer-events: none;
-  opacity: 0.8;
+  animation: hide-label 0s var(--motion-fast) forwards;
+}
+
+@keyframes hide-label {
+  to { -webkit-text-fill-color: transparent; }
 }
 
 button[data-busy]::before {
   content: "";
-  display: inline-block;
-  width: 14px;
-  height: 11px;
-  margin-right: 7px;
-  vertical-align: -1px;
-  background:
-    linear-gradient(currentColor, currentColor) 0 50% / 3px 100% no-repeat,
-    linear-gradient(currentColor, currentColor) 50% 50% / 3px 100% no-repeat,
-    linear-gradient(currentColor, currentColor) 100% 50% / 3px 100% no-repeat;
-  border-radius: 2px;
-  animation: fade-in var(--motion-fast) var(--motion-fast) backwards, button-threads calc(var(--motion-base) * 1.5) var(--motion-ease) infinite alternate;
+  position: absolute;
+  inset: 0;
+  width: 13px;
+  height: 13px;
+  margin: auto;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 10%, currentColor);
+  mask: radial-gradient(circle, transparent 4px, #000 4.5px);
+  animation: fade-in var(--motion-fast) var(--motion-fast) backwards, spin 0.8s linear infinite;
 }
 
-@keyframes button-threads {
-  from { background-size: 3px 40%, 3px 100%, 3px 70%; }
-  to { background-size: 3px 100%, 3px 40%, 3px 100%; }
+/* The busy ring on its own, for a part of a page that is still being read. */
+.loading-ring {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 10%, var(--accent), var(--accent-2));
+  mask: radial-gradient(circle, transparent 6px, #000 6.9px);
+  animation: spin 0.8s linear infinite;
 }
 
-/* A page being built: the loom, centred, after a short delay. */
 .page-loading {
   display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 10px;
-  min-height: 45vh;
-  color: var(--muted);
-  animation: fade-in var(--motion-base) calc(var(--motion-fast) * 2) backwards;
+  gap: 14px;
+  animation: fade-in var(--motion-base) var(--motion-fast) backwards;
 }
 
-.page-loading p {
-  margin: 0;
-  font-size: 13px;
+.skeleton {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: var(--surface-hi);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
 }
 
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--accent) 12%, transparent) 45%, color-mix(in srgb, var(--accent-2) 12%, transparent) 55%, transparent 80%);
+  animation: shimmer 1.6s var(--motion-ease) infinite;
+}
+
+@keyframes shimmer {
+  to { transform: translateX(100%); }
+}
+
+/* The blocks of a page skeleton, sized like the real page so little moves when it arrives. */
+/* A real page head is 45px high (the 30px title's line), so the bar keeps that room around it. */
+.skeleton-h1 {
+  width: 200px;
+  height: 34px;
+  margin: 5.5px 0;
+}
+
+.skeleton-button {
+  width: 104px;
+  height: 34px;
+  border-radius: 999px;
+}
+
+.skeleton-pill {
+  height: 28px;
+  border-radius: 999px;
+}
+
+.skeleton-line {
+  width: 220px;
+  height: 16px;
+  margin-left: auto;
+}
+
+.skeleton-tabs {
+  height: 37px;
+  margin-bottom: 24px;
+  border-radius: 999px;
+}
+
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 44px;
+  padding: 0 20px;
+}
+
+.skeleton-row + .skeleton-row {
+  border-top: 1px solid var(--border);
+}
+
+.skeleton-row > .skeleton {
+  height: 10px;
+}
+
+.skeleton-cell-short {
+  width: 8%;
+}
+
+.skeleton-cell-long {
+  width: 46%;
+}
+
+.skeleton-cell-end {
+  width: 14%;
+  margin-left: auto;
+}
+
+.skeleton-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.skeleton-panels + .skeleton-panels {
+  margin-top: 14px;
+}
+
+.skeleton-panels > .skeleton {
+  border-radius: var(--radius);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Reduced motion keeps a sign of life as a pulse. !important lets these class selectors beat the global rule in
+   Management's panels.css that switches every animation off. */
 @media (prefers-reduced-motion: reduce) {
-  .loom-weft,
-  button[data-busy]::before {
-    animation: none;
-    opacity: 1;
+  .activity-bar[data-state="working"] .activity-fill {
+    width: 100% !important;
+    opacity: 0.7 !important;
+    animation: none !important;
   }
+
+  .activity-bar[data-state="finishing"] .activity-fill {
+    animation: none !important;
+  }
+
+  .skeleton {
+    animation: loading-pulse 2s var(--motion-ease) infinite !important;
+  }
+
+  .skeleton::after {
+    display: none !important;
+  }
+
+  button[data-busy] {
+    -webkit-text-fill-color: transparent !important;
+  }
+
+  button[data-busy]::before {
+    background: conic-gradient(currentColor 0 75%, transparent 0) !important;
+    animation: loading-pulse 1.4s var(--motion-ease) infinite !important;
+  }
+
+  .loading-ring {
+    background: conic-gradient(var(--accent), var(--accent-2) 75%, transparent 0);
+    animation: loading-pulse 1.4s var(--motion-ease) infinite !important;
+  }
+}
+
+@keyframes loading-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
 }

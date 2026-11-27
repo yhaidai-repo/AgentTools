@@ -3,11 +3,11 @@ import type { ToolDefinition } from "@agenttools/runtime";
 import { exportSnapshot, generateSchemaScripts, planReport, planSnapshot, schemaFingerprint, SnapshotSource, snapshotFiles, type SnapshotManifest } from "@powerloom/sql";
 import { z } from "zod";
 import type { AgentDeps } from "../models/AgentDeps";
-import type { OutsideAccessContext } from "@powerloom/core";
+import { sqlDatabaseInput, type OutsideAccessContext } from "@powerloom/core";
 import type { OutsideToolResult } from "../models/OutsideToolResult";
 import { defineOutsideTool } from "../outsideAccess";
 import { SQL_LOCAL_ADMIN_INTEGRATION } from "../sqlLocal/sqlLocalIntegration";
-import { connectionString, databaseInput, isGranted, resourceOf } from "../sqlTools";
+import { connectionString, isGranted, resourceOf } from "../sqlTools";
 import { driftSection, latestExportPath, latestExportText, readLatestExport } from "./latestExport";
 import { parseManifest } from "./manifestFile";
 import type { SnapshotToolInput } from "./models/SnapshotToolInput";
@@ -59,7 +59,7 @@ function snapshotTool(deps: AgentDeps, context: OutsideAccessContext, spec: Snap
     name: spec.name,
     annotations: spec.annotations,
     description: spec.description,
-    input: { connection: spec.connection, database: databaseInput, manifest: manifestInput },
+    input: { connection: spec.connection, database: sqlDatabaseInput, manifest: manifestInput },
     resource: (input) => resourceOf(access, input.connection, input.database),
     request: (input) => `${spec.name} ${input.manifest}`,
     handler: async (input) => {

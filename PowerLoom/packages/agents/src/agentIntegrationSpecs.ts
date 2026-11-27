@@ -17,6 +17,7 @@ import { GITHUB_WRITE_INTEGRATION } from "./github/githubWriteTools";
 import { GOOGLE_DRIVE_INTEGRATION } from "./googleDrive/googleDriveTools";
 import { POWERLOOM_WEB_INTEGRATION } from "./webSearch/powerloomWebIntegration";
 import { ESTIMATE_INTEGRATION } from "./estimate/estimateTool";
+import { SCHEDULE_INTEGRATION } from "./workSchedule/scheduleIntegration";
 import { REPORT_BUGS_INTEGRATION } from "./reportBug/reportBugsIntegration";
 import { RESEARCH_RESULT_INTEGRATION } from "./betterResearch/ResearchResultWriter";
 import { WRITE_NOTES_INTEGRATION } from "./techWriter/TechWriterWriter";
@@ -120,6 +121,11 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: ESTIMATE_INTEGRATION,
     label: "Give estimates",
     description: "The agent may record an estimate of its PBI with record_estimate: hours for a developer without an agent and hours for an agent implementing it. The PBI shows the latest estimate from any agent. Refinement agents must give one when this is on.",
+  },
+  {
+    key: SCHEDULE_INTEGRATION,
+    label: "Plan the schedule",
+    description: "The agent may read, forecast and save the work schedule of its task's vault (workSchedule_read, workSchedule_forecast, workSchedule_save): when each open PBI and task with an estimate gets done. Forecasting saves the estimate the run already recorded. It follows the powerloom-scheduling skill: a run set to approve automatically saves, any other asks you to apply or reject first.",
   },
   {
     key: REPORT_BUGS_INTEGRATION,

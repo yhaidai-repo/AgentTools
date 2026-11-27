@@ -13,6 +13,7 @@ import { problemReportPort } from "./problemReportPort";
 import { reviewWorkPort } from "./reviewWorkPort";
 import { taskWorkPort } from "./taskWorkPort";
 import { vaultWorkPort } from "./vaultWorkPort";
+import { workSchedulePort } from "./workSchedulePort";
 
 // The commands' way to PowerLoom over its API: one adapter for every caller (the web, the MCP server).
 export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
@@ -27,6 +28,7 @@ export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
     ...diagnosticsPort(powerloom),
     ...flowWorkPort(powerloom),
     ...problemReportPort(powerloom),
+    ...workSchedulePort(powerloom),
     // PowerLoom answers 202 when the record is queued; anything else is an unexpected failure of the change.
     async addRecord(kind, sourceId) {
       const { response, error } = await powerloom.POST("/api/records", { body: { kind, sourceId } });

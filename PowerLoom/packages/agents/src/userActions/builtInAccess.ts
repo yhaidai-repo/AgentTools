@@ -4,7 +4,7 @@ const OWN_VAULT: BuiltInAccess = { kind: "ownVault" };
 const SHARED_READ: BuiltInAccess = { kind: "sharedRead" };
 const EVERY_VAULT = refused("it reaches every vault's data");
 const SHARED_CHANGE = refused("it changes what every vault shares, so it can't be kept to the action's vault");
-const ANY_DATABASE = refused("it queries whichever database the call names, without a grant");
+const ANY_DATABASE = refused("it queries whichever database the call names, which a user action's grant doesn't cover");
 // Listing builds the vault's actions, which an action's own call must not start.
 const LISTING = refused("it builds the vault's actions");
 // What changes a security control or starts paid work nobody watches is a person's to do (user decision 2026-11-27).
@@ -48,6 +48,8 @@ export const BUILT_IN_ACCESS: Readonly<Record<string, BuiltInAccess>> = {
   "pbi.confluenceLoad": BY_PBI,
   "bug.report": BY_PBI,
   "testcase.list": BY_PBI,
+  "read_test_cases": BY_PBI,
+  "read_attachment": byId("a PBI or task id"),
   "ref.read": byId("a reference to a PBI or item"),
   "chat.open": byId("a PBI, item or review id"),
 
@@ -100,6 +102,9 @@ export const BUILT_IN_ACCESS: Readonly<Record<string, BuiltInAccess>> = {
   "tool.calls": without("run"),
   "usage.summary": OWN_VAULT,
   "estimates.calibration": OWN_VAULT,
+  "workSchedule.read": OWN_VAULT,
+  "workSchedule.forecast": OWN_VAULT,
+  "workSchedule.save": OWN_VAULT,
   "access.list": OWN_VAULT,
   "failure.reports": OWN_VAULT,
   "failure.report": without("pbiId"),

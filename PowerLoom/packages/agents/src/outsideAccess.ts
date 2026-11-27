@@ -1,8 +1,9 @@
 import type { DataAccessOutcome } from "@powerloom/db";
-import { defineTool, type ToolAnnotations, type ToolCallContext, type ToolDefinition } from "@agenttools/runtime";
+import { defineTool, type ToolAnnotations, type ToolCallContext, type ToolDefinition, type ToolResult } from "@agenttools/runtime";
 import type { z } from "zod";
-import type { OutsideAccessServices, OutsideAccessContext, OutsideResource } from "@powerloom/core";
+import type { Outcome, OutsideAccessServices, OutsideAccessContext, OutsideResource } from "@powerloom/core";
 import type { OutsideCall } from "./models/OutsideCall";
+import type { OutsideRequest } from "./models/OutsideRequest";
 import type { OutsideToolResult } from "./models/OutsideToolResult";
 
 // A thrown error's text in the log, cut short.
@@ -32,9 +33,7 @@ export interface OutsideTool<TInput extends z.ZodRawShape> {
   annotations?: ToolAnnotations;
 }
 
-// The one wrapper around every tool that reads an outside system (user decision 2026-10-13): every call becomes a
-// data access log row with its outcome, and a denied call becomes a human task with the fix plus the agent task's
-// re-run anchor; the tool code only names the resource and the request.
+// A tool that reads an outside system through callOutside; its code only names the resource and the request.
 export function defineOutsideTool<TInput extends z.ZodRawShape>(services: OutsideAccessServices, context: OutsideAccessContext, tool: OutsideTool<TInput>): ToolDefinition<any> {
   logsItsOwnCalls(tool.name);
 
@@ -43,20 +42,29 @@ export function defineOutsideTool<TInput extends z.ZodRawShape>(services: Outsid
     description: tool.description,
     input: tool.input,
     ...(tool.annotations ? { annotations: tool.annotations } : {}),
-    handler: async (input, call) => {
-      const startedAt = new Date();
-      const resource = tool.resource(input);
-      const result = await settle(tool.handler(input, call));
-
-      await recordOutsideCall(services, context, { tool: tool.name, resource, request: tool.request(input), result, startedAt });
-
-      if (outcomeOf(result).outcome !== "denied") {
-        return { text: result.text, isError: result.isError, ...(result.images ? { images: result.images } : {}) };
-      }
-
-      return { text: await withAccessRequest(services, context, resource, tool.name, result.text), isError: true };
-    },
+    handler: (input, call) => callOutside(services, context, { tool: tool.name, resource: tool.resource(input), request: tool.request(input), run: () => tool.handler(input, call) }),
   });
+}
+
+// The one way an outside system is read (user decision 2026-10-13): every call becomes a data access log row with its
+// outcome, and a denied call becomes a human task with the fix plus the agent task's re-run anchor.
+export async function callOutside(services: OutsideAccessServices, context: OutsideAccessContext, outside: OutsideRequest): Promise<ToolResult> {
+  const { tool, resource, request } = outside;
+  const startedAt = new Date();
+  const result = await settle(outside.run());
+
+  await recordOutsideCall(services, context, { tool, resource, request, result, startedAt });
+
+  if (outcomeOf(result).outcome !== "denied") {
+    return { text: result.text, isError: result.isError, ...(result.images ? { images: result.images } : {}) };
+  }
+
+  return { text: await withAccessRequest(services, context, resource, tool, result.text), isError: true };
+}
+
+/** An outside call's answer as an action gives it: its text, as the error when the call failed. */
+export function outcomeOfCall({ text, isError }: ToolResult): Outcome<{ text: string }> {
+  return isError ? { ok: false, error: text } : { ok: true, value: { text } };
 }
 
 /** Writes one call's data access log row; for steps that reach an outside system without being a tool of their own. */

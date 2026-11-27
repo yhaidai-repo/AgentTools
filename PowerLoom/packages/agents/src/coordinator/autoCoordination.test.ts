@@ -155,7 +155,7 @@ describe("what a Coordinator's run waits for once it has committed", () => {
     const db = orchestratedDb(definitionOf("auto"), [], [], { calls: 0 }, ["XT-12-002", "XT-12-003"]);
     const flow = (await openFlowWorkers(coordinatorContext(db), flowTaskOf(), 7))!;
     const writable = { ...db, update: () => ({ set: () => ({ where: async () => undefined }) }) } as unknown as PowerLoomDb;
-    const context = { ...coordinatorContext(writable), skills: { tools: [] } };
+    const context = { ...coordinatorContext(writable), skills: { skills: [] } };
     const toolset = Reflect.construct(AgentToolset, [context, { runId: 7, commitRootRunId: 7 }, flowTaskOf(), { repos: { repos: [] }, writers: [] }, null, NO_DUPLICATES, { depth: 0 }, null, flow, null]) as AgentToolset;
 
     await toolset.commit(7);

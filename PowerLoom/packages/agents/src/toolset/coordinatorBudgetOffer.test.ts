@@ -32,7 +32,7 @@ function plannerWith(integrations: Record<string, boolean>): AgentDefinition {
 // slots and tells its parallel slots, with two tool calls made before its tools. The daily budgets are the real guard's.
 async function workerRun(agent: AgentDefinition, docsRoot: string) {
   const deps = { docsRoot, vaultRoot: docsRoot, db: {}, captureRules: null, usageStore: USAGE_STORE, agentSessionSlots: { takeSlot: async () => null, status: async () => SLOTS } };
-  const context = { agent, deps, skills: { tools: [] }, global: { dailyBudgetUsd: 50 } } as unknown as TaskContext;
+  const context = { agent, deps, skills: { skills: [] }, global: { dailyBudgetUsd: 50 } } as unknown as TaskContext;
   const task = { id: "DT-1", kind: "planning", vault: "work", pbiId: null, data: null } as unknown as ItemRow;
   const session = { runId: 1, spentUsd: 0 };
   const toolset = await AgentToolset.open(context, session as unknown as AgentRunSession, task, { repos: noRepos(), guard: DuplicateGuard.none(), depth: 1, writers: [], isAgentSession: true, runLimits: { maxTurns: 12, budgetUsd: 4 } });

@@ -1,6 +1,6 @@
 import type { AgentDefinition, AgentsGlobal } from "@agenttools/config";
 import { workItem } from "@powerloom/db";
-import { createDocTools, createSkillTools, listSkills, loadSkills, skillsPromptSection, type ToolDefinition } from "@agenttools/runtime";
+import { createDocTools, listSkills, loadSkills, type ToolDefinition } from "@agenttools/runtime";
 import { eq } from "drizzle-orm";
 import { BudgetGuard } from "@agenttools/usage";
 import type { AgentDeps } from "./models/AgentDeps";
@@ -8,6 +8,8 @@ import type { StageSkills } from "./models/StageSkills";
 import type { OutsideAccessContext } from "@powerloom/core";
 import { stackOwner } from "./devHubTools";
 import { conversationTrace } from "./resume/conversationTrace";
+import { grantedSkillsOf } from "./grants/grantedSkillsOf";
+import { skillsPromptSection } from "./skills/skillsPromptSection";
 
 // Pieces every agent shares: daily budgets, skills, docs read.
 export function dailyGuard(deps: AgentDeps, agent: AgentDefinition, global: AgentsGlobal): BudgetGuard {
@@ -17,22 +19,22 @@ export function dailyGuard(deps: AgentDeps, agent: AgentDefinition, global: Agen
   }, deps.usageStore);
 }
 
-// The agent's configured skills (a missing one fails the run) plus the PBI's skills (a missing one is skipped), configured first.
-// A task without a PBI gets only the configured ones.
+// The agent's configured skills (a missing one fails the run), then the PBI's skills and those its grants bring (a missing
+// one is skipped). A task without a PBI gets no PBI skills.
 export async function loadStageSkills(deps: AgentDeps, agent: AgentDefinition, pbiId: number | null): Promise<StageSkills> {
   const [pbi] = pbiId === null ? [] : await deps.db.select({ skills: workItem.skills }).from(workItem).where(eq(workItem.adoId, pbiId));
   const folders = await deps.skillFolders();
   const available = (await listSkills(folders)).skills.map((skill) => skill.name);
   const pbiNames = (pbi?.skills ?? []).map((skill) => skill.name).filter((name) => !agent.skills.includes(name));
   const fromPbi = pbiNames.filter((name) => available.includes(name));
-  const names = [...agent.skills, ...fromPbi];
+  const fromGrants = grantedSkillsOf(agent).filter((name) => available.includes(name) && !agent.skills.includes(name) && !fromPbi.includes(name));
+  const names = [...agent.skills, ...fromPbi, ...fromGrants];
   // Older agent configurations or PBI recommendations may still name the compatibility skill.
   if (names.includes("powerloom-better-review") && !names.includes("powerloom-code-review")) names.push("powerloom-code-review");
   const skills = await loadSkills(folders, names);
 
   return {
     skills,
-    tools: createSkillTools(skills),
     promptSection: skillsPromptSection(skills),
     configured: agent.skills,
     fromPbi,

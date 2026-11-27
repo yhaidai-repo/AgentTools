@@ -5,8 +5,10 @@ import { handoffChatSection } from "../handoffs/renderHandoff";
 import { loadHandoffContext } from "../handoffs/handoffContext";
 import type { ItemDetail } from "../models/ItemDetail";
 import type { ItemPbi } from "../models/ItemPbi";
+import type { ItemPlan } from "../models/ItemPlan";
 import type { ResultSet } from "../models/ResultSet";
 import { loadTaskResultSets } from "../results/resultVersions";
+import { readTaskPlan } from "../savedSchedule/itemPlan";
 import { readAdoSettings } from "../settings";
 import { loadItemDetail } from "./itemDetail";
 import { showsHandoff } from "./showsHandoff";
@@ -21,6 +23,8 @@ export interface ItemPage {
   pbi: ItemPbi | null;
   handoff: string | null;
   resultSets: ResultSet[];
+  /** When the saved schedule has the task's work; null while it holds no time for it. */
+  planned: ItemPlan | null;
 }
 
 // Null when the item does not exist.
@@ -31,9 +35,14 @@ export async function loadItemPage(db: PowerLoomDb, itemId: string): Promise<Ite
     return null;
   }
 
-  const [handoff, resultSets] = await Promise.all([loadHandoff(db, detail.item), loadTaskResultSets(db, detail.item, detail.runs.map((run) => run.id))]);
+  const [handoff, resultSets, planned] = await Promise.all([loadHandoff(db, detail.item), loadTaskResultSets(db, detail.item, detail.runs.map((run) => run.id)), loadPlan(db, detail.item)]);
 
-  return { detail, pbi: await loadPbi(db, detail.item), handoff, resultSets };
+  return { detail, pbi: await loadPbi(db, detail.item), handoff, resultSets, planned };
+}
+
+// A PBI's tasks are planned as their PBI, whose page shows the dates.
+async function loadPlan(db: PowerLoomDb, item: ItemDetail["item"]): Promise<ItemPlan | null> {
+  return item.pbiId === null && item.status !== "deleted" ? readTaskPlan(db, item.vault, item.id) : null;
 }
 
 async function loadPbi(db: PowerLoomDb, item: ItemDetail["item"]): Promise<ItemPbi | null> {

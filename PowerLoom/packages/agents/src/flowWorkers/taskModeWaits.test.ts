@@ -122,7 +122,7 @@ describe("the task a worker is called with", () => {
 
     const run = await taskRun();
     const db = { ...run.db, update: () => ({ set: () => ({ where: async () => undefined }) }) } as unknown as PowerLoomDb;
-    const context = { ...coordinatorContext(db), skills: { tools: [] } };
+    const context = { ...coordinatorContext(db), skills: { skills: [] } };
     const toolset = Reflect.construct(AgentToolset, [context, { runId: 7, commitRootRunId: 7 }, flowTaskOf(), { repos: { repos: [] }, writers: [] }, null, NO_DUPLICATES, { depth: 0 }, null, run.flow]) as AgentToolset;
 
     await run.create(inputFor("Plan the fix"));

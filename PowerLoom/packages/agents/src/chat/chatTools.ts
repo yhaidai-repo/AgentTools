@@ -2,12 +2,10 @@ import type { AgentDefinition } from "@agenttools/config";
 import type { ToolDefinition } from "@agenttools/runtime";
 import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, type ActionContext, type UserAction, type OutsideAccessContext } from "@powerloom/core";
 import { ADO_INTEGRATION, createAdoTools } from "../ado/adoTools";
-import { createChatAttachmentTool } from "../attachmentTools";
 import { createAzureTools } from "../azure/azureTools";
-import { SESSION_SQL_TOOLS, WRITES_INTO_SESSION_VAULT } from "../sessionActionLimits";
+import { SESSION_GRANT_TOOLS, WRITES_INTO_SESSION_VAULT } from "../sessionActionLimits";
 import { mongoGroups } from "../azure/mongoGroups";
 import { actionTools } from "../actionTool";
-import { chatTestCaseTools } from "../testCases/testCaseTools";
 import { CONFLUENCE_INTEGRATION, createConfluenceTools } from "../confluenceTools";
 import { BROWSER_INTEGRATION, createBrowserToolset } from "../browser/browserToolset";
 import { chatOwner, createDevHubTools, DEVHUB_INTEGRATION } from "../devHubTools";
@@ -57,15 +55,14 @@ function notYetServed(group: ToolGroup, served: ReadonlySet<string>): ToolGroup 
 }
 
 function withoutTaken(commands: ToolDefinition<any>[], readers: ToolDefinition<any>[]): ToolDefinition<any>[] {
-  const taken = new Set([...SESSION_SQL_TOOLS, ...readers.map((tool) => tool.name)]);
+  const taken = new Set([...SESSION_GRANT_TOOLS, ...readers.map((tool) => tool.name)]);
 
   return commands.filter((tool) => !taken.has(tool.name));
 }
 
-// The tools a run binds to its task's PBI (read_attachment, read_test_cases) take the PBI as an argument here.
 function readingGroups(deps: AgentDeps, agent: AgentDefinition, access: OutsideAccessContext, session: string): ToolGroup[] {
   return [
-    { source: EVERY_AGENT, tools: [...createAgentDocTools(deps, agent.id, session), listReposTool(deps.db, access.vault), createChatAttachmentTool(deps.db)] },
+    { source: EVERY_AGENT, tools: [...createAgentDocTools(deps, agent.id, session), listReposTool(deps.db, access.vault)] },
     { source: grantSource(agent, CONFLUENCE_INTEGRATION), tools: createConfluenceTools(deps, agent, access) },
     ...sqlGroups(deps, agent, access),
     { source: grantSource(agent, GOOGLE_DRIVE_INTEGRATION), tools: createGoogleDriveTools(deps, agent, access) },
@@ -74,6 +71,6 @@ function readingGroups(deps: AgentDeps, agent: AgentDefinition, access: OutsideA
     ...mongoGroups(deps, agent, access),
     { source: grantSource(agent, DEVHUB_INTEGRATION), tools: createDevHubTools(deps, agent, access) },
     { source: grantSource(agent, BROWSER_INTEGRATION), tools: createBrowserToolset(deps, agent, access) },
-    { source: grantSource(agent, ADO_INTEGRATION), tools: createAdoTools(deps, agent, access, chatTestCaseTools) },
+    { source: grantSource(agent, ADO_INTEGRATION), tools: createAdoTools(deps, agent, access) },
   ];
 }

@@ -7,7 +7,7 @@ namespace PowerLoom.Features.Schedule;
 
 public sealed class ScheduleService(PowerLoomDbContext db, ScheduleInputReader inputs, CapacityReader capacity, ScheduleStore store, TimeProvider clock)
 {
-    public async Task<SavedSchedule> ReadAsync(string vault, CancellationToken cancellation)
+    public async Task<SavedWorkSchedule> ReadAsync(string vault, CancellationToken cancellation)
     {
         var context = await inputs.ContextAsync(vault, cancellation);
 
@@ -38,7 +38,8 @@ public sealed class ScheduleService(PowerLoomDbContext db, ScheduleInputReader i
         // Asked before the transaction: the runner may take seconds to answer.
         var lanes = await capacity.ReadAsync(cancellation);
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+        // Joins the caller's transaction when it has one (an applied proposal).
+        await using var ownTransaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellation) : null;
 
         await store.TakeTurnAsync(vault, cancellation);
 
@@ -49,14 +50,14 @@ public sealed class ScheduleService(PowerLoomDbContext db, ScheduleInputReader i
             return computed;
 
         await store.ReplaceAsync(computed.Value.Slots, ScheduleStore.SaveOf(vault, request, now), cancellation);
-        await transaction.CommitAsync(cancellation);
+
+        if (ownTransaction is not null)
+            await ownTransaction.CommitAsync(cancellation);
 
         return Outcome<ScheduleForecast>.Success(computed.Value with { Saved = true });
     }
 
-    private DateTime Now => clock.GetUtcNow().UtcDateTime;
-
-    private async Task<string?> SaveProblemAsync(SaveScheduleRequest request, CancellationToken cancellation)
+    public async Task<string?> SaveProblemAsync(SaveScheduleRequest request, CancellationToken cancellation)
     {
         var problem = ForecastRequestRules.ProblemOf(request);
 
@@ -71,6 +72,8 @@ public sealed class ScheduleService(PowerLoomDbContext db, ScheduleInputReader i
 
         return null;
     }
+
+    private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
     private async Task<Outcome<ScheduleForecast>> ComputeAsync(string vault, ForecastRequest request, Capacity lanes, DateTime now, CancellationToken cancellation)
     {
@@ -91,7 +94,7 @@ public sealed class ScheduleService(PowerLoomDbContext db, ScheduleInputReader i
             : Outcome<ScheduleForecast>.Failure(forecast.Problem);
     }
 
-    private static ScheduleForecast AnswerOf(Forecast forecast, SavedSchedule saved, Capacity lanes)
+    private static ScheduleForecast AnswerOf(Forecast forecast, SavedWorkSchedule saved, Capacity lanes)
     {
         var diff = ScheduleDiffer.Between(saved, forecast);
 
