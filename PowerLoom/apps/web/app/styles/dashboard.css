@@ -1,5 +1,5 @@
-/* The dashboard in the Ice theme: tile bands and panel grids, the rate sparklines, the charts, the architecture scheme
-   and the pipeline bars. */
+/* The dashboard in the Ice theme: tile bands and panel grids, the rate sparklines, the charts and the pipeline
+   bars. */
 
 .band {
   display: grid;
@@ -323,111 +323,6 @@
   .pipe {
     grid-template-columns: 130px 1fr 170px;
   }
-}
-
-/* The architecture scheme */
-.scheme svg {
-  width: 100%;
-  height: 520px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--edge);
-  touch-action: none;
-  cursor: grab;
-}
-
-.scheme-breadcrumb {
-  margin: 0 0 8px;
-  color: var(--muted);
-}
-
-.scheme-breadcrumb .link-button:disabled {
-  color: var(--text);
-  font-weight: 600;
-  cursor: default;
-  text-decoration: none;
-  opacity: 1;
-}
-
-.scheme-node rect {
-  fill: var(--surface-solid);
-  stroke: var(--border-hi);
-  stroke-width: 1.2;
-}
-
-.scheme-node.kind-external rect {
-  stroke-dasharray: 6 4;
-}
-
-.scheme-node.openable {
-  cursor: pointer;
-}
-
-.scheme-node.openable:hover rect {
-  stroke: var(--accent);
-}
-
-.scheme-node.marked rect {
-  stroke: var(--accent);
-  stroke-width: 2.5;
-}
-
-.scheme-node .scheme-dot {
-  fill: var(--faint);
-}
-
-.scheme-node.health-ok .scheme-dot {
-  fill: var(--ok);
-}
-
-.scheme-node.health-degraded .scheme-dot {
-  fill: var(--warn);
-}
-
-.scheme-node.health-degraded rect {
-  stroke: var(--warn);
-}
-
-.scheme-node.health-failed .scheme-dot {
-  fill: var(--error);
-}
-
-.scheme-node.health-failed rect {
-  stroke: var(--error);
-  stroke-width: 2;
-}
-
-.scheme-label {
-  font-size: 14px;
-  font-weight: 600;
-  fill: var(--text);
-}
-
-.scheme-detail {
-  font-size: 11px;
-  fill: var(--muted);
-}
-
-.scheme-more {
-  font-size: 16px;
-  fill: var(--muted);
-}
-
-.scheme-link line {
-  stroke: var(--muted);
-  stroke-width: 1.2;
-  opacity: 0.5;
-}
-
-.scheme-arrow {
-  fill: var(--muted);
-}
-
-.scheme-link-label {
-  font-size: 10px;
-  fill: var(--muted);
-  text-anchor: middle;
 }
 
 /* A dead letter's error is one line; a click shows all of it. */

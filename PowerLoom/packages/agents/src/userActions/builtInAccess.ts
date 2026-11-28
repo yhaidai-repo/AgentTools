@@ -170,6 +170,7 @@ export const BUILT_IN_ACCESS: Readonly<Record<string, BuiltInAccess>> = {
   "deadletter.list": EVERY_VAULT,
   "deadletter.replay": SHARED_CHANGE,
   "deadletter.discard": SHARED_CHANGE,
+  "deadletter.discardAll": SHARED_CHANGE,
   "status.get": EVERY_VAULT,
   "logs.read": EVERY_VAULT,
   "performance.read": EVERY_VAULT,

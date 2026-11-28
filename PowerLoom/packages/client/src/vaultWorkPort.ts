@@ -54,5 +54,10 @@ export function vaultWorkPort(powerloom: PowerLoomClient): VaultWorkPort {
 
       return data ? { ok: true, value: data.id } : powerloomFailure(error, response);
     },
+    async discardAllDeadLetters() {
+      const { data, error, response } = await powerloom.DELETE("/api/dead-letters");
+
+      return data ? { ok: true, value: data.count } : powerloomFailure(error, response);
+    },
   };
 }

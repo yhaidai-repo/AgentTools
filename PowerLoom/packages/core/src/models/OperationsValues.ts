@@ -6,6 +6,7 @@ export interface OperationsValues {
   toolCallRetentionDays: number;
   dataAccessRetentionDays: number;
   unattributedRunEventDays: number;
+  deadLetterRetentionDays: number;
   sqlLocalMemoryMb: number;
   mcpIdleMinutes: number;
   /** Hidden in every vault: the chosen types, secrets always included. */

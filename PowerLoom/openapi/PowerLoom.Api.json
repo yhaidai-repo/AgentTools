@@ -4447,6 +4447,26 @@
             "description": "Not Found"
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "PowerLoom.Features.DeadLetters.DeadLettersEndpoints"
+        ],
+        "summary": "DELETE_api_dead_letters",
+        "description": "DELETE_api_dead_letters",
+        "operationId": "DELETE_api_dead_letters",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeadLettersDiscarded"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/dead-letters/{id}/replay": {
@@ -10222,6 +10242,18 @@
           },
           "replayable": {
             "type": "boolean"
+          }
+        }
+      },
+      "DeadLettersDiscarded": {
+        "required": [
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

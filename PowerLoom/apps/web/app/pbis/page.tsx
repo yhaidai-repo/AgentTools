@@ -1,5 +1,5 @@
 import { loadSprintChoices } from "@powerloom/ado";
-import { isAdoActive, readAdoSettings, readCurrentSprint, readRecentImports, readSyncSettings, type AdoSettings } from "@powerloom/core";
+import { isAdoActive, readAdoSettings, readCurrentSprint, readSyncSettings, type AdoSettings } from "@powerloom/core";
 import { pipelineStatus, type PowerLoomDb } from "@powerloom/db";
 import { SkeletonPanels } from "@powerloom/ui";
 import Link from "next/link";
@@ -21,7 +21,6 @@ import { sprintName } from "@/lib/sprintProgress";
 import type { BacklogRow } from "@/models/BacklogRow";
 import type { BacklogView } from "@/models/BacklogView";
 import { BacklogForm } from "./BacklogForm";
-import { ImportsPanel } from "./ImportsPanel";
 import { PbiTable } from "./PbiTable";
 import { StatusPills } from "./StatusPills";
 import { SyncForm } from "./SyncForm";
@@ -30,8 +29,6 @@ import { SyncPbiForm } from "./SyncPbiForm";
 import { GRID_REFRESH_MS } from "@/lib/gridRefresh";
 
 export const dynamic = "force-dynamic";
-
-const IMPORTS_SHOWN = 20;
 
 type SearchParams = Promise<{ status?: string; page?: string; size?: string; focus?: string }>;
 
@@ -76,7 +73,7 @@ export default async function PbisPage({ searchParams }: { searchParams: SearchP
       </BacklogForm>
       {groups.length === 0 ? <p className="empty-note">No PBIs match. Check the status, or sync a sprint.</p> : <Pager page={view.page} size={size} sizes={PAGE_SIZES} pages={pageCount(groups, size)} total={groups.length} noun="PBIs" hrefOf={(change) => backlogUrl({ statuses, size: change.size ?? size, page: change.page })} />}
       {focus !== null && <FocusRow rowId={`pbi-${focus}`} />}
-      <div className="section-label">Sync and imports</div>
+      <div className="section-label">Sync</div>
       {/* Its sprint list comes from Azure DevOps, which can take seconds: the table above must not wait for it. */}
       <Suspense fallback={<SkeletonPanels count={1} height={160} />}>
         <SyncSection db={db} vault={vault} ado={ado} />
@@ -110,15 +107,12 @@ async function SyncSection({ db, vault, ado }: { db: PowerLoomDb; vault: string;
   const sync = await readSyncSettings(db, vault);
 
   return (
-    <>
-      <div className="sync-panel panel">
-        <h3>PBI sync</h3>
-        <div className="panel-body sync-forms">
-          <SyncForm sprint={sync.sprint} options={await loadSprintChoices(ado)} current={await readCurrentSprint(db, vault)} />
-          <SyncPbiForm />
-        </div>
+    <div className="sync-panel panel">
+      <h3>PBI sync</h3>
+      <div className="panel-body sync-forms">
+        <SyncForm sprint={sync.sprint} options={await loadSprintChoices(ado)} current={await readCurrentSprint(db, vault)} />
+        <SyncPbiForm />
       </div>
-      <ImportsPanel imports={await readRecentImports(db, vault, null, IMPORTS_SHOWN)} />
-    </>
+    </div>
   );
 }

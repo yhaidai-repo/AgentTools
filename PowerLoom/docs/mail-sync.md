@@ -27,7 +27,7 @@ Each mail is handled once and does two separate things:
 
 ## What a run does
 - The schedule, the switch and the cap per mailbox and run are the vault's import settings (Configuration → Sync → Mail sync).
-  **Import now** on the Backlog also reads the mailboxes. The mail sync runs on **its own sequential queue** (`mail`),
+  The `pbi_importNow` tool also reads the mailboxes. The mail sync runs on **its own sequential queue** (`mail`),
   not in the shared vault slots, so a slow mailbox holds up only other mail syncs.
 - **Cursors.** Each mailbox keeps the provider's own cursor, so nothing is skipped after downtime:
   - Gmail: the `historyId`. If Gmail no longer keeps that history (about a week), the mail since the last run is listed by date, `max`

@@ -118,6 +118,7 @@ import { deleteTrashAction } from "./deleteTrashAction";
 import { runCleanupAction } from "./runCleanupAction";
 import { replayDeadLetterAction } from "./replayDeadLetterAction";
 import { discardDeadLetterAction } from "./discardDeadLetterAction";
+import { discardAllDeadLettersAction } from "./discardAllDeadLettersAction";
 import { getSettingsAction } from "./getSettingsAction";
 import { captureDraftAction } from "./captureDraftAction";
 import { addRegisterRecordAction } from "./addRegisterRecordAction";
@@ -223,6 +224,7 @@ export const ACTIONS: readonly Action<any, any>[] = [
   runCleanupAction,
   replayDeadLetterAction,
   discardDeadLetterAction,
+  discardAllDeadLettersAction,
   getSettingsAction,
   captureDraftAction,
   reportFailureAction,

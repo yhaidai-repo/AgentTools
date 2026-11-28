@@ -88,7 +88,7 @@ describe("the built-ins a user action may invoke", () => {
   });
 
   it("refuses what reaches every vault or changes what they share", () => {
-    for (const name of ["logs.read", "status.get", "deadletter.list", "agent.update", "vault.add", "operations.saveSettings"]) {
+    for (const name of ["logs.read", "status.get", "deadletter.list", "deadletter.discardAll", "agent.update", "vault.add", "operations.saveSettings"]) {
       assert.match(refusalOf(name), /every vault/, name);
     }
   });

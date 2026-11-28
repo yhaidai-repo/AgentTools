@@ -2,7 +2,7 @@ using PowerLoom.Features.Status.Models;
 
 namespace PowerLoom.Features.Status;
 
-// When an outside system the agents read needs the user (user decision 2026-10-15: the scheme shows it): an open
+// When an outside system the agents read needs the user (user decision 2026-10-15: the dashboard shows it): an open
 // access request, or the last calls to one resource all failed while no request covers it. A system with a recent
 // successful read is ok; one with neither isn't listed.
 public static class OutsideAccessRules

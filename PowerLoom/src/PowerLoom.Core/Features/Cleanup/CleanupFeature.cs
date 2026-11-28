@@ -17,6 +17,7 @@ public static class CleanupFeature
         services.AddScoped<IArtefactCleaner, RunEventsCleaner>();
         services.AddScoped<IArtefactCleaner, FailedRunEventsCleaner>();
         services.AddScoped<IArtefactCleaner, UnattributedRunEventsCleaner>();
+        services.AddScoped<IArtefactCleaner, DeadLettersCleaner>();
         services.AddScoped<IArtefactCleaner, ToolCallLogCleaner>();
         services.AddScoped<IArtefactCleaner, OutsideReadsLogCleaner>();
         services.AddScoped<IArtefactCleaner, FailureReportsCleaner>();
@@ -26,8 +27,7 @@ public static class CleanupFeature
         return services;
     }
 
-    // UnattributedRunEventsCleaner is not registered here: its rows are the run events no vault owns, so they are no
-    // vault's storage.
+    // UnattributedRunEventsCleaner and DeadLettersCleaner are not registered here: their rows are no vault's storage.
     private static void AddStorageAreas(this IServiceCollection services)
     {
         services.AddScoped<StorageMeter>();

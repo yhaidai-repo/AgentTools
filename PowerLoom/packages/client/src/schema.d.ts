@@ -1898,7 +1898,11 @@ export interface paths {
         get: operations["GET_api_dead_letters"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * DELETE_api_dead_letters
+         * @description DELETE_api_dead_letters
+         */
+        delete: operations["DELETE_api_dead_letters"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4045,6 +4049,10 @@ export interface components {
             sentAt: string;
             source: null | string;
             replayable: boolean;
+        };
+        DeadLettersDiscarded: {
+            /** Format: int32 */
+            count: number;
         };
         DeleteItemRequest: {
             /** Format: int32 */
@@ -8395,6 +8403,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    DELETE_api_dead_letters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeadLettersDiscarded"];
+                };
             };
         };
     };

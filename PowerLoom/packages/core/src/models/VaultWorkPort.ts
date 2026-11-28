@@ -21,4 +21,6 @@ export interface VaultWorkPort {
   previewCleanup(vault: string): Promise<Outcome<CleanupReport>>;
   replayDeadLetter(id: string): Promise<Outcome<string>>;
   discardDeadLetter(id: string): Promise<Outcome<string>>;
+  // Drops every dead letter in one statement; the value is how many it removed.
+  discardAllDeadLetters(): Promise<Outcome<number>>;
 }

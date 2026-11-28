@@ -1,14 +1,16 @@
 using JasperFx.Core;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using PowerLoom.Features.DeadLetters.Models;
+using PowerLoom.Persistence;
 using Wolverine.Persistence.Durability;
 using Wolverine.Persistence.Durability.DeadLetterManagement;
 using Wolverine.Http;
 
 namespace PowerLoom.Features.DeadLetters;
 
-// Wolverine's dead letters for the Agents page (the pg-boss job errors until phase 6): list, replay, discard. A replayed
+// Wolverine's dead letters for the Agents page (the pg-boss job errors until phase 6): list, replay, discard, discard all. A replayed
 // message is marked replayable and the durability agent puts it back on its queue.
 public static class DeadLettersEndpoints
 {
@@ -40,5 +42,14 @@ public static class DeadLettersEndpoints
         await store.DeadLetters.DiscardAsync(new DeadLetterEnvelopeQuery { MessageIds = [id] }, cancellation);
 
         return TypedResults.Ok(new DeadLetterAction(id));
+    }
+
+    // One statement on Wolverine's dead letter table, the one a single discard deletes from: nothing is loaded.
+    [WolverineDelete("/api/dead-letters")]
+    public static async Task<Ok<DeadLettersDiscarded>> DiscardAll(PowerLoomDbContext db, CancellationToken cancellation)
+    {
+        var count = await db.Database.ExecuteSqlAsync($"delete from powerloom.wolverine_dead_letters", cancellation);
+
+        return TypedResults.Ok(new DeadLettersDiscarded(count));
     }
 }

@@ -311,45 +311,6 @@ tr.focused td {
   gap: 12px;
 }
 
-.subsection-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 4px 10px;
-}
-
-.subsection-head h3 {
-  margin: 0;
-  font-size: 14px;
-}
-
-.import-results {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.import-chip {
-  padding: 1px 8px;
-  font-size: 11.5px;
-  white-space: nowrap;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-}
-
-.import-chip.failed {
-  color: var(--error);
-  border-color: color-mix(in srgb, var(--error) 35%, transparent);
-}
-
-.imports-table td {
-  white-space: normal;
-}
-
-.imports-table td.num {
-  white-space: nowrap;
-}
-
 @media (max-width: 760px) {
   .pbi-table .col-id {
     display: none;

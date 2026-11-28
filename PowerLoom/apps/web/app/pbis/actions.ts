@@ -1,6 +1,6 @@
 "use server";
 
-import { adoIntegrationProblem, closePbiAction, createPbiAction, planPbisAction, preparePbisAction, importNowAction, reopenPbiAction, savePbiReposAction, readSyncSettings, saveSyncSettings, syncPbisAction, uploadsProblem, type Outcome } from "@powerloom/core";
+import { adoIntegrationProblem, closePbiAction, createPbiAction, planPbisAction, preparePbisAction, reopenPbiAction, savePbiReposAction, readSyncSettings, saveSyncSettings, syncPbisAction, uploadsProblem, type Outcome } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { runWebAction, uploadAttachments, webActionContext } from "@/lib/actionContext";
@@ -215,11 +215,6 @@ export async function syncOnePbi(_previous: ActionResult | null, form: FormData)
   }
 
   return messageResult(await runWebAction(syncPbisAction, { vault: await requireVault(), pbi }));
-}
-
-// PowerLoom reads the import sources; one vault's syncs run one after the other.
-export async function importNow(): Promise<ActionResult> {
-  return messageResult(await runWebAction(importNowAction, { vault: await requireVault() }));
 }
 
 // Deletes in PowerLoom only, through PowerLoom (it removes the PBI's notes too). Refused while an agent runs on it.

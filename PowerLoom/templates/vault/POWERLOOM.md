@@ -224,7 +224,7 @@ The vault keeps the team's code rules in `code-rules/`: one note per repo (`code
 | `agent_create`, `agent_update`, `agent_delete`, `agent_run`, `agent_pause`, `agent_clearLimit`, `agent_saveGlobal`, `agent_saveFramework` | creates, changes or deletes an agent, runs one now, pauses or resumes them all (resuming also ends every provider usage-limit hold), ends one provider's usage-limit hold, sets the shared daily budget, replaces the shared framework |
 | `skill_create`, `skill_save`, `skill_restore`, `skill_remove` | creates a skill, rewrites a skill in PowerLoom's or your skills folder, puts a revision of one back, moves one to its folder's .trash |
 | `skill_folders_save` | sets which folders of your skills root agents search, their order, and where uploads go |
-| `deadletter_replay`, `deadletter_discard` | runs a message PowerLoom gave up on again, or drops it for good |
+| `deadletter_replay`, `deadletter_discard`, `deadletter_discardAll` | runs a message PowerLoom gave up on again, drops it for good, or drops every dead letter at once (name the count to the user first) |
 | `chat_open` | opens a Continue chat or a vault's setup chat |
 
 Settings themselves (tokens, connections, switches) are changed on the Settings page of PowerLoom's Configuration app (`http://127.0.0.1:3130/settings` by default; the port is `CONFIG_PORT`); `settings_get` reads them.

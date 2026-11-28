@@ -27,6 +27,7 @@ export const CLEANUP_AREAS: CleanupArea[] = [
     logPeriods: [
       { field: "toolCallRetentionDays", sentence: "The tool call log is deleted after" },
       { field: "dataAccessRetentionDays", sentence: "outside reads and failure reports after" },
+      { field: "deadLetterRetentionDays", sentence: "dead letters after" },
     ],
   },
   {
