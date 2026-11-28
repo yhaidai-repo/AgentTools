@@ -12,7 +12,8 @@ namespace PowerLoom.Features.Skills;
 // Shipped skills run on the shipped text (release decision 2026-10-29). At start, each skill whose shipped text differs
 // from the one the last start applied (or that has no record yet) is written into PowerLoom's own skills folder; an
 // edited text it replaces is kept as a revision first, to restore from the skill's page. While the shipped text stays
-// the same, an edit made on the Skills page stays what runs.
+// the same, an edit made on the Skills page stays what runs. One exception, the first start on skills shipped from git
+// (IsFirstShippedFromGit) keeps a local edit.
 public sealed class ShippedSkillsRefresher(PowerLoomDbContext db, SkillFiles files, IOptions<SkillsOptions> options, ILogger<ShippedSkillsRefresher> logger)
 {
     // Read by core's loadShippedSkill (SHIPPED_SKILLS_KEY) for the skill's page.
@@ -21,11 +22,12 @@ public sealed class ShippedSkillsRefresher(PowerLoomDbContext db, SkillFiles fil
     public async Task RefreshAsync(CancellationToken cancellation)
     {
         var shipped = await files.ShippedAsync(cancellation);
+        var fromGit = files.ShipsFromGit();
         var setting = await GlobalSettings.ReadAsync<ShippedSkillsSetting>(db, SettingKey, cancellation) ?? new ShippedSkillsSetting([]);
         var changed = shipped.Where(skill => !IsApplied(setting, skill)).ToList();
 
         foreach (var skill in changed)
-            setting.Skills[skill.Name] = await ApplyAsync(skill, setting.Skills.GetValueOrDefault(skill.Name), cancellation);
+            setting.Skills[skill.Name] = await ApplyAsync(skill, setting.Skills.GetValueOrDefault(skill.Name), fromGit, cancellation);
 
         var movedAny = await MoveRenamedAsync(setting, shipped, cancellation);
         if (changed.Count == 0 && !movedAny)
@@ -87,23 +89,35 @@ public sealed class ShippedSkillsRefresher(PowerLoomDbContext db, SkillFiles fil
 
     // Only the text or file whose shipped version changed is written, so an edit of the others stays. A file the image no
     // longer ships is left on disk.
-    private async Task<ShippedSkillRecord> ApplyAsync(ShippedSkillFile skill, ShippedSkillRecord? previous, CancellationToken cancellation)
+    private async Task<ShippedSkillRecord> ApplyAsync(ShippedSkillFile skill, ShippedSkillRecord? previous, bool fromGit, CancellationToken cancellation)
     {
         var isTextApplied = previous is not null && HasShippedText(previous, skill);
-        var record = isTextApplied ? previous! : await ApplyTextAsync(skill, cancellation);
+        var keepsEdits = IsFirstShippedFromGit(previous, fromGit);
+        var record = isTextApplied ? previous! : await ApplyTextAsync(skill, keepsEdits, cancellation);
 
-        await WriteChangedFilesAsync(skill, previous, cancellation);
+        await WriteChangedFilesAsync(skill, previous, keepsEdits, cancellation);
 
-        return record with { Files = FileHashes(skill) };
+        return record with { Files = FileHashes(skill), FromGit = fromGit };
     }
 
-    private async Task<ShippedSkillRecord> ApplyTextAsync(ShippedSkillFile skill, CancellationToken cancellation)
+    // An image built from the skills folder shipped the edits present at its build, so the last start may have recorded an
+    // edit's hash as shipped. On skills from git a folder text that differs from the shipped one is a local edit (an
+    // unedited file follows the commit), so the first such start keeps it, whether or not the release changed the skill.
+    private static bool IsFirstShippedFromGit(ShippedSkillRecord? previous, bool fromGit)
+    {
+        return fromGit && previous?.FromGit != true;
+    }
+
+    private async Task<ShippedSkillRecord> ApplyTextAsync(ShippedSkillFile skill, bool keepsEdits, CancellationToken cancellation)
     {
         var current = await files.ReadOwnAsync(skill.Name, cancellation);
         var record = new ShippedSkillRecord(SkillEditing.ContentHash(skill.Content), DateTime.UtcNow, null);
 
         if (current == skill.Content)
             return record;
+
+        if (current is not null && keepsEdits)
+            return await KeepLocalEditAsync(skill, record, cancellation);
 
         var revisionId = current is null ? (int?)null : await KeepEditAsync(skill.Name, current, cancellation);
 
@@ -113,15 +127,45 @@ public sealed class ShippedSkillsRefresher(PowerLoomDbContext db, SkillFiles fil
         return record with { ReplacedRevisionId = revisionId };
     }
 
-    private async Task WriteChangedFilesAsync(ShippedSkillFile skill, ShippedSkillRecord? previous, CancellationToken cancellation)
+    // The edit stays what runs; the shipped text is a revision to switch to on the skill's page.
+    private async Task<ShippedSkillRecord> KeepLocalEditAsync(ShippedSkillFile skill, ShippedSkillRecord record, CancellationToken cancellation)
+    {
+        var revisionId = await KeepEditAsync(skill.Name, skill.Content, cancellation);
+
+        logger.LogInformation("skills: {Name} keeps its local edit; the shipped text is revision {Revision}", skill.Name, revisionId);
+
+        return record;
+    }
+
+    private async Task WriteChangedFilesAsync(ShippedSkillFile skill, ShippedSkillRecord? previous, bool keepsEdits, CancellationToken cancellation)
     {
         var changed = skill.SupportingFiles.Where(file => previous is null || !HasShippedFile(previous, file)).ToList();
+        var edited = keepsEdits ? await LocallyEditedAsync(skill.Name, changed, cancellation) : [];
+        var written = changed.Except(edited).ToList();
 
-        foreach (var file in changed)
+        foreach (var file in written)
             await files.WriteShippedFileAsync(skill.Name, file, cancellation);
 
-        if (changed.Count > 0)
-            logger.LogInformation("skills: {Name} takes the shipped files {Files}", skill.Name, string.Join(", ", changed.Select(file => file.Path)));
+        if (edited.Count > 0)
+            logger.LogInformation("skills: {Name} keeps its local edits of {Files}", skill.Name, string.Join(", ", edited.Select(file => file.Path)));
+
+        if (written.Count > 0)
+            logger.LogInformation("skills: {Name} takes the shipped files {Files}", skill.Name, string.Join(", ", written.Select(file => file.Path)));
+    }
+
+    // The shipped files whose copy in the skill's folder differs from them (an edit); a missing copy isn't one.
+    private async Task<List<SkillPackageFile>> LocallyEditedAsync(string name, IReadOnlyList<SkillPackageFile> shipped, CancellationToken cancellation)
+    {
+        var isEdited = await Task.WhenAll(shipped.Select(file => IsLocallyEditedAsync(name, file, cancellation)));
+
+        return shipped.Where((_, index) => isEdited[index]).ToList();
+    }
+
+    private async Task<bool> IsLocallyEditedAsync(string name, SkillPackageFile file, CancellationToken cancellation)
+    {
+        var current = await files.ReadOwnFileAsync(name, file.Path, cancellation);
+
+        return current is not null && !current.AsSpan().SequenceEqual(file.Bytes);
     }
 
     private static Dictionary<string, string> FileHashes(ShippedSkillFile skill)

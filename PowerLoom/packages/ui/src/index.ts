@@ -51,6 +51,7 @@ export { ShippedNoteLine } from "./components/ShippedNoteLine";
 export { SprintField } from "./components/SprintField";
 export { SwitchField } from "./components/SwitchField";
 export { TimeAgo } from "./components/TimeAgo";
+export { UpdatePopup } from "./components/UpdatePopup";
 export { VaultsDialog } from "./components/VaultsDialog";
 export { VaultSelect, selectVault } from "./components/VaultSelect";
 export { useOpenChat } from "./components/useOpenChat";

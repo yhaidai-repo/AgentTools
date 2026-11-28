@@ -44,7 +44,8 @@ curl -fsS -X POST http://127.0.0.1:5180/api/records -H "Authorization: Bearer $P
 ```
 
 `scripts/Set-AiProviders.ps1` and `scripts/seed-demo-vault.mts` use `POWERLOOM_SERVICE_TOKEN` from the shell (the first also
-falls back to `.env`); `install.ps1` reads `.env` itself.
+falls back to `.env`); `install.ps1` reads `.env` itself. `scripts/Update-PowerLoom.ps1` (the self-update) reads it from `.env` and
+sends its own `UPDATER_TOKEN` as well, which only the API holds (README "Updates").
 
 ## Deploy
 

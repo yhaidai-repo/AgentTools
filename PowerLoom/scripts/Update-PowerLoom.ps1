@@ -1,0 +1,528 @@
+# PowerLoom's self-update (user decision 2026-11-27), run every few minutes by the "PowerLoom Updater" scheduled task
+# (Register-UpdateTask.ps1). It fetches the release branch and tells PowerLoom whether this checkout is behind it; once
+# someone has clicked Update in the web's popup, it fast-forwards the checkout and redeploys every app container with
+# deploy-web.ps1, which first lets the agent runs in progress finish (no new run starts meanwhile).
+# Only a checkout on the release branch is checked; any other checkout (a developer's) is left alone.
+# Trust: whoever can push the release branch runs code on every PowerLoom that follows it. -VerifySignatures accepts
+# only commits signed with a key this PC's git trusts.
+#
+#   pwsh scripts/Update-PowerLoom.ps1 [-Branch release] [-WaitMinutes 240] [-VerifySignatures]
+param(
+    [string]$Branch = "release",
+    [int]$WaitMinutes = 240,
+    [switch]$VerifySignatures
+)
+
+$ErrorActionPreference = "Stop"
+
+$PowerLoomRoot = Split-Path -Parent $PSScriptRoot
+$EnvFile = Join-Path $PowerLoomRoot ".env"
+$LogFolder = Join-Path $PowerLoomRoot "logs"
+# Written before an update changes anything and removed when it is over: one still there at a check was cut off.
+$PendingFile = Join-Path $LogFolder "update-pending.json"
+# Longer than the scheduled task's 6-hour limit: an updater still alive after this is hung, not updating.
+$MaxPendingAge = New-TimeSpan -Hours 7
+$MigrationsFolder = "src/PowerLoom.Persistence/Migrations"
+$DefaultApiPort = "5180"
+$MaxChanges = 20
+# After a failed update the API may still be starting (or going back to its previous image): a report is tried for two
+# minutes before the updater gives up, and the API then settles the update at the next check.
+$ReportAttempts = 12
+$ReportRetrySeconds = 10
+
+. "$PSScriptRoot/Deployment.Apps.ps1"
+. "$PSScriptRoot/Deployment.AppContainers.ps1"
+. "$PSScriptRoot/Deployment.Release.ps1"
+. "$PSScriptRoot/Deployment.SkillEdits.ps1"
+. "$PSScriptRoot/Deployment.Maintenance.ps1"
+. "$PSScriptRoot/Deployment.OptionServices.ps1"
+
+function Get-ApiUrl {
+    $port = Get-EnvLineValue (Get-Content -Raw $EnvFile) "POWERLOOM_PORT"
+
+    return "http://127.0.0.1:$(if ($port) { $port } else { $DefaultApiPort })"
+}
+
+# Two keys: the API refuses any write without the service token every PowerLoom caller sends, and the update reports
+# without the updater's own one, which only this script and the API have.
+function Send-Report([string]$path, [hashtable]$body) {
+    $json = ConvertTo-Json $body -Depth 4 -Compress
+    $headers = (Get-ServiceTokenHeaders $EnvFile) + @{ "X-PowerLoom-Updater-Token" = $UpdaterToken }
+
+    return Invoke-RestMethod -Method Put -Uri "$Api$path" -Headers $headers -ContentType "application/json" -Body $json -TimeoutSec 30
+}
+
+function Send-ReportReliably([string]$path, [hashtable]$body) {
+    $attempt = 1
+    $isSent = Test-ReportSent $path $body
+
+    while (-not $isSent -and $attempt -lt $ReportAttempts) {
+        Start-Sleep -Seconds $ReportRetrySeconds
+        $attempt++
+        $isSent = Test-ReportSent $path $body
+    }
+
+    if (-not $isSent) {
+        Write-Warning "PowerLoom didn't take the report to $path after $ReportAttempts attempts; its next check settles the update."
+    }
+}
+
+function Test-ReportSent([string]$path, [hashtable]$body) {
+    try {
+        Send-Report $path $body | Out-Null
+
+        return $true
+    }
+    catch {
+        Write-Warning "Report to $path failed: $($_.Exception.Message)"
+
+        return $false
+    }
+}
+
+function Send-Progress([string]$phase, [string]$message) {
+    Write-Host "Update ${phase}: $message"
+    Send-ReportReliably "/api/update/progress" @{ phase = $phase; message = $message }
+}
+
+function Get-ReleaseCheck {
+    Invoke-GitIn $PowerLoomRoot @("fetch", "--quiet", "origin", $Branch) | Out-Null
+
+    return @{
+        branch = $Branch
+        currentCommit = Invoke-GitIn $PowerLoomRoot @("rev-parse", "HEAD") | Select-Object -First 1
+        latestCommit = Invoke-GitIn $PowerLoomRoot @("rev-parse", "origin/$Branch") | Select-Object -First 1
+        commitsBehind = [int](Invoke-GitIn $PowerLoomRoot @("rev-list", "--count", "HEAD..origin/$Branch") | Select-Object -First 1)
+        changes = @(Get-ReleaseChanges)
+    }
+}
+
+# A check that fails (no network, a revoked sign-in) is reported too, so the popup can say that checks fail.
+function Get-CheckReport {
+    try {
+        return Get-ReleaseCheck
+    }
+    catch {
+        return @{ branch = $Branch; problem = $_.Exception.Message }
+    }
+}
+
+# The commits this checkout doesn't have yet, newest first: what the popup lists as new.
+function Get-ReleaseChanges {
+    $lines = Invoke-GitIn $PowerLoomRoot @("log", "--max-count=$MaxChanges", "--format=%h%x09%s", "HEAD..origin/$Branch")
+
+    foreach ($line in @($lines | Where-Object { $_ })) {
+        $commit, $subject = $line -split "`t", 2
+        @{ commit = $commit; subject = $subject }
+    }
+}
+
+function Format-Changes([int]$count) {
+    return "$count new change$(if ($count -ne 1) { 's' })"
+}
+
+function Get-ShortCommit([string]$commit) {
+    return $commit.Substring(0, 7)
+}
+
+function Assert-NoLocalChanges {
+    if (Test-TrackedChanges $PowerLoomRoot) {
+        throw "The PowerLoom checkout has local changes; commit or discard them, then update again."
+    }
+}
+
+# The Skills page's edits stay where they are (Deployment.SkillEdits.ps1); one the release would overwrite stops it.
+function Assert-NoSkillCollisions([string]$target) {
+    $collisions = Get-SkillCollisions $PowerLoomRoot $target
+
+    if ($collisions.Count -gt 0) {
+        throw (Format-SkillCollisions $collisions)
+    }
+}
+
+# Going back runs the previous API on a database the new one migrated. EF ignores migrations it doesn't know, which
+# holds while a release's migrations only add; the names of the ones that drop, rename or alter go into a failure's
+# message, since the previous version may not run on them.
+function Get-UnsafeMigrations([string]$target) {
+    try {
+        $added = Get-GitPaths $PowerLoomRoot @("diff", "--name-only", "--relative", "--diff-filter=A", "HEAD", $target, "--", $MigrationsFolder)
+        $migrations = @($added | Where-Object { $_ -like "*.cs" -and $_ -notlike "*.Designer.cs" -and $_ -notlike "*ModelSnapshot.cs" })
+
+        return @($migrations | Where-Object { Test-UnsafeMigration $target $_ } | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) })
+    }
+    catch {
+        Write-Warning "Could not read the release's migrations: $($_.Exception.Message)"
+
+        return @()
+    }
+}
+
+# Only Up(): a migration's Down() drops what its Up() adds.
+function Test-UnsafeMigration([string]$target, [string]$path) {
+    $text = (Invoke-GitIn $PowerLoomRoot @("show", "$($target):./$path")) -join "`n"
+    $up = [regex]::Match($text, '(?s)void Up\(.*?(?=void Down\(|\z)').Value
+
+    return $up -match 'migrationBuilder\.(Drop|Rename|AlterColumn)'
+}
+
+function Format-MigrationWarning([string[]]$names) {
+    if ($names.Count -eq 0) {
+        return ""
+    }
+
+    return " This release's database migrations remove, rename or change existing data ($($names -join ', ')): if the previous version doesn't start on the migrated database, restore the latest backup (README, Backups)."
+}
+
+function Merge-Release([string]$commit) {
+    $arguments = @("merge", "--ff-only", "--quiet")
+
+    if ($VerifySignatures) {
+        $arguments += "--verify-signatures"
+    }
+
+    Invoke-GitIn $PowerLoomRoot ($arguments + $commit) | Out-Null
+}
+
+function Invoke-Build {
+    & (Join-Path $PSScriptRoot "deploy-web.ps1") -WithApi -WithRunner -BuildOnly -RollbackOnFailure
+}
+
+function Invoke-Recreate {
+    & (Join-Path $PSScriptRoot "deploy-web.ps1") -WithApi -WithRunner -SkipBuild -WaitForRuns -WaitMinutes $WaitMinutes -RollbackOnFailure
+}
+
+# Before anything changes: a list of saved images left by an earlier update must not be restored by this one.
+function Save-PendingUpdate([hashtable]$check) {
+    $record = @{
+        previous = $check.currentCommit
+        target = $check.latestCommit
+        pid = $PID
+        started = (Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks
+        written = [DateTime]::UtcNow.Ticks
+    }
+
+    Remove-SavedImages
+    Write-FileAtomically $PendingFile ($record | ConvertTo-Json)
+}
+
+function Read-PendingUpdate {
+    if (-not (Test-Path -LiteralPath $PendingFile)) {
+        return $null
+    }
+
+    return Get-Content -Raw -LiteralPath $PendingFile | ConvertFrom-Json -AsHashtable
+}
+
+# A value the marker keeps for a later check (why the update failed, since when the runner is waited for). -KeepExisting
+# leaves a value already there.
+function Set-PendingField([string]$name, [object]$value, [switch]$KeepExisting) {
+    $pending = Read-PendingUpdate
+
+    if ($KeepExisting -and $pending.ContainsKey($name)) {
+        return
+    }
+
+    $pending[$name] = $value
+    Write-FileAtomically $PendingFile ($pending | ConvertTo-Json)
+}
+
+function Remove-PendingUpdate {
+    Remove-Item -LiteralPath $PendingFile -Force -ErrorAction SilentlyContinue
+}
+
+# The checkout back on the commit the containers ran, then their images back (Restore-PreviousDeploymentSafely, which
+# reads the old compose file). Null when it is done; otherwise what went wrong and what to do: the marker then stays and
+# the next check tries again.
+function Undo-Update([string]$previous) {
+    $problem = Get-CheckoutRestoreProblem $previous
+
+    if ($problem) {
+        return $problem
+    }
+
+    $problem = Get-ImageRestoreProblem $previous
+
+    if ($problem) {
+        return $problem
+    }
+
+    Remove-PendingUpdate
+
+    return $null
+}
+
+# A runner that must finish a job first is waited for as long as a deployment waits for runs (-WaitMinutes, counted from
+# the check that first found it busy); then the rollback stops waiting and leaves the rest to a person.
+function Get-ImageRestoreProblem([string]$previous) {
+    $overdue = Test-RunnerWaitOverdue
+
+    try {
+        $busy = @(Invoke-OnLiveStack { Restore-PreviousDeploymentSafely -StopWaiting:$overdue })
+    }
+    catch {
+        return Format-ImageRestoreProblem $previous $_.Exception.Message
+    }
+
+    if ($busy.Count -eq 0) {
+        return $null
+    }
+
+    if ($overdue) {
+        return Format-OverdueRunnerProblem $busy
+    }
+
+    Set-PendingField "runnerWaitSince" ([DateTime]::UtcNow.Ticks) -KeepExisting
+
+    return "PowerLoom moved its checkout back to $(Get-ShortCommit $previous) and went back to the previous images, except $($busy -join ', '), which wait while the agent-runner finishes its job (it takes no new one meanwhile): the next check finishes going back."
+}
+
+function Test-RunnerWaitOverdue {
+    $since = (Read-PendingUpdate).runnerWaitSince
+
+    return $null -ne $since -and [DateTime]::UtcNow.Ticks - [long]$since -ge [TimeSpan]::FromMinutes($WaitMinutes).Ticks
+}
+
+# The runner is never recreated over a job it still runs; its lease is released, so it takes jobs again.
+function Format-OverdueRunnerProblem([string[]]$busy) {
+    return "Going back needs a hand: the agent-runner has been running a job for over $WaitMinutes minutes, so $($busy -join ', ') still run the new images and the runner takes jobs again. " +
+        "Once the job has ended (or after stopping it), in ${PowerLoomRoot}: docker compose up -d --no-deps --wait $($busy -join ' '); the next check then finishes going back."
+}
+
+function Format-ImageRestoreProblem([string]$previous, [string]$reason) {
+    return "PowerLoom moved its checkout back to $(Get-ShortCommit $previous) but could not put the previous images back: $($reason.TrimEnd('.')). " +
+        "By hand, in ${PowerLoomRoot}: docker compose up -d --no-deps --wait; the next check also tries again."
+}
+
+function Get-CheckoutRestoreProblem([string]$previous) {
+    try {
+        Restore-Checkout $previous
+        Assert-CheckoutAt $previous
+
+        return $null
+    }
+    catch {
+        return Format-CheckoutProblem $previous $_.Exception.Message
+    }
+}
+
+# reset --keep refuses to overwrite a local change in a file the two commits differ in (a skill edited during the wait).
+function Restore-Checkout([string]$commit) {
+    $head = Invoke-GitIn $PowerLoomRoot @("rev-parse", "HEAD") | Select-Object -First 1
+
+    if ($head -ne $commit) {
+        Invoke-GitIn $PowerLoomRoot @("reset", "--quiet", "--keep", $commit) | Out-Null
+    }
+}
+
+# A git command cut off mid-merge or mid-reset leaves its index lock behind, and every later git command fails on it.
+function Assert-CheckoutAt([string]$commit) {
+    $head = Invoke-GitIn $PowerLoomRoot @("rev-parse", "HEAD") | Select-Object -First 1
+    $lock = Get-GitLockPath
+
+    if ($head -ne $commit) {
+        throw "the checkout is still on $(Get-ShortCommit $head)"
+    }
+
+    if (Test-Path -LiteralPath $lock) {
+        throw "a git command left its lock behind ($lock)"
+    }
+}
+
+# --git-path answers relative to the checkout or absolute (a worktree, a separate git folder); both work on any git.
+function Get-GitLockPath {
+    $path = Invoke-GitIn $PowerLoomRoot @("rev-parse", "--git-path", "index.lock") | Select-Object -First 1
+
+    return [IO.Path]::GetFullPath($path, $PowerLoomRoot)
+}
+
+function Format-CheckoutProblem([string]$previous, [string]$reason) {
+    $short = Get-ShortCommit $previous
+
+    return "PowerLoom could not move its checkout back to ${short}: $reason. $(Get-CheckoutState) " +
+        "By hand, in ${PowerLoomRoot}: when no git command is running, delete a leftover .git index.lock; copy any skill " +
+        "edit git won't keep, then run 'git reset --keep $previous'. The next check then finishes going back."
+}
+
+function Get-CheckoutState {
+    try {
+        $head = Invoke-GitIn $PowerLoomRoot @("rev-parse", "--short", "HEAD") | Select-Object -First 1
+        $changed = @(Get-GitPaths $PowerLoomRoot @("diff", "--name-only", "--relative", "HEAD"))
+        $listed = if ($changed.Count -gt 0) { ": " + (($changed | Select-Object -First 5) -join ", ") } else { "" }
+
+        return "It is on $head with $($changed.Count) changed tracked file(s)$listed."
+    }
+    catch {
+        return "git can't read it: $($_.Exception.Message)."
+    }
+}
+
+function Start-Update([hashtable]$check) {
+    Assert-NoLocalChanges
+    Assert-NoSkillCollisions $check.latestCommit
+    Save-PendingUpdate $check
+    Merge-Release $check.latestCommit
+    Invoke-Build
+    Invoke-Recreate
+}
+
+# Nothing to undo when a check refused the update before it changed anything.
+function Stop-Update([hashtable]$check, [string]$reason, [string]$migrationWarning) {
+    if (-not (Read-PendingUpdate)) {
+        Send-Progress "failed" $reason
+
+        return
+    }
+
+    $problem = Undo-Update $check.currentCommit
+
+    if ($problem) {
+        Set-PendingField "failure" $reason
+        Send-Progress "failed" "$reason $problem"
+
+        return
+    }
+
+    Send-Progress "failed" "$reason$migrationWarning"
+}
+
+function Invoke-Update([hashtable]$check) {
+    $target = Get-ShortCommit $check.latestCommit
+    $migrationWarning = Format-MigrationWarning (Get-UnsafeMigrations $check.latestCommit)
+
+    Write-Host "Updating to $target."
+    Send-Report "/api/update/progress" @{ phase = "updating"; message = "Updating to $target ($(Format-Changes $check.commitsBehind))." } | Out-Null
+
+    try {
+        Start-Update $check
+    }
+    catch {
+        Stop-Update $check $_.Exception.Message $migrationWarning
+
+        return
+    }
+
+    Remove-PendingUpdate
+    Remove-SavedImages
+    Send-Progress "idle" "Updated to $target."
+    Send-ReportReliably "/api/update/check" (Get-CheckReport)
+}
+
+# Each update gets its own log in logs/ (git-ignored); a check alone writes none.
+function Invoke-LoggedUpdate([hashtable]$check) {
+    New-Item -ItemType Directory -Force $LogFolder | Out-Null
+    Start-Transcript -Path (Join-Path $LogFolder "update-$(Get-Date -Format 'yyyyMMdd-HHmmss').log") | Out-Null
+
+    try {
+        Invoke-Update $check
+    }
+    finally {
+        Stop-Transcript | Out-Null
+    }
+}
+
+function Test-UpdaterReady {
+    if ((Get-CheckoutBranch $PowerLoomRoot) -ne $Branch) {
+        Write-Host "This checkout is not on $Branch; nothing to check."
+
+        return $false
+    }
+
+    if (-not $UpdaterToken) {
+        Write-Warning "UPDATER_TOKEN is missing in .env: run scripts/Register-UpdateTask.ps1, then redeploy the API."
+
+        return $false
+    }
+
+    return $true
+}
+
+# An update cut off (a restart, a logoff, the task's time limit) is undone before anything else, while the dead
+# deployment's runner lease still keeps new jobs away. False while the updater that wrote the marker still runs, and
+# while going back needs a hand.
+function Resume-CutOffUpdate {
+    $pending = Read-PendingUpdate
+
+    if (-not $pending) {
+        return $true
+    }
+
+    if (Test-UpdateRunning $pending) {
+        Write-Host "An update is running (process $($pending.pid)); nothing to check."
+
+        return $false
+    }
+
+    $problem = Undo-Update $pending.previous
+
+    if ($problem) {
+        Send-Progress "failed" "$(Format-PendingUpdate $pending) $problem"
+
+        return $false
+    }
+
+    Send-Progress "failed" "$(Format-PendingUpdate $pending) PowerLoom went back to $(Get-ShortCommit $pending.previous). Try again."
+
+    return $true
+}
+
+# An update that failed earlier and whose going back a check finishes, or one that was cut off.
+function Format-PendingUpdate([hashtable]$pending) {
+    $target = Get-ShortCommit $pending.target
+
+    if ($pending.failure) {
+        return "The update to $target failed earlier ($($pending.failure))."
+    }
+
+    return "The update to $target was cut off before it finished (the PC restarted or the updater was stopped)."
+}
+
+# An updater still alive after the longest an update may take is hung (or its process id was reused): its update counts
+# as cut off.
+function Test-UpdateRunning([hashtable]$pending) {
+    $age = [TimeSpan]::FromTicks([DateTime]::UtcNow.Ticks - [long]$pending.written)
+
+    return $age -lt $MaxPendingAge -and (Test-ProcessAlive $pending.pid $pending.started)
+}
+
+# The live project, as deploy-web.ps1 targets it: compose calls see its project, files and image tag.
+function Invoke-OnLiveStack([scriptblock]$action) {
+    Invoke-WithComposeEnvironment @() "live" $action
+}
+
+# A deployment killed while it held the runner's lease (logoff, restart) would keep every job refused until the next one.
+function Clear-StaleLease {
+    try {
+        Invoke-OnLiveStack { Clear-StaleDeploymentLease }
+    }
+    catch {
+        Write-Warning $_.Exception.Message
+    }
+}
+
+# A rollback's runner lease must not outlive the checks that would finish it: when the updater can't go on (the checkout
+# left the release branch, the key is missing) it is released. The checkout itself is never moved back off the release
+# branch: that would reset someone else's branch.
+function Invoke-UpdateCheck {
+    if (-not (Test-UpdaterReady)) {
+        Clear-StaleLease
+
+        return
+    }
+
+    if (-not (Resume-CutOffUpdate)) {
+        return
+    }
+
+    Clear-StaleLease
+    $check = Get-CheckReport
+    $instruction = Send-Report "/api/update/check" $check
+
+    if ($instruction.update -and -not $check.problem) {
+        Invoke-LoggedUpdate $check
+    }
+}
+
+Set-Location $PowerLoomRoot
+$Api = Get-ApiUrl
+$UpdaterToken = Get-EnvLineValue (Get-Content -Raw $EnvFile) "UPDATER_TOKEN"
+Invoke-UpdateCheck

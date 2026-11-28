@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { ActivityBar, AppHeader, ConfirmHost, VaultSelect, VaultsDialog } from "@powerloom/ui";
+import { ActivityBar, AppHeader, ConfirmHost, UpdatePopup, VaultSelect, VaultsDialog } from "@powerloom/ui";
 import { freeVaultFolders, vaultsRootText } from "@powerloom/ui/server";
 import { openChatServerAction } from "@/app/chat/actions";
+import { requestUpdateAction } from "@/app/updateActions";
 import { addVaultServerAction, removeVaultServerAction } from "@/app/vaults/actions";
 import { NavLinks } from "@/components/NavLinks";
 import { chatLauncher } from "@/lib/chatLauncher";
@@ -37,6 +38,7 @@ import "./styles/agents.css";
 import "./styles/tools.css";
 import "@powerloom/ui/results.css";
 import "./styles/skills.css";
+import "@powerloom/ui/update-popup.css";
 
 export const metadata: Metadata = {
   title: "PowerLoom Management",
@@ -67,6 +69,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         />
         <main>{children}</main>
         <ConfirmHost />
+        <UpdatePopup requestUpdate={requestUpdateAction} />
       </body>
     </html>
   );

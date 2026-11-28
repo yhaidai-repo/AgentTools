@@ -1,0 +1,935 @@
+BeforeAll {
+    $scripts = Join-Path $PSScriptRoot '..'
+
+    # The scripts' functions only, without running the scripts; dot-sourced here so the tests see them.
+    function Get-ScriptFunctions([string]$Path) {
+        $ast = [Management.Automation.Language.Parser]::ParseFile($Path, [ref]$null, [ref]$null)
+
+        return $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $false) | ForEach-Object { [scriptblock]::Create($_.Extent.Text) }
+    }
+
+    . (Join-Path $scripts 'Deployment.Apps.ps1')
+    . (Join-Path $scripts 'Deployment.AppContainers.ps1')
+    . (Join-Path $scripts 'Deployment.Release.ps1')
+    . (Join-Path $scripts 'Deployment.ShippedSkills.ps1')
+    . (Join-Path $scripts 'Deployment.SkillEdits.ps1')
+    . (Join-Path $scripts 'Install.Updater.ps1')
+    . (Join-Path $scripts 'Deployment.Maintenance.ps1')
+    . (Join-Path $scripts 'Deployment.OptionServices.ps1')
+
+    foreach ($script in @('deploy-web.ps1', 'Update-PowerLoom.ps1', 'install.ps1', 'Register-UpdateTask.ps1')) {
+        foreach ($function in Get-ScriptFunctions (Join-Path $scripts $script)) {
+            . $function
+        }
+    }
+
+    $env:GIT_AUTHOR_NAME = 'test'; $env:GIT_AUTHOR_EMAIL = 'test@example.com'
+    $env:GIT_COMMITTER_NAME = 'test'; $env:GIT_COMMITTER_EMAIL = 'test@example.com'
+    # A skill folder named in another language: git quotes such names unless told not to.
+    $script:ForeignSkill = "skills/r$([char]0xE9)vision $([char]0xFC)ber/SKILL.md"
+    $script:MigrationPath = 'src/PowerLoom.Persistence/Migrations'
+
+    function Invoke-TestGit([string]$Root, [string[]]$Arguments) {
+        git -C $Root -c core.autocrlf=false @Arguments 2>&1 | Out-Null
+
+        if ($LASTEXITCODE -ne 0) {
+            throw "git $Arguments failed in $Root"
+        }
+    }
+
+    function Set-TestFile([string]$Root, [string]$Path, [string]$Text) {
+        $file = Join-Path $Root $Path
+
+        New-Item -ItemType Directory -Force (Split-Path -Parent $file) | Out-Null
+        [IO.File]::WriteAllText($file, $Text)
+    }
+
+    function Get-TestFile([string]$Root, [string]$Path) {
+        $file = Join-Path $Root $Path
+
+        if (-not (Test-Path -LiteralPath $file)) {
+            return $null
+        }
+
+        return [IO.File]::ReadAllText($file)
+    }
+
+    function Save-TestCommit([string]$Root, [string]$Message) {
+        Invoke-TestGit $Root @('add', '-A')
+        Invoke-TestGit $Root @('commit', '-qm', $Message)
+    }
+
+    function New-Migration([string]$Up, [string]$Down) {
+        return "public partial class M : Migration`n{`n    protected override void Up(MigrationBuilder migrationBuilder)`n    {`n        $Up`n    }`n`n    protected override void Down(MigrationBuilder migrationBuilder)`n    {`n        $Down`n    }`n}"
+    }
+
+    # origin (default branch main) with a release branch; an install on release; then a release that changes skill a, the
+    # foreign-named skill and app.txt, adds skill c and two migrations (one only adds, one drops a column). Returns the
+    # install's PowerLoom folder and the two commits.
+    function New-ReleaseRepos([string]$Folder) {
+        $origin = Join-Path $Folder 'origin.git'
+        $seed = Join-Path $Folder 'seed'
+        $installed = Join-Path $Folder 'installed'
+
+        New-Item -ItemType Directory -Force $Folder | Out-Null
+        Invoke-TestGit $Folder @('init', '-q', '--bare', '-b', 'main', $origin)
+        Invoke-TestGit $Folder @('clone', '-q', $origin, $seed)
+        Set-TestFile $seed 'PowerLoom/skills/a/SKILL.md' 'a shipped 1'
+        Set-TestFile $seed 'PowerLoom/skills/b/SKILL.md' 'b shipped 1'
+        Set-TestFile $seed "PowerLoom/$ForeignSkill" 'foreign shipped 1'
+        Set-TestFile $seed 'PowerLoom/app.txt' 'v1'
+        Save-TestCommit $seed 'first'
+        Invoke-TestGit $seed @('push', '-q', 'origin', 'main', 'main:release')
+        Invoke-TestGit $Folder @('clone', '-q', '-b', 'release', $origin, $installed)
+        $previous = (git -C $installed rev-parse HEAD)
+        Set-TestFile $seed 'PowerLoom/skills/a/SKILL.md' 'a shipped 2'
+        Set-TestFile $seed 'PowerLoom/skills/c/SKILL.md' 'c shipped'
+        Set-TestFile $seed "PowerLoom/$ForeignSkill" 'foreign shipped 2'
+        Set-TestFile $seed 'PowerLoom/app.txt' 'v2'
+        Set-TestFile $seed "PowerLoom/$MigrationPath/20270101000000_AddNotes.cs" (New-Migration 'migrationBuilder.CreateTable(name: "note");' 'migrationBuilder.DropTable(name: "note");')
+        Set-TestFile $seed "PowerLoom/$MigrationPath/20270102000000_DropTitle.cs" (New-Migration 'migrationBuilder.DropColumn(name: "title", table: "pbi");' 'migrationBuilder.AddColumn<string>(name: "title", table: "pbi");')
+        Save-TestCommit $seed 'second'
+        Invoke-TestGit $seed @('push', '-q', 'origin', 'HEAD:release')
+
+        return @{ Root = Join-Path $installed 'PowerLoom'; Previous = $previous; Latest = (git -C $seed rev-parse HEAD) }
+    }
+
+    function New-DeadProcessRecord([hashtable]$Values) {
+        return ($Values + @{ pid = 999999; started = 1 }) | ConvertTo-Json
+    }
+}
+
+Describe 'Waiting for agent runs before recreating' {
+    BeforeEach {
+        $script:WithApi = $true; $script:WithRunner = $true; $script:Force = $false
+        $script:WaitForRuns = $true; $script:WaitMinutes = 5; $IdlePollSeconds = 0
+        $script:BuildOnly = $false; $script:SkipBuild = $false; $script:RollbackOnFailure = $false
+        $DeploymentLeaseFile = Join-Path $TestDrive 'deployment-lease.json'
+        Remove-Item -LiteralPath $DeploymentLeaseFile -ErrorAction SilentlyContinue
+        $script:events = [Collections.Generic.List[string]]::new()
+        $script:busyPolls = 2
+        $script:openSessions = 0
+        Mock Invoke-WithShippedSkills { param($Action) & $Action }
+        Mock Invoke-Compose { param($arguments) $script:events.Add(($arguments -join ' ')) }
+        Mock Show-RunningRuns {}
+        Mock Get-ServicesWithoutContainer { @() }
+        Mock Get-OpenOptionSessions { if ($script:openSessions -gt 0) { $script:openSessions--; return @('sandbox chat-1, until later') }; return @() }
+        Mock Get-InstalledAppServices { @('web', 'flow', 'config', 'mcp') }
+        Mock Get-InstalledOptionServices { @() }
+        Mock Get-EnabledOptionValues { @() }
+        Mock Remove-UninstalledAppContainers {}
+        Mock Test-RunnerHasServiceToken { $true }
+        Mock Show-OpenOptionSessions {}
+        Mock Build-OptionImages { $script:events.Add('build options') }
+        Mock Restart-OptionServices { $script:events.Add('restart options') }
+        Mock Write-Host {}
+        Mock Get-RunningRuns { if ($script:busyPolls -gt 0) { $script:busyPolls--; return @('7 design') }; return @() }
+        Mock Invoke-RunnerMaintenance { param($Method, $Owner) $script:events.Add($Method); @{ status = 200; body = @{ owner = $Owner; running = $null } } }
+    }
+    It 'polls until the runs have finished, then recreates and releases the lease' {
+        Invoke-Deployment
+
+        # The lease, then a renewal per poll: two busy, one idle.
+        @($events | Where-Object { $_ -eq 'PUT' }).Count | Should -Be 4
+        $events | Should -Contain 'up -d --no-deps --wait agent-runner'
+        $events[-1] | Should -Be 'DELETE'
+    }
+    It 'also waits for open chat sandboxes and browser sessions' {
+        $script:busyPolls = 0; $script:openSessions = 2
+
+        Invoke-Deployment
+
+        @($events | Where-Object { $_ -eq 'PUT' }).Count | Should -Be 4
+        $events | Should -Contain 'restart options'
+    }
+    It 'gives up after the wait without recreating anything' {
+        $script:WaitMinutes = 0; $script:busyPolls = 100
+
+        { Invoke-Deployment } | Should -Throw '*still open after 0 minutes*'
+        @($events | Where-Object { $_ -like 'up *' }).Count | Should -Be 0
+        $events[-1] | Should -Be 'DELETE'
+    }
+}
+
+Describe 'The runner lease file' {
+    BeforeEach {
+        $script:WithApi = $true; $script:WithRunner = $true; $script:Force = $false; $script:WaitForRuns = $false
+        $script:BuildOnly = $false; $script:SkipBuild = $false; $script:RollbackOnFailure = $false
+        $DeploymentLeaseFile = Join-Path $TestDrive 'deployment-lease.json'
+        Remove-Item -LiteralPath $DeploymentLeaseFile -ErrorAction SilentlyContinue
+        $script:calls = [Collections.Generic.List[string]]::new()
+        $script:events = [Collections.Generic.List[string]]::new()
+        Mock Invoke-WithShippedSkills { param($Action) & $Action }
+        Mock Invoke-Compose {}
+        Mock Show-RunningRuns {}
+        Mock Get-RunningRuns { @() }
+        Mock Get-ServicesWithoutContainer { @() }
+        Mock Get-OpenOptionSessions { @() }
+        Mock Get-InstalledAppServices { @('web', 'flow', 'config', 'mcp') }
+        Mock Get-InstalledOptionServices { @() }
+        Mock Get-EnabledOptionValues { @() }
+        Mock Remove-UninstalledAppContainers {}
+        Mock Test-RunnerHasServiceToken { $true }
+        Mock Show-OpenOptionSessions {}
+        Mock Build-OptionImages { $script:events.Add('build options') }
+        Mock Restart-OptionServices { $script:events.Add('restart options') }
+        Mock Write-Host {}
+        Mock Invoke-RunnerMaintenance { param($Method, $Owner) $script:calls.Add("$Method $Owner"); @{ status = 200; body = @{ owner = $Owner; running = $null } } }
+    }
+    It 'of a killed deployment is released before the next deployment takes its own' {
+        Set-Content $DeploymentLeaseFile (New-DeadProcessRecord @{ owner = 'dead-owner' })
+
+        Invoke-Deployment -WarningAction SilentlyContinue
+
+        $calls[0] | Should -Be 'DELETE dead-owner'
+        $calls[1] | Should -BeLike 'PUT *'
+        Test-Path $DeploymentLeaseFile | Should -BeFalse
+    }
+    It 'of a deployment that still runs makes this one refuse without touching the runner' {
+        $started = (Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks
+        @{ owner = 'live-owner'; pid = $PID; started = $started } | ConvertTo-Json | Set-Content $DeploymentLeaseFile
+
+        { Invoke-Deployment } | Should -Throw "*holds the runner's lease: process $PID*close that window*"
+
+        @($calls | Where-Object { $_ -like 'PUT *' }).Count | Should -Be 0
+        (Get-Content -Raw $DeploymentLeaseFile | ConvertFrom-Json).owner | Should -Be 'live-owner'
+    }
+    It 'is written only once the lease is held' {
+        Mock Invoke-RunnerMaintenance { param($Method, $Owner) $script:calls.Add("$Method $Owner"); @{ status = 409; body = @{} } }
+
+        { Invoke-Deployment } | Should -Throw '*maintenance was not acquired*'
+
+        Test-Path $DeploymentLeaseFile | Should -BeFalse
+    }
+    It 'stays recorded when its release fails, for the next deployment' {
+        Mock Invoke-RunnerMaintenance { param($Method, $Owner) if ($Method -eq 'DELETE') { throw 'runner gone' }; @{ status = 200; body = @{ owner = $Owner } } }
+
+        { Invoke-Deployment } | Should -Throw '*runner gone*'
+
+        (Get-Content -Raw $DeploymentLeaseFile | ConvertFrom-Json).pid | Should -Be $PID
+    }
+    It 'is dropped without claiming a release when another owner holds the lease' {
+        Set-Content $DeploymentLeaseFile (New-DeadProcessRecord @{ owner = 'dead-owner' })
+        Mock Invoke-RunnerMaintenance { @{ status = 409; body = @{} } }
+
+        $warnings = Clear-StaleDeploymentLease 3>&1
+
+        @($warnings | Where-Object { "$_" -like '*released*' }).Count | Should -Be 0
+        Test-Path $DeploymentLeaseFile | Should -BeFalse
+    }
+    It 'treats a process whose start time can''t be read as another one' {
+        $denied = [pscustomobject]@{} | Add-Member -PassThru ScriptProperty StartTime { throw [ComponentModel.Win32Exception]::new(5) }
+        Mock Get-Process { $denied }
+
+        Test-ProcessAlive 4 1 | Should -BeFalse
+    }
+}
+
+Describe 'Going back to the previous images' {
+    BeforeEach {
+        $script:WithApi = $true; $script:WithRunner = $true; $script:Force = $false; $script:WaitForRuns = $false
+        $script:BuildOnly = $false; $script:SkipBuild = $false; $script:RollbackOnFailure = $true
+        $DeploymentLeaseFile = Join-Path $TestDrive 'deployment-lease.json'
+        Remove-Item -LiteralPath $DeploymentLeaseFile -ErrorAction SilentlyContinue
+        $PreviousImagesFile = Join-Path $TestDrive 'previous-images.json'
+        Remove-Item -LiteralPath $PreviousImagesFile -ErrorAction SilentlyContinue
+        $script:events = [Collections.Generic.List[string]]::new()
+        $script:failures = @{}
+        Mock Invoke-WithShippedSkills { param($Action) $script:events.Add('shipped skills from git'); & $Action }
+        Mock Invoke-Compose { param($arguments) $line = $arguments -join ' '; $script:events.Add($line); if ($script:failures[$line]) { $script:failures.Remove($line); throw "$line failed" } }
+        Mock Show-RunningRuns {}
+        Mock Get-RunningRuns { @() }
+        Mock Get-ServicesWithoutContainer { @() }
+        Mock Get-OpenOptionSessions { @() }
+        Mock Get-InstalledAppServices { @('web', 'flow', 'config', 'mcp') }
+        Mock Get-InstalledOptionServices { @() }
+        Mock Get-EnabledOptionValues { @() }
+        Mock Remove-UninstalledAppContainers {}
+        Mock Test-RunnerHasServiceToken { $true }
+        Mock Show-OpenOptionSessions {}
+        Mock Build-OptionImages { $script:events.Add('build options') }
+        Mock Restart-OptionServices { $script:events.Add('restart options') }
+        Mock Write-Host {}
+        Mock Invoke-RunnerMaintenance { param($Method, $Owner) $script:events.Add($Method); @{ status = 200; body = @{ owner = $Owner; running = $null } } }
+    }
+    It 'keeps the running images before building and restores them when a build fails' {
+        Mock Save-RunningImages { $script:events.Add('save images') }
+        Mock Restore-SavedImages { $script:events.Add('restore images'); $true }
+        $script:failures['build agent-runner'] = $true
+
+        { Invoke-Deployment } | Should -Throw '*build agent-runner failed*'
+
+        $events[0] | Should -Be 'save images'
+        $events[-1] | Should -Be 'restore images'
+        $events | Should -Not -Contain 'PUT'
+    }
+    It 'recreates what it had recreated on the previous images, inside the lease' {
+        Mock Restore-SavedImages { $script:events.Add('restore images'); $true }
+        Mock Save-RunningImages {}
+        $script:failures['up -d --no-deps --wait agent-runner'] = $true
+
+        { Invoke-Deployment -WarningAction SilentlyContinue } | Should -Throw '*agent-runner failed*'
+
+        $restore = $events.IndexOf('restore images')
+        $restore | Should -BeGreaterThan $events.IndexOf('up -d --no-deps --wait agent-runner')
+        $events[$restore + 1] | Should -Be 'up -d --no-deps --wait powerloom web flow config mcp agent-runner'
+        $events[-1] | Should -Be 'DELETE'
+    }
+    It 'builds the API with the skills from git, only with -BuildOnly, and recreates only with -SkipBuild' {
+        Mock Save-RunningImages { $script:events.Add('save images') }
+        $script:BuildOnly = $true
+        Invoke-Deployment
+        $built = @($events)
+
+        $events.Clear(); $script:BuildOnly = $false; $script:SkipBuild = $true; $script:RollbackOnFailure = $false
+        Invoke-Deployment
+
+        $built | Should -Be @('save images', 'shipped skills from git', 'build powerloom', 'build agent-runner', 'build options')
+        @($events | Where-Object { $_ -like 'build *' }).Count | Should -Be 0
+        $events | Should -Contain 'up -d --no-deps --wait powerloom'
+    }
+    It 'saves and restores only the services that had a container' {
+        $script:tags = [Collections.Generic.List[string]]::new()
+        Mock Get-RunningImage { param($Service) if ($Service -eq 'powerloom') { @{ Service = 'powerloom'; Name = 'powerloom-powerloom'; Id = 'sha256:old-api' } } }
+        Mock Invoke-Docker { param($Arguments) $script:tags.Add(($Arguments -join ' ')) }
+        Mock Get-ImageId { 'sha256:new' }
+
+        Save-RunningImages -WarningAction SilentlyContinue
+        $moved = Restore-SavedImages
+
+        $moved | Should -BeTrue
+        $tags | Should -Be @('image tag sha256:old-api powerloom-powerloom:previous', 'image tag sha256:old-api powerloom-powerloom')
+    }
+    It 'asks compose to match the old configuration even when no image moved' {
+        Mock Restore-SavedImages { $false }
+
+        Restore-PreviousDeployment
+
+        $events | Should -Contain 'up -d --no-deps --wait powerloom web flow config mcp agent-runner'
+    }
+    It 'recreates the deployment''s services when an image went back' {
+        Mock Restore-SavedImages { $true }
+        Set-Content $PreviousImagesFile '[]'
+
+        Restore-PreviousDeployment
+
+        $events | Should -Contain 'up -d --no-deps --wait powerloom web flow config mcp agent-runner'
+        Test-Path $PreviousImagesFile | Should -BeFalse
+    }
+    It 'keeps the images of the option services built from their own Dockerfile too' {
+        Mock Get-EnabledOptionValues { param($Property) if ($Property -eq 'Build') { @('browser') } }
+
+        Get-RollbackServices | Should -Be @('powerloom', 'agent-runner', 'browser')
+    }
+    It 'goes back at once when the runner''s job runs on the image it had' {
+        Mock Restore-SavedImages { $true }
+        Mock Get-RunningImage { @{ Service = 'agent-runner'; Name = 'powerloom-app'; Id = 'sha256:old' } }
+        Mock Invoke-RunnerMaintenance { param($Method, $Owner) $script:events.Add($Method); @{ status = 200; body = @{ owner = $Owner; running = 'AT-1' } } }
+        Set-Content $PreviousImagesFile '[{"Service":"agent-runner","Name":"powerloom-app","Id":"sha256:old"}]'
+
+        $busy = @(Restore-PreviousDeploymentSafely)
+
+        $busy.Count | Should -Be 0
+        $events | Should -Contain 'up -d --no-deps --wait powerloom web flow config mcp agent-runner'
+        $events[-1] | Should -Be 'DELETE'
+        Test-Path $DeploymentLeaseFile | Should -BeFalse
+    }
+    It 'lets a changed runner finish its job under a kept, recorded lease, with the services the runs need' {
+        Mock Restore-SavedImages { $true }
+        Mock Get-RunningImage { @{ Service = 'agent-runner'; Name = 'powerloom-app'; Id = 'sha256:new' } }
+        Mock Invoke-RunnerMaintenance { param($Method, $Owner) $script:events.Add($Method); @{ status = 200; body = @{ owner = $Owner; running = 'AT-1' } } }
+        Set-Content $PreviousImagesFile '[{"Service":"agent-runner","Name":"powerloom-app","Id":"sha256:old"}]'
+
+        $busy = Restore-PreviousDeploymentSafely
+
+        $busy | Should -Be (Get-RunServices)
+        $events | Should -Contain 'up -d --no-deps --wait web flow config mcp'
+        $events | Should -Not -Contain 'DELETE'
+        (Get-Content -Raw $DeploymentLeaseFile | ConvertFrom-Json).pid | Should -Be $PID
+        Test-Path $PreviousImagesFile | Should -BeTrue
+    }
+    It 'stops waiting for a changed runner when told to: the runner stays as it is and its lease is released' {
+        Mock Restore-SavedImages { $true }
+        Mock Get-RunningImage { @{ Service = 'agent-runner'; Name = 'powerloom-app'; Id = 'sha256:new' } }
+        Mock Invoke-RunnerMaintenance { param($Method, $Owner) $script:events.Add($Method); @{ status = 200; body = @{ owner = $Owner; running = 'AT-1' } } }
+        Set-Content $PreviousImagesFile '[{"Service":"agent-runner","Name":"powerloom-app","Id":"sha256:old"}]'
+
+        $busy = Restore-PreviousDeploymentSafely -StopWaiting
+
+        $busy | Should -Be (Get-RunServices)
+        $events | Should -Contain 'up -d --no-deps --wait web flow config mcp'
+        $events[-1] | Should -Be 'DELETE'
+        Test-Path $DeploymentLeaseFile | Should -BeFalse
+        Test-Path $PreviousImagesFile | Should -BeTrue
+    }
+    It 'takes over the lease a rollback or deployment that has ended left behind' {
+        Mock Restore-SavedImages { $false }
+        Mock Invoke-RunnerMaintenance { param($Method, $Owner) $script:events.Add("$Method $Owner"); @{ status = 200; body = @{ owner = $Owner; running = $null } } }
+        Set-Content $DeploymentLeaseFile (New-DeadProcessRecord @{ owner = 'kept-owner' })
+
+        Restore-PreviousDeploymentSafely | Out-Null
+
+        $events | Should -Contain 'PUT kept-owner'
+        $events | Should -Contain 'DELETE kept-owner'
+        Test-Path $DeploymentLeaseFile | Should -BeFalse
+    }
+    It 'only warns when its lease can''t be released, keeping its result' {
+        Mock Restore-SavedImages { $true }
+        Mock Invoke-RunnerMaintenance { param($Method, $Owner) if ($Method -eq 'DELETE') { throw 'runner restarting' }; @{ status = 200; body = @{ owner = $Owner; running = $null } } }
+
+        $warnings = @(Restore-PreviousDeploymentSafely 3>&1 | Where-Object { $_ -is [Management.Automation.WarningRecord] })
+
+        "$warnings" | Should -BeLike '*not released*runner restarting*'
+        Test-Path $DeploymentLeaseFile | Should -BeTrue
+    }
+    It 'asks the runner for its job when another owner holds the lease' {
+        Mock Restore-SavedImages { $true }
+        Mock Get-RunnerJob { 'AT-2' }
+        Mock Get-RunningImage { @{ Service = 'agent-runner'; Name = 'powerloom-app'; Id = 'sha256:new' } }
+        Mock Invoke-RunnerMaintenance { param($Method, $Owner) $script:events.Add($Method); @{ status = 409; body = @{} } }
+        Set-Content $PreviousImagesFile '[{"Service":"agent-runner","Name":"powerloom-app","Id":"sha256:old"}]'
+
+        $busy = Restore-PreviousDeploymentSafely
+
+        $busy | Should -Be (Get-RunServices)
+        $events | Should -Contain 'up -d --no-deps --wait web flow config mcp'
+        $events | Should -Not -Contain 'DELETE'
+    }
+    It 'goes back when the runner can''t be asked at all' {
+        Mock Restore-SavedImages { $true }
+        Mock Get-RunnerJob { $null }
+        Mock Invoke-RunnerMaintenance { throw 'runner down' }
+
+        Restore-PreviousDeploymentSafely -WarningAction SilentlyContinue | Out-Null
+
+        $events | Should -Contain 'up -d --no-deps --wait powerloom web flow config mcp agent-runner'
+    }
+    It 'names the previous image after the running image without its tag' -ForEach @(
+        @{ Image = 'powerloom-app'; Previous = 'powerloom-app:previous' },
+        @{ Image = 'powerloom-app:live'; Previous = 'powerloom-app:previous' },
+        @{ Image = 'registry:5000/team/api:1.2'; Previous = 'registry:5000/team/api:previous' }
+    ) {
+        Get-PreviousTag $Image | Should -Be $Previous
+    }
+}
+
+Describe 'Building with the skills from git' {
+    It 'puts back a SHIPPED_SKILLS_CONTEXT the caller had set' {
+        $exported = Join-Path $TestDrive 'exported'
+        New-Item -ItemType Directory -Force $exported | Out-Null
+        Mock Export-ShippedSkills { $exported }
+        $env:SHIPPED_SKILLS_CONTEXT = 'C:/callers/skills'
+
+        try {
+            $inside = Invoke-WithShippedSkills { $env:SHIPPED_SKILLS_CONTEXT }
+            $after = $env:SHIPPED_SKILLS_CONTEXT
+        }
+        finally {
+            Remove-Item Env:SHIPPED_SKILLS_CONTEXT -ErrorAction SilentlyContinue
+        }
+
+        $inside | Should -Be $exported
+        $after | Should -Be 'C:/callers/skills'
+    }
+    It 'falls back to the skills folder in an install without git' {
+        $script:PowerLoomRoot = Join-Path $TestDrive 'no-git'
+        New-Item -ItemType Directory -Force $PowerLoomRoot | Out-Null
+        Mock Invoke-WithShippedSkills {}
+        Mock docker {}
+
+        Invoke-StackBuild -WarningAction SilentlyContinue
+
+        Test-GitCheckout $PowerLoomRoot | Should -BeFalse
+        Should -Invoke Invoke-WithShippedSkills -Times 0
+        Should -Invoke docker -Times 1 -ParameterFilter { ($args -join ' ') -eq 'compose up -d --build' }
+    }
+}
+
+Describe 'The skills an image ships' {
+    It 'come from the commit in git: no edit, no new skill and every file name as it is' {
+        $repos = New-ReleaseRepos (Join-Path $TestDrive 'export')
+        Set-TestFile $repos.Root 'skills/a/SKILL.md' 'a edited'
+        Set-TestFile $repos.Root 'skills/new/SKILL.md' 'made on the Skills page'
+
+        $folder = Export-ShippedSkills $repos.Root
+
+        try {
+            Get-TestFile $folder 'a/SKILL.md' | Should -Be 'a shipped 1'
+            Get-TestFile $folder ($ForeignSkill -replace '^skills/', '') | Should -Be 'foreign shipped 1'
+            Test-Path (Join-Path $folder 'new') | Should -BeFalse
+            Get-Content -Raw (Join-Path $folder '.shipped-from-git') | Should -BeLike "$(git -C $repos.Root rev-parse HEAD)*"
+        }
+        finally {
+            Remove-Item -Recurse -Force $folder
+        }
+    }
+    It 'leave nothing behind when git can''t export them' {
+        $repos = New-ReleaseRepos (Join-Path $TestDrive 'export-fails')
+        Invoke-TestGit (Split-Path -Parent $repos.Root) @('rm', '-rq', 'PowerLoom/skills')
+        Invoke-TestGit (Split-Path -Parent $repos.Root) @('commit', '-qm', 'no skills')
+        $before = @(Get-ChildItem ([IO.Path]::GetTempPath()) -Filter 'powerloom-shipped-skills-*').Count
+
+        { Export-ShippedSkills $repos.Root } | Should -Throw '*git archive*'
+
+        @(Get-ChildItem ([IO.Path]::GetTempPath()) -Filter 'powerloom-shipped-skills-*').Count | Should -Be $before
+    }
+}
+
+Describe 'Updating a release checkout' {
+    BeforeEach {
+        $repos = New-ReleaseRepos (Join-Path $TestDrive ([guid]::NewGuid().ToString('N')))
+        $script:PowerLoomRoot = $repos.Root
+        $script:Branch = 'release'; $script:MaxChanges = 20; $script:VerifySignatures = $false
+        $script:LogFolder = Join-Path $repos.Root 'logs'
+        $script:PendingFile = Join-Path $LogFolder 'update-pending.json'
+        $script:MaxPendingAge = New-TimeSpan -Hours 7
+        $script:WaitMinutes = 240
+        $PreviousImagesFile = Join-Path $LogFolder 'previous-images.json'
+        $script:ReportAttempts = 3; $script:ReportRetrySeconds = 0; $script:UpdaterToken = 'token'
+        $script:reports = [Collections.Generic.List[string]]::new()
+        Mock Send-Report { param($path, $body) $script:reports.Add("$path $($body.phase) $($body.message)") }
+        Mock Invoke-Build {}
+        Mock Invoke-Recreate {}
+        Mock Restore-PreviousDeploymentSafely { $script:reports.Add('images restored') }
+        Mock Write-Host {}
+    }
+    It 'keeps the Skills page''s edits the release doesn''t touch, without moving them' {
+        Set-TestFile $repos.Root 'skills/b/SKILL.md' 'b edited'
+        Set-TestFile $repos.Root 'skills/new/SKILL.md' 'made on the Skills page'
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Latest
+        Get-TestFile $PowerLoomRoot 'skills/a/SKILL.md' | Should -Be 'a shipped 2'
+        Get-TestFile $PowerLoomRoot 'skills/b/SKILL.md' | Should -Be 'b edited'
+        Get-TestFile $PowerLoomRoot 'skills/new/SKILL.md' | Should -Be 'made on the Skills page'
+        $reports | Should -Contain "/api/update/progress idle Updated to $($repos.Latest.Substring(0, 7))."
+        Test-Path $PendingFile | Should -BeFalse
+    }
+    It 'stops with nothing changed when an edit collides with the release' -ForEach @(
+        @{ Case = 'edited'; Path = 'skills/a/SKILL.md' },
+        @{ Case = 'deleted'; Path = 'skills/a/SKILL.md' },
+        @{ Case = 'new where the release adds one'; Path = 'skills/c/SKILL.md' }
+    ) {
+        if ($Case -eq 'deleted') {
+            Remove-Item (Join-Path $repos.Root $Path)
+        }
+        else {
+            Set-TestFile $repos.Root $Path 'edited here'
+        }
+
+        $before = Get-TestFile $repos.Root $Path
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Previous
+        Get-TestFile $PowerLoomRoot $Path | Should -Be $before
+        Get-TestFile $PowerLoomRoot 'app.txt' | Should -Be 'v1'
+        Should -Invoke Invoke-Build -Times 0
+        Should -Invoke Restore-PreviousDeploymentSafely -Times 0
+        $reports[-1] | Should -BeLike "*failed*stopped before changing anything*$($Path -replace '^skills/', '')*"
+        Test-Path $PendingFile | Should -BeFalse
+    }
+    It 'names a colliding skill file in another language as it is' {
+        Set-TestFile $repos.Root $ForeignSkill 'edited here'
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        $reports[-1].Contains(($ForeignSkill -replace '^skills/', '')) | Should -BeTrue
+        Get-TestFile $PowerLoomRoot $ForeignSkill | Should -Be 'edited here'
+    }
+    It 'counts an edit of a file the release renames as a collision' {
+        $seed = Join-Path (Split-Path -Parent (Split-Path -Parent $repos.Root)) 'seed'
+        Invoke-TestGit $seed @('mv', 'PowerLoom/skills/b/SKILL.md', 'PowerLoom/skills/b2.md')
+        Invoke-TestGit $seed @('commit', '-qm', 'rename b')
+        Invoke-TestGit $seed @('push', '-q', 'origin', 'HEAD:release')
+        Set-TestFile $repos.Root 'skills/b/SKILL.md' 'b edited'
+        $check = Get-ReleaseCheck
+
+        Get-SkillCollisions $PowerLoomRoot $check.latestCommit | Should -Contain 'skills/b/SKILL.md'
+    }
+    It 'keeps the marker and says what to do when the checkout can''t go back' {
+        $check = Get-ReleaseCheck
+        Set-Content -LiteralPath (New-Item -ItemType File -Force $PendingFile) (New-DeadProcessRecord @{ previous = $check.currentCommit; target = $check.latestCommit; written = [DateTime]::UtcNow.Ticks })
+        Merge-Release $check.latestCommit
+        Set-TestFile $repos.Root 'skills/a/SKILL.md' 'edited during the wait'
+
+        $goOn = Resume-CutOffUpdate
+
+        $goOn | Should -BeFalse
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Latest
+        Get-TestFile $PowerLoomRoot 'skills/a/SKILL.md' | Should -Be 'edited during the wait'
+        Should -Invoke Restore-PreviousDeploymentSafely -Times 0
+        $reports[-1] | Should -BeLike "*could not move its checkout back*skills/a/SKILL.md*git reset --keep $($check.currentCommit)*"
+        Test-Path $PendingFile | Should -BeTrue
+    }
+    It 'keeps the marker when a git command left its lock behind' {
+        $check = Get-ReleaseCheck
+        Set-Content -LiteralPath (New-Item -ItemType File -Force $PendingFile) (New-DeadProcessRecord @{ previous = $check.currentCommit; target = $check.latestCommit; written = [DateTime]::UtcNow.Ticks })
+        $lock = Join-Path $PowerLoomRoot (git -C $PowerLoomRoot rev-parse --git-path index.lock)
+        Set-Content -LiteralPath $lock ''
+
+        try {
+            Resume-CutOffUpdate | Should -BeFalse
+        }
+        finally {
+            Remove-Item -LiteralPath $lock
+        }
+
+        $reports[-1] | Should -BeLike '*left its lock behind*'
+        Test-Path $PendingFile | Should -BeTrue
+    }
+    It 'counts an updater alive past the longest update as cut off' {
+        $started = (Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks
+        $written = [DateTime]::UtcNow.AddHours(-8).Ticks
+        Set-Content -LiteralPath (New-Item -ItemType File -Force $PendingFile) (@{ previous = $repos.Previous; target = $repos.Latest; pid = $PID; started = $started; written = $written } | ConvertTo-Json)
+
+        Resume-CutOffUpdate | Should -BeTrue
+
+        $reports[-1] | Should -BeLike '*was cut off*Try again.'
+        Test-Path $PendingFile | Should -BeFalse
+    }
+    It 'moves the checkout back, restores the images and keeps the edits when the recreation fails' {
+        Set-TestFile $repos.Root 'skills/b/SKILL.md' 'b edited'
+        Mock Invoke-Recreate { throw 'up powerloom failed' }
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Previous
+        Get-TestFile $PowerLoomRoot 'app.txt' | Should -Be 'v1'
+        Get-TestFile $PowerLoomRoot 'skills/b/SKILL.md' | Should -Be 'b edited'
+        $reports | Should -Contain 'images restored'
+        $reports[-1] | Should -BeLike '/api/update/progress failed up powerloom failed*DropTitle*backup*'
+        Test-Path $PendingFile | Should -BeFalse
+    }
+    It 'undoes an update that was cut off, at the next check, and says so' {
+        $check = Get-ReleaseCheck
+        Set-Content -LiteralPath (New-Item -ItemType File -Force $PendingFile) (New-DeadProcessRecord @{ previous = $check.currentCommit; target = $check.latestCommit; written = [DateTime]::UtcNow.Ticks })
+        Merge-Release $check.latestCommit
+
+        $goOn = Resume-CutOffUpdate
+
+        $goOn | Should -BeTrue
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Previous
+        $reports | Should -Contain 'images restored'
+        $reports[-1] | Should -BeLike '*failed*was cut off*Try again.'
+        Test-Path $PendingFile | Should -BeFalse
+    }
+    It 'keeps the marker and says what to do when the images can''t go back' {
+        $check = Get-ReleaseCheck
+        Set-Content -LiteralPath (New-Item -ItemType File -Force $PendingFile) (New-DeadProcessRecord @{ previous = $check.currentCommit; target = $check.latestCommit; written = [DateTime]::UtcNow.Ticks })
+        Merge-Release $check.latestCommit
+        Mock Restore-PreviousDeploymentSafely { throw 'docker compose up -d --no-deps --wait powerloom failed.' }
+
+        Resume-CutOffUpdate | Should -BeFalse
+
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Previous
+        $reports[-1] | Should -BeLike '*could not put the previous images back*powerloom failed*docker compose up -d --no-deps --wait*'
+        $reports[-1] | Should -Not -BeLike '*went back to*Try again.'
+        Test-Path $PendingFile | Should -BeTrue
+    }
+    It 'finishes going back from a failed update once the runner''s job has ended' {
+        Set-TestFile $repos.Root 'skills/b/SKILL.md' 'b edited'
+        Mock Invoke-Recreate { throw 'up agent-runner failed' }
+        Mock Restore-PreviousDeploymentSafely { @('agent-runner') }
+
+        Invoke-Update (Get-ReleaseCheck)
+        $first = $reports[-1]
+        $pending = Get-Content -Raw $PendingFile | ConvertFrom-Json -AsHashtable
+        $pending.pid = 999999
+        Set-Content -LiteralPath $PendingFile ($pending | ConvertTo-Json)
+        Mock Restore-PreviousDeploymentSafely {}
+        $goOn = Resume-CutOffUpdate
+
+        $first | Should -BeLike '*up agent-runner failed*except agent-runner, which wait while the agent-runner finishes its job*'
+        $goOn | Should -BeTrue
+        $reports[-1] | Should -BeLike '*failed earlier (up agent-runner failed)*went back to*Try again.'
+        Test-Path $PendingFile | Should -BeFalse
+    }
+    It 'records once since when it waits for the runner''s job' {
+        Set-Content -LiteralPath (New-Item -ItemType File -Force $PendingFile) (New-DeadProcessRecord @{ previous = $repos.Previous; target = $repos.Latest; written = [DateTime]::UtcNow.Ticks })
+        Mock Restore-PreviousDeploymentSafely { @('powerloom', 'agent-runner') }
+
+        Resume-CutOffUpdate | Should -BeFalse
+        $first = (Get-Content -Raw $PendingFile | ConvertFrom-Json).runnerWaitSince
+        Resume-CutOffUpdate | Should -BeFalse
+
+        $first | Should -Not -BeNullOrEmpty
+        (Get-Content -Raw $PendingFile | ConvertFrom-Json).runnerWaitSince | Should -Be $first
+        $reports[-1] | Should -BeLike '*wait while the agent-runner finishes its job*'
+    }
+    It 'stops waiting for the runner after -WaitMinutes and says what to do by hand' {
+        $since = [DateTime]::UtcNow.AddHours(-5).Ticks
+        Set-Content -LiteralPath (New-Item -ItemType File -Force $PendingFile) (New-DeadProcessRecord @{ previous = $repos.Previous; target = $repos.Latest; written = [DateTime]::UtcNow.Ticks; runnerWaitSince = $since })
+        Mock Restore-PreviousDeploymentSafely { param([switch]$StopWaiting) $script:stopWaiting = [bool]$StopWaiting; @('powerloom', 'agent-runner') }
+
+        Resume-CutOffUpdate | Should -BeFalse
+
+        $stopWaiting | Should -BeTrue
+        $reports[-1] | Should -BeLike '*needs a hand*over 240 minutes*docker compose up -d --no-deps --wait powerloom agent-runner*'
+        Test-Path $PendingFile | Should -BeTrue
+    }
+    It 'only releases a rollback''s lease when the checkout left the release branch or the key is missing' -ForEach @(@{ Case = 'branch' }, @{ Case = 'key' }) {
+        Mock Clear-StaleLease {}
+        Mock Resume-CutOffUpdate { $true }
+
+        if ($Case -eq 'branch') {
+            Mock Get-CheckoutBranch { 'feature/x' }
+        }
+        else {
+            $script:UpdaterToken = ''
+        }
+
+        Invoke-UpdateCheck -WarningAction SilentlyContinue
+
+        Should -Invoke Clear-StaleLease -Times 1 -Exactly
+        Should -Invoke Resume-CutOffUpdate -Times 0
+        Should -Invoke Send-Report -Times 0
+    }
+    It 'leaves an update alone while the updater that started it still runs' {
+        $started = (Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks
+        Set-Content -LiteralPath (New-Item -ItemType File -Force $PendingFile) (@{ previous = $repos.Previous; target = $repos.Latest; pid = $PID; started = $started; written = [DateTime]::UtcNow.Ticks } | ConvertTo-Json)
+
+        Resume-CutOffUpdate | Should -BeFalse
+
+        Should -Invoke Restore-PreviousDeploymentSafely -Times 0
+        Test-Path $PendingFile | Should -BeTrue
+    }
+    It 'tries the failure report again while the API comes back, and never throws when it doesn''t' {
+        Mock Invoke-Recreate { throw 'up failed' }
+        $script:refusals = 1
+        Mock Send-Report { param($path, $body) if ($body.phase -eq 'failed' -and $script:refusals-- -gt 0) { throw 'API restarting' }; $script:reports.Add("$path $($body.phase)") }
+
+        Invoke-Update (Get-ReleaseCheck) -WarningAction SilentlyContinue
+        $script:refusals = 100
+        { Invoke-Update (Get-ReleaseCheck) -WarningAction SilentlyContinue } | Should -Not -Throw
+
+        $reports | Should -Contain '/api/update/progress failed'
+        Should -Invoke Send-Report -ParameterFilter { $body.phase -eq 'failed' } -Times 5 -Exactly
+    }
+    It 'refuses local changes outside skills/ before touching anything' {
+        Set-TestFile $PowerLoomRoot 'app.txt' 'changed here'
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Previous
+        Should -Invoke Invoke-Build -Times 0
+        $reports[-1] | Should -BeLike '*failed*local changes*'
+    }
+    It 'takes only signed commits with -VerifySignatures' {
+        $script:VerifySignatures = $true
+
+        Invoke-Update (Get-ReleaseCheck)
+
+        git -C $PowerLoomRoot rev-parse HEAD | Should -Be $repos.Previous
+        $reports[-1] | Should -BeLike '*failed*signature*'
+    }
+    It 'names the release''s migrations that remove or change data, not the ones that only add' {
+        $check = Get-ReleaseCheck
+
+        Get-UnsafeMigrations $check.latestCommit | Should -Be @('20270102000000_DropTitle')
+    }
+    It 'reports a check that can''t fetch' {
+        Invoke-TestGit $PowerLoomRoot @('remote', 'set-url', 'origin', (Join-Path $TestDrive 'missing.git'))
+
+        $check = Get-CheckReport
+
+        $check.problem | Should -BeLike 'git fetch*failed*'
+    }
+    It 'reports nothing without the updater token' {
+        $script:UpdaterToken = ''
+
+        Invoke-UpdateCheck -WarningAction SilentlyContinue
+
+        Should -Invoke Send-Report -Times 0
+    }
+}
+
+Describe 'The updater''s own files' {
+    It 'define every command its rollback and its lease clearing call' {
+        $check = {
+            param($Scripts)
+            $updater = [Management.Automation.Language.Parser]::ParseFile((Join-Path $Scripts 'Update-PowerLoom.ps1'), [ref]$null, [ref]$null)
+            $dotSourced = $updater.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.InvocationOperator -eq 'Dot' }, $false)
+
+            foreach ($file in $dotSourced | ForEach-Object { $_.CommandElements[0].Extent.Text.Trim('"').Replace('$PSScriptRoot', $Scripts) }) {
+                . $file
+            }
+
+            foreach ($function in $updater.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
+                . ([scriptblock]::Create($function.Extent.Text))
+            }
+
+            # A PowerShell command is Verb-Noun; a name without a dash is a program (git, docker), whatever PATH holds.
+            function Find-MissingCommands([string]$Name, [Collections.Generic.HashSet[string]]$Seen) {
+                if ($Name -notmatch '-' -or -not $Seen.Add($Name)) {
+                    return
+                }
+
+                $command = Get-Command $Name -ErrorAction SilentlyContinue
+
+                if (-not $command) {
+                    return $Name
+                }
+
+                Get-CalledCommands $command | ForEach-Object { Find-MissingCommands $_ $Seen }
+            }
+
+            function Get-CalledCommands($Command) {
+                if ($Command.CommandType -ne 'Function') {
+                    return
+                }
+
+                $Command.ScriptBlock.Ast.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() } | Where-Object { $_ }
+            }
+
+            $seen = [Collections.Generic.HashSet[string]]::new()
+            @('Undo-Update', 'Resume-CutOffUpdate', 'Clear-StaleLease', 'Restore-PreviousDeploymentSafely', 'Clear-StaleDeploymentLease') | ForEach-Object { Find-MissingCommands $_ $seen }
+        }
+        $shell = [powershell]::Create()
+
+        try {
+            $missing = @($shell.AddScript($check).AddArgument((Resolve-Path $scripts).Path).Invoke())
+        }
+        finally {
+            $shell.Dispose()
+        }
+
+        $missing | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Local changes the update checks' {
+    It 'ignores the Skills page''s edits and sees any other tracked change' {
+        $repos = New-ReleaseRepos (Join-Path $TestDrive 'changes')
+
+        Set-TestFile $repos.Root 'skills/a/SKILL.md' 'edited'
+        $skillsOnly = Test-TrackedChanges $repos.Root
+        Set-TestFile (Split-Path -Parent $repos.Root) 'README.md' 'outside PowerLoom'
+        Invoke-TestGit (Split-Path -Parent $repos.Root) @('add', 'README.md')
+
+        $skillsOnly | Should -BeFalse
+        Test-TrackedChanges $repos.Root | Should -BeTrue
+    }
+}
+
+Describe 'Installing on the release branch' {
+    BeforeEach {
+        $script:ReleaseBranch = 'release'; $script:SkipUpdateTask = $false
+        Mock Write-Host {}
+    }
+    It 'switches a fresh clone and reports it' {
+        $folder = Join-Path $TestDrive 'fresh'
+        $repos = New-ReleaseRepos $folder
+        Invoke-TestGit $folder @('clone', '-q', (Join-Path $folder 'origin.git'), 'clone')
+        $script:PowerLoomRoot = Join-Path $folder 'clone/PowerLoom'
+
+        Switch-ToReleaseBranch | Should -BeTrue
+        Get-CheckoutBranch $PowerLoomRoot | Should -Be 'release'
+    }
+    It 'keeps a developer''s branch or local changes' -ForEach @(@{ Case = 'branch' }, @{ Case = 'changes' }) {
+        $folder = Join-Path $TestDrive "keep-$Case"
+        $repos = New-ReleaseRepos $folder
+        Invoke-TestGit $folder @('clone', '-q', (Join-Path $folder 'origin.git'), 'clone')
+        $script:PowerLoomRoot = Join-Path $folder 'clone/PowerLoom'
+
+        if ($Case -eq 'branch') {
+            Invoke-TestGit $PowerLoomRoot @('switch', '-q', '-c', 'feature/x')
+        }
+        else {
+            Set-TestFile $PowerLoomRoot 'app.txt' 'changed here'
+        }
+
+        Switch-ToReleaseBranch | Should -BeFalse
+        Get-CheckoutBranch $PowerLoomRoot | Should -Not -Be 'release'
+    }
+    It 'leaves out the updater, with one warning, when git is missing or the copy has no .git' -ForEach @(@{ Case = 'no git' }, @{ Case = 'no .git' }) {
+        $script:PowerLoomRoot = Join-Path $TestDrive "copy-$($Case -replace '\W', '')"
+        New-Item -ItemType Directory -Force $PowerLoomRoot | Out-Null
+
+        if ($Case -eq 'no git') {
+            Mock Get-Command { $null } -ParameterFilter { $Name -eq 'git' }
+        }
+
+        $warnings = @(Test-UpdaterGitClone 3>&1 | Where-Object { $_ -is [Management.Automation.WarningRecord] })
+        $answer = Test-UpdaterGitClone -WarningAction SilentlyContinue
+
+        $answer | Should -BeFalse
+        $warnings.Count | Should -Be 1
+        "$warnings" | Should -BeLike '*needs a git clone*'
+    }
+    It 'warns that the updater skips a checkout on another branch' {
+        $script:Branch = 'release'
+        Mock Get-CheckoutBranch { 'main' }
+
+        Show-CheckoutWarning 3>&1 | Should -BeLike '*on main, so the updater skips it*'
+    }
+}
+
+Describe 'Removing the updater task' {
+    BeforeEach {
+        $script:TaskName = 'PowerLoom Updater'
+        $script:PowerLoomRoot = Join-Path $PSScriptRoot '..' '..'
+        $DeploymentLeaseFile = Join-Path $TestDrive 'deployment-lease.json'
+        Remove-Item -LiteralPath $DeploymentLeaseFile -ErrorAction SilentlyContinue
+        Mock Get-ScheduledTask { $null }
+        Mock Clear-StaleDeploymentLease {}
+        Mock Write-Host {}
+    }
+    It 'releases a rollback''s recorded lease, which no check would release any more' {
+        Set-Content $DeploymentLeaseFile (New-DeadProcessRecord @{ owner = 'kept-owner' })
+
+        Remove-UpdateTask
+
+        Should -Invoke Clear-StaleDeploymentLease -Times 1 -Exactly
+    }
+    It 'asks the runner nothing when no lease is recorded' {
+        Remove-UpdateTask
+
+        Should -Invoke Clear-StaleDeploymentLease -Times 0
+    }
+}
+
+Describe 'The updater token in .env' {
+    BeforeEach {
+        $script:EnvFile = Join-Path $TestDrive '.env'
+        $script:RotateToken = $false
+        Set-Content $EnvFile @('POWERLOOM_SERVICE_TOKEN=service', 'UPDATER_TOKEN=')
+    }
+    It 'is generated when .env has none, kept when it has one, and is not the service token' {
+        $added = Initialize-UpdaterToken $EnvFile
+        $token = Get-EnvLineValue (Get-Content -Raw $EnvFile) 'UPDATER_TOKEN'
+        $again = Initialize-UpdaterToken $EnvFile
+
+        $added | Should -BeTrue
+        $token | Should -Match '^[0-9a-f]{64}$'
+        $again | Should -BeFalse
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'UPDATER_TOKEN' | Should -Be $token
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'POWERLOOM_SERVICE_TOKEN' | Should -Be 'service'
+        @(Get-Content $EnvFile | Where-Object { $_ -like 'UPDATER_TOKEN=*' }).Count | Should -Be 1
+    }
+    It 'is not written without an .env' {
+        Initialize-UpdaterToken (Join-Path $TestDrive 'missing.env') | Should -BeFalse
+    }
+    It 'keeps the line endings of the env file when it is replaced' {
+        [IO.File]::WriteAllText($EnvFile, "POWERLOOM_SERVICE_TOKEN=service`nUPDATER_TOKEN=old`n")
+        $script:RotateToken = $true
+
+        Set-UpdaterToken -WarningAction SilentlyContinue
+
+        [IO.File]::ReadAllText($EnvFile) | Should -Match "^POWERLOOM_SERVICE_TOKEN=service`nUPDATER_TOKEN=[0-9a-f]{64}`n$"
+    }
+    It 'is replaced by -RotateToken' {
+        Initialize-UpdaterToken $EnvFile | Out-Null
+        $old = Get-EnvLineValue (Get-Content -Raw $EnvFile) 'UPDATER_TOKEN'
+        $script:RotateToken = $true
+
+        Set-UpdaterToken -WarningAction SilentlyContinue
+
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'UPDATER_TOKEN' | Should -Not -Be $old
+        Get-EnvLineValue (Get-Content -Raw $EnvFile) 'POWERLOOM_SERVICE_TOKEN' | Should -Be 'service'
+        @(Get-Content $EnvFile)[1] | Should -BeLike 'UPDATER_TOKEN=*'
+        @(Get-Content $EnvFile | Where-Object { $_ -like 'UPDATER_TOKEN=*' }).Count | Should -Be 1
+        Test-Path "$EnvFile.$PID.tmp" | Should -BeFalse
+    }
+}

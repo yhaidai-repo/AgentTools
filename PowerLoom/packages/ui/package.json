@@ -29,7 +29,8 @@
     "./vault-switch.css": "./src/vault-switch.css",
     "./activity.css": "./src/activity.css",
     "./brand-loader.css": "./src/brand-loader.css",
-    "./recordings.css": "./src/recordings.css"
+    "./recordings.css": "./src/recordings.css",
+    "./update-popup.css": "./src/update-popup.css"
   },
   "dependencies": {
     "@agenttools/usage": "*",

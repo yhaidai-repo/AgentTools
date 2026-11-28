@@ -1,4 +1,5 @@
 BeforeAll {
+    . (Join-Path $PSScriptRoot '..' 'Install.Updater.ps1')
     . (Join-Path $PSScriptRoot '..' 'Deployment.Apps.ps1')
     $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..' 'install.ps1'), [ref]$null, [ref]$null)
     foreach ($definition in $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
@@ -22,6 +23,7 @@ Describe 'Required installer vault outcomes' {
         }
         Mock Get-ServiceTokenHeaders { @{ Authorization = 'Bearer synthetic' } }
         Mock Set-Providers {}
+        Mock Register-Updater {}
         Mock Show-NextSteps {}
     }
     It 'completes after successful required vault creation' {

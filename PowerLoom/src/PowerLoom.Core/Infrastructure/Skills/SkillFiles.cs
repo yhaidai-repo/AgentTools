@@ -70,6 +70,14 @@ public sealed class SkillFiles(SkillFolders folders, IOptions<SkillsOptions> opt
         await WriteFileAsync(Path.Combine(options.Value.Editable, name), file, cancellation);
     }
 
+    // A file beside a skill's SKILL.md in the editable folder, or null when that folder doesn't have it.
+    public async Task<byte[]?> ReadOwnFileAsync(string name, string path, CancellationToken cancellation)
+    {
+        var full = Path.Combine(options.Value.Editable, name, path);
+
+        return File.Exists(full) ? await File.ReadAllBytesAsync(full, cancellation) : null;
+    }
+
     // The editable folder's text of a skill, or null when that folder doesn't have it.
     public async Task<string?> ReadOwnAsync(string name, CancellationToken cancellation)
     {
@@ -85,6 +93,15 @@ public sealed class SkillFiles(SkillFolders folders, IOptions<SkillsOptions> opt
 
         if (SkillContent.IsSkillName(name) && Directory.Exists(folder))
             Directory.Delete(folder, recursive: true);
+    }
+
+    // The marker scripts/Deployment.ShippedSkills.ps1 writes beside the skills it exports from git for the image.
+    public const string ShippedFromGitMarker = ".shipped-from-git";
+
+    // True when the image ships the commit's own skills (from git) rather than the skills folder as it was at the build.
+    public bool ShipsFromGit()
+    {
+        return options.Value.Shipped.Length > 0 && File.Exists(Path.Combine(options.Value.Shipped, ShippedFromGitMarker));
     }
 
     // Every skill the image ships (Skills:Shipped), none when it has no shipped folder.
