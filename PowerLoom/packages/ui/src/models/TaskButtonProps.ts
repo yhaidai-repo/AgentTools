@@ -4,4 +4,6 @@ export interface TaskButtonProps {
   itemId: string;
   /** Draws the button as entries of a ⋯ menu (Re-run and Start over). */
   inMenu?: boolean;
+  /** Draws Re-run as the filled button (a run's header). */
+  isPrimary?: boolean;
 }

@@ -24,7 +24,7 @@ export function RunRerun({ task, isRunning = false, RerunButton, StopButton }: R
   }
 
   if (isRerunnableTask(task)) {
-    return <RerunButton adoId={task.pbiId} itemId={task.id} />;
+    return <RerunButton adoId={task.pbiId} itemId={task.id} isPrimary />;
   }
 
   const state = taskRunState(task);

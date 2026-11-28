@@ -91,7 +91,7 @@ export function ExecutionView({ initial, agents, agentColors, results }: { initi
 
   return (
     <div className="execution ui-views">
-      <ExecutionHeader execution={execution} labels={labels} busy={busy || actions.busy} isCancelling={busy} onCancel={cancel} actions={actions} />
+      <ExecutionHeader execution={execution} labels={labels} agents={agents} busy={busy || actions.busy} isCancelling={busy} onCancel={cancel} actions={actions} />
       {execution.error && <div className="problems">{execution.error}</div>}
       {error && <div className="problems">{error}</div>}
       {actions.problem && <div className="problems"><LinkedExecutions text={actions.problem} /></div>}

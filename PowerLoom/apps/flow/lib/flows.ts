@@ -1,3 +1,4 @@
+import { loadRunTotals } from "@powerloom/core/src/agentStats/agentTotals";
 import { flowOf, readExecutionAttentions, readExecutionBugs, readFlow, readFlowExecution } from "@powerloom/core/src/flows";
 import type { ExecutionAttention } from "@powerloom/core/src/models/ExecutionAttention";
 import { readFlowExecutionRuns } from "@powerloom/core/src/flowRuns";
@@ -9,6 +10,7 @@ import type { ExecutionBadge } from "@/models/ExecutionBadge";
 import type { RunningExecution } from "@/models/RunningExecution";
 import type { WorkspaceFlow } from "@/models/WorkspaceFlow";
 import { badgesOf } from "./executionBadges";
+import { getUsageStore } from "./usage";
 import { executionViewOf, type ExecutionView } from "./views";
 
 // The pages' reads (core's drizzle reads with the app's database), shaped for the browser.
@@ -58,9 +60,10 @@ export async function getExecution(id: string, vault: string): Promise<Execution
 
   const [flow, runs, bugs, coordinationSignature] = await Promise.all([readFlow(db, execution.flowId, vault), readFlowExecutionRuns(db, id), readExecutionBugs(db, id), readCoordinationSignature(db, id)]);
 
+  const usage = await loadRunTotals(getUsageStore(), runs.map(({ runId, startedAt }) => ({ id: runId, startedAt })));
   const waitingTitle = await titleOfItem(db, execution.attention.waitingForItemId);
 
-  return { ...executionViewOf(execution, flow?.name ?? execution.flowId, runs, bugs), waitingTitle, coordinationSignature };
+  return { ...executionViewOf(execution, flow?.name ?? execution.flowId, usage, runs, bugs), waitingTitle, coordinationSignature };
 }
 
 // The title of the item an execution waits for, for its card to name; null for none or one that is gone.

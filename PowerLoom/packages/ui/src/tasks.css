@@ -182,9 +182,10 @@
   white-space: normal;
 }
 
+/* Under the number tiles, as the header's notes zone. */
 .held-note {
   grid-column: 1 / -1;
-  margin: 0;
+  margin: 10px 0 0;
   font-size: 13px;
   color: var(--warn);
 }

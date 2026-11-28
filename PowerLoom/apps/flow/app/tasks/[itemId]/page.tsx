@@ -1,5 +1,5 @@
 import { ACCEPT_ANY_FILE } from "@powerloom/attachments/src/limits";
-import type { ItemPage } from "@powerloom/core";
+import { loadRunTotals, type ItemPage } from "@powerloom/core";
 import { ItemView, type ItemActions, type ItemParts } from "@powerloom/ui";
 import { notFound } from "next/navigation";
 import { CancelTaskButton } from "@/components/CancelTaskButton";
@@ -11,6 +11,7 @@ import { loadAgentLabel } from "@/lib/agents";
 import { currentVault } from "@/lib/currentVault";
 import { loadItemPage, loadResult } from "@/lib/itemPage";
 import { taskHrefs } from "@/lib/taskHrefs";
+import { getUsageStore } from "@/lib/usage";
 import { attachTaskFiles, closeItem, editTaskAction, saveTaskNotes, setTaskPriority, submitFindingAction } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -34,9 +35,11 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
     notFound();
   }
 
+  const usage = await loadRunTotals(getUsageStore(), page.detail.runs);
+
   return (
     <div className="ui-views">
-      <ItemView page={{ ...page, runningLabel: await runningLabelOf(page) }} chosen={(await searchParams).v} hrefs={taskHrefs} actions={ACTIONS} parts={{ ...PARTS, continueAction: <ContinueTask item={page.detail.item} /> }} loadResult={loadResult} />
+      <ItemView page={{ ...page, runningLabel: await runningLabelOf(page), usage }} chosen={(await searchParams).v} hrefs={taskHrefs} actions={ACTIONS} parts={{ ...PARTS, continueAction: <ContinueTask item={page.detail.item} /> }} loadResult={loadResult} />
     </div>
   );
 }

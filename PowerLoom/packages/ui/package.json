@@ -21,6 +21,7 @@
     "./chrome-controls.css": "./src/chrome-controls.css",
     "./chrome-panels.css": "./src/chrome-panels.css",
     "./chrome-lists.css": "./src/chrome-lists.css",
+    "./work-header.css": "./src/work-header.css",
     "./app-base.css": "./src/app-base.css",
     "./app-shell.css": "./src/app-shell.css",
     "./form-fields.css": "./src/form-fields.css",
