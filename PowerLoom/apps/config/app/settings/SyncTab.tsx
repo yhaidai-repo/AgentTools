@@ -1,37 +1,28 @@
 import { loadSprintChoices } from "@powerloom/ado";
-import { readCleanupSettings, readCurrentSprint, readGitHubCheckStatus, readImportSettings, readOperationsView, readPullRequestSettings, readSyncSettings, readVault, readWorkHours, type AdoSettings, type GitHubSettings, type RepoRow } from "@powerloom/core";
+import { readCleanupSettings, readCurrentSprint, readGitHubCheckStatus, readImportSettings, readOperationsView, readPullRequestSettings, readSyncSettings, readVault, type AdoSettings, type GitHubSettings, type RepoRow } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import { readCleanupUsage } from "@/lib/cleanupUsage";
 import { logRetentionDaysOf } from "@/lib/logRetention";
 import { loadLinkJob, loadMail } from "@/lib/mailSettings";
-import { timeZoneChoices } from "@/lib/timeZones";
 import { CleanupSettingsForm } from "./CleanupSettingsForm";
 import { ImportSettingsForm } from "./ImportSettingsForm";
 import { ImportStatus } from "./ImportStatus";
 import { LinkJobForm } from "./LinkJobForm";
 import { PullRequestSettingsForm } from "./PullRequestSettingsForm";
 import { SettingsForm } from "./SettingsForm";
-import { WorkHoursForm } from "./WorkHoursForm";
 
 // Each sync of an integration that is configured (user decisions 2026-10-06, 2026-10-26: Azure DevOps' PBI sync and mail
-// import; one Pull requests card for Azure DevOps and GitHub, their enabled repos as chips), then the vault's work
-// hours and the artefact cleanup, which need neither. The cleanup card also holds the agents' log keep periods, one value
+// import; one Pull requests card for Azure DevOps and GitHub, their enabled repos as chips), then the artefact cleanup,
+// which needs neither. The cleanup card also holds the agents' log keep periods, one value
 // for the whole PowerLoom (user decision 2026-11-28; they were a Log retention card of their own).
 export async function SyncTab({ db, current, ado, github, repos }: { db: PowerLoomDb; current: string; ado: AdoSettings | null; github: GitHubSettings | null; repos: RepoRow[] }) {
   return (
     <>
       {ado ? <AdoSyncs db={db} current={current} ado={ado} /> : <p className="quiet-line">PBI sync and mail sync need the Azure DevOps integration: set it up on the Integrations page.</p>}
       {ado || github ? <PullRequestsCard db={db} current={current} ado={ado} github={github} repos={repos} /> : <p className="quiet-line">Pull requests need Azure DevOps or GitHub: set one up on the Integrations page.</p>}
-      <WorkHours db={db} current={current} />
       <CleanupSettingsForm key={`cleanup-${current}`} settings={await readCleanupSettings(db, current)} usage={readCleanupUsage(current)} logDays={logRetentionDaysOf(await readOperationsView(db))} />
     </>
   );
-}
-
-async function WorkHours({ db, current }: { db: PowerLoomDb; current: string }) {
-  const settings = await readWorkHours(db, current);
-
-  return <WorkHoursForm key={`work-hours-${current}`} settings={settings} timeZones={timeZoneChoices(new Date(), settings.timeZone)} />;
 }
 
 async function PullRequestsCard({ db, current, ado, github, repos }: { db: PowerLoomDb; current: string; ado: AdoSettings | null; github: GitHubSettings | null; repos: RepoRow[] }) {

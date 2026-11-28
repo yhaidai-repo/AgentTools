@@ -11,7 +11,7 @@ import { TimeZoneField } from "./TimeZoneField";
 // In ISO order: Monday is day 1.
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-// Configuration → Sync → Work hours: the vault's working time, inside which the user's own stages of a task are planned.
+// Configuration → Data → Work hours: the vault's working time, inside which the user's own stages of a task are planned.
 export function WorkHoursForm({ settings, timeZones }: { settings: WorkHours; timeZones: TimeZoneChoice[] }) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveWorkHoursAction, null);
 
