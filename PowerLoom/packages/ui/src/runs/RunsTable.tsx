@@ -4,6 +4,7 @@ import { modelLabelOf } from "@powerloom/core/src/modelLabel";
 import { USAGE_LIMIT_OUTCOME, isFailedOutcome } from "@powerloom/core/src/outcomeRules";
 import Link from "next/link";
 import { AgentTag } from "../components/AgentTag";
+import { LocalNote } from "../components/LocalNote";
 import { SelectAll } from "../components/SelectAll";
 import { TimeAgo } from "../components/TimeAgo";
 import { formatDuration, formatSharePercent, formatTokens, formatUsd } from "../lib/format";
@@ -60,8 +61,8 @@ function RunRowView({ row, shares, palette, hrefs }: { row: RunListRow; shares: 
           {run.pbiId && <HrefLink href={hrefs.pbi(run.pbiId)}>PBI-{run.pbiId}</HrefLink>}
           {run.model && <span>{modelLabelOf(run.model)}{run.promptVersion ? ` · ${run.promptVersion}` : ""}</span>}
           {shares.length > 0 && <span>{shares.map((share) => `${share.label} ${formatSharePercent(share.share)}`).join(" · ")}</span>}
-          {run.error && isFailedOutcome(run.outcome) && <span className="text-error run-error" title={run.error}>{run.error}</span>}
-          {run.error && run.outcome === USAGE_LIMIT_OUTCOME && <span className="run-error" title={run.error}>{run.error}</span>}
+          {run.error && isFailedOutcome(run.outcome) && <LocalNote className="text-error run-error" text={run.error} />}
+          {run.error && run.outcome === USAGE_LIMIT_OUTCOME && <LocalNote className="run-error" text={run.error} />}
         </div>
       </td>
       <td className="col-cost num">{usage ? formatUsd(usage.costUsd, usage.accountingComplete) : "–"}{usage && <small className="cost-per-run">{formatTokens(tokens)} tokens</small>}</td>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { ResultLine } from "@/components/ResultLine";
 import type { ActionResult } from "@/models/ActionResult";
 import { startFixTask } from "../actions";
 
@@ -12,7 +13,7 @@ export function StartFixTaskButton({ prId, taskId, disabled }: { prId: number; t
   return (
     <span className="actions">
       <button type="button" className="secondary small" disabled={disabled || isPending} onClick={() => startRun(async () => setResult(await startFixTask(prId, taskId)))}>{isPending ? "Starting…" : "Start"}</button>
-      {result && <span className={result.ok ? "result-ok" : "result-error"}>{result.message}</span>}
+      <ResultLine result={result} />
     </span>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { ResultLine } from "@/components/ResultLine";
 import type { ActionResult } from "@/models/ActionResult";
 import { checkPullRequestsNow } from "./actions";
 
@@ -11,7 +12,7 @@ export function CheckNowForm() {
   return (
     <form action={action} className="actions">
       <button type="submit" className="secondary" disabled={isPending}>{isPending ? "Queuing…" : "Check now"}</button>
-      {result && <span className={result.ok ? "result-ok" : "result-error"}>{result.message}</span>}
+      <ResultLine result={result} />
     </form>
   );
 }

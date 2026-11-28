@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocalText } from "@powerloom/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { CSSProperties, KeyboardEvent } from "react";
@@ -38,6 +39,7 @@ export function StepCard({ card, step, runs, executionStatus, label, color, gate
   const router = useRouter();
   const look = stepCardLook(step?.status, executionStatus, runs, step?.awaitsApproval !== undefined, isUncalled);
   const blocked = blockedReasonsOf(step);
+  const title = useLocalText(cardTitle(look.line, blocked));
   const taskUrl = step?.taskUrl ?? null;
   const style = { left: card.x, top: card.y, width: CARD_WIDTH, height: CARD_HEIGHT, "--agent-color": color } as CSSProperties;
 
@@ -56,7 +58,7 @@ export function StepCard({ card, step, runs, executionStatus, label, color, gate
   };
 
   return (
-    <div className={stepCardClass(look.tone, look.dimmed, taskUrl !== null)} style={style} title={cardTitle(look.line, blocked)} onClick={openTask} onKeyDown={openTaskOnEnter} role={taskUrl === null ? undefined : "link"} tabIndex={taskUrl === null ? undefined : 0}>
+    <div className={stepCardClass(look.tone, look.dimmed, taskUrl !== null)} style={style} title={title} onClick={openTask} onKeyDown={openTaskOnEnter} role={taskUrl === null ? undefined : "link"} tabIndex={taskUrl === null ? undefined : 0}>
       <span className="agent-card-name">{label}</span>
       <span className="agent-card-dots">
         <RunDots runs={runs} />
@@ -79,11 +81,11 @@ function ResultIcon() {
 }
 
 function HeldDot({ reasons }: { reasons: string[] }) {
+  const label = useLocalText(`Held: ${reasons.join("; ")}`);
+
   if (reasons.length === 0) {
     return null;
   }
-
-  const label = `Held: ${reasons.join("; ")}`;
 
   return <span className="dot held" title={label} aria-label={label} role="img" tabIndex={0} />;
 }

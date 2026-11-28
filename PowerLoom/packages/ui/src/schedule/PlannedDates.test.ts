@@ -6,7 +6,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { PlannedDatesSection } from "../tasks/PlannedDatesSection";
 import { PlannedDates } from "./PlannedDates";
 
-// 22:30 UTC is already the next day in Kyiv.
 const plan: ItemPlan = {
   timeZone: "Europe/Kyiv",
   dates: {
@@ -21,13 +20,13 @@ const plan: ItemPlan = {
 const html = (value: ItemPlan | null) => renderToStaticMarkup(createElement(PlannedDates, { plan: value }));
 
 describe("PlannedDates", () => {
-  it("shows the planned start, the result and its 80 % bound in the work hours' time zone", () => {
-    const shown = html(plan);
+  it("shows the planned start, the result and its 80 % bound, in UTC until the browser reads them", () => {
+    const shown = html(plan).replace(/<\/?time[^>]*>/g, "");
 
-    assert.match(shown, /<b>Planned start<\/b>.*Mon 30 Nov, 09:00/);
-    assert.match(shown, /<b>Planned result<\/b>.*Wed 2 Dec, 00:30/);
-    assert.match(shown, /\(80 %: Thu 3 Dec, 13:00\)/);
-    assert.match(shown, /Times in Europe\/Kyiv/);
+    assert.match(shown, /<b>Planned start<\/b>.*Mon 30 Nov, 07:00 UTC/);
+    assert.match(shown, /<b>Planned result<\/b>.*Tue 1 Dec, 22:30 UTC/);
+    assert.match(shown, /\(80 %: Thu 3 Dec, 11:00 UTC\)/);
+    assert.doesNotMatch(shown, /Europe\/Kyiv/);
     assert.doesNotMatch(shown, /Late/);
   });
 

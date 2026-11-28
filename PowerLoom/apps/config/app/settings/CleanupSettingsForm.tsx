@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import type { CleanupSettings } from "@powerloom/core";
-import { ResultLine, SettingsHead, KeptForm, presetOf, withPeriod } from "@powerloom/ui";
+import { DailyUtcClock, ResultLine, SettingsHead, KeptForm, presetOf, withPeriod } from "@powerloom/ui";
 import type { ActionResult, CleanupPeriodField, CleanupPeriods } from "@powerloom/ui";
 import type { StorageUsage } from "@/lib/cleanupUsage";
 import type { CleanupPreviewState } from "@/models/CleanupPreviewState";
@@ -34,7 +34,7 @@ export function CleanupSettingsForm({ settings, usage }: CleanupSettingsFormProp
 
   return (
     <KeptForm action={action} actions={{ run, preview: previewRun }} className="panel settings-card">
-      <SettingsHead title="Artefact cleanup" description="Daily at 03:00 UTC, and when storage passes the limit. Statistics (runs, tokens, cost, reports) stay in the database." />
+      <SettingsHead title="Artefact cleanup" description={<>Daily at <DailyUtcClock utcHour={3} />, and when storage passes the limit. Statistics (runs, tokens, cost, reports) stay in the database.</>} />
       <div className="settings-body">
         <CleanupPresetField active={presetOf(periods)} onPick={setPeriods} />
         <CleanupAreaRows usage={usage} periods={periods} savedPeriods={settings} onChange={changePeriod} />

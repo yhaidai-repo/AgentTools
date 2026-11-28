@@ -3,6 +3,7 @@ import { activityTimeOf } from "@powerloom/core/src/tasks/taskActivityTime";
 import { isSelectableTask } from "@powerloom/core/src/tasks/taskListActions";
 import { isHumanWork, taskBucket } from "@powerloom/core/src/tasks/taskLooks";
 import Link from "next/link";
+import { LocalText } from "../components/LocalText";
 import { TimeAgo } from "../components/TimeAgo";
 import { FlowTag, TaskKindTag, TaskStatePill } from "../components/TaskTags";
 import type { TaskHrefs } from "../models/TaskHrefs";
@@ -26,7 +27,7 @@ export function TaskRowView({ row, hrefs }: { row: TaskRow; hrefs: TaskHrefs }) 
           {row.pbiId === null ? <span>no PBI</span> : <HrefLink href={hrefs.pbi(row.pbiId)}>PBI-{row.pbiId}</HrefLink>}
           {row.parentId && <span>from {row.parentId}</span>}
           <TaskRuns runs={row.runs} hrefs={hrefs} />
-          {bucket === "held" && <span className="text-warn">held: {[...new Set(row.heldBy)].join("; ")}</span>}
+          {bucket === "held" && <span className="text-warn">held: <LocalText text={[...new Set(row.heldBy)].join("; ")} /></span>}
         </div>
       </td>
       <td className="col-state"><TaskStatePill task={row} /></td>

@@ -1,4 +1,5 @@
 import { activeProviderLimits, isPaused, providerAccountName, type AgentsGlobal } from "@agenttools/config";
+import { LocalText } from "@powerloom/ui";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { NoVault } from "@/components/NoVault";
@@ -64,7 +65,7 @@ function PauseBanner({ global }: { global: AgentsGlobal }) {
       {holds.map(([provider, limit]) => (
         <div className="pause-banner" key={provider}>
           <span className="dot warn" />
-          <span className="banner-what"><b>{limit.reason}.</b> Only the agents on the {limit.account ?? providerAccountName(provider)} wait, they start again <TimeUntil date={new Date(limit.until)} />; the others keep running.</span>
+          <span className="banner-what"><b><LocalText text={limit.reason} />.</b> Only the agents on the {limit.account ?? providerAccountName(provider)} wait, they start again <TimeUntil date={new Date(limit.until)} />; the others keep running.</span>
           <ClearLimitButton provider={provider} />
         </div>
       ))}

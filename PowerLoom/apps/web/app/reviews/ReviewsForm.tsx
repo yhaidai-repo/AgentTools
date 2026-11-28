@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { ResultLine } from "@/components/ResultLine";
 import { confirmedClick } from "@/lib/confirmSubmit";
 import type { ActionResult } from "@/models/ActionResult";
 import { closeSelected, deleteSelected, queueSelected } from "./actions";
@@ -43,7 +44,7 @@ function ActionResults({ results }: { results: (ActionResult | null)[] }) {
     return null;
   }
 
-  return <p className="action-results">{shown.map((result) => <span key={result.message} className={result.ok ? "result-ok" : "result-error"}>{result.message}</span>)}</p>;
+  return <p className="action-results">{shown.map((result) => <ResultLine key={result.message} result={result} />)}</p>;
 }
 
 function confirmDelete(event: MouseEvent<HTMLButtonElement>): void {

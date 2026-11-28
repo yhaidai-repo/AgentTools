@@ -1,4 +1,5 @@
 import { isFailedOutcome, type ReviewTaskData } from "@powerloom/core";
+import { LocalNote } from "@powerloom/ui";
 import Link from "next/link";
 import { Panel } from "@/components/Panel";
 import { TimeAgo } from "@/components/TimeAgo";
@@ -36,7 +37,7 @@ function RunLine({ row, task }: { row: RunRow; task: TaskRow | null }) {
       <span className="review-run-facts">
         {task ? <Link href={itemPath(task)}>{task.id}</Link> : run.itemId ?? "–"} · {task ? trigger(task.data as ReviewTaskData | null) : "–"}{usage && <> · {formatDuration(usage.durationMs)}</>} · <TimeAgo date={run.startedAt} />
       </span>
-      {run.error && <span className="review-run-error">{clip(run.error)}</span>}
+      {run.error && <LocalNote className="review-run-error" text={clip(run.error)} stored={run.error} />}
     </div>
   );
 }

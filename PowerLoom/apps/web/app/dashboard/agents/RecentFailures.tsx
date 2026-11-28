@@ -1,3 +1,4 @@
+import { LocalNote } from "@powerloom/ui";
 import Link from "next/link";
 import { LocalTime } from "@/components/LocalTime";
 import { Panel } from "@/components/Panel";
@@ -24,7 +25,7 @@ export function RecentFailures({ groups }: { groups: FailureGroup[] }) {
         <tbody>
           {groups.map((group) => (
             <tr key={`${group.agentId}-${group.latest.id}`}>
-              <td className="clip text-faint" title={group.error}><span className="dot past-error inline" />{group.error}</td>
+              <td className="clip text-faint"><span className="dot past-error inline" /><LocalNote text={group.error} /></td>
               <td>{group.agentId}</td>
               <td className="num">{group.times}</td>
               <td><Link href={`/agents/runs/${group.latest.id}`} className="id">RUN-{group.latest.id}</Link> <span className="text-faint"><LocalTime date={group.latest.startedAt} /></span></td>

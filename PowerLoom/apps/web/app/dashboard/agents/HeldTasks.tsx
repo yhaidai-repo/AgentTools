@@ -1,3 +1,4 @@
+import { LocalText } from "@powerloom/ui";
 import Link from "next/link";
 import { Panel } from "@/components/Panel";
 import { StatusRow } from "@/components/StatusRow";
@@ -20,5 +21,5 @@ export function HeldTasks({ tasks }: { tasks: HeldTask[] }) {
 }
 
 function HeldRow({ task }: { task: HeldTask }) {
-  return <StatusRow name={<><Link href={itemPath(task)} className="id">{task.id}</Link> {task.kind}</>} value={<TimeAgo date={task.updatedAt} />} detail={[...new Set(task.heldBy)].join("; ")} tone="warn" />;
+  return <StatusRow name={<><Link href={itemPath(task)} className="id">{task.id}</Link> {task.kind}</>} value={<TimeAgo date={task.updatedAt} />} detail={<LocalText text={[...new Set(task.heldBy)].join("; ")} />} tone="warn" />;
 }

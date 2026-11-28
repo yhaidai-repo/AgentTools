@@ -7,6 +7,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { AutoRefresh } from "../components/AutoRefresh";
 import { ExternalLink } from "../components/ExternalLink";
+import { LocalText } from "../components/LocalText";
 import { Dropdown } from "../components/Dropdown";
 import { RunningStrip } from "../components/RunningStrip";
 import { FlowTag, TaskKindTag } from "../components/TaskTags";
@@ -179,8 +180,8 @@ function Notes({ detail }: { detail: Detail }) {
 
   return (
     <>
-      {taskBucket(item) === "held" && <p className="held-note">Held by the dispatcher: {[...new Set(item.heldBy)].join("; ")}</p>}
-      {item.status === "blocked" && <p className="held-note">Blocked: {blockReason(detail)}</p>}
+      {taskBucket(item) === "held" && <p className="held-note">Held by the dispatcher: <LocalText text={[...new Set(item.heldBy)].join("; ")} /></p>}
+      {item.status === "blocked" && <p className="held-note">Blocked: <LocalText text={blockReason(detail)} /></p>}
     </>
   );
 }

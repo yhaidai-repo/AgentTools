@@ -3,6 +3,7 @@ import type { RunPageData, RunRecording, RunSessionTrace } from "@powerloom/core
 import { MAIN_SESSION_ID } from "@powerloom/core/src/agentRuns/runSessions";
 import type { ReactNode } from "react";
 import { AutoRefresh } from "../components/AutoRefresh";
+import { LocalNote } from "../components/LocalNote";
 import { Panel } from "../components/Panel";
 import { CoordinationRecordLists } from "./CoordinationRecordLists";
 import { runEndPanel } from "../lib/runOutcomes";
@@ -54,7 +55,7 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
       <RunHeader run={run} task={task} usage={usage} palette={palette} crumbs={crumbs} hrefs={hrefs} conversation={conversation} rerun={rerun} />
       <div className="pbi-columns run-columns">
         <div>
-          {endPanel && <section className={`panel run-end-panel${endPanel.tone ? ` tone-${endPanel.tone}` : ""}`}><h3>{endPanel.title} <small>{run.outcome}</small></h3><p className="panel-body">{run.error ?? "no message"}</p></section>}
+          {endPanel && <section className={`panel run-end-panel${endPanel.tone ? ` tone-${endPanel.tone}` : ""}`}><h3>{endPanel.title} <small>{run.outcome}</small></h3><p className="panel-body">{run.error ? <LocalNote text={run.error} /> : "no message"}</p></section>}
           <Panel title="Outputs"><RunOutputs outputs={data.outputs} producers={hasSubSessions ? outputProducers(sessions, run.outputs ?? []) : {}} hrefs={hrefs} noteHref={noteHref} /></Panel>
           <RunRecordings recordings={recordings} href={(recording) => recordingHref(hrefs.run(run.id), recording)} />
           <RunAgentSessions agentSessions={data.agentSessions} hrefs={hrefs} />

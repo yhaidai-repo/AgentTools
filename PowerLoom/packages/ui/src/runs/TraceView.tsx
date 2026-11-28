@@ -51,7 +51,7 @@ export function TraceLineView({ line }: { line: TraceLine }) {
     <details className={`trace-line ${look.className}`} open={look.open}>
       <summary>
         <span className="trace-icon" aria-hidden="true">{look.icon}</span>
-        <span className="trace-time"><LocalTime date={line.event.at} timeOnly /></span>
+        <span className="trace-time"><LocalTime date={line.event.at} shows="time" /></span>
         <span className="trace-kind">{look.label}</span>
         <span className="trace-text">{summaryOf(line.event)}</span>
       </summary>

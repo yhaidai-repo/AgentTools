@@ -1,4 +1,5 @@
 import { isOpen } from "@powerloom/core/src/tasks/items";
+import { LocalText } from "../components/LocalText";
 import { FlowTag } from "../components/TaskTags";
 import { HrefLink } from "../components/HrefLink";
 import type { ItemListHrefs } from "../models/ItemListHrefs";
@@ -72,7 +73,7 @@ function HeldNote({ item }: { item: ItemRow }) {
     return null;
   }
 
-  return <span className="item-held">held: {item.heldBy.join("; ")}</span>;
+  return <span className="item-held">held: <LocalText text={item.heldBy.join("; ")} /></span>;
 }
 
 function ResultNote({ result }: { result: ItemRow | null }) {

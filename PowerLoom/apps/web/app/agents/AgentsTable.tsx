@@ -1,11 +1,10 @@
 import type { AgentDefinition } from "@agenttools/config";
-import type { AgentColorSource } from "@powerloom/ui";
+import { CronText, type AgentColorSource } from "@powerloom/ui";
 import Link from "next/link";
 import { TimeAgo } from "@/components/TimeAgo";
 import { agentRowColors } from "@/lib/agentRowColors";
 import { agentsUrl } from "@/lib/agentsUrl";
 import { budgetFill } from "@/lib/budget";
-import { cronText } from "@/lib/cronText";
 import { ESTIMATED_COST_NOTE, average, formatDuration, formatTokens, formatUsd, formatUsdCell } from "@/lib/format";
 import { outcomeDot } from "@/lib/runOutcomes";
 import type { AgentTotals } from "@/models/AgentTotals";
@@ -77,7 +76,7 @@ function AgentRow({ agent, color, totals, counts, spentToday, range, paused }: A
           <span>{agent.model.model}</span>
           {runs > 0 && <span>{formatTokens(totals?.tokens ?? 0)} tokens · {formatTokens(Math.round(average(totals?.tokens ?? 0, runs)))} a run</span>}
           {runs > 0 && <span>{formatDuration(totals?.durationMs ?? 0)} · {formatDuration(average(totals?.durationMs ?? 0, runs))} a run</span>}
-          {agent.schedule && <span>{cronText(agent.schedule)}</span>}
+          {agent.schedule && <span><CronText cron={agent.schedule} /></span>}
         </div>
       </td>
       <td className="col-runs num">
