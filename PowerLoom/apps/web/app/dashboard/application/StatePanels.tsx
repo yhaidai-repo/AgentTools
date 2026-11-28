@@ -6,7 +6,6 @@ import type { StateLevel, SystemStatus } from "@/lib/systemStatus";
 import { toneOfState } from "@/lib/tone";
 import type { ObservabilityState } from "@/models/ObservabilityState";
 import type { Tone } from "@/models/Tone";
-import { CleanupPanel } from "./CleanupPanel";
 import { nodeById } from "./schemeLayout";
 
 type VaultStatus = SystemStatus["vaults"][number];
@@ -26,17 +25,16 @@ interface StatePanelsProps {
 }
 
 // The state of each part, one panel per kind: PowerLoom's services, its messaging, and the selected vault's
-// integrations (user decision 2026-10-18: no other vault's rows), and the vault's artefact cleanup.
+// integrations (user decision 2026-10-18: no other vault's rows). The vault's last cleanup is on its settings card in
+// Configuration (user, 2026-11-28).
 export function StatePanels({ status, vault, observability }: StatePanelsProps) {
   const vaultStatus = status.vaults.find((entry) => entry.name === vault) ?? null;
-  const cleanup = status.cleanups.find((entry) => entry.vault === vault) ?? null;
 
   return (
     <div className="grid three">
       <ServicesPanel status={status} observability={observability} />
       <MessagingPanel messaging={status.messaging} />
       <IntegrationsPanel status={status} vault={vaultStatus} />
-      <CleanupPanel cleanup={cleanup} />
     </div>
   );
 }

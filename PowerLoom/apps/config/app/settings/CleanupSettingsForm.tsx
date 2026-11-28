@@ -4,10 +4,12 @@ import { useActionState, useState } from "react";
 import type { CleanupSettings } from "@powerloom/core";
 import { DailyUtcClock, ResultLine, SettingsHead, KeptForm, presetOf, withPeriod } from "@powerloom/ui";
 import type { ActionResult, CleanupPeriodField, CleanupPeriods, LogRetentionDays, LogRetentionField } from "@powerloom/ui";
+import type { CleanupReport } from "@/lib/cleanupLastRun";
 import type { StorageUsage } from "@/lib/cleanupUsage";
 import type { CleanupPreviewState } from "@/models/CleanupPreviewState";
 import { previewCleanupAction, runCleanupServerAction, saveCleanupSettingsAction } from "./actions";
 import { CleanupAreaRows } from "./CleanupAreaRows";
+import { CleanupLastRun } from "./CleanupLastRun";
 import { CleanupModeField } from "./CleanupModeField";
 import { CleanupPresetField } from "./CleanupPresetField";
 import { CleanupPreview } from "./CleanupPreview";
@@ -18,6 +20,8 @@ interface CleanupSettingsFormProps {
   usage: Promise<StorageUsage | null>;
   /** The agents' log keep periods that apply now, for the whole PowerLoom. */
   logDays: LogRetentionDays;
+  /** The vault's last cleanup report, shown under the card; null before the first run. */
+  lastRun: CleanupReport | null;
 }
 
 // Artefact cleanup, daily at 03:00 UTC and when storage passes the limit: each store's items past their keep period go;
@@ -25,7 +29,7 @@ interface CleanupSettingsFormProps {
 // lists what a cleanup would take now, whatever the mode says. Containers and volumes of local SQL servers are never
 // removed. The agents' logs are kept as long as the rows' "all vaults" periods say (user decision 2026-11-28: log
 // retention lives in this card); Save stores them for the whole PowerLoom.
-export function CleanupSettingsForm({ settings, usage, logDays: savedLogDays }: CleanupSettingsFormProps) {
+export function CleanupSettingsForm({ settings, usage, logDays: savedLogDays, lastRun }: CleanupSettingsFormProps) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveCleanupSettingsAction, null);
   const [runResult, run, isRunning] = useActionState<ActionResult | null, FormData>(runCleanupServerAction, null);
   const [preview, previewRun, isPreviewing] = useActionState<CleanupPreviewState | null, FormData>(previewCleanupAction, null);
@@ -52,7 +56,7 @@ export function CleanupSettingsForm({ settings, usage, logDays: savedLogDays }: 
         </div>
       </div>
       <div className="settings-foot">
-        <span className="settings-note">The last report is on the dashboard&apos;s Application tab.</span>
+        <CleanupLastRun report={lastRun} />
         <ResultLine result={runResult ?? result} />
         <button type="submit" data-action="preview" disabled={isPreviewing} className="secondary">{isPreviewing ? "Listing…" : "Preview"}</button>
         <button type="submit" data-action="run" disabled={isRunning} className="secondary">{isRunning ? "Starting…" : "Run now"}</button>
