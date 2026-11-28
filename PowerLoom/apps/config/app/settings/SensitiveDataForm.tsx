@@ -24,21 +24,23 @@ export function SensitiveDataForm({ settings, globalChoices, globalHidden, locke
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveSensitiveTypesAction, null);
 
   return (
-    <section className="panel settings-card">
+    <KeptForm action={action} className="panel settings-card">
       <SettingsHead title="Sensitive data" description="Hidden in agents' screenshots and GIFs; secrets is always hidden." />
       <div className="settings-body">
-        <KeptForm action={action} className="setting-row">
+        <div className="setting-row">
           <div className="setting-row-label">Hidden</div>
           <input type="hidden" name="alwaysHiddenTypes" value={lockedType} />
           <div className="repo-chips">
             {globalChoices.map((type) => <GlobalTypeCheck key={type} type={type} checked={globalHidden.includes(type)} locked={type === lockedType} />)}
             {optionalTypes.map((type) => <VaultTypeCheck key={type} type={type} checked={settings.additionalTypes.includes(type)} />)}
           </div>
-          <ResultLine result={result} />
-          <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : "Save"}</button>
-        </KeptForm>
+        </div>
       </div>
-    </section>
+      <div className="settings-foot">
+        <ResultLine result={result} />
+        <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : "Save"}</button>
+      </div>
+    </KeptForm>
   );
 }
 

@@ -30,11 +30,13 @@ export function FrameworkForm({ stored, storedVersion, file, versions, replacedA
         file={file}
         versions={versions}
         hint={<>Every agent prompt with <code>{"{{framework}}"}</code> gets this text there. Keep it project-neutral: a vault&apos;s <code>ENVIRONMENT.md</code> holds its environment&apos;s rules.</>}
+        footer={(
+          <div className="settings-foot">
+            <ResultLine result={result} />
+            <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : "Save"}</button>
+          </div>
+        )}
       />
-      <div className="settings-foot">
-        <ResultLine result={result} />
-        <button type="submit" disabled={isSaving}>{isSaving ? "Saving…" : "Save"}</button>
-      </div>
     </KeptForm>
   );
 }

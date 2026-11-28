@@ -20,12 +20,14 @@ interface PromptFieldProps {
   title?: string;
   /** Under the editor, e.g. where `{{framework}}` comes from. */
   hint?: ReactNode;
+  /** The last row inside the section, e.g. a form's Save, so it stays in the box. */
+  footer?: ReactNode;
 }
 
 // The agent's instructions, always visible and editable (user decision 2026-10-23): the stored prompt when there is one,
 // else the prompt file shipped with the code. Saving an edit makes a new version; the earlier ones can be restored, and
 // saving the file's text again puts the agent back on the file.
-export function PromptField({ stored, storedVersion, file, versions, title = "Prompt", hint }: PromptFieldProps) {
+export function PromptField({ stored, storedVersion, file, versions, title = "Prompt", hint, footer }: PromptFieldProps) {
   const current = stored || file?.text || "";
   const [text, setText] = useState(current);
   const source = stored ? `your version ${storedVersion}` : file ? `code version ${file.version}` : "";
@@ -55,6 +57,7 @@ export function PromptField({ stored, storedVersion, file, versions, title = "Pr
           </ul>
         </details>
       )}
+      {footer}
     </section>
   );
 }

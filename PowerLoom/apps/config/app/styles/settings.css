@@ -66,6 +66,11 @@
   border-top: 1px solid var(--border);
 }
 
+/* Inside a prompt section the row reaches the panel's edges and bottom, as in a settings card. */
+.config-section > .settings-foot {
+  margin: 4px -20px -18px;
+}
+
 .settings-note {
   margin-right: auto;
   font-size: 12px;
