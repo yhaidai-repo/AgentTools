@@ -145,6 +145,20 @@ internal sealed class MailTestKit(PowerLoomHost host)
         await scope.ServiceProvider.GetRequiredService<MailSettingsStore>().UpdateAsync(PowerLoomHost.Vault, all => { all.Mailboxes.RemoveAll(mailbox => mailbox.Id == mailboxId); return (0, true); }, CancellationToken.None);
     }
 
+    // The mailbox the vault's link job reads, with the default subjects.
+    public async Task ChooseLinkJobAsync(string mailboxId)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<MailSettingsStore>();
+
+        await store.UpdateAsync(PowerLoomHost.Vault, all =>
+        {
+            all.LinkJob = new LinkJob { MailboxId = mailboxId };
+
+            return (0, true);
+        }, CancellationToken.None);
+    }
+
     public async Task ChangeMailboxAsync(string mailboxId, Action<MailboxConnection> change)
     {
         using var scope = host.Host.Services.CreateScope();

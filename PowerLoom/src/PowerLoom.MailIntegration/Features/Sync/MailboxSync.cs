@@ -17,7 +17,7 @@ namespace PowerLoom.MailIntegration.Features.Sync;
 // has a deadline too, so a slow or hostile server can't hold the queue.
 public sealed class MailboxSync(IMailboxReaders readers, MailLedger ledger, MailHandling handling, IOptions<MailOptions> options, ILogger<MailboxSync> logger)
 {
-    public async Task<MailboxRun> RunAsync(string vault, MailboxConnection mailbox, MailboxState state, int max, IReadOnlyList<MailTriggerFlow> flows, CancellationToken cancellation)
+    public async Task<MailboxRun> RunAsync(string vault, MailboxConnection mailbox, MailboxState state, int max, MailRules rules, CancellationToken cancellation)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         var tally = new MailRunTally();
@@ -30,7 +30,7 @@ public sealed class MailboxSync(IMailboxReaders readers, MailLedger ledger, Mail
 
             return state.Cursor is null || state.Identity != mailbox.SyncIdentity
                 ? await StartAsync(vault, mailbox, reader, deadline.Token)
-                : await ReadNewAsync(vault, mailbox, reader, state, max, flows, tally, deadline.Token);
+                : await ReadNewAsync(vault, mailbox, reader, state, max, rules, tally, deadline.Token);
         }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
         {
@@ -53,7 +53,7 @@ public sealed class MailboxSync(IMailboxReaders readers, MailLedger ledger, Mail
         return new MailboxRun(0, 0, cursor, null, Reset: true);
     }
 
-    private async Task<MailboxRun> ReadNewAsync(string vault, MailboxConnection mailbox, IMailboxReader reader, MailboxState state, int max, IReadOnlyList<MailTriggerFlow> flows, MailRunTally tally, CancellationToken cancellation)
+    private async Task<MailboxRun> ReadNewAsync(string vault, MailboxConnection mailbox, IMailboxReader reader, MailboxState state, int max, MailRules rules, MailRunTally tally, CancellationToken cancellation)
     {
         var retries = await ledger.PendingAsync(vault, mailbox.Id, max, cancellation);
         var batch = await ReadBatchAsync(reader, state, Math.Max(0, max - retries.Count), cancellation);
@@ -65,7 +65,7 @@ public sealed class MailboxSync(IMailboxReaders readers, MailLedger ledger, Mail
         var fresh = retries.Concat(batch.Mails.Where(mail => !settled.Contains(mail.MessageId) && retries.All(retry => retry.MessageId != mail.MessageId))).ToList();
 
         foreach (var mail in fresh)
-            tally.Add(await TryHandleAsync(vault, mailbox, reader, mail, flows, cancellation));
+            tally.Add(await TryHandleAsync(vault, mailbox, reader, mail, rules, cancellation));
 
         return new MailboxRun(tally.Handled, tally.Failed, batch.Cursor, null, LinkJobs: tally.LinkJobs);
     }
@@ -78,7 +78,7 @@ public sealed class MailboxSync(IMailboxReaders readers, MailLedger ledger, Mail
         return room == 0 ? Task.FromResult(new MailBatch([], state.Cursor!, true)) : reader.ReadAsync(state.Cursor!, lastRun, room, cancellation);
     }
 
-    private async Task<MailHandleResult> TryHandleAsync(string vault, MailboxConnection mailbox, IMailboxReader reader, MailRef mail, IReadOnlyList<MailTriggerFlow> flows, CancellationToken cancellation)
+    private async Task<MailHandleResult> TryHandleAsync(string vault, MailboxConnection mailbox, IMailboxReader reader, MailRef mail, MailRules rules, CancellationToken cancellation)
     {
         try
         {
@@ -86,7 +86,7 @@ public sealed class MailboxSync(IMailboxReaders readers, MailLedger ledger, Mail
 
             each.CancelAfter(options.Value.MailTimeout);
 
-            var handled = await handling.HandleAsync(vault, mailbox, reader, mail, flows, options.Value.MaxMessageBytes, each.Token);
+            var handled = await handling.HandleAsync(vault, mailbox, reader, mail, rules, options.Value.MaxMessageBytes, each.Token);
 
             return handled.Ok ? new MailHandleResult(true, handled.Value) : await FailedAsync(vault, mailbox, mail, handled.Problem.Detail, cancellation);
         }

@@ -9,6 +9,7 @@ using PowerLoom.MailIntegration.Client.Imap;
 using PowerLoom.MailIntegration.Features.Connection;
 using PowerLoom.MailIntegration.Features.Inbox;
 using PowerLoom.MailIntegration.Features.Inbox.Review;
+using PowerLoom.MailIntegration.Features.LinkJobs;
 using PowerLoom.MailIntegration.Features.Reports;
 using PowerLoom.MailIntegration.Features.Senders;
 using PowerLoom.MailIntegration.Features.Sync;
@@ -36,6 +37,7 @@ public static class MailIntegrationSetup
         builder.Services.AddScoped<MailSettingsStore>();
         builder.Services.AddScoped<MailStateStore>();
         builder.Services.AddScoped<MailConnection>();
+        builder.Services.AddScoped<LinkJobSettings>();
         builder.Services.AddScoped<MailSignIn>();
         builder.Services.AddScoped<MailLedger>();
         builder.Services.AddScoped<MailTriggerFlows>();

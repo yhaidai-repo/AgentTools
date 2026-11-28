@@ -202,18 +202,12 @@ public sealed class MailConnection(MailSettingsStore settings, MailStateStore st
         mailbox.Kind = request.Kind;
         mailbox.Enabled = request.Enabled;
         mailbox.Folder = (request.Folder ?? "").Trim();
-        mailbox.LinkJobSubjects = request.LinkJobSubjects is null ? mailbox.LinkJobSubjects : CleanSubjects(request.LinkJobSubjects);
 
         if (kindChanged)
             Reset(mailbox);
 
         if (request.Kind == MailboxKinds.Imap)
             ApplyImap(mailbox, request);
-    }
-
-    private static List<string> CleanSubjects(IEnumerable<string> subjects)
-    {
-        return subjects.Select(subject => subject.Trim()).Where(subject => subject.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private static void ApplyImap(MailboxConnection mailbox, SaveMailboxRequest request)
@@ -257,6 +251,6 @@ public sealed class MailConnection(MailSettingsStore settings, MailStateStore st
 
     private static MailboxSummary MailboxSummaryOf(MailboxConnection mailbox, MailboxState? state, int parked)
     {
-        return new MailboxSummary(mailbox.Id, mailbox.Name, mailbox.Kind, mailbox.Enabled, mailbox.Folder, mailbox.Account, mailbox.IsConnected, mailbox.ImapHost, mailbox.ImapPort, mailbox.ImapSsl, mailbox.ImapUser, mailbox.ImapPassword.Length > 0, mailbox.SmtpHost, mailbox.SmtpPort, mailbox.SmtpSecurity, mailbox.CanSend(), mailbox.LinkJobSubjects, mailbox.DmarcAuthservId, state?.LastRunAt, state?.LastError, state?.LastHandled ?? 0, state?.LastFailed ?? 0, parked);
+        return new MailboxSummary(mailbox.Id, mailbox.Name, mailbox.Kind, mailbox.Enabled, mailbox.Folder, mailbox.Account, mailbox.IsConnected, mailbox.ImapHost, mailbox.ImapPort, mailbox.ImapSsl, mailbox.ImapUser, mailbox.ImapPassword.Length > 0, mailbox.SmtpHost, mailbox.SmtpPort, mailbox.SmtpSecurity, mailbox.CanSend(), mailbox.DmarcAuthservId, state?.LastRunAt, state?.LastError, state?.LastHandled ?? 0, state?.LastFailed ?? 0, parked);
     }
 }

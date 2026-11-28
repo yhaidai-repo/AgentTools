@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireVault } from "@/lib/currentVault";
-import { disconnectMailbox, saveDefaultSender, saveMailOAuth, saveMailbox, saveTrusted, sendTestMail, testMailbox } from "@/lib/mailApi";
+import { disconnectMailbox, saveDefaultSender, saveLinkJob, saveMailOAuth, saveMailbox, saveTrusted, sendTestMail, testMailbox } from "@/lib/mailApi";
 import type { ActionResult } from "@powerloom/ui";
 
 // The mail settings' changes (plan AD), each one a call of PowerLoom's mail API (lib/mailApi.ts) for the current vault.
@@ -15,6 +15,11 @@ export async function saveMailOAuthAction(_previous: ActionResult | null, form: 
 // A mailbox to connect or change. Gmail and Microsoft 365 sign in afterwards.
 export async function saveMailboxAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   return changed(await saveMailbox(await requireVault(), form));
+}
+
+// The vault's one link job: the mailbox it reads and the subjects it looks for.
+export async function saveLinkJobAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return changed(await saveLinkJob(await requireVault(), form));
 }
 
 export async function testMailboxAction(id: string): Promise<ActionResult> {

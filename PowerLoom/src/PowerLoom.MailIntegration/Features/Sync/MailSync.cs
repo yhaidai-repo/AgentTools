@@ -16,7 +16,8 @@ public sealed class MailSync(MailSettingsStore settings, MailStateStore states, 
 {
     public async Task<int> RunAsync(string vault, CancellationToken cancellation)
     {
-        var mailboxes = (await settings.ReadAsync(vault, cancellation)).Mailboxes.Where(mailbox => mailbox.Enabled && mailbox.IsConnected).ToList();
+        var current = await settings.ReadAsync(vault, cancellation);
+        var mailboxes = current.Mailboxes.Where(mailbox => mailbox.Enabled && mailbox.IsConnected).ToList();
 
         if (mailboxes.Count == 0)
         {
@@ -26,11 +27,11 @@ public sealed class MailSync(MailSettingsStore settings, MailStateStore states, 
         }
 
         var max = (await imports.ReadAsync(vault, cancellation)).MaxItemsPerRun;
-        var flows = await triggerFlows.OfVaultAsync(vault, cancellation);
+        var rules = new MailRules(await triggerFlows.OfVaultAsync(vault, cancellation), current.LinkJob!);
         var runs = new List<MailboxRun>();
 
         foreach (var mailbox in mailboxes)
-            runs.Add(await RunMailboxAsync(vault, mailbox, max, flows, cancellation));
+            runs.Add(await RunMailboxAsync(vault, mailbox, max, rules, cancellation));
 
         await HandOutAsync(vault, runs.Sum(run => run.LinkJobs), cancellation);
         await SaveStatusAsync(vault, mailboxes, cancellation);
@@ -39,11 +40,11 @@ public sealed class MailSync(MailSettingsStore settings, MailStateStore states, 
         return runs.Sum(run => run.Handled);
     }
 
-    private async Task<MailboxRun> RunMailboxAsync(string vault, MailboxConnection mailbox, int max, IReadOnlyList<MailTriggerFlow> flows, CancellationToken cancellation)
+    private async Task<MailboxRun> RunMailboxAsync(string vault, MailboxConnection mailbox, int max, MailRules rules, CancellationToken cancellation)
     {
         var state = await states.ReadAsync(vault, mailbox.Id, cancellation) ?? new MailboxState();
         var started = time.GetUtcNow().UtcDateTime;
-        var run = await mailboxSync.RunAsync(vault, mailbox, state, max, flows, cancellation);
+        var run = await mailboxSync.RunAsync(vault, mailbox, state, max, rules, cancellation);
 
         if (!await StillConnectedAsync(vault, mailbox.Id, cancellation))
         {

@@ -19,7 +19,6 @@ public sealed record MailboxSummary(
     int SmtpPort,
     string SmtpSecurity,
     bool CanSend,
-    IReadOnlyList<string> LinkJobSubjects,
     string DmarcAuthservId,
     DateTime? LastRunAt,
     string? LastError,

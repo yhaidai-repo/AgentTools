@@ -6,6 +6,7 @@ using PowerLoom.MailIntegration;
 using PowerLoom.MailIntegration.Client;
 using PowerLoom.MailIntegration.Features.Connection;
 using PowerLoom.MailIntegration.Features.Sync;
+using PowerLoom.MailIntegration.Features.Sync.Models;
 using PowerLoom.MailIntegration.Features.Trusted;
 using PowerLoom.MailIntegration.Settings;
 using PowerLoom.Persistence;
@@ -19,6 +20,8 @@ namespace PowerLoom.Api.Tests.Mail;
 [Collection(PowerLoomCollection.Name)]
 public sealed class MailSyncTests(PowerLoomHost host) : IAsyncLifetime
 {
+    private static readonly MailRules NoRules = new([], new LinkJob());
+
     private readonly MailTestKit _kit = new(host);
 
     public Task InitializeAsync() => _kit.SeedAgentAsync();
@@ -229,7 +232,7 @@ public sealed class MailSyncTests(PowerLoomHost host) : IAsyncLifetime
         var state = (await _kit.StateAsync(connection.Id))!;
         var started = DateTime.UtcNow;
 
-        var run = await sync.RunAsync(PowerLoomHost.Vault, connection, state, 50, [], CancellationToken.None);
+        var run = await sync.RunAsync(PowerLoomHost.Vault, connection, state, 50, NoRules, CancellationToken.None);
 
         Assert.Equal("The run took longer than 1 seconds and was cancelled.", run.Error);
         Assert.Equal(state.Cursor, run.Cursor);
@@ -253,7 +256,7 @@ public sealed class MailSyncTests(PowerLoomHost host) : IAsyncLifetime
         var state = (await _kit.StateAsync(connection.Id))!;
 
         for (var run = 0; run < 4; run++)
-            state.Cursor = (await sync.RunAsync(PowerLoomHost.Vault, connection, state, 50, [], CancellationToken.None)).Cursor;
+            state.Cursor = (await sync.RunAsync(PowerLoomHost.Vault, connection, state, 50, NoRules, CancellationToken.None)).Cursor;
 
         var rows = (await _kit.MessagesAsync(connection.Id)).ToDictionary(row => row.MessageId);
 
@@ -294,11 +297,11 @@ public sealed class MailSyncTests(PowerLoomHost host) : IAsyncLifetime
         using var scope = host.Host.Services.CreateScope();
         var sync = MailboxSyncWith(scope, new MailOptions());
         var state = (await _kit.StateAsync(connection.Id))!;
-        var first = await sync.RunAsync(PowerLoomHost.Vault, connection, state, 2, [], CancellationToken.None);
+        var first = await sync.RunAsync(PowerLoomHost.Vault, connection, state, 2, NoRules, CancellationToken.None);
 
         state.Cursor = first.Cursor;
 
-        var second = await sync.RunAsync(PowerLoomHost.Vault, connection, state, 2, [], CancellationToken.None);
+        var second = await sync.RunAsync(PowerLoomHost.Vault, connection, state, 2, NoRules, CancellationToken.None);
 
         Assert.Equal(("2", "3"), (first.Cursor, second.Cursor));
         Assert.Equal(4, mailbox.Fetches);
@@ -339,8 +342,10 @@ public sealed class MailSyncTests(PowerLoomHost host) : IAsyncLifetime
     [Fact]
     public async Task The_steps_after_the_link_job_run_once_per_run_not_once_per_mail()
     {
-        var (_, mailbox) = await _kit.ConnectAsync(MailboxKinds.Gmail);
+        var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Gmail);
         var counting = new CountingLinkJob();
+
+        await _kit.ChooseLinkJobAsync(connection.Id);
 
         using var scope = host.Host.Services.CreateScope();
         var services = scope.ServiceProvider;
@@ -380,7 +385,8 @@ public sealed class MailSyncTests(PowerLoomHost host) : IAsyncLifetime
         var sync = new MailboxSync(services.GetRequiredService<IMailboxReaders>(), services.GetRequiredService<MailLedger>(), handling, Options.Create(new MailOptions { RunDeadlineSeconds = 1, MailTimeoutSeconds = 60 }), NullLogger<MailboxSync>.Instance);
         var state = (await _kit.StateAsync(connection.Id))!;
 
-        var run = await sync.RunAsync(PowerLoomHost.Vault, connection, state, 50, [], CancellationToken.None);
+        var rules = new MailRules([], new LinkJob { MailboxId = connection.Id });
+        var run = await sync.RunAsync(PowerLoomHost.Vault, connection, state, 50, rules, CancellationToken.None);
 
         Assert.Contains("longer than 1 seconds", run.Error);
         Assert.Equal((1, 1), (run.Handled, run.LinkJobs));

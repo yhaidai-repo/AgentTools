@@ -12,6 +12,7 @@ internal static class MailSettingsStoreTestExtensions
             current.OAuth = settings.OAuth;
             current.Mailboxes = settings.Mailboxes;
             current.Pending = settings.Pending;
+            current.LinkJob = settings.LinkJob;
 
             return (0, true);
         }, cancellation);

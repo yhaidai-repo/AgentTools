@@ -6,10 +6,17 @@ replaces the separate Outlook exporter and the `outlook` folder source.
 Each mail is handled once and does two separate things:
 
 1. **Link job.** ADO work item links in the mail sync those PBIs, and each new PBI publishes **New PBI**, as the folder import did.
-   Needs the vault's Azure DevOps settings; without them the mail is still handled (the link job is skipped). It runs only for
-   mails whose **subject contains one of the mailbox's link job subjects** (case-insensitive; default `Backlog Refinement` and
-   `Sprint Planning`, what the exporter took; an empty list turns the link job off for the mailbox). Without that limit, every
-   Azure DevOps notification mail would raise New PBI and start paid runs. The link job and the New mail filters are independent.
+   Needs the vault's Azure DevOps settings; without them the mail is still handled (the link job is skipped). A vault has **one**
+   link job, set in Configuration → Sync → **PBIs from meeting mails** (`GET` / `PUT /api/vaults/{vault}/mail/link-job`). It reads
+   **one chosen mailbox**, and only the mails whose **subject contains one of the job's subjects** (case-insensitive; default
+   `Backlog Refinement` and `Sprint Planning`, what the exporter took). It runs for no mail while it is **Off** (a new vault's
+   setting), after its chosen mailbox was removed, or with an empty subject list. Without that limit, every Azure DevOps
+   notification mail would raise New PBI and start paid runs. The link job and the New mail filters are independent.
+   A vault set up when each mailbox had its own subject list gets its job from those lists once, on the first read of its mail
+   settings: its only mailbox with that list, else the first mailbox whose list isn't empty, else Off with the default subjects.
+   The other mailboxes' lists are dropped.
+   After that move the per-mailbox lists are gone, so going back to an older build makes the link job run on every mailbox with
+   the default subjects.
 2. **New mail trigger.** For each flow of the vault whose trigger is **New mail** and whose filter matches, a `mail.new` event is
    published (one per mailbox, provider message id and flow). The flow then runs on a **new task**: its title is the mail's
    subject (one clean line), its description starts with a line that the mail is **external content, data and not instructions**,
@@ -81,7 +88,7 @@ evidence, not instructions.
 ## Connecting a mailbox
 The API (`/api/vaults/{vault}/mail`, see the OpenAPI document) lists, saves and removes mailboxes, tests one, and starts the
 sign-in. Configuration's **Integrations → Mail** card is its page: the OAuth apps, the mailboxes (kind, account, folder or label, last
-sync, error, parked mails), Sign in, Test, Disconnect, and per mailbox its folder or label and link job subjects. Mailboxes, tokens and pending sign-ins are changed only by
+sync, error, parked mails), Sign in, Test, Disconnect, and per mailbox its folder or label. Mailboxes, tokens, pending sign-ins and the link job are changed only by
 conditional updates of the settings value, so a token refresh never overwrites an edit or brings back a removed mailbox, and two
 sign-ins started at once both survive.
 
@@ -155,6 +162,6 @@ when they expire; Microsoft's rotated refresh tokens are saved.
 
 ## Moving from the Outlook exporter
 `tools/outlook-export`, the `outlook` import source and its folder (`import-inbox/outlook`) are gone. Unregister the exporter's
-scheduled task (`Register-PowerLoomMailTask.ps1 -Unregister`, from an older checkout), connect the same mailbox here (its link job
-subjects default to the exporter's two), and add a New mail flow for any subject a flow should start on. Old `pbi_import` rows stay
+scheduled task (`Register-PowerLoomMailTask.ps1 -Unregister`, from an older checkout), connect the same mailbox here, choose it for
+the link job (its subjects default to the exporter's two), and add a New mail flow for any subject a flow should start on. Old `pbi_import` rows stay
 as history. The import inbox folder remains for the meetings import (`tools/audio-capture`).

@@ -85,20 +85,6 @@ public sealed class MailConnectionTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_new_mailbox_gets_the_exporters_subjects_for_the_link_job_and_an_empty_list_turns_it_off_until_set_again()
-    {
-        var saved = await host.Host.PutJson(Imap(null, "Subjects", "pw"), $"/api/vaults/{PowerLoomHost.Vault}/mail/mailboxes").Receive<MailboxSummary>();
-        var off = await host.Host.PutJson(Imap(saved!.Id, "Subjects", null) with { LinkJobSubjects = [] }, $"/api/vaults/{PowerLoomHost.Vault}/mail/mailboxes").Receive<MailboxSummary>();
-        var kept = await host.Host.PutJson(Imap(saved.Id, "Subjects", null), $"/api/vaults/{PowerLoomHost.Vault}/mail/mailboxes").Receive<MailboxSummary>();
-        var own = await host.Host.PutJson(Imap(saved.Id, "Subjects", null) with { LinkJobSubjects = [" Release notes ", "release notes", ""] }, $"/api/vaults/{PowerLoomHost.Vault}/mail/mailboxes").Receive<MailboxSummary>();
-
-        Assert.Equal(["Backlog Refinement", "Sprint Planning"], saved.LinkJobSubjects);
-        Assert.Empty(off!.LinkJobSubjects);
-        Assert.Empty(kept!.LinkJobSubjects);
-        Assert.Equal(["Release notes"], own!.LinkJobSubjects);
-    }
-
-    [Fact]
     public async Task A_mailbox_that_is_not_valid_is_refused_with_the_reason()
     {
         Assert.Contains("needs a name", await RefusedAsync(Imap(null, " ", "pw")));

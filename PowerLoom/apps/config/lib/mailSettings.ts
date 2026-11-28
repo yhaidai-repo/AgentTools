@@ -16,6 +16,19 @@ export async function loadMail(vault: string, client: PowerLoomClient = powerloo
   }
 }
 
+export type LinkJobValues = components["schemas"]["LinkJobSummary"];
+
+// Sync → PBIs from meeting mails; null while PowerLoom isn't reachable, so the form is never shown empty over the saved job.
+export async function loadLinkJob(vault: string, client: PowerLoomClient = powerloom): Promise<LinkJobValues | null> {
+  try {
+    const { data } = await client.GET("/api/vaults/{vault}/mail/link-job", { params: { path: { vault } } });
+
+    return data ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export type TrustedValues = components["schemas"]["TrustedAddressesSummary"];
 export type SendersValues = components["schemas"]["MailSendersSummary"];
 
