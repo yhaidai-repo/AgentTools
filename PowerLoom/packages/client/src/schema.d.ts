@@ -4729,6 +4729,7 @@ export interface components {
             /** Format: int32 */
             lanes: number;
             capacitySource: string;
+            google: string;
             saved: boolean;
         };
         ScheduleInput: {

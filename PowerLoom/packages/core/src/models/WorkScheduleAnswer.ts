@@ -13,6 +13,8 @@ export interface WorkScheduleAnswer {
   /** The parallel agent runs planned with, and where that number came from: saved, runner or fallback. */
   lanes: number;
   capacitySource: string;
+  /** Google's busy times and moved events: used, off (Calendar off or not allowed) or failed. */
+  google: string;
   /** In an agent run: whether it saves at once (auto) or asks the user first (ask). */
   approval?: ApprovalMode;
   /** A save of a run that asks: the item that asks the user to apply it. Nothing is saved until they do. */

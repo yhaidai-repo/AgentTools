@@ -11,7 +11,7 @@ namespace PowerLoom.Features.Schedule;
 
 // Asks the user before a schedule is saved (a run whose approval is ask): one open proposal per vault, which the run doesn't
 // wait for.
-public sealed class ScheduleProposals(PowerLoomDbContext db, ScheduleService schedule, ScheduleInputReader inputs, ScheduleStore store)
+public sealed class ScheduleProposals(PowerLoomDbContext db, ScheduleService schedule, ScheduleInputReader inputs, ScheduleStore store, ScheduleTitles titles)
 {
     public async Task<Outcome<ProposedSchedule>> ProposeAsync(string vault, SaveScheduleRequest request, CancellationToken cancellation)
     {
@@ -59,22 +59,10 @@ public sealed class ScheduleProposals(PowerLoomDbContext db, ScheduleService sch
     {
         var summary = new ScheduleDiffSummary(diff.AddedSlots.Count, diff.RemovedSlots.Count, diff.ChangedItems);
         var context = await inputs.ContextAsync(vault, cancellation);
-        var titles = await TitlesAsync(diff.ChangedItems, cancellation);
-        var body = ScheduleProposalText.BodyOf(summary, titles, context.WorkHours.TimeZone);
+        var names = await titles.OfAsync(diff.ChangedItems.Select(change => new ItemKey(change.PbiId, change.TaskId)).ToList(), cancellation);
+        var body = ScheduleProposalText.BodyOf(summary, names, context.WorkHours.TimeZone);
         var data = ScheduleProposalItem.DataOf(new ScheduleProposalMarker(request, summary));
 
         return await HumanTasks.CreateAsync(db, new NewHumanTask(null, ScheduleProposalText.TitleOf(summary), body, request.RunId, data, vault), cancellation);
-    }
-
-    private async Task<Dictionary<ItemKey, string>> TitlesAsync(IReadOnlyList<ItemChange> changes, CancellationToken cancellation)
-    {
-        var pbiIds = changes.Select(change => change.PbiId).OfType<int>().ToList();
-        var taskIds = changes.Select(change => change.TaskId).OfType<string>().ToList();
-        var pbis = await db.WorkItems.Where(pbi => pbiIds.Contains(pbi.AdoId)).Select(pbi => new { pbi.AdoId, pbi.Title }).ToListAsync(cancellation);
-        var tasks = await db.LocalItems.Where(task => taskIds.Contains(task.Id)).Select(task => new { task.Id, task.Title }).ToListAsync(cancellation);
-
-        return pbis.Select(pbi => KeyValuePair.Create(new ItemKey(pbi.AdoId, null), pbi.Title))
-            .Concat(tasks.Select(task => KeyValuePair.Create(new ItemKey(null, task.Id), task.Title)))
-            .ToDictionary();
     }
 }
