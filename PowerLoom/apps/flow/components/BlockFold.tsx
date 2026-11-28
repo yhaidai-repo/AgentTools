@@ -9,7 +9,7 @@ interface BlockFoldProps {
   header: ReactNode;
   /** What a folded header adds: the steps count. */
   foldedNote: string;
-  /** The header's right end: when the run started. */
+  /** The header's right end: the execution's last activity. */
   aside: ReactNode;
   children: ReactNode;
 }
@@ -24,7 +24,7 @@ export function BlockFold({ defaultOpen, waitsOnYou, header, foldedNote, aside, 
       <div className="task-block-head" onClick={(event) => toggleUnlessControl(event, toggle)}>
         <button type="button" className="task-block-chevron" aria-expanded={open} aria-label={open ? "Fold" : "Unfold"} onClick={toggle}>{open ? "▾" : "▸"}</button>
         {header}
-        {!open && <span className="task-block-count">{foldedNote}</span>}
+        <span className="task-block-count">{open ? null : foldedNote}</span>
         <span className="task-block-aside">{aside}</span>
       </div>
       {open && <div className="task-block-steps">{children}</div>}

@@ -18,6 +18,12 @@ describe("a time as the server renders it", () => {
     assert.ok(renderToStaticMarkup(createElement(TimeAgo, { date })).startsWith(opening));
   });
 
+  it("names what the time is in the tooltip when a label is given", () => {
+    const markup = renderToStaticMarkup(createElement(TimeAgo, { date, label: "Last activity" }));
+
+    assert.ok(markup.startsWith(`<time dateTime="${date}" title="Last activity: 2026-11-30 22:30 UTC">`));
+  });
+
   it("shows a dash without a date", () => {
     for (const component of [LocalTime, TimeAgo]) {
       assert.equal(renderToStaticMarkup(createElement(component, { date: null })), "–");
