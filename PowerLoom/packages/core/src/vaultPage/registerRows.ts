@@ -17,10 +17,11 @@ export type RegisterKey = (typeof REGISTERS)[number]["key"];
 export const READABLE_REGISTER_KEYS = ["www", "issues", "questions", "facts"] as const;
 export type ReadableRegisterKey = (typeof READABLE_REGISTER_KEYS)[number];
 
+// A log can hold one id twice by mistake: the key still has to be unique, or React keeps rows of another register.
 export function wwwRows(records: WwwRecord[]): RegisterRow[] {
-  return records.map((record) => ({
+  return records.map((record, index) => ({
     ...(record.workItems?.length ? { workItems: record.workItems } : {}),
-    key: record.id,
+    key: `${record.id}-${index}`,
     id: record.id,
     project: record.project,
     title: record.title,
@@ -55,9 +56,9 @@ function factLines(fact: ProjectRegisterRecord): string[] {
 }
 
 export function registerRows(records: ProjectRegisterRecord[]): RegisterRow[] {
-  return records.map((record) => ({
+  return records.map((record, index) => ({
     ...(record.workItems?.length ? { workItems: record.workItems } : {}),
-    key: `${record.project}-${record.id}`,
+    key: `${record.project}-${record.id}-${index}`,
     id: record.id,
     project: record.project,
     title: record.title,

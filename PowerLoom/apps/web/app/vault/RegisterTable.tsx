@@ -8,7 +8,8 @@ import { RecordWorkItems } from "./RecordWorkItems";
 // One register in four columns that fit (user decision 2026-10-18): the record with its project (ids repeat across
 // projects), the title with its facts under it, the status, and when. An open miss pulses amber; open issues and
 // questions stay calm; resolved is teal like done.
-export function RegisterTable({ vault, rows, onlyOpen }: { vault: string; rows: RegisterRow[]; onlyOpen: boolean }) {
+// `projects`: the vault's project folders. A WWW record's Project is free text, and only a real project gets a chip.
+export function RegisterTable({ vault, rows, onlyOpen, projects }: { vault: string; rows: RegisterRow[]; onlyOpen: boolean; projects: readonly string[] }) {
   if (rows.length === 0) {
     return <p className="quiet-line">{onlyOpen ? "Nothing open in this register." : "This register has no record."}</p>;
   }
@@ -22,7 +23,7 @@ export function RegisterTable({ vault, rows, onlyOpen }: { vault: string; rows: 
         <tbody>
           {rows.map((row) => (
             <tr key={row.key} className={row.isOpen ? undefined : "settled"}>
-              <td className="col-record"><DocLink vault={vault} path={row.path}><span className="id">{row.id}</span></DocLink><span className="project-tag">{row.project}</span></td>
+              <td className="col-record"><DocLink vault={vault} path={row.path}><span className="id">{row.id}</span></DocLink>{projects.includes(row.project) && <span className="project-tag">{row.project}</span>}</td>
               <td className="title">
                 <span className="register-title">{row.title}</span>
                 <RecordWorkItems references={row.workItems} />

@@ -16,7 +16,7 @@ const fact = (id: string, status: string, extra: Partial<RegisterRow> = {}): Reg
 it("lists a fact with its id, claim, status, re-check date and checked-in line, and links a stale fact to its finding", () => {
   const rows = [fact("FACT-001", "Current"), fact("FACT-002", "Stale", { finding: { id: "F-0007", pbiId: null } })];
 
-  const html = renderToStaticMarkup(createElement(RegisterTable, { vault: "work", rows, onlyOpen: true }));
+  const html = renderToStaticMarkup(createElement(RegisterTable, { vault: "work", rows, onlyOpen: true, projects: ["shop"] }));
 
   assert.match(html, /FACT-001/);
   assert.match(html, /claim FACT-002/);
@@ -28,7 +28,16 @@ it("lists a fact with its id, claim, status, re-check date and checked-in line, 
 });
 
 it("links a finding under a PBI to its page under the PBI", () => {
-  const html = renderToStaticMarkup(createElement(RegisterTable, { vault: "work", rows: [fact("FACT-003", "Stale", { finding: { id: "F-0008", pbiId: 41 } })], onlyOpen: true }));
+  const html = renderToStaticMarkup(createElement(RegisterTable, { vault: "work", rows: [fact("FACT-003", "Stale", { finding: { id: "F-0008", pbiId: 41 } })], onlyOpen: true, projects: ["shop"] }));
 
   assert.match(html, /href="\/pbis\/41\/items\/F-0008"/);
+});
+
+it("shows a project chip only for one of the vault's projects", () => {
+  const rows = [fact("FACT-004", "Current"), fact("WWW-065", "open", { key: "WWW-065-0", project: "none (not project-specific)" })];
+
+  const html = renderToStaticMarkup(createElement(RegisterTable, { vault: "work", rows, onlyOpen: true, projects: ["shop"] }));
+
+  assert.equal(html.match(/class="project-tag"/g)?.length, 1);
+  assert.doesNotMatch(html, /not project-specific/);
 });
