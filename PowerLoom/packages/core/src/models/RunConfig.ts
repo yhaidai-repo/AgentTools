@@ -11,7 +11,7 @@ export interface RunConfigLoop {
 // caller can set it: the flow engine, task_create. A task without one gets the defaults, so its behaviour doesn't change.
 export interface RunConfig {
   approval: ApprovalMode;
-  /** The task types the run may create (hand_off, create_task), replacing the agent's own `canAssign`; null: the agent's own. A person can always be asked. */
+  /** The task types the run may create (hand_off, task_create), replacing the agent's own `canAssign`; null: the agent's own. A person can always be asked. */
   createTasks: string[] | null;
   /** The task types the run must hand off to itself (a flow node's required calls); the run is not done without them. */
   mustHandOff: string[];

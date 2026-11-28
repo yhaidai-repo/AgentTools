@@ -27,7 +27,7 @@ export const BLOCKED_IN_SESSION = [
 ];
 
 /** The tools that create work, hand it on or write outside the run: never in an agent session, whatever the worker's Config grants. */
-export const TOOLS_NOT_IN_SESSION = ["hand_off", "create_task", "fact_propose", "vault_capture", "failure_report", "record_estimate", "bug_report", "record_decision", "plan_update", "start_agent", "send_to_agent", "agent_status", "stop_agent"];
+export const TOOLS_NOT_IN_SESSION = ["hand_off", "task_create", "fact_propose", "vault_capture", "failure_report", "record_estimate", "bug_report", "record_decision", "plan_update", "start_agent", "send_to_agent", "agent_status", "stop_agent"];
 
 /** The worker as an agent session runs it: its Config without the grants above, no task types to create, nobody to start
  *  (a worker can't start agents further: no recursion in stage 1). */

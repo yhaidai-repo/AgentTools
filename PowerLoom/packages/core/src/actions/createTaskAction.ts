@@ -35,7 +35,8 @@ interface CreatedTaskOrSchedule {
   message: string;
 }
 
-// The Tasks page's New task: one task now, or with a cron a schedule by task type (user decision 2026-10-14).
+// The Tasks page's New task: one task now, or with a cron a schedule by task type (user decision 2026-10-14). An agent
+// run's own call takes other fields and is noted for the run's commit instead (agents' stagedTaskCreation).
 export const createTaskAction: Action<CreateTaskInput, CreatedTaskOrSchedule> = {
   name: "task.create",
   description: "Create a task for any agent taking its type (the Tasks page's New task), or with a cron a schedule that creates it on each tick (none while the last one still waits). PowerLoom checks it against its type (PBI, repos). Ask the user for the type (offer the types this tool lists), the one-line title, one short instruction (what to do; a task has no acceptance criteria, the PBI's are the only ones), and the PBI where the type needs one, and for a demonstration its inputs (demonstration) and the flows to show; never invent them. Show the user the task before creating it.",

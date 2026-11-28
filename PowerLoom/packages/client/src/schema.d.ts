@@ -3148,6 +3148,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vaults/{vault}/google-calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * PUT_api_vaults_vault_google_calendar
+         * @description PUT_api_vaults_vault_google_calendar
+         */
+        put: operations["PUT_api_vaults_vault_google_calendar"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vaults/{vault}/google-calendar/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_vaults_vault_google_calendar_calendar
+         * @description POST_api_vaults_vault_google_calendar_calendar
+         */
+        post: operations["POST_api_vaults_vault_google_calendar_calendar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mail/trusted": {
         parameters: {
             query?: never;
@@ -3718,6 +3758,12 @@ export interface components {
             spentTodayUsd: number;
             agents: components["schemas"]["AgentBudget"][];
         };
+        CalendarPush: {
+            /** Format: date-time */
+            at: string;
+            ok: boolean;
+            error: null | string;
+        };
         CalibrationRatio: {
             /** Format: double */
             p50: null | number;
@@ -4227,6 +4273,12 @@ export interface components {
             owner: string;
             login: string;
             hasToken: boolean;
+        };
+        GoogleCalendarSummary: {
+            enabled: boolean;
+            signedIn: boolean;
+            hasCalendar: boolean;
+            lastPush: null | components["schemas"]["CalendarPush"];
         };
         GoogleDriveFolderSummary: {
             id: string;
@@ -4878,6 +4930,9 @@ export interface components {
             enabled: boolean;
             token: null | string;
             owner: null | string;
+        };
+        SaveGoogleCalendarRequest: {
+            enabled: boolean;
         };
         SaveGoogleDriveRequest: {
             enabled: boolean;
@@ -10419,6 +10474,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoogleDriveSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PUT_api_vaults_vault_google_calendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveGoogleCalendarRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleCalendarSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    POST_api_vaults_vault_google_calendar_calendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleCalendarSummary"];
                 };
             };
             /** @description Bad Request */

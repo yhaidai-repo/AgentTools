@@ -7306,6 +7306,100 @@
         }
       }
     },
+    "/api/vaults/{vault}/google-calendar": {
+      "put": {
+        "tags": [
+          "PowerLoom.GoogleDriveIntegration.Features.Calendar.GoogleCalendarEndpoints"
+        ],
+        "summary": "PUT_api_vaults_vault_google_calendar",
+        "description": "PUT_api_vaults_vault_google_calendar",
+        "operationId": "PUT_api_vaults_vault_google_calendar",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveGoogleCalendarRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleCalendarSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vaults/{vault}/google-calendar/calendar": {
+      "post": {
+        "tags": [
+          "PowerLoom.GoogleDriveIntegration.Features.Calendar.GoogleCalendarEndpoints"
+        ],
+        "summary": "POST_api_vaults_vault_google_calendar_calendar",
+        "description": "POST_api_vaults_vault_google_calendar_calendar",
+        "operationId": "POST_api_vaults_vault_google_calendar_calendar",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleCalendarSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/mail/trusted": {
       "get": {
         "tags": [
@@ -8904,6 +8998,29 @@
             "items": {
               "$ref": "#/components/schemas/AgentBudget"
             }
+          }
+        }
+      },
+      "CalendarPush": {
+        "required": [
+          "at",
+          "ok",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -11004,6 +11121,36 @@
           },
           "hasToken": {
             "type": "boolean"
+          }
+        }
+      },
+      "GoogleCalendarSummary": {
+        "required": [
+          "enabled",
+          "signedIn",
+          "hasCalendar",
+          "lastPush"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "signedIn": {
+            "type": "boolean"
+          },
+          "hasCalendar": {
+            "type": "boolean"
+          },
+          "lastPush": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CalendarPush"
+              }
+            ]
           }
         }
       },
@@ -13670,6 +13817,17 @@
           }
         }
       },
+      "SaveGoogleCalendarRequest": {
+        "required": [
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "SaveGoogleDriveRequest": {
         "required": [
           "enabled",
@@ -16177,6 +16335,9 @@
     },
     {
       "name": "PowerLoom.GoogleDriveIntegration.Features.Connection.GoogleDriveEndpoints"
+    },
+    {
+      "name": "PowerLoom.GoogleDriveIntegration.Features.Calendar.GoogleCalendarEndpoints"
     },
     {
       "name": "PowerLoom.MailIntegration.Features.Trusted.TrustedAddressesEndpoints"

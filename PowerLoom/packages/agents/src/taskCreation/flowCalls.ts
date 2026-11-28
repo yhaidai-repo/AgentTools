@@ -15,7 +15,7 @@ export async function executionIsCancelled(db: PowerLoomDb, flow: FlowMarkers | 
 }
 
 /**
- * Why a hand-off (or create_task) of `kind` from the creating task must not be made, for the tool to say so while the agent can
+ * Why a hand-off (or task_create) of `kind` from the creating task must not be made, for the tool to say so while the agent can
  * still change its mind (the commit refuses the same hand-back as a backstop): the call that goes another round past the loop's
  * maximum, and a hand-back and a hand-on out of the loop in the same run (`earlierKinds`: what the run noted before). Null when it may be made.
  */

@@ -5,7 +5,7 @@ import type { DuplicateGuard } from "../DuplicateGuard";
 import { ReadLog } from "../evidence/ReadLog";
 import { createHandOffTool } from "../handoff/handOffTool";
 import { followUpItem } from "../refinement/refinementFollowUp";
-import { createTaskTool } from "../taskCreation/createTaskTool";
+import { taskCreateToolOf } from "../testing/taskCreateToolOf";
 import { fakeFlowDb, itemsOf } from "../taskCreation/fakeFlowDb";
 import { joinedOpenTaskOf } from "../taskCreation/flowCalls";
 import type { CreatedTask } from "../taskCreation/models/CreatedTask";
@@ -47,7 +47,7 @@ async function taskRun(nodeTasks: Record<string, unknown>[] = [], approval: "ask
   const tasks: CreatedTask[] = [];
   const readLog = new ReadLog("PBI 12: orders past their expiry stay open");
   const joins = (kind: string) => joinedOpenTaskOf(db, context.flow, kind);
-  const create = createTaskTool(assignable, tasks, NO_DUPLICATES, readLog, LIMITS, undefined, flow, joins);
+  const create = taskCreateToolOf(assignable, tasks, NO_DUPLICATES, readLog, LIMITS, undefined, flow, joins);
   const handOff = createHandOffTool(assignable, tasks, NO_DUPLICATES, readLog, LIMITS, undefined, flow, joins);
 
   return { tasks, create: (input: object) => create.handler(input as never), handOff: (input: object) => handOff.handler(input as never) };

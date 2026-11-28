@@ -125,7 +125,7 @@ describe("decideSettlement", () => {
     assert.deepEqual(testBlockers, { kind: "wait", ids: ["Q-1-006"], reason: "The test waits for its blocking items" });
   });
 
-  it("ends a complete run done when its plain create_task tasks hold nothing", () => {
+  it("ends a complete run done when its plain task_create tasks hold nothing", () => {
     assert.deepEqual(decideSettlement(input({ handoffs: [] })), { kind: "done" });
   });
 

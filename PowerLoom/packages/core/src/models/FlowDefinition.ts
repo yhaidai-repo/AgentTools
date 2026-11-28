@@ -10,7 +10,7 @@ import { FLOW_WORKER_MODES } from "./FlowWorkerMode";
 // A flow's canvas (PowerLoom Flow, design 2026-11-03): the one definition of what `flow.definition` holds, mirrored by
 // the backend's FlowDefinitionRules (which also checks, against agent_config, that each node's kind is one its agent
 // handles). Every node is an agent with the task kind it handles and the title its task gets; a flow has no trigger
-// node (an execution starts from a task, a schedule or another agent's create_task), so the nodes nothing leads into
+// node (an execution starts from a task, a schedule or another agent's task_create), so the nodes nothing leads into
 // start with the execution. A required edge makes the target wait for the source; an optional edge says the
 // source's agent may create the target (today's canAssign). Positions are the canvas's.
 // That is a fixed flow (`kind` fixed or left out, FlowKind). An orchestrated flow starts with its one entry node only (`entry`, the

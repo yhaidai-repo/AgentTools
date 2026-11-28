@@ -4,7 +4,7 @@ import { DEFAULT_RUN_CONFIG, assignableTypes } from "@powerloom/core";
 import { z } from "zod";
 import type { DuplicateGuard } from "../DuplicateGuard";
 import { ReadLog } from "../evidence/ReadLog";
-import { createTaskTool } from "./createTaskTool";
+import { taskCreateToolOf } from "../testing/taskCreateToolOf";
 import type { CreatedTask } from "./models/CreatedTask";
 import type { TaskCreationLimits } from "./models/TaskCreationLimits";
 
@@ -15,7 +15,7 @@ const noDuplicates = { check: () => null, remember: () => undefined } as unknown
 
 function setup(limits: Partial<TaskCreationLimits> = {}, canAssign = ["research", "docs"]) {
   const tasks: CreatedTask[] = [];
-  const tool = createTaskTool(canAssign, tasks, noDuplicates, new ReadLog("PBI 34881: expired catalog stay in the grid"), { ...LIMITS, ...limits });
+  const tool = taskCreateToolOf(canAssign, tasks, noDuplicates, new ReadLog("PBI 34881: expired catalog stay in the grid"), { ...LIMITS, ...limits });
 
   return { tasks, tool };
 }
@@ -37,14 +37,14 @@ function researchTask(overrides: Record<string, unknown> = {}) {
   };
 }
 
-describe("create_task", () => {
+describe("task_create", () => {
   it("refuses a task type the run config doesn't allow, among the types the agent's config has", async () => {
     const { tasks, tool } = setup({}, assignableTypes({ ...DEFAULT_RUN_CONFIG, createTasks: ["docs"] }, ["research", "docs"]));
 
     const refused = await tool.handler(researchTask());
     const allowed = await tool.handler(researchTask({ assignee: "docs", title: "Fix the note", doc_path: "shop/orders/note.md" }));
 
-    assert.match(refused.text, /"research" isn't a task type this run may create \(allowed: docs\)/);
+    assert.match(refused.text, /^assignee: .*"docs"/);
     assert.equal(allowed.isError, undefined);
     assert.deepEqual(tasks.map((task) => task.assignee), ["docs"]);
     assert.equal(z.object(tool.input).safeParse(researchTask()).success, false);

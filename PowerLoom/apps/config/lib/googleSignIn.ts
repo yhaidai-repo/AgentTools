@@ -1,13 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
+import { GOOGLE_CALENDAR_SCOPES } from "@powerloom/core";
 
-// Sign in with Google for Drive (user decision 2026-10-25): the user's own OAuth client (a Desktop app, whose loopback
-// redirect accepts this page's address), PKCE, read-only Drive plus the account's email. The verifier and state wait in
-// a short-lived cookie between the two routes.
+// Sign in with Google (user decisions 2026-10-25, 2026-11-28: one sign-in for Drive and Calendar): the user's own OAuth
+// client (a Desktop app, whose loopback redirect accepts this page's address), PKCE, read-only Drive, PowerLoom's own
+// calendar and free/busy times, plus the account's email. The verifier and state wait in a short-lived cookie between the
+// two routes.
 export const GOOGLE_SIGN_IN_COOKIE = "powerloom-google-sign-in";
 export const GOOGLE_SIGN_IN_PATH = "/settings/google-drive";
 
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
-const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/drive.readonly"];
+const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/drive.readonly", ...GOOGLE_CALENDAR_SCOPES];
 
 export interface PendingSignIn {
   vault: string;

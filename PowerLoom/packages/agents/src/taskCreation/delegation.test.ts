@@ -7,16 +7,16 @@ import { buildFirstMessage } from "../generic/runGenericTask";
 import { noRepos } from "../repos/openRepos";
 import { itemsOf } from "./fakeFlowDb";
 import { createHandOffTool } from "../handoff/handOffTool";
-import { createTaskTool } from "./createTaskTool";
+import { taskCreateToolOf } from "../testing/taskCreateToolOf";
 import type { CreatedTask } from "./models/CreatedTask";
 
 const CAN_ASSIGN = ["docs", "research", "planning", "test", "custom-task"];
 const LIMITS = { depth: 0, maxDepth: 3, maxPerRun: 10, maxPerPbi: 10, createdOnPbi: 0 };
 const noDuplicates = { check: () => null, remember: () => undefined } as unknown as DuplicateGuard;
 
-// create_task for the task types; the user is reached through hand_off, with the same fields and a package.
+// task_create for the task types; the user is reached through hand_off, with the same fields and a package.
 function delegationTool(assignee: string, tasks: CreatedTask[]) {
-  const tool = assignee === "user" ? createHandOffTool(CAN_ASSIGN, tasks, noDuplicates, new ReadLog("Synthetic input"), LIMITS) : createTaskTool(CAN_ASSIGN, tasks, noDuplicates, new ReadLog("Synthetic input"), LIMITS);
+  const tool = assignee === "user" ? createHandOffTool(CAN_ASSIGN, tasks, noDuplicates, new ReadLog("Synthetic input"), LIMITS) : taskCreateToolOf(CAN_ASSIGN, tasks, noDuplicates, new ReadLog("Synthetic input"), LIMITS);
   const handOff = { to: "person", item: "task", intent: "ask", gate: "none", package: { body: "Inspect the synthetic record", results: [], items: [], notes: [] } };
 
   return { handler: (input: Record<string, unknown>) => tool.handler(assignee === "user" ? { ...input, ...handOff, depends_on: [], blocked_by: input.depends_on } : input) };
@@ -57,7 +57,7 @@ for (const assignee of ["docs", "user", "research", "planning", "test", "custom-
 
 it("still refuses outside and protected docs paths after normalization", async () => {
   const tasks: CreatedTask[] = [];
-  const tool = createTaskTool(["docs"], tasks, noDuplicates, new ReadLog("Synthetic input"), LIMITS);
+  const tool = taskCreateToolOf(["docs"], tasks, noDuplicates, new ReadLog("Synthetic input"), LIMITS);
   for (const doc_path of ["../outside/note.md", "shop/../draft/note.md", "/outside/note.md"]) {
     const result = await tool.handler({ assignee: "docs", kind: "task", title: "Check", goal: "Check", done_when: "Done", out_of_scope: null, effort: "trace", reason: "Needed", evidence: [], blocking: false, depends_on: [], options: [], steps: [], doc_path });
     assert.equal(result.isError, true);

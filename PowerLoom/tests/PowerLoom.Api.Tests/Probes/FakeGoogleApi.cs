@@ -1,5 +1,6 @@
 using PowerLoom.GoogleDriveIntegration.Client;
 using PowerLoom.GoogleDriveIntegration.Client.Models;
+using PowerLoom.Infrastructure.Google;
 
 namespace PowerLoom.Api.Tests.Probes;
 
@@ -12,6 +13,8 @@ public sealed class FakeGoogleApi : IGoogleApi
 
     public Dictionary<string, DriveItem> Items { get; } = [];
 
+    public IReadOnlyList<string> GrantedScopes { get; set; } = [];
+
     public List<(GoogleClient Client, string CodeVerifier, string RedirectUri)> SignIns { get; } = [];
 
     public Task<GoogleSignIn> SignInAsync(GoogleClient client, string code, string codeVerifier, string redirectUri, CancellationToken cancellation)
@@ -21,7 +24,7 @@ public sealed class FakeGoogleApi : IGoogleApi
         if (code != GoodCode)
             throw new GoogleRequestException(400, "Google answered 400: invalid_grant");
 
-        return Task.FromResult(new GoogleSignIn("refresh-1", Account));
+        return Task.FromResult(new GoogleSignIn("refresh-1", Account, GrantedScopes));
     }
 
     public Task<DriveItem?> GetItemAsync(GoogleClient client, string refreshToken, string id, CancellationToken cancellation)

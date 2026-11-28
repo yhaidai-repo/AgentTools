@@ -67,7 +67,6 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolHints>> = {
   "codeRules_read": { readOnly: true },
   "codeRules_retire": { readOnly: false },
   "codeRules_update": { readOnly: false },
-  "create_task": { readOnly: false },
   "deadletter_discard": { destructive: true },
   "deadletter_list": { readOnly: true },
   "deadletter_replay": { readOnly: false },

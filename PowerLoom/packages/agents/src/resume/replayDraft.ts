@@ -1,4 +1,5 @@
 import type { AgentEvent, ConversationStore, PastToolCall, ToolDefinition } from "@agenttools/runtime";
+import { FORMER_TOOL_NAMES } from "./formerToolNames";
 import type { ReplayCall } from "./models/ReplayCall";
 import type { ReplayOptions } from "./models/ReplayOptions";
 import type { ReplayReport } from "./models/ReplayReport";
@@ -8,14 +9,20 @@ type Observe = (event: AgentEvent) => void;
 // The run id on the events a replay shows, so observers can tell them from the run's own.
 export const REPLAY_RUN = "replay";
 
+// The tools a run's provider brings itself, as a conversation names them: Claude's are capitalised, an outside MCP
+// server's keep its prefix.
+const PROVIDER_TOOL = /^(?:[A-Z]|mcp__)|^(?:web_search|shell)$/;
+
 // A run keeps its draft (decisions, created tasks, captures…) and what it read in memory until its commit, so a
 // continued conversation starts with neither. The earlier successful calls are taken again in order, since a draft call
 // may cite an earlier read: tools that only fill the draft are called again, tools that can restore their state (the
 // recorded reads) do so from the earlier result, and the SDK's own tools (web) are shown to the run's observer. Other
 // tools, which read or write at once, are never called again; nor are the draft calls when the draft was saved already.
+// A call under a tool's former name is taken as its replacement's; one no tool of the run can take is reported.
 export async function replayDraft(conversations: ConversationStore, conversationId: string, tools: ToolDefinition<any>[], options: ReplayOptions): Promise<ReplayReport> {
   const saved = new Set(options.withDrafts ? [] : tools.filter((tool) => tool.replayOnResume).map((tool) => tool.name));
-  const past = (await conversations.toolCalls(conversationId)).filter((call) => !call.isError && !saved.has(call.name));
+  const succeeded = (await conversations.toolCalls(conversationId)).filter((call) => !call.isError);
+  const past = succeeded.map(underCurrentName).filter((call) => !saved.has(call.name));
   const toolsByName = new Map(tools.map((tool) => [tool.name, tool]));
   const report: ReplayReport = { replayed: {}, restored: 0, failed: [] };
 
@@ -26,9 +33,13 @@ export async function replayDraft(conversations: ConversationStore, conversation
   return report;
 }
 
+function underCurrentName(call: PastToolCall): PastToolCall {
+  return { ...call, name: FORMER_TOOL_NAMES.get(call.name) ?? call.name };
+}
+
 async function takeAgain(call: PastToolCall, tool: ToolDefinition<any> | undefined, report: ReplayReport, observe: Observe | undefined): Promise<void> {
   if (!tool) {
-    showBuiltInCall(call, observe);
+    takeWithoutTool(call, report, observe);
 
     return;
   }
@@ -40,6 +51,16 @@ async function takeAgain(call: PastToolCall, tool: ToolDefinition<any> | undefin
   }
 
   restoreCall(call, tool, report);
+}
+
+function takeWithoutTool(call: PastToolCall, report: ReplayReport, observe: Observe | undefined): void {
+  if (PROVIDER_TOOL.test(call.name)) {
+    showBuiltInCall(call, observe);
+
+    return;
+  }
+
+  report.failed.push(`${call.name}: this run has no tool of that name`);
 }
 
 function showBuiltInCall(call: PastToolCall, observe: Observe | undefined): void {

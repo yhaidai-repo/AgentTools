@@ -9,13 +9,13 @@ function tool(name: string, description: string): ToolDefinition<any> {
 
 describe("toolsPromptSection", () => {
   it("lists every tool with the first sentence of its description", () => {
-    const section = toolsPromptSection([tool("read_file", "Read one file of a repo. Paths start with the repo name."), tool("create_task", "Hand work on.")]);
+    const section = toolsPromptSection([tool("read_file", "Read one file of a repo. Paths start with the repo name."), tool("task_create", "Hand work on.")]);
 
     assert.equal(section, [
       "## Your tools",
       "Every tool of this run, as your Config gives them; nothing else exists. Use any of them when it helps.",
       "- read_file: Read one file of a repo.",
-      "- create_task: Hand work on.",
+      "- task_create: Hand work on.",
     ].join("\n"));
   });
 

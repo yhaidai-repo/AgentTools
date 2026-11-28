@@ -2,7 +2,7 @@ import type { ActionApprovalMark, AnswerForm, HumanTaskStep, RunModel, WorkerApp
 import type { HandoffDraft } from "./HandoffDraft";
 import type { TaskEffort } from "./TaskEffort";
 
-// A task or question an agent created with create_task or hand_off; written only when its run succeeds.
+// A task or question an agent created with task_create or hand_off; written only when its run succeeds.
 export interface CreatedTask {
   /** A task type from the creator's canAssign (research, planning, implement, docs), or "user" (hand_off to a person). */
   assignee: string;
@@ -25,7 +25,7 @@ export interface CreatedTask {
   /** The preset controls a person answers with, instead of free text; null for none. */
   form: AnswerForm | null;
   docPath: string | null;
-  /** What hand_off asks of the item; null for create_task's plain tasks. */
+  /** What hand_off asks of the item; null for task_create's plain tasks. */
   handoff: HandoffDraft | null;
   /** Set only by the code that asks the user to approve a flow's worker, never from an agent's input. */
   workerApproval?: WorkerApprovalMark;

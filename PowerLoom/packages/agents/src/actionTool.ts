@@ -3,6 +3,7 @@ import { ACTIONS, actionToolName, runAction, type Action, type ActionContext, ty
 import type { PowerLoomDb } from "@powerloom/db";
 import { defineTool, type ToolAnnotations, type ToolCallContext, type ToolDefinition, type ToolResult } from "@agenttools/runtime";
 import type { z } from "zod";
+import type { StagedCall } from "./models/StagedCall";
 
 // A context without a PowerLoom port (a run's references, withPbiContext's): an action that reaches PowerLoom through it is
 // a bug, so it fails loudly. A run's other action calls get a port (runActionContext).
@@ -15,8 +16,28 @@ const ACTION_OF_TOOL = Symbol("action of a tool");
 // the same action through the MCP server. `fixed` inputs aren't the caller's to choose: they leave the tool's input
 // and are set on every call (a chat's vault for the tools that write into it).
 export function createActionTool<I>(name: string, action: Action<I, unknown>, context: ActionContext, fixed: Record<string, unknown> = {}): ToolDefinition<any> {
-  const offered = offeredIn(context, action);
-  const calling = callingContextOf(context, action);
+  return toolRunning(action, name, offeredIn(context, action), callingContextOf(context, action), fixed);
+}
+
+/**
+ * The action's tool for a run that holds its write until it succeeds: the agent's call is noted instead of run, and a
+ * continued run whose draft wasn't saved notes the earlier calls again. Chats and user actions' scripts run the action
+ * itself, which writes at once.
+ */
+export function stagedActionToolOf<I>(action: Action<any, unknown>, context: ActionContext, staged: StagedCall<I>): ToolDefinition<any> {
+  const offered: Action<I, unknown> = { name: action.name, effect: action.effect, description: staged.description, input: staged.input, replayOnResume: true, run: (_context, input) => staged.note(input) };
+
+  const tool = toolRunning(action, actionToolName(action.name), offered, context, {});
+
+  return staged.earlierInput ? replayingEarlierInput(tool, staged.earlierInput) : tool;
+}
+
+function replayingEarlierInput(tool: ToolDefinition<any>, earlierInput: (input: unknown) => unknown): ToolDefinition<any> {
+  return Object.assign(tool, { replayHandler: (input: unknown) => tool.handler(earlierInput(input) as never) });
+}
+
+// `action` is the one the tool stands for; `offered` is it as this caller's tool describes and runs it.
+function toolRunning<I>(action: Action<any, unknown>, name: string, offered: Action<I, unknown>, calling: ActionContext, fixed: Record<string, unknown>): ToolDefinition<any> {
   const shape = (offered.input as unknown as z.ZodObject<z.ZodRawShape>).shape;
 
   const tool = defineTool({
