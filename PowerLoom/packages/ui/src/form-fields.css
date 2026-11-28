@@ -46,6 +46,34 @@
   padding: 18px 20px;
 }
 
+/* The text stays in view while the choices beside it scroll (user, 2026-11-28: the left column ran out and left an empty
+   page); under the floating top menu. */
+.new-pbi-columns > .new-pbi-main {
+  position: sticky;
+  top: 96px;
+}
+
+/* The choices read as one panel: its sections share one border, with a hairline between them, instead of a stack of cards. */
+.new-pbi-aside > .new-pbi-side {
+  margin: 0;
+  border-radius: 0;
+  border-top-width: 0;
+}
+
+.new-pbi-aside > .new-pbi-side:first-child {
+  border-top-width: 1px;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.new-pbi-aside > .new-pbi-side:last-child {
+  margin-bottom: 14px;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.new-pbi-aside > .new-pbi-side:only-child {
+  border-radius: var(--radius);
+}
+
 .title-input {
   font-size: 18px;
   font-weight: 500;
@@ -60,6 +88,10 @@
 @media (max-width: 1000px) {
   .new-pbi-columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .new-pbi-columns > .new-pbi-main {
+    position: static;
   }
 }
 

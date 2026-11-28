@@ -87,7 +87,7 @@ export function NewPbiForm({ action: createPbi, accept, cancelHref, note, repos,
             <textarea name="acceptanceCriteriaMd" rows={6} value={criteria} onChange={(event) => setCriteria(event.target.value)} placeholder="- When … then …" />
           </label>
         </div>
-        <div>
+        <div className="new-pbi-aside">
           {withParent && <ParentPanel value={parent} onChange={setParent} />}
           {repos && <KindPanel type={type} onType={setType} priority={priority} onPriority={setPriority} />}
           {repos && <RepoPanel repos={repos} chosen={chosenRepos} onToggle={toggleRepo} />}

@@ -18,7 +18,7 @@ export function TaskContentFields({ values = NO_VALUES, problems = {}, repos, se
         <Field label="Description" hint="what to do" problem={problems.description}><textarea name="description" defaultValue={values.description} rows={7} aria-invalid={Boolean(problems.description)} /></Field>
         {guide}
       </div>
-      <div>
+      <div className="new-pbi-aside">
         {sideTop}
         {repos && <RepoChoices repos={repos} checked={values.repos} settingsHref={settingsHref} problem={problems.repos} />}
         {accept && (
