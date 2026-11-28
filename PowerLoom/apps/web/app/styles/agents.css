@@ -560,3 +560,24 @@ tr:hover .row-action,
   font-size: 13px;
   color: var(--muted);
 }
+
+/* The search at the top of a long menu (Add a skill): it stays put while the list scrolls under it. */
+.menu-search {
+  position: sticky;
+  top: -6px;
+  z-index: 1;
+  margin: -6px -6px 6px;
+  padding: 8px;
+  background: rgb(14 16 21);
+  border-bottom: 1px solid var(--border);
+}
+
+.menu-search input {
+  width: 100%;
+}
+
+.menu-empty {
+  margin: 8px 10px;
+  font-size: 13px;
+  color: var(--faint);
+}

@@ -303,27 +303,55 @@ main > .fold-panel + .panel {
   gap: 8px;
 }
 
+/* Shown only while repo rules are ticked: how many, Make global and Clear. */
 .code-rules-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 34px;
-  margin-bottom: 8px;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 8px 12px;
   font-size: 13px;
-}
-
-.code-rules-bar .hint {
-  margin: 0;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: var(--radius-sm);
 }
 
 .code-rules-table { table-layout: fixed; }
-.code-rules-table .col-rule { width: 170px; white-space: nowrap; }
-.code-rules-table .col-status { width: 150px; }
-.code-rules-table .col-when { width: 92px; }
+.code-rules-table .col-select { width: 44px; padding-right: 0; }
+.code-rules-table .col-rule { width: 96px; white-space: nowrap; }
+.code-rules-table .col-when { width: 104px; color: var(--faint); }
 
-.code-rules-table .col-rule input[type="checkbox"] {
-  margin-right: 8px;
-  vertical-align: middle;
+.code-rules-table td.title {
+  min-width: 0;
+  white-space: normal;
+}
+
+.code-rules-table .register-title {
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.code-rules-table .register-title .register-status {
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+
+.code-rules-table tr.settled td {
+  opacity: 0.55;
+}
+
+.code-rules-table tr.settled:hover td {
+  opacity: 0.9;
+}
+
+/* Retire is there on every rule in use but quiet, so the rules read first. */
+.code-rules-table .retire-button {
+  color: var(--faint);
+}
+
+.code-rules-table tr:hover .retire-button,
+.code-rules-table .retire-button:focus-visible {
+  color: var(--error);
 }
 
 .visually-hidden {

@@ -266,3 +266,53 @@
   text-transform: uppercase;
   color: var(--faint);
 }
+
+/* A table grouped into sections and category bands (Skills, Code rules; TableSectionRow, TableBandRow). A section is
+   named once in small capitals; a band shows its category's colour (--category) as a bar and a soft tint, and the rows
+   under it (table-band-member) carry the same bar, so a group reads as one block. */
+.table-section-row th {
+  padding: 22px 20px 4px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.table-section-row .table-band-count {
+  margin-left: 10px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.table-band-row th {
+  padding: 18px 20px 8px;
+  text-align: left;
+  font-weight: 400;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--category) 12%, transparent), transparent 60%);
+  border-left: 3px solid var(--category);
+  border-radius: 0;
+}
+
+.table-band-row th > * + * {
+  margin-left: 10px;
+}
+
+.table-band-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  text-transform: capitalize;
+}
+
+.table-band-count {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.table-band-member td:first-child {
+  border-left: 3px solid color-mix(in srgb, var(--category) 45%, transparent);
+  border-radius: 0;
+}

@@ -1,16 +1,22 @@
 import type { AgentColorSource } from "@powerloom/ui";
 import Link from "next/link";
-import type { CSSProperties } from "react";
 import { Fragment } from "react";
 import { AgentDots } from "@/components/AgentDots";
 import { Panel } from "@/components/Panel";
+import { TableBandRow, bandStyle } from "@/components/TableBandRow";
+import { TableSectionRow } from "@/components/TableSectionRow";
 import { TimeAgo } from "@/components/TimeAgo";
 import { formatTokens } from "@/lib/format";
+import { countText, sectionSize, startsSection } from "@/lib/tableBands";
 import type { SkillGroup } from "./models/SkillGroup";
 import type { SkillListRow } from "./models/SkillListRow";
 
-// Each category is a coloured band with its skills under it (user, 2026-11-28: categories must stand apart and the text be
-// readable), so a row no longer repeats its category.
+const COLUMNS = 5;
+
+const folderOf = (group: SkillGroup) => group.folderLabel;
+
+// Each folder is named once and each category is a coloured band with its skills under it (user, 2026-11-28: categories
+// must stand apart, the text be readable and no row repeat what its group says).
 export function SkillsTable({ groups, palette }: { groups: SkillGroup[]; palette: AgentColorSource[] }) {
   return (
     <Panel title={<span>Skills <small>by folder and category; tokens are estimates</small></span>} table>
@@ -25,9 +31,10 @@ export function SkillsTable({ groups, palette }: { groups: SkillGroup[]; palette
           </tr>
         </thead>
         <tbody>
-          {groups.map((group) => (
+          {groups.map((group, index) => (
             <Fragment key={`${group.folderLabel}/${group.category}`}>
-              <GroupRow group={group} />
+              {startsSection(groups, index, folderOf) && <TableSectionRow label={group.folderLabel} count={countText(sectionSize(groups, group.folderLabel, folderOf), "skill")} colSpan={COLUMNS} />}
+              <TableBandRow name={group.category} count={countText(group.rows.length, "skill")} color={group.color} colSpan={COLUMNS} />
               {group.rows.map((row) => <SkillRow key={row.name} row={row} color={group.color} palette={palette} />)}
             </Fragment>
           ))}
@@ -37,23 +44,9 @@ export function SkillsTable({ groups, palette }: { groups: SkillGroup[]; palette
   );
 }
 
-function GroupRow({ group }: { group: SkillGroup }) {
-  const count = group.rows.length;
-
-  return (
-    <tr className="skill-group-row" style={{ "--category": group.color } as CSSProperties}>
-      <th colSpan={5}>
-        <span className="skill-group-name">{group.category}</span>
-        <span className="skill-group-count">{count === 1 ? "1 skill" : `${count} skills`}</span>
-        <span className="source-tag">{group.folderLabel}</span>
-      </th>
-    </tr>
-  );
-}
-
 function SkillRow({ row, color, palette }: { row: SkillListRow; color: string; palette: AgentColorSource[] }) {
   return (
-    <tr className="skill-row" style={{ "--category": color } as CSSProperties}>
+    <tr className="table-band-member" style={bandStyle(color)}>
       <td className="title">
         <Link href={`/skills/${encodeURIComponent(row.name)}`} className="skill-name">{row.name}</Link>
         <p className={row.description ? "skill-description" : "skill-description missing"} title={row.description}>{row.description || "No description"}</p>

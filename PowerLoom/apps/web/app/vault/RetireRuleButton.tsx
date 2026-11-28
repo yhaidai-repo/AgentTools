@@ -22,7 +22,7 @@ export function RetireRuleButton({ rule, replacements, onDone }: RetireRuleButto
 
   return (
     <>
-      <button type="button" className="secondary" aria-label={`Retire ${rule.id}`} onClick={() => setIsOpen(true)}>Retire</button>
+      <button type="button" className="link-button retire-button" aria-label={`Retire ${rule.id}`} onClick={() => setIsOpen(true)}>Retire</button>
       {isOpen && <RetireRuleDialog rule={rule} replacements={replacements} onDone={done} onCancel={() => setIsOpen(false)} />}
     </>
   );

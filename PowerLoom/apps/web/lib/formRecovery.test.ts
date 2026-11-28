@@ -306,7 +306,7 @@ async function configSections(agent: AgentDefinition): Promise<string> {
   const switchField = await source("../../../packages/ui/src/components/SwitchField.tsx", {});
   const page = await source("../app/agents/[agent]/config/AgentForm.tsx", withLocalStubs({ react: { useActionState: () => [null, () => {}, false], useState: (value: unknown) => [value, () => {}] }, "@/components/SwitchField": switchField }));
   const sessions = await source("../app/agents/[agent]/config/AgentSessionsField.tsx", {});
-  const skills = await source("../app/agents/[agent]/config/SkillsField.tsx", { react: { useState: (value: unknown) => [value, () => {}] }, "@/components/Dropdown": { Dropdown: () => null } });
+  const skills = await source("../app/agents/[agent]/config/SkillsField.tsx", { react: { useState: (value: unknown) => [value, () => {}] }, "./AddSkillMenu": { AddSkillMenu: () => null } });
   const startable = [{ id: "worker", label: "Worker" }];
   const catalog = { skills: [], missingFolders: [] };
   const sections = [page.AccessSection({ agent }), sessions.AgentSessionsField({ agent, startable }), skills.SkillsField({ agentId: agent.id, selected: ["coordinator-notes"], catalog, folders: [] })];

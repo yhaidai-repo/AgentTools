@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { SkillCatalog, SkillSummary } from "@agenttools/runtime/skills";
-import { Dropdown } from "@/components/Dropdown";
 import type { SkillFolder } from "@/models/SkillFolder";
+import { AddSkillMenu } from "./AddSkillMenu";
 
 interface SkillsFieldProps {
   agentId: string;
@@ -34,15 +34,7 @@ export function SkillsField({ agentId, selected, catalog, folders }: SkillsField
             onRemove={() => setNames(names.filter((other) => other !== name))}
           />
         ))}
-        {remaining.length > 0 && (
-          <Dropdown label="Add a skill" pill trigger={<span>Add a skill <span className="text-faint">{remaining.length}</span></span>}>
-            {remaining.map((skill) => (
-              <button key={skill.name} type="button" className="menu-item" role="menuitem" onClick={() => setNames([...names, skill.name])}>
-                <span className="menu-text">{skill.name}<small>{skill.description}</small></span>
-              </button>
-            ))}
-          </Dropdown>
-        )}
+        {remaining.length > 0 && <AddSkillMenu skills={remaining} onAdd={(name) => setNames([...names, name])} />}
       </div>
       {names.length === 0 && <p className="hint">None yet.</p>}
       <SkillFolders catalog={catalog} folders={folders} />

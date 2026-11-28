@@ -36,8 +36,8 @@ export async function CodeRulesTab({ root, vault, params, tabs }: { root: string
     <>
       <div className="tab-bar">{tabs}</div>
       <CodeRuleFilters filter={filter} notes={codeRuleNotesOf(all)} categories={codeRuleCategoriesOf(all)} inUseCount={withoutStatus.filter((row) => row.isActive).length} allCount={withoutStatus.length} />
-      <p className="hint">Reviews, plans and builds follow these rules. Reviews add a rule when you decline a fix with a reason, or when another reviewer catches something the review missed. Open a rule to edit it in Obsidian.</p>
-      {rows.length === 0 ? <p className="quiet-line">No rules match these filters.</p> : <CodeRulesTable rows={pageRows} noteLinks={noteLinksOf(pageRows, vault)} replacementsByNote={replacementsByNoteOf(all)} categories={promoteCategoriesOf(all)} />}
+      <p className="hint">Reviews, plans and builds follow these rules; a review adds one when you decline a fix with a reason or another reviewer catches what it missed. Tick repo rules that hold for every repo to merge them into one global rule. Open a rule&apos;s id to edit it in Obsidian.</p>
+      {rows.length === 0 ? <p className="quiet-line">No rules match these filters.</p> : <CodeRulesTable rows={pageRows} noteLinks={noteLinksOf(pageRows, vault)} replacementsByNote={replacementsByNoteOf(all)} categories={promoteCategoriesOf(all)} bandCategories={codeRuleCategoriesOf(all)} />}
       {rows.length > size && <Pager page={page} size={size} sizes={PAGE_SIZES} pages={pages} total={rows.length} noun="rules" hrefOf={(change) => vaultUrl({ tab: "rules", note: filter.note, category: filter.category, rules: filter.onlyActive ? "active" : "all", q: filter.search, page: change.page, size: change.size ?? size })} />}
     </>
   );

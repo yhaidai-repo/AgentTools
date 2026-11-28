@@ -1,5 +1,5 @@
 import type { SkillFolder } from "@/models/SkillFolder";
-import { categoryColorOf } from "./categoryColors";
+import { categoryColorOf } from "@/lib/categoryColors";
 import type { SkillGroup } from "./models/SkillGroup";
 import type { SkillListRow } from "./models/SkillListRow";
 import { NO_CATEGORY } from "./skillList";
@@ -22,7 +22,7 @@ export function skillGroups(rows: SkillListRow[], folders: SkillFolder[], catego
 }
 
 function folderGroups(folder: SkillFolder, rows: SkillListRow[], categories: string[]): SkillGroup[] {
-  return categoriesOf(rows).map((category) => ({ folderLabel: folder.label, category, color: categoryColorOf(categories, category), rows: rows.filter((row) => row.category === category) }));
+  return categoriesOf(rows).map((category) => ({ folderLabel: folder.label, category, color: categoryColorOf(categories, category, NO_CATEGORY), rows: rows.filter((row) => row.category === category) }));
 }
 
 function compareCategories(a: string, b: string): number {
