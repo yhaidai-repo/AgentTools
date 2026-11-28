@@ -425,9 +425,27 @@
   overflow-wrap: anywhere;
 }
 
-/* The run page stacks its columns: the outputs and other panels first, the trace below, both as wide as the trace's column was (the 1192px
-   content width less the 360px side column and the 14px gap) and centred in the page. Two classes outrank the two-column .pbi-columns. */
-.pbi-columns.run-columns {
-  grid-template-columns: minmax(0, 818px);
-  justify-content: center;
+/* The run page's body, as wide as its header: one column of panels with the outputs and the first message side by side
+   at the top. The panels' own bottom margins give way to the grid's gap. */
+.run-body {
+  display: grid;
+  gap: 14px;
+}
+
+.run-body > *,
+.run-summary > * {
+  margin: 0;
+}
+
+.run-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 1000px) {
+  .run-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -39,9 +39,10 @@ interface RunDetailProps {
   recordings?: RunRecording[];
 }
 
-// One run, the same page in every app (KI-025): its header, then its outputs, failure and first message, and the trace
-// below them in one centred column (user's change, first made in Flow 2026-11-21). A run whose agent started sub-agents
-// shows its trace by session (user decision 2026-10-28); one without looks as before.
+// One run, the same page in every app (KI-025): its header, then the body as wide as it (user, 2026-11-28: the header
+// was full width, the body a narrow column): a failure first, its outputs and first message side by side, the other
+// panels, and the trace across the page. A run whose agent started sub-agents shows its trace by session (user decision
+// 2026-10-28); one without looks as before.
 export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, noteHref, recordings = [] }: RunDetailProps) {
   const { run, task, usage, trace, sessions, conversation } = data;
   const hasSubSessions = sessions.sessions.length > 1;
@@ -53,20 +54,20 @@ export function RunDetail({ data, palette, crumbs, hrefs, rerun, loadRunEvents, 
     <>
       <AutoRefresh active={run.outcome === "running"} />
       <RunHeader run={run} task={task} usage={usage} palette={palette} crumbs={crumbs} hrefs={hrefs} conversation={conversation} rerun={rerun} />
-      <div className="pbi-columns run-columns">
-        <div>
-          {endPanel && <section className={`panel run-end-panel${endPanel.tone ? ` tone-${endPanel.tone}` : ""}`}><h3>{endPanel.title} <small>{run.outcome}</small></h3><p className="panel-body">{run.error ? <LocalNote text={run.error} /> : "no message"}</p></section>}
+      <div className="run-body">
+        {endPanel && <section className={`panel run-end-panel${endPanel.tone ? ` tone-${endPanel.tone}` : ""}`}><h3>{endPanel.title} <small>{run.outcome}</small></h3><p className="panel-body">{run.error ? <LocalNote text={run.error} /> : "no message"}</p></section>}
+        <div className="run-summary">
           <Panel title="Outputs"><RunOutputs outputs={data.outputs} producers={hasSubSessions ? outputProducers(sessions, run.outputs ?? []) : {}} hrefs={hrefs} noteHref={noteHref} /></Panel>
-          <RunRecordings recordings={recordings} href={(recording) => recordingHref(hrefs.run(run.id), recording)} />
-          <RunAgentSessions agentSessions={data.agentSessions} hrefs={hrefs} />
-          {data.coordination && <Panel title="Plan and decisions"><CoordinationRecordLists record={data.coordination} hrefs={hrefs} /></Panel>}
-          <RunCaptures captures={data.captures} />
-          <RunFailureReports reports={data.reports} />
           <details className="panel fold-panel">
             <summary><span className="fold-mark" aria-hidden="true">›</span>Input <small>{run.continuesRunId ? "continuation note" : "first message"}</small></summary>
             <pre className="run-input">{run.input ?? "–"}</pre>
           </details>
         </div>
+        <RunRecordings recordings={recordings} href={(recording) => recordingHref(hrefs.run(run.id), recording)} />
+        <RunAgentSessions agentSessions={data.agentSessions} hrefs={hrefs} />
+        {data.coordination && <Panel title="Plan and decisions"><CoordinationRecordLists record={data.coordination} hrefs={hrefs} /></Panel>}
+        <RunCaptures captures={data.captures} />
+        <RunFailureReports reports={data.reports} />
         <Panel title={<span>Trace <small>{trace.length} events</small></span>}>
           {hasSubSessions ? <SessionTraceView runId={run.id} sessions={sessions.sessions} events={isLarge ? mainEvents(sessions) : sessions.events} complete={!isLarge} continues={continues} loadRunEvents={loadRunEvents} /> : <TraceView events={trace} />}
         </Panel>
