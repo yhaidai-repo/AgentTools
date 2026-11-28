@@ -44,7 +44,7 @@ async function AdoSyncs({ db, current, ado }: { db: PowerLoomDb; current: string
   return (
     <>
       <SettingsForm key={current} enabled={vault.features.adoSync} sync={sync} sprintOptions={await loadSprintChoices(ado)} currentSprint={await readCurrentSprint(db, current)} />
-      <ImportSettingsForm key={`import-${current}`} enabled={vault.features.mailSync} importFolder={vault.importFolder} inboxPath={process.env.IMPORT_INBOX_PATH ?? "the import inbox"} settings={await readImportSettings(db, current)} status={importStatus} />
+      <ImportSettingsForm key={`import-${current}`} enabled={vault.features.mailSync} settings={await readImportSettings(db, current)} status={importStatus} />
       <LinkJobForm key={`link-job-${current}`} linkJob={await loadLinkJob(current)} mailboxes={mailboxes} />
     </>
   );

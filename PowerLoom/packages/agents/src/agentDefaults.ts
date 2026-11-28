@@ -508,8 +508,6 @@ export const AGENT_DEFAULTS: AgentDefinition[] = [
     handles: [],
     waitFor: [],
   },
-  // Turns each recorded meeting (MT-…, from tools/audio-capture) into notes in its vault and the follow-ups it asked for;
-  // off until the user turns it on (user decision 2026-10-14, stage 4 of the audio capture design).
   {
     id: "autotest",
     label: "Autotest",

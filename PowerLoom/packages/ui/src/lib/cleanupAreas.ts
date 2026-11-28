@@ -7,7 +7,6 @@ import type { StoreSize } from "../models/StoreSize";
 export const CLEANUP_AREAS: CleanupArea[] = [
   { id: "backlog", label: "Backlog notes", color: "var(--series-1)", stores: ["closed-pbis"], periods: [{ field: "closedPbiDays", sentence: "Closed PBI folders move to the trash after" }] },
   { id: "trash", label: "Trash", color: "var(--series-2)", stores: ["trash"], periods: [{ field: "trashDays", sentence: "Trashed files are deleted for good after" }] },
-  { id: "failed-imports", label: "Failed imports", color: "var(--series-7)", stores: ["failed-imports"], periods: [{ field: "failedImportDays", sentence: "Unusable import files are deleted after" }] },
   {
     id: "run-traces",
     label: "Run traces",

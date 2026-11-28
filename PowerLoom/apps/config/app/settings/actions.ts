@@ -51,7 +51,7 @@ export async function saveImportSettingsAction(_previous: ActionResult | null, f
   const enabled = isEnabled(form);
   const saved = await powerloom.PUT("/api/vaults/{vault}/import-sources", {
     params: { path: { vault } },
-    body: { enabled, cron: field(form, "cron"), maxItemsPerRun: Number(field(form, "maxItemsPerRun")), importFolder: field(form, "importFolder") },
+    body: { enabled, cron: field(form, "cron"), maxItemsPerRun: Number(field(form, "maxItemsPerRun")) },
   });
   const result = powerloomResult(saved, enabled ? "Saved. The next import uses these settings." : "Saved. Mail sync is off for this vault.");
 
@@ -69,7 +69,6 @@ export async function saveCleanupSettingsAction(_previous: ActionResult | null, 
       dryRun,
       closedPbiDays: Number(field(form, "closedPbiDays")),
       trashDays: Number(field(form, "trashDays")),
-      failedImportDays: Number(field(form, "failedImportDays")),
       runEventDays: Number(field(form, "runEventDays")),
       failedRunEventDays: Number(field(form, "failedRunEventDays")),
       browserArtefactDays: Number(field(form, "browserArtefactDays")),

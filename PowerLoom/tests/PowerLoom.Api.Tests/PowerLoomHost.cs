@@ -60,9 +60,6 @@ public sealed class PowerLoomHost : IAsyncLifetime
 
     public string SkillsRoot => Path.Combine(VaultsRoot, "..", "skills-" + Path.GetFileName(VaultsRoot));
 
-    // The import inbox (a folder per source inside it).
-    public string ImportRoot => Path.Combine(VaultsRoot, "..", "inbox-" + Path.GetFileName(VaultsRoot));
-
     // PowerLoom's backlog vault (a folder per vault), where chat notes are written.
     public string BacklogRoot => Path.Combine(VaultsRoot, "..", "backlog-" + Path.GetFileName(VaultsRoot));
     public string DesktopRoot => Path.Combine(VaultsRoot, "desktop");
@@ -87,7 +84,6 @@ public sealed class PowerLoomHost : IAsyncLifetime
         Environment.SetEnvironmentVariable("Mcp__Token", "test-token");
         Environment.SetEnvironmentVariable("Updates__Token", UpdaterToken);
         Environment.SetEnvironmentVariable("Backlog__Root", BacklogRoot);
-        Environment.SetEnvironmentVariable("Import__InboxRoot", ImportRoot);
         Environment.SetEnvironmentVariable("Repos__Mount", ReposRoot);
         Environment.SetEnvironmentVariable("Skills__Folders__0", Path.Combine(SkillsRoot, "own"));
         Environment.SetEnvironmentVariable("Skills__Folders__1", Path.Combine(SkillsRoot, "user"));

@@ -338,7 +338,6 @@ function New-HostFolders {
         (Read-EnvValue "REPOS_ROOT"),
         (Join-Path $AgentToolsRoot "DevHub/skills"),
         (Join-Path $PowerLoomRoot "backups"),
-        (Join-Path $PowerLoomRoot "import-inbox"),
         (Join-Path $PowerLoomRoot "agent-homes/codex")
     )
 

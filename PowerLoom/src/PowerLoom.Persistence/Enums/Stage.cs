@@ -14,7 +14,7 @@ public enum Stage
     VaultReview,
     BetterResearch,
     BetterRefinement,
-    // Turns a recorded meeting into notes and follow-ups (tools/audio-capture; design 2026-10-14).
+    // Turns a recorded meeting into notes and follow-ups (design 2026-10-14). Not imported since 2026-11-28; the stored ones stay.
     MeetingNotes,
     // Reviews a pull request against its PBIs, the project's review rules and the other reviewers (design 2026-10-16).
     BetterReview,

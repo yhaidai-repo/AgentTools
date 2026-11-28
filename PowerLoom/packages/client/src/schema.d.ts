@@ -3962,8 +3962,6 @@ export interface components {
             /** Format: int32 */
             trashDays?: number;
             /** Format: int32 */
-            failedImportDays?: number;
-            /** Format: int32 */
             runEventDays?: number;
             /** Format: int32 */
             failedRunEventDays?: number;
@@ -5016,8 +5014,6 @@ export interface components {
             /** Format: int32 */
             trashDays: number;
             /** Format: int32 */
-            failedImportDays: number;
-            /** Format: int32 */
             runEventDays: number;
             /** Format: int32 */
             browserArtefactDays: number;
@@ -5216,7 +5212,6 @@ export interface components {
         };
         SavedSourceSettings: {
             enabled: boolean;
-            importFolder: null | string;
         };
         SavedWorkBranch: {
             /** Format: int32 */
@@ -5317,7 +5312,6 @@ export interface components {
             cron: string;
             /** Format: int32 */
             maxItemsPerRun: number;
-            importFolder: null | string;
         };
         SqlConnectionCheck: {
             ok: boolean;

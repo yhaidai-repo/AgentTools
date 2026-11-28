@@ -24,7 +24,7 @@ export const DIRECT_WRITE_ALLOWLIST: DirectWriteAllowance[] = [
   { file: "PowerLoom/packages/core/src/logs/logEntries.ts", writes: 1, reason: "telemetry (the plan keeps it direct)" },
   { file: "PowerLoom/packages/core/src/runs.ts", writes: 2, reason: "dead writer, to delete" },
   { file: "PowerLoom/packages/core/src/settings.ts", writes: 1, reason: "stage 4: settings and agent config" },
-  { file: "PowerLoom/packages/core/src/vaults.ts", writes: 2, reason: "stage 4: settings and agent config" },
+  { file: "PowerLoom/packages/core/src/vaults.ts", writes: 1, reason: "stage 4: settings and agent config" },
   { file: "PowerLoom/scripts/Tests/restore.integration.mjs", writes: 4, reason: "integration test of the backup restore, seeds its own database" },
   { file: "PowerLoom/scripts/reserve-incomplete-usage.mts", writes: 2, reason: "operator script, run by hand against a database (not the runner)" },
   { file: "PowerLoom/scripts/seed-demo-vault.mts", writes: 5, reason: "operator script that seeds a demo vault (not the runner)" },

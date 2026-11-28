@@ -13,7 +13,6 @@ public static class CleanupFeature
         services.AddScoped<CleanupLog>();
         services.AddScoped<CleanupJob>();
         services.AddScoped<IArtefactCleaner, ClosedPbiFoldersCleaner>();
-        services.AddScoped<IArtefactCleaner, FailedImportsCleaner>();
         services.AddScoped<IArtefactCleaner, TrashCleaner>();
         services.AddScoped<IArtefactCleaner, RunEventsCleaner>();
         services.AddScoped<IArtefactCleaner, FailedRunEventsCleaner>();
@@ -33,7 +32,6 @@ public static class CleanupFeature
     {
         services.AddScoped<StorageMeter>();
         services.AddScoped<IStorageArea, ClosedPbiFoldersCleaner>();
-        services.AddScoped<IStorageArea, FailedImportsCleaner>();
         services.AddScoped<IStorageArea, TrashCleaner>();
         services.AddScoped<IStorageArea, RunEventsCleaner>();
         services.AddScoped<IStorageArea, FailedRunEventsCleaner>();

@@ -9,8 +9,6 @@ public partial class Vault
 
     public string Features { get; set; } = null!;
 
-    public string? ImportFolder { get; set; }
-
     public DateTime? RemovedAt { get; set; }
 
     public DateTime CreatedAt { get; set; }

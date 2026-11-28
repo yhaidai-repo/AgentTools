@@ -10,7 +10,7 @@ import { mapOutcome } from "./mapOutcome";
 export const runCleanupAction: Action<{ vault: string; preview?: boolean }, { message: string; report?: CleanupReport }> = {
   name: "cleanup.run",
   effect: "destructive",
-  description: "Run the vault's cleanup now with its saved settings: closed PBIs, trash, failed imports, old run events, browser artefacts, SQL snapshot export folders and automatic local SQL backups past their buffers (in dry run it only reports; settings_get shows which). Confirm with the user first, saying whether it deletes or only reports. With preview true it deletes nothing whatever the settings say and answers the list of what a cleanup would take (store, target, size, age; at most 200 per store and a count of the rest): no confirmation needed.",
+  description: "Run the vault's cleanup now with its saved settings: closed PBIs, trash, old run events, browser artefacts, SQL snapshot export folders and automatic local SQL backups past their buffers (in dry run it only reports; settings_get shows which). Confirm with the user first, saying whether it deletes or only reports. With preview true it deletes nothing whatever the settings say and answers the list of what a cleanup would take (store, target, size, age; at most 200 per store and a count of the rest): no confirmation needed.",
   input: z.object({ vault: vaultInput, preview: z.boolean().optional().describe("true: only list what a cleanup would take, deleting nothing") }),
   async run(context, input) {
     if (input.preview) {
