@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { confirmDialog, type AgentColorSource } from "@powerloom/ui";
+import { LocalNote, confirmDialog, type AgentColorSource } from "@powerloom/ui";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cancelExecutionAction } from "@/app/actions";
 import { cancelExecutionOptions } from "@/lib/cancelExecutionOptions";
@@ -92,7 +92,7 @@ export function ExecutionView({ initial, agents, agentColors, results }: { initi
   return (
     <div className="execution ui-views">
       <ExecutionHeader execution={execution} labels={labels} agents={agents} busy={busy || actions.busy} isCancelling={busy} onCancel={cancel} actions={actions} />
-      {execution.error && <div className="problems">{execution.error}</div>}
+      {execution.error && <div className="problems"><LocalNote text={execution.error} /></div>}
       {error && <div className="problems">{error}</div>}
       {actions.problem && <div className="problems"><LinkedExecutions text={actions.problem} /></div>}
       {execution.bugs.length > 0 && <ExecutionBugs bugs={execution.bugs} />}

@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { LocalTime } from "@/components/LocalTime";
 import type { ReceivedReportDetail } from "@/lib/problemReports";
 
 type Fields = NonNullable<ReceivedReportDetail["report"]>;
@@ -20,14 +22,14 @@ export function ReportFields({ report }: { report: Fields }) {
         <Field label="Steps" value={report.steps.map((step, index) => `${index + 1}. ${step}`).join("\n")} />
         <Field label="Workaround" value={report.workaround ?? ""} />
         <Field label="Build and migration" value={report.buildMigration} />
-        <Field label="Built at" value={report.builtAt} />
+        <Field label="Built at" value={<LocalTime date={report.builtAt} />} />
         <Field label="Diagnostics" value={JSON.stringify(report.diagnostics, null, 2) ?? ""} />
       </div>
     </section>
   );
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+function Field({ label, value }: { label: string; value: ReactNode }) {
   if (value === "") {
     return null;
   }

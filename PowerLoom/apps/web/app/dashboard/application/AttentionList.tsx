@@ -1,3 +1,4 @@
+import { LocalText } from "@powerloom/ui";
 import Link from "next/link";
 import type { Attention } from "@/lib/systemStatus";
 import { nodeById } from "./schemeLayout";
@@ -8,7 +9,7 @@ export function AttentionList({ items }: { items: Attention[] }) {
     <ul className="attention-list">
       {items.map((item, index) => (
         <li key={index} className={item.severity === "failed" ? "text-error" : "text-warn"}>
-          <Link href={linkTo(item.component)}>{item.message}</Link>
+          <Link href={linkTo(item.component)}><LocalText text={item.message} /></Link>
         </li>
       ))}
     </ul>

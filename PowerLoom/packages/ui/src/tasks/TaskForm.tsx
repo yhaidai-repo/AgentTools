@@ -4,6 +4,7 @@ import Link from "next/link";
 import { actionLabel } from "@powerloom/core/src/tasks/taskActions";
 import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import { useActionState, useState, type FormEvent } from "react";
+import { CronField } from "../components/CronField";
 import { Field } from "../components/Field";
 import { missingTaskFields } from "../lib/missingTaskFields";
 import type { TaskActionResult } from "../models/TaskActionResult";
@@ -86,7 +87,7 @@ export function TaskForm({ action: saveTaskAction, values, types, fixedType, cus
             <>
               {showSchedule && (
                 <div className="panel new-pbi-side">
-                  <Field label="Schedule" hint={isEditing ? "cron required; creates this task on each tick" : "cron, optional: creates this task on each tick, none while the last one still waits; empty = one task now"}><input name="cron" value={cron} onChange={(event) => setCron(event.target.value)} placeholder="0 7 * * 1" /></Field>
+                  <CronField label="Schedule" value={cron} onChange={setCron} required={false} placeholder="0 7 * * 1" hint={isEditing ? "cron required; creates this task on each tick" : "cron, optional: creates this task on each tick, none while the last one still waits; empty = one task now"} />
                   {isScheduled && <label className="inline"><input type="checkbox" name="enabled" defaultChecked={shown.enabled} />Enabled (off = only &quot;Run now&quot;)</label>}
                 </div>
               )}
