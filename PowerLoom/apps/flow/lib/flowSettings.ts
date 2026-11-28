@@ -3,7 +3,7 @@ import { FLOW_TRIGGERS, MAIL_TRIGGER, type FlowTrigger, type MailTriggerFilter, 
 import type { FlowStartedBy } from "@powerloom/core/src/models/FlowStartedBy";
 import type { FlowSettings } from "@/models/FlowSettings";
 
-export const NO_SETTINGS: FlowSettings = { trigger: null, approval: "ask", triggerFilter: null, description: "" };
+export const NO_SETTINGS: FlowSettings = { trigger: null, approval: "ask", triggerFilter: null };
 
 export const TRIGGER_LABELS: Record<RecordedFlowTrigger, string> = {
   "ado.newBug": "New bug",

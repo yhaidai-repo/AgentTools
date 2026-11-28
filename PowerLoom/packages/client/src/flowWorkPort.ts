@@ -7,7 +7,7 @@ import { powerloomFailure } from "./powerloomFailure";
 export function flowWorkPort(powerloom: PowerLoomClient): FlowWorkPort {
   return {
     async saveFlow(input) {
-      const { data, error, response } = await powerloom.PUT("/api/flows", { body: { id: input.id, vault: input.vault, name: input.name, definition: definitionBody(input.definition), trigger: input.trigger ?? null, approval: input.approval ?? null, description: input.description ?? null, triggerFilter: input.triggerFilter ?? null } });
+      const { data, error, response } = await powerloom.PUT("/api/flows", { body: { id: input.id, vault: input.vault, name: input.name, definition: definitionBody(input.definition), trigger: input.trigger ?? null, approval: input.approval ?? null, triggerFilter: input.triggerFilter ?? null } });
 
       return data ? { ok: true, value: flowOf(data) } : powerloomFailure(error, response);
     },
@@ -109,7 +109,7 @@ function approvalOf(approval: string | null | undefined): { approval?: "ask" | "
 }
 
 function flowOf(saved: components["schemas"]["SavedFlow"]): Flow {
-  return { id: saved.id, vault: saved.vault, name: saved.name, version: saved.version, definition: definitionOf(saved.definition), trigger: triggerOf(saved.trigger), triggerFilter: saved.triggerFilter ?? null, approval: saved.approval === "auto" ? "auto" : "ask", description: saved.description ?? null, createdAt: new Date(saved.createdAt), updatedAt: new Date(saved.updatedAt) };
+  return { id: saved.id, vault: saved.vault, name: saved.name, version: saved.version, definition: definitionOf(saved.definition), trigger: triggerOf(saved.trigger), triggerFilter: saved.triggerFilter ?? null, approval: saved.approval === "auto" ? "auto" : "ask", createdAt: new Date(saved.createdAt), updatedAt: new Date(saved.updatedAt) };
 }
 
 // The flow's trigger as the schema has it; null for a word this client doesn't know.

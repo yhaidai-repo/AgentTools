@@ -45,7 +45,7 @@ function storingPowerLoom() {
   const sent: unknown[] = [];
   const saveFlow = async (input: { id: string | null; vault: string; name: string; definition: unknown }) => {
     const id = input.id ?? "FL-010";
-    const row = { id, vault: input.vault, name: input.name, version: (rows.get(id)?.version ?? 0) + 1, definition: JSON.parse(JSON.stringify(input.definition)), trigger: null, approval: "ask", description: null, createdAt: new Date(0), updatedAt: new Date(0) };
+    const row = { id, vault: input.vault, name: input.name, version: (rows.get(id)?.version ?? 0) + 1, definition: JSON.parse(JSON.stringify(input.definition)), trigger: null, approval: "ask", createdAt: new Date(0), updatedAt: new Date(0) };
 
     sent.push(input.definition);
     rows.set(id, row);
@@ -70,7 +70,7 @@ describe("the flow actions", () => {
     const broken = saveFlowAction.input.safeParse({ vault: "work", name: "Plan", definition: { ...definition, edges: [{ id: "e1", from: "plan", to: "gone", kind: "required" }] } });
 
     assert.deepEqual(saved, { ok: true, value: flow });
-    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: null, approval: null, description: null, triggerFilter: null }]);
+    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: null, approval: null, triggerFilter: null }]);
     assert.equal(broken.success, false);
     assert.match(broken.success ? "" : broken.error.issues.map((issue) => issue.message).join("\n"), /no such node/);
   });
@@ -83,11 +83,9 @@ describe("the flow actions", () => {
 
     await saveFlowAction.run(context, input);
 
-    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "ado.newBug", approval: null, description: null, triggerFilter: null }]);
+    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "ado.newBug", approval: null, triggerFilter: null }]);
     assert.equal(saveFlowAction.input.parse({ vault: "work", name: "Plan", definition, approval: "auto" }).approval, "auto");
     assert.equal(saveFlowAction.input.safeParse({ vault: "work", name: "Plan", definition, approval: "never" }).success, false);
-    assert.equal(saveFlowAction.input.parse({ vault: "work", name: "Plan", definition, description: "  Plans a task  " }).description, "Plans a task");
-    assert.equal(saveFlowAction.input.safeParse({ vault: "work", name: "Plan", definition, description: "x".repeat(201) }).success, false);
     assert.equal(saveFlowAction.input.safeParse({ vault: "work", name: "Plan", definition, trigger: "ado.newPbi" }).success, true);
     assert.equal(saveFlowAction.input.parse({ vault: "work", name: "Plan", definition, trigger: "none" }).trigger, "none");
     assert.equal(saveFlowAction.input.parse({ vault: "work", name: "Plan", definition }).approval, null);
@@ -103,7 +101,7 @@ describe("the flow actions", () => {
 
     await saveFlowAction.run(context, input);
 
-    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "mail.new", approval: null, description: null, triggerFilter: { sender: "vendor.test", subject: "invoice" } }]);
+    assert.deepEqual(sent, [{ id: null, vault: "work", name: "Plan", definition, trigger: "mail.new", approval: null, triggerFilter: { sender: "vendor.test", subject: "invoice" } }]);
     assert.equal(saveFlowAction.input.parse({ vault: "work", name: "Plan", definition }).triggerFilter, null);
   });
 

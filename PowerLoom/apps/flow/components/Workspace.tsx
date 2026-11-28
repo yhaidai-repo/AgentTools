@@ -73,11 +73,13 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, vault, focusFlo
   const [reveal, setReveal] = useState<string | null>(null);
 
   const agents = useMemo(() => new Map(palette.agents.map((agent) => [agent.id, { label: agent.label, handles: agent.handles }])), [palette.agents]);
+  const coordinators = useMemo(() => new Set(palette.agents.filter((agent) => agent.coordinator).map((agent) => agent.id)), [palette.agents]);
   const pausedAgents = useMemo(() => new Set(palette.agents.filter((agent) => !agent.enabled).map((agent) => agent.id)), [palette.agents]);
   const running = useMemo(() => new Map(flows.flatMap((flow) => (flow.running ? [[flow.id, flow.running] as const] : []))), [flows]);
   const graph = useWorkspaceGraph({
     flows,
     agents,
+    coordinators,
     collapsed: prefs.collapsed,
     ready: prefs.ready,
     running,
@@ -154,8 +156,6 @@ function WorkspaceCanvas({ flows, palette, agentUrls, mailboxes, vault, focusFlo
   const headerActions: PipelineActions = {
     rename: graph.actions.rename,
     setSettings: graph.actions.setSettings,
-    setKind: graph.actions.setKind,
-    markEntry: graph.actions.markEntry,
     save: graph.actions.save,
     revert: graph.actions.revert,
     run: runPipeline,

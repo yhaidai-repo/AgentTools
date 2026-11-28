@@ -7,14 +7,11 @@ import { EntryMark } from "./EntryMark";
 // The components are JSX; tsx compiles it to React.createElement, so React is in scope when they render.
 Object.assign(globalThis, { React });
 
-const render = (isEntry: boolean) => renderToStaticMarkup(createElement(EntryMark, { label: "Coordinator", isEntry, onMark: () => undefined }));
-
 describe("a card's entry mark", () => {
-  it("tags the entry", () => {
-    assert.match(render(true), /<span class="agent-node-entry"[^>]*>entry<\/span>/);
-  });
+  it("tags the Coordinator's card as the entry, with nothing to click", () => {
+    const html = renderToStaticMarkup(createElement(EntryMark, { label: "Coordinator" }));
 
-  it("offers every other card to become the entry", () => {
-    assert.match(render(false), /<button type="button" class="node-set-entry nodrag nopan"[^>]*aria-label="Make Coordinator the entry">set entry<\/button>/);
+    assert.match(html, /<span class="agent-node-entry"[^>]*>entry<\/span>/);
+    assert.doesNotMatch(html, /<button/);
   });
 });

@@ -8,4 +8,6 @@ export interface FlowAgent {
   handles: string[];
   /** Task kinds the agent may create at run time: the targets an optional edge may point at. */
   canAssign: string[];
+  /** Coordinator tools are on: a flow with a card of this agent is orchestrated and starts with that card. */
+  coordinator?: boolean;
 }

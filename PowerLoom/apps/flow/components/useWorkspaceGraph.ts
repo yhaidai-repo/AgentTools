@@ -8,7 +8,7 @@ import { deleteFlowServerAction, moveFlowServerAction, saveFlowServerAction } fr
 import { NO_SETTINGS, sharedTriggerCount } from "@/lib/flowSettings";
 import { withEdgeKindToggled } from "@/lib/edgeKind";
 import { freeSpot } from "@/lib/nodePlacement";
-import { withEntry, withKind } from "@/lib/orchestration";
+import { withDerivedKinds } from "@/lib/orchestration";
 import { grownFrames, LOAD_OVERLAP_TOLERANCE, resolveOverlaps } from "@/lib/overlaps";
 import { offFrameEdge } from "@/lib/frameEdge";
 import { newPipelinePosition } from "@/lib/pipelinePlacement";
@@ -54,6 +54,8 @@ type AgentLooks = ReadonlyMap<string, { label: string; handles: string[] }>;
 export interface WorkspaceGraphOptions {
   flows: WorkspaceFlow[];
   agents: AgentLooks;
+  /** The agents with Coordinator tools: a flow with a card of one is orchestrated and starts with it. */
+  coordinators: ReadonlySet<string>;
   collapsed: ReadonlySet<string>;
   /** False until the viewer's collapsed pipelines are known: the frames' sizes, and so any overlap, depend on them. */
   ready: boolean;
@@ -65,13 +67,17 @@ export interface WorkspaceGraphOptions {
 
 // The workspace's canvas state: every pipeline's nodes and edges in one React Flow state, and what each pipeline keeps
 // besides them (its name, what was last saved, the last answer). Save, delete and the group's move go through the actions.
-export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, onRenamed, onRemoved }: WorkspaceGraphOptions) {
+export function useWorkspaceGraph({ flows, agents, coordinators, collapsed, ready, running, onRenamed, onRemoved }: WorkspaceGraphOptions) {
   const [initial] = useState(() => openWorkspace(flows, agents));
   const [nodes, setNodes, applyNodeChanges] = useNodesState<CanvasNode>(initial.nodes);
   const onNodesChange = (changes: NodeChange<CanvasNode>[]) => applyNodeChanges(changes.map(offFrameEdge));
   const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>(initial.edges);
   const [pipelines, setPipelines] = useState<Record<string, PipelineState>>(initial.pipelines);
   const drafts = useRef(0);
+
+  // Each flow's kind and entry follow its cards (user decision 2026-11-28: no kind switch); unchanged nodes stay the same
+  // array, so this settles after one pass.
+  useEffect(() => setNodes((current) => withDerivedKinds(current, coordinators)), [nodes, coordinators, setNodes]);
   const lastSizes = useRef<Map<string, Size> | null>(null);
 
   const views = useMemo(
@@ -287,8 +293,6 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
   };
 
   const toggleEdgeKind = (id: string) => setEdges((current) => withEdgeKindToggled(current, id, nodes));
-  const setKind = (id: string, kind: FlowKind) => setNodes((current) => withKind(current, id, kind));
-  const markEntry = (id: string, nodeId: string) => setNodes((current) => withEntry(current, id, nodeId));
 
   const moved = async (node: CanvasNode) => {
     const state = pipelines[node.id];
@@ -300,7 +304,7 @@ export function useWorkspaceGraph({ flows, agents, collapsed, ready, running, on
     await persistPosition(node.id, flowPositionOf(node.position, state.frame));
   };
 
-  const actions = { rename: (id: string, name: string) => patch(id, { name }), setSettings: (id: string, changes: Partial<FlowSettings>) => setPipelines((current) => (current[id] ? { ...current, [id]: { ...current[id], settings: { ...current[id].settings, ...changes } } } : current)), save, revert, remove, addPipeline, addAgent, connect, isValidConnection, toggleEdgeKind, setKind, markEntry, moved };
+  const actions = { rename: (id: string, name: string) => patch(id, { name }), setSettings: (id: string, changes: Partial<FlowSettings>) => setPipelines((current) => (current[id] ? { ...current, [id]: { ...current[id], settings: { ...current[id].settings, ...changes } } } : current)), save, revert, remove, addPipeline, addAgent, connect, isValidConnection, toggleEdgeKind, moved };
 
   return { nodes, edges, setNodes, setEdges, onNodesChange, onEdgesChange, views, actions };
 }

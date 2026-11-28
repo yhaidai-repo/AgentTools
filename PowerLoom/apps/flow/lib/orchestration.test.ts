@@ -6,7 +6,7 @@ import type { SavedDefinition } from "@/models/FlowDefinition";
 import { withEdgeKindToggled, withEdgeLabels } from "./edgeKind";
 import { NO_SETTINGS } from "./flowSettings";
 import { workspaceLoops } from "./loopChips";
-import { edgeRole, nodesById, withEntry, withKind } from "./orchestration";
+import { derivedKindOf, edgeRole, nodesById, withDerivedKinds, withEntry, withKind } from "./orchestration";
 import {
   agentNode,
   childrenOf,
@@ -179,5 +179,43 @@ describe("an agent with its own task type", () => {
 
     assert.equal(definition.nodes[0].kind, "coordination");
     assert.equal(flowDefinitionSchema.safeParse(definition).success, true);
+  });
+});
+
+describe("a flow's kind from its cards", () => {
+  const coordinators = new Set(["coordinator"]);
+
+  it("is orchestrated with a Coordinator card, which is its entry", () => {
+    const { nodes } = workspaceOf(orchestrated);
+
+    assert.deepEqual(derivedKindOf(childrenOf(nodes, "FL-1"), coordinators), { kind: "orchestrated", entryId: "FL-1/lead" });
+  });
+
+  it("is fixed without one, and has no entry", () => {
+    const { nodes } = workspaceOf(orchestrated);
+
+    assert.deepEqual(derivedKindOf(childrenOf(nodes, "FL-1"), new Set()), { kind: "fixed", entryId: null });
+  });
+
+  it("leaves a flow that already says it alone, as the same nodes", () => {
+    const { nodes } = workspaceOf(orchestrated);
+
+    assert.equal(withDerivedKinds(nodes, coordinators), nodes);
+  });
+
+  it("turns a flow fixed and drops its entry once its Coordinator card is gone", () => {
+    const { nodes, edges, frame } = workspaceOf(orchestrated);
+    const derived = withDerivedKinds(nodes, new Set());
+    const definition = pipelineDefinition("FL-1", derived, edges, frame);
+
+    assert.equal(definition.kind, undefined, "a fixed flow is saved without a kind");
+    assert.equal(definition.nodes.some((node) => node.entry === true), false);
+  });
+
+  it("marks the Coordinator card the entry of a flow that held another", () => {
+    const { nodes } = workspaceOf(orchestrated);
+    const derived = withDerivedKinds(withEntry(nodes, "FL-1", "FL-1/first"), coordinators);
+
+    assert.deepEqual(childrenOf(derived, "FL-1").filter((card) => card.data.entry === true).map((card) => card.id), ["FL-1/lead"]);
   });
 });

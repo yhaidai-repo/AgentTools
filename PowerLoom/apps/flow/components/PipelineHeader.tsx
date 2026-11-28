@@ -4,7 +4,6 @@ import type { PipelineActions } from "@/models/PipelineActions";
 import type { PopoverAnchor } from "@/models/PopoverAnchor";
 import type { PipelineView } from "@/models/PipelineView";
 import type { RunningExecution } from "@/models/RunningExecution";
-import { KindSwitch } from "./KindSwitch";
 import { PipelineSettings } from "./PipelineSettings";
 import { RunningExecutionChip } from "./RunningExecutionChip";
 
@@ -17,7 +16,6 @@ export function PipelineHeader({ view, actions }: HeaderPartProps) {
   return (
     <div className="pipeline-header" onPointerDown={() => actions.focus(view.id)}>
       <input className="name nodrag" size={nameSize(view.name)} value={view.name} onChange={(event) => actions.rename(view.id, event.target.value)} placeholder="Pipeline name" aria-label="Pipeline name" />
-      {!view.collapsed && <input className="description nodrag" value={view.settings.description} maxLength={DESCRIPTION_MAX_LENGTH} onChange={(event) => actions.setSettings(view.id, { description: event.target.value })} placeholder="What is this flow for?" aria-label="What this flow is for" />}
       {view.collapsed && <AgentSummary count={view.agentCount} />}
       {!view.collapsed && <PipelineSettings view={view} actions={actions} />}
       {view.dirty && <UnsavedDot saved={view.saved} />}
@@ -28,7 +26,6 @@ export function PipelineHeader({ view, actions }: HeaderPartProps) {
         {view.dirty && view.saved && <RevertButton view={view} actions={actions} />}
         <RunButton view={view} actions={actions} />
       </div>
-      {!view.collapsed && <KindSwitch view={view} actions={actions} />}
       <span className="spacer" />
       <DeleteButton view={view} actions={actions} />
     </div>
@@ -36,7 +33,6 @@ export function PipelineHeader({ view, actions }: HeaderPartProps) {
 }
 
 const NAME_MIN_SIZE = 12;
-const DESCRIPTION_MAX_LENGTH = 200;
 
 interface HeaderPartProps {
   view: PipelineView;

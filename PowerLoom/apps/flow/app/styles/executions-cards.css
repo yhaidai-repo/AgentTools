@@ -279,6 +279,12 @@ button.execution-row:hover {
   min-height: 80px;
 }
 
+/* The steps usually arrive within a few hundred milliseconds: the ring shows only when they take longer, so a quick
+   load doesn't flash it. */
+.execution-row-loading .loading-ring {
+  animation: fade-in var(--motion-base) 400ms backwards, spin 0.8s linear infinite;
+}
+
 /* The link from a step of the scheme to its result on the execution page. */
 .step-result {
   display: inline-flex;

@@ -215,7 +215,7 @@ export function snapshotOf(name: string, definition: SavedDefinition, settings: 
 
 /** A pipeline never saved is always dirty; a saved one when its name, its definition or its settings differ from the snapshot. */
 export function isDirty(saved: SavedSnapshot | null, name: string, definition: SavedDefinition, settings: FlowSettings): boolean {
-  return saved === null || name.trim() !== saved.name || JSON.stringify(definition) !== JSON.stringify(saved.definition) || settings.trigger !== saved.settings.trigger || settings.approval !== saved.settings.approval || triggerFilterKey(settings) !== triggerFilterKey(saved.settings) || settings.description.trim() !== saved.settings.description.trim();
+  return saved === null || name.trim() !== saved.name || JSON.stringify(definition) !== JSON.stringify(saved.definition) || settings.trigger !== saved.settings.trigger || settings.approval !== saved.settings.approval || triggerFilterKey(settings) !== triggerFilterKey(saved.settings);
 }
 
 /** Where each pipeline sits: its own position, else below the lowest one in the order given. */

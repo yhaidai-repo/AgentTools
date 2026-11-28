@@ -67,6 +67,7 @@ function toFlowAgent(agent: AgentDefinition): FlowAgent {
     enabled: agent.enabled,
     handles: [...agent.handles],
     canAssign: [...agent.canAssign],
+    coordinator: agent.capabilities?.integrations?.coordinatorTools === true,
   };
 }
 

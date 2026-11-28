@@ -27,7 +27,7 @@ export function AgentNode({ id, data, parentId = "" }: NodeProps<AgentNodeType>)
       <DropArea id={id} />
       <Handle id="in" type="target" position={Position.Left} />
       <span className="agent-card-name">{data.agentLabel}</span>
-      {view?.kind === "orchestrated" && <EntryMark label={data.agentLabel} isEntry={data.entry === true} onMark={() => actions.markEntry(parentId, id)} />}
+      {view?.kind === "orchestrated" && data.entry === true && <EntryMark label={data.agentLabel} />}
       {isPaused && <PausedTag label={data.agentLabel} />}
       <RemoveButton id={id} label={data.agentLabel} />
       <Handle id="out" type="source" position={Position.Right} />

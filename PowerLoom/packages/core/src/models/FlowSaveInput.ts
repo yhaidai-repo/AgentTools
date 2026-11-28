@@ -14,6 +14,4 @@ export interface FlowSaveInput {
   triggerFilter?: MailTriggerFilter | null;
   /** ask or auto, for every execution of the flow; left out or null, the flow keeps its own (ask for a new one). */
   approval?: ApprovalMode | null;
-  /** The flow's one-line purpose (at most 200 characters); left out or null, the flow keeps its own; blank takes it away. */
-  description?: string | null;
 }
