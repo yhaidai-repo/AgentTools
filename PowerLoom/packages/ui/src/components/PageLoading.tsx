@@ -1,12 +1,9 @@
-import { OrbitMark } from "./OrbitMark";
-
-// Shown in place of a page while the server builds it, so a click answers at once: the brand loader, centred (user decision 2026-11-28). A part
-// of a page that reloads on its own shows a skeleton instead (SkeletonPanels). It appears after a short delay, so a quick page doesn't flash it.
+// Shown in place of a page while the server builds it: the plain busy ring in the page area (user, 2026-11-29: the logo
+// loader went by too fast to see). It appears only once the page has taken 400ms, so a quick page shows only the top bar.
 export function PageLoading() {
   return (
-    <div className="page-loading page-orbit" role="status">
-      <OrbitMark />
-      <span className="orbit-caption">Loading…</span>
+    <div className="page-loading page-ring" role="status" aria-label="Loading">
+      <span className="loading-ring" />
     </div>
   );
 }

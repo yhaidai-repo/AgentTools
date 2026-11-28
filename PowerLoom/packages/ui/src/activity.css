@@ -91,6 +91,34 @@ button[data-busy]::before {
   animation: fade-in var(--motion-base) var(--motion-fast) backwards;
 }
 
+/* A page being built: the ring in the middle of the page area, once the page has taken 400ms. */
+.page-ring {
+  place-items: center;
+  align-content: center;
+  min-height: 55vh;
+  animation-delay: 400ms;
+}
+
+/* A vault switch reloads everything: the page dims under the ring and the vault's name. One step under the top menu
+   (.bar-wrap is 20), so the menu stays usable. */
+.vault-switch {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  background: rgb(7 8 11 / 0.55);
+  backdrop-filter: blur(6px);
+  animation: fade-in var(--motion-base) 300ms backwards;
+}
+
+.loading-caption {
+  font-size: 12px;
+  color: var(--faint);
+}
+
 .skeleton {
   position: relative;
   display: block;
