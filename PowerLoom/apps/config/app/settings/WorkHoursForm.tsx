@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import type { WorkHours } from "@powerloom/core";
 import { KeptForm, ResultLine, SettingsHead } from "@powerloom/ui";
 import type { ActionResult } from "@powerloom/ui";
@@ -9,16 +9,18 @@ import { saveWorkHoursAction } from "./actions";
 // In ISO order: Monday is day 1.
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-// Configuration → Sync → Work hours: the vault's working time, inside which the user's own stages of a task are planned.
-export function WorkHoursForm({ settings }: { settings: WorkHours }) {
+// Configuration → Data → Work hours: the vault's working time, inside which the user's own stages of a task are planned.
+export function WorkHoursForm({ settings, isSaved }: { settings: WorkHours; isSaved: boolean }) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveWorkHoursAction, null);
+  const timeZone = useOfferedTimeZone(settings.timeZone, isSaved);
 
   return (
     <KeptForm action={action} clearOn={result} className="panel settings-card">
       <SettingsHead title="Work hours" description="When you work in this vault: your own stages of a task are planned inside these hours." />
       <div className="settings-body">
+        {!isSaved && <p className="quiet-line">Not saved yet: planning uses {settings.timeZone} until you save. The time zone below is your browser&apos;s.</p>}
         <div className="field-grid">
-          <label className="field"><span>Time zone<small>IANA id, e.g. Europe/Kyiv</small></span><input name="timeZone" defaultValue={settings.timeZone} required /></label>
+          <label className="field"><span>Time zone<small>IANA id, e.g. Europe/Kyiv</small></span><input key={timeZone} name="timeZone" defaultValue={timeZone} required /></label>
           <label className="field"><span>Day starts</span><input name="start" type="time" defaultValue={settings.start} required /></label>
           <label className="field"><span>Day ends</span><input name="end" type="time" defaultValue={settings.end} required /></label>
         </div>
@@ -31,6 +33,19 @@ export function WorkHoursForm({ settings }: { settings: WorkHours }) {
       </div>
     </KeptForm>
   );
+}
+
+// While the vault saved no work hours, the form offers the browser's own time zone; the server can't know it.
+function useOfferedTimeZone(stored: string, isSaved: boolean): string {
+  const [timeZone, setTimeZone] = useState(stored);
+
+  useEffect(() => {
+    if (!isSaved) {
+      setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    }
+  }, [isSaved]);
+
+  return timeZone;
 }
 
 function WeekdayChips({ checked }: { checked: number[] }) {

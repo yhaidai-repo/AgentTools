@@ -5,7 +5,7 @@ import { vaultInput } from "./inputs";
 
 const timeInput = z.string().trim().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "a time like 09:00");
 
-// Configuration → Sync → Work hours. PowerLoom saves them (the same call as its settings API) and refuses a time zone it
+// Configuration → Data → Work hours. PowerLoom saves them (the same call as its settings API) and refuses a time zone it
 // doesn't know, a day that doesn't start before it ends and a vault it doesn't know.
 export const saveWorkHoursSettingsAction: Action<{ vault: string } & WorkHours, WorkHours> = {
   name: "workHours.saveSettings",

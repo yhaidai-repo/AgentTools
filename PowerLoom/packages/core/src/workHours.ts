@@ -8,7 +8,12 @@ export const DEFAULT_WORK_HOURS: Readonly<WorkHours> = { timeZone: "UTC", days: 
 
 // What the vault saved (PowerLoom writes it: PUT /api/vaults/{vault}/work-hours), or the default while it saved nothing.
 export async function readWorkHours(db: PowerLoomDb, vault: string): Promise<WorkHours> {
+  return (await readSavedWorkHours(db, vault)) ?? { ...DEFAULT_WORK_HOURS };
+}
+
+// What the vault saved, or null while it saved nothing.
+export async function readSavedWorkHours(db: PowerLoomDb, vault: string): Promise<WorkHours | null> {
   const stored = await readValue<Partial<WorkHours>>(db, vaultSettingKey(vault, WORK_HOURS_KEY));
 
-  return { ...DEFAULT_WORK_HOURS, ...stored };
+  return stored ? { ...DEFAULT_WORK_HOURS, ...stored } : null;
 }
