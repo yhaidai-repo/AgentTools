@@ -17,23 +17,11 @@ export async function loadMail(vault: string, client: PowerLoomClient = powerloo
 }
 
 export type TrustedValues = components["schemas"]["TrustedAddressesSummary"];
-export type SendersValues = components["schemas"]["MailSendersSummary"];
 
 // The whole PowerLoom's trusted addresses and report address; null while PowerLoom isn't reachable, so the form is never shown empty over the real list.
 export async function loadTrusted(client: PowerLoomClient = powerloom): Promise<TrustedValues | null> {
   try {
     const { data } = await client.GET("/api/mail/trusted");
-
-    return data ?? null;
-  } catch {
-    return null;
-  }
-}
-
-// The mailboxes that can send, the default and whether a choice is needed; null while PowerLoom isn't reachable.
-export async function loadSenders(client: PowerLoomClient = powerloom): Promise<SendersValues | null> {
-  try {
-    const { data } = await client.GET("/api/mail/senders");
 
     return data ?? null;
   } catch {

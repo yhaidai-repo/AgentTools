@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PowerLoomClient } from "@powerloom/client";
-import { disconnectMailbox, mailOAuthBody, mailboxBody, saveDefaultSender, saveMailOAuth, saveMailbox, saveTrusted, sendTestMail, testMailbox } from "./mailApi";
-import { senderValue } from "./mailSender";
+import { disconnectMailbox, mailOAuthBody, mailboxBody, saveMailOAuth, saveMailbox, saveTrusted, sendTestMail, testMailbox } from "./mailApi";
 
 interface Call {
   method: string;
@@ -111,14 +110,5 @@ describe("sending", () => {
 
     assert.deepEqual([calls[0].method, calls[0].url, calls[0].options.body], ["PUT", "/api/mail/trusted", { addresses: ["a@x.com", "b@x.com"] }]);
     assert.deepEqual([saved.ok, refused], [true, { ok: false, message: "nope is not an address." }]);
-  });
-
-  it("saves the chosen default mailbox, and asks for a choice when none is made", async () => {
-    const calls: Call[] = [];
-    const saved = await saveDefaultSender(form({ sender: senderValue({ vault: "work", mailboxId: "mbx-1" }) }), answering(calls, { data: {} }));
-    const none = await saveDefaultSender(form({ sender: "" }), answering(calls, { data: {} }));
-
-    assert.deepEqual([calls.length, calls[0].method, calls[0].url, calls[0].options.body], [1, "PUT", "/api/mail/default", { vault: "work", mailboxId: "mbx-1" }]);
-    assert.deepEqual([saved.ok, none], [true, { ok: false, message: "Choose a mailbox." }]);
   });
 });

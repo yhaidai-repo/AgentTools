@@ -1,7 +1,6 @@
 import type { PowerLoomClient } from "@powerloom/client";
 import type { ActionResult } from "@powerloom/ui";
 import { field } from "@/lib/formFields";
-import { senderChoice } from "@/lib/mailSender";
 import { powerloom, powerloomResult } from "@/lib/powerloom";
 
 // What Integrations → Mail sends to PowerLoom's mail API (plan AD). The client is a parameter so a test can answer for PowerLoom.
@@ -66,18 +65,6 @@ export async function sendTestMail(vault: string, id: string, client: PowerLoomC
 // The server lower-cases, removes duplicates and skips blank lines; a bad entry comes back as a 400 with its message.
 export async function saveTrusted(form: FormData, client: PowerLoomClient = powerloom): Promise<ActionResult> {
   const saved = await client.PUT("/api/mail/trusted", { body: { addresses: linesOf(field(form, "addresses")) } });
-
-  return powerloomResult(saved, "Saved.");
-}
-
-export async function saveDefaultSender(form: FormData, client: PowerLoomClient = powerloom): Promise<ActionResult> {
-  const chosen = senderChoice(field(form, "sender"));
-
-  if (!chosen) {
-    return { ok: false, message: "Choose a mailbox." };
-  }
-
-  const saved = await client.PUT("/api/mail/default", { body: chosen });
 
   return powerloomResult(saved, "Saved.");
 }
