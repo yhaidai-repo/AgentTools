@@ -5,8 +5,32 @@ function ConvertTo-DeploymentPath([string]$Path) {
     if ($value -match '^/(?:run/desktop/mnt/host|host_mnt)/([a-zA-Z])/(.*)$') {
         $value = "$($Matches[1]):/$($Matches[2])"
     }
-    if ($value -match '^[a-zA-Z]:/') { return $value.ToLowerInvariant() }
+    if ($value -match '^[a-zA-Z]:/') { return (Resolve-DeploymentLinks $value).ToLowerInvariant() }
     return $value
+}
+
+# Docker Desktop sometimes records a bind through a junction or symlink as its target (C:/Users/me/.claude, a junction to
+# D:/AppData/claude) and sometimes as given, so both sides are compared with every link on the way resolved.
+function Resolve-DeploymentLinks([string]$Path) {
+    $parts = $Path.Split('/')
+    $resolved = $parts[0]
+
+    foreach ($part in ($parts | Select-Object -Skip 1)) {
+        $resolved = Get-DeploymentLinkTarget "$resolved/$part"
+    }
+
+    return $resolved
+}
+
+function Get-DeploymentLinkTarget([string]$Path) {
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+
+    if (-not $item -or -not $item.LinkType) { return $Path }
+
+    $target = @($item.Target)[0]
+    $absolute = [IO.Path]::GetFullPath($target, (Split-Path -Parent $Path))
+
+    return $absolute.Replace('\', '/').TrimEnd('/')
 }
 
 function Read-DeploymentJson([string[]]$Arguments) {

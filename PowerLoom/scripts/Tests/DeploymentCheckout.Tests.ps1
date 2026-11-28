@@ -33,6 +33,16 @@ Describe 'Deployment checkout and bind identity' {
         $containers[$Service].Config.Labels['com.docker.compose.project.working_dir'] = 'D:/other/PowerLoom'
         { Assert-DeploymentCheckout $deploymentRoot } | Should -Throw "*$Service*"
     }
+    It 'accepts a bind Docker recorded through a junction as its target, either way round' {
+        $real = Join-Path $TestDrive 'real-home'
+        $link = Join-Path $TestDrive 'linked-home'
+        New-Item -ItemType Directory -Path (Join-Path $real 'skills') -Force | Out-Null
+        New-Item -ItemType Junction -Path $link -Target $real | Out-Null
+        $config.services.web.volumes += @{ type = 'bind'; source = "$link/skills"; target = '/skills' }
+        $containers.web.Mounts += @{ Type = 'bind'; Source = "$real/skills"; Destination = '/skills' }
+
+        { Assert-DeploymentCheckout $deploymentRoot } | Should -Not -Throw
+    }
     It 'recognizes the Docker Desktop Windows host path mapping' {
         $containers.web.Mounts[0].Source = '/run/desktop/mnt/host/d/synthetic/AgentTools/PowerLoom/skills'
         { Assert-DeploymentCheckout $deploymentRoot } | Should -Not -Throw
