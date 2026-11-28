@@ -1,16 +1,15 @@
 # Service token
 
 PowerLoom's API (Kestrel on `127.0.0.1:5180`, `http://powerloom:8080` inside compose) accepts **writes only from PowerLoom's own
-callers**. Every request that is not a GET, HEAD or OPTIONS needs `Authorization: Bearer <token>`, and so does every read of the
-received problem reports (`GET`/`HEAD /api/problem-reports/received/**`, their files included: other people's mail); without it,
-or with a wrong token, the answer is `401` ProblemDetails (`Service token required`) with `WWW-Authenticate: Bearer`. The token is compared in
+callers**. Every request that is not a GET, HEAD or OPTIONS needs `Authorization: Bearer <token>`; without it, or with a wrong
+token, the answer is `401` ProblemDetails (`Service token required`) with `WWW-Authenticate: Bearer`. The token is compared in
 constant time.
 
-**Open without the token:** every other GET (reads, `/health`, `/health/runner`, `/openapi/v1.json`, the Gmail and Microsoft 365 OAuth
+**Open without the token:** every GET (reads, `/health`, `/health/runner`, `/openapi/v1.json`, the Gmail and Microsoft 365 OAuth
 return page `GET /api/mail/oauth/callback`, which the browser calls). No write endpoint is a callback that cannot carry the token:
 the runner's one callback (`POST /api/agent-runs/{taskId}/completed`) sends it.
 
-**Other reads stay open** on purpose: nothing in the inventory needed them closed, and the apps' pages read the database directly. A page
+**Reads stay open** on purpose: nothing in the inventory needed them closed, and the apps' pages read the database directly. A page
 in the browser can still read the API (DNS rebinding); closing that is a separate step (Host header check or token on reads).
 
 ## The token

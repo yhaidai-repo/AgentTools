@@ -63,32 +63,6 @@ public sealed class FakeMailbox(string kind) : IMailboxReader
         return mail;
     }
 
-    // A mail a test built itself (headers and parts of its own): it gets the provider's Authentication-Results on top, as Add's mails do.
-    public MailRef Add(MimeMessage message, DateTimeOffset received)
-    {
-        var from = message.From.Mailboxes.Single().Address;
-        var verdict = AuthenticationResults ?? ProviderPassFor(from);
-
-        if (verdict is not null)
-            message.Headers.Insert(0, new Header("Authentication-Results", verdict));
-
-        return AddEml(message, received);
-    }
-
-    private MailRef AddEml(MimeMessage message, DateTimeOffset received)
-    {
-        using var stream = new MemoryStream();
-
-        message.WriteTo(stream);
-
-        var number = _mails.Count + 1;
-        var mail = new MailRef($"77:{number}", $"fetch-{number}", received);
-
-        _mails.Add((mail, stream.ToArray()));
-
-        return mail;
-    }
-
     private string? ProviderPassFor(string from)
     {
         var domain = MailboxAddress.Parse(from).Domain;

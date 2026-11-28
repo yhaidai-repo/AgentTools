@@ -11,9 +11,6 @@ public sealed class FakeVaultCapture : IVaultCapture
 
     public List<(string Vault, NewRegisterRecord Record)> Added { get; } = [];
 
-    // A register add answers only once this completes: holds one approval open while a test acts on its report.
-    public Task AddGate { get; set; } = Task.CompletedTask;
-
     public List<(string Vault, DraftCapture Draft)> Captured { get; } = [];
 
     // The draft folder of each vault as the tests set it; a name not listed is no draft any more.
@@ -22,16 +19,15 @@ public sealed class FakeVaultCapture : IVaultCapture
     // Vaults whose folder is missing (not mounted): the queries fail, as VaultCapture reports an error for them.
     public HashSet<string> Unmounted { get; } = [];
 
-    public async Task<Outcome<string>> AddRegisterRecordAsync(string vault, NewRegisterRecord record, CancellationToken cancellation)
+    public Task<Outcome<string>> AddRegisterRecordAsync(string vault, NewRegisterRecord record, CancellationToken cancellation)
     {
         Added.Add((vault, record));
-        await AddGate;
 
         var outcome = record.Title.StartsWith("reject:")
             ? Outcome<string>.Failure(Problem.Invalid("unknown project"))
             : Outcome<string>.Success(RecordId);
 
-        return outcome;
+        return Task.FromResult(outcome);
     }
 
     // A draft named "reject-…" is refused; any other lands in draft/<name>.md.

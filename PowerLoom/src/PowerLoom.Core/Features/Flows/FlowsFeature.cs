@@ -19,7 +19,6 @@ public static class FlowsFeature
         services.AddScoped<BugBatchStarter>();
         services.AddScoped<FlowRunTargets>();
         services.AddScoped<MailTaskAttachments>();
-        services.AddScoped<MailTaskIntakes>();
         services.AddScoped<FlowStartOverTargets>();
         services.AddScoped<FlowTargetGuard>();
         services.AddOptions<FlowTriggerOptions>()

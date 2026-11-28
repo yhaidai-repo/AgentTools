@@ -25,7 +25,6 @@ public sealed class ServiceTokenMiddlewareTests
 
         app.UsePowerLoomServiceToken();
         app.MapMethods("/x", ["GET", "POST", "PUT", "PATCH", "DELETE"], () => "ok");
-        app.MapMethods("/api/problem-reports/{**rest}", ["GET", "HEAD", "OPTIONS"], () => "ok");
         await app.StartAsync();
 
         return app.GetTestClient();
@@ -44,9 +43,9 @@ public sealed class ServiceTokenMiddlewareTests
         return settings;
     }
 
-    private static async Task<HttpStatusCode> SendAsync(HttpClient client, HttpMethod method, string? authorization = null, string path = "/x")
+    private static async Task<HttpStatusCode> SendAsync(HttpClient client, HttpMethod method, string? authorization = null)
     {
-        using var request = new HttpRequestMessage(method, path);
+        using var request = new HttpRequestMessage(method, "/x");
 
         if (authorization is not null)
         {
@@ -77,31 +76,6 @@ public sealed class ServiceTokenMiddlewareTests
         var client = await ClientAsync(Token);
 
         Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Get));
-    }
-
-    [Theory]
-    [InlineData("GET", "/api/problem-reports/received")]
-    [InlineData("GET", "/api/problem-reports/received/")]
-    [InlineData("GET", "/API/Problem-Reports/RECEIVED/1")]
-    [InlineData("GET", "/api/problem-reports/%72eceived/1")]
-    [InlineData("HEAD", "/api/problem-reports/received/1/files/2")]
-    public async Task Reading_the_received_problem_reports_needs_the_token(string method, string path)
-    {
-        var client = await ClientAsync(Token);
-
-        Assert.Equal(HttpStatusCode.Unauthorized, await SendAsync(client, new HttpMethod(method), path: path));
-        Assert.Equal(HttpStatusCode.OK, await SendAsync(client, new HttpMethod(method), $"Bearer {Token}", path));
-    }
-
-    [Theory]
-    [InlineData("GET", "/api/problem-reports/record-settings")]
-    [InlineData("GET", "/api/problem-reports/received-count")]
-    [InlineData("OPTIONS", "/api/problem-reports/received")]
-    public async Task Other_reads_and_preflights_need_no_token(string method, string path)
-    {
-        var client = await ClientAsync(Token);
-
-        Assert.Equal(HttpStatusCode.OK, await SendAsync(client, new HttpMethod(method), path: path));
     }
 
     [Fact]

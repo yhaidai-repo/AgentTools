@@ -26,7 +26,7 @@ public sealed class MailTaskAttachments(PowerLoomDbContext db)
         var candidates = CandidatesOf(eml, mail.Subject);
         var checks = candidates.Select(file => (File: file, Text: AttachmentText.Extract(file))).ToList();
 
-        return new MailTaskFiles(checks.Where(check => check.Text.Ok).Select(check => check.File).ToList(), checks.Where(check => !check.Text.Ok).Select(check => check.Text.Problem!.Detail).ToList(), eml);
+        return new MailTaskFiles(checks.Where(check => check.Text.Ok).Select(check => check.File).ToList(), checks.Where(check => !check.Text.Ok).Select(check => check.Text.Problem!.Detail).ToList());
     }
 
     // After the task exists. Every file was checked in ReadAsync, so a store can't refuse it.
