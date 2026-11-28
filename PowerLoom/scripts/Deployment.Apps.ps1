@@ -175,14 +175,38 @@ function Initialize-ServiceToken([string]$EnvFile) {
         return
     }
 
+    if (Add-EnvToken $EnvFile "POWERLOOM_SERVICE_TOKEN") {
+        Write-Host "POWERLOOM_SERVICE_TOKEN generated in $EnvFile (not shown)."
+    }
+}
+
+# The host updater's key (Update-PowerLoom.ps1), which only the API gets: not the service token every caller holds. True when
+# it was generated now; the API reads it once it is recreated.
+function Initialize-UpdaterToken([string]$EnvFile) {
+    return (Test-Path $EnvFile) -and (Add-EnvToken $EnvFile "UPDATER_TOKEN")
+}
+
+# A generated token for $Key when the env file has none (never printed); true when it wrote one.
+function Add-EnvToken([string]$EnvFile, [string]$Key) {
     $text = Get-Content -Raw $EnvFile
 
-    if (Get-EnvLineValue $text "POWERLOOM_SERVICE_TOKEN") {
-        return
+    if (Get-EnvLineValue $text $Key) {
+        return $false
     }
 
-    Set-Content -Path $EnvFile -Value (Set-EnvLine $text "POWERLOOM_SERVICE_TOKEN" (New-ServiceToken)) -NoNewline
-    Write-Host "POWERLOOM_SERVICE_TOKEN generated in $EnvFile (not shown)."
+    Write-EnvToken $EnvFile $Key
+
+    return $true
+}
+
+# A new generated token for $Key in place of the old one (rotating a key), on the key's own line; never printed. The file
+# is written beside the env file and moved over it, so compose never reads half of it.
+function Write-EnvToken([string]$EnvFile, [string]$Key) {
+    $text = Get-Content -Raw $EnvFile
+    $temporary = "$EnvFile.$PID.tmp"
+
+    Set-Content -LiteralPath $temporary -Value (Set-EnvLine $text $Key (New-ServiceToken)) -NoNewline
+    Move-Item -LiteralPath $temporary -Destination $EnvFile -Force
 }
 
 # The header a script sends with a write to the API, from the env file; none when the file has no token.

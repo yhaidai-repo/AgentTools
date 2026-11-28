@@ -6,7 +6,7 @@
 #   pwsh scripts/install.ps1 -Vaults <folder>/<vault>[,<folder>/<other vault>] [-ReposRoot <folder>] [-SkillsPath <folder>]
 #       [-Apps management,flow,config,mcp,sandbox,browser,observability,devhub] [-DevSecretsStore <folder>]
 #       [-AllowStoreInReposRoot] [-AllowDevHubRestart] [-ClaudeToken <token>] [-ConnectCodex]
-#       [-ChatApp claude-desktop|codex-desktop] [-SkipProviders]
+#       [-ChatApp claude-desktop|codex-desktop] [-SkipProviders] [-SkipUpdateTask]
 #
 # No path is assumed: every one comes from a parameter or from where this repository was cloned.
 # -Vaults: the vault folders, full paths. PowerLoom mounts one vaults root, so they must share one parent folder (not a drive root); it
@@ -32,6 +32,10 @@
 #   Claude token (-ClaudeToken or $env:CLAUDE_CODE_OAUTH_TOKEN skip the question), offers to connect Codex with a device
 #   code (-ConnectCodex) and the chat app (-ChatApp). Enter skips each; -SkipProviders skips the step. Settings -> AI
 #   providers sets and changes the same later.
+# The checkout: a fresh clone (the remote's default branch, no local changes) is switched to the release branch before
+#   anything is built, since that is what the PowerLoom Updater follows. Any other branch is kept, with a warning.
+# -SkipUpdateTask: no "PowerLoom Updater" scheduled task (Register-UpdateTask.ps1), which checks the release branch and
+#   updates PowerLoom when Update is clicked in the web, and no switch to the release branch; run that script later.
 param(
     [Parameter(Mandatory)][string[]]$Vaults,
     [string]$ReposRoot,
@@ -43,7 +47,8 @@ param(
     [string]$ClaudeToken,
     [switch]$ConnectCodex,
     [ValidateSet("claude-desktop", "codex-desktop")][string]$ChatApp,
-    [switch]$SkipProviders
+    [switch]$SkipProviders,
+    [switch]$SkipUpdateTask
 )
 
 $ErrorActionPreference = "Stop"
@@ -58,6 +63,11 @@ $ExternalVolumes = @("adoa_pgdata", "adoa_repo-cache")
 $BacklogVault = "powerloom-backlog"
 $HealthAttempts = 60
 $ClaudeSkills = Join-Path $HOME ".claude/skills"
+$ReleaseBranch = "release"
+
+. "$PSScriptRoot/Deployment.Release.ps1"
+. "$PSScriptRoot/Install.Updater.ps1"
+. "$PSScriptRoot/Deployment.ShippedSkills.ps1"
 
 function ConvertTo-HostPath([string]$path) {
     return [System.IO.Path]::GetFullPath($path).Replace('\', '/').TrimEnd('/')
@@ -356,11 +366,23 @@ function New-ExternalVolume([string]$volume) {
     docker volume create $volume | Out-Null
 }
 
+# The API image ships the commit's skills from git; a copy of PowerLoom without git or .git ships its skills folder as it is.
+function Invoke-StackBuild {
+    if (-not (Test-GitCheckout $PowerLoomRoot)) {
+        Write-Warning "No git checkout here: the API image ships the skills folder as it is."
+        docker compose up -d --build
+
+        return
+    }
+
+    Invoke-WithShippedSkills { docker compose up -d --build }
+}
+
 function Start-Stack {
     Push-Location $PowerLoomRoot
 
     try {
-        Invoke-WithComposeEnvironment @() 'live' { docker compose up -d --build }
+        Invoke-WithComposeEnvironment @() 'live' { Invoke-StackBuild }
 
         if ($LASTEXITCODE -ne 0) {
             throw "docker compose up failed."
@@ -430,6 +452,7 @@ function Complete-Installation([string]$api, [string[]]$paths) {
     }
 
     Set-Providers $api
+    Register-Updater
     Show-NextSteps
 }
 
@@ -528,8 +551,21 @@ $AppsGiven = $PSBoundParameters.ContainsKey("Apps")
 $RequestedApps = Get-RequestedApps
 
 Assert-Docker
+
+if (-not $SkipUpdateTask -and -not (Test-UpdaterGitClone)) {
+    $SkipUpdateTask = [switch]$true
+}
+
+# The release's own install script carries on: the files it installs may differ from the ones this run started with.
+if (Switch-ToReleaseBranch) {
+    & $PSCommandPath @PSBoundParameters
+
+    return
+}
+
 New-EnvFile
 Initialize-ServiceToken $EnvFile
+Add-UpdaterToken
 & (Join-Path $PSScriptRoot 'Set-DesktopChatHistory.ps1')
 Assert-VaultsRoot
 $ChosenApps = Select-Apps

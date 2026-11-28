@@ -525,6 +525,135 @@
         }
       }
     },
+    "/api/update": {
+      "get": {
+        "tags": [
+          "PowerLoom.Features.Updates.UpdateEndpoints"
+        ],
+        "summary": "GET_api_update",
+        "description": "GET_api_update",
+        "operationId": "GET_api_update",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/update/request": {
+      "post": {
+        "tags": [
+          "PowerLoom.Features.Updates.UpdateEndpoints"
+        ],
+        "summary": "POST_api_update_request",
+        "description": "POST_api_update_request",
+        "operationId": "POST_api_update_request",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/update/check": {
+      "put": {
+        "tags": [
+          "PowerLoom.Features.Updates.UpdateEndpoints"
+        ],
+        "summary": "PUT_api_update_check",
+        "description": "PUT_api_update_check",
+        "operationId": "PUT_api_update_check",
+        "parameters": [
+          {
+            "name": "X-PowerLoom-Updater-Token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCheckReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateInstruction"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/update/progress": {
+      "put": {
+        "tags": [
+          "PowerLoom.Features.Updates.UpdateEndpoints"
+        ],
+        "summary": "PUT_api_update_progress",
+        "description": "PUT_api_update_progress",
+        "operationId": "PUT_api_update_progress",
+        "parameters": [
+          {
+            "name": "X-PowerLoom-Updater-Token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProgressReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/items/{id}/user-notes": {
       "put": {
         "tags": [
@@ -12957,6 +13086,21 @@
           }
         }
       },
+      "ReleaseChange": {
+        "required": [
+          "commit",
+          "subject"
+        ],
+        "type": "object",
+        "properties": {
+          "commit": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        }
+      },
       "RemoveDependencyRequest": {
         "required": [
           "adoId"
@@ -16018,6 +16162,55 @@
           }
         }
       },
+      "UpdateCheckReport": {
+        "required": [
+          "branch",
+          "currentCommit",
+          "latestCommit",
+          "commitsBehind",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currentCommit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latestCommit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "commitsBehind": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "changes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ReleaseChange"
+            }
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "UpdateCodeRuleRequest": {
         "required": [
           "repo",
@@ -16069,6 +16262,134 @@
           },
           "changeReason": {
             "type": "string"
+          }
+        }
+      },
+      "UpdateInstruction": {
+        "required": [
+          "update"
+        ],
+        "type": "object",
+        "properties": {
+          "update": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UpdatePhase": {
+        "enum": [
+          "idle",
+          "requested",
+          "updating",
+          "failed"
+        ]
+      },
+      "UpdateProgressReport": {
+        "required": [
+          "phase",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "phase": {
+            "$ref": "#/components/schemas/UpdatePhase"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "UpdateStatus": {
+        "required": [
+          "available",
+          "branch",
+          "currentCommit",
+          "latestCommit",
+          "commitsBehind",
+          "changes",
+          "checkedAt",
+          "checkProblem",
+          "checkProblemSince",
+          "phase",
+          "message",
+          "phaseChangedAt",
+          "runsInProgress"
+        ],
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "branch": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currentCommit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latestCommit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "commitsBehind": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseChange"
+            }
+          },
+          "checkedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "checkProblem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "checkProblemSince": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/UpdatePhase"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phaseChangedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "runsInProgress": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -16236,6 +16557,9 @@
     },
     {
       "name": "PowerLoom.Features.Vaults.Add.AddVaultEndpoint"
+    },
+    {
+      "name": "PowerLoom.Features.Updates.UpdateEndpoints"
     },
     {
       "name": "PowerLoom.Features.Tasks.TaskNotes.TaskNotesEndpoints"

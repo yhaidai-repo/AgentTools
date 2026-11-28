@@ -1,0 +1,20 @@
+import type { ReleaseChange } from "./ReleaseChange";
+import type { UpdatePhase } from "./UpdatePhase";
+
+// The API's GET /api/update, what the update popup shows. `checkedAt` is null until the host's updater has reported once;
+// `checkProblem`: why its checks fail, since `checkProblemSince`; `runsInProgress`: the agent runs an update waits for.
+export interface UpdateStatus {
+  available: boolean;
+  branch: string | null;
+  currentCommit: string | null;
+  latestCommit: string | null;
+  commitsBehind: number;
+  changes: ReleaseChange[];
+  checkedAt: string | null;
+  checkProblem: string | null;
+  checkProblemSince: string | null;
+  phase: UpdatePhase;
+  message: string | null;
+  phaseChangedAt: string | null;
+  runsInProgress: number;
+}

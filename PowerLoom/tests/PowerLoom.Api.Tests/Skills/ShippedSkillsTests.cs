@@ -221,6 +221,72 @@ public sealed class ShippedSkillsTests(PowerLoomHost host)
         Assert.Empty((await SettingAsync()).Skills["shipped-guide"].Files!);
     }
 
+    [Fact]
+    public async Task The_first_start_on_skills_from_git_keeps_an_edit_a_folder_build_had_shipped()
+    {
+        await ResetAsync();
+        await WriteAsync(Shipped, "shipped-checklist", Edited);
+        await WriteAsync(Own, "shipped-checklist", Edited);
+        await RefreshAsync();
+        var folderBuilt = (await SettingAsync()).Skills["shipped-checklist"];
+
+        await WriteAsync(Shipped, "shipped-checklist", Checklist);
+        await MarkShippedFromGitAsync();
+        await RefreshAsync();
+        var fromGit = (await SettingAsync()).Skills["shipped-checklist"];
+        await RefreshAsync();
+
+        Assert.False(folderBuilt.FromGit);
+        Assert.Equal(Edited, await ReadAsync("shipped-checklist"));
+        Assert.Equal([Checklist], await RevisionsAsync("shipped-checklist"));
+        Assert.True(fromGit.FromGit);
+        Assert.Equal(SkillEditing.ContentHash(Checklist), fromGit.Hash);
+        Assert.Null(fromGit.ReplacedRevisionId);
+    }
+
+    [Fact]
+    public async Task The_first_start_on_skills_from_git_keeps_a_hand_edited_supporting_file()
+    {
+        await ResetAsync();
+        await WriteAsync(Shipped, "shipped-guide", Guide);
+        await WriteFileAsync(Shipped, "shipped-guide", "guideline.md", "My guideline");
+        await WriteAsync(Own, "shipped-guide", Guide);
+        await WriteFileAsync(Own, "shipped-guide", "guideline.md", "My guideline");
+        await RefreshAsync();
+
+        await WriteFileAsync(Shipped, "shipped-guide", "guideline.md", "Guideline v1");
+        await WriteFileAsync(Shipped, "shipped-guide", "references/page.md", "Page v1");
+        await MarkShippedFromGitAsync();
+        await RefreshAsync();
+        var record = (await SettingAsync()).Skills["shipped-guide"];
+
+        Assert.Equal("My guideline", await ReadFileAsync("shipped-guide", "guideline.md"));
+        Assert.Equal("Page v1", await ReadFileAsync("shipped-guide", "references/page.md"));
+        Assert.Equal(SkillEditing.ContentHash("Guideline v1"), record.Files!["guideline.md"]);
+        Assert.True(record.FromGit);
+    }
+
+    [Fact]
+    public async Task After_the_first_start_from_git_a_new_shipped_text_replaces_an_edit_as_before()
+    {
+        await ResetAsync();
+        await WriteAsync(Shipped, "shipped-checklist", Checklist);
+        await MarkShippedFromGitAsync();
+        await RefreshAsync();
+        await WriteAsync(Own, "shipped-checklist", Edited);
+
+        await WriteAsync(Shipped, "shipped-checklist", ChecklistV2);
+        await RefreshAsync();
+
+        Assert.Equal(ChecklistV2, await ReadAsync("shipped-checklist"));
+        Assert.Equal([Edited], await RevisionsAsync("shipped-checklist"));
+    }
+
+    private Task MarkShippedFromGitAsync()
+    {
+        return File.WriteAllTextAsync(Path.Combine(Shipped, SkillFiles.ShippedFromGitMarker), "commit");
+    }
+
     private async Task RefreshAsync()
     {
         var options = Options.Create(new SkillsOptions { Folders = [Own], Editable = Own, Shipped = Shipped });

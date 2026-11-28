@@ -44,6 +44,9 @@ public sealed class PowerLoomHost : IAsyncLifetime
     public const string HostRoot = "D:/pc/vaults";
     public const string AgentTools = "D:/pc/AgentTools";
 
+    // The host updater's key the update endpoints ask for (Updates__Token).
+    public const string UpdaterToken = "updater-test-token";
+
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine").Build();
 
     public IAlbaHost Host { get; private set; } = null!;
@@ -82,6 +85,7 @@ public sealed class PowerLoomHost : IAsyncLifetime
         Environment.SetEnvironmentVariable("ServiceToken__Value", ServiceToken);
         Environment.SetEnvironmentVariable("Mcp__Url", "http://127.0.0.1:3110/mcp");
         Environment.SetEnvironmentVariable("Mcp__Token", "test-token");
+        Environment.SetEnvironmentVariable("Updates__Token", UpdaterToken);
         Environment.SetEnvironmentVariable("Backlog__Root", BacklogRoot);
         Environment.SetEnvironmentVariable("Import__InboxRoot", ImportRoot);
         Environment.SetEnvironmentVariable("Repos__Mount", ReposRoot);

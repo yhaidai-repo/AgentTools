@@ -22,6 +22,7 @@ using PowerLoom.Features.GoogleCalendar;
 using PowerLoom.Features.Reviews;
 using PowerLoom.Features.Schedule;
 using PowerLoom.Features.Tasks;
+using PowerLoom.Features.Updates;
 using PowerLoom.Features.Vaults;
 using PowerLoom.Infrastructure.Backlog;
 using PowerLoom.Infrastructure.ChatLaunch;
@@ -83,6 +84,7 @@ public static class PowerLoomSetup
         builder.Services.AddStatusFeature();
         builder.Services.AddScheduleFeature();
         builder.Services.AddGoogleCalendarFeature();
+        builder.Services.AddUpdatesFeature();
         builder.Services.AddOpenApi(options => options.AddOpenValueDictionaries());
 
         return builder;

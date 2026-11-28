@@ -196,6 +196,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET_api_update
+         * @description GET_api_update
+         */
+        get: operations["GET_api_update"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_update_request
+         * @description POST_api_update_request
+         */
+        post: operations["POST_api_update_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * PUT_api_update_check
+         * @description PUT_api_update_check
+         */
+        put: operations["PUT_api_update_check"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * PUT_api_update_progress
+         * @description PUT_api_update_progress
+         */
+        put: operations["PUT_api_update_progress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{id}/user-notes": {
         parameters: {
             query?: never;
@@ -4729,6 +4809,10 @@ export interface components {
             recheckDays?: null | number;
             expectedStatus?: null | string;
         };
+        ReleaseChange: {
+            commit: string;
+            subject: string;
+        };
         RemoveDependencyRequest: {
             /** Format: int32 */
             adoId: null | number;
@@ -5468,6 +5552,15 @@ export interface components {
             path: string;
             id: string;
         };
+        UpdateCheckReport: {
+            branch: null | string;
+            currentCommit: null | string;
+            latestCommit: null | string;
+            /** Format: int32 */
+            commitsBehind: number;
+            changes: null | components["schemas"]["ReleaseChange"][];
+            problem?: null | string;
+        };
         UpdateCodeRuleRequest: {
             repo: null | string;
             id: string;
@@ -5476,6 +5569,35 @@ export interface components {
             why: null | string;
             example: null | components["schemas"]["CodeRuleExampleRequest"];
             changeReason: string;
+        };
+        UpdateInstruction: {
+            update: boolean;
+        };
+        /** @enum {unknown} */
+        UpdatePhase: "idle" | "requested" | "updating" | "failed";
+        UpdateProgressReport: {
+            phase: components["schemas"]["UpdatePhase"];
+            message: null | string;
+        };
+        UpdateStatus: {
+            available: boolean;
+            branch: null | string;
+            currentCommit: null | string;
+            latestCommit: null | string;
+            /** Format: int32 */
+            commitsBehind: number;
+            changes: components["schemas"]["ReleaseChange"][];
+            /** Format: date-time */
+            checkedAt: null | string;
+            checkProblem: null | string;
+            /** Format: date-time */
+            checkProblemSince: null | string;
+            phase: components["schemas"]["UpdatePhase"];
+            message: null | string;
+            /** Format: date-time */
+            phaseChangedAt: null | string;
+            /** Format: int32 */
+            runsInProgress: number;
         };
         UpdatedPbi: {
             /** Format: int32 */
@@ -5904,6 +6026,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AddedVault"];
+                };
+            };
+        };
+    };
+    GET_api_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    POST_api_update_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+        };
+    };
+    PUT_api_update_check: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-PowerLoom-Updater-Token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCheckReport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateInstruction"];
+                };
+            };
+        };
+    };
+    PUT_api_update_progress: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-PowerLoom-Updater-Token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProgressReport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
                 };
             };
         };

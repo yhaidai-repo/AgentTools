@@ -12,6 +12,9 @@
 # skips: it refuses with their list, unless -Force.
 # Last, it starts every service the current profiles enable that has no container yet (a service added to the compose
 # file, or a profile switched on in .env, such as observability), without recreating any existing container.
+# The self-update (Update-PowerLoom.ps1) adds: -WaitForRuns, which lets agent runs in progress finish (the maintenance
+# lease starts no new one) for up to -WaitMinutes instead of refusing; -BuildOnly, then -SkipBuild, to split the build
+# from the recreation; -RollbackOnFailure, which keeps the running images and goes back to them when a step fails.
 param(
     [switch]$WithApi,
     [switch]$WithRunner,
@@ -20,13 +23,20 @@ param(
     [string[]]$ComposeArgs = @(),
     # The tag of the images this deploy builds and runs. Compose's own default is dev, so only this script (and install.ps1)
     # ever writes the live tag: a build elsewhere cannot retag the images the live stack runs.
-    [string]$ImageTag = "live"
+    [string]$ImageTag = "live",
+    [switch]$WaitForRuns,
+    [int]$WaitMinutes = 240,
+    [switch]$BuildOnly,
+    [switch]$SkipBuild,
+    [switch]$RollbackOnFailure
 )
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/Deployment.Apps.ps1"
 . "$PSScriptRoot/Deployment.AppContainers.ps1"
 . "$PSScriptRoot/Deployment.Checkout.ps1"
+. "$PSScriptRoot/Deployment.Release.ps1"
+. "$PSScriptRoot/Deployment.ShippedSkills.ps1"
 . "$PSScriptRoot/Deployment.Maintenance.ps1"
 . "$PSScriptRoot/Deployment.OptionServices.ps1"
 . "$PSScriptRoot/Deployment.Observability.ps1"
@@ -63,8 +73,12 @@ function Get-ServicesWithoutContainer {
 }
 
 function Invoke-PowerLoomDeployment {
-    # A failed monitoring cutover must abort before the app receives a new exporter hostname.
-    Set-TelemetryDashboard
+    # A failed monitoring cutover must abort before the app receives a new exporter hostname. A build alone recreates
+    # nothing, so it leaves the viewer to the recreation.
+    if (-not $BuildOnly) {
+        Set-TelemetryDashboard
+    }
+
     Invoke-Deployment
 }
 
