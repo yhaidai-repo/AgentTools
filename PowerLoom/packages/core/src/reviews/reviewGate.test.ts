@@ -5,7 +5,7 @@ import { toReviewRead } from "./reviewReads";
 
 it("closed reviews stay closed with historical unresolved comments without approving them", () => {
   for (const status of ["open", "answered"] as const) {
-    const row: any = { pr: { sourceRef: "refs/heads/a", targetRef: "refs/heads/main" }, review: { status: "closed", summaryMd: "Ready to merge" }, comments: { open: status === "open" ? 1 : 0, answered: status === "answered" ? 1 : 0, total: 1 }, allComments: [], linkedWorkItems: [], tasks: [], runs: [] };
+    const row: any = { pr: { sourceRef: "refs/heads/a", targetRef: "refs/heads/main" }, review: { status: "closed", summaryMd: "Ready to merge" }, comments: { open: status === "open" ? 1 : 0, answered: status === "answered" ? 1 : 0, blocking: 1, total: 1 }, allComments: [], linkedWorkItems: [], tasks: [], runs: [] };
     assert.equal(isReviewClosed(row), true);
     assert.equal(matchesReviewStatus(row, "active"), false);
     assert.equal(matchesReviewStatus(row, "closed"), true);
@@ -14,9 +14,20 @@ it("closed reviews stay closed with historical unresolved comments without appro
     const read = toReviewRead(row);
     assert.equal(read.status, "closed"); assert.match(read.summaryMd!, /^Merge approval blocked/);
     assert.equal(row.review.summaryMd, "Ready to merge"); // historical snapshot is untouched
-    row.comments = { open: 0, answered: 0, total: 1 };
+    row.comments = { open: 0, answered: 0, blocking: 0, total: 1 };
     assert.equal(isReviewClosed(row), true);
   }
+});
+
+it("only blocker and major comments block approval; minor and nit comments still need you", () => {
+  const row: any = { pr: { sourceRef: "refs/heads/a", targetRef: "refs/heads/main" }, review: { status: "active", summaryMd: "Ready to merge" }, comments: { open: 4, answered: 0, blocking: 0, total: 4 }, hasNewCommits: false, allComments: [], tasks: [], runs: [] };
+
+  assert.equal(toReviewRead(row).summaryMd, "Ready to merge");
+  assert.equal(reviewNeedsYou(row), true);
+
+  row.comments = { open: 4, answered: 1, blocking: 1, total: 5 };
+
+  assert.match(toReviewRead(row).summaryMd!, /^Merge approval blocked: 1 unresolved blocker or major/);
 });
 
 it("review tabs and counts use saved lifecycle status independently of comment counts", () => {

@@ -43,4 +43,4 @@ When you weigh another reviewer's thread and the decision is not to fix (disagre
 
 Then stop.
 
-All unresolved comments, including nits and answered comments, block merge approval. Closing a review archives its unresolved comments and cancels unfinished review tasks; closing is not approval. Mark a comment fixed only with evidence, or explicitly withdraw an accepted declined suggestion; do not silently dismiss comments to pass this gate. Ready with fixes means changes are required before merge, never permission to merge now.
+Unresolved blocker and major comments (open or answered) block merge approval; minor and nit comments are suggestions: they stay open for an answer but do not block, so a review whose only open comments are minor or nit can be ready. Closing a review archives its unresolved comments and cancels unfinished review tasks; closing is not approval. Mark a comment fixed only with evidence, or explicitly withdraw an accepted declined suggestion; do not silently dismiss or downgrade comments to pass this gate. Ready with fixes means blocker or major changes are required before merge, never permission to merge now.

@@ -109,8 +109,8 @@ const SUMMARY = {
 };
 
 describe("answered outdated comments", () => {
-  it("refuses ready for new, open, kept and refined comments of every severity", async (t) => {
-    for (const severity of ["blocker", "major", "minor", "nit"] as const) {
+  it("refuses ready for new, open, kept and refined blocker and major comments", async (t) => {
+    for (const severity of ["blocker", "major"] as const) {
       const run = await runWith({ comments: [comment({ severity })] });
       t.after(() => rm(run.checkout!.path, { recursive: true, force: true }));
       for (const action of [null, "keep", "refine"] as const) {
@@ -125,6 +125,17 @@ describe("answered outdated comments", () => {
       assert.equal((await tool(run, "write_review_summary").handler({ ...SUMMARY, verdict: "ready" })).isError, true);
       run.draft.comments = [];
       assert.notEqual((await tool(run, "write_review_summary").handler({ ...SUMMARY, verdict: "ready" })).isError, true);
+    }
+  });
+
+  it("allows ready while only minor and nit comments stay open", async (t) => {
+    for (const severity of ["minor", "nit"] as const) {
+      const run = await runWith({ comments: [comment({ severity })] });
+
+      t.after(() => rm(run.checkout!.path, { recursive: true, force: true }));
+      run.draft.comments = [{ severity } as never];
+
+      assert.notEqual((await tool(run, "write_review_summary").handler({ ...SUMMARY, verdict: "ready" })).isError, true, severity);
     }
   });
 

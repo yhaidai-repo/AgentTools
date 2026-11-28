@@ -4,6 +4,7 @@ import * as schema from "./schema";
 import type { PowerLoomDb } from "./models/PowerLoomDb";
 
 export * from "./schema";
+export { BLOCKING_SEVERITIES, isBlockingSeverity } from "./reviewSeverities";
 export type { PowerLoomDb } from "./models/PowerLoomDb";
 export type { PbiSkill } from "./models/PbiSkill";
 export type { EstimateStage } from "./models/EstimateStage";

@@ -41,8 +41,8 @@ Use the tools and context supplied to this run. Steps concerning `<code-rules>`,
 |---|---|
 | blocker | Must be fixed before merge: a bug, data loss, a security hole, a broken build or contract. |
 | major | A real risk or defect that should be fixed in this PR. |
-| minor | Lower-impact issue worth fixing; a raised comment still needs resolution before approval. |
-| nit | Polish. Use sparingly; an unresolved nit still blocks approval. |
+| minor | Lower-impact issue worth fixing; a suggestion that needs an answer but does not block approval. |
+| nit | Polish. Use sparingly; a suggestion that needs an answer but does not block approval. |
 
 ## Writing a comment
 - First line: the problem, concretely ("`total` is never reset between batches, so the second batch reports both").
@@ -71,4 +71,4 @@ These steps apply to runs with `<review-mode>`; other runs follow their agent pr
 - A rule's `category`, `scope` and `example`, and the `suggested_reply` for a thread you won't fix, are in the agent prompt (Code rules, Replies to other reviewers).
 
 ## Merge approval
-All unresolved comments, including nits and answered comments, block merge approval. Closing a review archives its unresolved comments and cancels unfinished review tasks; closing is not approval. Mark a comment fixed only with evidence, or explicitly withdraw an accepted declined suggestion; do not silently dismiss comments to pass this gate. Ready with fixes means changes are required before merge, never permission to merge now.
+Unresolved blocker and major comments (open or answered) block merge approval; minor and nit comments are suggestions: they stay open for an answer but do not block, so a review whose only open comments are minor or nit can be ready. Closing a review archives its unresolved comments and cancels unfinished review tasks; closing is not approval. Mark a comment fixed only with evidence, or explicitly withdraw an accepted declined suggestion; do not silently dismiss or downgrade comments to pass this gate. Ready with fixes means blocker or major changes are required before merge, never permission to merge now.

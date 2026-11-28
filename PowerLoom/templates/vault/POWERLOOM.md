@@ -189,7 +189,7 @@ The vault keeps the team's code rules in `code-rules/`: one note per repo (`code
 | Tool | Does |
 |---|---|
 | `item_close` | answers or dismisses a question or finding, finishes or cancels a human task; an item with a form takes `answers` as `{fieldId: value}` and a `comment` |
-| `item_delete`, `task_rerun`, `task_stop`, `task_edit`, `task_removeDependency`, `task_notes_save` | deletes a question or task, runs a finished agent task again, stops one that is running, edits a task's text, takes one item off what a task waits for, saves a test task's notes |
+| `item_delete`, `task_rerun`, `task_stop`, `task_edit`, `task_removeDependency` | deletes a question or task, runs a finished agent task again, stops one that is running, edits a task's text, takes one item off what a task waits for |
 | `task_setPriority` | sets or clears an agent task's priority, which orders when agents start it |
 | `finding_submit` | records a finding in a project's register (open question or known issue) and closes it |
 | `review_add`, `review_addLocal`, `review_queue`, `review_close`, `review_delete`, `review_answerComment`, `pullRequests_sync` | adds a review (of an Azure DevOps branch, or of a local repo's branch without Azure DevOps), starts, closes or deletes (from PowerLoom only) one, answers a comment, checks for new pull requests |

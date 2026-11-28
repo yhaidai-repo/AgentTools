@@ -38,11 +38,11 @@ public sealed class ReviewCommentsOutputHandler : IRunOutputHandler
 
         await context.Db.SaveChangesAsync(cancellation);
 
-        var unresolved = await ReviewUnresolved.CountAsync(context.Db, review.PrId, cancellation);
+        var counts = await ReviewUnresolved.CountAsync(context.Db, review.PrId, cancellation);
 
         context.Written[WrittenKey(review.PrId)] = added;
 
-        return Outcome<AppliedOutput>.Success(new AppliedOutput(new ReviewCommentsResult(added, unresolved), LinesOf(review, added)));
+        return Outcome<AppliedOutput>.Success(new AppliedOutput(new ReviewCommentsResult(added, counts.Unresolved), LinesOf(review, added)));
     }
 
     public static string WrittenKey(int prId) => $"review-comments:{prId}";

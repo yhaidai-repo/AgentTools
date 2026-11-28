@@ -1,5 +1,5 @@
 import type { reviewComment } from "@powerloom/db";
-import { unresolvedReviewComments } from "@powerloom/core";
+import { blockingReviewComments } from "@powerloom/core";
 import { ResultBlock } from "@powerloom/ui";
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/AutoRefresh";
@@ -55,7 +55,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
       <div className="pbi-columns review-columns">
         <div>
           <Panel title="Summary" aside={reviews.versions.length > 1 ? <small>{reviews.versions.length} versions</small> : null}>
-            {unresolvedReviewComments(detail) > 0 && <p role="status">Merge approval is blocked by {unresolvedReviewComments(detail)} unresolved comments, including nits. Closing the review archives these comments; it does not approve the pull request.</p>}
+            {blockingReviewComments(detail) > 0 && <p role="status">Merge approval is blocked by {blockingReviewComments(detail)} unresolved blocker or major comments; minor and nit comments are suggestions and do not block. Closing the review archives these comments; it does not approve the pull request.</p>}
             <ResultBlock set={reviews} chosen={(await searchParams).v} hrefOf={hrefOf} hrefs={taskHrefs} loadResult={loadResult} />
           </Panel>
           {better && <SuggestedReplies notes={better.reviewerNotes ?? []} prUrl={detail.pr.url} />}

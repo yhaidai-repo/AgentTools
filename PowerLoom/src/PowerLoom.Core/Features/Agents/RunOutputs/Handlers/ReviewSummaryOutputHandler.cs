@@ -26,16 +26,16 @@ public sealed class ReviewSummaryOutputHandler : IRunOutputHandler
         if (problem is not null)
             return Outcome<AppliedOutput>.Failure(problem);
 
-        var unresolved = await ReviewUnresolved.CountAsync(context.Db, summary.PrId, cancellation);
+        var counts = await ReviewUnresolved.CountAsync(context.Db, summary.PrId, cancellation);
         var added = context.Written.GetValueOrDefault(ReviewCommentsOutputHandler.WrittenKey(summary.PrId)) ?? [];
-        var chosen = unresolved > 0 && summary.Gated is not null ? summary.Gated : summary.Ready;
-        var stored = new StoredReviewSummary(ReviewAliases.Resolve(chosen.SummaryMd, added, unresolved), ReviewAliases.Resolve(OutputPayloads.Raw(chosen.Details), added, unresolved));
+        var chosen = counts.Blocking > 0 && summary.Gated is not null ? summary.Gated : summary.Ready;
+        var stored = new StoredReviewSummary(ReviewAliases.Resolve(chosen.SummaryMd, added, counts.Blocking), ReviewAliases.Resolve(OutputPayloads.Raw(chosen.Details), added, counts.Blocking));
 
-        await UpdateReviewAsync(context, summary, stored, unresolved > 0, cancellation);
+        await UpdateReviewAsync(context, summary, stored, counts.Unresolved > 0, cancellation);
         await AddVersionAsync(context, summary, stored, cancellation);
         await context.Db.SaveChangesAsync(cancellation);
 
-        return Outcome<AppliedOutput>.Success(AppliedOutput.Of(new { unresolved, gated = ReferenceEquals(chosen, summary.Gated) }));
+        return Outcome<AppliedOutput>.Success(AppliedOutput.Of(new { unresolved = counts.Unresolved, gated = ReferenceEquals(chosen, summary.Gated) }));
     }
 
     private static async Task UpdateReviewAsync(OutputContext context, ReviewSummaryOutput summary, StoredReviewSummary stored, bool hasUnresolved, CancellationToken cancellation)

@@ -9,6 +9,11 @@ export function unresolvedReviewComments(row: ReviewRow): number {
   return row.comments.open + row.comments.answered;
 }
 
+// Only unresolved blocker and major comments block merge approval; minor and nit ones still make the review need you.
+export function blockingReviewComments(row: ReviewRow): number {
+  return row.comments.blocking;
+}
+
 // A search matches a review by words of its PR's title, or by the PR's number or a linked PBI's ("37786", "PBI-37786", "#37786").
 export function matchesReviewSearch(row: ReviewRow, search: string): boolean {
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
