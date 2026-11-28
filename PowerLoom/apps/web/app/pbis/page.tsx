@@ -1,7 +1,9 @@
 import { loadSprintChoices } from "@powerloom/ado";
 import { isAdoActive, readAdoSettings, readCurrentSprint, readRecentImports, readSyncSettings, type AdoSettings } from "@powerloom/core";
 import { pipelineStatus, type PowerLoomDb } from "@powerloom/db";
+import { SkeletonPanels } from "@powerloom/ui";
 import Link from "next/link";
+import { Suspense } from "react";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { FocusRow } from "@/components/FocusRow";
 import { NoVault } from "@/components/NoVault";
@@ -75,7 +77,10 @@ export default async function PbisPage({ searchParams }: { searchParams: SearchP
       {groups.length === 0 ? <p className="empty-note">No PBIs match. Check the status, or sync a sprint.</p> : <Pager page={view.page} size={size} sizes={PAGE_SIZES} pages={pageCount(groups, size)} total={groups.length} noun="PBIs" hrefOf={(change) => backlogUrl({ statuses, size: change.size ?? size, page: change.page })} />}
       {focus !== null && <FocusRow rowId={`pbi-${focus}`} />}
       <div className="section-label">Sync and imports</div>
-      <SyncSection db={db} vault={vault} ado={ado} />
+      {/* Its sprint list comes from Azure DevOps, which can take seconds: the table above must not wait for it. */}
+      <Suspense fallback={<SkeletonPanels count={1} height={160} />}>
+        <SyncSection db={db} vault={vault} ado={ado} />
+      </Suspense>
     </>
   );
 }
