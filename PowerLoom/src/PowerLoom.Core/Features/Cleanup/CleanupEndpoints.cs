@@ -59,7 +59,7 @@ public static class CleanupEndpoints
 
     private static Problem? ProblemOf(SaveCleanupSettingsRequest request)
     {
-        var days = new[] { request.ClosedPbiDays, request.TrashDays, request.RunEventDays, request.BrowserArtefactDays, request.FailedRunBrowserArtefactDays, request.SqlSnapshotDays, request.SqlAutoBackupDays, request.FailedRunEventDays, request.ReceivedReportDays };
+        var days = new[] { request.ClosedPbiDays, request.TrashDays, request.RunEventDays, request.BrowserArtefactDays, request.FailedRunBrowserArtefactDays, request.SqlSnapshotDays, request.SqlAutoBackupDays, request.FailedRunEventDays };
 
         if (days.Any(value => value < 0))
             return Problem.Invalid("Retention days are whole numbers; 0 switches a store's cleanup off.");
@@ -84,7 +84,6 @@ public static class CleanupEndpoints
         FailedRunBrowserArtefactDays = request.FailedRunBrowserArtefactDays,
         SqlSnapshotDays = request.SqlSnapshotDays,
         SqlAutoBackupDays = request.SqlAutoBackupDays,
-        ReceivedReportDays = request.ReceivedReportDays,
         StorageLimitMb = request.StorageLimitMb,
     };
 }

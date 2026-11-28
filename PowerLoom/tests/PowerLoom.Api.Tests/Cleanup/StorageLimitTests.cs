@@ -15,7 +15,6 @@ using PowerLoom.Persistence.Settings;
 using PowerLoom.SqlIntegration.Features.LocalSql.Cleaners;
 using Wolverine;
 using Wolverine.Tracking;
-using PowerLoom.MailIntegration.Features.Inbox.Review;
 
 namespace PowerLoom.Api.Tests.Cleanup;
 
@@ -39,7 +38,6 @@ public sealed class StorageLimitTests(PowerLoomHost host) : IAsyncLifetime
     [
         ClosedPbiFoldersCleaner.StoreName,
         TrashCleaner.StoreName,
-        ReceivedProblemReportsCleaner.StoreName,
         RunEventsCleaner.StoreName,
         FailedRunEventsCleaner.StoreName,
         ToolCallLogCleaner.StoreName,

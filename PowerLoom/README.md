@@ -264,7 +264,7 @@ always published, and an event no flow listens to is only recorded.
 
 ## Service token
 
-The API refuses every write without `POWERLOOM_SERVICE_TOKEN` (generated into `.env` by `install.ps1` and `deploy-web.ps1`) as `Authorization: Bearer`; reads (but for the received problem reports) and `/health` stay open. Operator access, the rollout switch and the deploy steps: [docs/service-token.md](docs/service-token.md).
+The API refuses every write without `POWERLOOM_SERVICE_TOKEN` (generated into `.env` by `install.ps1` and `deploy-web.ps1`) as `Authorization: Bearer`; reads and `/health` stay open. Operator access, the rollout switch and the deploy steps: [docs/service-token.md](docs/service-token.md).
 
 ## Skills
 A skill is a folder `<name>/SKILL.md` whose frontmatter `description:` agents choose it by; the files it links go in the

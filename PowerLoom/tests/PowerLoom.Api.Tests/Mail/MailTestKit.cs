@@ -31,15 +31,13 @@ internal sealed class MailTestKit(PowerLoomHost host)
 
     public FakeMailboxReaders Readers => host.Host.Services.GetRequiredService<FakeMailboxReaders>();
 
-    public Task SeedAgentAsync() => SeedAgentAsync(Agent, "planning");
-
-    public async Task SeedAgentAsync(string agent, string kind)
+    public async Task SeedAgentAsync()
     {
         using var scope = host.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PowerLoomDbContext>();
-        var definition = JsonSerializer.Serialize(new { id = agent, label = agent, enabled = false, handles = new[] { kind } });
+        var definition = JsonSerializer.Serialize(new { id = Agent, label = Agent, enabled = false, handles = new[] { "planning" } });
 
-        await db.Database.ExecuteSqlAsync($"INSERT INTO agent_config.agent (id, definition) VALUES ({agent}, {definition}::jsonb) ON CONFLICT (id) DO UPDATE SET definition = excluded.definition");
+        await db.Database.ExecuteSqlAsync($"INSERT INTO agent_config.agent (id, definition) VALUES ({Agent}, {definition}::jsonb) ON CONFLICT (id) DO UPDATE SET definition = excluded.definition");
     }
 
     public async Task<(MailboxConnection Connection, FakeMailbox Mailbox)> ConnectAsync(string kind, string? folder = null, string? name = null)
@@ -76,11 +74,9 @@ internal sealed class MailTestKit(PowerLoomHost host)
         await scope.ServiceProvider.GetRequiredService<TrustedAddresses>().SaveAsync(new SaveTrustedAddressesRequest(senders), CancellationToken.None);
     }
 
-    public Task<string> SaveFlowAsync(string name, MailTriggerFilter? filter) => SaveFlowAsync(name, filter, Agent, "planning");
-
-    public async Task<string> SaveFlowAsync(string name, MailTriggerFilter? filter, string agent, string kind)
+    public async Task<string> SaveFlowAsync(string name, MailTriggerFilter? filter)
     {
-        var node = new FlowNodeInput("start", "agent", agent, kind, "{kind} for {flow}", 1, new FlowPosition(0, 0));
+        var node = new FlowNodeInput("start", "agent", Agent, "planning", "{kind} for {flow}", 1, new FlowPosition(0, 0));
         var saved = await host.Host.PutJson(new FlowInput(null, PowerLoomHost.Vault, name, new FlowDefinitionInput([node], []), FlowTriggers.NewMail, null, filter), "/api/flows").Receive<SavedFlow>();
 
         _flows.Add(saved!.Id);

@@ -111,19 +111,6 @@ default sender to `PROBLEM_REPORT_ADDRESS`, with `report.json` and the files att
 can be sent for 1 hour, at most 5 reports go per UTC day, and the vault's artefact cleanup removes unsent drafts after 24 hours (in a
 dry run, the default, it only lists them).
 
-#### Received problem reports
-A report desk flow stores each report mail it receives. The reporter's files stay on the received report for the author: neither
-they nor the `.eml` are attached to the flow's task. A refused mail's task is cancelled with the reason (its execution ends as
-cancelled). At most `PROBLEM_REPORT_MAX_PER_SENDER_PER_DAY` reports (default 20) are taken from one sender per UTC day; more are
-refused. Reading the reports needs the service token, and approving, dismissing and sending a reply also the actor header
-`X-PowerLoom-Actor: human`. Approving or dismissing closes the report desk task (a running one finishes its run). A reply that
-didn't go out is sent from the report's page (`POST /api/problem-reports/received/{id}/reply`). An approval cut off by a restart
-returns to the author after 15 minutes. The vault's artefact cleanup removes answered, dismissed and refused reports with their
-files after the keep period (default 90 days, 0 = never), at most `PROBLEM_REPORT_MAX_REMOVED_PER_CLEANUP` (default 200) per run.
-A report approved without a reply is settled by that approval. One whose reply was meant but didn't go out stays until it is sent
-or the report is dismissed (its record stays). The mail itself stays in
-the mailbox and in the mail sync's own copy.
-
 ### Gmail and Microsoft 365: the OAuth apps
 Each install registers its own apps. Enter their client id and secret in Configuration's integration settings (API:
 `PUT /api/vaults/{vault}/mail/oauth`); the secrets are stored like the other integration secrets and never shown again.
