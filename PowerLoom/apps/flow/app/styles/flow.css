@@ -119,7 +119,54 @@ button.small {
   box-shadow: none;
 }
 
-/* The pipeline header's Ask | Auto switch: the current choice is lit. */
+/* The pipeline header's Auto toggle: a pill with a dot, muted while off, lit while on. */
+.auto-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font: 500 11px/1 var(--font-sans);
+  color: var(--muted);
+  background: var(--surface-solid);
+  border: 1px solid var(--border-hi);
+  border-radius: 999px;
+  box-shadow: none;
+  pointer-events: all;
+}
+
+.auto-toggle::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+.auto-toggle.on {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-solid));
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.auto-toggle.on::before {
+  background: currentColor;
+  box-shadow: 0 0 6px var(--accent);
+}
+
+.auto-toggle:hover:not(:disabled),
+.auto-toggle:focus-visible {
+  filter: none;
+  color: var(--text);
+  box-shadow: none;
+}
+
+.auto-toggle.on:hover:not(:disabled),
+.auto-toggle.on:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* The small pill switch of a selected call's settings (components/ChoiceSwitch): the current choice is lit. */
 .approval-switch {
   display: flex;
   overflow: hidden;

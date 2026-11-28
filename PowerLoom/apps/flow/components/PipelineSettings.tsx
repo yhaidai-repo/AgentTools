@@ -3,10 +3,9 @@
 import { Dropdown } from "@powerloom/ui";
 import { MAIL_TRIGGER, type FlowTrigger, type MailTriggerFilter } from "@powerloom/db/src/models/FlowTrigger";
 import { isMailboxRemoved } from "@/lib/mailFilter";
-import { APPROVAL_LABELS, APPROVAL_MODES, FLOW_TRIGGERS, sharedTriggerNote, triggerName, triggerSummary } from "@/lib/flowSettings";
+import { approvalToggleTitle, FLOW_TRIGGERS, sharedTriggerNote, triggerName, triggerSummary } from "@/lib/flowSettings";
 import type { PipelineActions } from "@/models/PipelineActions";
 import type { PipelineView } from "@/models/PipelineView";
-import { ChoiceSwitch } from "./ChoiceSwitch";
 import { MailTriggerFilterFields } from "./MailTriggerFilterFields";
 import { useMailboxes } from "./PipelineContext";
 import { TriggerIcon } from "./TriggerIcon";
@@ -20,15 +19,15 @@ interface SettingsProps {
 
 // The flow's own settings in its header (user decision 2026-11-09), in the canvas's minimal look (user decision 2026-11-11):
 // the pages' pill dropdown (as the Tasks page's filters) with a lightning icon and the trigger's name, picking the sync event
-// that starts the flow (Manual = by hand only); the icon is lit while one is set, with an amber dot while other flows share it (each event starts a paid run in each, said on hover); and an Ask | Auto switch,
-// whether a person approves each step, for every execution. Saved with the pipeline. New mail opens its small filter (mailbox,
+// that starts the flow (Manual = by hand only); the icon is lit while one is set, with an amber dot while other flows share it (each event starts a paid run in each, said on hover); and an Auto toggle (user,
+// 2026-11-29: one on/off pill, not an Ask | Auto pair): off, a person approves each step, for every execution. Saved with the pipeline. New mail opens its small filter (mailbox,
 // sender, subject) in the same menu, and the pill then names the sender it waits for (and says when its mailbox was removed). The canvas has no ui-views scope, so
 // the trigger's menu carries it: the shared dropdown's look is scoped to it.
 export function PipelineSettings({ view, actions }: SettingsProps) {
   return (
     <>
       <TriggerMenu view={view} actions={actions} />
-      <ApprovalSwitch view={view} actions={actions} />
+      <AutoToggle view={view} actions={actions} />
     </>
   );
 }
@@ -75,6 +74,12 @@ function TriggerItem({ choice, current, disabled, onChoose }: { choice: FlowTrig
   );
 }
 
-function ApprovalSwitch({ view, actions }: SettingsProps) {
-  return <ChoiceSwitch label="Approval" title="Ask: a person approves plans and calls to agents, and answers questions. Auto: suggested defaults are taken; only a question without one waits" choices={APPROVAL_MODES} labels={APPROVAL_LABELS} current={view.settings.approval} disabled={view.busy} onChoose={(approval) => actions.setSettings(view.id, { approval })} />;
+function AutoToggle({ view, actions }: SettingsProps) {
+  const isAuto = view.settings.approval === "auto";
+
+  return (
+    <button type="button" className={`auto-toggle nodrag${isAuto ? " on" : ""}`} aria-pressed={isAuto} title={approvalToggleTitle(view.settings.approval)} disabled={view.busy} onClick={() => actions.setSettings(view.id, { approval: isAuto ? "ask" : "auto" })}>
+      Auto
+    </button>
+  );
 }

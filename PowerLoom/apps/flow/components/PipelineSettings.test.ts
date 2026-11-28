@@ -19,22 +19,20 @@ function view(changes: Partial<PipelineView>): PipelineView {
 const render = (changes: Partial<PipelineView>) => renderToStaticMarkup(createElement(PipelineSettings, { view: view(changes), actions }));
 
 describe("a pipeline header's trigger and approval", () => {
-  it("shows a muted trigger icon named Manual while the flow runs by hand only, and the Ask | Auto switch on Ask", () => {
+  it("shows a muted trigger icon named Manual while the flow runs by hand only, and the Auto toggle off", () => {
     const html = render({});
 
     assert.match(html, /title="Trigger: Manual"/);
     assert.match(html, /class="trigger-icon"/);
-    assert.match(html, /aria-label="Approval"/);
-    assert.match(html, /class="approval-option active" aria-pressed="true">Ask</);
-    assert.match(html, /class="approval-option" aria-pressed="false">Auto</);
+    assert.match(html, /class="auto-toggle nodrag" aria-pressed="false" title="Auto is off: a person approves/);
   });
 
-  it("lights the trigger icon and names the trigger while one is set, and shows Auto", () => {
+  it("lights the trigger icon and names the trigger while one is set, and the Auto toggle while on", () => {
     const html = render({ settings: { trigger: "ado.newBug", approval: "auto", triggerFilter: null } });
 
     assert.match(html, /title="Trigger: New bug"/);
     assert.match(html, /class="trigger-icon on"/);
-    assert.match(html, /class="approval-option active" aria-pressed="true">Auto</);
+    assert.match(html, /class="auto-toggle nodrag on" aria-pressed="true" title="Auto is on: suggested defaults are taken/);
   });
 
   it("marks a shared trigger with a dot and says on hover that each flow starts a paid run, and only then", () => {

@@ -101,27 +101,23 @@
   text-decoration: none;
 }
 
-/* One height for every control on the header line, as the icon buttons: the execution chip, the Ask | Auto switch and
-   the trigger's pill. */
+/* One height for every control on the header line, as the icon buttons: the execution chip, the Auto toggle and the
+   trigger's pill. */
 .pipeline-header .badge,
-.pipeline-header .approval-switch,
+.pipeline-header .auto-toggle,
 .pipeline-header .trigger-menu .dropdown-trigger {
   box-sizing: border-box;
   height: 24px;
 }
 
 .pipeline-header .badge,
-.pipeline-header .approval-option {
+.pipeline-header .auto-toggle {
   font-size: 12px;
 }
 
-.pipeline-header .badge {
+.pipeline-header .badge,
+.pipeline-header .auto-toggle {
   padding: 0 10px;
-}
-
-.pipeline-header .approval-option {
-  padding: 0 10px;
-  line-height: 22px;
 }
 
 .pipeline-header .trigger-menu .dropdown-trigger {
@@ -234,6 +230,7 @@
   transition: opacity var(--motion-fast);
 }
 
+.pipeline-header .pipeline-settings,
 .pipeline-header .pipeline-controls {
   display: flex;
   flex: none;

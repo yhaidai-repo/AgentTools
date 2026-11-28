@@ -1,4 +1,4 @@
-import { APPROVAL_MODES, type ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
+import type { ApprovalMode } from "@powerloom/core/src/models/ApprovalMode";
 import { FLOW_TRIGGERS, MAIL_TRIGGER, type FlowTrigger, type MailTriggerFilter, type RecordedFlowTrigger } from "@powerloom/db/src/models/FlowTrigger";
 import type { FlowStartedBy } from "@powerloom/core/src/models/FlowStartedBy";
 import type { FlowSettings } from "@/models/FlowSettings";
@@ -18,9 +18,17 @@ export const TRIGGER_LABELS: Record<RecordedFlowTrigger, string> = {
 
 const SUMMARY_MAX_LENGTH = 28;
 
-export const APPROVAL_LABELS: Record<ApprovalMode, string> = { ask: "Ask", auto: "Auto" };
+const APPROVAL_TOGGLE_TITLES: Record<ApprovalMode, string> = {
+  ask: "Auto is off: a person approves plans and calls to agents, and answers questions",
+  auto: "Auto is on: suggested defaults are taken; only a question without one waits",
+};
 
-export { APPROVAL_MODES, FLOW_TRIGGERS };
+export { FLOW_TRIGGERS };
+
+/** What hovering the header's Auto toggle says: whether it is on and what that means for every execution. */
+export function approvalToggleTitle(approval: ApprovalMode): string {
+  return APPROVAL_TOGGLE_TITLES[approval];
+}
 
 /** A trigger's name in the header's menu and tooltip: "Manual" while the flow runs by hand only (the stored value stays null). */
 export function triggerName(trigger: FlowTrigger | null): string {
