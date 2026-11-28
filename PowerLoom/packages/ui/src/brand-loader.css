@@ -1,5 +1,6 @@
-/* The brand loader of a vault switch (user decision 2026-11-27, "Orbit"): the logo on a liquid-glass tile with a cyan →
-   violet light running around its edge and glowing through the glass. */
+/* The brand loader ("Orbit", user decisions 2026-11-27 and 2026-11-28): the logo on a liquid-glass tile with a cyan →
+   violet light running around its edge and glowing through the glass. It shows while a page loads and while a vault
+   switch reloads everything; a part of a page that reloads alone shows a skeleton instead. */
 
 @property --orbit-angle {
   syntax: "<angle>";
@@ -21,7 +22,15 @@
   animation: fade-in var(--motion-base) 300ms backwards;
 }
 
-.vault-switch-text {
+/* A page being built: the loader in the middle of the page area, under the top menu. */
+.page-orbit {
+  place-items: center;
+  align-content: center;
+  gap: 16px;
+  min-height: 55vh;
+}
+
+.orbit-caption {
   font-size: 12px;
   color: var(--faint);
 }
