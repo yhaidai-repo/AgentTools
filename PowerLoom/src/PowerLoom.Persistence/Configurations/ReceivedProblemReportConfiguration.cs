@@ -24,8 +24,14 @@ public sealed class ReceivedProblemReportConfiguration : IEntityTypeConfiguratio
         e.Property(x => x.ReplyText).HasColumnName("reply_text");
         e.Property(x => x.RecordRef).HasColumnName("record_ref");
         e.Property(x => x.RepliedAt).HasColumnName("replied_at");
+        e.Property(x => x.ApprovingAt).HasColumnName("approving_at");
+        e.Property(x => x.ReplySendingAt).HasColumnName("reply_sending_at");
+        e.Property(x => x.DismissedAt).HasColumnName("dismissed_at");
+        e.Property(x => x.ReplySkippedAt).HasColumnName("reply_skipped_at");
         e.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
 
         e.HasIndex(x => x.MessageId).IsUnique().HasDatabaseName("received_problem_report_message_id_key");
+        e.HasIndex(x => new { x.Sender, x.CreatedAt }).HasFilter("report_json is not null").HasDatabaseName("received_problem_report_sender_created_at_idx");
+        e.HasIndex(x => x.Status).HasDatabaseName("received_problem_report_status_idx");
     }
 }

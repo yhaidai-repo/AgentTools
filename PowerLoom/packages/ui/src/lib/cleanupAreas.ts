@@ -46,6 +46,7 @@ export const CLEANUP_AREAS: CleanupArea[] = [
       { field: "sqlAutoBackupDays", sentence: "automatic backups after" },
     ],
   },
+  { id: "problem-reports", label: "Received problem reports", color: "var(--series-8)", stores: ["received-problem-reports"], periods: [{ field: "receivedReportDays", sentence: "Answered, dismissed and refused reports are deleted after" }] },
 ];
 
 export function areaLabelOf(store: string): string {

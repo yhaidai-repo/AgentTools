@@ -3392,6 +3392,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/problem-reports/received/{id}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_problem_reports_received_id_reply
+         * @description POST_api_problem_reports_received_id_reply
+         */
+        post: operations["POST_api_problem_reports_received_id_reply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/problem-reports/record-settings": {
         parameters: {
             query?: never;
@@ -3851,6 +3871,8 @@ export interface components {
             sqlSnapshotDays?: number;
             /** Format: int32 */
             sqlAutoBackupDays?: number;
+            /** Format: int32 */
+            receivedReportDays?: number;
             /** Format: int32 */
             storageLimitMb?: number;
         };
@@ -4642,6 +4664,8 @@ export interface components {
             recordRef: null | string;
             /** Format: date-time */
             repliedAt: null | string;
+            /** Format: date-time */
+            replySkippedAt: null | string;
         };
         ReceivedReportFields: {
             vault: string;
@@ -4899,6 +4923,11 @@ export interface components {
              * @default 0
              */
             storageLimitMb: number;
+            /**
+             * Format: int32
+             * @default 90
+             */
+            receivedReportDays: number;
         };
         SaveCodexLoginFileRequest: {
             authJson: null | string;
@@ -5122,6 +5151,13 @@ export interface components {
             message: string;
             /** Format: date-time */
             nextDueAt: null | string;
+        };
+        SendReportReplyRequest: {
+            reply: null | string;
+        };
+        SentReportReply: {
+            replied: boolean;
+            replyError: null | string;
         };
         SetHostPortRequest: {
             /** Format: int32 */
@@ -10786,7 +10822,9 @@ export interface operations {
     POST_api_problem_reports_received_id_approve: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-PowerLoom-Actor"?: string;
+            };
             path: {
                 id: string;
             };
@@ -10812,7 +10850,9 @@ export interface operations {
     POST_api_problem_reports_received_id_dismiss: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-PowerLoom-Actor"?: string;
+            };
             path: {
                 id: string;
             };
@@ -10826,6 +10866,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    POST_api_problem_reports_received_id_reply: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-PowerLoom-Actor"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendReportReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentReportReply"];
+                };
             };
         };
     };

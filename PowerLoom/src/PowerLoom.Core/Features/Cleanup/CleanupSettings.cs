@@ -35,6 +35,9 @@ public sealed class CleanupSettings
     // the newest backup of each database stays. Containers and volumes are never removed.
     public int SqlAutoBackupDays { get; set; } = 30;
 
+    // Received problem reports that are settled (answered, dismissed or refused), with their files; one waiting stays.
+    public int ReceivedReportDays { get; set; } = 90;
+
     // Past this much storage in the stores above (MB), the cleanup starts without waiting for 03:00; 0 = no limit.
     public int StorageLimitMb { get; set; }
 }

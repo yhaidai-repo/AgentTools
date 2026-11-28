@@ -51,6 +51,8 @@ public static class MailIntegrationSetup
         builder.Services.AddScoped<ProblemReportSending>();
         builder.Services.AddScoped<IArtefactCleaner, SentProblemReportDraftsCleaner>();
         builder.Services.AddScoped<ReceivedReportRecords>();
+        builder.Services.AddOptions<ReportReceivingOptions>().BindConfiguration(ReportReceivingOptions.Section);
+        builder.Services.AddScoped<ReportSenderCap>();
         builder.Services.AddScoped<ReportMailCheck>();
         builder.Services.AddScoped<IMailTaskIntake, ProblemReportIntake>();
         builder.Services.AddScoped<IRunOutputHandler, ReportProposalOutputHandler>();
@@ -58,6 +60,12 @@ public static class MailIntegrationSetup
         builder.Services.AddScoped<ProblemReportRecordSettings>();
         builder.Services.AddScoped<ReportRecordWriting>();
         builder.Services.AddScoped<ReportReplies>();
+        builder.Services.AddScoped<ReportReplyDelivery>();
+        builder.Services.AddScoped<ReportDeskTasks>();
+        builder.Services.AddScoped<StuckApprovalRecovery>();
+        builder.Services.AddSingleton<ICronSource, StuckApprovalCronSource>();
+        builder.Services.AddScoped<IArtefactCleaner, ReceivedProblemReportsCleaner>();
+        builder.Services.AddScoped<IStorageArea, ReceivedProblemReportsCleaner>();
         builder.Services.AddScoped<ReportApproval>();
         builder.Services.AddScoped<ReportDismissal>();
         builder.Services.AddScoped<MailHandling>();

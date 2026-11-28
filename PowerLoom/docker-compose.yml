@@ -481,8 +481,9 @@ services:
       context: .
     environment:
       ConnectionStrings__PowerLoom: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
-      # Writes need this token (Authorization: Bearer); GET, /health and the OAuth return pages stay open. Enforce=false is the
-      # rollout switch (POWERLOOM_SERVICE_TOKEN_ENFORCE=false in .env) that lets every write through again.
+      # Writes need this token (Authorization: Bearer); GET (but for the received problem reports), /health and the OAuth return
+      # pages stay open. Enforce=false is the rollout switch (POWERLOOM_SERVICE_TOKEN_ENFORCE=false in .env) that lets every
+      # write through again.
       ServiceToken__Value: ${POWERLOOM_SERVICE_TOKEN:?set in .env}
       ServiceToken__Enforce: ${POWERLOOM_SERVICE_TOKEN_ENFORCE:-true}
       Vaults__Root: /vaults
@@ -497,6 +498,8 @@ services:
       Import__InboxRoot: /import-inbox  # the meetings import's files (tools/audio-capture)
       Mail__PublicBaseUrl: ${MAIL_PUBLIC_BASE_URL:-}  # where the browser reaches this API; the OAuth redirect URI of the Gmail and Microsoft 365 sign-in is this + /api/mail/oauth/callback (docs/mail-sync.md)
       ProblemReports__Address: ${PROBLEM_REPORT_ADDRESS:-}  # problem reports go only here; always a trusted mail address
+      ProblemReports__MaxReceivedPerSenderPerDay: ${PROBLEM_REPORT_MAX_PER_SENDER_PER_DAY:-20}  # received reports taken from one sender per UTC day
+      ProblemReports__MaxRemovedPerCleanup: ${PROBLEM_REPORT_MAX_REMOVED_PER_CLEANUP:-200}  # settled received reports one cleanup run removes at most
       Confluence__Email: ${CONFLUENCE_EMAIL:-}  # the fallback account of a vault with no Confluence settings of its own (they are per vault)
       Confluence__ApiToken: ${CONFLUENCE_API_TOKEN:-}
       Confluence__Site: ${CONFLUENCE_SITE:-}

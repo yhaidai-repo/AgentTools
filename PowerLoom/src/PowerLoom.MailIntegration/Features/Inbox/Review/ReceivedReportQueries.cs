@@ -85,7 +85,8 @@ public sealed class ReceivedReportQueries(PowerLoomDbContext db)
             report.ReplyText,
             report.TaskId,
             report.RecordRef,
-            report.RepliedAt);
+            report.RepliedAt,
+            report.ReplySkippedAt);
     }
 
     private static ReceivedReportFields? FieldsOf(string? json)

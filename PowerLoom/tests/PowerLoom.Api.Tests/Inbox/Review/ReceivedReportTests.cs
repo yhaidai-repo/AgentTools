@@ -76,10 +76,43 @@ public sealed class ReceivedReportTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("image/png", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
         Assert.Equal("attachment", response.Content.Headers.ContentDisposition!.DispositionType);
         Assert.Equal("screen.png", response.Content.Headers.ContentDisposition.FileNameStar);
         Assert.Equal(ReportMails.Png, await response.Content.ReadAsByteArrayAsync());
         await _setup.GetRefusedAsync($"{ReviewTestSetup.ReportPath(Guid.CreateVersion7())}/files/{file.Id}", HttpStatusCode.NotFound);
+    }
+
+    [Theory]
+    [InlineData("page.html", "text/plain")]
+    [InlineData("screen.exe", "image/png")]
+    [InlineData("data.png", "application/json")]
+    public async Task A_file_whose_extension_disagrees_with_its_type_downloads_as_plain_bytes_never_sniffed(string name, string type)
+    {
+        var id = await _setup.ReceiveAsync((name, type, ReportMails.Png));
+        var file = Assert.Single((await DetailAsync(id)).Files);
+        using var client = host.Host.Server.CreateClient();
+
+        var response = await client.GetAsync($"{ReviewTestSetup.ReportPath(id)}/files/{file.Id}");
+
+        Assert.Equal("application/octet-stream", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("attachment", response.Content.Headers.ContentDisposition!.DispositionType);
+        Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("?status=received")]
+    [InlineData("/0198a000-0000-7000-8000-000000000000")]
+    [InlineData("/0198a000-0000-7000-8000-000000000000/files/0198a000-0000-7000-8000-000000000001")]
+    public async Task Reading_received_reports_needs_the_service_token(string rest)
+    {
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Get.Url($"{ReviewTestSetup.ListPath}{rest}");
+            scenario.WithRequestHeader(PowerLoomHost.AnonymousMarker, "1");
+            scenario.StatusCodeShouldBe(HttpStatusCode.Unauthorized);
+        });
     }
 
     [Fact]

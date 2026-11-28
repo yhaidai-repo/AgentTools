@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildApproveRequest } from "./approveRequest";
+import { buildApproveRequest, buildReplyRequest, RECORD_ID_PATTERN } from "./approveRequest";
 
 function formOf(fields: Record<string, string>): FormData {
   const form = new FormData();
@@ -34,5 +34,21 @@ describe("buildApproveRequest", () => {
   it("sends duplicateOf for a duplicate and treats an unknown type as none", () => {
     assert.deepEqual(buildApproveRequest(formOf({ type: "duplicate", duplicateOf: "PR-1" }), true).record, { type: "duplicate", title: "", text: "", duplicateOf: "PR-1" });
     assert.equal(buildApproveRequest(formOf({ type: "bogus" }), true).record?.type, "none");
+  });
+});
+
+describe("buildReplyRequest", () => {
+  it("sends the trimmed reply and nothing of the record", () => {
+    assert.deepEqual(buildReplyRequest(formOf({ type: "issue", title: "T", reply: "  Thanks.  " })), { reply: "Thanks." });
+  });
+});
+
+describe("RECORD_ID_PATTERN", () => {
+  // As the browser applies an input's pattern: the whole value, with the v flag.
+  const pattern = new RegExp(`^(?:${RECORD_ID_PATTERN})$`, "v");
+
+  it("takes a KI, OQ or WWW id only", () => {
+    assert.deepEqual(["KI-1", "OQ-007", "WWW-12", " KI-3 "].filter((value) => !pattern.test(value)), []);
+    assert.deepEqual(["PR-1", "ki-1", "KI-", "KI-1a", "see KI-1", "KI-1, OQ-2"].filter((value) => pattern.test(value)), []);
   });
 });

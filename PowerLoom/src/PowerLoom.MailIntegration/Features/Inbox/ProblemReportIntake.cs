@@ -8,14 +8,19 @@ namespace PowerLoom.MailIntegration.Features.Inbox;
 
 // The report desk node's mail task (task kind `problem-report`): the kept .eml is checked as a problem report. A report that passes is
 // stored as a received report and becomes the task's description, fenced as the reporter's text. Any other mail is stored as refused and
-// its task blocked with the reason, so no agent runs on it (MailTaskRefusals).
+// its task cancelled with the reason, so no agent runs on it (MailTaskRefusals).
 public sealed class ProblemReportIntake(ReportMailCheck check, ReceivedReportRecords records) : IMailTaskIntake
 {
     public const string TaskKind = "problem-report";
 
     public const string ReportIdKey = "reportId";
 
+    private const string StoredMeanwhile = "Duplicate: this report or mail was received before.";
+
     public string Kind => TaskKind;
+
+    // The reporter's files are shown to the author only, and a task's files are an agent's to read.
+    public bool CopiesMailFiles => false;
 
     public async Task<MailTaskIntake> ReceiveAsync(string vault, SyncTriggerMail mail, MailTaskFiles files, CancellationToken cancellation)
     {
@@ -53,16 +58,20 @@ public sealed class ProblemReportIntake(ReportMailCheck check, ReceivedReportRec
     private async Task<MailTaskIntake> AcceptAsync(ReceivedMail mail, AcceptedReport report, CancellationToken cancellation)
     {
         var id = await records.ReceiveAsync(mail, report, cancellation);
+
+        if (id is null)
+            return await RefuseAsync(mail, StoredMeanwhile, cancellation);
+
         var data = new Dictionary<string, object?> { [ReportIdKey] = report.Document.ReportId };
 
-        return new MailTaskIntake(ReportDeskTaskText.TitleOf(report), ReportDeskTaskText.DescriptionOf(report, mail.ReceivedAt), data, null, id.ToString());
+        return new MailTaskIntake(ReportDeskTaskText.TitleOf(report), ReportDeskTaskText.DescriptionOf(report, mail.ReceivedAt), data, null, id.Value.ToString());
     }
 
     private async Task<MailTaskIntake> RefuseAsync(ReceivedMail mail, string reason, CancellationToken cancellation)
     {
         var id = await records.RefuseAsync(mail, ReportDeskTaskText.RefusalOf(reason), cancellation);
 
-        return Refused(id.ToString(), reason);
+        return Refused(id?.ToString() ?? string.Empty, reason);
     }
 
     private static MailTaskIntake Refused(string recordKey, string reason)

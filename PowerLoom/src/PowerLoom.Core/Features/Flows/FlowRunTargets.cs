@@ -72,7 +72,8 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
 
     // A mail's task: its title is the mail's subject, its description starts with it and says what is attached, and the mail (.eml) and its
     // attachments are the task's files. It has no PBI, so no other execution holds it. The intake of the node's task kind, when there is
-    // one, reads the mail first and gives the task its title, description and data (a refused mail's task is blocked at the claim).
+    // one, reads the mail first, gives the task its title, description and data (a refused mail's task is cancelled at the claim) and
+    // may keep the files off the task.
     private async Task<string> CreateMailTaskAsync(Flow flow, FlowNodeInput node, SyncTriggerMail mail, CancellationToken cancellation)
     {
         var files = await mailFiles.ReadAsync(flow.Vault, mail, cancellation);
@@ -80,7 +81,8 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
         var received = intake is null ? null : await intake.ReceiveAsync(flow.Vault, mail, files, cancellation);
         var taskId = await CreateFirstTaskAsync(flow, MailTaskCopyOf(mail, files, received), node, null, cancellation);
 
-        await mailFiles.AttachAsync(taskId, files, cancellation);
+        if (intake?.CopiesMailFiles ?? true)
+            await mailFiles.AttachAsync(taskId, files, cancellation);
 
         if (intake is not null && received is not null)
             await intake.LinkAsync(received.RecordKey, taskId, cancellation);
@@ -128,7 +130,7 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
             return await ClaimProblemAsync(taskId, cancellation);
 
         await ReloadIfTrackedAsync(taskId, cancellation);
-        await MailTaskRefusals.BlockIfRefusedAsync(db, taskId, cancellation);
+        await MailTaskRefusals.CancelIfRefusedAsync(db, taskId, cancellation);
 
         return null;
     }
