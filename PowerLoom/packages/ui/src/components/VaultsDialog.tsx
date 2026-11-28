@@ -29,14 +29,15 @@ function VaultRows({ vaults, vaultsRoot, launcher, removeVault, openChat }: Vaul
     <div className="table-wrap">
       <table>
         <thead>
-          <tr><th>Vault</th><th>Folder</th><th></th></tr>
+          <tr><th>Vault</th><th>Folder</th><th colSpan={2}></th></tr>
         </thead>
         <tbody>
           {vaults.map((vault) => (
             <tr key={vault}>
               <td>{vault}</td>
               <td><code>{vaultsRoot}/{vault}</code></td>
-              <td><span className="actions"><ConfigureVaultButton vault={vault} launcher={launcher} openChat={openChat} /><RemoveVaultForm vault={vault} removeVault={removeVault} /></span></td>
+              <td><ConfigureVaultButton vault={vault} launcher={launcher} openChat={openChat} /></td>
+              <td><RemoveVaultForm vault={vault} removeVault={removeVault} /></td>
             </tr>
           ))}
         </tbody>
