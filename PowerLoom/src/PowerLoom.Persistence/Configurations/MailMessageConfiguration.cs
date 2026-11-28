@@ -32,6 +32,8 @@ public partial class MailMessageConfiguration : IEntityTypeConfiguration<MailMes
         entity.Property(e => e.CreatedAt)
             .HasDefaultValueSql("now()")
             .HasColumnName("created_at");
+        entity.Property(e => e.ReplyClaimedAt).HasColumnName("reply_claimed_at");
+        entity.Property(e => e.ReplySentAt).HasColumnName("reply_sent_at");
 
         entity.HasOne(d => d.VaultNavigation).WithMany()
             .HasForeignKey(d => d.Vault)

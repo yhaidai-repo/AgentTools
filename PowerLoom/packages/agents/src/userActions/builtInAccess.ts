@@ -10,7 +10,7 @@ const LISTING = refused("it builds the vault's actions");
 // What changes a security control or starts paid work nobody watches is a person's to do (user decision 2026-11-27).
 const CONTROLS = refused("it changes a vault's settings or security controls");
 // Mail that leaves PowerLoom is sent on a person's yes in a chat, never from a script.
-const SENDS_MAIL = refused("it mails a report out of PowerLoom");
+const SENDS_MAIL = refused("it sends mail out of PowerLoom");
 const STARTS_WORK = refused("it can start agent work that nobody asked for");
 const CLEARS_VAULT = refused("it removes the vault or clears what it stores");
 const AGENT_RULES = refused("it changes the rules the agents follow");
@@ -110,6 +110,7 @@ export const BUILT_IN_ACCESS: Readonly<Record<string, BuiltInAccess>> = {
   "failure.report": without("pbiId"),
   "problem.report": SENDS_MAIL,
   "problem.send": SENDS_MAIL,
+  "mail.reply": SENDS_MAIL,
 
   "agent.list": OWN_VAULT,
   "agent.get": WHOLE_AGENT,

@@ -15,7 +15,7 @@ export async function personOnlyRefusal(context: ActionContext, itemId: string):
   const [item] = await context.db.select({ data: localItem.data }).from(localItem).where(eq(localItem.id, itemId));
   const data = item?.data as ItemData | null;
 
-  return buildApprovalRefusal(data, itemId) ?? factProposalRefusal(data, itemId) ?? workerApprovalRefusal(data, itemId) ?? actionApprovalRefusal(data, itemId);
+  return buildApprovalRefusal(data, itemId) ?? factProposalRefusal(data, itemId) ?? workerApprovalRefusal(data, itemId) ?? actionApprovalRefusal(data, itemId) ?? mailReplyProposalRefusal(data, itemId);
 }
 
 interface ItemData {
@@ -23,6 +23,7 @@ interface ItemData {
   fact?: unknown;
   workerApproval?: unknown;
   actionApproval?: unknown;
+  mailReplyProposal?: unknown;
 }
 
 function buildApprovalRefusal(data: ItemData | null, itemId: string): string | null {
@@ -44,4 +45,9 @@ function workerApprovalRefusal(data: ItemData | null, itemId: string): string | 
 /** Whether an action that needs a person's yes may run (data.actionApproval) is answered by a person: whoever asked can't give it themselves. */
 function actionApprovalRefusal(data: ItemData | null, itemId: string): string | null {
   return data?.actionApproval ? `${itemId} approves a call of an action that needs a person's yes: only a person can answer or dismiss it, on its page.` : null;
+}
+
+/** A proposed mail reply (data.mailReplyProposal) is sent or dropped by a person on its page: whoever wrote the reply can't send it for them. */
+function mailReplyProposalRefusal(data: ItemData | null, itemId: string): string | null {
+  return data?.mailReplyProposal ? `${itemId} proposes a mail reply to the user: only a person can send or close it, on its page.` : null;
 }

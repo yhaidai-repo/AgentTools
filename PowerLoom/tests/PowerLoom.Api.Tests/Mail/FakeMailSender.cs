@@ -15,6 +15,9 @@ public sealed class FakeMailSender : IMailSender
     // Set to make every send fail with this detail.
     public string? SendFailure { get; set; }
 
+    // With SendFailure: the failed send may have reached the server.
+    public bool FailureMayHaveBeenSent { get; set; }
+
     // A send answers only once this completes: holds one send open while a test makes another.
     public Task SendGate { get; set; } = Task.CompletedTask;
 
@@ -24,7 +27,7 @@ public sealed class FakeMailSender : IMailSender
         SentFrom.Add(mailbox);
         await SendGate;
 
-        return SendFailure is null ? new MailServerCheck(true, $"Sent to {mail.To}.") : new MailServerCheck(false, SendFailure);
+        return SendFailure is null ? new MailServerCheck(true, $"Sent to {mail.To}.") : new MailServerCheck(false, SendFailure) { MayHaveBeenSent = FailureMayHaveBeenSent };
     }
 
     public void Reset()
@@ -32,6 +35,7 @@ public sealed class FakeMailSender : IMailSender
         Sent.Clear();
         SentFrom.Clear();
         SendFailure = null;
+        FailureMayHaveBeenSent = false;
         SendGate = Task.CompletedTask;
     }
 }

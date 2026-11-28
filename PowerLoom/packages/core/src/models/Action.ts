@@ -20,6 +20,8 @@ export interface Action<I, O> {
   effect?: ActionEffect;
   /** A person says yes before it runs; not needed when left out. */
   needsPersonYes?: boolean;
+  /** A person says yes before a call no agent run makes (a chat's); a run's call follows the action's own run rules. */
+  needsPersonYesOutsideRuns?: boolean;
   /** What a user action's script may reach; the built-ins, which run inside PowerLoom, leave it out. */
   declares?: ActionDeclares;
   /** A user action's build key, the hash of its folder's files: a person's yes holds for that code only. Built-ins have none. */

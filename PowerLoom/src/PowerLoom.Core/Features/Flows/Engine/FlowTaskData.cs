@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using PowerLoom.Domain.Pbis;
 using PowerLoom.Domain.Tasks;
 using PowerLoom.Domain.Tasks.Models;
@@ -24,6 +25,7 @@ public static class FlowTaskData
     public const string CreatedBy = "flow";
     public const string ReadsReview = "readsReview";
     public const string StartedOverFrom = "startedOverFrom";
+    public const string Mail = "mail";
 
     // The task's coordination record and wake-up marks belong to the execution that wrote them, so a claim drops them with that execution's
     // markers.
@@ -57,6 +59,9 @@ public static class FlowTaskData
     public static int RoundOf(string? data) => ItemData.IntOf(data, Round) ?? 1;
 
     public static string? NodeIdOf(string? data) => ItemData.StringOf(data, NodeId);
+
+    /// <summary>The mail the task was made from; null for a task that didn't come from one.</summary>
+    public static MailTaskSource? MailSourceOf(string? data) => ItemData.Has(data, Mail) ? JsonNode.Parse(data!)![Mail]!.Deserialize<MailTaskSource>(Json) : null;
 
     public static string PrefixOf(string kind) => AgentStages.PbiPrefixOf(kind) ?? (Prefixes.TryGetValue(kind, out var prefix) ? prefix : CustomPrefix);
 

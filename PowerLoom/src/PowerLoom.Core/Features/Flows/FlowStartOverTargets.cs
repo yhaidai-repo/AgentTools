@@ -50,14 +50,19 @@ public sealed class FlowStartOverTargets(PowerLoomDbContext db)
         return Outcome<StartOverRun>.Success(new StartOverRun(new FlowTargetInput(FlowTargetKinds.Task, null, null), null, new StartedOver(execution.Id, copy)));
     }
 
-    // What travels with the copy besides its text: the draft fields of a draft's task and the model its person chose for its runs.
+    // What travels with the copy besides its text: the draft fields of a draft's task, the mail of a mail's task (the mail still gets one
+    // reply) and the model its person chose for its runs.
     private static Dictionary<string, object?>? CarriedData(string? data)
     {
         var carried = DraftTasks.DataCarriedOver(data) ?? [];
         var runModel = RunModels.StoredIn(data);
+        var mail = FlowTaskData.MailSourceOf(data);
 
         if (runModel is not null)
             carried[RunModels.Key] = runModel;
+
+        if (mail is not null)
+            carried[FlowTaskData.Mail] = mail;
 
         return carried.Count == 0 ? null : carried;
     }

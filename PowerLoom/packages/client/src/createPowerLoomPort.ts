@@ -4,6 +4,7 @@ import type { components } from "./schema";
 import { agentWorkPort } from "./agentWorkPort";
 import { diagnosticsPort } from "./diagnosticsPort";
 import { flowWorkPort } from "./flowWorkPort";
+import { mailReplyPort } from "./mailReplyPort";
 import { filesForm } from "./filesForm";
 import { captureWorkPort } from "./captureWorkPort";
 import { codeRulesWorkPort } from "./codeRulesWorkPort";
@@ -28,6 +29,7 @@ export function createPowerLoomPort(powerloom: PowerLoomClient): PowerLoomPort {
     ...diagnosticsPort(powerloom),
     ...flowWorkPort(powerloom),
     ...problemReportPort(powerloom),
+    ...mailReplyPort(powerloom),
     ...workSchedulePort(powerloom),
     // PowerLoom answers 202 when the record is queued; anything else is an unexpected failure of the change.
     async addRecord(kind, sourceId) {

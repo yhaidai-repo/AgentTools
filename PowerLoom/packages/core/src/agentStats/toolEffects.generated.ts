@@ -136,6 +136,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolHints>> = {
   "list_stale_notes": { readOnly: true },
   "list_unlinked_notes": { readOnly: true },
   "logs_read": { readOnly: true },
+  "mail_reply": { destructive: true },
   "mongo_aggregate": { readOnly: true },
   "mongo_describe": { readOnly: true },
   "mongo_find": { readOnly: true },

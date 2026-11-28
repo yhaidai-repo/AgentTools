@@ -29,6 +29,7 @@ import { DuplicateGuard } from "../DuplicateGuard";
 import { commitPendingEstimate } from "../estimate/commitPendingEstimate";
 import { createEstimateTools, ESTIMATE_INTEGRATION, offersEstimate } from "../estimate/estimateTool";
 import { REPORT_BUGS_INTEGRATION } from "../reportBug/reportBugsIntegration";
+import { REPLY_TO_MAIL_INTEGRATION } from "../mailReply/replyToMailIntegration";
 import { RunEstimate } from "../estimate/RunEstimate";
 import { withEstimateFirst } from "../estimate/withEstimateFirst";
 import { withLimitNotes } from "../limits/limitNotes";
@@ -57,7 +58,7 @@ import { runActionContext } from "../runActionContext";
 import { createCoordinationRecordTools } from "../coordinator/coordinationRecordTools";
 import { COORDINATOR_TOOLS_INTEGRATION, createCoordinatorTools } from "../coordinator/coordinatorTools";
 import type { CoordinatorSources } from "../coordinator/models/CoordinatorSources";
-import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, assignableTypes, captureDraftAction, createTaskAction, flowMarkersOf, getSkillAction, proposeFactAction, readCodeRulesAction, reportBugAction, reportFailureAction, runConfigOf, runModelOf, runRef, type RunHandoff, type UserAction } from "@powerloom/core";
+import { CUSTOM_ACTIONS_SOURCE, EVERY_AGENT, assignableTypes, captureDraftAction, createTaskAction, flowMarkersOf, getSkillAction, proposeFactAction, readCodeRulesAction, replyToMailAction, reportBugAction, reportFailureAction, runConfigOf, runModelOf, runRef, type RunHandoff, type UserAction } from "@powerloom/core";
 import { basename } from "node:path";
 import { addRunOutputs } from "../tasks/runOutputs";
 import { closedItemsOf } from "../tasks/waiting";
@@ -509,6 +510,7 @@ export class AgentToolset {
       { source: grantSource(agent, ESTIMATE_INTEGRATION), tools: createEstimateTools(this.estimate) },
       { source: grantSource(agent, SCHEDULE_INTEGRATION), tools: this.schedulePlanTools(run) },
       { source: grantSource(agent, REPORT_BUGS_INTEGRATION), tools: this.grantedBuiltIn(REPORT_BUGS_INTEGRATION, reportBugAction, actionContext) },
+      { source: grantSource(agent, REPLY_TO_MAIL_INTEGRATION), tools: this.grantedBuiltIn(REPLY_TO_MAIL_INTEGRATION, replyToMailAction, actionContext) },
       { source: grantSource(agent, COORDINATOR_TOOLS_INTEGRATION), tools: createCoordinationRecordTools(agent, () => ({ powerloomUrl: deps.powerloomUrl, runId: this.session.runId })) },
       { source: AUTO_COORDINATION_SOURCE, tools: this.autoCoordination ? [createResolveItemTool(this.autoCoordination.target)] : [] },
       { source: CUSTOM_ACTIONS_SOURCE, tools: this.writingActionTools(run) },

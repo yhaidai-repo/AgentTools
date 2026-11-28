@@ -11,9 +11,24 @@ public static class RunConfigs
     public const string Ask = "ask";
     public const string Auto = "auto";
 
+    private const string ApprovalField = "approval";
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
     public static bool IsApproval(string? value) => value is Ask or Auto;
+
+    /// <summary>Whether a task's data holds a run config that approves automatically; with none, or any other, its runs ask.</summary>
+    public static bool IsAuto(string? data)
+    {
+        if (!ItemData.Has(data, Key))
+            return false;
+
+        using var document = JsonDocument.Parse(data!);
+
+        var config = document.RootElement.GetProperty(Key);
+
+        return config.ValueKind == JsonValueKind.Object && ItemData.StringOf(config.GetRawText(), ApprovalField) == Auto;
+    }
 
     public static string? ProblemOf(RunConfig config)
     {

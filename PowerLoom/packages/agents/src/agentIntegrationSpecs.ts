@@ -18,6 +18,7 @@ import { POWERLOOM_WEB_INTEGRATION } from "./webSearch/powerloomWebIntegration";
 import { ESTIMATE_INTEGRATION } from "./estimate/estimateTool";
 import { SCHEDULE_INTEGRATION } from "./workSchedule/scheduleIntegration";
 import { REPORT_BUGS_INTEGRATION } from "./reportBug/reportBugsIntegration";
+import { REPLY_TO_MAIL_INTEGRATION } from "./mailReply/replyToMailIntegration";
 import { RESEARCH_RESULT_INTEGRATION } from "./betterResearch/ResearchResultWriter";
 import { WRITE_NOTES_INTEGRATION } from "./techWriter/TechWriterWriter";
 import { VAULT_REVIEW_INTEGRATION } from "./vaultReview/VaultReviewWriter";
@@ -130,6 +131,11 @@ export const INTEGRATIONS: AgentIntegrationSpec[] = [
     key: REPORT_BUGS_INTEGRATION,
     label: "Report bugs",
     description: "The agent may report a bug it proved with bug_report: a PowerLoom bug under its PBI, linked to its task and run, that publishes the New bug event for the flows (the same path as the bug_report tool of chats). No Management task is made; a bug found by a task of a flow execution is that execution's and publishes no event. On a task without a PBI the bug is a task for you.",
+  },
+  {
+    key: REPLY_TO_MAIL_INTEGRATION,
+    label: "Reply to mail",
+    description: "The agent may reply with mail_reply to the sender of the mail its task came from (a task a New mail flow made), from the mailbox that received it and only to a trusted address, one reply per mail. A run set to approve automatically sends at once; any other sends nothing and asks you with a task to edit and send the reply.",
   },
   {
     key: READ_CODE_RULES_INTEGRATION,
