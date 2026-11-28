@@ -7,14 +7,11 @@ import type { MailboxValues } from "@/lib/mailSettings";
 import { saveMailboxAction } from "./mailActions";
 import { SmtpFields } from "./SmtpFields";
 
-const DEFAULT_LINK_JOB_SUBJECTS = ["Backlog Refinement", "Sprint Planning"];
-
-// A mailbox of its provider's block (`kind`) to connect (no `mailbox`) or to change (plan AD): its name, the one folder or label to read (empty = the Inbox), the subjects
-// the link job follows, and for IMAP the server. The app password is written, never shown again; an empty field keeps the saved one,
+// A mailbox of its provider's block (`kind`) to connect (no `mailbox`) or to change (plan AD): its name, the one folder or label to read (empty = the Inbox),
+// and for IMAP the server. The app password is written, never shown again; an empty field keeps the saved one,
 // and PowerLoom asks for it again when the host, port or user changed. Gmail and Microsoft 365 sign in afterwards, from the row.
 export function MailboxForm({ kind, mailbox }: { kind: string; mailbox?: MailboxValues }) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveMailboxAction, null);
-  const subjects = mailbox?.linkJobSubjects ?? DEFAULT_LINK_JOB_SUBJECTS;
 
   return (
     <KeptForm action={action} clearOn={mailbox ? null : result}>
@@ -24,7 +21,6 @@ export function MailboxForm({ kind, mailbox }: { kind: string; mailbox?: Mailbox
       <div className="field-grid">
         <label className="field"><span>Name<small>shown here and in the New mail filter</small></span><input name="name" defaultValue={mailbox?.name} maxLength={60} required /></label>
         <label className="field"><span>{kind === "gmail" ? "Label" : "Folder"}<small>one only; empty = the Inbox</small></span><input name="folder" defaultValue={mailbox?.folder} autoComplete="off" /></label>
-        <label className="field"><span>Link job subjects<small>one per line; ADO work item links in mails with one of these in the subject sync those PBIs; none = off</small></span><textarea name="linkJobSubjects" rows={2} defaultValue={subjects.join("\n")} /></label>
         {kind === "imap" && <ImapFields mailbox={mailbox} />}
       </div>
       <div className="actions">

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PowerLoomClient } from "@powerloom/client";
-import { loadMail, loadTrusted } from "./mailSettings";
+import { loadLinkJob, loadMail, loadTrusted } from "./mailSettings";
 
 describe("Integrations → Mail's data", () => {
   it("reads the vault's mail summary, and null while PowerLoom can't answer", async () => {
@@ -14,6 +14,19 @@ describe("Integrations → Mail's data", () => {
     assert.deepEqual(asked, [["/api/vaults/{vault}/mail", { params: { path: { vault: "work" } } }]]);
     assert.equal(await loadMail("work", down), null);
     assert.equal(await loadMail("work", { GET: async () => { throw new TypeError("fetch failed"); } } as unknown as PowerLoomClient), null);
+  });
+});
+
+describe("the Sync page's link job", () => {
+  it("reads the vault's link job, and null while PowerLoom can't answer", async () => {
+    const asked: unknown[] = [];
+    const job = { mailboxId: "mbx-1", subjects: ["Sprint Planning"] };
+    const answering = { GET: async (url: string, options: unknown) => (asked.push([url, options]), { data: job }) } as unknown as PowerLoomClient;
+    const down = { GET: async () => { throw new TypeError("fetch failed"); } } as unknown as PowerLoomClient;
+
+    assert.deepEqual(await loadLinkJob("work", answering), job);
+    assert.deepEqual(asked, [["/api/vaults/{vault}/mail/link-job", { params: { path: { vault: "work" } } }]]);
+    assert.equal(await loadLinkJob("work", down), null);
   });
 });
 

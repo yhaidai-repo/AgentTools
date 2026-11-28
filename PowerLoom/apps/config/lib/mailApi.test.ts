@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PowerLoomClient } from "@powerloom/client";
-import { disconnectMailbox, mailOAuthBody, mailboxBody, saveMailOAuth, saveMailbox, saveTrusted, sendTestMail, testMailbox } from "./mailApi";
+import { disconnectMailbox, linkJobBody, mailOAuthBody, mailboxBody, saveLinkJob, saveMailOAuth, saveMailbox, saveTrusted, sendTestMail, testMailbox } from "./mailApi";
 
 interface Call {
   method: string;
@@ -49,16 +49,16 @@ describe("the OAuth apps form", () => {
 });
 
 describe("the mailbox form", () => {
-  it("reads an IMAP mailbox: the port defaults to 993, TLS is the ticked box, subjects are one per line, an empty password stays null", () => {
-    const body = mailboxBody(form({ name: " Work ", kind: "imap", folder: "INBOX.Orders", imapHost: "imap.example.com", imapPort: "", imapUser: "pat", imapPassword: "", dmarcAuthservId: "mx.example.com", smtpHost: " smtp.example.com ", smtpPort: "", smtpSecurity: "starttls", linkJobSubjects: " Backlog Refinement \n\n Sprint Planning ", imapSsl: "on" }));
+  it("reads an IMAP mailbox: the port defaults to 993, TLS is the ticked box, an empty password stays null", () => {
+    const body = mailboxBody(form({ name: " Work ", kind: "imap", folder: "INBOX.Orders", imapHost: "imap.example.com", imapPort: "", imapUser: "pat", imapPassword: "", dmarcAuthservId: "mx.example.com", smtpHost: " smtp.example.com ", smtpPort: "", smtpSecurity: "starttls", imapSsl: "on" }));
 
-    assert.deepEqual(body, { id: null, name: "Work", kind: "imap", enabled: true, folder: "INBOX.Orders", imapHost: "imap.example.com", imapPort: 993, imapSsl: true, imapUser: "pat", imapPassword: null, dmarcAuthservId: "mx.example.com", smtpHost: "smtp.example.com", smtpPort: 465, smtpSecurity: "starttls", linkJobSubjects: ["Backlog Refinement", "Sprint Planning"] });
+    assert.deepEqual(body, { id: null, name: "Work", kind: "imap", enabled: true, folder: "INBOX.Orders", imapHost: "imap.example.com", imapPort: 993, imapSsl: true, imapUser: "pat", imapPassword: null, dmarcAuthservId: "mx.example.com", smtpHost: "smtp.example.com", smtpPort: 465, smtpSecurity: "starttls" });
   });
 
   it("keeps a mailbox's id and its off switch, and an unticked TLS box means STARTTLS", () => {
     const body = mailboxBody(form({ id: "mbx-1", name: "Work", kind: "imap", enabled: "false", imapPort: "143", imapPassword: "app-password" }));
 
-    assert.deepEqual([body.id, body.enabled, body.imapPort, body.imapSsl, body.imapPassword, body.linkJobSubjects], ["mbx-1", false, 143, false, "app-password", []]);
+    assert.deepEqual([body.id, body.enabled, body.imapPort, body.imapSsl, body.imapPassword], ["mbx-1", false, 143, false, "app-password"]);
   });
 
   it("tells a Gmail or Microsoft mailbox that is not signed in yet to sign in, and shows the password-again refusal as it is", async () => {
@@ -69,6 +69,25 @@ describe("the mailbox form", () => {
     assert.equal(notConnected.message, "Saved. Sign in to connect it.");
     assert.equal(connected.message, "Saved.");
     assert.deepEqual(refused, { ok: false, message: "The IMAP host, port or user changed: enter the app password again." });
+  });
+});
+
+describe("the link job form", () => {
+  it("sends the chosen mailbox and the subjects one per line, and Off as no mailbox", () => {
+    const chosen = linkJobBody(form({ mailboxId: "mbx-1", subjects: " Backlog Refinement \r\n\r\n Sprint Planning " }));
+    const off = linkJobBody(form({ mailboxId: "", subjects: "" }));
+
+    assert.deepEqual(chosen, { mailboxId: "mbx-1", subjects: ["Backlog Refinement", "Sprint Planning"] });
+    assert.deepEqual(off, { mailboxId: null, subjects: [] });
+  });
+
+  it("saves for the vault and says so, or shows PowerLoom's refusal", async () => {
+    const calls: Call[] = [];
+    const saved = await saveLinkJob("work", form({ mailboxId: "mbx-1", subjects: "Grooming" }), answering(calls, { data: {} }));
+    const refused = await saveLinkJob("work", form({ mailboxId: "mbx-9" }), answering([], { error: { detail: "Mailbox mbx-9 isn't connected to work." }, status: 400 }));
+
+    assert.deepEqual([calls[0].method, calls[0].url, calls[0].options.params?.path, calls[0].options.body], ["PUT", "/api/vaults/{vault}/mail/link-job", { vault: "work" }, { mailboxId: "mbx-1", subjects: ["Grooming"] }]);
+    assert.deepEqual([saved, refused], [{ ok: true, message: "Saved." }, { ok: false, message: "Mailbox mbx-9 isn't connected to work." }]);
   });
 });
 

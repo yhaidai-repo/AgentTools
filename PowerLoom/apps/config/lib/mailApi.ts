@@ -3,7 +3,7 @@ import type { ActionResult } from "@powerloom/ui";
 import { field } from "@/lib/formFields";
 import { powerloom, powerloomResult } from "@/lib/powerloom";
 
-// What Integrations → Mail sends to PowerLoom's mail API (plan AD). The client is a parameter so a test can answer for PowerLoom.
+// What Integrations → Mail and the Sync page send to PowerLoom's mail API (plan AD). The client is a parameter so a test can answer for PowerLoom.
 
 export function mailOAuthBody(form: FormData) {
   return {
@@ -32,7 +32,14 @@ export function mailboxBody(form: FormData) {
     smtpHost: field(form, "smtpHost"),
     smtpPort: Number(field(form, "smtpPort")) || 465,
     smtpSecurity: field(form, "smtpSecurity") === "starttls" ? "starttls" : "tls",
-    linkJobSubjects: linesOf(field(form, "linkJobSubjects")),
+  };
+}
+
+// No mailbox chosen is "Off".
+export function linkJobBody(form: FormData) {
+  return {
+    mailboxId: field(form, "mailboxId") || null,
+    subjects: linesOf(field(form, "subjects")),
   };
 }
 
@@ -46,6 +53,12 @@ export async function saveMailbox(vault: string, form: FormData, client: PowerLo
   const saved = await client.PUT("/api/vaults/{vault}/mail/mailboxes", { params: { path: { vault } }, body: mailboxBody(form) });
 
   return powerloomResult(saved, saved.data && !saved.data.isConnected ? "Saved. Sign in to connect it." : "Saved.");
+}
+
+export async function saveLinkJob(vault: string, form: FormData, client: PowerLoomClient = powerloom): Promise<ActionResult> {
+  const saved = await client.PUT("/api/vaults/{vault}/mail/link-job", { params: { path: { vault } }, body: linkJobBody(form) });
+
+  return powerloomResult(saved, "Saved.");
 }
 
 // Asks the mailbox's server with the saved sign-in or password: it signs in and opens its folder, or why not.

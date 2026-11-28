@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Alba;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PowerLoom.AdoIntegration.Features.SyncPbis.Models;
@@ -8,7 +9,8 @@ using PowerLoom.Api.Tests.Probes;
 using PowerLoom.Contracts;
 using PowerLoom.Contracts.Imports;
 using PowerLoom.Features.ImportSources.Models;
-using PowerLoom.MailIntegration.Features.Sync;
+using PowerLoom.MailIntegration.Client.Models;
+using PowerLoom.MailIntegration.Features.LinkJobs.Models;
 using PowerLoom.MailIntegration.Settings;
 using PowerLoom.Persistence;
 using PowerLoom.Persistence.Entities;
@@ -23,6 +25,7 @@ public sealed class MailLinkJobTests(PowerLoomHost host) : IAsyncLifetime
 {
     private const int LinkedPbi = 52101;
     private const int StartedPbi = 52102;
+    private const string LinkJobPath = $"/api/vaults/{PowerLoomHost.Vault}/mail/link-job";
 
     private readonly MailTestKit _kit = new(host);
 
@@ -54,6 +57,7 @@ public sealed class MailLinkJobTests(PowerLoomHost host) : IAsyncLifetime
 
         var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Gmail);
 
+        await _kit.ChooseLinkJobAsync(connection.Id);
         await _kit.SyncAsync();
 
         var withLinks = mailbox.Add("Sprint Planning: please look", "pat@vendor.test", "text", DateTimeOffset.UtcNow, $"""<a href="https://dev.azure.com/org/proj/_workitems/edit/{LinkedPbi}">PBI</a> <a href="https://dev.azure.com/org/proj/_workitems/edit/{StartedPbi}">another</a>""");
@@ -78,6 +82,7 @@ public sealed class MailLinkJobTests(PowerLoomHost host) : IAsyncLifetime
         var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Imap);
         var asked = Ado().WorkItems.Count;
 
+        await _kit.ChooseLinkJobAsync(connection.Id);
         await _kit.SyncAsync();
         mailbox.Add("Lunch?", "pat@vendor.test", "see https://example.com/page/_other/1", DateTimeOffset.UtcNow);
         await _kit.SyncAsync();
@@ -94,6 +99,7 @@ public sealed class MailLinkJobTests(PowerLoomHost host) : IAsyncLifetime
 
         var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Microsoft365);
 
+        await _kit.ChooseLinkJobAsync(connection.Id);
         await _kit.SyncAsync();
         mailbox.Add("Backlog Refinement look", "pat@vendor.test", "text", DateTimeOffset.UtcNow, $"""<a href="https://dev.azure.com/org/proj/_workitems/edit/{LinkedPbi}">PBI</a>""");
         await _kit.SyncAsync();
@@ -108,15 +114,17 @@ public sealed class MailLinkJobTests(PowerLoomHost host) : IAsyncLifetime
     [Theory]
     [InlineData("Newsletter with a work item link")]
     [InlineData("sprint planning notes", true)]
-    public async Task The_link_job_follows_links_only_in_mails_whose_subject_the_mailbox_lists_and_not_when_the_list_is_empty(string subject, bool listIsEmpty = false)
+    public async Task The_link_job_follows_links_only_in_mails_whose_subject_it_lists_and_not_when_the_list_is_empty(string subject, bool listIsEmpty = false)
     {
         await ConfigureAdoAsync();
 
         var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Gmail);
         var flow = await _kit.SaveFlowAsync("Separate", new MailTriggerFilter(null, "link"));
 
+        await _kit.ChooseLinkJobAsync(connection.Id);
+
         if (listIsEmpty)
-            await _kit.ChangeMailboxAsync(connection.Id, entry => entry.LinkJobSubjects = []);
+            await host.Host.PutJson(new SaveLinkJobRequest(connection.Id, []), LinkJobPath).Receive<LinkJobSummary>();
 
         await _kit.TrustAsync("pat@vendor.test");
         await _kit.SyncAsync();
@@ -129,14 +137,74 @@ public sealed class MailLinkJobTests(PowerLoomHost host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_default_subjects_are_the_ones_the_outlook_exporter_took()
+    public void The_default_subjects_are_the_ones_the_outlook_exporter_took()
     {
-        await _kit.ConnectAsync(MailboxKinds.Imap);
+        Assert.Equal(["Backlog Refinement", "Sprint Planning"], LinkJob.DefaultSubjects);
+        Assert.True(new LinkJob().SubjectIsListed("Re: BACKLOG refinement of 12 Nov"));
+        Assert.False(new LinkJob().SubjectIsListed("Pipeline failed"));
+        Assert.False(new LinkJob { Subjects = [] }.SubjectIsListed("Backlog Refinement"));
+    }
 
-        Assert.Equal(["Backlog Refinement", "Sprint Planning"], MailboxConnection.DefaultLinkJobSubjects);
-        Assert.True(MailHandling.SubjectIsListed(new MailboxConnection(), "Re: BACKLOG refinement of 12 Nov"));
-        Assert.False(MailHandling.SubjectIsListed(new MailboxConnection(), "Pipeline failed"));
-        Assert.False(MailHandling.SubjectIsListed(new MailboxConnection { LinkJobSubjects = [] }, "Backlog Refinement"));
+    [Fact]
+    public async Task The_link_job_reads_only_the_chosen_mailbox()
+    {
+        await ConfigureAdoAsync();
+        Ado().WorkItems.Add(WorkItemMapperTests.Item(LinkedPbi, 1, """{"System.WorkItemType":"Product Backlog Item","System.Title":"From a mail","System.State":"New"}"""));
+
+        var (chosen, chosenMailbox) = await _kit.ConnectAsync(MailboxKinds.Gmail);
+        var (_, otherMailbox) = await _kit.ConnectAsync(MailboxKinds.Imap);
+
+        await _kit.ChooseLinkJobAsync(chosen.Id);
+        await _kit.SyncAsync();
+        AddLinkedMail(otherMailbox);
+        await _kit.SyncAsync();
+
+        Assert.Empty(await ImportsAsync());
+
+        var read = AddLinkedMail(chosenMailbox);
+
+        await _kit.SyncAsync();
+
+        Assert.Equal($"{chosen.Id}:{read.MessageId}", Assert.Single(await ImportsAsync()).SourceRef);
+    }
+
+    [Fact]
+    public async Task A_vault_with_no_chosen_mailbox_runs_no_link_job()
+    {
+        await ConfigureAdoAsync();
+
+        var (connection, mailbox) = await _kit.ConnectAsync(MailboxKinds.Gmail);
+
+        await _kit.SyncAsync();
+        AddLinkedMail(mailbox);
+        await _kit.SyncAsync();
+
+        Assert.Empty(await ImportsAsync());
+        Assert.Equal(MailStatuses.Handled, Assert.Single(await _kit.MessagesAsync(connection.Id)).Status);
+    }
+
+    [Fact]
+    public async Task Removing_the_chosen_mailbox_turns_the_link_job_off_and_keeps_its_id_for_the_page()
+    {
+        await ConfigureAdoAsync();
+
+        var (chosen, _) = await _kit.ConnectAsync(MailboxKinds.Gmail);
+        var (_, otherMailbox) = await _kit.ConnectAsync(MailboxKinds.Imap);
+
+        await _kit.ChooseLinkJobAsync(chosen.Id);
+        await _kit.SyncAsync();
+        await host.Host.Scenario(scenario =>
+        {
+            scenario.Delete.Url($"/api/vaults/{PowerLoomHost.Vault}/mail/mailboxes/{chosen.Id}");
+            scenario.StatusCodeShouldBeOk();
+        });
+        AddLinkedMail(otherMailbox);
+        await _kit.SyncAsync();
+
+        var job = await host.Host.GetAsJson<LinkJobSummary>(LinkJobPath);
+
+        Assert.Empty(await ImportsAsync());
+        Assert.Equal(chosen.Id, job!.MailboxId);
     }
 
     [Fact]
@@ -168,6 +236,11 @@ public sealed class MailLinkJobTests(PowerLoomHost host) : IAsyncLifetime
 
         Assert.False(status!.Configured);
         Assert.Empty(status.Sources);
+    }
+
+    private static MailRef AddLinkedMail(FakeMailbox mailbox)
+    {
+        return mailbox.Add("Sprint Planning", "pat@vendor.test", "text", DateTimeOffset.UtcNow, $"""<a href="https://dev.azure.com/org/proj/_workitems/edit/{LinkedPbi}">PBI</a>""");
     }
 
     private async Task<bool> ExistsAsync(int adoId)

@@ -3372,6 +3372,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vaults/{vault}/mail/link-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET_api_vaults_vault_mail_link_job
+         * @description GET_api_vaults_vault_mail_link_job
+         */
+        get: operations["GET_api_vaults_vault_mail_link_job"];
+        /**
+         * PUT_api_vaults_vault_mail_link_job
+         * @description PUT_api_vaults_vault_mail_link_job
+         */
+        put: operations["PUT_api_vaults_vault_mail_link_job"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/problem-reports/received": {
         parameters: {
             query?: never;
@@ -4430,6 +4454,10 @@ export interface components {
             problem: null | string;
             setUpVaults: string[];
         };
+        LinkJobSummary: {
+            mailboxId: null | string;
+            subjects: string[];
+        };
         LoadPageRequest: {
             url: string;
         };
@@ -4502,7 +4530,6 @@ export interface components {
             smtpPort: number;
             smtpSecurity: string;
             canSend: boolean;
-            linkJobSubjects: string[];
             dmarcAuthservId: string;
             /** Format: date-time */
             lastRunAt: null | string;
@@ -5052,6 +5079,10 @@ export interface components {
             clientId: null | string;
             clientSecret: null | string;
         };
+        SaveLinkJobRequest: {
+            mailboxId: null | string;
+            subjects: null | string[];
+        };
         SaveMailOAuthRequest: {
             googleClientId: null | string;
             googleClientSecret: null | string;
@@ -5071,7 +5102,6 @@ export interface components {
             imapSsl: null | boolean;
             imapUser: null | string;
             imapPassword: null | string;
-            linkJobSubjects?: null | string[];
             dmarcAuthservId?: null | string;
             smtpHost?: null | string;
             /** Format: int32 */
@@ -10964,6 +10994,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MailServerCheck"];
+                };
+            };
+        };
+    };
+    GET_api_vaults_vault_mail_link_job: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkJobSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PUT_api_vaults_vault_mail_link_job: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveLinkJobRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkJobSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

@@ -18,15 +18,15 @@ namespace PowerLoom.MailIntegration.Features.Sync;
 //   2. the New mail events: one per matching flow, de-duplicated by mailbox, message id and flow (the event's subject key), with the mail
 //      kept for the flow's task (`mail_message.eml`) before the event goes out; only for a trusted sender the mailbox's provider verified
 //      (TrustedAddresses.CheckInboundAsync), else the mail is handled like one no flow matched;
-//   3. the link job, only for a mail whose subject the mailbox lists (LinkJobSubjects) and that may name a work item: ADO work item links
-//      in the mail sync those PBIs and raise New PBI (IMailLinkJob). The New mail filters of the flows are separate from it.
+//   3. the link job, only for a mail of the vault's link job (LinkJob: its mailbox and subjects) that may name a work item: ADO work item
+//      links in the mail sync those PBIs and raise New PBI (IMailLinkJob). The New mail filters of the flows are separate from it.
 // The expected failures (the mailbox refusing the fetch, the link job failing in a way a retry can fix) come back as a problem; ADO not
 // being configured is not a failure. Unexpected exceptions are the caller's to record.
 public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher triggers, IMailLinkJob linkJob, TrustedAddresses trusted, ILogger<MailHandling> logger)
 {
     private const string ImportSource = "mail";
 
-    public async Task<Outcome<bool>> HandleAsync(string vault, MailboxConnection mailbox, IMailboxReader reader, MailRef mail, IReadOnlyList<MailTriggerFlow> flows, long maxBytes, CancellationToken cancellation)
+    public async Task<Outcome<bool>> HandleAsync(string vault, MailboxConnection mailbox, IMailboxReader reader, MailRef mail, MailRules rules, long maxBytes, CancellationToken cancellation)
     {
         if (mail.SizeBytes > maxBytes)
             return await SkipAsync(vault, mailbox, mail, $"The mail is {mail.SizeBytes / 1024 / 1024} MB, over the {maxBytes / 1024 / 1024} MB cap, so it was not fetched.", cancellation);
@@ -44,18 +44,18 @@ public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher trigger
         if (!fetched.Ok)
             return Outcome<bool>.Failure(fetched.Problem);
 
-        return await HandleFetchedAsync(vault, mailbox, mail, row, fetched.Value, flows, cancellation);
+        return await HandleFetchedAsync(vault, mailbox, mail, row, fetched.Value, rules, cancellation);
     }
 
-    private async Task<Outcome<bool>> HandleFetchedAsync(string vault, MailboxConnection mailbox, MailRef mail, MailMessage row, byte[] eml, IReadOnlyList<MailTriggerFlow> flows, CancellationToken cancellation)
+    private async Task<Outcome<bool>> HandleFetchedAsync(string vault, MailboxConnection mailbox, MailRef mail, MailMessage row, byte[] eml, MailRules rules, CancellationToken cancellation)
     {
         var message = MessageOf(eml);
         var parsed = ParsedMail.Of(message, mailbox);
 
         await ledger.DescribeAsync(row, parsed, cancellation);
-        await RaiseEventsAsync(vault, mailbox, mail, message, parsed, row, eml, flows, cancellation);
+        await RaiseEventsAsync(vault, mailbox, mail, message, parsed, row, eml, rules.Flows, cancellation);
 
-        var linked = await RunLinkJobAsync(vault, mailbox, mail, parsed, cancellation);
+        var linked = await RunLinkJobAsync(vault, mailbox, mail, parsed, rules.LinkJob, cancellation);
 
         if (linked.Ok)
             await ledger.SettleAsync(row, cancellation);
@@ -135,9 +135,9 @@ public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher trigger
     }
 
     // Success(true): the link job ran. Success(false): it did not apply or ADO is not configured. Failure: a retry can fix it.
-    private async Task<Outcome<bool>> RunLinkJobAsync(string vault, MailboxConnection mailbox, MailRef mail, ParsedMail parsed, CancellationToken cancellation)
+    private async Task<Outcome<bool>> RunLinkJobAsync(string vault, MailboxConnection mailbox, MailRef mail, ParsedMail parsed, LinkJob job, CancellationToken cancellation)
     {
-        if (!parsed.MayNameWorkItems || !SubjectIsListed(mailbox, parsed.Subject))
+        if (!parsed.MayNameWorkItems || !job.Reads(mailbox.Id, parsed.Subject))
             return Outcome<bool>.Success(false);
 
         var request = new PbiImportRequest(ImportSource, $"{mailbox.Id}:{mail.MessageId}", parsed.Subject, parsed.From, mail.ReceivedAt.ToString("O"), null, parsed.Html, parsed.Text, null);
@@ -152,11 +152,5 @@ public sealed class MailHandling(MailLedger ledger, SyncTriggerPublisher trigger
         logger.LogInformation("mail {MessageId} in {Mailbox}: link job skipped: {Reason}", mail.MessageId, mailbox.Name, imported.Problem.Detail);
 
         return Outcome<bool>.Success(false);
-    }
-
-    // Empty list = the link job is off for the mailbox.
-    public static bool SubjectIsListed(MailboxConnection mailbox, string subject)
-    {
-        return mailbox.LinkJobSubjects.Any(listed => !string.IsNullOrWhiteSpace(listed) && subject.Contains(listed.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 }

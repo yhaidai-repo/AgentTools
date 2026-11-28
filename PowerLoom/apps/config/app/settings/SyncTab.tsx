@@ -3,11 +3,12 @@ import { readCleanupSettings, readCurrentSprint, readGitHubCheckStatus, readImpo
 import type { PowerLoomDb } from "@powerloom/db";
 import { readCleanupUsage } from "@/lib/cleanupUsage";
 import { logRetentionDaysOf } from "@/lib/logRetention";
-import { loadMail } from "@/lib/mailSettings";
+import { loadLinkJob, loadMail } from "@/lib/mailSettings";
 import { timeZoneChoices } from "@/lib/timeZones";
 import { CleanupSettingsForm } from "./CleanupSettingsForm";
 import { ImportSettingsForm } from "./ImportSettingsForm";
 import { ImportStatus } from "./ImportStatus";
+import { LinkJobForm } from "./LinkJobForm";
 import { PullRequestSettingsForm } from "./PullRequestSettingsForm";
 import { SettingsForm } from "./SettingsForm";
 import { WorkHoursForm } from "./WorkHoursForm";
@@ -46,12 +47,14 @@ async function PullRequestsCard({ db, current, ado, github, repos }: { db: Power
 async function AdoSyncs({ db, current, ado }: { db: PowerLoomDb; current: string; ado: AdoSettings }) {
   const vault = (await readVault(db, current))!;
   const sync = await readSyncSettings(db, current);
-  const importStatus = <ImportStatus mailboxes={(await loadMail(current))?.mailboxes ?? null} />;
+  const mailboxes = (await loadMail(current))?.mailboxes ?? null;
+  const importStatus = <ImportStatus mailboxes={mailboxes} />;
 
   return (
     <>
       <SettingsForm key={current} enabled={vault.features.adoSync} sync={sync} sprintOptions={await loadSprintChoices(ado)} currentSprint={await readCurrentSprint(db, current)} />
       <ImportSettingsForm key={`import-${current}`} enabled={vault.features.mailSync} importFolder={vault.importFolder} inboxPath={process.env.IMPORT_INBOX_PATH ?? "the import inbox"} settings={await readImportSettings(db, current)} status={importStatus} />
+      <LinkJobForm key={`link-job-${current}`} linkJob={await loadLinkJob(current)} mailboxes={mailboxes} />
     </>
   );
 }

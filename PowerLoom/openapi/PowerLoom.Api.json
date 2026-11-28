@@ -7753,6 +7753,98 @@
         }
       }
     },
+    "/api/vaults/{vault}/mail/link-job": {
+      "get": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.LinkJobs.LinkJobEndpoints"
+        ],
+        "summary": "GET_api_vaults_vault_mail_link_job",
+        "description": "GET_api_vaults_vault_mail_link_job",
+        "operationId": "GET_api_vaults_vault_mail_link_job",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkJobSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.LinkJobs.LinkJobEndpoints"
+        ],
+        "summary": "PUT_api_vaults_vault_mail_link_job",
+        "description": "PUT_api_vaults_vault_mail_link_job",
+        "operationId": "PUT_api_vaults_vault_mail_link_job",
+        "parameters": [
+          {
+            "name": "vault",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveLinkJobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkJobSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/problem-reports/received": {
       "get": {
         "tags": [
@@ -11556,6 +11648,27 @@
           }
         }
       },
+      "LinkJobSummary": {
+        "required": [
+          "mailboxId",
+          "subjects"
+        ],
+        "type": "object",
+        "properties": {
+          "mailboxId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "LoadPageRequest": {
         "required": [
           "url"
@@ -11794,7 +11907,6 @@
           "smtpPort",
           "smtpSecurity",
           "canSend",
-          "linkJobSubjects",
           "dmarcAuthservId",
           "lastRunAt",
           "lastError",
@@ -11853,12 +11965,6 @@
           },
           "canSend": {
             "type": "boolean"
-          },
-          "linkJobSubjects": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           },
           "dmarcAuthservId": {
             "type": "string"
@@ -14078,6 +14184,30 @@
           }
         }
       },
+      "SaveLinkJobRequest": {
+        "required": [
+          "mailboxId",
+          "subjects"
+        ],
+        "type": "object",
+        "properties": {
+          "mailboxId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subjects": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "SaveMailOAuthRequest": {
         "required": [
           "googleClientId",
@@ -14186,15 +14316,6 @@
               "null",
               "string"
             ]
-          },
-          "linkJobSubjects": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "type": "string"
-            }
           },
           "dmarcAuthservId": {
             "type": [
@@ -16788,6 +16909,9 @@
     },
     {
       "name": "PowerLoom.MailIntegration.Features.Reports.ProblemReportEndpoints"
+    },
+    {
+      "name": "PowerLoom.MailIntegration.Features.LinkJobs.LinkJobEndpoints"
     },
     {
       "name": "PowerLoom.MailIntegration.Features.Inbox.Review.ReceivedReportEndpoints"

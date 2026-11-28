@@ -15,7 +15,16 @@ public sealed class MailSettingsStore(PowerLoomDbContext db)
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public async Task<MailSettings> ReadAsync(string vault, CancellationToken cancellation) => await VaultSettings.ReadAsync<MailSettings>(db, vault, StoredKey, cancellation) ?? new MailSettings();
+    // A value from before the link job is saved with it on its first read; of reads at the same time only one writes, the others find it saved.
+    public async Task<MailSettings> ReadAsync(string vault, CancellationToken cancellation)
+    {
+        var (settings, isMigrated) = Parse(await VaultSettings.ReadRawAsync(db, vault, StoredKey, cancellation));
+
+        if (!isMigrated)
+            return settings;
+
+        return await ApplyAsync(vault, (current, isStillUnsaved) => (current, isStillUnsaved), cancellation);
+    }
 
     // The mail settings of every vault that has some and wasn't removed, by vault name, in one query.
     public async Task<List<VaultMailSettings>> OfAllVaultsAsync(CancellationToken cancellation)
@@ -26,25 +35,46 @@ public sealed class MailSettingsStore(PowerLoomDbContext db)
             .OrderBy(row => row.Name)
             .ToListAsync(cancellation);
 
-        return rows.Select(row => new VaultMailSettings(row.Name, JsonSerializer.Deserialize<MailSettings>(row.Value, Json) ?? new MailSettings())).ToList();
+        return rows.Select(row => new VaultMailSettings(row.Name, Parse(row.Value).Settings)).ToList();
     }
 
     /// <summary>Applies <paramref name="change"/> to the current settings; it says whether they were changed (<c>Save</c>). Runs again on a concurrent change.</summary>
-    public async Task<T> UpdateAsync<T>(string vault, Func<MailSettings, (T Result, bool Save)> change, CancellationToken cancellation)
+    public Task<T> UpdateAsync<T>(string vault, Func<MailSettings, (T Result, bool Save)> change, CancellationToken cancellation)
+    {
+        return ApplyAsync(vault, (settings, _) => change(settings), cancellation);
+    }
+
+    // `change` also gets whether the value it is given was just moved over from the old per-mailbox lists and is not saved like that yet.
+    private async Task<T> ApplyAsync<T>(string vault, Func<MailSettings, bool, (T Result, bool Save)> change, CancellationToken cancellation)
     {
         var key = VaultSettings.KeyOf(vault, StoredKey);
 
         for (var attempt = 0; attempt < MaxAttempts; attempt++)
         {
             var current = await db.Configs.AsNoTracking().Where(row => row.Key == key).Select(row => row.Value).SingleOrDefaultAsync(cancellation);
-            var settings = current is null ? new MailSettings() : JsonSerializer.Deserialize<MailSettings>(current, Json) ?? new MailSettings();
-            var (result, save) = change(settings);
+            var (settings, isMigrated) = Parse(current);
+            var (result, save) = change(settings, isMigrated);
 
             if (!save || await TrySaveAsync(key, current, settings, cancellation))
                 return result;
         }
 
         throw new InvalidOperationException("The mail settings changed too often at the same time; try again.");
+    }
+
+    // The link job is filled here, from the old per-mailbox lists, before any change can be saved: the model no longer has those lists, so a
+    // save would drop them. No value, or a stored JSON null, has nothing to move.
+    private static (MailSettings Settings, bool IsMigrated) Parse(string? stored)
+    {
+        if (stored is null || JsonSerializer.Deserialize<MailSettings>(stored, Json) is not { } settings)
+            return (new MailSettings { LinkJob = new LinkJob() }, false);
+
+        if (settings.LinkJob is not null)
+            return (settings, false);
+
+        settings.LinkJob = LinkJobMigration.From(JsonSerializer.Deserialize<PreLinkJobSettings>(stored, Json)!);
+
+        return (settings, true);
     }
 
     private async Task<bool> TrySaveAsync(string key, string? previous, MailSettings next, CancellationToken cancellation)
