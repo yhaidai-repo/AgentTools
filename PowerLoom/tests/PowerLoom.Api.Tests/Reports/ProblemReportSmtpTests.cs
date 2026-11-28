@@ -1,12 +1,8 @@
-using System.Net;
-using System.Net.Sockets;
 using System.Text;
-using MailKit.Security;
 using MimeKit;
-using PowerLoom.MailIntegration.Client;
+using PowerLoom.Api.Tests.Mail;
 using PowerLoom.MailIntegration.Client.Models;
 using PowerLoom.MailIntegration.Features.Reports;
-using PowerLoom.MailIntegration.Settings;
 using PowerLoom.Persistence.Entities;
 
 namespace PowerLoom.Api.Tests.Reports;
@@ -71,12 +67,6 @@ public sealed class ProblemReportSmtpTests
         };
     }
 
-    // The wire format is tested against a server without TLS on this machine; the real sender never sends the password unencrypted.
-    private sealed class PlainTextMailSender : MailKitMailSender
-    {
-        protected override SecureSocketOptions SocketOptionsOf(MailboxConnection mailbox) => SecureSocketOptions.None;
-    }
-
     private static byte[] BytesOf(MimePart part)
     {
         using var stream = new MemoryStream();
@@ -88,67 +78,12 @@ public sealed class ProblemReportSmtpTests
 
     private static async Task<MimeMessage> DeliverAsync(OutgoingMail mail)
     {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        using var server = new FakeSmtpServer();
 
-        listener.Start();
-
-        var mailbox = new MailboxConnection { Name = "Test", Kind = MailboxKinds.Imap, Account = "me@example.com", ImapUser = "me@example.com", ImapPassword = "secret", SmtpHost = "127.0.0.1", SmtpPort = ((IPEndPoint)listener.LocalEndpoint).Port };
-        var received = AcceptOneMailAsync(listener);
-
-        var sent = await new PlainTextMailSender().SendAsync(mailbox, mail, CancellationToken.None);
+        var sent = await new PlainTextMailSender().SendAsync(server.Mailbox, mail, CancellationToken.None);
 
         Assert.True(sent.Ok, sent.Detail);
 
-        return MimeMessage.Load(new MemoryStream(Encoding.Latin1.GetBytes(await received.WaitAsync(TimeSpan.FromSeconds(10)))));
+        return MimeMessage.Load(new MemoryStream(Encoding.Latin1.GetBytes(await server.Received.WaitAsync(TimeSpan.FromSeconds(10)))));
     }
-
-    // Just enough SMTP for one signed-in delivery; returns the mail as it came over the wire.
-    private static async Task<string> AcceptOneMailAsync(TcpListener listener)
-    {
-        using var client = await listener.AcceptTcpClientAsync();
-        var stream = client.GetStream();
-        var reader = new StreamReader(stream, Encoding.Latin1);
-        var data = new StringBuilder();
-        var command = "";
-
-        await ReplyAsync(stream, "220 test ESMTP ready");
-
-        while (!command.StartsWith("DATA", StringComparison.OrdinalIgnoreCase))
-        {
-            command = await reader.ReadLineAsync() ?? throw new IOException("The client hung up before DATA.");
-            await ReplyAsync(stream, AnswerTo(command));
-        }
-
-        await ReadDataAsync(reader, data);
-        await ReplyAsync(stream, "250 accepted");
-        await reader.ReadLineAsync();
-        await ReplyAsync(stream, "221 bye");
-
-        return data.ToString();
-    }
-
-    private static string AnswerTo(string command)
-    {
-        if (command.StartsWith("EHLO", StringComparison.OrdinalIgnoreCase))
-            return "250-test\r\n250 AUTH PLAIN";
-
-        if (command.StartsWith("AUTH", StringComparison.OrdinalIgnoreCase))
-            return "235 signed in";
-
-        return command.StartsWith("DATA", StringComparison.OrdinalIgnoreCase) ? "354 go ahead" : "250 ok";
-    }
-
-    // The mail ends at a line holding one dot; a line starting with a dot travels with one more.
-    private static async Task ReadDataAsync(StreamReader reader, StringBuilder data)
-    {
-        var line = await reader.ReadLineAsync();
-
-        while (line is not null && line != ".")
-        {
-            data.Append(line.StartsWith('.') ? line[1..] : line).Append("\r\n");
-            line = await reader.ReadLineAsync();
-        }
-    }
-
-    private static Task ReplyAsync(Stream stream, string reply) => stream.WriteAsync(Encoding.ASCII.GetBytes(reply + "\r\n")).AsTask();
 }

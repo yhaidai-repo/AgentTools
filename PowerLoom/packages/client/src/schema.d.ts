@@ -3376,6 +3376,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mail/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_mail_replies
+         * @description POST_api_mail_replies
+         */
+        post: operations["POST_api_mail_replies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mail/replies/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST_api_mail_replies_proposals
+         * @description POST_api_mail_replies_proposals
+         */
+        post: operations["POST_api_mail_replies_proposals"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vaults/{vault}/mail/link-job": {
         parameters: {
             query?: never;
@@ -4331,6 +4371,12 @@ export interface components {
             hasMicrosoftSecret: boolean;
             microsoftTenant: string;
         };
+        MailReplyRequest: {
+            taskId: string;
+            text: string;
+            /** Format: int64 */
+            runId?: null | number;
+        };
         MailSenderRow: {
             vault: string;
             mailboxId: string;
@@ -4581,6 +4627,9 @@ export interface components {
         ProposedFact: {
             itemId: string;
             existing: boolean;
+        };
+        ProposedMailReply: {
+            itemId: string;
         };
         ProposedSchedule: {
             forecast: components["schemas"]["ScheduleForecast"];
@@ -5034,6 +5083,10 @@ export interface components {
             message: string;
             /** Format: date-time */
             nextDueAt: null | string;
+        };
+        SentMailReply: {
+            ok: boolean;
+            detail: string;
         };
         SetHostPortRequest: {
             /** Format: int32 */
@@ -10775,6 +10828,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MailServerCheck"];
+                };
+            };
+        };
+    };
+    POST_api_mail_replies: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-PowerLoom-Actor"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentMailReply"];
+                };
+            };
+        };
+    };
+    POST_api_mail_replies_proposals: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-PowerLoom-Actor"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposedMailReply"];
                 };
             };
         };

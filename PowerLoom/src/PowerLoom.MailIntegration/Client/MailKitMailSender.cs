@@ -10,24 +10,54 @@ namespace PowerLoom.MailIntegration.Client;
 
 public class MailKitMailSender : IMailSender
 {
-    public Task<MailServerCheck> SendAsync(MailboxConnection mailbox, OutgoingMail mail, CancellationToken cancellation)
+    public async Task<MailServerCheck> SendAsync(MailboxConnection mailbox, OutgoingMail mail, CancellationToken cancellation)
     {
-        return MailAttempt.RunAsync("SMTP", mailbox, () => DeliverAsync(mailbox, mail, cancellation));
+        var transfer = new SmtpTransfer();
+        var check = await MailAttempt.RunAsync("SMTP", mailbox, () => DeliverAsync(mailbox, mail, transfer, cancellation));
+
+        return check with { MayHaveBeenSent = !check.Ok && transfer.MayHaveArrived };
     }
 
     // The one place the security choice becomes socket options; only a test of the wire format on this machine replaces it.
     protected virtual SecureSocketOptions SocketOptionsOf(MailboxConnection mailbox) => SmtpSocketOptions.For(mailbox);
 
-    private async Task<string> DeliverAsync(MailboxConnection mailbox, OutgoingMail mail, CancellationToken cancellation)
+    private async Task<string> DeliverAsync(MailboxConnection mailbox, OutgoingMail mail, SmtpTransfer transfer, CancellationToken cancellation)
     {
         using var message = MessageOf(mailbox, mail);
         using var client = new SmtpClient();
 
         await MailKitClients.SignInSmtpAsync(client, mailbox, SocketOptionsOf(mailbox), cancellation);
-        await client.SendAsync(message, cancellation);
-        await client.DisconnectAsync(true, cancellation);
+        await SubmitAsync(client, message, transfer, cancellation);
+        await DisconnectQuietlyAsync(client);
 
         return $"Sent to {mail.To} through {mailbox.SmtpHost}:{mailbox.SmtpPort}.";
+    }
+
+    private static async Task SubmitAsync(SmtpClient client, MimeMessage message, SmtpTransfer transfer, CancellationToken cancellation)
+    {
+        try
+        {
+            await client.SendAsync(message, cancellation, transfer);
+        }
+        catch (SmtpCommandException)
+        {
+            // The server answered with a refusal, so it did not take the mail.
+            transfer.Refused();
+
+            throw;
+        }
+    }
+
+    private static async Task DisconnectQuietlyAsync(SmtpClient client)
+    {
+        try
+        {
+            await client.DisconnectAsync(true, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // The server has taken the mail by now: a goodbye that fails must not report it as unsent.
+        }
     }
 
     private static MimeMessage MessageOf(MailboxConnection mailbox, OutgoingMail mail)

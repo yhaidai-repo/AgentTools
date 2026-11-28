@@ -1,11 +1,13 @@
 using Microsoft.Extensions.Options;
 using PowerLoom.Contracts;
 using PowerLoom.Features.Cleanup;
+using PowerLoom.Features.Tasks.CloseItem;
 using PowerLoom.Infrastructure.Scheduling;
 using PowerLoom.MailIntegration.Client;
 using PowerLoom.MailIntegration.Client.Imap;
 using PowerLoom.MailIntegration.Features.Connection;
 using PowerLoom.MailIntegration.Features.LinkJobs;
+using PowerLoom.MailIntegration.Features.Replies;
 using PowerLoom.MailIntegration.Features.Reports;
 using PowerLoom.MailIntegration.Features.Senders;
 using PowerLoom.MailIntegration.Features.Sync;
@@ -48,6 +50,12 @@ public static class MailIntegrationSetup
         builder.Services.AddScoped<ProblemReportDrafts>();
         builder.Services.AddScoped<ProblemReportSending>();
         builder.Services.AddScoped<IArtefactCleaner, SentProblemReportDraftsCleaner>();
+        builder.Services.AddScoped<MailReplyTargets>();
+        builder.Services.AddSingleton<MailReplyClaims>();
+        builder.Services.AddScoped<MailReplyCallers>();
+        builder.Services.AddScoped<MailReplies>();
+        builder.Services.AddScoped<MailReplyProposals>();
+        builder.Services.AddScoped<IProposalAnswer, MailReplyProposalAnswer>();
         builder.Services.AddScoped<MailHandling>();
         builder.Services.AddScoped<MailboxSync>();
         builder.Services.AddScoped<MailSync>();

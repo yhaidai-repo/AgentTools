@@ -52,6 +52,7 @@ import { listToolCallsAction } from "./listToolCallsAction";
 import { reportFailureAction } from "./reportFailureAction";
 import { reportProblemAction } from "./reportProblemAction";
 import { sendProblemReportAction } from "./sendProblemReportAction";
+import { replyToMailAction } from "./replyToMailAction";
 import { getRunAction } from "./getRunAction";
 import { readLogsAction } from "./readLogsAction";
 import { getRunEventsAction } from "./getRunEventsAction";
@@ -230,6 +231,7 @@ export const ACTIONS: readonly Action<any, any>[] = [
   reportFailureAction,
   reportProblemAction,
   sendProblemReportAction,
+  replyToMailAction,
   addRegisterRecordAction,
   closeRegisterRecordAction,
   proposeFactAction,

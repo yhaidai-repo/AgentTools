@@ -4,6 +4,7 @@ import { DEVHUB_INTEGRATION } from "../devHubTools";
 import { ESTIMATE_INTEGRATION } from "../estimate/estimateTool";
 import { GITHUB_WRITE_INTEGRATION } from "../github/githubWriteTools";
 import { REPORT_BUGS_INTEGRATION } from "../reportBug/reportBugsIntegration";
+import { REPLY_TO_MAIL_INTEGRATION } from "../mailReply/replyToMailIntegration";
 import { SANDBOX_INTEGRATION } from "../sandbox/sandboxTools";
 import { LOCAL_MONGO_INTEGRATION } from "../localMongo/localMongoIntegration";
 import { SQL_LOCAL_ADMIN_INTEGRATION } from "../sqlLocal/sqlLocalIntegration";
@@ -24,10 +25,11 @@ export const BLOCKED_IN_SESSION = [
   ESTIMATE_INTEGRATION,
   REPORT_BUGS_INTEGRATION,
   SCHEDULE_INTEGRATION,
+  REPLY_TO_MAIL_INTEGRATION,
 ];
 
 /** The tools that create work, hand it on or write outside the run: never in an agent session, whatever the worker's Config grants. */
-export const TOOLS_NOT_IN_SESSION = ["hand_off", "task_create", "fact_propose", "vault_capture", "failure_report", "record_estimate", "bug_report", "record_decision", "plan_update", "start_agent", "send_to_agent", "agent_status", "stop_agent"];
+export const TOOLS_NOT_IN_SESSION = ["hand_off", "task_create", "fact_propose", "vault_capture", "failure_report", "record_estimate", "bug_report", "mail_reply", "record_decision", "plan_update", "start_agent", "send_to_agent", "agent_status", "stop_agent"];
 
 /** The worker as an agent session runs it: its Config without the grants above, no task types to create, nobody to start
  *  (a worker can't start agents further: no recursion in stage 1). */

@@ -111,6 +111,35 @@ default sender to `PROBLEM_REPORT_ADDRESS`, with `report.json` and the files att
 can be sent for 1 hour, at most 5 reports go per UTC day, and the vault's artefact cleanup removes unsent drafts after 24 hours (in a
 dry run, the default, it only lists them).
 
+#### Replying to a mail
+A task a New mail flow made names its mail (`data.mail`: mailbox and provider message id), so that mail's sender can be answered: the
+agents granted **Reply to mail** and the chats use `mail_reply` (`mail.reply`; a user action can't run it).
+- The reply goes **from the mailbox that received the mail**, to the mail's one `From` address, as `Re: <subject>` (a subject that
+  starts with `Re:` stays as it is) under the mail's thread (`In-Reply-To`), plain text of 1 to 4000 characters. There is no fallback
+  mailbox: one without an SMTP host is refused, so only IMAP mailboxes can reply (Gmail and Microsoft 365 can't send).
+- **Trusted addresses only**, checked again when it is sent.
+- **No mail loops.** The reply says `Auto-Submitted: auto-replied`. A mail whose `Auto-Submitted` is anything but `no`, or whose
+  `Precedence` is `bulk`, `junk`, `list` or `auto_reply`, gets no reply, and neither does one from the receiving mailbox's own address.
+- **One reply per mail**, however many tasks that mail made (two flows matching it make two). A send claims the stored mail
+  (`mail_message.reply_claimed_at`) before it goes and sets `reply_sent_at` once the server took it; the task that replied says when and
+  who (`data.mailReply`). A reply that surely didn't go out (no connection, a refused sign-in, an address or message the server
+  rejected) gives the claim back. One that may have gone out keeps it: the connection broke after the message started to travel, or
+  PowerLoom stopped while sending. Further sends are then refused with the time that send started.
+- **Start over** copies the mail with the task, so the copy can reply while the mail has no reply. A flow's later steps get tasks of
+  their own without the mail: the reply is the first step's to send.
+- **Approval.** A run whose approval is **auto** sends at once (`POST /api/mail/replies`). A run with **ask** sends nothing
+  (`POST /api/mail/replies/proposals`): you get a task to edit the reply and choose **Send** or **Don't send**, in place of an earlier
+  one still open for that task, and the run carries on without waiting. Only a person closes it, on its page; a Send that fails, or one
+  with the reply box emptied, leaves it open with the reason. A chat sends after your yes, which PowerLoom asks for itself (in the chat
+  where the client can show the question, else as a task in PowerLoom).
+- Both endpoints take `{ taskId, text, runId? }` and say who asks in `X-PowerLoom-Actor`. A send is refused without that header, from an
+  `agent:` actor without a run, and for a run whose task's approval isn't auto. A task without a mail, or whose stored mail is gone
+  (`Mail:RetentionDays`), is refused.
+- **What these checks can't do.** As for a fact proposal (`FactProposalGuard`), the actor header and the run id are the caller's own
+  claims behind the [service token](service-token.md): whoever holds the token can claim to be the person, or name no run under another
+  actor. What stops agents and chats is the tool layer (`mail.reply` and the person-only guard); an untrusted address gets nothing
+  whoever asks.
+
 ### Gmail and Microsoft 365: the OAuth apps
 Each install registers its own apps. Enter their client id and secret in Configuration's integration settings (API:
 `PUT /api/vaults/{vault}/mail/oauth`); the secrets are stored like the other integration secrets and never shown again.

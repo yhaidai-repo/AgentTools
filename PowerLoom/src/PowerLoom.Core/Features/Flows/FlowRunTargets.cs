@@ -84,7 +84,9 @@ public sealed class FlowRunTargets(PowerLoomDbContext db, TaskCreation taskCreat
 
     private static TaskCopy MailTaskCopyOf(SyncTriggerMail mail, MailTaskFiles files)
     {
-        return new TaskCopy(MailTaskText.TitleOf(mail), MailTaskText.DescriptionOf(mail, files), null, [], FlowTaskData.CreatedBy);
+        var data = new Dictionary<string, object?> { [FlowTaskData.Mail] = new MailTaskSource(mail.MailboxId, mail.MessageId) };
+
+        return new TaskCopy(MailTaskText.TitleOf(mail), MailTaskText.DescriptionOf(mail, files), null, [], FlowTaskData.CreatedBy, data);
     }
 
     // One conditional update, as TaskClaims.ClaimAsync hands a task out: only an agent task nobody works on (open, blocked, done

@@ -384,6 +384,11 @@ export type { ProblemReportPort } from "./models/ProblemReportPort";
 export type { ProblemReportContent } from "./models/ProblemReportContent";
 export type { ProblemReportDraft } from "./models/ProblemReportDraft";
 export type { ProblemReportDelivery } from "./models/ProblemReportDelivery";
+export { replyToMailAction } from "./actions/replyToMailAction";
+export type { MailReplyPort } from "./models/MailReplyPort";
+export type { MailReplyRequest } from "./models/MailReplyRequest";
+export type { SentMailReply } from "./models/SentMailReply";
+export type { ProposedMailReply } from "./models/ProposedMailReply";
 export { getVaultRegistersAction } from "./actions/getVaultRegistersAction";
 // Bugs and child items (user decision 2026-10-09).
 export { BUG_MARKER, isMarkedBug } from "./bugs/bugRule";

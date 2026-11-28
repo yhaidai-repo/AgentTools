@@ -1314,6 +1314,14 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("received_at");
 
+                    b.Property<DateTime?>("ReplyClaimedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reply_claimed_at");
+
+                    b.Property<DateTime?>("ReplySentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reply_sent_at");
+
                     b.Property<string>("Sender")
                         .IsRequired()
                         .HasColumnType("text")

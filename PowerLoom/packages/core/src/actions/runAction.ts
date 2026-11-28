@@ -14,13 +14,17 @@ export async function runAction<I, O>(command: Action<I, O>, context: ActionCont
   }
 
   // Asked only for a call that would run, once its input holds.
-  if (command.needsPersonYes) {
+  if (asksPerson(command, context)) {
     const yes = await personsYes(command, context, parsed.data);
 
     return yes.ok ? runApproved(command, context, parsed.data, yes.value) : yes;
   }
 
   return command.run(context, parsed.data);
+}
+
+function asksPerson<I, O>(command: Action<I, O>, context: ActionContext): boolean {
+  return command.needsPersonYes === true || (command.needsPersonYesOutsideRuns === true && context.run === undefined);
 }
 
 async function personsYes<I, O>(command: Action<I, O>, { approver }: ActionContext, input: I): Promise<Outcome<PersonsYes>> {

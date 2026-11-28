@@ -7773,6 +7773,88 @@
         }
       }
     },
+    "/api/mail/replies": {
+      "post": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Replies.MailReplyEndpoints"
+        ],
+        "summary": "POST_api_mail_replies",
+        "description": "POST_api_mail_replies",
+        "operationId": "POST_api_mail_replies",
+        "parameters": [
+          {
+            "name": "X-PowerLoom-Actor",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailReplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentMailReply"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mail/replies/proposals": {
+      "post": {
+        "tags": [
+          "PowerLoom.MailIntegration.Features.Replies.MailReplyEndpoints"
+        ],
+        "summary": "POST_api_mail_replies_proposals",
+        "description": "POST_api_mail_replies_proposals",
+        "operationId": "POST_api_mail_replies_proposals",
+        "parameters": [
+          {
+            "name": "X-PowerLoom-Actor",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailReplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposedMailReply"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/vaults/{vault}/mail/link-job": {
       "get": {
         "tags": [
@@ -11434,6 +11516,28 @@
           }
         }
       },
+      "MailReplyRequest": {
+        "required": [
+          "taskId",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "runId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "MailSenderRow": {
         "required": [
           "vault",
@@ -12428,6 +12532,17 @@
           },
           "existing": {
             "type": "boolean"
+          }
+        }
+      },
+      "ProposedMailReply": {
+        "required": [
+          "itemId"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
           }
         }
       },
@@ -14365,6 +14480,21 @@
           }
         }
       },
+      "SentMailReply": {
+        "required": [
+          "ok",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
       "SetHostPortRequest": {
         "required": [
           "hostPort"
@@ -16208,6 +16338,9 @@
     },
     {
       "name": "PowerLoom.MailIntegration.Features.Reports.ProblemReportEndpoints"
+    },
+    {
+      "name": "PowerLoom.MailIntegration.Features.Replies.MailReplyEndpoints"
     },
     {
       "name": "PowerLoom.MailIntegration.Features.LinkJobs.LinkJobEndpoints"
