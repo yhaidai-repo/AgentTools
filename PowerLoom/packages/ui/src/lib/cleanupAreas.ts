@@ -17,6 +17,7 @@ export const CLEANUP_AREAS: CleanupArea[] = [
       { field: "runEventDays", sentence: "Tool traces of successful runs are deleted after" },
       { field: "failedRunEventDays", sentence: "a failed run's after", atLeast: "runEventDays", canAlwaysBeNever: true },
     ],
+    logPeriods: [{ field: "unattributedRunEventDays", sentence: "a run no vault owns after" }],
   },
   {
     id: "activity-logs",
@@ -24,7 +25,10 @@ export const CLEANUP_AREAS: CleanupArea[] = [
     color: "var(--series-10)",
     stores: ["tool-call-log", "outside-reads-log", "failure-reports", "run-tool-calls"],
     periods: [],
-    keptAs: "Kept as Log retention below says, for every vault",
+    logPeriods: [
+      { field: "toolCallRetentionDays", sentence: "The tool call log is deleted after" },
+      { field: "dataAccessRetentionDays", sentence: "outside reads and failure reports after" },
+    ],
   },
   {
     id: "browser-recordings",

@@ -1,5 +1,5 @@
-import { areaSizeOf, formatBytes, keepChoices, shareText } from "@powerloom/ui";
-import type { CleanupArea, CleanupAreaSize, CleanupPeriodField, CleanupPeriods } from "@powerloom/ui";
+import { areaSizeOf, formatBytes, keepChoices, logKeepChoices, shareText } from "@powerloom/ui";
+import type { CleanupArea, CleanupAreaSize, CleanupPeriodField, CleanupPeriods, LogRetentionDays, LogRetentionField, LogRetentionPeriod } from "@powerloom/ui";
 import type { StorageUsage } from "@/lib/cleanupUsage";
 
 interface CleanupAreaRowProps {
@@ -10,10 +10,20 @@ interface CleanupAreaRowProps {
   periods: CleanupPeriods;
   savedPeriods: CleanupPeriods;
   onChange: (field: CleanupPeriodField, days: number) => void;
+  logDays: LogRetentionDays;
+  savedLogDays: LogRetentionDays;
+  onLogChange: (field: LogRetentionField, days: number) => void;
+}
+
+interface LogPeriodSelectProps {
+  period: LogRetentionPeriod;
+  days: number;
+  savedDays: number;
+  onChange: (field: LogRetentionField, days: number) => void;
 }
 
 // One area: its colour in the donut, what it holds (or why that is unknown) and how long its items are kept.
-export function CleanupAreaRow({ area, measured, unmeasured, periods, savedPeriods, onChange }: CleanupAreaRowProps) {
+export function CleanupAreaRow({ area, measured, unmeasured, periods, savedPeriods, onChange, logDays, savedLogDays, onLogChange }: CleanupAreaRowProps) {
   const size = measured ? areaSizeOf(area, measured.areas) : null;
 
   return (
@@ -37,9 +47,24 @@ export function CleanupAreaRow({ area, measured, unmeasured, periods, savedPerio
             </select>
           </label>
         ))}
-        {area.keptAs && <span className="cleanup-period">{area.keptAs}</span>}
+        {area.logPeriods?.map((period) => <LogPeriodSelect key={period.field} period={period} days={logDays[period.field]} savedDays={savedLogDays[period.field]} onChange={onLogChange} />)}
       </div>
     </li>
+  );
+}
+
+// A log keep period is one value for the whole PowerLoom: its tag says so, since the card's other periods are this vault's.
+function LogPeriodSelect({ period, days, savedDays, onChange }: LogPeriodSelectProps) {
+  return (
+    <label className="cleanup-period">
+      <span>{period.sentence}</span>
+      <select name={period.field} value={days} onChange={(event) => onChange(period.field, Number(event.target.value))}>
+        {logKeepChoices(savedDays, days).map((choice) => (
+          <option key={choice.value} value={choice.value}>{choice.label}</option>
+        ))}
+      </select>
+      <span className="scope-tag" title="One value for the whole PowerLoom, not only this vault">all vaults</span>
+    </label>
   );
 }
 

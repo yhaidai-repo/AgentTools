@@ -1,27 +1,27 @@
 import { loadSprintChoices } from "@powerloom/ado";
-import { readCleanupSettings, readCurrentSprint, readGitHubCheckStatus, readImportSettings, readPullRequestSettings, readSyncSettings, readVault, readWorkHours, type AdoSettings, type GitHubSettings, type RepoRow } from "@powerloom/core";
+import { readCleanupSettings, readCurrentSprint, readGitHubCheckStatus, readImportSettings, readOperationsView, readPullRequestSettings, readSyncSettings, readVault, readWorkHours, type AdoSettings, type GitHubSettings, type RepoRow } from "@powerloom/core";
 import type { PowerLoomDb } from "@powerloom/db";
 import { readCleanupUsage } from "@/lib/cleanupUsage";
+import { logRetentionDaysOf } from "@/lib/logRetention";
 import { loadMail } from "@/lib/mailSettings";
 import { CleanupSettingsForm } from "./CleanupSettingsForm";
 import { ImportSettingsForm } from "./ImportSettingsForm";
 import { ImportStatus } from "./ImportStatus";
-import { RetentionCard } from "./OperationsCards";
 import { PullRequestSettingsForm } from "./PullRequestSettingsForm";
 import { SettingsForm } from "./SettingsForm";
 import { WorkHoursForm } from "./WorkHoursForm";
 
 // Each sync of an integration that is configured (user decisions 2026-10-06, 2026-10-26: Azure DevOps' PBI sync and mail
 // import; one Pull requests card for Azure DevOps and GitHub, their enabled repos as chips), then the vault's work
-// hours and the artefact cleanup, which need neither.
+// hours and the artefact cleanup, which need neither. The cleanup card also holds the agents' log keep periods, one value
+// for the whole PowerLoom (user decision 2026-11-28; they were a Log retention card of their own).
 export async function SyncTab({ db, current, ado, github, repos }: { db: PowerLoomDb; current: string; ado: AdoSettings | null; github: GitHubSettings | null; repos: RepoRow[] }) {
   return (
     <>
       {ado ? <AdoSyncs db={db} current={current} ado={ado} /> : <p className="quiet-line">PBI sync and mail sync need the Azure DevOps integration: set it up on the Integrations page.</p>}
       {ado || github ? <PullRequestsCard db={db} current={current} ado={ado} github={github} repos={repos} /> : <p className="quiet-line">Pull requests need Azure DevOps or GitHub: set one up on the Integrations page.</p>}
       <WorkHoursForm key={`work-hours-${current}`} settings={await readWorkHours(db, current)} />
-      <CleanupSettingsForm key={`cleanup-${current}`} settings={await readCleanupSettings(db, current)} usage={readCleanupUsage(current)} />
-      <RetentionCard />
+      <CleanupSettingsForm key={`cleanup-${current}`} settings={await readCleanupSettings(db, current)} usage={readCleanupUsage(current)} logDays={logRetentionDaysOf(await readOperationsView(db))} />
     </>
   );
 }

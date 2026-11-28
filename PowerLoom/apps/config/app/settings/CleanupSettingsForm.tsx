@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import type { CleanupSettings } from "@powerloom/core";
 import { ResultLine, SettingsHead, KeptForm, presetOf, withPeriod } from "@powerloom/ui";
-import type { ActionResult, CleanupPeriodField, CleanupPeriods } from "@powerloom/ui";
+import type { ActionResult, CleanupPeriodField, CleanupPeriods, LogRetentionDays, LogRetentionField } from "@powerloom/ui";
 import type { StorageUsage } from "@/lib/cleanupUsage";
 import type { CleanupPreviewState } from "@/models/CleanupPreviewState";
 import { previewCleanupAction, runCleanupServerAction, saveCleanupSettingsAction } from "./actions";
@@ -16,20 +16,28 @@ import { StorageLimitField } from "./StorageLimitField";
 interface CleanupSettingsFormProps {
   settings: CleanupSettings;
   usage: Promise<StorageUsage | null>;
+  /** The agents' log keep periods that apply now, for the whole PowerLoom. */
+  logDays: LogRetentionDays;
 }
 
 // Artefact cleanup, daily at 03:00 UTC and when storage passes the limit: each store's items past their keep period go;
 // in Report only the job only reports (Status page) what would go. A store set to Never delete is switched off. Preview
 // lists what a cleanup would take now, whatever the mode says. Containers and volumes of local SQL servers are never
-// removed.
-export function CleanupSettingsForm({ settings, usage }: CleanupSettingsFormProps) {
+// removed. The agents' logs are kept as long as the rows' "all vaults" periods say (user decision 2026-11-28: log
+// retention lives in this card); Save stores them for the whole PowerLoom.
+export function CleanupSettingsForm({ settings, usage, logDays: savedLogDays }: CleanupSettingsFormProps) {
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveCleanupSettingsAction, null);
   const [runResult, run, isRunning] = useActionState<ActionResult | null, FormData>(runCleanupServerAction, null);
   const [preview, previewRun, isPreviewing] = useActionState<CleanupPreviewState | null, FormData>(previewCleanupAction, null);
   const [periods, setPeriods] = useState<CleanupPeriods>(settings);
+  const [logDays, setLogDays] = useState<LogRetentionDays>(savedLogDays);
 
   function changePeriod(field: CleanupPeriodField, days: number) {
     setPeriods((current) => withPeriod(current, field, days));
+  }
+
+  function changeLogPeriod(field: LogRetentionField, days: number) {
+    setLogDays((current) => ({ ...current, [field]: days }));
   }
 
   return (
@@ -37,7 +45,7 @@ export function CleanupSettingsForm({ settings, usage }: CleanupSettingsFormProp
       <SettingsHead title="Artefact cleanup" description="Daily at 03:00 UTC, and when storage passes the limit. Statistics (runs, tokens, cost, reports) stay in the database." />
       <div className="settings-body">
         <CleanupPresetField active={presetOf(periods)} onPick={setPeriods} />
-        <CleanupAreaRows usage={usage} periods={periods} savedPeriods={settings} onChange={changePeriod} />
+        <CleanupAreaRows usage={usage} periods={periods} savedPeriods={settings} onChange={changePeriod} logDays={logDays} savedLogDays={savedLogDays} onLogChange={changeLogPeriod} />
         <div className="cleanup-options">
           <CleanupModeField dryRun={settings.dryRun} />
           <StorageLimitField usage={usage} savedMb={settings.storageLimitMb} />

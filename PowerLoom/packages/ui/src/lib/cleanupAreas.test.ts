@@ -19,11 +19,13 @@ describe("CLEANUP_AREAS", () => {
     );
   });
 
-  it("says where the activity logs' periods are set instead of offering one", () => {
+  it("offers every PowerLoom-wide log period once, the logs' own on their row and the no-vault trace with run traces", () => {
     const logs = CLEANUP_AREAS.find((area) => area.id === "activity-logs")!;
 
     assert.deepEqual(logs.periods, []);
-    assert.equal(logs.keptAs, "Kept as Log retention below says, for every vault");
+    assert.deepEqual(logs.logPeriods?.map((period) => period.field), ["toolCallRetentionDays", "dataAccessRetentionDays"]);
+    assert.deepEqual(traces.logPeriods?.map((period) => period.field), ["unattributedRunEventDays"]);
+    assert.deepEqual(CLEANUP_AREAS.flatMap((area) => area.logPeriods ?? []).map((period) => period.field).sort(), ["dataAccessRetentionDays", "toolCallRetentionDays", "unattributedRunEventDays"]);
   });
 
   it("gives each area its own colour", () => {

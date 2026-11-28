@@ -1,6 +1,6 @@
 import { Suspense, use } from "react";
 import { CLEANUP_AREAS, DonutChart, areaSizeOf, formatBytes } from "@powerloom/ui";
-import type { CleanupPeriodField, CleanupPeriods } from "@powerloom/ui";
+import type { CleanupPeriodField, CleanupPeriods, LogRetentionDays, LogRetentionField } from "@powerloom/ui";
 import type { StorageUsage } from "@/lib/cleanupUsage";
 import { CleanupAreaRow } from "./CleanupAreaRow";
 
@@ -9,6 +9,9 @@ interface CleanupAreaRowsProps {
   periods: CleanupPeriods;
   savedPeriods: CleanupPeriods;
   onChange: (field: CleanupPeriodField, days: number) => void;
+  logDays: LogRetentionDays;
+  savedLogDays: LogRetentionDays;
+  onLogChange: (field: LogRetentionField, days: number) => void;
 }
 
 type AreaListProps = Omit<CleanupAreaRowsProps, "usage"> & {
@@ -31,7 +34,7 @@ function MeasuredAreaList({ usage, ...props }: CleanupAreaRowsProps) {
   return <AreaList {...props} measured={use(usage)} unmeasured="Size unknown" />;
 }
 
-function AreaList({ measured, unmeasured, periods, savedPeriods, onChange }: AreaListProps) {
+function AreaList({ measured, unmeasured, ...periodProps }: AreaListProps) {
   const slices = CLEANUP_AREAS.map((area) => ({ key: area.id, label: area.label, color: area.color, value: areaSizeOf(area, measured?.areas ?? [])?.bytes ?? 0 }));
 
   return (
@@ -39,7 +42,7 @@ function AreaList({ measured, unmeasured, periods, savedPeriods, onChange }: Are
       <DonutChart label="Storage by cleanup area" slices={slices} format={formatBytes} empty={measured ? "Nothing stored" : unmeasured} />
       <ul>
         {CLEANUP_AREAS.map((area) => (
-          <CleanupAreaRow key={area.id} area={area} measured={measured} unmeasured={unmeasured} periods={periods} savedPeriods={savedPeriods} onChange={onChange} />
+          <CleanupAreaRow key={area.id} area={area} measured={measured} unmeasured={unmeasured} {...periodProps} />
         ))}
       </ul>
     </div>

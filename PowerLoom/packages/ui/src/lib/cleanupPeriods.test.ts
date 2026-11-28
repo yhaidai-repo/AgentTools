@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import type { CleanupPeriodField } from "../models/CleanupPeriodField";
 import type { CleanupPeriods } from "../models/CleanupPeriods";
 import { CLEANUP_AREAS } from "./cleanupAreas";
-import { CLEANUP_PRESETS, keepChoices, presetOf, withPeriod } from "./cleanupPeriods";
+import { CLEANUP_PRESETS, keepChoices, logKeepChoices, presetOf, withPeriod } from "./cleanupPeriods";
 
 const BALANCED: CleanupPeriods = { closedPbiDays: 30, trashDays: 90, failedImportDays: 30, runEventDays: 90, failedRunEventDays: 180, browserArtefactDays: 14, failedRunBrowserArtefactDays: 60, sqlSnapshotDays: 30, sqlAutoBackupDays: 30, receivedReportDays: 90 };
 
@@ -86,5 +86,15 @@ describe("withPeriod", () => {
     const kept = { ...BALANCED, browserArtefactDays: 0, failedRunBrowserArtefactDays: 0 };
 
     assert.equal(withPeriod(kept, "browserArtefactDays", 14).failedRunBrowserArtefactDays, 365);
+  });
+});
+
+describe("logKeepChoices", () => {
+  it("offers the keep lengths without Never delete, shortest first", () => {
+    assert.deepEqual(logKeepChoices(90, 90).map((choice) => choice.value), [7, 14, 30, 60, 90, 180, 365]);
+  });
+
+  it("keeps a saved or chosen length that isn't listed, in its place", () => {
+    assert.deepEqual(logKeepChoices(45, 1000).map((choice) => choice.label), ["1 week", "2 weeks", "1 month", "45 days", "2 months", "3 months", "6 months", "1 year", "1000 days"]);
   });
 });

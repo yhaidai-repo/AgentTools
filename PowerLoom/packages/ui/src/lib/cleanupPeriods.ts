@@ -39,6 +39,14 @@ export function keepChoices(period: CleanupPeriod, periods: CleanupPeriods, save
     .sort((a, b) => keepLength(a.value) - keepLength(b.value));
 }
 
+// The options of a log keep period's select: the listed lengths and any other saved or chosen value. A log is always
+// deleted in the end, so there is no "Never delete".
+export function logKeepChoices(savedDays: number, chosenDays: number): NumberChoice[] {
+  const lengths = KEEP_CHOICES.filter((choice) => choice.value !== NEVER_DELETE);
+
+  return withUnlisted(lengths, [savedDays, chosenDays], daysLabelOf).sort((a, b) => a.value - b.value);
+}
+
 export function presetOf(periods: CleanupPeriods): CleanupPreset["id"] | "custom" {
   const match = CLEANUP_PRESETS.find((preset) => hasSamePeriods(periods, preset.periods));
 

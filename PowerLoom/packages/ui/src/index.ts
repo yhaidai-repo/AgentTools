@@ -90,9 +90,12 @@ export { toneClass } from "./lib/tone";
 
 export { DonutChart } from "./components/DonutChart";
 export { CLEANUP_AREAS, areaLabelOf, areaSizeOf, shareText } from "./lib/cleanupAreas";
-export { CLEANUP_PRESETS, keepChoices, presetOf, withPeriod } from "./lib/cleanupPeriods";
+export { CLEANUP_PRESETS, keepChoices, logKeepChoices, presetOf, withPeriod } from "./lib/cleanupPeriods";
 export { isOverStorageLimit, storageLimitChoices, storageNowText } from "./lib/storageLimit";
 export type { CleanupArea } from "./models/CleanupArea";
+export type { LogRetentionDays } from "./models/LogRetentionDays";
+export type { LogRetentionField } from "./models/LogRetentionField";
+export type { LogRetentionPeriod } from "./models/LogRetentionPeriod";
 export type { CleanupAreaSize } from "./models/CleanupAreaSize";
 export type { CleanupPeriod } from "./models/CleanupPeriod";
 export type { CleanupPeriodField } from "./models/CleanupPeriodField";

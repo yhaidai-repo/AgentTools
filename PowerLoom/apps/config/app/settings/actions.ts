@@ -1,8 +1,10 @@
 "use server";
 
-import { addLocalRepoAction, enableRepoAction, removeRepoAction, parseChecksText, runCleanupAction, saveRepoCommandsAction, saveBrowserSettingsAction, saveSandboxSettingsAction, saveWorkHoursSettingsAction, syncPullRequestsAction } from "@powerloom/core";
+import { addLocalRepoAction, enableRepoAction, removeRepoAction, parseChecksText, readOperationsView, runCleanupAction, saveOperationsSettingsAction, saveRepoCommandsAction, saveBrowserSettingsAction, saveSandboxSettingsAction, saveWorkHoursSettingsAction, syncPullRequestsAction } from "@powerloom/core";
 import { revalidatePath } from "next/cache";
 import { runConfigAction } from "@/lib/actionContext";
+import { getDb } from "@/lib/db";
+import { changedLogRetention } from "@/lib/logRetention";
 import { savedCommandsMessage } from "./savedCommandsMessage";
 import { requireVault } from "@/lib/currentVault";
 import { field, isEnabled } from "@/lib/formFields";
@@ -79,10 +81,24 @@ export async function saveCleanupSettingsAction(_previous: ActionResult | null, 
     },
   });
   const result = powerloomResult(saved, dryRun ? "Saved. The next cleanup only reports what would go." : "Saved. The next cleanup deletes what is past its keep period.");
+  const logProblem = result.ok ? await saveLogRetention(form) : null;
 
   revalidatePath("/", "layout");
 
-  return result;
+  return logProblem ?? result;
+}
+
+// The rows' "all vaults" log periods, for the whole PowerLoom; null when nothing changed or all saved.
+async function saveLogRetention(form: FormData): Promise<ActionResult | null> {
+  const changed = changedLogRetention(form, await readOperationsView(getDb()));
+
+  if (Object.keys(changed).length === 0) {
+    return null;
+  }
+
+  const saved = await runConfigAction(saveOperationsSettingsAction, changed);
+
+  return saved.ok ? null : { ok: false, message: `The vault's cleanup is saved, the log keep periods are not: ${saved.error}` };
 }
 
 // Starts the vault's cleanup now (with the saved settings); the report lands on the dashboard's Application tab.

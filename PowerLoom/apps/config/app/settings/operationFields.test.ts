@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { NO_OPERATIONS_SAVED, operationsViewOf, type OperationsView } from "@powerloom/core";
-import { capacityFields, localSqlMemoryFields, retentionFields } from "./operationFields";
+import { capacityFields, localSqlMemoryFields } from "./operationFields";
 
 function viewOf(saved: Partial<OperationsView["saved"]>, env: Record<string, string | undefined> = {}): OperationsView {
   const settings = { ...NO_OPERATIONS_SAVED, ...saved };
@@ -18,20 +18,20 @@ describe("the global setting fields", () => {
   });
 
   it("never make a saved value the fallback: clearing the field goes back to the .env default", () => {
-    const saved = { maxParallelRuns: 2, mcpIdleMinutes: 5, providerLimitFallbackMinutes: 20, toolCallRetentionDays: 14, dataAccessRetentionDays: 30, unattributedRunEventDays: 45, sqlLocalMemoryMb: 8192 };
-    const env = { RUNNER_MAX_PARALLEL_RUNS: "3", MCP_IDLE_MINUTES: "10", PROVIDER_LIMIT_FALLBACK_MINUTES: "90", TOOL_CALL_RETENTION_DAYS: "60", DATA_ACCESS_RETENTION_DAYS: "200", SQL_LOCAL_MEMORY_MB: "6144" };
+    const saved = { maxParallelRuns: 2, mcpIdleMinutes: 5, providerLimitFallbackMinutes: 20, sqlLocalMemoryMb: 8192 };
+    const env = { RUNNER_MAX_PARALLEL_RUNS: "3", MCP_IDLE_MINUTES: "10", PROVIDER_LIMIT_FALLBACK_MINUTES: "90", SQL_LOCAL_MEMORY_MB: "6144" };
     const view = viewOf(saved, env);
-    const fields = [capacityFields(view), retentionFields(view), localSqlMemoryFields(view)].flat();
+    const fields = [capacityFields(view), localSqlMemoryFields(view)].flat();
 
-    assert.deepEqual(fields.map((field) => field.fallback), [3, 10, 90, 60, 200, 90, 6144]);
-    assert.deepEqual(fields.map((field) => field.value), [2, 5, 20, 14, 30, 45, 8192]);
+    assert.deepEqual(fields.map((field) => field.fallback), [3, 10, 90, 6144]);
+    assert.deepEqual(fields.map((field) => field.value), [2, 5, 20, 8192]);
   });
 
   it("name the settings the command saves, one field each", () => {
     const view = viewOf({});
-    const names = [capacityFields(view), retentionFields(view), localSqlMemoryFields(view)].flat().map((field) => field.name);
+    const names = [capacityFields(view), localSqlMemoryFields(view)].flat().map((field) => field.name);
 
-    assert.deepEqual(names, ["maxParallelRuns", "mcpIdleMinutes", "providerLimitFallbackMinutes", "toolCallRetentionDays", "dataAccessRetentionDays", "unattributedRunEventDays", "sqlLocalMemoryMb"]);
+    assert.deepEqual(names, ["maxParallelRuns", "mcpIdleMinutes", "providerLimitFallbackMinutes", "sqlLocalMemoryMb"]);
   });
 
   it("say the parallel runs hint's limit and that running tasks are never stopped", () => {
