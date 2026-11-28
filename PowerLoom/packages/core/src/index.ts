@@ -168,7 +168,7 @@ export type { RepoSetup } from "./models/RepoSetup";
 export type { RepoBuildCommands } from "./models/RepoBuildCommands";
 export { saveSandboxSettingsAction } from "./actions/saveSandboxSettingsAction";
 export { saveOperationsSettingsAction } from "./actions/saveOperationsSettingsAction";
-export { MAX_MCP_IDLE_MINUTES, MAX_PARALLEL_RUNS_LIMIT, MAX_PROVIDER_LIMIT_FALLBACK_MINUTES, MAX_RETENTION_DAYS, MAX_SQL_LOCAL_MEMORY_MB, MIN_SQL_LOCAL_MEMORY_MB, NO_OPERATIONS_SAVED, OPERATIONS_KEY, effectiveOperations, readEffectiveOperations, readOperationsSettings, readOperationsView, operationsViewOf, saveOperationsSettings } from "./operationsSettings";
+export { MAX_MCP_IDLE_MINUTES, MAX_PARALLEL_RUNS_LIMIT, MAX_RETENTION_DAYS, MAX_SQL_LOCAL_MEMORY_MB, MIN_SQL_LOCAL_MEMORY_MB, NO_OPERATIONS_SAVED, OPERATIONS_KEY, effectiveOperations, readEffectiveOperations, readOperationsSettings, readOperationsView, operationsViewOf, saveOperationsSettings } from "./operationsSettings";
 export type { OperationsSettings } from "./models/OperationsSettings";
 export { confluenceProblem, isConfluenceActive, isConfluenceConfigured, readConfluenceSettings, readConfluenceView, readEffectiveConfluence, readLegacyConfluence, trustedSite } from "./confluenceSettings";
 export type { ConfluenceSettings } from "./models/ConfluenceSettings";
