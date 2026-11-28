@@ -480,6 +480,12 @@ label.inline {
   color: var(--muted);
 }
 
+/* The line follows the page, so while a page is still a short loading skeleton it would float up into the middle of the
+   window. */
+main:has(.page-loading) .env-line {
+  visibility: hidden;
+}
+
 @media (max-width: 760px) {
   .resource-row {
     grid-template-columns: auto minmax(0, 1fr) auto;
