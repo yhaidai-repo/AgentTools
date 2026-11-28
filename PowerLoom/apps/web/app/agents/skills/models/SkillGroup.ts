@@ -4,5 +4,7 @@ import type { SkillListRow } from "./SkillListRow";
 export interface SkillGroup {
   folderLabel: string;
   category: string;
+  /** The category's CSS colour, the same wherever the category shows. */
+  color: string;
   rows: SkillListRow[];
 }

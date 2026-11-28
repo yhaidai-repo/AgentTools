@@ -44,7 +44,7 @@ export async function SkillsTab({ vault, params, tabs }: { vault: string; params
       <AddSkills categories={categories.filter((choice) => choice !== NO_CATEGORY)} hasUserFolder={userSkillsRoot() !== null} />
       {shown.length === 0
         ? <p className="quiet-line">{rows.length === 0 ? "No skills in any skill folder." : "No skill matches."}</p>
-        : <SkillsTable groups={skillGroups(shown, folders)} palette={await loadAgentColors()} />}
+        : <SkillsTable groups={skillGroups(shown, folders, categories)} palette={await loadAgentColors()} />}
     </>
   );
 }

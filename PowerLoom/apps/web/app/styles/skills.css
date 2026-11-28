@@ -6,23 +6,92 @@
 .skill-files-table .col-tokens { width: 90px; }
 .skill-files-table .col-size { width: 90px; }
 
-/* The category tag beside a one-line description. */
-.skill-facts {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* A category is a band in its colour (--category, set per row): a bar on the left, a soft tint, the name, the count and
+   the folder. Its skills carry the same bar, so a group reads as one block down the table. */
+.skill-group-row th {
+  padding: 18px 20px 8px;
+  text-align: left;
+  font-weight: 400;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--category) 12%, transparent), transparent 60%);
+  border-left: 3px solid var(--category);
+  border-radius: 0;
 }
 
-.skill-facts .note-path {
-  flex: 1;
+.skill-group-row th > * + * {
+  margin-left: 10px;
+}
+
+.skill-group-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  text-transform: capitalize;
+}
+
+.skill-group-count {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.skill-row td:first-child {
+  border-left: 3px solid color-mix(in srgb, var(--category) 45%, transparent);
+  border-radius: 0;
+}
+
+.skills-table td.title {
   min-width: 0;
-  font-family: var(--font-sans);
+  white-space: normal;
+}
+
+.skill-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.skill-name:hover {
+  color: var(--accent);
+}
+
+/* Two lines of the description in a readable size and colour; the whole text is the hover title. */
+.skill-description {
+  display: -webkit-box;
+  max-width: 72ch;
+  margin: 3px 0 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.skill-description.missing {
+  font-style: italic;
+  color: var(--faint);
+}
+
+/* Loads: a used skill in full colour, an unused one dimmed. */
+.skills-table .col-loads {
+  color: var(--faint);
+}
+
+.skills-table .col-loads.loaded {
+  font-weight: 600;
+  color: var(--text);
 }
 
 .skill-last-load {
   display: block;
-  font-size: 11px;
-  color: var(--faint);
+  margin-top: 2px;
+  font: 11.5px var(--font-sans);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.skills-table .col-tokens {
+  color: var(--muted);
 }
 
 .add-skills {

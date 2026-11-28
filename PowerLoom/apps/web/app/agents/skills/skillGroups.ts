@@ -1,4 +1,5 @@
 import type { SkillFolder } from "@/models/SkillFolder";
+import { categoryColorOf } from "./categoryColors";
 import type { SkillGroup } from "./models/SkillGroup";
 import type { SkillListRow } from "./models/SkillListRow";
 import { NO_CATEGORY } from "./skillList";
@@ -15,13 +16,13 @@ export function matchingSkills(rows: SkillListRow[], search: string, category: s
   return rows.filter((row) => (category === "" || row.category === category) && `${row.name} ${row.description}`.toLowerCase().includes(sought));
 }
 
-// By folder, in the order runs search them, then by category.
-export function skillGroups(rows: SkillListRow[], folders: SkillFolder[]): SkillGroup[] {
-  return folders.flatMap((folder) => folderGroups(folder, rows.filter((row) => row.folder === folder.path)));
+// By folder, in the order runs search them, then by category; `categories` are all those in use, for the colours.
+export function skillGroups(rows: SkillListRow[], folders: SkillFolder[], categories: string[]): SkillGroup[] {
+  return folders.flatMap((folder) => folderGroups(folder, rows.filter((row) => row.folder === folder.path), categories));
 }
 
-function folderGroups(folder: SkillFolder, rows: SkillListRow[]): SkillGroup[] {
-  return categoriesOf(rows).map((category) => ({ folderLabel: folder.label, category, rows: rows.filter((row) => row.category === category) }));
+function folderGroups(folder: SkillFolder, rows: SkillListRow[], categories: string[]): SkillGroup[] {
+  return categoriesOf(rows).map((category) => ({ folderLabel: folder.label, category, color: categoryColorOf(categories, category), rows: rows.filter((row) => row.category === category) }));
 }
 
 function compareCategories(a: string, b: string): number {
