@@ -16,7 +16,7 @@ export function WorkHoursForm({ settings, timeZones }: { settings: WorkHours; ti
   const [result, action, isSaving] = useActionState<ActionResult | null, FormData>(saveWorkHoursAction, null);
 
   return (
-    <KeptForm action={action} clearOn={result} className="panel settings-card">
+    <KeptForm action={action} className="panel settings-card">
       <SettingsHead title="Work hours" description="When you work in this vault: your own stages of a task are planned inside these hours." />
       <div className="settings-body">
         <div className="field-grid">
