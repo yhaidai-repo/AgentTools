@@ -20,7 +20,7 @@ internal static class ForecastData
 
     public static ForecastItem Pbi(int id, params EstimateStage[] stages) => new(new ItemKey(id, null), null, false, null, Utc(1, 0).AddMinutes(id), stages, []);
 
-    public static ForecastInput Input(params ForecastItem[] items) => new(items, Uncalibrated, [], 1, new WorkHoursSettings(), null);
+    public static ForecastInput Input(params ForecastItem[] items) => new(items, Uncalibrated, [], 1, new WorkHoursSettings(), null, []);
 
     public static ForecastLock Lock(int pbi, string stage, string kind, DateTime startsAt, DateTime endsAt) => new(new PartKey(new ItemKey(pbi, null), stage, kind), startsAt, endsAt);
 

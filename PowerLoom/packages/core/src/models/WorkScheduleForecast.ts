@@ -9,5 +9,7 @@ export interface WorkScheduleForecast {
   diff: { addedSlots: WorkScheduleSlot[]; removedSlots: WorkScheduleSlot[]; changedItems: WorkScheduleItemChange[] };
   lanes: number;
   capacitySource: string;
+  /** Google's busy times and moved events: used, off (Calendar off or not allowed) or failed. */
+  google: string;
   saved: boolean;
 }

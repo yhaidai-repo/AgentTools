@@ -10,7 +10,7 @@ import { saveWorkScheduleAction } from "./saveWorkScheduleAction";
 const DATES = { pbiId: 7, taskId: null, implementationStart: "2026-12-01T09:00:00Z", result: "2026-12-02T09:00:00Z", boundImplementationStart: "2026-12-01T09:00:00Z", boundResult: "2026-12-03T09:00:00Z", late: true };
 const SLOT = { pbiId: 7, taskId: null, stage: "implement", kind: "agent", startsAt: DATES.implementationStart, endsAt: DATES.result, boundStartsAt: DATES.boundImplementationStart, boundEndsAt: DATES.boundResult, locked: false };
 const CHANGE = { pbiId: 7, taskId: null, saved: null, forecast: DATES };
-const FORECAST = { slots: [SLOT], items: [DATES], diff: { addedSlots: [SLOT], removedSlots: [], changedItems: [CHANGE] }, lanes: 2, capacitySource: "saved", saved: false };
+const FORECAST = { slots: [SLOT], items: [DATES], diff: { addedSlots: [SLOT], removedSlots: [], changedItems: [CHANGE] }, lanes: 2, capacitySource: "saved", google: "used", saved: false };
 const LOCK = { pbiId: 7, stage: "implement", kind: "user", startsAt: "2026-12-01T09:00:00Z", endsAt: "2026-12-01T10:00:00+02:00" };
 
 // A chat's call: no run, and a port that notes what it is sent.
@@ -51,7 +51,7 @@ describe("the work schedule actions", () => {
 
     const outcome = await runAction(forecastWorkScheduleAction, context, { vault: "work" });
 
-    assert.deepEqual(outcome, { ok: true, value: { saved: false, slotsAdded: 1, slotsRemoved: 0, changedItems: [CHANGE], items: [DATES], lanes: 2, capacitySource: "saved" } });
+    assert.deepEqual(outcome, { ok: true, value: { saved: false, slotsAdded: 1, slotsRemoved: 0, changedItems: [CHANGE], items: [DATES], lanes: 2, capacitySource: "saved", google: "used" } });
   });
 
   it("pass locks on, a task id left out as null", async () => {

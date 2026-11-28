@@ -23,7 +23,7 @@ interface SentRequest {
 const AUTO = { runConfig: { approval: "auto" } };
 const TOOLS = ["workSchedule_read", "workSchedule_forecast", "workSchedule_save"];
 const ESTIMATE = { human_hours: 3, stages: [{ stage: "implement", agent_hours: 1, user_hours: 0.5 }], basis: "two files and one test" };
-const FORECAST = { slots: [], items: [], diff: { addedSlots: [], removedSlots: [], changedItems: [] }, lanes: 1, capacitySource: "fallback", saved: false };
+const FORECAST = { slots: [], items: [], diff: { addedSlots: [], removedSlots: [], changedItems: [] }, lanes: 1, capacitySource: "fallback", google: "off", saved: false };
 const SKILL_FOLDER = fileURLToPath(new URL("../../../../skills", import.meta.url));
 
 function agentOf(agentId: string): AgentDefinition {

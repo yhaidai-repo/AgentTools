@@ -1,4 +1,5 @@
 using NodaTime;
+using PowerLoom.Features.GoogleCalendar.Models;
 using PowerLoom.Features.Pbis.Notes.Models;
 using PowerLoom.Features.Schedule.Models;
 
@@ -23,6 +24,7 @@ internal sealed class PlacementPass
         _user = new UserCalendar(new WorkingTime(input.WorkHours));
         _locks = input.Locks.ToLookup(slot => slot.Part, TimeOf);
         BlockLocks();
+        BlockUserBusy(input.UserBusy);
     }
 
     private Instant Horizon => _now + DurationFactors.Horizon;
@@ -49,6 +51,12 @@ internal sealed class PlacementPass
 
         foreach (var time in part)
             block(time);
+    }
+
+    private void BlockUserBusy(IReadOnlyList<BusyTime> times)
+    {
+        foreach (var time in times)
+            _user.Block(new Interval(Instant.FromDateTimeOffset(time.Start), Instant.FromDateTimeOffset(time.End)));
     }
 
     private bool TryPlaceItem(ForecastItem item)

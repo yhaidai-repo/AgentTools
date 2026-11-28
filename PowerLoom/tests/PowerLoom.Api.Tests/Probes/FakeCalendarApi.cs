@@ -5,7 +5,7 @@ using PowerLoom.Infrastructure.Google;
 namespace PowerLoom.Api.Tests.Probes;
 
 // Google Calendar in memory: `Calendars` holds each calendar's events, `Busy` the primary calendar's busy times; a set
-// `Refusal` makes every call fail. `Calls` names what was asked.
+// `Refusal` makes every call fail, or only `RefusedCall`'s when that is set. `Calls` names what was asked.
 public sealed class FakeCalendarApi : ICalendarApi
 {
     private int _made;
@@ -17,6 +17,8 @@ public sealed class FakeCalendarApi : ICalendarApi
     public List<string> Calls { get; } = [];
 
     public string? Refusal { get; set; }
+
+    public string? RefusedCall { get; set; }
 
     public Task<string> EnsureCalendarAsync(CalendarAccount account, string calendarId, CancellationToken cancellation)
     {
@@ -36,7 +38,10 @@ public sealed class FakeCalendarApi : ICalendarApi
     {
         Record("list");
 
-        return Task.FromResult<IReadOnlyList<CalendarEvent>>(Calendars[calendarId].Where(item => from is null || item.End is null || item.End > from).ToList());
+        if (!Calendars.TryGetValue(calendarId, out var events))
+            throw new GoogleRequestException(404, "Google answered 404: Not Found");
+
+        return Task.FromResult<IReadOnlyList<CalendarEvent>>(events.Where(item => from is null || item.End is null || item.End > from).ToList());
     }
 
     public Task<CalendarEvent> InsertEventAsync(CalendarAccount account, string calendarId, CalendarEventDraft draft, CancellationToken cancellation)
@@ -82,7 +87,7 @@ public sealed class FakeCalendarApi : ICalendarApi
     {
         Calls.Add(call);
 
-        if (Refusal is not null)
+        if (Refusal is not null && (RefusedCall ?? call) == call)
             throw new GoogleRequestException(403, Refusal);
     }
 }

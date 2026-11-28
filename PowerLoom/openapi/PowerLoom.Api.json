@@ -14560,6 +14560,7 @@
           "diff",
           "lanes",
           "capacitySource",
+          "google",
           "saved"
         ],
         "type": "object",
@@ -14584,6 +14585,9 @@
             "format": "int32"
           },
           "capacitySource": {
+            "type": "string"
+          },
+          "google": {
             "type": "string"
           },
           "saved": {

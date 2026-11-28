@@ -1,3 +1,5 @@
+using PowerLoom.Features.Schedule.CalendarSync;
+
 namespace PowerLoom.Features.Schedule;
 
 public static class ScheduleFeature
@@ -7,6 +9,11 @@ public static class ScheduleFeature
         services.AddScoped<ScheduleInputReader>();
         services.AddScoped<CapacityReader>();
         services.AddScoped<ScheduleStore>();
+        services.AddScoped<ScheduleTitles>();
+        services.AddScoped<ScheduleCalendarReader>();
+        services.AddScoped<ScheduleCalendarWriter>();
+        services.AddSingleton<CalendarWriteTurns>();
+        services.AddOptions<ScheduleCalendarOptions>().BindConfiguration(ScheduleCalendarOptions.Section);
         services.AddScoped<ScheduleService>();
         services.AddScoped<ScheduleProposals>();
         services.AddScoped<ScheduleProposalAnswers>();
