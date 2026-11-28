@@ -19,8 +19,8 @@ Each mail is handled once and does two separate things:
    the same guard as every other run, and a mail's task is new and has no PBI, so no other execution holds it.
 
 ## What a run does
-- The schedule, the switch and the cap per mailbox and run are the vault's import settings (Configuration → Sync → Mail sync; the same ones as the
-  meetings import). **Import now** on the Backlog also reads the mailboxes. The mail sync runs on **its own sequential queue** (`mail`),
+- The schedule, the switch and the cap per mailbox and run are the vault's import settings (Configuration → Sync → Mail sync).
+  **Import now** on the Backlog also reads the mailboxes. The mail sync runs on **its own sequential queue** (`mail`),
   not in the shared vault slots, so a slow mailbox holds up only other mail syncs.
 - **Cursors.** Each mailbox keeps the provider's own cursor, so nothing is skipped after downtime:
   - Gmail: the `historyId`. If Gmail no longer keeps that history (about a week), the mail since the last run is listed by date, `max`
@@ -154,7 +154,7 @@ never reach the browser) and keeps the refresh token. A sign-in works once and e
 when they expire; Microsoft's rotated refresh tokens are saved.
 
 ## Moving from the Outlook exporter
-`tools/outlook-export`, the `outlook` import source and its folder (`import-inbox/outlook`) are gone. Unregister the exporter's
+`tools/outlook-export` and the `outlook` import source are gone. Unregister the exporter's
 scheduled task (`Register-PowerLoomMailTask.ps1 -Unregister`, from an older checkout), connect the same mailbox here (its link job
 subjects default to the exporter's two), and add a New mail flow for any subject a flow should start on. Old `pbi_import` rows stay
-as history. The import inbox folder remains for the meetings import (`tools/audio-capture`).
+as history. PowerLoom reads no import inbox folder any more (the meetings import from `tools/audio-capture` was removed 2026-11-28).

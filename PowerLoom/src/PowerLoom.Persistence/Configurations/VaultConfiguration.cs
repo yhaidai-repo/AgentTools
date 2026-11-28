@@ -19,7 +19,6 @@ public partial class VaultConfiguration : IEntityTypeConfiguration<Vault>
         entity.Property(e => e.Features)
             .HasColumnType("jsonb")
             .HasColumnName("features");
-        entity.Property(e => e.ImportFolder).HasColumnName("import_folder");
         entity.Property(e => e.RemovedAt).HasColumnName("removed_at");
 
         OnConfigurePartial(entity);

@@ -3,7 +3,6 @@ export interface CleanupSettings {
   dryRun: boolean;
   closedPbiDays: number;
   trashDays: number;
-  failedImportDays: number;
   runEventDays: number;
   failedRunEventDays: number;
   browserArtefactDays: number;

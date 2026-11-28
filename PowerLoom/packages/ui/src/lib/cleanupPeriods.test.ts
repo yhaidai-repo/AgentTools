@@ -5,7 +5,7 @@ import type { CleanupPeriods } from "../models/CleanupPeriods";
 import { CLEANUP_AREAS } from "./cleanupAreas";
 import { CLEANUP_PRESETS, keepChoices, logKeepChoices, presetOf, withPeriod } from "./cleanupPeriods";
 
-const BALANCED: CleanupPeriods = { closedPbiDays: 30, trashDays: 90, failedImportDays: 30, runEventDays: 90, failedRunEventDays: 180, browserArtefactDays: 14, failedRunBrowserArtefactDays: 60, sqlSnapshotDays: 30, sqlAutoBackupDays: 30, receivedReportDays: 90 };
+const BALANCED: CleanupPeriods = { closedPbiDays: 30, trashDays: 90, runEventDays: 90, failedRunEventDays: 180, browserArtefactDays: 14, failedRunBrowserArtefactDays: 60, sqlSnapshotDays: 30, sqlAutoBackupDays: 30, receivedReportDays: 90 };
 
 const PERIODS = CLEANUP_AREAS.flatMap((area) => area.periods);
 

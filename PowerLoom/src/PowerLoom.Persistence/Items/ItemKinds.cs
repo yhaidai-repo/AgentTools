@@ -35,7 +35,7 @@ public static class ItemKinds
 
     public const string VaultReview = "vault-review";
 
-    // A recorded meeting to turn into notes and tasks (tools/audio-capture; design 2026-10-14).
+    // A recorded meeting to turn into notes and tasks (design 2026-10-14). Not imported since 2026-11-28; the stored ones stay.
     public const string Meeting = "meeting";
 
     // An Autotest task: prove a PBI's acceptance criteria end to end (design 2026-10-20).

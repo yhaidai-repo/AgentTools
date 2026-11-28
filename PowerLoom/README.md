@@ -497,8 +497,8 @@ Connected mailboxes (Gmail, Microsoft 365 / Outlook, IMAP; read only; per vault)
 default every 5 min, or **Import now** on the Backlog; `src/PowerLoom.MailIntegration`). Each mail is handled once: ADO work item
 links in it sync those PBIs and raise New PBI, and each New mail flow whose sender/subject filter matches gets an event and runs on a
 new task with the mail attached (the link job only for the mailbox's link job subjects). Each mailbox keeps the provider's own cursor; its first run marks the mail already there as seen. Setting up the Google and Entra
-OAuth apps, the redirect URI (`Mail__PublicBaseUrl`) and the filter: `docs/mail-sync.md`. The import inbox folder
-(`IMPORT_INBOX_PATH`, default `./import-inbox`) is only the meetings import's now (`tools/audio-capture`).
+OAuth apps, the redirect URI (`Mail__PublicBaseUrl`) and the filter: `docs/mail-sync.md`. PowerLoom reads no import inbox folder; the
+meetings import from `tools/audio-capture` was removed 2026-11-28.
 
 ## Local development
 ```bash

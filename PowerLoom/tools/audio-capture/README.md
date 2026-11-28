@@ -1,7 +1,10 @@
 # Audio capture
 
-Records a meeting on this PC (your microphone and what you hear) and transcribes it locally, then hands the transcript to
-PowerLoom's `meetings` import source as a JSON file. Design and measurements: `powerloom-audio-capture` in the personal
+> **Out of support since 2026-11-28.** PowerLoom no longer imports its meetings: nothing reads `import-inbox`. The recorder and
+> the transcripts still work locally, but the files it writes there go nowhere.
+
+Records a meeting on this PC (your microphone and what you hear) and transcribes it locally, then writes the transcript as a JSON
+file into an inbox folder (it was PowerLoom's `meetings` import source). Design and measurements: `powerloom-audio-capture` in the personal
 docs vault.
 
 - **Local only.** Audio stays in the tool's home, `recordings\<stamp>-<slug>\` (`mic.wav`, `system.wav`, `meeting.json`,

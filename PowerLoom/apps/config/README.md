@@ -25,7 +25,7 @@ Management's agent Config page (one agent's own settings) stays in Management.
 | `POWERLOOM_URL` | – (required for writes) | the settings endpoints and the sign-in flows, through `@powerloom/client` |
 | `WEB_URL` | `http://127.0.0.1:3100` | the header's Management ↗ link and the link to the Agents page |
 | `FLOW_URL` | `http://127.0.0.1:3120` | the header's Flow ↗ link |
-| `VAULT_PATH`, `IMPORT_INBOX_PATH`, `REPOS_ROOT`, `CONTINUE_FOLDER`, `VAULTS_DIR`, `SANDBOX_IMAGES` | – | texts the Settings page shows and the folders the Vaults dialog offers (`/vaults` is mounted read-only) |
+| `VAULT_PATH`, `REPOS_ROOT`, `CONTINUE_FOLDER`, `VAULTS_DIR`, `SANDBOX_IMAGES` | – | texts the Settings page shows and the folders the Vaults dialog offers (`/vaults` is mounted read-only) |
 
 The vault is the cookie `powerloom_vault`, shared by the three apps on 127.0.0.1 (cookies ignore ports); Management and Flow have
 the vault switch; Configuration shows that vault and adds and removes vaults. Management links here with `CONFIG_URL` (default

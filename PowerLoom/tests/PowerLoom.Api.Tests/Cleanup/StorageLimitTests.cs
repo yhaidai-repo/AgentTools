@@ -38,7 +38,6 @@ public sealed class StorageLimitTests(PowerLoomHost host) : IAsyncLifetime
     private static readonly string[] MeasuredStores =
     [
         ClosedPbiFoldersCleaner.StoreName,
-        FailedImportsCleaner.StoreName,
         TrashCleaner.StoreName,
         ReceivedProblemReportsCleaner.StoreName,
         RunEventsCleaner.StoreName,
@@ -105,7 +104,6 @@ public sealed class StorageLimitTests(PowerLoomHost host) : IAsyncLifetime
         Assert.All(after.Areas.Where(area => area.Store != SqlBackupsCleaner.StoreName), area => Assert.Null(area.Note));
         Assert.Contains("sandbox service", after.Areas.Single(area => area.Store == SqlBackupsCleaner.StoreName).Note);
         Assert.Equal(500, Growth(before, after, TrashCleaner.StoreName));
-        Assert.Equal(150, Growth(before, after, FailedImportsCleaner.StoreName));
         Assert.Equal(700, Growth(before, after, ClosedPbiFoldersCleaner.StoreName));
         Assert.Equal(400, Growth(before, after, SqlSnapshotsCleaner.StoreName));
         Assert.Equal(await RunEventBytesAsync(successRun), Growth(before, after, RunEventsCleaner.StoreName));
@@ -242,7 +240,7 @@ public sealed class StorageLimitTests(PowerLoomHost host) : IAsyncLifetime
     {
         return host.Host.Scenario(scenario =>
         {
-            scenario.Put.Json(new SaveCleanupSettingsRequest(true, 30, 90, 30, 90, 14, 60, 30, 30, 180, limitMb)).ToUrl(CleanupUrl);
+            scenario.Put.Json(new SaveCleanupSettingsRequest(true, 30, 90, 90, 14, 60, 30, 30, 180, limitMb)).ToUrl(CleanupUrl);
             scenario.StatusCodeShouldBe(expected);
         });
     }
@@ -292,7 +290,7 @@ public sealed class StorageLimitTests(PowerLoomHost host) : IAsyncLifetime
         return await source.EntriesAsync(CancellationToken.None);
     }
 
-    // 500 bytes of trash, a 150 byte failed import, 700 bytes of backlog and a 400 byte snapshot export.
+    // 500 bytes of trash, 700 bytes of backlog and a 400 byte snapshot export.
     private void SeedFiles()
     {
         var backlogFolder = BacklogPath($"pbi/PBI-{StoragePbi}-storage");
@@ -301,7 +299,6 @@ public sealed class StorageLimitTests(PowerLoomHost host) : IAsyncLifetime
         _folders.AddRange([backlogFolder, snapshotFolder]);
         WriteFile(Path.Combine(host.VaultRoot, ".trash", "storage", "old.md"), 300);
         WriteFile(BacklogPath(".trash/storage/gone.md"), 200);
-        WriteFile(Path.Combine(host.ImportRoot, "failed", "storage.json"), 150);
         WriteFile(Path.Combine(backlogFolder, "notes.md"), 700);
         WriteFile(Path.Combine(snapshotFolder, "20260101T000000Z", "snapshot.json"), 400);
     }

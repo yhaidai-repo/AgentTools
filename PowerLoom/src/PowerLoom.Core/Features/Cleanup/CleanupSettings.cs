@@ -12,9 +12,6 @@ public sealed class CleanupSettings
     // Files the vault review and this job moved into a `.trash/` folder.
     public int TrashDays { get; set; } = 90;
 
-    // Unusable import files set aside in a `failed/` folder.
-    public int FailedImportDays { get; set; } = 30;
-
     // The per-tool trace of a successful run (`agent_usage.run_event`); tokens and cost stay.
     public int RunEventDays { get; set; } = 90;
 

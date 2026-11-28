@@ -38,7 +38,6 @@ public sealed class CleanupJobTests(PowerLoomHost host)
         var devHub = host.Host.Services.GetRequiredService<FakeBrowserArtefacts>();
         var (oldRun, failedRun) = await SeedAsync();
         var trashed = TrashFile("cleanup/old.md", LongAgo);
-        var failedImport = FailedImportFile("stale.json", LongAgo);
 
         devHub.Owners.Add(new OwnerArtefacts($"powerloom-run-{oldRun}", 5000, LongAgo));
         devHub.Owners.Add(new OwnerArtefacts($"powerloom-run-{failedRun}", 7000, LongAgo));
@@ -53,13 +52,11 @@ public sealed class CleanupJobTests(PowerLoomHost host)
         Assert.True(dryRun.LastReport.DryRun);
         Assert.Equal(3, stores[ClosedPbiFoldersCleaner.StoreName].Items);
         Assert.Equal(1, stores[TrashCleaner.StoreName].Items);
-        Assert.Equal(2, stores[FailedImportsCleaner.StoreName].Items);
         Assert.Equal(1, stores[RunEventsCleaner.StoreName].Items);
         Assert.Equal(1, stores[BrowserArtefactsCleaner.StoreName].Items);
         Assert.True(stores[ClosedPbiFoldersCleaner.StoreName].Bytes > 0);
         Assert.True(Directory.Exists(BacklogPath(ClosedFolder)));
         Assert.True(File.Exists(trashed));
-        Assert.True(File.Exists(failedImport));
         Assert.Equal([($"powerloom-run-{oldRun}", true)], devHub.Deletes);
         Assert.Equal(2, await RunEventRowsAsync(oldRun));
         Assert.Contains(await LogRowsAsync(), row => row.Resource == ClosedPbiFoldersCleaner.StoreName && row.Target == ClosedFolder && row.Outcome == CleanupLog.Planned && row.Request == "dry-run");
@@ -80,7 +77,6 @@ public sealed class CleanupJobTests(PowerLoomHost host)
         Assert.True(Directory.Exists(BacklogPath(OpenFolder)), "an open PBI keeps its folder");
         Assert.Equal("Keep me.", notes);
         Assert.False(File.Exists(trashed));
-        Assert.False(File.Exists(failedImport));
         Assert.Equal(0, await RunEventRowsAsync(oldRun));
         Assert.Equal(1, await UsageRowsAsync(oldRun));
         Assert.Equal([($"powerloom-run-{oldRun}", false)], devHub.Deletes);
@@ -147,12 +143,12 @@ public sealed class CleanupJobTests(PowerLoomHost host)
     {
         await host.Host.Scenario(scenario =>
         {
-            scenario.Put.Json(new SaveCleanupSettingsRequest(true, -1, 90, 30, 90, 14, 60, 30, 30, 180)).ToUrl($"/api/vaults/{PowerLoomHost.Vault}/cleanup");
+            scenario.Put.Json(new SaveCleanupSettingsRequest(true, -1, 90, 90, 14, 60, 30, 30, 180)).ToUrl($"/api/vaults/{PowerLoomHost.Vault}/cleanup");
             scenario.StatusCodeShouldBe(System.Net.HttpStatusCode.BadRequest);
         });
         await host.Host.Scenario(scenario =>
         {
-            scenario.Put.Json(new SaveCleanupSettingsRequest(true, 30, 90, 30, 90, 14, 7, 30, 30, 180)).ToUrl($"/api/vaults/{PowerLoomHost.Vault}/cleanup");
+            scenario.Put.Json(new SaveCleanupSettingsRequest(true, 30, 90, 90, 14, 7, 30, 30, 180)).ToUrl($"/api/vaults/{PowerLoomHost.Vault}/cleanup");
             scenario.StatusCodeShouldBe(System.Net.HttpStatusCode.BadRequest);
         });
     }
@@ -227,20 +223,6 @@ public sealed class CleanupJobTests(PowerLoomHost host)
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, "gone");
         File.SetLastWriteTimeUtc(path, modifiedAt);
-
-        return path;
-    }
-
-    private string FailedImportFile(string name, DateTime modifiedAt)
-    {
-        var folder = Path.Combine(host.ImportRoot, "failed");
-        var path = Path.Combine(folder, name);
-
-        Directory.CreateDirectory(folder);
-        File.WriteAllText(path, "{}");
-        File.WriteAllText($"{path}.reason.txt", "bad");
-        File.SetLastWriteTimeUtc(path, modifiedAt);
-        File.SetLastWriteTimeUtc($"{path}.reason.txt", modifiedAt);
 
         return path;
     }

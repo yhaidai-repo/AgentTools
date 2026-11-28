@@ -144,7 +144,6 @@ services:
       DATABASE_URL: *db-url
       VAULT_PATH: ${VAULT_PATH}
       BACKLOG_MOUNT: /vault  # read-only here: "Continue with Claude" waits for the handoff note
-      IMPORT_INBOX_PATH: ${IMPORT_INBOX_PATH:-./import-inbox}  # shown in Settings; only PowerLoom reads the folder
       SKILL_FOLDERS: /app/PowerLoom/skills:/skills:/app/DevHub/skills  # same as agent-runner, to list the skills an agent may use
       FLOW_URL: ${FLOW_URL-http://127.0.0.1:${FLOW_PORT:-3120}}  # the Flow app as the browser sees it: the header link and the flow tag on a task
       CONFIG_URL: ${CONFIG_URL-http://127.0.0.1:${CONFIG_PORT:-3130}}  # the Configuration app as the browser sees it: the header link and the redirect of the old /settings
@@ -222,7 +221,6 @@ services:
       POWERLOOM_URL: http://powerloom:8080  # every settings change goes through PowerLoom, as the web does
       POWERLOOM_SERVICE_TOKEN: ${POWERLOOM_SERVICE_TOKEN:?set in .env}  # the API refuses writes without it (Authorization: Bearer)
       VAULT_PATH: ${VAULT_PATH}  # shown on the Settings page
-      IMPORT_INBOX_PATH: ${IMPORT_INBOX_PATH:-./import-inbox}  # shown in Settings; only PowerLoom reads the folder
       VAULTS_DIR: /vaults  # Settings adds vaults from here
       CONTINUE_FOLDER: ${VAULTS_ROOT:?set in .env}  # the vaults root as the PC sees it, shown in the Vaults dialog
       REPOS_ROOT: ${REPOS_ROOT:-}
@@ -498,7 +496,6 @@ services:
       Vaults__TemplateHome: /app/templates/vault  # root files of a new vault (Settings → Add vault)
       Vaults__Exclude: ${VAULTS_EXCLUDE:-powerloom-backlog}
       Backlog__Root: /vault  # PowerLoom's backlog vault: the chat notes are written here
-      Import__InboxRoot: /import-inbox  # the meetings import's files (tools/audio-capture)
       Mail__PublicBaseUrl: ${MAIL_PUBLIC_BASE_URL:-}  # where the browser reaches this API; the OAuth redirect URI of the Gmail and Microsoft 365 sign-in is this + /api/mail/oauth/callback (docs/mail-sync.md)
       ProblemReports__Address: ${PROBLEM_REPORT_ADDRESS:-}  # problem reports go only here; always a trusted mail address
       ProblemReports__MaxReceivedPerSenderPerDay: ${PROBLEM_REPORT_MAX_PER_SENDER_PER_DAY:-20}  # received reports taken from one sender per UTC day
@@ -541,8 +538,6 @@ services:
     volumes:
       - ${VAULTS_ROOT:?set in .env}:/vaults  # read-write: trash, records and notes are written here
       - ${VAULT_PATH:?set in .env}:/vault  # PowerLoom's backlog vault: chat notes
-      # Meeting files from tools outside Docker (tools/audio-capture); read files are deleted.
-      - ${IMPORT_INBOX_PATH:-./import-inbox}:/import-inbox
       - ../VaultCapture:/app/VaultCapture:ro
       - ./templates/vault:/app/templates/vault:ro
       - ${REPOS_ROOT:?set in .env}:/repos:ro

@@ -98,7 +98,6 @@ export const config = pgTable("config", {
 export const vault = pgTable("vault", {
   name: text("name").primaryKey(),
   features: jsonb("features").$type<VaultFeatures>().notNull(),
-  importFolder: text("import_folder"), // folder inside the import inbox, set when mail sync is enabled
   removedAt: ts("removed_at"), // removed in Settings: PowerLoom forgets the vault, its rows keep their history
   createdAt: createdAt(),
 });

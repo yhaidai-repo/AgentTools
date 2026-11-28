@@ -9,7 +9,7 @@ using PowerLoom.MailIntegration.Settings;
 namespace PowerLoom.MailIntegration.Features.Sync;
 
 // The mail sync of a vault (plan AD): every enabled, connected mailbox once, then the bookkeeping. The schedule, the switch and the cap per
-// mailbox and run are the vault's import settings, as for the meetings import. One mailbox failing (signed out, unreachable) does not
+// mailbox and run are the vault's import settings. One mailbox failing (signed out, unreachable) does not
 // stop the others; its error is kept in its state for the page. Each mailbox's state is its own value, saved right after its run. The
 // vault-wide steps that follow the link job run once at the end, if any mail ran it.
 public sealed class MailSync(MailSettingsStore settings, MailStateStore states, ImportSettingsStore imports, MailTriggerFlows triggerFlows, MailboxSync mailboxSync, MailLedger ledger, IMailLinkJob linkJob, IOptions<MailOptions> options, TimeProvider time, ILogger<MailSync> logger)

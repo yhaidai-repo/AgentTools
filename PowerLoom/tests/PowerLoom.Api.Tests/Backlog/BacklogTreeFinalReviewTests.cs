@@ -8,8 +8,6 @@ using PowerLoom.Features.Cleanup;
 using PowerLoom.Features.Cleanup.Cleaners;
 using PowerLoom.Features.Cleanup.Models;
 using PowerLoom.Features.Pbis.Delete;
-using PowerLoom.Features.Meetings.Import;
-using PowerLoom.Features.Meetings.Models;
 using PowerLoom.Features.Pbis.Notes;
 using PowerLoom.Features.Pbis.UserNotes;
 using PowerLoom.Features.Pbis.UserNotes.Models;
@@ -299,19 +297,14 @@ public sealed class BacklogTreeFinalReviewTests(PowerLoomHost host)
     }
 
     [Fact]
-    public async Task A_meeting_is_not_imported_into_a_work_vault_whose_folder_is_missing_and_the_folder_is_not_created()
+    public async Task A_write_into_a_work_vault_whose_folder_is_missing_fails_and_the_folder_is_not_created()
     {
         var vault = $"no-folder-{Guid.NewGuid():N}"[..20];
         using var scope = host.Host.Services.CreateScope();
         var files = scope.ServiceProvider.GetRequiredService<VaultFiles>();
-        var meeting = new MeetingImport("audio-capture", "2026-11-12-0900", "Standup", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, 60, null, null, "[00:00:01] Me: hi", 1, ["Me"]);
 
-        var outcome = await scope.ServiceProvider.GetRequiredService<MeetingTaskCreation>().CreateAsync(vault, meeting, CancellationToken.None);
+        await Assert.ThrowsAsync<VaultNotMountedException>(() => files.WriteTextAsync(vault, "notes/x.md", "t", CancellationToken.None));
 
-        Assert.Null(outcome.TaskId);
-        Assert.Contains("may not be mounted", outcome.Message);
-        Assert.False(files.FolderExists(vault));
-        await Assert.ThrowsAsync<VaultNotMountedException>(() => files.WriteTextAsync(vault, "meetings/x.md", "t", CancellationToken.None));
         Assert.False(files.FolderExists(vault));
     }
 

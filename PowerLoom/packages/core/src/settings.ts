@@ -65,7 +65,6 @@ const DEFAULT_CLEANUP_SETTINGS: CleanupSettings = {
   dryRun: true,
   closedPbiDays: 30,
   trashDays: 90,
-  failedImportDays: 30,
   runEventDays: 90,
   failedRunEventDays: 180,
   browserArtefactDays: 14,

@@ -2754,10 +2754,6 @@ namespace PowerLoom.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("features");
 
-                    b.Property<string>("ImportFolder")
-                        .HasColumnType("text")
-                        .HasColumnName("import_folder");
-
                     b.Property<DateTime?>("RemovedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("removed_at");

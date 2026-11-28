@@ -9505,10 +9505,6 @@
             "type": "integer",
             "format": "int32"
           },
-          "failedImportDays": {
-            "type": "integer",
-            "format": "int32"
-          },
           "runEventDays": {
             "type": "integer",
             "format": "int32"
@@ -13849,7 +13845,6 @@
           "dryRun",
           "closedPbiDays",
           "trashDays",
-          "failedImportDays",
           "runEventDays",
           "browserArtefactDays",
           "failedRunBrowserArtefactDays",
@@ -13867,10 +13862,6 @@
             "format": "int32"
           },
           "trashDays": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "failedImportDays": {
             "type": "integer",
             "format": "int32"
           },
@@ -14667,19 +14658,12 @@
       },
       "SavedSourceSettings": {
         "required": [
-          "enabled",
-          "importFolder"
+          "enabled"
         ],
         "type": "object",
         "properties": {
           "enabled": {
             "type": "boolean"
-          },
-          "importFolder": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },
@@ -15099,8 +15083,7 @@
         "required": [
           "enabled",
           "cron",
-          "maxItemsPerRun",
-          "importFolder"
+          "maxItemsPerRun"
         ],
         "type": "object",
         "properties": {
@@ -15113,12 +15096,6 @@
           "maxItemsPerRun": {
             "type": "integer",
             "format": "int32"
-          },
-          "importFolder": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },
