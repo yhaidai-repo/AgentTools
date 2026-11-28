@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Pager } from "@/components/Pager";
 import { getDb } from "@/lib/db";
 import { REGISTERS, factRows, registerRows, wwwRows, type RegisterKey } from "@/lib/registerRows";
-import { readVaultRegisters } from "@/lib/vaultRegisters";
+import { projectFolders, readVaultRegisters } from "@/lib/vaultRegisters";
 import { vaultUrl } from "@/lib/vaultUrl";
 import type { RegisterRow } from "@/models/RegisterRow";
 import { ScheduleTable } from "../tasks/ScheduleTable";
@@ -22,6 +22,7 @@ type MaintenanceParams = { register?: string; show?: string; page?: string; size
 // open records first, and the trash.
 export async function MaintenanceTab({ root, vault, params, tabs }: { root: string; vault: string; params: MaintenanceParams; tabs: ReactNode }) {
   const registers = await readVaultRegisters(root);
+  const projects = await projectFolders(root);
   const trash = await listTrash(root);
   const schedules = await listVaultTaskSchedules(getDb(), vault);
   const register = REGISTERS.find((choice) => choice.key === params.register)?.key ?? "www";
@@ -41,7 +42,7 @@ export async function MaintenanceTab({ root, vault, params, tabs }: { root: stri
       <VaultReviewRuns vault={vault} />
       <p className="hint">PowerLoom schedules the vault review when the vault is added; its cron is edited on the Tasks page. The drafts job (every 10 min) lists the vault's drafts and ends the merge tasks whose draft is gone; it makes no task.</p>
       <RegisterFilters register={register} onlyOpen={onlyOpen} rowsByRegister={rowsByRegister} />
-      <RegisterTable vault={vault} rows={rows.slice((page - 1) * size, page * size)} onlyOpen={onlyOpen} />
+      <RegisterTable vault={vault} rows={rows.slice((page - 1) * size, page * size)} onlyOpen={onlyOpen} projects={projects} />
       {rows.length > size && <Pager page={page} size={size} sizes={PAGE_SIZES} pages={pages} total={rows.length} noun="records" hrefOf={(change) => vaultUrl({ tab: "maintenance", register, show: onlyOpen ? "open" : "all", page: change.page, size: change.size ?? size })} />}
       <Trash entries={trash} />
     </>

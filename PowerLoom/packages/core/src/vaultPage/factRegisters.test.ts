@@ -104,7 +104,7 @@ describe("factRows", () => {
 
     assert.deepEqual(row("FACT-001").facts, ["re-check after 2026-11-30", "checked in: OrderArchiver.Run"]);
     assert.deepEqual([row("FACT-002").needsAttention, row("FACT-002").facts.at(-1)], [true, "stale because: the export now writes UTF-16."]);
-    assert.deepEqual([row("FACT-001").needsAttention, row("FACT-003").isOpen, row("FACT-001").key], [false, false, "pos-FACT-001"]);
+    assert.deepEqual([row("FACT-001").needsAttention, row("FACT-003").isOpen, /^pos-FACT-001-\d+$/.test(row("FACT-001").key)], [false, false, true]);
   });
 });
 
