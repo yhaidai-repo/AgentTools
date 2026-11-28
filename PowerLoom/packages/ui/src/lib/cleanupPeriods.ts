@@ -23,9 +23,9 @@ const KEEP_CHOICES: NumberChoice[] = [
 
 // "Balanced" is PowerLoom's defaults.
 export const CLEANUP_PRESETS: CleanupPreset[] = [
-  { id: "keep-more", label: "Keep more", periods: { closedPbiDays: 90, trashDays: 180, runEventDays: 180, failedRunEventDays: 365, browserArtefactDays: 30, failedRunBrowserArtefactDays: 90, sqlSnapshotDays: 90, sqlAutoBackupDays: 90, receivedReportDays: 180 } },
-  { id: "balanced", label: "Balanced", periods: { closedPbiDays: 30, trashDays: 90, runEventDays: 90, failedRunEventDays: 180, browserArtefactDays: 14, failedRunBrowserArtefactDays: 60, sqlSnapshotDays: 30, sqlAutoBackupDays: 30, receivedReportDays: 90 } },
-  { id: "keep-less", label: "Keep less", periods: { closedPbiDays: 14, trashDays: 30, runEventDays: 30, failedRunEventDays: 60, browserArtefactDays: 7, failedRunBrowserArtefactDays: 30, sqlSnapshotDays: 14, sqlAutoBackupDays: 14, receivedReportDays: 30 } },
+  { id: "keep-more", label: "Keep more", periods: { closedPbiDays: 90, trashDays: 180, runEventDays: 180, failedRunEventDays: 365, browserArtefactDays: 30, failedRunBrowserArtefactDays: 90, sqlSnapshotDays: 90, sqlAutoBackupDays: 90 } },
+  { id: "balanced", label: "Balanced", periods: { closedPbiDays: 30, trashDays: 90, runEventDays: 90, failedRunEventDays: 180, browserArtefactDays: 14, failedRunBrowserArtefactDays: 60, sqlSnapshotDays: 30, sqlAutoBackupDays: 30 } },
+  { id: "keep-less", label: "Keep less", periods: { closedPbiDays: 14, trashDays: 30, runEventDays: 30, failedRunEventDays: 60, browserArtefactDays: 7, failedRunBrowserArtefactDays: 30, sqlSnapshotDays: 14, sqlAutoBackupDays: 14 } },
 ];
 
 // The options of a period's select: the listed ones and any other saved or chosen value, without those PowerLoom would

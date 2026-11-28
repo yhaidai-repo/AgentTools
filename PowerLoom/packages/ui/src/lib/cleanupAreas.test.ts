@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { CLEANUP_AREAS, areaLabelOf, areaSizeOf, shareText } from "./cleanupAreas";
 
 // Every store PowerLoom measures; `unattributed-run-events` is no vault's storage.
-const MEASURED_STORES = ["closed-pbis", "trash", "run-events", "failed-run-events", "tool-call-log", "outside-reads-log", "failure-reports", "run-tool-calls", "browser-artefacts", "sql-snapshots", "sql-backups", "received-problem-reports"];
+const MEASURED_STORES = ["closed-pbis", "trash", "run-events", "failed-run-events", "tool-call-log", "outside-reads-log", "failure-reports", "run-tool-calls", "browser-artefacts", "sql-snapshots", "sql-backups"];
 
 const traces = CLEANUP_AREAS.find((area) => area.id === "run-traces")!;
 
@@ -15,7 +15,7 @@ describe("CLEANUP_AREAS", () => {
   it("offers every keep period on exactly one row", () => {
     assert.deepEqual(
       CLEANUP_AREAS.flatMap((area) => area.periods.map((period) => period.field)),
-      ["closedPbiDays", "trashDays", "runEventDays", "failedRunEventDays", "browserArtefactDays", "failedRunBrowserArtefactDays", "sqlSnapshotDays", "sqlAutoBackupDays", "receivedReportDays"],
+      ["closedPbiDays", "trashDays", "runEventDays", "failedRunEventDays", "browserArtefactDays", "failedRunBrowserArtefactDays", "sqlSnapshotDays", "sqlAutoBackupDays"],
     );
   });
 

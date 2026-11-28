@@ -402,11 +402,6 @@ a.button.secondary {
   border: 1px solid var(--border-hi);
 }
 
-/* A group that only switches its fields off: no box of its own. */
-fieldset.form-part {
-  display: contents;
-}
-
 fieldset.field-group {
   display: grid;
   gap: 8px;

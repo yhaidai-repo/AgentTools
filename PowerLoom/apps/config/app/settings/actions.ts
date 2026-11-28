@@ -75,7 +75,6 @@ export async function saveCleanupSettingsAction(_previous: ActionResult | null, 
       failedRunBrowserArtefactDays: Number(field(form, "failedRunBrowserArtefactDays")),
       sqlSnapshotDays: Number(field(form, "sqlSnapshotDays")),
       sqlAutoBackupDays: Number(field(form, "sqlAutoBackupDays")),
-      receivedReportDays: Number(field(form, "receivedReportDays")),
       storageLimitMb: Number(field(form, "storageLimitMb")),
     },
   });

@@ -11,7 +11,6 @@ const PAGES = [
   { href: "/reviews", label: "Reviews" },
   { href: "/vault", label: "Vault" },
   { href: "/agents", label: "Agents" },
-  { href: "/problem-reports", label: "Problem reports" },
 ];
 
 // The top menu's page links; the page you are on (or one of its sub-pages) is the lit pill. The Flow and Configuration
