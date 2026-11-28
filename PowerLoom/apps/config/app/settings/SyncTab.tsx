@@ -4,6 +4,7 @@ import type { PowerLoomDb } from "@powerloom/db";
 import { readCleanupUsage } from "@/lib/cleanupUsage";
 import { logRetentionDaysOf } from "@/lib/logRetention";
 import { loadMail } from "@/lib/mailSettings";
+import { timeZoneChoices } from "@/lib/timeZones";
 import { CleanupSettingsForm } from "./CleanupSettingsForm";
 import { ImportSettingsForm } from "./ImportSettingsForm";
 import { ImportStatus } from "./ImportStatus";
@@ -20,10 +21,16 @@ export async function SyncTab({ db, current, ado, github, repos }: { db: PowerLo
     <>
       {ado ? <AdoSyncs db={db} current={current} ado={ado} /> : <p className="quiet-line">PBI sync and mail sync need the Azure DevOps integration: set it up on the Integrations page.</p>}
       {ado || github ? <PullRequestsCard db={db} current={current} ado={ado} github={github} repos={repos} /> : <p className="quiet-line">Pull requests need Azure DevOps or GitHub: set one up on the Integrations page.</p>}
-      <WorkHoursForm key={`work-hours-${current}`} settings={await readWorkHours(db, current)} />
+      <WorkHours db={db} current={current} />
       <CleanupSettingsForm key={`cleanup-${current}`} settings={await readCleanupSettings(db, current)} usage={readCleanupUsage(current)} logDays={logRetentionDaysOf(await readOperationsView(db))} />
     </>
   );
+}
+
+async function WorkHours({ db, current }: { db: PowerLoomDb; current: string }) {
+  const settings = await readWorkHours(db, current);
+
+  return <WorkHoursForm key={`work-hours-${current}`} settings={settings} timeZones={timeZoneChoices(new Date(), settings.timeZone)} />;
 }
 
 async function PullRequestsCard({ db, current, ado, github, repos }: { db: PowerLoomDb; current: string; ado: AdoSettings | null; github: GitHubSettings | null; repos: RepoRow[] }) {
