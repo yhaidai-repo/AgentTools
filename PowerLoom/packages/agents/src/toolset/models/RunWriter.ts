@@ -24,9 +24,6 @@ export interface RunWriter {
   /** A form this grant puts on write_result: its data is checked against it and the stored body is made from it. */
   readonly resultFormat?: ResultFormat;
   commit(target: WriterTarget): Promise<string[]>;
-  /** When a granted writer names them, the run keeps only these of the tools every agent gets; writers' own tools are
-   *  unaffected. Where several writers name them, a tool must be on each list. */
-  sharedTools?(): readonly string[];
   /** Why the task can't run at all (input the writer's work needs is missing or invalid): the task is blocked with it
    *  before a run starts. Null when it can run. */
   inputProblem?(task: typeof localItem.$inferSelect): string | null | Promise<string | null>;

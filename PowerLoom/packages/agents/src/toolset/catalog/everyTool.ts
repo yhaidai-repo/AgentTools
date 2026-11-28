@@ -22,23 +22,18 @@ import { createWebDocumentTools } from "../../webDocuments/webDocumentTools";
 import { WebPageTexts } from "../../webDocuments/WebPageTexts";
 import { AgentToolset, grantedWriters } from "../AgentToolset";
 import { ONLY_GRANTED_INTEGRATION } from "../onlyGranted";
-import { REPORT_DESK_INTEGRATION } from "../../reportDesk/ReportDeskWriter";
 import type { RunWriter } from "../models/RunWriter";
 import { anything, dbAnswering, depsOf, globalOf, integrationKeys, repoDepsOf, STAND_IN_AZURE_TOOLS } from "./standIns";
 
 type ItemRow = typeof localItem.$inferSelect;
 
-// The grants that take tools away from a run instead of giving them.
-const SWITCHES_OFF = [ONLY_GRANTED_INTEGRATION, REPORT_DESK_INTEGRATION];
-
 // Every tool an agent run or a chat session can be given, built from the real definitions with stand-in services: a run
 // with every integration and writer, a fix run (it has the fix writer and the DevHub and browser tools a demonstration run
-// narrows), the report desk's run (its grant narrows the tools every agent gets, so it is listed apart), a chat session with every
-// integration, and the web document tools a run gets only while its PBI has unread pages.
+// narrows), a chat session with every integration, and the web document tools a run gets only while its PBI has unread pages.
 
 /** Every tool once, by name; the Azure stand-in's made-up server tools left out. */
 export async function everyTool(): Promise<ToolDefinition<any>[]> {
-  const tools = [...(await planningRunTools()), ...(await fixRunTools()), ...(await reportDeskRunTools()), ...chatTools(), ...webDocumentTools()];
+  const tools = [...(await planningRunTools()), ...(await fixRunTools()), ...chatTools(), ...webDocumentTools()];
   const byName = new Map(tools.filter((tool) => !STAND_IN_AZURE_TOOLS.includes(tool.name)).map((tool) => [tool.name, tool]));
 
   return [...byName.values()];
@@ -46,10 +41,6 @@ export async function everyTool(): Promise<ToolDefinition<any>[]> {
 
 export function planningRunTools(): Promise<ToolDefinition<any>[]> {
   return runToolsOf(everyIntegrationOn(defaultAgent("planning")), "planning");
-}
-
-export function reportDeskRunTools(): Promise<ToolDefinition<any>[]> {
-  return runToolsOf(defaultAgent("report-desk"), "problem-report");
 }
 
 export function fixRunTools(): Promise<ToolDefinition<any>[]> {
@@ -73,8 +64,8 @@ function defaultAgent(id: string): AgentDefinition {
 }
 
 function everyIntegrationOn(agent: AgentDefinition): AgentDefinition {
-  // "Only granted tools" and the report desk's grant remove tools: the catalog is of every tool, so those stay off (the report desk's own run is listed apart).
-  const integrations = Object.fromEntries([BROWSER_INTEGRATION, DEVHUB_INTEGRATION, ...integrationKeys()].map((key) => [key, !SWITCHES_OFF.includes(key)]));
+  // "Only granted tools" removes tools: the catalog is of every tool, so that switch stays off.
+  const integrations = Object.fromEntries([BROWSER_INTEGRATION, DEVHUB_INTEGRATION, ...integrationKeys()].map((key) => [key, key !== ONLY_GRANTED_INTEGRATION]));
 
   return { ...agent, capabilities: { ...agent.capabilities, integrations } };
 }

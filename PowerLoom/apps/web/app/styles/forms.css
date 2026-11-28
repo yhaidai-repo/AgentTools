@@ -61,11 +61,3 @@ textarea.grow-input {
   min-height: 36px;
   resize: vertical;
 }
-
-/* A problem report's fields are outside text: shown as it is, wrapped. */
-.plain-text {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font: inherit;
-}
